@@ -1,3 +1,0 @@
-# Ignored local files copied into a new worktree, by Orca and by `claude --worktree` (ARC-DEV-3550, docs/workflow/orca.md).
-# Literal paths only. Never local/, research-private/ or artifacts/.
-.claude/settings.json
