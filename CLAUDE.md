@@ -9,7 +9,9 @@ how Claude works here and what the project is.
 
 ## 1. Claude here
 
-- **Default role: developer.** Work only on the task the owner gives you.
+- **Default role: developer.** Work only on the task the owner gives you. In
+  Orca the session the owner starts is the coordinator instead
+  ([coordinator and workers](docs/workflow/orca.md#coordinator-and-workers)).
 - **Language.** Talk to the owner in Russian; repository text (docs, code,
   commits, PR titles and bodies) stays in English.
 - **Models** ([token rules](docs/workflow/tasks.md#token-rules)): Sonnet by
@@ -111,7 +113,7 @@ yet. Current state: the component catalogue
   merge and delivery checks.
 - `docs/workflow/task-naming.md` — codes, type registry, names.
 - `docs/workflow/orca.md` — sessions run from Orca: workspace and branch, status
-  card, starting the next session, other agents, cleanup.
+  card, coordinator and workers, cleanup.
 - `docs/workflow/pitfalls.md` — lessons about merges, runs, measurements and
   the shell.
 - `docs/workflow/owner-checks.md` — the owner's checks and feedback triage.

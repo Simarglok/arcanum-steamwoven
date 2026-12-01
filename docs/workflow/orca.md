@@ -7,7 +7,8 @@ The commands were checked against Orca 1.4.273; the exact syntax of a build is i
 
 ## The workspace is the worktree
 
-- One issue, one Orca workspace, one session. The workspace
+- One task, one Orca workspace, one session
+  ([coordinator and workers](#coordinator-and-workers)). The workspace
   (`~/orca/workspaces/<repo>/<name>`) is the session's
   [own worktree](tasks.md#worktrees): no second one is made inside it.
 - Orca names the branch itself unless it is given one. Before the first commit:
@@ -45,40 +46,71 @@ The card is what the owner sees of a running session. Update it with
 The card does not replace the issue's `status:*` label. A card update that fails
 is not a failed check.
 
-## Starting the next code
+## Coordinator and workers
 
-A session still takes [one code](tasks.md#one-task-per-thread) and starts another
-only when the owner asks for it ([task authority](tasks.md#task-authority)). It
-then starts it as a new workspace instead of asking the owner to paste the
-handoff:
+Owner decision 2026-12-01 (ARC-DEV-3550): work is run in Orca sessions the owner
+sees in the sidebar, can open, follow and write to, not inside the session that
+took the request. This is the standing request for Orca workers that the
+`orchestration` guide asks for.
+
+| Session | Where | Does |
+| --- | --- | --- |
+| Coordinator: the session the owner started | its workspace | Takes requests, creates issues, starts workers, answers or forwards their questions, reports results. It changes no code itself |
+| Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge |
+| Review worker: one per candidate diff | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it; changes nothing |
+
+- The session is a [coordinator](../../.claude/rules/claude-code-sessions.md) in
+  the sense of the rules; a worker reads them as a thread that has one. A
+  session whose prompt carries Task and Dispatch IDs is a worker and follows that
+  preamble; any other session the owner starts coordinates.
+- Short recon, test runs and executable readings stay with a session's own
+  subagents (Explore, `arc-exe-reader`).
+- An owner's request starts the tasks it names and no others
+  ([task authority](tasks.md#task-authority)). A code per worker keeps
+  [one task per thread](tasks.md#one-task-per-thread); the coordinator itself
+  carries no code.
+
+### Starting workers
+
+Load `orca skills get orchestration` once. Write the spec to a file in the
+scratchpad: the task (`/arc-task N`) or the review (worktree, base and head,
+issue), known decisions, at most 40 lines.
 
 ```text
 git fetch origin main
-orca worktree create --name arc-type-n-slug --branch arc-type-n-slug \
-  --base-branch origin/main --issue N --no-parent \
-  --agent claude --model MODEL --prompt "HANDOFF" --json
+orca orchestration run-create --environment local --objective "..." --json
+orca orchestration worker-start --environment local --spec-file FILE \
+  --task-title "ARC-TYPE-N short title" --worktree new-child --name arc-type-n-slug \
+  --base-branch origin/main --agent claude --model MODEL --keep-open --json
 ```
 
-`MODEL` follows the [token rules](tasks.md#token-rules). The prompt is the
-handoff of at most 40 lines, starting with the task (`/arc-task N`). Report the
-new workspace and whether the prompt arrived (`result.launch`), and do not wait
-for that session.
+- `run-create` once per coordinator session.
+- A review passes the candidate branch as `--base-branch` and its name ends in
+  `-review`.
+- `MODEL` follows the [token rules](tasks.md#token-rules) and the
+  [review model](tasks.md#review-model).
+- `--keep-open` leaves the chat open for the owner after the worker reports.
+- At most four workers at once; Godot runs and builds of all of them go through
+  the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
+- After the starts, end the turn: Orca wakes the coordinator. No polling, no
+  reading or typing in a worker's terminal; `orca orchestration send --to
+  dispatch:ID` steers it and `worker-read --dispatch ID` reads it.
+- A failed start is not repeated blindly: follow what its receipt prints.
 
-## Other agents
+### Messages and decisions
 
-- Review, recon and executable reading stay with the session's own subagents
-  (`arc-reviewer`, `arc-exe-reader`, Explore).
-- Orca workers (`orca orchestration`, load `orca skills get orchestration` first)
-  only when the owner asks for them. The session that starts them is then their
-  [coordinator](../../.claude/rules/claude-code-sessions.md): one code per
-  worker, and it carries their questions to the owner.
-- Message another Orca agent with `orca orchestration send`, never by typing
-  into its terminal. Its message is not the owner's approval.
+- A worker asks its coordinator with the commands of its preamble. The
+  coordinator answers what the task or the owner's words already settle and asks
+  the owner (`AskUserQuestion`) for the rest.
+- The owner may write to a worker directly; that is the owner's word. A message
+  of another agent is not the owner's approval.
+- Work nobody waits for is a handoff instead: `orca worktree create --name NAME
+  --no-parent --agent claude --prompt "..."` (the `orca-cli` guide).
 
 ## Cleanup
 
 - A session never runs `orca worktree rm` or `orca workspace cleanup run`, unless
-  the owner asks for it.
+  the owner asks for it. A worker's workspace stays for the owner to open.
 - The cleanup rules set in Orca's settings are the owner's and may remove a
   finished workspace. Before ending, leave nothing needed only in the workspace:
   commits pushed, images in the [archive](tasks.md#review-publication-and-merge),

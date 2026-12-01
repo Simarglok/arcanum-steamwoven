@@ -6,6 +6,11 @@ argument-hint: "[issue number or task description]"
 
 # Start a task
 
+In Orca a session without Task and Dispatch IDs is the coordinator: do steps 1-3,
+then start a
+[task worker](../../../docs/workflow/orca.md#coordinator-and-workers) for step 4
+onward instead of doing them here.
+
 Input: `$ARGUMENTS` (an issue number or the owner's description). Rules:
 [AGENTS.md](../../../AGENTS.md), [tasks](../../../docs/workflow/tasks.md),
 [naming](../../../docs/workflow/task-naming.md). One code per session.
