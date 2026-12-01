@@ -18,10 +18,12 @@ public sealed class AreaStopSpellScriptAdmissionTests
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject), set.Id);
             Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
         }
-        // The use click's set holds the cast actions no more than this one, and the dialog host has no spell run to stop.
+        // The use click's set holds the cast actions no more than this one; the dialog host's bare sets have no spell run to stop, its talk sets reach it through the use host (ARC-SCRIPT-3563).
         Assert.IsFalse(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject));
-        foreach (var set in new[] { AreaScriptHost.Admission, AreaScriptHost.SkillAdmission, AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
+        foreach (var set in new[] { AreaScriptHost.Admission, AreaScriptHost.SkillAdmission })
             Assert.IsFalse(set.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject), set.Id);
+        foreach (var set in new[] { AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
+            Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject), set.Id);
     }
 
     [TestMethod, TestCategory("RealData")]

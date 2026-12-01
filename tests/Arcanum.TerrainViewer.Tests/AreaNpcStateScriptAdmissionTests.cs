@@ -20,12 +20,12 @@ public sealed class AreaNpcStateScriptAdmissionTests
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.ChangeArtNumber), set.Id);
             Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
         }
-        // The dialog host applies two of them while the shown map's use host answers (ARC-SCRIPT-2198: critter disband through the party, change script through the use host's slot writes): its bare sets stay without the nine, its talk sets hold those two.
+        // The dialog host applies two of them while the shown map's use host answers (ARC-SCRIPT-2198: critter disband through the party, change script through the use host's slot writes): its bare sets stay without the nine, its talk sets hold those two (ARC-SCRIPT-3563: and the reactions and standpoints, which the use host's one object-state path applies in a talk run too).
         foreach (var set in new[] { AreaScriptHost.Admission, AreaScriptHost.SkillAdmission })
             foreach (var action in ScrAdmissionSet.NpcStateActions) Assert.IsFalse(set.Actions.Contains(action), $"{set.Id}: action {action}");
         foreach (var set in new[] { AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
             foreach (var action in ScrAdmissionSet.NpcStateActions)
-                Assert.AreEqual(action is ScrCatalogue.Action.CritterDisband or ScrCatalogue.Action.ChangeScript, set.Actions.Contains(action), $"{set.Id}: action {action}");
+                Assert.AreEqual(action is ScrCatalogue.Action.CritterDisband or ScrCatalogue.Action.ChangeScript or ScrCatalogue.Action.SetReaction or ScrCatalogue.Action.AdjustReaction or ScrCatalogue.Action.SetDayStandpoint or ScrCatalogue.Action.SetNightStandpoint, set.Actions.Contains(action), $"{set.Id}: action {action}");
     }
 
     [TestMethod, TestCategory("RealData")]

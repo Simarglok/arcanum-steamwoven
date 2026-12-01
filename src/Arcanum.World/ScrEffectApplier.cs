@@ -119,6 +119,18 @@ internal static class ScrEffectApplier
         return true;
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-3563 (slice 2d of epic #3523): the object-state requests of a run in action order, each through the host's <paramref name="apply"/> (the use host's one per-request path, which the dialog host reaches too); a request the session
+    /// refuses stops the later ones (false) and leaves the earlier applied, as the original applies as it goes. <paramref name="skip"/> leaves out the requests an earlier step already applied (a transform in a talk run).
+    /// </summary>
+    public static bool ApplyObjectStates(ScrEffects effects, Func<ScrObjectStateRequest, bool> apply, int skip = 0)
+    {
+        ArgumentNullException.ThrowIfNull(effects); ArgumentNullException.ThrowIfNull(apply);
+        for (var i = skip; i < effects.ObjectStates.Count; i++)
+            if (!apply(effects.ObjectStates[i])) return false;
+        return true;
+    }
+
     /// <summary>ARC-SCRIPT-1164 (WO5, WO9): the sector and generator toggles, each to the state the run left it in; a session rejection stops the later steps (false).</summary>
     public static bool ApplyWorldChanges(GameSessionOwner session, ScrEffects effects, int shownMap)
     {
