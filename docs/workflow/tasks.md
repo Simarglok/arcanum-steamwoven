@@ -39,7 +39,9 @@ needed for correctness (part of the same decision).
 Sessions compact their context at 500k tokens: `autoCompactWindow` is 500000
 (ARC-DEV-058, owner decision 2026-10-29). `.claude/settings.json` holds it as a
 local, untracked and ignored file of each checkout (ARC-DEV-1342, owner
-decision 2026-11-12); a new checkout or worktree creates it by hand. Keep the
+decision 2026-11-12). A new worktree gets a copy of the main checkout's file
+through `.worktreeinclude` ([Orca workspaces](orca.md#the-workspace-is-the-worktree));
+a new checkout creates it by hand. Keep the
 handoff record current in the thread's checklist, together with the branch,
 changed files and checks run, so a compaction keeps it.
 

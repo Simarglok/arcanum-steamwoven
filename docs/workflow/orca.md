@@ -20,9 +20,13 @@ The commands were checked against Orca 1.4.273; the exact syntax of a build is i
   same rules as from any worktree. Do not add them to `.worktreeinclude` or to
   `worktree.sharedDirectories` of an `orca.yaml`: `local/` holds the player's HD
   data, too large to copy, and a link would let a workspace write to it.
-- A new workspace has no `.claude/settings.json`: copy the main checkout's
-  before the work starts. `.claude/settings.local.json` is not copied: Claude
-  Code reads the main checkout's file from its worktrees.
+- A new workspace gets a copy of the main checkout's `.claude/settings.json`:
+  the tracked [`.worktreeinclude`](../../.worktreeinclude) lists it, Orca reads
+  the list in the main checkout, and `claude --worktree` honours it too. It
+  holds literal paths only. A workspace that lacks the file (the main checkout
+  did not have the list yet) gets the copy by hand before the work starts.
+  `.claude/settings.local.json` is not copied: Claude Code reads the main
+  checkout's file from its worktrees.
 - The repository has no Orca setup script: builds go through the
   [launch queue](toolchain.md#launch-queue-arc-dev-033), which every workspace
   shares.
