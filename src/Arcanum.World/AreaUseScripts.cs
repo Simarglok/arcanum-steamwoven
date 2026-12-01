@@ -2553,7 +2553,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         return effects.Writeback is not { } writeback || writeSlot(writeback);
     }
 
-    /// <summary>ARC-SCRIPT-3563 (slice 2d of epic #3523): one object-state request of a run, applied as the use host applies it in action order (<see cref="ObjectStateRefusal"/> planned it); the dialog host's talk run hands every request but a transform to it through <see cref="ApplyTalkObjectState"/>, so the two hosts cannot drift apart. False when the session refuses (the later requests do not apply).</summary>
+    /// <summary>ARC-SCRIPT-3563 (slice 2d of epic #3523): one object-state request of a run, applied as the use host applies it in action order (<see cref="ObjectStateRefusal"/> planned it); the dialog host's talk run hands every request but a transform to it through <see cref="AreaScriptHost.Apply"/>, so the two hosts cannot drift apart. False when the session refuses (the later requests do not apply).</summary>
     internal bool ApplyObjectState(ScrObjectStateRequest request)
     {
         if (request.Change is ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed or ScrObjectStateChange.CreateItem

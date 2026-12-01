@@ -518,6 +518,9 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         if (effects.DestroyTrapObject is not null || effects.SkillUses.Count > 0) return Reject("use item with skill or a trap object destroy is not applied here");
         // ARC-SCRIPT-2440 (TI5, F10, TI5e): a dialog action in the run of a transform would open the conversation with the made critter (a speaker no host here has): the run is left unapplied whole, so no conversation opens with the destroyed old NPC. No installed script can run it (TI5e, the census `TransformThenDialogCensusRealDataTests`), so the refusal is the whole model until one does (issue #2507).
         if (effects.Dialog is not null && effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Transform)) return Reject("a dialog action together with a transform");
+        // ARC-SCRIPT-3563 (review): a dialog action after a destroy or toggle state of the NPC it names would open the conversation with a gone or hidden NPC (the conversation host guards the call path's destroy only): the run is left unapplied whole.
+        if (effects.Dialog is { Npc: { } talker } && effects.ObjectStates.Any(r => (r.Change is ScrObjectStateChange.Destroy or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Kill) && r.Object == talker))
+            return Reject("a dialog action together with a destroy, kill or toggle state of its NPC");
         // ARC-WORLD-2038 (TT20): a teleport the hosts cannot record leaves the run unapplied whole, checked before anything applies.
         if (TeleportRefusal(effects) is not null) return Reject("a teleport the hosts cannot record");
         // ARC-SCRIPT-1598: the speaker's slot write is resolved before anything applies (a pure lookup of the run's own object): a run whose write cannot be placed is refused whole, so a damage line is never left applied with the dialog unopened.

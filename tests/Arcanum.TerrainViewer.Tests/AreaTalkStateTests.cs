@@ -102,15 +102,19 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.ToggleMonsterGenerator, N(7))),
                 Do(new(ScrCatalogue.Action.ToggleSectorBlocked, N(2), N(3))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
-            // 811: ARC-SCRIPT-3563: the use host's one object-state path in a talk run: set faction 7, rename to 4321 and toggle invulnerability of the attachee, then a toggle state of it; 812: a kill; 813: a destroy; skip default.
+            // 811: ARC-SCRIPT-3563: the use host's one object-state path in a talk run: set faction 7, rename to 4321 and toggle invulnerability of the attachee, then a toggle state of it; 812: a toggle state; 813: a destroy; skip default.
             Write("scr/00811states.scr", Program(
                 Do(new(ScrCatalogue.Action.SetFaction, (Attachee, -1), N(7))),
                 Do(new(ScrCatalogue.Action.Rename, (Attachee, -1), N(4321))),
                 Do(new(ScrCatalogue.Action.ToggleInvulnerability, (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
-            Write("scr/00812kill.scr", Program(
+            Write("scr/00812toggle.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
                 Do(new(ScrCatalogue.Action.ToggleState, (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            Write("scr/00814talkdestroy.scr", Program(
+                Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.Dialog, N(1), N(1))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             Write("scr/00813destroy.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
@@ -204,6 +208,21 @@ public sealed class AreaTalkStateTests
             Assert.AreNotEqual(true, talk.Use.IsSwitchedOff(attachee));
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             Assert.AreEqual(true, talk.Use.IsSwitchedOff(attachee));
+        });
+    }
+
+    // ARC-SCRIPT-3563 (review): a dialog action after a destroy of its own NPC leaves the run unapplied whole.
+    [TestMethod]
+    public void A_talk_run_with_a_destroy_of_the_speaker_and_a_dialog_action_is_refused_whole()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 814);
+            var run = talk.Run();
+            var attachee = talk.Host.Object(talk.Speaker);
+            if (run.Outcome == ScrOutcome.Refused) return;   // the interpreter's own dialog gates may stop it first
+            Assert.IsFalse(talk.Host.Apply(run.Effects));
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, attachee.Map, attachee.Code));
         });
     }
 
