@@ -1,2 +1,0 @@
-# Ignored local files copied into a worktree that Claude Code creates (docs/workflow/tasks.md, one task per thread)
-/.claude/settings.json

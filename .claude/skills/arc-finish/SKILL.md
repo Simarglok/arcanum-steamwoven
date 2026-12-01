@@ -10,7 +10,7 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 [pitfalls](../../../docs/workflow/pitfalls.md) once.
 
 1. **Checks**: the task's checks and the root checks of
-   [AGENTS.md](../../../AGENTS.md#delivery), batched through `./arcanum run`; the
+   [AGENTS.md](../../../AGENTS.md#implementation-and-evidence), batched through `./arcanum run`; the
    smoke stages `./arcanum smoke pr --auto` selects. Docs-only: only
    `python3 -B tools/docs_check.py`. Record every command and result.
 2. **Records**: coverage rows, catalogue, ledger, owner re-check rows and
@@ -22,10 +22,13 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 5. **PR** from the branch as `Simarglok`, body with `Closes #N`, the checks and,
    for docs-only, "docs-only, no checks run except docs_check".
 6. **Update**: merge a fresh `origin/main`, check the diff lists only your files,
-   rerun what the update touches; for code `./arcanum smoke verify-pr` must print
-   `SMOKE verify-pr PASS`.
+   rerun what the update touches and push; for code `./arcanum smoke verify-pr`
+   must print `SMOKE verify-pr PASS`. Resolved conflicts or any other change to
+   the task's own diff need a new review.
 7. **Merge** (unless the owner asked to review it), as a command of its own:
-   `gh pr merge <url> --merge --match-head-commit <reviewed-sha>`. Read back the
+   `gh pr merge <url> --merge --match-head-commit <sha>`, where `<sha>` is the
+   pushed head whose task diff was reviewed (after a clean update, the update's
+   merge commit). Read back the
    merged state and the closed issue; list issues it unblocks.
 8. **Close**: image archive statuses for the task, new issues for found needs,
    handoff of at most 40 lines, then the report: Implemented, Not implemented,

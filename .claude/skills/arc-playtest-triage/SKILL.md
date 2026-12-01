@@ -7,8 +7,9 @@ description: Triage the owner's feedback after they played Arcanum Steamwoven - 
 
 Follow [triage: both channels together](../../../docs/workflow/owner-checks.md#triage-both-channels-together)
 and [reporting a bug](../../../docs/player/alpha-build.md#9-reporting-a-bug-ctrlb).
-Both channels are in the owner's main checkout (first line of `git worktree list`);
-report contents are original game content and never go into git or issue text
+The answers are in the owner's main checkout (first line of `git worktree list`);
+the report folders may be in several places (the triage section says where).
+Report contents are original game content and never go into git or issue text
 beyond a description in your own words.
 
 1. Read the answers of `local/qa/results.jsonl` (with `checks.json`) and every

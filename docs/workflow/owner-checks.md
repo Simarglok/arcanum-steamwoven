@@ -48,10 +48,12 @@ overlay answers in one pass and cross-match them; a report may explain a failed
 check and the other way round, and one channel alone misses answers (a report
 tagged with a step can leave that step `open` in the results).
 
-- Both live in the owner's main checkout: `local/qa/results.jsonl` (with
-  `checks.json` beside it) and the dated report folders of the packaged game
-  ([reports](../player/alpha-build.md#9-reporting-a-bug-ctrlb)); a report's `Check: ARC-TYPE-NNN#k` line
-  answers that step.
+- The answers are in `local/qa/results.jsonl` of the owner's main checkout (with
+  `checks.json` beside it). The dated report folders are in `reports/` beside
+  where the game was started (for the package built in the main checkout,
+  `artifacts/packages/macos/reports/`), else in the game's user folder
+  ([where a report goes](../player/alpha-build.md#9-reporting-a-bug-ctrlb)): look
+  in each. A report's `Check: ARC-TYPE-NNN#k` line answers that step.
 - Link every answer and report to its issue (search the issues for the report's
   folder name) and file an issue for each new need.
 - Report one table: check, answer, report, issue, state.

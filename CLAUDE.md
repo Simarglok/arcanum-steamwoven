@@ -21,7 +21,9 @@ how Claude works here and what the project is.
   `/steamwoven-codex-images`) and subagents in `.claude/agents/`
   (`arc-reviewer`, `arc-exe-reader`). `.claude/settings.json`,
   `.claude/settings.local.json` and `CLAUDE.local.md` are local and ignored;
-  machine paths and personal notes go there or into local memory, never into git.
+  machine paths and personal notes go there or into local memory, never into git
+  (a `CLAUDE.local.md` exists only in the checkout where it was made; local memory
+  is shared by all worktrees).
 
 ## 2. The project
 
@@ -35,7 +37,8 @@ yet. Current state: the component catalogue
   `TreatWarningsAsErrors`, central package versions + lock files
   (`restore --locked-mode`), MSTest; Godot **4.7.2 .NET** through the
   `godot_canonical` wrapper ([toolchain](docs/workflow/toolchain.md)).
-- Root checks: the block in [AGENTS.md, Delivery](AGENTS.md#delivery)
+- Root checks: the block in
+  [AGENTS.md, Implementation and evidence](AGENTS.md#implementation-and-evidence)
   ([root check set](docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225)).
   The root solution leaves out the terrain viewer and its tests,
   `Arcanum.Input`, research probes and labs (own commands in the toolchain

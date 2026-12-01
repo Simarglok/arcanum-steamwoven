@@ -9,7 +9,7 @@ directly (Claude Code CLI or a plain local session), read them like this.
 | --- | --- |
 | The coordinator creates the issue and hands out the code | You do it for the owner's direct request: `gh issue create --body-file` with the headings of `.github/ISSUE_TEMPLATE/task.yml`, labels `type:*`, `area:*`, `status:*`, a parent epic when one fits (`gh issue list --label epic`); then the usual one-check confirmation. Found needs are filed the same way |
 | Thread, new thread, handoff to the coordinator | Session. One task code per session: after the merge, report, give the handoff (at most 40 lines) in the chat and stop; the next code starts in a new session |
-| Decision card, forward to the coordinator | Ask the owner with `AskUserQuestion`, the recommended option first; several decisions at once as a table. Go on with the recommended option while it can be undone |
+| Decision card, forward to the coordinator | Ask the owner with `AskUserQuestion`, the recommended option first; several decisions at once as a table. The stop-and-ask cases of `AGENTS.md` still stop; meanwhile do only the work that does not depend on the answer |
 | Post the composite in the thread | Save it to the image archive, give its path and open it (`open FILE`); a look the owner must choose is not merged before the choice |
 | Mandatory worktree | Start the task with `claude --worktree <name>` or create the worktree first ([worktrees](../../docs/workflow/tasks.md#worktrees)) |
 

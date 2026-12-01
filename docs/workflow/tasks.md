@@ -39,9 +39,7 @@ needed for correctness (part of the same decision).
 Sessions compact their context at 500k tokens: `autoCompactWindow` is 500000
 (ARC-DEV-058, owner decision 2026-10-29). `.claude/settings.json` holds it as a
 local, untracked and ignored file of each checkout (ARC-DEV-1342, owner
-decision 2026-11-12). A worktree that Claude Code creates (`claude --worktree`,
-the desktop app) gets a copy through the tracked [`.worktreeinclude`](../../.worktreeinclude)
-(ARC-DEV-3547); any other checkout creates it by hand. Keep the
+decision 2026-11-12); a new checkout or worktree creates it by hand. Keep the
 handoff record current in the thread's checklist, together with the branch,
 changed files and checks run, so a compaction keeps it.
 
@@ -497,8 +495,8 @@ committed files. Do not copy the game or the full vault into each worktree.
 
 - Every change goes through a PR from a branch, never a push to `main`, as GitHub
   user `Simarglok` ([AGENTS.md](../../AGENTS.md#github-identity)).
-- Before opening the PR, get an independent review of the exact diff from a
-  reviewer that did not write it, and resolve its findings. A review pass is not
+- Before opening the PR, get an independent review of the exact diff from a fresh
+  subagent that did not write it, and resolve its findings. A review pass is not
   a merge.
 - Owner decision 2026-10-16: the agent working the task merges its own PR,
   unless the owner explicitly asked to review it (in the task or later); then
@@ -570,8 +568,10 @@ committed files. Do not copy the game or the full vault into each worktree.
 
 ### Delivery checks
 
-- Run the task's checks and all [root checks](../../AGENTS.md#delivery) before
-  calling the work done, and report every command with its result. A check that
+- Run the task's checks and all
+  [root checks](../../AGENTS.md#implementation-and-evidence) (a docs-only change:
+  only `docs_check.py`) before calling the work done, and report every command
+  with its result. A check that
   cannot run is a failed check, never a silent skip: for example an oracle
   self-test that cannot install Unicorn. A failure that also happens on a clean
   `origin/main` is named in the PR and has its issue (file one if none).
@@ -581,6 +581,7 @@ committed files. Do not copy the game or the full vault into each worktree.
 - Before the merge, merge a fresh `origin/main` into the branch and check that
   `git diff origin/main...HEAD --stat` lists only the task's files.
 - Before a thread or session ends, re-read its ask and every plan it followed.
-  It is done only when each planned item is merged or cancelled by the owner and
-  no question to the owner is open; the final report lists each planned item with
-  its status.
+  The task is done only when each planned item is merged or cancelled by the owner
+  and no question to the owner is open; the final report lists each planned item
+  with its status. A session that ends earlier (a PR left for the owner's review)
+  reports the task as not done, with each open item and its issue.
