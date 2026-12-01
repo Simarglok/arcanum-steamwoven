@@ -109,7 +109,10 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
     /// script uses (<see cref="Apply"/> spends the cells through the session). A dialog script does not get it. ARC-SCRIPT-1482 (ledger WE2, WE4): plus the magick-tech adjustment (91, the ratio of a worn item for the hero, <see cref="PowerRatio"/>) and
     /// play script eye candy (120, presentation only), and ARC-SCRIPT-1586 get hit points and get fatigue points (107, 108, <see cref="FatiguePoints"/>), which the deferred poison scripts of the wield-on items use; their damage (60, 138) and heal (75) come from <see cref="AdmissionFor"/> (ARC-SCRIPT-1563: the talk set holds them while the shown
     /// map's use host answers, and <see cref="Apply"/> hands them to it).</summary>
-    public ScrAdmissionSet CallAdmissionFor(ScrObjectRef? attachee) => AmmoSets.GetOrAdd(AdmissionFor(attachee), set => new(set.Id + "-ammo",
+    public ScrAdmissionSet CallAdmissionFor(ScrObjectRef? attachee) => CallSet(AdmissionFor(attachee));
+
+    /// <summary>ARC-SCRIPT-3524: the deferred-call set built over a talk set (<see cref="CallAdmissionFor"/> over <see cref="AdmissionFor"/>), also for the static census.</summary>
+    public static ScrAdmissionSet CallSet(ScrAdmissionSet talk) => AmmoSets.GetOrAdd(talk, set => new(set.Id + "-ammo",
         set.Conditions.Append(ScrCatalogue.Condition.IsWieldingItem),
         set.Actions.Append(ScrCatalogue.Action.UseAmmoUnits).Append(ScrCatalogue.Action.MagickTechAdjustment).Append(ScrCatalogue.Action.PlayScriptEyeCandy)
             .Append(ScrCatalogue.Action.GetHitPoints).Append(ScrCatalogue.Action.GetFatiguePoints),

@@ -139,78 +139,45 @@ public sealed class ScriptTriggerCensusTests
         Assert.IsTrue(admitted[ScrPoint.Hit] >= 26 && admitted[ScrPoint.CritterHits] == 18 && admitted[ScrPoint.CriticalHit] >= 4, $"{admitted[ScrPoint.Hit]}, {admitted[ScrPoint.CritterHits]}, {admitted[ScrPoint.CriticalHit]}");
     }
 
-    /// <summary>
-    /// ARC-DEV-2816 (AC1; epic #2814, docs/research/script-trigger-conditions.md): the guard on the refusals of the installed scripts. Over the 79 maps (the window each opens), every script a trigger kind attaches (the object points the hosts run, and the tile and sector
-    /// scripts of the maps) is read against the admission set of the host that runs it; the scripts a host refuses are pinned in <c>ScriptTriggerRefusalBaseline.txt</c> as one row per trigger kind and script (kind, script, first refusal). A script
-    /// refused at a kind that is not in the baseline fails the test naming the kind and the script, so a host change that narrows a set, or a new attachment the data gains, cannot refuse a script unseen. A script the baseline names that is admitted now
-    /// fails too, so the file keeps saying what is still refused (the gap issues of #2814 shrink it). The first refusal column is informational (a script refused later at another command is the same row). Opt-in: <c>DAT_ROOT</c>;
-    /// <c>ARC_SCRIPT_REFUSAL_BASELINE_WRITE</c>, when set, names the file the current rows are written to (to refresh the baseline).
-    /// </summary>
-    // The set of the host that runs a point for an object of this type (ARC-DEV-2816): the item use of a placed item (types 5 to 14) runs under the vicinity-kind item-use set, the dying, destroy, bust and taking damage points under their own sets.
-    private static ScrAdmissionSet? RefusalHostSet(int point, int objectType) => point switch
-    {
-        ScrPoint.Use when objectType is >= 5 and <= 14 => AreaUseScriptHost.ItemUseAdmission,
-        ScrPoint.Dying => AreaUseScriptHost.DyingAdmission,
-        // ARC-SCRIPT-2820 (TQ12): the start-combat and end-combat points run under the dying set (RunCombatPassPoint).
-        ScrPoint.StartCombat or ScrPoint.EndCombat => AreaUseScriptHost.DyingAdmission,
-        // ARC-SCRIPT-2858 (TQ16): the caught-thief point runs under its own set (RunCaughtThief).
-        ScrPoint.CaughtThief => AreaUseScriptHost.CaughtThiefAdmission,
-        // ARC-SCRIPT-2860 (TQ11): the unlock point runs under its own set (RunUnlock).
-        ScrPoint.Unlock => AreaUseScriptHost.UnlockAdmission,
-        ScrPoint.Destroy => AreaUseScriptHost.DestroyPointAdmission,
-        ScrPoint.Bust => AreaUseScriptHost.BustAdmission,
-        ScrPoint.TakingDamage => AreaUseScriptHost.TakingDamageAdmission,
-        _ => HostSet(point),
-    };
+    /// <summary>The number of refused run contexts in <c>ScriptTriggerRefusalBaseline.txt</c> (ARC-SCRIPT-3524). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
+    private const int MaxRefusedContexts = 418;
 
+    /// <summary>
+    /// ARC-DEV-2816 and ARC-SCRIPT-3524 (epic #3523, docs/research/script-trigger-conditions.md): the guard on the refusals of the installed scripts. Over all installed data (every prototype, every map's own sectors and mobiles,
+    /// the terrain templates, every dialog file and the three slide scripts) every way a script is entered is a run context (<see cref="ScriptContextCensus"/>): line 0 of each attachment, each dialog return line, the line after each
+    /// dialog action, and the targets of call script, call in, call at and change script. A context is admitted from its line under the set of the host that runs it; the refused ones are pinned in
+    /// <c>ScriptTriggerRefusalBaseline.txt</c> (kind, script, line, first refusal) and counted. A context refused that the baseline lacks fails the test, and so does a baseline row that is admitted now, so the count only falls.
+    /// Opt-in: <c>DAT_ROOT</c>; <c>ARC_SCRIPT_REFUSAL_BASELINE_WRITE</c>, when set, names the file the current rows are written to (to refresh the baseline); <c>ARC_SCRIPT_CONTEXT_CENSUS</c>, when set, names a JSON file the numbers are written to (numbers only).
+    /// </summary>
     [TestMethod, TestCategory("RealData")]
-    public void Refused_installed_scripts_per_trigger_kind_match_the_pinned_baseline()
+    public void Refused_installed_script_contexts_match_the_pinned_baseline()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
-        using var content = ConversationSessionFixture.Scripts(root);
-        var first = AreaLoadOperation.Execute(1, Arguments(root, "crematorium-lev 1"), default);
-        // (kind, script) -> the first refusal read; kind is "point N", "tile" or "sector".
-        var current = new SortedDictionary<(string Kind, int Script), string>(Comparer<(string Kind, int Script)>.Create((a, b) =>
-            a.Kind == b.Kind ? a.Script.CompareTo(b.Script) : string.CompareOrdinal(a.Kind, b.Kind)));
-        void Read(string kind, int script, ScrAdmissionSet set)
-        {
-            // A script the content cannot read is a row of its own, so it cannot pass unseen.
-            if (content.Script(script) is not { Status: ScriptContentStatus.Read, Program: { } program }) { current.TryAdd((kind, script), "unreadable"); return; }
-            if (ScrAdmission.AdmitFrom(program, set, 0).Refusal is not { } refusal) return;
-            var key = refusal.Code switch
-            {
-                ScrRefusalCode.ActionNotAdmitted => $"action {refusal.Type}",
-                ScrRefusalCode.ConditionNotAdmitted => $"condition {refusal.Type}",
-                ScrRefusalCode.FocusKindNotAdmitted => $"focus {refusal.Kind}",
-                ScrRefusalCode.ValueKindNotAdmitted => $"value {refusal.Kind}",
-                _ => refusal.Code.ToString(),
-            };
-            current.TryAdd((kind, script), key);
-        }
-        var maps = 0;
-        foreach (var destination in first.MapDestinations!.Values)
-        {
-            var result = AreaLoadOperation.Execute(1, Arguments(root, destination.Name), default);
-            if (result.Area is null) continue;
-            maps++;
-            foreach (var row in result.Area.Snapshot.Objects.GroupBy(AreaUseScriptHost.EntityId).Select(g => g.First()))
-            for (var point = 0; point < ScrPoint.Count; point++)
-            {
-                if (point == ScrPoint.DialogOverride || RefusalHostSet(point, row.Type) is not { } set || AreaUseScriptHost.LoadedSlot(row, point) is not { Script: > 0 } slot) continue;
-                Read($"point {point}", slot.Script, set);
-            }
-            foreach (var placed in (result.MapTransitions?.Placed ?? []).Concat(result.MapTemplateScripts))
-                if (placed.Script > 0) Read(placed.Trigger == MapTransitionTrigger.TileEntry ? "tile" : "sector", placed.Script, AreaUseScriptHost.PlacedAdmission);
-        }
-        Assert.AreEqual(79, maps);
-        var rows = current.Select(r => FormattableString.Invariant($"{r.Key.Kind}\t{r.Key.Script}\t{r.Value}")).ToArray();
+        var data = InstalledScriptRoots.Read(root);
+        var census = data.Census;
+        var contexts = census.Walk();
+        var refused = contexts.Select(c => (Context: c, Refusal: census.Refusal(c))).Where(r => r.Refusal is not null).ToArray();
+        var rows = refused.Select(r => FormattableString.Invariant($"{r.Context.Kind}\t{r.Context.Script}\t{r.Context.Line}\t{r.Refusal}")).ToArray();
         if (Environment.GetEnvironmentVariable("ARC_SCRIPT_REFUSAL_BASELINE_WRITE") is { Length: > 0 } output) File.WriteAllLines(output, rows);
+        if (Environment.GetEnvironmentVariable("ARC_SCRIPT_CONTEXT_CENSUS") is { Length: > 0 } json)
+            File.WriteAllText(json, JsonSerializer.Serialize(new
+            {
+                contexts = contexts.Count, refused = refused.Length, refused_scripts = refused.Select(r => r.Context.Script).Distinct().Count(),
+                distinct_script_line = contexts.Select(c => (c.Script, c.Line)).Distinct().Count(),
+                refused_script_line = refused.Select(r => (r.Context.Script, r.Context.Line)).Distinct().Count(),
+                data.Attachments, data.PrototypeAttachments, data.DialogReturnLines, data.UnreadRecords,
+                absent = census.Absent, traps = census.Traps, unfollowed_clauses = census.Unfollowed.Count, call_ex_clauses = census.CallEx.Count, unhosted_points = census.UnhostedPoints,
+                by_kind = contexts.GroupBy(c => c.Kind).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => new { kind = g.Key, contexts = g.Count(), refused = refused.Count(r => r.Context.Kind == g.Key) }),
+                top_refusals = refused.GroupBy(r => r.Refusal).OrderByDescending(g => g.Select(r => r.Context.Script).Distinct().Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+                    .Select(g => new { refusal = g.Key, contexts = g.Count(), scripts = g.Select(r => r.Context.Script).Distinct().Count() }),
+            }, new JsonSerializerOptions { WriteIndented = true }));
         var baseline = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "ScriptTriggerRefusalBaseline.txt")).Where(l => l.Length > 0 && l[0] != '#')
-            .Select(l => l.Split('\t')).ToDictionary(c => (c[0], int.Parse(c[1], System.Globalization.CultureInfo.InvariantCulture)), c => c[2]);
-        var added = current.Where(r => !baseline.ContainsKey(r.Key)).Select(r => $"script {r.Key.Script} at {r.Key.Kind} is refused ({r.Value})").ToArray();
-        var gone = baseline.Keys.Where(k => !current.ContainsKey(k)).Select(k => $"script {k.Item2} at {k.Item1} is admitted now").ToArray();
-        Assert.AreEqual(0, added.Length, "new refusals (fix the host or, when the gap is filed, add the row to the baseline): " + string.Join("; ", added));
-        Assert.AreEqual(0, gone.Length, "the baseline is stale (remove the rows): " + string.Join("; ", gone));
+            .Select(l => l.Split('\t')).Select(c => new ScriptContext(c[0], int.Parse(c[1], System.Globalization.CultureInfo.InvariantCulture), int.Parse(c[2], System.Globalization.CultureInfo.InvariantCulture))).ToHashSet();
+        var added = refused.Where(r => !baseline.Contains(r.Context)).Select(r => $"script {r.Context.Script} line {r.Context.Line} at {r.Context.Kind} is refused ({r.Refusal})").ToArray();
+        var gone = baseline.Except(refused.Select(r => r.Context)).Select(c => $"script {c.Script} line {c.Line} at {c.Kind} is admitted now").ToArray();
+        Assert.AreEqual(0, added.Length, "new refusals (fix the host or, when the gap is filed, add the row to the baseline): " + string.Join("; ", added.Take(40)));
+        Assert.AreEqual(0, gone.Length, "the baseline is stale (remove the rows and lower MaxRefusedContexts): " + string.Join("; ", gone.Take(40)));
+        Assert.AreEqual(MaxRefusedContexts, refused.Length, "lower MaxRefusedContexts to the new count");
     }
 
     /// <summary>
