@@ -361,17 +361,15 @@ def _git(*arguments: str) -> str | None:
 
 
 def worktrees(checkout: Path) -> list[dict[str, Any]]:
-    """Claude Code worktrees (.claude/worktrees) and retired task-board worktrees (.worktrees); report only."""
+    """Every linked worktree (Claude Code, Orca workspaces anywhere, retired task-board .worktrees); report only."""
     listing = _git("-C", str(checkout), "worktree", "list", "--porcelain") or ""
     results = []
-    for block in listing.strip().split("\n\n") if listing.strip() else ():
+    for block in listing.strip().split("\n\n")[1:]:  # git lists the main checkout first; it is not a candidate
         fields = dict(line.split(" ", 1) if " " in line else (line, "") for line in block.splitlines())
         path = Path(fields.get("worktree", ""))
         if path.parent == checkout / ".worktrees":
             results.append({"path": str(path), "bytes": None, "class": "keep",
                             "reason": "retired task-board worktree, kept as evidence (CLAUDE.md); only on the owner's word"})
-            continue
-        if path.parent != checkout / ".claude" / "worktrees":
             continue
         branch = fields.get("branch", "").removeprefix("refs/heads/") or "detached"
         merged = _git("-C", str(path), "merge-base", "--is-ancestor", "HEAD", "origin/main") is not None
