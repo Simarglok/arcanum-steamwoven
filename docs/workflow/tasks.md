@@ -579,7 +579,9 @@ committed files. Do not copy the game or the full vault into each worktree.
   untracked `.cs.uid` files). Never force-push; after the first push take new
   work from `main` by merging `origin/main`, not by rebasing.
 - Before the merge, merge a fresh `origin/main` into the branch and check that
-  `git diff origin/main...HEAD --stat` lists only the task's files.
+  `git diff origin/main...HEAD --stat` lists only the task's files. After a clean
+  update (no conflict, the task's diff unchanged) the pushed merge commit counts
+  as the reviewed head.
 - Before a thread or session ends, re-read its ask and every plan it followed.
   The task is done only when each planned item is merged or cancelled by the owner
   and no question to the owner is open; the final report lists each planned item
