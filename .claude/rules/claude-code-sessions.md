@@ -1,0 +1,22 @@
+# Sessions with and without a project coordinator
+
+The project rules speak of claude.ai project threads, where a coordinator hands
+out tasks and carries questions to the owner. In a thread that has a coordinator
+(its messages and tools), follow them as written. In a session the owner starts
+directly (Claude Code CLI or a plain local session), read them like this.
+
+| The rules say | In a session without a coordinator |
+| --- | --- |
+| The coordinator creates the issue and hands out the code | You do it for the owner's direct request: `gh issue create --body-file` with the headings of `.github/ISSUE_TEMPLATE/task.yml`, labels `type:*`, `area:*`, `status:*`, a parent epic when one fits (`gh issue list --label epic`); then the usual one-check confirmation. Found needs are filed the same way |
+| Thread, new thread, handoff to the coordinator | Session. One task code per session: after the merge, report, give the handoff (at most 40 lines) in the chat and stop; the next code starts in a new session |
+| Decision card, forward to the coordinator | Ask the owner with `AskUserQuestion`, the recommended option first; several decisions at once as a table. The stop-and-ask cases of `AGENTS.md` still stop; meanwhile do only the work that does not depend on the answer |
+| Post the composite in the thread | Save it to the image archive, give its path and open it (`open FILE`); a look the owner must choose is not merged before the choice |
+| Mandatory worktree | Start the task with `claude --worktree <name>` or create the worktree first ([worktrees](../../docs/workflow/tasks.md#worktrees)) |
+
+- Talk to the owner in Russian and lead with the result or the question.
+- Skills for the task flow: `/arc-task` (start), `/arc-finish` (checks, review,
+  merge, report), `/arc-playtest-triage` (after the owner played). Subagents:
+  `arc-reviewer` (the independent review), `arc-exe-reader` (readings of the
+  original executable).
+- Facts about the owner's machine and current priorities are in local memory and
+  never in git.

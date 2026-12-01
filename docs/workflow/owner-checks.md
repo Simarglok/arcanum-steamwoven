@@ -41,6 +41,25 @@ younger than 72 hours and lists the step, and the step was not answered more tha
 Known variant of 2026-11-15: a stray second row 4 of ARC-UI-1364 sits after the section's bullets; the parser reads it as
 the next free number of that section (`KNOWN_REPEATS` in the parser) until issue #2193 renumbers it.
 
+## Triage: both channels together
+
+Owner rule 2026-11-18: after the owner plays, read the Ctrl+B reports and the QA
+overlay answers in one pass and cross-match them; a report may explain a failed
+check and the other way round, and one channel alone misses answers (a report
+tagged with a step can leave that step `open` in the results).
+
+- The answers are in `local/qa/results.jsonl` of the owner's main checkout (with
+  `checks.json` beside it). The dated report folders are in `reports/` beside
+  where the game was started (for the package built in the main checkout,
+  `artifacts/packages/macos/reports/`), else in the game's user folder
+  ([where a report goes](../player/alpha-build.md#9-reporting-a-bug-ctrlb)): look
+  in each. A report's `Check: ARC-TYPE-NNN#k` line answers that step.
+- Link every answer and report to its issue (search the issues for the report's
+  folder name) and file an issue for each new need.
+- Report one table: check, answer, report, issue, state.
+- A handled report is moved, never deleted, to the reports' `archive/`
+  ([archiving](../player/alpha-build.md#9-reporting-a-bug-ctrlb)).
+
 ## The parser
 
 `tools/local_dev/owner_checks.py` (Python standard library only, no writes):
