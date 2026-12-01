@@ -2548,29 +2548,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         if (effects.DestroyTrapObject is not null) return false;
         // The effect rule of every blessing or curse the run adds is known before anything applies (a missing rule refuses the run whole).
         if (!AreaScriptStory.BlessingRulesResolve(_session, effects, IsPc, BlessingEffects)) return false;
-        foreach (var write in effects.GlobalFlags)
-        {
-            var flags = _session.Flags;
-            var receipt = flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), flags.Version, new FlagId(write.Index), write.Value));
-            if (receipt.Disposition is not (GlobalFlagWriteDisposition.Applied or GlobalFlagWriteDisposition.NoChange)) return false;
-        }
-        // ARC-DEV-100: the global variables and the hero's variables and flags.
-        if (!_session.ApplyScriptStores(effects)) return false;
-        // ARC-SCRIPT-019: the story-state number and the quest, area, rumor and reputation requests, for the PC.
-        if (!AreaScriptStory.Apply(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat)) return false;
-        // ARC-SCRIPT-1764 (NP9): the queue newspaper requests, in action order, by the rule of the original's queue (0x4BF140).
-        if (!AreaScriptNewspaper.Queue(_session, effects)) return false;
+        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null) return false;
         // As for a dialog script (AreaScriptHost.Apply): scheme pairs go to the session, applied steps stay applied when a later
         // one is refused (the original applies as it goes); effect sounds are not played by a use click.
         foreach (var sound in effects.Sounds)
             if (sound.Kind == ScrSoundKind.Scheme) _session.PlaySoundScheme(_session.Version, sound.Id, sound.Ambient);
-        foreach (var request in effects.Calls)
-        {
-            var queued = request.Kind == ScrCallKind.Schedule
-                ? _session.ScheduleScriptCall(_session.Version, new(request.Script, request.Line, AreaScriptHost.Role(request.Triggerer), AreaScriptHost.Role(request.Attachee)), request.DelayMs)
-                : _session.RemoveScriptCall(_session.Version, request.Script, AreaScriptHost.Role(request.Attachee));
-            if (queued.Disposition == GameSessionDisposition.Rejected) return false;
-        }
+        if (ScrEffectApplier.ApplyCalls(_session, effects) is not null) return false;
         // ARC-UI-049: a reading action shows its document to the PC only; it changes no session state.
         foreach (var request in effects.Readings)
             if (IsPc(request.Viewer)) _readings.Add(request);

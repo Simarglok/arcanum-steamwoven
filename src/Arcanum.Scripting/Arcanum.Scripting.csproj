@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Arcanum.Scripting.Tests" />
+    <InternalsVisibleTo Include="Arcanum.World.Tests" />
   </ItemGroup>
 </Project>
