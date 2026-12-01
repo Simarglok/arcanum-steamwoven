@@ -39,7 +39,9 @@ needed for correctness (part of the same decision).
 Sessions compact their context at 500k tokens: `autoCompactWindow` is 500000
 (ARC-DEV-058, owner decision 2026-10-29). `.claude/settings.json` holds it as a
 local, untracked and ignored file of each checkout (ARC-DEV-1342, owner
-decision 2026-11-12); a new checkout or worktree creates it by hand. Keep the
+decision 2026-11-12); [`.worktreeinclude`](../../.worktreeinclude) copies it
+into a new Orca or `claude --worktree` worktree, any other checkout or worktree
+creates it by hand. Keep the
 handoff record current in the thread's checklist, together with the branch,
 changed files and checks run, so a compaction keeps it.
 
@@ -65,6 +67,8 @@ task names).
   `.claude/worktrees/`, on a branch `worktree-<name>`; switch to the task branch
   before the first commit), or `git worktree add .claude/worktrees/<name> -b
   <branch> origin/main`.
+- A session started from Orca works in its Orca workspace, which is such a
+  worktree ([Orca workspaces](orca.md)).
 - A worktree has no `local/`, `research-private/` or `artifacts/` of its own.
   Remove another worktree only on the owner's word and never while a session
   works in it.

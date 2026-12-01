@@ -110,6 +110,8 @@ yet. Current state: the component catalogue
   token rules, functional requirements, evidence levels and storage, review,
   merge and delivery checks.
 - `docs/workflow/task-naming.md` — codes, type registry, names.
+- `docs/workflow/orca.md` — sessions run from Orca: workspace and branch, status
+  card, starting the next session, other agents, cleanup.
 - `docs/workflow/pitfalls.md` — lessons about merges, runs, measurements and
   the shell.
 - `docs/workflow/owner-checks.md` — the owner's checks and feedback triage.

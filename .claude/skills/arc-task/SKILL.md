@@ -24,9 +24,12 @@ Input: `$ARGUMENTS` (an issue number or the owner's description). Rules:
    input goes to the owner with options.
 4. **Worktree and branch**: `git fetch origin main`, own worktree, branch
    `arc-type-n-slug` (or the assigned one) from `origin/main`
-   ([worktrees](../../../docs/workflow/tasks.md#worktrees)). Check `pwd`. A
-   worktree without `.claude/settings.json` gets a copy of the main checkout's.
-5. **Status**: set the label `status:in-progress`.
+   ([worktrees](../../../docs/workflow/tasks.md#worktrees)); an Orca workspace
+   is that worktree, only the branch is switched
+   ([Orca](../../../docs/workflow/orca.md)). Check `pwd`. A worktree without
+   `.claude/settings.json` gets a copy of the main checkout's.
+5. **Status**: set the label `status:in-progress`; in Orca also the
+   [workspace card](../../../docs/workflow/orca.md#the-workspace-card).
 6. **Orient narrowly**: entry files from the issue; a wider search goes to one
    Explore subagent on a cheaper model (at most 40 lines back); mechanics go to
    `arc-exe-reader`.

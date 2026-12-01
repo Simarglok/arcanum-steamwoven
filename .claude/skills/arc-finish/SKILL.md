@@ -33,4 +33,7 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 8. **Close**: image archive statuses for the task, new issues for found needs,
    handoff of at most 40 lines, then the report: Implemented, Not implemented,
    Remaining work, every planned item with its status, checks, uncertainties.
-   Then stop.
+   In Orca update the
+   [workspace card](../../../docs/workflow/orca.md#the-workspace-card) at the PR
+   and at the end; start a next code only on the owner's word
+   ([how](../../../docs/workflow/orca.md#starting-the-next-code)). Then stop.
