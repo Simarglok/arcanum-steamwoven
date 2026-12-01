@@ -79,7 +79,7 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
         ScrPoint.Destroy => AreaUseScriptHost.DestroyPointAdmission,
         ScrPoint.Bust => AreaUseScriptHost.BustAdmission,
         // The item events of the session (an item's own moves, its drop among them).
-        SessionScriptPoint.Get or SessionScriptPoint.Drop or SessionScriptPoint.InsertItem or SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff
+        SessionScriptPoint.Get or SessionScriptPoint.Drop or SessionScriptPoint.Throw or SessionScriptPoint.InsertItem or SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff
             or SessionScriptPoint.RemoveItem or SessionScriptPoint.Transfer => SessionItemScripts.Admission,
         _ => null,
     };
@@ -153,7 +153,8 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
                 CallEx.Add((source.Script, number, branch));
                 return;
             case ScrCatalogue.Action.Dialog:
-                Add(new(DialogKind, source.Script, number + 1));
+                // The conversation starts only where the host admits the dialog action; elsewhere the run is refused before any resume.
+                if (Set(source.Kind).Actions.Contains(ScrCatalogue.Action.Dialog)) Add(new(DialogKind, source.Script, number + 1));
                 return;
         }
     }
