@@ -1,3 +1,4 @@
+using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
@@ -140,7 +141,12 @@ public sealed class AreaEventWorld : ISessionScriptWorld, ISessionPartyEventWorl
     {
         ArgumentNullException.ThrowIfNull(call);
         _prepareCall?.Invoke(call);
-        if (_talk() is not { } host) { Refuse("no script host on this map"); return false; }
+        if (_talk() is not { } host)
+        {
+            // ARC-SCRIPT-3555: a deferred call with nowhere to run is a rejection of its own.
+            ScrRefusalRecord.Shared.RejectEffects(call.Script, ScrPoint.Use, "deferred-call", "no script host on this map");
+            Refuse("no script host on this map"); return false;
+        }
         var ran = host.RunCall(call, out var detail);
         if (!ran) Refuse(detail);
         else if (host.LastCallDialog is { } talk)

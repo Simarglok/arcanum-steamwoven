@@ -79,6 +79,17 @@ public sealed class AreaThrownItemScripts
     /// </summary>
     public AreaThrownItemRun Run(int point, string item, CellCoord tile, string? target = null)
     {
+        using var _host = ScrRefusalRecord.ForHost("thrown-item");
+        var ran = RunCore(point, item, tile, target);
+        // ARC-SCRIPT-3555: a refusal of the host's own (the dispatcher records refused and not-modelled runs itself).
+        if (ran.Outcome is AreaThrownItemOutcome.Refused or AreaThrownItemOutcome.ContentUnavailable
+            && ran.Run is not { Outcome: ScrOutcome.Refused } and not { Stop: ScrStop.NotModelled })
+            ScrRefusalRecord.Shared.RejectEffects(ran.Run?.Script ?? 0, point, ScrRefusalRecord.CurrentHost, ran.Detail);
+        return ran;
+    }
+
+    private AreaThrownItemRun RunCore(int point, string item, CellCoord tile, string? target)
+    {
         ArgumentNullException.ThrowIfNull(item);
         if (point is not (ScrPoint.Hit or ScrPoint.Miss)) throw new ArgumentOutOfRangeException(nameof(point));
         if (Slot(item, point) is not { Script: not 0 }) return new(AreaThrownItemOutcome.NoScript, point, item, null, "no script");

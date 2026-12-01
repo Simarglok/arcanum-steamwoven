@@ -142,6 +142,9 @@ internal sealed class ScrInterpreter
         internal ScrRefusal? Refusal { get; } = refusal;
         internal int Script { get; } = script;
         internal ScrStop Stop { get; } = stop;
+        /// <summary>ARC-SCRIPT-3555: the command that threw, set by the innermost run loop.</summary>
+        internal ScrStopSite? Site { get; private set; }
+        internal bool Locate(int script, int line, ScrClauseSide side, int type) { Site ??= new(script, line, side, type); return false; }
     }
 
     private enum Step { Next, Jump, ReturnSkip, ReturnRun, Dialog }
@@ -162,9 +165,13 @@ internal sealed class ScrInterpreter
                 _line = line;
                 var row = lines[line];
                 var always = row.Condition.Type == ScrCatalogue.Condition.True;
-                var held = always || Condition(row.Condition, line);
+                bool held;
+                try { held = always || Condition(row.Condition, line); }
+                catch (CallRefusedStop s) when (s.Locate(_number, line, ScrClauseSide.Condition, row.Condition.Type)) { throw; }
                 var action = held ? row.OnTrue : row.OnFalse;
-                var (step, target) = Action(action, line);
+                Step step; int target;
+                try { (step, target) = Action(action, line); }
+                catch (CallRefusedStop s) when (s.Locate(_number, line, held ? ScrClauseSide.OnTrue : ScrClauseSide.OnFalse, action.Type)) { throw; }
                 executed++;
                 // The original bounds each run, not a chain of calls; the project bounds the dispatch as well.
                 if (++_shared.Executed > _options.MaxCallDepth * _options.MaxExecutedLines) throw new CallRefusedStop(null, _number, ScrStop.CallDepth);
@@ -186,8 +193,8 @@ internal sealed class ScrInterpreter
         {
             // Nothing of the dispatch applies: a refused callee as a refusal of the run, a too deep nesting as a project stop.
             if (s.Stop == ScrStop.Refused)
-                return new(new(ScrOutcome.Refused, ScrStop.Refused, s.Script, null, s.Refusal, Array.Empty<ScrTraceStep>(), ScrEffects.None), _slot, s.Refusal);
-            return new(new(ScrOutcome.SkipDefault, s.Stop, _number, null, null, Array.AsReadOnly(_trace.ToArray()), ScrEffects.None), _slot, null);
+                return new(new(ScrOutcome.Refused, ScrStop.Refused, s.Script, null, s.Refusal, Array.Empty<ScrTraceStep>(), ScrEffects.None, s.Site), _slot, s.Refusal);
+            return new(new(ScrOutcome.SkipDefault, s.Stop, _number, s.Site?.Line, null, Array.AsReadOnly(_trace.ToArray()), ScrEffects.None, s.Site), _slot, null);
         }
 
         var number = _slot.Script;

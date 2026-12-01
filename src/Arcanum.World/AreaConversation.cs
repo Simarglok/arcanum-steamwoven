@@ -399,6 +399,19 @@ public sealed class AreaConversationHost
     public bool RunCall(SessionScriptCall call, out string detail)
     {
         ArgumentNullException.ThrowIfNull(call);
+        using var _host = ScrRefusalRecord.ForHost("dialog-call");
+        var before = LastCall;
+        Scripts.ResetRejection();
+        var ok = RunCallCore(call, out detail);
+        var ran = ReferenceEquals(LastCall, before) ? null : LastCall;
+        // ARC-SCRIPT-3555: a rejection after a dispatch that was neither refused nor not modelled (those are recorded by the dispatcher) is the host's own.
+        if (!ok && ran is not { Outcome: ScrOutcome.Refused } and not { Stop: ScrStop.NotModelled })
+            ScrRefusalRecord.Shared.RejectEffects(call.Script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, detail + (Scripts.LastRejection is { } why ? $" ({why})" : ""));
+        return ok;
+    }
+
+    private bool RunCallCore(SessionScriptCall call, out string detail)
+    {
         LastCallDialog = null;
         if (_content is null) { detail = _contentDetail; return false; }
         if (!_content.VerifySeen()) { detail = "a script or dialog file changed since it was first read"; return false; }
@@ -484,6 +497,21 @@ public sealed class AreaConversationHost
     // Talk request and resumption run SAP_DIALOG through the SCR dispatcher (ARC-SCRIPT-009): run default is the
     // original's generic greeting (not modelled here), a dialog action starts the DLG of the run's script.
     private AreaConversationStart Run(AreaSpeaker speaker, int line, CancellationToken token, bool deadTarget = false, Func<AreaSpeaker, bool>? startRefused = null)
+    {
+        using var _host = ScrRefusalRecord.ForHost("dialog");
+        var before = LastRun;
+        Scripts.ResetRejection();
+        var start = RunCore(speaker, line, token, deadTarget, startRefused);
+        // ARC-SCRIPT-3555: the host's own rejections (the dispatcher records refused and not-modelled runs itself).
+        var ran = ReferenceEquals(LastRun, before) ? null : LastRun;
+        if (start.Status is AreaConversationStartStatus.ScriptEffectsRejected
+                or AreaConversationStartStatus.SourceChanged or AreaConversationStartStatus.ContentUnavailable
+            || start.Status == AreaConversationStartStatus.EntryNotAdmitted && ran is not { Outcome: ScrOutcome.Refused } and not { Stop: ScrStop.NotModelled })
+            ScrRefusalRecord.Shared.RejectEffects(ran?.Script ?? 0, ScrPoint.Dialog, ScrRefusalRecord.CurrentHost, $"{start.Status}: {start.Detail}" + (start.Status == AreaConversationStartStatus.ScriptEffectsRejected && Scripts.LastRejection is { } why ? $" ({why})" : ""));
+        return start;
+    }
+
+    private AreaConversationStart RunCore(AreaSpeaker speaker, int line, CancellationToken token, bool deadTarget, Func<AreaSpeaker, bool>? startRefused)
     {
         token.ThrowIfCancellationRequested();
         // ARC-WORLD-043: a talk whose end the caller missed is ended before any script runs, as the original ends a dialog

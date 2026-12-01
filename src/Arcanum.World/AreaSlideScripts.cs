@@ -48,7 +48,9 @@ public static class AreaSlideScripts
         var script = ScriptOf(kind);
         if (content is null) return AreaSlideScriptResult.None("no script content");
         var host = new Host(content, session);
+        using var _host = ScrRefusalRecord.ForHost("slide-script");
         var result = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), host, new ScrRunOptions { Admission = ScrAdmissionSet.SlideScripts });
+        if (result.Stop is ScrStop.UnreadableScript) ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, "the script file cannot be read");
         if (result.Stop is ScrStop.MissingScript or ScrStop.UnreadableScript) return AreaSlideScriptResult.None($"script {script} {result.Stop}");
         if (result.Outcome == ScrOutcome.Refused) return AreaSlideScriptResult.None($"script {script} refused: {result.Refusal?.Code} on line {result.Refusal?.Line}");
         var slides = new List<int>();

@@ -166,9 +166,14 @@ public static class ScrDispatcher
     {
         // Only the lines a run from this line can reach are admitted and read (ARC-SCRIPT-009).
         var admission = ScrAdmission.AdmitFrom(program, options.Admission, line);
+        Run run;
         if (!admission.IsAdmitted)
-            return new(new(ScrOutcome.Refused, ScrStop.Refused, number, null, admission.Refusal, Array.Empty<ScrTraceStep>(), ScrEffects.None), slot, admission.Refusal);
-        return new ScrInterpreter(admission.Admitted!, number, slot, ownFileFlags, roles, host, options, point).Run(line);
+            run = new(new(ScrOutcome.Refused, ScrStop.Refused, number, null, admission.Refusal, Array.Empty<ScrTraceStep>(), ScrEffects.None), slot, admission.Refusal);
+        else run = new ScrInterpreter(admission.Admitted!, number, slot, ownFileFlags, roles, host, options, point).Run(line);
+        // ARC-SCRIPT-3555: the one run-time record of refused and not-modelled runs.
+        run.Result.Point = point;
+        (options.Record ?? ScrRefusalRecord.Shared).NoteRun(run.Result, point);
+        return run;
     }
 
     /// <summary>The objects an event names; any may be absent.</summary>
@@ -192,6 +197,6 @@ public static class ScrDispatcher
                 && (TownMaps?.Count ?? 0) == 0 && (AmmoUses?.Count ?? 0) == 0 && (Fades?.Count ?? 0) == 0 && (WorldChanges?.Count ?? 0) == 0 && (Slides?.Count ?? 0) == 0 && (Newspapers?.Count ?? 0) == 0
                 ? ScrEffects.None
                 : new ScrEffects(writeback, destroy, Array.AsReadOnly((Flags ?? Array.Empty<ScrFlagWrite>()).ToArray()), Story, Dialog, Calls, Lines, Sounds, Teleports, Schemes,
-                    Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies, SlotWrites, Creations, ObjectStates, Floats, Stores, TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers));
+                    Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies, SlotWrites, Creations, ObjectStates, Floats, Stores, TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers)) { Point = Result.Point, StopSite = Result.StopSite };
     }
 }

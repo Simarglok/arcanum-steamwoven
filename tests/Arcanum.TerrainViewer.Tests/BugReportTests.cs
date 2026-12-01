@@ -45,6 +45,22 @@ public sealed class BugReportTests
             save is null ? "no game session" : null);
 
     [TestMethod]
+    public void The_report_carries_the_script_refusal_record_beyond_the_log_window()
+    {
+        var entries = new[]
+        {
+            new Arcanum.Scripting.Scr.ScrRefusalEntry(Arcanum.Scripting.Scr.ScrRecordKind.NotModelled, 1100, 4, 19, "condition 12", "use-script RunHeartbeat", "the host cannot answer it", 7),
+            new Arcanum.Scripting.Scr.ScrRefusalEntry(Arcanum.Scripting.Scr.ScrRecordKind.EffectsRejected, 55, null, 1, null, "session-item", "a | pipe", 1),
+        };
+        var report = BugReportWriter.Markdown(Content() with { ScriptRefusals = entries, ScriptRefusalsDropped = 3 }, null, ["report.md"], [], null);
+        StringAssert.Contains(report, "## Script refusals");
+        StringAssert.Contains(report, "2 distinct entries since the game started (3 more did not fit the record)");
+        StringAssert.Contains(report, "| NotModelled | 1100 | 4 | 19 | condition 12 | use-script RunHeartbeat | the host cannot answer it | 7 |");
+        StringAssert.Contains(report, "| EffectsRejected | 55 | - | 1 | - | session-item | a \\| pipe | 1 |");
+        Assert.IsFalse(BugReportWriter.Markdown(Content(), null, ["report.md"], [], null).Contains("Script refusals"), "an empty record writes no section");
+    }
+
+    [TestMethod]
     public void The_log_keeps_the_last_120_seconds()
     {
         var now = 0L;

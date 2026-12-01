@@ -45,12 +45,17 @@ public partial class TerrainViewerApp : Node
     /// <summary>Internal-only bootstrap used by the deterministic SubViewport self-test.</summary>
     internal bool SelfTestBootstrap { get; set; }
 
+    private static void LogScriptRefusal(Arcanum.Scripting.Scr.ScrRefusalEntry entry) => GD.Print(entry.Format());
+
     public override void _Ready()
     {
         // ARC-DEV-3304: read now, because a settings test of the main app turns SelfTestBootstrap on later.
         _mainScene = GetTree().CurrentScene == this;
         // ARC-DEV-051: the bug report's 120 s log is filled from the first line on.
         BugReportLogger.Install();
+        // ARC-SCRIPT-3555: one log line per new entry of the run-time record of script refusals (the Ctrl+B report carries the whole record).
+        Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Added -= LogScriptRefusal;
+        Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Added += LogScriptRefusal;
         // ARC-DEV-047: the packaged commit (or a source run) and the user:// folder this build reads and writes.
         GD.Print($"ARC-DEV-047 build {ViewerBuild.Current.Text} user={OS.GetUserDataDir()}");
         // ARC-DEV-392: a map's transitions are kept on the device for the next process (a smoke run is one process); not in user://, which a smoke replaces.

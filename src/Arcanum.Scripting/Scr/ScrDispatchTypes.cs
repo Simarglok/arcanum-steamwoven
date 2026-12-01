@@ -1156,9 +1156,9 @@ public readonly record struct ScrTraceStep(int Line, int Condition, bool Held, i
 /// dialog), or null when nothing ran.</summary>
 public sealed class ScrRunResult
 {
-    internal ScrRunResult(ScrOutcome outcome, ScrStop stop, int? script, int? stopLine, ScrRefusal? refusal, IReadOnlyList<ScrTraceStep> trace, ScrEffects effects)
+    internal ScrRunResult(ScrOutcome outcome, ScrStop stop, int? script, int? stopLine, ScrRefusal? refusal, IReadOnlyList<ScrTraceStep> trace, ScrEffects effects, ScrStopSite? stopSite = null)
     {
-        Outcome = outcome; Stop = stop; Script = script; StopLine = stopLine; Refusal = refusal; Trace = trace; Effects = effects;
+        StopSite = stopSite; Outcome = outcome; Stop = stop; Script = script; StopLine = stopLine; Refusal = refusal; Trace = trace; Effects = effects;
     }
 
     public ScrOutcome Outcome { get; }
@@ -1167,6 +1167,10 @@ public sealed class ScrRunResult
     /// <summary>The line that ended the run, when one did.</summary>
     public int? StopLine { get; }
     public ScrRefusal? Refusal { get; }
+    /// <summary>ARC-SCRIPT-3555: the command a refused or not-modelled stop came from (innermost script, line, side, type); null for other stops.</summary>
+    public ScrStopSite? StopSite { get; internal set; }
+    /// <summary>ARC-SCRIPT-3555: the attachment point the run was dispatched from (null when it never reached the interpreter).</summary>
+    public int? Point { get; internal set; }
     public IReadOnlyList<ScrTraceStep> Trace { get; }
     public ScrEffects Effects { get; }
 }
@@ -1186,6 +1190,8 @@ public sealed record ScrRunOptions
     /// <summary>ARC-SCRIPT-018: how deep call script (7) may nest, 1..64 (the original's recursion is bounded only by its
     /// stack, ledger OV1). Each called run has its own line budget, and the whole dispatch at most this many budgets.</summary>
     public int MaxCallDepth { get; init; } = 16;
+    /// <summary>ARC-SCRIPT-3555: where refused and not-modelled runs are recorded; null is <see cref="ScrRefusalRecord.Shared"/>.</summary>
+    public ScrRefusalRecord? Record { get; init; }
 
     internal void Validate()
     {
