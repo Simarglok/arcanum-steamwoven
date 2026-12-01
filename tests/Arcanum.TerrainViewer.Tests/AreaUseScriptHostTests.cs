@@ -140,6 +140,9 @@ public sealed class AreaUseScriptHostTests
             Write("dlg/00775float.dlg", Encoding.Latin1.GetBytes("{1}{Help me.}{}{}{7}{}{}"));   // ARC-SCRIPT-3124: condition field 7 = the line's voice number
             // 776 (ARC-SCRIPT-1241): a use script that fades for 12 seconds into movie 3 (track 0, the screen back at once) and sets a flag, as the Vendigroth underground's 2862 plays its movies.
             Write("scr/00776fade.scr", Program(Do(new(ScrCatalogue.Action.Fade, N(12), N(0), N(3), N(0))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(49))), Do(Skip)));
+            // 783 (ARC-SCRIPT-3561): a use script with a play sound, a play sound on the PC, a scheme request and a fade without a movie that carries sound 2907 (the original gates no sound by point).
+            Write("scr/00783sound.scr", Program(Do(new(ScrCatalogue.Action.PlaySound, N(2901))), Do(new(ScrCatalogue.Action.PlaySoundOn, N(2902), (Triggerer, 0))), Do(new(ScrCatalogue.Action.PlaySoundScheme, N(0), N(0))),
+                Do(new(ScrCatalogue.Action.Fade, N(0), N(2907), N(0), N(0))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(50))), Do(Skip)));
             // 782 (ARC-SCRIPT-1764, NP9, NP10): a tile script that queues issue 5030 behind the head, queues issue 7 at the front, queues 7 again (found, no change) and floats the head issue's headline over the PC
             // (slot 0 is a number the action never reads). The newspaper file holds issue 5000 only (5030 has no message).
             Write("scr/00782news.scr", Program(Do(new(ScrCatalogue.Action.QueueNewspaper, N(5030), N(0))), Do(new(ScrCatalogue.Action.QueueNewspaper, N(7), N(1))), Do(new(ScrCatalogue.Action.QueueNewspaper, N(7), N(0))),
@@ -642,6 +645,26 @@ public sealed class AreaUseScriptHostTests
             Assert.AreEqual(1, host.TakeFadeClears(), "ARC-UI-2034 (TB16): the fade empties the speech bubbles");
             Assert.AreEqual(0, host.TakeFadeClears(), "taken once");
             Assert.IsTrue(host.GlobalFlag(49), "the run's other effects apply");
+        });
+    }
+
+    // ARC-SCRIPT-3561: the use host keeps the effect sounds as the dialog host does (sound, sound on, a fade without a movie plays its sound); scheme requests go to the session.
+    [TestMethod]
+    public void A_use_scripts_effect_sounds_wait_for_the_viewer_like_a_dialog_scripts()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var host = Host(session, content, Gate(783));
+            var ran = host.Run(Gate(783), session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            var sounds = host.TakeSounds();
+            CollectionAssert.AreEqual(new[] { ScrSoundKind.Effect, ScrSoundKind.OnObject, ScrSoundKind.Effect }, sounds.Select(sound => sound.Kind).ToArray());
+            CollectionAssert.AreEqual(new[] { 2901, 2902, 2907 }, sounds.Select(sound => sound.Id).ToArray(), "the fade without a movie plays its sound after the earlier requests");
+            Assert.AreEqual(0, host.TakeSounds().Count, "taken once");
+            Assert.AreEqual(0, host.TakeFades().Count, "a fade with no movie asks for none");
+            Assert.AreEqual(1, host.TakeFadeClears());
+            Assert.IsTrue(host.GlobalFlag(50), "the run's other effects apply");
         });
     }
 

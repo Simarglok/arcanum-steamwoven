@@ -363,12 +363,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// <summary>ARC-WORLD-081: the label of a script's random draws on the session's generator.</summary>
     public const string RandomLabel = "scr.random";
 
-    private readonly List<ScrReadingRequest> _readings = [];
+    private readonly ScrEffectOutputs _outputs = new();
     private readonly List<AreaScriptFloat> _floats = [];
     // ARC-SCRIPT-2881: the lines the remove-item script (28) of the item a use script destroyed printed during the apply in flight, read by the use after it.
     private readonly List<SessionScriptMessage> _removalMessages = [];
-    private readonly List<AreaScriptFade> _fades = [];
-    private int _fadeClears;
     private readonly List<AreaScriptEyeCandy> _eyeCandies = [];
 
     /// <summary>ARC-SCRIPT-1592: the script eye candy (action 120) of the runs applied since the last call, in order, for the viewer to play on its objects (<see cref="AreaEyeCandyHost.PlayScript"/>); the talk host's
@@ -380,34 +378,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         return eyeCandies;
     }
 
-    private bool _endGame;
     private AreaScriptNewspaper.TextsCache? _newspaperTextsField;
     private AreaScriptNewspaper.TextsCache _newspaperTexts => _newspaperTextsField ??= new(() => _content);
 
     /// <summary>ARC-RENDER-1171 (SS4): whether a run applied since the last call asked for the end of the game (132); see <see cref="AreaScriptHost.TakeEndGame"/>.</summary>
-    public bool TakeEndGame()
-    {
-        var asked = _endGame;
-        _endGame = false;
-        return asked;
-    }
+    public bool TakeEndGame() => _outputs.TakeEndGame();
 
-    /// <summary>ARC-SCRIPT-1241: the fades (103) of the runs applied since the last call that ask for a movie, in order, for the viewer to play (their clock jumps are done; a sound-only fade plays
-    /// nothing here, as no effect sound does for a use click).</summary>
-    public IReadOnlyList<AreaScriptFade> TakeFades()
-    {
-        var fades = _fades.ToArray();
-        _fades.Clear();
-        return fades;
-    }
+    /// <summary>ARC-SCRIPT-1241: the fades (103) of the runs applied since the last call that ask for a movie, in order, for the viewer to play (their clock jumps are done; a fade with no movie and a sound is in <see cref="TakeSounds"/>).</summary>
+    public IReadOnlyList<AreaScriptFade> TakeFades() => _outputs.TakeFades();
 
     /// <summary>ARC-UI-2034 (ledger TB16): how many fade actions (103) the runs applied since the last call, whether or not they ask for a movie; each empties the speech bubble table first (see <see cref="AreaScriptHost.TakeFadeClears"/>).</summary>
-    public int TakeFadeClears()
-    {
-        var count = _fadeClears;
-        _fadeClears = 0;
-        return count;
-    }
+    public int TakeFadeClears() => _outputs.TakeFadeClears();
 
     /// <summary>ARC-DEV-298: the float lines (23) of the runs applied since the last call, in order, each with its text, for the viewer to float over its speaker
     /// (the talk host's <see cref="AreaScriptHost.TakeFloats"/> for a tile script).</summary>
@@ -418,13 +399,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         return floats;
     }
 
+    /// <summary>ARC-SCRIPT-3561: the effect sounds of the runs applied since the last call (play sound, play sound on, a fade without a movie), in order, for the viewer to play; scheme requests went to the session.</summary>
+    public IReadOnlyList<ScrSound> TakeSounds() => _outputs.TakeSounds();
+
     /// <summary>ARC-UI-049: the reading actions of the runs applied since the last call whose viewer is the PC, in order.</summary>
-    public IReadOnlyList<ScrReadingRequest> TakeReadings()
-    {
-        var readings = _readings.ToArray();
-        _readings.Clear();
-        return readings;
-    }
+    public IReadOnlyList<ScrReadingRequest> TakeReadings() => _outputs.TakeReadings();
 
     /// <summary>
     /// The session entity of a row: a mobile's own id (<see cref="AreaConversationState.EntityId"/>, as the inventory and
@@ -1104,6 +1083,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             ? new CellCoord((int)x, (int)y) : null;
     }
 
+    /// <summary>ARC-SCRIPT-3561: where an object stands now (the PC's cell, an NPC's live cell, a row's world cell), for the viewer to play a play-sound-on request there; null when unknown.</summary>
+    public CellCoord? CellOf(ScrObjectRef obj) => Place(obj);
+
     public ScrObjectRef Pc => new(_session.QueryActor().Map.RuntimeMap, AreaScriptHost.PcCode);
 
     /// <summary>ARC-SCRIPT-050: the shown map's runtime number (the dialog host borrows this host's answers only for its own map).</summary>
@@ -1422,7 +1404,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// the player is returned for the caller's transfer; <paramref name="teleportRefusal"/> names why the caller cannot take
     /// it (or null), and then the run is not applied. Another object's teleport is not modelled and leaves the run unapplied.
     /// Effects apply as the run goes: a step the session refuses leaves the earlier ones applied, as for a dialog script.
-    /// Printed lines are read for the caller to show; effect sounds are not played here.
+    /// Printed lines are read for the caller to show; effect sounds wait in the host for the viewer (<see cref="TakeSounds"/>).
     /// </summary>
     [OriginalFunction(0x441980, OriginalFunctionScope.Partial)]
     public AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null)
@@ -2549,20 +2531,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // The effect rule of every blessing or curse the run adds is known before anything applies (a missing rule refuses the run whole).
         if (!AreaScriptStory.BlessingRulesResolve(_session, effects, IsPc, BlessingEffects)) return false;
         if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null) return false;
-        // As for a dialog script (AreaScriptHost.Apply): scheme pairs go to the session, applied steps stay applied when a later
-        // one is refused (the original applies as it goes); effect sounds are not played by a use click.
-        foreach (var sound in effects.Sounds)
-            if (sound.Kind == ScrSoundKind.Scheme) _session.PlaySoundScheme(_session.Version, sound.Id, sound.Ambient);
+        // Sounds are the shared applier's: scheme pairs go to the session, effect sounds wait for the viewer (ARC-SCRIPT-3561: the original gates no sound by point).
+        ScrEffectApplier.ApplySounds(_session, effects, _outputs);
         if (ScrEffectApplier.ApplyCalls(_session, effects) is not null) return false;
-        // ARC-UI-049: a reading action shows its document to the PC only; it changes no session state.
-        foreach (var request in effects.Readings)
-            if (IsPc(request.Viewer)) _readings.Add(request);
-        // ARC-SCRIPT-1241 (MV5): each fade's clock jump, then its movie for the viewer; the later steps stop when the clock refuses.
-        var asked = new List<AreaScriptFade>();
-        _fadeClears += effects.Fades.Count;
-        var fadesApplied = AreaScriptFades.Apply(_session, effects, asked);
-        _fades.AddRange(asked.Where(fade => fade.Movie != 0));   // the fades before a refused jump keep their movie, as their clock jumps stay
-        if (effects.Slides.Any(request => request.Kind == ScrSlideKind.EndGame)) _endGame = true;
+        // Readings, fades and the end game: the shared applier (ARC-UI-049, ARC-SCRIPT-1241, ARC-RENDER-1171).
+        var fadesApplied = ScrEffectApplier.ApplyShow(_session, effects, IsPc, _outputs);
         if (!fadesApplied) return false;
         // ARC-WORLD-081: each create object adds its item to the ground next to its object (Creatable checked them); under Steamwoven a patch
         // at the limit takes no more (no change).
