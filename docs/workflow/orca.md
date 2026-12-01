@@ -57,7 +57,7 @@ took the request. This is the standing request for Orca workers that the
 | --- | --- | --- |
 | Coordinator: the session the owner started | its workspace | Takes requests, creates issues, starts workers, answers or forwards their questions, reports results. It changes no code itself |
 | Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge |
-| Review worker: one per candidate diff | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it; changes nothing |
+| Review worker: one per task | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it; changes nothing |
 
 - Which session this is: a prompt with Task and Dispatch IDs makes a worker,
   which follows that preamble; a prompt that names it a handoff session makes one
