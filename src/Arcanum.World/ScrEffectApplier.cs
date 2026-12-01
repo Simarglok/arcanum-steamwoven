@@ -6,7 +6,7 @@ namespace Arcanum.World;
 
 /// <summary>
 /// ARC-SCRIPT-3525 (slice 2a of epic #3523): the one applier of a script run's session-state effects (global flags, stores, story and quest
-/// requests, newspaper queue, sound-scheme requests, deferred calls), shared by the use host (<see cref="AreaUseScriptHost"/>) and the dialog
+/// requests, newspaper queue, deferred calls; sound-scheme requests stay in the hosts), shared by the use host (<see cref="AreaUseScriptHost"/>) and the dialog
 /// host (<see cref="AreaScriptHost"/>), so the two cannot drift apart. The steps keep the original's apply-as-it-goes order: a step that fails
 /// leaves the earlier steps applied and stops the later ones. Each method returns null on success, else the reason the session refused.
 /// </summary>
