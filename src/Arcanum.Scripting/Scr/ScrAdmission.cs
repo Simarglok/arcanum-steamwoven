@@ -696,6 +696,30 @@ public static class ScrAdmission
         return ScrAdmissionResult.Of(new ScrAdmittedProgram(program, set, entryLine, Array.AsReadOnly(region.ToArray())));
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-3524: the lines a run from <paramref name="entryLine"/> can reach by <see cref="AdmitFrom"/>'s successor rules whatever
+    /// any set admits, for the static census: a computed goto ends its path (its target is known only at run time), every other command
+    /// goes where it goes. It reads nothing and admits nothing. An entry outside the script reaches nothing.
+    /// </summary>
+    public static IReadOnlyList<int> ReachableLines(ScrProgram program, int entryLine)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        var region = new SortedSet<int>();
+        var work = new Stack<int>();
+        if (entryLine >= 0 && entryLine < program.Count) { region.Add(entryLine); work.Push(entryLine); }
+        while (work.TryPop(out var at))
+        {
+            var line = program.Lines[at];
+            foreach (var action in line.Condition.Type == ScrCatalogue.Condition.True ? new[] { line.OnTrue } : [line.OnTrue, line.OnFalse])
+            {
+                if (action.Type == ScrCatalogue.Action.Goto && (action.Kind(0) != (byte)ScrValueKind.Number || action.Value(0) < 0)) continue;
+                foreach (var next in Successors(program, action, at))
+                    if (region.Add(next)) work.Push(next);
+            }
+        }
+        return Array.AsReadOnly(region.ToArray());
+    }
+
     // Successor lines of an admitted action; a line at the count or past it is the end of the run, not a line.
     private static IEnumerable<int> Successors(ScrProgram program, ScrClause action, int line)
     {

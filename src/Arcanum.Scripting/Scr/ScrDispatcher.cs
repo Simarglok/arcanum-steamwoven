@@ -147,7 +147,8 @@ public static class ScrDispatcher
         return run.With(!discard && run.Slot != slot ? new ScrWriteback(source, null, ScrPoint.Use, run.Slot) : null, null);
     }
 
-    internal static bool IsTrapScript(int number, ScrProgram program) => number is >= FirstTrapScript and <= LastTrapScript &&
+    /// <summary>Whether the dispatcher ends an event of this script before admitting it (a trap script).</summary>
+    public static bool IsTrapScript(int number, ScrProgram program) => number is >= FirstTrapScript and <= LastTrapScript &&
         (program.FileFlags & (ScrCatalogue.FileFlag.NonmagicalTrap | ScrCatalogue.FileFlag.MagicalTrap)) != 0;
 
     internal static ScrStop? Unavailable(ScrScriptLookup lookup) => lookup?.Status switch

@@ -1,52 +1,420 @@
-# ARC-DEV-2816: installed scripts a host refuses, one row per trigger kind and script (kind, script, first refusal); issue #2835 shrinks it. Rows of a fixed script are removed in the fix's PR.
-point 1	1177	focus 8
-point 1	1990	ComputedGoto
-point 1	2056	focus 8
-point 1	2319	focus 8
-point 1	2501	action 60
-point 1	2644	focus 8
-point 1	2942	condition 22
-point 1	2948	focus 8
-point 1	2959	action 61
-point 1	3004	focus 8
-point 12	1528	action 40
-point 19	1179	action 120
-point 19	1570	action 7
-point 19	1904	action 7
-point 19	2027	action 68
-point 19	2033	action 68
-point 19	2034	action 37
-point 19	2459	action 7
-point 19	2547	action 120
-point 19	2632	condition 17
-point 19	2637	action 52
-point 19	2983	action 82
-point 19	30098	action 52
-point 19	30128	action 52
-point 19	30129	action 52
-point 25	30077	action 80
-point 30	2560	focus 19
-point 30	3046	action 52
-point 32	1272	action 127
-point 32	2142	condition 8
-point 32	2149	condition 8
-point 9	5	unreadable
-point 9	1000	action 33
-point 9	1089	action 33
-point 9	1116	action 21
-point 9	1478	action 30
-point 9	1814	action 33
-point 9	1815	action 33
-point 9	1823	action 30
-point 9	1890	action 33
-point 9	1960	ComputedGoto
-point 9	1966	ComputedGoto
-point 9	1991	action 33
-point 9	2690	action 30
-point 9	2754	action 31
-tile	1628	action 47
-tile	1779	ComputedGoto
-tile	2023	action 139
-tile	2061	condition 27
-tile	2080	action 95
-tile	2151	action 58
+# ARC-SCRIPT-3524 (epic #3523): refused run contexts of the installed scripts, one row per context: host kind, script, start line, first refusal under the set of the host that runs it. The census
+# (ScriptContextCensus) reads every attachment, dialog return line, resume line and call target; slices of #3523 and #2835 remove rows, never add them. MaxRefusedContexts in ScriptTriggerCensusTests is the count.
+call	1060	56	focus 19
+call	1092	18	action 56
+call	1151	9	condition 36
+call	1174	10	action 58
+call	1181	3	action 56
+call	1337	0	action 59
+call	1370	1	ComputedGoto
+call	1378	0	ComputedGoto
+call	1405	10	action 34
+call	1525	3	action 68
+call	1597	0	condition 36
+call	1632	0	action 15
+call	1763	7	action 45
+call	1764	7	action 45
+call	1765	7	action 45
+call	1766	7	action 45
+call	1776	0	action 93
+call	1803	7	action 45
+call	1825	8	action 62
+call	2206	0	action 59
+call	2206	10	action 59
+call	2298	0	action 68
+call	2375	0	action 45
+call	2376	0	action 45
+call	2399	0	action 58
+call	2524	7	action 56
+call	2527	7	action 56
+call	2572	0	focus 19
+call	2712	0	action 15
+call	2730	0	action 56
+call	2731	0	action 56
+call	2744	0	action 68
+call	2885	0	action 68
+call	2932	0	action 68
+call	2960	0	action 68
+call	2975	0	action 71
+call	2977	0	action 68
+call	29015	0	action 78
+item use	1198	0	condition 22
+item use	1614	0	action 71
+item use	2261	0	action 60
+item use	2942	0	condition 22
+item use	2959	0	action 61
+item use	2988	0	action 136
+item use	28019	0	action 61
+item use	29002	0	action 60
+item use	29019	0	focus 22
+item use	30012	0	action 77
+point 0	3031	0	action 71
+point 1	1177	0	focus 8
+point 1	1180	0	focus 8
+point 1	1317	0	focus 8
+point 1	1459	0	focus 8
+point 1	1523	0	focus 8
+point 1	1527	0	focus 8
+point 1	1575	0	action 4
+point 1	1576	0	action 4
+point 1	1577	0	action 4
+point 1	1578	0	action 4
+point 1	1579	0	action 4
+point 1	1580	0	action 4
+point 1	1581	0	action 4
+point 1	1583	0	focus 8
+point 1	1584	0	focus 8
+point 1	1585	0	focus 8
+point 1	1586	0	focus 8
+point 1	1587	0	focus 8
+point 1	1588	0	focus 8
+point 1	1589	0	focus 8
+point 1	1990	0	ComputedGoto
+point 1	2056	0	focus 8
+point 1	2319	0	focus 8
+point 1	2340	0	action 109
+point 1	2429	0	ComputedGoto
+point 1	2452	0	ComputedGoto
+point 1	2501	0	action 60
+point 1	2644	0	focus 8
+point 1	2783	0	focus 8
+point 1	2945	0	focus 8
+point 1	2948	0	focus 8
+point 1	3004	0	focus 8
+point 1	3039	0	action 47
+point 1	3040	0	action 47
+point 10	1388	0	action 68
+point 10	1499	0	action 125
+point 10	1525	0	action 120
+point 12	1528	0	action 40
+point 12	1674	0	action 78
+point 12	1961	29	action 29
+point 12	2339	0	action 40
+point 12	2909	0	action 40
+point 13	1997	0	action 137
+point 13	2794	0	action 40
+point 13	2908	0	action 40
+point 14	2867	0	action 40
+point 19	1179	0	action 120
+point 19	1255	0	action 68
+point 19	1310	0	action 37
+point 19	1330	0	action 7
+point 19	1338	0	action 90
+point 19	1354	0	action 33
+point 19	1355	0	action 7
+point 19	1360	0	action 7
+point 19	1376	0	action 7
+point 19	1378	0	action 37
+point 19	1388	0	action 68
+point 19	1389	0	action 68
+point 19	1448	0	action 7
+point 19	1449	0	action 7
+point 19	1462	0	action 37
+point 19	1514	0	action 68
+point 19	1560	0	action 68
+point 19	1562	0	action 68
+point 19	1570	0	action 7
+point 19	1904	0	action 7
+point 19	1938	0	action 16
+point 19	1939	0	action 108
+point 19	2027	0	action 68
+point 19	2033	0	action 68
+point 19	2034	0	action 37
+point 19	2036	0	action 68
+point 19	2059	0	focus 19
+point 19	2183	0	action 108
+point 19	2235	0	focus 19
+point 19	2259	0	action 120
+point 19	2297	0	action 68
+point 19	2337	0	action 68
+point 19	2459	0	action 7
+point 19	2547	0	action 120
+point 19	2632	0	condition 17
+point 19	2637	0	action 52
+point 19	2654	0	condition 17
+point 19	2659	0	condition 17
+point 19	2670	0	action 109
+point 19	2689	0	focus 19
+point 19	2749	0	action 68
+point 19	2796	0	action 107
+point 19	2798	0	condition 17
+point 19	2831	0	action 68
+point 19	2938	0	action 90
+point 19	2954	0	action 90
+point 19	2983	0	action 82
+point 19	2998	0	action 90
+point 19	3012	0	action 7
+point 19	3022	0	action 120
+point 19	3033	0	action 33
+point 19	3066	0	action 90
+point 19	3072	0	action 90
+point 19	3073	0	action 84
+point 19	30098	0	action 52
+point 19	30128	0	action 52
+point 19	30129	0	action 52
+point 19	30302	0	condition 17
+point 21	1309	0	action 97
+point 21	1494	0	action 68
+point 21	1832	0	action 94
+point 21	2631	0	action 68
+point 21	2722	0	action 127
+point 21	2999	0	action 68
+point 21	3028	0	action 127
+point 21	3056	0	action 127
+point 21	3059	0	action 127
+point 21	30283	0	action 68
+point 23	1811	1	action 82
+point 23	2349	0	action 7
+point 23	2351	0	action 82
+point 23	2506	0	action 7
+point 23	3014	0	action 33
+point 23	3065	0	action 7
+point 23	3086	0	action 73
+point 23	3087	0	action 107
+point 24	30010	0	action 25
+point 25	30011	0	action 26
+point 25	30077	0	action 80
+point 26	3065	0	condition 22
+point 26	3080	0	action 70
+point 26	30255	0	action 77
+point 27	1679	0	action 7
+point 27	1680	15	action 78
+point 30	1106	0	action 24
+point 30	2560	0	focus 19
+point 30	3046	0	action 52
+point 32	1272	0	action 127
+point 32	2140	0	condition 8
+point 32	2141	0	condition 8
+point 32	2142	0	condition 8
+point 32	2143	0	condition 8
+point 32	2144	0	condition 8
+point 32	2145	0	condition 8
+point 32	2146	0	condition 8
+point 32	2147	0	condition 8
+point 32	2148	0	condition 8
+point 32	2149	0	condition 8
+point 32	2150	0	condition 8
+point 32	2190	0	action 26
+point 32	2190	13	action 26
+point 32	2190	18	action 26
+point 32	2190	23	action 26
+point 34	2351	0	condition 22
+point 7	2351	0	condition 22
+point 7	29006	0	action 71
+point 7	30070	0	condition 22
+point 8	29006	0	action 71
+point 9	1000	0	action 33
+point 9	1000	75	condition 2
+point 9	1000	83	action 33
+point 9	1000	89	action 33
+point 9	1000	99	action 33
+point 9	1008	0	action 45
+point 9	1008	9	action 45
+point 9	1010	0	action 33
+point 9	1011	0	action 33
+point 9	1012	0	action 33
+point 9	1033	0	action 34
+point 9	1039	11	action 31
+point 9	1040	8	focus 17
+point 9	1040	16	focus 17
+point 9	1040	24	focus 17
+point 9	1041	3	action 45
+point 9	1046	19	action 21
+point 9	1046	49	action 126
+point 9	1047	0	action 33
+point 9	1047	48	condition 23
+point 9	1054	6	action 130
+point 9	1059	9	action 45
+point 9	1060	0	condition 36
+point 9	1060	15	condition 36
+point 9	1060	48	focus 19
+point 9	1060	62	focus 19
+point 9	1066	0	action 31
+point 9	1067	9	focus 15
+point 9	1071	17	action 45
+point 9	1074	31	action 33
+point 9	1074	49	action 104
+point 9	1074	53	action 126
+point 9	1076	0	action 33
+point 9	1077	0	action 33
+point 9	1086	0	action 33
+point 9	1089	0	action 33
+point 9	1108	24	action 56
+point 9	1110	11	action 104
+point 9	1116	0	action 21
+point 9	1116	22	action 21
+point 9	1116	57	action 21
+point 9	1243	23	condition 52
+point 9	1269	2	action 126
+point 9	1279	7	action 70
+point 9	1279	14	action 45
+point 9	1280	16	action 21
+point 9	1280	22	action 69
+point 9	1280	34	action 45
+point 9	1287	15	action 69
+point 9	1291	15	action 108
+point 9	1292	2	focus 19
+point 9	1297	3	action 41
+point 9	1299	10	focus 17
+point 9	1299	20	focus 17
+point 9	1342	0	action 45
+point 9	1352	24	action 69
+point 9	1352	33	action 74
+point 9	1352	54	action 45
+point 9	1353	0	action 33
+point 9	1355	0	action 34
+point 9	1356	5	action 15
+point 9	1358	52	action 126
+point 9	1365	10	action 34
+point 9	1366	10	action 34
+point 9	1377	14	action 45
+point 9	1377	47	action 45
+point 9	1384	21	action 45
+point 9	1395	4	action 62
+point 9	1441	4	action 33
+point 9	1441	7	action 45
+point 9	1441	16	action 45
+point 9	1461	0	action 30
+point 9	1464	8	action 33
+point 9	1478	0	action 30
+point 9	1482	0	action 30
+point 9	1483	0	action 30
+point 9	1483	39	action 108
+point 9	1486	13	action 45
+point 9	1506	5	action 45
+point 9	1518	0	action 31
+point 9	1519	0	action 30
+point 9	1520	0	action 30
+point 9	1536	12	action 33
+point 9	1572	2	action 33
+point 9	1602	11	action 45
+point 9	1605	14	action 33
+point 9	1605	27	action 126
+point 9	1618	2	action 33
+point 9	1620	6	ComputedGoto
+point 9	1626	10	action 78
+point 9	1626	15	action 45
+point 9	1626	19	action 45
+point 9	1639	2	focus 19
+point 9	1644	11	action 126
+point 9	1646	30	action 126
+point 9	1647	34	action 21
+point 9	1647	37	action 31
+point 9	1649	39	action 126
+point 9	1650	22	action 45
+point 9	1650	31	action 126
+point 9	1672	0	action 78
+point 9	1672	7	action 78
+point 9	1672	15	action 78
+point 9	1677	11	action 126
+point 9	1680	10	action 21
+point 9	1680	38	action 45
+point 9	1726	0	ComputedGoto
+point 9	1726	2	ComputedGoto
+point 9	1748	3	action 33
+point 9	1748	16	action 33
+point 9	1749	37	action 33
+point 9	1752	3	action 33
+point 9	1752	16	action 33
+point 9	1753	3	action 33
+point 9	1753	16	action 33
+point 9	1754	3	action 33
+point 9	1754	16	action 33
+point 9	1757	6	ComputedGoto
+point 9	1758	111	action 126
+point 9	1761	8	action 45
+point 9	1762	0	action 33
+point 9	1763	2	action 45
+point 9	1764	2	action 45
+point 9	1765	2	action 45
+point 9	1766	2	action 45
+point 9	1803	2	action 45
+point 9	1812	0	action 33
+point 9	1813	0	action 33
+point 9	1814	0	action 33
+point 9	1815	0	action 33
+point 9	1816	0	action 33
+point 9	1817	0	action 33
+point 9	1818	0	action 33
+point 9	1819	0	action 33
+point 9	1820	0	action 33
+point 9	1821	0	ComputedGoto
+point 9	1823	0	action 30
+point 9	1824	0	action 33
+point 9	1825	2	action 58
+point 9	1825	22	action 58
+point 9	1842	2	action 126
+point 9	1864	3	action 108
+point 9	1864	11	action 108
+point 9	1864	20	action 108
+point 9	1890	0	action 33
+point 9	1903	18	action 45
+point 9	1909	4	action 31
+point 9	1923	2	action 126
+point 9	1925	18	action 134
+point 9	1925	25	action 33
+point 9	1952	6	ComputedGoto
+point 9	1953	0	action 33
+point 9	1956	0	ComputedGoto
+point 9	1956	2	ComputedGoto
+point 9	1956	5	ComputedGoto
+point 9	1960	0	ComputedGoto
+point 9	1960	2	ComputedGoto
+point 9	1960	5	ComputedGoto
+point 9	1966	0	ComputedGoto
+point 9	1966	2	ComputedGoto
+point 9	1966	5	ComputedGoto
+point 9	1991	0	action 33
+point 9	1992	0	action 33
+point 9	1993	0	action 33
+point 9	1994	0	action 33
+point 9	1995	0	action 33
+point 9	1996	0	ComputedGoto
+point 9	1996	2	ComputedGoto
+point 9	1996	5	ComputedGoto
+point 9	2017	6	ComputedGoto
+point 9	2017	218	action 33
+point 9	2019	3	action 45
+point 9	2029	0	action 31
+point 9	2098	6	ComputedGoto
+point 9	2194	0	action 33
+point 9	2237	3	action 33
+point 9	2237	16	action 33
+point 9	2238	3	action 33
+point 9	2238	16	action 33
+point 9	2282	2	focus 19
+point 9	2282	11	focus 19
+point 9	2284	6	action 74
+point 9	2294	2	action 58
+point 9	2343	6	action 69
+point 9	2343	8	action 74
+point 9	2357	0	ComputedGoto
+point 9	2357	2	ComputedGoto
+point 9	2357	5	ComputedGoto
+point 9	2630	7	action 104
+point 9	2669	0	action 69
+point 9	2690	0	action 30
+point 9	2727	0	action 33
+point 9	2754	0	action 31
+point 9	2789	11	action 130
+point 9	2792	6	action 130
+point 9	2818	0	action 33
+point 9	2834	17	action 126
+point 9	2853	0	action 30
+point 9	2886	11	action 126
+point 9	2900	2	focus 19
+point 9	2900	7	focus 19
+point 9	2901	3	action 56
+point 9	2902	3	action 56
+point 9	2962	4	action 104
+point 9	2969	2	condition 36
+point 9	2969	14	focus 19
+point 9	3007	0	action 33
+point 9	3029	0	action 33
+point 9	3055	0	action 33
+tile	1628	0	action 47
+tile	1779	0	ComputedGoto
+tile	2023	0	action 139
+tile	2061	0	condition 27
+tile	2080	0	action 95
+tile	2151	0	action 58

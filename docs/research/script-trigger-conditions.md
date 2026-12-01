@@ -183,6 +183,20 @@ Already open before this audit: [#2804](https://github.com/Simarglok/arcanum-ste
 [#2806](https://github.com/Simarglok/arcanum-steamwoven/issues/2806) (built since, NK1–NK6); the admission gaps per command are in the
 [refusal census](script-refusal-census.md).
 
+## 7. The run context census (ARC-SCRIPT-3524)
+
+The guard of [#2816](https://github.com/Simarglok/arcanum-steamwoven/issues/2816) read line 0 of the attachments on the 79 windows the viewer opens; it saw about 50 of the refusals
+that play shows. The census of [#3524](https://github.com/Simarglok/arcanum-steamwoven/issues/3524) (epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3523), test
+`ScriptTriggerCensusTests.Refused_installed_script_contexts_match_the_pinned_baseline`, walker `ScriptContextCensus`) counts **run contexts**: a host kind (it fixes the admission set), a script and the line a run starts at.
+
+- Roots (production readers, no probe code): every prototype's script field; every map's own sector files (objects, tile scripts, sector script) and its mobiles (the aggregate when the stack has one, else the editor files); the terrain templates; the three slide scripts; every dialog file's return lines (a player reply with response -N resumes at line N). An instance without a script field of its own takes its prototype's.
+- Followed from every line a run can reach (computed goto ends a path): call script (the caller's own set, as the interpreter admits a callee), call in and call at (the deferred-call set of the dialog host), change script and change this script (the host of the point the slot sits on), and the line after a dialog action (the dialog resume). Not followed: call script ex (the object's slot decides the script; 262 clauses reached).
+- Hosts: the set each dispatch site passes (`AreaUseScriptHost`, `AreaScriptHost`, `SessionItemScripts`, `AreaThrownItemScripts` for the hit and miss points of the six creature items, the slide set); an item's use point has the item-use set. Trap scripts (the dispatcher ends them before admission) and absent scripts (scripts 5 and 2202 have no name or file) are listed apart. Not covered: the narrower set of a companion carried to another map (slice [#3530](https://github.com/Simarglok/arcanum-steamwoven/issues/3530) removes that narrowing), and what a host refuses at apply time (#3555, #3525).
+
+**Numbers (2026-12-01, retail 1.0.7.4 data, main at the PR):** 4,203 contexts (4,122 distinct script and line pairs) from 10,139 attachments (262 on prototypes) and 640 dialog return lines; **418 refused, 338 scripts**. The audit of 2026-11-28 counted 4,274 contexts and **453 refused, 355 scripts**. Its per-command script counts are reproduced exactly (get stat 33: 55 scripts; set day standpoint 45: 31; night 46: 27; destroy 68: 31; call script 7: 25; 126 and 127: 16), and with `ScrAdmissionSet.Latest` at every host 45 contexts (33 scripts) are refused against its 46 (34), the one more is probably an absent script, which this census lists apart. The 35 contexts (17 scripts) it has beyond this census are in the use and dying hosts' commands (dialog 4: 15 scripts there against 7 here, transform 40: 14 against 9, focus 8: 24 against 20); its script was not kept, so which contexts it put under a narrower set is not recoverable. This census is the reproducible definition and the guard counts from it.
+
+The scripts [#3346](https://github.com/Simarglok/arcanum-steamwoven/issues/3346) names (1310 at line 0, action 37; 1330, action 7; 2749, action 68, all point 19) were missing from the old baseline because its windows do not hold their attachments; they are rows now, as are the resume lines of 1280 ([#3521](https://github.com/Simarglok/arcanum-steamwoven/issues/3521)).
+
 ## Unknowns
 
 - **U1** Settled by TQ29 (ARC-SCRIPT-2958): the arrival events fire in ascending pool index, which the code does not
