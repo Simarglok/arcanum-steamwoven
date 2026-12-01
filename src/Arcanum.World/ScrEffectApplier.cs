@@ -1,6 +1,8 @@
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Movement;
 
 namespace Arcanum.World;
 
@@ -76,4 +78,63 @@ internal static class ScrEffectApplier
         if (effects.Slides.Any(request => request.Kind == ScrSlideKind.EndGame)) outputs.EndGame = true;
         return fadesApplied;
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-3562: the weights, script arrays and no-drop flags of the prototypes an item a script creates reads until its first write (ARC-DEV-097, MIG8 SA4); not saved, so attached before the creations.
+    /// </summary>
+    public static void AttachCreationData(GameSessionOwner session, AreaScriptWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(world);
+        session.AttachItemWeights(prototype => world.Item(prototype - AreaPrototypeItems.PrototypeOffset)?.Weight);
+        session.AttachItemScripts(prototype => world.Item(prototype - AreaPrototypeItems.PrototypeOffset)?.Scripts);
+        session.AttachItemNoDrop(prototype => world.Item(prototype - AreaPrototypeItems.PrototypeOffset)?.NoDrop == true);
+    }
+
+    /// <summary>
+    /// ARC-WORLD-081, ARC-DEV-371 (PG1): each create object in action order, next to the object it names on the shown map: an item prototype adds its item to the ground, a critter prototype makes a critter on the same tile search; the
+    /// action ignores the result, so only a session rejection stops the later steps (false). A run with creations and no shown map is refused by the callers' check beforehand.
+    /// </summary>
+    public static bool ApplyCreations(GameSessionOwner session, ScrEffects effects, ScrCreationHost? host)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects);
+        if (effects.Creations.Count == 0) return true;
+        if (host is null) return false;
+        var world = host.World;
+        foreach (var request in effects.Creations)
+        {
+            if (world.Item(request.Prototype) is null)
+            {
+                var made = session.CreateCritterNear(session.Version, request.Prototype + AreaPrototypeItems.PrototypeOffset, new SessionMapId(host.ShownMap), host.Place(request.Near)!.Value,
+                    world.DropMap()!, host.OwnerOf(request.Near));
+                host.Made(new(request.Prototype, request.Near, new(made.Disposition, made.Failure, made.Object?.Entity, null, made.Version)) { Critter = made.Object?.Entity, Cell = made.Object?.Cell });
+                if (made.Disposition == GameSessionDisposition.Rejected) return false;
+                if (made.Object is { } critter) world.CritterMade?.Invoke(critter.Entity);
+                continue;
+            }
+            var item = world.Item(request.Prototype)!;
+            var result = session.CreateGroundItem(session.Version, item.Kind, new SessionMapId(host.ShownMap), host.Place(request.Near)!.Value, world.DropMap()!, host.OwnerOf(request.Near));
+            host.Made(new(request.Prototype, request.Near, result));
+            if (result.Disposition == GameSessionDisposition.Rejected) return false;
+        }
+        return true;
+    }
+
+    /// <summary>ARC-SCRIPT-1164 (WO5, WO9): the sector and generator toggles, each to the state the run left it in; a session rejection stops the later steps (false).</summary>
+    public static bool ApplyWorldChanges(GameSessionOwner session, ScrEffects effects, int shownMap)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects);
+        foreach (var change in effects.WorldChanges)
+        {
+            if (change.Change == ScrWorldChange.SectorBlocked)
+            {
+                if (session.SetSectorBlocked(session.Version, new SessionMapId(shownMap), change.A, change.B, change.Blocked).Disposition == GameSessionDisposition.Rejected) return false;
+            }
+            else if (session.QueryGeneratorSlot(change.A) is { } slot && slot.Blocked != change.Blocked
+                && session.ToggleGeneratorBlock(session.Version, change.A).Disposition == GameSessionDisposition.Rejected) return false;
+        }
+        return true;
+    }
 }
+
+/// <summary>ARC-SCRIPT-3562: what a host gives the shared creation step: its shown map, the world's prototypes, the place and drop owner of the object a creation names, and where the made creation is recorded.</summary>
+internal sealed record ScrCreationHost(int ShownMap, AreaScriptWorld World, Func<ScrObjectRef, CellCoord?> Place, Func<ScrObjectRef, DropOwner> OwnerOf, Action<AreaScriptCreation> Made);

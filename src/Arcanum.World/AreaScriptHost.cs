@@ -16,7 +16,7 @@ namespace Arcanum.World;
 /// point of the map's speakers is modelled; everything the viewer does not model answers "no" (no generator, no trap,
 /// alive and free, not jilted).
 /// </summary>
-public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueries, IScrWorldQueries, IScrObjectStateQueries, IScrAreaQueries, IScrStoreQueries, IScrReactionQueries, IScrSpellQueries, IScrStoryQueries, IScrItemQueries, IScrVitalQueries, IScrCritterQueries, IScrCritterStateQueries, IScrCritterFieldQueries, IScrGroupQueries
+public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkillQueries, IScrObjectQueries, IScrWorldQueries, IScrObjectStateQueries, IScrAreaQueries, IScrStoreQueries, IScrReactionQueries, IScrSpellQueries, IScrStoryQueries, IScrItemQueries, IScrVitalQueries, IScrCritterQueries, IScrCritterStateQueries, IScrCritterFieldQueries, IScrGroupQueries
 {
     /// <summary>The PC as the scripts see it; the viewer has one.</summary>
     public const string PcCode = SessionEventKinds.PlayerEntity;
@@ -58,10 +58,12 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
     /// <summary>
     /// ARC-SCRIPT-2198 (Kerghan's dialog script 1105, docs/research/bink-movies.md section 7): the actions the talk set holds besides the queries while the shown map's use host answers: the loop of a focus list (18, 19, 20; the interpreter runs it), play script eye candy
     /// (120, a presentation request <see cref="Apply"/> already collects), call script (7) and call script ex (81; the callee's slot answers are <see cref="Slot"/>'s), change script (99; a slot of another object is stored through the use host), critter disband (22) and
-    /// create item (66; the use host's plan and apply), and transform (40; one transform of a placed NPC, ARC-SCRIPT-2440: the use host's plan and apply, <see cref="AreaUseScriptHost.TransformRefusal"/>).
+    /// create item (66; the use host's plan and apply), create object (52), toggle sector blocked (106) and toggle monster generator (110) (ARC-SCRIPT-3562; the shared applier through the use host), and transform (40; one transform of a placed NPC, ARC-SCRIPT-2440: the use host's plan and apply, <see cref="AreaUseScriptHost.TransformRefusal"/>).
     /// </summary>
     public static IReadOnlyList<int> TalkStateActions { get; } = [ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak, ScrCatalogue.Action.PlayScriptEyeCandy,
-        ScrCatalogue.Action.CallScript, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.CreateItem, ScrCatalogue.Action.TransformObject];
+        ScrCatalogue.Action.CallScript, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.CreateItem, ScrCatalogue.Action.TransformObject,
+        // ARC-SCRIPT-3562 (exe 0x447220 cases 0x34, 0x6A, 0x6E: no point, triggerer or PC gate): the shared applier's creations and world toggles, through the use host.
+        ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.ToggleMonsterGenerator];
 
     /// <summary>
     /// ARC-SCRIPT-050 (slice 2 of the script trigger audit): <see cref="Admission"/> plus what the shown map's use host answers for a talk
@@ -147,6 +149,12 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
 
     // The use host's PC is the session actor's: its map must be this host's too, or float line would never find this host's PC.
     private AreaUseScriptHost? Queries => QueryHost?.Invoke() is { } host && host.ShownMap == _map.RuntimeMap && host.Pc == Pc ? host : null;
+
+    // ARC-SCRIPT-3562: the sector and generator toggles of a talk run read their present state through the shown map's use host (the talk set holds them only while it answers); the open toggle is not in the set.
+    bool? IScrWorldObjectQueries.IsOpen(ScrObjectRef obj) => ((IScrWorldObjectQueries?)Queries)?.IsOpen(obj);
+    bool? IScrWorldObjectQueries.CanOpen(ScrObjectRef obj) => ((IScrWorldObjectQueries?)Queries)?.CanOpen(obj);
+    bool IScrWorldObjectQueries.SectorBlocked(int x, int y) => ((IScrWorldObjectQueries?)Queries)?.SectorBlocked(x, y) ?? false;
+    bool IScrWorldObjectQueries.GeneratorBlocked(int slot) => ((IScrWorldObjectQueries?)Queries)?.GeneratorBlocked(slot) ?? false;
 
     /// <summary>ARC-DEV-191 (GA2): the area of the PC's map as the shown map's use host answers it (what get area stores for the PC), null without such a host of this map
     /// or when it cannot answer (outside map mode, the start map's sector unread); the dialog's <c>ia</c> condition.</summary>
@@ -514,8 +522,8 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
         if (useWrite is not null && useHost?.CanWriteUseSlot(useWrite) != true) return Reject("the speaker's use-slot write needs the shown map's use host");
         // ARC-SCRIPT-2198: the slots of other objects the run wrote, a disband, a create item and a transform go through the shown map's use host; the run is refused before anything applies when the use host cannot plan them (a transform always; a disband the session later rejects stops the later steps, as the other session steps do).
         var stateHost = useHost;
-        if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.ObjectStates.Any(r => r.Change is ScrObjectStateChange.Disband or ScrObjectStateChange.CreateItem or ScrObjectStateChange.Transform)
-            : stateHost.TalkStateRefusal(effects) is not null) return Reject("a slot write, disband, create item or transform the talk set cannot apply");
+        if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change is ScrObjectStateChange.Disband or ScrObjectStateChange.CreateItem or ScrObjectStateChange.Transform)
+            : stateHost.TalkStateRefusal(effects) is not null) return Reject("a slot write, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply");
         if (effects.Writeback is { } slotRequest && useWrite is null)
         {
             if (slotRequest.Source != ScrSource.Object || slotRequest.Point != ScrPoint.Dialog || slotRequest.Attachee is not { } slotAttachee
@@ -568,6 +576,8 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
             if (request.Object == Pc) return AreaScriptSpells.GiveMastery(_session, null, request.Value);
             return request.Object.Map != _map.RuntimeMap || _npcAdvancement?.Invoke(request.Object.Code) is not { } npc || AreaScriptSpells.GiveMastery(_session, npc, request.Value);
         }
+        // ARC-SCRIPT-3562: create object and the sector and generator toggles through the use host's shared applier steps (TalkStateRefusal planned them), before the object requests (a transform among them destroys the object a creation may name, so they come first), as in a use run; unlike the use host's, they run before the fades.
+        if ((effects.Creations.Count > 0 || effects.WorldChanges.Count > 0) && !stateHost!.ApplyCreationsAndWorldChanges(effects)) return Reject("a creation or a world toggle the session refused");
         var statesDone = 0;
         var transformAt = effects.ObjectStates.ToList().FindIndex(r => r.Change == ScrObjectStateChange.Transform);
         if (transformAt >= 0)

@@ -93,6 +93,15 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
                 Do(new(ScrCatalogue.Action.CreateItem, N(8278), (Triggerer, -1))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 809: create object (a critter prototype) next to the attachee, then 810: the generator 7 and the sector (2,3) toggles; skip default (ARC-SCRIPT-3562: the shared applier's steps in a talk run).
+            Write("scr/00809create.scr", Program(
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
+                Do(new(ScrCatalogue.Action.CreateObject, N(27368), (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            Write("scr/00810toggles.scr", Program(
+                Do(new(ScrCatalogue.Action.ToggleMonsterGenerator, N(7))),
+                Do(new(ScrCatalogue.Action.ToggleSectorBlocked, N(2), N(3))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             // 803: the ending's shape: a movie through fade (103), the end of the game (132), skip default.
             Write("scr/00803ending.scr", Program(
                 Do(new(ScrCatalogue.Action.Fade, N(5), N(0), N(3), N(2))),
@@ -121,14 +130,14 @@ public sealed class AreaTalkStateTests
         public bool Flag => Host.GlobalFlag(AreaFlag);
     }
 
-    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null)
+    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null)
     {
         var session = ConversationSessionFixture.Create(Map);
         var row = Row(1, dialog, destroyScript, spellFlags);
         var speaker = new AreaSpeaker(0, row, dialog, row.WorldX!.Value, row.WorldY!.Value);
         var map = new SessionMapId(Map);
         var state = new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], 50);
-        var use = new AreaUseScriptHost(session, Map, [row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Critter: critter, CritterMade: made, Vitals: vitals, ScriptAttack: attack, CarryVitals: carry, NpcFacing: facing));
+        var use = new AreaUseScriptHost(session, Map, [row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => drops ? new TalkOpenMap() : null, Critter: critter, CritterMade: made, Vitals: vitals, ScriptAttack: attack, CarryVitals: carry, NpcFacing: facing));
         var host = new AreaScriptHost(session, map, [speaker], state, content) { QueryHost = useHost ? () => use : null };
         return new(session, speaker, host) { Use = use };
     }
@@ -437,6 +446,57 @@ public sealed class AreaTalkStateTests
         });
     }
 
+    // ARC-SCRIPT-3562 (exe 0x447220 case 0x34: no point gate): a talk run's create object makes the critter through the shared applier; without the use host the run is refused whole.
+    [TestMethod]
+    public void A_create_object_in_a_talk_run_makes_the_critter_through_the_shared_applier()
+    {
+        WithContent(content =>
+        {
+            var made = new List<string>();
+            using var talk = Create(content, 809, drops: true, critter: prototype => prototype == 27368, made: made.Add);
+            var run = talk.Run();
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects));
+            Assert.IsTrue(talk.Flag);
+            Assert.AreEqual(1, talk.Session.QueryCreatedObjects(new SessionMapId(Map)).Count);
+            Assert.AreEqual(1, made.Count);
+            Assert.AreEqual(1, talk.Use.TakeCreations().Count);
+        });
+        WithContent(content =>
+        {
+            using var talk = Create(content, 809, useHost: false, drops: true, critter: prototype => prototype == 27368);
+            var run = talk.Run();
+            Assert.AreEqual(ScrOutcome.Refused, run.Outcome, "the talk set holds create object only while the shown map's use host answers");
+            Assert.IsFalse(talk.Flag);
+        });
+        WithContent(content =>
+        {
+            // A prototype that is no critter and no item is refused before anything applies.
+            using var talk = Create(content, 809, drops: true, critter: _ => false);
+            var run = talk.Run();
+            StringAssert.Contains(talk.Use.TalkStateRefusal(run.Effects) ?? "", "no item prototype and no critter prototype");
+            Assert.IsFalse(talk.Host.Apply(run.Effects));
+            Assert.IsFalse(talk.Flag);
+        });
+    }
+
+    // ARC-SCRIPT-3562 (exe 0x447220 cases 0x6A, 0x6E): the sector and generator toggles of a talk run end in the state the run left them in.
+    [TestMethod]
+    public void The_sector_and_generator_toggles_of_a_talk_run_apply_through_the_shared_applier()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 810);
+            var run = talk.Run();
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(2, run.Effects.WorldChanges.Count);
+            Assert.IsFalse(talk.Session.QueryGeneratorSlot(7)?.Blocked ?? false);
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects));
+            Assert.IsTrue(talk.Session.QueryGeneratorSlot(7)?.Blocked);
+            Assert.IsTrue(talk.Session.QuerySectorBlocked(new SessionMapId(Map), 2, 3));
+        });
+    }
+
     [TestMethod]
     public void A_movie_and_the_end_of_the_game_reach_the_viewer_through_the_talk_host()
     {
@@ -463,5 +523,18 @@ public sealed class AreaTalkStateTests
             Assert.AreSame(AreaScriptHost.Admission, talk.Host.RunAdmission);
             Assert.AreEqual(ScrCatalogue.Action.ChangeScript, talk.Run().Refusal?.Type);
         });
+    }
+
+    private sealed class TalkOpenMap : Arcanum.Simulation.Items.IDropMap
+    {
+        private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
+        public CellCoord? Step(CellCoord from, int rotation) => rotation == 8 ? from : new(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y);
+        public Arcanum.Simulation.Items.DropPath Path(CellCoord from, CellCoord to, Arcanum.Simulation.Items.DropOwner who)
+        {
+            var steps = new List<int>();
+            for (var at = from; at != to; at = Step(at, steps[^1])!.Value) steps.Add(Array.IndexOf(Offsets, (Math.Sign(to.X - at.X), Math.Sign(to.Y - at.Y))));
+            return new(steps.Count, 0, steps);
+        }
+        public bool HasCritter(CellCoord cell) => false;
     }
 }
