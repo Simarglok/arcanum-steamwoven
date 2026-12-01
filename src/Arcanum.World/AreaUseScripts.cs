@@ -1404,7 +1404,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// the player is returned for the caller's transfer; <paramref name="teleportRefusal"/> names why the caller cannot take
     /// it (or null), and then the run is not applied. Another object's teleport is not modelled and leaves the run unapplied.
     /// Effects apply as the run goes: a step the session refuses leaves the earlier ones applied, as for a dialog script.
-    /// Printed lines are read for the caller to show; effect sounds are not played here.
+    /// Printed lines are read for the caller to show; effect sounds wait in the host for the viewer (<see cref="TakeSounds"/>).
     /// </summary>
     [OriginalFunction(0x441980, OriginalFunctionScope.Partial)]
     public AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null)
