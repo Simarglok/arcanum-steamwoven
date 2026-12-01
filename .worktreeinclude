@@ -1,0 +1,2 @@
+# Ignored files copied from the main checkout into a new worktree; literal paths only.
+.claude/settings.json
