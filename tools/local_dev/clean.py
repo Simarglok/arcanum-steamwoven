@@ -363,11 +363,13 @@ def _git(*arguments: str) -> str | None:
 def worktrees(checkout: Path) -> list[dict[str, Any]]:
     """Every linked worktree (Claude Code, Orca workspaces anywhere, retired task-board .worktrees); report only."""
     listing = _git("-C", str(checkout), "worktree", "list", "--porcelain") or ""
+    blocks = [dict(line.split(" ", 1) if " " in line else (line, "") for line in block.splitlines())
+              for block in listing.strip().split("\n\n")]
+    main = Path(blocks[0].get("worktree", ""))  # git lists the main checkout first, whatever checkout was passed
     results = []
-    for block in listing.strip().split("\n\n")[1:]:  # git lists the main checkout first; it is not a candidate
-        fields = dict(line.split(" ", 1) if " " in line else (line, "") for line in block.splitlines())
+    for fields in blocks[1:]:
         path = Path(fields.get("worktree", ""))
-        if path.parent == checkout / ".worktrees":
+        if path.parent == main / ".worktrees":
             results.append({"path": str(path), "bytes": None, "class": "keep",
                             "reason": "retired task-board worktree, kept as evidence (CLAUDE.md); only on the owner's word"})
             continue

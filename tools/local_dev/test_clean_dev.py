@@ -300,6 +300,8 @@ class CleanDevTests(unittest.TestCase):
         self.assertEqual(found, {"merged": "removable", "dirty": "keep", "ahead": "keep", "stray": "keep", "t_1": "keep",
                                  "orca-merged": "removable", "orca-dirty": "keep"})  # the main checkout is not listed
         self.assertTrue((outside / "orca-merged/f").is_file())
+        from_linked = {Path(item["path"]).name: item["class"] for item in clean.worktrees(outside / "orca-merged")}
+        self.assertEqual(from_linked, found)  # a linked checkout passed in still keeps the main checkout's .worktrees
 
 
 if __name__ == "__main__":
