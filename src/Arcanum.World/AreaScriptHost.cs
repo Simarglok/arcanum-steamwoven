@@ -58,7 +58,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     /// <summary>
     /// ARC-SCRIPT-2198 (Kerghan's dialog script 1105, docs/research/bink-movies.md section 7): the actions the talk set holds besides the queries while the shown map's use host answers: the loop of a focus list (18, 19, 20; the interpreter runs it), play script eye candy
     /// (120, a presentation request <see cref="Apply"/> already collects), call script (7) and call script ex (81; the callee's slot answers are <see cref="Slot"/>'s), change script (99; a slot of another object is stored through the use host), critter disband (22) and
-    /// create item (66; the use host's plan and apply), and transform (40; one transform of a placed NPC, ARC-SCRIPT-2440: the use host's plan and apply, <see cref="AreaUseScriptHost.TransformRefusal"/>).
+    /// create item (66; the use host's plan and apply), create object (52), toggle sector blocked (106) and toggle monster generator (110) (ARC-SCRIPT-3562; the shared applier through the use host), and transform (40; one transform of a placed NPC, ARC-SCRIPT-2440: the use host's plan and apply, <see cref="AreaUseScriptHost.TransformRefusal"/>).
     /// </summary>
     public static IReadOnlyList<int> TalkStateActions { get; } = [ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak, ScrCatalogue.Action.PlayScriptEyeCandy,
         ScrCatalogue.Action.CallScript, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.CreateItem, ScrCatalogue.Action.TransformObject,
@@ -523,7 +523,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         // ARC-SCRIPT-2198: the slots of other objects the run wrote, a disband, a create item and a transform go through the shown map's use host; the run is refused before anything applies when the use host cannot plan them (a transform always; a disband the session later rejects stops the later steps, as the other session steps do).
         var stateHost = useHost;
         if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change is ScrObjectStateChange.Disband or ScrObjectStateChange.CreateItem or ScrObjectStateChange.Transform)
-            : stateHost.TalkStateRefusal(effects) is not null) return Reject("a slot write, disband, create item or transform the talk set cannot apply");
+            : stateHost.TalkStateRefusal(effects) is not null) return Reject("a slot write, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply");
         if (effects.Writeback is { } slotRequest && useWrite is null)
         {
             if (slotRequest.Source != ScrSource.Object || slotRequest.Point != ScrPoint.Dialog || slotRequest.Attachee is not { } slotAttachee
@@ -576,6 +576,8 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
             if (request.Object == Pc) return AreaScriptSpells.GiveMastery(_session, null, request.Value);
             return request.Object.Map != _map.RuntimeMap || _npcAdvancement?.Invoke(request.Object.Code) is not { } npc || AreaScriptSpells.GiveMastery(_session, npc, request.Value);
         }
+        // ARC-SCRIPT-3562: create object and the sector and generator toggles through the use host's shared applier steps (TalkStateRefusal planned them), before the object requests (a transform among them destroys the object a creation may name, so they come first), as in a use run; unlike the use host's, they run before the fades.
+        if ((effects.Creations.Count > 0 || effects.WorldChanges.Count > 0) && !stateHost!.ApplyCreationsAndWorldChanges(effects)) return Reject("a creation or a world toggle the session refused");
         var statesDone = 0;
         var transformAt = effects.ObjectStates.ToList().FindIndex(r => r.Change == ScrObjectStateChange.Transform);
         if (transformAt >= 0)
@@ -626,8 +628,6 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         // ARC-SCRIPT-1563 (GT194–GT196): a script's damage and heal apply here too, in the action order of the requests: the use host's session path (victim, amount, type, unresistable; the victim's taking-damage script is asked, GT198).
         // The dialog opens after this (X11: the dialog action ends the run), so a talk's damage lands before the window.
         // The use host is taken once: the damage's own effects (a victim's script, a death) may move what QueryHost answers.
-        // ARC-SCRIPT-3562: create object and the sector and generator toggles through the use host's shared applier steps (TalkStateRefusal planned them), before the object requests as in a use run.
-        if ((effects.Creations.Count > 0 || effects.WorldChanges.Count > 0) && !stateHost!.ApplyCreationsAndWorldChanges(effects)) return Reject("a creation or a world toggle the session refused");
         foreach (var request in effects.ObjectStates.Skip(statesDone))
             if (!ApplyObjectState(request)) return Reject("an object-state change failed");
         foreach (var write in effects.SlotWrites)
