@@ -1,0 +1,53 @@
+# Process pitfalls
+
+Lessons that cost a run, a merge or a wrong result before (collected from the
+sessions' memory, ARC-DEV-3547). Read this before a merge, a performance
+measurement or the diagnosis of a failed run. The rules themselves are in
+[tasks.md](tasks.md) and [toolchain.md](toolchain.md).
+
+## Merging
+
+- Run the merge as a command of its own, not chained after other commands.
+- Claude Code's auto mode may block a merge or the reads after it ("merge without
+  review"). An approval relayed by another session does not count, only one the
+  owner wrote in this session: tell the owner, and never add a permission rule
+  yourself.
+- After merging `origin/main`, check every conflicted file (`git status`, search
+  for conflict markers) before the commit.
+- Shared counters race between tasks (save schema numbers, ledger row ids, script
+  set numbers): fetch `main` again right before the merge and renumber; a schema
+  bump also moves the test helpers that step a save back.
+- Auto mode blocks `rm -rf`: ask the owner to run such a deletion.
+
+## Runs and their results
+
+- Piping `./arcanum run` or `dotnet test` into `tail` or `grep` hides a failure:
+  use `set -o pipefail` or read the run's own FAIL line.
+- `--no-build` after a failed build tests or runs stale code.
+- The run logs are shared by all worktrees: read the log path your run printed,
+  never the newest file.
+- Do not edit viewer sources while a smoke runs in the background (every run
+  rebuilds); rerun the smokes queued before an edit.
+- Never `pkill` or `killall` smoke or `dotnet` processes: the machine is shared.
+  Stop only the process you started.
+- Smoke failures that come from the machine, not the change: the original game
+  running at the same time (failures that name an 800 x 474 viewport), or a
+  connected gamepad (`AREA_SMOKE_GATE_CLOSED`,
+  [#3487](https://github.com/Simarglok/arcanum-steamwoven/issues/3487)). Ask the
+  owner to close or turn it off and rerun.
+
+## Performance
+
+- Judge performance in a release package, not only in the debug source viewer:
+  their numbers differ
+  ([monitoring](mac-performance-monitoring.md)).
+- A test build never uses the player's user folder; give it its own.
+- A locked screen invalidates a frame-rate measurement; measure only with a
+  `--kind solo` run.
+- Local measurement branches are never pushed.
+
+## Shell (zsh on the Mac)
+
+- An unquoted variable is not split into words, an unmatched glob is an error,
+  `log` is a shell builtin (use `/usr/bin/log`) and the BSD `sed -i` takes an
+  empty suffix argument (`sed -i ''`).

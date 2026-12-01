@@ -39,13 +39,37 @@ needed for correctness (part of the same decision).
 Sessions compact their context at 500k tokens: `autoCompactWindow` is 500000
 (ARC-DEV-058, owner decision 2026-10-29). `.claude/settings.json` holds it as a
 local, untracked and ignored file of each checkout (ARC-DEV-1342, owner
-decision 2026-11-12); a new checkout or worktree creates it by hand. Keep the
+decision 2026-11-12). A worktree that Claude Code creates (`claude --worktree`,
+the desktop app) gets a copy through the tracked [`.worktreeinclude`](../../.worktreeinclude)
+(ARC-DEV-3547); any other checkout creates it by hand. Keep the
 handoff record current in the thread's checklist, together with the branch,
 changed files and checks run, so a compaction keeps it.
 
 Why: a session carried across codes re-reads every earlier task's history on
 each step. The token audit of 2026-10-21 found lane sessions living 3.5 to 5
 days across 13 to 25 codes at a median context of about 550 thousand tokens.
+
+### Worktrees
+
+Owner rule (mandatory): every session that changes code works only in its own
+git worktree, on its own branch from a fresh `origin/main` (or the branch the
+task names).
+
+- Never edit, build, stage or run git write commands in the owner's main
+  checkout: it is the owner's and stays clean. Reading its `research-private/`
+  is fine. The only writes there are the ones a workflow page prescribes into
+  ignored folders (the [image archive](#review-publication-and-merge), the run
+  queue and owner QA data, packages under `artifacts/`).
+- Check `pwd` before every edit, build or git command. Own changes found in the
+  main checkout are moved into the worktree at once and the main checkout is
+  restored.
+- Claude Code CLI starts one with `claude --worktree <name>` (under the ignored
+  `.claude/worktrees/`, on a branch `worktree-<name>`; switch to the task branch
+  before the first commit), or `git worktree add .claude/worktrees/<name> -b
+  <branch> origin/main`.
+- A worktree has no `local/`, `research-private/` or `artifacts/` of its own.
+  Remove another worktree only on the owner's word and never while a session
+  works in it.
 
 ### Backlog in GitHub Issues
 
@@ -103,7 +127,9 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   `status:*`; the form cannot set labels), hands out the code and launches a
   thread on the owner's request; a direct owner request in a thread gets its
   issue from the coordinator before work starts, and a session without `gh`
-  asks the coordinator for it; the thread sets
+  asks the coordinator for it. A session with no project coordinator (Claude
+  Code CLI, started by the owner) does these steps itself for the owner's direct
+  request ([sessions](../../.claude/rules/claude-code-sessions.md)); the thread sets
   `status:in-progress`, opens one PR whose body says `Closes #N`, and merging
   closes the issue. A cancelled, stale or duplicate issue is closed as not
   planned with a comment saying why. Work already running when the backlog was
@@ -541,3 +567,20 @@ committed files. Do not copy the game or the full vault into each worktree.
   The images stay local and uncommitted ([TRD SWI-PRV-5](../ui/steamwoven-interface-trd.md#provenance-and-storage)).
 - Report Implemented, Not implemented, Remaining work, the checks run with their
   results, and material uncertainties.
+
+### Delivery checks
+
+- Run the task's checks and all [root checks](../../AGENTS.md#delivery) before
+  calling the work done, and report every command with its result. A check that
+  cannot run is a failed check, never a silent skip: for example an oracle
+  self-test that cannot install Unicorn. A failure that also happens on a clean
+  `origin/main` is named in the PR and has its issue (file one if none).
+- Stage files by name; never `git add -A` (a viewer build or import leaves
+  untracked `.cs.uid` files). Never force-push; after the first push take new
+  work from `main` by merging `origin/main`, not by rebasing.
+- Before the merge, merge a fresh `origin/main` into the branch and check that
+  `git diff origin/main...HEAD --stat` lists only the task's files.
+- Before a thread or session ends, re-read its ask and every plan it followed.
+  It is done only when each planned item is merged or cancelled by the owner and
+  no question to the owner is open; the final report lists each planned item with
+  its status.

@@ -1,0 +1,34 @@
+---
+name: arc-task
+description: Start an Arcanum Steamwoven work item - issue and ARC code, worktree and branch, readiness and requirements - before any edit. Use when the owner gives a new task or names an issue to work on.
+argument-hint: "[issue number or task description]"
+---
+
+# Start a task
+
+Input: `$ARGUMENTS` (an issue number or the owner's description). Rules:
+[AGENTS.md](../../../AGENTS.md), [tasks](../../../docs/workflow/tasks.md),
+[naming](../../../docs/workflow/task-naming.md). One code per session.
+
+1. **Issue.** With a number: `gh issue view N --json state,title,body,labels`.
+   Without one: search for a duplicate, then create it
+   ([backlog](../../../docs/workflow/tasks.md#backlog-in-github-issues); who
+   creates it: [sessions](../../rules/claude-code-sessions.md)).
+2. **Code** `ARC-<TYPE>-<N>` from the `type:*` label. Confirm once that no remote
+   branch (`git ls-remote --heads origin`) or PR already works on it.
+3. **Readiness** ([Definition of Ready](../../../docs/workflow/tasks.md#definition-of-ready)):
+   one result, one PR, at most three components, criteria an agent can check. Find
+   the `Requirements:` rows in the
+   [coverage matrix](../../../docs/requirements/coverage.md) (grep the row, do not
+   read area files whole). A task too big is sliced; a contradiction or a missing
+   input goes to the owner with options.
+4. **Worktree and branch**: `git fetch origin main`, own worktree, branch
+   `arc-type-n-slug` (or the assigned one) from `origin/main`
+   ([worktrees](../../../docs/workflow/tasks.md#worktrees)). Check `pwd`. A
+   worktree without `.claude/settings.json` gets a copy of the main checkout's.
+5. **Status**: set the label `status:in-progress`.
+6. **Orient narrowly**: entry files from the issue; a wider search goes to one
+   Explore subagent on a cheaper model (at most 40 lines back); mechanics go to
+   `arc-exe-reader`.
+
+Finish with `/arc-finish`.

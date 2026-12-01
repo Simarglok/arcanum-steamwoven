@@ -1,0 +1,33 @@
+---
+name: arc-finish
+description: Close an Arcanum Steamwoven work item whose change is written - checks, independent review, PR, merge, issue, handoff and report. Use when the implementation of the current ARC task is done.
+---
+
+# Finish a task
+
+Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-publication-and-merge),
+[delivery checks](../../../docs/workflow/tasks.md#delivery-checks); read
+[pitfalls](../../../docs/workflow/pitfalls.md) once.
+
+1. **Checks**: the task's checks and the root checks of
+   [AGENTS.md](../../../AGENTS.md#delivery), batched through `./arcanum run`; the
+   smoke stages `./arcanum smoke pr --auto` selects. Docs-only: only
+   `python3 -B tools/docs_check.py`. Record every command and result.
+2. **Records**: coverage rows, catalogue, ledger, owner re-check rows and
+   launcher docs the change touches, in the same diff.
+3. **Commit** named files with the code first in the subject.
+4. **Review**: the `arc-reviewer` subagent on the exact base and head (Opus for
+   the cases its description names). Fix the findings; one not fixed becomes an
+   issue.
+5. **PR** from the branch as `Simarglok`, body with `Closes #N`, the checks and,
+   for docs-only, "docs-only, no checks run except docs_check".
+6. **Update**: merge a fresh `origin/main`, check the diff lists only your files,
+   rerun what the update touches; for code `./arcanum smoke verify-pr` must print
+   `SMOKE verify-pr PASS`.
+7. **Merge** (unless the owner asked to review it), as a command of its own:
+   `gh pr merge <url> --merge --match-head-commit <reviewed-sha>`. Read back the
+   merged state and the closed issue; list issues it unblocks.
+8. **Close**: image archive statuses for the task, new issues for found needs,
+   handoff of at most 40 lines, then the report: Implemented, Not implemented,
+   Remaining work, every planned item with its status, checks, uncertainties.
+   Then stop.
