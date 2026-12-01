@@ -398,6 +398,9 @@ public sealed class AreaUseScriptHostTests
             var before = session.Version;
             var other = Host(session, content, Gate(703)).Run(Gate(703), session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, other.Outcome, other.Detail);
+            // ARC-SCRIPT-3555: the host's rejection is in the run-time record with the host's reason, the host and the point.
+            Assert.IsTrue(ScrRefusalRecord.Shared.Entries().Any(e => e.Kind == ScrRecordKind.EffectsRejected && e.Host == "use-script Run" && e.Reason == other.Detail
+                && e.Script == other.Run!.Script && e.Point == ScrPoint.Use), "the effects rejection is recorded");
             var talk = Host(session, content, Gate(704)).Run(Gate(704), session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.Refused, talk.Outcome);
             StringAssert.Contains(talk.Detail, "script 704");

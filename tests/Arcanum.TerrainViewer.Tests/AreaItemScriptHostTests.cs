@@ -211,6 +211,8 @@ public sealed class AreaItemScriptHostTests
             Assert.AreEqual(GameSessionDisposition.Changed, host.PickUp(session, Entity(2)).Disposition, "no DLG: taken, nothing printed");
             Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, host.PickUp(session, Entity(1)).Failure);
             Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, host.PickUp(session, Entity(3)).Failure);
+            // ARC-SCRIPT-3555: a refused item script is in the run-time record under the session item host (by the dispatcher or with the session's reason).
+            Assert.IsTrue(ScrRefusalRecord.Shared.Entries().Any(e => e.Host == "session-item"), "the item script refusals are recorded");
             Assert.AreEqual(string.Empty, AreaInventoryHost.Printed(default));
             CollectionAssert.AreEqual(new[] { Entity(0), Entity(2) }, session.QueryPcInventory().Select(item => item.Entity).ToArray());
             return 0;

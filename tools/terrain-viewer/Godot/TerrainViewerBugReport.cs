@@ -274,7 +274,8 @@ public partial class TerrainViewerApp
     private BugReportResult WriteBugReportMoment(BugReportMoment moment, string text, string? check)
     {
         var result = BugReportWriter.Write(new(text, moment.Facts, moment.Log, moment.Dropped, moment.TakenUtc, moment.TakenLocal, moment.Screenshot?.Png,
-            moment.ScreenshotMissing, moment.Save, moment.SaveMissing, check), BugReportPlacesNow(),
+            moment.ScreenshotMissing, moment.Save, moment.SaveMissing, check, Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Entries(),
+            Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Dropped), BugReportPlacesNow(),
             // ARC-DEV-2947: the copy of the save goes into the list Load Game shows (an automated run's own folder, never the player's).
             moment.Save is null ? null : SaveLibrary);
         _bugReportResult = result;

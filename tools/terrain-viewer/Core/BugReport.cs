@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.World;
 
@@ -120,7 +121,8 @@ public sealed record BugReportSave(GameSessionSnapshot Snapshot, GameSaveSummary
 /// owner check the report belongs to, <c>ARC-TYPE-NNN#k</c> (<see cref="BugReportCheck"/>); null for an ordinary report.
 /// </summary>
 public sealed record BugReportContent(string Text, BugReportFacts Facts, IReadOnlyList<BugReportLine> Log, long LogDropped, DateTime TakenUtc,
-    DateTime TakenLocal, byte[]? Screenshot, string? ScreenshotMissing, BugReportSave? Save, string? SaveMissing, string? Check = null);
+    DateTime TakenLocal, byte[]? Screenshot, string? ScreenshotMissing, BugReportSave? Save, string? SaveMissing, string? Check = null,
+    IReadOnlyList<ScrRefusalEntry>? ScriptRefusals = null, int ScriptRefusalsDropped = 0);
 
 /// <summary>Where a report may go: <see cref="Primary"/> (the <c>reports</c> folder beside the launched game) unless
 /// <see cref="PrimaryRefusal"/> says why it cannot be used, then <see cref="Fallback"/> (the user folder's <c>reports</c>). A run that
@@ -353,6 +355,20 @@ public static class BugReportWriter
         return builder.ToString();
     }
 
+    /// <summary>ARC-SCRIPT-3555: the run-time record of script refusals since the game started (not limited to the log's window), one row per distinct entry.</summary>
+    private static void AppendScriptRefusals(StringBuilder builder, BugReportContent content)
+    {
+        if (content.ScriptRefusals is not { Count: > 0 } entries && content.ScriptRefusalsDropped == 0) return;
+        builder.Append("\n## Script refusals\n\n");
+        builder.Append(CultureInfo.InvariantCulture, $"{content.ScriptRefusals?.Count ?? 0} distinct entries since the game started");
+        if (content.ScriptRefusalsDropped > 0) builder.Append(CultureInfo.InvariantCulture, $" ({content.ScriptRefusalsDropped} more did not fit the record)");
+        builder.Append(".\n\n| Kind | Script | Line | Point | Command | Host | Reason | Count |\n| --- | ---: | ---: | ---: | --- | --- | --- | ---: |\n");
+        foreach (var e in content.ScriptRefusals ?? [])
+            builder.Append("| ").Append(e.Kind).Append(" | ").Append(e.Script).Append(" | ").Append(e.Line?.ToString(CultureInfo.InvariantCulture) ?? "-")
+                .Append(" | ").Append(e.Point?.ToString(CultureInfo.InvariantCulture) ?? "-").Append(" | ").Append(Cell(e.Command ?? "-")).Append(" | ").Append(Cell(e.Host))
+                .Append(" | ").Append(Cell(e.Reason)).Append(" | ").Append(e.Count).Append(" |\n");
+    }
+
     /// <summary>report.md: the player's text, the game state, the folder's files and how to read them.</summary>
     public static string Markdown(BugReportContent content, string? saveName, IReadOnlyList<string> written, IReadOnlyList<string> failed, string? fallbackReason,
         string? menuSlot = null)
@@ -376,6 +392,7 @@ public static class BugReportWriter
         Row("Hero", content.Facts.Hero);
         Row("Combat", content.Facts.Combat);
         foreach (var (label, value) in content.Facts.Other) Row(label, value);
+        AppendScriptRefusals(builder, content);
         builder.Append("\n## Files\n\n");
         builder.Append($"- `{LogFile}`: ").Append(written.Contains(LogFile)
             ? string.Create(CultureInfo.InvariantCulture, $"the last {WindowSeconds} s of the game's log and session events, {content.Log.Count} lines.") : "not written.").Append('\n');

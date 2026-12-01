@@ -1427,6 +1427,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     [OriginalFunction(0x441980, OriginalFunctionScope.Partial)]
     public AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script Run");
         var used = RunUse(row, rules, teleportRefusal, out var trap);
         return trap is null ? used : used with { Trap = trap };
     }
@@ -1481,6 +1482,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunCatchingThief(AreaObjectRecord row, ScrRuleProfile rules, ScrObjectRef? thief = null, ScrObjectRef? guarded = null)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunCatchingThief");
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
         if (_content is null) return new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "no script content");
         if (!_content.VerifySeen()) return new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "a script or dialog file changed since it was first read");
@@ -1503,6 +1505,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunCaughtThief(string thief, ScrObjectRef victim, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunCaughtThief");
         ArgumentNullException.ThrowIfNull(thief); ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, thief);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.CaughtThief) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -1530,6 +1533,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunHeartbeat(AreaObjectRecord row, int point, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunHeartbeat");
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
         if (point is not (ScrPoint.FirstHeartbeat or ScrPoint.Heartbeat)) throw new ArgumentOutOfRangeException(nameof(point), "Not a heartbeat point.");
         if (_content is null) return new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "no script content");
@@ -1562,6 +1566,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunWillKos(AreaObjectRecord row, ScrObjectRef candidate, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunWillKos");
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(candidate); ArgumentNullException.ThrowIfNull(rules);
         var entity = EntityId(row);
         if (row.Key.RuntimeMap != _shownMap || row.Type != NpcType) return new(AreaScriptedUseOutcome.Refused, null, [], null, "not an NPC of the shown map");
@@ -1597,6 +1602,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunTakingDamage(string victim, ScrObjectRef? attacker, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunTakingDamage");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         if (_inTakingDamage) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "nested damage: the guard skips the script");
         var attachee = new ScrObjectRef(_shownMap, victim);
@@ -1633,6 +1639,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunCombatPoint(int point, ScrObjectRef attachee, ScrObjectRef? triggerer, ScrObjectRef? extra, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunCombatPoint");
         ArgumentNullException.ThrowIfNull(rules);
         if (point is not (ScrPoint.Hit or ScrPoint.CritterHits or ScrPoint.CriticalHit or ScrPoint.Miss or ScrPoint.CriticalMiss or ScrPoint.Drop)) throw new ArgumentOutOfRangeException(nameof(point), "Not a combat point.");
         var previousItem = _itemUse;
@@ -1700,6 +1707,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     [OriginalFunction(0x57BAC0, OriginalFunctionScope.Partial)]
     public AreaScriptedUse RunLeaderSleeping(string follower, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunLeaderSleeping");
         ArgumentNullException.ThrowIfNull(follower); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, follower);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.LeaderSleeping) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -1723,6 +1731,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     [OriginalFunction(0x4F2330, OriginalFunctionScope.Partial)]
     public AreaScriptedUse RunNewSector(ScrObjectRef follower, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunNewSector");
         ArgumentNullException.ThrowIfNull(rules);
         if (_content is null) return new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "no script content");
         // The carried body row answers for the one follower whose run is going (the one object CarriedRow may answer for).
@@ -1767,6 +1776,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunDying(string victim, ScrObjectRef? killer, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunDying");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, victim);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Dying) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -1789,6 +1799,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunDangerPoint(int point, string npc, ScrObjectRef? triggerer, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunDangerPoint");
         ArgumentNullException.ThrowIfNull(npc); ArgumentNullException.ThrowIfNull(rules);
         if (point is not (ScrPoint.EnterCombat or ScrPoint.ExitCombat)) throw new ArgumentOutOfRangeException(nameof(point), "Not an enter-combat or exit-combat point.");
         var attachee = new ScrObjectRef(_shownMap, npc);
@@ -1820,6 +1831,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunCombatPassPoint(int point, string npc, ScrObjectRef? triggerer, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunCombatPassPoint");
         ArgumentNullException.ThrowIfNull(npc); ArgumentNullException.ThrowIfNull(rules);
         if (point is not (ScrPoint.StartCombat or ScrPoint.EndCombat)) throw new ArgumentOutOfRangeException(nameof(point), "Not a start-combat or end-combat point.");
         var attachee = new ScrObjectRef(_shownMap, npc);
@@ -1846,6 +1858,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunLeaderKilling(string follower, string victim, ScrObjectRef leader, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunLeaderKilling");
         ArgumentNullException.ThrowIfNull(follower); ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, follower);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.LeaderKilling) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -1872,6 +1885,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunUnlock(string target, ScrObjectRef opener, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunUnlock");
         ArgumentNullException.ThrowIfNull(target); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, target);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Unlock) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -1914,6 +1928,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunRaise(string target, ScrObjectRef? healer, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunRaise");
         ArgumentNullException.ThrowIfNull(target); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, target);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Raise) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -1969,6 +1984,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunBust(string victim, ScrObjectRef? breaker, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunBust");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, victim);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Bust) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -1995,6 +2011,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunDestroyPoint(string victim, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunDestroyPoint");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, victim);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Destroy) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -2175,6 +2192,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunTrapScript(AreaObjectRecord row, ScrObjectRef? triggerer, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunTrapScript");
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
         if (_content is null) return new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "no script content");
         var entity = EntityId(row);
@@ -2212,6 +2230,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunExamine(AreaObjectRecord row, ScrRuleProfile rules)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunExamine");
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
         var entity = EntityId(row);
         var attachee = new ScrObjectRef(row.Key.RuntimeMap, entity);
@@ -2239,6 +2258,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunUseScript(string target, ScrObjectRef? triggerer, ScrObjectRef? extra, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunUseScript");
         ArgumentNullException.ThrowIfNull(target); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, target);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Use) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -2299,6 +2319,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunItemUse(int originMap, string entity, ScrRuleProfile rules, string? target = null, ScrObjectRef? user = null)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunItemUse");
         ArgumentNullException.ThrowIfNull(entity); ArgumentNullException.ThrowIfNull(rules);
         if (_content is null) return new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "no script content");
         if (!_content.VerifySeen()) return new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "a script or dialog file changed since it was first read");
@@ -2349,6 +2370,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     public AreaScriptedUse RunPlaced(MapPlacedScript placed, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null, ScrObjectRef? triggerer = null)
     {
+        using var _host = ScrRefusalRecord.ForHost("use-script RunPlaced");
         ArgumentNullException.ThrowIfNull(placed); ArgumentNullException.ThrowIfNull(rules);
         if (placed.Trigger is not (MapTransitionTrigger.TileEntry or MapTransitionTrigger.SectorEntry)) throw new ArgumentException("Not a tile or sector script.", nameof(placed));
         // The original runs a sector script for the PC only.
@@ -2397,6 +2419,16 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     public void RequestNpcTeleport(ScrTeleport teleport) => _world!.RequestNpcTeleport!(teleport);
 
     private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null)
+    {
+        var finished = FinishRun(run, teleportRefusal, write, attachee);
+        // ARC-SCRIPT-3555: a host rejection of a finished run's effects goes to the run-time record with the reason this host knows (a refused dispatch is already there).
+        if (finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.ContentUnavailable
+            || finished.Outcome == AreaScriptedUseOutcome.Refused && run.Outcome != ScrOutcome.Refused && run.Stop != ScrStop.NotModelled)
+            ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, finished.Detail);
+        return finished;
+    }
+
+    private AreaScriptedUse FinishRun(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null)
     {
         if (run.Outcome == ScrOutcome.Refused)
             return new(AreaScriptedUseOutcome.Refused, null, [], run, $"script {run.Script} SCR line {run.Refusal!.Line}: {run.Refusal.Code} type {run.Refusal.Type}");

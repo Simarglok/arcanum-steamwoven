@@ -218,3 +218,14 @@ The readings come from the private exports (`research-private/ghidra-export`, in
 slices and their function lists are the rows above. The Steamwoven side is the code at cef34606f (hosts named in each
 row). Counts of installed attachments come from the [audit census](script-trigger-audit.md#5-census-of-the-installed-attachments)
 of 2026-10-29; recount before relying on them.
+
+## 8. The run-time record of refusals (ARC-SCRIPT-3555)
+
+The census (section 7) is the static side; this is what a play session meets. `ScrRefusalRecord` (`Arcanum.Scripting`, one process-wide `Shared`) keeps one entry per distinct refusal with a count, at most 512 entries (more only count in `Dropped`):
+
+- **Refused** (the dispatcher, in `Execute`): script, line and command of the `ScrRefusal`, the point of the event; a refused callee names the callee's script and line.
+- **NotModelled** (the dispatcher): the stop names the innermost command that threw (`ScrRunResult.StopSite`: script, line, condition or action and its type), also from a nested call, and the point.
+- **EffectsRejected** (the hosts): a finished run whose effects the host could not apply, with the reason the host knows: the use family (`AreaUseScriptHost.Finish`, one host label per entry method, `use-script RunHeartbeat` and the like), the dialog host (`dialog`, `dialog-call`, with the cause `AreaScriptHost.LastRejection` of a refused `Apply`), deferred calls (`deferred-call`), item scripts of the session (`session-item`), thrown items (`thrown-item`) and slide scripts (`slide-script`).
+
+A host names itself for the dispatches of its thread with `ScrRefusalRecord.ForHost` (a dispatch no host named is `unnamed`). The viewer prints one `ARC-SCRIPT-3555 refusal ...` log line per new entry and the Ctrl+B report has a `Script refusals` section with the whole record (not only the last 120 s). The per-host lines `heartbeat-refused` (ARC-WORLD-114), `will-kos-refused` (ARC-AI-2821), `combat-script-refused` (ARC-SCRIPT-2820) and `item-use-refused` (ARC-SCRIPT-1590) are gone. Not covered: the shown-map stage `script-triggers` still reads `AreaScriptedUse` directly; the record is not saved with the game.
+

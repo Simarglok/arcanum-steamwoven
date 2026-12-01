@@ -341,9 +341,7 @@ public partial class TerrainViewerApp
         var ran = Awarded(host, host.RunWillKos(row, new(CurrentAreaMap, candidate), session.Rules.Scripts));
         if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
         {
-            if (_heartbeatRefusalsLogged.Add($"kos|{npc}|{ran.Outcome}|{ran.Run?.Script}"))
-                GD.Print($"ARC-AI-2821 will-kos-refused npc={npc} candidate={candidate} outcome={ran.Outcome} detail={ran.Detail}");
-            return true;
+            return true;   // ARC-SCRIPT-3555: the run-time record has the refusal
         }
         var veto = AreaUseScriptHost.WillKosVetoes(ran);
         if (_heartbeatRefusalsLogged.Add($"kos|{npc}|{candidate}|{veto}|{ran.Run!.Script}"))
@@ -404,9 +402,7 @@ public partial class TerrainViewerApp
         var ran = Awarded(host, host.RunHeartbeat(row, scrPoint, session.Rules.Scripts));
         if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
         {
-            if (_heartbeatRefusalsLogged.Add($"{npc}|{scrPoint}|{ran.Outcome}|{ran.Run?.Script}"))
-                GD.Print($"ARC-WORLD-114 heartbeat-refused npc={npc} point={scrPoint} outcome={ran.Outcome} detail={ran.Detail}");
-            return true;
+            return true;   // ARC-SCRIPT-3555: the run-time record has the refusal
         }
         // ARC-SCRIPT-047: a heartbeat that called the NPC's dialog point with the PC (1100's opening talk) asks for the conversation; it
         // opens once the event pump that ran this tick returned (OpenHeartbeatConversation).
@@ -451,9 +447,7 @@ public partial class TerrainViewerApp
         if (host.Slot(new(CurrentAreaMap, npc), scrPoint) is not { Script: > 0 }) return;
         Arcanum.Scripting.Scr.ScrObjectRef? who = triggerer is null ? null : triggerer == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? host.Pc : new(CurrentAreaMap, triggerer);
         var ran = Awarded(host, host.RunCombatPassPoint(scrPoint, npc, who, session.Rules.Scripts));
-        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport && _heartbeatRefusalsLogged.Add($"{npc}|{scrPoint}|{ran.Outcome}|{ran.Run?.Script}"))
-            GD.Print($"ARC-SCRIPT-2820 combat-script-refused npc={npc} point={scrPoint} outcome={ran.Outcome} detail={ran.Detail}");
-        else if (ran.Run is not null && _heartbeatRefusalsLogged.Add($"{npc}|{scrPoint}|ran|{ran.Run.Script}"))
+        if (ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run is not null && _heartbeatRefusalsLogged.Add($"{npc}|{scrPoint}|ran|{ran.Run.Script}"))
             GD.Print($"ARC-SCRIPT-2820 combat-script npc={npc} point={scrPoint} script={ran.Run.Script} outcome={ran.Run.Outcome} stop={ran.Run.Stop}");
     }
 
@@ -465,9 +459,7 @@ public partial class TerrainViewerApp
         var ran = Awarded(host, host.RunItemUse(CurrentAreaMap, item, session.Rules.Scripts, target, new(CurrentAreaMap, npc)));
         if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
         {
-            if (_heartbeatRefusalsLogged.Add($"use|{npc}|{item}|{ran.Outcome}|{ran.Run?.Script}"))
-                GD.Print($"ARC-SCRIPT-1590 item-use-refused npc={npc} item={item} outcome={ran.Outcome} detail={ran.Detail}");
-            return true;
+            return true;   // ARC-SCRIPT-3555: the run-time record has the refusal
         }
         GD.Print($"ARC-SCRIPT-1590 item-use npc={npc} item={item} script={ran.Run!.Script} outcome={ran.Run.Outcome} states={string.Join(",", ran.Run.Effects.ObjectStates.Select(s => $"{s.Change}:{s.Object.Code}"))}");
         return ran.Run.Outcome == Arcanum.Scripting.Scr.ScrOutcome.RunDefault;

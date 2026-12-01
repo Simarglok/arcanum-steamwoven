@@ -542,7 +542,7 @@ public partial class TerrainViewerApp
         if (tally is null) return;
         GD.Print($"ARC-WORLD-039 events frames={tally.Frames} steps={last.Steps} passes={last.Passes} fired={tally.Fired} dropped={tally.Dropped} calls={tally.ScriptCallsRun}/{tally.ScriptCalls}"
             + $" late={last.Coalesced} budgetLeft={last.BudgetLeft} pending={last.Pending}"
-            + (refused ? $" refusal={_areaEventWorld!.LastCallRefusal}" : ""));
+            + (refused ? " refusal=see the ARC-SCRIPT-3555 record" : ""));
     }
 
     // Numbers only: scheme id, hour, sector and digests; never colour values.

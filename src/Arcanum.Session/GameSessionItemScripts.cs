@@ -360,11 +360,14 @@ public sealed partial class GameSessionOwner
             _awardsInRun = 0;
             _questRequestsInRun = 0;
             _raisedBeforeRun = _awardRaisesLevel;
+            using var host = ScrRefusalRecord.ForHost("session-item");
             var run = ScrDispatcher.RunObject(new(point, new ScrObjectRef(_map, attachee), new ScrObjectRef(_map, triggerer),
                 extra is null ? null : new ScrObjectRef(_map, extra)), _reads, new() { Rules = _owner._rules.Scripts, Admission = SessionItemScripts.Admission });
             _owner.ThrowIfDisposed();
             _runs.Add(new(point, attachee, run));
-            Failure = _reads.UnknownFlag || _reads.UnknownObject ? GameSessionFailure.ItemScriptUnsupported : _owner.ItemScriptEffects(run, _host, _messages, NpcTriggerer);
+            Failure = _reads.UnknownFlag || _reads.UnknownObject
+                ? GameSessionOwner.ItemScriptUnsupported(run, _reads.UnknownFlag ? "the script reads a global flag the session does not know" : "the script names an object the session does not know")
+                : _owner.ItemScriptEffects(run, _host, _messages, NpcTriggerer);
             if (Failure == GameSessionFailure.None && _randomExhausted) Failure = GameSessionFailure.RandomExhausted;
             if (Failure == GameSessionFailure.None) Failure = Accept(run);
             return run;
@@ -812,23 +815,31 @@ public sealed partial class GameSessionOwner
     {
         // A script file that exists but cannot be read is not the original's missing file: refused, not skipped. ARC-DEV-366: a question the
         // session cannot answer (get stat of a stat it does not hold, GS3) ends the dispatch as not modelled with nothing applied: refused too.
-        if (run.Outcome == ScrOutcome.Refused || run.Stop is ScrStop.UnreadableScript or ScrStop.NotModelled) return GameSessionFailure.ItemScriptUnsupported;
+        if (run.Outcome == ScrOutcome.Refused || run.Stop is ScrStop.NotModelled) return GameSessionFailure.ItemScriptUnsupported;   // recorded by the dispatcher
+        if (run.Stop == ScrStop.UnreadableScript) return ItemScriptUnsupported(run, "a script file that cannot be read");
         var effects = run.Effects;
         // ARC-MAGIC-041: the deferred calls are the session's now (the move puts them in the event queue as it commits).
         if (effects.DestroyTrapObject is not null || effects.Dialog is not null || effects.AmmoUses.Count > 0)
-            return GameSessionFailure.ItemScriptUnsupported;
+            return ItemScriptUnsupported(run, "a trap object destroy, a dialog action or an ammunition use in an item script");
         foreach (var write in effects.GlobalFlags)
         {
             var read = _flags.Read(new GlobalFlagReadRequest(new GlobalFlagRequestId(Guid.NewGuid()), _flags.Version, new FlagId(write.Index)));
-            if (read.Status != GlobalFlagReadStatus.Known) return GameSessionFailure.ItemScriptUnsupported;
+            if (read.Status != GlobalFlagReadStatus.Known) return ItemScriptUnsupported(run, $"global flag {write.Index} is outside the session's domain");
         }
         foreach (var line in effects.Lines)
         {
             var printed = scripts.PrintedLineOf(line.Script, line.Line, line.Triggerer, line.Attachee, npcTriggerer) ?? throw new InvalidOperationException("ITEM_SCRIPT_LINE_NULL");
-            if (printed.Status == SessionPrintedLineStatus.Unsupported) return GameSessionFailure.ItemScriptUnsupported;
+            if (printed.Status == SessionPrintedLineStatus.Unsupported) return ItemScriptUnsupported(run, $"line {line.Line} of script {line.Script} cannot be shown: {printed.Detail}");
             if (printed.Status == SessionPrintedLineStatus.Shown) messages.Add(new(line.Script, line.Line, line.Kind, printed.Text ?? string.Empty));
         }
         return GameSessionFailure.None;
+    }
+
+    /// <summary>ARC-SCRIPT-3555: the failure of an item script the session cannot apply, with the reason it knows noted in the run-time record.</summary>
+    internal static GameSessionFailure ItemScriptUnsupported(ScrRunResult run, string reason)
+    {
+        ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, reason);
+        return GameSessionFailure.ItemScriptUnsupported;
     }
 
     /// <summary>ARC-MAGIC-041: whether applying these call requests would change the queue: any schedule, or a removal of a call that is pending now.</summary>
