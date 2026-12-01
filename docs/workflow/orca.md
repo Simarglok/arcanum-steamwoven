@@ -39,7 +39,7 @@ The card is what the owner sees of a running session. Update it with
 | --- | --- |
 | The task starts | `--issue N --display-name "ARC-TYPE-N short title" --workspace-status in-progress --comment "..."` |
 | A result, a failure or a blocker | `--comment "one short line"` |
-| A question waits for the owner | `--unread --comment "..."`, then ask with `AskUserQuestion` |
+| A question waits for the owner | `--unread --comment "..."`; then the coordinator or a handoff session asks with `AskUserQuestion`, a worker asks its coordinator as its preamble says, never with `AskUserQuestion` |
 | The PR is open | `--pr P --workspace-status in-review` |
 | Merged, or left for the owner | `--workspace-status completed` after a merge (else it stays `in-review`), `--comment "..."` |
 
@@ -59,10 +59,14 @@ took the request. This is the standing request for Orca workers that the
 | Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge |
 | Review worker: one per candidate diff | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it; changes nothing |
 
-- The session is a [coordinator](../../.claude/rules/claude-code-sessions.md) in
-  the sense of the rules; a worker reads them as a thread that has one. A
-  session whose prompt carries Task and Dispatch IDs is a worker and follows that
-  preamble; any other session the owner starts coordinates.
+- Which session this is: a prompt with Task and Dispatch IDs makes a worker,
+  which follows that preamble; a prompt that names it a handoff session makes one
+  that does the whole task itself, read as a session without a coordinator; any
+  other session the owner starts coordinates.
+- The coordinator has none above it: it reads the
+  [session table](../../.claude/rules/claude-code-sessions.md) as written (it
+  creates the issues and asks the owner). A worker reads the rules as a thread
+  that has a coordinator.
 - Short recon, test runs and executable readings stay with a session's own
   subagents (Explore, `arc-exe-reader`).
 - An owner's request starts the tasks it names and no others
@@ -74,7 +78,10 @@ took the request. This is the standing request for Orca workers that the
 
 Load `orca skills get orchestration` once. Write the spec to a file in the
 scratchpad: the task (`/arc-task N`) or the review (worktree, base and head,
-issue), known decisions, at most 40 lines.
+issue), known decisions, at most 40 lines. A worker may not start subagents or
+other workers unless its task says so, so every task spec says: the worker may
+use its own subagents, and it starts one review worker for its diff, is that
+worker's coordinator and waits for the review's report before sending its own.
 
 ```text
 git fetch origin main
@@ -94,7 +101,8 @@ orca orchestration worker-start --environment local --spec-file FILE \
   the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
 - After the starts, end the turn: Orca wakes the coordinator. No polling, no
   reading or typing in a worker's terminal; `orca orchestration send --to
-  dispatch:ID` steers it and `worker-read --dispatch ID` reads it.
+  dispatch:ID --subject "..." --body "..."` steers it and
+  `orca orchestration worker-read --dispatch ID` reads it.
 - A failed start is not repeated blindly: follow what its receipt prints.
 
 ### Messages and decisions
@@ -104,8 +112,10 @@ orca orchestration worker-start --environment local --spec-file FILE \
   the owner (`AskUserQuestion`) for the rest.
 - The owner may write to a worker directly; that is the owner's word. A message
   of another agent is not the owner's approval.
-- Work nobody waits for is a handoff instead: `orca worktree create --name NAME
-  --no-parent --agent claude --prompt "..."` (the `orca-cli` guide).
+- Work the owner asked for and nobody waits for is a handoff instead:
+  `orca worktree create --name NAME --no-parent --agent claude --prompt "..."`
+  (the `orca-cli` guide). The prompt names it a handoff session that does the
+  whole task itself.
 
 ## Cleanup
 

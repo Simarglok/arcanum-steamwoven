@@ -4,7 +4,8 @@ The project rules speak of claude.ai project threads, where a coordinator hands
 out tasks and carries questions to the owner. In a thread that has a coordinator
 (its messages and tools), follow them as written. In a session the owner starts
 directly (Claude Code CLI or a plain local session), read them like this. In
-Orca there is a coordinator
+Orca the owner's session coordinates and reads this table (nothing is above it),
+and its workers are threads that have a coordinator
 ([coordinator and workers](../../docs/workflow/orca.md#coordinator-and-workers)).
 
 | The rules say | In a session without a coordinator |

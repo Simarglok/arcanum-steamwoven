@@ -6,8 +6,8 @@ argument-hint: "[issue number or task description]"
 
 # Start a task
 
-In Orca a session without Task and Dispatch IDs is the coordinator: do steps 1-3,
-then start a
+In Orca a session without Task and Dispatch IDs that is not a handoff session is
+the coordinator: do steps 1-3, then start a
 [task worker](../../../docs/workflow/orca.md#coordinator-and-workers) for step 4
 onward instead of doing them here.
 
