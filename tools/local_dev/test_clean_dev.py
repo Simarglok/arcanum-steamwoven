@@ -292,8 +292,16 @@ class CleanDevTests(unittest.TestCase):
         (checkout / ".claude/worktrees/stray/other.tmp").write_text("x")
         (checkout / ".claude/worktrees/dirty/new").write_text("x")
         ahead = checkout / ".claude/worktrees/ahead"; (ahead / "g").write_text("y"); git("add", "g", cwd=ahead); git("commit", "-qm", "g", cwd=ahead)
+        outside = self.root / "orca" / "workspaces"  # an Orca workspace lives outside the checkout
+        for name in ("orca-merged", "orca-dirty"):
+            git("worktree", "add", "-q", "-b", name, str(outside / name))
+        (outside / "orca-dirty/new").write_text("x")
         found = {Path(item["path"]).name: item["class"] for item in clean.worktrees(checkout)}
-        self.assertEqual(found, {"merged": "removable", "dirty": "keep", "ahead": "keep", "stray": "keep", "t_1": "keep"})
+        self.assertEqual(found, {"merged": "removable", "dirty": "keep", "ahead": "keep", "stray": "keep", "t_1": "keep",
+                                 "orca-merged": "removable", "orca-dirty": "keep"})  # the main checkout is not listed
+        self.assertTrue((outside / "orca-merged/f").is_file())
+        from_linked = {Path(item["path"]).name: item["class"] for item in clean.worktrees(outside / "orca-merged")}
+        self.assertEqual(from_linked, found)  # a linked checkout passed in still keeps the main checkout's .worktrees
 
 
 if __name__ == "__main__":
