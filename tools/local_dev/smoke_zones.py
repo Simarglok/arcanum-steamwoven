@@ -94,6 +94,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("docs/", _NONE, "documents"), ("*.md", _NONE, "documents"), ("tests/", _NONE, "unit tests"),
     ("experiments/", _NONE, "labs"), (".gitattributes", _NONE, "repository settings"),
     (".gitignore", _NONE, "repository settings"), ("LICENSE", _NONE, "licence"), 
+    (".worktreeinclude", _NONE, "files copied into a new worktree"),
     ("tools/research/", _NONE, "research probes"), ("tools/hd_pack/", _NONE, "HD pack tool"),
     ("tools/hd-interface-import/", _NONE, "HD import tool"), ("tools/hd_font/", _NONE, "font tool"),
     ("tools/steamwoven_ui/", _NONE, "Steamwoven kit tools"),
