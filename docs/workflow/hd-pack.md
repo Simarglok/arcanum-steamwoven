@@ -573,7 +573,7 @@ Reproduce on a clean `origin/main` build, then separate the layers before changi
 5. Compare the installed pack before and after an install file by file: only the intended PNGs and the manifest differ.
 
 Roles: the owner decides direction and acceptance and runs generation; Codex and Claude threads diagnose, repair locally,
-stage, install with the owner's permission and verify. The independent review of an HD diff is a fresh subagent as for any
+stage, install with the owner's permission and verify. The independent review of an HD diff is a fresh reviewer as for any
 PR; the owner's 2026-11-08 instruction for ARC-UI-114 to use only Codex sub-agents applied to that task.
 
 ## Known hazards

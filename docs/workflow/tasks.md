@@ -65,6 +65,8 @@ task names).
   `.claude/worktrees/`, on a branch `worktree-<name>`; switch to the task branch
   before the first commit), or `git worktree add .claude/worktrees/<name> -b
   <branch> origin/main`.
+- A session started from Orca works in its Orca workspace, which is such a
+  worktree ([Orca workspaces](orca.md)).
 - A worktree has no `local/`, `research-private/` or `artifacts/` of its own.
   Remove another worktree only on the owner's word and never while a session
   works in it.
@@ -496,8 +498,9 @@ committed files. Do not copy the game or the full vault into each worktree.
 - Every change goes through a PR from a branch, never a push to `main`, as GitHub
   user `Simarglok` ([AGENTS.md](../../AGENTS.md#github-identity)).
 - Before opening the PR, get an independent review of the exact diff from a fresh
-  subagent that did not write it, and resolve its findings. A review pass is not
-  a merge.
+  reviewer that did not write it (a subagent; in Orca a
+  [review worker](orca.md#coordinator-and-workers)), and resolve its findings. A
+  review pass is not a merge.
 - Owner decision 2026-10-16: the agent working the task merges its own PR,
   unless the owner explicitly asked to review it (in the task or later); then
   the agent leaves it open, reports the link and the owner merges. The agent

@@ -17,8 +17,9 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    launcher docs the change touches, in the same diff.
 3. **Commit** named files with the code first in the subject.
 4. **Review**: the `arc-reviewer` subagent on the exact base and head (Opus for
-   the cases its description names). Fix the findings; one not fixed becomes an
-   issue.
+   the cases its description names); in Orca a
+   [review worker](../../../docs/workflow/orca.md#coordinator-and-workers). Fix
+   the findings; one not fixed becomes an issue.
 5. **PR** from the branch as `Simarglok`, body with `Closes #N`, the checks and,
    for docs-only, "docs-only, no checks run except docs_check".
 6. **Update**: merge a fresh `origin/main`, check the diff lists only your files,
@@ -33,4 +34,7 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 8. **Close**: image archive statuses for the task, new issues for found needs,
    handoff of at most 40 lines, then the report: Implemented, Not implemented,
    Remaining work, every planned item with its status, checks, uncertainties.
+   In Orca update the
+   [workspace card](../../../docs/workflow/orca.md#the-workspace-card) at the PR
+   and at the end; a worker reports to its coordinator as its preamble says.
    Then stop.
