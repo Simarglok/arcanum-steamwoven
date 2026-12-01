@@ -2537,44 +2537,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // Readings, fades and the end game: the shared applier (ARC-UI-049, ARC-SCRIPT-1241, ARC-RENDER-1171).
         var fadesApplied = ScrEffectApplier.ApplyShow(_session, effects, IsPc, _outputs);
         if (!fadesApplied) return false;
-        // ARC-WORLD-081: each create object adds its item to the ground next to its object (Creatable checked them); under Steamwoven a patch
-        // at the limit takes no more (no change).
-        // An item a script creates has its prototype's weight (not saved, so attached before the creations).
-        if (effects.Creations.Count > 0)
-        {
-            _session.AttachItemWeights(prototype => _world!.Item(prototype - AreaPrototypeItems.PrototypeOffset)?.Weight);
-            // ARC-DEV-097 (MIG8, SA4): and their prototypes' script arrays, which an item a script creates reads until its first write.
-            _session.AttachItemScripts(prototype => _world!.Item(prototype - AreaPrototypeItems.PrototypeOffset)?.Scripts);
-            _session.AttachItemNoDrop(prototype => _world!.Item(prototype - AreaPrototypeItems.PrototypeOffset)?.NoDrop == true);
-        }
-        foreach (var request in effects.Creations)
-        {
-            // ARC-DEV-371 (PG1): a critter prototype makes a critter on the same tile search; the action ignores the result.
-            if (_world!.Item(request.Prototype) is null)
-            {
-                var made = _session.CreateCritterNear(_session.Version, request.Prototype + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), Place(request.Near)!.Value,
-                    _world.DropMap()!, OwnerOf(request.Near));
-                _created.Add(new(request.Prototype, request.Near, new(made.Disposition, made.Failure, made.Object?.Entity, null, made.Version)) { Critter = made.Object?.Entity, Cell = made.Object?.Cell });
-                if (made.Disposition == GameSessionDisposition.Rejected) return false;
-                if (made.Object is { } critter) _world.CritterMade?.Invoke(critter.Entity);
-                continue;
-            }
-            var item = _world.Item(request.Prototype)!;
-            var result = _session.CreateGroundItem(_session.Version, item.Kind, new SessionMapId(_shownMap), Place(request.Near)!.Value, _world.DropMap()!,
-                OwnerOf(request.Near));
-            _created.Add(new(request.Prototype, request.Near, result));
-            if (result.Disposition == GameSessionDisposition.Rejected) return false;
-        }
-        // ARC-SCRIPT-1164 (WO5, WO9): the sector and generator toggles, each to the state the run left it in.
-        foreach (var change in effects.WorldChanges)
-        {
-            if (change.Change == ScrWorldChange.SectorBlocked)
-            {
-                if (_session.SetSectorBlocked(_session.Version, new SessionMapId(_shownMap), change.A, change.B, change.Blocked).Disposition == GameSessionDisposition.Rejected) return false;
-            }
-            else if (_session.QueryGeneratorSlot(change.A) is { } slot && slot.Blocked != change.Blocked
-                && _session.ToggleGeneratorBlock(_session.Version, change.A).Disposition == GameSessionDisposition.Rejected) return false;
-        }
+        // ARC-WORLD-081, ARC-SCRIPT-3562: creations and the sector and generator toggles go through the shared applier (Creatable and ObjectStateRefusal checked them).
+        if (!ApplyCreationsAndWorldChanges(effects)) return false;
         // ARC-WORLD-114: toggle state and kill in action order (ObjectStateRefusal checked them); ARC-SCRIPT-052: destroy and stop attacking.
         foreach (var request in effects.ObjectStates)
         {
@@ -3398,6 +3362,16 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         return null;
     }
 
+    // ARC-SCRIPT-3562: the shared applier's creation step over this host's shown map (the use run's and a talk run's), then the sector and generator toggles.
+    internal bool ApplyCreationsAndWorldChanges(ScrEffects effects)
+    {
+        if (effects.Creations.Count > 0 && _world is not null)
+            ScrEffectApplier.AttachCreationData(_session, _world);
+        var creationHost = _world is null ? null : new ScrCreationHost(_shownMap, _world, Place, OwnerOf, _created.Add);
+        if (!ScrEffectApplier.ApplyCreations(_session, effects, creationHost)) return false;
+        return ScrEffectApplier.ApplyWorldChanges(_session, effects, _shownMap);
+    }
+
     // The first create object of the run the viewer or the session cannot apply, named; null when every one can be, so a run is never left
     // half applied by a creation.
     private string? Creatable(ScrEffects effects)
@@ -3438,8 +3412,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             if (TransformRefusal(request) is { } refusal) return refusal;
         foreach (var write in effects.SlotWrites)
             if (!CanWriteObjectSlot(write)) return $"the slot of point {write.Point} of {write.Attachee?.Code} cannot be stored (no loaded element on the shown map)";
+        // ARC-SCRIPT-3562: create object and the sector toggle of a talk run are planned as a use run's are.
+        if (Creatable(effects) is { } refusedCreation) return $"create object {refusedCreation}";
         var planned = effects.ObjectStates.Where(request => request.Change == ScrObjectStateChange.CreateItem).ToArray();
-        return planned.Length == 0 ? null : ObjectStateRefusal([], planned);
+        return planned.Length == 0 && effects.WorldChanges.Count == 0 ? null : ObjectStateRefusal(effects.WorldChanges, planned);
     }
 
     /// <summary>
