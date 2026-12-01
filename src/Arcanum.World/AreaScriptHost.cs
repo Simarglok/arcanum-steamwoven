@@ -613,18 +613,7 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
         }
         _floats.AddRange(floats);
         _eyeCandies.AddRange(AreaScriptEyeCandy.Of(effects));
-        foreach (var write in effects.GlobalFlags)
-        {
-            var flags = _session.Flags;
-            var receipt = flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), flags.Version, new FlagId(write.Index), write.Value));
-            if (receipt.Disposition is not (GlobalFlagWriteDisposition.Applied or GlobalFlagWriteDisposition.NoChange)) return Reject("a global flag write was rejected");
-        }
-        // ARC-DEV-100: the global variables and the hero's variables and flags.
-        if (!_session.ApplyScriptStores(effects)) return Reject("the session refused the stores");
-        // ARC-SCRIPT-019: the story-state number and the quest, area, rumor and reputation requests, for the PC.
-        if (!AreaScriptStory.Apply(_session, effects, IsPc, _state.AddAward, BlessingEffects)) return Reject("the session refused the story step");
-        // ARC-SCRIPT-1764 (NP9): the queue newspaper requests, in action order, by the rule of the original's queue (0x4BF140).
-        if (!AreaScriptNewspaper.Queue(_session, effects)) return Reject("the session refused the newspaper request");
+        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _state.AddAward, BlessingEffects, null) is { } stateWhy) return Reject(stateWhy);
         // ARC-SCRIPT-040: scheme pairs are the session's request, in action order; one the session drops (sound locked, as the
         // original drops it) or refuses (a negative id, a project guard) changes nothing and stops nothing. Effect sounds wait
         // for the viewer. Like the flags, they stay applied when a later step is refused (the original applies as it goes).
@@ -644,13 +633,7 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
         }
         // ARC-WORLD-039: deferred calls go to the session's queue in action order (the viewer pumps it); a refused request
         // stops the later steps, as a refused flag write does.
-        foreach (var request in effects.Calls)
-        {
-            var queued = request.Kind == ScrCallKind.Schedule
-                ? _session.ScheduleScriptCall(_session.Version, new(request.Script, request.Line, Role(request.Triggerer), Role(request.Attachee)), request.DelayMs)
-                : _session.RemoveScriptCall(_session.Version, request.Script, Role(request.Attachee));
-            if (queued.Disposition == GameSessionDisposition.Rejected) return Reject("the session rejected a queued request");
-        }
+        if (ScrEffectApplier.ApplyCalls(_session, effects) is { } callsWhy) return Reject(callsWhy);
         // ARC-SCRIPT-016: each scheme request in action order: the PC's own scheme, or an NPC's record with its map data; any other
         // object is ignored (0x4A6D90). A number the session refuses (outside 0..199, a documented deviation) or a PC without a hero
         // changes nothing and stops nothing, as the original's run goes on; a session that cannot take the change (the record budget,
