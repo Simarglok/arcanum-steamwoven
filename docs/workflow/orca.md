@@ -81,7 +81,8 @@ scratchpad: the task (`/arc-task N`) or the review (worktree, base and head,
 issue), known decisions, at most 40 lines. A worker may not start subagents or
 other workers unless its task says so, so every task spec says: the worker may
 use its own subagents, and it starts one review worker for its diff, is that
-worker's coordinator and waits for the review's report before sending its own.
+worker's coordinator and waits for the review's report before sending its own. A
+re-review after fixes goes to the same review worker with `orchestration send`.
 
 ```text
 git fetch origin main
