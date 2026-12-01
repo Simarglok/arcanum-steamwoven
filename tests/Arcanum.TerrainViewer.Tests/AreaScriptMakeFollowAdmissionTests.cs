@@ -52,7 +52,9 @@ public sealed class AreaScriptMakeFollowAdmissionTests
         CollectionAssert.AreEqual(new[] { 1022, 1343, 30008, 30300 }, counts["thrown"]);
         CollectionAssert.AreEqual(new[] { 1058, 1673, 2201, 30117, 30119, 30124, 30126 }, counts["heartbeat"]);
         CollectionAssert.AreEqual(new[] { 1046, 1058, 1196, 1280, 1673, 1825, 2201, 2632, 30117, 30119, 30124, 30126 }, counts["dying"]);
-        Assert.AreEqual(0, counts["use"].Count + counts["placed"].Count + counts["talk"].Count);
+        // ARC-SCRIPT-3563: the use and placed sets hold no make follow; the talk set does now (the use host's one object-state path applies it): 14 of the carriers.
+        Assert.AreEqual(0, counts["use"].Count + counts["placed"].Count);
+        Assert.AreEqual(14, counts["talk"].Count);
         // The dying scripts 30118 and 30127 (a free Create Undead, spell 58, by the looped leader at the dying attachee) carry no follow and run whole under the dying set.
         foreach (var number in new[] { 30118, 30127 })
         {

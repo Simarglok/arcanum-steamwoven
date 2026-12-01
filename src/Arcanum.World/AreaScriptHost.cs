@@ -63,7 +63,13 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     public static IReadOnlyList<int> TalkStateActions { get; } = [ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak, ScrCatalogue.Action.PlayScriptEyeCandy,
         ScrCatalogue.Action.CallScript, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.CreateItem, ScrCatalogue.Action.TransformObject,
         // ARC-SCRIPT-3562 (exe 0x447220 cases 0x34, 0x6A, 0x6E: no point, triggerer or PC gate): the shared applier's creations and world toggles, through the use host.
-        ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.ToggleMonsterGenerator];
+        ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.ToggleMonsterGenerator,
+        // ARC-SCRIPT-3563 (exe 0x447220 runs these at every point): the object-state requests the use host applies in one path, planned by its own refusal (toggle state, kill, faction, destroy, stop attacking, walk and run, heals, animation,
+        // steal, prone, stop spell, make follow, reactions, standpoints, lock and open toggles, invulnerability, rename).
+        ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.Kill, ScrCatalogue.Action.SetFaction, ScrCatalogue.Action.Destroy, ScrCatalogue.Action.StopAttacking, ScrCatalogue.Action.WalkTo, ScrCatalogue.Action.RunTo,
+        ScrCatalogue.Action.HealFatigue, ScrCatalogue.Action.HealPoison, ScrCatalogue.Action.PerformAnimation, ScrCatalogue.Action.StealCoins, ScrCatalogue.Action.BecomeProne, ScrCatalogue.Action.StopSpellOnObject,
+        ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.SetReaction, ScrCatalogue.Action.AdjustReaction, ScrCatalogue.Action.SetDayStandpoint, ScrCatalogue.Action.SetNightStandpoint, ScrCatalogue.Action.SetLockState,
+        ScrCatalogue.Action.ToggleOpenClosed, ScrCatalogue.Action.ToggleInvulnerability, ScrCatalogue.Action.Rename];
 
     /// <summary>
     /// ARC-SCRIPT-050 (slice 2 of the script trigger audit): <see cref="Admission"/> plus what the shown map's use host answers for a talk
@@ -512,6 +518,9 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         if (effects.DestroyTrapObject is not null || effects.SkillUses.Count > 0) return Reject("use item with skill or a trap object destroy is not applied here");
         // ARC-SCRIPT-2440 (TI5, F10, TI5e): a dialog action in the run of a transform would open the conversation with the made critter (a speaker no host here has): the run is left unapplied whole, so no conversation opens with the destroyed old NPC. No installed script can run it (TI5e, the census `TransformThenDialogCensusRealDataTests`), so the refusal is the whole model until one does (issue #2507).
         if (effects.Dialog is not null && effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Transform)) return Reject("a dialog action together with a transform");
+        // ARC-SCRIPT-3563 (review): a dialog action after a destroy or toggle state of the NPC it names would open the conversation with a gone or hidden NPC (the conversation host guards the call path's destroy only): the run is left unapplied whole.
+        if (effects.Dialog is { Npc: { } talker } && effects.ObjectStates.Any(r => (r.Change is ScrObjectStateChange.Destroy or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Kill) && r.Object == talker))
+            return Reject("a dialog action together with a destroy, kill or toggle state of its NPC");
         // ARC-WORLD-2038 (TT20): a teleport the hosts cannot record leaves the run unapplied whole, checked before anything applies.
         if (TeleportRefusal(effects) is not null) return Reject("a teleport the hosts cannot record");
         // ARC-SCRIPT-1598: the speaker's slot write is resolved before anything applies (a pure lookup of the run's own object): a run whose write cannot be placed is refused whole, so a damage line is never left applied with the dialog unopened.
@@ -522,7 +531,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         if (useWrite is not null && useHost?.CanWriteUseSlot(useWrite) != true) return Reject("the speaker's use-slot write needs the shown map's use host");
         // ARC-SCRIPT-2198: the slots of other objects the run wrote, a disband, a create item and a transform go through the shown map's use host; the run is refused before anything applies when the use host cannot plan them (a transform always; a disband the session later rejects stops the later steps, as the other session steps do).
         var stateHost = useHost;
-        if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change is ScrObjectStateChange.Disband or ScrObjectStateChange.CreateItem or ScrObjectStateChange.Transform)
+        if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change != ScrObjectStateChange.GiveSpellMastery)
             : stateHost.TalkStateRefusal(effects) is not null) return Reject("a slot write, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply");
         if (effects.Writeback is { } slotRequest && useWrite is null)
         {
@@ -571,8 +580,8 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
             if (request.Change == ScrObjectStateChange.HealHitPoints) { damageHost!.ApplyScriptHeal(request); LastHeal = damageHost.LastHeal; return true; }
             if (request.Change == ScrObjectStateChange.Attack) { damageHost!.ApplyScriptAttack(request); LastAttack = damageHost.LastAttack; return true; }
             if (request.Change == ScrObjectStateChange.CastSpell) { damageHost!.ApplyScriptCast(request); LastCast = damageHost.LastCast; return true; }
-            if (request.Change is ScrObjectStateChange.Disband or ScrObjectStateChange.CreateItem) return stateHost!.ApplyTalkObjectState(request);
-            if (request.Change != ScrObjectStateChange.GiveSpellMastery) return true;
+            // ARC-SCRIPT-3563 (slice 2d): every other request goes through the use host's one per-request path, as a use run applies it (the planned refusal checked it).
+            if (request.Change != ScrObjectStateChange.GiveSpellMastery) return stateHost!.ApplyObjectState(request);
             if (request.Object == Pc) return AreaScriptSpells.GiveMastery(_session, null, request.Value);
             return request.Object.Map != _map.RuntimeMap || _npcAdvancement?.Invoke(request.Object.Code) is not { } npc || AreaScriptSpells.GiveMastery(_session, npc, request.Value);
         }
@@ -628,8 +637,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         // ARC-SCRIPT-1563 (GT194–GT196): a script's damage and heal apply here too, in the action order of the requests: the use host's session path (victim, amount, type, unresistable; the victim's taking-damage script is asked, GT198).
         // The dialog opens after this (X11: the dialog action ends the run), so a talk's damage lands before the window.
         // The use host is taken once: the damage's own effects (a victim's script, a death) may move what QueryHost answers.
-        foreach (var request in effects.ObjectStates.Skip(statesDone))
-            if (!ApplyObjectState(request)) return Reject("an object-state change failed");
+        if (!ScrEffectApplier.ApplyObjectStates(effects, ApplyObjectState, statesDone)) return Reject("an object-state change failed");
         foreach (var write in effects.SlotWrites)
             if (!stateHost!.WriteObjectSlot(write)) return Reject("the use host refused an object slot write");
         // ARC-TECHNOLOGY-005 (SW8, TC2 both fixed): each start schematic UI request in action order, resolved now (the PC, or an NPC

@@ -253,7 +253,8 @@ public sealed class AreaCritterFieldScriptTests
             Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
         }
         Assert.IsTrue(new[] { 38, 39, 89 }.All(AreaScriptHost.TalkAdmission.Actions.Contains));
-        Assert.IsFalse(AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.ToggleInvulnerability) || AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.Rename));
+        // ARC-SCRIPT-3563: the talk set holds the two writes too, applied through the use host's one object-state path.
+        Assert.IsTrue(AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.ToggleInvulnerability) && AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.Rename));
     }
 
     [TestMethod]

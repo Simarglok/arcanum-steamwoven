@@ -2540,193 +2540,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // ARC-WORLD-081, ARC-SCRIPT-3562: creations and the sector and generator toggles go through the shared applier (Creatable and ObjectStateRefusal checked them).
         if (!ApplyCreationsAndWorldChanges(effects)) return false;
         // ARC-WORLD-114: toggle state and kill in action order (ObjectStateRefusal checked them); ARC-SCRIPT-052: destroy and stop attacking.
-        foreach (var request in effects.ObjectStates)
-        {
-            if (request.Change is ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed or ScrObjectStateChange.CreateItem
-                or ScrObjectStateChange.TransferItem or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetWrittenStart or ScrObjectStateChange.ToggleItemInventoryDisplay)
-            {
-                if (!ApplyWorldObject(request)) return false;
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(request.Object)) return false; continue; }
-            if (request.Change == ScrObjectStateChange.Destroy)
-            {
-                // ARC-SCRIPT-1481 (VT6): the item being used goes out of the PC's list (0x43CCA0 through the session's used-item destruction).
-                if (_itemUse is { } used && used.Equals(request.Object))
-                {
-                    if (_session.IsItemDestroyed(used.Code)) continue;
-                    // ARC-SCRIPT-1590: an NPC's food leaves its own list (the item destruction 0x43CCA0, as its spent food does).
-                    var removed = _itemUser is { } eater ? _session.RemoveItemFromNpc(_session.Version, eater.Code, used.Code, ItemScripts) : _session.DestroyUsedItemWithLines(_session.Version, used.Code, ItemScripts);
-                    if (removed.Disposition == GameSessionDisposition.Rejected) return false;
-                    _removalMessages.AddRange(removed.Messages);
-                    continue;
-                }
-                // ARC-SCRIPT-2501 (BS3): a scenery of the shown map; ARC-WORLD-2502: a container of it (its destroy point first, then the destroy with the drop of its invulnerable items).
-                if (ShownScenery(request.Object) || ShownContainer(request.Object))
-                {
-                    if (!DestroyScenery(request.Object)) return false;
-                    continue;
-                }
-                // TD2: an NPC already destroyed is left as it is.
-                if (AlreadyDestroyed(request.Object)) continue;
-                // ARC-WORLD-2493 (0x43CCA0 → 0x4639E0): the NPC's invulnerable items are dropped on its cell with the destroy; an NPC with no cell of its own is destroyed with its list.
-                var destroyed = Place(request.Object) is { } cell
-                    ? NotedRemoval(_session.DestroyMapNpc(_session.Version, new SessionMapId(request.Object.Map), request.Object.Code, cell, scripts: ItemScripts))
-                    : _session.ApplyChanges(_session.Version, null,
-                        [new(new SessionMapId(request.Object.Map), MapChangeKey.ForEntity(request.Object.Code, DestroyedProperty), 1)]);
-                if (destroyed.Disposition == GameSessionDisposition.Rejected) return false;
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.StopAttacking) { if (!StopAttacking(request.Object)) return false; continue; }
-            if (request.Change == ScrObjectStateChange.PerformAnimation)
-            {
-                // GT155 has no type test and GT173 makes a non-critter art ignore the action; the PC and other maps are not modelled: such a target is left as it is, the run's other effects apply.
-                if (ShownNpc(request.Object)) LastAnimation = _world!.ScriptAnimate!(request.Object.Code, request.Value);
-                continue;
-            }
-            if (request.Change is ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable) { ApplyScriptDamage(request); continue; }
-            if (request.Change == ScrObjectStateChange.Attack) { ApplyScriptAttack(request); continue; }
-            if (request.Change == ScrObjectStateChange.MakeFollow) { if (!ApplyMakeFollow(request)) return false; continue; }
-            if (request.Change == ScrObjectStateChange.GiveSpellMastery)
-            {
-                // SC5: the PC, or an NPC of the shown map (ObjectStateRefusal checked its sheet); any other object does nothing in the original. The spell-book rule decides, the run goes on.
-                if (IsPc(request.Object) ? !AreaScriptSpells.GiveMastery(_session, null, request.Value)
-                    : ShownNpc(request.Object) && AdvancementOf(request.Object) is { } npc && !AreaScriptSpells.GiveMastery(_session, npc, request.Value)) return false;
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.HealHitPoints) { ApplyScriptHeal(request); continue; }
-            if (request.Change == ScrObjectStateChange.CastSpell) { ApplyScriptCast(request); continue; }
-            if (request.Change == ScrObjectStateChange.StopSpell)
-            {
-                // RM6 (0x4593F0): the PC or any object of the shown map; the lookup finds a run only where one holds the object, and the run goes on whatever it answers.
-                LastStopSpell = null;
-                if (IsPc(request.Object) || request.Object.Map == _shownMap)
-                    LastStopSpell = _world!.ScriptStopSpell!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value);
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.BecomeProne)
-            {
-                // GT187: an NPC of the shown map; the PC and any other object are left as they are (the run's other effects apply).
-                if (ShownNpc(request.Object)) LastProne = _world!.ScriptProne!(request.Object.Code);
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.StealCoins)
-            {
-                // GT164: a thief that is an NPC of the shown map; the victim an NPC of the shown map or the PC; any other pair is left as it is. The thief's type is not checked in the original.
-                if (ShownNpc(request.Object) && request.Other is { } victim && (IsPc(victim) || ShownNpc(victim)))
-                    LastSteal = _world!.ScriptSteal!(request.Object.Code, IsPc(victim) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : victim.Code);
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.HealFatigue)
-            {
-                // GT162: a negative amount raises the damage in the original (not modelled); the session's refusal does not stop the run (GT154).
-                // ARC-SCRIPT-1481: the PC's fatigue damage falls through the session's life step too (VT2).
-                if (request.Value > 0 && IsPc(request.Object)) LastHealLife = _world!.ScriptHealLife!(Arcanum.Simulation.Ai.AiSchedulerRules.Pc, request.Value, 0);
-                else if (request.Value > 0 && ShownNpc(request.Object)) _world!.HealFatigue!(request.Object, request.Value);
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.HealPoison)
-            {
-                // VT3: the PC or an NPC of the shown map; the level falls by the amount to 0 at most through the session's life step (the stat setter's timer event, ledger PZ1, PZ3); a negative amount raises it (ARC-SCRIPT-1593).
-                if (request.Value != 0 && (IsPc(request.Object) || ShownNpc(request.Object) && !AlreadyDestroyed(request.Object)))
-                    LastHealLife = _world!.ScriptHealLife!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, 0, request.Value);
-                continue;
-            }
-            if (request.Change is ScrObjectStateChange.WalkTo or ScrObjectStateChange.RunTo)
-            {
-                // GT154: fire and forget. GT158: a negative X gives the original's Y = -1 (an off-map tile) and a negative Y is off the map too: nothing is started (a project choice, the walk's result is never seen).
-                if (request.Value >= 0 && request.Value2 >= 0 && ShownNpc(request.Object))
-                    LastWalk = _world!.ScriptWalk!(request.Object.Code, new CellCoord(request.Value, request.Value2), request.Change == ScrObjectStateChange.RunTo);
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.Disband)
-            {
-                // NS1: a follower or waiting NPC of the PC, or (ARC-SCRIPT-1842) a follower of an NPC, is let go (the session's leave with the follow check skipped); a free object, the PC and any object that follows no one do nothing. The AI host sees the leave on its next tick.
-                if (IsPc(request.Object)) continue;
-                var left = _session.LeaveParty(_session.Version, request.Object.Code, new PartyLeave(Force: true));
-                if (left.Disposition == GameSessionDisposition.Rejected && left.Failure != GameSessionFailure.InvalidCompanion) return false;
-                continue;
-            }
-            if (request.Change is ScrObjectStateChange.SetReaction or ScrObjectStateChange.AdjustReaction)
-            {
-                // NS2: the NPC of the shown map toward the PC only; any other pair is left as it is (the original acts for an NPC and a PC only, and this viewer's facts are the shown map's).
-                if (ShownNpc(request.Object) && request.Other is { } who && IsPc(who))
-                    LastReaction = _world!.ScriptReaction!(request.Object.Code, request.Value, request.Change == ScrObjectStateChange.SetReaction);
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.ChangeArtNumber)
-            {
-                if (!ApplyArt(request)) return false;
-                continue;
-            }
-            if (request.Change is ScrObjectStateChange.SetDayStandpoint or ScrObjectStateChange.SetNightStandpoint)
-            {
-                // NS3: an NPC (type 16) of the shown map takes the location as its standpoint (the record is kept even when it equals the row's); any other object is left as it is. The extended actions also write the teleport map.
-                if (!ShownNpc(request.Object)) continue;
-                var day = request.Change == ScrObjectStateChange.SetDayStandpoint;
-                var packed = SessionNpcStandpoint.Pack(unchecked((uint)request.Value), unchecked((uint)request.Value2));
-                var set = _session.SetMapChange(_session.Version, new SessionMapId(request.Object.Map), SessionNpcStandpoint.Key(request.Object.Code, day), packed);
-                if (set.Disposition == GameSessionDisposition.Rejected) return false;
-                if (request.Map is { } catalogueMap)
-                {
-                    var teleport = _session.SetTeleportMap(_session.Version, request.Object.Code, new SessionMapId(unchecked(catalogueMap - 4999)));
-                    if (teleport.Disposition == GameSessionDisposition.Rejected) return false;
-                }
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.SetFaction)
-            {
-                // HW4: an NPC only (ObjectStateRefusal checked the map); a faction equal to its map data's clears the key.
-                if (IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } npc) continue;
-                var loaded = AreaConversationHost.Scope(npc).Faction;
-                var set = _session.ApplyChanges(_session.Version, null, [new(new SessionMapId(request.Object.Map),
-                    MapChangeKey.ForEntity(request.Object.Code, FactionProperty), request.Value == loaded ? null : request.Value)]);
-                if (set.Disposition == GameSessionDisposition.Rejected) return false;
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.ToggleInvulnerability)
-            {
-                // CQ4: the flag 0x400000 of the hero or an NPC (ObjectStateRefusal checked the object) is flipped over the state the session has now, so the writes of a run with the same object twice follow each other.
-                var stored = IsPc(request.Object) ? 0 : unchecked((int)(Number(Row(request.Object)!, ObjectFlagsSlot) ?? 0));
-                var flipped = _session.WriteObjectFlag(_session.Version, request.Object.Code, SessionObjectFlagField.Object, unchecked((int)InvulnerableObjectFlag), IsInvulnerable(request.Object) != true,
-                    dataHas: (unchecked((uint)stored) & InvulnerableObjectFlag) != 0);
-                if (flipped.Disposition == GameSessionDisposition.Rejected) return false;
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.Rename)
-            {
-                // CQ5: an NPC's name number (ObjectStateRefusal checked the object); a number equal to its map data's clears the key.
-                if (Row(request.Object) is not { Type: NpcType } renamed) continue;
-                var written = _session.ApplyChanges(_session.Version, null, [new(new SessionMapId(request.Object.Map),
-                    SessionNpcName.Key(request.Object.Code), request.Value == NameOf(renamed) ? null : request.Value)]);
-                if (written.Disposition == GameSessionDisposition.Rejected) return false;
-                continue;
-            }
-            // ARC-SCRIPT-1360: the original flips the object flag "off" itself. An NPC the map data stores off is switched on (and off again) through the session's object-flag change over
-            // the data's; one the data stores on keeps the toggle key.
-            if (Row(request.Object) is { Type: NpcType } toggledNpc && ((Number(toggledNpc, ObjectFlagsSlot) ?? 0) & OffObjectFlag) != 0)
-            {
-                var data = Number(toggledNpc, ObjectFlagsSlot) ?? 0;
-                var flipped = _session.WriteObjectFlag(_session.Version, request.Object.Code, SessionObjectFlagField.Object, OffObjectFlag, !NpcOff(_session, request.Object.Map, request.Object.Code, data), dataHas: true);
-                if (flipped.Disposition == GameSessionDisposition.Rejected) return false;
-                continue;
-            }
-            // ARC-SCRIPT-2324 (OT8): a scenery of the shown map flips the off flag it reads now (the map data's, or an earlier toggle's record): the record keeps 1 for off and 0 for on over a data that stores it off,
-            // and is cleared when the flag is back to what the data stores, so an even number of toggles leaves no record.
-            if (ShownScenery(request.Object) && Row(request.Object) is { } toggledScenery)
-            {
-                var dataOff = ((Number(toggledScenery, ObjectFlagsSlot) ?? 0) & OffObjectFlag) != 0;
-                var willBeOff = !_session.QueryObjectOff(new SessionMapId(request.Object.Map), request.Object.Code, dataOff);
-                var flipped = _session.ApplyChanges(_session.Version, null,
-                    [new(new SessionMapId(request.Object.Map), SessionItemOff.Key(request.Object.Code), willBeOff == dataOff ? null : willBeOff ? 1 : 0)]);
-                if (flipped.Disposition == GameSessionDisposition.Rejected) return false;
-                continue;
-            }
-            var key = MapChangeKey.ForEntity(request.Object.Code, OffProperty);
-            var toggled = _session.ApplyChanges(_session.Version, null,
-                [new(new SessionMapId(request.Object.Map), key, SwitchedOff(_session, request.Object.Map, request.Object.Code) ? null : 1)]);
-            if (toggled.Disposition == GameSessionDisposition.Rejected) return false;
-        }
+        if (!ScrEffectApplier.ApplyObjectStates(effects, ApplyObjectState)) return false;
         // ARC-SCRIPT-046: the slots a called script's dialog action stored (an object's use slot), and (ARC-SCRIPT-047) the slots call-ex
         // runs changed, as map changes.
         foreach (var stored in effects.SlotWrites)
@@ -2737,6 +2551,196 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // ARC-SCRIPT-1481: the item in use that the run destroyed keeps no slot (a counter raised after the destroy would be an orphan map change).
         if (_itemUse is { } gone && _session.IsItemDestroyed(gone.Code)) return true;
         return effects.Writeback is not { } writeback || writeSlot(writeback);
+    }
+
+    /// <summary>ARC-SCRIPT-3563 (slice 2d of epic #3523): one object-state request of a run, applied as the use host applies it in action order (<see cref="ObjectStateRefusal"/> planned it); the dialog host's talk run hands every request but a transform to it through <see cref="AreaScriptHost.Apply"/>, so the two hosts cannot drift apart. False when the session refuses (the later requests do not apply).</summary>
+    internal bool ApplyObjectState(ScrObjectStateRequest request)
+    {
+        if (request.Change is ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed or ScrObjectStateChange.CreateItem
+            or ScrObjectStateChange.TransferItem or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetWrittenStart or ScrObjectStateChange.ToggleItemInventoryDisplay)
+        {
+            if (!ApplyWorldObject(request)) return false;
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(request.Object)) return false; return true; }
+        if (request.Change == ScrObjectStateChange.Destroy)
+        {
+            // ARC-SCRIPT-1481 (VT6): the item being used goes out of the PC's list (0x43CCA0 through the session's used-item destruction).
+            if (_itemUse is { } used && used.Equals(request.Object))
+            {
+                if (_session.IsItemDestroyed(used.Code)) return true;
+                // ARC-SCRIPT-1590: an NPC's food leaves its own list (the item destruction 0x43CCA0, as its spent food does).
+                var removed = _itemUser is { } eater ? _session.RemoveItemFromNpc(_session.Version, eater.Code, used.Code, ItemScripts) : _session.DestroyUsedItemWithLines(_session.Version, used.Code, ItemScripts);
+                if (removed.Disposition == GameSessionDisposition.Rejected) return false;
+                _removalMessages.AddRange(removed.Messages);
+                return true;
+            }
+            // ARC-SCRIPT-2501 (BS3): a scenery of the shown map; ARC-WORLD-2502: a container of it (its destroy point first, then the destroy with the drop of its invulnerable items).
+            if (ShownScenery(request.Object) || ShownContainer(request.Object))
+            {
+                if (!DestroyScenery(request.Object)) return false;
+                return true;
+            }
+            // TD2: an NPC already destroyed is left as it is.
+            if (AlreadyDestroyed(request.Object)) return true;
+            // ARC-WORLD-2493 (0x43CCA0 → 0x4639E0): the NPC's invulnerable items are dropped on its cell with the destroy; an NPC with no cell of its own is destroyed with its list.
+            var destroyed = Place(request.Object) is { } cell
+                ? NotedRemoval(_session.DestroyMapNpc(_session.Version, new SessionMapId(request.Object.Map), request.Object.Code, cell, scripts: ItemScripts))
+                : _session.ApplyChanges(_session.Version, null,
+                    [new(new SessionMapId(request.Object.Map), MapChangeKey.ForEntity(request.Object.Code, DestroyedProperty), 1)]);
+            if (destroyed.Disposition == GameSessionDisposition.Rejected) return false;
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.StopAttacking) { if (!StopAttacking(request.Object)) return false; return true; }
+        if (request.Change == ScrObjectStateChange.PerformAnimation)
+        {
+            // GT155 has no type test and GT173 makes a non-critter art ignore the action; the PC and other maps are not modelled: such a target is left as it is, the run's other effects apply.
+            if (ShownNpc(request.Object)) LastAnimation = _world!.ScriptAnimate!(request.Object.Code, request.Value);
+            return true;
+        }
+        if (request.Change is ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable) { ApplyScriptDamage(request); return true; }
+        if (request.Change == ScrObjectStateChange.Attack) { ApplyScriptAttack(request); return true; }
+        if (request.Change == ScrObjectStateChange.MakeFollow) { if (!ApplyMakeFollow(request)) return false; return true; }
+        if (request.Change == ScrObjectStateChange.GiveSpellMastery)
+        {
+            // SC5: the PC, or an NPC of the shown map (ObjectStateRefusal checked its sheet); any other object does nothing in the original. The spell-book rule decides, the run goes on.
+            if (IsPc(request.Object) ? !AreaScriptSpells.GiveMastery(_session, null, request.Value)
+                : ShownNpc(request.Object) && AdvancementOf(request.Object) is { } npc && !AreaScriptSpells.GiveMastery(_session, npc, request.Value)) return false;
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.HealHitPoints) { ApplyScriptHeal(request); return true; }
+        if (request.Change == ScrObjectStateChange.CastSpell) { ApplyScriptCast(request); return true; }
+        if (request.Change == ScrObjectStateChange.StopSpell)
+        {
+            // RM6 (0x4593F0): the PC or any object of the shown map; the lookup finds a run only where one holds the object, and the run goes on whatever it answers.
+            LastStopSpell = null;
+            if (IsPc(request.Object) || request.Object.Map == _shownMap)
+                LastStopSpell = _world!.ScriptStopSpell!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value);
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.BecomeProne)
+        {
+            // GT187: an NPC of the shown map; the PC and any other object are left as they are (the run's other effects apply).
+            if (ShownNpc(request.Object)) LastProne = _world!.ScriptProne!(request.Object.Code);
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.StealCoins)
+        {
+            // GT164: a thief that is an NPC of the shown map; the victim an NPC of the shown map or the PC; any other pair is left as it is. The thief's type is not checked in the original.
+            if (ShownNpc(request.Object) && request.Other is { } victim && (IsPc(victim) || ShownNpc(victim)))
+                LastSteal = _world!.ScriptSteal!(request.Object.Code, IsPc(victim) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : victim.Code);
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.HealFatigue)
+        {
+            // GT162: a negative amount raises the damage in the original (not modelled); the session's refusal does not stop the run (GT154).
+            // ARC-SCRIPT-1481: the PC's fatigue damage falls through the session's life step too (VT2).
+            if (request.Value > 0 && IsPc(request.Object)) LastHealLife = _world!.ScriptHealLife!(Arcanum.Simulation.Ai.AiSchedulerRules.Pc, request.Value, 0);
+            else if (request.Value > 0 && ShownNpc(request.Object)) _world!.HealFatigue!(request.Object, request.Value);
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.HealPoison)
+        {
+            // VT3: the PC or an NPC of the shown map; the level falls by the amount to 0 at most through the session's life step (the stat setter's timer event, ledger PZ1, PZ3); a negative amount raises it (ARC-SCRIPT-1593).
+            if (request.Value != 0 && (IsPc(request.Object) || ShownNpc(request.Object) && !AlreadyDestroyed(request.Object)))
+                LastHealLife = _world!.ScriptHealLife!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, 0, request.Value);
+            return true;
+        }
+        if (request.Change is ScrObjectStateChange.WalkTo or ScrObjectStateChange.RunTo)
+        {
+            // GT154: fire and forget. GT158: a negative X gives the original's Y = -1 (an off-map tile) and a negative Y is off the map too: nothing is started (a project choice, the walk's result is never seen).
+            if (request.Value >= 0 && request.Value2 >= 0 && ShownNpc(request.Object))
+                LastWalk = _world!.ScriptWalk!(request.Object.Code, new CellCoord(request.Value, request.Value2), request.Change == ScrObjectStateChange.RunTo);
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.Disband)
+        {
+            // NS1: a follower or waiting NPC of the PC, or (ARC-SCRIPT-1842) a follower of an NPC, is let go (the session's leave with the follow check skipped); a free object, the PC and any object that follows no one do nothing. The AI host sees the leave on its next tick.
+            if (IsPc(request.Object)) return true;
+            var left = _session.LeaveParty(_session.Version, request.Object.Code, new PartyLeave(Force: true));
+            if (left.Disposition == GameSessionDisposition.Rejected && left.Failure != GameSessionFailure.InvalidCompanion) return false;
+            return true;
+        }
+        if (request.Change is ScrObjectStateChange.SetReaction or ScrObjectStateChange.AdjustReaction)
+        {
+            // NS2: the NPC of the shown map toward the PC only; any other pair is left as it is (the original acts for an NPC and a PC only, and this viewer's facts are the shown map's).
+            if (ShownNpc(request.Object) && request.Other is { } who && IsPc(who))
+                LastReaction = _world!.ScriptReaction!(request.Object.Code, request.Value, request.Change == ScrObjectStateChange.SetReaction);
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.ChangeArtNumber)
+        {
+            if (!ApplyArt(request)) return false;
+            return true;
+        }
+        if (request.Change is ScrObjectStateChange.SetDayStandpoint or ScrObjectStateChange.SetNightStandpoint)
+        {
+            // NS3: an NPC (type 16) of the shown map takes the location as its standpoint (the record is kept even when it equals the row's); any other object is left as it is. The extended actions also write the teleport map.
+            if (!ShownNpc(request.Object)) return true;
+            var day = request.Change == ScrObjectStateChange.SetDayStandpoint;
+            var packed = SessionNpcStandpoint.Pack(unchecked((uint)request.Value), unchecked((uint)request.Value2));
+            var set = _session.SetMapChange(_session.Version, new SessionMapId(request.Object.Map), SessionNpcStandpoint.Key(request.Object.Code, day), packed);
+            if (set.Disposition == GameSessionDisposition.Rejected) return false;
+            if (request.Map is { } catalogueMap)
+            {
+                var teleport = _session.SetTeleportMap(_session.Version, request.Object.Code, new SessionMapId(unchecked(catalogueMap - 4999)));
+                if (teleport.Disposition == GameSessionDisposition.Rejected) return false;
+            }
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.SetFaction)
+        {
+            // HW4: an NPC only (ObjectStateRefusal checked the map); a faction equal to its map data's clears the key.
+            if (IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } npc) return true;
+            var loaded = AreaConversationHost.Scope(npc).Faction;
+            var set = _session.ApplyChanges(_session.Version, null, [new(new SessionMapId(request.Object.Map),
+                MapChangeKey.ForEntity(request.Object.Code, FactionProperty), request.Value == loaded ? null : request.Value)]);
+            if (set.Disposition == GameSessionDisposition.Rejected) return false;
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.ToggleInvulnerability)
+        {
+            // CQ4: the flag 0x400000 of the hero or an NPC (ObjectStateRefusal checked the object) is flipped over the state the session has now, so the writes of a run with the same object twice follow each other.
+            var stored = IsPc(request.Object) ? 0 : unchecked((int)(Number(Row(request.Object)!, ObjectFlagsSlot) ?? 0));
+            var flipped = _session.WriteObjectFlag(_session.Version, request.Object.Code, SessionObjectFlagField.Object, unchecked((int)InvulnerableObjectFlag), IsInvulnerable(request.Object) != true,
+                dataHas: (unchecked((uint)stored) & InvulnerableObjectFlag) != 0);
+            if (flipped.Disposition == GameSessionDisposition.Rejected) return false;
+            return true;
+        }
+        if (request.Change == ScrObjectStateChange.Rename)
+        {
+            // CQ5: an NPC's name number (ObjectStateRefusal checked the object); a number equal to its map data's clears the key.
+            if (Row(request.Object) is not { Type: NpcType } renamed) return true;
+            var written = _session.ApplyChanges(_session.Version, null, [new(new SessionMapId(request.Object.Map),
+                SessionNpcName.Key(request.Object.Code), request.Value == NameOf(renamed) ? null : request.Value)]);
+            if (written.Disposition == GameSessionDisposition.Rejected) return false;
+            return true;
+        }
+        // ARC-SCRIPT-1360: the original flips the object flag "off" itself. An NPC the map data stores off is switched on (and off again) through the session's object-flag change over
+        // the data's; one the data stores on keeps the toggle key.
+        if (Row(request.Object) is { Type: NpcType } toggledNpc && ((Number(toggledNpc, ObjectFlagsSlot) ?? 0) & OffObjectFlag) != 0)
+        {
+            var data = Number(toggledNpc, ObjectFlagsSlot) ?? 0;
+            var flipped = _session.WriteObjectFlag(_session.Version, request.Object.Code, SessionObjectFlagField.Object, OffObjectFlag, !NpcOff(_session, request.Object.Map, request.Object.Code, data), dataHas: true);
+            if (flipped.Disposition == GameSessionDisposition.Rejected) return false;
+            return true;
+        }
+        // ARC-SCRIPT-2324 (OT8): a scenery of the shown map flips the off flag it reads now (the map data's, or an earlier toggle's record): the record keeps 1 for off and 0 for on over a data that stores it off,
+        // and is cleared when the flag is back to what the data stores, so an even number of toggles leaves no record.
+        if (ShownScenery(request.Object) && Row(request.Object) is { } toggledScenery)
+        {
+            var dataOff = ((Number(toggledScenery, ObjectFlagsSlot) ?? 0) & OffObjectFlag) != 0;
+            var willBeOff = !_session.QueryObjectOff(new SessionMapId(request.Object.Map), request.Object.Code, dataOff);
+            var flipped = _session.ApplyChanges(_session.Version, null,
+                [new(new SessionMapId(request.Object.Map), SessionItemOff.Key(request.Object.Code), willBeOff == dataOff ? null : willBeOff ? 1 : 0)]);
+            if (flipped.Disposition == GameSessionDisposition.Rejected) return false;
+            return true;
+        }
+        var key = MapChangeKey.ForEntity(request.Object.Code, OffProperty);
+        var toggled = _session.ApplyChanges(_session.Version, null,
+            [new(new SessionMapId(request.Object.Map), key, SwitchedOff(_session, request.Object.Map, request.Object.Code) ? null : 1)]);
+        if (toggled.Disposition == GameSessionDisposition.Rejected) return false;
+        return true;
     }
 
     /// <summary>ARC-SCRIPT-1164 (WO1): what the session answered to the last create item a run applied (smoke and test seam; null before any).</summary>
@@ -3414,7 +3418,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             if (!CanWriteObjectSlot(write)) return $"the slot of point {write.Point} of {write.Attachee?.Code} cannot be stored (no loaded element on the shown map)";
         // ARC-SCRIPT-3562: create object and the sector toggle of a talk run are planned as a use run's are.
         if (Creatable(effects) is { } refusedCreation) return $"create object {refusedCreation}";
-        var planned = effects.ObjectStates.Where(request => request.Change == ScrObjectStateChange.CreateItem).ToArray();
+        // ARC-SCRIPT-3563: every other request of the run is planned by the use run's own plan (the damage, heal, attack and cast kinds and give spell mastery the dialog host plans itself).
+        var planned = effects.ObjectStates.Where(request => request.Change != ScrObjectStateChange.Transform && !TalkHostPlans(request.Change)).ToArray();
         return planned.Length == 0 && effects.WorldChanges.Count == 0 ? null : ObjectStateRefusal(effects.WorldChanges, planned);
     }
 
@@ -3512,15 +3517,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         return new ScrObjectRef(_shownMap, critter.Entity);
     }
 
-    /// <summary>ARC-SCRIPT-2198: one disband or create item request of a talk run, in action order (<see cref="TalkStateRefusal"/> planned it); false when the session refuses. Any other request is not this host's and does nothing.</summary>
-    internal bool ApplyTalkObjectState(ScrObjectStateRequest request)
-    {
-        if (request.Change == ScrObjectStateChange.CreateItem) return ApplyWorldObject(request);
-        if (request.Change != ScrObjectStateChange.Disband || IsPc(request.Object)) return true;
-        // NS1: as a use run's disband: the session's leave with the follow check skipped; one that follows no one does nothing.
-        var left = _session.LeaveParty(_session.Version, request.Object.Code, new PartyLeave(Force: true));
-        return left.Disposition != GameSessionDisposition.Rejected || left.Failure == GameSessionFailure.InvalidCompanion;
-    }
+    // ARC-SCRIPT-3563: the kinds the dialog host plans and applies itself (damage, heal, attack and cast through the use host's AI path with its own checks, give spell mastery by the speaker's advancement); a transform has its own plan and step.
+    private static bool TalkHostPlans(ScrObjectStateChange change) => change is ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable or ScrObjectStateChange.HealHitPoints
+        or ScrObjectStateChange.Attack or ScrObjectStateChange.CastSpell or ScrObjectStateChange.GiveSpellMastery;
 
     /// <summary>ARC-SCRIPT-2198: whether <see cref="WriteObjectSlot(ScrWriteback)"/> can store the slot (an object of the shown map with the loaded element at a point kept as map changes), a pure lookup.</summary>
     internal bool CanWriteObjectSlot(ScrWriteback writeback) => writeback is { Source: ScrSource.Object, Attachee: { } attachee } && KeptAsMapChanges(writeback.Point)

@@ -51,6 +51,7 @@ public sealed class AreaScriptAttackAdmissionTests
         // had moved with the sets of ARC-SCRIPT-1733 and later).
         // ARC-SCRIPT-1815: the heartbeat set gained the scenery and object-variable focus kinds, assign object and float line (heartbeats 32, from 11; the placed and dying counts are those of the shared sets). ARC-SCRIPT-1842's make follow moved the dying count from 55 to 58.
         // Re-measured 2026-11-16 (ARC-SCRIPT-2321, set S64): the any-scenery focus kind (16) moves none of these; the counts moved with the sets merged since the line above (group and container kinds S61 and S62, toggle state, portal kind; issue #1846).
-        Assert.AreEqual((79, 31, 6, 45, 33, 63, 28, 28), (carriers.Count, counts["S33"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"], counts["talk"], counts["skill talk"]));
+        // Re-measured 2026-12-02 (ARC-SCRIPT-3563): the talk sets hold the use host's object-state actions (46 and 47 of 79; the S33, heartbeat and dying counts had moved with earlier sets).
+        Assert.AreEqual((79, 32, 6, 45, 34, 64, 46, 47), (carriers.Count, counts["S33"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"], counts["talk"], counts["skill talk"]));
     }
 }
