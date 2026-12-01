@@ -52,6 +52,7 @@ public sealed class ScrRefusalRecord
     private readonly List<ScrRefusalEntry> _entries = [];
     private readonly Dictionary<(ScrRecordKind, int, int?, int?, string?, string, string), int> _index = [];
     private int _dropped;
+    private static readonly System.Text.RegularExpressions.Regex Digits = new("[0-9]+", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>Raised once for each new entry (not for a repeat), on the thread that noted it.</summary>
     public event Action<ScrRefusalEntry>? Added;
@@ -101,7 +102,8 @@ public sealed class ScrRefusalRecord
         ScrRefusalEntry? added = null;
         lock (_gate)
         {
-            var key = (kind, script, line, point, command, host, reason);
+            // Digit runs of the reason (object ids, counts) do not make an entry of their own: the first wording is kept.
+            var key = (kind, script, line, point, command, host, Digits.Replace(reason, "#"));
             if (_index.TryGetValue(key, out var at))
             {
                 _entries[at] = _entries[at] with { Count = _entries[at].Count + 1 };

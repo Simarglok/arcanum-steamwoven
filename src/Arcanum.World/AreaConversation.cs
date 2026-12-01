@@ -401,6 +401,7 @@ public sealed class AreaConversationHost
         ArgumentNullException.ThrowIfNull(call);
         using var _host = ScrRefusalRecord.ForHost("dialog-call");
         var before = LastCall;
+        Scripts.ResetRejection();
         var ok = RunCallCore(call, out detail);
         var ran = ReferenceEquals(LastCall, before) ? null : LastCall;
         // ARC-SCRIPT-3555: a rejection after a dispatch that was neither refused nor not modelled (those are recorded by the dispatcher) is the host's own.
@@ -499,10 +500,11 @@ public sealed class AreaConversationHost
     {
         using var _host = ScrRefusalRecord.ForHost("dialog");
         var before = LastRun;
+        Scripts.ResetRejection();
         var start = RunCore(speaker, line, token, deadTarget, startRefused);
         // ARC-SCRIPT-3555: the host's own rejections (the dispatcher records refused and not-modelled runs itself).
         var ran = ReferenceEquals(LastRun, before) ? null : LastRun;
-        if (start.Status is AreaConversationStartStatus.ScriptEffectsRejected or AreaConversationStartStatus.DialogRefused or AreaConversationStartStatus.DialogStartRefused
+        if (start.Status is AreaConversationStartStatus.ScriptEffectsRejected
                 or AreaConversationStartStatus.SourceChanged or AreaConversationStartStatus.ContentUnavailable
             || start.Status == AreaConversationStartStatus.EntryNotAdmitted && ran is not { Outcome: ScrOutcome.Refused } and not { Stop: ScrStop.NotModelled })
             ScrRefusalRecord.Shared.RejectEffects(ran?.Script ?? 0, ScrPoint.Dialog, ScrRefusalRecord.CurrentHost, $"{start.Status}: {start.Detail}" + (start.Status == AreaConversationStartStatus.ScriptEffectsRejected && Scripts.LastRejection is { } why ? $" ({why})" : ""));

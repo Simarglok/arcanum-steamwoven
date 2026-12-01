@@ -114,9 +114,12 @@ public sealed class ScrRefusalRecordTests
         Assert.AreEqual("some-host", entry.Host);
         Assert.IsNull(record.RejectEffects(77, ScrPoint.Use, "some-host", "the session refused its effects"));
         Assert.AreEqual(2, record.Entries().Single().Count);
+        record.RejectEffects(5, ScrPoint.Use, "h2", "create object npc.17 refused");
+        Assert.IsNull(record.RejectEffects(5, ScrPoint.Use, "h2", "create object npc.99 refused"), "ids in the reason do not make a new entry");
+        record.Clear();
         for (var i = 0; i < ScrRefusalRecord.MaxEntries + 10; i++) record.RejectEffects(i, null, "h", "r");
         Assert.AreEqual(ScrRefusalRecord.MaxEntries, record.Entries().Count);
-        Assert.AreEqual(11, record.Dropped);
+        Assert.AreEqual(10, record.Dropped);
     }
 
     [TestMethod]

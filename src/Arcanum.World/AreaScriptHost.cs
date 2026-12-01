@@ -521,6 +521,9 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
     /// <summary>ARC-SCRIPT-3555: why the last <see cref="Apply"/> returned false (null after one that applied).</summary>
     public string? LastRejection { get; private set; }
 
+    /// <summary>ARC-SCRIPT-3555: forgets the last rejection (a caller's step that fails before <see cref="Apply"/> must not carry an earlier one).</summary>
+    public void ResetRejection() => LastRejection = null;
+
     private bool Reject(string why) { LastRejection = why; return false; }
 
     private bool ApplyCore(ScrEffects effects)
