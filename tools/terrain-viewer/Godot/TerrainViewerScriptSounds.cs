@@ -16,11 +16,19 @@ public partial class TerrainViewerApp
 
     private void TickScriptSounds()
     {
+        // ARC-SCRIPT-3561: the use host's runs (use, placed, dying, combat) leave their effect sounds as the dialog host's do; the original gates no sound by point.
+        if (_useScriptHost is { } use)
+            foreach (var sound in use.Host.TakeSounds()) PlayScriptSound(sound, target => target == use.Host.Pc ? ActorCell() : use.Host.CellOf(target) is { } cell ? (cell.X, cell.Y) : null);
         if (_conversationHost?.Scripts is not { } scripts) return;
-        foreach (var sound in scripts.TakeSounds()) PlayScriptSound(sound, scripts);
+        foreach (var sound in scripts.TakeSounds()) PlayScriptSound(sound, target => PositionInDialog(scripts, target));
     }
 
-    private void PlayScriptSound(ScrSound sound, Arcanum.World.AreaScriptHost scripts)
+    // A speaker stands where it is now (a companion's live cell), else at its loaded cell.
+    private (long X, long Y)? PositionInDialog(Arcanum.World.AreaScriptHost scripts, ScrObjectRef target) =>
+        target == scripts.Pc ? ActorCell()
+        : scripts.SpeakerOf(target) is { } speaker ? SpeakerCell?.Invoke(speaker) ?? (speaker.WorldX, speaker.WorldY) : ((long X, long Y)?)null;
+
+    private void PlayScriptSound(ScrSound sound, Func<ScrObjectRef, (long X, long Y)?> where)
     {
         if (_audio is null) return;
         if (sound.Kind == ScrSoundKind.Effect)
@@ -31,10 +39,7 @@ public partial class TerrainViewerApp
             return;
         }
         if (sound.Kind != ScrSoundKind.OnObject || sound.Object is not { } target) return;
-        // A speaker stands where it is now (a companion's live cell), else at its loaded cell.
-        var cell = target == scripts.Pc ? ActorCell()
-            : scripts.SpeakerOf(target) is { } speaker ? SpeakerCell?.Invoke(speaker) ?? (speaker.WorldX, speaker.WorldY) : ((long X, long Y)?)null;
-        if (cell is not { } at) { _cueNotice = $"script {sound.Id}: no position"; return; }
+        if (where(target) is not { } at) { _cueNotice = $"script {sound.Id}: no position"; return; }
         if (PlayCueAt(new SoundCue(sound.Id), at.X, at.Y, PositionalSize.Large, "script").Result?.Started == true) _scriptSoundsPlayed++;
     }
 
@@ -47,9 +52,9 @@ public partial class TerrainViewerApp
         if (_conversationHost?.Scripts is not { } scripts) { GD.Print("ARC-SCRIPT-040 native-smoke script sounds NONE (no script host)"); return; }
         Require(_audio is not null && ActorCell() is not null, "no backend or actor");
         var played = _scriptSoundsPlayed;
-        PlayScriptSound(new(ScrSoundKind.Effect, InterfaceSoundIds[0]), scripts);
+        PlayScriptSound(new(ScrSoundKind.Effect, InterfaceSoundIds[0]), target => PositionInDialog(scripts, target));
         Require(_scriptSoundsPlayed == played + 1, "play sound: " + _cueNotice);
-        PlayScriptSound(new(ScrSoundKind.OnObject, 2904, 0, scripts.Pc), scripts);
+        PlayScriptSound(new(ScrSoundKind.OnObject, 2904, 0, scripts.Pc), target => PositionInDialog(scripts, target));
         Require(_scriptSoundsPlayed == played + 2 && _soundListener is not null, "play sound on the PC: " + _cueNotice);
         // ARC-UI-045: the level the positional rules give the PC's tile from the sound listener (the last view-centre tile,
         // which need not be the PC's: a camera held at a map edge puts it elsewhere). With the listener on the PC it is the

@@ -210,12 +210,9 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
     /// (<see cref="AreaUseScriptHost.ReactionOf"/>); null (the dispatch ends as not modelled) for any other pair.</summary>
     public int? ReactionOf(ScrObjectRef npc, ScrObjectRef pc) => IsPc(pc) && Speaker(npc) is { } speaker ? _state.Reaction(speaker.Index) : Queries?.ReactionOf(npc, pc);
 
-    private readonly List<ScrSound> _sounds = [];
+    private readonly ScrEffectOutputs _outputs = new();
     private readonly List<AreaSchematicScriptOpen> _schematics = [];
-    private readonly List<ScrReadingRequest> _readings = [];
     private readonly List<AreaScriptFloat> _floats = [];
-    private readonly List<AreaScriptFade> _fades = [];
-    private int _fadeClears;
     private readonly List<AreaScriptEyeCandy> _eyeCandies = [];
 
     /// <summary>ARC-SCRIPT-1592: the script eye candy (action 120) of the runs applied since the last call, in order, for the viewer to play on its objects (<see cref="AreaEyeCandyHost.PlayScript"/>).</summary>
@@ -225,7 +222,6 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
         _eyeCandies.Clear();
         return eyeCandies;
     }
-    private bool _endGame;
     private AreaScriptNewspaper.TextsCache? _newspaperTextsField;
     private AreaScriptNewspaper.TextsCache _newspaperTexts => _newspaperTextsField ??= new(() => _content);
 
@@ -244,12 +240,7 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
 
     /// <summary>ARC-SCRIPT-040: the effect sounds of the runs applied since the last call, in order, for the viewer to play
     /// (scheme requests go to the session in <see cref="Apply"/>).</summary>
-    public IReadOnlyList<ScrSound> TakeSounds()
-    {
-        var sounds = _sounds.ToArray();
-        _sounds.Clear();
-        return sounds;
-    }
+    public IReadOnlyList<ScrSound> TakeSounds() => _outputs.TakeSounds();
 
     /// <summary>ARC-TECHNOLOGY-005: the schematic window requests of the runs applied since the last call, in order, each already
     /// resolved (<see cref="ResolveSchematic"/>), for the viewer to open the hero's window or report the refusal.</summary>
@@ -262,38 +253,18 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
 
     /// <summary>ARC-UI-049: the reading actions of the runs applied since the last call whose viewer is the PC, in order (the original
     /// opens the window for the local player only), for the viewer to show.</summary>
-    public IReadOnlyList<ScrReadingRequest> TakeReadings()
-    {
-        var readings = _readings.ToArray();
-        _readings.Clear();
-        return readings;
-    }
+    public IReadOnlyList<ScrReadingRequest> TakeReadings() => _outputs.TakeReadings();
 
     /// <summary>ARC-SCRIPT-1241: the fades (103) of the runs applied since the last call that ask for a movie, in order, for the viewer to play (their clock jumps are done; a fade with no
     /// movie and a sound is in <see cref="TakeSounds"/>).</summary>
-    public IReadOnlyList<AreaScriptFade> TakeFades()
-    {
-        var fades = _fades.ToArray();
-        _fades.Clear();
-        return fades;
-    }
+    public IReadOnlyList<AreaScriptFade> TakeFades() => _outputs.TakeFades();
 
     /// <summary>ARC-UI-2034 (ledger TB16): how many fade actions (103) the runs applied since the last call, whether or not they ask for a movie or a sound. Each one empties the speech
     /// bubble table first (the original's case for it clears the table before it reads an operand, in single player, ledger TB16), so the viewer clears its bubbles for each.</summary>
-    public int TakeFadeClears()
-    {
-        var count = _fadeClears;
-        _fadeClears = 0;
-        return count;
-    }
+    public int TakeFadeClears() => _outputs.TakeFadeClears();
 
     /// <summary>ARC-RENDER-1171 (SS4): whether a run applied since the last call asked for the end of the game (132); the viewer starts the end-game show once the movies of the same run have played.</summary>
-    public bool TakeEndGame()
-    {
-        var asked = _endGame;
-        _endGame = false;
-        return asked;
-    }
+    public bool TakeEndGame() => _outputs.TakeEndGame();
 
     /// <summary>ARC-SCRIPT-040: the speaker the scripts name, or null for the PC and anything else (the viewer knows where it
     /// stands now).</summary>
@@ -617,9 +588,7 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
         // ARC-SCRIPT-040: scheme pairs are the session's request, in action order; one the session drops (sound locked, as the
         // original drops it) or refuses (a negative id, a project guard) changes nothing and stops nothing. Effect sounds wait
         // for the viewer. Like the flags, they stay applied when a later step is refused (the original applies as it goes).
-        foreach (var sound in effects.Sounds)
-            if (sound.Kind == ScrSoundKind.Scheme) _session.PlaySoundScheme(_session.Version, sound.Id, sound.Ambient);
-            else _sounds.Add(sound);
+        ScrEffectApplier.ApplySounds(_session, effects, _outputs);
         // ARC-MAGIC-041 (TI8): each use ammunition units request in action order, before the deferred calls (the powered shield's call spends a
         // cell and then schedules the next call). The original ignores the answer of the unit use: a holder with too few units loses none and
         // the script goes on, and so it does for an object the session holds no ammunition for (not the hero, not an NPC it lists): nothing is
@@ -658,16 +627,7 @@ public sealed class AreaScriptHost : IScrHost, IScrSkillQueries, IScrObjectQueri
         foreach (var request in effects.Schematics)
             if (ResolveSchematic(request.Object, IsPc(request.Object), PcLeader(request.Object)) is { } open) _schematics.Add(open);
         // ARC-UI-049: a reading action shows its document to the PC only (0x4EE290); it changes no session state either.
-        foreach (var request in effects.Readings)
-            if (IsPc(request.Viewer)) _readings.Add(request);
-        // ARC-SCRIPT-1241 (MV5): each fade's clock jump, then its movie for the viewer, or (no movie) its sound as an effect sound; the later steps stop when the clock refuses.
-        var asked = new List<AreaScriptFade>();
-        _fadeClears += effects.Fades.Count;
-        var fadesApplied = AreaScriptFades.Apply(_session, effects, asked);
-        foreach (var fade in asked)   // the fades before a refused jump keep their movie or sound, as their clock jumps stay
-            if (fade.Movie != 0) _fades.Add(fade); else _sounds.Add(new(ScrSoundKind.Effect, fade.Sound));
-        // The original runs action 132 inline, before anything later in the run refuses; a refused clock jump does not take the request back.
-        if (effects.Slides.Any(request => request.Kind == ScrSlideKind.EndGame)) _endGame = true;
+        var fadesApplied = ScrEffectApplier.ApplyShow(_session, effects, IsPc, _outputs);
         if (!fadesApplied) return Reject("a fade the session refused");
         // ARC-WORLD-2038 (TT20): the requests are recorded after the run applied, in action order (the script goes on; the object moves at the next ping).
         LastTeleportRequests = [.. effects.Teleports];
