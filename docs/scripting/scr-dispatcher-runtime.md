@@ -628,7 +628,7 @@ and set faction (134); the interpreter runs at most S18 (ledger [HW1–HW4](../r
   (FL4, FL5).
 - **Get area** (operands: the object, the store). `IScrAreaQueries.AreaOf(object)` stores the area of the **current map** from its
   map-list row (`MapListEntry.Area`, the row's optional `Area:` value read in the original's order after `Type:` and `WorldMap:`, ML1;
-  `MapList.AreaOfRuntime` is 0x40FFE0), whatever the object's map; on the start map with area 0 the original takes the area at the
+  `MapList.AreaOfRuntime`, an internal test seam, is 0x40FFE0), whatever the object's map; on the start map with area 0 the original takes the area at the
   object's location (GA3, GA4: the nearest area whose location's sector has the same non-zero town map as the object's sector,
   `WorldTravelGeometry.AreaAt`; ARC-DEV-178). The host answers null when it cannot place the object (the world-map data is still loading, or the
   object's sector is not among the sectors the viewer loaded) and then the dispatch ends with the stop `NotModelled` (skip default,

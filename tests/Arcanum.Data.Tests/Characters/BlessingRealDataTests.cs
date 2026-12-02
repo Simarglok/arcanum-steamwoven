@@ -71,7 +71,7 @@ public sealed class BlessingRealDataTests
             var table = Table(path);
             var numbers = BlessingRules.Numbers(table);
             var read = numbers.Select(n => (Number: n, Effect: BlessingRules.EffectOf(table, n))).ToArray();
-            var rules = read.Select(r => EffectRules.ReadAny(effects, module, r.Effect.Effect!.Value)).ToArray();
+            var rules = read.Select(r => EffectTablesFixture.ReadAny(effects, module, r.Effect.Effect!.Value)).ToArray();
             Assert.IsTrue(rules.All(r => r.Status == EffectRuleStatus.Parsed), path);
             var line = $"{numbers[0]}..{numbers[^1]} {numbers.Count}; numbers {read.Count(r => r.Effect.Source == BlessingEffectSource.Number)}, " +
                 $"not a number {read.Count(r => r.Effect.Source == BlessingEffectSource.NotANumber)}; effects below 50 " +

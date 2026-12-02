@@ -76,8 +76,8 @@ init function and no module-load function (checked in the 1.0.7.4 executable,
 row "Prototype phase"). So a prototype is read from the base sources only —
 `data/`, `arcanum*.dat`, the game folder and `tig.dat`, the first of them in
 search order — and a module's copy is never read, also not when no base copy
-exists. A file larger than 64 KiB is `TooLarge`. `PremadeHeroReader.DirectoryPrototypes`
-(one loose folder) remains for synthetic fixtures only. On the installed
+exists. A file larger than 64 KiB is `TooLarge`. A lookup over one loose folder exists only as the test fixture
+`PrototypeDirectoryFixture`. On the installed
 original all 1,423 prototypes are loose in `data/proto` and the module holds
 none, so every read is unchanged (opt-in `ContentPrototypesRealDataTests`
 compares every file, every combat-field read and all 13 PC prototypes with the

@@ -128,7 +128,7 @@ public sealed record CombatGenericFields(uint Flags, int UsageBonus, int UsageCo
 /// <summary>
 /// Critter (PC and NPC) fields as stored: <see cref="BaseStats"/> are the 28 base stats (strength 0 .. race 27), not the
 /// effective stats; <see cref="BasicSkills"/> (12) and <see cref="TechSkills"/> (4) hold points in bits 0..5 and training
-/// in bits 6..7 (<see cref="CombatFieldReader.SkillPoints"/>, <see cref="CombatFieldReader.SkillTraining"/>);
+/// in bits 6..7 (<see cref="CombatFieldReader.SkillTraining"/>);
 /// <see cref="SpellTech"/> (25) holds the 16 college levels, the mastery college (−1 none) and the 8 tech degrees.
 /// <see cref="CriticalHitChart"/> is the body type the source uses for critical hits against this critter.
 /// <see cref="Effects"/> (ARC-WORLD-036) is its effect list in order, number and cause (the two parallel effect arrays); empty

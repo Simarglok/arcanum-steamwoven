@@ -50,9 +50,6 @@ public sealed record DataFixProfile
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DataFixProfile> All { get; } = new[] { Steamwoven, Original };
 
-    /// <summary>The setting with this name, or null when there is none.</summary>
-    public static DataFixProfile? FromName(string? name) => All.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal));
-
     /// <summary>The ledger rows this profile has a switch for; a catalogue refuses a fix for any other row.</summary>
     public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "MP7" };
 

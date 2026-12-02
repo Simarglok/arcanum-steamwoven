@@ -47,7 +47,7 @@ implements an original function carries its address
 - `Recalc(x, y)`: the player entered the tile; the block under it is filled
   when its piece's band holds the tile, unfilled otherwise, and only a change
   floods (RF3).
-- `FillOn`, `FillOff`, `FadeOn`, `FadeOff`, `IsFaded` (RF6) and the flood
+- `FillOn` (internal), `FillOff`, `FadeOn`, `FadeOff`, `IsFaded` (internal) (RF6) and the flood
   itself (RF5): a flood stops at a block already in the requested state and at
   an edge piece whose outer side faces the side it arrives from, so it stays
   inside one roof.

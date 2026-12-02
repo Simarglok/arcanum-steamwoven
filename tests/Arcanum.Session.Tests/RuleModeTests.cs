@@ -39,7 +39,6 @@ public sealed class RuleModeTests
             Assert.AreEqual(rules.Name, rules.Reaction.Name);
             Assert.AreSame(rules.Reaction, ReactionRuleProfile.FromName(rules.Name));
             Assert.AreEqual(rules.Name, rules.Data.Name);
-            Assert.AreSame(rules.Data, Arcanum.Data.Fixes.DataFixProfile.FromName(rules.Name));
             Assert.AreSame(rules.Mode == RuleMode.Steamwoven ? Arcanum.Data.Fixes.DataFixProfile.Steamwoven : Arcanum.Data.Fixes.DataFixProfile.Original, rules.Data);
             Assert.AreEqual(rules.Name, rules.Experience.Name);
             Assert.AreSame(rules.Experience, Arcanum.Simulation.Character.ExperienceRuleProfile.FromName(rules.Name));

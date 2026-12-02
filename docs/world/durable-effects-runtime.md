@@ -162,8 +162,9 @@ in single player) and copies a blessing's text without a length limit (BC1).
 **Data.** `Arcanum.Data.Characters.BlessingRules` reads a table: `EffectOf(table, number)` gives the source's effect number
 and how it was read (`Number`, `BelowRange`, `Missing`, `Prefix`, `NotANumber`; a number outside 32 bits is refused as
 `Overflow`, where the original's `atol` would wrap; no installed entry is near it); `Numbers(table)` lists the numbers with
-an effect entry. `EffectRules.ReadAny(effects, module, number)` reads any effect 0..399 the way the tables hold it (0..49 from
-the module, a number without an entry has no changes). Installed original: 18 blessings (50..67) and 17 curses (50..66).
+an effect entry. The tables hold effects 0..399 as the original reads them (0..49 from the module's
+`rules\gameeffect.mes`, 50..399 from `effect.mes` through `EffectRules.Read`; the real-data checks read both through the
+test fixture `EffectTablesFixture`). Installed original: 18 blessings (50..67) and 17 curses (50..66).
 Blessings 50 and 51 name module effects 4 and 8, which the module does not define (no changes). **Curses 52, 53 and 54
 hold a placeholder that is no number, so the original adds the module's effect 0** (strength +6, beauty −6, intelligence −6,
 prowling −3, age +20, ARC-RES-027 SH-08) with the curse. They are unused placeholder slots: their name and description are
@@ -176,7 +177,7 @@ original, and no switch is needed (owner decision 2026-10-20).
 `RemoveHeroBlessing(expected, kind, number)` with `SessionBlessingKind` `Blessing` or `Curse`. Add: the hero, the version,
 NoChange when held (the effect is not looked at), at most 64 entries per list (`SessionEffectLimits.MaxBlessings`, `EffectCapacityExceeded`), then
 `AddHeroEffect`'s checks and step with the bless or curse cause; the host passes the effect rule it read for the number
-(`BlessingRules.EffectOf`, then `EffectRules.ReadAny`, `SessionEffectDefinition.FromRule`) and shows the received message on a
+(`BlessingRules.EffectOf`, then the number's rule as above, `SessionEffectDefinition.FromRule`) and shows the received message on a
 change. Remove: NoChange when not held; else the entry leaves the list and the first effect entry of the effect number it
 added is removed (none may be left). Each change is one revision; the entry keeps the effect number it added, which is what
 the source reads again at removal. Both modes behave as the original, the unreachable placeholder curses included (BC6).

@@ -188,14 +188,6 @@ A caller that has already assembled the exact inputs can use:
 ```csharp
 using var owner = AreaOriginalValidator.Open(inputs);
 AreaSnapshot snapshot = owner.LoadStrict(cancellationToken);
-AreaVisualRecord selected = snapshot.Visuals[0];
-using var lease = owner.AcquireSelectedFrame(snapshot, selected.Key, cancellationToken);
-byte[] independentRgba = lease.CopyRgba(); // explicitly charged caller-owned copy
-```
-
-Many frames are copied through one batch instead:
-
-```csharp
 using var batch = owner.BeginFrameBatch(snapshot, cancellationToken);
 var copies = keys.Select(key => batch.CopySelectedFrame(key, cancellationToken)).ToArray();
 batch.Complete(cancellationToken); // discard every copy unless this returns
@@ -249,7 +241,7 @@ a renderer must separately ratify visibility, scale/mirror and overlap behavior.
 The authenticated exterior-to-cave endpoint is numeric source evidence only,
 not verified activation, normal-game cave provenance or transition readiness.
 
-`AcquireSelectedFrame` accepts only this owner's current publication/generation and
+`AcquireSelectedFrame` (an internal test seam; the viewer copies through the batch) accepts only this owner's current publication/generation and
 an exact visual key. It reauthenticates the source before/after decoding and checks
 entry/payload/geometry/palette/pixel identities. At most one revocable lease is live.
 Loading while leased, a second lease, foreign or superseded snapshots fail.

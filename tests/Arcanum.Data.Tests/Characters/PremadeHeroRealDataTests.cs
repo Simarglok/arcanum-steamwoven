@@ -99,7 +99,7 @@ public sealed class PremadeHeroRealDataTests
             Assert.AreEqual(MesParseStatus.Parsed, parsed.Status, $"{path} line {parsed.Line}");
             return parsed.File;
         }
-        return new(PremadeHeroReader.DirectoryPrototypes(Path.Combine(root, "data", "proto")), Table("rules/effect.mes", true)!,
+        return new(PrototypeDirectoryFixture.Lookup(Path.Combine(root, "data", "proto")), Table("rules/effect.mes", true)!,
             Table("rules/InvenSource.mes", true)!, Table("rules/InvenSourceBuy.mes", false));
     }
 }

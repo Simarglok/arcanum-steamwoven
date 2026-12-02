@@ -20,7 +20,7 @@ public sealed class ItemDurabilityRealDataTests
         var game = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(game)) Assert.Inconclusive("DAT_ROOT is required for the opt-in durability check; this is not a synthetic pass.");
         var root = Path.Combine(game, "data", "proto");
-        var lookup = PremadeHeroReader.DirectoryPrototypes(root);
+        var lookup = PrototypeDirectoryFixture.Lookup(root);
         var numbers = Directory.EnumerateFiles(root, "*.pro").Select(Path.GetFileName).Where(n => n!.Length > 6 && n[..6].All(char.IsAsciiDigit))
             .Select(n => int.Parse(n![..6], CultureInfo.InvariantCulture)).Distinct().Order().ToArray();
         var items = numbers.Select(n => (Number: n, Fields: CombatFieldReader.ReadPrototype(lookup, n).Fields)).Where(r => r.Fields?.Item is not null).ToArray();

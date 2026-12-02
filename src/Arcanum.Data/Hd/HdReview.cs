@@ -214,7 +214,6 @@ public static class HdReviewComparison
 public sealed class HdReviewIndex
 {
     private readonly Dictionary<string, List<HdPackEntry>> _byArt;
-    private readonly Dictionary<string, List<HdPackEntry>> _byName;
 
     public HdReviewIndex(HdPack pack)
     {
@@ -222,7 +221,6 @@ public sealed class HdReviewIndex
         Pack = pack;
         Sprites = pack.Entries.Where(e => e.Kind == HdEntryKind.Sprite).ToArray();
         _byArt = Sprites.GroupBy(e => e.Key!.Value.ArtSha256, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
-        _byName = Sprites.GroupBy(e => e.NameSha256!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
     }
 
     public HdPack Pack { get; }
@@ -230,7 +228,6 @@ public sealed class HdReviewIndex
     public IReadOnlyList<HdPackEntry> Sprites { get; }
     public int Count(HdReviewStatus status) => Sprites.Count(e => e.Review == status);
     public IReadOnlyList<HdPackEntry> ForArt(string artSha256) => _byArt.TryGetValue(artSha256, out var list) ? list : [];
-    public IReadOnlyList<HdPackEntry> ForName(string nameSha256) => _byName.TryGetValue(nameSha256, out var list) ? list : [];
 
     /// <summary>The entry for a frame shown from the whole ART payload: the exact key with
     /// the full view, otherwise the same group/frame/palette under another view (a pack

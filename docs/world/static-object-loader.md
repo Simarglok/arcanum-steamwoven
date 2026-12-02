@@ -27,7 +27,7 @@ turn `IsStatic` into a general collision verdict. See the separate
 The separate [complete area owner](area-loader.md) shares the internal
 v119 FILE wire reader while supplying its own authenticated multisector/mobile
 profile. This frozen reader's 317-record and five-only resource scopes remain
-unchanged; full-area readiness is not a claim made by `InspectSelectedResources`.
+unchanged; full-area readiness is not a claim made by `InspectSelectedResources` (an internal test seam).
 
 ```csharp
 using var module = DatArchive.Open(modulePath);
@@ -37,7 +37,7 @@ var prototypes = new StaticObjectPrototypeSource(prototypeDirectory);
 StaticObjectInspection report = StaticObjectLoader.Inspect(source, prototypes);
 ```
 
-The same public API is exercised by a complete, executable synthetic fixture:
+The loader is exercised by a complete, executable synthetic fixture:
 `StaticObjectLoaderTests.Selected_resource_stage_resolves_five_synthetic_records_without_claiming_original_identity`
 in `tests/Arcanum.Data.Tests/StaticObjects/StaticObjectLoaderTests.cs`. The one
 test-local source file constructs five unrelated direct-field v119 records, the
@@ -54,7 +54,7 @@ test profile, golden record, original path, or original payload.
 
 The loader neither disposes the caller-owned streams nor mutates their buffers;
 its inspection result is an immutable copy of the admitted numeric fields.
-`InspectSelectedResources` is likewise caller-owned and structural: it resolves
+`InspectSelectedResources` (internal, for tests) is likewise caller-owned and structural: it resolves
 only source indexes 0 through 4 and fails closed on those five resource chains.
 It is useful for synthetic tests but does not claim an authenticated Crash Site
 identity or return validation evidence.

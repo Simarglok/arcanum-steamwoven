@@ -41,12 +41,14 @@ public sealed class TechDeviceCatalogueTests
         Assert.AreEqual(new TechDeviceAnomaly(6030, 1, 99999), catalogue.Anomalies.Single(), "a spell outside 0..222");
         Assert.AreEqual(SpellRecord.Count - SpellRecord.FirstTechnology, catalogue.Records.Count);
         Assert.AreEqual(TechMaintainPayment.SourcePayment, catalogue.Record(150)!.MaintainPayment, "a maintained record without cells: the source's payment");
-        Assert.AreEqual((TechMaintainPayment.None, 1, 0), (catalogue.Record(151)!.MaintainPayment, catalogue.Record(151)!.BranchCost(SpellAction.Maintain),
-            catalogue.Record(151)!.BranchCost(SpellAction.Begin)), "maintenance 0: the stage pays nothing; the Maintain branch takes a cell a tick");
-        Assert.AreEqual((TechMaintainPayment.None, 2), (catalogue.Record(152)!.MaintainPayment, catalogue.Record(152)!.BranchCost(SpellAction.Begin)));
+        Assert.AreEqual((TechMaintainPayment.None, 1, 0), (catalogue.Record(151)!.MaintainPayment, Cost(catalogue.Record(151)!, SpellAction.Maintain),
+            Cost(catalogue.Record(151)!, SpellAction.Begin)), "maintenance 0: the stage pays nothing; the Maintain branch takes a cell a tick");
+        Assert.AreEqual((TechMaintainPayment.None, 2), (catalogue.Record(152)!.MaintainPayment, Cost(catalogue.Record(152)!, SpellAction.Begin)));
         Assert.AreEqual(TechMaintainPayment.Cells, catalogue.Record(153)!.MaintainPayment);
         CollectionAssert.AreEqual(new[] { 150, 151, 153 }, catalogue.Maintained.Select(r => r.Spell).ToArray());
         Assert.IsTrue(catalogue.Records.All(r => !r.PaysAtBegin));
         Assert.IsNull(catalogue.Record(30));
     }
+
+    private static int Cost(TechRecordEntry record, SpellAction action) => record.CellBranches.Where(b => b.Action == action).Sum(b => b.Cost);
 }

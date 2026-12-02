@@ -48,7 +48,8 @@ public sealed class SchematicRealDataTests
             for (var k = 1; k <= 7; k++)
                 Assert.AreEqual(SchematicCatalog.LearnedNumber(d, k), catalog.SelectLearned(full, d, k - 1), $"discipline {d} page {k - 1}");
             Assert.AreEqual(-1, catalog.SelectLearned(full, d, 7), "seven per discipline");
-            Assert.AreEqual(SchematicCatalog.PlaceholderNumber(d), catalog.RecordToShow(catalog.SelectLearned(new int[8], d, 0), d).Record!.Number);
+            Assert.AreEqual(-1, catalog.SelectLearned(new int[8], d, 0), "nothing learned selects nothing");
+            Assert.AreEqual(SchematicKind.Placeholder, catalog.Read(SchematicCatalog.PlaceholderNumber(d)).Record!.Kind);
         }
 
         // Every list has one or three alternatives; every name and description exists in schematic_text.mes.

@@ -24,7 +24,7 @@ public sealed class EquipmentRealDataTests
     {
         var root = Environment.GetEnvironmentVariable("ARC_AREA_PROTOTYPES");
         if (string.IsNullOrEmpty(root)) Assert.Inconclusive("ARC_AREA_PROTOTYPES (the installation's data/proto) is required.");
-        var lookup = PremadeHeroReader.DirectoryPrototypes(root);
+        var lookup = PrototypeDirectoryFixture.Lookup(root);
         var numbers = Directory.EnumerateFiles(root, "*.pro").Select(Path.GetFileName).Where(n => n!.Length > 6 && n[..6].All(char.IsAsciiDigit))
             .Select(n => int.Parse(n![..6], CultureInfo.InvariantCulture)).Distinct().Order().ToArray();
         var items = numbers.Select(n => (Number: n, Fields: CombatFieldReader.ReadPrototype(lookup, n).Fields))

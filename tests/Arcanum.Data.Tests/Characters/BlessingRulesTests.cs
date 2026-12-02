@@ -38,18 +38,4 @@ public sealed class BlessingRulesTests
         CollectionAssert.AreEqual(new[] { 100 }, BlessingRules.Numbers(Mes("{1000}{got}{1001}{5}")).ToArray());
         Assert.AreEqual(new BlessingEffect(5, BlessingEffectSource.Number), BlessingRules.EffectOf(Mes("{1000}{got}{1001}{5}"), 100));
     }
-
-    [TestMethod]
-    public void AnyEffectNumberReadsFromTheModuleBelowFifty()
-    {
-        var effects = Mes("{50}{st +1}");
-        var module = Mes("{0}{st +6 be -6}");
-        Assert.AreEqual(2, EffectRules.ReadAny(effects, module, 0).Rule!.Changes.Count);
-        var empty = EffectRules.ReadAny(effects, module, 4).Rule!;
-        Assert.AreEqual((4, false, 0), (empty.Number, empty.Defined, empty.Changes.Count));
-        Assert.AreEqual((0, false), (EffectRules.ReadAny(effects, null, 0).Rule!.Number, EffectRules.ReadAny(effects, null, 0).Rule!.Defined));
-        Assert.AreEqual(1, EffectRules.ReadAny(effects, module, 50).Rule!.Changes.Count);
-        Assert.AreEqual(EffectRuleStatus.OutOfRange, EffectRules.ReadAny(effects, module, 400).Status);
-        Assert.AreEqual(EffectRuleStatus.OutOfRange, EffectRules.ReadAny(effects, module, -1).Status);
-    }
 }

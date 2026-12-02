@@ -35,8 +35,8 @@ first text line is its schematic number. `SessionWrittenFacts.FromCombatFields` 
 - **learned**: the first "stored degree" records of the catalogue's full list (`SelectLearned`). Intelligence does not hide a
   learned schematic; it only lowers the effective expertise ([tech degrees](tech-degrees-runtime.md)).
 - **found**, for a PC crafter only: the crafter's found numbers in list order, each in the discipline of
-  `SchematicCatalog.Discipline` (the first product prototype's item discipline field 0x61; `SchematicCatalog.PrototypeDisciplines`
-  reads it from prototypes). An NPC crafter (the dialog's `su`) has only the learned tab.
+  `SchematicCatalog.Discipline` (the first product prototype's item discipline field 0x61, which the caller's lookup reads from
+  prototypes). An NPC crafter (the dialog's `su`) has only the learned tab.
 
 ## Registration
 
