@@ -123,6 +123,24 @@ public sealed class SchemePlayerTests
     }
 
     [TestMethod]
+    public void After_a_movie_the_same_schemes_start_afresh_and_combat_music_is_left_alone()
+    {
+        var player = new SchemePlayer(false);
+        var scheme = new SchemeSounds(100, [Song(100, SchemeSoundKind.LoopSong), Song(101, SchemeSoundKind.AnchorSong)]);
+        Assert.AreEqual(2, player.Update(Input(scheme), 0, 12, Playing, new Draws()).Count);
+        player.ForgetSchemes();
+        var again = player.Update(Input(scheme), 10, 12, Playing, new Draws());
+        CollectionAssert.AreEqual(new[] { 101, 100 }, again.Select(c => c.Sound!.ListNumber).ToArray(), "the same slots start their songs again, with no fade of the stopped ones");
+        Assert.IsTrue(again.All(c => c.Kind == SchemeCommandKind.StartSong));
+
+        var fighting = new SchemePlayer(false);
+        Assert.AreEqual(SchemeCommandKind.StartCombat, fighting.Update(Input(null, combat: true, starts: 1), 0, 12, Playing, new Draws(1)).Single().Kind);
+        fighting.ForgetSchemes();
+        Assert.AreEqual(0, fighting.Update(Input(null, combat: true, starts: 1), 10, 12, Playing, new Draws()).Count, "combat music keeps playing: no new start");
+        Assert.AreEqual(SchemeCommandKind.StopCombat, fighting.Update(Input(null, starts: 1), 20, 12, Playing, new Draws()).Single().Kind);
+    }
+
+    [TestMethod]
     public void Combat_music_starts_when_the_counter_moves_and_stops_when_the_flag_clears()
     {
         var player = new SchemePlayer(false, combatStarts: 2);

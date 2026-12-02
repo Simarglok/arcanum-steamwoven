@@ -24,7 +24,7 @@ original saves neither), so a load never replays a stinger.
 | `EnterMapSound(mapDefault?)` | A map opened in play, a transition or a reload of the area (SN19): every sound stops, a pending restore is dropped, combat music and the lock are reset, then the map info's `SoundScheme` pair plays; without that line (null) nothing plays until a sector or script asks. Not for a game load: `Restore` takes the loaded map's pair (below). |
 | `EnterSectorSound(music, ambient)` | The local PC placed in another sector (SN20): the pair plays unless both ids are 0. |
 | `FinishSoundTransition()` | The player reports that a transition (`/over`) song ended: the restore pair is requested and the flag cleared. No installed scheme has a transition song. |
-| `LockSound()` / `UnlockSound()` | A movie (SN10, nests): the slots stop and every request is dropped; the last unlock requests the pair saved by the first lock. No movie runtime calls it yet ([#3604](https://github.com/Simarglok/arcanum-steamwoven/issues/3604)). |
+| `LockSound()` / `UnlockSound()` | A movie (SN10, nests): the slots stop and every request is dropped; the last unlock requests the pair saved by the first lock. The viewer's movie playback calls them (ARC-UI-3604, [below](#the-movie-lock-in-play-arc-ui-3604)). |
 | `AttachSoundSchemes(schemes)` | The host attaches the catalogue's facts: whether a scheme id fills its slot (an index entry without a list base, such as "No Sound", leaves it empty) and whether it starts a transition. Without them every non-zero id fills its slot. Not saved. |
 
 Combat music follows combat mode (SN17): when an NPC enters combat mode (`SetCombatMode`,
@@ -32,6 +32,19 @@ real-time or turn-based) and combat music is not already on, the slots become th
 and stop, and combat music starts; when the PC leaves combat mode (the toggle, the exit before a
 dialog, or its death notice), combat music stops and the latest world pair requested during
 combat plays. There is one flag, no nesting.
+
+## The movie lock in play (ARC-UI-3604)
+
+The viewer locks the shown session's sound when a movie queue starts and unlocks it when the queue ends, before the
+queue's continuation runs; the start-up loading picture alone locks nothing. A map opened under a movie (the scene
+loading behind the first menu) resets the lock, so the viewer takes it again. The scene's and the menu's sounds stop for
+the movie, combat music keeps playing (SN10), and the scheme player forgets its slots, so the pair the unlock requests
+starts its songs again.
+
+A movie during combat music saves the empty slots. In the **Original** rule setting the unlock's request replaces the
+saved pre-combat pair with them, so leaving combat restores silence; in the **Steamwoven** setting an empty saved pair
+under combat music requests nothing and the pre-combat pair is kept (SN40, `SoundRuleProfile.CombatMovieLosesSchemes`,
+[rule modes](rule-modes.md#registry)).
 
 ## Snapshot schema 18
 
