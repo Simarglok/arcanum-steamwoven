@@ -951,11 +951,11 @@ public sealed class AreaHeartbeatScriptTests
             var rules = session.Rules.Scripts;
             var before = session.Version;
 
-            Assert.AreEqual(new AreaExamineProbe(801, true, true), host.ProbeExamine(skips, rules));
-            Assert.AreEqual(new AreaExamineProbe(802, false, true), host.ProbeExamine(allows, rules));
-            Assert.AreEqual(new AreaExamineProbe(803, true, false), host.ProbeExamine(writes, rules));
-            Assert.AreEqual(new AreaExamineProbe(817, true, false), host.ProbeExamine(draws, rules));
-            Assert.AreEqual(new AreaExamineProbe(818, true, true), host.ProbeExamine(prints, rules), "a printed line changes nothing in the game");
+            Assert.AreEqual(new AreaExamineProbe(801, true, true, false), host.ProbeExamine(skips, rules));
+            Assert.AreEqual(new AreaExamineProbe(802, false, true, false), host.ProbeExamine(allows, rules));
+            Assert.AreEqual(new AreaExamineProbe(803, true, false, false), host.ProbeExamine(writes, rules));
+            Assert.AreEqual(new AreaExamineProbe(817, true, false, true), host.ProbeExamine(draws, rules));
+            Assert.AreEqual(new AreaExamineProbe(818, true, true, false), host.ProbeExamine(prints, rules), "a printed line changes nothing in the game");
             Assert.IsNull(host.ProbeExamine(none, rules), "script 0");
             Assert.AreEqual(before, session.Version, "a probe changes nothing, a write or a draw included");
 

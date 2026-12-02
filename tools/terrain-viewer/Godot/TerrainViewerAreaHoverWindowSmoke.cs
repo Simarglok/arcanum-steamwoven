@@ -88,7 +88,8 @@ public partial class TerrainViewerApp
                 {
                     var id = c.Identity!.Value;
                     if (skipping.Contains(id)) return false;
-                    if (Probe(id) is not { Skips: true } probe || probe.ChangesNothing && !examined.Contains(probe.Script)) return true;
+                    // A script that draws is passed over whatever the probe answered: the real draw may turn the answer, and it moves the generator.
+                    if (Probe(id) is not { } probe || !probe.Drew && (!probe.Skips || probe.ChangesNothing && !examined.Contains(probe.Script))) return true;
                     skipping.Add(id);
                     return false;
                 }

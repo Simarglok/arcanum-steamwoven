@@ -117,8 +117,10 @@ public enum AreaBedAnswer { RunDefault, SkipDefault, NotModelled }
 /// <summary>A bed's use run: the answer and the run it came from (its printed lines, dialog and detail).</summary>
 public sealed record AreaBedScriptRun(AreaBedAnswer Answer, AreaScriptedUse Use);
 
-/// <summary>ARC-DEV-3728: <see cref="AreaUseScriptHost.ProbeExamine"/>'s answer: the examine script's number, whether its answer is "skip default" and whether the run would change nothing in the game (no draw and no effect but printed lines).</summary>
-public sealed record AreaExamineProbe(int Script, bool Skips, bool ChangesNothing);
+/// <summary>ARC-DEV-3728: <see cref="AreaUseScriptHost.ProbeExamine"/>'s answer: the examine script's number, whether the dispatcher's answer is "skip default", whether a run would change nothing in the game (no draw and no effect
+/// but printed lines) and whether the script drew from the generator. <paramref name="Skips"/> is what <see cref="AreaUseScriptHost.RunExamine"/> then answers only for a run that changes nothing: a draw may turn the answer, and
+/// the run of a script with effects may be rejected (the object is then described).</summary>
+public sealed record AreaExamineProbe(int Script, bool Skips, bool ChangesNothing, bool Drew);
 
 /// <summary>A scripted use: the outcome, the first teleport of the player the run asked for, the printed lines the viewer
 /// shows, the dispatcher's result and a detail (identifiers and statuses only).</summary>
@@ -2435,7 +2437,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     }
 
     /// <summary>
-    /// ARC-DEV-3728: what <see cref="RunExamine"/> of <paramref name="row"/> would answer now, without it: the same dispatch with nothing applied (no effect, no slot write, no refusal record entry;
+    /// ARC-DEV-3728: the examine dispatch of <see cref="RunExamine"/> for <paramref name="row"/> with nothing applied (no effect, no slot write, no refusal record entry;
     /// a draw from the session's generator is not made, the lowest value is read and the run counts as changing something). Null where <see cref="RunExamine"/> would not dispatch (no script at the
     /// point, content unavailable). A check's own question: the original has no such step.
     /// </summary>
@@ -2452,7 +2454,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             _probeDrew = false;
             var run = ScrDispatcher.RunObject(new(ScrPoint.Examine, attachee, Pc, null), this, new() { Rules = Remember(rules), Admission = Admission, Record = new() });
             var skips = run.Outcome == ScrOutcome.SkipDefault && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth or ScrStop.NotModelled);
-            return new(slot.Script, skips, run.Effects.IsEmptyBesidesLines && _probeDrew == false);
+            return new(slot.Script, skips, run.Effects.IsEmptyBesidesLines && _probeDrew == false, _probeDrew == true);
         }
         finally { _clicked = previous; _probeDrew = probing; }
     }
