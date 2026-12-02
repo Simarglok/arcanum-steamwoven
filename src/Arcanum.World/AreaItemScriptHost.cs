@@ -149,6 +149,10 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     /// <summary>ARC-SCRIPT-3586: the use host's check of the creations (item or critter prototype, a place on the shown map, room in the session).</summary>
     public string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations) => _shown?.Invoke() is { } host ? host.ItemCreationRefusal(creations) : "needs the shown map";
 
+    /// <summary>ARC-SCRIPT-3598: the shown map's use host checks the handed-up use item with skill requests and teleports.</summary>
+    public string? SkillUseRefusal(IReadOnlyList<ScrSkillUse> uses) => _shown?.Invoke() is { } host ? host.ItemSkillUseRefusal(uses) : "needs the shown map";
+    public string? TeleportRefusal(IReadOnlyList<ScrTeleport> teleports) => _shown?.Invoke() is { } host ? host.ItemTeleportRefusal(teleports) : "needs the shown map";
+
     /// <summary>ARC-SCRIPT-2335 (IV5): the use host's plan of a change art number.</summary>
     public SessionObjectArtPlan? ArtPlan(ScrObjectRef obj, int number) => _shown?.Invoke()?.PlanObjectArt(obj, number);
 

@@ -482,6 +482,7 @@ public static class SessionItemScripts
     /// point, raised in the move's own revision).
     /// ARC-SCRIPT-3597 (ledger IV55) adds every other object-state action the use host applies (destroy 68, set written start 94, toggle item inventory display 127, the item actions, kill and the rest): the session hands these requests up
     /// and the host applies them after the commit through the shared applier, checked before the commit by the world host. Destroy of the item of an insert-item run (IV47, #2593) is refused by that check.
+    /// ARC-SCRIPT-3598 (ledger IV56) adds use item with skill (79), teleport (44) and fade and teleport (102): handed up beside the run's effects, checked before the commit by the world host and applied by it after the commit.
     /// </summary>
     public static ScrAdmissionSet Admission { get; } = new("S14-item",
         ScrAdmissionSet.S6.Conditions.Concat([ScrCatalogue.Condition.Identified, ScrCatalogue.Condition.ItemsBeingRewielded, ScrCatalogue.Condition.IsNamed,
@@ -494,7 +495,8 @@ public static class SessionItemScripts
                 ScrCatalogue.Action.Random, ScrCatalogue.Action.GetSocialClass, ScrCatalogue.Action.GetOrigin, ScrCatalogue.Action.GrantFatePoint,
                 ScrCatalogue.Action.PlaySoundOn, ScrCatalogue.Action.PlaySoundScheme, ScrCatalogue.Action.ShowBook, ScrCatalogue.Action.ShowPicture, ScrCatalogue.Action.ShowPlaque,
                 ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits,
-                ScrCatalogue.Action.SetAutoLevelScheme])
+                ScrCatalogue.Action.SetAutoLevelScheme,
+                ScrCatalogue.Action.UseItemWithSkill, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.FadeAndTeleport])
             .Concat(HandedUpObjectActions),
         ScrAdmissionSet.S6.ValueKinds.Concat(ScrAdmissionSet.StoreValueKinds),
         ScrAdmissionSet.S6.FocusKinds.Concat([ScrFocusKind.CurrentLoopedObject, ScrFocusKind.EveryContainerInVicinity, ScrFocusKind.AnyContainerInVicinity,

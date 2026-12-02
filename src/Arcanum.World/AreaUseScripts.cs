@@ -57,6 +57,8 @@ namespace Arcanum.World;
 /// ARC-SCRIPT-2514 (BS3c, 0x43CCA0 → 0x423FF0, 0x459740): <see cref="ObjectDestroyed"/> is told each shown-map scenery or container a script's destroy applied, right after the session recorded it, so the viewer ends the object's goal runs (its loop, eye-candy overlays and hover) and the spell runs aimed at or cast from it; without it the runs stay as before.
 /// ARC-SCRIPT-2788: <see cref="CarriedRow"/> answers the body row of a companion the party carries (named by its home map and entity) when the shown map's window and the loaded maps' rows hold none (a follower recruited from another sector of the main map), so a tile script it steps onto runs for it; without it only those rows are read.
 /// ARC-SCRIPT-2519 (TI5c, F2, 0x502880, 0x502930): <see cref="NpcFacing"/> answers the facing an NPC of the shown map stands in now (its mover's, else its map art's rotation) so the made critter of a transform takes it; without it (or for an NPC it does not know) the made critter keeps its prototype's art facing.
+/// ARC-SCRIPT-3598 (TT20): <see cref="HeroTeleportRefusal"/> and <see cref="RequestHeroTeleport"/> take the hero's teleport of a handed-up item run as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>,
+/// <see cref="AreaMapTransfers.QueueScriptTeleport"/>); without them an item move whose script teleports the hero is refused.
 /// </summary>
 public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRecord, bool> Gone, Func<int, AreaPrototypeItem?> Item, Func<IDropMap?> DropMap,
     Func<ScrObjectRef, bool>? Kill = null, Func<ScrObjectRef, bool>? CanKill = null, Func<ScrObjectRef, CellCoord?>? CritterCell = null,
@@ -71,7 +73,8 @@ public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRec
     Func<uint, bool>? ArtExists = null, Func<ScrTeleport, string?>? NpcTeleportRefusal = null, Action<ScrTeleport>? RequestNpcTeleport = null,
     Func<uint?>? BodyArmorUseArt = null, Func<string, AreaScriptWornArmor?>? NpcBodyArmor = null, Func<string, int?>? StandardReaction = null, Func<string, int, int, bool>? CarryVitals = null,
     Func<string, NeighborDirection?>? NpcFacing = null, Action<ScrObjectRef>? ObjectDestroyed = null,
-    Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill = null, Func<ScrObjectRef, AreaObjectRecord?>? CarriedRow = null);
+    Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill = null, Func<ScrObjectRef, AreaObjectRecord?>? CarriedRow = null,
+    Func<ScrTeleport, string?>? HeroTeleportRefusal = null, Action<ScrTeleport>? RequestHeroTeleport = null);
 
 /// <summary>ARC-SCRIPT-2342 (AR2): the use art (item field 0x5F) of the item an NPC wears in the body-armour slot (1006), or null when it wears none (<see cref="AreaScriptWorld.NpcBodyArmor"/>).</summary>
 public sealed record AreaScriptWornArmor(uint? UseArt);
@@ -416,7 +419,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     {
         foreach (var handUp in _session.TakeItemScriptHandUps())
             if (ScrEffectApplier.ApplyItemHandUp(_session, handUp, IsPc, obj => _session.QueryPcLeader(obj.Code) is not null || FollowsPc(obj) ? Pc : null,
-                    obj => ShownNpc(obj) ? AdvancementOf(obj) : null, CreateFromItemRun, ApplyItemObjectStates, _outputs) is { } why)
+                    obj => ShownNpc(obj) ? AdvancementOf(obj) : null, CreateFromItemRun, ApplyItemObjectStates, ApplyItemSkillUse, ApplyItemTeleports, _outputs) is { } why)
                 ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's handed-up effects: " + why);
     }
 
@@ -443,6 +446,42 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         _itemUse is { } used && states.Any(request => request.Change == ScrObjectStateChange.Destroy && request.Object == used)
             ? $"destroy of {used.Code}, the item in use, is not modelled in an item move"
             : ObjectStateRefusal([], states);
+
+    /// <summary>ARC-SCRIPT-3598: the first use item with skill request (79) of an item move's runs this host cannot start, named; null when every one can be (<see cref="SkillUseRefusal(IReadOnlyList{ScrSkillUse})"/>, as for a use run).</summary>
+    internal string? ItemSkillUseRefusal(IReadOnlyList<ScrSkillUse> uses) => SkillUseRefusal(uses);
+
+    // ARC-SCRIPT-3598: one request of a handed-up item run, checked again just before it starts (the move is applied now).
+    private string? ApplyItemSkillUse(ScrSkillUse use)
+    {
+        if (SkillUseRefusal([use]) is { } why) return why;
+        StartSkillUse(use);
+        return null;
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3598 (TT20): why the teleports of an item move's runs cannot be recorded, or null. The original's slot holds one request whoever makes it, so the hero's together with another object's is not told apart (as in a use run and a talk
+    /// run); the hero's goes through <see cref="AreaScriptWorld.HeroTeleportRefusal"/>, an NPC's through <see cref="NpcTeleportRefusedBecause"/>.
+    /// </summary>
+    internal string? ItemTeleportRefusal(IReadOnlyList<ScrTeleport> teleports)
+    {
+        var heroAsked = teleports.Any(t => IsPc(t.Object));
+        if (heroAsked && teleports.Any(t => !IsPc(t.Object))) return "a move that teleports the hero and another object is not modelled";
+        foreach (var teleport in teleports)
+            if (!heroAsked) { if (NpcTeleportRefusedBecause(teleport) is { } npcWhy) return npcWhy; }
+            else if (_world?.HeroTeleportRefusal is not { } hero || _world.RequestHeroTeleport is null) return "a teleport of the hero is not modelled here";
+            else if (hero(teleport) is { } heroWhy) return heroWhy;
+        return null;
+    }
+
+    // ARC-SCRIPT-3598: the teleports of one handed-up item run, checked again and recorded in action order: the hero's as the map transfer (a pending one drops it, TR4), an NPC's in the session's change-of-place slot.
+    private string? ApplyItemTeleports(IReadOnlyList<ScrTeleport> teleports)
+    {
+        if (ItemTeleportRefusal(teleports) is { } why) return why;
+        foreach (var teleport in teleports)
+            if (IsPc(teleport.Object)) _world!.RequestHeroTeleport!(teleport);
+            else RequestNpcTeleport(teleport);
+        return null;
+    }
 
     private readonly List<SessionScriptMessage> _itemHandUpLines = [];
 
@@ -2537,7 +2576,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         if (ObjectStateRefusal(effects) is { } refusedState)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedState}");
         // ARC-SCRIPT-2752 (ledger SX3): likewise a use item with skill the AI host cannot start.
-        if (SkillUseRefusal(effects) is { } refusedSkill)
+        if (SkillUseRefusal(effects.SkillUses) is { } refusedSkill)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedSkill}");
         // ARC-SCRIPT-3565: likewise a trap object the viewer cannot destroy.
         if (TrapDestroyRefusal(effects) is { } refusedTrap)
@@ -3209,9 +3248,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// check takes the modifier) on a portal of the shown map; the AI host starts the goal 40. The refusal text of any other request, which leaves the run unapplied whole: no AI host, the hero as the source (its goal runs
     /// are the hero host's), a source that is no NPC of the shown map, another skill, a target that is no portal of the shown map (a container's lock is not wired).
     /// </summary>
-    private string? SkillUseRefusal(ScrEffects effects)
+    private string? SkillUseRefusal(IReadOnlyList<ScrSkillUse> uses)
     {
-        foreach (var use in effects.SkillUses)
+        foreach (var use in uses)
         {
             if (_world?.ScriptUseItemWithSkill is null) return "use item with skill needs the AI host";
             if (IsPc(use.Source)) return "use item with skill by the hero is not modelled (the hero's goal 40 is the hero host's)";
@@ -3506,7 +3545,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // ARC-SCRIPT-3565: the trap object destroy of a talk run is planned as a use run's is.
         if (TrapDestroyRefusal(effects) is { } refusedTrap) return refusedTrap;
         // ARC-SCRIPT-3565: use item with skill of a talk run is planned as a use run's is.
-        if (SkillUseRefusal(effects) is { } refusedSkill) return refusedSkill;
+        if (SkillUseRefusal(effects.SkillUses) is { } refusedSkill) return refusedSkill;
         foreach (var write in effects.SlotWrites)
             if (!CanWriteObjectSlot(write)) return $"the slot of point {write.Point} of {write.Attachee?.Code} cannot be stored (no loaded element on the shown map)";
         // ARC-SCRIPT-3562: create object and the sector toggle of a talk run are planned as a use run's are.

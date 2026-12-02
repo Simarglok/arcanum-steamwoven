@@ -146,12 +146,14 @@ internal static class ScrEffectApplier
     /// <summary>
     /// ARC-SCRIPT-3567, ARC-SCRIPT-3586: what is left to apply of a committed item run the session handed up (<see cref="GameSessionOwner.TakeItemScriptHandUps"/>), by the steps above and below in the use host's order: ammunition units, sounds,
     /// auto-level schemes, schematic windows, readings, fades and end game, creations (through <paramref name="create"/>, which answers false when the host or the session cannot make one) and the sector toggles of the run's map (the session
-    /// applied the generator toggles itself). Null on success, else the reason; the later steps stop, the earlier stay, except that the sector toggles are applied after a creation that fails too.
+    /// applied the generator toggles itself), then the object states, (ARC-SCRIPT-3598) the use item with skill requests (<see cref="ApplySkillUses"/>, each through <paramref name="skillUse"/>, which checks and starts it) and the teleports
+    /// (<paramref name="teleports"/> records them). Null on success, else the first reason; a refused ammunition, scheme, fade or toggle stops the later steps, the earlier stay, except that the sector toggles are applied after a creation that fails too,
+    /// and a refused creation, object state or skill use stops nothing after it.
     /// </summary>
     public static string? ApplyItemHandUp(GameSessionOwner session, SessionItemScriptHandUp handUp, Func<ScrObjectRef, bool> isPc, Func<ScrObjectRef, ScrObjectRef?> pcLeader,
-        Func<ScrObjectRef, SessionNpcAdvancement?> npc, Func<ScrEffects, bool> create, Func<IReadOnlyList<ScrObjectStateRequest>, string?> objectStates, ScrEffectOutputs outputs)
+        Func<ScrObjectRef, SessionNpcAdvancement?> npc, Func<ScrEffects, bool> create, Func<IReadOnlyList<ScrObjectStateRequest>, string?> objectStates, Func<ScrSkillUse, string?> skillUse, Func<IReadOnlyList<ScrTeleport>, string?> teleports, ScrEffectOutputs outputs)
     {
-        ArgumentNullException.ThrowIfNull(handUp); ArgumentNullException.ThrowIfNull(create);
+        ArgumentNullException.ThrowIfNull(handUp); ArgumentNullException.ThrowIfNull(create); ArgumentNullException.ThrowIfNull(skillUse); ArgumentNullException.ThrowIfNull(teleports);
         var effects = handUp.Effects;
         if (ApplyAmmo(session, effects, isPc) is { } ammo) return ammo;
         ApplySounds(session, effects, outputs);
@@ -162,8 +164,11 @@ internal static class ScrEffectApplier
         var made = create(effects);
         if (!ApplyWorldChanges(session, effects, handUp.Map, generators: false)) return "the session refused a sector toggle";
         // ARC-SCRIPT-3597: the object-state requests the session planned nothing for, after the creations and toggles as in a use run.
-        if (handUp.ObjectStates.Count > 0 && objectStates(handUp.ObjectStates) is { } refused) return refused;
-        return made ? null : "a create object was not made";
+        var left = handUp.ObjectStates.Count > 0 ? objectStates(handUp.ObjectStates) : null;
+        // ARC-SCRIPT-3598: the skill uses and then the teleports, as a use run starts them after its other effects; the original ignores the starter's answer and only records a teleport.
+        ApplySkillUses(effects, use => { var why = skillUse(use); left ??= why; });
+        if (effects.Teleports.Count > 0 && teleports(effects.Teleports) is { } stayed) left ??= stayed;
+        return left ?? (made ? null : "a create object was not made");
     }
 
     /// <summary>
