@@ -261,7 +261,7 @@ ARC-DEV-015 uses the same terrain endpoint and `world-builds` root with literal
 deep/strict codesign) plus the focused viewer tests (without the opt-in `RealData` category, ARC-DEV-3581) and the exported host check (`focused-tests`, `dual-hostfxr`), and
 none that reads the pinned Crash Site inputs (no world, human, grid or area original gate, no persistence gate), so
 neither the export nor its registration needs the pinned installation. The pinned AREA/WORLD tasks keep their gates as
-the opt-in regression of the pinned profiles. `tools/arcanum-local launch` runs an ARC-DEV-015 build in map mode only
+the opt-in regression of the pinned profiles. The viewer tests gate of every terrain task leaves out `RealData`. `tools/arcanum-local launch` runs an ARC-DEV-015 build in map mode only
 (`--mode area --area-map NAME`, with or without `--hero`), and `./arcanum map` launches no other task's build (without
 a registered one it stops and says to export it); register a newer ARC-DEV-015 build to pick up later viewer changes.
 
