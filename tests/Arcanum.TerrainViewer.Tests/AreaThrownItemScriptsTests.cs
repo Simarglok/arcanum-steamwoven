@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
+using Arcanum.Data.Objects;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
@@ -22,6 +23,7 @@ public sealed class AreaThrownItemScriptsTests
     private const int Map = 1, PetScript = 700, AggressorScript = 701, FlagScript = 702, LedPetScript = 703, FlagOnlyScript = 704, StoryScript = 705, PetPrototype = 28460, AggressorPrototype = 27391;
     private const int EffectsScript = 706, WorldScript = 707, TeleportScript = 708, AfterTransformScript = 709, TwiceScript = 710, GadgetScriptNumber = 15086;
     private const int FlagKeepScript = 711, FlagTransformScript = 712, SelfDestroyScript = 713, DestroyThenTransformScript = 714, GetChangesMissScript = 715;
+    private const int MadeEffectsScript = 716, MadeLeftOutScript = 717, MadeVicinityScript = 718;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -105,6 +107,13 @@ public sealed class AreaThrownItemScriptsTests
             Write($"scr/{SelfDestroyScript:D5}destroy.scr", Script((ScrCatalogue.Action.SetLocalFlag, [(Number, 2)]), (ScrCatalogue.Action.PlaySoundOn, [(Number, 2902), Self]),
                 (ScrCatalogue.Action.PlayScriptEyeCandy, [(Number, 4), Self]), (ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{DestroyThenTransformScript:D5}destroytransform.scr", Script((ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            // ARC-SCRIPT-3657: later actions that name the attachee after the transform: effects and a kill; a follow, then a destroy the use host cannot apply to a follower, then a toggle; a toggle of everyone in the vicinity.
+            Write($"scr/{MadeEffectsScript:D5}made.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.PlaySoundOn, [(Number, 2903), Self]),
+                (ScrCatalogue.Action.PlayScriptEyeCandy, [(Number, 4), Self]), (ScrCatalogue.Action.Kill, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeLeftOutScript:D5}leftout.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.MakeFollow, [Self, Hero]),
+                (ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.ToggleInvulnerability, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeVicinityScript:D5}vicinity.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]),
+                (ScrCatalogue.Action.ToggleInvulnerability, [((byte)ScrFocusKind.EveryoneInVicinity, 0)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             return test(content);
         }
@@ -120,13 +129,16 @@ public sealed class AreaThrownItemScriptsTests
         public IReadOnlyList<string> Near { get; set; } = [];
         public CellCoord? PcCell { get; set; }
         public List<ScrTeleport> Teleported { get; } = [];
+        public List<ScrObjectRef> Killed { get; } = [];
         public AreaUseScriptHost? Use { get; private set; }
         public AreaThrownItemRun Run(int point = ScrPoint.Hit, string? target = null)
         {
             var world = new AreaThrownItemWorld(_ => CritterPrototypes, (_, _) => Near, () => PcCell, entity => Made.Add(entity), (attacker, victim) => { Attacks.Add((attacker, victim)); return "None"; });
             var items = new AreaScriptWorld(() => PcCell ?? new(cell.X + 1, cell.Y), _ => false,
                 prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, () => new OpenMap(),
-                HeroTeleportRefusal: _ => null, RequestHeroTeleport: Teleported.Add);
+                HeroTeleportRefusal: _ => null, RequestHeroTeleport: Teleported.Add, Kill: obj => { Killed.Add(obj); return true; },
+                CreatedRow: entity => session.QueryCreatedObject(entity) is { } made
+                    ? AreaAiHostRebindTests.NpcWith(new("created", Map, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(entity), 0), made.Cell, (1, 1)) : null);
             Use ??= new AreaUseScriptHost(session, Map, [], [], content, items);
             return new AreaThrownItemScripts(session, new AreaItemScriptHost(session, [], content), world, Use).Run(point, item, cell, target);
         }
@@ -359,16 +371,57 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     [TestMethod]
-    public void A_request_on_the_item_after_its_transform_refuses_the_whole_run()
+    public void A_request_on_the_item_after_its_transform_acts_on_the_made_critter()
     {
+        // ARC-SCRIPT-3657 (ledger TZ2).
         WithRig(AfterTransformScript, (session, rig) =>
         {
-            var revision = session.Version.Revision;
             var ran = rig.Run();
-            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome);
-            StringAssert.Contains(ran.Detail, "after its transform");
-            Assert.AreEqual(revision, session.Version.Revision);
-            Assert.AreEqual(1, session.QueryPlacedItems().Count);
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(true, rig.Use!.IsInvulnerable(new(Map, ran.Critter!)));
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_sound_an_eye_candy_and_a_kill_after_the_transform_name_the_made_critter()
+    {
+        WithRig(MadeEffectsScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            var made = new ScrObjectRef(Map, ran.Critter!);
+            Assert.AreEqual(made, rig.Killed.Single());
+            Assert.AreEqual(made, rig.Use!.TakeSounds().Single(s => s.Kind == ScrSoundKind.OnObject).Object);
+            Assert.AreEqual(made, rig.Use.TakeEyeCandies().Single().Object);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_request_the_use_host_cannot_apply_to_the_made_critter_is_left_out_and_the_others_apply()
+    {
+        WithRig(MadeLeftOutScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Stopped, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, "a follower of the PC");
+            Assert.IsTrue(ran.Followed);
+            Assert.IsFalse(session.IsItemDestroyed(ran.Critter!));
+            Assert.AreEqual(true, rig.Use!.IsInvulnerable(new(Map, ran.Critter!)), "the request after the left-out one");
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void The_vicinity_around_the_made_critter_holds_the_critter_itself()
+    {
+        // TZ8.
+        WithRig(MadeVicinityScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(true, rig.Use!.IsInvulnerable(new(Map, ran.Critter!)));
             return 0;
         });
     }
@@ -543,16 +596,33 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     [TestMethod]
-    public void A_transform_after_the_item_destroyed_itself_refuses_the_whole_run()
+    public void A_transform_after_the_item_destroyed_itself_still_makes_the_critter_where_it_landed()
     {
+        // ARC-SCRIPT-3657 (ledger TZ7).
         WithRig(DestroyThenTransformScript, (session, rig) =>
+        {
+            var placed = session.QueryPlacedItems().Single();
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsTrue(session.IsItemDestroyed(placed.Entity));
+            var made = session.QueryCreatedObject(ran.Critter!)!;
+            Assert.AreEqual((placed.Cell, PetPrototype + AreaPrototypeItems.PrototypeOffset), (made.Cell, made.Prototype));
+            CollectionAssert.AreEqual(new[] { ran.Critter }, rig.Made);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_transform_of_an_item_with_a_destroy_script_refuses_the_whole_run()
+    {
+        WithRig(AfterTransformScript, (session, rig) =>
         {
             var revision = session.Version.Revision;
             var ran = rig.Run();
             Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
-            StringAssert.Contains(ran.Detail, "after its destroy");
+            StringAssert.Contains(ran.Detail, "destroy script");
             Assert.AreEqual(revision, session.Version.Revision);
             return 0;
-        });
+        }, destroyScript: FlagOnlyScript);
     }
 }
