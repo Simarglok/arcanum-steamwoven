@@ -1,4 +1,4 @@
-using Arcanum.Data.Text;
+using Arcanum.Data.Messages;
 
 namespace Arcanum.Data.Characters;
 
