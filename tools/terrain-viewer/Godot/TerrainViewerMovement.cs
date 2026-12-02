@@ -73,8 +73,7 @@ public partial class TerrainViewerApp
         var homeMap = CompanionHomeMap(entity);
         foreach (var tile in walked)
         {
-            if (_npcTilePending.Count >= 256) _npcTilePending.Dequeue();
-            _npcTilePending.Enqueue((entity, homeMap, new(tile.X, tile.Y)));
+            QueueNpcTileNotice(entity, homeMap, new(tile.X, tile.Y));
         }
         RunNpcTilePending();
     }

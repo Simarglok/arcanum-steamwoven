@@ -380,6 +380,49 @@ public sealed class AreaAiRouteTests
     }
 
     // The viewer's host for the ping of a mover alone on the shown map: no body edits (the AI host places it), nothing to ready.
+    // ARC-SCRIPT-3613: neither the host's queue (Steamwoven) nor the session's slot (Original) is in a save: a save first makes the teleport.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_save_taken_right_after_a_scripts_npc_teleport_keeps_the_teleport(RuleMode rules)
+    {
+        var directory = Directory.CreateTempSubdirectory("arc-script-3613-").FullName;
+        try
+        {
+            var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), rules: rules);
+            var target = new CellCoord(20, 20);
+            scene.Host.RequestScriptTeleport(scene.Npc, target, ChangeOfPlaceFlags.None, 0);
+            Assert.IsTrue(scene.Host.NpcChangeOfPlaceWaits);
+            var slot = GameSessionSaveSlot.QuickSave(directory);
+            var placement = scene.Session.QueryActor();
+            string? HostWaiting() => scene.Host.PendingScriptTeleports.Count > 0 ? AreaQuickSave.NpcTeleportWaiting
+                : scene.Host.HasEnteredNotices ? AreaQuickSave.TileScriptWaiting : null;
+            if (rules == RuleMode.Original)
+            {
+                var refused = AreaQuickSave.Save(scene.Session, placement, slot);
+                Assert.IsFalse(refused.Saved, "the writer refuses a request waiting in the slot");
+                StringAssert.Contains(refused.Status, AreaQuickSave.NpcTeleportWaiting);
+            }
+            var told = new List<AreaAiNotice>();
+            Assert.IsNull(AreaQuickSave.SettleHeldWork(scene.Session, () =>
+            {
+                if (scene.Host.NpcChangeOfPlaceWaits)
+                {
+                    scene.Host.FlushHomecomings();
+                    Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, scene.Session.ProcessChangeOfPlace(new SameMapPing()).Status);
+                    scene.Host.PlaceTeleported(scene.Npc, target);
+                }
+                told.AddRange(scene.Host.TakeEnteredNotices());
+            }, HostWaiting));
+            Assert.IsTrue(told.Any(n => n.Npc == scene.Npc && n.Cell == target), "the tile's script is told before the save");
+            Assert.IsFalse(scene.Host.HasEnteredNotices);
+            Assert.IsTrue(AreaQuickSave.Save(scene.Session, placement, slot).Saved);
+            using var loaded = AreaQuickSave.Load(slot, scene.Session, _ => null).Owner!;
+            Assert.AreEqual(target, loaded.QueryNpcPlace(scene.Npc)!.Value.World);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     private sealed class SameMapPing : IChangeOfPlaceHost
     {
         public bool DestinationListed(int map) => true;

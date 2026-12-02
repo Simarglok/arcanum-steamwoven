@@ -129,9 +129,10 @@ public partial class TerrainViewerApp
         if (_mainMenu is { Root: AreaMenuWindow.Main }) return (null, "the main menu is open before a game");
         var busy = QuickBusyReason();
         if (busy != QuickBusy.None) return (null, Describe(busy));
-        // ARC-SCRIPT-3599: as F7, what item moves left for the host is applied before the capture (the report's facts and log stay those of the key's moment); a teleport it starts is a transfer.
-        SettleItemRunsForSave();
+        // ARC-SCRIPT-3599, ARC-SCRIPT-3613: as F7, what script runs left for a later frame is done before the capture (the report's facts and log stay those of the key's moment); a teleport it starts is a transfer.
+        var unsettled = SettleScriptWorkForSave();
         if ((busy = QuickBusyReason()) != QuickBusy.None) return (null, Describe(busy));
+        if (unsettled is not null) return (null, unsettled);
         var grid = (AreaGridSession)_worldActor.Session!;
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
         var placement = new ActorPlacement(new(CurrentAreaMap), new(checked((int)cell.X), checked((int)cell.Y)), grid.State.Facing);
