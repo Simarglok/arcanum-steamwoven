@@ -66,6 +66,30 @@ def first_error(lines: Sequence[str]) -> tuple[int, list[str]] | None:
     return None
 
 
+EXCERPT_LINES, EXCERPT_WIDTH = 3, 200  # ARC-DEV-3170: the bound of a failed run's kept reason
+
+
+def excerpt_line(line: str) -> str:
+    """One line of a kept reason: stripped, the home folder written as `~` (a reason is copied into reports), cut."""
+    line = line.strip().replace(str(Path.home()), "~")
+    return line if len(line) <= EXCERPT_WIDTH else line[:EXCERPT_WIDTH] + " ..."
+
+
+def failure_excerpt(lines: Sequence[str]) -> list[str]:
+    """ARC-DEV-3170: at most EXCERPT_LINES short lines saying why a run failed, to keep when its log is gone: from the
+    first failure line of a smoke or self-test (an earlier harmless engine ERROR must not hide it), else from the first
+    error line, else the log's last lines. Empty lines are left out."""
+    filled = [line for line in lines if line.strip()]
+    start = next((index for index, line in enumerate(filled) if STAGE_FAILURE.search(line)), None)
+    if start is None:
+        start = next((index for index, line in enumerate(filled) if is_error(line)), None)
+    if start is not None:
+        chosen = filled[start:start + EXCERPT_LINES]
+    else:
+        chosen = ["no error line; the log ends:", *filled[1 - EXCERPT_LINES:]] if filled else []
+    return [excerpt_line(line) for line in chosen]
+
+
 SHUTDOWN_LEAK = re.compile(r"Leaked unsafe reference|ObjectDB instances were leaked")
 PASS_LINE = re.compile(r"\bPASS\b")
 

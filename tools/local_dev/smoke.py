@@ -699,6 +699,22 @@ def run_log_crash(log: Path) -> bool:
         return False
 
 
+def failure_reason(code: int, log: Path | None, missing: Sequence[str] = (), skips: Sequence[str] = ()) -> list[str]:
+    """ARC-DEV-3170: why a step failed, in at most run_log.EXCERPT_LINES short lines: the stages without a PASS line of a
+    run that exited 0 (with the viewer's NONE/SKIP reasons), else the log's failure lines, after a line naming a timeout
+    or a failed start (the log's own lines may not show either)."""
+    if missing:
+        lines = [f"stages not run: {', '.join(missing)}", *skips]
+        return [run_log.excerpt_line(line) for line in lines[:run_log.EXCERPT_LINES]]
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace") if log is not None else ""
+    except OSError:
+        text = ""
+    found = run_log.failure_excerpt(text.splitlines()) or ["no log to read"]
+    ended = {run_queue.TIMEOUT_EXIT: "the step timed out", start_check.FAILED_START_EXIT: "the run did not start"}.get(code)
+    return found if ended is None else [f"{ended} (exit {code})", *found][:run_log.EXCERPT_LINES]
+
+
 def stages_not_run(log: Path | None, stages: Sequence[str]) -> tuple[list[str], list[str]]:
     """The requested stages whose PASS line (or an also-required line, STAGE_ALSO_PASS) the log lacks, and up to three NONE/SKIP lines of the log (the viewer's
     reasons), those with a missing stage's task code first."""
@@ -708,7 +724,7 @@ def stages_not_run(log: Path | None, stages: Sequence[str]) -> tuple[list[str], 
         text = ""
     missing = [stage for stage in stages if any(line not in text for line in (STAGE_PASS[stage], *STAGE_ALSO_PASS.get(stage, ())))]
     codes = tuple(line.split()[0] + " " for stage in missing for line in (STAGE_PASS[stage], *STAGE_ALSO_PASS.get(stage, ())))
-    skips = [line.strip()[:200] for line in text.splitlines() if missing and SKIP_LINE.search(line)]
+    skips = [run_log.excerpt_line(line) for line in text.splitlines() if missing and SKIP_LINE.search(line)]
     return missing, sorted(skips, key=lambda line: not line.startswith(codes))[:3]
 
 
@@ -775,6 +791,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     known = load_known_failures() if known is None else known
     results: list[tuple[str, int]] = []
     only_known: list[str] = []
+    reasons_by_step: dict[str, list[str]] = {}  # ARC-DEV-3170: why each failed step failed, for the last line
     timed: list[dict] = []  # ARC-DEV-399: the stage and queue times of each step that ran, for the summary
 
     def run_step(step: Step) -> tuple[int, Path | None]:
@@ -789,14 +806,21 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         logs: list[Path] = []
         code = runner(step.kind, list(step.command), label=f"smoke {step.name}", timeout=step.timeout, quiet=True,
                       start=check, log_sink=logs.append, estimate=step.estimate)
+        unproven: tuple[list[str], list[str]] = ([], [])
         if code == 0 and step.requires:
             missing, reasons = stages_not_run(logs[-1] if logs else None, step.requires)
             if missing:
+                unproven = (missing, reasons)
                 say(f"  FAIL exit={STAGE_NOT_RUN} stages not run: {', '.join(missing)} "
                     f"(no PASS line in {logs[-1] if logs else 'the log'})")
                 for reason in reasons:
                     say(f"  viewer: {reason}")
                 code = STAGE_NOT_RUN
+        why = failure_reason(code, logs[-1] if logs else None, *unproven) if code != 0 else []
+        if why:
+            reasons_by_step[step.name] = why
+        else:
+            reasons_by_step.pop(step.name, None)
         known_only = False
         if known and 0 != code < STOPPED and not step.gate:
             hits, others = known_on_main(known, step, logs[-1] if logs else None)
@@ -814,6 +838,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if record is not None:
                 record["custom"] = step.custom  # ARC-DEV-2223: what smoke_verify needs to tell the default run from a pinned one
                 record["knownOnly"] = known_only
+                if why:  # ARC-DEV-3170: the log is removed after 200 newer runs, this line stays
+                    record["failure"] = why
                 if code != 0 and step.requires:  # the stages a failed process still passed before it stopped (smoke_verify credits them)
                     missing = stages_not_run(logs[-1] if logs else None, step.requires)[0]
                     record["passed"] = [stage for stage in step.requires if stage not in missing]
@@ -888,9 +914,11 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     only_known = [name for name in only_known if name not in order_dependent]
     if only_known:
         say("  only known failures on main (not this PR): " + ", ".join(only_known))
+    blamed = failed[0] if failed else None  # ARC-DEV-3170: the last line alone says why, so a filtered output keeps it
     say(f"SMOKE {'PASS' if not failed and not skipped else 'FAIL'} {len(results) - len(failed)} of {len(results) + len(skipped)} steps passed"
         + (f" ({len(order_dependent)} order-dependent, each stage passes alone)" if order_dependent else "")
-        + (f" ({len(only_known)} of the {len(failed)} failed with only known failures on main)" if only_known else ""))
+        + (f" ({len(only_known)} of the {len(failed)} failed with only known failures on main)" if only_known else "")
+        + (f" - {blamed}: {' | '.join(reasons_by_step[blamed])}" if blamed in reasons_by_step else ""))
     stopped = [code for _, code in results if code >= STOPPED]
     return stopped[0] if stopped else (1 if failed or skipped else 0)
 
