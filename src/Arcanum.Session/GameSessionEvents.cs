@@ -58,8 +58,6 @@ public sealed record SessionEventPassResult(GameSessionFailure Failure, GameEven
 {
     /// <summary>The deferred SCR calls that came due (ARC-SCRIPT-010), in firing order.</summary>
     public IReadOnlyList<SessionScriptCallFiring> ScriptCalls { get; init; } = Array.Empty<SessionScriptCallFiring>();
-    /// <summary>The timed effects' ENDs that came due (ARC-WORLD-029), in firing order.</summary>
-    public IReadOnlyList<SessionEffectFiring> Effects { get; init; } = Array.Empty<SessionEffectFiring>();
     /// <summary>The Lock events that came due (ARC-WORLD-050), in firing order.</summary>
     public IReadOnlyList<SessionLockFiring> Locks { get; init; } = Array.Empty<SessionLockFiring>();
     /// <summary>The wait timers that came due (ARC-WORLD-045), in firing order.</summary>
@@ -151,7 +149,7 @@ public sealed class SessionEventState
 public static class SessionEventKinds
 {
     /// <summary>
-    /// 1. ARC-SCRIPT-010 added <see cref="ScriptCall"/>, ARC-WORLD-029 <see cref="HeroEffectEnd"/>, ARC-WORLD-050
+    /// 1. ARC-SCRIPT-010 added <see cref="ScriptCall"/>, ARC-WORLD-050
     /// <see cref="LockReset"/>, ARC-WORLD-045 <see cref="PartyWait"/>, ARC-COMBAT-008 <see cref="ObjectRespawn"/>, ARC-MAGIC-010
     /// <see cref="SpellRun"/> (saved with the settled runs since ARC-DEV-210, schema 73), ARC-WORLD-062 <see cref="ItemDecay"/>, ARC-WORLD-084 <see cref="AiTick"/>, ARC-WORLD-087
     /// <see cref="HeroEncumbrance"/>, ARC-MAGIC-1568 <see cref="NpcEncumbrance"/>, ARC-WORLD-094 <see cref="Restock"/> and MIG12 S8 the real-time <see cref="WorldMapStep"/> and
@@ -159,12 +157,6 @@ public static class SessionEventKinds
     /// the life kinds are unchanged, and a build without a kind refuses a save holding one as an unknown kind.
     /// </summary>
     public const int RegistryVersion = 1;
-
-    /// <summary>
-    /// The END of a hero's timed effect (ARC-WORLD-029): global, any number. No entities; values: the game time it was set at,
-    /// its duration, the effect number, the count of entries it removes.
-    /// </summary>
-    public const string HeroEffectEnd = "effect.hero.end";
 
     /// <summary>
     /// The original's Lock event (kind 21; ARC-WORLD-050, ledger LK3–LK5): an hour after an unlock of a locked object or a
@@ -228,9 +220,9 @@ public static class SessionEventKinds
     public const long RestingDelayMs = 3_600_000;
 
     /// <summary>Pending events a session holds: four timers for each NPC life record plus its encumbrance timer (ARC-MAGIC-1568) and four for the hero (ARC-WORLD-087: its encumbrance timer), so a life step
-    /// can always set its timers, the deferred calls, the timed effects' ENDs, the Lock events, the wait timers, the respawns, the
+    /// can always set its timers, the deferred calls, the Lock events, the wait timers, the respawns, the
     /// magic-tech events, the Item Decay events, the Decay Dead Bodies and Combat-Focus Wipe events (ARC-MAGIC-1146), the AI ticks, (ARC-WORLD-094) the restock events, the real-time steps and (ARC-DEV-132) one goal step per slot.</summary>
-    public const int MaxPending = 5 * GameSessionLimits.PolicyMaxLifeRecords + 4 + MaxScriptCalls + SessionEffectLimits.MaxTimedEffects
+    public const int MaxPending = 5 * GameSessionLimits.PolicyMaxLifeRecords + 4 + MaxScriptCalls
         + MaxLockResets + MaxWaitTimers + MaxObjectRespawns + MaxSpellRunEvents + MaxItemDecays + MaxItemRecharges + MaxBodyDecays + MaxRandomEncounters + MaxNewspapers + MaxFocusWipes + MaxAiTicks + MaxRestocks + MaxTrapDevices + MaxRealSteps + MaxGoalSteps;
 
     /// <summary>
@@ -410,8 +402,6 @@ public static class SessionEventKinds
                 new NpcEncumbranceDrainHandler(owner), Validate: payload => payload.Values[0] >= 0 && AiTickNpc(payload.Entities[0].Code)),
             new(ScriptCall, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.Many, GameEventScopeRule.Global, 2, 4, 0, 0,
                 new ScriptCallHandler(owner), Validate: ScriptCallPayload),
-            new(HeroEffectEnd, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.Many, GameEventScopeRule.Global, 0, 4, 0, 0,
-                new EffectEndHandler(owner), Validate: EffectEndPayload),
             new(LockReset, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.Many, GameEventScopeRule.EntityMap, 1, 1, 0, 0,
                 new LockResetHandler(owner), Validate: payload => payload.Values[0] >= 0),
             new(PartyWait, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.KeepExisting, GameEventScopeRule.EntityMap, 1, 3, 1, 0,
@@ -500,12 +490,6 @@ public static class SessionEventKinds
         payload.Values[0] >= 0 && Arcanum.Simulation.Party.CompanionLoyaltyRules.WaitDurationsMs.Contains(payload.Values[1]) &&
         payload.Values[2] is >= int.MinValue and <= int.MaxValue && payload.Entities[0].Code != AbsentRole;
 
-    // Set at a game time, a duration of 1 ms up to the longest, a number of the effect tables and a count the hero's list holds.
-    private static bool EffectEndPayload(GameEventPayload payload) =>
-        payload.Values[0] >= 0 && payload.Values[1] is >= 1 and <= SessionEffectLimits.MaxDurationMs &&
-        payload.Values[2] is >= SessionEffectLimits.FirstNumber and <= SessionEffectLimits.LastNumber &&
-        payload.Values[3] is >= 1 and <= SessionEffectLimits.MaxHeroEffects;
-
     // Scheduled at a game time, a delay of 1 ms up to the longest, any script and line number (a missing script or line
     // ends the run when it fires, as in the original).
     private static bool ScriptCallPayload(GameEventPayload payload) =>
@@ -563,12 +547,6 @@ internal sealed class ScriptCallHandler(SessionEventSink sink) : IGameEventHandl
 {
     public GameEventHandlerOutcome Handle(GameEventFiring firing, GameEventQueue queue) =>
         sink.Owner?.FireScriptCall(firing) ?? GameEventHandlerOutcome.Refused;
-}
-
-internal sealed class EffectEndHandler(SessionEventSink sink) : IGameEventHandler
-{
-    public GameEventHandlerOutcome Handle(GameEventFiring firing, GameEventQueue queue) =>
-        sink.Owner?.FireEffectEnd(firing) ?? GameEventHandlerOutcome.Refused;
 }
 
 internal sealed class LifeTimerHandler(SessionEventSink sink, LifeTimer timer) : IGameEventHandler

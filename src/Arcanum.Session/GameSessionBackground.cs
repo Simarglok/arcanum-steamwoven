@@ -58,7 +58,7 @@ public sealed partial class GameSessionOwner
         if (_hero is not { } hero) return RejectEffect(GameSessionFailure.InvalidHero);
         if (choice.Background is < SessionHeroLimits.MinBackground or > SessionHeroLimits.MaxBackground || effect.Number != choice.Effect)
             return RejectEffect(GameSessionFailure.InvalidBackground);
-        return AddEffects(expected, effect, EffectCause.Background, 1, null,
+        return AddEffects(expected, effect, EffectCause.Background, 1,
             _ => hero.Apply(hero.State.WithBackground(choice.Background, choice.Description)));
     }
 

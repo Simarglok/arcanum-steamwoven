@@ -94,7 +94,7 @@ otherwise.
 | S12 | `InventoryDomain.ScriptSlots` | Item script slots runs changed | (Item entity, point) | — | Saved | H8− |
 | S13 | `_equipment` `EquipmentDomain` | Hero worn items, item event points, item spells marks | Slot | — | Saved | — |
 | S14 | `_durability` `DurabilityDomain` | Conditions, destroyed items, uses, charges | Item entity | — | Saved | H1− |
-| S15 | `_effects` `EffectDomain` | Hero effects, blessings, curses | Hero only | Effect rules from D6 | Saved (timed ends in S24) | — |
+| S15 | `_effects` `EffectDomain` | Hero effects, blessings, curses | Hero only | Effect rules from D6 | Saved | — |
 | S16 | `_experience`, `_advancement` | NPC experience, NPC advancement sheets, missed level steps | Entity | Schemes from D6 | Saved | H1− |
 | S17 | `_life` `LifeDomain` | Hero and changed NPCs' life | Entity | Life facts passed per call | Saved | H1− |
 | S18 | `_reactions` `ReactionDomain` | NPC reaction toward the PC | Entity | — | Saved | H1− |
@@ -103,7 +103,7 @@ otherwise.
 | S21 | `_random` `SeededRandom` | Gameplay generator seed and draws | — | — | Saved | — |
 | S22 | `_sound` `SoundDomain`, `_lighting` | Music and ambient slots, applied lighting | — | Scheme catalogue attached by the host (not saved) | Saved | — |
 | S23 | `_hotkeys`, `_foundSchematics` | Hotkey bar, found schematics | — | — | Saved | — |
-| S24 | `_events` `GameEventQueue` (`Simulation/Events`) | Pending events: life timers, effect ends, locks, party wait, script calls, respawn, decay, restock, AI ticks, spell ticks | Kind; payload `GameEventEntity(map, code)`; scope Global, EntityMap or ActiveMapOnly | — | Saved except `magic.run` (not saved) and `ai.tick` (dropped and rebuilt on load under the Original rule) | H7+, H9+ |
+| S24 | `_events` `GameEventQueue` (`Simulation/Events`) | Pending events: life timers, locks, party wait, script calls, respawn, decay, restock, AI ticks, spell ticks | Kind; payload `GameEventEntity(map, code)`; scope Global, EntityMap or ActiveMapOnly | — | Saved except `magic.run` (not saved) and `ai.tick` (dropped and rebuilt on load under the Original rule) | H7+, H9+ |
 | S25 | `_spellRuns` `SpellRunTable`, `_maintainBar`, `_spellLastCost` | Active spell runs, the maintain bar | Run slot | — | **Run-local** | H9+ |
 | S26 | `_shots` (`GameSessionProjectiles.cs`) | Shots in flight | Shot id | — | **Run-local** | H9+ |
 | S27 | `SessionSpellCaster` (`SessionSpellCaster*.cs`) | One cast host's log, released runs, missiles, item chains | Run | Map facts through `ISpellCastMap` (the shown map) | Run-local, rebuilt per map | H1+, H9+ |

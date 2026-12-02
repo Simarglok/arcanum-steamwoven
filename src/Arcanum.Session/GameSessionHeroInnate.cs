@@ -181,7 +181,7 @@ public sealed partial class GameSessionOwner
             return GameSessionFailure.InvalidEffect;
         // ARC-MAGIC-1723: the durable entries with the new innate ones stay within the bounds of the reaction and maximum changes (the innate entries cannot be removed, so no later removal is refused for them).
         if (!EffectDomain.Bounded(_effects.Entries, _effects.Definitions, innate: innate)) return GameSessionFailure.InvalidEffect;
-        return PrepareEffects([], new(_effects.Definitions), 0, stages, out prepared);
+        return PrepareEffects([], new(_effects.Definitions), stages, out prepared);
     }
 
     // The stat changes of an innate rule as the character owner models them.

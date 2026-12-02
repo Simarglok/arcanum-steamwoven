@@ -235,7 +235,7 @@ public enum GameSessionFailure
     // Equipment domain (ARC-WORLD-028).
     EquipmentUnavailable, ItemEffectUnsupported, WearRefused, InvalidEquipment,
     // Durable effects (ARC-WORLD-029).
-    EffectsUnavailable, InvalidEffect, EffectMismatch, InnateEffect, EffectCapacityExceeded, UnknownTimedEffect,
+    EffectsUnavailable, InvalidEffect, EffectMismatch, InnateEffect, EffectCapacityExceeded,
     // Experience (ARC-WORLD-030).
     ExperienceUnavailable, InvalidExperience, InvalidExperienceTarget,
     // Advancement (ARC-WORLD-036).
@@ -698,9 +698,9 @@ public sealed class GameSessionSnapshot
     /// Schema 99 adds the hero's stored resistance array and stored age (<see cref="SessionHeroState.Resistances"/>, <see cref="SessionHeroState.Age"/>, ARC-MAGIC-1658).
     /// Schema 100 adds the native traps' shots in flight to the flights section (<see cref="SessionFlightState.TrapShots"/>, ARC-TECHNOLOGY-1635).
     /// Schema 101 adds the saved gambling roll (<see cref="GamblingRoll"/>, ARC-UI-1740). Schema 102 adds the followers of NPC leaders (<see cref="SessionPartyState.NpcLed"/>, ARC-WORLD-1840).
-    /// Schema 103 adds the changed mana stores of worn items to the durability section (ARC-MAGIC-2371). Schema 104 gives each pending recharge event (<c>item.recharge</c>) the map it is parked or scheduled on instead of a placeholder (ARC-MAGIC-2400). Schema 105 adds the inventory's last-drop tiles (ARC-SCRIPT-2594). Schema 106 adds the silent-move adjustments of worn armour (ARC-AI-1578).
-    /// Schemas 1..55 are refused, not migrated; schemas 56 to 105 are upgraded on decode (ARC-UI-037).</summary>
-    public const int CurrentSchemaVersion = 106;
+    /// Schema 103 adds the changed mana stores of worn items to the durability section (ARC-MAGIC-2371). Schema 104 gives each pending recharge event (<c>item.recharge</c>) the map it is parked or scheduled on instead of a placeholder (ARC-MAGIC-2400). Schema 105 adds the inventory's last-drop tiles (ARC-SCRIPT-2594). Schema 106 adds the silent-move adjustments of worn armour (ARC-AI-1578). Schema 107 drops the pending <c>effect.hero.end</c> events: the kind is removed (ARC-DEV-3605).
+    /// Schemas 1..55 are refused, not migrated; schemas 56 to 105 are below the floor (ARC-DEV-3409); schema 106 is upgraded on decode (ARC-UI-037).</summary>
+    public const int CurrentSchemaVersion = 107;
 
     internal GameSessionSnapshot(int schemaVersion, GlobalFlagIdentity identity, long revision,
         SessionClockState clock, SessionFlagState flags, ActorPlacement actor, SessionMapState[] maps, SessionStoryState story,
@@ -747,7 +747,7 @@ public sealed class GameSessionSnapshot
     public SessionDurabilityState Durability { get; }
     /// <summary>The hero's found schematics (ARC-TECHNOLOGY-003).</summary>
     public SessionSchematicState Schematics { get; }
-    /// <summary>The hero's durable effects (ARC-WORLD-029); their timed ENDs are in <see cref="Events"/>.</summary>
+    /// <summary>The hero's durable effects (ARC-WORLD-029).</summary>
     public SessionEffectState Effects { get; }
     /// <summary>The experience worth and pool of the NPCs the session changed (ARC-WORLD-030); the hero's experience is in
     /// <see cref="Hero"/>.</summary>

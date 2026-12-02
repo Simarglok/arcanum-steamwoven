@@ -59,7 +59,7 @@ whether it is a junk pile.
 - **Lock event.** It is the `lock.reset` event kind, game time and saved. It is scoped to the
   object's map, so it waits while another map is active and fires on return, as the original's
   parked events do. Any number can be pending, at most 1,024 (project policy). The registry
-  version stays 1, as when the script call and effect END kinds were added.
+  version stays 1, as when the script call kind and the since removed effect END kind (ARC-DEV-3605) were added.
 - **When the event fires.** It locks the object, clears its jam and closes it. A portal goes to
   frame 0. A container goes to frame 0 only when its frame is exactly 1. The pass lists each
   firing in `SessionEventPassResult.Locks`. A host that checks objects (`ISessionScriptWorld`)

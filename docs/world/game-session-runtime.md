@@ -11,7 +11,7 @@ quest states, known rumors, quelled rumors), the PC's [party](party-runtime.md) 
 [player character](starting-hero-runtime.md) (stats, level, alignment, gold and starting kit), the items the PC
 took from the world ([inventory](inventory-runtime.md): pickup, loot, negative dialog `IN`), the hero's worn items
 ([equipment](equipment-runtime.md): wear slots, wield and remove, worn values for combat), the hero's effect list
-([durable effects](durable-effects-runtime.md): numbered effects with a cause, timed ENDs on the event queue), the seeded gameplay
+([durable effects](durable-effects-runtime.md): numbered effects with a cause), the seeded gameplay
 generator with labelled rolls ([session randomness](session-random-runtime.md)), the life of the hero and the NPCs it
 changed ([life state](life-state-runtime.md): hit points, fatigue, poison, injuries, knockout, death), the game event
 queue of their timers ([event queue](game-event-queue-runtime.md#session-wiring-arc-world-024)), the NPCs' reaction
@@ -60,7 +60,7 @@ during an event pass, which must not call back into the owner (a `PlaceActor` or
 | `QueryCompanion` / `QueryParty` / `JoinParty` / `ForceJoinParty` / `UnwaitParty` / `WaitParty` / `LeaveParty` / `SetSpreadOut` | Party domain (ARC-WORLD-013) with the same guard and one revision per change; join and unwait run the follow check and return its reason. See [party runtime](party-runtime.md). |
 | `AttachMapInventory` / `QueryMapInventory` / `QueryPcInventory` / `PickUpItem` / `LootItem` / `GiveItemToPc` | Inventory domain (ARC-WORLD-014): a host-attached T0 seed per map (not state, no revision) and the PC's taken items; transfers take the expected version, refuse before any effect and add one revision each. See [inventory runtime](inventory-runtime.md). |
 | `QueryEquipment` / `QueryHeroEquipmentCombat` / `Equip` / `Unequip` | Equipment domain (ARC-WORLD-028): the hero's worn items, their part of its combat values (armour class and resistance adjustments, light, the attack it strikes with, weapon speed and attack cost), wielding or wearing an item it holds under the wear check with the host's art and insert checks, and taking it off; one revision per change. The worn normal resistance enters the hero's life facts. See [equipment runtime](equipment-runtime.md). |
-| `QueryHeroEffects` / `AddHeroEffect` / `AddHeroTimedEffect` (test seam) / `RemoveHeroEffect` / `RemoveHeroEffectsCausedBy` (test seam) / `EndHeroTimedEffect` (test seam) | Durable effects (ARC-WORLD-029): the hero's effect list after its innate entries, adding and the source's four removals (the first entry of a number whatever its cause), timed effects whose END is a saved event, and an END run early; one revision per change. A change of a maximum moves the hero's damage as the source does; the stats, maxima and reaction effects reach the character owner, the life facts and the reaction facts. See [durable effects runtime](durable-effects-runtime.md). |
+| `QueryHeroEffects` / `AddHeroEffect` / `RemoveHeroEffect` / `RemoveHeroEffectsCausedBy` (test seam) | Durable effects (ARC-WORLD-029): the hero's effect list after its innate entries, adding and the source's four removals (the first entry of a number whatever its cause); one revision per change. A change of a maximum moves the hero's damage as the source does; the stats, maxima and reaction effects reach the character owner, the life facts and the reaction facts. See [durable effects runtime](durable-effects-runtime.md). |
 | `QueryHeroBlessings` / `AddHeroBlessing` / `RemoveHeroBlessing` | Blessings and curses (ARC-WORLD-035): the hero's two lists with the game time each was received, the add (0x4C42F0, 0x4C3E40: held once, the effect added with the bless or curse cause) and the removal (0x4C4450, 0x4C3FA0: the first effect entry of its number removed); one revision per change. See [durable effects runtime](durable-effects-runtime.md#blessings-and-curses-arc-world-035). |
 | `QueryHero` / `QueryHeroStats` / `QueryHeroDialogFacts` / `QueryGold` | Player character (ARC-WORLD-015), read-only: saved fields, the character owner's stats under a context, the DLG reply facts, the PC's gold; `null` (gold 0) for a session without a hero. See [starting hero runtime](starting-hero-runtime.md). |
 | `Roll` / `QueryRandom` / `CombatRolls` / `SpellRolls` | Session randomness (ARC-WORLD-019): one labelled uniform roll in an inclusive range, the generator's seed and position, and the generator as the attack resolver's and the magic rules' roll source (ARC-MAGIC-005). A roll takes no expected version and does not move the revision. See [session randomness](session-random-runtime.md). |
@@ -172,10 +172,8 @@ terrain-viewer test projects; one that gains a production caller becomes public 
 `QueryTrapDeviceRefusal`.
 
 These mutators have no caller in `src` or `tools` either (compiler probe, ARC-DEV-3588) and are `internal` test
-seams under the same rule: `AddHeroTimedEffect`, `ApplyAttackWear`, `ClearHeroBackground`, `CloseResidency`,
-`EndHeroTimedEffect` ([#3605](https://github.com/Simarglok/arcanum-steamwoven/issues/3605) decides the timed
-effects), `PoisonDamageTick`, `RemoveDangerEnemy`, `RemoveHeroEffectsCausedBy`, `SetOpenableBusted`,
-`SetOpenableJammed`.
+seams under the same rule: `ApplyAttackWear`, `ClearHeroBackground`, `CloseResidency`, `PoisonDamageTick`,
+`RemoveDangerEnemy`, `RemoveHeroEffectsCausedBy`, `SetOpenableBusted`, `SetOpenableJammed`.
 
 ## Snapshot schema 62
 
@@ -364,7 +362,8 @@ floor, and newer schemas, are `UnsupportedSchema` ("written by an incompatible v
 not rewritten by a load; the next save of the loaded session writes the current schema. `GameSaveLibrary` and
 `GameSessionSaveSlot` are unchanged: they read through the codec.
 
-**The floor is schema 106** (ARC-DEV-3409). It is the current schema, so no step is held and no older save loads: saves of
+**The floor is schema 106** (ARC-DEV-3409). The current schema is 107 (ARC-DEV-3605: the step from 106 drops the pending
+`effect.hero.end` events of the removed timed-effect kind; the effect entries stay). Saves of
 schemas 56 (the first packaged build, ARC-DEV-047) to 105 are incompatible. Statements in this and other documents that an
 older save of one of those schemas loads or is upgraded describe the build of their time.
 
