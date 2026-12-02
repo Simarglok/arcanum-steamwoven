@@ -597,8 +597,8 @@ public sealed partial class AreaWorldObjectScriptTests
                 StringAssert.Contains(listed.Status, AreaQuickSave.ItemRunsWaiting);
                 Assert.AreEqual(AreaQuickSave.ItemRunsWaiting, refusal);
                 Assert.AreEqual((version, 0), (session.Version, Directory.GetFileSystemEntries(directory).Length), "nothing recorded or written");
-                Assert.IsFalse(AreaQuickSave.SettleItemRuns(session, () => { }), "a pass that applies nothing ends and reports it");
-                Assert.IsTrue(AreaQuickSave.SettleItemRuns(session, host.ApplyItemScriptHandUps));
+                Assert.AreEqual(AreaQuickSave.ItemRunsWaiting, AreaQuickSave.SettleHeldWork(session, () => { }), "a pass that applies nothing ends and reports it");
+                Assert.IsNull(AreaQuickSave.SettleHeldWork(session, host.ApplyItemScriptHandUps));
                 Assert.IsTrue(AreaQuickSave.Save(session, placement, slot).Saved);
                 using var loaded = AreaQuickSave.Load(slot, session, _ => null).Owner!;
                 Assert.AreEqual(new SessionItemFieldWrites(null, true), loaded.QueryItemFieldWrites(entity), "the save holds the move's state effect");

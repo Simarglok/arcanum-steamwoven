@@ -62,7 +62,7 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-386 (E1-c4, OM16, RK14): the critters a script created whose inventory is not generated yet. The original's create finish runs the restock body at once (a living NPC with an inventory source and
     // no PC leader gets its goods); the viewer queues the entity from the script's callback and generates from the frame (the restock host needs the barter data, which loads in the background, and the
-    // call is the session's, never made from inside a run's callback). A critter the session no longer holds, or one of a map left, is dropped; a save taken before the frame keeps it empty (a limit).
+    // call is the session's, never made from inside a run's callback). A critter the session no longer holds, or one of a map left, is dropped; a save takes it before it captures, or is refused (ARC-SCRIPT-3613).
     private readonly SortedSet<string> _createdInventoryPending = new(StringComparer.Ordinal);
 
     private GameSessionOwner? _createdInventorySession;
@@ -434,6 +434,8 @@ public partial class TerrainViewerApp
             var twigs = _mapTransfers.ScriptTiles.Where(cell => _mapTransfers.TileScript(cell) is { Script: SnappingTwigScript })
                 .OrderBy(cell => Math.Abs(cell.X - hero.Cell.X) + Math.Abs(cell.Y - hero.Cell.Y)).ToArray();
             GD.Print($"ARC-DEV-371 script-critters twig-tiles={twigs.Length} hero={hero.Cell.X},{hero.Cell.Y} nearest={string.Join(";", twigs.Take(5).Select(c => $"{c.X},{c.Y}"))}");
+            for (var wait = 0; wait < 900 && RestockHostNow() is null; wait++) await Settle(1);
+            Require(RestockHostNow() is not null, "the restock host is ready (the barter data loaded)");
             var placed = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(0, 0), -1, new(hero.Cell.X, hero.Cell.Y), 0, 0, SnappingTwigScript);
             var ran = _mapTransfers.PlacedRunner?.Invoke(placed, _ => "a teleport is not part of this stage");
             Require(ran is not null, "the map has a placed-script runner");
@@ -444,10 +446,40 @@ public partial class TerrainViewerApp
             Require(critters.Select(c => c.Prototype).Distinct().Count() == 1 && ScriptCritterPrototype(critters[0].Prototype - AreaPrototypeItems.PrototypeOffset), "the critters are of one critter prototype");
             Require(critters.All(c => Math.Abs(c.Cell.X - hero.Cell.X) <= 3 && Math.Abs(c.Cell.Y - hero.Cell.Y) <= 3), "each critter is within three tiles of the hero (PG12)");
             Require(critters.All(c => session.QueryObjectFlags(c.Entity).CritterSet == SessionCreatedObject.EncounterCritterFlag), "each carries the encounter flag 0x20000 (PG1)");
+            // ARC-SCRIPT-3613: a save right after the creating run, before any frame, first generates the critters' inventories and runs their tile notices.
+            Require(_npcTilePending.Count(n => n.Held) >= critters.Length && _createdInventoryPending.Count >= critters.Length, "the creations wait for the frame");
+            var saveFolder = System.IO.Directory.CreateTempSubdirectory("arc-script-3613-").FullName;
+            var library = _saveLibraryForSelfTest;
+            try
+            {
+                _saveLibraryForSelfTest = new(saveFolder);
+                var savedName = SaveGame(null, "script critters", null, "self-test ");
+                Require(savedName is not null, $"saved right after the run: {_quickSaveStatus}");
+                Require(_createdInventoryPending.Count == 0 && _npcTilePending.Count == 0, "the save left nothing of the creations waiting");
+                var held = session.QueryMapInventory(map);
+                Require(critters.All(c => held?.Holders.Any(h => h.Entity == c.Entity && h.Kind == SessionHolderKind.Npc) == true), "the saved session holds each critter's inventory");
+                GD.Print($"ARC-SCRIPT-3613 script-critters saved-after-run name={savedName} critters={critters.Length}");
+            }
+            finally { _saveLibraryForSelfTest = library; System.IO.Directory.Delete(saveFolder, recursive: true); }
             await Settle(6);
             var host = AreaAiHostNow()!;
             Require(critters.All(c => host.Scene.Npcs.Any(n => n.Entity == c.Entity) && host.IsEncounterCreature(c.Entity)), "the AI host holds each as an encounter creature");
             Require(critters.All(c => CreatedCrittersRow(c.Entity) is not null), "each has its row");
+            // ARC-SCRIPT-3613: a save right after a script's teleport of one of them makes it first (the request waits for a frame in the host's queue).
+            var mover = critters[0].Entity;
+            var target = Enumerable.Range(-4, 9).SelectMany(dx => Enumerable.Range(-4, 9).Select(dy => new CellCoord(hero.Cell.X + dx, hero.Cell.Y + dy)))
+                .First(cell => cell != host.Tile(mover) && host.ScriptTeleportRefusal(mover, cell) is null && critters.All(c => host.Tile(c.Entity) != cell) && cell != new CellCoord(hero.Cell.X, hero.Cell.Y));
+            Require(host.RequestScriptTeleport(mover, target, Arcanum.Simulation.ChangeOfPlace.ChangeOfPlaceFlags.None, 0) == "queued" && host.PendingScriptTeleports.Count == 1, "the teleport waits");
+            saveFolder = System.IO.Directory.CreateTempSubdirectory("arc-script-3613-").FullName;
+            try
+            {
+                _saveLibraryForSelfTest = new(saveFolder);
+                var savedName = SaveGame(null, "script teleport", null, "self-test ");
+                Require(savedName is not null, $"saved right after the teleport: {_quickSaveStatus}");
+                Require(host.PendingScriptTeleports.Count == 0 && session.QueryNpcPlace(mover)?.World == target, $"the saved session holds the critter on {target.X},{target.Y}: {session.QueryNpcPlace(mover)?.World}");
+                GD.Print($"ARC-SCRIPT-3613 script-critters saved-after-teleport name={savedName} critter={mover} cell={target.X},{target.Y}");
+            }
+            finally { _saveLibraryForSelfTest = library; System.IO.Directory.Delete(saveFolder, recursive: true); }
             Require(_npcTilePending.Count == 0, "the tile notifications of the creations ran");
             // ARC-DEV-386 (E1-c4): each is a holder of the map's seed and its inventory was generated by the creation's restock body (the frame takes it once the barter data is loaded).
             for (long until = 0; _createdInventoryPending.Count > 0 && SmokeWaiting(ref until);) await Settle(1);

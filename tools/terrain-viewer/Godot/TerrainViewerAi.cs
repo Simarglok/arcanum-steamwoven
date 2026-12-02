@@ -984,7 +984,7 @@ public partial class TerrainViewerApp
         // script of the tile they were written on, in entity order; one that is gone or dead by the time it is read runs nothing (RunNpcTilePending).
         if (_arrivalTilePending.Count > 0 && _mapTransfers is not null)
         {
-            foreach (var (entity, homeMap, cell) in _arrivalTilePending) _npcTilePending.Enqueue((entity, homeMap, cell));
+            foreach (var (entity, homeMap, cell) in _arrivalTilePending) _npcTilePending.Enqueue((entity, homeMap, cell, false));
             _arrivalTilePending.Clear();
         }
         // ARC-DEV-206: tile scripts that waited for an open conversation.
@@ -1107,7 +1107,14 @@ public partial class TerrainViewerApp
     // that moved, ledger TR3, RL5, RL6), as a following companion's does (RunCompanionTileScripts). Only for an NPC of the shown window's rows (a refused run, as for a row the window no longer holds,
     // is not logged). A run that asked for a conversation opens it with the dialog's NPC; while one is open the notices wait (in order) and run when it closes. An NPC gone or dead by the time its
     // notice is read runs nothing. True when a run changed the world (a line printed, a dialog, an outcome other than "no teleport" that was not refused), so the bodies are drawn again.
-    private readonly Queue<(string Npc, int? HomeMap, Arcanum.Data.Traversal.AreaStepCell Cell)> _npcTilePending = new();
+    private readonly Queue<(string Npc, int? HomeMap, Arcanum.Data.Traversal.AreaStepCell Cell, bool Held)> _npcTilePending = new();
+
+    // The oldest is dropped past 256. Held (ARC-SCRIPT-3613): the notice of a creation or a save's placement, which a save waits for.
+    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false)
+    {
+        if (_npcTilePending.Count >= 256) _npcTilePending.Dequeue();
+        _npcTilePending.Enqueue((npc, homeMap, cell, held));
+    }
     // The tile scripts AI-host movers ran, for the npc-tile smoke (npc, cell, outcome, detail).
     private readonly List<(string Npc, Arcanum.Data.Traversal.AreaStepCell Cell, AreaScriptedUseOutcome Outcome, string? Detail)> _npcTileRuns = [];
     private static readonly bool NpcTileLogAll = System.Environment.GetEnvironmentVariable("ARC_DEV_206_LOG_ALL") == "1";
@@ -1120,8 +1127,7 @@ public partial class TerrainViewerApp
     {
         if (notice.Cell is { } cell && _mapTransfers is not null)
         {
-            if (_npcTilePending.Count >= 256) _npcTilePending.Dequeue();
-            _npcTilePending.Enqueue((notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y)));
+            QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y));
         }
         return RunNpcTilePending();
     }
@@ -1133,7 +1139,7 @@ public partial class TerrainViewerApp
         var budget = 64;
         while (_npcTilePending.Count > 0 && !ConversationOpen && budget-- > 0)
         {
-            var (npc, homeMap, at) = _npcTilePending.Dequeue();
+            var (npc, homeMap, at, _) = _npcTilePending.Dequeue();
             // A companion carried here is the group's (its record may be unresolved for the host, which then reads as dead): its death is the session's.
             var carried = homeMap is not null;
             if (_mapTransfers is not { } transfers || AreaAiHostNow() is not { } host || (carried ? _areaSession?.QueryNpcDead(npc) == true : host.Gone(npc) || host.DeadCritter(npc))) continue;

@@ -63,8 +63,9 @@ public sealed class ControllerFoundation
         Changed?.Invoke();
     }
 
-    /// <summary>The user's remaps of pad buttons by prompt id (none yet is the default); the prompts name the remapped button.</summary>
-    public void SetRemap(IReadOnlyDictionary<string, ControllerButtons>? remap)
+    /// <summary>The user's remaps of pad buttons by prompt id (none yet is the default); the prompts name the remapped button. Test seam: no remap
+    /// setting is wired yet (#1375).</summary>
+    internal void SetRemap(IReadOnlyDictionary<string, ControllerButtons>? remap)
     {
         _remap = remap;
         _pad = PromptBindings.ForPad(Settings.Pad).Remapped(_remap);
