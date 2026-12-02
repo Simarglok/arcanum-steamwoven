@@ -10,7 +10,7 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum setup [--game-root /Applications/Arcanum]   # find the game's inputs, record their identities, register artifacts/world-builds as root "world"
     ./arcanum area [--hero NAME | --no-main-menu] [--sector X,Y] [--debug-mode] [--dry-run]  # the main menu first (ARC-UI-012), then the main world map at the Crash Site in map mode (= map Arcanum1-024-fixed), any installation, a build exported after ARC-RENDER-024 (ARC-RENDER-028)
     ./arcanum world [--dry-run]                           # world-diagnostic from the current ARC-WORLD-003 build
-    ./arcanum map NAME [--hero NAME | --main-menu] [--sector X,Y] [--debug-mode] [--dry-run]  # one map (a maps/ folder name) in map mode, from the ARC-DEV-015 build, else ARC-RENDER-008; any installation; the main world map (Arcanum1-024-fixed) opens as a window that moves with the actor, at --sector or the new-game start (a build exported after ARC-RENDER-024)
+    ./arcanum map NAME [--hero NAME | --main-menu] [--sector X,Y] [--debug-mode] [--dry-run]  # one map (a maps/ folder name) in map mode, from the ARC-DEV-015 build; any installation; the main world map (Arcanum1-024-fixed) opens as a window that moves with the actor, at --sector or the new-game start (a build exported after ARC-RENDER-024)
     ./arcanum oracle [--function ADDR|--all] [--exe PATH] # function oracle on the installed Arcanum.exe, then the OriginalExe tests (ARC-DEV-007)
     ./arcanum status                                      # which modes have every input configured
     ./arcanum clean [--apply] [--json]                    # which builds are protected and which disposable (dry run); --apply removes only disposable payloads (ARC-DEV-028)
@@ -21,8 +21,8 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum package mac --profiling                     # the local profiling package for Instruments and the Godot remote debugger (ARC-DEV-3379, never distributed)
 
 `area`, `world` and `map` select the build named by that task's `current.json` pointer
-(never timestamps or directory order) and launch it; `area` and `map` try the universal ARC-DEV-015 build, then
-ARC-RENDER-008. Since ARC-RENDER-028 `area` is map mode on the main world map (`Arcanum1-024-fixed`) opened as a window
+(never timestamps or directory order) and launch it; `area` and `map` launch only the universal ARC-DEV-015 build and,
+when none is registered, say to export it. Since ARC-RENDER-028 `area` is map mode on the main world map (`Arcanum1-024-fixed`) opened as a window
 around its map-list start, the Crash Site, on any installation: the pinned Crash Site exterior profile is no launcher mode any
 more (the viewer keeps it as a regression smoke, started by its own arguments; `tools/arcanum-local launch terrain --mode
 area` without `--area-map` still reaches it). A real run leaves the terrain launch selection on that build, a
@@ -39,7 +39,7 @@ folder itself (map mode reads its module content stack).
 `launch.map_arguments` (module, `arcanum2.dat`, `arcanum1.dat`, `--game-root` and
 `--area-map NAME`, no prototype folder or Crash Site inputs) through
 `tools/arcanum-local launch terrain --mode area --area-map NAME`, which
-accepts it for an ARC-DEV-015 (universal) or ARC-RENDER-008 build; `map` tries the universal build first. A build
+accepts it for an ARC-DEV-015 (universal) or ARC-RENDER-008 build (`./arcanum map` launches only the universal one). A build
 exported before map mode refuses the arguments.
 Since ARC-DEV-154 the viewer's mode is named `area`: the viewer and `tools/arcanum-local launch terrain --mode` still accept the
 old name `crash-site-area` as a permanent alias, but the launcher always sends `area`, and `./arcanum area|map` refuses a build
@@ -62,7 +62,8 @@ is exported without the pinned Crash Site gates and launches map mode only. `--h
 `elf-female`, `half-orc-female`, `half-elf-female`; `./arcanum status` lists them); without it the viewer keeps the
 diagnostic PC profile. It needs no new input role (the viewer reads the hero from the module archive's game folder) and
 is passed as `tools/arcanum-local launch terrain --mode area --hero NAME`, which accepts it for an
-ARC-RENDER-008 build or, with map mode, an ARC-DEV-015 build: a build exported before ARC-WORLD-027 refuses the
+ARC-RENDER-008 build or, with map mode, an ARC-DEV-015 build (`./arcanum` launches only the latter): a build exported
+before ARC-WORLD-027 refuses the
 argument, so `--hero` needs a new export. `--main-menu` (ARC-UI-011, [main menu](../rendering/terrain-viewer.md#main-menu-arc-ui-011))
 opens the original's main menu over the scene first (a new game as a pre-made hero picked in the menu, the last save,
 the load window, exit); it is refused with `--hero`, reaches the viewer as `--main-menu true` through
@@ -252,9 +253,8 @@ deep/strict codesign) plus the focused viewer tests and the exported host check 
 none that reads the pinned Crash Site inputs (no world, human, grid or area original gate, no persistence gate), so
 neither the export nor its registration needs the pinned installation. The pinned AREA/WORLD tasks keep their gates as
 the opt-in regression of the pinned profiles. `tools/arcanum-local launch` runs an ARC-DEV-015 build in map mode only
-(`--mode area --area-map NAME`, with or without `--hero`), and `./arcanum map` prefers it whenever one is
-registered, even when a newer ARC-RENDER-008 build exists; register a newer ARC-DEV-015 build to pick up later viewer
-changes.
+(`--mode area --area-map NAME`, with or without `--hero`), and `./arcanum map` launches no other task's build (without
+a registered one it stops and says to export it); register a newer ARC-DEV-015 build to pick up later viewer changes.
 
 NOT READY: no ARC-DEV-015 gate opens a map in the exported build; the gates prove that the build exports, signs, runs
 its synthetic self-tests and loads the hosted runtime. Map mode itself is covered by the viewer tests and its native
