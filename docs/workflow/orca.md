@@ -264,6 +264,56 @@ wake-up of an agent chat after the takeover was not tried).
    asked with `AskUserQuestion` before the restart is asked again; the pending
    gates of `gate-list` record those that hold a task.
 
+## Automations
+
+An [Orca automation](https://orca.dev/docs/cli/automations) is local state of the
+owner's Mac, not part of the repository. A session creates, changes, runs or
+removes one only in a task that covers it. A run is not a worker or a
+coordinator: its prompt is its whole task.
+
+### Backlog walk
+
+Owner decision 2026-12-02 (ARC-DEV-3703). `backlog-walk` runs Mondays at 09:00 in
+the Mac's time zone, on Claude Sonnet, in its own workspace `backlog-walk` (never
+the main checkout). It checks the open issues for drift (labels, stale active
+status, a merged `Closes #N`, a missing parent epic, a blocked issue with nothing
+open) and **only reads**: it changes nothing on GitHub or in git. The report, at
+most 30 lines, is the run's chat; one line of counts is on the workspace card,
+marked unread. What it checks and how is its prompt,
+[`backlog-walk-prompt.md`](backlog-walk-prompt.md). Read-only is a rule of the
+prompt: the run has the agent permissions Orca gives any Claude session.
+
+The automation holds a copy of the prompt. After a change of the file merges, or
+to change the schedule or the model, edit it (`ID` from `list`):
+
+```text
+orca automations list
+orca automations show ID
+git fetch origin main
+orca automations edit ID --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
+orca automations edit ID --trigger weekly --day 1 --time 09:00
+orca automations edit ID --extra-agent-args="--model sonnet"
+orca automations run ID
+orca automations runs --id ID
+orca automations edit ID --disabled
+orca automations edit ID --enabled
+orca automations remove ID
+```
+
+`--disabled` stops it and keeps its history; `remove` deletes both. If the
+workspace is gone (the owner's [cleanup](#cleanup) rules may remove it), make it
+again and point the automation at it, or create the automation anew:
+
+```text
+git fetch origin main
+orca worktree create --name backlog-walk --no-parent --base-branch origin/main --json
+orca automations edit ID --workspace name:backlog-walk
+orca automations create --name backlog-walk --trigger weekly --day 1 --time 09:00 \
+  --provider claude --extra-agent-args="--model sonnet" \
+  --workspace name:backlog-walk --workspace-mode existing --fresh-session --enabled \
+  --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
+```
+
 ## Cleanup
 
 - A session never runs `orca worktree rm` or `orca workspace cleanup run`, unless
