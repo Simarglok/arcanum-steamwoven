@@ -503,9 +503,11 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
 - **SWI-PRV-5** Image archive (ARC-DEV-3277, owner rule 2026-11-25): every image of a task (raw Codex outputs, collages, masters, composites, screenshots, sheets) is
   kept in `local/steamwoven-ui/archive/<TASK>/` of the main checkout (`<kind>/` folders; the accepted version also in `<TASK>/final/`, a replaced copy in `<TASK>/superseded/`; files with no determinable task in
   `_unsorted/<bucket>/`) and described by one row per file in `archive/registry.jsonl` (task, file, location, kind, status final/rejected/intermediate/unknown, sources,
-  sha256, size, date, basis of the task and kind). `tools/steamwoven_ui/image_archive.py` (`dir`, `add`, `mark`, `scan`, `index`, `verify`) is the only writer; `image_rescue.py`
-  copies images found only in worktrees, session scratchpads, temp folders and the Codex output folder (it copies, never moves or deletes) and registers the pipeline's in-place
-  files (outbox, codex-work, masters; `location: pipeline`). `fixtures.py build`, `label_parts.py build`, `sheet_parts.py build` and `window_parts.py build` write to the main checkout's `masters/`, and the tools with `--out`/`--work` print a warning
+  sha256, size, date, basis of the task and kind). `tools/steamwoven_ui/image_archive.py` (`dir`, `add`, `mark`, `scan`, `pipeline`, `index`, `verify`) is the only writer.
+  The pipeline's own files (`masters/`, `outbox/`, `codex-work/`) may be registered where they are, without a copy (`pipeline <TASK> PATH...`; `location: pipeline`).
+  It adds rows only: a file that has a pipeline row, of any task, keeps it unchanged. Without `--status` a master with a fit record is `final`, a raw Codex output in an
+  outbox folder of a set-aside attempt (`-attemptN`, `-vN`, `-prewood`) that no fit record uses is `rejected`, and every other file is `intermediate` (SWI-PRV-6).
+  `fixtures.py build`, `label_parts.py build`, `sheet_parts.py build` and `window_parts.py build` write to the main checkout's `masters/`, and the tools with `--out`/`--work` print a warning
   for a folder inside a worktree or a temp folder. Not committed, not packaged (SWI-PRV-1); the HD pack resources are never touched.
   **What counts** (ARC-DEV-3437): every image file a task makes or uses as evidence, throwaway probes, working crops and comparison cells included,
   wherever it was written (session scratchpad, `$TMPDIR`, `/tmp`, the Codex output folder, `composites/`, the input and working files of `inbox/`, `refs/`, `codex-work/`
@@ -528,9 +530,6 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
     (`add <TASK> <masters file> --kind master --status final`); older pipeline rows need none.
   - Every new row names its kind: `add` requires `--kind`, and `scan` does not register a file that neither the folder nor the name gives a kind (name it with
     `--kind`). The rows of the first bulk pass of 2026-11-25 may keep kind `unknown`.
-
-  `image_rescue.py` (to be retired, [#3407](https://github.com/Simarglok/arcanum-steamwoven/issues/3407)) is not held to the rules above: it registers
-  pipeline rows with its own statuses.
 
   `mark --note TEXT` records why. `image_archive.py index <TASK>` must then show no row of the task with status `unknown`. When the thread cannot decide a file
   (no owner answer yet), it files a GitHub issue naming the task and the open rows instead of leaving them silently `unknown` (found need = issue). The first bulk

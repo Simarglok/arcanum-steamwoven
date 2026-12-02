@@ -6,7 +6,9 @@ Every image a task produces (raw Codex outputs, collages, fitted masters, compos
 the accepted version also under `<TASK>/final/`, and each file has one row in `archive/registry.jsonl`
 (task, file, kind, status, sources, hash, size, date). Nothing here is committed: the images are derived from the
 player's own data (SWI-PRV-1). Standard library only.
-Parallel sessions share the registry: its writers (`add`, `mark`, `scan`, `image_rescue.py run`) take turns
+A pipeline file that stays where the batch pipeline wrote it (outbox, codex-work, masters) gets a row with
+`location: pipeline` (`pipeline`) instead of a copy. This tool is the registry's only writer.
+Parallel sessions share the registry: its writers (`add`, `mark`, `scan`, `pipeline`) take turns
 (`registry.lock`), and a save applies only what its session added, changed or removed to the rows on disk, where
 another session's newer status stays (ARC-DEV-3439).
 
@@ -15,6 +17,7 @@ another session's newer status stays (ARC-DEV-3439).
     image_archive.py mark ARC-UI-3040 composite/A.png final    # status change; `final` also copies into final/
     image_archive.py mark ARC-UI-3040 composite/A.png intermediate    # leaving `final` moves the copy to superseded/
     image_archive.py scan [TASK] [--kind K]          # register files copied into archive/<TASK>/ by hand
+    image_archive.py pipeline ARC-UI-3040 PATH... [--status S] [--note TEXT]    # register pipeline files in place
     image_archive.py index [TASK]                    # counts per task, kind and status
     image_archive.py verify                          # every row's file exists and still has its hash
 """
@@ -48,6 +51,8 @@ TASK_RE = re.compile(r"(ARC-[A-Z]+-\d+(?:-[A-Za-z0-9]+)?|_unsorted/(?!\.+$)[A-Za
 FINAL_DIR = "final"
 SUPERSEDED_DIR = "superseded"
 REGISTRY_NAME = "registry.jsonl"
+PIPELINE_FOLDERS = ("masters", "outbox", "codex-work")  # under local/steamwoven-ui: images registered where they are
+RETRY_RE = re.compile(r"-(attempt\d+|prewood|v\d+)$")  # an outbox batch folder of a set-aside attempt
 
 
 def archive_root(local_root: Path | None = None) -> Path:
@@ -399,6 +404,67 @@ def scan(registry: Registry, task: str | None = None, *, kind: str | None = None
     return new
 
 
+# ------------------------------------------------------- pipeline files (in place)
+
+def _fit_sources(ui: Path) -> set[str]:
+    """Hashes of the images that the fit records (`provenance/fit/*.json`) name as the source of a master."""
+    found: set[str] = set()
+    for record in sorted((ui / "provenance/fit").glob("*.json")):
+        try:
+            sha = json.loads(record.read_text(encoding="utf-8"))["source"]["sha256"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if isinstance(sha, str):
+            found.add(sha)
+    return found
+
+
+def _pipeline_images(ui: Path, given: Path) -> list[Path]:
+    """The images at or under `given`, as paths below `ui`; refuses a path outside the pipeline's folders."""
+    path = given.resolve()
+    try:
+        parts = path.relative_to(ui).parts
+    except ValueError:
+        parts = ()
+    if not parts or parts[0] not in PIPELINE_FOLDERS:
+        raise ValueError(f"{given} is not under {', '.join(PIPELINE_FOLDERS)} of {ui}")
+    if not path.exists():
+        raise ValueError(f"{given} does not exist")
+    files = [path] if path.is_file() else sorted(path.rglob("*"))
+    return [p for p in files if p.is_file() and not p.is_symlink() and p.suffix.lower() in IMAGE_EXTS]
+
+
+def register_pipeline(registry: Registry, task: str, paths: list[Path], *, status: str | None = None, note: str = "") -> tuple[list[dict], int]:
+    """Give the pipeline images at `paths` (files or folders) a `location: pipeline` row of `task`, without copying
+    them. A file that already has such a row, of any task, is left exactly as it is. Without `status`: a master is
+    `final` when it has a fit record, else `intermediate`; a raw Codex output is `rejected` in an outbox folder of a
+    set-aside attempt that no fit record uses, else `intermediate`. Returns the new rows and the number left alone."""
+    check_task(task)
+    ui = registry.root.parent.resolve()
+    images = [p for given in paths for p in _pipeline_images(ui, Path(given))]  # all paths are checked before any row
+    sources = _fit_sources(ui)
+    held = {r["file"] for r in registry.rows.values() if r.get("location") == "pipeline"}
+    added: list[dict] = []
+    left = 0
+    for path in images:
+        rel = path.relative_to(ui)
+        if rel.as_posix() in held:
+            left += 1
+            continue
+        held.add(rel.as_posix())
+        digest = sha256_file(path)
+        folder = rel.parts[0]
+        if folder == "masters":
+            kind, found = "master", "final" if (ui / "provenance/fit" / f"{path.stem}.json").is_file() else "intermediate"
+        else:
+            set_aside = folder == "outbox" and len(rel.parts) > 2 and RETRY_RE.search(rel.parts[1])
+            kind, found = "raw-codex", "rejected" if set_aside and digest not in sources else "intermediate"
+        st = path.stat()
+        added.append(registry.put(_row(task, rel.as_posix(), kind, status or found, [str(path)], digest, st.st_size, image_size(path),
+                                       st.st_mtime, note, {"task_basis": "given"}, location="pipeline")))
+    return added, left
+
+
 # --------------------------------------------------------------- the out-path guard
 
 def ephemeral_kind(path: Path, main: Path | None = None) -> str | None:
@@ -490,6 +556,15 @@ def cmd_scan(args) -> int:
     return 1 if skipped else 0
 
 
+def cmd_pipeline(args) -> int:
+    with writing() as reg:
+        added, left = register_pipeline(reg, args.task, [Path(p) for p in args.paths], status=args.status, note=args.note)
+    for row in added:
+        print(f"{row['task']}  {row['file']}  {row['status']}  {row['sha256'][:12]}")
+    print(f"pipeline: {len(added)} new rows, {left} already registered and left as they are")
+    return 0
+
+
 def cmd_verify(args) -> int:
     reg = Registry()
     bad = 0
@@ -537,6 +612,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("task", nargs="?")
     s.add_argument("--kind", choices=NEW_KINDS, help="kind for the files neither the folder nor the name gives one to")
     s.set_defaults(func=cmd_scan)
+    s = sub.add_parser("pipeline", help="register pipeline images in place (masters, outbox, codex-work); existing rows stay as they are")
+    s.add_argument("task")
+    s.add_argument("paths", nargs="+", help="files or folders under masters/, outbox/ or codex-work/ of local/steamwoven-ui")
+    s.add_argument("--status", choices=STATUSES, help="status of every new row (default: from the folder and the fit records)")
+    s.add_argument("--note", default="")
+    s.set_defaults(func=cmd_pipeline)
     s = sub.add_parser("verify", help="every registered file exists and has its hash")
     s.set_defaults(func=cmd_verify)
     return p
