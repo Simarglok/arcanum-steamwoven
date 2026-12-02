@@ -60,7 +60,7 @@ public partial class TerrainViewerApp
         _thrownItemRunsForSelfTest.Add(ran);
         GD.Print($"ARC-MAGIC-042 thrown-item-script item={item} point={point} at={tile.X},{tile.Y} target={target ?? "none"} outcome={ran.Outcome} critter={ran.Critter ?? "none"} followed={ran.Followed}"
             + $" attacks={string.Join(",", ran.Attacks.Select(a => $"{a.Attacker}>{a.Victim}:{a.Detail}"))} {ran.Detail}");
-        if (ran.Critter is not null) { _groundStamp = null; SyncAreaInventory(); }
+        if (ran.Critter is not null || owner.IsItemDestroyed(item)) { _groundStamp = null; SyncAreaInventory(); }
         RefreshAreaStatus();
     }
 }

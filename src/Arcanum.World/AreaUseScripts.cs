@@ -427,9 +427,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     // It stays set during runs nested in the apply (a destroy point), whose requests would have to read like the thrown run's own to be taken for them.
     private ThrownApply? _thrown;
 
-    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply)
+    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply, bool destroyScript)
     {
         public ScrObjectRef Item => item;
+        public bool HasDestroyScript => destroyScript;
         public CellCoord Tile => tile;
         public bool Owns(ScrObjectStateRequest request) => own.Contains(request);
         public bool Apply(ScrObjectStateRequest request) => apply(request);
@@ -439,27 +440,48 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// <summary>
     /// ARC-SCRIPT-3587 (slice 2i of epic #3523): checks and applies the effects of a thrown item's hit or miss run (<see cref="AreaThrownItemScripts"/>) as a use run's, through the shared applier and this host's per-request path: every request is
     /// checked before anything applies. <paramref name="own"/> holds the object-state requests the caller planned and carries out itself through <paramref name="applyOwn"/>, in action order with the others; a creation next to
-    /// <paramref name="item"/> is placed at <paramref name="tile"/>. The attachment's own local flags and counters are not written back. A teleport of the hero is recorded after the run applied (TT20).
+    /// <paramref name="item"/> is placed at <paramref name="tile"/>. ARC-SCRIPT-3646 (ledger TZ1, 0x441980): the item's own local flags and counters are written back after the effects (<paramref name="loaded"/> is the loaded element of a map item at the run's point),
+    /// unless the run destroyed or transformed the item (the original writes them onto the destroyed object); a destroy of the item itself is applied when it has no destroy script (<paramref name="destroyScript"/>). A teleport of the hero is recorded after the run applied (TT20).
     /// <c>Started</c> is whether the apply began: a result that is no success then left the earlier steps applied.
     /// </summary>
-    internal (AreaScriptedUse Result, bool Started) ApplyThrownRun(ScrRunResult run, ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> applyOwn)
+    internal (AreaScriptedUse Result, bool Started) ApplyThrownRun(ScrRunResult run, ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> applyOwn,
+        ScrSlot? loaded, bool destroyScript)
     {
         if (_content is null)
         {
             ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, "no script content");
             return (new(AreaScriptedUseOutcome.ContentUnavailable, null, [], run, $"script {run.Script}: no script content"), false);
         }
-        var thrown = new ThrownApply(item, tile, own, applyOwn);
+        var thrown = new ThrownApply(item, tile, own, applyOwn, destroyScript);
         var previous = _thrown;
         _thrown = thrown;
         try
         {
-            var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, item);
+            var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), writeback => WriteThrownSlot(writeback, item, run.Point, loaded), item);
+            // Only a run that ended the item keeps its landing cell: an item that lives on may move and end elsewhere.
+            if (_session.IsItemDestroyed(item.Code)) _thrownCells[item.Code] = tile;
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
             return (finished, thrown.Reached);
         }
         finally { _thrown = previous; }
     }
+
+    // ARC-SCRIPT-3646: where each thrown item that its run, applied by this host, destroyed or transformed had landed (<see cref="CellOf"/>).
+    private readonly Dictionary<string, CellCoord> _thrownCells = new(StringComparer.Ordinal);
+
+    // ARC-SCRIPT-3646 (ledger TZ1, 0x441980 → 0x4F01D0): the changed header of the run goes back to the item. After a destroy or a transform the original writes it to the destroyed object, so nothing reads it. A made or kit item, and one
+    // the session already keeps a slot of, takes it in the session's item slots; a map item as map changes against its loaded element, as a use run keeps an object's slot.
+    private bool WriteThrownSlot(ScrWriteback writeback, ScrObjectRef item, int? point, ScrSlot? loaded)
+    {
+        if (writeback.Source != ScrSource.Object || writeback.Attachee != item || writeback.Point != point) return false;
+        if (_session.IsItemDestroyed(item.Code)) return true;
+        if (_session.QueryPrototypeItemKind(item.Code) is not null || _session.QueryItemScriptSlot(item.Code, writeback.Point) is not null)
+            return _session.StoreItemScriptSlot(_session.Version, new(item.Code, writeback.Point, writeback.Slot.Script, writeback.Slot.LocalFlags, writeback.Slot.Counters)).Disposition != GameSessionDisposition.Rejected;
+        return loaded is { } element && _session.ApplyChanges(_session.Version, null, SlotEdits(item, writeback.Point, writeback.Slot, element)).Disposition != GameSessionDisposition.Rejected;
+    }
+
+    /// <summary>ARC-SCRIPT-3646: the slot of a map item at a point as the session's map changes left it over its loaded element <paramref name="loaded"/>.</summary>
+    internal ScrSlot LyingItemSlot(ScrObjectRef item, int point, ScrSlot loaded) => OverMapChanges(item, point, loaded);
 
     // ARC-SCRIPT-3597: the object states of a handed-up item run, applied by the shared step through this host's one per-request path. The move itself is applied now (and the shown map may be another one), so each request is checked
     // again just before it applies, over the state the earlier ones left: one that cannot apply any more is left out and noted, and the others still apply. The lines the item scripts of its item actions printed wait for the viewer.
@@ -1220,7 +1242,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     }
 
     /// <summary>ARC-SCRIPT-3561: where an object stands now (the PC's cell, an NPC's live cell, a row's world cell), for the viewer to play a play-sound-on request there; null when unknown.</summary>
-    public CellCoord? CellOf(ScrObjectRef obj) => Place(obj);
+    /// <remarks>ARC-SCRIPT-3646 (0x41B930 reads the object's location at the action): an item lying on the shown map is where it lies, and a thrown item that its run destroyed or transformed is still heard where it landed.</remarks>
+    public CellCoord? CellOf(ScrObjectRef obj) => !IsPc(obj) && LyingCell(obj.Code) is { } lying ? lying
+        : _thrownCells.TryGetValue(obj.Code, out var landed) ? landed : Place(obj);
+
+    private CellCoord? LyingCell(string entity) => _session.QueryPlacedItems().FirstOrDefault(placed => placed.Entity == entity && placed.Map.RuntimeMap == _shownMap)?.Cell;
 
     public ScrObjectRef Pc => new(_session.QueryActor().Map.RuntimeMap, AreaScriptHost.PcCode);
 
@@ -1280,11 +1306,16 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         if (IsPrototypeItem(attachee)) return _session.QueryItemScriptSlot(attachee.Code, point) is { } own ? new(own.Script, own.LocalFlags, own.Counters) : null;
         if (Row(attachee) is not { } row || LoadedOrPlaced(row, attachee.Code, point) is not { } loaded) return null;
         if (!KeptAsMapChanges(point)) return loaded;
+        var slot = OverMapChanges(attachee, point, loaded);
+        return point == ScrPoint.Use && TrapStateOf(row, attachee.Code, slot) is { Removed: true } ? slot with { Script = 0 } : slot;
+    }
+
+    private ScrSlot OverMapChanges(ScrObjectRef attachee, int point, ScrSlot loaded)
+    {
         long? Read(string property) => _session.QueryObjectChange(new SessionMapId(attachee.Map), MapChangeKey.ForEntity(attachee.Code, property));
-        var slot = new ScrSlot(Read(SlotProperty(point, ScriptPart)) is { } script ? checked((int)script) : loaded.Script,
+        return new(Read(SlotProperty(point, ScriptPart)) is { } script ? checked((int)script) : loaded.Script,
             Read(SlotProperty(point, LocalFlagsPart)) is { } flags ? checked((uint)flags) : loaded.LocalFlags,
             Read(SlotProperty(point, CountersPart)) is { } counters ? checked((uint)counters) : loaded.Counters);
-        return point == ScrPoint.Use && TrapStateOf(row, attachee.Code, slot) is { Removed: true } ? slot with { Script = 0 } : slot;
     }
 
     // The points whose slot a run writes back as map changes (SlotProperty). ARC-DEV-312: the dying point's slot is kept under scr12.* (no save schema step: the keys are strings).
@@ -2676,7 +2707,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         foreach (var message in removalLines) { lines.Add(message.Text); printedLines.Add(new(message.Kind, message.Text)); }
         if (!applied) return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script} {run.Stop}: the session refused its effects") { Printed = [.. removalLines.Select(m => new AreaPrintedLine(m.Kind, m.Text))] };
         _floats.AddRange(floats);
-        _eyeCandies.AddRange(AreaScriptEyeCandy.Of(effects));
+        // ARC-SCRIPT-3646 (0x44C7A0): an eye candy on the thrown item is on the object lying on the shown map, whatever map its row came from.
+        _eyeCandies.AddRange(AreaScriptEyeCandy.Of(effects).Select(candy => _thrown is { } flying && candy.Object == flying.Item ? candy with { Object = new(_shownMap, candy.Object.Code) } : candy));
         // ARC-WORLD-1837: the requests are recorded after the run applied, in action order (the script goes on; the object moves at the next ping).
         foreach (var requested in npcTeleports) RequestNpcTeleport(requested);
         var teleport = npcTeleports.Count > 0 ? null : effects.Teleports.FirstOrDefault();
@@ -2746,6 +2778,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             return true;
         }
         if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(request.Object)) return false; return true; }
+        // ARC-SCRIPT-3646 (ledger TZ4, 0x43CCA0): the thrown item that destroys itself leaves the ground and is deleted at the action; the hosts end its goal and spell runs.
+        if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
+        {
+            if (_session.IsItemDestroyed(request.Object.Code)) return true;
+            if (_session.DestroyLyingItem(_session.Version, request.Object.Code).Disposition == GameSessionDisposition.Rejected) return false;
+            _world?.ObjectDestroyed?.Invoke(request.Object);
+            return true;
+        }
         if (request.Change == ScrObjectStateChange.Destroy)
         {
             // ARC-SCRIPT-1481 (VT6): the item being used goes out of the PC's list (0x43CCA0 through the session's used-item destruction).
@@ -3359,6 +3399,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
                 if (StopRefusal(request.Object) is { } refused) return refused;
                 continue;
             }
+            // ARC-SCRIPT-3646 (TZ4): the thrown item destroys itself; its destroy point is not run for a lying item.
+            if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
+            {
+                if (flying.HasDestroyScript) return $"destroy of {request.Object.Code}, the thrown item, runs its destroy script, which is not modelled";
+                continue;
+            }
             if (request.Change == ScrObjectStateChange.Destroy)
             {
                 // ARC-SCRIPT-1481 (VT6): the item whose use script runs destroys itself (the food use script 30282 ends by it): the PC's food or scroll leaves its list through the session.
@@ -3759,18 +3805,22 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     {
         if (writeback.Source != ScrSource.Object || writeback.Attachee is not { } attachee || !KeptAsMapChanges(writeback.Point)
             || Row(attachee) is not { } row || LoadedOrPlaced(row, attachee.Code, writeback.Point) is not { } loaded) return null;
+        return SlotEdits(attachee, writeback.Point, writeback.Slot, loaded);
+    }
+
+    private MapChangeEdit[] SlotEdits(ScrObjectRef attachee, int point, ScrSlot slot, ScrSlot loaded)
+    {
         var map = new SessionMapId(attachee.Map);
         MapChangeEdit Edit(string property, long value, long baseline)
         {
             var key = MapChangeKey.ForEntity(attachee.Code, property);
             return value == baseline ? new(_session.QueryObjectRecordMap(key) ?? map, key, null) : new(map, key, value);
         }
-        var point = writeback.Point;
         return
         [
-            Edit(SlotProperty(point, ScriptPart), writeback.Slot.Script, loaded.Script),
-            Edit(SlotProperty(point, LocalFlagsPart), writeback.Slot.LocalFlags, loaded.LocalFlags),
-            Edit(SlotProperty(point, CountersPart), writeback.Slot.Counters, loaded.Counters),
+            Edit(SlotProperty(point, ScriptPart), slot.Script, loaded.Script),
+            Edit(SlotProperty(point, LocalFlagsPart), slot.LocalFlags, loaded.LocalFlags),
+            Edit(SlotProperty(point, CountersPart), slot.Counters, loaded.Counters),
         ];
     }
 
