@@ -83,6 +83,27 @@ public sealed class PremadeHeroTests
         Assert.AreEqual(new EffectRuleRead(EffectRuleStatus.ZeroDivisor, null), EffectRules.Read(table, 68));
     }
 
+    // ARC-DEV-3617: the module split of the loaded tables, 0..49 the module's gameeffect.mes and 50..399 effect.mes.
+    [TestMethod]
+    public void LoadedEffectTablesSplitBetweenTheModuleAndTheEffectTable()
+    {
+        var effects = Mes("{0}{st +9}{49}{st +9}{50}{dx +1}{399}{cn +2}{400}{be +1}");
+        var module = Mes("{0}{in +3}{2}{st /0}{49}{pe +4}{50}{st +9}");
+        foreach (var (number, attribute, value) in new[] { (0, 4, 3), (49, 5, 4), (50, 1, 1), (399, 2, 2) })
+        {
+            var rule = EffectRules.ReadLoaded(effects, module, number)!;
+            Assert.AreEqual((number, true), (rule.Number, rule.Defined));
+            Assert.AreEqual(new EffectChange(EffectAttributeKind.Stat, attribute, EffectChangeOperator.Add, value), rule.Changes.Single());
+        }
+        Assert.IsNull(EffectRules.ReadLoaded(effects, module, 1), "missing module entry");
+        Assert.IsNull(EffectRules.ReadLoaded(effects, module, 2), "unparsed module entry");
+        Assert.IsNull(EffectRules.ReadLoaded(effects, null, 0), "module without the table");
+        Assert.IsNull(EffectRules.ReadLoaded(effects, module, -1));
+        Assert.IsNull(EffectRules.ReadLoaded(effects, module, 400));
+        var absent = EffectRules.ReadLoaded(effects, null, 51)!;
+        Assert.AreEqual((false, 0), (absent.Defined, absent.Changes.Count), "absent in effect.mes: an empty effect");
+    }
+
     private static readonly MesFile Sources = Mes(
         "{1}{Empty: 0,0}{2}{Hero kit: 385,385 100,6029 100,8168}{3}{Purse: 5,50 50,6029}{4}{No colon 1,1}{5}{: 1,1}" +
         "{6}{Bad pair: 1,1 100}{7}{Letters: 1,1 a,6029}{8}{Triple: 1,1 1,2,3}{9}{Only name:}{10}{" + new string('n', 70) + ": 1,1}" +
