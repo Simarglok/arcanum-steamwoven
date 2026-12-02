@@ -3,8 +3,9 @@
 How the rules read in a session started from [Orca](https://orca.dev/docs)
 (ARC-DEV-3550, owner request 2026-12-01). Everything else in the workflow holds.
 The commands were checked against Orca 1.4.273, those of images, usage, gates,
-the card read and session search against 1.4.287 (ARC-DEV-3679); the exact syntax
-of a build is in `orca skills get orca-cli` and `orca <command> --help`.
+the card read and session search against 1.4.287 (ARC-DEV-3679), the restart
+recovery too (ARC-DEV-3702); the exact syntax of a build is in
+`orca skills get orca-cli` and `orca <command> --help`.
 
 ## The workspace is the worktree
 
@@ -132,7 +133,8 @@ orca orchestration worker-start --environment local --spec-file FILE \
   --base-branch origin/main --agent claude --model MODEL --keep-open --json
 ```
 
-- `run-create` once per coordinator session.
+- `run-create` once per coordinator session; a restarted coordinator takes its
+  Run back instead ([after a coordinator restart](#after-a-coordinator-restart)).
 - Check the usage limits before `worker-start`:
 
   ```text
@@ -207,6 +209,60 @@ orca orchestration worker-start --environment local --spec-file FILE \
   `orca worktree create --name NAME --no-parent --agent claude --prompt "..."`
   (the `orca-cli` guide). The prompt names it a handoff session that does the
   whole task itself.
+
+## After a coordinator restart
+
+A restarted coordinator session has a new agent identity. Its old Run then has
+no coordinator: `orca orchestration check --run RUN` answers `consumer_fenced`
+("has no coordinator now. Nothing changed.") and nobody is woken by the workers'
+mail. A new session takes the Run over with `run-use` (ARC-DEV-3702, tried on
+Orca 1.4.287 with a throwaway Run and a plain terminal as the new identity; the
+wake-up of an agent chat after the takeover was not tried).
+
+1. **Find the Run.** `run-current` shows none for the new identity. `run-list`
+   shows the Runs with their objectives; pick the old coordinator's. Reading
+   needs no takeover:
+
+   ```text
+   orca orchestration run-current
+   orca orchestration run-list --limit 10
+   orca orchestration inbox --terminal run:RUN --limit 50
+   orca orchestration inbox --run RUN --limit 50 --full
+   orca orchestration worker-list --run RUN
+   orca orchestration task-list --run RUN --brief
+   orca orchestration gate-list --run RUN
+   ```
+
+   `--terminal run:RUN` is the coordinator's mailbox, where mail not yet handled
+   is marked `[unhandled]` (not in `--full` output); `--run RUN` also shows the
+   mail sent to workers.
+2. **Take it over**, before any `run-create`: `orca orchestration run-use --id
+   RUN`. According to the guide's `coordinator-loop` reference `run-use` keeps
+   only the Run it names, so with several old Runs take the one with running
+   workers and read the others with `inbox`. A worker cannot take its own or an
+   ancestor's Run, and a session never runs `run-use` on a Run whose coordinator
+   it is not replacing.
+3. **Unhandled reports and questions.** `orca orchestration check` now returns
+   them and marks them handled; repeat until `No messages.` Act on each as usual
+   ([messages and decisions](#messages-and-decisions)): `orca orchestration
+   reply --id MESSAGE_ID --body "..."` answers a question and still reaches the
+   worker. While a Run has no coordinator, Orca may answer a worker's question
+   itself, telling it to "Decide it yourself"; `inbox --run RUN` shows that
+   mail. Where it is there, read what the worker chose, and correct it
+   or put it to the owner when the choice was not the coordinator's to leave.
+4. **Running workers** are the ones `worker-list --run RUN` shows unsettled.
+   Reach one with `orca orchestration send --to dispatch:ID --subject "..."
+   --body "..."`, sent after the takeover so that its answer wakes the new
+   coordinator. An escalation "Worker stopped without reporting" means an idle
+   worker with an open Dispatch: write to it, or follow the guide's
+   `recovery-and-cleanup` reference. A restart is no reason to start a second
+   worker for the same task, to `worker-stop` or `worker-abandon` one, or to run
+   `orchestration reset`.
+5. **Tell the owner** that the coordinator restarted, which Run it took over,
+   what the unhandled reports said, which questions a worker decided alone, which
+   workers still run, and any decision that waits for the owner again: a question
+   asked with `AskUserQuestion` before the restart is asked again; the pending
+   gates of `gate-list` record those that hold a task.
 
 ## Cleanup
 
