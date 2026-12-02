@@ -595,3 +595,50 @@ committed files. Do not copy the game or the full vault into each worktree.
   and no question to the owner is open; the final report lists each planned item
   with its status. A session that ends earlier (a PR left for the owner's review)
   reports the task as not done, with each open item and its issue.
+
+### Stacked PRs
+
+Owner request 2026-12-02 (ARC-DEV-3680): the slices of one epic (S1..Sn) may run
+as a stack, so that a slice does not wait for the merge of the slice below it.
+Each slice keeps its own issue, code, worker, branch and PR, and every rule
+above holds for it unless this section says otherwise.
+
+**Starting a slice.** A slice may start from the branch of an unmerged lower
+slice when the lower slice's PR is open and its review is addressed, or when the
+owner asks for it earlier. The upper issue keeps its `blocked by` relation on
+the lower one: it holds back the upper merge, not this start. The upper branch
+starts from the pushed lower branch, and the upper PR's base is that branch
+(`gh pr create --base <lower-branch>`), so its diff shows only its own slice;
+the upper PR opens once the lower PR exists, and its body
+names the lower one (`Stacked on #P`). The independent review reads
+`git diff origin/<lower-branch>...HEAD`.
+[How Orca starts such a worker](orca.md#stacked-workers).
+
+**Fixes below.** A fix to a lower slice reaches the upper one by a merge of the
+lower branch: `git fetch origin`, then `git merge origin/<lower-branch>`, never a
+rebase or a force-push. A conflict, or any other change to the upper slice's own
+diff, needs a new review of that diff.
+
+**Merge order.** The PRs of a stack merge one at a time from the bottom, each
+with its own `gh pr merge`. Never use Orca's **Merge through #N** or any other
+merge of several PRs at once: each PR must pass its own
+`./arcanum smoke verify-pr` (a docs-only PR: `docs_check.py`) on the files it
+merges. A PR whose base is not `main` is never merged. A session does not delete
+the lower branch; the merge commands stay as above.
+
+**Before an upper PR merges**, after the lower PR has merged:
+
+1. The base is `main` again. GitHub retargets the PR when the lower branch is
+   deleted; else run `gh pr edit <url> --base main`. Check it with
+   `gh pr view <url> --json baseRefName`. Never change the base to `main` while
+   the lower PR is unmerged.
+2. Merge a fresh `origin/main` into the branch and check that
+   `git diff origin/main...HEAD --stat` lists only the slice's files
+   ([delivery checks](#delivery-checks)).
+3. Rerun what the update touches, push, and run `./arcanum smoke verify-pr`
+   (code changes).
+
+A slice that is ready while the PR below it is still open stays unmerged and not
+done: a worker tells its coordinator and ends its turn, and the coordinator sends
+it back after the lower merge. If the lower PR is cancelled instead, ask the
+owner what becomes of the slices above it.

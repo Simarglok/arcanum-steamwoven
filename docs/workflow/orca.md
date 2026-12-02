@@ -108,6 +108,29 @@ orca orchestration worker-start --environment local --spec-file FILE \
   `orca orchestration worker-read --dispatch ID` reads it.
 - A failed start is not repeated blindly: follow what its receipt prints.
 
+#### Stacked workers
+
+A slice of a [stack](tasks.md#stacked-prs) is started like any task worker,
+except that `--base-branch` is the lower slice's branch, as pushed to `origin`:
+
+```text
+git fetch origin
+orca orchestration worker-start --environment local --spec-file FILE \
+  --task-title "ARC-TYPE-N short title" --worktree new-child --name arc-type-n-slug \
+  --base-branch origin/arc-type-m-slug --agent claude --model MODEL --keep-open --json
+```
+
+- The spec names the lower issue, PR and branch. The worker makes its branch from
+  that one (`git switch -c arc-type-n-slug --no-track origin/arc-type-m-slug`),
+  not from `origin/main`.
+- The worker records the stack in its PR: `gh pr create --base arc-type-m-slug`,
+  with `Stacked on #P` (the lower PR) in the body beside `Closes #N`. Its card
+  comment names the lower PR too.
+- Its review worker gets the upper candidate branch as `--base-branch`, and its
+  spec gives `origin/arc-type-m-slug` as the base of the diff.
+- After a fix in a lower slice the coordinator tells the upper worker with
+  `orca orchestration send`, and that worker merges the lower branch.
+
 ### Messages and decisions
 
 - A worker asks its coordinator with the commands of its preamble. The
