@@ -273,15 +273,29 @@ coordinator: its prompt is its whole task.
 
 ### Backlog walk
 
-Owner decision 2026-12-02 (ARC-DEV-3703). `backlog-walk` runs Mondays at 09:00 in
-the Mac's time zone, on Claude Sonnet, in its own workspace `backlog-walk` (never
-the main checkout). It checks the open issues for drift (labels, stale active
-status, a merged `Closes #N`, a missing parent epic, a blocked issue with nothing
-open) and **only reads**: it changes nothing on GitHub or in git. The report, at
-most 30 lines, is the run's chat; one line of counts is on the workspace card,
-marked unread. What it checks and how is its prompt,
-[`backlog-walk-prompt.md`](backlog-walk-prompt.md). Read-only is a rule of the
-prompt: the run has the agent permissions Orca gives any Claude session.
+Owner decisions 2026-12-02 (ARC-DEV-3703, ARC-DEV-3719). `backlog-walk` runs every
+day at 04:00 in the Mac's time zone, on Claude Sonnet, in its own workspace
+`backlog-walk` (never the main checkout). It checks the open issues for drift
+(labels, stale active status, a merged `Closes #N`, a missing parent epic, a
+blocked issue with nothing open). It **writes only two label fixes**, without
+asking, to issues that are not epics: `status:blocked` becomes `status:ready`
+when the issue has blocker relations and all are closed, and a missing
+`status:*` becomes `status:ready` when no blocker relation is open. Everything
+else is only reported: it closes nothing and writes no comment, PR or file. The
+report, with every fix named, is the run's chat; one line of counts is on the
+workspace card, marked unread. What it checks and how is its prompt,
+[`backlog-walk-prompt.md`](backlog-walk-prompt.md). These limits are rules of
+the prompt: the run has the agent permissions Orca gives any Claude session.
+
+To return it to read-only at once, store the prompt with a first line that starts
+with `READ ONLY` (the fixes are then skipped); storing the file alone again turns
+them back on. A lasting change goes into the prompt file through a PR.
+
+```text
+git fetch origin main
+orca automations edit ID --prompt "READ ONLY
+$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
+```
 
 The automation holds a copy of the prompt. After a change of the file merges, or
 to change the schedule or the model, edit it (`ID` from `list`):
@@ -291,7 +305,7 @@ orca automations list
 orca automations show ID
 git fetch origin main
 orca automations edit ID --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
-orca automations edit ID --trigger weekly --day 1 --time 09:00
+orca automations edit ID --trigger daily --time 04:00
 orca automations edit ID --extra-agent-args="--model sonnet"
 orca automations run ID
 orca automations runs --id ID
@@ -308,7 +322,7 @@ again and point the automation at it, or create the automation anew:
 git fetch origin main
 orca worktree create --name backlog-walk --no-parent --base-branch origin/main --json
 orca automations edit ID --workspace name:backlog-walk
-orca automations create --name backlog-walk --trigger weekly --day 1 --time 09:00 \
+orca automations create --name backlog-walk --trigger daily --time 04:00 \
   --provider claude --extra-agent-args="--model sonnet" \
   --workspace name:backlog-walk --workspace-mode existing --fresh-session --enabled \
   --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
