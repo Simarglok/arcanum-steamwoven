@@ -63,6 +63,16 @@ public sealed class ItemScriptShowTests
     }
 
     [TestMethod]
+    public void A_declining_run_with_only_a_sound_commits_and_hands_it_up()
+    {
+        var (owner, entity, host) = Setup(C(ScrCatalogue.Action.PlaySoundScheme, (Number, 15), (Number, 39)), C(ScrCatalogue.Action.ReturnSkipDefault));
+        using var _ = owner;
+        var ran = owner.RunItemExamine(owner.Version, entity, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, SessionScriptPoint.Examine), (ran.Disposition, ran.DeclinedBy));
+        Assert.AreEqual(1, owner.TakeItemScriptShows().Count);
+    }
+
+    [TestMethod]
     public void A_refused_run_hands_nothing_up()
     {
         var (owner, entity, host) = Setup(C(ScrCatalogue.Action.PlaySoundScheme, (Number, 15), (Number, 39)), C(ScrCatalogue.Action.Dialog, (Number, 10)));
