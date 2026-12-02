@@ -144,7 +144,7 @@ src/Arcanum.Session/GameSessionItemScripts.cs,Stat,pending,
 src/Arcanum.Session/GameSessionItemTriggers.cs,FireDamageStepItems,pending,
 src/Arcanum.Session/GameSessionItemTriggers.cs,FireItemEvents,pending,
 src/Arcanum.Session/GameSessionItemTriggers.cs,QueryAttackStartItemEvents,pending,
-src/Arcanum.Session/GameSessionItemTriggers.cs,QueryDyingEndItemEvents,pending,
+src/Arcanum.Session/GameSessionItemTriggers.cs,QueryDyingEndItemEvents,exempt,host
 src/Arcanum.Session/GameSessionItemTriggers.cs,QueryShotEndItemEvents,pending,
 src/Arcanum.Session/GameSessionItemTriggers.cs,QueryShotEndScripts,exempt,reference
 src/Arcanum.Session/GameSessionItemViewer.cs,QueryItemViewer,pending,
@@ -260,7 +260,7 @@ src/Arcanum.Session/GameSessionWear.cs,ApplyAttackWear,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,ArriveMissile,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,ChargeBegin,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,DropQueued,pending,
-src/Arcanum.Session/SessionSpellCaster.cs,DyingAnimationEnded,pending,
+src/Arcanum.Session/SessionSpellCaster.cs,DyingAnimationEnded,exempt,host
 src/Arcanum.Session/SessionSpellCaster.cs,EndMaintainedSpells,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,Facing,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,Knockback,pending,
@@ -351,7 +351,7 @@ src/Arcanum.Simulation/Ai/ExecutorSceneryGoals.cs,SceneryFrame,pending,
 src/Arcanum.Simulation/Ai/ExecutorSceneryGoals.cs,StepScenery,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,CanAct,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,ClosedDoorOn,pending,
-src/Arcanum.Simulation/Ai/ExecutorTypes.cs,DyingFinished,pending,
+src/Arcanum.Simulation/Ai/ExecutorTypes.cs,DyingFinished,exempt,reference
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,RunsOf,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,ShownAnimation,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,StartPleaseMove,exempt,host
@@ -482,6 +482,7 @@ src/Arcanum.World/AreaAiHost.cs,CatchUp,pending,
 src/Arcanum.World/AreaAiHost.cs,ChooseSkillUser,exempt,host
 src/Arcanum.World/AreaAiHost.cs,DeadCritter,exempt,reference
 src/Arcanum.World/AreaAiHost.cs,DodgeRefused,exempt,host
+src/Arcanum.World/AreaAiHost.cs,DyingFinished,exempt,host
 src/Arcanum.World/AreaAiHost.cs,DyingRunning,pending,
 src/Arcanum.World/AreaAiHost.cs,EndCast,pending,
 src/Arcanum.World/AreaAiHost.cs,FaceCast,pending,
