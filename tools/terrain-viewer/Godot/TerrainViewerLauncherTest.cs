@@ -60,7 +60,7 @@ public partial class TerrainViewerApp
         async Task Play() { _prepareTask = null; _launcherPanel!.PlayForSelfTest(); if (_prepareTask is { } task) await task; }
 
         // ARC-UI-3432: the whole screen fits 1280x800; a lower viewport scrolls to the end of the help text.
-        async Task Layout(string state)
+        async Task Layout(string state, bool fits = true)
         {
             var window = (SubViewport)GetViewport();
             var was = window.Size;
@@ -72,7 +72,7 @@ public partial class TerrainViewerApp
                 var (panel, content, view) = _launcherPanel.LayoutForSelfTest;
                 var at = $"{state} at {size.X}x{size.Y}: panel {panel}, lines {content}, shown {view}";
                 Require(new Rect2(Vector2.Zero, size).Encloses(panel), "the panel stays inside the viewport, " + at);
-                Require(size.Y < 800 || content.X <= view.X + 1 && content.Y <= view.Y + 1 && _launcherPanel.LastLineShownForSelfTest, "everything shows without scrolling, " + at);
+                Require(!fits || size.Y < 800 || content.X <= view.X + 1 && content.Y <= view.Y + 1 && _launcherPanel.LastLineShownForSelfTest, "everything shows without scrolling, " + at);
                 Require(size.Y > 400 || content.Y > view.Y && !_launcherPanel.LastLineShownForSelfTest, "a low viewport has more lines than it shows, " + at);
                 _launcherPanel.ScrollForSelfTest(true);
                 for (var frame = 0; frame < 2; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -93,6 +93,12 @@ public partial class TerrainViewerApp
             "a non-game folder is named in words: " + Lines()[5]);
         await Play();
         Require(started is null, "Play does nothing without a ready folder");
+        // ARC-DEV-3581: how many lines the refused folder's path wraps into depends on the depth of the temporary folder (an export nests it
+        // deeper), so that path only has to stay in the panel and scroll; the 1280x800 fit is required of the drive root, refused as well.
+        await Layout("a refused temporary folder", fits: false);
+        _launcherPanel.ChooseForSelfTest(System.IO.Path.GetPathRoot(empty)!);
+        Require(!_launcherPanel.PlayEnabledForSelfTest && Lines()[5].StartsWith("Not a game folder the game can open: no tig.dat here", StringComparison.Ordinal),
+            "the drive root is refused in words: " + Lines()[5]);
         await Layout("a refused folder");
         _launcherPanel.ChooseForSelfTest(game);
         _launcherPanel.RulesForSelfTest(RuleMode.Original);

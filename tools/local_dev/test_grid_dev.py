@@ -196,10 +196,9 @@ class GridEndpointOrderTests(unittest.TestCase):
             # exact candidate after validation.
             for name in (*names, 'Unrelated'):
                 self.assertEqual('public synthetic sidecar\n', (root / (name + '.cs.uid')).read_text(), name)
-            self.assertIn('src/Arcanum.Simulation/packages.lock.json', (root / 'git-args').read_text().splitlines())
-            # The viewer Core references Arcanum.Session (ARC-WORLD-009), so the export's RID restore touches it and Scripting.
-            for lock in ('src/Arcanum.Scripting/packages.lock.json', 'src/Arcanum.Session/packages.lock.json'):
-                self.assertIn(lock, (root / 'git-args').read_text().splitlines())
+            # The export's RID restore covers every project the viewer references, by pathspec (ARC-DEV-3581).
+            for locks in ('src/*/packages.lock.json', 'tools/terrain-viewer/*/packages.lock.json'):
+                self.assertIn(locks, (root / 'git-args').read_text().splitlines())
             # ARC-DEV-015: then git removes only the untracked .uid files Godot generated (git clean never touches a tracked file).
             self.assertIn('\n'.join(['clean', '-f', '-q', '--', 'tools/terrain-viewer/Godot/*.uid']), (root / 'git-args').read_text())
 
