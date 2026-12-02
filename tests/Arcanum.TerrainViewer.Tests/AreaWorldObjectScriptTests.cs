@@ -532,6 +532,26 @@ public sealed class AreaWorldObjectScriptTests
         });
     }
 
+    // ARC-SCRIPT-3597: a made item's examine script toggles its inventory display: the session hands the request up and the shown map's use host checks and applies it, though the item owns no object row.
+    [TestMethod]
+    public void An_item_runs_handed_up_object_state_is_checked_and_applied_by_the_use_host()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var host = Host(session, content, null);
+            session.AttachItemScripts(prototype => prototype == Herb.Prototype ? [new(SessionScriptPoint.Examine, 853, 0, 0)] : null);
+            var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
+            session.CreateMadeItem(new(entity, Herb, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+            var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
+            var ran = session.RunItemExamine(session.Version, entity, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (ran.Disposition, ran.Failure));
+            Assert.IsTrue(session.QueryItemFieldWrites(entity).IsEmpty, "nothing before the host applies it");
+            host.ApplyItemScriptHandUps();
+            Assert.AreEqual(new SessionItemFieldWrites(null, true), session.QueryItemFieldWrites(entity));
+        });
+    }
+
     [TestMethod]
     public void A_containers_toggle_opens_to_the_next_frame_and_closes_to_the_previous_one()
     {

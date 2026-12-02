@@ -1149,6 +1149,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { HasItemScriptHandUps: true } || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
         host.ApplyItemScriptHandUps();
+        PostScriptLines(host.TakeItemHandUpLines());
         QueueScriptSchematics(host.TakeSchematics());
         NoteScriptCreations(host.TakeCreations());
         // The sounds keep TickAudio's gate: nothing starts under a movie or the death screen (ARC-RENDER-1170, ARC-UI-026); they wait in the host.

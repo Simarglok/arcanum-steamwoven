@@ -416,8 +416,33 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     {
         foreach (var handUp in _session.TakeItemScriptHandUps())
             if (ScrEffectApplier.ApplyItemHandUp(_session, handUp, IsPc, obj => _session.QueryPcLeader(obj.Code) is not null || FollowsPc(obj) ? Pc : null,
-                    obj => ShownNpc(obj) ? AdvancementOf(obj) : null, CreateFromItemRun, _outputs) is { } why)
+                    obj => ShownNpc(obj) ? AdvancementOf(obj) : null, CreateFromItemRun, ApplyItemObjectStates, _outputs) is { } why)
                 ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's handed-up effects: " + why);
+    }
+
+    // ARC-SCRIPT-3597: the object states of a handed-up item run, checked again (the move itself is applied now, and the shown map may be another one) and applied by the shared step through this host's one per-request path;
+    // the lines the item scripts of its item actions printed wait for the viewer.
+    private string? ApplyItemObjectStates(IReadOnlyList<ScrObjectStateRequest> states)
+    {
+        if (ItemObjectStateRefusal(states) is { } why) return why;
+        var from = _removalMessages.Count;
+        var applied = ScrEffectApplier.ApplyObjectStates(states, ApplyObjectState);
+        _itemHandUpLines.AddRange(_removalMessages.GetRange(from, _removalMessages.Count - from));
+        _removalMessages.RemoveRange(from, _removalMessages.Count - from);
+        return applied ? null : "the session refused an object state";
+    }
+
+    /// <summary>ARC-SCRIPT-3597: the first object-state request of an item move's runs this host cannot apply, named; null when every one can be.</summary>
+    internal string? ItemObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) => ObjectStateRefusal([], states);
+
+    private readonly List<SessionScriptMessage> _itemHandUpLines = [];
+
+    /// <summary>ARC-SCRIPT-3597: the lines the item scripts run by handed-up item actions printed since the last call, in order, for the message window.</summary>
+    public IReadOnlyList<SessionScriptMessage> TakeItemHandUpLines()
+    {
+        var lines = _itemHandUpLines.ToArray();
+        _itemHandUpLines.Clear();
+        return lines;
     }
 
     // ARC-SCRIPT-3586: the creations of a handed-up item run, checked again (the shown map may be another one by now) and made by the shared step.
@@ -2830,11 +2855,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     // The holder the session's named-item finder takes for an object of a run: the hero for the PC, the object's own code for any other (the session answers nothing for one no attached map lists as a critter or container, as the finder 0x462480 does).
     private string? HolderOf(ScrObjectRef holder) => IsPc(holder) ? null : holder.Code;
 
+    // ARC-SCRIPT-3597: an object's type for the item field actions: its row's, else (an item of an item move that was carried here, made or of the starting kit) the carried row's or the session's prototype kind.
+    private int? ItemTypeOf(ScrObjectRef obj) =>
+        Row(obj)?.Type ?? CarriedItemRow(obj)?.Type ?? (obj.Map == _shownMap && _session.QueryPrototypeItemKind(obj.Code) is { } kind ? (int)kind.Type : null);
+
     // ARC-SCRIPT-1279 (WO6, WO8): the item of the object operand a field action writes: a row of the loaded maps whose type is an item (5..14), a written one (13) for set written start; null when the action does nothing (the PC, another type, an item
     // already deleted), as in the original.
     private string? ItemFieldTarget(ScrObjectRef obj, bool writtenOnly)
     {
-        if (IsPc(obj) || Row(obj) is not { } row || row.Type is < FirstItemType or > LastItemType || writtenOnly && row.Type != WrittenItemType || _session.IsItemDestroyed(obj.Code)) return null;
+        if (IsPc(obj) || ItemTypeOf(obj) is not { } type || type is < FirstItemType or > LastItemType || writtenOnly && type != WrittenItemType || _session.IsItemDestroyed(obj.Code)) return null;
         return obj.Code;
     }
 
@@ -3400,7 +3429,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             // ARC-SCRIPT-1279 (WO6, WO8): the item's row decides: an item row of the loaded maps takes the write, the PC and any other type do nothing, an object with no loaded row cannot be told from an item.
             if (request.Change is ScrObjectStateChange.SetWrittenStart or ScrObjectStateChange.ToggleItemInventoryDisplay)
             {
-                if (!IsPc(request.Object) && Row(request.Object) is null) return $"{request.Change} of {request.Object.Code} is not modelled (no loaded row)";
+                if (!IsPc(request.Object) && ItemTypeOf(request.Object) is null) return $"{request.Change} of {request.Object.Code} is not modelled (no loaded row)";
                 continue;
             }
             var name = request.Change == ScrObjectStateChange.Kill ? "kill" : "toggle state";

@@ -9,6 +9,13 @@ namespace Arcanum.Session;
 /// </summary>
 public interface ISessionItemWorldHost
 {
+    /// <summary>ARC-SCRIPT-3597: the first of the object-state requests of an item move's runs (those still waiting first) the host cannot apply after the commit, named; null when every one can be. A host without an answer refuses them.</summary>
+    string? ObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) => "the host applies no object states";
+
+    /// <summary>ARC-SCRIPT-3597: whether a portal or container is open, and whether a toggle of a closed one ends open (<see cref="IScrWorldObjectQueries"/>); null for an object the host does not know, which refuses the move.</summary>
+    bool? IsOpen(ScrObjectRef obj) => null;
+    bool? CanOpen(ScrObjectRef obj) => null;
+
     /// <summary>ARC-SCRIPT-3586: the first create object of a move's item runs (all of them so far) the host cannot make beside its object on the shown map, named; null when every one can be. The session refuses the move otherwise.</summary>
     string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations);
 

@@ -149,7 +149,7 @@ internal static class ScrEffectApplier
     /// applied the generator toggles itself). Null on success, else the reason; the later steps stop, the earlier stay, except that the sector toggles are applied after a creation that fails too.
     /// </summary>
     public static string? ApplyItemHandUp(GameSessionOwner session, SessionItemScriptHandUp handUp, Func<ScrObjectRef, bool> isPc, Func<ScrObjectRef, ScrObjectRef?> pcLeader,
-        Func<ScrObjectRef, SessionNpcAdvancement?> npc, Func<ScrEffects, bool> create, ScrEffectOutputs outputs)
+        Func<ScrObjectRef, SessionNpcAdvancement?> npc, Func<ScrEffects, bool> create, Func<IReadOnlyList<ScrObjectStateRequest>, string?> objectStates, ScrEffectOutputs outputs)
     {
         ArgumentNullException.ThrowIfNull(handUp); ArgumentNullException.ThrowIfNull(create);
         var effects = handUp.Effects;
@@ -161,6 +161,8 @@ internal static class ScrEffectApplier
         // A creation that cannot be made any more (the shown map or a budget changed since the move) stops no toggle: the original ignores the create's answer, and later moves planned over these toggles.
         var made = create(effects);
         if (!ApplyWorldChanges(session, effects, handUp.Map, generators: false)) return "the session refused a sector toggle";
+        // ARC-SCRIPT-3597: the object-state requests the session planned nothing for, after the creations and toggles as in a use run.
+        if (handUp.ObjectStates.Count > 0 && objectStates(handUp.ObjectStates) is { } refused) return refused;
         return made ? null : "a create object was not made";
     }
 
@@ -210,9 +212,16 @@ internal static class ScrEffectApplier
     /// </summary>
     public static bool ApplyObjectStates(ScrEffects effects, Func<ScrObjectStateRequest, bool> apply, int skip = 0)
     {
-        ArgumentNullException.ThrowIfNull(effects); ArgumentNullException.ThrowIfNull(apply);
-        for (var i = skip; i < effects.ObjectStates.Count; i++)
-            if (!apply(effects.ObjectStates[i])) return false;
+        ArgumentNullException.ThrowIfNull(effects);
+        return ApplyObjectStates(effects.ObjectStates, apply, skip);
+    }
+
+    /// <summary>ARC-SCRIPT-3597: the same over a list of requests (those a committed item run handed up).</summary>
+    public static bool ApplyObjectStates(IReadOnlyList<ScrObjectStateRequest> states, Func<ScrObjectStateRequest, bool> apply, int skip = 0)
+    {
+        ArgumentNullException.ThrowIfNull(states); ArgumentNullException.ThrowIfNull(apply);
+        for (var i = skip; i < states.Count; i++)
+            if (!apply(states[i])) return false;
         return true;
     }
 

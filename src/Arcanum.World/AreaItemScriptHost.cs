@@ -141,6 +141,11 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     /// <summary>ARC-SCRIPT-2432 (IV40): the use host's map changes for a change script of a critter of the shown map; null for any other object.</summary>
     public IReadOnlyList<MapChangeEdit>? PlanObjectSlot(ScrWriteback write) => _shown?.Invoke()?.PlanCritterSlot(write);
 
+    /// <summary>ARC-SCRIPT-3597: the shown map's use host checks the handed-up object states as it checks a use run's.</summary>
+    public string? ObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) => _shown?.Invoke() is { } host ? host.ItemObjectStateRefusal(states) : "needs the shown map";
+    public bool? IsOpen(ScrObjectRef obj) => ((IScrWorldObjectQueries?)_shown?.Invoke())?.IsOpen(obj);
+    public bool? CanOpen(ScrObjectRef obj) => ((IScrWorldObjectQueries?)_shown?.Invoke())?.CanOpen(obj);
+
     /// <summary>ARC-SCRIPT-3586: the use host's check of the creations (item or critter prototype, a place on the shown map, room in the session).</summary>
     public string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations) => _shown?.Invoke() is { } host ? host.ItemCreationRefusal(creations) : "needs the shown map";
 
