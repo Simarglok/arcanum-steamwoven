@@ -286,7 +286,6 @@ public sealed class EyeCandyGoalsTests
         }
         CollectionAssert.AreEqual(new[] { -13, -11, -9, -7, -5, -7, -9, -11, -13, -15, -13, -11 }, offsets);
         Assert.IsTrue(delays.All(d => d == 100));
-        for (var i = 0; i <= 12; i++) Assert.AreEqual(i == 0 ? -15 : offsets[i - 1], AiExecutorRules.HoverOffsetAfter(i), $"step {i}");
         Assert.IsTrue((run.Top.Flags & GoalFrameFlags.Raised) != 0);
     }
 

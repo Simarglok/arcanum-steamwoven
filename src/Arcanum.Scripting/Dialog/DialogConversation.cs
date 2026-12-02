@@ -170,8 +170,9 @@ public sealed partial class DialogConversation
         return Execute(_step!.Action);
     }
 
-    /// <summary>Re-evaluates the current reply gates without effects. Old tokens become NotOffered.</summary>
-    public DialogConversationStepResult RefreshOptions()
+    /// <summary>Re-evaluates the current reply gates without effects. Old tokens become NotOffered. Test seam: play rebuilds the offers
+    /// when <see cref="Select"/> finds a changed gate.</summary>
+    internal DialogConversationStepResult RefreshOptions()
     {
         if (Phase != DialogConversationPhase.AwaitingSelection)
         {

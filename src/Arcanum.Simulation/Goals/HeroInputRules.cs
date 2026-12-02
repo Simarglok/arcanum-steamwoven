@@ -86,15 +86,6 @@ public static class HeroInputRules
         return (current + step + 8) % 8;
     }
 
-    /// <summary>The number of 45-degree steps goal 53 takes from <paramref name="current"/> to <paramref name="target"/>.</summary>
-    public static int RotateSteps(int current, int target)
-    {
-        CheckRotation(current); CheckRotation(target);
-        var steps = 0;
-        for (var at = current; at != target; steps++) at = RotateStep(at, target);
-        return steps;
-    }
-
     /// <summary>
     /// The right release's tail (RR5, GT101), after the combat-mode or concealment part: the hero's runs are interrupted at level 3, and a
     /// refusal (a run of priority 4 or 5, such as a spell attempt) ends the tail; otherwise the hero turns toward the pointer's tile

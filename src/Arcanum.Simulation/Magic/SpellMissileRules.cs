@@ -15,18 +15,6 @@ public readonly record struct SpellMissileLeg(SpellMissileLegKind Kind, Projecti
 /// in it, and whether a step left the map (the original fails there).</summary>
 public readonly record struct SpellMissileTick(ProjectileFlight Flight, bool LegEnded, bool OffMap);
 
-/// <summary>What the missile's goal does when a leg's steps ran out (<see cref="SpellMissileRules.LegEnd"/>).</summary>
-public enum SpellMissileLegEnd
-{
-    /// <summary>The missile is on its destination and its target object (if any) stands there: the release (0x429C80) runs.</summary>
-    Arrive,
-    /// <summary>The missile is on its destination but the target object moved: the destination becomes the target's tile and a new
-    /// leg flies there from the missile's tile.</summary>
-    Retarget,
-    /// <summary>The missile is not on its destination: the same line is flown again from where it is.</summary>
-    Replay,
-}
-
 /// <summary>
 /// ARC-MAGIC-018: a spell's missile (goals 28 [ag_shoot_spell] and 78 [ag_attempt_move_straight_spell], read in the retail 1.0.7.4
 /// executable, ledger SM rows). The casting goal's release frame launches it instead of releasing when the spell's projectile eye
@@ -82,22 +70,6 @@ public static class SpellMissileRules
             flight = next;
         }
         return new(flight, flight.Next >= flight.Samples.Count, false);
-    }
-
-    /// <summary>
-    /// What goal 28 does after a leg (0x424D90, 0x42A180, 0x42BEC0): a missile on its <paramref name="destination"/> arrives when it
-    /// has no target object (<paramref name="hasTarget"/> false) or the target stands on that tile, else it follows the target to
-    /// <paramref name="targetTile"/>; a missile elsewhere flies its line again (<see cref="Replay"/>). A target whose tile is unknown
-    /// (gone from the map) counts as arrived (Steamwoven: the original reads a freed object's location, not modelled); the release's
-    /// re-check then decides.
-    /// </summary>
-    [OriginalFunction(0x42A180, OriginalFunctionScope.Partial)]
-    [OriginalFunction(0x424D90, OriginalFunctionScope.Partial)]
-    [OriginalFunction(0x42BEC0, OriginalFunctionScope.Partial)]
-    public static SpellMissileLegEnd LegEnd(CellCoord missile, CellCoord destination, bool hasTarget, CellCoord? targetTile)
-    {
-        if (missile != destination) return SpellMissileLegEnd.Replay;
-        return !hasTarget || targetTile is not { } tile || tile == missile ? SpellMissileLegEnd.Arrive : SpellMissileLegEnd.Retarget;
     }
 
     /// <summary>The same line flown again from where the missile is (goal 78 pushed again: its setup starts the steps at the first).</summary>

@@ -64,8 +64,10 @@ public sealed class HeroWalkGoalsTests
         }
     }
 
+    private static GoalFrame HeroWalkFrame(CellCoord destination, bool run) => new(run ? GoalType.RunToTile : GoalType.MoveToTile, null, destination);
+
     private static GoalRun Run(CellCoord destination, bool run = false) =>
-        new("pc", default, AiExecutorRules.HeroWalkFrame(destination, run)) { Flags = run ? GoalRunFlags.Running : GoalRunFlags.None };
+        new("pc", default, HeroWalkFrame(destination, run)) { Flags = run ? GoalRunFlags.Running : GoalRunFlags.None };
 
     private static List<(AiGoalStepResult Step, long At)> Drive(GoalRun run, World world, int limit = 200)
     {
@@ -165,13 +167,13 @@ public sealed class HeroWalkGoalsTests
     public void GoalFourSetsTheRunFlagBelowEncumbranceFourAndItsStepsRun()
     {
         var w = new World { Facing = 5, Encumbrance = 3 };
-        var first = AiExecutorRules.StepHeroWalk(new GoalRun("pc", default, AiExecutorRules.HeroWalkFrame(new(12, 10), run: true)), w);
+        var first = AiExecutorRules.StepHeroWalk(new GoalRun("pc", default, HeroWalkFrame(new(12, 10), run: true)), w);
         Assert.IsTrue(first.Run!.Flags.HasFlag(GoalRunFlags.Running), "the extra first node of goal 4");
         Assert.IsTrue(w.Plans[0].Running);
         Assert.IsTrue(w.Log.Any(l => l.StartsWith("run ", StringComparison.Ordinal)));
 
         var heavy = new World { Facing = 5, Encumbrance = 4 };
-        var step = AiExecutorRules.StepHeroWalk(new GoalRun("pc", default, AiExecutorRules.HeroWalkFrame(new(12, 10), run: true)), heavy);
+        var step = AiExecutorRules.StepHeroWalk(new GoalRun("pc", default, HeroWalkFrame(new(12, 10), run: true)), heavy);
         Assert.IsFalse(step.Run!.Flags.HasFlag(GoalRunFlags.Running), "a hero at encumbrance 4 does not get the run flag");
         Assert.IsTrue(heavy.Log.All(l => !l.StartsWith("run ", StringComparison.Ordinal)));
     }
@@ -180,7 +182,7 @@ public sealed class HeroWalkGoalsTests
     public void ARunningGoalThreeKeepsRunningFromTheNextFrame()
     {
         var w = new World { Facing = 5 };
-        var run = Run(new(14, 10), run: true).WithFrames([AiExecutorRules.HeroWalkFrame(new(14, 10), run: false)]);
+        var run = Run(new(14, 10), run: true).WithFrames([HeroWalkFrame(new(14, 10), run: false)]);
         Drive(run, w);
         Assert.IsTrue(w.Log.Where(l => l.StartsWith("run ", StringComparison.Ordinal) || l.StartsWith("walk ", StringComparison.Ordinal)).All(l => l.StartsWith("run ", StringComparison.Ordinal)), "the flag is the run's, the goal stays 3");
     }

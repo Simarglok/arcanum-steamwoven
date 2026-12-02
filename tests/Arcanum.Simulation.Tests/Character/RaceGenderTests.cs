@@ -22,57 +22,6 @@ public sealed class RaceGenderTests
     }
 
     [TestMethod]
-    public void RepeatedRaceSwitchingReplacesInsteadOfAccumulating()
-    {
-        var owner = Owner(innate: SyntheticInnate());
-        Changed(owner.SetRace(CharacterRace.Dwarf));
-        var firstDwarf = Snap(owner);
-        var firstId = firstDwarf.AppliedEffects.Single().Id;
-        Changed(owner.SetRace(CharacterRace.Elf));
-        var elf = Snap(owner);
-        Assert.AreEqual(1, Count(elf, EffectCause.Race));
-        Assert.AreEqual(902, elf.AppliedEffects.Single().Definition.EffectId);
-        Assert.AreEqual(9, elf.GetEffective(CharacterStat.Dexterity));
-        Assert.AreEqual(7, elf.GetEffective(CharacterStat.Constitution));
-        Assert.AreEqual(8, elf.GetEffective(CharacterStat.Charisma));
-
-        Changed(owner.SetRace(CharacterRace.Dwarf));
-        var secondDwarf = Snap(owner);
-        CollectionAssert.AreEqual(Values(firstDwarf), Values(secondDwarf));
-        Assert.AreEqual(1, Count(secondDwarf, EffectCause.Race));
-        Assert.AreNotEqual(firstId, secondDwarf.AppliedEffects.Single().Id, "a fresh application, not a stack");
-
-        NoChange(owner.SetRace(CharacterRace.Dwarf));
-        Changed(owner.SetRace(CharacterRace.Human));
-        Assert.AreEqual(0, Snap(owner).AppliedEffects.Length, "a race without a table entry has no effect");
-        Assert.AreEqual(4L, owner.Revision);
-    }
-
-    [TestMethod]
-    public void RepeatedGenderSwitchingRemovesPreviousEffectFirst()
-    {
-        var owner = Owner(CharacterRace.Dwarf, innate: SyntheticInnate());
-        for (var round = 0; round < 3; round++)
-        {
-            Changed(owner.SetGender(CharacterGender.Female));
-            var female = Snap(owner);
-            Assert.AreEqual(1, Count(female, EffectCause.Gender));
-            Assert.AreEqual(6, female.GetEffective(CharacterStat.Strength));
-            Assert.AreEqual(13, female.GetEffective(CharacterStat.Constitution));
-            Changed(owner.SetGender(CharacterGender.Male));
-            var male = Snap(owner);
-            Assert.AreEqual(0, Count(male, EffectCause.Gender));
-            Assert.AreEqual(1, Count(male, EffectCause.Race));
-            Assert.AreEqual(8, male.GetEffective(CharacterStat.Strength));
-            Assert.AreEqual(10, male.GetEffective(CharacterStat.Constitution));
-        }
-        NoChange(owner.SetGender(CharacterGender.Male));
-        Rejected(owner.SetGender((CharacterGender)2), CharacterStatsFailure.InvalidGender);
-        Rejected(owner.SetRace((CharacterRace)(-1)), CharacterStatsFailure.InvalidRace);
-        Assert.AreEqual(6L, owner.Revision);
-    }
-
-    [TestMethod]
     public void InnateEffectsCannotBeRemovedDirectly()
     {
         var owner = Owner(CharacterRace.Elf, CharacterGender.Female, SyntheticInnate());
@@ -115,19 +64,5 @@ public sealed class RaceGenderTests
             Assert.AreEqual(new StatRange(1, max), snapshot.GetRange(stat));
             Changed(owner.SetBase(stat, 1));
         }
-    }
-
-    [TestMethod]
-    public void RaceChangeKeepsStoredValueButClampsEffective()
-    {
-        var owner = Owner(CharacterRace.Ogre);
-        Changed(owner.SetBase(CharacterStat.Strength, 26));
-        Changed(owner.SetRace(CharacterRace.Human));
-        var snapshot = Snap(owner);
-        Assert.AreEqual(26, snapshot.GetBase(CharacterStat.Strength));
-        Assert.AreEqual(20, snapshot.GetEffective(CharacterStat.Strength));
-        Assert.AreEqual(new StatRange(1, 20), owner.RangeOf(CharacterStat.Strength));
-        Rejected(owner.SetBase(CharacterStat.Strength, 26), CharacterStatsFailure.OutOfRange);
-        Changed(owner.SetBase(CharacterStat.Strength, 20));
     }
 }

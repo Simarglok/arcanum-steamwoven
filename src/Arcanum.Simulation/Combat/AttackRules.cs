@@ -54,32 +54,6 @@ public static class AttackRules
     }
 
     /// <summary>
-    /// Dodge effectiveness: <c>2L</c>, +10 for extraordinary intelligence, a PC's difficulty scaling, capped at 95. The
-    /// retail 1.0.7.4 executable computes <c>2L</c> (ledger, dodge), so both rule settings
-    /// follow the original (ARC-RES-048, docs/research/original-verification-ledger.md).
-    /// </summary>
-    public static int DodgeEffectiveness(int level, bool extraordinaryIntelligence, bool isPc, GameDifficulty difficulty)
-    {
-        CheckLevel(level, nameof(level));
-        return SkillCheckRules.Effectiveness(Skill.Dodge, level, Facts(extraordinaryIntelligence, isPc, difficulty, false));
-    }
-
-    /// <summary>
-    /// Critical chance of a successful check: <c>effectiveness / 20</c> (+10 aimed at the head, +6 at an arm or leg) +
-    /// the weapon's magic critical chance + the backstab term + the effect adjustment.
-    /// </summary>
-    public static int CriticalHitChance(
-        int effectiveness, HitLocation? aimedLocation, int magicCriticalHitChance, int backstabTerm, int effectAdjustment) =>
-        // Any combat skill: the shared check's divisor 20 (SkillCheckRules.CriticalSuccessChance).
-        SkillCheckRules.CriticalSuccessChance(Skill.Melee, effectiveness, new SkillCriticalFacts
-        {
-            AimedLocation = aimedLocation,
-            WeaponMagicCriticalHit = magicCriticalHitChance,
-            BackstabTerm = backstabTerm,
-            CriticalHitEffects = Adjustment(effectAdjustment),
-        });
-
-    /// <summary>
     /// The critical chance a true backstab adds: <c>2 × backstab level − target level</c>, +20 for a backstab master.
     /// </summary>
     public static int TrueBackstabCriticalBonus(int backstabLevel, SkillTraining backstabTraining, int targetLevel)
@@ -87,24 +61,6 @@ public static class AttackRules
         CheckLevel(backstabLevel, nameof(backstabLevel));
         CheckTraining(backstabTraining, nameof(backstabTraining));
         return 2 * backstabLevel - targetLevel + (backstabTraining == SkillTraining.Master ? 20 : 0);
-    }
-
-    /// <summary>
-    /// Critical chance of a failed combat check: <c>(100 − effectiveness) / 7</c> + item wear
-    /// <c>100 × (max − hp) / (max × 7)</c> + the weapon's magic critical miss chance + the effect adjustment, at least 2.
-    /// </summary>
-    public static int CriticalMissChance(int effectiveness, int itemHp, int itemMaxHp, int magicCriticalMissChance, int effectAdjustment)
-    {
-        CheckCondition(itemHp, itemMaxHp);
-        // Any combat skill: the shared check's divisor 7 (SkillCheckRules.CriticalFailureChance).
-        return SkillCheckRules.CriticalFailureChance(Skill.Melee, effectiveness, new SkillCriticalFacts
-        {
-            Item = itemMaxHp > 0,
-            ItemHitPoints = itemHp,
-            ItemMaxHitPoints = itemMaxHp,
-            WeaponMagicCriticalMiss = magicCriticalMissChance,
-            CriticalMissEffects = Adjustment(effectAdjustment),
-        });
     }
 
     /// <summary>Chance that a critical dodge turns the hit into a critical miss: 0, 10, 50 or 100 % by dodge training.</summary>
@@ -270,9 +226,6 @@ public static class AttackRules
         return new() { ExtraordinaryIntelligence = extraordinaryIntelligence, LocalPc = isPc, Difficulty = difficulty, TargetMagneticInversion = magneticInversion };
     }
 
-    private static IReadOnlyList<EffectModifier> Adjustment(int value) =>
-        value == 0 ? [] : [new EffectModifier(StatModifierOperator.Add, value)];
-
     internal static void CheckLevel(int level, string name)
     {
         if (level is < 0 or > MaxSkillLevel) throw new ArgumentOutOfRangeException(name);
@@ -281,10 +234,5 @@ public static class AttackRules
     internal static void CheckTraining(SkillTraining training, string name)
     {
         if (!Enum.IsDefined(training)) throw new ArgumentOutOfRangeException(name);
-    }
-
-    internal static void CheckCondition(int hp, int maxHp)
-    {
-        if (maxHp < 0 || hp < 0 || hp > maxHp) throw new ArgumentOutOfRangeException(nameof(hp), "item condition must be 0 ≤ hp ≤ max");
     }
 }

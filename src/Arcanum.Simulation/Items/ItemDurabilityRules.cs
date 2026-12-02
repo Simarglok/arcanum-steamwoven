@@ -120,19 +120,6 @@ public static class ItemDurabilityRules
         ? new(item, ItemBreakStep.Deleted)
         : new(SetDamage(item with { Broken = true, InventoryArtBroken = true }, 0), ItemBreakStep.Broken);
 
-    /// <summary>A broken item cannot be worn (the wear check, ledger EQ1, which reads <c>EquipmentItem.Broken</c>).</summary>
-    public static bool BlocksWear(ItemCondition item) => item.Broken;
-
-    /// <summary>A broken item is not a schematic component (the component search skips it).</summary>
-    public static bool BlocksSchematicUse(ItemCondition item) => item.Broken;
-
-    /// <summary>Use and item spells never test the broken bit (TC9, the original's behaviour in both modes).</summary>
-    public static bool BlocksUse(ItemCondition item) => false;
-
-    /// <summary>The part of the sale check that reads the item alone: a worth of 0 or a broken item is refused (the price is
-    /// then 0). The whole check, both parties included, is <see cref="TradeRules.SaleCheck"/> (ARC-UI-050).</summary>
-    public static bool SaleRefused(ItemCondition item, int worth) => worth == 0 || item.Broken;
-
     /// <summary>
     /// The damage part of the item price: when the PC sells and the item has lost hit points (current below maximum), the
     /// price the caller computed (worth, the buyer's multiplier and the haggle share) becomes <c>current × price / maximum</c>;

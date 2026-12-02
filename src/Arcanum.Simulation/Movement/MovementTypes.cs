@@ -28,6 +28,7 @@ public readonly record struct ActorIntent(bool Active, NeighborDirection? Direct
 public readonly record struct MovementInput(long Sequence, MovementInputKind Kind, ActorIntent Intent, long EvidenceRevision)
 {
     public static MovementInput Set(long sequence, ActorIntent intent) => new(sequence, MovementInputKind.SetActorIntent, intent, 0);
+    /// <summary>Asks a settled actor to read its evidence again at a newer revision. No host sends it yet (#3611).</summary>
     public static MovementInput Reassess(long sequence, long revision) => new(sequence, MovementInputKind.RequestReassessment, ActorIntent.Neutral, revision);
 }
 

@@ -13,8 +13,8 @@ public sealed class CharacterStatsOwner
     private readonly CharacterStatLimits limits;
     private readonly int[] stored;
     private readonly List<AppliedEffect> effects = [];
-    private CharacterRace race;
-    private CharacterGender gender;
+    private readonly CharacterRace race;
+    private readonly CharacterGender gender;
     private long revision;
     private long nextEffectId = 1;
     // ARC-RENDER-3362: the last snapshots, by context, while the revision stands. A frame asks for the same few contexts many thousands of times, and a
@@ -94,34 +94,7 @@ public sealed class CharacterStatsOwner
         return Changed(null);
     }
 
-    /// <summary>
-    /// Replaces the race: the previous race effect is removed before the new one is applied, so switching never
-    /// accumulates. Stored values above the new racial maximum are kept; their effective value is clamped.
-    /// </summary>
-    public CharacterStatsMutationResult SetRace(CharacterRace value)
-    {
-        if (!CharacterStatRules.IsDefined(value)) return Reject(CharacterStatsFailure.InvalidRace);
-        if (value == race) return NoChange();
-        if (Exhausted) return Reject(CharacterStatsFailure.RevisionExhausted);
-        effects.RemoveAll(effect => effect.Cause == EffectCause.Race);
-        race = value;
-        ApplyInnate(EffectCause.Race);
-        return Changed(null);
-    }
-
-    /// <summary>Replaces the gender with the same remove-then-apply rule as <see cref="SetRace"/>.</summary>
-    public CharacterStatsMutationResult SetGender(CharacterGender value)
-    {
-        if (!CharacterStatRules.IsDefined(value)) return Reject(CharacterStatsFailure.InvalidGender);
-        if (value == gender) return NoChange();
-        if (Exhausted) return Reject(CharacterStatsFailure.RevisionExhausted);
-        effects.RemoveAll(effect => effect.Cause == EffectCause.Gender);
-        gender = value;
-        ApplyInnate(EffectCause.Gender);
-        return Changed(null);
-    }
-
-    /// <summary>Applies a non-innate effect; Race and Gender causes belong to the setters.</summary>
+    /// <summary>Applies a non-innate effect; Race and Gender causes are applied only at creation.</summary>
     public CharacterStatsMutationResult AddEffect(StatEffectDefinition? definition, EffectCause cause)
     {
         if (!CharacterStatRules.IsDefined(cause) || CharacterStatRules.IsInnate(cause))

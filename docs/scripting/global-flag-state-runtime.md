@@ -68,20 +68,19 @@ invalid empty GUID. No arbitrary opcode adds a domain member or creates an owner
 | `Known` | Explicit bool true **or false**, reason `None`; current version equals expected. |
 | `Unknown` | Null value, `MissingBootstrapValue`, admitted member with no known bit. |
 | `Unavailable` | Null value, `OwnerDisposed`. |
-| `Failed` | Null value, safe reason such as `WrongWorld`, `WrongModule`, `FlagNotAdmitted`, invalid request/version, or `OwnerFailed`. |
+| `Failed` | Null value, safe reason such as `WrongWorld`, `WrongModule`, `FlagNotAdmitted`, or invalid request/version. |
 | `Stale` | Null value, `StaleEpoch` or `StaleRevision`; never a false bit. |
 
 No guessed boolean stands for a status other than `Known`. Reads,
 version inspection and snapshot capture never change any bit or
 flag revision.
 
-Owner checks validate request/identity/domain/epoch first, then disposed/failed
+Owner checks validate request/identity/domain/epoch first, then disposed
 lifecycle, then current revision. This fixed precedence means a foreign invalid
 request cannot masquerade as a lifecycle failure. Wrong world/module and domain
-have different reasons. After `MarkFailed`, valid owner reads fail and writes
-reject. After `Dispose`, valid reads are unavailable and writes reject; both
-transitions are terminal and preserve data/revision. Disposal wins if both were
-reported. Neither transition rotates the epoch or silently creates a replacement.
+have different reasons. After `Dispose`, valid reads are unavailable and writes
+reject; the transition is terminal and preserves data/revision. It does not
+rotate the epoch or silently create a replacement.
 
 ## Writes and receipts
 

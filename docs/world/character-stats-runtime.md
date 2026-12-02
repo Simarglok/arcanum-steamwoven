@@ -25,7 +25,7 @@ synthetic tests are independent MIT work.
 | Racial primary maxima (dwarf/half-orc ST,CN 21; elf/dark elf DX,BE,WP 21; half-elf DX 21; gnome WP 22; halfling DX 22; half-ogre ST 24; ogre ST 26; orc ST,CN 22) | the racial stat maximum (0x4B0FC0, 0x4B0FD0) |
 | Effective = base, then effects, then clamp to the race range | the effective stat getter (0x4B0490) |
 | Derived formulas, derived writes ignored | the base stat getter and setter (0x4B0740, 0x4B0980) |
-| Race/gender setter removes the old innate effect before applying the new one | setter side effects (0x4B0740, 0x4B0980), effect causes (0x4E9F70, 0x4EA100, 0x4EA200, 0x4EA2E0, 0x4EA3C0) |
+| Race/gender setter removes the old innate effect before applying the new one (the original's; this owner has no setter, race and gender are fixed at creation) | setter side effects (0x4B0740, 0x4B0980), effect causes (0x4E9F70, 0x4EA100, 0x4EA200, 0x4EA2E0, 0x4EA3C0) |
 | Aggregation: sum of percents, product of multipliers, product of divisors, sum of adds, largest minimum, smallest maximum, in that order | the effect aggregation (0x4EA690, 0x4EA6C0) |
 | Innate effect contents (e.g. the female ST −1 / CN +1 effect, per-race effects) | Data: `rules\effect.mes` via the effect table load (0x4E99F0). **Not built in**: callers supply an `InnateEffectTable`. |
 
@@ -66,10 +66,8 @@ paths that copy a stat owner still pass 0 ([ledger AQ wiring note](../research/l
 - **Strict set-time limits.** `SetBase` rejects a value outside the current race range
   (`OutOfRange`, no state change) instead of silently clamping it; callers query
   `RangeOf` first. Writing a derived stat is a typed `DerivedStatReadOnly` rejection.
-- **Race change keeps stored values.** A stored value above the new racial maximum stays
-  stored (as in the source) and its effective value is clamped; it can only be lowered.
 - **Removal by instance.** `AddEffect` returns an `AppliedEffectId`; `RemoveEffect`
-  removes exactly that instance. Race and Gender causes are reserved for the setters,
+  removes exactly that instance. Race and Gender causes are applied only at creation,
   and their effects cannot be added or removed directly. Background and Class, which the
   source also treats as innate, are ordinary causes here until backgrounds are modelled.
 - **No `-1` sentinel.** A minimum or maximum modifier of −1 is an ordinary bound.
@@ -90,7 +88,6 @@ paths that copy a stat owner still pass 0 ([ledger AQ wiring note](../research/l
 | `CharacterStatsOwner.Create(CharacterStatsDefinition)` | Validates race, gender, limits and every innate effect, copies the innate table, applies the race and gender effects at revision 0. Failure returns a typed failure and **no owner**. |
 | `Query(CharacterStatContext)` | Detached `CharacterStatsSnapshot`: race, gender, revision, applied effects, `GetBase`/`GetEffective`/`GetRange`/`IsExtraordinary` for every stat. Derived values are recomputed from current state on every query, so they never go stale. |
 | `SetBase(stat, value)` | Stored stats only. Changed, NoChange (same value) or Rejected (`InvalidStat`, `DerivedStatReadOnly`, `OutOfRange`). |
-| `SetRace` / `SetGender` | Remove the old innate effect, set, apply the new one (missing table entry = no effect). Same value is NoChange. |
 | `AddEffect(definition, cause)` / `RemoveEffect(id)` | Non-innate effects with typed rejection (`InvalidEffect`, `InvalidCause`, `EffectCapacityExceeded`, `UnknownEffect`). |
 
 Every accepted mutation increments `Revision` once; rejected and no-op calls leave state

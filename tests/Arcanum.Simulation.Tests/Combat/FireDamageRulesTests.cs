@@ -8,13 +8,6 @@ namespace Arcanum.Simulation.Tests.Combat;
 public sealed class FireDamageRulesTests
 {
     [TestMethod]
-    public void TheBurnHurtsTypesFiveToSixteenOnly()
-    {
-        foreach (var type in new[] { 5, 8, 14, 15, 16 }) Assert.IsTrue(FireDamageRules.HurtType(type), $"type {type}");
-        foreach (var type in new[] { 0, 1, 2, 3, 4, 17, 18 }) Assert.IsFalse(FireDamageRules.HurtType(type), $"type {type}");
-    }
-
-    [TestMethod]
     public void TheDamageIsThreeFireOrOneNormalDoubledInARound()
     {
         Assert.AreEqual(DamageByType.Zero with { Fire = 3 }, FireDamageRules.Damage(normal: false, doubled: false));

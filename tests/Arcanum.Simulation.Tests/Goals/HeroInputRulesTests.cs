@@ -32,17 +32,24 @@ public sealed class HeroInputRulesTests
     public void RotateStepTurnsTheShortWay(int current, int target, int landed) =>
         Assert.AreEqual(landed, HeroInputRules.RotateStep(current, target));
 
+    private static int RotateSteps(int current, int target)
+    {
+        var steps = 0;
+        for (var at = current; at != target; steps++) at = HeroInputRules.RotateStep(at, target);
+        return steps;
+    }
+
     [TestMethod]
     public void RotateStepCountsTheStepsOfNinetyAndOneEightyDegrees()
     {
-        Assert.AreEqual(0, HeroInputRules.RotateSteps(5, 5));
-        Assert.AreEqual(1, HeroInputRules.RotateSteps(5, 4));
-        Assert.AreEqual(2, HeroInputRules.RotateSteps(5, 3));
-        Assert.AreEqual(4, HeroInputRules.RotateSteps(5, 1));
-        Assert.AreEqual(2, HeroInputRules.RotateSteps(0, 6));
+        Assert.AreEqual(0, RotateSteps(5, 5));
+        Assert.AreEqual(1, RotateSteps(5, 4));
+        Assert.AreEqual(2, RotateSteps(5, 3));
+        Assert.AreEqual(4, RotateSteps(5, 1));
+        Assert.AreEqual(2, RotateSteps(0, 6));
         for (var from = 0; from < 8; from++)
             for (var to = 0; to < 8; to++)
-                Assert.IsTrue(HeroInputRules.RotateSteps(from, to) <= 4, $"{from}->{to}");
+                Assert.IsTrue(RotateSteps(from, to) <= 4, $"{from}->{to}");
     }
 
     [TestMethod]
