@@ -13,7 +13,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaMapTransfersTests
 {
-    private static (AreaMapRuntime Map, AreaObjectRecord Object) Load()
+    internal static (AreaMapRuntime Map, AreaObjectRecord Object) Load()
     {
         using var source = new AreaOwnerFixture(motionBodies: true);
         var snapshot = source.Owner.LoadStrict();
@@ -27,10 +27,10 @@ public sealed class AreaMapTransfersTests
         new(row.WorldX!.Value, row.WorldY!.Value), new(WorldSectorCoordinate.TryFromId(row.Key.Sector!.Value, out var sector) ? sector : default, row.Key.SourceIndex,
         row.Key.ObjectIdSha256, row.Type, row.PrototypeNumber), 10, [10], 0, false, false, runtime + 4999, runtime, arrival, MapTransitionGuard.None);
 
-    private static MapTransitionSet Set(AreaMapRuntime map, params MapTransitionSite[] sites) =>
+    internal static MapTransitionSet Set(AreaMapRuntime map, params MapTransitionSite[] sites) =>
         new(new WorldMap("test", new(2, 0, 64, 64), null, null, null, [], [], [], null, []), new(map.RuntimeMap + 4999, "test", null), sites, []);
 
-    private static Dictionary<int, AreaMapDestination> Destinations(AreaMapRuntime map) => new()
+    internal static Dictionary<int, AreaMapDestination> Destinations(AreaMapRuntime map) => new()
     {
         [map.RuntimeMap] = new(map.RuntimeMap, map.RuntimeMap + 4999, "test"),
         [77] = new(77, 5076, "elsewhere"),
