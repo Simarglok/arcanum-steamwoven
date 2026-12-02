@@ -109,8 +109,8 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   `blocked`: waits for its blockers; `in-progress`: a thread, branch or PR works
   on it; `in-review`: the PR waits for the owner; the label is a cache, the
   coordinator rechecks blockers and `gh issue view` at launch, and a closed
-  issue's `status:*` is ignored), `epic` (a parent issue of slices, never a task
-  and never `status:ready`), `bug` (the open-bugs rule keeps the original-bug
+  issue's `status:*` is ignored), `epic` (a parent issue of slices, never a task;
+  it carries no `status:*`, ARC-DEV-3719), `bug` (the open-bugs rule keeps the original-bug
   classification in the body), `owner-decision` (a decision of the owner comes
   first; ask through the coordinator's decision card) and `recheck` (an owner
   recheck or an item with no trace in the repository; the body asks for a
@@ -122,7 +122,9 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   (the `id` field of `gh api repos/.../issues/M`, not its number; checked from a
   cloud session on 2026-11-11), and also writes `Blocked by` in the body. A blocked issue has `status:blocked`; the thread that
   merges a blocker lists the issues it unblocks in its report, and the
-  coordinator moves them to `status:ready`. An epic is a parent issue
+  coordinator moves them to `status:ready` (the nightly
+  [backlog walk](orca.md#backlog-walk) does the same for one it finds left over,
+  and sets a missing `status:*` to `ready` when no blocker is open). An epic is a parent issue
   (`--parent`, label `epic`) of its slices; the parent carries no code of its own
   and no PR.
 - **Life of an issue.** The coordinator creates it (labels `type:*`, `area:*`,
@@ -137,7 +139,7 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   planned with a comment saying why. Work already running when the backlog was
   created (a thread, branch or PR) was not imported and keeps its old code.
 - **Finding work**: `gh issue list --label status:ready --label type:ui` (epics are not listed:
-  they carry no `status:ready`);
+  they carry no `status:*`);
   `gh issue view N`. Project boards are not used (they cannot be written from
   a cloud session and labels are enough).
 
