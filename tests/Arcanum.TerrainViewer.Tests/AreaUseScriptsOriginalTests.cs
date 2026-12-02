@@ -290,8 +290,8 @@ public sealed class AreaUseScriptsOriginalTests
         // ARC_TILE_CENSUS, when set, names a file the first stops of the refused tile scripts are written to (reason, count, one sample script; no game data).
         if (Environment.GetEnvironmentVariable("ARC_TILE_CENSUS") is { Length: > 0 } reasonFile)
             File.WriteAllLines(reasonFile, tileReasons.OrderByDescending(p => p.Value).Select(p => $"{p.Value}\t{p.Key}\t{tileSamples[p.Key]}"));
-        // 21 guarded use sites on 6 maps: 19 run and their guards hold the teleport back, 2 are refused (scripts 2319 and 2644, the focus kind any container in the vicinity, #3007). 11 ran until ARC-RENDER-2197 (PR #2659) put float
-        // line in the use set, which runs the eight sites of `fal'kins maze` whose callee 2618 floats a line (measured at that merge by ARC-SCRIPT-3622; their teleports behind the guard are checked above).
+        // 21 guarded use sites on 6 maps: 19 run and their guards hold the teleport back, 2 are refused (scripts 2319 and 2644: their loop for (18) over everyone in the vicinity, focus kind 8, #3007). 11 ran until ARC-RENDER-2197 (PR #2659) put float
+        // line in the use set, which runs the eight sites of `fal'kins maze` whose callee 2618 floats a line (measured after that merge by ARC-SCRIPT-3622; their teleports behind the guard are checked above).
         CollectionAssert.AreEquivalent(new[] { (AreaScriptedUseOutcome.NoTeleport, 19), (AreaScriptedUseOutcome.Refused, 2) },
             outcomes.Select(p => (p.Key, p.Value)).ToArray(), string.Join(", ", outcomes.Select(p => $"{p.Key}={p.Value}")));
         // 3,012 tile and 20 sector scripts on the 79 maps map mode opens (the start map holds 2,439 tile scripts): since
