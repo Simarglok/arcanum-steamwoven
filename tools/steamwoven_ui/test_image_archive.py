@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import shutil
 import struct
 import sys
 import tempfile
@@ -808,6 +810,64 @@ class GuardTests(unittest.TestCase):
     def test_fixtures_default_is_the_main_checkouts_masters(self) -> None:
         main = ia.prompt_library.main_checkout()
         self.assertEqual(main / "local/steamwoven-ui/masters", fixtures.default_out())
+
+
+class ShowTests(unittest.TestCase):
+    """ARC-DEV-3679: `show` opens a saved image in Orca; a fake `orca` on a PATH of its own stands for the CLI."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name).resolve()
+        self.root = self.tmp / "archive"
+        self.saved = self.root / "ARC-UI-1" / "composite" / "a b.png"
+        self.saved.parent.mkdir(parents=True)
+        self.saved.write_bytes(fake_png(4, 4))
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        (self.bin / "git").symlink_to(shutil.which("git"))  # the main checkout path still comes from git
+        self.log = self.tmp / "orca-args"
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def fake_orca(self, exit_code: int) -> None:
+        script = self.bin / "orca"
+        script.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{self.log}"\necho "renderer_unavailable" >&2\nexit {exit_code}\n')
+        script.chmod(0o755)
+
+    def show(self, rel: str = "composite/a b.png") -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"PATH": str(self.bin)}), mock.patch.object(ia, "archive_root", lambda local_root=None: self.root), \
+                redirect_stdout(out), redirect_stderr(err):
+            code = ia.main(["show", "ARC-UI-1", rel])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_show_opens_the_absolute_path_in_the_main_checkouts_workspace_without_focus(self) -> None:
+        self.fake_orca(0)
+        code, out, _ = self.show()
+        self.assertEqual(0, code)
+        self.assertEqual(["file", "open", str(self.saved), "--worktree", f"path:{ia.prompt_library.main_checkout()}"],
+                         self.log.read_text().splitlines())
+        self.assertEqual(str(self.saved), out.splitlines()[0])
+        self.assertIn("opened as an Orca tab", out)
+
+    def test_show_without_a_working_orca_prints_the_path_and_succeeds(self) -> None:
+        for exit_code, why in ((None, "no `orca` command"), (1, "exited 1: renderer_unavailable")):
+            if exit_code is not None:
+                self.fake_orca(exit_code)
+            code, out, _ = self.show()
+            self.assertEqual(0, code)
+            self.assertEqual(str(self.saved), out.splitlines()[0])
+            self.assertIn(why, out)
+
+    def test_show_names_no_missing_file_and_none_outside_the_task(self) -> None:
+        self.fake_orca(0)
+        (self.root / "other.png").write_bytes(fake_png(4, 4))
+        for rel in ("composite/none.png", "../other.png", "composite"):
+            code, _, err = self.show(rel)
+            self.assertEqual(2, code)
+            self.assertIn("has no file", err)
+        self.assertFalse(self.log.exists())
 
 
 if __name__ == "__main__":

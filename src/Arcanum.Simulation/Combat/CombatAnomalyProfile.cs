@@ -150,6 +150,12 @@ public sealed record CombatAnomalyProfile
     public bool SpreadOutSetsNoFlee { get; init; }
 
     /// <summary>
+    /// ATB6 (ARC-COMBAT-3609; 0x4A9AD0, a gameplay bug of the original): only the attack event's no-fan-out bit stops the PC victim's response, so an idle hero with auto attack on attacks its own follower
+    /// who hit it (a stray shot, an area spell). Steamwoven never attacks back at an own follower, whatever the hit (coordinator's decision for the owner, 2026-12-02).
+    /// </summary>
+    public bool HeroAttacksBackAtOwnFollowers { get; init; }
+
+    /// <summary>
     /// WG5 (ARC-AI-1313; ledger VA19, SWB21; classed a gameplay bug of the original, proposed to the owner under the rule of 2026-10-28): the standpoint step's wander start tests the sleeping bit it read at entry, so a wanderer that the
     /// step has just put to bed (NPC flag 0x200 clear, a bed on the standpoint tile) still starts its wander goal in the same step and walks off its bed while marked asleep. Steamwoven starts no wander for an NPC that is asleep after the bed look-up.
     /// </summary>
@@ -243,6 +249,7 @@ public sealed record CombatAnomalyProfile
         PcThrowCostsNothing = true,
         RoundRebuiltOnLoad = true,
         RangedBlockerHitNotifiesAimedTarget = true,
+        HeroAttacksBackAtOwnFollowers = true,
     };
 
     /// <summary>Both settings, default first.</summary>

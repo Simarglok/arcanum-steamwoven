@@ -39,18 +39,20 @@ public partial class TerrainViewerApp
         if (added > 0) GD.Print($"ARC-DEV-359 created-critters map={CurrentAreaMap} hosted={added} npcs={host.Scene.Npcs.Count}");
     }
 
-    // ARC-DEV-371: whether a script's prototype number names a critter prototype (a file that reads as an NPC's), per module (the cache goes with the prototype reader).
-    private Dictionary<int, bool> _scriptCritterPrototypes = [];
+    // ARC-DEV-371: the record a new critter of a script's prototype number would have (null: no critter prototype), per module (the cache goes with the prototype reader).
+    private Dictionary<int, AreaObjectRecord?> _scriptCritterPrototypes = [];
     private Func<int, Arcanum.Data.Characters.PrototypeFile>? _scriptCritterPrototypesRead;
 
     /// <summary>ARC-DEV-371 (PG1, PG8): the script's prototype number (the file is the number + 20) names a critter prototype the session can create.</summary>
-    private bool ScriptCritterPrototype(int number)
+    private bool ScriptCritterPrototype(int number) => ScriptCritterRow(number) is not null;
+
+    /// <summary>ARC-SCRIPT-3658: the record a new critter of the script's prototype number would have, whose attachments a script reads before the critter is made; null when the number names no critter prototype.</summary>
+    private AreaObjectRecord? ScriptCritterRow(int number)
     {
-        if (_createdPrototypeRead is not { } read || number < 0 || number > SessionCreatedObject.MaxPrototype - AreaPrototypeItems.PrototypeOffset) return false;
+        if (_createdPrototypeRead is not { } read || number < 0 || number > SessionCreatedObject.MaxPrototype - AreaPrototypeItems.PrototypeOffset) return null;
         if (!ReferenceEquals(_scriptCritterPrototypesRead, read)) { _scriptCritterPrototypes = []; _scriptCritterPrototypesRead = read; }
         if (_scriptCritterPrototypes.TryGetValue(number, out var known)) return known;
-        var built = CreatedObjectRows.Critter(read, number + AreaPrototypeItems.PrototypeOffset, SessionCreatedObject.CritterPrefix + "1", CurrentAreaMap, 0, 0);
-        return _scriptCritterPrototypes[number] = built.Row is not null;
+        return _scriptCritterPrototypes[number] = CreatedObjectRows.Critter(read, number + AreaPrototypeItems.PrototypeOffset, SessionCreatedObject.CritterPrefix + "1", CurrentAreaMap, 0, 0).Row;
     }
 
     /// <summary>ARC-DEV-371: the base record of a critter the session created on the shown map (null for any other entity).</summary>
