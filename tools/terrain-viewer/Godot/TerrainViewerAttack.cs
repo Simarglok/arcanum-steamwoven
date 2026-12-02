@@ -1149,7 +1149,8 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { HasItemScriptShows: true } || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
         host.ApplyItemScriptShows();
-        TickScriptSounds();
+        // The sounds keep TickAudio's gate: nothing starts under a movie or the death screen (ARC-RENDER-1170, ARC-UI-026); they wait in the host.
+        if (_readyMode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) TickScriptSounds();
     }
 
     private void LevelAreaFollowers(SessionExperienceAward? award)
