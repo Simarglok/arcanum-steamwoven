@@ -16,9 +16,9 @@ namespace Arcanum.TerrainViewer.Tests;
 /// closed on a portal through the session's lock state, obj is open reading it, the blocked-sector list and the generators' block bits through the session, and create item into an NPC's inventory list. ARC-SCRIPT-1279 (ledger
 /// WO14, WO16): transfer item, destroy item named, set written start and toggle item inventory display through the session's named-item move and destroy and its item field writes.</summary>
 [TestClass]
-public sealed class AreaWorldObjectScriptTests
+public sealed partial class AreaWorldObjectScriptTests
 {
-    private const byte Attachee = 1, Number = 3, Player = 21;
+    private const byte Triggerer = 0, Attachee = 1, Number = 3, Player = 21;
     private const int PortalType = 1, NpcType = 16, SceneryType = 3, WrittenType = 13, GenericType = 14;
     private static readonly SessionItemKind Herb = new(SessionItemType.Food, 10061, 7001, 10061);
 
@@ -83,6 +83,12 @@ public sealed class AreaWorldObjectScriptTests
             Write("scr/00848gold.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10042), (Attachee, -1))), Do(RunDefault)));
             // ARC-SCRIPT-2912: create item 10043 (a prototype with a get script) in the attachee.
             // ARC-SCRIPT-2910: the same item created in the player (the hero's pack).
+            // ARC-SCRIPT-3607: the triggerer teleported; the triggerer uses the attachee (the item) on it with the pick-locks skill; both; the player teleported.
+            Write("scr/00870npcaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Triggerer, -1), N(5000), N(5), N(6))), Do(RunDefault)));
+            Write("scr/00871npcskill.scr", Program(Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Attachee, -1), N(14), N(5))), Do(RunDefault)));
+            Write("scr/00872npcboth.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Triggerer, -1), N(5000), N(5), N(6))),
+                Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Attachee, -1), N(14), N(5))), Do(RunDefault)));
+            Write("scr/00873heroaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
             // ARC-SCRIPT-3597: create item 10041 in the player, then toggle the attachee's inventory display.
             // ARC-SCRIPT-3598: the player teleported, and the attachee (the item) teleported.
             Write("scr/00860away.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
