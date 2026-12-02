@@ -20,7 +20,7 @@ public sealed record AreaMapTransfer(MapTransitionSite Site, int FromMap, AreaMa
     public ScrTeleportFade? Fade { get; init; }
 
     /// <summary>ARC-WORLD-2261 (ledger TT20): the hero's teleport a dialog script or a deferred call asked for (<see cref="AreaMapTransfers.QueueScriptTeleport"/>). The original's ping (0x4D3330) runs the slot at the next frame under every
-    /// interface mode, so such a transfer applies while the conversation the same run opened is open, and a change of map ends that conversation (0x4D3E20 → 0x4601D0 → 0x568830 → 0x5678D0).</summary>
+    /// interface mode, so such a transfer waits for no interface-mode window (ARC-SCRIPT-3603, ledger IV58; the viewer's own surfaces still hold it), and a change of map closes those windows (0x4D3E20 → 0x4601D0 → 0x57CAF0, IV59-IV61).</summary>
     public bool ByTalkScript { get; init; }
 }
 

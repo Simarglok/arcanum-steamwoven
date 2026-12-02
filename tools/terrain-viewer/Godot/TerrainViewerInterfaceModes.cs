@@ -113,6 +113,28 @@ public partial class TerrainViewerApp
         return !AnyWindowOpen;
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-3603 (ledger IV59-IV61): what the original's change of place does to the interface for the hero it moves. The preparation of the local PC (0x4D3D60, either path) puts the item held on a window's or the game's cursor back
+    /// (0x575770); on the same map every window stays. On another map every window leaves, in the original's order: the inventory family with the quantity question over it (0x4D3E20 → 0x573590), then the dialog (0x568830), then the rest,
+    /// which the original pops after the new map opened (0x57CE10); the screen is black through the load, so the viewer closes them here as well. The world map's journey is dropped, not landed: the teleport places the hero.
+    /// The panels outside the stack are the viewer's own and are not up when this runs.
+    /// </summary>
+    private void LeaveInterfaceForHeroTeleport(bool sameMap)
+    {
+        PutBackGameCursorItem("the hero was teleported");
+        _inventoryPanel?.PutBackHeld(); _barterPanel?.PutBackHeld(); _servicePanel?.PutBackHeld();
+        if (sameMap) return;
+        var had = StackText();
+        if (InventoryOpen) EndInventory();
+        if (BarterOpen) EndBarter();
+        if (ItemServiceOpen) EndItemService();
+        if (ConversationOpen) EndConversation();
+        CancelTargetModes("the map changed");
+        if (WorldMapOpen) EndWorldMap();
+        CloseOtherInterfaceWindows();
+        if (had != StackText()) GD.Print($"ARC-SCRIPT-3603 the change of map closed the interface (stack {had} -> {StackText()})");
+    }
+
     /// <summary>Closes the window through the stack: the leave step runs the hide given at the open.</summary>
     private void CloseWindowMode(InterfaceMode mode)
     {

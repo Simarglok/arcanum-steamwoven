@@ -120,6 +120,9 @@ public partial class AreaItemServicePanel : CanvasLayer
         _area.ResetStill(); _area.ResetLoot(); Show(); Render(view, art);
     }
 
+    /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
+    public void PutBackHeld() => _area.Hold(null);
+
     public void CloseView()
     {
         View = null; _art = null; Hide(); _roundView.Visible = false;

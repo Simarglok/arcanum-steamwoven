@@ -178,6 +178,9 @@ public partial class AreaBarterPanel : CanvasLayer
         _area.ResetStill(); _area.ResetLoot(); Show(); Render(view, message, art);
     }
 
+    /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
+    public void PutBackHeld() => _area.Hold(null);
+
     public void CloseView()
     {
         // ARC-UI-064: an item held on the cursor goes back first (0x575770, IW1): it never left its place.

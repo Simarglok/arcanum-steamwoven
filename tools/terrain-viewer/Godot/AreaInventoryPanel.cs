@@ -284,6 +284,9 @@ public partial class AreaInventoryPanel : CanvasLayer
     /// <summary>ARC-UI-022: the item held on the cursor, or null (a key 1..0 drops it on a hotkey entry).</summary>
     public AreaInventoryHeld? Held => _area.Held;
 
+    /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
+    public void PutBackHeld() => _area.Hold(null);
+
     public void CloseView()
     {
         // ARC-UI-029: a question still up goes with the window (nothing moves).
