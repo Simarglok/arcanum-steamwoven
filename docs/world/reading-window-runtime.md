@@ -148,7 +148,7 @@ smoke reads a newspaper template (the first readable prototype with text and no 
 ## Not implemented
 
 - The item-spell path, the 4 action points in a round (also charged when the use script stops the use), action 94, the trap check
-  the original's script call makes at attachment point 1, a teleport from an item's use script.
+  the original's script call makes at attachment point 1.
 - A scenery click that reads in place (the original has none: plaques on maps come through scripts, WR16). The original's art, fonts, pixel layout, newspaper columns and picture drawing are
   drawn since ARC-UI-1877 (the Original look above).
 
