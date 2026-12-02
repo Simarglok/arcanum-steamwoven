@@ -60,9 +60,9 @@ export DOTNET_ROOT PATH="$DOTNET_ROOT:/usr/bin:/bin:/usr/sbin:/sbin" __GODOT_SHE
 if test ! -x "$DOTNET" || test ! -x "$GODOT"; then printf '%s\n' 'Canonical SDK 8.0.425 or Godot 4.7.2 mono is unavailable.' >&2; exit 2; fi
 mkdir -p "$build_root/evidence"
 cleanup_candidate() {
-  git -C "$candidate_root" restore -- src/Arcanum.Data/packages.lock.json src/Arcanum.Presentation/packages.lock.json src/Arcanum.Input/packages.lock.json \
-    src/Arcanum.Simulation/packages.lock.json src/Arcanum.Scripting/packages.lock.json src/Arcanum.Session/packages.lock.json \
-    tools/terrain-viewer/Core/packages.lock.json tools/terrain-viewer/Godot/packages.lock.json
+  # The runtime-specific export adds a RID entry to the lock files of every project the viewer references; the candidate
+  # was clean before the export, so they are all restored (ARC-DEV-3581: a list of names missed newer projects).
+  git -C "$candidate_root" restore -- 'src/*/packages.lock.json' 'tools/terrain-viewer/*/packages.lock.json'
   # Godot .uid files are tracked; the export must leave them unchanged. ARC-DEV-015: Godot also writes a .uid beside
   # every script whose .uid is not tracked yet. The candidate was clean before the export, so every untracked .uid there
   # is such a generated file; git removes those (untracked only, never a tracked file) so the finalize phase finds the
@@ -105,7 +105,10 @@ area_probe() {
 }
 run_log locked-restore.log "$DOTNET" restore "$project_root/Arcanum.TerrainViewer.sln" --locked-mode
 run_log locked-build.log "$DOTNET" build "$project_root/Arcanum.TerrainViewer.sln" --no-restore
-run_log tests.log "$DOTNET" test "$candidate_root/tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj" --no-build
+# ARC-DEV-3581: the opt-in real-data tests fail without DAT_ROOT and are no export gate (the pinned gates below read
+# the configured inputs themselves).
+run_log tests.log "$DOTNET" test "$candidate_root/tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj" --no-build \
+    --filter 'TestCategory!=RealData'
 run_log source-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic --headless \
     --raw-log "$build_root/evidence/source-headless.godot.log"
 run_log source-graphical.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic \
