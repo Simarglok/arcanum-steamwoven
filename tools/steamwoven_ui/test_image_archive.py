@@ -1,7 +1,8 @@
-"""ARC-DEV-3277: the per-task image archive, its registry, the out-path guard and the rescue helpers (synthetic images, temp folders)."""
+"""ARC-DEV-3277: the per-task image archive, its registry, the in-place pipeline rows and the out-path guard (synthetic images, temp folders)."""
 from __future__ import annotations
 
 import io
+import json
 import struct
 import sys
 import tempfile
@@ -10,7 +11,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from tools.steamwoven_ui import fixtures, image_archive as ia, image_rescue as rescue
+from tools.steamwoven_ui import fixtures, image_archive as ia
 
 
 def fake_png(width: int, height: int, tag: int = 0) -> bytes:
@@ -379,20 +380,18 @@ class ArchiveTests(unittest.TestCase):
             return checked
 
         src = str(self.image("m.png"))
-        rows = [(Path(src), "ARC-UI-6", "path", "master", "unknown", "")] * 3
+        master = self.tmp / "masters" / "m.png"  # `self.tmp` is the local root of the archive root `self.tmp/archive`
+        master.parent.mkdir()
+        master.write_bytes(fake_png(8, 8))
         with mock.patch.object(ia, "archive_root", lambda *_: self.root), redirect_stdout(io.StringIO()), \
                 mock.patch.object(ia, "add_file", watch(ia.add_file)), mock.patch.object(ia, "mark", watch(ia.mark)), \
-                mock.patch.object(ia, "scan", watch(ia.scan)):
+                mock.patch.object(ia, "scan", watch(ia.scan)), mock.patch.object(ia, "register_pipeline", watch(ia.register_pipeline)):
             self.assertEqual(0, ia.main(["add", "ARC-UI-6", src, "--kind", "master"]))
             self.assertEqual(0, ia.main(["mark", "ARC-UI-6", "master/m.png", "rejected"]))
             self.assertEqual(0, ia.main(["scan", "ARC-UI-6"]))
-            main = self.tmp / "main"
-            with mock.patch.object(rescue.prompt_library, "main_checkout", lambda: main), mock.patch.object(rescue, "TaskMap"), \
-                    mock.patch.object(rescue, "gather", lambda *_: rows), mock.patch.object(rescue, "LOCK_BATCH", 2), \
-                    mock.patch.object(rescue, "register_pipeline", watch(lambda *_: 0)):
-                self.assertEqual(0, rescue.run(["codex", "pipeline"], False))
-        self.assertEqual([True] * 7, held)
-        self.assertEqual(1, len(ia.Registry(main / "local/steamwoven-ui/archive").rows))
+            self.assertEqual(0, ia.main(["pipeline", "ARC-UI-6", str(master)]))
+        self.assertEqual([True] * 4, held)
+        self.assertIsNotNone(ia.Registry(self.root).rows.get(("pipeline", "ARC-UI-6", "masters/m.png")))
 
     def test_scan_registers_hand_copied_files(self) -> None:
         (self.root / "ARC-UI-9" / "final").mkdir(parents=True)
@@ -412,6 +411,98 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual("composite", ia.guess_kind("before-after.png"))
         self.assertEqual("master", ia.guess_kind("local/masters/a.png"))
         self.assertEqual("unknown", ia.guess_kind("zzz.png"))
+
+
+class PipelineTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.ui = Path(self._tmp.name).resolve()
+        self.reg = ia.Registry(self.ui / "archive")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def image(self, rel: str, tag: int = 0) -> Path:
+        path = self.ui / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(fake_png(40, 30, tag))
+        return path
+
+    def fit(self, part: str, source: Path) -> None:
+        record = self.ui / "provenance/fit" / f"{part}.json"
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps({"part": part, "source": {"sha256": ia.sha256_file(source)}}), encoding="utf-8")
+
+    def register(self, *rels: str, **kwargs) -> tuple[list[dict], int]:
+        return ia.register_pipeline(self.reg, "ARC-UI-7", [self.ui / r for r in rels], **kwargs)
+
+    def status(self, rel: str) -> str:
+        return self.reg.rows[("pipeline", "ARC-UI-7", rel)]["status"]
+
+    def test_files_are_registered_in_place_with_a_status_from_the_folder_and_the_fit_records(self) -> None:
+        self.image("masters/fitted.png", 1)
+        self.image("masters/sub/loose.png", 2)
+        used = self.image("outbox/B-X-attempt2/used.png", 3)
+        self.image("outbox/B-X-attempt2/unused.png", 4)
+        self.image("outbox/B-X/pending.png", 5)
+        self.image("codex-work/B-X-attempt2/run.png", 6)
+        self.image("outbox/stray-v2.png", 7)  # a file name is no batch folder
+        (self.ui / "outbox/B-X/notes.txt").write_text("x", encoding="utf-8")
+        self.fit("fitted", used)
+        added, left = self.register("masters", "outbox", "codex-work")
+        self.assertEqual((7, 0), (len(added), left))
+        self.assertEqual("final", self.status("masters/fitted.png"))
+        self.assertEqual("intermediate", self.status("masters/sub/loose.png"))
+        self.assertEqual("intermediate", self.status("outbox/B-X-attempt2/used.png"))
+        self.assertEqual("rejected", self.status("outbox/B-X-attempt2/unused.png"))
+        self.assertEqual("intermediate", self.status("outbox/B-X/pending.png"))
+        self.assertEqual("intermediate", self.status("codex-work/B-X-attempt2/run.png"))
+        self.assertEqual("intermediate", self.status("outbox/stray-v2.png"))
+        row = self.reg.rows[("pipeline", "ARC-UI-7", "masters/fitted.png")]
+        self.assertEqual(("pipeline", "master", [40, 30], {"task_basis": "given"}), (row["location"], row["kind"], row["size"], row["basis"]))
+        self.assertEqual("raw-codex", self.reg.rows[("pipeline", "ARC-UI-7", "outbox/B-X/pending.png")]["kind"])
+        self.assertFalse((self.ui / "archive/ARC-UI-7").exists())  # nothing is copied
+
+    def test_a_registered_file_is_left_as_it_is_whatever_its_task_and_bytes(self) -> None:
+        master = self.image("masters/a.png", 1)
+        self.fit("a", master)
+        self.register("masters/a.png")
+        self.reg.save()
+        before = (self.ui / "archive/registry.jsonl").read_text(encoding="utf-8")
+        master.write_bytes(fake_png(40, 30, 2))
+        for task in ("ARC-UI-7", "ARC-UI-8"):
+            self.assertEqual(([], 1), ia.register_pipeline(self.reg, task, [master], status="rejected", note="again"))
+        self.reg.save()
+        self.assertEqual(before, (self.ui / "archive/registry.jsonl").read_text(encoding="utf-8"))
+
+    def test_a_given_status_and_note_apply_to_the_new_rows(self) -> None:
+        self.image("outbox/B-X/a.png")
+        added, _ = self.register("outbox/B-X", "outbox/B-X/a.png", status="rejected", note="owner rejected")
+        self.assertEqual([("rejected", "owner rejected")], [(r["status"], r["note"]) for r in added])
+
+    def test_a_new_pipeline_row_is_never_unknown(self) -> None:
+        self.image("masters/a.png")
+        with self.assertRaises(ValueError):
+            self.register("masters/a.png", status="unknown")
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            ia.main(["pipeline", "ARC-UI-7", "masters/a.png", "--status", "unknown"])
+        self.assertEqual({}, self.reg.rows)
+
+    def test_a_path_outside_the_pipeline_folders_or_missing_registers_nothing(self) -> None:
+        self.image("masters/a.png")
+        self.image("composites/b.png")
+        for bad in ("composites/b.png", "masters/none.png", "masters/../composites", "."):
+            with self.assertRaises(ValueError, msg=bad):
+                self.register("masters/a.png", bad)
+        self.assertEqual({}, self.reg.rows)
+
+    def test_the_cli_registers_and_verify_passes(self) -> None:
+        master = self.image("masters/a.png")
+        out = io.StringIO()
+        with mock.patch.object(ia, "archive_root", lambda *_: self.ui / "archive"), redirect_stdout(out):
+            self.assertEqual(0, ia.main(["pipeline", "ARC-UI-7", str(master)]))
+            self.assertEqual(0, ia.main(["verify"]))
+        self.assertIn("1 new rows, 0 already registered", out.getvalue())
 
 
 class GuardTests(unittest.TestCase):
@@ -435,20 +526,6 @@ class GuardTests(unittest.TestCase):
     def test_fixtures_default_is_the_main_checkouts_masters(self) -> None:
         main = ia.prompt_library.main_checkout()
         self.assertEqual(main / "local/steamwoven-ui/masters", fixtures.default_out())
-
-
-class RescueTests(unittest.TestCase):
-    def test_batch_table_targets_are_valid_tasks(self) -> None:
-        for task in rescue.BATCH_TASK.values():
-            self.assertTrue(ia.TASK_RE.match(task), task)
-
-    def test_number_hints_ignore_screen_sizes(self) -> None:
-        tm = rescue.TaskMap.__new__(rescue.TaskMap)
-        tm.by_num = {"3104": "ARC-UI-3104", "2560": "ARC-UI-2560", "1200": "ARC-UI-1200"}
-        self.assertEqual("ARC-UI-3104", tm.from_name("composite-3104.png"))
-        self.assertIsNone(tm.from_name("p-after-2560x1440.png"))
-        self.assertIsNone(tm.from_name("shot-1200.png"))
-        self.assertEqual("ARC-SCRIPT-2899", tm.from_name("junk-arc-script-2899.png".replace("junk-arc-script-", "ARC-SCRIPT-")))
 
 
 if __name__ == "__main__":
