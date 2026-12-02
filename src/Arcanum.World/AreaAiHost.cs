@@ -119,6 +119,8 @@ public sealed record AreaAiScene
     public Action<string>? ConversationEnded { get; init; }
     /// <summary>The context the hero enters combat mode with when attacked (the viewer's turn-based setting and round world).</summary>
     public Func<SessionCombatModeContext>? HeroCombatMode { get; init; }
+    /// <summary>ARC-COMBAT-3609: the "auto attack" option (0x4B8230), which an attacked hero reads before it attacks back; null: off.</summary>
+    public Func<bool>? HeroAutoAttack { get; init; }
     /// <summary>The AI parameter table; null: every NPC reads row values 0 (the original's out-of-table read is refused as data).</summary>
     public AiParameterTable? Parameters { get; init; }
     /// <summary>The per-gait step durations; null: the live step of <see cref="DiagnosticGridSession.LiveDuration"/>.</summary>
@@ -254,7 +256,7 @@ public sealed record AreaAiObjectFacts(int Type, CellCoord Cell)
 /// cast's play, its release and its goal's end, (ARC-WORLD-105) a missile launched at the play's action frame, (ARC-WORLD-109) a
 /// skill attempt at its action frame, (ARC-WORLD-113) a throw at its action frame, (ARC-WORLD-108) an item use's magic branch and (ARC-DEV-206, GR12)
 /// the cell an NPC the host moved was placed on (<see cref="AreaAiNotice.Cell"/>), for the tile's script.</summary>
-public enum AreaAiNoticeKind { Swing, Hit, Step, Sound, Fidget, Cast, Release, CastEnd, Missile, Skill, Throw, ItemUse, Entered, PickUp, Rewield, PickUpDeclined }
+public enum AreaAiNoticeKind { Swing, Hit, Step, Sound, Fidget, Cast, Release, CastEnd, Missile, Skill, Throw, ItemUse, Entered, PickUp, Rewield, PickUpDeclined, HeroAttacksBack }
 
 /// <summary>ARC-WORLD-092: one notice for the viewer (the attack pose, the hit's sounds and status line, the redraw).</summary>
 public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Target)
@@ -1075,7 +1077,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return Enum.TryParse<AttackEventStop>(Trace(victim).Event, out var stop) ? stop : AttackEventStop.None;
     }
 
-    private void AttackEvent(string attacker, string victim, AttackEventFlags flags = AttackEventFlags.None, Loudness loudness = Loudness.Normal)
+    internal void AttackEvent(string attacker, string victim, AttackEventFlags flags = AttackEventFlags.None, Loudness loudness = Loudness.Normal)
     {
         var plan = HostilityRules.AttackEvent(this, attacker, victim, flags);
         Trace(victim).Event = $"{plan.Stop}";
@@ -1096,6 +1098,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         {
             if (_scene.ConversationPartner?.Invoke() is { } partner) EndConversation(partner);
             HeroIntoCombatMode();
+            // ARC-COMBAT-3609 (ATB3–ATB6): then, outside a round with auto attack on and a hero whose goals allow it, the hero attacks back; the viewer starts the attack once it has applied the notices before this one
+            // (the hit's own) and asks again then (HeroMayAttackBack).
+            if (!HeroAttackBackRules.LetsFollowerPass(_session.Rules.Combat, PcLeader(attacker) == Pc) && HeroMayAttackBack())
+                _notices.Add(new(AreaAiNoticeKind.HeroAttacksBack, attacker, Pc));
         }
         // ARC-WORLD-115: then the victim's followers (side victim, the attacker the other), before the noise.
         if (plan.TellsVictimFollowers) TellFollowers(victim, attacker, FollowerSide.Victim);
@@ -4730,6 +4736,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (Build(npc) is not { } build || Fields(npc) is not { } fields || LifeState(npc) is not { } state) return null;
         return new SessionCombatModeContext { Facts = AreaCombatWorld.Facts(build, fields, state) };
     }
+
+    /// <summary>ARC-COMBAT-3609 (0x4A9AD0): whether the hero's state now lets it attack back (<see cref="HeroAttackBackRules.AttacksBack"/> over the hero's goals, the auto attack option and the round).
+    /// The art test is stood in for by the scene's <see cref="AreaAiScene.HeroIdle"/> (the hero runs no action). NOT READY: the hero holds no fidget run here, neither after its done runs (TH9) nor at the
+    /// combat-mode entry (ATB2), so an attack during what the original plays as a fidget is answered (#3667).</summary>
+    public bool HeroMayAttackBack() =>
+        HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle?.Invoke() ?? true, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
 
     private void HeroIntoCombatMode()
     {
