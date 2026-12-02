@@ -221,6 +221,7 @@ public sealed class DangerStateTests
         CollectionAssert.AreEqual(new[] { VirgilHandle }, owner.QueryDanger(Wolf).Enemies.ToArray());
         Rejected(owner.PurgeDangerEnemies(owner.Version, "bad id", _ => true), owner, GameSessionFailure.InvalidDangerTarget, revision + 4);
         Changed(owner.AttackAddsTeam(owner.Version, Wolf, SoggHandle), owner, revision + 5);
+        CollectionAssert.Contains(owner.QueryDanger(Wolf).Enemies.ToArray(), Hero, "Sogg follows the hero: the team add lists the hero's whole team");
         Changed(owner.AttackWritesHitBy(owner.Version, Wolf, SoggHandle), owner, revision + 6);
         Assert.AreEqual(SoggHandle, owner.QueryDanger(Wolf).HitBy);
         Rejected(owner.AttackAddsTeam(owner.Version, "bad id", Hero), owner, GameSessionFailure.InvalidDangerTarget, revision + 6);

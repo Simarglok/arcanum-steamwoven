@@ -204,7 +204,7 @@ the deferred blessings of FR-CHAR-024 are not part of this.
 - **Spell runs (ARC-DEV-303).** The cast host's Effect component ([spell cast host](spell-cast-host.md#effect-component-and-the-entangle-re-resistance-arc-dev-303)) adds and removes these entries on the hero
   (`AddHeroEffect` with the spell cause, `RemoveHeroEffect`); Entangle's effect 62 (speed −5) is the first. Since ARC-MAGIC-027 it reaches an NPC's list too.
 - **Runs.** A timed effect stands for a run made only of Effect components. Active spells (magic slice 4) own maintenance,
-  the `INT / 4` cap, the scaled count and its MG17, and every ending trigger: they will call `EndHeroTimedEffect` or replace
+  the `INT / 4` cap, the scaled count and its MG17, and every ending trigger: they will call `EndHeroTimedEffect` (test seam) or replace
   the END kind. The session ends no timed effect by itself on death, unconsciousness, rest or travel.
 - **Dead without a death time.** An effect that takes the hero's hit points to none (EF10) runs no death step: the hero
   reads as dead with no death time, and removing the effect leaves it there (the maximum returns to the damage). Hosts must

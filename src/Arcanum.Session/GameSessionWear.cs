@@ -129,7 +129,7 @@ public sealed partial class GameSessionOwner
 {
     /// <summary>
     /// ARC-COMBAT-007: the armour and weapon wear of one resolved attack (<see cref="AttackResolution.Wear"/>), for any attacker and
-    /// recipient: the hero's attack (test seam: the attacks of play run the same steps themselves). In the original's order
+    /// recipient, the same steps the attacks of play run (this entry is a test seam). In the original's order
     /// (0x4B4390): the armour at the hit location of whoever took the damage loses 10 (<see cref="DamageItem"/>, which breaks it at
     /// 0 hit points, and a broken one is deleted), that critter's wielded weapon takes the critical "damage weapon" (10) and then
     /// "destroy weapon" or "explode weapon" (<see cref="DestroyItem"/>) unless it is invulnerable, and last the attacker's side

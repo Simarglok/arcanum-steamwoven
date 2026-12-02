@@ -206,6 +206,7 @@ public sealed class PeaceHookScriptTests
         Changed(owner.MakePeace(owner.Version, new() { Entity = Wolf, Other = VirgilHandle, Facts = WithReaction }).Disposition);
         hooks.Clear();
         Changed(owner.AttackAddsTeam(owner.Version, Wolf, VirgilHandle).Disposition);
+        CollectionAssert.Contains(owner.QueryDanger(Wolf).Enemies.ToArray(), Hero, "Virgil follows the hero: the team add lists the hero too");
         var revision = owner.Version.Revision;
         var again = owner.MakePeace(owner.Version, new() { Entity = Wolf, Other = VirgilHandle, Facts = WithReaction });
         Assert.AreEqual((GameSessionDisposition.Changed, revision + 1), (again.Disposition, owner.Version.Revision));
