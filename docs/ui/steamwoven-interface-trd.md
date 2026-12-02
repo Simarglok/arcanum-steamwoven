@@ -505,8 +505,9 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
   `_unsorted/<bucket>/`) and described by one row per file in `archive/registry.jsonl` (task, file, location, kind, status final/rejected/intermediate/unknown, sources,
   sha256, size, date, basis of the task and kind). `tools/steamwoven_ui/image_archive.py` (`dir`, `add`, `mark`, `scan`, `pipeline`, `index`, `verify`) is the only writer.
   The pipeline's own files (`masters/`, `outbox/`, `codex-work/`) may be registered where they are, without a copy (`pipeline <TASK> PATH...`; `location: pipeline`).
-  It adds rows only: a file that has a pipeline row, of any task, keeps it unchanged, and no command changes the status of a pipeline row yet
-  ([#3584](https://github.com/Simarglok/arcanum-steamwoven/issues/3584)), so none is registered as `unknown`. Without `--status` a master with a fit record is `final`, a raw Codex output in an
+  `pipeline` adds rows only: a file that has a pipeline row, of any task, keeps it unchanged. `mark <TASK> <file> <status> --pipeline` changes the status
+  and the note (`--note`) of the task's pipeline row, named by its path under `local/steamwoven-ui` (`masters/a.png`), and copies or moves no file;
+  a pipeline row is never `unknown`, neither new nor marked. Without `--status` a master with a fit record is `final`, a raw Codex output in an
   outbox folder of a set-aside attempt (`-attemptN`, `-vN`, `-prewood`) that no fit record uses is `rejected`, and every other file is `intermediate` (SWI-PRV-6).
   `fixtures.py build`, `label_parts.py build`, `sheet_parts.py build` and `window_parts.py build` write to the main checkout's `masters/`, and the tools with `--out`/`--work` print a warning
   for a folder inside a worktree or a temp folder. Not committed, not packaged (SWI-PRV-1); the HD pack resources are never touched.
@@ -527,8 +528,9 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
   - `final/` holds the copies of what is `final` now. `mark ... final` (and `add --status final`) copies the file in; marking it away from `final` moves the copy to
     `<TASK>/superseded/` (nothing is deleted) unless another file of the task with the same content stays `final`. A file in `final/` with no original row is
     marked by its own `final/` path.
-  - A `final` pipeline row (`location: pipeline`, which `mark` does not take) needs a `final/` copy only while it is a current kit master
-    (`add <TASK> <masters file> --kind master --status final`); older pipeline rows need none.
+  - A `final` pipeline row (`location: pipeline`, marked with `mark --pipeline`, which makes no copy) needs a `final/` copy only while it is a current kit
+    master (`add <TASK> <masters file> --kind master --status final`); older pipeline rows need none. That copy has its own archive rows: a replaced master
+    is marked `intermediate` on both (`mark` of the added `master/<file>` row retires the copy).
   - Every new row names its kind: `add` requires `--kind`, and `scan` does not register a file that neither the folder nor the name gives a kind (name it with
     `--kind`). The rows of the first bulk pass of 2026-11-25 may keep kind `unknown`.
 

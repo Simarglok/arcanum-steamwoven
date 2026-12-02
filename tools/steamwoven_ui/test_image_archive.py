@@ -385,12 +385,14 @@ class ArchiveTests(unittest.TestCase):
         master.write_bytes(fake_png(8, 8))
         with mock.patch.object(ia, "archive_root", lambda *_: self.root), redirect_stdout(io.StringIO()), \
                 mock.patch.object(ia, "add_file", watch(ia.add_file)), mock.patch.object(ia, "mark", watch(ia.mark)), \
-                mock.patch.object(ia, "scan", watch(ia.scan)), mock.patch.object(ia, "register_pipeline", watch(ia.register_pipeline)):
+                mock.patch.object(ia, "scan", watch(ia.scan)), mock.patch.object(ia, "register_pipeline", watch(ia.register_pipeline)), \
+                mock.patch.object(ia, "mark_pipeline", watch(ia.mark_pipeline)):
             self.assertEqual(0, ia.main(["add", "ARC-UI-6", src, "--kind", "master"]))
             self.assertEqual(0, ia.main(["mark", "ARC-UI-6", "master/m.png", "rejected"]))
             self.assertEqual(0, ia.main(["scan", "ARC-UI-6"]))
             self.assertEqual(0, ia.main(["pipeline", "ARC-UI-6", str(master)]))
-        self.assertEqual([True] * 4, held)
+            self.assertEqual(0, ia.main(["mark", "ARC-UI-6", "masters/m.png", "final", "--pipeline"]))
+        self.assertEqual([True] * 5, held)
         self.assertIsNotNone(ia.Registry(self.root).rows.get(("pipeline", "ARC-UI-6", "masters/m.png")))
 
     def test_scan_registers_hand_copied_files(self) -> None:
@@ -487,6 +489,74 @@ class PipelineTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             ia.main(["pipeline", "ARC-UI-7", "masters/a.png", "--status", "unknown"])
         self.assertEqual({}, self.reg.rows)
+
+    def files(self) -> dict[str, bytes]:
+        return {p.relative_to(self.ui).as_posix(): p.read_bytes() for p in self.ui.rglob("*.png")}
+
+    def test_mark_changes_the_status_and_note_of_a_pipeline_row_and_touches_no_file(self) -> None:
+        self.image("masters/a.png", 1)
+        self.register("masters/a.png", note="registered before the fit record")
+        self.reg.save()
+        before, files = dict(self.reg.rows[("pipeline", "ARC-UI-7", "masters/a.png")]), self.files()
+        with ia.writing(self.reg.root) as reg:
+            ia.mark_pipeline(reg, "ARC-UI-7", "masters/a.png", "final")
+        row = ia.Registry(self.reg.root).rows[("pipeline", "ARC-UI-7", "masters/a.png")]
+        self.assertEqual({**before, "status": "final"}, row)  # no note given: it stays
+        with ia.writing(self.reg.root) as reg:
+            ia.mark_pipeline(reg, "ARC-UI-7", "masters/a.png", "intermediate", "superseded by ARC-UI-8")
+        rows = ia.Registry(self.reg.root).rows
+        self.assertEqual({**before, "status": "intermediate", "note": "superseded by ARC-UI-8"}, rows[("pipeline", "ARC-UI-7", "masters/a.png")])
+        self.assertEqual(1, len(rows))
+        self.assertEqual(files, self.files())
+
+    def test_mark_pipeline_works_when_the_file_is_gone_or_rewritten(self) -> None:
+        gone, rewritten = self.image("masters/gone.png", 1), self.image("masters/new.png", 2)
+        self.register("masters")
+        digest = self.reg.rows[("pipeline", "ARC-UI-7", "masters/new.png")]["sha256"]
+        gone.unlink()
+        rewritten.write_bytes(fake_png(40, 30, 3))
+        for rel in ("masters/gone.png", "masters/new.png"):
+            self.assertEqual("rejected", ia.mark_pipeline(self.reg, "ARC-UI-7", rel, "rejected")["status"])
+        self.assertEqual(digest, self.reg.rows[("pipeline", "ARC-UI-7", "masters/new.png")]["sha256"])  # the row stays a snapshot
+        self.assertFalse(gone.exists())
+
+    def test_mark_pipeline_leaves_the_added_final_copy_to_its_archive_row(self) -> None:
+        master = self.image("masters/a.png", 1)
+        self.fit("a", master)
+        self.register("masters/a.png")
+        ia.add_file(self.reg, "ARC-UI-7", master, kind="master", status="final")
+        ia.mark_pipeline(self.reg, "ARC-UI-7", "masters/a.png", "intermediate", "superseded by ARC-UI-8")
+        self.assertEqual("final", self.reg.rows[("archive", "ARC-UI-7", "master/a.png")]["status"])
+        self.assertTrue((self.reg.root / "ARC-UI-7/final/a.png").is_file())
+
+    def test_a_pipeline_row_cannot_be_marked_unknown(self) -> None:
+        self.image("masters/a.png")
+        self.register("masters/a.png")
+        self.reg.save()
+        before = (self.reg.root / "registry.jsonl").read_text(encoding="utf-8")
+        with self.assertRaises(ValueError):
+            ia.mark_pipeline(self.reg, "ARC-UI-7", "masters/a.png", "unknown", "x")
+        err = io.StringIO()
+        with mock.patch.object(ia, "archive_root", lambda *_: self.reg.root), redirect_stderr(err):
+            self.assertEqual(2, ia.main(["mark", "ARC-UI-7", "masters/a.png", "unknown", "--pipeline", "--note", "x"]))
+        self.assertIn("'unknown' not in", err.getvalue())
+        self.assertEqual(before, (self.reg.root / "registry.jsonl").read_text(encoding="utf-8"))
+
+    def test_mark_takes_a_pipeline_row_only_with_the_flag_and_only_of_its_task(self) -> None:
+        self.image("masters/a.png")
+        self.register("masters/a.png")
+        self.reg.save()
+        before = (self.reg.root / "registry.jsonl").read_text(encoding="utf-8")
+        err, out = io.StringIO(), io.StringIO()
+        with mock.patch.object(ia, "archive_root", lambda *_: self.reg.root), redirect_stderr(err), redirect_stdout(out):
+            self.assertEqual(2, ia.main(["mark", "ARC-UI-7", "masters/a.png", "rejected"]))  # no archive row
+            self.assertEqual(2, ia.main(["mark", "ARC-UI-8", "masters/a.png", "rejected", "--pipeline"]))
+            self.assertEqual(before, (self.reg.root / "registry.jsonl").read_text(encoding="utf-8"))
+            self.assertEqual(0, ia.main(["mark", "ARC-UI-7", "masters/a.png", "rejected", "--pipeline", "--note", "owner rejected"]))
+        self.assertIn("its row belongs to ARC-UI-7", err.getvalue())
+        self.assertEqual("ARC-UI-7  masters/a.png  (pipeline) -> rejected\n", out.getvalue())
+        row = ia.Registry(self.reg.root).rows[("pipeline", "ARC-UI-7", "masters/a.png")]
+        self.assertEqual(("rejected", "owner rejected"), (row["status"], row["note"]))
 
     def test_a_path_outside_the_pipeline_folders_or_missing_registers_nothing(self) -> None:
         self.image("masters/a.png")

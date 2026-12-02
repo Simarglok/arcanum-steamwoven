@@ -18,6 +18,7 @@ another session's newer status stays (ARC-DEV-3439).
     image_archive.py mark ARC-UI-3040 composite/A.png intermediate    # leaving `final` moves the copy to superseded/
     image_archive.py scan [TASK] [--kind K]          # register files copied into archive/<TASK>/ by hand
     image_archive.py pipeline ARC-UI-3040 PATH... [--status S] [--note TEXT]    # register pipeline files in place
+    image_archive.py mark ARC-UI-3040 masters/a.png intermediate --pipeline --note TEXT    # a pipeline row; no file is touched
     image_archive.py index [TASK]                    # counts per task, kind and status
     image_archive.py verify                          # every row's file exists and still has its hash
 """
@@ -46,7 +47,7 @@ except ImportError:  # run as a script
 KINDS = ("raw-codex", "collage", "master", "composite", "screenshot", "reference", "unknown")
 STATUSES = ("final", "rejected", "intermediate", "unknown")
 NEW_KINDS = tuple(k for k in KINDS if k != "unknown")  # the CLI takes no new row of an unknown kind
-PIPELINE_STATUSES = tuple(s for s in STATUSES if s != "unknown")  # `mark` takes no pipeline row, so none starts unknown
+PIPELINE_STATUSES = tuple(s for s in STATUSES if s != "unknown")  # a pipeline row is never unknown, neither new nor marked
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 TASK_RE = re.compile(r"(ARC-[A-Z]+-\d+(?:-[A-Za-z0-9]+)?|_unsorted/(?!\.+$)[A-Za-z0-9._-]+)")
 FINAL_DIR = "final"
@@ -357,6 +358,23 @@ def mark(registry: Registry, task: str, rel: str, status: str, note: str | None 
     return row
 
 
+def mark_pipeline(registry: Registry, task: str, rel: str, status: str, note: str | None = None) -> dict:
+    """Change the status (and the note when given) of the pipeline row of `task` at `rel`, a path under
+    `local/steamwoven-ui`. Only the row changes: no file is copied or moved, `final` included, and a `final/` copy
+    that `add` made has its own archive row (`mark`)."""
+    row = registry.rows.get(("pipeline", task, rel))
+    if row is None:
+        owners = sorted(t for location, t, file in registry.rows if location == "pipeline" and file == rel)
+        hint = f"; its row belongs to {', '.join(owners)}" if owners else ""
+        raise KeyError(f"{task} has no pipeline row {rel}{hint}")
+    if status not in PIPELINE_STATUSES:
+        raise ValueError(f"status {status!r} not in {PIPELINE_STATUSES}")
+    row["status"] = status
+    if note is not None:
+        row["note"] = note
+    return row
+
+
 def guess_kind(path: str) -> str:
     """Kind from the path and file name (a heuristic; rows record `kind_basis: heuristic`)."""
     low = path.lower()
@@ -530,8 +548,9 @@ def cmd_add(args) -> int:
 
 def cmd_mark(args) -> int:
     with writing() as reg:
-        row = mark(reg, args.task, args.file, args.status, args.note)
-    print(f"{row['task']}/{row['file']} -> {row['status']}")
+        row = (mark_pipeline if args.pipeline else mark)(reg, args.task, args.file, args.status, args.note)
+    name = f"{row['task']}  {row['file']}  (pipeline)" if args.pipeline else f"{row['task']}/{row['file']}"
+    print(f"{name} -> {row['status']}")
     return 0
 
 
@@ -602,11 +621,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--status", choices=STATUSES, default="unknown")
     s.add_argument("--note", default="")
     s.set_defaults(func=cmd_add)
-    s = sub.add_parser("mark", help="set the status of an archived file (final copies it into final/, any other status moves that copy to superseded/)")
+    s = sub.add_parser("mark", help="set the status of an archived file (final copies it into final/, any other status moves that copy to superseded/) "
+                                    "or, with --pipeline, of a pipeline row (no file is touched)")
     s.add_argument("task")
-    s.add_argument("file", help="path inside the task folder, e.g. composite/A.png")
+    s.add_argument("file", help="path inside the task folder, e.g. composite/A.png; with --pipeline the row's path under local/steamwoven-ui, e.g. masters/a.png")
     s.add_argument("status", choices=STATUSES)
     s.add_argument("--note", default=None, help="replace the row's note (why: 'matches kit master <id>', 'owner rejected variant B')")
+    s.add_argument("--pipeline", action="store_true", help="mark the task's `location: pipeline` row; no `unknown`")
     s.set_defaults(func=cmd_mark)
     s = sub.add_parser("index", help="counts per task, kind and status")
     s.add_argument("task", nargs="?")
