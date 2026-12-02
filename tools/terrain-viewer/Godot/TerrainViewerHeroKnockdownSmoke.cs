@@ -158,6 +158,7 @@ public partial class TerrainViewerApp
                 var stunFramesDrawn = new HashSet<int>(); var stunTicks = 0;
                 var stunPlays = HeroRunsHost()!.StunRun!.Bottom.Count;
                 var stunLimit = StunTickLimit(stunPlays, bodyProfile.Stunned?.FramesPerGroup ?? 0, bodyProfile.Stunned?.RawFramesPerSecond ?? 0);
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < stunLimit && HeroRunsHost()?.StunRun is not null; i++, stunTicks++)
                 {
                     Frame(); _areaAmbient!.AdvanceMilliseconds(50, AmbientSector());
@@ -248,6 +249,7 @@ public partial class TerrainViewerApp
                         var wantedAnimation = DyingAnimationRules.Chosen(named, _gameSettings.ViolenceFilter);
                         var wantedArt = bodyProfile.DyingArt(wantedAnimation)!.Value;
                         var dyingFrames = new HashSet<int>(); var dyingTicks = 0; var dyingDrawn = false; var wrongDrawn = "";
+                        // frames: each iteration steps the synthetic world clock
                         for (var i = 0; i < 900 && (HeroRunsHost()?.DownRun is not null || i < 3); i++, dyingTicks++)
                         {
                             Frame(); _areaAmbient!.AdvanceMilliseconds(50, AmbientSector());

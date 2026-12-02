@@ -67,9 +67,9 @@ public static partial class TerrainViewerSelfTest
             }
             async Task Drain(string label)
             {
-                for (var wait = 0; canvas.HdSource is { } source && (source.PendingCount > 0 || canvas.AreaHdStats[HdFallbackReason.Pending] > 0); wait++)
+                for (long until = 0; canvas.HdSource is { } source && (source.PendingCount > 0 || canvas.AreaHdStats[HdFallbackReason.Pending] > 0);)
                 {
-                    if (wait > 600) throw new InvalidOperationException("HD_SELFTEST_PENDING:" + label);
+                    if (!TerrainViewerApp.SmokeWaiting(ref until)) throw new InvalidOperationException("HD_SELFTEST_PENDING:" + label);
                     await Settle();
                 }
                 await Settle();
@@ -241,9 +241,9 @@ public static partial class TerrainViewerSelfTest
                 if (!legacy[t].AsSpan().SequenceEqual(dormantShots[t])) throw new InvalidOperationException("HD_WORLD_DORMANT_RASTER:" + t);
             canvas.WorldSpritesFromPack = true;
             canvas.SetVisualProfile(VisualProfile.Hd, source, HdDeviceBudget.Ceiling(4));
-            for (var wait = 0; source.PendingCount > 0 || canvas.WorldHdStats.Hd != 6; wait++)
+            for (long until = 0; source.PendingCount > 0 || canvas.WorldHdStats.Hd != 6;)
             {
-                if (wait > 600) throw new InvalidOperationException("HD_WORLD_PENDING:" + canvas.WorldHdStats.Format());
+                if (!TerrainViewerApp.SmokeWaiting(ref until)) throw new InvalidOperationException("HD_WORLD_PENDING:" + canvas.WorldHdStats.Format());
                 await Settle();
             }
             var hd = await Capture();
@@ -259,9 +259,9 @@ public static partial class TerrainViewerSelfTest
             var recoloured = HdPack.Open(HdNearestPack.Write(System.IO.Path.Combine(root, "recoloured"), "recoloured", 4, frames, parentTint: Recolour));
             using var tinted = new HdFrameSource(recoloured.Pack ?? throw new InvalidOperationException("HD_WORLD_PACK:" + recoloured.Status));
             canvas.SetVisualProfile(VisualProfile.Hd, tinted, HdDeviceBudget.Ceiling(4));
-            for (var wait = 0; tinted.PendingCount > 0 || canvas.WorldHdStats.Hd != 6; wait++)
+            for (long until = 0; tinted.PendingCount > 0 || canvas.WorldHdStats.Hd != 6;)
             {
-                if (wait > 600) throw new InvalidOperationException("HD_WORLD_PENDING_TINT:" + canvas.WorldHdStats.Format());
+                if (!TerrainViewerApp.SmokeWaiting(ref until)) throw new InvalidOperationException("HD_WORLD_PENDING_TINT:" + canvas.WorldHdStats.Format());
                 await Settle();
             }
             var hdTinted = await Capture();

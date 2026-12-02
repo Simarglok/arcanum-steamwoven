@@ -1060,7 +1060,7 @@ public partial class TerrainViewerApp
             // ProcessAreaSceneryAnimation, so the shown session's host (replaced by that stage) is never rebuilt and its start never retried. The stage
             // drives that per-frame step itself, as the scenery smokes do.
             for (long until = 0; (ShownSceneryHost is not { StartPending: false }) && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); ProcessAreaSceneryAnimation(); }
-            Require(ShownSceneryHost is { StartPending: false }, "the scenery loops started within 1200 frames (the first frame with a hero cell)");
+            Require(ShownSceneryHost is { StartPending: false }, "the scenery loops started within 60 s (the first frame with a hero cell)");
             var revision = session.Version.Revision;
             QueueDialogBarter(talk, (chosen.Entity, chosen.Index));
             TakeDialogBarter();

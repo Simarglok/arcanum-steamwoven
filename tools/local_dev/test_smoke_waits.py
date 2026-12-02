@@ -12,9 +12,12 @@ import re
 import unittest
 
 GODOT = Path(__file__).resolve().parents[2] / "tools" / "terrain-viewer" / "Godot"
-COUNTED = re.compile(r"\bfor \((?:var|int|long) (\w+) = 0; ([^;\n]*); (?:\1\+\+|\+\+\1)\)")
-COUNTING_WHILE = re.compile(r"\bwhile \(([^\n]*(?:\+\+|--)[^\n]*)\)[ \t]*(?=\n|\{|await)")
-LEAVES = re.compile(r"\bif \([^\n]*\)\s*\{?\s*(?:break|return)\b")
+COUNTED = re.compile(r"\bfor \((?:var|int|long) (\w+) = \d+[^;\n]*; ([^;\n]*); [^\n{]*?(?:\b\1(?:\+\+| \+= )|\+\+\1\b)")
+WHILE = re.compile(r"\bwhile \(")
+# A comparison that counts as it goes: `++waited > 1800`, `frames++ < 60`, `budget-- > 0`.
+STEPPED = re.compile(r"(?:\+\+\w+|\w+\+\+|--\w+|\w+--) ?[<>]=?")
+LEAVES = re.compile(r"\b(?:break|return)\b")
+GIVES_UP = re.compile(r"\b(?:break|return|throw)\b")
 MARK = re.compile(r"^\s*// frames: \S")
 
 
@@ -30,24 +33,44 @@ def loop_body(rest: str) -> str:
     return rest
 
 
+def after_header(source: str, start: int) -> str:
+    """The source after the parenthesis that closes the loop header opening at or after `start`."""
+    depth = 0
+    for index in range(source.index("(", start), len(source)):
+        depth += (source[index] == "(") - (source[index] == ")")
+        if depth == 0:
+            return source[index + 1:]
+    return ""
+
+
 def unmarked_counted_waits(source: str):
     """The (line number, line) of each counted wait of the source that has no `// frames:` comment above it."""
     found = []
-    for pattern in (COUNTED, COUNTING_WHILE):
-        for match in pattern.finditer(source):
-            body = loop_body(source[match.end():])
-            if "await " not in body:
-                continue
-            if pattern is COUNTED:
-                counter, condition = match.group(1), match.group(2).strip()
-                if condition and not re.search(rf"\b{counter}\b", condition):
-                    continue
-                if condition and "&&" not in condition and not LEAVES.search(body):
-                    continue
-            number = source.count("\n", 0, match.start()) + 1
-            lines = source.split("\n")
-            if number < 2 or not MARK.match(lines[number - 2]):
-                found.append((number, lines[number - 1].strip()[:160]))
+
+    def report(start: int):
+        number = source.count("\n", 0, start) + 1
+        lines = source.split("\n")
+        if number < 2 or not MARK.match(lines[number - 2]):
+            found.append((number, lines[number - 1].strip()[:160]))
+
+    for match in COUNTED.finditer(source):
+        body = loop_body(after_header(source, match.start()))
+        if "await " not in body:
+            continue
+        counter, condition = match.group(1), match.group(2).strip()
+        if not condition:
+            report(match.start())
+        elif re.search(rf"\b{counter}\b", condition):
+            if "&&" in condition or LEAVES.search(body):
+                report(match.start())
+        elif re.search(rf"\b{counter} ?(?:>|>=|==) ?\w", body) and GIVES_UP.search(body):
+            report(match.start())
+    for match in WHILE.finditer(source):
+        rest = after_header(source, match.start())
+        header = source[match.start(): len(source) - len(rest)]
+        body = loop_body(rest)
+        if "await " in body and (STEPPED.search(header) or (STEPPED.search(body) and GIVES_UP.search(body))):
+            report(match.start())
     return sorted(found)
 
 
@@ -60,10 +83,15 @@ class SmokeWaitTests(unittest.TestCase):
     def test_the_scan_finds_each_form_of_counted_wait(self):
         for sample in (
             "for (var i = 0; i < 600 && Records() is null; i++) await Frame();",
+            "for (var i = 1; i <= 600 && Records() is null; i += 1) await Frame();",
+            "for (var i = 0; i < 600 && Records() is null; i++, host += 50) await Frame();",
+            "for (var i = 0; i < 600; i++)\n{\n    await Frame();\n    if (Done()) { Note(); break; }\n}",
             "for (var wait = 0; Pending > 0 && wait < 3600; wait++)\n{\n    await Frame();\n}",
             "for (var wait = 0; wait < 900; wait++)\n{\n    if (Done()) return true;\n    await Frame();\n}",
             "for (var wait = 0; ; wait++)\n{\n    await Frame();\n    if (Done()) return;\n}",
             "while (!Done() && frames++ < 60) await Frame();",
+            "while (!Done())\n{\n    if (++waited > 1800) throw new E();\n    await Frame();\n}",
+            "for (var wait = 0; !Done(); wait++)\n{\n    if (wait > 600) throw new E();\n    await Frame();\n}",
         ):
             self.assertEqual(1, len(unmarked_counted_waits(sample)), sample)
 

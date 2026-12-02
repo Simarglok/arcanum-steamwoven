@@ -113,14 +113,17 @@ public partial class TerrainViewerApp
     {
         await WallFrames(); // the submission of the new state (it asks for the HD frames it needs) before the wait looks at them
         var waited = 0;
+        long until = 0;
         while (_canvas!.PendingVisualProfile is not null || (_canvas.HdSource?.PendingCount ?? 0) > 0 || _canvas.AreaHdStats[HdFallbackReason.Pending] > 0)
         {
-            if (++waited > 1800) throw new InvalidOperationException($"AREA_WALL_HD_NOT_SETTLED decoding={_canvas.HdSource?.PendingCount ?? 0} pending={_canvas.AreaHdStats[HdFallbackReason.Pending]}");
+            waited++;
+            if (!SmokeWaiting(ref until)) throw new InvalidOperationException($"AREA_WALL_HD_NOT_SETTLED decoding={_canvas.HdSource?.PendingCount ?? 0} pending={_canvas.AreaHdStats[HdFallbackReason.Pending]}");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
         if (waited > 0) GD.Print($"ARC-DEV-2294 wall capture waited {waited} frames for HD decodes");
         await WallFrames();
         var last = GetViewport().GetTexture().GetImage();
+        // frames: counts capture rounds until two are identical
         for (var round = 1; round <= 12; round++)
         {
             await WallFrames();

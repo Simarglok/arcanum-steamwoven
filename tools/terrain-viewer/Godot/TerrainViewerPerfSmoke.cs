@@ -81,6 +81,7 @@ public partial class TerrainViewerApp
             foreach (var (key, name) in windows)
             {
                 List<double> sync = [], frame = [];
+                // frames: counts measured iterations
                 for (var iteration = 0; iteration < 6; iteration++)
                 {
                     var start = Stopwatch.GetTimestamp();

@@ -84,6 +84,7 @@ public partial class TerrainViewerApp
             var entry = table!.At(number);
             Require(entry.Art is { } art && (entry.Flags & SpellEyeCandyFlags.Animates) != 0, $"entry {number} of the script list has art and animates: {entry}");
             // The run begins on the animation clock and shows frame 0, then its frame advances.
+            // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 200 && !(ShownEyeCandyHost?.Shown().Any(o => o.Owner == owner && o.Eye.Entry == entryRef) ?? false); i += 2) await Frames(2);
             var shown = ShownEyeCandyHost?.Shown().FirstOrDefault(o => o.Owner == owner && o.Eye.Entry == entryRef);
             Require(shown is not null, "the eye candy of the script list shows on the hero");
@@ -93,6 +94,7 @@ public partial class TerrainViewerApp
             Require(shown!.Eye.Art == EyeCandyArt.TurnTo(entry.Art!.Value, turned.Rotation), "the run holds the list entry's art turned to the facing");
             Require(entry.Sound < 0 || _scriptEyeCandySounds > soundsBefore, $"the entry's sound {entry.Sound} was asked for");
             var first = shown.Eye.Frame;
+            // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 100 && (ShownEyeCandyHost?.Shown().FirstOrDefault(o => o.Handle.Equals(shown.Handle))?.Eye.Frame ?? first) == first; i += 2) await Frames(2);
             var moved = ShownEyeCandyHost?.Shown().FirstOrDefault(o => o.Handle.Equals(shown.Handle));
             Require(moved is null || moved.Eye.Frame != first, $"the frame advances ({first} -> {moved?.Eye.Frame})");
@@ -127,6 +129,7 @@ public partial class TerrainViewerApp
                 QueueScriptEyeCandies([new ScrEyeCandy(number, new ScrObjectRef(CurrentAreaMap, AreaUseScriptHost.EntityId(still)))]);
                 await Frames(1);
                 Require(_scriptEyeCandyPlayedForSelfTest.Count == 1 && _scriptEyeCandyPlayedForSelfTest[0].Owner == id, $"the request on the row {id} (type {still.Type}) played on it: {string.Join(";", _scriptEyeCandyPlayedForSelfTest)}");
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 200 && !(ShownEyeCandyHost?.Shown().Any(o => o.Owner == id && o.Eye.Entry == entryRef) ?? false); i += 2) await Frames(2);
                 Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == id && o.Eye.Entry == entryRef) ?? false, $"the eye candy shows on the row {id}");
                 // ARC-SCRIPT-1828: the stop of that entry on the same row (the heartbeat's stop on a scenery) takes its run off.

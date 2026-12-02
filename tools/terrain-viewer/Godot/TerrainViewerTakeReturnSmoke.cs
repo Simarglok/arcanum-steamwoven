@@ -81,6 +81,7 @@ public partial class TerrainViewerApp
         var legs = 0; var windowMoved = false;
         try
         {
+            // frames: counts rounds
             for (var round = 1; round <= 2; round++)
             {
                 if (await UseMapExitAsync(site => site.DestinationRuntime != homeRuntime) is not { } there)
