@@ -47,7 +47,7 @@ public partial class TerrainViewerApp
         finally
         {
             _worldActor.DisposeSession();
-            if (GetViewport() is SubViewport sub) sub.Size = size; else DisplayServer.WindowSetSize(size);
+            SetSmokeViewportSize(size);
             // Settle resize while the detached controller/focus domain still owns
             // notifications. Restore the original controller without recomputing
             // Follow eligibility, center or a pending live lifecycle.

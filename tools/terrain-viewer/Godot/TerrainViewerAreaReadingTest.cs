@@ -438,7 +438,7 @@ public partial class TerrainViewerApp
         if (!WindowArtSmokeRequested) return;
         if (_readingArtLook is not { } look) throw new InvalidOperationException("ARC-UI-1201 reading window art smoke: the window's art is not read");
         // ARC-UI-2314: the display the issue is about (1920 x 1080, ReadingSmokeSize); the window is put back at the end.
-        var before = DisplayServer.WindowGetSize();
+        var before = SmokeViewportSize();
         var wanted = ReadingSmokeSize();
         await SetSmokeWindowSizeAsync(wanted);
         GD.Print($"ARC-UI-2314 reading window smoke display {GetViewport().GetVisibleRect().Size} (asked {wanted})");

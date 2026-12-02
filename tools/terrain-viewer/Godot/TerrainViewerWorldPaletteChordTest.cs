@@ -202,8 +202,7 @@ public partial class TerrainViewerApp
         {
             foreach (var size in new[] { new Vector2I(1280, 800), new(2560, 1440) })
             {
-                if (viewport is SubViewport sub) sub.Size = size; else DisplayServer.WindowSetSize(size);
-                await NextFrameAsync(); await NextFrameAsync();
+                await SetSmokeWindowSizeAsync(size); await NextFrameAsync();
                 Require(WorldViewport == new Vector2(size.X, size.Y), $"actual viewport {WorldViewport} for {size}");
                 if (WorldModal) ToggleWorldSettings();
                 GetViewport().GuiReleaseFocus(); WorldFocusForSelfTest(true); ResetWorldScene(); WorldSettleForSelfTest(); Frame(); Frame(); Frame();
@@ -268,7 +267,7 @@ public partial class TerrainViewerApp
         finally
         {
             if (WorldModal) ToggleWorldSettings();
-            if (viewport is SubViewport sub) sub.Size = original; else DisplayServer.WindowSetSize(original);
+            SetSmokeViewportSize(original);
             await NextFrameAsync();
             SetPreferredWorldZoom(preferences); ResetWorldScene(); WorldSettleForSelfTest();
         }
