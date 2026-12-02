@@ -1,3 +1,4 @@
+using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.TerrainViewer.Core;
@@ -11,7 +12,10 @@ namespace Arcanum.TerrainViewer;
 // participant's world milliseconds (a literal 16 ms frame is 16 ms); a frame under 5 ms adds nothing and the next adds the sum; the hero's
 // click route walks on that clock and arrives; the Esc pause stops the world time and the hero stands still behind it without a refusal of
 // the actor's observations, and the walk resumes after it; a time jump of five minutes moves game time and not the world time. The actor's
-// place and the smoke's own test time are restored afterwards. Prints counts only.
+// place, the session's rule mode and the smoke's own test time are restored afterwards. Prints counts only.
+// ARC-DEV-2077: the two walks run under both rule modes, and each starts only once the followers have caught up with the placed hero. A
+// follower still on its way from the goal's side could stand on the goal as the hero got there, where the Original setting ends the walk
+// (ledger LR5, ROUTE_SEGMENT_END_CRITTER).
 public partial class TerrainViewerApp
 {
     private const int FrameClockSmokeFrames = 3000;
@@ -56,8 +60,13 @@ public partial class TerrainViewerApp
             ConfigureAreaActor(map, start, NeighborDirection.XPlus);
             for (var i = 0; i < 64 && !_worldGate.IsOpen; i++) Frame(16);
             Require(_worldGate.IsOpen, "the actor's gate opens on the frame clock");
+            var waited = 0;
+            while (waited < FrameClockSmokeFrames && !FollowersAtRest()) { Frame(16); waited++; }
+            Require(FollowersAtRest(), "the followers catch up with the placed hero");
         }
-        object? walked = null, paused = null;
+        bool FollowersAtRest() => _areaCompanions?.Companions.All(c => c.Standing != CompanionStanding.Following || !c.FollowGoal && c.Grid.State.Phase == MovementPhase.Settled) != false;
+        var prior = session.Rules.Mode;
+        var walks = new List<object>();
         try
         {
             _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
@@ -77,34 +86,40 @@ public partial class TerrainViewerApp
             Frame(2);
             Require(WorldMilliseconds() - ms == 6, $"short frames add up from the unmoved reference ({WorldMilliseconds() - ms})");
 
-            // The hero's click route walks on the frame clock and arrives.
-            var route = WorldRoute((AreaGridSession)_worldActor.Session!) ?? throw new InvalidOperationException("AREA_ROUTE_REQUIRED");
-            route.SetTarget(target, WorldTime);
-            var frames = 0; var before = WorldMilliseconds();
-            while (frames < FrameClockSmokeFrames && route.Status == RouteFollowStatus.Following) { Frame(16); frames++; }
-            var there = (AreaGridSession)_worldActor.Session!;
-            Require(route.Status == RouteFollowStatus.Arrived && there.State.CommittedCell == target, $"the route arrives on the frame clock ({DescribeWorldRoute(route)}, frames {frames})");
-            var elapsed = WorldMilliseconds() - before;
-            Require(elapsed == frames * 16L, $"the walk took the admitted time ({elapsed} ms for {frames} frames)");
-            walked = new { Frames = frames, WorldMs = elapsed };
+            foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+            {
+                Require(session.SelectRules(mode) != GameSessionDisposition.Rejected, $"{mode} selected");
+                // The hero's click route walks on the frame clock and arrives.
+                Place();
+                var route = WorldRoute((AreaGridSession)_worldActor.Session!) ?? throw new InvalidOperationException("AREA_ROUTE_REQUIRED");
+                route.SetTarget(target, WorldTime);
+                var frames = 0; var before = WorldMilliseconds();
+                while (frames < FrameClockSmokeFrames && route.Status == RouteFollowStatus.Following) { Frame(16); frames++; }
+                var there = (AreaGridSession)_worldActor.Session!;
+                Require(route.Status == RouteFollowStatus.Arrived && there.State.CommittedCell == target, $"the route arrives on the frame clock ({mode}, {DescribeWorldRoute(route)}, frames {frames})");
+                var elapsed = WorldMilliseconds() - before;
+                Require(elapsed == frames * 16L, $"the walk took the admitted time ({elapsed} ms for {frames} frames)");
+                var walked = new { Frames = frames, WorldMs = elapsed };
 
-            // The Esc pause: the world time and the hero stand still, the actor's observations are not refused, the walk resumes after it.
-            Place();
-            route = WorldRoute((AreaGridSession)_worldActor.Session!) ?? throw new InvalidOperationException("AREA_ROUTE_REQUIRED");
-            route.SetTarget(target, WorldTime);
-            for (var i = 0; i < 4; i++) Frame(16);
-            var cell = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
-            var held = WorldMilliseconds();
-            for (var i = 0; i < 120; i++) Frame(16, modal: true);
-            Require(tap.Flags.Paused && driver.MenuPaused, "the menu pause is held");
-            Require(WorldMilliseconds() == held, $"the world time stands still behind the pause ({WorldMilliseconds() - held} ms)");
-            Require(((AreaGridSession)_worldActor.Session!).State.CommittedCell == cell && route.Status == RouteFollowStatus.Following, "the hero stands still behind the pause");
-            Frame(16);
-            Require(!tap.Flags.Paused && WorldMilliseconds() - held == 16, $"the pause releases and the next frame credits 16 ms, not the 1920 behind it ({WorldMilliseconds() - held})");
-            frames = 0;
-            while (frames < FrameClockSmokeFrames && route.Status == RouteFollowStatus.Following) { Frame(16); frames++; }
-            Require(route.Status == RouteFollowStatus.Arrived && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == target, "the walk resumes after the pause and arrives");
-            paused = new { Held = 120, ResumedFrames = frames };
+                // The Esc pause: the world time and the hero stand still, the actor's observations are not refused, the walk resumes after it.
+                Place();
+                route = WorldRoute((AreaGridSession)_worldActor.Session!) ?? throw new InvalidOperationException("AREA_ROUTE_REQUIRED");
+                route.SetTarget(target, WorldTime);
+                for (var i = 0; i < 4; i++) Frame(16);
+                var cell = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
+                var held = WorldMilliseconds();
+                for (var i = 0; i < 120; i++) Frame(16, modal: true);
+                Require(tap.Flags.Paused && driver.MenuPaused, "the menu pause is held");
+                Require(WorldMilliseconds() == held, $"the world time stands still behind the pause ({WorldMilliseconds() - held} ms)");
+                Require(((AreaGridSession)_worldActor.Session!).State.CommittedCell == cell && route.Status == RouteFollowStatus.Following, "the hero stands still behind the pause");
+                Frame(16);
+                Require(!tap.Flags.Paused && WorldMilliseconds() - held == 16, $"the pause releases and the next frame credits 16 ms, not the 1920 behind it ({WorldMilliseconds() - held})");
+                frames = 0;
+                while (frames < FrameClockSmokeFrames && route.Status == RouteFollowStatus.Following) { Frame(16); frames++; }
+                Require(route.Status == RouteFollowStatus.Arrived && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == target, $"the walk resumes after the pause and arrives ({mode}, {DescribeWorldRoute(route)}, frames {frames})");
+                walks.Add(new { Rules = mode.ToString(), Walked = walked, Paused = new { Held = 120, ResumedFrames = frames } });
+            }
+            session.SelectRules(prior);
 
             // A jump moves game and animation time, never the world time.
             var game = tap.Clocks!.Value.GameMs; var worldNow = WorldMilliseconds();
@@ -141,6 +156,7 @@ public partial class TerrainViewerApp
         }
         finally
         {
+            session.SelectRules(prior);
             _frameClockForSelfTest = false; driver.Tick(host + 16, false, AmbientSector());
             // ARC-DEV-133: the hero goes back to the start while the smoke still owns the focus (the safety gate opens only under it; the
             // window's own focus, restored after, may be none).
@@ -150,6 +166,6 @@ public partial class TerrainViewerApp
             _worldFocused = focused;
             RestoreWorldTestTime(testTime);
         }
-        GD.Print("ARC-DEV-125 native-smoke frame clock PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Walked = walked, Paused = paused, TapFrames = tap.Frames }));
+        GD.Print("ARC-DEV-125 native-smoke frame clock PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Walks = walks, TapFrames = tap.Frames }));
     }
 }
