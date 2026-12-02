@@ -57,6 +57,10 @@ public sealed class AreaInterfaceWindows : IInterfaceModeObserver
     /// <summary>The one stack. Read by the cursor and the modal tests; windows and target modes are opened on it.</summary>
     public InterfaceModeStack Stack { get; }
 
+    /// <summary>ARC-UI-3623: the interface bar's hidden state (F10); the window modes of the stack bring a hidden bar back while they
+    /// are open.</summary>
+    public InterfaceBarVisibility Bar { get; } = new();
+
     /// <summary>ARC-DEV-110: runs from a leave step that puts a held item back (<see cref="InterfaceModeStep.PutsHeldItemBack"/>,
     /// 0x575770). Idempotent in the viewer: the item may already be back.</summary>
     public Action? PutHeldItemBack { get; set; }
@@ -190,6 +194,8 @@ public sealed class AreaInterfaceWindows : IInterfaceModeObserver
     /// and only suspended by a push (mode table, row 3), and the viewer pushes nothing over a dialog.</summary>
     public void Step(InterfaceModeStep step)
     {
+        // ARC-UI-3623: the bar follows every case first, so a window shows with the bar already in its state.
+        Bar.Step(step);
         // ARC-DEV-110: the leave case that asks for it puts a held item back (the original does it after the case's own work).
         try
         {

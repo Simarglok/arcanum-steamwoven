@@ -218,7 +218,8 @@ A client is bit 0x1 without bit 0x2.
 | 19, 20 | Inventory kinds 5 and 6 | As 4, but leaving them re-hides the bar even when going to 13 | 0x57CBC0 (kind 5), the dialog code (kind 6); their callers not read (partial) |
 
 Window modes 4, 5, 7–11, 14, 15, 19 and 20 also restore the interface bar if F10 had hidden
-it, and hide it again on leave.
+it, and hide it again on leave (the destination rules are
+[IB3](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623); the viewer follows them since ARC-UI-3623).
 
 Read again in the executable by ARC-DEV-110 (MIG16 S3), 1.0.7.4: only the leave cases of modes 1 and 2 ask for the second pop (0x551B17,
 0x551B3D; the repeat flag is tested at 0x551E52), so mode 16 pops once and an inventory below it stays open. The held-item put-back at the end of
