@@ -1058,9 +1058,13 @@ target of the hook 0x5F848C.
 | ATB3 | goal tests (0x423300, 0x423470) | The response is refused exactly when the critter has a main run (0x423300) and its first run is not idle (0x423470: one goal, goal 0, 1 or 2, the art's animation 0 by 0x503E20). Only the first run is read, so an overlay run before an idle main run refuses too. | Original |
 | ATB4 | auto attack (0x4B8230), attacking already (0x44E830) | 0 in a turn-based round; in single player the "auto attack" option (default on, RT6); on a network the player's flag 0x200. Then no first run whose bottom goal is 19 or an alias (18, 20): no critter that passed ATB3 holds one. | Original |
 | ATB5 | the attack (0x434AE0 → 0x434B00) | The shared attack starter, not the click's: a wielded "default throws" weapon (field 0x70 flag 0x200) that the remove check allows throws at the attacker's location; else the start gate (0x4348E0; outside a round the can-act test), nothing in Body of Air, goal 18, never goal 19 and never aimed (hit location −1); an equal goal queued or a tile sharer (please-move, goal 68) stops it; the level-3 interrupt, then the run, running by the always-run rule (0x4304C0). | Original |
-| ATB6 | follower hits | Only the attack event's bit 1 suppresses the response, not the accidental bit: an idle PC attacks its own follower who hit it by accident. | Original (a gameplay bug: `HeroAttacksBackAtOwnFollowersAccident`) |
+| ATB6 | follower hits | Only the attack event's bit 1 suppresses the response, not the accidental bit and not the attacker's being a follower: an idle PC attacks its own follower who hit it (a stray shot, an area spell). | Original (a gameplay bug: `HeroAttacksBackAtOwnFollowers`) |
 
 Built (ARC-COMBAT-3609): `HeroAttackBackRules` (ATB3, ATB4, ATB6), asked by `AreaAiHost.AttackEvent` after the dialog end and
 combat mode; the viewer starts the attack (ATB5) when it applies the host's `HeroAttacksBack` notice and asks the state again
 then. Not ready: the turn set to the attacker (ATB1, #3665), the fidget of the entry (ATB2) and the please-move and step apart
 of the starter (ATB5, #3667), and the same gates at the returning projectile's re-attack (BR6, #3666).
+
+The hero holds no fidget run here, neither after its done runs (TH9) nor at the combat-mode entry, so an attack the original's
+playing fidget would refuse (ATB3) is answered; the host's no-action test stands in for the art test (#3667). A "default
+throws" weapon is not thrown while the game cursor holds another item.

@@ -1077,7 +1077,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return Enum.TryParse<AttackEventStop>(Trace(victim).Event, out var stop) ? stop : AttackEventStop.None;
     }
 
-    private void AttackEvent(string attacker, string victim, AttackEventFlags flags = AttackEventFlags.None, Loudness loudness = Loudness.Normal)
+    internal void AttackEvent(string attacker, string victim, AttackEventFlags flags = AttackEventFlags.None, Loudness loudness = Loudness.Normal)
     {
         var plan = HostilityRules.AttackEvent(this, attacker, victim, flags);
         Trace(victim).Event = $"{plan.Stop}";
@@ -1100,7 +1100,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             HeroIntoCombatMode();
             // ARC-COMBAT-3609 (ATB3–ATB6): then, outside a round with auto attack on and a hero whose goals allow it, the hero attacks back; the viewer starts the attack once it has applied the notices before this one
             // (the hit's own) and asks again then (HeroMayAttackBack).
-            if (!HeroAttackBackRules.LetsHitPass(_session.Rules.Combat, flags, PcLeader(attacker) == Pc) && HeroMayAttackBack())
+            if (!HeroAttackBackRules.LetsFollowerPass(_session.Rules.Combat, PcLeader(attacker) == Pc) && HeroMayAttackBack())
                 _notices.Add(new(AreaAiNoticeKind.HeroAttacksBack, attacker, Pc));
         }
         // ARC-WORLD-115: then the victim's followers (side victim, the attacker the other), before the noise.
@@ -4737,7 +4737,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return new SessionCombatModeContext { Facts = AreaCombatWorld.Facts(build, fields, state) };
     }
 
-    /// <summary>ARC-COMBAT-3609 (0x4A9AD0): whether the hero's state now lets it attack back (<see cref="HeroAttackBackRules.AttacksBack"/> over the hero's goals, the auto attack option and the round).</summary>
+    /// <summary>ARC-COMBAT-3609 (0x4A9AD0): whether the hero's state now lets it attack back (<see cref="HeroAttackBackRules.AttacksBack"/> over the hero's goals, the auto attack option and the round).
+    /// The art test is stood in for by the scene's <see cref="AreaAiScene.HeroIdle"/> (the hero runs no action). NOT READY: the hero holds no fidget run here, neither after its done runs (TH9) nor at the
+    /// combat-mode entry (ATB2), so an attack during what the original plays as a fidget is answered (#3667).</summary>
     public bool HeroMayAttackBack() =>
         HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle?.Invoke() ?? true, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
 

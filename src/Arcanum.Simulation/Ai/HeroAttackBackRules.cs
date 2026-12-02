@@ -23,12 +23,12 @@ public static class HeroAttackBackRules
     }
 
     /// <summary>
-    /// ATB6: whether the hero lets this hit pass without attacking back. In the original nothing but the event's no-fan-out bit stops the response, so an idle hero turns on its own follower after an
-    /// accidental hit (<see cref="CombatAnomalyProfile.HeroAttacksBackAtOwnFollowersAccident"/>); Steamwoven lets such a hit pass.
+    /// ATB6: whether the hero lets an attack by its own follower pass without attacking back. In the original nothing but the event's no-fan-out bit stops the response, so an idle hero turns on its own
+    /// follower who hit it, by a stray shot or an area spell (<see cref="CombatAnomalyProfile.HeroAttacksBackAtOwnFollowers"/>); Steamwoven never attacks back at an own follower.
     /// </summary>
-    public static bool LetsHitPass(CombatAnomalyProfile profile, AttackEventFlags flags, bool attackerIsOwnFollower)
+    public static bool LetsFollowerPass(CombatAnomalyProfile profile, bool attackerIsOwnFollower)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        return attackerIsOwnFollower && flags.HasFlag(AttackEventFlags.Accidental) && !profile.HeroAttacksBackAtOwnFollowersAccident;
+        return attackerIsOwnFollower && !profile.HeroAttacksBackAtOwnFollowers;
     }
 }

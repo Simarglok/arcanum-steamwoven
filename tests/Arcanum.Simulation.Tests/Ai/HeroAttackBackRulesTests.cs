@@ -28,11 +28,10 @@ public sealed class HeroAttackBackRulesTests
     }
 
     [TestMethod]
-    public void Only_an_own_followers_accidental_hit_is_let_pass_and_only_in_steamwoven()
+    public void An_own_follower_is_let_pass_only_in_steamwoven()
     {
-        Assert.IsTrue(HeroAttackBackRules.LetsHitPass(CombatAnomalyProfile.Steamwoven, AttackEventFlags.Accidental, true));
-        Assert.IsFalse(HeroAttackBackRules.LetsHitPass(CombatAnomalyProfile.Original, AttackEventFlags.Accidental, true));
-        Assert.IsFalse(HeroAttackBackRules.LetsHitPass(CombatAnomalyProfile.Steamwoven, AttackEventFlags.None, true), "a deliberate hit");
-        Assert.IsFalse(HeroAttackBackRules.LetsHitPass(CombatAnomalyProfile.Steamwoven, AttackEventFlags.Accidental, false), "a stranger's stray shot");
+        Assert.IsTrue(HeroAttackBackRules.LetsFollowerPass(CombatAnomalyProfile.Steamwoven, true));
+        Assert.IsFalse(HeroAttackBackRules.LetsFollowerPass(CombatAnomalyProfile.Original, true));
+        Assert.IsFalse(HeroAttackBackRules.LetsFollowerPass(CombatAnomalyProfile.Steamwoven, false), "anyone else is answered");
     }
 }

@@ -1,4 +1,5 @@
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -72,7 +73,7 @@ public sealed class AreaAiHeroAttackBackTests
     }
 
     [TestMethod]
-    public void A_hero_with_an_idle_run_attacks_back_unless_its_art_is_animating()
+    public void A_hero_with_an_idle_run_and_no_action_attacks_back()
     {
         var (f, host) = Open();
         using var _ = f;
@@ -81,6 +82,39 @@ public sealed class AreaAiHeroAttackBackTests
         host.SpellAttacked(f.A, AreaHeroRunsHost.Hero);
 
         CollectionAssert.AreEqual(new[] { f.A }, AttackBacks(host));
+    }
+
+    [TestMethod]
+    public void A_hero_with_an_idle_run_whose_action_still_plays_does_not_attack_back()
+    {
+        var f = AreaAiHostRebindTests.Open();
+        using var _ = f;
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { HeroAutoAttack = () => true, HeroIdle = () => false });
+        HeroRuns(f, GoalType.Fidget);
+
+        host.SpellAttacked(f.A, AreaHeroRunsHost.Hero);
+
+        Assert.AreEqual(0, AttackBacks(host).Length);
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, AttackEventFlags.Accidental, false, DisplayName = "Steamwoven, a stray shot")]
+    [DataRow(RuleMode.Steamwoven, AttackEventFlags.None, false, DisplayName = "Steamwoven, an area spell")]
+    [DataRow(RuleMode.Original, AttackEventFlags.Accidental, true, DisplayName = "Original, a stray shot")]
+    [DataRow(RuleMode.Original, AttackEventFlags.None, true, DisplayName = "Original, an area spell")]
+    public void The_hero_turns_on_its_own_follower_only_in_the_original(RuleMode mode, AttackEventFlags flags, bool answers)
+    {
+        var (f, host) = Open();
+        using var _ = f;
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition, "setup: A follows the hero");
+        f.Session.SelectRules(mode);
+        host.DrainNotices();
+
+        // A stray shot carries the accidental bit (AreaAiHost.LandShot); an area spell's notice carries none (SpellAttacked).
+        if (flags == AttackEventFlags.None) host.SpellAttacked(f.A, AreaHeroRunsHost.Hero);
+        else host.AttackEvent(f.A, AreaHeroRunsHost.Hero, flags);
+
+        CollectionAssert.AreEqual(answers ? new[] { f.A } : [], AttackBacks(host));
     }
 
     [TestMethod]

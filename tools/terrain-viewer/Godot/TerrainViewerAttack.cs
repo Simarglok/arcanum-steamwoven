@@ -512,7 +512,7 @@ public partial class TerrainViewerApp
     /// ARC-COMBAT-3609 (the PC victim's response 0x4A9AD0, ledger ATB3–ATB5): the attacked hero attacks <paramref name="attacker"/> back: the attack starter 0x434B00, not the click's start branch: goal 18, never
     /// aimed, running by the always-run rule (0x4304C0), nothing in Body of Air; a "default throws" weapon throws at the attacker's tile. The state is asked again here, after the notices before this one (the
     /// hit's stun, a first attacker's attack back), and the actions the viewer holds outside the goal table (a followed route, a turn, a held walk, a spell) count as the original's main runs. NOT READY:
-    /// the please-move of a tile sharer (0x436720) and the step apart after a refusal (0x4364D0).
+    /// the please-move of a tile sharer (0x436720), the step apart after a refusal (0x4364D0) and the default throw while the cursor holds an item.
     /// </summary>
     private void HeroAttacksBack(string attacker)
     {
@@ -520,8 +520,10 @@ public partial class TerrainViewerApp
             || _aiHost is not { } ai || !ReferenceEquals(ai.Session, owner) || !ai.HeroMayAttackBack()) return;
         if (_spellGoal is not null || _stickHeld || HeroTurning || _worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following }) return;
         if (HeroClickSpells().BodyOfAir || _combatHost.Target(owner, attacker) is not { Dead: false, Build.Combat: { } combat } npc) return;
+        // A "default throws" weapon throws through the game cursor here: while the cursor holds another item nothing is started (NOT READY: the original takes the weapon from its slot whatever the cursor holds).
+        if (_gameCursorItem is { } held && held.Item != _defaultThrowCursorItem && HeroDefaultThrowWeight() is not null) return;
         CancelTalkApproach("an attack replaced it"); CancelAreaUseApproach("an attack replaced it"); CancelInventoryApproach("an attack replaced it");
-        if (TryDefaultThrowClick(npc)) { GD.Print($"ARC-COMBAT-3609 attack-back throw target={npc.Entity}"); return; }
+        if (TryDefaultThrowClick(npc)) return; // its own line says whether the throw started
         CancelAreaAttack(null);
         _attack = new(npc, combat, null);
         _attackOwner = owner;
