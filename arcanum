@@ -466,9 +466,9 @@ def parser() -> argparse.ArgumentParser:
                              f"{kind} {value:g}" for kind, value in run_queue.DEFAULT_TIMEOUT_MINUTES.items()) + "; 0: no limit)")
     command.add_argument("--label", help="a short note shown in ./arcanum queue")
     command.add_argument("--strict-memory", action="store_true",
-                         help="with --kind solo: do not start the command when the system's free memory is below "
-                              f"{memory_state.LOW_FREE_PERCENT}%% at the run's start (exit {run_queue.LOW_MEMORY_EXIT}); without it "
-                              "a solo run only says the state and warns (ARC-DEV-3681)")
+                         help="with --kind solo: do not start the command when the system's memory is low at the run's start (pressure "
+                              f"level warning or critical; level unreadable: below {memory_state.FALLBACK_LOW_FREE_PERCENT}%% free) "
+                              f"(exit {run_queue.LOW_MEMORY_EXIT}); without it a solo run only says the state and warns (ARC-DEV-3681)")
     command.add_argument("--expect", metavar="REGEX",
                          help="the start line the command prints when it started the intended mode (ARC-DEV-059); "
                               "replaces the defaults of window, headless, solo and export runs (the viewer's start, the "
