@@ -113,9 +113,11 @@ public partial class TerrainViewerApp
                 Require(_movieActive && MovieCovering && _scriptFadesPlayed == playedBefore + 1, $"movie 6 started and covers the game (played {_scriptFadesPlayed - playedBefore}, failed {_moviesFailed})");
                 for (long until = 0; _movieActive && _moviePanel is not { FramesDrawn: > 0 } && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_moviePanel is { FramesDrawn: > 0 }, "movie 6 drew frames");
+                var skippedBefore = _moviesSkipped;
                 HandleMovieInput(new InputEventKey { Keycode = Key.Space, Pressed = true });
                 for (long until = 0; _movieActive && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(!_movieActive, "a key ended movie 6");
+                // The count tells the skip from a movie that ran to its own end within the wait.
+                Require(!_movieActive && _moviesSkipped == skippedBefore + 1, $"a key ended movie 6 (active {_movieActive}, skipped {_moviesSkipped - skippedBefore})");
             }
             else Require(!_movieActive && _scriptFadesPlayed == playedBefore, "no movie played (passed over)");
             Require(ConversationOpen && _conversationPanel.Conversation is { Phase: DialogConversationPhase.AwaitingSelection }, "the dialog went on with the node after line 100");
@@ -171,8 +173,13 @@ public partial class TerrainViewerApp
             {
                 for (long until = 0; !_movieActive && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); SyncScriptFades(); }
                 Require(_movieActive && _scriptFadesPlayed == playedBeforeCall + 1 && _movieStatus?.Contains("playing 3", StringComparison.Ordinal) == true, $"the call played movie 3 ({_movieStatus}, played {_scriptFadesPlayed - playedBeforeCall}, failed {_moviesFailed})");
+                // A key before the first frame drops the queue without counting a skip, so the movie plays first.
+                for (long until = 0; _movieActive && _moviePanel is not { FramesDrawn: > 0 } && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(_moviePanel is { FramesDrawn: > 0 }, "movie 3 drew frames");
+                var skippedBefore = _moviesSkipped;
                 HandleMovieInput(new InputEventKey { Keycode = Key.Space, Pressed = true });
                 for (long until = 0; _movieActive && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(!_movieActive && _moviesSkipped == skippedBefore + 1, $"a key ended movie 3 (active {_movieActive}, skipped {_moviesSkipped - skippedBefore})");
             }
             else Require(!_movieActive && _scriptFadesPlayed == playedBeforeCall, "no movie played (passed over; movie 3 is checked with the decoder only)");
             Require(AreaEvents.CallRefusals == refusalsBefore, $"the call was not refused ({AreaEvents.LastCallRefusal})");
