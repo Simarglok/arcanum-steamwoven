@@ -61,6 +61,28 @@ public sealed class ScrEffectApplierTests
         Assert.IsTrue(FlagValue(session), "the earlier write stays applied: the original applies as it goes");
     }
 
+    private static string? HandUp(GameSessionOwner session, ScrEffects effects, ScrObjectRef pc, ScrEffectOutputs outputs, Func<ScrEffects, bool>? create = null) =>
+        ScrEffectApplier.ApplyItemHandUp(session, new(79, effects), obj => obj == pc, _ => null, _ => null, create ?? (_ => true), outputs);
+
+    [TestMethod]
+    public void AnItemRunsSectorToggleAndCreationsGoThroughTheSharedSteps()
+    {
+        using var session = Create();
+        var pc = new ScrObjectRef(79, "pc");
+        var effects = new ScrEffects(null, null, [], null,
+            schematics: [new(pc)], creations: [new(5000, pc)],
+            worldChanges: [new(ScrWorldChange.SectorBlocked, 1, 1, true), new(ScrWorldChange.GeneratorBlocked, 5, 0, true)]);
+        var outputs = new ScrEffectOutputs();
+        var created = 0;
+        Assert.IsNull(HandUp(session, effects, pc, outputs, run => { created += run.Creations.Count; return true; }));
+        Assert.AreEqual((1, 1), (created, outputs.TakeSchematics().Count));
+        Assert.IsTrue(session.QuerySectorBlocked(new SessionMapId(79), 1, 1));
+        Assert.AreNotEqual(true, session.QueryGeneratorSlot(5)?.Blocked, "the session applied the generator toggles of an item run itself");
+
+        Assert.AreEqual("a create object was not made", HandUp(session, new ScrEffects(null, null, [], null, creations: [new(5000, pc)], worldChanges: [new(ScrWorldChange.SectorBlocked, 2, 2, true)]), pc, outputs, _ => false));
+        Assert.IsFalse(session.QuerySectorBlocked(new SessionMapId(79), 2, 2), "a failed step stops the later ones");
+    }
+
     [TestMethod]
     public void AnItemRunsShowsGoThroughTheSharedSteps()
     {
@@ -74,7 +96,7 @@ public sealed class ScrEffectApplierTests
             slides: [new(ScrSlideKind.EndGame, 0)]);
         var before = session.QueryClockSnapshot().GameTimestampMs;
         var outputs = new ScrEffectOutputs();
-        Assert.IsTrue(ScrEffectApplier.ApplyItemShows(session, effects, obj => obj == pc, outputs));
+        Assert.IsNull(HandUp(session, effects, pc, outputs));
         CollectionAssert.AreEqual(new[] { 3000 }, outputs.TakeSounds().Select(sound => sound.Id).ToArray());
         CollectionAssert.AreEqual(new[] { 1020 }, outputs.TakeReadings().Select(reading => reading.Number).ToArray(), "only the PC reads");
         Assert.AreEqual(1, outputs.TakeFadeClears());

@@ -53,13 +53,13 @@ public sealed class ItemScriptShowTests
         var start = owner.QueryClockSnapshot().GameTimestampMs;
         var ran = owner.RunItemExamine(owner.Version, entity, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (ran.Disposition, ran.Failure));
-        Assert.IsTrue(owner.HasItemScriptShows);
-        var shows = owner.TakeItemScriptShows();
+        Assert.IsTrue(owner.HasItemScriptHandUps);
+        var shows = owner.TakeItemScriptHandUps();
         Assert.AreEqual(1, shows.Count);
-        Assert.AreEqual((1, 1, 1, 1), (shows[0].Sounds.Count, shows[0].Readings.Count, shows[0].Fades.Count, shows[0].Slides.Count));
+        Assert.AreEqual((1, 1, 1, 1), (shows[0].Effects.Sounds.Count, shows[0].Effects.Readings.Count, shows[0].Effects.Fades.Count, shows[0].Effects.Slides.Count));
         Assert.AreEqual(start, owner.QueryClockSnapshot().GameTimestampMs, "the fade's clock jump is the applier's");
-        Assert.IsFalse(owner.HasItemScriptShows);
-        Assert.AreEqual(0, owner.TakeItemScriptShows().Count);
+        Assert.IsFalse(owner.HasItemScriptHandUps);
+        Assert.AreEqual(0, owner.TakeItemScriptHandUps().Count);
     }
 
     [TestMethod]
@@ -69,7 +69,7 @@ public sealed class ItemScriptShowTests
         using var _ = owner;
         var ran = owner.RunItemExamine(owner.Version, entity, host);
         Assert.AreEqual((GameSessionDisposition.Changed, SessionScriptPoint.Examine), (ran.Disposition, ran.DeclinedBy));
-        Assert.AreEqual(1, owner.TakeItemScriptShows().Count);
+        Assert.AreEqual(1, owner.TakeItemScriptHandUps().Count);
     }
 
     [TestMethod]
@@ -79,7 +79,7 @@ public sealed class ItemScriptShowTests
         using var _ = owner;
         var ran = owner.RunItemExamine(owner.Version, entity, host);
         Assert.AreEqual(GameSessionDisposition.Rejected, ran.Disposition);
-        Assert.IsFalse(owner.HasItemScriptShows);
+        Assert.IsFalse(owner.HasItemScriptHandUps);
     }
 
     [TestMethod]
@@ -87,7 +87,7 @@ public sealed class ItemScriptShowTests
     {
         var (owner, entity, host) = Setup(C(ScrCatalogue.Action.PlaySoundScheme, (Number, 15), (Number, 39)), C(ScrCatalogue.Action.ReturnRunDefault));
         using var _ = owner;
-        for (var i = 0; i <= GameSessionOwner.MaxPendingItemScriptShows; i++) owner.RunItemExamine(owner.Version, entity, host);
-        Assert.AreEqual(GameSessionOwner.MaxPendingItemScriptShows, owner.TakeItemScriptShows().Count);
+        for (var i = 0; i <= GameSessionOwner.MaxPendingItemScriptHandUps; i++) owner.RunItemExamine(owner.Version, entity, host);
+        Assert.AreEqual(GameSessionOwner.MaxPendingItemScriptHandUps, owner.TakeItemScriptHandUps().Count);
     }
 }

@@ -2,43 +2,54 @@ using Arcanum.Scripting.Scr;
 
 namespace Arcanum.Session;
 
+/// <summary>ARC-SCRIPT-3567, ARC-SCRIPT-3586: a committed item run with something left for the host to apply, and the runtime map the move was made on (a sector toggle names no map of its own).</summary>
+public sealed record SessionItemScriptHandUp(int Map, ScrEffects Effects);
+
 public sealed partial class GameSessionOwner
 {
-    /// <summary>ARC-SCRIPT-3567: the most committed item runs with something to show that wait for the host; the oldest goes when a further one comes (noted in the run-time record).</summary>
-    public const int MaxPendingItemScriptShows = 256;
+    /// <summary>ARC-SCRIPT-3567: the most committed item runs with something for the host that wait for it; the oldest goes when a further one comes (noted in the run-time record).</summary>
+    public const int MaxPendingItemScriptHandUps = 256;
 
-    // ARC-SCRIPT-3567: the effects of committed item runs that play a sound, open a reading, fade or end the game. This project cannot reference the shared applier (Arcanum.World), so the session hands the
-    // runs up and the host applies them through it. Not state: never saved, and the host takes them in the frame the move was made in; a fade's clock jump of a move whose runs are not taken before a save is lost.
-    private readonly List<ScrEffects> _itemScriptShows = [];
+    // ARC-SCRIPT-3567, ARC-SCRIPT-3586: the effects of committed item runs that play a sound, open a reading or the schematic window, fade or end the game, spend ammunition, set an auto-level scheme, create an object or toggle a sector's
+    // blocked state. This project cannot reference the shared applier (Arcanum.World), so the session hands the runs up and the host applies them through it. Not state: never saved, and the host takes them in the frame the move was
+    // made in; what is not taken before a save is lost.
+    private readonly List<SessionItemScriptHandUp> _itemScriptHandUps = [];
 
     /// <summary>
-    /// ARC-SCRIPT-3567: the effects of the committed item runs since the last call that carry a sound, a reading, a fade or an end-game request, in run order. The host applies those parts of each through the shared applier
-    /// (<c>ScrEffectApplier.ApplySounds</c> and <c>ApplyShow</c>); everything else of a run the session has applied itself.
+    /// ARC-SCRIPT-3567, ARC-SCRIPT-3586: the committed item runs since the last call that carry something for the host, in run order. The host applies those parts of each through the shared applier
+    /// (<c>ScrEffectApplier.ApplyItemHandUp</c>); everything else of a run the session has applied itself.
     /// </summary>
-    public IReadOnlyList<ScrEffects> TakeItemScriptShows()
+    public IReadOnlyList<SessionItemScriptHandUp> TakeItemScriptHandUps()
     {
         ThrowIfDisposed();
-        var shows = _itemScriptShows.ToArray();
-        _itemScriptShows.Clear();
-        return Array.AsReadOnly(shows);
+        var handUps = _itemScriptHandUps.ToArray();
+        _itemScriptHandUps.Clear();
+        return Array.AsReadOnly(handUps);
     }
 
-    /// <summary>ARC-SCRIPT-3567: whether <see cref="TakeItemScriptShows"/> has anything to give.</summary>
-    public bool HasItemScriptShows => _itemScriptShows.Count > 0;
+    /// <summary>ARC-SCRIPT-3567: whether <see cref="TakeItemScriptHandUps"/> has anything to give.</summary>
+    public bool HasItemScriptHandUps => _itemScriptHandUps.Count > 0;
 
-    private static bool HasShow(ScrEffects effects) =>
-        effects.Sounds.Count > 0 || effects.Readings.Count > 0 || effects.Fades.Count > 0 || effects.Slides.Any(slide => slide.Kind == ScrSlideKind.EndGame);
+    private static bool HasHandUp(ScrEffects effects) =>
+        effects.Sounds.Count > 0 || effects.Readings.Count > 0 || effects.Fades.Count > 0 || effects.Slides.Any(slide => slide.Kind == ScrSlideKind.EndGame)
+        || effects.AmmoUses.Count > 0 || effects.Schemes.Count > 0 || effects.Schematics.Count > 0 || effects.Creations.Count > 0
+        || effects.WorldChanges.Any(change => change.Change == ScrWorldChange.SectorBlocked);
 
-    private void QueueItemScriptShows(IEnumerable<ScrEffects> shows)
+    // ARC-SCRIPT-3586: the state a sector of the map ends in under the hand-ups the host has not applied yet, or null: a later move of the same frame toggles from it.
+    private bool? PendingSectorBlocked(int map, int x, int y) =>
+        _itemScriptHandUps.Where(handUp => handUp.Map == map).SelectMany(handUp => handUp.Effects.WorldChanges)
+            .Where(change => change.Change == ScrWorldChange.SectorBlocked && change.A == x && change.B == y).Select(change => (bool?)change.Blocked).LastOrDefault();
+
+    private void QueueItemScriptHandUps(int map, IEnumerable<ScrEffects> runs)
     {
-        foreach (var effects in shows)
+        foreach (var effects in runs)
         {
-            if (_itemScriptShows.Count == MaxPendingItemScriptShows)
+            if (_itemScriptHandUps.Count == MaxPendingItemScriptHandUps)
             {
-                _itemScriptShows.RemoveAt(0);
-                ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's sounds, readings or fades were dropped: the host did not take them");
+                _itemScriptHandUps.RemoveAt(0);
+                ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's handed-up effects were dropped: the host did not take them");
             }
-            _itemScriptShows.Add(effects);
+            _itemScriptHandUps.Add(new(map, effects));
         }
     }
 }

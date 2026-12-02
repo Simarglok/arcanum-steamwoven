@@ -409,15 +409,22 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     public IReadOnlyList<ScrSound> TakeSounds() => _outputs.TakeSounds();
 
     /// <summary>
-    /// ARC-SCRIPT-3567: applies the sounds, readings, fades and end game of the item runs the session committed (<see cref="GameSessionOwner.TakeItemScriptShows"/>) through the shared applier, into this host's
-    /// outputs, where the viewer takes them with a use run's. The host calls it in the frame the move was made in.
+    /// ARC-SCRIPT-3567, ARC-SCRIPT-3586: applies what the item runs the session committed left for the host (<see cref="GameSessionOwner.TakeItemScriptHandUps"/>) through the shared applier, into this host's
+    /// outputs and creations, where the viewer takes them with a use run's. The host calls it in the frame the move was made in.
     /// </summary>
-    public void ApplyItemScriptShows()
+    public void ApplyItemScriptHandUps()
     {
-        foreach (var effects in _session.TakeItemScriptShows())
-            if (!ScrEffectApplier.ApplyItemShows(_session, effects, IsPc, _outputs))
-                ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "the session's clock refused an item run's fade");
+        foreach (var handUp in _session.TakeItemScriptHandUps())
+            if (ScrEffectApplier.ApplyItemHandUp(_session, handUp, IsPc, obj => _session.QueryPcLeader(obj.Code) is not null || FollowsPc(obj) ? Pc : null,
+                    obj => ShownNpc(obj) ? AdvancementOf(obj) : null, CreateFromItemRun, _outputs) is { } why)
+                ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's handed-up effects: " + why);
     }
+
+    // ARC-SCRIPT-3586: the creations of a handed-up item run, checked again (the shown map may be another one by now) and made by the shared step.
+    private bool CreateFromItemRun(ScrEffects effects) => Creatable(effects.Creations) is null && ApplyCreations(effects);
+
+    /// <summary>ARC-SCRIPT-3586: the first create object of an item move's runs this host or the session cannot make, named; null when every one can be.</summary>
+    internal string? ItemCreationRefusal(IReadOnlyList<ScrCreateRequest> creations) => Creatable(creations);
 
     /// <summary>ARC-UI-049: the reading actions of the runs applied since the last call whose viewer is the PC, in order.</summary>
     public IReadOnlyList<ScrReadingRequest> TakeReadings() => _outputs.TakeReadings();
@@ -3408,23 +3415,26 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     }
 
     // ARC-SCRIPT-3562: the shared applier's creation step over this host's shown map (the use run's and a talk run's), then the sector and generator toggles.
-    internal bool ApplyCreationsAndWorldChanges(ScrEffects effects)
+    internal bool ApplyCreationsAndWorldChanges(ScrEffects effects) => ApplyCreations(effects) && ScrEffectApplier.ApplyWorldChanges(_session, effects, _shownMap);
+
+    private bool ApplyCreations(ScrEffects effects)
     {
         if (effects.Creations.Count > 0 && _world is not null)
             ScrEffectApplier.AttachCreationData(_session, _world);
         var creationHost = _world is null ? null : new ScrCreationHost(_shownMap, _world, Place, OwnerOf, _created.Add);
-        if (!ScrEffectApplier.ApplyCreations(_session, effects, creationHost)) return false;
-        return ScrEffectApplier.ApplyWorldChanges(_session, effects, _shownMap);
+        return ScrEffectApplier.ApplyCreations(_session, effects, creationHost);
     }
 
     // The first create object of the run the viewer or the session cannot apply, named; null when every one can be, so a run is never left
     // half applied by a creation.
-    private string? Creatable(ScrEffects effects)
+    private string? Creatable(ScrEffects effects) => Creatable(effects.Creations);
+
+    private string? Creatable(IReadOnlyList<ScrCreateRequest> creations)
     {
-        if (effects.Creations.Count == 0) return null;
+        if (creations.Count == 0) return null;
         if (_world is null || _world.DropMap() is null) return "needs the shown map";
-        var critters = effects.Creations.Count(request => _world.Item(request.Prototype) is null && _world.Critter?.Invoke(request.Prototype) == true);
-        foreach (var request in effects.Creations)
+        var critters = creations.Count(request => _world.Item(request.Prototype) is null && _world.Critter?.Invoke(request.Prototype) == true);
+        foreach (var request in creations)
         {
             var item = _world.Item(request.Prototype);
             // ARC-DEV-371: a critter prototype (a file that reads as an NPC's) is created as a critter; any other type stays refused.
@@ -3432,7 +3442,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             if (request.Near.Map != _shownMap || Place(request.Near) is not { } near) return $"{request.Prototype}: {request.Near.Code} has no place on the shown map";
             var refusal = item is null
                 ? _session.QueryCreateCritterRefusal(request.Prototype + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), near, critters)
-                : _session.QueryCreateGroundItemRefusal(item.Kind, new SessionMapId(_shownMap), near, effects.Creations.Count - critters);
+                : _session.QueryCreateGroundItemRefusal(item.Kind, new SessionMapId(_shownMap), near, creations.Count - critters);
             if (refusal is { } refused) return $"{request.Prototype}: the session would refuse it ({refused})";
         }
         return null;

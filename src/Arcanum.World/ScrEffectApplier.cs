@@ -144,12 +144,22 @@ internal static class ScrEffectApplier
     }
 
     /// <summary>
-    /// ARC-SCRIPT-3567: what is left to apply of a committed item run the session handed up (<see cref="GameSessionOwner.TakeItemScriptShows"/>): its sounds, then its readings, fades and end game, by the two steps above. False as <see cref="ApplyShow"/>.
+    /// ARC-SCRIPT-3567, ARC-SCRIPT-3586: what is left to apply of a committed item run the session handed up (<see cref="GameSessionOwner.TakeItemScriptHandUps"/>), by the steps above and below in the use host's order: ammunition units, sounds,
+    /// auto-level schemes, schematic windows, readings, fades and end game, creations (through <paramref name="create"/>, which answers false when the host or the session cannot make one) and the sector toggles of the run's map (the session
+    /// applied the generator toggles itself). Null on success, else the reason; the later steps stop, the earlier stay.
     /// </summary>
-    public static bool ApplyItemShows(GameSessionOwner session, ScrEffects effects, Func<ScrObjectRef, bool> isPc, ScrEffectOutputs outputs)
+    public static string? ApplyItemHandUp(GameSessionOwner session, SessionItemScriptHandUp handUp, Func<ScrObjectRef, bool> isPc, Func<ScrObjectRef, ScrObjectRef?> pcLeader,
+        Func<ScrObjectRef, SessionNpcAdvancement?> npc, Func<ScrEffects, bool> create, ScrEffectOutputs outputs)
     {
+        ArgumentNullException.ThrowIfNull(handUp); ArgumentNullException.ThrowIfNull(create);
+        var effects = handUp.Effects;
+        if (ApplyAmmo(session, effects, isPc) is { } ammo) return ammo;
         ApplySounds(session, effects, outputs);
-        return ApplyShow(session, effects, isPc, outputs);
+        if (ApplySchemes(session, effects, isPc, npc) is { } scheme) return scheme;
+        ApplySchematics(effects, isPc, pcLeader, outputs);
+        if (!ApplyShow(session, effects, isPc, outputs)) return "the session's clock refused a fade";
+        if (!create(effects)) return "a create object was not made";
+        return ApplyWorldChanges(session, effects, handUp.Map, generators: false) ? null : "the session refused a sector toggle";
     }
 
     /// <summary>
@@ -205,7 +215,7 @@ internal static class ScrEffectApplier
     }
 
     /// <summary>ARC-SCRIPT-1164 (WO5, WO9): the sector and generator toggles, each to the state the run left it in; a session rejection stops the later steps (false).</summary>
-    public static bool ApplyWorldChanges(GameSessionOwner session, ScrEffects effects, int shownMap)
+    public static bool ApplyWorldChanges(GameSessionOwner session, ScrEffects effects, int shownMap, bool generators = true)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects);
         foreach (var change in effects.WorldChanges)
@@ -214,7 +224,7 @@ internal static class ScrEffectApplier
             {
                 if (session.SetSectorBlocked(session.Version, new SessionMapId(shownMap), change.A, change.B, change.Blocked).Disposition == GameSessionDisposition.Rejected) return false;
             }
-            else if (session.QueryGeneratorSlot(change.A) is { } slot && slot.Blocked != change.Blocked
+            else if (generators && session.QueryGeneratorSlot(change.A) is { } slot && slot.Blocked != change.Blocked
                 && session.ToggleGeneratorBlock(session.Version, change.A).Disposition == GameSessionDisposition.Rejected) return false;
         }
         return true;
