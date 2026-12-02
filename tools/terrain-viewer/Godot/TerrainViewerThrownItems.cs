@@ -36,9 +36,9 @@ public partial class TerrainViewerApp
     {
         var owner = projectile.Owner;
         if (projectile.Thrower is not null || projectile.Shooter is not null || !ReferenceEquals(owner, _areaSession) || projectile.Map != CurrentAreaMap) return;
-        if (_inventoryHost?.ItemScripts(owner) is not { } items || AreaAiHostNow() is not { } ai)
+        if (_inventoryHost?.ItemScripts(owner) is not { } items || AreaAiHostNow() is not { } ai || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } effects)
         {
-            GD.Print($"ARC-MAGIC-042 thrown-item-script item={item} point={point}: no item script host or AI host on the shown map");
+            GD.Print($"ARC-MAGIC-042 thrown-item-script item={item} point={point}: no item script, use script or AI host on the shown map");
             return;
         }
         var world = new AreaThrownItemWorld(ScriptCritterPrototype, ScriptCrittersNear, () => _worldActor.Session is AreaGridSession grid ? LiveCell(grid) : null,
@@ -49,7 +49,13 @@ public partial class TerrainViewerApp
                 if (owner.QueryCreatedObject(entity) is { } made) QueueCreationNotice(entity, made.Cell);
             },
             Attack: (attacker, victim) => $"{ai.ScriptAttack(attacker, victim)}");
-        var ran = new AreaThrownItemScripts(owner, items, world, CurrentAreaMap).Run(point, item, tile, target);
+        var ran = new AreaThrownItemScripts(owner, items, world, effects).Run(point, item, tile, target);
+        // ARC-SCRIPT-3587: the awards, float lines, creations and printed lines of the run are a use run's; its sounds, readings, fades, eye candies and schematic windows are taken from the use host by the frame.
+        if (ran.Effects is { } used)
+        {
+            Awarded(effects, used);
+            foreach (var entry in ScriptLineEntries(used.Printed)) PostMessage(entry, "script line");
+        }
         if (ran.Outcome == AreaThrownItemOutcome.NoScript) { GD.Print($"ARC-MAGIC-042 thrown-item-script item={item} point={point}: no script at the point"); return; }
         _thrownItemRunsForSelfTest.Add(ran);
         GD.Print($"ARC-MAGIC-042 thrown-item-script item={item} point={point} at={tile.X},{tile.Y} target={target ?? "none"} outcome={ran.Outcome} critter={ran.Critter ?? "none"} followed={ran.Followed}"

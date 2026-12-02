@@ -442,8 +442,8 @@ public interface ISessionItemScriptHost : IScrHost
 /// <summary>ARC-SCRIPT-013: how a transfer runs an item's insert-item script; ARC-SCRIPT-042: and an equipment move its item events.</summary>
 public static class SessionItemScripts
 {
-    // ARC-SCRIPT-3597: the object-state actions the host applies after the commit. Declared before Admission, whose initializer reads it.
-    private static readonly int[] HandedUpObjectActions =
+    /// <summary>ARC-SCRIPT-3597: the object-state actions the host applies after the commit (the shown map's use host's; ARC-SCRIPT-3587: a thrown item's run admits the same). Declared before <see cref="Admission"/>, whose initializer reads it.</summary>
+    public static IReadOnlyList<int> HandedUpObjectActions { get; } =
     [
         ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.SetReaction, ScrCatalogue.Action.AdjustReaction, ScrCatalogue.Action.Attack,
         ScrCatalogue.Action.TransferItem, ScrCatalogue.Action.SetDayStandpoint, ScrCatalogue.Action.SetNightStandpoint, ScrCatalogue.Action.SetDayStandpointEx,
