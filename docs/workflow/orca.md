@@ -4,7 +4,8 @@ How the rules read in a session started from [Orca](https://orca.dev/docs)
 (ARC-DEV-3550, owner request 2026-12-01). Everything else in the workflow holds.
 The commands were checked against Orca 1.4.273, those of images, usage, gates,
 the card read and session search against 1.4.287 (ARC-DEV-3679), the restart
-recovery too (ARC-DEV-3702); the exact syntax of a build is in `orca skills get orca-cli` and `orca <command> --help`.
+recovery too (ARC-DEV-3702); the exact syntax of a build is in
+`orca skills get orca-cli` and `orca <command> --help`.
 
 ## The workspace is the worktree
 
@@ -233,7 +234,8 @@ wake-up of an agent chat after the takeover was not tried).
    ```
 
    `--terminal run:RUN` is the coordinator's mailbox, where mail not yet handled
-   is marked `[unhandled]`; `--run RUN` also shows the mail sent to workers.
+   is marked `[unhandled]` (not in `--full` output); `--run RUN` also shows the
+   mail sent to workers.
 2. **Take it over**, before any `run-create`: `orca orchestration run-use --id
    RUN`. According to the guide's `coordinator-loop` reference `run-use` keeps
    only the Run it names, so with several old Runs take the one with running
@@ -245,8 +247,8 @@ wake-up of an agent chat after the takeover was not tried).
    ([messages and decisions](#messages-and-decisions)): `orca orchestration
    reply --id MESSAGE_ID --body "..."` answers a question and still reaches the
    worker. While a Run has no coordinator, Orca may answer a worker's question
-   itself ("No one coordinates Run ... Decide it yourself"); `inbox --run RUN`
-   shows that mail. Where it is there, read what the worker chose, and correct it
+   itself, telling it to "Decide it yourself"; `inbox --run RUN` shows that
+   mail. Where it is there, read what the worker chose, and correct it
    or put it to the owner when the choice was not the coordinator's to leave.
 4. **Running workers** are the ones `worker-list --run RUN` shows unsettled.
    Reach one with `orca orchestration send --to dispatch:ID --subject "..."
@@ -259,8 +261,8 @@ wake-up of an agent chat after the takeover was not tried).
 5. **Tell the owner** that the coordinator restarted, which Run it took over,
    what the unhandled reports said, which questions a worker decided alone, which
    workers still run, and any decision that waits for the owner again: a question
-   asked with `AskUserQuestion` before the restart is asked again, with the
-   pending gates of `gate-list` as its record.
+   asked with `AskUserQuestion` before the restart is asked again; the pending
+   gates of `gate-list` record those that hold a task.
 
 ## Cleanup
 
