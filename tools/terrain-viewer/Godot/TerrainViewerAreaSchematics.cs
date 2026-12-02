@@ -228,7 +228,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// SW8: the start schematic UI requests of the dialog scripts the viewer ran (<see cref="AreaScriptHost.ResolveSchematic"/>), and
+    /// SW8: the start schematic UI requests of the dialog and (ARC-SCRIPT-3565) use-host scripts the viewer ran (<see cref="AreaScriptHost.ResolveSchematic"/>), and
     /// (ARC-TECHNOLOGY-006) a conversation's `su`. The window opens once no palette or other panel outside the stack owns input
     /// (an open dialog or window is replaced, ARC-UI-1467 and ARC-UI-1125; `su` ends its dialog first): the PC's own, or an NPC crafter's from its home map's data.
     /// </summary>
@@ -236,6 +236,7 @@ public partial class TerrainViewerApp
     {
         if (_readyMode != TerrainViewerMode.Area) { _schematicScriptOpen = null; return; }
         if (_conversationHost is { } talk) QueueScriptSchematics(talk.Scripts.TakeSchematics());
+        if (_useScriptHost is { } use) QueueScriptSchematics(use.Host.TakeSchematics());
         if (_schematicScriptOpen is not { } pending) return;
         if (!ReferenceEquals(pending.Session, _areaSession)) { _schematicScriptOpen = null; return; }
         // ARC-UI-1125: an open window does not hold the request (its opener replaces it; the schematic opener toggles, 0x56D130 closes its own open window);

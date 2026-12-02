@@ -95,7 +95,7 @@ public sealed class AreaPoweredShieldCallTests
         {
             var set = host.Scripts.CallAdmissionFor(null);
             Assert.IsTrue(set.Conditions.Contains(ScrCatalogue.Condition.IsWieldingItem) && set.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits));
-            Assert.IsFalse(AreaScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits), "a dialog script does not get it");
+            Assert.IsTrue(AreaScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits), "ARC-SCRIPT-3565: the shared applier spends ammunition at every point");
             // A carried item with the shield's name number, worn: the wear question answers its name with no use host; an empty location and another object answer nothing.
             Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItem(session.Version, "shield", Accept).Disposition);
             var kind = session.QueryPcInventory().Single(item => item.Entity == "shield").Kind;

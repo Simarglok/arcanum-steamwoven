@@ -748,6 +748,7 @@ src/Arcanum.World/AreaUseScripts.cs,IsMonsterOfType,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsProwling,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsSurrendered,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsTrap,pending,
+src/Arcanum.World/AreaUseScripts.cs,IsTrapObject,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,ItemDropRefuses,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,Leader,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,MagickCancelPercent,exempt,host
@@ -796,6 +797,8 @@ src/Arcanum.World/InterfaceModes.cs,QuickSaveClosesWindow,pending,
 src/Arcanum.World/InterfaceModes.cs,ScrollsGameView,pending,
 src/Arcanum.World/InterfaceModes.cs,ScrollsView,pending,
 src/Arcanum.World/OriginalScroll.cs,EdgeCode,pending,
+src/Arcanum.World/ScrEffectApplier.cs,ApplySchemes,exempt,host
+src/Arcanum.World/ScrEffectApplier.cs,ApplyTrapDestroy,exempt,host
 tools/research/Arcanum.CrashSiteProbe/CombatCensusProbe.cs,CcEffectTokens,pending,
 tools/terrain-viewer/Core/AreaArtText.cs,Blend,pending,
 tools/terrain-viewer/Core/AreaBarterArt.cs,Background,pending,

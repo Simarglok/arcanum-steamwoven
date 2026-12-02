@@ -218,7 +218,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
                 ScrCatalogue.Action.SetPcQuestState, ScrCatalogue.Action.MarkMapLocation, ScrCatalogue.Action.SetRumor,
                 ScrCatalogue.Action.AddReputation, ScrCatalogue.Action.RemoveReputation,
                 ScrCatalogue.Action.Random, ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak, ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.GetStat,
-                ScrCatalogue.Action.UnfogTownMap, ScrCatalogue.Action.GiveSpellMastery, ScrCatalogue.Action.Attack, ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.UseItemWithSkill, .. CritterFieldWriteActions, .. ItemUseVitalActions, .. EyeCandyActions, .. ScrAdmissionSet.StoryActions, ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.QueueNewspaper, ScrCatalogue.Action.FloatNewspaperHeadline, .. ScrAdmissionSet.NpcStateHostActions, .. ScrAdmissionSet.WorldObjectHostActions]),
+                ScrCatalogue.Action.UnfogTownMap, ScrCatalogue.Action.GiveSpellMastery, ScrCatalogue.Action.Attack, ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.UseItemWithSkill, .. SheetAndAmmoActions, .. CritterFieldWriteActions, .. ItemUseVitalActions, .. EyeCandyActions, .. ScrAdmissionSet.StoryActions, ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.QueueNewspaper, ScrCatalogue.Action.FloatNewspaperHeadline, .. ScrAdmissionSet.NpcStateHostActions, .. ScrAdmissionSet.WorldObjectHostActions]),
         ScrAdmissionSet.S4.ValueKinds.Concat(ScrAdmissionSet.StoreValueKinds),
         ScrAdmissionSet.S4.FocusKinds.Concat([ScrFocusKind.LocalObject, ScrFocusKind.CurrentLoopedObject, ScrFocusKind.EverySceneryInVicinity, ScrFocusKind.AnySceneryInVicinity, ScrFocusKind.EveryPortalInVicinity, ScrFocusKind.EveryoneInGroup, ScrFocusKind.AnyoneInGroup, ScrFocusKind.EveryContainerInVicinity, ScrFocusKind.AnyContainerInVicinity, ScrFocusKind.EveryFollower, ScrFocusKind.AnyFollower]),
         counterIndexWraps: true);
@@ -240,6 +240,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// heartbeat sets admit: the getters are answered here (<see cref="IScrCritterFieldQueries"/>), the two writes go through the session for the PC and an NPC (<see cref="ObjectStateRefusal"/> refuses the rest).</summary>
     private static int[] CritterFieldWriteActions => [.. ScrAdmissionSet.CritterFieldActions, .. ScrAdmissionSet.CritterArtActions, ScrCatalogue.Action.ToggleInvulnerability, ScrCatalogue.Action.Rename];
     /// <summary>ARC-SCRIPT-1734 (WE11, WE12): play spell eye candy (104) and stop script eye candy (124) of <see cref="ScrAdmissionSet.S55"/>, which the use set admits beside play script eye candy (120): the run's result hands them on as eye candy requests; the viewer shows the stop since ARC-SCRIPT-1828 (the spell play, 104, is not shown yet).</summary>
+    // ARC-SCRIPT-3565 (slice 2f of epic #3523): set auto level scheme (139), start schematic UI (129) and use ammunition units (135), applied by the shared applier for every point of this host.
+    private static int[] SheetAndAmmoActions => [ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits];
+
     private static int[] EyeCandyActions => [ScrCatalogue.Action.PlaySpellEyeCandy, ScrCatalogue.Action.StopScriptEyeCandy];
 
     /// <summary>ARC-DEV-243 (S14g): damage (60), apply unresistable damage (138) and heal hit points (75), which the placed and heartbeat sets admit.</summary>
@@ -292,7 +295,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     public static ScrAdmissionSet HeartbeatAdmission { get; } = new("S2-area-heartbeat-state-kill-talk-world",
         ScrAdmissionSet.S2.Conditions.Concat([ScrCatalogue.Condition.FollowingPc, ScrCatalogue.Condition.IsNamed, ScrCatalogue.Condition.IsDead,
             ScrCatalogue.Condition.IsSwitchedOff, ScrCatalogue.Condition.HasReputation, ScrCatalogue.Condition.PcQuestState, .. ScrAdmissionSet.SpellQueryConditions, .. ScrAdmissionSet.StoryConditions, .. ScrAdmissionSet.WorldObjectConditions, .. ScrAdmissionSet.CritterQueryConditions, .. ScrAdmissionSet.CritterStateConditions, .. ScrAdmissionSet.CritterTailConditions]),
-        ScrAdmissionSet.S2.Actions.Concat([ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.Kill, ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak,
+        ScrAdmissionSet.S2.Actions.Concat([ScrCatalogue.Action.UseItemWithSkill, .. SheetAndAmmoActions, ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.Kill, ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak,
             ScrCatalogue.Action.GetObjectType, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.Dialog, ScrCatalogue.Action.CallScriptIn, ScrCatalogue.Action.CallScriptAt,
             ScrCatalogue.Action.DistanceBetween, ScrCatalogue.Action.GetLocation, ScrCatalogue.Action.SetFaction, ScrCatalogue.Action.WalkTo, ScrCatalogue.Action.RunTo,
             ScrCatalogue.Action.HealFatigue, ScrCatalogue.Action.PerformAnimation, ScrCatalogue.Action.StealCoins, ScrCatalogue.Action.BecomeProne, ScrCatalogue.Action.GiveSpellMastery, ScrCatalogue.Action.Attack, ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.AssignObject, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.QueueNewspaper, ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.FadeAndTeleport, .. CritterFieldWriteActions, .. ScrAdmissionSet.StoryActions, .. ScrAdmissionSet.NpcStateHostActions, .. ScrAdmissionSet.WorldObjectHostActions, .. CastActions, .. StopSpellActions, .. DamageActions, .. EyeCandyActions]),
@@ -380,6 +383,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     private AreaScriptNewspaper.TextsCache? _newspaperTextsField;
     private AreaScriptNewspaper.TextsCache _newspaperTexts => _newspaperTextsField ??= new(() => _content);
+
+    /// <summary>ARC-SCRIPT-3565: the schematic window requests (129) of the runs applied since the last call (<see cref="AreaScriptHost.TakeSchematics"/>).</summary>
+    public IReadOnlyList<AreaSchematicScriptOpen> TakeSchematics() => _outputs.TakeSchematics();
 
     /// <summary>ARC-RENDER-1171 (SS4): whether a run applied since the last call asked for the end of the game (132); see <see cref="AreaScriptHost.TakeEndGame"/>.</summary>
     public bool TakeEndGame() => _outputs.TakeEndGame();
@@ -1288,7 +1294,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         return state;
     }
     public ScrTrapCheck CheckTrapBeforeUse(ScrObjectRef triggerer, ScrObjectRef attachee) => ScrTrapCheck.NoTrap;
-    public bool IsTrapObject(ScrObjectRef attachee) => false;
+    /// <summary>ARC-SCRIPT-3565 (E3, 0x441980): a trap object of the shown map, by its object type alone (17): one whose script becomes 0 is destroyed instead of the slot's writeback.</summary>
+    public bool IsTrapObject(ScrObjectRef attachee) => ShownTrapObject(attachee);
     public ScrObjectRef? Player() => Pc;
     public bool IsPc(ScrObjectRef critter) => critter.Code == AreaScriptHost.PcCode;
     /// <summary>ARC-SCRIPT-1842 (0x45DE00): the critter's leader as the session holds it: the PC for a follower or waiting NPC of the hero, the NPC leader of a follower of an NPC (named on the critter's map), else null.</summary>
@@ -2013,7 +2020,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// a return of 0 (skip default, <see cref="DyingStops"/>) keeps it; else the session records it destroyed (the object condition, which the view reads as gone: not drawn, not picked, out of the vicinity lists). A script that destroys the
     /// scenery whose destroy point is running leaves it to that run (the original would run the point again, as flag 0x1 is set last). The runs the original ends at once (0x423FF0, 0x459740) are ended through <see cref="AreaScriptWorld.ObjectDestroyed"/> (ARC-SCRIPT-2514); the other clean-up is not modelled (BS3).
     /// </summary>
-    private bool DestroyScenery(ScrObjectRef obj)
+    private bool DestroyScenery(ScrObjectRef obj)   // ARC-SCRIPT-3565: a trap object too (the same object destroy 0x43CCA0)
     {
         if (AlreadyDestroyed(obj) || _destroyingScenery.Contains(obj.Code)) return true;
         switch (RunDestroyPointGate(obj, false))
@@ -2123,6 +2130,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     // ARC-SCRIPT-2501: a scenery of the shown map.
     private bool ShownScenery(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && Row(obj) is { Type: Arcanum.Data.Combat.CombatFieldReader.SceneryType };
+
+    // ARC-SCRIPT-3565: a trap object (type 17) of the shown map.
+    private bool ShownTrapObject(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && Row(obj) is { Type: Arcanum.Data.Combat.CombatFieldReader.TrapType };
 
     // ARC-WORLD-2502: a container of the shown map (including a junk pile, prototype 3043).
     private bool ShownContainer(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && Row(obj) is { Type: Arcanum.Data.Combat.CombatFieldReader.ContainerType };
@@ -2477,6 +2487,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // ARC-SCRIPT-2752 (ledger SX3): likewise a use item with skill the AI host cannot start.
         if (SkillUseRefusal(effects) is { } refusedSkill)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedSkill}");
+        // ARC-SCRIPT-3565: likewise a trap object the viewer cannot destroy.
+        if (TrapDestroyRefusal(effects) is { } refusedTrap)
+            return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedTrap}");
         // ARC-SCRIPT-046: a conversation goes to an NPC of the shown map; such a run applies nothing and counts as refused, so a tile's unconditional teleport still fires as before (ARC-WORLD-031).
         // ARC-WORLD-2358 (ledger TT20): the hero's teleport of the same run is allowed (the dialog opens inside the run and ends it, the ping takes the request at the next frame), a teleport of an NPC together with the conversation
         // is not (the speaker may be the one that moves): that pair stays refused.
@@ -2527,13 +2540,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     private bool Apply(ScrEffects effects, Func<ScrWriteback, bool> writeSlot)
     {
-        if (effects.DestroyTrapObject is not null) return false;
         // The effect rule of every blessing or curse the run adds is known before anything applies (a missing rule refuses the run whole).
         if (!AreaScriptStory.BlessingRulesResolve(_session, effects, IsPc, BlessingEffects)) return false;
         if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null) return false;
+        // ARC-SCRIPT-3565: ammunition units before the deferred calls, as the dialog host orders them.
+        if (ScrEffectApplier.ApplyAmmo(_session, effects, IsPc) is not null) return false;
         // Sounds are the shared applier's: scheme pairs go to the session, effect sounds wait for the viewer (ARC-SCRIPT-3561: the original gates no sound by point).
         ScrEffectApplier.ApplySounds(_session, effects, _outputs);
         if (ScrEffectApplier.ApplyCalls(_session, effects) is not null) return false;
+        // ARC-SCRIPT-3565: the auto-level schemes (an NPC of the shown map by its own sheet) and the schematic window requests.
+        if (ScrEffectApplier.ApplySchemes(_session, effects, IsPc, obj => ShownNpc(obj) ? AdvancementOf(obj) : null) is not null) return false;
+        ScrEffectApplier.ApplySchematics(effects, IsPc, obj => _session.QueryPcLeader(obj.Code) is not null || FollowsPc(obj) ? Pc : null, _outputs);
         // Readings, fades and the end game: the shared applier (ARC-UI-049, ARC-SCRIPT-1241, ARC-RENDER-1171).
         var fadesApplied = ScrEffectApplier.ApplyShow(_session, effects, IsPc, _outputs);
         if (!fadesApplied) return false;
@@ -2546,8 +2563,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         foreach (var stored in effects.SlotWrites)
             if (stored.Attachee is not { } owner || !WriteObjectSlot(stored, owner)) return false;
         // ARC-SCRIPT-2752 (SX3): the use-item-with-skill starter of each request in order, after the run's other effects (SkillUseRefusal checked them; a slot write that fails after it leaves the goal started); the original ignores the starter's answer, so a refusal of the gate or the table goes on.
-        foreach (var use in effects.SkillUses)
-            LastSkillUse = _world!.ScriptUseItemWithSkill!(use.Source.Code, use.Item?.Code, use.Target.Code, use.Skill, use.Modifier);
+        ScrEffectApplier.ApplySkillUses(effects, use => StartSkillUse(use));
+        // ARC-SCRIPT-3565 (E3): a trap object whose script became 0 is destroyed in place of its writeback (TrapDestroyRefusal checked it).
+        if (effects.DestroyTrapObject is { } trap) return ScrEffectApplier.ApplyTrapDestroy(trap, DestroyScenery);
         // ARC-SCRIPT-1481: the item in use that the run destroyed keeps no slot (a counter raised after the destroy would be an orphan map change).
         if (_itemUse is { } gone && _session.IsItemDestroyed(gone.Code)) return true;
         return effects.Writeback is not { } writeback || writeSlot(writeback);
@@ -2576,7 +2594,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
                 return true;
             }
             // ARC-SCRIPT-2501 (BS3): a scenery of the shown map; ARC-WORLD-2502: a container of it (its destroy point first, then the destroy with the drop of its invulnerable items).
-            if (ShownScenery(request.Object) || ShownContainer(request.Object))
+            if (ShownScenery(request.Object) || ShownContainer(request.Object) || ShownTrapObject(request.Object))
             {
                 if (!DestroyScenery(request.Object)) return false;
                 return true;
@@ -3077,6 +3095,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     private bool AlreadyDestroyed(ScrObjectRef obj) =>
         Row(obj) is { } row && (((Number(row, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) != 0
             || row.Type == Arcanum.Data.Combat.CombatFieldReader.SceneryType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Destroyed
+            || row.Type == Arcanum.Data.Combat.CombatFieldReader.TrapType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Trap) == SessionObjectCondition.Destroyed
             || row.Type == Arcanum.Data.Combat.CombatFieldReader.ContainerType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Container) == SessionObjectCondition.Destroyed)
         || Destroyed(_session, obj.Map, obj.Code);
 
@@ -3117,6 +3136,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     /// <summary>The answer of the last use item with skill (79) a run applied (<see cref="AreaScriptWorld.ScriptUseItemWithSkill"/>), for the tests and the log.</summary>
     public string? LastSkillUse { get; private set; }
+
+    // ARC-SCRIPT-3565: why the trap object a run destroys in place of its writeback cannot be destroyed (null: none, or it can).
+    private string? TrapDestroyRefusal(ScrEffects effects) => effects.DestroyTrapObject is not { } trap ? null
+        : !ShownTrapObject(trap) ? $"destroy of {trap.Code}, which is no trap object of the shown map, is not modelled"
+        : AlreadyDestroyed(trap) ? null : DestroyPointRefusal(trap);
+
+    /// <summary>ARC-SCRIPT-3565: destroys a planned trap object (<see cref="TalkStateRefusal"/>), for the dialog host's talk run.</summary>
+    internal bool DestroyTrapObjectOfRun(ScrObjectRef trap) => DestroyScenery(trap);
+
+    /// <summary>ARC-SCRIPT-3565: starts one planned use item with skill request (<see cref="SkillUseRefusal"/>) through the AI host and keeps its answer.</summary>
+    internal string StartSkillUse(ScrSkillUse use) => LastSkillUse = _world!.ScriptUseItemWithSkill!(use.Source.Code, use.Item?.Code, use.Target.Code, use.Skill, use.Modifier);
 
     /// <summary>
     /// ARC-SCRIPT-2752 (ledger SX3, SX4; the lockpicks' and the skeleton key's use scripts carry it): a use item with skill (79) is applied for an NPC of the shown map as the source, with the pick-locks skill (14: the
@@ -3168,7 +3198,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
                     continue;
                 }
                 // ARC-SCRIPT-2501 (BS3): a scenery of the shown map is destroyed by DestroyScenery, its destroy point run first; ARC-WORLD-2502: so is a container, whose invulnerable items the session's budgets may refuse to lay down.
-                if (ShownScenery(request.Object) || ShownContainer(request.Object))
+                if (ShownScenery(request.Object) || ShownContainer(request.Object) || ShownTrapObject(request.Object))
                 {
                     if (AlreadyDestroyed(request.Object)) continue;
                     if (DestroyPointRefusal(request.Object) is { } pointWhy) return pointWhy;
@@ -3178,7 +3208,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
                     continue;
                 }
                 if (request.Object.Map != _shownMap || IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } npc)
-                    return $"destroy of {request.Object.Code} is not modelled (only an NPC, a scenery or a container of the shown map)";
+                    return $"destroy of {request.Object.Code} is not modelled (only an NPC, a scenery, a container or a trap object of the shown map)";
                 // TD2: one destroyed in its map data, or by an earlier run, is left as it is.
                 if (AlreadyDestroyed(request.Object)) continue;
                 // ARC-WORLD-2493: the destroy drops the NPC's invulnerable items (0x4639E0), which the session's budgets may refuse; checked before any effect applies.
@@ -3414,6 +3444,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         if (transforms.Length > 1) return "a second transform in one run is not modelled";
         foreach (var request in transforms)
             if (TransformRefusal(request) is { } refusal) return refusal;
+        // ARC-SCRIPT-3565: the trap object destroy of a talk run is planned as a use run's is.
+        if (TrapDestroyRefusal(effects) is { } refusedTrap) return refusedTrap;
+        // ARC-SCRIPT-3565: use item with skill of a talk run is planned as a use run's is.
+        if (SkillUseRefusal(effects) is { } refusedSkill) return refusedSkill;
         foreach (var write in effects.SlotWrites)
             if (!CanWriteObjectSlot(write)) return $"the slot of point {write.Point} of {write.Attachee?.Code} cannot be stored (no loaded element on the shown map)";
         // ARC-SCRIPT-3562: create object and the sector toggle of a talk run are planned as a use run's are.
