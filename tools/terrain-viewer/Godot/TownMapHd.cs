@@ -33,12 +33,15 @@ public static class TownMapHd
     }
 
     /// <summary>The smoke's check of one drawn town-map tile against <paramref name="pack"/>: the texture keeps 64 × 32, and when the pack holds an entry for exactly this tile (same path key
-    /// and Legacy pixels) the texture draws HD (from the pack's redraw or its area copy). A texture with no HD question, or a tile the pack has no entry for, is fine and says so.</summary>
+    /// and Legacy pixels) the texture draws HD (from the pack's redraw or the area copy of the scale it claims now: while that pends an earlier scale's copy keeps drawing, ARC-DEV-3698). A texture with no HD question, or a tile the pack has no entry for, is fine and says so.</summary>
     internal static (bool Ok, string Detail) Check(Texture2D? texture, HdPack pack)
     {
         if (texture is not HdInterfaceTexture hd || hd.FrameForBoard?.Hd is not { } query) return (true, "no HD question for this tile");
         if (hd.GetWidth() != HdTownMapKey.TileWidth || hd.GetHeight() != HdTownMapKey.TileHeight) return (false, $"size {hd.GetWidth()}x{hd.GetHeight()}, expected {HdTownMapKey.TileWidth}x{HdTownMapKey.TileHeight}");
         if (!pack.Entries.Any(e => e.Kind == HdEntryKind.TownMap && e.Key == query.Key && e.Legacy == query.Legacy)) return (true, "the pack has no entry for this tile: Legacy");
-        return hd.IsHd && (hd.HdScale == pack.Scale || hd.IsAreaResampled) ? (true, "HD") : (false, "the pack holds an entry for this tile but the texture does not draw HD");
+        if (!hd.IsHd) return (false, "the pack holds an entry for this tile but the texture does not draw HD");
+        if (!hd.IsAreaResampled) return hd.HdScale == pack.Scale ? (true, "HD") : (false, "the pack holds an entry for this tile but the texture does not draw HD");
+        var claimed = hd.ScaleSource is { } source ? InterfaceHd.DirectScaleFirst(source(), pack.Scale) : null;
+        return hd.AreaScale == claimed ? (true, "HD") : (false, $"the tile draws the area copy of scale {hd.AreaScale}, its window claims {claimed}");
     }
 }
