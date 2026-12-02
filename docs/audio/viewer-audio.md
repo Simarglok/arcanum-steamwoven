@@ -32,7 +32,11 @@ The original has no master or separate ambient bar; none is added here.
   (`AudioStreamMP3`, decoded progressively from memory) at a 0–127 volume. A looped WAV repeats
   its whole sample range, a looped MP3 the whole file. Statuses: `Playing`, `Silent` (decoded
   and started, but the engine has no output device: the Dummy driver of a headless run),
-  `NotAdmitted`, `DecodeFailed`, `VoiceLimit` (nothing is stolen), `Disposed`.
+  `NotAdmitted`, `DecodeFailed`, `VoiceLimit` (no sound still within its length is stolen), `Disposed`.
+  With all 32 voices busy, the one-shot furthest past its own length (and 0.1 s of output latency) in
+  wall time gives up its voice (`AudioVoiceRules`, ARC-DEV-3710): an output device that takes no
+  samples (a Mac asleep in dark wake) never finishes a sound, so the engine reports it playing for
+  ever and the voices would stay full. Loops are never taken.
 - `Play(..., pan)`: a pan −1…1 routes the voice through one of nine panning buses of its channel (`Effects pan −4` …
   `+4`, an `AudioEffectPanner` at each quarter, sending to the channel bus; a Steamwoven choice, the original pans
   continuously). All 24 pan buses are built at start, with the three channel buses, under `AudioServer.Lock()`; none is added while sounds play, because the engine's `AddBus`/`SetBusName`/`SetBusSend` do not take the audio driver lock and a bus added during mixing crashed a packaged run on the CoreAudio thread (ARC-BUG-1396). They are removed with the others.
