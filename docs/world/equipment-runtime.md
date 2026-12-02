@@ -264,7 +264,7 @@ Plan slice S8 of the [dispatcher research](../research/scr-event-dispatcher.md#1
   and the cause as the original numbers it, `SessionItemScripts.Cause`; remove of the first entry of the number), checked as
   `AddHeroEffect` and `RemoveHeroEffect` check theirs, the effect list's damage shifts and timers included; and the slots the runs
   changed of the move's items (the event's own writeback and its call-ex runs'), which the session keeps
-  (`QueryItemScriptSlots`) and every later item run reads instead of the host's slot. Eye candy and sounds stay in the runs
+  (`QueryItemScriptSlots` (test seam)) and every later item run reads instead of the host's slot. Eye candy and sounds stay in the runs
   (`EquipmentMutationResult.Scripts`) for the host to show and play.
 - **Poisoning items (ARC-SCRIPT-1482).** The installed wield-on poisoning items (callers 30088, 30103, 30115, 30147, 30165, 30197)
   run inside this set: they add effects and only *schedule* their poison script with call script in (54), which the move puts in the

@@ -72,7 +72,7 @@ public sealed partial class GameSessionOwner
     private ScriptStores _scripts = new();
 
     /// <summary>ARC-DEV-098: the global variables and the PC's flags and variables, as the snapshot saves them.</summary>
-    public SessionScriptState QueryScriptState() { ThrowIfDisposed(); return _scripts.Capture(_hero); }
+    internal SessionScriptState QueryScriptState() { ThrowIfDisposed(); return _scripts.Capture(_hero); }
 
     /// <summary>ARC-DEV-098: global variable <paramref name="index"/> (SA13, 0x444C80), 0 until written; the original does not check the index, the
     /// session refuses one outside 0..1999 with an argument error.</summary>

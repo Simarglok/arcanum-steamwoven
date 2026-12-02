@@ -62,7 +62,7 @@ The story domain holds the PC's reputations in the order gained, each with the g
 | `AddReputation(version, n)` | 0x4C1D20: appends `n` at the current game time; held already: NoChange (the first time stays). |
 | `RemoveReputation(version, n)` | 0x4C1E10: removes `n`, the later entries move up with their times; not held: NoChange. |
 | `QueryReputations()` | 0x4C1C30: the list in order with times (the logbook's order). |
-| `QueryReputationReaction(origin, faction)`, `HeroGrantedFaction(faction)`, `HeldReputations()` | The rules above over the session's list and table. |
+| `QueryReputationReaction(origin, faction)`, `HeroGrantedFaction(faction)` (test seam), `HeldReputations()` | The rules above over the session's list and table. |
 | `QueryHeroReactionFacts(origin, faction)` | The hero's reaction facts with the reputation sum for that NPC; the parameterless form is origin 0, faction 0. A sum beyond ±1,000,000 makes every reaction query and change refuse the facts. |
 
 Refusals in order: the number (`InvalidReputation` outside 1000..1999), the version (`StaleVersion`), then NoChange, then

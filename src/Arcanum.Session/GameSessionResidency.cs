@@ -204,7 +204,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>ARC-DEV-103: the map whose residency is open, or null.</summary>
-    public SessionMapId? QueryResidencyMap()
+    internal SessionMapId? QueryResidencyMap()
     {
         ThrowIfDisposed();
         return Residency(null)?.Map;
@@ -233,7 +233,7 @@ public sealed partial class GameSessionOwner
     /// types only, which walks the find index and never loads a sector. Held and detached objects have no tile and are not in it; off and destroyed
     /// ones are (with <see cref="SessionResident.Excluded"/>), so a caller applies the game's exclusion itself.
     /// </summary>
-    public ResidentsQuery QueryResidentsIn(SessionMapId map, ResidentSector sector)
+    internal ResidentsQuery QueryResidentsIn(SessionMapId map, ResidentSector sector)
     {
         ThrowIfDisposed();
         if (Residency(map) is not { } residency) return new(ResidencyStatus.NotOpen, []);
@@ -242,7 +242,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>ARC-DEV-103 (RL9): the residents on the ground of the cells from <paramref name="min"/> to <paramref name="max"/> (both inclusive) of
     /// the open map now; an empty rectangle (a max below a min) answers none.</summary>
-    public ResidentsQuery QueryResidentsInCells(SessionMapId map, CellCoord min, CellCoord max)
+    internal ResidentsQuery QueryResidentsInCells(SessionMapId map, CellCoord min, CellCoord max)
     {
         ThrowIfDisposed();
         if (Residency(map) is not { } residency) return new(ResidencyStatus.NotOpen, []);

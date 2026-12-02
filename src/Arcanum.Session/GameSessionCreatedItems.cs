@@ -10,7 +10,7 @@ public sealed partial class GameSessionOwner
     /// (<see cref="CreatedItemRules.Room"/> over the created items lying there), or null under the original's rule
     /// (<c>ScrRuleProfile.CreatedItemsUnbounded</c>), where only the session's budget bounds them.
     /// </summary>
-    public int? QueryCreatedItemRoom(SessionMapId map, CellCoord cell)
+    internal int? QueryCreatedItemRoom(SessionMapId map, CellCoord cell)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Map(map)) throw new ArgumentException("Invalid map.", nameof(map));

@@ -771,7 +771,7 @@ every entry of its sector). Ledger [UF1–UF4](../research/ledger/scripts.md#tow
   one). The run goes on with the next line.
 - **The session.** `GameSessionOwner.RevealTownMap` keeps the town map in the story section's `revealedTownMaps` (schema 71, upgrade step 70 → 71
   adds the empty list): 1..`SessionStoryLimits.LastTownMap` (4095), a revealed one NoChange, a number outside refused (`InvalidTownMap`).
-  `IsTownMapRevealed` and `QueryRevealedTownMaps` read it. The original keeps a bit per cell in a `.tmf` file of the save folder (PS25, UF3) and
+  `IsTownMapRevealed` and `QueryRevealedTownMaps` (test seam) read it. The original keeps a bit per cell in a `.tmf` file of the save folder (PS25, UF3) and
   checks the number against `rules\townmap.mes` and the town map's `.tmi` file (UF2); the session keeps only the whole-map reveal and reads
   neither file.
 - **The viewer.** The use set (`AreaUseScriptHost.Admission`) and through it the tile and sector set (`PlacedAdmission`) hold the action; the

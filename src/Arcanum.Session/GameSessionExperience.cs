@@ -174,7 +174,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>An NPC's saved experience record, or null while the session never changed it. An invalid entity id throws.</summary>
-    public SessionNpcExperience? QueryNpcExperience(string entity)
+    internal SessionNpcExperience? QueryNpcExperience(string entity)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(entity)) throw new ArgumentException("Invalid entity id.", nameof(entity));

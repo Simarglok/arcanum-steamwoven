@@ -63,7 +63,7 @@ The residents of the open map are always there, loaded sector or not (RL1, RL4: 
 original's type, a cell or a holder, the data's OF_DYNAMIC, OF_OFF and OF_DESTROYED) of the hero's map only and refuses, keeping the previous
 residency, a map that is not the hero's, more rows than `ResidencyLimits` (default 16,384; the main map's census is 7,399) and a row it cannot
 hold (a static, a PC row, a counter's or a `sector:` entity, a duplicate, a held object that is no item, a holder that is no container or NPC
-row). `QueryResidents`, `QueryResidentsIn(map, ResidentSector)` and `QueryResidentsInCells(map, min, max)` apply the session's changes at query
+row). `QueryResidents`, `QueryResidentsIn(map, ResidentSector)` (test seam) and `QueryResidentsInCells(map, min, max)` (test seam) apply the session's changes at query
 time, in the object directory's order of stores: a deleted item is gone; the hero's pack is held by the hero (`pc`, itself a resident); a placed
 item lies on its cell (or in its junk pile) on its own map only; an item in a holder's list is held by it; then the base row, with an NPC on its
 companion cell (`npc.cell`) or else its walked place (`npc.pos`; a party member's walked place is ignored, its place is its companion cell or its
@@ -254,7 +254,7 @@ before S6 every load folded the 3 × 3 sectors around the hero with it.
 **The light fold (RL19).** The session records, for each loaded sector, the hour its scenery and lights were last brought up to date for: the clock's hour at the
 fold that loaded it (`SectorFold.LightHour`), then every hour change of the clock (the hourly ambient lighting event, which reaches loaded sectors only)
 moves all of them to the new hour; an evicted sector drops out and a sector that loads after hours away folds to the hour it loads at.
-`QuerySectorLights(map)` lists the loaded sectors with their hour and whether it is light day (hours 6 to 17, `ObjectLightReader.IsDayHour`; the NPC
+`QuerySectorLights(map)` (test seam) lists the loaded sectors with their hour and whether it is light day (hours 6 to 17, `ObjectLightReader.IsDayHour`; the NPC
 day of the schedule is longer, RL17). It is derived (not saved: a restored session has no cache and lists none until the host opens one). The objects' own flag
 writes and the light lists are the presentation's: the viewer draws the whole map's lights by the clock hour, which is the same picture as long as the camera sees only
 loaded sectors, so S6 changes no drawing.

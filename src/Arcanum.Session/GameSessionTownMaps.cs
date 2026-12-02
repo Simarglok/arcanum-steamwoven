@@ -35,7 +35,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>The town maps revealed whole, ascending.</summary>
-    public IReadOnlyList<int> QueryRevealedTownMaps()
+    internal IReadOnlyList<int> QueryRevealedTownMaps()
     {
         ThrowIfDisposed();
         return Array.AsReadOnly(_story.RevealedTownMaps.Order().ToArray());

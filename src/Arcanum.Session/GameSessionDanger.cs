@@ -189,7 +189,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>Detached copy of the danger domain.</summary>
-    public SessionDangerState QueryDangerRecords() { ThrowIfDisposed(); return _danger.Capture(); }
+    internal SessionDangerState QueryDangerRecords() { ThrowIfDisposed(); return _danger.Capture(); }
 
     /// <summary>
     /// The danger setter (<see cref="DangerRules.Set"/> under the active combat setting) for one NPC, applied in one revision:

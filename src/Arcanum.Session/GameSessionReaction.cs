@@ -103,7 +103,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>Detached copy of the reaction domain.</summary>
-    public SessionReactionState QueryReactions() { ThrowIfDisposed(); return _reactions.Capture(); }
+    internal SessionReactionState QueryReactions() { ThrowIfDisposed(); return _reactions.Capture(); }
 
     /// <summary>
     /// The NPC's effective reaction to the PC (<see cref="ReactionRules.Effective"/>) from its record, or its base while it has

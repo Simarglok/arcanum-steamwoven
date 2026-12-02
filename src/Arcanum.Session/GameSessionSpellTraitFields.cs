@@ -30,7 +30,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>The teleport tile recorded for the NPC (field 242), or null while it is 0 (never set).</summary>
-    public (uint X, uint Y)? QueryTeleportTile(string entity)
+    internal (uint X, uint Y)? QueryTeleportTile(string entity)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);

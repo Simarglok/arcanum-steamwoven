@@ -14,7 +14,7 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger "Tech devices"]
 DV1–DV7, and ["Charge cells"](../research/ledger/technology.md#charge-cells-arc-technology-007) CC7). Code:
 [`TechDeviceCatalogue`](../../src/Arcanum.Data/Technology/TechDeviceCatalogue.cs) (Data),
 [`TechDeviceRules`](../../src/Arcanum.Simulation/Technology/TechDeviceRules.cs) (Simulation),
-[`GameSessionCells`](../../src/Arcanum.Session/GameSessionCells.cs) (`QueryHeroDeviceUse`); tests
+[`GameSessionCells`](../../src/Arcanum.Session/GameSessionCells.cs) (`QueryHeroDeviceUse` (test seam)); tests
 [`TechDeviceCatalogueTests`](../../tests/Arcanum.Data.Tests/Technology/TechDeviceCatalogueTests.cs),
 [`TechDeviceRealDataTests`](../../tests/Arcanum.Data.Tests/Technology/TechDeviceRealDataTests.cs) (opt-in, `DAT_ROOT`),
 [`TechMaintainCellsTests`](../../tests/Arcanum.Simulation.Tests/Technology/TechMaintainCellsTests.cs),

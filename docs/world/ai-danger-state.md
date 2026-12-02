@@ -61,7 +61,7 @@ one revision or a typed refusal (`InvalidDangerTarget`, `InvalidDangerFacts`, `S
 | `PurgeDangerEnemies` | remove 0x4AF9D0, null handle (the pick 0x4AFA90 calls it first) | Drops the entries the host's existence test refuses, in the remove's order; one revision, NoChange when none. |
 | `SetDangerHitBy` | field 0x11C | Who-hit-me-last (the attack event and peace of slice I4 write it). |
 | `AllowAttacking` | 0x4AA580 | `NoAttack` cleared for an NPC led by the hero, or for every NPC of the hero's follower array. |
-| `QueryDanger`, `QueryDangerRecords` | | A record (baseline when none) and the detached domain. |
+| `QueryDanger`, `QueryDangerRecords` (test seam) | | A record (baseline when none) and the detached domain. |
 
 The combat-mode toggle (ARC-COMBAT-004) now also unlocks an NPC's target when it leaves combat mode,
 also on death (0x4B411C), and allows the hero's followers to attack when the hero enters combat mode

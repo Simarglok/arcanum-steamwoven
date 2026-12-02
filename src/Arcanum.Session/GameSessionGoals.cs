@@ -157,7 +157,7 @@ public sealed partial class GameSessionOwner
     public GoalRunTable QueryGoals() { ThrowIfDisposed(); return _goals; }
 
     /// <summary>The animation time at which the run's next step is due, or null when none is pending (no such run, or the run is being stepped).</summary>
-    public long? QueryGoalStep(GoalHandle handle)
+    internal long? QueryGoalStep(GoalHandle handle)
     {
         ThrowIfDisposed();
         var pending = _events.QueryPending(SessionEventKinds.GoalStep).FirstOrDefault(e => SessionEventKinds.NamesRun(e, handle));

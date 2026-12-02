@@ -71,7 +71,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>The pending recharge events of worn mana stores (ARC-MAGIC-2371): the item, the pending amount, the stamp and the deadline, in queue order (the parked ones of other maps too).</summary>
-    public IReadOnlyList<(string Entity, int Pending, long StampMs, long DeadlineMs)> QueryManaRecharges()
+    internal IReadOnlyList<(string Entity, int Pending, long StampMs, long DeadlineMs)> QueryManaRecharges()
     {
         ThrowIfDisposed();
         return Array.AsReadOnly(_events.QueryPending(SessionEventKinds.ItemRecharge)
@@ -79,7 +79,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>ARC-MAGIC-2400: the maps the pending recharge events of <paramref name="entity"/> are on (parked ones included), ascending.</summary>
-    public IReadOnlyList<int> QueryManaRechargeMaps(string entity)
+    internal IReadOnlyList<int> QueryManaRechargeMaps(string entity)
     {
         ThrowIfDisposed();
         return Array.AsReadOnly(_events.QueryPending(SessionEventKinds.ItemRecharge).Where(e => e.Payload.Entities[0].Code == entity)
