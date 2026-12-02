@@ -258,7 +258,7 @@ check ([overlay](../rendering/passability-overlay.md)).
 ARC-DEV-015 uses the same terrain endpoint and `world-builds` root with literal
 `ARCANUM_TERRAIN_EXPORT_TASK=ARC-DEV-015`. It is the build for any installation: its gates are the terrain gates
 (locked build, source and exported synthetic self-tests through `world_validate.py --kind synthetic`, export,
-deep/strict codesign) plus the focused viewer tests and the exported host check (`focused-tests`, `dual-hostfxr`), and
+deep/strict codesign) plus the focused viewer tests (without the opt-in `RealData` category, ARC-DEV-3581) and the exported host check (`focused-tests`, `dual-hostfxr`), and
 none that reads the pinned Crash Site inputs (no world, human, grid or area original gate, no persistence gate), so
 neither the export nor its registration needs the pinned installation. The pinned AREA/WORLD tasks keep their gates as
 the opt-in regression of the pinned profiles. `tools/arcanum-local launch` runs an ARC-DEV-015 build in map mode only
