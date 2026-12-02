@@ -118,6 +118,11 @@ public interface IScrHost
     bool RebindsTransformedAttachee => false;
     /// <summary>ARC-SCRIPT-3657: whether <see cref="IScrWorldQueries"/> answers a vicinity centred on the placeholder of the object a transform made (it stands where the old attachee stood); false (the default) ends such a run as not modelled.</summary>
     bool AnswersTransformedVicinity => false;
+    /// <summary>ARC-SCRIPT-3658 (ledger TZ13): whether <see cref="TransformedSlot"/> answers the attachments of the object a transform made before the host has made it, so call script ex and change script may name it; false (the default) ends a
+    /// call script ex of it as not modelled.</summary>
+    bool AnswersTransformedSlots => false;
+    /// <summary>ARC-SCRIPT-3658 (ledger TZ13): the slot at <paramref name="point"/> of a new object of the basic prototype <paramref name="basicPrototype"/>, which reads its prototype's element; null without one. Asked only when <see cref="AnswersTransformedSlots"/>.</summary>
+    ScrSlot? TransformedSlot(int basicPrototype, int point) => null;
 }
 
 /// <summary>ARC-SCRIPT-2440: the stand-in a run names for the object its transform (40) makes, before any host has made it.</summary>
@@ -1151,6 +1156,15 @@ public sealed class ScrEffects
         var named = new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, null, calls.Named, lines.Named, sounds.Named, teleports.Named, schemes.Named, schematics.Named, readings.Named, skillUses.Named, states.Named,
             effectChanges.Named, eyeCandies.Named, null, creations.Named, null, floats.Named, ammoUses: ammoUses.Named, newspapers: newspapers.Named);
         return (others, named);
+    }
+
+    /// <summary>ARC-SCRIPT-3658: these effects without the slot writes (<see cref="SlotWrites"/>) of <paramref name="obj"/>, and those writes, in order. For a host that must make the object before it can keep its slots.</summary>
+    public (ScrEffects Others, IReadOnlyList<ScrWriteback> Taken) TakeSlotWrites(ScrObjectRef obj)
+    {
+        var taken = SlotWrites.Where(w => w.Attachee == obj).ToArray();
+        if (taken.Length == 0) return (this, taken);
+        return (new ScrEffects(Writeback, DestroyTrapObject, GlobalFlags, StoryState, Dialog, Calls, Lines, Sounds, Teleports, Schemes, Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies,
+            SlotWrites.Where(w => w.Attachee != obj).ToArray(), Creations, ObjectStates, Floats, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers), taken);
     }
 
     private ScrEffects Rewrite(Func<ScrObjectRef, ScrObjectRef> map, bool build)
