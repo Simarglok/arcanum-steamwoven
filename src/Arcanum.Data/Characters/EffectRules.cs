@@ -77,6 +77,18 @@ public static class EffectRules
         return status == EffectRuleStatus.Parsed ? new(status, new(number, true, changes)) : new(status, null);
     }
 
+    /// <summary>Reads effect <paramref name="number"/> from the tables as loaded with a module: below <see cref="FirstNumber"/> from the
+    /// module's <c>rules\gameeffect.mes</c> (<paramref name="module"/>; null when the module has none), from there on from
+    /// <paramref name="effects"/> through <see cref="Read"/>. Null for a number past <see cref="LastNumber"/>, a missing module entry or
+    /// an entry that does not parse; a missing entry of <paramref name="effects"/> is an undefined rule.</summary>
+    public static EffectRule? ReadLoaded(MesFile effects, MesFile? module, int number)
+    {
+        ArgumentNullException.ThrowIfNull(effects);
+        if (number >= FirstNumber) return Read(effects, number).Rule;
+        if (module?.Find(number) is not { } message || Parse(message.Bytes.Span, out var changes) != EffectRuleStatus.Parsed) return null;
+        return new(number, true, changes);
+    }
+
     /// <summary>Parses one entry's text (the bytes of a MES message).</summary>
     [OriginalFunction(0x4E9C20, OriginalFunctionScope.Partial)]
     public static EffectRuleStatus Parse(ReadOnlySpan<byte> text, out IReadOnlyList<EffectChange> changes)

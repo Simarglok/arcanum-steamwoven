@@ -164,8 +164,8 @@ in single player) and copies a blessing's text without a length limit (BC1).
 and how it was read (`Number`, `BelowRange`, `Missing`, `Prefix`, `NotANumber`; a number outside 32 bits is refused as
 `Overflow`, where the original's `atol` would wrap; no installed entry is near it); `Numbers(table)` lists the numbers with
 an effect entry. The tables hold effects 0..399 as the original reads them (0..49 from the module's
-`rules\gameeffect.mes`, 50..399 from `effect.mes` through `EffectRules.Read`; the real-data checks read both through the
-test fixture `EffectTablesFixture`). Installed original: 18 blessings (50..67) and 17 curses (50..66).
+`rules\gameeffect.mes`, 50..399 from `effect.mes`; the world hosts read both through `EffectRules.ReadLoaded`, the
+real-data checks through the test fixture `EffectTablesFixture`). Installed original: 18 blessings (50..67) and 17 curses (50..66).
 Blessings 50 and 51 name module effects 4 and 8, which the module does not define (no changes). **Curses 52, 53 and 54
 hold a placeholder that is no number, so the original adds the module's effect 0** (strength +6, beauty −6, intelligence −6,
 prowling −3, age +20, ARC-RES-027 SH-08) with the curse. They are unused placeholder slots: their name and description are
