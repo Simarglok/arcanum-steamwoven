@@ -38,11 +38,14 @@ public static partial class TerrainViewerSelfTest
             var texture = (HdInterfaceTexture)InterfaceHd.Texture(frame);
             var plain = (HdInterfaceTexture)InterfaceHd.Texture(frame, premultipliedAlpha: true);
             InterfaceHd.Configure(pack, true);
+            // ARC-DEV-3297: the copy that draws must be the one of the scale claimed now. The earlier scale's copy draws while the new one pends, and the worker may end
+            // between the draw and the pending count.
+            bool Current(HdInterfaceTexture t) => t.IsAreaResampled && t.AreaScale == InterfaceHd.DirectScale(device, 4);
             async Task<bool> Settled(HdInterfaceTexture t)
             {
                 for (var wait = 0; wait < 900; wait++)
                 {
-                    if (t.IsAreaResampled && InterfaceHd.DirectPending == 0) return true;
+                    if (Current(t) && InterfaceHd.DirectPending == 0) return true;
                     await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
                 return false;
@@ -77,7 +80,13 @@ public static partial class TerrainViewerSelfTest
             Require(await Settled(texture) && InterfaceHd.DirectTotals.Frames == again, "a scale already resampled is kept, not resampled again");
 
             // ARC-RENDER-3045: a whole scale the pack's does not divide (3 of 4) is resampled to exactly that scale (24x12: one texel per device pixel).
-            device = 3f;
+            // ARC-DEV-3297: with the workers held the new scale stays pending: the earlier copy draws and does not count as the new scale's.
+            using (InterfaceHd.HoldDirectWorkers())
+            {
+                device = 3f;
+                Require(texture.IsAreaResampled && InterfaceHd.DirectPending == 1 && !Current(texture) && texture.AreaPixelSize == new Vector2I(width, height),
+                    "while scale 3 pends, the 1.333 copy draws and is not taken for it");
+            }
             Require(await Settled(texture) && texture.AreaPixelSize == new Vector2I(W * 3, H * 3) && texture.HdScale == 3, "a whole scale 3 of a 4x pack is resampled to 24x12");
             // Least recently used: five scales of one frame, the oldest asked for goes (1.333 was asked for after 1.8, so 1.8 goes, not the first one inserted).
             device = 2.4f;
@@ -85,7 +94,7 @@ public static partial class TerrainViewerSelfTest
             device = 0.96f;
             Require(await Settled(texture) && InterfaceHd.DirectTotals.Frames == 4, "a fifth scale evicts one: four kept");
             device = 4f / 3f;
-            Require(texture.IsAreaResampled && InterfaceHd.DirectPending == 0 && texture.AreaPixelSize == new Vector2I(width, height), "1.333 was asked for last among the old ones: it is kept (LRU), not resampled again");
+            Require(Current(texture) && InterfaceHd.DirectPending == 0 && texture.AreaPixelSize == new Vector2I(width, height), "1.333 was asked for last among the old ones: it is kept (LRU), not resampled again");
             device = 1.8f;
             Require(await Settled(texture) && texture.AreaPixelSize == new Vector2I(14, 7), "1.8 went (the least recently used) and is resampled again");
 
