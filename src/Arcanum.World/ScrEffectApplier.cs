@@ -49,6 +49,70 @@ internal static class ScrEffectApplier
     }
 
     /// <summary>
+    /// ARC-SCRIPT-3565 (slice 2f of epic #3523): each use ammunition units request (135) in action order. The original ignores the answer of the unit use: a holder with too few units loses none and
+    /// the script goes on, and so it does for an object the session holds no ammunition for (not the hero, not an NPC it lists): nothing is spent. Only a session limit (the record budget, the revision) stops the later steps, as a refused call request does.
+    /// </summary>
+    public static string? ApplyAmmo(GameSessionOwner session, ScrEffects effects, Func<ScrObjectRef, bool> isPc)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects); ArgumentNullException.ThrowIfNull(isPc);
+        foreach (var use in effects.AmmoUses)
+        {
+            var holder = isPc(use.Holder) ? SessionAmmoHolder.Hero : new SessionAmmoHolder(use.Holder.Code);
+            var spent = session.SpendAmmo(session.Version, holder, use.AmmoType, use.Count);
+            if (spent.Disposition == GameSessionDisposition.Rejected
+                && spent.Failure is GameSessionFailure.BudgetExceeded or GameSessionFailure.RevisionExhausted) return "the budget or revision of the session ran out";
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-016, ARC-SCRIPT-3565: each set auto level scheme request in action order: the PC's own scheme, or an NPC's record with the sheet <paramref name="npc"/> reads from its map data; any other
+    /// object is ignored (0x4A6D90). A number the session refuses (outside 0..199, a documented deviation) or a PC without a hero changes nothing and stops nothing, as the original's run goes on; a session
+    /// that cannot take the change (the record budget, the revision) stops the later steps, as a refused call request does.
+    /// </summary>
+    public static string? ApplySchemes(GameSessionOwner session, ScrEffects effects, Func<ScrObjectRef, bool> isPc, Func<ScrObjectRef, SessionNpcAdvancement?> npc)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects); ArgumentNullException.ThrowIfNull(isPc); ArgumentNullException.ThrowIfNull(npc);
+        foreach (var request in effects.Schemes)
+        {
+            var target = isPc(request.Object) ? SessionSchemeTarget.Hero : npc(request.Object) is { } sheet ? SessionSchemeTarget.ForNpc(sheet) : null;
+            if (target is not null && AreaScriptHost.SchemeRefusalStops(session.SetAutoLevelScheme(session.Version, target, request.Scheme).Failure)) return "the auto-level scheme was refused";
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// ARC-TECHNOLOGY-005 (SW8, TC2 both fixed), ARC-SCRIPT-3565: each start schematic UI request (129) in action order, resolved now (<see cref="AreaScriptHost.ResolveSchematic"/>) and left for the viewer; it changes no session state, so it neither stops nor is stopped by a later step.
+    /// </summary>
+    public static void ApplySchematics(ScrEffects effects, Func<ScrObjectRef, bool> isPc, Func<ScrObjectRef, ScrObjectRef?> pcLeader, ScrEffectOutputs outputs)
+    {
+        ArgumentNullException.ThrowIfNull(effects); ArgumentNullException.ThrowIfNull(isPc); ArgumentNullException.ThrowIfNull(pcLeader); ArgumentNullException.ThrowIfNull(outputs);
+        foreach (var request in effects.Schematics)
+        {
+            var pc = isPc(request.Object);
+            if (AreaScriptHost.ResolveSchematic(request.Object, pc, pc ? null : pcLeader(request.Object)) is { } open) outputs.Schematics.Add(open);
+        }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-2752 (SX3), ARC-SCRIPT-3565: each use item with skill request (79) in action order through <paramref name="start"/> (the shown map's use host, which planned it, starts the goal); the original ignores the starter's answer.
+    /// </summary>
+    public static void ApplySkillUses(ScrEffects effects, Action<ScrSkillUse> start)
+    {
+        ArgumentNullException.ThrowIfNull(effects); ArgumentNullException.ThrowIfNull(start);
+        foreach (var use in effects.SkillUses) start(use);
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3565 (E3, 0x441980): the run's own attachee, a trap object whose script became 0, is destroyed through <paramref name="destroy"/> (the use host's object destroy, 0x43CCA0: its destroy point first); the run keeps no writeback.
+    /// </summary>
+    public static bool ApplyTrapDestroy(ScrObjectRef trap, Func<ScrObjectRef, bool> destroy)
+    {
+        ArgumentNullException.ThrowIfNull(destroy);
+        return destroy(trap);
+    }
+
+    /// <summary>
     /// Sound requests in action order (no point, PC or conversation gate in the original, ARC-SCRIPT-3561): a scheme pair is the session's request (the session drops
     /// it when sound is locked, as the original does, or refuses a negative id: nothing changes and nothing stops); every other sound waits in <paramref name="outputs"/> for the viewer.
     /// </summary>

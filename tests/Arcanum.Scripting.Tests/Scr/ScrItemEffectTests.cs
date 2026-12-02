@@ -156,6 +156,19 @@ public sealed class ScrItemEffectTests
         Assert.AreEqual(10u, run.Effects.Writeback!.Slot.Counters, "the event's copy started at 0 and is stored last");
     }
 
+    // ARC-SCRIPT-3565 (E3, 0x441980): the nested entry point destroys a trap object whose script became 0 instead of writing its slot.
+    [TestMethod]
+    public void Call_ex_onto_a_trap_object_whose_script_becomes_zero_asks_for_its_destroy_and_keeps_no_slot()
+    {
+        var host = With(Program(Do(C(ScrCatalogue.Action.ReturnRunDefault)), Do(C(5)), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+        host.Inner.Attach(Ring, 25, 701, Program(Do(C(ScrCatalogue.Action.CallScriptEx, (Attachee, 0), N(24), N(1), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+        host.Inner.TrapObject = true;
+        var run = Wield(host, 25);
+        Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.Refusal?.Code.ToString());
+        Assert.AreEqual(new ScrObjectStateRequest(ScrObjectStateChange.Destroy, Ring), run.Effects.ObjectStates.Single());
+        Assert.AreEqual(0, run.Effects.SlotWrites.Count);
+    }
+
     [TestMethod]
     public void Call_ex_shares_the_call_depth_bound()
     {

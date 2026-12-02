@@ -23,13 +23,13 @@ public sealed class AreaTalkStateTests
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
 
-    private static AreaObjectRecord Row(int index, int dialog, int destroy = 0, long spellFlags = 0)
+    private static AreaObjectRecord Row(int index, int dialog, int destroy = 0, long spellFlags = 0, int type = 16)
     {
         var scripts = new List<AreaSparseElement> { new(ScrPoint.Dialog, [0, 0, dialog]), new(ScrPoint.Use, [0, 0, 5000]) };
         if (destroy != 0) scripts.Add(new(ScrPoint.Destroy, [0, 0, destroy]));
         var fields = new List<AreaFieldValue> { new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, scripts, null) };
         if (spellFlags != 0) fields.Add(new(19, AreaPresence.Value, AreaValueOrigin.Instance, spellFlags, [], null));
-        return new(Key(index), 0, 16, 0, "p", "p", "r", "s", AreaScope.Core, null, 10 + index, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], fields, true, true, true);
+        return new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, 10 + index, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], fields, true, true, true);
     }
 
     private readonly record struct Clause(int Type, params (byte Kind, int Value)[] Operands);
@@ -112,6 +112,14 @@ public sealed class AreaTalkStateTests
             Write("scr/00815adjust.scr", Program(
                 Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Triggerer, 0), N(-200))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 816 (ARC-SCRIPT-3565): the speaker uses pick locks (14, modifier 5) on the triggerer (the rig's world calls every target a portal), skip default.
+            Write("scr/00816pick.scr", Program(
+                Do(new(ScrCatalogue.Action.UseItemWithSkill, (Attachee, -1), (12, 0), (Triggerer, 0), N(14), N(5))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 817 (ARC-SCRIPT-3565): removes its own script, skip default: on a trap object's attachment the object is destroyed.
+            Write("scr/00817remove.scr", Program(
+                Do(new(ScrCatalogue.Action.RemoveThisScript)),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             Write("scr/00812toggle.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
                 Do(new(ScrCatalogue.Action.ToggleState, (Attachee, -1))),
@@ -152,10 +160,10 @@ public sealed class AreaTalkStateTests
         public bool Flag => Host.GlobalFlag(AreaFlag);
     }
 
-    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, bool hero = false, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null)
+    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, bool hero = false, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null, int type = 16)
     {
         var session = hero ? ConversationSessionFixture.CreateWithHero(Map) : ConversationSessionFixture.Create(Map);
-        var row = Row(1, dialog, destroyScript, spellFlags);
+        var row = Row(1, dialog, destroyScript, spellFlags, type);
         var speaker = new AreaSpeaker(0, row, dialog, row.WorldX!.Value, row.WorldY!.Value);
         var map = new SessionMapId(Map);
         var state = new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], 50);
@@ -230,6 +238,44 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             Assert.AreEqual(Math.Clamp(before!.Value - 200, -1000, 1000), talk.Session.QueryHeroStoredStat(19));
+        });
+    }
+
+    // ARC-SCRIPT-3565 (SX3): a talk run's use item with skill starts through the use host's AI path; without the starter the run is refused whole.
+    [TestMethod]
+    public void A_talk_run_starts_a_use_item_with_skill_through_the_use_host()
+    {
+        WithContent(content =>
+        {
+            foreach (var ai in new[] { true, false })
+            {
+                using var talk = Create(content, 816);
+                var asked = new List<(string Target, int Skill, int Modifier)>();
+                var door = new AreaScriptOpenable(new SessionOpenable(new SessionMapId(Map), "oid:door"), new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Portal, 0, 0, 0), new Arcanum.Simulation.Locks.PortalArt(true, 3, 7), 3);
+                var use = new AreaUseScriptHost(talk.Session, Map, [talk.Speaker.Row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Openable: _ => door,
+                    ScriptUseItemWithSkill: ai ? (_, _, target, skill, modifier) => { asked.Add((target, skill, modifier)); return "started"; } : null));
+                talk.Host.QueryHost = () => use;
+                var run = talk.Run();
+                Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+                Assert.AreEqual(ai, talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+                CollectionAssert.AreEqual(ai ? new[] { (AreaScriptHost.PcCode, 14, 5) } : [], asked);
+                Assert.AreEqual(ai ? "started" : null, talk.Host.LastSkillUse);
+            }
+        });
+    }
+
+    // ARC-SCRIPT-3565 (E3): the dialog host destroys a trap object whose script became 0 through the use host (a rig: the attached object is a trap of type 17).
+    [TestMethod]
+    public void A_talk_run_whose_attachee_is_a_trap_that_removes_its_script_destroys_it_through_the_use_host()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 817, type: Arcanum.Data.Combat.CombatFieldReader.TrapType);
+            var run = talk.Run();
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(talk.Host.Object(talk.Speaker), run.Effects.DestroyTrapObject);
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+            Assert.AreEqual(SessionObjectCondition.Destroyed, talk.Session.QueryObjectCondition(new SessionMapId(Map), AreaConversationState.EntityId(talk.Speaker.Row), Arcanum.Simulation.Combat.DamageableObjectKind.Trap));
         });
     }
 

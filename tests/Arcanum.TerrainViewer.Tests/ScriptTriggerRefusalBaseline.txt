@@ -328,7 +328,6 @@ point 9	3029	0	action 33
 point 9	3055	0	action 33
 tile	1628	0	action 47
 tile	1779	0	ComputedGoto
-tile	2023	0	action 139
 tile	2061	0	condition 27
 tile	2080	0	action 95
 tile	2151	0	action 58
