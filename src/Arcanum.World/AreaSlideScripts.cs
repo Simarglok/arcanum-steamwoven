@@ -61,30 +61,26 @@ public static class AreaSlideScripts
 
     /// <summary>Runs the slide script of <paramref name="kind"/> against the session (no session: nothing is set, no quest started, the hero is just there).
     /// A missing or refused script queues nothing, which is what the original's dispatcher does with a script it cannot open.
-    /// <paramref name="effects"/> is the shown map's use host over the same session, which then runs and applies the script (its own script content answers the run); without it only the script stores are applied.</summary>
+    /// <paramref name="effects"/> is the shown map's use host over the same session, which then runs and applies the script (its own script content answers the run); without it, or when it cannot dispatch, <paramref name="content"/> answers and only the script stores are applied.</summary>
     public static AreaSlideScriptResult Run(AreaSlideKind kind, ScriptContent? content, GameSessionOwner? session, AreaUseScriptHost? effects = null)
     {
         if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
         var script = ScriptOf(kind);
         if (content is null) return AreaSlideScriptResult.None("no script content");
         using var _host = ScrRefusalRecord.ForHost("slide-script");
-        ScrRunResult result;
-        AreaScriptedUse? applied = null;
-        if (effects is not null)
-        {
-            applied = effects.RunSlideScript(script, Admission);
-            if (applied.Run is not { } ran) return AreaSlideScriptResult.None($"script {script}: {applied.Detail}") with { Effects = applied };
-            result = ran;
-        }
-        else result = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), new Host(content, session), new ScrRunOptions { Admission = ScrAdmissionSet.SlideScripts });
-        if (result.Stop is ScrStop.UnreadableScript && applied is null) ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, "the script file cannot be read");
+        // A use host that cannot dispatch (its own script content is missing or changed) leaves the show its slides: the narrow run over <paramref name="content"/> takes over.
+        var applied = effects?.RunSlideScript(script, Admission);
+        var narrow = applied?.Run is null;
+        var result = applied?.Run
+            ?? ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), new Host(content, session), new ScrRunOptions { Admission = ScrAdmissionSet.SlideScripts });
+        if (result.Stop is ScrStop.UnreadableScript && narrow) ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, "the script file cannot be read");
         if (result.Stop is ScrStop.MissingScript or ScrStop.UnreadableScript) return AreaSlideScriptResult.None($"script {script} {result.Stop}") with { Effects = applied };
         if (result.Outcome == ScrOutcome.Refused) return AreaSlideScriptResult.None($"script {script} refused: {result.Refusal?.Code} on line {result.Refusal?.Line}") with { Effects = applied };
         var slides = new List<int>();
         foreach (var request in result.Effects.Slides)
             if (request.Kind == ScrSlideKind.Queue && slides.Count < MaxQueued) slides.Add(request.Slide);
         var detail = $"script {script} {result.Stop}";
-        if (applied is null && session is not null && ScrEffectApplier.ApplyState(session, result.Effects, obj => obj.Code == AreaScriptHost.PcCode, _ => { }, null, null) is { } why)
+        if (narrow && session is not null && ScrEffectApplier.ApplyState(session, result.Effects, obj => obj.Code == AreaScriptHost.PcCode, _ => { }, null, null) is { } why)
         {
             ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, why);
             detail += ": " + why;

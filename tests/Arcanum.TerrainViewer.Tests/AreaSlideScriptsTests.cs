@@ -201,6 +201,19 @@ public sealed class AreaSlideScriptsTests
     }
 
     [TestMethod]
+    public void A_use_host_without_script_content_leaves_the_slides_and_the_stores_to_the_slide_content()
+    {
+        WithContent(new Dictionary<int, byte[]> { [Death] = Stores() }, content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            var result = AreaSlideScripts.Run(AreaSlideKind.Death, content, session, new AreaUseScriptHost(session, Map, [], [], null));
+            Assert.AreEqual(AreaScriptedUseOutcome.ContentUnavailable, result.Effects!.Outcome, result.Detail);
+            CollectionAssert.AreEqual(new[] { 11 }, result.Slides.ToArray(), result.Detail);
+            Assert.AreEqual(42, session.QueryGlobalVariable(7));
+        });
+    }
+
+    [TestMethod]
     public void Without_a_session_a_slide_script_still_queues_its_slides()
     {
         WithContent(new Dictionary<int, byte[]> { [Credits] = Stores() }, content =>
