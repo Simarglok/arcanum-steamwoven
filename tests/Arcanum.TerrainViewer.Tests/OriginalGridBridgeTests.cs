@@ -77,8 +77,8 @@ public sealed class OriginalGridBridgeTests
         CollectionAssert.AreEqual(new long[]{1,2,3,4,5,6,7,8,9,10,11},roundTrip.Movement.Events.Select(e=>e.Ordinal).ToArray());
         var binding=reverse.Session!.State.Binding;
         AdmissionKey[] expectedKeys = [
-            new(binding,new(6,1),new(7,1),NeighborDirection.XPlus,SimulationTime.At(1),1,1,new(SimulationTime.At(1),0),0),
-            new(binding,new(7,1),new(6,1),NeighborDirection.XMinus,SimulationTime.At(2),2,2,new(SimulationTime.At(2),2),0)];
+            new(binding,new(6,1),new(7,1),NeighborDirection.XPlus,SimulationTime.At(1),1,1,new(SimulationTime.At(1),0)),
+            new(binding,new(7,1),new(6,1),NeighborDirection.XMinus,SimulationTime.At(2),2,2,new(SimulationTime.At(2),2))];
         CollectionAssert.AreEqual(expectedKeys,roundTrip.Movement.ConsumedAssessmentKeys.ToArray());
         CollectionAssert.AreEqual(expectedKeys,roundTrip.Evidence.Select(e=>e.Key).ToArray());
         foreach(var e in roundTrip.Movement.Events)

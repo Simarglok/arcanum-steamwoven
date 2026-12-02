@@ -97,7 +97,7 @@ public sealed class GeometryTests
         }
         var initial = MovementState.CreateSettled(Binding, new(int.MinValue, int.MaxValue), SimulationTime.At(1000000000000000000), NeighborDirection.XPlus);
         var key = new AdmissionKey(Binding, new(int.MinValue, int.MaxValue), new(-2147483647, int.MaxValue), NeighborDirection.XPlus,
-            SimulationTime.At(1000000000000000000), 1, 1, new(SimulationTime.At(1000000000000000000), 0), 0);
+            SimulationTime.At(1000000000000000000), 1, 1, new(SimulationTime.At(1000000000000000000), 0));
         var target = SimulationTime.At(2000000000000000001, 2);
         var result = Complete(initial, new(target, [new(key.StartTime, [Press(0)]), new(target, [Neutral(1)])], [Open(key, StepDuration.Of(1))]));
         Assert.AreEqual(new WorldAnchor(Q(-4294967295, 2), Q(2147483647)), result.State!.Anchor);

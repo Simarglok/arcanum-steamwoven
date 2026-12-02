@@ -14,8 +14,8 @@ internal static class Fixtures
     internal static MovementInput Neutral(long sequence) => MovementInput.Set(sequence, ActorIntent.Neutral);
     internal static InputBatch Batch(long time, params MovementInput[] inputs) => new(T(time), inputs);
     internal static AdmissionKey Key(long opportunity = 1, long step = 1, CellCoord from = default, CellCoord? to = null,
-        NeighborDirection direction = NeighborDirection.XPlus, long start = 0, long materialTime = 0, long materialSequence = 0, long revision = 0) =>
-        new(Binding, from, to ?? new CellCoord(1, 0), direction, T(start), opportunity, step, new(T(materialTime), materialSequence), revision);
+        NeighborDirection direction = NeighborDirection.XPlus, long start = 0, long materialTime = 0, long materialSequence = 0) =>
+        new(Binding, from, to ?? new CellCoord(1, 0), direction, T(start), opportunity, step, new(T(materialTime), materialSequence));
     internal static StepAssessmentTiming Open(AdmissionKey key, StepDuration? duration = null) =>
         new(key, AssessmentCoverage.Supported, AssessmentDisposition.Open, duration ?? StepDuration.Of(8), ["SYNTHETIC_OPEN"], ["SYNTHETIC_POLICY"]);
     internal static MovementRequest Request(long target, InputBatch[]? batches = null, StepAssessmentTiming[]? assessments = null) =>

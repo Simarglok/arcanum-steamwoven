@@ -21,7 +21,7 @@ public sealed class ValidationTests
             initial.Descriptor with{Anchor=new(Q(1,2),Q(0))},initial.Descriptor with{Action=MovementAction.Walk},
             initial.Descriptor with{Segment=new ActiveSegment(a)},initial.Descriptor with{NextStepId=0},
             initial.Descriptor with{NextOpportunityId=0},initial.Descriptor with{NextEventOrdinal=0},
-            initial.Descriptor with{NextStepId=2},initial.Descriptor with{EvidenceRevision=-1},
+            initial.Descriptor with{NextStepId=2},
             initial.Descriptor with{Binding=Binding with{EvidenceEpoch=-1}},
             initial.Descriptor with{LatestIntent=new(true,null)},initial.Descriptor with{LatestIntent=new(false,NeighborDirection.XPlus)},
             initial.Descriptor with{LatestInputKey=new(T(1),0)},initial.Descriptor with{MaterialIntentKey=new(T(0),0)},
@@ -40,7 +40,7 @@ public sealed class ValidationTests
             returning with{Facing=NeighborDirection.XPlus},returning with{Action=MovementAction.Idle},
             returning with{Anchor=new(Q(-1,8),Q(0))},returning with{Anchor=new(Q(1,2),Q(0))},
             returning with{Segment=new ActiveSegment(a,T(4))},returning with{Segment=new ActiveSegment(a,T(0))},
-            returning with{Time=T(4)},returning with{Time=T(1)},returning with{EvidenceRevision=-1}
+            returning with{Time=T(4)},returning with{Time=T(1)}
         };
         foreach(var descriptor in malformed)
         {
@@ -65,10 +65,7 @@ public sealed class ValidationTests
             Request(2,[Batch(2,Neutral(0)),Batch(1,Neutral(1))]),Request(2,[new InputBatch(T(1),[])]),
             Request(2,[new InputBatch(default,[Neutral(0)])]),Request(2,[Batch(0,MovementInput.Set(0,new(true,null)))]),
             Request(2,[Batch(0,MovementInput.Set(0,new(false,NeighborDirection.XPlus)))]),
-            Request(2,[Batch(0,Press(0,(NeighborDirection)99))]),
-            Request(2,[Batch(0,new MovementInput(0,(MovementInputKind)99,ActorIntent.Neutral,0))]),
-            Request(2,[Batch(0,new MovementInput(0,MovementInputKind.SetActorIntent,ActorIntent.Neutral,1))]),
-            Request(2,[Batch(0,new MovementInput(0,MovementInputKind.RequestReassessment,ActorIntent.Toward(NeighborDirection.XPlus),1))])
+            Request(2,[Batch(0,Press(0,(NeighborDirection)99))])
         };
         foreach(var request in requests) Invalid(state,request);
         Assert.IsNull(MovementRuntime.AdvanceTo(state,new(default,[],[])).UnconsumedTime);
@@ -95,12 +92,10 @@ public sealed class ValidationTests
     public void M5_LateMismatchAfterHypotheticalCommitRollsBackEveryFieldAndCorrectedRetry()
     {
         var previous=Initial();var first=Open(Key());var second=Open(Key(2,2,new(1,0),new(2,0),start:8));
-        var bad=Open(second.Key with{EvidenceRevision=1});
+        var bad=Open(second.Key with{MaterialIntentKey=new(T(0),1)});
         Invalid(previous,Request(16,[Batch(0,Press(0)),Batch(16,Neutral(1))],[first,bad]),MovementFailureKind.IdentityMismatch);
         var malformedLate=new StepAssessmentTiming(second.Key,AssessmentCoverage.Unknown,null,null,[],["POLICY"]);
         Invalid(previous,Request(16,[Batch(0,Press(0)),Batch(16,Neutral(1))],[first,malformedLate]),MovementFailureKind.InvalidAssessment);
-        // A semantic late input is discovered only after earlier private start/commit/arrival.
-        Invalid(previous,Request(16,[Batch(0,Press(0)),Batch(9,MovementInput.Reassess(1,1))],[first,second]),MovementFailureKind.WrongReassessmentPhase);
         var retry=Complete(previous,Request(16,[Batch(0,Press(0)),Batch(16,Neutral(1))],[first,second]));
         Transcript(retry.Events,[first,second],"0:S:1 0:A:1:Idle>Walk 4:C:1 8:R:1 8:S:2 12:C:2 16:R:2 16:A:2:Walk>Idle");
         Assert.AreEqual(new CellCoord(2,0),retry.State!.CommittedCell);
