@@ -49,6 +49,10 @@ public static class WeaponArtRules
     /// <summary>An art id's shield bit (bit 19).</summary>
     public static int Shield(uint art) => (int)((art >> 19) & 1);
 
+    /// <summary>The weapon part and shield bit an art id shows: those of a critter, monster or unique NPC art, (0, 0) for any other art
+    /// type (its bits 0..3 and 19 mean something else).</summary>
+    public static (int Weapon, int Shield) ShownParts(uint art) => HoldsWeapon(art) ? (Weapon(art), Shield(art)) : (0, 0);
+
     /// <summary>The weapon part a critter shows (0x465020): 0 out of combat mode; in it the use-art subtype of the item in the weapon
     /// slot (<see cref="BodyArmorArtRules.ItemArmor"/>'s bits 6..9, whatever the item's type), bare hands (1) with no item, and also 1
     /// for an item whose subtype is 0 (the original logs that).</summary>
@@ -63,7 +67,8 @@ public static class WeaponArtRules
     /// <summary>
     /// The critter's art for its weapon and shield slots (0x465020): <paramref name="currentArt"/> with <see cref="WeaponPart"/> and
     /// <see cref="ShieldPart"/>. The combat-mode toggle sets it after changing the mode, the wield-on and wield-off hooks after a weapon
-    /// or shield change. No host calls this art-id form: play composes the parts into its body art (#3610).
+    /// or shield change. Neither it nor its callers test the object or art type (WA11): the hero, an NPC, a monster and a unique NPC
+    /// are rewritten alike. The hero's body (HeroBody.Armed) and the AI host's shown weapon of an NPC call it.
     /// </summary>
     [OriginalFunction(0x465020, OriginalFunctionScope.Full)]
     public static uint WieldedArt(uint currentArt, bool combatMode, uint? weaponUseArt, int? shieldItemType) =>

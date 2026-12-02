@@ -6,7 +6,7 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-RENDER-038: the attack ART an NPC's attempt-attack wants (node 0x42B9C0, ledger WA4–WA5): the attack animation
 /// (<see cref="WeaponArtRules.Animation"/>: 14, 20 or 21) and the weapon part and shield bit its body shows in combat mode
-/// (<see cref="WeaponArtRules.WieldedArt"/>, WA1).
+/// (the parts <see cref="WeaponArtRules.WieldedArt"/> would put in its art, WA1).
 /// </summary>
 public sealed record AreaAiAttackArtRequest(int Animation, int Weapon, int Shield);
 
