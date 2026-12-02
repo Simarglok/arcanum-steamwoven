@@ -219,6 +219,54 @@ public sealed class AreaWorldMapTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => host.RunRealStep((SessionRealStep)7, session.QueryFrameClocks()));
     }
 
+    // A host of the Random Encounters event whose roll always passes, at the marker the journey stands on.
+    private sealed class RollingWorld(Func<SessionEncounterSite?> site) : ISessionEncounterWorld
+    {
+        public EncounterTables? EncounterTables { get; } = Arcanum.Simulation.Travel.EncounterTables.Parse(
+            [(10000, "0, 0, 100000, 100%"), (20000, "0, 0, 1, Average"), (30000, "0, 0, 1, 0"), (49999, "0"), (50200, "100%, First: 4001, 1"), (50300, "100%, First: 4001, 1")]);
+        public SessionEncounterSite? EncounterSite() => site();
+        public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
+    }
+
+    [TestMethod]
+    public void A_fired_roll_holds_the_journey_where_it_fell_until_the_host_takes_it_even_in_a_long_frame()
+    {
+        // ARC-DEV-3736: a frame of 250 ms (the clocks' cut) holds four travel steps; a roll that fires after the first must not let the others move the party,
+        // as the original's hook (0x5595B0) closes the world map inside the event, before the next step's time comes.
+        using var session = ConversationSessionFixture.CreateWithHero();
+        var data = Data();
+        var map = new AreaWorldMap(data, session, Sector(5, 10));
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddArea(1));
+        var places = new List<TravelLocation>();
+        var world = new RollingWorld(() =>
+        {
+            var at = WorldTravelGeometry.Location(map.Position, Width);
+            places.Add(at);
+            return new(session.QueryActor().Map, new(at, 0, 0, false, false), session.QueryActor().Cell);
+        });
+        var host = new AreaRealStepHost(() =>
+        {
+            map.Step(ms => Assert.AreEqual(ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, ms).Disposition));
+            return map.Travelling ? WorldJourney.StepRealMs : null;
+        }, () => null);
+        var step = new FrameStep(session, world) { RealSteps = host };
+        step.Run(0); // the first pass arms the event
+        var lead = session.QueryRandomEncounterDeadlines().Single() - session.QueryClockSnapshot().GameTimestampMs - WorldJourney.MsPerSector / 2;
+        Assert.AreEqual(ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, lead).Disposition);
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.Start());
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleRealStep(SessionRealStep.WorldMapStep, WorldJourney.FirstStepRealMs));
+        step.Run(1000); // one long frame
+        Assert.AreEqual(1, places.Count, "the roll fired once");
+        Assert.AreEqual(1, map.Steps, "no step follows the roll in its frame");
+        Assert.AreEqual(places[0], WorldTravelGeometry.Location(map.Position, Width), "the party stands where the roll fell");
+        step.Run(1250);
+        Assert.AreEqual(1, map.Steps, "nor in a later frame while the roll waits for the host");
+        Assert.AreEqual(places[0], WorldTravelGeometry.Location(map.Position, Width), "the party still stands there");
+        Assert.AreEqual(SessionEncounterOutcome.Fired, session.TakeEncounterNotices().Single().Outcome);
+        step.Run(1500);
+        Assert.IsTrue(map.Steps > 1, "a taken notice releases the steps");
+    }
+
     // ARC-DEV-178 (B19, ledger GA3): the area at a tile of the start map from the shown sectors' town maps and the area table's.
     private static Arcanum.Data.Area.AreaSectorRecord Shown(long x, long y, int? townMap, bool present = true) =>
         new(new(new string('a', 64), 1, new Arcanum.Data.Area.AreaSectorCoordinate(x, y).Packed), new(x, y), Arcanum.Data.Area.AreaScope.Core, present, 0, townMap, 0, 1, 0, 0, [], [], null, null);
