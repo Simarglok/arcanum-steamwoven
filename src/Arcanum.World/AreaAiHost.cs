@@ -632,6 +632,17 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return drained;
     }
 
+    /// <summary>ARC-SCRIPT-3613: true while a notice of a mover placed on a cell waits (its tile script has not run).</summary>
+    public bool HasEnteredNotices => _notices.Any(n => n.Kind == AreaAiNoticeKind.Entered);
+
+    /// <summary>ARC-SCRIPT-3613: the notices of movers placed on a cell, taken out in order; the other notices stay for the frame. A save takes them, as no save holds them.</summary>
+    public IReadOnlyList<AreaAiNotice> TakeEnteredNotices()
+    {
+        var entered = _notices.Where(n => n.Kind == AreaAiNoticeKind.Entered).ToArray();
+        _notices.RemoveAll(n => n.Kind == AreaAiNoticeKind.Entered);
+        return entered;
+    }
+
     // ---- the viewer's calls ----
 
     /// <summary>

@@ -355,6 +355,9 @@ public sealed partial class AreaAiHost
     private readonly List<(string Npc, int Map, CellCoord Cell, ChangeOfPlaceFlags Flags, int Seconds)> _ownScriptTeleports = [];
     private bool _scriptTurn;
 
+    /// <summary>ARC-SCRIPT-3613: true while a script's teleport of an NPC waits for its change of place, or an NPC's request stands in the session's slot, and no change runs.</summary>
+    public bool NpcChangeOfPlaceWaits => !_session.ChangeOfPlaceInProgress && (_scriptTeleports.Count > 0 || _session.QueryChangeOfPlace() is { IsPlayerCharacter: false });
+
     /// <summary>The script teleports waiting to ask for their change of place (<see cref="FlushHomecomings"/> makes one per frame).</summary>
     public IReadOnlyList<string> PendingScriptTeleports => [.. _scriptTeleports.Select(t => t.Npc)];
 
