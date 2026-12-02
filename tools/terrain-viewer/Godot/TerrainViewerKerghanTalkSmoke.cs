@@ -51,7 +51,7 @@ public partial class TerrainViewerApp
             _worldFocused = true; SelectSimulatedPadForSelfTest();
             // The AI host takes the made critter (the event pass knows the objects of the AI host and the combat host: a call that names an unknown one is dropped at its due time, F12).
             _aiForSmoke = true;
-            for (var wait = 0; wait < 600 && AreaAiHostNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaAiHostNow() is not null, "the AI host of the map is built");
             var speaker = speakers[0];
             var entity = AreaConversationState.EntityId(speaker.Row);
@@ -109,12 +109,12 @@ public partial class TerrainViewerApp
             Require(jumped is >= 10_800_000 and < 10_800_000 + 60_000, $"line 100 moved the game clock by 10,800 s (flag 2): {jumped} ms");
             if (movies)
             {
-                for (var i = 0; i < 300 && !_movieActive; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); SyncScriptFades(); }
+                for (long until = 0; !_movieActive && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); SyncScriptFades(); }
                 Require(_movieActive && MovieCovering && _scriptFadesPlayed == playedBefore + 1, $"movie 6 started and covers the game (played {_scriptFadesPlayed - playedBefore}, failed {_moviesFailed})");
-                for (var i = 0; i < 30; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; _movieActive && _moviePanel is not { FramesDrawn: > 0 } && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_moviePanel is { FramesDrawn: > 0 }, "movie 6 drew frames");
                 HandleMovieInput(new InputEventKey { Keycode = Key.Space, Pressed = true });
-                for (var i = 0; i < 300 && _movieActive; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; _movieActive && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(!_movieActive, "a key ended movie 6");
             }
             else Require(!_movieActive && _scriptFadesPlayed == playedBefore, "no movie played (passed over)");
@@ -164,20 +164,20 @@ public partial class TerrainViewerApp
             var playedBeforeCall = _scriptFadesPlayed; var refusalsBefore = AreaEvents.CallRefusals;
             Require(session.JumpClocks(gameBefore.Token, step).Disposition == Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, "the clock moved to the call's due time");
             SpellCasterNow()?.ProcessEvents();
-            for (var f = 0; f < 300 && session.QueryScriptCalls().Any(c => c.Call.Script == KerghanScript); f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; session.QueryScriptCalls().Any(c => c.Call.Script == KerghanScript) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(session.QueryScriptCalls().All(c => c.Call.Script != KerghanScript), "the deferred call ran at its due time");
             GD.Print($"{KerghanTalkCode} kerghan-talk call ran refusals={AreaEvents.CallRefusals} last={AreaEvents.LastCallRefusal} fades={_scriptFades.Count} played={_scriptFadesPlayed - playedBeforeCall} end-asked={_endGameAsked} movie-active={_movieActive} clock={session.QueryClockSnapshot().GameTimestampMs}");
             if (movies)
             {
-                for (var f = 0; f < 300 && !_movieActive; f++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); SyncScriptFades(); }
+                for (long until = 0; !_movieActive && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); SyncScriptFades(); }
                 Require(_movieActive && _scriptFadesPlayed == playedBeforeCall + 1 && _movieStatus?.Contains("playing 3", StringComparison.Ordinal) == true, $"the call played movie 3 ({_movieStatus}, played {_scriptFadesPlayed - playedBeforeCall}, failed {_moviesFailed})");
                 HandleMovieInput(new InputEventKey { Keycode = Key.Space, Pressed = true });
-                for (var f = 0; f < 300 && _movieActive; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; _movieActive && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             else Require(!_movieActive && _scriptFadesPlayed == playedBeforeCall, "no movie played (passed over; movie 3 is checked with the decoder only)");
             Require(AreaEvents.CallRefusals == refusalsBefore, $"the call was not refused ({AreaEvents.LastCallRefusal})");
             var endGame = _endGameAsked || _heroDeath.Kind == AreaSlideKind.EndGame;
-            for (var f = 0; f < 300 && !endGame; f++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); endGame = _endGameAsked || _heroDeath.Kind == AreaSlideKind.EndGame; }
+            for (long until = 0; !endGame && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); endGame = _endGameAsked || _heroDeath.Kind == AreaSlideKind.EndGame; }
             Require(endGame, $"the call asked for the end of the game (asked {_endGameAsked}, show {_heroDeath.Kind}/{_heroDeath.Stage}, fades {_scriptFades.Count})");
             ended = true;
             GD.Print("ARC-SCRIPT-2504 native-smoke kerghan-talk PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = map.RuntimeMap, Speaker = KerghanScript, StoryReplies = storyReplies, ClockJumpMs = jumped, Movie6 = movies ? "played" : "passed over (no ffmpeg)",
