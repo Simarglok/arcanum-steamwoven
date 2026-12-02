@@ -1010,7 +1010,7 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   bounds with the terrain chunked, and the window size is restored; a whole map reaches 1/8). The stage reads and sets that
   size on the root window node, which sizes the viewport (ARC-DEV-3485): on macOS Godot's `DisplayServer.WindowSetSize`
   returns without doing anything while the OS window's frame equals its screen's visible frame (a screen smaller than the
-  window), and `WindowGetSize` then answers that frame, so a stage using them stopped with `AREA_ZOOM_FLOOR_VIEWPORT`; a
+  window), and `WindowGetSize` then answers that OS window's size, so a stage using them stopped with `AREA_ZOOM_FLOOR_VIEWPORT`; a
   size still not applied is reported with the window, OS window and screen sizes. The JSON reports the texture
   memory, the resident index rows and the first far frame; driver memory per row texture is not measured otherwise. On
   the owner's Mac (2026-10-21) at the Crash Site: 1280 × 800 floor 1/8 (view 10,240 × 6,400, 228 level-3 chunks, 326

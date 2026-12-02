@@ -20,7 +20,7 @@ public partial class TerrainViewerApp
         var camera = _camera!; var before = camera.State.Zoom; var window = _mapWindowCentre is not null;
         // ARC-DEV-3485: the sizes are the viewport's, read and set on its own node. DisplayServer's window is the OS window's: on
         // macOS Godot drops WindowSetSize without a word while that window fills its screen's visible frame (a screen smaller than
-        // the smoke's size), and WindowGetSize then answers the frame, not the viewport that Window.Size set.
+        // the smoke's size), and WindowGetSize then answers that OS window's size, not the viewport that Window.Size set.
         var gameViewport = GetViewport(); var original = gameViewport is SubViewport held ? held.Size : GetWindow().Size;
         var overview = window ? _mapOverview : null;
         // ARC-RENDER-034: a window always has its overview (the window plan already needs the grid and the types).
