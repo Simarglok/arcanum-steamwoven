@@ -609,6 +609,11 @@ public sealed class AreaWorldObjectScriptTests
             Assert.AreEqual(0, queued.Count, "nothing before the host applies it");
             host.ApplyItemScriptHandUps();
             Assert.AreEqual((77, true), (queued.Single().RuntimeMap, host.IsPc(queued.Single().Object)));
+            // Checked again at apply time: a transfer that refuses it by then leaves it out.
+            Assert.AreEqual(GameSessionFailure.None, session.RunItemExamine(session.Version, entity, items).Failure);
+            answer = "arrival not admitted";
+            host.ApplyItemScriptHandUps();
+            Assert.AreEqual((1, false), (queued.Count, session.HasItemScriptHandUps));
         });
     }
 
