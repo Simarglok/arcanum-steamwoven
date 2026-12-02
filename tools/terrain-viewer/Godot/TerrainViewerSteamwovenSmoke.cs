@@ -737,10 +737,6 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-2576 lens [{tag}] {name} round views={lenses.Count} places(units from the zone corner)={places}");
     }
 
-    /// <summary>ARC-UI-3143: waits until no pack frame is being resampled to a device scale on a worker (a pack frame draws the mip chain meanwhile), then two frames.</summary>
-    private static async Task WaitFramesResampledAsync(Func<int, Task> frames)
-    {
-        for (long until = 0; InterfaceHd.DirectPending > 0 && SmokeWaiting(ref until);) await frames(1);
-        await frames(2);
-    }
+    /// <summary>ARC-UI-3143, ARC-DEV-3698: waits until the pack frames drawn are the copies of the device scales claimed now (<see cref="InterfaceHd.WaitDirectDrawnAsync"/>).</summary>
+    private static Task WaitFramesResampledAsync(Func<int, Task> frames) => InterfaceHd.WaitDirectDrawnAsync(frames);
 }

@@ -98,6 +98,39 @@ public static partial class TerrainViewerSelfTest
             device = 1.8f;
             Require(await Settled(texture) && texture.AreaPixelSize == new Vector2I(14, 7), "1.8 went (the least recently used) and is resampled again");
 
+            // ARC-DEV-3698: a draw after the waiter's first read of the pending count asks for a new scale (held pending for a few frames): the wait the native smoke uses
+            // ends only when nothing pends any more.
+            var tick = 0;
+            IDisposable? held = null;
+            async Task Frames(int count)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    if (++tick == 1) { held = InterfaceHd.HoldDirectWorkers(); device = 2.7f; _ = texture.IsHd; }
+                    else if (tick == 6) held?.Dispose();
+                    await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+            }
+            try { await InterfaceHd.WaitDirectDrawnAsync(Frames); }
+            finally { held?.Dispose(); }
+            Require(tick >= 6 && InterfaceHd.DirectPending == 0 && Current(texture), $"a scale asked for during the wait is waited for ({tick} frames, {InterfaceHd.DirectPending} pending, copy of {texture.AreaScale})");
+            // A resample asked for and finished inside the window leaves nothing pending: the new request alone asks for one more window.
+            var steps = 0;
+            async Task Quick(int count)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    if (++steps == 1)
+                    {
+                        device = 3.5f; _ = texture.IsHd;
+                        for (long until = 0; InterfaceHd.DirectPending > 0 && TerrainViewerApp.SmokeWaiting(ref until);) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                    }
+                    await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+            }
+            await InterfaceHd.WaitDirectDrawnAsync(Quick);
+            Require(steps >= 4 && Current(texture), $"a resample started and finished inside the window asks for one more window ({steps} steps, copy of {texture.AreaScale})");
+
             // ARC-RENDER-3045: a frame the pack has no redraw for fails once; another scale does not start another worker.
             var strayIdentity = HdInterfaceKey.Identity("synthetic3045.art", new byte[160].Select((_, i) => (byte)(i + 1)).ToArray());
             var stray = new AreaInterfaceFrame(W, H, legacy, Hd: HdInterfaceKey.Query(strayIdentity, 0, W, H, legacy));
