@@ -115,8 +115,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     public ScrAdmissionSet AdmissionFor(ScrObjectRef? attachee) =>
         attachee is { } obj && _state.IsCarried(obj.Code) ? (_session.QueryHero() is null ? Admission : SkillAdmission) : RunAdmission;
 
-    /// <summary>ARC-MAGIC-041 (TI8): the set a deferred call of the event queue runs under: <see cref="AdmissionFor"/> plus wields an item named (21, which <see cref="WieldedItemName"/> answers for the hero without a use host) and use ammunition units (135
-    /// script uses (<see cref="Apply"/> spends the cells through the session). A dialog script does not get it. ARC-SCRIPT-1482 (ledger WE2, WE4): plus the magick-tech adjustment (91, the ratio of a worn item for the hero, <see cref="PowerRatio"/>) and
+    /// <summary>ARC-MAGIC-041 (TI8): the set a deferred call of the event queue runs under: <see cref="AdmissionFor"/> plus wields an item named (21, which <see cref="WieldedItemName"/> answers for the hero without a use host), which the powered shield's script uses beside use ammunition units (135; every set of this host holds it since ARC-SCRIPT-3565). ARC-SCRIPT-1482 (ledger WE2, WE4): plus the magick-tech adjustment (91, the ratio of a worn item for the hero, <see cref="PowerRatio"/>) and
     /// play script eye candy (120, presentation only), and ARC-SCRIPT-1586 get hit points and get fatigue points (107, 108, <see cref="FatiguePoints"/>), which the deferred poison scripts of the wield-on items use; their damage (60, 138) and heal (75) come from <see cref="AdmissionFor"/> (ARC-SCRIPT-1563: the talk set holds them while the shown
     /// map's use host answers, and <see cref="Apply"/> hands them to it).</summary>
     public ScrAdmissionSet CallAdmissionFor(ScrObjectRef? attachee) => CallSet(AdmissionFor(attachee));
@@ -622,7 +621,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
             if (!stateHost!.WriteObjectSlot(write)) return Reject("the use host refused an object slot write");
         // ARC-SCRIPT-3565 (SX3): the use item with skill requests start through the use host (TalkStateRefusal planned them), after the run's other object effects, as a use run does.
         ScrEffectApplier.ApplySkillUses(effects, use => LastSkillUse = stateHost!.StartSkillUse(use));
-        // ARC-TECHNOLOGY-005: the start schematic UI requests (the shared applier); an NPC that is no speaker still has its session PC leader.
+        // ARC-TECHNOLOGY-005: the start schematic UI requests (the shared applier); an NPC that is no speaker still has its session PC leader (the use host's answer), a speaker also the follow state the conversation holds.
         ScrEffectApplier.ApplySchematics(effects, IsPc, obj => PcLeader(obj) ?? (_session.QueryPcLeader(obj.Code) is not null ? Pc : null), _outputs);
         // ARC-SCRIPT-3565 (E3): a trap object whose script became 0 is destroyed in place of its writeback, through the use host.
         if (effects.DestroyTrapObject is { } trap && !ScrEffectApplier.ApplyTrapDestroy(trap, stateHost!.DestroyTrapObjectOfRun)) return Reject("a trap object the use host could not destroy");

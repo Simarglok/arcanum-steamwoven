@@ -431,6 +431,25 @@ public sealed class AreaObjectBreakHostTests
         Assert.IsTrue(AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseItemWithSkill) && AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits));
     }
 
+    // ARC-SCRIPT-3565: with a hero the use run sets the hero's auto level scheme and spends one of its power cells.
+    [TestMethod]
+    public void A_use_run_sets_the_heros_auto_level_scheme_and_spends_a_power_cell()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(1);
+            var cells = new SessionMapInventorySeed([], [new("cells", new(new(SessionItemType.Ammo, 7060, 100, 200), 0, 0, 0, 2, []) { AmmoType = 2 }, new Arcanum.Simulation.Movement.CellCoord(101, 200))]);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), cells).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItem(session.Version, "cells", _ => SessionInsertVerdict.Accepted).Disposition);
+            var lever = Row(1, Scenery, 847, 0);
+            var (host, _) = Hosts(session, content, new Probe(), true, lever);
+            var ran = host.Run(lever, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(3, session.QueryHero()!.Advancement.AutoLevelScheme);
+            Assert.AreEqual(1, session.QueryHeroAmmo().Single().Units);
+        });
+    }
+
     // ARC-WORLD-2502: a container of the shown map is destroyed too (its invulnerable items are dropped by the session); a portal is still not modelled: the run is refused whole with the reason.
     [TestMethod]
     public void A_script_that_destroys_a_container_applies_and_one_that_destroys_a_portal_is_still_refused_whole()

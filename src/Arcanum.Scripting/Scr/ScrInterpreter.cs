@@ -1305,12 +1305,11 @@ internal sealed class ScrInterpreter
         // A mind-controlled run keeps the NPC's own number whatever 2188 did to its own.
         var run = number == own.Script ? ran : ran with { Slot = ran.Slot with { Script = own.Script } };
         if (run.Slot == own) return;
-        // ARC-SCRIPT-3565 (E3, 0x441980: the nested entry point): a trap object whose script became 0 is destroyed instead of the writeback; the slot writes the callee made of it are dropped with it.
+        // ARC-SCRIPT-3565 (E3, 0x441980: the nested entry point): a trap object whose script became 0 is destroyed instead of the writeback; the callee's own writes of this slot are dropped with it, those of earlier calls stay (the original had stored them).
         if (run.Slot.Script == 0 && _host.IsTrapObject(obj))
         {
-            _shared.Slots.Remove((obj, point));
-            for (var i = _shared.SlotWrites.Count - 1; i >= 0; i--)
-                if (_shared.SlotWrites[i] is { Source: ScrSource.Object } gone && gone.Attachee == obj) _shared.SlotWrites.RemoveAt(i);
+            for (var i = _shared.SlotWrites.Count - 1; i >= writes; i--)
+                if (_shared.SlotWrites[i] is { Source: ScrSource.Object, Point: var dropped } gone && dropped == point && gone.Attachee == obj) _shared.SlotWrites.RemoveAt(i);
             _shared.ObjectStates.Add(new(ScrObjectStateChange.Destroy, obj));
             return;
         }
