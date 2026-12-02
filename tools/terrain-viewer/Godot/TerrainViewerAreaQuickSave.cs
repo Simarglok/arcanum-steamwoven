@@ -204,9 +204,10 @@ public partial class TerrainViewerApp
     private void SettleTileScriptsForSave()
     {
         if (!AiEnabled) return;
-        if (AreaAiHostNow() is { } host && _mapTransfers is not null)
+        // Without a map-transfer table the notices are taken all the same, as a frame discards them.
+        if (AreaAiHostNow() is { } host)
             foreach (var notice in host.TakeEnteredNotices())
-                if (notice.Cell is { } cell) QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), held: true);
+                if (notice.Cell is { } cell && _mapTransfers is not null) QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), held: true);
         if (_npcTilePending.Count == 0 || !RunNpcTilePending()) return;
         _canvas?.SetAreaMovingBodies(AreaMovingCommands());
         RefreshAreaStatus();
