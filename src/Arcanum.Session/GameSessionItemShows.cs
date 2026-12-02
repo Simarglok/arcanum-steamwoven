@@ -40,6 +40,12 @@ public sealed partial class GameSessionOwner
         _itemScriptHandUps.Where(handUp => handUp.Map == map).SelectMany(handUp => handUp.Effects.WorldChanges)
             .Where(change => change.Change == ScrWorldChange.SectorBlocked && change.A == x && change.B == y).Select(change => (bool?)change.Blocked).LastOrDefault();
 
+    // ARC-SCRIPT-3586: whether a hand-up the host has not applied yet sets a scheme of the PC: an earlier move of the same frame's.
+    private bool PendingScheme(Func<ScrObjectRef, bool> isPc) => _itemScriptHandUps.Any(handUp => handUp.Effects.Schemes.Any(request => isPc(request.Object)));
+
+    // ARC-SCRIPT-3586: the creations on the map that wait for the host, which the check of a further move's creations counts with its own (the session's budgets do not know them yet).
+    private IEnumerable<ScrCreateRequest> PendingCreations(int map) => _itemScriptHandUps.Where(handUp => handUp.Map == map).SelectMany(handUp => handUp.Effects.Creations);
+
     private void QueueItemScriptHandUps(int map, IEnumerable<ScrEffects> runs)
     {
         foreach (var effects in runs)

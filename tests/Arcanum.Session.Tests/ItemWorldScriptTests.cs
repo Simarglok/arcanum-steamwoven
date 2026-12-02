@@ -614,6 +614,37 @@ public sealed class ItemWorldScriptTests
         CollectionAssert.AreEqual(new[] { true, false }, changes.Select(change => change.Blocked).ToArray(), "the second toggle reads the first");
     }
 
+    // Two moves before the host takes anything: the examine of two made items, each with its own script.
+    private static InventoryMutationResult TwoMoves(GameSessionOwner owner, int firstScript, int secondScript, Host host)
+    {
+        owner.AttachItemScripts(prototype => prototype is 7900 or 7901 ? [new(SessionScriptPoint.Examine, prototype == 7900 ? firstScript : secondScript, 0, 0)] : null);
+        var made = new[] { 7900, 7901 }.Select(prototype =>
+        {
+            var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
+            owner.CreateMadeItem(new(entity, new(SessionItemType.Armor, prototype, 7801, 7802), SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+            return entity;
+        }).ToArray();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RunItemExamine(owner.Version, made[0], host).Disposition);
+        return owner.RunItemExamine(owner.Version, made[1], host);
+    }
+
+    [TestMethod]
+    public void A_later_move_reads_the_hand_ups_the_host_has_not_applied()
+    {
+        using var sector = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, TwoMoves(sector, ToggleSector, ToggleSector, new Host(ToggleSector)).Disposition);
+        CollectionAssert.AreEqual(new[] { true, false }, sector.TakeItemScriptHandUps().SelectMany(handUp => handUp.Effects.WorldChanges).Select(change => change.Blocked).ToArray());
+
+        using var create = Owner();
+        var host = new Host(MakeObject) { CreationAnswer = null };
+        Assert.AreEqual(GameSessionDisposition.Changed, TwoMoves(create, MakeObject, MakeObject, host).Disposition);
+        Assert.AreEqual(2, host.CreationsAsked, "the waiting creation is checked with the new one");
+
+        using var scheme = Owner(withExperience: true, experience: 999);
+        var refused = TwoMoves(scheme, SpendAndOpen, GiveBig, new Host(SpendAndOpen));
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
+    }
+
     // ARC-SCRIPT-3586: create object is checked by the world host before anything applies, then handed up.
     [TestMethod]
     public void A_create_object_the_world_host_can_make_is_handed_up_and_one_it_cannot_refuses_the_move()

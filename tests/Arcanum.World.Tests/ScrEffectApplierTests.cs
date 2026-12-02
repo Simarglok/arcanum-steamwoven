@@ -80,7 +80,7 @@ public sealed class ScrEffectApplierTests
         Assert.AreNotEqual(true, session.QueryGeneratorSlot(5)?.Blocked, "the session applied the generator toggles of an item run itself");
 
         Assert.AreEqual("a create object was not made", HandUp(session, new ScrEffects(null, null, [], null, creations: [new(5000, pc)], worldChanges: [new(ScrWorldChange.SectorBlocked, 2, 2, true)]), pc, outputs, _ => false));
-        Assert.IsFalse(session.QuerySectorBlocked(new SessionMapId(79), 2, 2), "a failed step stops the later ones");
+        Assert.IsTrue(session.QuerySectorBlocked(new SessionMapId(79), 2, 2), "a creation that fails stops no toggle: later moves planned over it");
     }
 
     [TestMethod]

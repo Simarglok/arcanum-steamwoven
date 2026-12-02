@@ -497,7 +497,7 @@ public sealed partial class GameSessionOwner
             if (effects.Creations.Count > 0)
             {
                 _creations.AddRange(effects.Creations);
-                var refusal = _host is ISessionItemWorldHost creator ? creator.CreationRefusal(_creations) : "no world host";
+                var refusal = _host is ISessionItemWorldHost creator ? creator.CreationRefusal([.. _owner.PendingCreations(_map), .. _creations]) : "no world host";
                 _owner.ThrowIfDisposed();
                 if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "create object " + refusal);
             }
@@ -553,11 +553,11 @@ public sealed partial class GameSessionOwner
             return callEx || firstChange < lastAward;
         }
 
-        // ARC-SCRIPT-3586: whether the first award of the move that raises a level comes after a set auto level scheme of the hero: an earlier run's, or this run's own where the trace shows the action before an award (a call-ex callee's order it does not show).
+        // ARC-SCRIPT-3586: whether the first award of the move that raises a level comes after a set auto level scheme of the hero: an earlier run's (or an earlier move's the host has not applied yet), or this run's own where the trace shows the action before an award (a call-ex callee's order it does not show).
         private bool SchemeAwardHazard(ScrRunResult run)
         {
             var asks = run.Effects.Schemes.Any(request => _host.IsPc(request.Object));
-            var earlier = _heroSchemeAsked;
+            var earlier = _heroSchemeAsked || _owner.PendingScheme(_host.IsPc);
             _heroSchemeAsked |= asks;
             if (_raisedBeforeRun || !_awardRaisesLevel) return false;
             if (earlier) return true;

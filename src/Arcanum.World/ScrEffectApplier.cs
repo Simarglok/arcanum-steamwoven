@@ -146,7 +146,7 @@ internal static class ScrEffectApplier
     /// <summary>
     /// ARC-SCRIPT-3567, ARC-SCRIPT-3586: what is left to apply of a committed item run the session handed up (<see cref="GameSessionOwner.TakeItemScriptHandUps"/>), by the steps above and below in the use host's order: ammunition units, sounds,
     /// auto-level schemes, schematic windows, readings, fades and end game, creations (through <paramref name="create"/>, which answers false when the host or the session cannot make one) and the sector toggles of the run's map (the session
-    /// applied the generator toggles itself). Null on success, else the reason; the later steps stop, the earlier stay.
+    /// applied the generator toggles itself). Null on success, else the reason; the later steps stop, the earlier stay, except that the sector toggles are applied after a creation that fails too.
     /// </summary>
     public static string? ApplyItemHandUp(GameSessionOwner session, SessionItemScriptHandUp handUp, Func<ScrObjectRef, bool> isPc, Func<ScrObjectRef, ScrObjectRef?> pcLeader,
         Func<ScrObjectRef, SessionNpcAdvancement?> npc, Func<ScrEffects, bool> create, ScrEffectOutputs outputs)
@@ -158,8 +158,10 @@ internal static class ScrEffectApplier
         if (ApplySchemes(session, effects, isPc, npc) is { } scheme) return scheme;
         ApplySchematics(effects, isPc, pcLeader, outputs);
         if (!ApplyShow(session, effects, isPc, outputs)) return "the session's clock refused a fade";
-        if (!create(effects)) return "a create object was not made";
-        return ApplyWorldChanges(session, effects, handUp.Map, generators: false) ? null : "the session refused a sector toggle";
+        // A creation that cannot be made any more (the shown map or a budget changed since the move) stops no toggle: the original ignores the create's answer, and later moves planned over these toggles.
+        var made = create(effects);
+        if (!ApplyWorldChanges(session, effects, handUp.Map, generators: false)) return "the session refused a sector toggle";
+        return made ? null : "a create object was not made";
     }
 
     /// <summary>
