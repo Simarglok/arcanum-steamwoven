@@ -18,7 +18,10 @@ public partial class TerrainViewerApp
     {
         static void Require(bool value, string code) { if (!value) { GD.Print("ARC-RENDER-032 smoke detail " + code); throw new InvalidOperationException("AREA_ZOOM_FLOOR_" + code.Split(' ')[0]); } }
         var camera = _camera!; var before = camera.State.Zoom; var window = _mapWindowCentre is not null;
-        var gameViewport = GetViewport(); var original = gameViewport is SubViewport held ? held.Size : DisplayServer.WindowGetSize();
+        // ARC-DEV-3485: the sizes are the viewport's, read and set on its own node. DisplayServer's window is the OS window's: on
+        // macOS Godot drops WindowSetSize without a word while that window fills its screen's visible frame (a screen smaller than
+        // the smoke's size), and WindowGetSize then answers the frame, not the viewport that Window.Size set.
+        var gameViewport = GetViewport(); var original = gameViewport is SubViewport held ? held.Size : GetWindow().Size;
         var overview = window ? _mapOverview : null;
         // ARC-RENDER-034: a window always has its overview (the window plan already needs the grid and the types).
         Require(!window || overview is not null, $"NO_OVERVIEW {_mapOverviewFailure}");
@@ -30,7 +33,7 @@ public partial class TerrainViewerApp
         var observed = new List<object>();
         async Task Resize(Vector2I size)
         {
-            if (gameViewport is SubViewport sub) sub.Size = size; else DisplayServer.WindowSetSize(size);
+            if (gameViewport is SubViewport sub) sub.Size = size; else GetWindow().Size = size;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
         try
@@ -41,7 +44,7 @@ public partial class TerrainViewerApp
                 camera.SetWorldZoom(CameraPolicy.MinimumZoom, WorldAnchor, WorldViewport);
                 await Resize(size);
                 var viewport = WorldViewport;
-                Require(viewport == new Vector2(size.X, size.Y), $"VIEWPORT {viewport} asked {size}");
+                Require(viewport == new Vector2(size.X, size.Y), $"VIEWPORT {viewport} asked {size} {WindowState()}");
                 var floor = camera.ZoomFloor(viewport);
                 var expected = floored ? WorldZoomPolicy.WindowFloor(viewport.X, viewport.Y, bounds.Width, bounds.Height)
                     : overview?.Floor(viewport.X, viewport.Y) ?? CameraPolicy.MinimumZoom;
@@ -118,7 +121,14 @@ public partial class TerrainViewerApp
             camera.SetWorldZoom(before, WorldAnchor, WorldViewport);
         }
         // The later stages (pixel samplers, HUD) run at the smoke's own size.
-        Require(WorldViewport == new Vector2(original.X, original.Y), $"NOT_RESTORED {WorldViewport} original {original}");
+        Require(WorldViewport == new Vector2(original.X, original.Y), $"NOT_RESTORED {WorldViewport} original {original} {WindowState()}");
+    }
+
+    // Why a size may not have been applied: the window node, its scale and mode, and what the OS window and screen are.
+    private string WindowState()
+    {
+        var window = GetWindow();
+        return $"window={window.Size} mode={window.Mode} scale-mode={window.ContentScaleMode} os-window={DisplayServer.WindowGetSize()} screen-usable={DisplayServer.ScreenGetUsableRect().Size}";
     }
 
     // Whether a point lies in a diamond given by its top, right, bottom and left corners (edges included).
