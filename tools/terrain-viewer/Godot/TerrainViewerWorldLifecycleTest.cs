@@ -20,6 +20,19 @@ public partial class TerrainViewerApp
         void Neutral(params RawInputFrame[] pads) { Frame(none,pads); Frame(none,pads); Frame(none,pads); }
         var padNeutral = new RawInputFrame(3,default);
         var padHeld = new RawInputFrame(3,new(-1,1),new(1,0));
+        // ARC-DEV-3487: with a pad connected to the machine, an automated run selects none at start, takes no event of it and opens the gate
+        // on frames that carry the simulated sticks only.
+        _hostPadsForSelfTest = [0];
+        try
+        {
+            _worldAdapter.Clear(); SelectStartupPads(); QuarantineWorld();
+            Require(_worldReducer.ActiveDevice is null, "a connected pad was selected at start");
+            _Input(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = true });
+            _Input(new InputEventJoypadMotion { Device = 0, Axis = JoyAxis.LeftX, AxisValue = 1 });
+            Neutral(padNeutral);
+            Require(_worldReducer.ActiveDevice is null && _worldGate.IsOpen, "a connected pad's event kept the gate closed");
+        }
+        finally { _hostPadsForSelfTest = null; }
         SelectSimulatedPadForSelfTest(); ResetWorldScene(); Neutral(padNeutral); _camera!.ZoomWorld(8, WorldAnchor, WorldViewport);
         Frame(held, padHeld with { RightStick = default }); var anchor = _worldActor.State.Position; var center = _camera.State;
         Frame(none with { KeyboardCameraHeld = true }, padNeutral);
