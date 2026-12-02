@@ -26,10 +26,10 @@ public partial class TerrainViewerApp
         if (_areaSession is null) { GD.Print("ARC-UI-048 native-smoke worldmap SKIP (no area session)"); return; }
         // Only the start map (runtime map 1) opens it; an interior skips without waiting for the data.
         if (_readyArea!.Snapshot.RuntimeMap != 1) { GD.Print($"ARC-UI-048 native-smoke worldmap SKIP (map {_readyMapName} is not the start map)"); return; }
-        for (var i = 0; i < 1200 && _worldMapData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
+        for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
         Require(_worldMapData is { Status: AreaWorldMapDataStatus.Ready, Data: not null }, "data " + _worldMapData?.Status + " " + _worldMapData?.Detail);
         // ARC-UI-073: the window's art reads beside the data; the stage waits for it so the window opens in its final look.
-        for (var i = 0; i < 1200 && _worldMapArtTask is { IsCompleted: false }; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; _worldMapArtTask is { IsCompleted: false } && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var artLook = AdoptWorldMapArt();
         var data = _worldMapData!.Data!;
         if (_readyArea!.Snapshot.RuntimeMap != data.StartRuntime) { GD.Print($"ARC-UI-048 native-smoke worldmap SKIP (map {_readyMapName} is not the start map)"); return; }
@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
         _gameBarForSelfTest = true;
         try
         {
-            for (var i = 0; i < 1200 && !(_gameBarPanel is { Visible: true } && Art(MapNoteEntry.BackgroundArt) is { Length: > 0 }); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; !(_gameBarPanel is { Visible: true } && Art(MapNoteEntry.BackgroundArt) is { Length: > 0 }) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_gameBarPanel is { Visible: true } && Art(MapNoteEntry.BackgroundArt) is { Length: > 0 }, "the bars and art 200 read");
             // ARC-UI-126: ARC_AREA_WORLDMAP_HD_VERIFY=1 runs the stage with the HD interface art of ARC_HD_PACK (the bar and sheet smokes' switch), for a native look.
             // ARC-UI-2993, ARC-UI-3143: the HD option is the Steamwoven layout (the composition's scale); the old value "generated" reads as 1.
@@ -476,7 +476,7 @@ public partial class TerrainViewerApp
             if (heroSpell is { } spell)
             {
                 // The ending is told when the cast host is next idle; the frame step's pass (the same TickAreaClock the journey's frames use) carries it.
-                for (var wait = 0; wait < 120 && session.QuerySpellRuns()[spell.Run] is not null; wait++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); TickAreaClock((long)Time.GetTicksMsec()); }
+                for (long until = 0; session.QuerySpellRuns()[spell.Run] is not null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); TickAreaClock((long)Time.GetTicksMsec()); }
                 Require(session.QuerySpellRuns()[spell.Run] is null && session.QueryMaintainBar().SlotOf(spell.Run) is null, $"the travel start ended the hero's maintained spell {spell.Spell.Data.Number} (run {spell.Run}: {session.QuerySpellRuns()[spell.Run]?.Action.ToString() ?? "gone"})");
                 GD.Print($"ARC-MAGIC-059 native-smoke worldmap-demaintain PASS spell={spell.Spell.Data.Number}");
             }
@@ -496,7 +496,9 @@ public partial class TerrainViewerApp
             // ARC-DEV-126 (MIG12 S7): Escape on the open map opens the in-play menu over it (kind 3), it does not end the journey; the travel steps run
             // behind the menu's pause and their time jumps still land, while ordinary game time stands still. The map itself is no pause.
             var menuState = 0; var pausedReal = 0L; var menuGameAtOpen = 0L; var menuJumpsAtOpen = 0L; var menuGameGained = 0L; var menuJumps = 0L; var menuTravelling = false;
-            for (var i = 0; i < 36000 && WorldMapOpen; i++)
+            // The journey runs on real time (one step per StepRealMs); the bound is its own pace plus the margin of a wait that will not end.
+            var journeyBoundMs = WorldJourney.FirstStepRealMs + steps * WorldJourney.StepRealMs + 300_000L;
+            for (long until = 0, pass = 0; WorldMapOpen && SmokeWaiting(ref until, journeyBoundMs); pass++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var realBeforeTick = session.QueryFrameClocks().RealMs;
@@ -504,7 +506,7 @@ public partial class TerrainViewerApp
                 if (MainMenuOpen) pausedReal += session.QueryFrameClocks().RealMs - realBeforeTick;
                 else if (menuState == 0 && map.Travelling) Require(!session.QueryClockSnapshot().PauseDisposition.Paused, "the open map is no pause");
                 if (map.Travelling && session.QueryClockSnapshot().PauseDisposition.Paused) behindPause++;
-                if (menuState == 0 && i >= 1 && steps >= 8 && map.Travelling)
+                if (menuState == 0 && pass >= 1 && steps >= 8 && map.Travelling)
                 {
                     InventoryKey(Key.Escape);
                     Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.InPlayLimited && map.Travelling && WorldMapOpen,
@@ -525,7 +527,7 @@ public partial class TerrainViewerApp
             var realGained = session.QueryFrameClocks().RealMs - realBefore;
             // The clock as the journey left it (the frames of the load let ordinary time flow again).
             var gained = session.QueryClockSnapshot().GameTimestampMs - before;
-            for (var i = 0; i < 36000 && (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)); i++)
+            for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 300_000);)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!WorldMapOpen && _mapHandoff is null, "the journey ended and the start map loaded");
             Require(ReferenceEquals(_areaSession, session), "the session is carried");
@@ -586,7 +588,7 @@ public partial class TerrainViewerApp
         var number = PcTownMapNumber();
         // ARC-WORLD-122 (WM78): the hero standing in the town has revealed the tile under it in the session (the frame hook ran while the map loaded).
         var session = _areaSession!;
-        for (var i = 0; i < 1200 && _townMapTask is { IsCompleted: false }; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; _townMapTask is { IsCompleted: false } && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         // An automated run has no live per-frame flow, so the hook the frame calls (SyncAreaWorldMap) is called here, twice: the second call changes nothing.
         RevealWalkedTownMapCell();
         var revision = session.Version.Revision;
@@ -645,7 +647,7 @@ public partial class TerrainViewerApp
         Require(view.TownTexturesForSelfTest > 0 && view.TownTexturesForSelfTest <= 400, $"tiles read as drawn: {view.TownTexturesForSelfTest}");
         // ARC-RENDER-3106: the tile textures keep the tile size of the plan whatever the HD setting (the grid, the party marker and the fog cell above are the original's); with the HD setting on and the pack
         // holding an entry for a tile that tile draws the redraw from the area copy of this window's device scale (the copies are made on a worker: wait for them), otherwise the original pixels.
-        for (var wait = 0; wait < 1800 && InterfaceHd.DirectPending > 0; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; InterfaceHd.DirectPending > 0 && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         for (var f = 0; f < 3; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var townHdProblems = new List<string>();
         int townHdTextures = 0, townHdDrawing = 0, townHdCopies = 0;
