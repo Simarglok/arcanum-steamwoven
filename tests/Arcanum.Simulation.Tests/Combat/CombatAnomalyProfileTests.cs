@@ -25,6 +25,8 @@ public sealed class CombatAnomalyProfileTests
         Assert.AreEqual((false, true), (steamwoven.RangedApproachSkipsClearShot, original.RangedApproachSkipsClearShot));
         // ARC-COMBAT-2164: EX15's switch.
         Assert.AreEqual((false, true), (steamwoven.RangedBlockerHitNotifiesAimedTarget, original.RangedBlockerHitNotifiesAimedTarget));
+        // ARC-COMBAT-3609: ATB6's switch.
+        Assert.AreEqual((false, true), (steamwoven.HeroAttacksBackAtOwnFollowersAccident, original.HeroAttacksBackAtOwnFollowersAccident));
         CollectionAssert.AreEqual(new[] { steamwoven, original }, CombatAnomalyProfile.All.ToArray());
         Assert.AreSame(original, CombatAnomalyProfile.FromName("original"));
         Assert.AreSame(steamwoven, CombatAnomalyProfile.FromName("steamwoven"));

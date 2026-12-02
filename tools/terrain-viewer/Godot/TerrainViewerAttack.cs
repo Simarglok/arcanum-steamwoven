@@ -508,6 +508,30 @@ public partial class TerrainViewerApp
         if (request.Outcome != HeroRequestOutcome.Done) CancelAreaAttack(request.Click is Arcanum.Simulation.Goals.HeroClickGoal.Attack or Arcanum.Simulation.Goals.HeroClickGoal.AttemptAttack ? "the click was refused" : $"the click is {request.Click}");
     }
 
+    /// <summary>
+    /// ARC-COMBAT-3609 (the PC victim's response 0x4A9AD0, ledger ATB3–ATB5): the attacked hero attacks <paramref name="attacker"/> back: the attack starter 0x434B00, not the click's start branch: goal 18, never
+    /// aimed, running by the always-run rule (0x4304C0), nothing in Body of Air; a "default throws" weapon throws at the attacker's tile. The state is asked again here, after the notices before this one (the
+    /// hit's stun, a first attacker's attack back), and the actions the viewer holds outside the goal table (a followed route, a turn, a held walk, a spell) count as the original's main runs. NOT READY:
+    /// the please-move of a tile sharer (0x436720) and the step apart after a refusal (0x4364D0).
+    /// </summary>
+    private void HeroAttacksBack(string attacker)
+    {
+        if (_areaSession is not { } owner || _worldActor.Session is not AreaGridSession || HeroRunsHost() is not { } runs || _combatHost is null || !HeroInCombatMode
+            || _aiHost is not { } ai || !ReferenceEquals(ai.Session, owner) || !ai.HeroMayAttackBack()) return;
+        if (_spellGoal is not null || _stickHeld || HeroTurning || _worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following }) return;
+        if (HeroClickSpells().BodyOfAir || _combatHost.Target(owner, attacker) is not { Dead: false, Build.Combat: { } combat } npc) return;
+        CancelTalkApproach("an attack replaced it"); CancelAreaUseApproach("an attack replaced it"); CancelInventoryApproach("an attack replaced it");
+        if (TryDefaultThrowClick(npc)) { GD.Print($"ARC-COMBAT-3609 attack-back throw target={npc.Entity}"); return; }
+        CancelAreaAttack(null);
+        _attack = new(npc, combat, null);
+        _attackOwner = owner;
+        _mapFarGoal = null;
+        var run = Arcanum.Simulation.Goals.HeroInputRules.AlwaysRun(_alwaysRunOption, Godot.Input.IsKeyPressed(Key.Ctrl), _numLockRun);
+        var started = runs.Attack(AttackTargetOf(_attack), run);
+        GD.Print($"ARC-COMBAT-3609 attack-back target={npc.Entity} run={run} started={started}");
+        if (!started) CancelAreaAttack(null);
+    }
+
     /// <summary>The target string the attack goal holds: the target's session entity (the viewer's one attack names it).</summary>
     private static string AttackTargetOf(AttackGoal goal) => "atk:" + goal.Entity;
 

@@ -502,6 +502,7 @@ src/Arcanum.World/AreaAiHost.cs,HealingItem,pending,
 src/Arcanum.World/AreaAiHost.cs,HeroAttacked,pending,
 src/Arcanum.World/AreaAiHost.cs,HeroBlockerAttacked,exempt,host
 src/Arcanum.World/AreaAiHost.cs,HeroBlowOccupant,exempt,host
+src/Arcanum.World/AreaAiHost.cs,HeroMayAttackBack,exempt,host
 src/Arcanum.World/AreaAiHost.cs,HitEffect,pending,
 src/Arcanum.World/AreaAiHost.cs,HitObjectFocus,exempt,reference
 src/Arcanum.World/AreaAiHost.cs,HitReached,pending,
@@ -995,6 +996,7 @@ tools/terrain-viewer/Godot/TerrainViewerAttack.cs,AttackApproachCell,pending,
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,AttackCritterClick,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,BedOccupantGoal,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,HeroAttackRepeats,pending,
+tools/terrain-viewer/Godot/TerrainViewerAttack.cs,HeroAttacksBack,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,HeroWeaponPrototype,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,InAttackReach,pending,
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,RepeatAttackClick,exempt,host
