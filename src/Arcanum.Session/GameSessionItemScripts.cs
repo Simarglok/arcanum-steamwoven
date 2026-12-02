@@ -37,7 +37,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-SCRIPT-2394 (IV20): the experience awards the committed item moves gave the hero since the last call, in order (the awards that wrote no level and gave no follower step are not queued). The host passes each one's level-up messages and follower step on
-    /// (<see cref="SessionExperienceAward.LevelUps"/>, <see cref="SessionExperienceAward.Followers"/>), as for the awards of a talk. Not saved: a move whose awards are not taken before a save loses their follower steps.
+    /// (<see cref="SessionExperienceAward.LevelUps"/>, <see cref="SessionExperienceAward.Followers"/>), as for the awards of a talk. Not saved: a save first has the host take them (ARC-SCRIPT-3599, <see cref="HasUnappliedItemRunEffects"/>).
     /// </summary>
     public IReadOnlyList<SessionExperienceAward> TakeItemScriptAwards()
     {
