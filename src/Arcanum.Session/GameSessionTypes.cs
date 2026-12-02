@@ -235,7 +235,7 @@ public enum GameSessionFailure
     // Equipment domain (ARC-WORLD-028).
     EquipmentUnavailable, ItemEffectUnsupported, WearRefused, InvalidEquipment,
     // Durable effects (ARC-WORLD-029).
-    EffectsUnavailable, InvalidEffect, EffectMismatch, InnateEffect, EffectCapacityExceeded, UnknownTimedEffect,
+    EffectsUnavailable, InvalidEffect, EffectMismatch, InnateEffect, EffectCapacityExceeded,
     // Experience (ARC-WORLD-030).
     ExperienceUnavailable, InvalidExperience, InvalidExperienceTarget,
     // Advancement (ARC-WORLD-036).
@@ -747,7 +747,7 @@ public sealed class GameSessionSnapshot
     public SessionDurabilityState Durability { get; }
     /// <summary>The hero's found schematics (ARC-TECHNOLOGY-003).</summary>
     public SessionSchematicState Schematics { get; }
-    /// <summary>The hero's durable effects (ARC-WORLD-029); their timed ENDs are in <see cref="Events"/>.</summary>
+    /// <summary>The hero's durable effects (ARC-WORLD-029).</summary>
     public SessionEffectState Effects { get; }
     /// <summary>The experience worth and pool of the NPCs the session changed (ARC-WORLD-030); the hero's experience is in
     /// <see cref="Hero"/>.</summary>

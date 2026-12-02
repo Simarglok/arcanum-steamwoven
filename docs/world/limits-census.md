@@ -69,8 +69,8 @@ Notes on the policy caps:
 - **NPC records.** Life, reaction and experience records are kept for NPCs the session changed;
   each cap holds a record for every NPC of every installed map. The session's event queue is
   derived from the life records (four timers each, [event queue](game-event-queue-runtime.md)),
-  with fixed shares for script calls, timed effects, Lock events, wait timers, respawn events, magic-tech events and Item Decay
-  events: 45,187 events (ARC-WORLD-045 added the 64 wait timers, ARC-COMBAT-008 the 1,024 respawns, ARC-MAGIC-010 the 1,024
+  with fixed shares for script calls, Lock events, wait timers, respawn events, magic-tech events and Item Decay
+  events: `SessionEventKinds.MaxPending` (ARC-WORLD-045 added the 64 wait timers, ARC-COMBAT-008 the 1,024 respawns, ARC-MAGIC-010 the 1,024
   magic-tech events, ARC-WORLD-062 the 8,192 decays).
 - **Residents.** A residency holds one map's mobile rows (every object of its mobile files, RL1 of the
   [original object model](../architecture/original-object-model.md)), whatever sectors are loaded
