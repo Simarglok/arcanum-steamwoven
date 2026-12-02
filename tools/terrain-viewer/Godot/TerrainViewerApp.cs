@@ -800,12 +800,6 @@ public partial class TerrainViewerApp : Node
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
-    private async Task SetSmokeWindowSizeAsync(Vector2I expected)
-    {
-        DisplayServer.WindowSetSize(expected);
-        await NextFrameAsync();
-    }
-
     private async Task<bool> CaptureAndValidateSmokeFrameAsync(Vector2I expectedSize, int commandCount, int textureCount)
     {
         await NextFrameAsync();

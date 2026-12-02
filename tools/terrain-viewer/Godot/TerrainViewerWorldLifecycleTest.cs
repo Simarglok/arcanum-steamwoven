@@ -347,8 +347,7 @@ public partial class TerrainViewerApp
         {
             foreach (var size in new[] { new Vector2I(480, 320), new(800, 600), new(1280, 800), new(1440, 900) })
             {
-                if (viewport is SubViewport sub) sub.Size = size; else DisplayServer.WindowSetSize(size);
-                backdrop.Size = size; await NextFrameAsync();
+                backdrop.Size = size; await SetSmokeWindowSizeAsync(size);
                 var rect = panel.GetGlobalRect();
                 if (WorldViewport != new Vector2(size.X, size.Y) || rect.Position.X < 0 || rect.Position.Y < 0
                     || rect.End.X > size.X || rect.End.Y > size.Y || header is null || !header.IsVisibleInTree()
@@ -385,7 +384,7 @@ public partial class TerrainViewerApp
         finally
         {
             probe.QueueFree();
-            if (viewport is SubViewport sub) sub.Size = originalSize; else DisplayServer.WindowSetSize(originalSize);
+            SetSmokeViewportSize(originalSize);
             await NextFrameAsync();
         }
     }

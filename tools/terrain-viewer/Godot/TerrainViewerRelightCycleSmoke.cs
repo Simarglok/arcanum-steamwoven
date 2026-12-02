@@ -48,7 +48,7 @@ public partial class TerrainViewerApp
         var keep = !string.IsNullOrEmpty(captureDir) && captureDir.StartsWith('/');
         if (keep) { DirAccess.MakeDirRecursiveAbsolute(captureDir); DirAccess.MakeDirRecursiveAbsolute(captureDir + "/cycle"); }
         var wasEnabled = driver.Enabled; var wasMode = AreaRelight.DeveloperMode; var wasStrength = AreaRelight.Strength; var wasVsync = DisplayServer.WindowGetVsyncMode();
-        var wasWindow = DisplayServer.WindowGetSize(); var wasProfile = _canvas.VisualProfile; var wasSource = _canvas.HdSource; var wasBudget = _canvas.HdBudget;
+        var wasWindow = SmokeViewportSize(); var wasProfile = _canvas.VisualProfile; var wasSource = _canvas.HdSource; var wasBudget = _canvas.HdBudget;
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime; var modal = WorldModal; var hudVisible = _hud?.Visible ?? false;
         var map = mapMode is { Area: { } mapArea, AreaStepSnapshot: { } mapSteps }
             ? new AreaMapRuntime(mapArea.Snapshot, mapSteps, mapArea.Plan.Chart) : _areaTransitions!.Current;
@@ -266,9 +266,9 @@ public partial class TerrainViewerApp
             var report = new List<object>(); var seen = new HashSet<Vector2I>();
             foreach (var wanted in sizes)
             {
-                DisplayServer.WindowSetSize(wanted);
-                for (var i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                var actual = DisplayServer.WindowGetSize();
+                await SetSmokeWindowSizeAsync(wanted);
+                for (var i = 0; i < 10; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                var actual = SmokeViewportSize();
                 if (!seen.Add(actual)) { GD.Print($"ARC-RES-2000 relight-cycle size {wanted.X}x{wanted.Y} gave {actual.X}x{actual.Y} (already measured, skipped)"); continue; }
                 _worldFitView = false; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); PublishWorldSelection();
                 await Frames(8);
@@ -376,7 +376,7 @@ public partial class TerrainViewerApp
             AreaRelight.OnlyExtra = false; AreaRelight.Extra.Clear(); AreaRelight.SetMode(wasMode); AreaRelight.Strength = wasStrength;
             RenderingServer.ViewportSetMeasureRenderTime(viewport.GetViewportRid(), false);
             DisplayServer.WindowSetVsyncMode(wasVsync);
-            DisplayServer.WindowSetSize(wasWindow);
+            SetSmokeViewportSize(wasWindow);
             for (var i = 0; i < 8; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // the window settles before the camera is framed again
             _canvas.SetVisualProfile(wasProfile, wasSource, wasBudget); SyncRelitLook();
             if (worn) Wear(wielded.Item);
