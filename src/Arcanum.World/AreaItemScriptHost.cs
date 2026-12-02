@@ -77,7 +77,9 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         var element = row.EffectiveFields.SingleOrDefault(field => field.Slot == 31)?.Elements.SingleOrDefault(e => e.Key == point);
         if (element is not { Words.Count: 3 } || element.Words[2] is < 0 or > ScrCatalogue.MaxScriptNumber || element.Words[0] is < 0 or > uint.MaxValue
             || element.Words[1] is < 0 or > uint.MaxValue) return null;
-        return new((int)element.Words[2], (uint)element.Words[0], (uint)element.Words[1]);
+        var loaded = new ScrSlot((int)element.Words[2], (uint)element.Words[0], (uint)element.Words[1]);
+        // ARC-SCRIPT-3717: a map item's wield-on slot a combat-point run wrote before the session kept one lies over the loaded element as the item's map changes.
+        return point == SessionScriptPoint.WieldOn ? AreaUseScriptHost.OverMapChanges(_session, attachee, point, loaded) : loaded;
     }
 
     /// <summary>ARC-SCRIPT-2335 (IV2): the containers around the item's own tile, from the shown map's rows.</summary>
