@@ -59,6 +59,7 @@ namespace Arcanum.World;
 /// ARC-SCRIPT-2519 (TI5c, F2, 0x502880, 0x502930): <see cref="NpcFacing"/> answers the facing an NPC of the shown map stands in now (its mover's, else its map art's rotation) so the made critter of a transform takes it; without it (or for an NPC it does not know) the made critter keeps its prototype's art facing.
 /// ARC-SCRIPT-3598, ARC-SCRIPT-3602 (TT20): <see cref="HeroTeleportRefusal"/> and <see cref="RequestHeroTeleport"/> take the hero's teleport of a handed-up item run and of the host's own item use (<see cref="AreaUseScriptHost.RunItemUse"/>) as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>,
 /// <see cref="AreaMapTransfers.QueueScriptTeleport"/>); without them an item move or item use whose script teleports the hero is refused.
+/// ARC-SCRIPT-3717 (WE1): <see cref="NpcEffectTarget"/> answers the life target of an NPC of the shown map, whose effect list a script's add effect and remove effect change; without it (or its answer) such a run on an NPC is refused.
 /// </summary>
 public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRecord, bool> Gone, Func<int, AreaPrototypeItem?> Item, Func<IDropMap?> DropMap,
     Func<ScrObjectRef, bool>? Kill = null, Func<ScrObjectRef, bool>? CanKill = null, Func<ScrObjectRef, CellCoord?>? CritterCell = null,
@@ -74,7 +75,8 @@ public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRec
     Func<uint?>? BodyArmorUseArt = null, Func<string, AreaScriptWornArmor?>? NpcBodyArmor = null, Func<string, int?>? StandardReaction = null, Func<string, int, int, bool>? CarryVitals = null,
     Func<string, NeighborDirection?>? NpcFacing = null, Action<ScrObjectRef>? ObjectDestroyed = null,
     Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill = null, Func<ScrObjectRef, AreaObjectRecord?>? CarriedRow = null,
-    Func<ScrTeleport, string?>? HeroTeleportRefusal = null, Action<ScrTeleport>? RequestHeroTeleport = null);
+    Func<ScrTeleport, string?>? HeroTeleportRefusal = null, Action<ScrTeleport>? RequestHeroTeleport = null,
+    Func<string, SessionLifeTarget?>? NpcEffectTarget = null);
 
 /// <summary>ARC-SCRIPT-2342 (AR2): the use art (item field 0x5F) of the item an NPC wears in the body-armour slot (1006), or null when it wears none (<see cref="AreaScriptWorld.NpcBodyArmor"/>).</summary>
 public sealed record AreaScriptWornArmor(uint? UseArt);
@@ -177,7 +179,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     public const string DestroyedProperty = GameSessionOwner.ObjectDestroyedProperty;
     /// <summary>The object flag "off" (0x2) of the original.</summary>
     public const int OffObjectFlagBit = 0x2;
-    private const int NpcType = 16, DestroyedObjectFlag = 0x1, OffObjectFlag = OffObjectFlagBit, FirstItemType = 5, LastItemType = 14, WrittenItemType = 13;
+    private const int NpcType = 16, IdentifiedItemFlag = 0x1, DestroyedObjectFlag = 0x1, OffObjectFlag = OffObjectFlagBit, FirstItemType = 5, LastItemType = 14, WrittenItemType = 13;
     private const string ScriptPart = "script", LocalFlagsPart = "lf", CountersPart = "counters";
 
     /// <summary>The map-change property of a slot's part at a point the host writes back: <c>use.*</c> for the use point,
@@ -1147,8 +1149,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     // ARC-SCRIPT-1594 (VT8): an item of the shown map's session that owns no object row: one the session made (a made item) or the starting kit holds, wherever it lies or is carried; its slots and prototype come from the session.
     private bool IsPrototypeItem(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && Row(obj) is null && _session.QueryPrototypeItemKind(obj.Code) is not null;
 
-    /// <summary>The identified test is not answered by the use host (its set holds no condition that asks it).</summary>
-    public bool? IsIdentified(ScrObjectRef obj) => null;
+    /// <summary>ARC-SCRIPT-3717 (WE5, 0x464370): the identified test: the PC and an object that is no item are not identified; an item with complexity 0 or less is, else its stored flag 0x1 or the session's mark. Null (not known) for an object the
+    /// host has no row of, and for a made or kit item above complexity 0 without the mark (its prototype's flag is not read here).</summary>
+    public bool? IsIdentified(ScrObjectRef obj)
+    {
+        if (IsPc(obj)) return false;
+        if (Row(obj) is { } row)
+        {
+            if (row.Type is < FirstItemType or > LastItemType) return false;
+            return Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields?.Item is { } stored
+                ? ItemServiceRules.IsIdentified(row.Type, stored.MagickTechComplexity, (stored.Flags & IdentifiedItemFlag) != 0 || _session.QueryItemIdentified(obj.Code))
+                : null;
+        }
+        return PrototypeItemComplexity(obj) is { } complexity && (complexity < 1 || _session.QueryItemIdentified(obj.Code)) ? true : null;
+    }
 
     /// <summary>The use host runs no rewield.</summary>
     public bool ItemsBeingRewielded() => false;
@@ -1334,14 +1348,18 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // ARC-SCRIPT-1594 (VT8): a made or kit item reads the slot the session kept for it, else its prototype's element.
         if (IsPrototypeItem(attachee)) return _session.QueryItemScriptSlot(attachee.Code, point) is { } own ? new(own.Script, own.LocalFlags, own.Counters) : null;
         if (Row(attachee) is not { } row || LoadedOrPlaced(row, attachee.Code, point) is not { } loaded) return null;
-        if (!KeptAsMapChanges(point)) return loaded;
+        if (!KeepsSlot(row, point)) return loaded;
+        // ARC-SCRIPT-3717: a map item's wield-on slot the session's item runs kept is the one they and this host read (the original has the one element).
+        if (IsMapItemWieldSlot(row, point) && _session.QueryItemScriptSlot(attachee.Code, point) is { } wielded) return new(wielded.Script, wielded.LocalFlags, wielded.Counters);
         var slot = OverMapChanges(attachee, point, loaded);
         return point == ScrPoint.Use && TrapStateOf(row, attachee.Code, slot) is { Removed: true } ? slot with { Script = 0 } : slot;
     }
 
-    private ScrSlot OverMapChanges(ScrObjectRef attachee, int point, ScrSlot loaded)
+    private ScrSlot OverMapChanges(ScrObjectRef attachee, int point, ScrSlot loaded) => OverMapChanges(_session, attachee, point, loaded);
+
+    internal static ScrSlot OverMapChanges(GameSessionOwner session, ScrObjectRef attachee, int point, ScrSlot loaded)
     {
-        long? Read(string property) => _session.QueryObjectChange(new SessionMapId(attachee.Map), MapChangeKey.ForEntity(attachee.Code, property));
+        long? Read(string property) => session.QueryObjectChange(new SessionMapId(attachee.Map), MapChangeKey.ForEntity(attachee.Code, property));
         return new(Read(SlotProperty(point, ScriptPart)) is { } script ? checked((int)script) : loaded.Script,
             Read(SlotProperty(point, LocalFlagsPart)) is { } flags ? checked((uint)flags) : loaded.LocalFlags,
             Read(SlotProperty(point, CountersPart)) is { } counters ? checked((uint)counters) : loaded.Counters);
@@ -1351,6 +1369,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     // ARC-SCRIPT-3716 (ledger TZ22): the will-KOS point is kept too (scr22.*), and the will-KOS run reads it live (0x441980 reads the element at every call).
     private static bool KeptAsMapChanges(int point) => point is ScrPoint.Examine or ScrPoint.Use or ScrPoint.Dialog or CatchingThiefPoint or ScrPoint.FirstHeartbeat or ScrPoint.Heartbeat or ScrPoint.TakingDamage or ScrPoint.NewSector or ScrPoint.LeaderSleeping or ScrPoint.Bust or ScrPoint.Dying or ScrPoint.Destroy
         or ScrPoint.EnterCombat or ScrPoint.ExitCombat or ScrPoint.StartCombat or ScrPoint.EndCombat or ScrPoint.CaughtThief or ScrPoint.LeaderKilling or ScrPoint.Unlock or ScrPoint.Raise or ScrPoint.WillKos or ScrPoint.Hit or ScrPoint.CritterHits or ScrPoint.CriticalHit or ScrPoint.Miss or ScrPoint.CriticalMiss;
+
+    // ARC-SCRIPT-3717 (ledger TZ24): the wield-on point of a map item, which a combat-point run writes through call script ex. The session's item runs keep that slot in the session's item slots; before they did, this host keeps it as map changes (scr24.*,
+    // no save schema change), which the item script host reads under them (<see cref="AreaItemScriptHost.Slot"/>).
+    private static bool IsMapItemWieldSlot(AreaObjectRecord row, int point) => point == SessionScriptPoint.WieldOn && row.Type is >= FirstItemType and <= LastItemType;
+
+    private static bool KeepsSlot(AreaObjectRecord row, int point) => KeptAsMapChanges(point) || IsMapItemWieldSlot(row, point);
 
     // The trap's view of the use slot: the loaded one under the session's script and counters; null without a use slot or for a stored
     // script number outside the catalogue's range (it names no script the content holds).
@@ -1801,10 +1825,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     /// <summary>
     /// ARC-SCRIPT-1483 (script trigger audit slice 5, ledger CP1–CP5): the set a combat-point script (hit 7, critter hits 26, critical hit 34) runs under: the placed set (<see cref="PlacedAdmission"/>), whose damage and cast actions deal the
-    /// installed poison weapons' damage and the college poison spell. ARC-SCRIPT-1562 (CP7): plus the commands of <see cref="ScrAdmissionSet.S51"/> the poison weapon scripts 30032, 30076 and 30199 and the hunting weapon 28007 use: the magick-tech adjustments (91, 80), play script eye candy (120) and obj is animal (37). ARC-SCRIPT-1661 (CP11, CP12): plus the commands of <see cref="ScrAdmissionSet.S52"/> the area weapon scripts 30064 and 30074 and the alignment weapon 30252 use: obj is in combat (31, <see cref="IsInCombat"/>) and adjust stat (137, the alignment of the hero or of an NPC of the shown map, <see cref="CanAdjustStat"/>; ARC-SCRIPT-1705). A script outside it is refused and the hit goes on as without one.
+    /// installed poison weapons' damage and the college poison spell. ARC-SCRIPT-1562 (CP7): plus the commands of <see cref="ScrAdmissionSet.S51"/> the poison weapon scripts 30032, 30076 and 30199 and the hunting weapon 28007 use: the magick-tech adjustments (91, 80), play script eye candy (120) and obj is animal (37). ARC-SCRIPT-1661 (CP11, CP12): plus the commands of <see cref="ScrAdmissionSet.S52"/> the area weapon scripts 30064 and 30074 and the alignment weapon 30252 use: obj is in combat (31, <see cref="IsInCombat"/>) and adjust stat (137, the alignment of the hero or of an NPC of the shown map, <see cref="CanAdjustStat"/>; ARC-SCRIPT-1705). ARC-SCRIPT-3717 (ledger TZ24): plus what the wield-on script 30059 needs when the installed weapon hit script 30056 calls it (call script ex, point 24): identified (47, <see cref="IsIdentified"/>), items being rewielded (50, false in a hit run), add effect (77) and remove effect (78) (<see cref="EffectChangeRefusal"/>). A script outside it is refused and the hit goes on as without one.
     /// </summary>
-    public static ScrAdmissionSet CombatPointAdmission { get; } = new("S4-area-combat-point", PlacedAdmission.Conditions.Concat([ScrCatalogue.Condition.IsAnimal, ScrCatalogue.Condition.IsInCombat]),
-        PlacedAdmission.Actions.Concat([ScrCatalogue.Action.GetMagickTechAdjustment, ScrCatalogue.Action.MagickTechAdjustment, ScrCatalogue.Action.PlayScriptEyeCandy, ScrCatalogue.Action.AdjustStat]),
+    public static ScrAdmissionSet CombatPointAdmission { get; } = new("S4-area-combat-point",
+        PlacedAdmission.Conditions.Concat([ScrCatalogue.Condition.IsAnimal, ScrCatalogue.Condition.IsInCombat, ScrCatalogue.Condition.Identified, ScrCatalogue.Condition.ItemsBeingRewielded]),
+        PlacedAdmission.Actions.Concat([ScrCatalogue.Action.GetMagickTechAdjustment, ScrCatalogue.Action.MagickTechAdjustment, ScrCatalogue.Action.PlayScriptEyeCandy, ScrCatalogue.Action.AdjustStat,
+            ScrCatalogue.Action.AddEffect, ScrCatalogue.Action.RemoveEffect]),
         PlacedAdmission.ValueKinds, PlacedAdmission.FocusKinds, counterIndexWraps: true);
 
     /// <summary>
@@ -2707,6 +2733,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // ARC-WORLD-114: likewise a toggle state or kill the viewer cannot apply.
         if (ObjectStateRefusal(effects) is { } refusedState)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedState}");
+        // ARC-SCRIPT-3717: likewise an add effect or remove effect this host cannot apply.
+        if (EffectChangeRefusal(effects.EffectChanges) is { } refusedEffect)
+            return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedEffect}");
         // ARC-SCRIPT-2752 (ledger SX3): likewise a use item with skill the AI host cannot start.
         if (SkillUseRefusal(effects.SkillUses) is { } refusedSkill)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedSkill}");
@@ -2726,8 +2755,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // A slot a callee's dialog stored, or (ARC-SCRIPT-047) a call-ex run changed, is kept as the object's map changes of that point, which
         // need its loaded element; a point the host does not keep, or an object without the element (the original writes its sparse
         // attachment array; the host makes only an NPC's heartbeat element, CreatesElement), leaves the run unapplied, checked before anything applies.
-        if (effects.SlotWrites.FirstOrDefault(w => IsThrownItemSlot(w) ? !CanKeepThrownItemSlot(w) : w.Source != ScrSource.Object || !KeptAsMapChanges(w.Point) || w.Attachee is not { } owner
-            || Row(owner) is not { } held || WriteBaseline(held, owner.Code, w.Point) is null) is { } unkept)
+        if (effects.SlotWrites.FirstOrDefault(w => IsThrownItemSlot(w) ? !CanKeepThrownItemSlot(w) : w.Source != ScrSource.Object || w.Attachee is not { } owner
+            || Row(owner) is not { } held || !KeepsSlot(held, w.Point) || WriteBaseline(held, owner.Code, w.Point) is null) is { } unkept)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: the point {unkept.Point} slot of {unkept.Attachee?.Code ?? "no object"} a callee or a change script wrote is not kept (no loaded element)");
         // ARC-SCRIPT-2881: the lines the used-up item's remove-item script (28) printed with the deletion follow the run's own, also when a later action of the run was refused (the deletion and its 28 are committed by then).
         var removalFrom = _removalMessages.Count;
@@ -2762,6 +2791,25 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     private InventoryMutationResult NotedRemoval(InventoryMutationResult result) { NoteRemovalLines(result.Messages); return result; }
 
+    private SessionEffectDefinition? EffectDefinition(int number) => ItemScripts?.EffectDefinition(number);
+
+    private SessionLifeTarget? NpcEffectTarget(ScrObjectRef obj) => ShownNpc(obj) ? _world?.NpcEffectTarget?.Invoke(obj.Code) : null;
+
+    // ARC-SCRIPT-3717 (ledger TZ24, WE1): why this host cannot apply a run's add effect and remove effect requests, or null: each names the PC or an NPC of the shown map whose life the host reaches, with an effect whose rule the tables hold and a cause the
+    // session takes. An effect that changes the magick/tech aptitude (stats 16, 22, 23) is not applied: a power ratio the same run read after it would have to see it (the installed 220..225 change strength, dexterity and constitution).
+    private string? EffectChangeRefusal(IReadOnlyList<ScrEffectRequest> changes)
+    {
+        foreach (var change in changes)
+        {
+            var obj = change.Object;
+            if (IsPc(obj) ? _session.QueryHeroLife() is null : NpcEffectTarget(obj) is null) return $"effect {change.Effect} on {obj.Code}, which is not the PC or an NPC of the shown map with a life here, is not modelled";
+            if (EffectDefinition(change.Effect) is not { } rule) return $"effect {change.Effect} has no rule here";
+            if (rule.Changes.Any(c => c.Kind == Arcanum.Data.Characters.EffectAttributeKind.Stat && c.Attribute is 16 or 22 or 23)) return $"effect {change.Effect} changes the magick/tech aptitude: not modelled";
+            if (change.Change == ScrEffectChange.Add && !Enum.IsDefined((Arcanum.Simulation.Character.EffectCause)change.Cause)) return $"effect {change.Effect} has the unknown cause {change.Cause}";
+        }
+        return null;
+    }
+
     private bool Apply(ScrEffects effects, Func<ScrWriteback, bool> writeSlot)
     {
         // The effect rule of every blessing or curse the run adds is known before anything applies (a missing rule refuses the run whole).
@@ -2769,6 +2817,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // ARC-SCRIPT-3587: from here a failure leaves earlier steps applied.
         if (_thrown is { } thrown) thrown.Reached = true;
         if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null) return false;
+        // ARC-SCRIPT-3717 (WE1): the add effect and remove effect requests in action order (EffectChangeRefusal checked them).
+        if (ScrEffectApplier.ApplyEffectChanges(_session, effects, IsPc, EffectDefinition, NpcEffectTarget) is not null) return false;
         // ARC-SCRIPT-3565: ammunition units before the deferred calls, as the dialog host orders them.
         if (ScrEffectApplier.ApplyAmmo(_session, effects, IsPc) is not null) return false;
         // Sounds are the shared applier's: scheme pairs go to the session, effect sounds wait for the viewer (ARC-SCRIPT-3561: the original gates no sound by point).
@@ -3807,8 +3857,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         or ScrObjectStateChange.Attack or ScrObjectStateChange.CastSpell or ScrObjectStateChange.GiveSpellMastery;
 
     /// <summary>ARC-SCRIPT-2198: whether <see cref="WriteObjectSlot(ScrWriteback)"/> can store the slot (an object of the shown map with the loaded element at a point kept as map changes), a pure lookup.</summary>
-    internal bool CanWriteObjectSlot(ScrWriteback writeback) => writeback is { Source: ScrSource.Object, Attachee: { } attachee } && KeptAsMapChanges(writeback.Point)
-        && (IsPrototypeItem(attachee) || Row(attachee) is { } row && WriteBaseline(row, attachee.Code, writeback.Point) is not null);
+    internal bool CanWriteObjectSlot(ScrWriteback writeback) => writeback is { Source: ScrSource.Object, Attachee: { } attachee }
+        && (IsPrototypeItem(attachee) ? KeptAsMapChanges(writeback.Point) : Row(attachee) is { } row && KeepsSlot(row, writeback.Point) && WriteBaseline(row, attachee.Code, writeback.Point) is not null);
 
     /// <summary>ARC-SCRIPT-2198: stores the slot of another object a talk run wrote (change script, a call-ex callee's result) as map changes, as a use run does.</summary>
     internal bool WriteObjectSlot(ScrWriteback writeback) => CanWriteObjectSlot(writeback) && WriteObjectSlot(writeback, writeback.Attachee!.Value);
@@ -3822,6 +3872,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     private bool WriteObjectSlot(ScrWriteback writeback, ScrObjectRef attachee) =>
         writeback.Attachee == attachee && IsPrototypeItem(attachee) ? WritePrototypeItemSlot(writeback, attachee)
+        // ARC-SCRIPT-3717: a map item's wield-on slot the session already keeps takes the write there.
+        : writeback.Attachee == attachee && writeback.Source == ScrSource.Object && Row(attachee) is { } row && IsMapItemWieldSlot(row, writeback.Point) && _session.QueryItemScriptSlot(attachee.Code, writeback.Point) is not null
+            ? _session.StoreItemScriptSlot(_session.Version, new(attachee.Code, writeback.Point, writeback.Slot.Script, writeback.Slot.LocalFlags, writeback.Slot.Counters)).Disposition != GameSessionDisposition.Rejected
         : writeback.Attachee == attachee && ObjectSlotEdits(writeback) is { } edits && _session.ApplyChanges(_session.Version, null, edits).Disposition != GameSessionDisposition.Rejected;
 
     // ARC-SCRIPT-1594 (VT8): the slot a run left on a made or kit item is the session's (the item owns no row, so no map change keeps it); an item the run destroyed keeps none.
@@ -3834,8 +3887,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     // host does not keep (no row, a point outside the kept ones, no loaded element).
     private MapChangeEdit[]? ObjectSlotEdits(ScrWriteback writeback)
     {
-        if (writeback.Source != ScrSource.Object || writeback.Attachee is not { } attachee || !KeptAsMapChanges(writeback.Point)
-            || Row(attachee) is not { } row || WriteBaseline(row, attachee.Code, writeback.Point) is not { } loaded) return null;
+        if (writeback.Source != ScrSource.Object || writeback.Attachee is not { } attachee
+            || Row(attachee) is not { } row || !KeepsSlot(row, writeback.Point) || WriteBaseline(row, attachee.Code, writeback.Point) is not { } loaded) return null;
         return SlotEdits(attachee, writeback.Point, writeback.Slot, loaded);
     }
 

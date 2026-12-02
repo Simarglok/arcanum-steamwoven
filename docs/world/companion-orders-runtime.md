@@ -164,7 +164,7 @@ follower module; its Godot-free rules are `AreaFollowerPanelRules` (tools/terrai
   follow stage: F4 through the keyboard path (press and release) spreads Virgil out and steps him away, F3 calls him close again; a
   mouse right click on his portrait button (ARC-DEV-280; a left click is a talk) opens the order menu without a focus change of the world window (no focus-exit signal; the
   check failed with a popup, also without OS focus) and a press on its wait button makes him wait (no timer, wait index 6) and
-  removes his portrait; the GUI takes both presses (no world click, the PC does not move). The reserved-key smoke now uses F10.
+  removes his portrait; the GUI takes both presses (no world click, the PC does not move). The reserved-key smoke uses V (F10 until ARC-UI-3623).
 - Native smoke, ARC-UI-1281 (HK26): the `hover` stage prints `ARC-UI-1281 native-smoke hover-portrait portrait=Nfacts` (a free companion of the shown map joins,
   comes up to the hero, and with motion events the pointer enters his portrait: his examine runs once, the pointer moving inside runs nothing more, his window
   shows with the bars drawn, leaving clears it, entering with the order menu open runs nothing; he leaves the party again; `none (…)` when the map has no free
