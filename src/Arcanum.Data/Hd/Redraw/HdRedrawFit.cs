@@ -1,16 +1,7 @@
 namespace Arcanum.Data.Hd;
 
 /// <summary>A decoded colour image for the redraw import: <see cref="Rgb"/> is <c>Width × Height × 3</c> floats, 0..255.</summary>
-public sealed record HdRgbImage(int Width, int Height, float[] Rgb)
-{
-    public static HdRgbImage FromRgba(int width, int height, ReadOnlySpan<byte> rgba)
-    {
-        if (rgba.Length != width * height * 4) throw new ArgumentException("RGBA must be width × height × 4 bytes.", nameof(rgba));
-        var rgb = new float[width * height * 3];
-        for (var i = 0; i < width * height; i++) for (var c = 0; c < 3; c++) rgb[i * 3 + c] = rgba[i * 4 + c];
-        return new(width, height, rgb);
-    }
-}
+public sealed record HdRgbImage(int Width, int Height, float[] Rgb);
 
 /// <summary>One Legacy frame as the importer sees it (RGBA, <c>Width × Height × 4</c>).</summary>
 public sealed record HdLegacyRaster(int Width, int Height, byte[] Rgba);

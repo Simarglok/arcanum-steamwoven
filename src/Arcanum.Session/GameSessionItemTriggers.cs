@@ -99,7 +99,7 @@ public sealed partial class GameSessionOwner
     /// the other object. The host asks at every swing's begin, after its checks and its action point charge (a refusal starts no
     /// animation), and fires it (<see cref="SessionSpellCaster.FireItemEvents"/>); a throw starts no attack animation and asks nothing.
     /// </summary>
-    public IReadOnlyList<SessionItemEvent> QueryAttackStartItemEvents(string attacker, string target)
+    internal IReadOnlyList<SessionItemEvent> QueryAttackStartItemEvents(string attacker, string target)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(attacker) || !SessionValidation.Entity(target)) throw new ArgumentException("Invalid attacker or target.");

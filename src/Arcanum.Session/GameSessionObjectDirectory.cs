@@ -79,7 +79,7 @@ public sealed partial class GameSessionOwner
     /// junk piles and pools the objects the session made; for <see cref="SessionObjectOrigin.MapObject"/> the map objects the session moved
     /// (taken by the hero, placed, given, deleted). A per-kind store read as a directory query.
     /// </summary>
-    public IReadOnlyList<SessionObjectEntry> QueryObjects(SessionObjectOrigin origin)
+    internal IReadOnlyList<SessionObjectEntry> QueryObjects(SessionObjectOrigin origin)
     {
         ThrowIfDisposed();
         IEnumerable<string> candidates = origin switch
@@ -110,7 +110,7 @@ public sealed partial class GameSessionOwner
     /// seed items of a holder whose map has no seed attached are not known. Empty for an entity that holds nothing; a read of the
     /// current state, in no revision.
     /// </summary>
-    public IReadOnlyList<SessionObjectEntry> QueryHeldBy(string holder)
+    internal IReadOnlyList<SessionObjectEntry> QueryHeldBy(string holder)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(holder)) return [];

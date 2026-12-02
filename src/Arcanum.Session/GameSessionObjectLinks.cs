@@ -41,7 +41,7 @@ public sealed partial class GameSessionOwner
     /// ARC-DEV-095 (MIG7d, TM10): the link fields the entry of <paramref name="entity"/> holds, each with the map it was written on, in field
     /// order (ordinal). Empty for an object with no link; a read of the current state, in no revision. An invalid entity id throws.
     /// </summary>
-    public IReadOnlyList<SessionObjectLink> QueryObjectLinks(string entity)
+    internal IReadOnlyList<SessionObjectLink> QueryObjectLinks(string entity)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(entity)) throw new ArgumentException("Invalid entity id.", nameof(entity));
@@ -52,7 +52,7 @@ public sealed partial class GameSessionOwner
     /// ARC-DEV-095 (MIG7d, TM10): every link field held by an object whose links were last written on <paramref name="map"/>, by holder then
     /// field (ordinal). A read of the current state, in no revision.
     /// </summary>
-    public IReadOnlyList<SessionObjectLink> QueryObjectLinks(SessionMapId map)
+    internal IReadOnlyList<SessionObjectLink> QueryObjectLinks(SessionMapId map)
     {
         ThrowIfDisposed();
         return Array.AsReadOnly(_danger.CaptureLinks().Where(link => link.Map == map).ToArray());

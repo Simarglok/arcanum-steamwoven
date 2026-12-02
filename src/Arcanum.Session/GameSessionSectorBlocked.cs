@@ -34,7 +34,7 @@ public sealed partial class GameSessionOwner
     public bool QuerySectorBlocked(SessionMapId map, long x, long y) => x is >= 0 and <= int.MaxValue && y is >= 0 and <= int.MaxValue && QuerySectorBlocked(map, (int)x, (int)y);
 
     /// <summary>ARC-SCRIPT-1164 (WO5): the sectors on the map's blocked list, in ascending order of their packed ids (what the world-map route reads).</summary>
-    public IReadOnlyList<(int X, int Y)> QueryBlockedSectors(SessionMapId map)
+    internal IReadOnlyList<(int X, int Y)> QueryBlockedSectors(SessionMapId map)
     {
         ThrowIfDisposed();
         return QueryMapChanges(map)

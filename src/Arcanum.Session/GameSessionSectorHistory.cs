@@ -42,7 +42,7 @@ public sealed partial class GameSessionOwner
     /// to the new hour when the clock enters it, so a loaded sector always shows the clock's hour, and a sector that was away folds to the hour
     /// it loads at.
     /// </summary>
-    public IReadOnlyList<SectorLight>? QuerySectorLights(SessionMapId map)
+    internal IReadOnlyList<SectorLight>? QuerySectorLights(SessionMapId map)
     {
         ThrowIfDisposed();
         if (Sectors(map) is not { } held) return null;

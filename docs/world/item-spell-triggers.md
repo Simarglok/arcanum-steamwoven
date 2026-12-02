@@ -175,7 +175,8 @@ parent, its other object), computed by the rules and fired by the host; the sess
   global: the attacker of an attack start's first worn item and of an attacks a location, IC10). `ApplyDamage` without
   parties (a script's damage, a critical miss that hurts the hero) gives only the fatigue setter's call, which needs no context.
 - **`DyingEnd`** (0x42FF40, IC5, IC7): `QueryDyingEndItemEvents` gives a dead critter's **dying** with no other object; the host asks
-  when the dying animation ends (not for a goal with flag 0x200). A kill with a killer has fired dying with the killer already, so
+  when the dying animation ends (not for a goal with flag 0x200). NOT READY: no host calls the entry yet
+  ([#3592](https://github.com/Simarglok/arcanum-steamwoven/issues/3592)). A kill with a killer has fired dying with the killer already, so
   such a critter fires it twice (Original, latent).
 
 `GameSessionOwner.FireItemEvents` walks each event's parent's worn items (the hero's as the session holds them, an NPC's from the
@@ -202,7 +203,7 @@ started by a host's direct `FireItemEvents` call outside the cast host) carries 
 ## Attack events (ARC-MAGIC-025)
 
 - **`AttackStart`** (0x432700 → 0x4CBD40, IC6, IC15): each swing's attack animation, after its checks and its action point charge,
-  fires the attacker's **attacks an opponent** with the target as the other object. `QueryAttackStartItemEvents(attacker, target)`
+  fires the attacker's **attacks an opponent** with the target as the other object. `QueryAttackStartItemEvents(attacker, target)` (test seam)
   gives the event (the hero's `PlayerEntity` or an NPC's entity as the attacker); the host asks when it starts the animation and
   fires it. A throw starts no attack animation (IC14) and asks nothing.
 - **The attacker global** (IC10): 0x4CBD40 and 0x4CBDB0 put their parent in a global that the executor copies into its runs' other

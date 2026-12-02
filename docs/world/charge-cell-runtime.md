@@ -66,15 +66,15 @@ payer kind differs from the source's payer is a host wiring error (`PayerMismatc
 
 ## Session
 
-`GameSessionOwner.QueryHeroCellPayer(cells)` (the hero pays from its stack) and `QueryHeroItemCellPayer(complexity, cells)` (an
-item the hero holds, with the hero's magick/tech aptitude) give the payer facts, null without a hero; `CellSource(payer)` gives
+`GameSessionOwner.QueryHeroCellPayer(cells)` (test seam) (the hero pays from its stack) and `QueryHeroItemCellPayer(complexity, cells)` (test seam) (an
+item the hero holds, with the hero's magick/tech aptitude) give the payer facts, null without a hero; `CellSource(payer)` (test seam) gives
 the port under the session's technology rules. None of them changes the session. ARC-WORLD-066 adds `HeroCellSource(itemComplexity?)`:
 the port over the hero's own power-cell stack, which spends the cells of an applied, paid plan through `SpendAmmo` (type 2) and
 writes nothing for an unapplied request ([ammunition](inventory-runtime.md#ammunition-arc-world-066)). A spend moves the session's
 revision, so a caller holding a version takes the new one; a spend the session refuses (a full durability budget at the last cell,
 the revision) answers the payment as refused (`CellRefusal.WriteRefused`, nothing taken).
 
-ARC-TECHNOLOGY-009 adds `ContainerCellSource(container, itemComplexity)`: the port for a device inside a container of an attached
+ARC-TECHNOLOGY-009 adds `ContainerCellSource(container, itemComplexity)` (test seam): the port for a device inside a container of an attached
 seed (the item's parent is the container, so the need uses the complexity as the power). It pays from the container's first
 power-cell stack where the session's item rules find it (AMA5: Steamwoven; in Original the lookup fails and the device has no
 cells) and spends an applied, paid plan through `SpendAmmo(SessionAmmoHolder.ContainerOf(container))`; null for a container no

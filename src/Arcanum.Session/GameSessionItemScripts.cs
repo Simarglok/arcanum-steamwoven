@@ -25,7 +25,7 @@ public readonly record struct SessionPrototypeScript(int Point, int Script, uint
 public sealed partial class GameSessionOwner
 {
     /// <summary>ARC-SCRIPT-042: the item script slots the session keeps, by entity in ordinal order and then by point.</summary>
-    public IReadOnlyList<SessionItemScriptSlot> QueryItemScriptSlots()
+    internal IReadOnlyList<SessionItemScriptSlot> QueryItemScriptSlots()
     {
         ThrowIfDisposed();
         return Array.AsReadOnly(_inventory.CaptureScriptSlots());

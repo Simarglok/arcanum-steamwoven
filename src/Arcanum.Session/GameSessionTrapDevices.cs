@@ -27,7 +27,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-WORLD-124: why <see cref="PlaceTrapDevice"/> would refuse before any effect (a map or cell outside the ranges, the created-object or fuse budget, the revision), or null when it would not.
     /// </summary>
-    public GameSessionFailure? QueryTrapDeviceRefusal(SessionMapId map, CellCoord cell, int spell, int markerPrototype)
+    internal GameSessionFailure? QueryTrapDeviceRefusal(SessionMapId map, CellCoord cell, int spell, int markerPrototype)
     {
         ThrowIfDisposed();
         return TrapDeviceRefusal(map, cell, spell, markerPrototype);

@@ -50,7 +50,7 @@ does not happen; the original would set an out-of-range frame.
 
 | Entry | Contract |
 | --- | --- |
-| `QueryCombatMode(combatant)`, `QueryCombatModes()` | The hero's flag (false without a hero) and the NPCs in combat mode. |
+| `QueryCombatMode(combatant)`, `QueryCombatModes()` (test seam) | The hero's flag (false without a hero) and the NPCs in combat mode. |
 | `SetCombatMode(expected, combatant, active, context)` | The source's activate/deactivate: NoChange when already so, else the toggle; a rule refusal is NoChange with `SessionCombatModeRefusal`. An NPC needs `context.Facts` (its stoned and paralysed traits are read from them); `context.Concealed` is its concealed animation. The hero entering with `context.TurnBased` starts a round through `context.World` (`StartCombatRound`, its own revision first); a start the rules refuse (`CombatUnavailable`) leaves the hero in combat mode with no round, as the original; any other refusal of the round call changes nothing. Leaving with `TurnBased` ends the round. |
 | `ToggleHeroCombatMode(expected, context, exit)` | The R key: a dead hero `HeroDead`; in combat mode the exit gate (`UnderAttack`) then leaving; else entering. Needs a hero. |
 | `LeaveHeroCombatMode(expected, context, exit)` | Before a dialog, sleep or the world map: NoChange out of combat mode, `UnderAttack` through the gate (the caller does not start), else the deactivation (a stunned hero stays and the caller goes ahead, as the source). |

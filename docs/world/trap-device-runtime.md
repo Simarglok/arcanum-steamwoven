@@ -73,7 +73,7 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
   re-armed object is trapped again); the device is destroyed out of the pack. The carrier is the target object (nothing is made) or a **marker**, a created scenery of the prototype above made at the tile.
 - Refused before any effect with the device kept: a stale version, a form that names both or neither of a target and a marker, a script number outside the catalogue or 0 (the original would copy an empty slot and
   spend the device; no installed device does), a device the hero does not carry unworn or that is no generic item, a map or cell out of range, the created-object, durability or map-change budget, the revision bound.
-- `QueryScriptTrapMarkers(map, cell)` lists the markers standing on a tile; `QueryPlacedTrapScript` and `QueryMarkerTrapBaseline` read a placed slot back (the baseline of a marker is a trap object with
+- `QueryScriptTrapMarkers(map, cell)` lists the markers standing on a tile; `QueryPlacedTrapScript` and `QueryMarkerTrapBaseline` (test seam) read a placed slot back (the baseline of a marker is a trap object with
   don't-draw, which the spotted mark clears). The PC-placed bit makes a free NPC not know the trap and the player's critical disarm give the device prototype 6047 (or 15101), as TT2 and TT6 say.
 - The save needs no schema step: the keys are the ones of the use slot and `trap.state`, and a saved value with bit 4 is read back.
 

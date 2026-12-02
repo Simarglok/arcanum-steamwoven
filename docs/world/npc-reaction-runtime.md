@@ -57,7 +57,7 @@ Single PC: the source's ten-slot memory with eviction of the slot closest to 50 
 | --- | --- |
 | `QueryHeroReactionFacts()` | The hero's race, effective reaction modifier and extraordinary charisma (≥ 20); since ARC-WORLD-044 the reputation sum for an NPC of origin 0 and faction 0 (`QueryHeroReactionFacts(origin, faction)` for another; [reputation runtime](reputation-runtime.md)); the reaction, good and bad reaction effects of its [durable effects](durable-effects-runtime.md) (ARC-WORLD-029; its innate effects keep only modelled stats, so the gnome's bad-reaction adjustment is still missing). `null` without a hero. |
 | `QueryReaction(entity, npc, pc, query)` | `SessionReactionView`: effective value, category, stored value, met before (remembered slot only, so false during the first conversation), in conversation, recorded. |
-| `QueryReactionRecord(entity)` / `QueryReactions()` | The record or `null`; a detached copy of the domain. |
+| `QueryReactionRecord(entity)` / `QueryReactions()` (test seam) | The record or `null`; a detached copy of the domain. |
 | `AdjustReaction(version, entity, npc, pc, delta)` | `Adjust` with "led by the PC" taken from the session party (following or waiting). The new value goes to the conversation slot while one is open, else to the remembered slot. |
 | `SetReaction(version, entity, npc, pc, target)` | `DeltaTo` against the current effective value, then as `AdjustReaction`. |
 | `ReactToPcHit(version, entity, npc, pc, ai, deliberate)` | `PcHit` under `Rules.Reaction`, read at the call; `FollowCheck` asks the caller to re-run the follow check (leaving the party is its next step). |

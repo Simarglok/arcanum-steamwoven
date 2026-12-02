@@ -250,7 +250,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>The items with written fields, ascending by entity.</summary>
-    public IReadOnlyList<SessionItemFieldRecord> QueryAllItemFieldWrites()
+    internal IReadOnlyList<SessionItemFieldRecord> QueryAllItemFieldWrites()
     {
         ThrowIfDisposed();
         return [.. _inventory.ItemFields.Select(pair => new SessionItemFieldRecord(pair.Key, pair.Value))];

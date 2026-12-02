@@ -109,7 +109,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>The saved combat-mode flags.</summary>
-    public SessionCombatModeState QueryCombatModes()
+    internal SessionCombatModeState QueryCombatModes()
     {
         ThrowIfDisposed();
         return CaptureCombatMode();
