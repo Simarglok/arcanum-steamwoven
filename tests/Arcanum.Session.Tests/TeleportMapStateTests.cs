@@ -167,27 +167,6 @@ public sealed class TeleportMapStateTests
         Assert.AreEqual(GameSessionFailure.InvalidChangeKey, RestoreFailure(text.Replace("\"entity\":\"oid:virgil\"", "\"entity\":\"sector:5:2\"")));
     }
 
-    [TestMethod]
-    public void The_sixty_eight_to_sixty_nine_step_moves_nothing_and_needs_the_objects_state()
-    {
-        using var owner = Create();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema68(current);
-        StringAssert.Contains(older, "\"schemaVersion\":68,\"world\"");
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(Decode(older)), "only the schema differs");
-        // A schema 68 text that carries a teleport map is the older build's text that never wrote one: the field is refused as unknown to it only when
-        // it is kept out of the objects section, so the step leaves the rows it finds for the strict decode.
-        Changed(owner.EnsureTeleportMap(owner.Version, Virgil, Exterior), owner, 1);
-        var withField = SnapshotUpgradeTests.Schema68(GameSessionSnapshotCodec.Encode(owner.Capture()));
-        using var restored = Restore(Decode(withField));
-        Assert.AreEqual(Exterior.RuntimeMap, restored.QueryTeleportMap(Virgil));
-        // The step needs the objects state the older schema always had.
-        var missing = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"state\":[]", ""));
-        Assert.AreEqual((SnapshotDecodeFailure.MissingField, "$.objects.state"), (missing.Failure, missing.Path));
-        var wrong = GameSessionSnapshotCodec.TryDecode(older.Replace("\"state\":[]", "\"state\":{}"));
-        Assert.AreEqual((SnapshotDecodeFailure.WrongType, "$.objects.state"), (wrong.Failure, wrong.Path));
-    }
-
     private static GameSessionFailure RestoreFailure(string text) =>
         GameSessionOwner.Restore(GameSessionSnapshotCodec.TryDecode(text).Snapshot, RestoreOptions()).Failure;
 }

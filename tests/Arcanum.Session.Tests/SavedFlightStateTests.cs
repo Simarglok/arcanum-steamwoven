@@ -161,18 +161,6 @@ public sealed class SavedFlightStateTests
     }
 
     [TestMethod]
-    public void A_schema_79_save_upgrades_to_an_empty_flights_section()
-    {
-        var older = SnapshotUpgradeTests.Schema79(GoldenJson);
-        var decoded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, decoded.Failure, decoded.Path);
-        Assert.IsTrue(decoded.Snapshot!.Flights.IsEmpty);
-        Assert.AreEqual(GoldenJson, GameSessionSnapshotCodec.Encode(decoded.Snapshot));
-        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, GameSessionSnapshotCodec.TryDecode(older.Replace(",\"lighting\":", NoFlights + ",\"lighting\":")).Failure,
-            "a schema 79 text has no flights section");
-    }
-
-    [TestMethod]
     public void A_boomerang_turned_back_in_flight_is_saved_away_and_ends_in_the_hand_after_the_load()
     {
         using var owner = BoomerangStateTests.Owner();

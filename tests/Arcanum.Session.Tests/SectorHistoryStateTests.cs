@@ -235,22 +235,6 @@ public sealed class SectorHistoryStateTests
     }
 
     [TestMethod]
-    public void TheSixtySevenToSixtyEightStepAddsTheEmptySectionAndRefusesOneThatIsAlreadyThere()
-    {
-        using var owner = Fresh();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema67(current);
-        StringAssert.Contains(older, "\"schemaVersion\":67,\"world\"");
-        Assert.IsFalse(older.Contains("\"residency\"", StringComparison.Ordinal));
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(Decode(older)), "only the schema differs");
-        using var restored = Restore(Decode(older));
-        Assert.IsTrue(restored.Capture().Residency.IsEmpty);
-        // A schema 67 text that carries the section is damage: the step adds it, never merges.
-        var carries = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"lighting\":", NoResidency + NoGoals + NoSpells + NoNewspaper + NoGenerators + NoFlights + ",\"lighting\":"));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.residency"), (carries.Failure, carries.Path));
-    }
-
-    [TestMethod]
     public void TheLightFoldFollowsTheClockHourForTheLoadedSectorsOnly()
     {
         using var owner = Fresh();

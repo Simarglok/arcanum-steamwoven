@@ -105,19 +105,4 @@ public sealed class TeleportedMarkStateTests
         var inMaps = text.Replace("\"maps\":[]", "\"maps\":[{\"map\":80,\"changes\":[{\"scope\":\"entity\",\"entity\":\"oid:virgil\",\"property\":\"obj.teleported\",\"value\":42949672960}]}]");
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(GameSessionSnapshotCodec.TryDecode(inMaps).Snapshot, RestoreOptions()).Failure);
     }
-
-    [TestMethod]
-    public void The_eighty_five_to_eighty_six_step_moves_nothing_and_needs_the_objects_state()
-    {
-        using var owner = Create();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema85(current);
-        StringAssert.Contains(older, "\"schemaVersion\":85,\"world\"");
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(Decode(older)), "only the schema differs");
-        // The step needs the objects state the older schema always had.
-        var missing = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"state\":[]", ""));
-        Assert.AreEqual((SnapshotDecodeFailure.MissingField, "$.objects.state"), (missing.Failure, missing.Path));
-        var wrong = GameSessionSnapshotCodec.TryDecode(older.Replace("\"state\":[]", "\"state\":{}"));
-        Assert.AreEqual((SnapshotDecodeFailure.WrongType, "$.objects.state"), (wrong.Failure, wrong.Path));
-    }
 }

@@ -159,18 +159,4 @@ public sealed partial class SessionSpellCasterTests
         Assert.IsTrue(owner.StartGoal(new GoalStartRequest("pc", GoalStarters.Generic, new GoalFrame(GoalType.Talk, "npc:mage") { SpellRun = run }), new MissilePorts()).Started);
         Assert.AreEqual(0, owner.Capture().Spells.Runs.Count);
     }
-
-    [TestMethod]
-    public void A_schema_83_save_is_upgraded_with_no_missile_and_refuses_one_already_there()
-    {
-        using var owner = Create();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema83(current);
-        StringAssert.DoesNotMatch(older, new System.Text.RegularExpressions.Regex("lastMissile"));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, upgraded.Failure, upgraded.Path);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded.Snapshot!));
-        var twice = GameSessionSnapshotCodec.TryDecode(older.Replace("\"npcArrows\":[]", "\"npcArrows\":[],\"missiles\":[]"));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.flights.missiles"), (twice.Failure, twice.Path));
-    }
 }

@@ -106,8 +106,6 @@ internal static class SessionFixtures
     // ARC-UI-110 (schema 82): no note on the world map's views.
     internal const string NoMapNotes = ",\"mapNotes\":[]";
     internal const string EmptyParty = ",\"party\":{\"followers\":[],\"others\":[],\"npcLed\":[]}";
-    // ARC-WORLD-1840 (schema 102): the party section ends with the followers of NPC leaders (none).
-    internal const string NoNpcLed = ",\"npcLed\":[]}";
     internal const string NoHero = ",\"hero\":null";
     internal const string EmptyInventory = ",\"inventory\":{\"gold\":0,\"kit\":[],\"pc\":[],\"made\":[],\"npcs\":[],\"placed\":[],\"ammo\":[],\"given\":[],\"piles\":[],\"scriptSlots\":[],\"weights\":[],\"identified\":[],\"lastDiscardedMade\":0,\"grid\":[],\"generated\":[],\"npcWorn\":[],\"itemFields\":[],\"holderSlots\":[],\"lastDrops\":[]},\"objects\":{\"junkPiles\":[],\"bloodPools\":[],\"lastJunkNumber\":0,\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}";
     internal const string FreshRandom = ",\"random\":{\"seed\":\"0000000000000000\",\"draws\":0}";
@@ -129,8 +127,6 @@ internal static class SessionFixtures
     internal const string NoManaStores = ",\"manaStores\":[]";
     internal const string NoDurability = ",\"durability\":{\"items\":[],\"destroyed\":[],\"uses\":[],\"charges\":[]" + NoManaStores + "}";
     internal const string NoEffects = ",\"effects\":{\"hero\":[],\"definitions\":[],\"blessings\":[],\"curses\":[],\"critters\":[]}";
-    /// <summary>ARC-DEV-348 (schema 87): the effects section's empty list of NPC effect lists, at its end.</summary>
-    internal const string NoCritterEffects = ",\"critters\":[]";
     internal const string NoExperience = ",\"experience\":{\"npcs\":[]}";
     internal const string NoAdvancement = ",\"advancement\":{\"npcs\":[],\"missed\":[]}";
     // ARC-UI-022: an empty hotkey bar (ten empty entries, two empty recent actions).
@@ -139,8 +135,6 @@ internal static class SessionFixtures
         EmptyHotkey + "," + EmptyHotkey + "]}";
     // ARC-DEV-098: the script stores of a session that wrote none (since schema 79 the global variables alone; the PC's arrays are the hero's, ARC-DEV-266).
     internal const string NoScripts = ",\"scripts\":{\"globalVariables\":[]}";
-    // ARC-DEV-266: the same section of schemas 67..78, which also held the PC's arrays.
-    internal const string NoScripts78 = ",\"scripts\":{\"globalVariables\":[],\"pcFlags\":[],\"pcVariables\":[]}";
     // ARC-DEV-266 (schema 79): the PC's arrays at the end of the hero's section when the hero holds none.
     internal const string NoHeroScripts = ",\"scripts\":{\"flags\":[],\"variables\":[]}";
     // ARC-DEV-106 (schema 68): no sector eviction history.
@@ -165,9 +159,6 @@ internal static class SessionFixtures
     // ARC-MAGIC-1658 (schema 99): the hero's stored resistance array and age, at the end of the hero section (a hero that has none written and whose age was not read).
     internal const string NoHeroStoredKeys = ",\"resistances\":[0,0,0,0,0],\"age\":null";
     internal const string NoEncounters = ",\"encounters\":{\"uses\":[]}";
-    internal const string NoFlights80 = ",\"flights\":{\"lastProjectile\":0,\"projectiles\":[],\"nextShot\":0,\"heroShots\":[],\"npcThrows\":[],\"npcArrows\":[]}";
-    // ARC-DEV-289 (schema 84): the flights section ends with the missile counter and the missiles in flight.
-    internal const string NoFlights84 = ",\"flights\":{\"lastProjectile\":0,\"projectiles\":[],\"nextShot\":0,\"heroShots\":[],\"npcThrows\":[],\"npcArrows\":[],\"lastMissile\":0,\"missiles\":[]}";
     // ARC-TECHNOLOGY-1635 (schema 101): the flights section ends with the trap shots in flight (none).
     internal const string NoFlights = ",\"flights\":{\"lastProjectile\":0,\"projectiles\":[],\"nextShot\":0,\"heroShots\":[],\"npcThrows\":[],\"npcArrows\":[],\"lastMissile\":0,\"missiles\":[],\"trapShots\":[]}";
     internal const string EmptyHotkey = "{\"kind\":0,\"item\":null,\"index\":-1}";

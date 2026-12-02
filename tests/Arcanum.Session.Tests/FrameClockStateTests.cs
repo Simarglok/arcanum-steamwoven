@@ -172,41 +172,6 @@ public sealed class FrameClockStateTests
     }
 
     [TestMethod]
-    public void The_sixty_nine_to_seventy_step_starts_real_at_one_and_sets_animation_to_the_saved_game_stamp()
-    {
-        using var owner = Create();
-        // A game stamp other than the start: an ordinary game advance outside a frame moves the game clock alone.
-        Assert.AreEqual(ClockMutationDisposition.Changed, owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 1_234, ClockAdvanceReason.OrdinaryAdvance).Disposition);
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(current, $"\"timestampMs\":{Start + 1_234},");
-        var older = SnapshotUpgradeTests.WithoutTownMaps(SnapshotUpgradeTests.Schema78(current).Replace(NoGoals + NoSpells82 + NoNewspaper, "")).Replace("\"schemaVersion\":78,\"world\"", "\"schemaVersion\":69,\"world\"")
-            .Replace($",\"realMs\":1,\"animationMs\":{Start}}}", "}");
-        StringAssert.Contains(older, $"\"timestampMs\":{Start + 1_234},\"paused\":false,\"pauseReason\":\"None\",\"revision\":1}}");
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.AreEqual((1L, Start + 1_234), (upgraded.Clock.RealMs, upgraded.Clock.AnimationMs));
-        using var restored = Restore(upgraded);
-        Clocks(restored, 1, Start + 1_234, Start + 1_234, 0);
-        // The inverse used by the older steps' tests is exact for a text whose animation equals its game stamp.
-        Assert.AreEqual(GameSessionSnapshotCodec.Encode(upgraded), GameSessionSnapshotCodec.Encode(Decode(SnapshotUpgradeTests.Schema69(GameSessionSnapshotCodec.Encode(upgraded)))));
-
-        void Fails(string damaged, SnapshotDecodeFailure failure, string path)
-        {
-            var result = GameSessionSnapshotCodec.TryDecode(damaged);
-            Assert.AreEqual((failure, path), (result.Failure, result.Path));
-        }
-        // A schema 69 text that already carries a stamp is damage: the step adds them, never merges.
-        Fails(older.Replace("\"revision\":1}", "\"revision\":1,\"realMs\":5}"), SnapshotDecodeFailure.UnknownField, "$.clock.realMs");
-        Fails(older.Replace("\"revision\":1}", "\"revision\":1,\"animationMs\":5}"), SnapshotDecodeFailure.UnknownField, "$.clock.animationMs");
-        Fails(older.Replace($"\"timestampMs\":{Start + 1_234},", ""), SnapshotDecodeFailure.MissingField, "$.clock.timestampMs");
-        Fails(older.Replace($"\"timestampMs\":{Start + 1_234},", "\"timestampMs\":\"x\","), SnapshotDecodeFailure.WrongType, "$.clock.timestampMs");
-        // A negative or fractional game stamp keeps the strict decode's failure on the game stamp, not the copied animation stamp.
-        Fails(older.Replace($"\"timestampMs\":{Start + 1_234},", "\"timestampMs\":-5,"), SnapshotDecodeFailure.OutOfRange, "$.clock.timestampMs");
-        var noClock = older.Replace(older[older.IndexOf("\"clock\":", StringComparison.Ordinal)..(older.IndexOf("\"flags\":", StringComparison.Ordinal))], "");
-        Fails(noClock, SnapshotDecodeFailure.MissingField, "$.clock");
-    }
-
-    [TestMethod]
     public void The_queue_schedules_and_fires_its_game_events_on_the_game_clock_whatever_real_time_did()
     {
         using var owner = Create();

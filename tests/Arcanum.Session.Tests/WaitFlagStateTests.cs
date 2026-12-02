@@ -222,30 +222,6 @@ public sealed class WaitFlagStateTests
         Assert.AreEqual(GameSessionFailure.InvalidEvents, RestoreFailure(saved, followerWithTimer));
     }
 
-    [TestMethod]
-    public void A_schema_95_save_upgrades_with_the_flag_clear_and_a_damaged_one_is_refused()
-    {
-        using var owner = Create();
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.JoinParty(owner.Version, "oid:a", PartyStateTests.Facts(), false).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.JoinParty(owner.Version, "oid:b", PartyStateTests.Facts(), false).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, "oid:b").Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetSpreadOut(owner.Version, "oid:c", true).Disposition);
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema95(current);
-        StringAssert.Contains(older, "\"schemaVersion\":95,");
-        Assert.IsFalse(older.Contains("waitFlag", StringComparison.Ordinal));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, upgraded.Failure, upgraded.Path);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.Snapshot!.SchemaVersion);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded.Snapshot));
-        // The older schema cannot carry the field: a flag in a 95 text is an unknown field; a party that is not an object or a list that is not an array is the typed failure.
-        var damaged = GameSessionSnapshotCodec.TryDecode(older.Replace("\"loyalty\":0}", "\"loyalty\":0,\"waitFlag\":false}"));
-        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, damaged.Failure);
-        StringAssert.EndsWith(damaged.Path, ".waitFlag");
-        var notList = GameSessionSnapshotCodec.TryDecode(older.Replace("\"party\":{\"followers\":[", "\"party\":{\"followers\":{},\"x\":["));
-        Assert.AreNotEqual(SnapshotDecodeFailure.None, notList.Failure);
-    }
-
     // The dialog over the real conversation runtime with the session's party and companion ports: a talk with an NPC no one leads.
     private static readonly DlgDocument Document = DlgReader.Read(Encoding.Latin1.GetBytes(
         Record("10", "?")

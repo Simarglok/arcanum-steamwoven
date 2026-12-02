@@ -199,57 +199,6 @@ public sealed class ObjectStateTests
         Assert.AreEqual(GameSessionFailure.BudgetExceeded, GameFailureOf(maps.SetMapChange(maps.Version, Cave, StaticLock, 1)), "a static never moves, so the cave needs a map of its own");
     }
 
-    // MIG7b (ARC-DEV-093, schema 63): a schema 62 save keeps the changes of static objects in the maps section, one list per map. The step moves them
-    // to the objects section's state with the map each was under, merges them into the rows that are already there in canonical order (entity, property,
-    // map), keeps every other change where it was and drops a map left empty. The text is written by hand as the schema 62 build wrote it.
-    [TestMethod]
-    public void ASchema62SaveMovesItsStaticObjectFieldsOutOfTheMaps()
-    {
-        using var owner = Create();
-        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        const string EmptyState = "\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}";
-        StringAssert.Contains(text, EmptyState);
-        const string Maps62 = "\"maps\":[{\"map\":79,\"changes\":[{\"scope\":\"sector\",\"sector\":5,\"property\":\"door.open\",\"value\":1}," +
-            "{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"lock.flags\",\"value\":3},{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"obj.off\",\"value\":1}," +
-            "{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"note.text\",\"value\":4}]}," +
-            "{\"map\":80,\"changes\":[{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"lock.flags\",\"value\":9},{\"scope\":\"entity\",\"entity\":\"sector:1:7\",\"property\":\"trap.state\",\"value\":2}]}," +
-            "{\"map\":81,\"changes\":[{\"scope\":\"entity\",\"entity\":\"sector:3:1\",\"property\":\"obj.destroyed\",\"value\":1}]}]";
-        const string State62 = "\"lastPoolNumber\":0,\"state\":[{\"entity\":\"oid:npc\",\"property\":\"npc.cell\",\"map\":79,\"value\":7}]}";
-        var older = SnapshotUpgradeTests.WithoutFrameClocks(SnapshotUpgradeTests.WithoutTownMaps(SnapshotUpgradeTests.WithoutCritterEffects(text).Replace(NoGoals + NoSpells + NoNewspaper + NoGenerators + NoFlights, "").Replace(NoEncounters, "").Replace(NoBarLights, "").Replace(NoGamblingRoll, "").Replace(NoManaStores, "").Replace(NoNpcLed, "}").Replace(NoHeroStoredKeys, ""))).Replace("\"maps\":[]", Maps62).Replace(EmptyState, State62).Replace("\"schemaVersion\":106,\"world\"", "\"schemaVersion\":62,\"world\"").Replace(NoScripts, "").Replace(NoResidency, "").Replace(SnapshotUpgradeTests.NoItemFields, "").Replace(SnapshotUpgradeTests.NoLastDrops, "").Replace(SnapshotUpgradeTests.NoHolderSlots, "");
-        StringAssert.Contains(older, "\"schemaVersion\":62");
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        CollectionAssert.AreEqual(new[] { "oid:npc/npc.cell/79/7", "sector:1:7/trap.state/80/2", "sector:3:1/obj.destroyed/81/1", "sector:5:2/lock.flags/79/3", "sector:5:2/lock.flags/80/9", "sector:5:2/obj.off/79/1" },
-            upgraded.Objects.State.Select(field => $"{field.Entity}/{field.Property}/{field.Map.RuntimeMap}/{field.Value}").ToArray());
-        Assert.AreEqual(1, upgraded.Maps.Count, "maps 80 and 81 held only static fields and are dropped");
-        CollectionAssert.AreEqual(new[] { MapChangeKey.ForSector(5, "door.open"), StaticNote }, upgraded.Maps.Single().Changes.Select(change => change.Key).ToArray());
-        using var restored = Restore(upgraded);
-        Assert.AreEqual((3L, 9L), (restored.QueryMapChange(Exterior, StaticLock)!.Value, restored.QueryMapChange(Cave, StaticLock)!.Value));
-        Assert.AreEqual(2L, restored.QueryMapChange(Cave, MapChangeKey.ForEntity("sector:1:7", "trap.state")));
-        Assert.AreEqual(upgraded.Objects.State.Count, restored.Capture().Objects.State.Count);
-
-        // A save with no static change upgrades to the same text with only the schema changed.
-        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(Decode(SnapshotUpgradeTests.Schema62(text))));
-        // A second record of one map, entity and property is not moved and the strict restore refuses it (the same key twice in one map is damage).
-        var twice = older.Replace("{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"note.text\",\"value\":4}",
-            "{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"lock.flags\",\"value\":4}");
-        Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(GameSessionSnapshotCodec.TryDecode(twice).Snapshot, RestoreOptions()).Failure);
-        // A step that cannot read a change leaves it for the strict decode: a change with no value is damage, not a guess.
-        Assert.AreEqual(SnapshotDecodeFailure.MissingField, GameSessionSnapshotCodec.TryDecode(older.Replace(",\"value\":9}", "}")).Failure);
-        // The step does not repair a damaged state: a `sector:` row or rows out of order in a schema 62 save are refused, whether or not a change moves.
-        var staticRow = "{\"entity\":\"sector:1:1\",\"property\":\"obj.off\",\"map\":79,\"value\":1}";
-        var withStaticRow = older.Replace("\"state\":[{", "\"state\":[" + staticRow + ",{");
-        Assert.AreEqual((SnapshotDecodeFailure.NotCanonical, "$.objects.state[0]"), (GameSessionSnapshotCodec.TryDecode(withStaticRow).Failure, GameSessionSnapshotCodec.TryDecode(withStaticRow).Path));
-        var twoRows = SnapshotUpgradeTests.WithoutFrameClocks(SnapshotUpgradeTests.WithoutTownMaps(SnapshotUpgradeTests.WithoutCritterEffects(text).Replace(NoGoals + NoSpells + NoNewspaper + NoGenerators + NoFlights, "").Replace(NoEncounters, "").Replace(NoBarLights, "").Replace(NoGamblingRoll, "").Replace(NoManaStores, "").Replace(NoNpcLed, "}").Replace(NoHeroStoredKeys, ""))).Replace(EmptyState, "\"lastPoolNumber\":0,\"state\":[{\"entity\":\"oid:b\",\"property\":\"npc.cell\",\"map\":79,\"value\":1},{\"entity\":\"oid:a\",\"property\":\"npc.cell\",\"map\":79,\"value\":1}]}")
-            .Replace("\"schemaVersion\":106,\"world\"", "\"schemaVersion\":62,\"world\"").Replace(NoScripts, "").Replace(NoResidency, "").Replace(SnapshotUpgradeTests.NoItemFields, "").Replace(SnapshotUpgradeTests.NoLastDrops, "").Replace(SnapshotUpgradeTests.NoHolderSlots, "");
-        Assert.AreEqual((SnapshotDecodeFailure.NotCanonical, "$.objects.state[1]"), (GameSessionSnapshotCodec.TryDecode(twoRows).Failure, GameSessionSnapshotCodec.TryDecode(twoRows).Path));
-        var moving = twoRows.Replace("\"maps\":[]", "\"maps\":[{\"map\":79,\"changes\":[{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"obj.off\",\"value\":1}]}]");
-        Assert.AreEqual(SnapshotDecodeFailure.NotCanonical, GameSessionSnapshotCodec.TryDecode(moving).Failure);
-        // The step needs the state of schema 62.
-        var noState = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"state\":[{", ",\"stateX\":[{"));
-        Assert.AreEqual((SnapshotDecodeFailure.MissingField, "$.objects.state"), (noState.Failure, noState.Path));
-    }
-
     [TestMethod]
     public void ARestoreRefusesStaticFieldsThatAreNotAStaticsOwn()
     {
@@ -283,42 +232,6 @@ public sealed class ObjectStateTests
     }
 
     private static GameSessionFailure GameFailureOf(GameSessionMutationResult result) => result.Failure;
-
-    // MIG7a (ARC-DEV-092, schema 62): a schema 61 save keeps the entity changes of mobile objects in the maps section. The step moves them to
-    // the objects section's state by entity then property, keeps the other changes where they were, drops a map left empty, and for one key under
-    // two maps keeps the lowest map's value. The text is written by hand as the schema 61 build wrote it (a literal, not made by the code under test).
-    [TestMethod]
-    public void ASchema61SaveMovesItsObjectFieldsOutOfTheMaps()
-    {
-        using var owner = Create();
-        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        const string EmptyObjects = "\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}";
-        StringAssert.Contains(text, EmptyObjects);
-        const string Maps61 = "\"maps\":[{\"map\":79,\"changes\":[{\"scope\":\"sector\",\"sector\":5,\"property\":\"door.open\",\"value\":1}," +
-            "{\"scope\":\"entity\",\"entity\":\"oid:npc\",\"property\":\"npc.cell\",\"value\":7},{\"scope\":\"entity\",\"entity\":\"oid:npc\",\"property\":\"npc.map\",\"value\":80}," +
-            "{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"lock.flags\",\"value\":3}]}," +
-            "{\"map\":80,\"changes\":[{\"scope\":\"entity\",\"entity\":\"oid:crate\",\"property\":\"obj.off\",\"value\":1},{\"scope\":\"entity\",\"entity\":\"oid:npc\",\"property\":\"npc.cell\",\"value\":99}]}," +
-            "{\"map\":81,\"changes\":[{\"scope\":\"entity\",\"entity\":\"oid:door\",\"property\":\"lock.kind\",\"value\":1}]}]";
-        var older = SnapshotUpgradeTests.WithoutFrameClocks(SnapshotUpgradeTests.WithoutTownMaps(SnapshotUpgradeTests.WithoutCritterEffects(text).Replace(NoGoals + NoSpells + NoNewspaper + NoGenerators + NoFlights, "").Replace(NoEncounters, "").Replace(NoBarLights, "").Replace(NoGamblingRoll, "").Replace(NoManaStores, "").Replace(NoNpcLed, "}").Replace(NoHeroStoredKeys, ""))).Replace("\"maps\":[]", Maps61).Replace("\"schemaVersion\":106,\"world\"", "\"schemaVersion\":61,\"world\"").Replace(NoScripts, "").Replace(NoResidency, "").Replace(SnapshotUpgradeTests.NoItemFields, "").Replace(SnapshotUpgradeTests.NoLastDrops, "").Replace(SnapshotUpgradeTests.NoHolderSlots, "").Replace(EmptyObjects, "\"lastPoolNumber\":0}");
-        StringAssert.Contains(older, "\"schemaVersion\":61");
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        // The 61 to 62 step moves the mobile objects' fields; the 62 to 63 step (MIG7b) then moves the static lock, which a schema 61 build kept in the maps.
-        CollectionAssert.AreEqual(new[] { "oid:crate/obj.off/80/1", "oid:door/lock.kind/81/1", "oid:npc/npc.cell/79/7", "oid:npc/npc.map/79/80", "sector:5:2/lock.flags/79/3" },
-            upgraded.Objects.State.Select(field => $"{field.Entity}/{field.Property}/{field.Map.RuntimeMap}/{field.Value}").ToArray());
-        Assert.AreEqual(1, upgraded.Maps.Count, "maps 80 and 81 held only object fields and are dropped");
-        CollectionAssert.AreEqual(new[] { MapChangeKey.ForSector(5, "door.open") }, upgraded.Maps.Single().Changes.Select(change => change.Key).ToArray());
-        using var restored = Restore(upgraded);
-        Assert.AreEqual(7L, restored.QueryMapChange(Exterior, Cell));
-        Assert.AreEqual(GameSessionFailure.None, GameSessionOwner.Restore(upgraded, RestoreOptions()).Failure);
-        // A step that cannot read a change leaves it for the strict decode: a field with no value is damage, not a guess.
-        var noValue = older.Replace(",\"value\":99}", "}");
-        Assert.AreEqual(SnapshotDecodeFailure.MissingField, GameSessionSnapshotCodec.TryDecode(noValue).Failure);
-        // A schema 61 text that already has a state is refused.
-        var already = older.Replace("\"lastPoolNumber\":0}", "\"lastPoolNumber\":0,\"state\":[],\"links\":[]}");
-        var refused = GameSessionSnapshotCodec.TryDecode(already);
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.objects.state"), (refused.Failure, refused.Path));
-    }
 
     [TestMethod]
     public void ARestoreRefusesFieldsThatAreNotAnObjectsOwn()

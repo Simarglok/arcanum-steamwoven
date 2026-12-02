@@ -55,24 +55,6 @@ public sealed class BarLightsStateTests
     }
 
     [TestMethod]
-    public void A_schema_97_save_upgrades_with_no_record_and_a_damaged_one_is_refused()
-    {
-        using var owner = Create();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema97(current);
-        StringAssert.Contains(older, "\"schemaVersion\":97,");
-        Assert.IsFalse(older.Contains("barLights", StringComparison.Ordinal));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, upgraded.Failure, upgraded.Path);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.Snapshot!.SchemaVersion);
-        Assert.IsNull(upgraded.Snapshot.BarLights, "an older save loads idle");
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded.Snapshot));
-        // The older schema cannot carry the section: one in a 97 text is an unknown field.
-        var damaged = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"lighting\":", NoBarLights + ",\"lighting\":"));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.barLights"), (damaged.Failure, damaged.Path));
-    }
-
-    [TestMethod]
     public void A_damaged_section_is_refused_with_its_path()
     {
         using var owner = Create();

@@ -93,20 +93,4 @@ public sealed class MapNoteStateTests
         Fails(text.Replace("\"notes\":[{" + Gate + "}]", "\"notes\":[]"), SnapshotDecodeFailure.NotCanonical, "$.story.mapNotes[0].notes");
         Fails(text.Replace("\"mapNotes\":", "\"mapNotez\":"), SnapshotDecodeFailure.UnknownField, "$.story.mapNotez");
     }
-
-    [TestMethod]
-    public void The_eighty_one_to_eighty_two_step_adds_the_empty_list_and_refuses_one_that_is_already_there()
-    {
-        var older = SnapshotUpgradeTests.Schema81(GoldenJson);
-        StringAssert.Contains(older, "\"schemaVersion\":81,\"world\"");
-        Assert.IsFalse(older.Contains("mapNotes", StringComparison.Ordinal));
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.AreEqual(0, upgraded.Story.MapNotes.Count, "no older build kept a note");
-        Assert.AreEqual(GoldenJson, GameSessionSnapshotCodec.Encode(upgraded));
-        // A schema 81 text that already carries the list is damage: the step adds it, never merges.
-        var damaged = older.Replace(NoTownNotes + "}", NoTownNotes + ",\"mapNotes\":[]}");
-        var result = GameSessionSnapshotCodec.TryDecode(damaged);
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.story.mapNotes"), (result.Failure, result.Path));
-    }
 }

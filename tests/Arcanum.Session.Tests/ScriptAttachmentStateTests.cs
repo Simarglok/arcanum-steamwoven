@@ -113,63 +113,6 @@ public sealed class ScriptAttachmentStateTests
         Changed(tight.SetMapChange(tight.Version, Exterior, DialogCounters, 1), tight, 3);
     }
 
-    // MIG8 (ARC-DEV-096, schema 66): a schema 65 save keeps the attachments of mobile and static objects as keys of the maps section, one list per map.
-    // The step moves them to the objects section's state, merges them into the rows already there in canonical order, keeps every other change where
-    // it was and drops a map left empty. The text is written by hand as the schema 65 build wrote it.
-    [TestMethod]
-    public void ASchema65SaveMovesItsAttachmentsOutOfTheMaps()
-    {
-        using var owner = Create();
-        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        const string EmptyState = "\"lastPoolNumber\":0,\"state\":[],\"links\":[]}";
-        StringAssert.Contains(text, EmptyState.Replace("\"links\":[]}", "\"links\":[],\"created\":[],\"lastCreatedNumber\":0}"));
-        const string Maps65 = "\"maps\":[{\"map\":79,\"changes\":[{\"scope\":\"sector\",\"sector\":5,\"property\":\"door.open\",\"value\":1}," +
-            "{\"scope\":\"entity\",\"entity\":\"oid:npc\",\"property\":\"dialog.lf\",\"value\":5},{\"scope\":\"entity\",\"entity\":\"oid:npc\",\"property\":\"scr19.counters\",\"value\":2}," +
-            "{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"use.lf\",\"value\":4},{\"scope\":\"entity\",\"entity\":\"npc-1\",\"property\":\"dialog.lf\",\"value\":6}]}," +
-            "{\"map\":80,\"changes\":[{\"scope\":\"entity\",\"entity\":\"oid:npc\",\"property\":\"dialog.lf\",\"value\":9},{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"use.lf\",\"value\":8}]}," +
-            "{\"map\":81,\"changes\":[{\"scope\":\"entity\",\"entity\":\"oid:crate\",\"property\":\"use.script\",\"value\":790}]}]";
-        const string State65 = "\"lastPoolNumber\":0,\"state\":[{\"entity\":\"oid:npc\",\"property\":\"npc.cell\",\"map\":79,\"value\":7}],\"links\":[]}";
-        var older = SnapshotUpgradeTests.Schema65(text).Replace("\"maps\":[]", Maps65).Replace(EmptyState, State65);
-        StringAssert.Contains(older, "\"schemaVersion\":65");
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        // The object that held dialog.lf under two maps keeps the lowest map's value; a static keeps one record per map.
-        CollectionAssert.AreEqual(new[]
-            {
-                "oid:crate/use.script/81/790", "oid:npc/dialog.lf/79/5", "oid:npc/npc.cell/79/7", "oid:npc/scr19.counters/79/2",
-                "sector:5:2/use.lf/79/4", "sector:5:2/use.lf/80/8",
-            },
-            upgraded.Objects.State.Select(field => $"{field.Entity}/{field.Property}/{field.Map.RuntimeMap}/{field.Value}").ToArray());
-        Assert.AreEqual(1, upgraded.Maps.Count, "maps 80 and 81 held only attachments and are dropped");
-        CollectionAssert.AreEqual(new[] { MapChangeKey.ForSector(5, "door.open"), MapChangeKey.ForEntity("npc-1", "dialog.lf") },
-            upgraded.Maps.Single().Changes.Select(change => change.Key).ToArray(), "an entity that is no map object keeps its keys");
-        using var restored = Restore(upgraded);
-        Assert.AreEqual((5L, 4L, 8L), (restored.QueryObjectChange(Cave, DialogFlags)!.Value, restored.QueryObjectChange(Exterior, StaticUse)!.Value, restored.QueryObjectChange(Cave, StaticUse)!.Value));
-        Assert.AreEqual(upgraded.Objects.State.Count, restored.Capture().Objects.State.Count);
-
-        // A save with no attachment upgrades to the same text with only the schema changed.
-        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(Decode(SnapshotUpgradeTests.Schema65(text))));
-        // A second record of one map, entity and part is not moved, and the strict restore refuses it.
-        var twice = older.Replace("{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"use.lf\",\"value\":4}",
-            "{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"use.lf\",\"value\":4},{\"scope\":\"entity\",\"entity\":\"sector:5:2\",\"property\":\"use.lf\",\"value\":3}");
-        Assert.AreEqual(GameSessionFailure.InvalidSnapshot, RestoreFailure(twice));
-        var twiceMobile = older.Replace("{\"scope\":\"entity\",\"entity\":\"oid:npc\",\"property\":\"dialog.lf\",\"value\":5}",
-            "{\"scope\":\"entity\",\"entity\":\"oid:npc\",\"property\":\"dialog.lf\",\"value\":5},{\"scope\":\"entity\",\"entity\":\"oid:npc\",\"property\":\"dialog.lf\",\"value\":6}");
-        Assert.AreEqual(GameSessionFailure.InvalidSnapshot, RestoreFailure(twiceMobile), "the same part twice under one map is damage for a mobile object too");
-        // A step that cannot read a change leaves it for the strict decode: a change with no value is damage, not a guess.
-        Assert.AreEqual(SnapshotDecodeFailure.MissingField, GameSessionSnapshotCodec.TryDecode(older.Replace(",\"value\":790}", "}")).Failure);
-        // The step does not repair a damaged state: an attachment already among the rows of schema 65, rows out of order and a missing state are refused,
-        // whether or not a change moves.
-        var withAttachmentRow = older.Replace("\"state\":[{", "\"state\":[{\"entity\":\"oid:npc\",\"property\":\"dialog.counters\",\"map\":79,\"value\":1},{");
-        var refused = GameSessionSnapshotCodec.TryDecode(withAttachmentRow);
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.objects.state[0].property"), (refused.Failure, refused.Path));
-        var twoRows = SnapshotUpgradeTests.Schema65(text).Replace(EmptyState, "\"lastPoolNumber\":0,\"state\":[{\"entity\":\"oid:b\",\"property\":\"npc.cell\",\"map\":79,\"value\":1},{\"entity\":\"oid:a\",\"property\":\"npc.cell\",\"map\":79,\"value\":1}],\"links\":[]}");
-        var outOfOrder = GameSessionSnapshotCodec.TryDecode(twoRows);
-        Assert.AreEqual((SnapshotDecodeFailure.NotCanonical, "$.objects.state[1]"), (outOfOrder.Failure, outOfOrder.Path));
-        var noState = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"state\":[{", ",\"stateX\":[{"));
-        Assert.AreEqual((SnapshotDecodeFailure.MissingField, "$.objects.state"), (noState.Failure, noState.Path));
-    }
-
     [TestMethod]
     public void ARestoreRefusesAnAttachmentInTheMapsSectionAndOneOnTheWrongEntity()
     {

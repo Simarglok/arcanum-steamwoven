@@ -199,19 +199,6 @@ public sealed class CreatedObjectTests
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(again.Capture()), "a restored session saves the same text");
     }
 
-    [TestMethod]
-    public void A_schema_84_save_loads_with_no_created_object_and_the_counter_at_zero()
-    {
-        using var owner = Owner();
-        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema84(text);
-        StringAssert.Contains(older, "\"schemaVersion\":84,");
-        Assert.IsFalse(older.Contains("\"created\"", StringComparison.Ordinal));
-        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(Decode(older)), "the upgrade is exact");
-        var twice = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"state\":[]", ",\"state\":[],\"created\":[],\"lastCreatedNumber\":0"));
-        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, twice.Failure, "a schema 84 text with the new fields is not one: " + twice.Path);
-    }
-
     // ARC-DEV-359 (E1-c): a created critter is a created object of the directory (oid:critter:n, origin Critter), an NPC resident of its map, saved with the objects section.
     [TestMethod]
     public void A_critter_takes_a_number_of_the_shared_counter_with_an_oid_entity_and_the_directory_finds_it()

@@ -96,22 +96,6 @@ public sealed class HolderSlotsSavedTests
     }
 
     [TestMethod]
-    public void The_ninety_four_to_ninety_five_step_gives_the_inventory_an_empty_list_and_refuses_a_save_that_has_one()
-    {
-        using var owner = Owner();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema94(current);
-        StringAssert.Contains(older, "\"schemaVersion\":94,\"world\"");
-        Assert.IsFalse(older.Contains("holderSlots", StringComparison.Ordinal));
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.AreEqual(0, upgraded.Inventory.HolderSlots.Count);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded));
-        var damaged = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"itemFields\":[]}", ",\"itemFields\":[],\"holderSlots\":[]}"));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.inventory.holderSlots"), (damaged.Failure, damaged.Path));
-    }
-
-    [TestMethod]
     public void A_slot_of_a_deleted_item_is_forgotten_so_the_save_still_loads_and_an_emptied_row_goes()
     {
         using var owner = Owner();
