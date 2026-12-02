@@ -505,9 +505,9 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
   `_unsorted/<bucket>/`) and described by one row per file in `archive/registry.jsonl` (task, file, location, kind, status final/rejected/intermediate/unknown, sources,
   sha256, size, date, basis of the task and kind). `tools/steamwoven_ui/image_archive.py` (`dir`, `add`, `mark`, `scan`, `pipeline`, `remove`, `retask`, `index`, `verify`) is the only writer.
   Rows under a wrong task are repaired with two commands, on archive rows only (ARC-DEV-3440, owner decision 2026-12-02): `remove <TASK> FILE...` deletes a row, its file
-  and the `final/` copy of its content (`superseded/` files stay), only while a row of another task holds the same bytes in an unchanged file; `retask <TASK> FILE... --to
+  and the `final/` copy of its content (`superseded/` files stay), only while an archive row of another task (not a pipeline row; for a `final` row, a `final` one) holds the same bytes in an unchanged file of its own; `retask <TASK> FILE... --to
   <TASK>` moves the row, its file and `final/` copy to another task (kind, status and note stay, `basis.retask_from` names the old task, a taken path gets the hash in its
-  name) and refuses content the new task already holds. Both check every named file before they change the first one; `--dry-run` only lists.
+  name) and refuses content the new task already holds. Both check every named file before they change the first one and write the registry after each; `--dry-run` lists what a run would do.
   The pipeline's own files (`masters/`, `outbox/`, `codex-work/`) may be registered where they are, without a copy (`pipeline <TASK> PATH...`; `location: pipeline`).
   `pipeline` adds rows only: a file that has a pipeline row, of any task, keeps it unchanged. `mark <TASK> <file> <status> --pipeline` changes the status
   and the note (`--note`) of the task's pipeline row, named by its path under `local/steamwoven-ui` (`masters/a.png`), and copies or moves no file;
