@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-1112 fate capture {name} {image.GetWidth()}x{image.GetHeight()}");
     }
 
-    private async Task RunAreaFateSmokeAsync(AreaGameBarPanel panel, Func<int, Task> frames, Func<Vector2, Task> move, Func<Vector2, bool, Task> button,
+    private async Task RunAreaFateSmokeAsync(AreaGameBarPanel panel, Func<int, Task> frames, Func<Vector2, Task> move, Func<Vector2, Task> tap,
         Action<Key> key, Func<AreaBarButton, Task> click)
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-1112 fate smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-1112 fate smoke: " + why); } }
@@ -61,7 +61,7 @@ public partial class TerrainViewerApp
         async Task Press(int kind)
         {
             var at = view.ButtonCentreForSelfTest(kind);
-            await move(at); await button(at, true); await button(at, false); await frames(1);
+            await move(at); await tap(at);
         }
 
         var hover = view.ButtonCentreForSelfTest((int)FateKind.CriticalHit);
