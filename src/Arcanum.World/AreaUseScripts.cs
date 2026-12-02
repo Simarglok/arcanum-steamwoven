@@ -57,8 +57,8 @@ namespace Arcanum.World;
 /// ARC-SCRIPT-2514 (BS3c, 0x43CCA0 → 0x423FF0, 0x459740): <see cref="ObjectDestroyed"/> is told each shown-map scenery or container a script's destroy applied, right after the session recorded it, so the viewer ends the object's goal runs (its loop, eye-candy overlays and hover) and the spell runs aimed at or cast from it; without it the runs stay as before.
 /// ARC-SCRIPT-2788: <see cref="CarriedRow"/> answers the body row of a companion the party carries (named by its home map and entity) when the shown map's window and the loaded maps' rows hold none (a follower recruited from another sector of the main map), so a tile script it steps onto runs for it; without it only those rows are read.
 /// ARC-SCRIPT-2519 (TI5c, F2, 0x502880, 0x502930): <see cref="NpcFacing"/> answers the facing an NPC of the shown map stands in now (its mover's, else its map art's rotation) so the made critter of a transform takes it; without it (or for an NPC it does not know) the made critter keeps its prototype's art facing.
-/// ARC-SCRIPT-3598 (TT20): <see cref="HeroTeleportRefusal"/> and <see cref="RequestHeroTeleport"/> take the hero's teleport of a handed-up item run as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>,
-/// <see cref="AreaMapTransfers.QueueScriptTeleport"/>); without them an item move whose script teleports the hero is refused.
+/// ARC-SCRIPT-3598, ARC-SCRIPT-3602 (TT20): <see cref="HeroTeleportRefusal"/> and <see cref="RequestHeroTeleport"/> take the hero's teleport of a handed-up item run and of the host's own item use (<see cref="AreaUseScriptHost.RunItemUse"/>) as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>,
+/// <see cref="AreaMapTransfers.QueueScriptTeleport"/>); without them an item move or item use whose script teleports the hero is refused.
 /// </summary>
 public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRecord, bool> Gone, Func<int, AreaPrototypeItem?> Item, Func<IDropMap?> DropMap,
     Func<ScrObjectRef, bool>? Kill = null, Func<ScrObjectRef, bool>? CanKill = null, Func<ScrObjectRef, CellCoord?>? CritterCell = null,
@@ -2380,7 +2380,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     public static bool ReadingGoesOn(AreaScriptedUse ran)
     {
         ArgumentNullException.ThrowIfNull(ran);
-        return ran.Outcome == AreaScriptedUseOutcome.Refused || ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run?.Outcome != ScrOutcome.SkipDefault;
+        return ran.Outcome == AreaScriptedUseOutcome.Refused || ran.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport && ran.Run?.Outcome != ScrOutcome.SkipDefault;
     }
 
     /// <summary>ARC-DEV-326: whether an examine run (<see cref="RunExamine"/>) leaves the object without a description: the dispatcher's
@@ -2397,7 +2397,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// ARC-SCRIPT-020: an item's use script (point 1, item use 0x462CC0; ledger IU rows) with the PC as the user and no target, before
     /// the use goes on: the run's outcome decides (run default lets the use go on, skip default stops it). The item is a row of a
     /// loaded map's inventory (<see cref="AreaInventoryMap"/>), named by its origin map and entity; its use slot is kept as map
-    /// changes there. A teleport is not modelled from an item's use and leaves the run unapplied. ARC-SCRIPT-1481 (IU2): with a <paramref name="target"/> entity (the PC's, or an NPC of the shown map) that object is the use's target too (the extra object: a right click and the use icon with Shift
+    /// changes there. ARC-SCRIPT-3602 (TT20): a teleport of the hero is checked before anything applies (<see cref="AreaScriptWorld.HeroTeleportRefusal"/>; a refused one, or a host without the seams, leaves the run unapplied, <see cref="AreaScriptedUseOutcome.TeleportRefused"/>) and, once the run applied, queued by the host itself (<see cref="AreaScriptWorld.RequestHeroTeleport"/>; the outcome is <see cref="AreaScriptedUseOutcome.Teleport"/> and the caller queues nothing); the script only records the request, so the use goes on as its answer says. ARC-SCRIPT-1481 (IU2): with a <paramref name="target"/> entity (the PC's, or an NPC of the shown map) that object is the use's target too (the extra object: a right click and the use icon with Shift
     /// target the hero, the item cursor a critter; the food use script 30282 heals its extra object).
     /// </summary>
     public AreaScriptedUse RunItemUse(int originMap, string entity, ScrRuleProfile rules, string? target = null, ScrObjectRef? user = null)
@@ -2417,9 +2417,30 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         {
             if (Row(item) is null && !IsPrototypeItem(item)) return Early(AreaScriptedUseOutcome.Refused, "the item is not a row of a loaded map");
             var run = ScrDispatcher.RunObject(new(ScrPoint.Use, item, _itemUser ?? Pc, target is null ? null : target == AreaScriptHost.PcCode ? Pc : new ScrObjectRef(_shownMap, target)), this, new() { Rules = Remember(rules), Admission = ItemUseAdmission });
-            return Finish(run, _ => "a teleport from an item's use is not modelled", writeback => WriteObjectSlot(writeback, item), item);
+            var finished = Finish(run, ItemUseTeleportRefusal, writeback => WriteObjectSlot(writeback, item), item);
+            if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } asked }) _world!.RequestHeroTeleport!(asked);
+            return finished;
         }
         finally { _itemUse = null; _itemUser = null; }
+    }
+
+    // ARC-SCRIPT-3602: why the hero's teleport of an item's use run cannot be queued, or null.
+    private string? ItemUseTeleportRefusal(ScrTeleport teleport) =>
+        _world?.HeroTeleportRefusal is { } hero && _world.RequestHeroTeleport is not null ? hero(teleport) : "a teleport of the hero is not modelled here";
+
+    /// <summary>
+    /// ARC-SCRIPT-1590, ARC-SCRIPT-3602: whether the use of an item an NPC holds goes on after its use script's run (<see cref="RunItemUse"/>): an applied run (with or without the hero's teleport) goes on with run default only; a refused hero teleport
+    /// leaves the use undone; any other refused or unapplied run is a gap of the model, so the use goes on as without a script.
+    /// </summary>
+    public static bool NpcItemUseGoesOn(AreaScriptedUse ran)
+    {
+        ArgumentNullException.ThrowIfNull(ran);
+        return ran.Outcome switch
+        {
+            AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport => ran.Run?.Outcome == ScrOutcome.RunDefault,
+            AreaScriptedUseOutcome.TeleportRefused => false,
+            _ => true,
+        };
     }
 
     /// <summary>Map-change keys of a tile or sector script's slot, on its sector: <c>tile.N.script</c>, <c>tile.N.lf</c>,

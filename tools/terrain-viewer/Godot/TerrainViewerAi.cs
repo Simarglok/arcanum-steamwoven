@@ -452,17 +452,15 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-SCRIPT-1590 (item use 0x462CC0 → 0x441980, ledger IU2, VT8): the use script of an item an NPC of the shown map holds, through the shown map's use-script host with the NPC as the user and triggerer and the target as the extra object ("pc" is the hero).
-    /// True lets the use go on (the script ran default, or none that runs: a refused or unapplied run goes on as without a script, logged once); false when the script skipped the default.</summary>
+    /// True lets the use go on (the script ran default, or none that runs: a refused or unapplied run goes on as without a script, logged once); false when the script skipped the default, or (ARC-SCRIPT-3602) asked for a teleport of the hero that was refused (<see cref="AreaUseScriptHost.NpcItemUseGoesOn"/>).</summary>
     private bool AiItemUseScript(string npc, string item, string? target)
     {
         if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host) return true;
         var ran = Awarded(host, host.RunItemUse(CurrentAreaMap, item, session.Rules.Scripts, target, new(CurrentAreaMap, npc)));
-        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
-        {
-            return true;   // ARC-SCRIPT-3555: the run-time record has the refusal
-        }
-        GD.Print($"ARC-SCRIPT-1590 item-use npc={npc} item={item} script={ran.Run!.Script} outcome={ran.Run.Outcome} states={string.Join(",", ran.Run.Effects.ObjectStates.Select(s => $"{s.Change}:{s.Object.Code}"))}");
-        return ran.Run.Outcome == Arcanum.Scripting.Scr.ScrOutcome.RunDefault;
+        // ARC-SCRIPT-3555: the run-time record has a refusal.
+        if (ran.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)
+            GD.Print($"ARC-SCRIPT-1590 item-use npc={npc} item={item} script={ran.Run!.Script} outcome={ran.Run.Outcome} states={string.Join(",", ran.Run.Effects.ObjectStates.Select(s => $"{s.Change}:{s.Object.Code}"))}");
+        return AreaUseScriptHost.NpcItemUseGoesOn(ran);
     }
 
     // ARC-SCRIPT-047: the conversation a heartbeat asked for, opened after the event pump that ran the tick (kept until it can open, except while a conversation is open: dropped, ARC-SCRIPT-2760).

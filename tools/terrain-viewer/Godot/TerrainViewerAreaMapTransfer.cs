@@ -326,7 +326,7 @@ public partial class TerrainViewerApp
                 var (flags, seconds) = AreaChangeOfPlace.Flags(teleport.Fade);
                 GD.Print($"ARC-WORLD-1837 script-teleport npc={teleport.Object.Code} to={teleport.X},{teleport.Y} request={ai.RequestScriptTeleport(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y), flags, seconds)}");
             },
-            // ARC-SCRIPT-3598 (TT20): the hero's teleport of a handed-up item run is the same request a dialog script's is (TerrainViewerConversation.cs), queued as the map transfer.
+            // ARC-SCRIPT-3598, ARC-SCRIPT-3602 (TT20): the hero's teleport of a handed-up item run or of an item's use script is the same request a dialog script's is (TerrainViewerConversation.cs), queued as the map transfer.
             HeroTeleportRefusal: teleport => ReferenceEquals(_readyArea?.Snapshot, snapshot) && _mapTransfers is { } transfers ? transfers.ScriptTeleportRefusal(teleport) : "no map transfers for this map",
             RequestHeroTeleport: teleport =>
             {

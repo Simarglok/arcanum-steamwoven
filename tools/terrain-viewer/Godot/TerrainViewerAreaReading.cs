@@ -115,7 +115,8 @@ public partial class TerrainViewerApp
             if (ran.Outcome is AreaScriptedUseOutcome.Refused) GD.Print($"ARC-SCRIPT-2789 item use script not modelled, the reading goes on without its effects detail={ran.Detail}");
             return null;
         }
-        if (ran.Outcome is not AreaScriptedUseOutcome.NoTeleport) return $"{not}: its use script was refused (" + ran.Detail + ")";
+        // ARC-SCRIPT-3602: a run that teleports the hero applied and the host queued the transfer: its answer decides as any run's.
+        if (ran.Outcome is not (AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)) return $"{not}: its use script was refused (" + ran.Detail + ")";
         return ran.Run?.Outcome == ScrOutcome.SkipDefault ? (reading ? "its use script stopped the reading" : "its use script stopped the use") + lines : null;
     }
 
