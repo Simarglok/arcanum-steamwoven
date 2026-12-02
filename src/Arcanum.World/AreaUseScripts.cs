@@ -2460,6 +2460,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         finally { _itemUse = null; _itemUser = null; }
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-3645 (slice 2o of epic #3523, ledger SS2): runs slide script <paramref name="script"/> for <see cref="AreaSlideScripts"/> — an event holding only the script number, no attachee or triggerer — against this host's
+    /// answers, and checks and applies its effects as a use run's. The queued slides are the caller's, from the result's run. A teleport of the hero is recorded after the run applied (TT20). A result without a run did not dispatch.
+    /// </summary>
+    internal AreaScriptedUse RunSlideScript(int script, ScrAdmissionSet admission)
+    {
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
+        var run = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), this, new() { Rules = Remember(_session.Rules.Scripts), Admission = admission });
+        var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true);
+        if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
+        return finished;
+    }
+
     // ARC-SCRIPT-3602: why the hero's teleport of an item's use run cannot be queued, or null.
     private string? ItemUseTeleportRefusal(ScrTeleport teleport) =>
         _world?.HeroTeleportRefusal is { } hero && _world.RequestHeroTeleport is not null ? hero(teleport) : "a teleport of the hero is not modelled here";

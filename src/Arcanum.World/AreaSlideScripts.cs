@@ -20,6 +20,9 @@ public enum AreaSlideKind
 /// <param name="Stop">Why the run ended; null when the script is missing or was refused before it ran (see <paramref name="Detail"/>).</param>
 public sealed record AreaSlideScriptResult(IReadOnlyList<int> Slides, ScrStop? Stop, string Detail)
 {
+    /// <summary>ARC-SCRIPT-3645: what the use host made of the run's other effects (its printed lines are the viewer's); null for a run no use host saw.</summary>
+    public AreaScriptedUse? Effects { get; init; }
+
     /// <summary>The script queued nothing and says why.</summary>
     public static AreaSlideScriptResult None(string detail) => new([], null, detail);
 }
@@ -27,8 +30,11 @@ public sealed record AreaSlideScriptResult(IReadOnlyList<int> Slides, ScrStop? S
 /// <summary>
 /// ARC-RENDER-1171 (ledger SS1, SS2): the engine runs a slide script before each slide show. The original builds an event holding nothing but the script
 /// number of the show's type (0x569720, table 0x5A5700) and hands it to the script dispatcher (0x4449B0); the script's queue slide actions (131) push
-/// slide numbers onto the show's queue (0x569AA0, bound 100). The run starts at line 0 with the script file's own flags and counters and no
-/// attachee or triggerer; the player focus is the hero. The ending scripts 2921–2928 are reached through 997's call script. Godot-free.
+/// slide numbers onto the show's queue (0x569AA0, bound 100). The run starts at line 0 with no
+/// attachee or triggerer (the original drops its local flags and counters with the run); the player focus is the hero. The ending scripts 2921–2928 are reached through 997's call script. Godot-free.
+/// <para>ARC-SCRIPT-3645 (slice 2o of epic #3523): with the shown map's use host the run is that host's: its queries, its checks and the shared <see cref="ScrEffectApplier"/> for every effect, under <see cref="Admission"/>; the outputs
+/// wait in the use host for the viewer, and the hero's teleport is recorded after the run applied. Without one (no map is shown) the narrow <see cref="ScrAdmissionSet.SlideScripts"/> runs, whose only effects are the script stores,
+/// applied to the session by the same applier; without a session nothing is kept. The slides are queued whatever the host makes of the other effects. The installed scripts 997–999 and 2921–2928 reach no effect but queue slide.</para>
 /// </summary>
 public static class AreaSlideScripts
 {
@@ -40,26 +46,50 @@ public static class AreaSlideScripts
 
     public static int ScriptOf(AreaSlideKind kind) => FirstScript + (int)kind;
 
+    /// <summary>
+    /// ARC-SCRIPT-3645: the set of a slide run the shown map's use host takes: <see cref="ScrAdmissionSet.SlideScripts"/>, the use host's item-use, heartbeat, placed and combat-point sets (their effects go through its one apply step)
+    /// and <see cref="ScrEffectApplier.HostEffectActions"/>. A conversation is not among them: the run has no NPC.
+    /// </summary>
+    public static ScrAdmissionSet Admission { get; } = Union("S58-slides-use-host",
+        [ScrAdmissionSet.SlideScripts, AreaUseScriptHost.ItemUseAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.CombatPointAdmission],
+        ScrEffectApplier.HostEffectActions);
+
+    private static ScrAdmissionSet Union(string name, IReadOnlyList<ScrAdmissionSet> sets, IEnumerable<int> actions) => new(name,
+        sets.SelectMany(set => set.Conditions).Distinct(),
+        sets.SelectMany(set => set.Actions).Concat(actions).Where(action => action != ScrCatalogue.Action.Dialog).Distinct(),
+        sets.SelectMany(set => set.ValueKinds).Distinct(), sets.SelectMany(set => set.FocusKinds).Distinct(), counterIndexWraps: true);
+
     /// <summary>Runs the slide script of <paramref name="kind"/> against the session (no session: nothing is set, no quest started, the hero is just there).
-    /// A missing or refused script queues nothing, which is what the original's dispatcher does with a script it cannot open.</summary>
-    public static AreaSlideScriptResult Run(AreaSlideKind kind, ScriptContent? content, GameSessionOwner? session)
+    /// A missing or refused script queues nothing, which is what the original's dispatcher does with a script it cannot open.
+    /// <paramref name="effects"/> is the shown map's use host over the same session, which then runs and applies the script (its own script content answers the run); without it, or when it cannot dispatch, <paramref name="content"/> answers and only the script stores are applied.</summary>
+    public static AreaSlideScriptResult Run(AreaSlideKind kind, ScriptContent? content, GameSessionOwner? session, AreaUseScriptHost? effects = null)
     {
         if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
         var script = ScriptOf(kind);
         if (content is null) return AreaSlideScriptResult.None("no script content");
-        var host = new Host(content, session);
         using var _host = ScrRefusalRecord.ForHost("slide-script");
-        var result = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), host, new ScrRunOptions { Admission = ScrAdmissionSet.SlideScripts });
-        if (result.Stop is ScrStop.UnreadableScript) ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, "the script file cannot be read");
-        if (result.Stop is ScrStop.MissingScript or ScrStop.UnreadableScript) return AreaSlideScriptResult.None($"script {script} {result.Stop}");
-        if (result.Outcome == ScrOutcome.Refused) return AreaSlideScriptResult.None($"script {script} refused: {result.Refusal?.Code} on line {result.Refusal?.Line}");
+        // A use host that cannot dispatch (its own script content is missing or changed) leaves the show its slides: the narrow run over <paramref name="content"/> takes over.
+        var applied = effects?.RunSlideScript(script, Admission);
+        var narrow = applied?.Run is null;
+        var result = applied?.Run
+            ?? ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), new Host(content, session), new ScrRunOptions { Admission = ScrAdmissionSet.SlideScripts });
+        if (result.Stop is ScrStop.UnreadableScript && narrow) ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, "the script file cannot be read");
+        if (result.Stop is ScrStop.MissingScript or ScrStop.UnreadableScript) return AreaSlideScriptResult.None($"script {script} {result.Stop}") with { Effects = applied };
+        if (result.Outcome == ScrOutcome.Refused) return AreaSlideScriptResult.None($"script {script} refused: {result.Refusal?.Code} on line {result.Refusal?.Line}") with { Effects = applied };
         var slides = new List<int>();
         foreach (var request in result.Effects.Slides)
             if (request.Kind == ScrSlideKind.Queue && slides.Count < MaxQueued) slides.Add(request.Slide);
-        return new(slides, result.Stop, $"script {script} {result.Stop}");
+        var detail = $"script {script} {result.Stop}";
+        if (narrow && session is not null && ScrEffectApplier.ApplyState(session, result.Effects, obj => obj.Code == AreaScriptHost.PcCode, _ => { }, null, null) is { } why)
+        {
+            ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, why);
+            detail += ": " + why;
+        }
+        else if (applied is { Outcome: not (AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport) }) detail += ": " + applied.Detail;
+        return new(slides, result.Stop, detail) { Effects = applied };
     }
 
-    /// <summary>The slide scripts' view of the game: the global flags and the hero's quest states, nothing else (no object of the world is asked).</summary>
+    /// <summary>The slide scripts' view of the game without a shown map: the global flags and the hero's quest states, nothing else (no object of the world is asked).</summary>
     private sealed class Host(ScriptContent content, GameSessionOwner? session) : IScrHost, IScrObjectQueries, IScrStoreQueries
     {
         private static readonly ScrObjectRef Hero = new(1, AreaScriptHost.PcCode);
