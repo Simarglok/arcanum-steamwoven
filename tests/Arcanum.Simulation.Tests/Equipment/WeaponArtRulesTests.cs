@@ -33,6 +33,26 @@ public sealed class WeaponArtRulesTests
         Assert.AreEqual(1, WeaponArtRules.WeaponPart(true, 0x20000080u));
     }
 
+    // ARC-RENDER-3610 (WA11): which art types change their weapon art in play. The original tests no object or art type before 0x465020:
+    // a critter (the hero and most NPCs, class 2), a monster (12) and a unique NPC (13) art are rewritten alike; any other class is kept.
+    [TestMethod]
+    public void CritterMonsterAndUniqueNpcArtsChangeAlikeAndOtherArtIsKept()
+    {
+        foreach (var art in new[] { Critter(), Monster(3), 0xD0000000u })
+        {
+            var armed = WeaponArtRules.WieldedArt(art, true, Use(2), WeaponArtRules.ArmorItemType);
+            Assert.AreEqual(art | 2u | 1u << 19, armed, $"{art:X8} in combat mode");
+            Assert.AreEqual((2, 1), WeaponArtRules.ShownParts(armed));
+            Assert.AreEqual(art | 1u, WeaponArtRules.WieldedArt(art, true, null, null), $"{art:X8} bare-handed");
+            Assert.AreEqual(art, WeaponArtRules.WieldedArt(armed, false, Use(2), WeaponArtRules.ArmorItemType), $"{art:X8} out of combat mode");
+        }
+        foreach (var other in new[] { Use(2) | 5u, 0x30000000u | 1u << 19 })
+        {
+            Assert.AreEqual(other, WeaponArtRules.WieldedArt(other, true, Use(2), WeaponArtRules.ArmorItemType), $"{other:X8}");
+            Assert.AreEqual((0, 0), WeaponArtRules.ShownParts(other));
+        }
+    }
+
     [TestMethod]
     public void TheSettersKeepTheirRangesAndArtTypes()
     {
