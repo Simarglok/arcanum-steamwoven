@@ -545,7 +545,8 @@ public sealed class AreaTalkQueryTests
                 ScrCatalogue.Action.Damage, ScrCatalogue.Action.DamageUnresistable, ScrCatalogue.Action.HealHitPoints, ScrCatalogue.Action.Attack,
                 ScrCatalogue.Action.CastSpell, ScrCatalogue.Action.CastSpellOn, ScrCatalogue.Action.CastFreeSpell, ScrCatalogue.Action.CastUnresistableSpellBy, ScrCatalogue.Action.CastFreeUnresistableSpell,
                 ScrCatalogue.Action.CastUnresistableSpellOn,
-                ScrCatalogue.Action.GetSocialClass, ScrCatalogue.Action.GetOrigin, ScrCatalogue.Action.GetFaction, ScrCatalogue.Action.GetArmor }
+                ScrCatalogue.Action.GetSocialClass, ScrCatalogue.Action.GetOrigin, ScrCatalogue.Action.GetFaction, ScrCatalogue.Action.GetArmor,
+                ScrCatalogue.Action.AdjustStat /* ARC-SCRIPT-3564 */ }
                 // ARC-SCRIPT-2198: plus the ten state actions of Kerghan's dialog script 1105.
                 .Concat(AreaScriptHost.TalkStateActions).ToArray(),
                 AreaScriptHost.TalkAdmission.Actions.Except(AreaScriptHost.Admission.Actions).ToArray());

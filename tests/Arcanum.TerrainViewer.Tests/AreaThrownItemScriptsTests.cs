@@ -240,16 +240,18 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     [TestMethod]
-    public void A_script_that_writes_a_global_flag_is_refused_whole()
+    public void A_script_that_writes_a_global_flag_applies_it_through_the_shared_applier_with_its_object_requests()
     {
+        // ARC-SCRIPT-3564: the flag write no longer refuses the run; it is applied by ScrEffectApplier, then the transform follows.
         WithRig(FlagScript, (session, rig) =>
         {
-            var revision = session.Version.Revision;
+            var flags = session.Flags;
+            Assert.AreNotEqual(true, flags.Read(new(new(Guid.NewGuid()), flags.Version, new(3))).Value);
             var ran = rig.Run();
-            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome);
-            StringAssert.Contains(ran.Detail, "global state");
-            Assert.AreEqual(revision, session.Version.Revision);
-            Assert.AreEqual(1, session.QueryPlacedItems().Count);
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsNotNull(ran.Critter);
+            flags = session.Flags;
+            Assert.AreEqual(true, flags.Read(new(new(Guid.NewGuid()), flags.Version, new(3))).Value);
             return 0;
         });
     }

@@ -36,7 +36,7 @@ public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point,
 /// creature items (flag 0x20, prototypes 15086, 15112, 15136, 15153, 15192 and 15232): their scripts transform the item into a critter of a basic prototype (action 40), make it follow the PC with the follow check skipped (21), or, for
 /// 29017, attack everyone in the vicinity (36).
 /// <para>The set is <see cref="Admission"/> (<see cref="ScrAdmissionSet.S1"/> and the three actions, the single-object focus kinds and the vicinity kinds): a script outside it is refused whole. The host applies only what the run's object
-/// requests ask for (<see cref="ScrObjectStateChange.Transform"/>, <see cref="ScrObjectStateChange.MakeFollow"/>, <see cref="ScrObjectStateChange.Attack"/>) and refuses a run that wrote anything else (a global flag, the story state), so nothing
+/// requests ask for (<see cref="ScrObjectStateChange.Transform"/>, <see cref="ScrObjectStateChange.MakeFollow"/>, <see cref="ScrObjectStateChange.Attack"/>) and refuses a run that wrote a trap-object request; global flags, the story state and calls go through <see cref="ScrEffectApplier"/> (ARC-SCRIPT-3564), so nothing
 /// half-applies before the first request is applied (what can still fail after it: the session refuses the transform or the follow, for example when its party records are full; the run then stops with <see cref="AreaThrownItemOutcome.Stopped"/> and what was applied stays). The attachment's own local flags and counters are not written back (the six installed scripts change none, and a transformed item is gone). The run applies in action order and reads the attachee as the critter once a
 /// transform made one (the original makes the new object the run's attachee); a follow or an attack before a transform, a follow of anyone but the PC or a critter near the landing tile (ARC-SCRIPT-1842), and an attacker that is not the attachee are not modelled and refuse the run.</para>
 /// <para>Limits of the first slice: the old art's rotation and the hit-point share are not carried (<see cref="GameSessionOwner.TransformPlacedItem"/>); only a critter prototype is made (the original makes any basic prototype); only
@@ -45,7 +45,7 @@ public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point,
 public sealed class AreaThrownItemScripts
 {
     /// <summary>The commands a thrown item's script may use: <see cref="ScrAdmissionSet.S1"/> (control flow, the returns, local flags and counters, arithmetic, global flags and story state) plus transform (40), force follow (21) and
-    /// attack (36) of <see cref="ScrAdmissionSet.S33"/>, the single-object focus kinds and everyone or anyone in the vicinity. A script that writes a global flag or the story state is refused when it runs (<see cref="Run"/>).</summary>
+    /// attack (36) of <see cref="ScrAdmissionSet.S33"/>, the single-object focus kinds and everyone or anyone in the vicinity. Its global flag and story-state writes are applied by the shared applier.</summary>
     public static ScrAdmissionSet Admission { get; } = new("S33-thrown-item", ScrAdmissionSet.S1.Conditions,
         ScrAdmissionSet.S1.Actions.Concat([ScrCatalogue.Action.TransformObject, ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.Attack]), ScrAdmissionSet.S1.ValueKinds,
         [ScrFocusKind.Triggerer, ScrFocusKind.Attachee, ScrFocusKind.ExtraObject, ScrFocusKind.Player, ScrFocusKind.EveryoneInVicinity, ScrFocusKind.AnyoneInVicinity], counterIndexWraps: true);
@@ -109,10 +109,9 @@ public sealed class AreaThrownItemScripts
         if (run.Outcome == ScrOutcome.Refused || run.Stop is ScrStop.UnreadableScript or ScrStop.MissingScript or ScrStop.NotModelled)
             return new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script} {run.Stop}{(run.Refusal is { } refusal ? ": " + refusal.Code : "")}");
         var effects = run.Effects;
-        // What the host keeps: the object requests. Anything else the run wrote has no home here (the six installed scripts write none): refused whole, nothing applied.
-        if (effects.GlobalFlags.Count > 0 || effects.StoryState is not null || effects.DestroyTrapObject is not null)
-            return new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script} wrote global state, which a thrown item's run does not keep");
-        if (effects.ObjectStates.Count == 0) return new(AreaThrownItemOutcome.Applied, point, item, run, $"script {run.Script} {run.Outcome}: no request");
+        // ARC-SCRIPT-3564: global flags, the story state and calls go through the shared applier (ScrEffectApplier), as the use and dialog hosts apply them. A trap-object request has no home here: refused whole, nothing applied.
+        if (effects.DestroyTrapObject is not null)
+            return new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script} wrote a trap-object request, which a thrown item's run does not keep");
         return Apply(point, item, itemRef, run, tile);
     }
 
@@ -145,6 +144,11 @@ public sealed class AreaThrownItemScripts
                 default: return Refused($"request {request.Change} is not modelled for a thrown item");
             }
         }
+        // The whole run is planned: its global state goes first (the original applies as it goes; the object requests of this host follow), then the deferred calls.
+        var award = new List<SessionExperienceAward>();
+        var stateWhy = ScrEffectApplier.ApplyState(_session, run.Effects, critter => critter.Code == AreaScriptHost.PcCode, award.Add, null, null) ?? ScrEffectApplier.ApplyCalls(_session, run.Effects);
+        if (stateWhy is not null) return new(AreaThrownItemOutcome.Stopped, point, item, run, $"script {run.Script}: the session refused its global state ({stateWhy})");
+        if (requests.Count == 0) return new(AreaThrownItemOutcome.Applied, point, item, run, $"script {run.Script} {run.Outcome}: no request");
         string? made = null; var followed = false; var attacks = new List<(string, string, string)>();
         foreach (var request in requests)
         {

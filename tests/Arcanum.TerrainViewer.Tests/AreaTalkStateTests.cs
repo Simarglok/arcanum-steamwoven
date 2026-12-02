@@ -108,6 +108,10 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.Rename, (Attachee, -1), N(4321))),
                 Do(new(ScrCatalogue.Action.ToggleInvulnerability, (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 815 (ARC-SCRIPT-3564): adjust stat 19 (alignment) of the PC by -200, skip default.
+            Write("scr/00815adjust.scr", Program(
+                Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Triggerer, 0), N(-200))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             Write("scr/00812toggle.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
                 Do(new(ScrCatalogue.Action.ToggleState, (Attachee, -1))),
@@ -148,9 +152,9 @@ public sealed class AreaTalkStateTests
         public bool Flag => Host.GlobalFlag(AreaFlag);
     }
 
-    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null)
+    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, bool hero = false, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null)
     {
-        var session = ConversationSessionFixture.Create(Map);
+        var session = hero ? ConversationSessionFixture.CreateWithHero(Map) : ConversationSessionFixture.Create(Map);
         var row = Row(1, dialog, destroyScript, spellFlags);
         var speaker = new AreaSpeaker(0, row, dialog, row.WorldX!.Value, row.WorldY!.Value);
         var map = new SessionMapId(Map);
@@ -208,6 +212,24 @@ public sealed class AreaTalkStateTests
             Assert.AreNotEqual(true, talk.Use.IsSwitchedOff(attachee));
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             Assert.AreEqual(true, talk.Use.IsSwitchedOff(attachee));
+        });
+    }
+
+    // ARC-SCRIPT-3564: adjust stat is admitted in a talk run with a use host and applied through the shared applier.
+    [TestMethod]
+    public void A_talk_run_adjusts_the_alignment_of_the_pc_through_the_shared_applier()
+    {
+        WithContent(content =>
+        {
+            Assert.IsTrue(AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.AdjustStat));
+            Assert.IsFalse(AreaScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.AdjustStat));
+            using var talk = Create(content, 815, hero: true);
+            var before = talk.Session.QueryHeroStoredStat(19);
+            Assert.IsNotNull(before, "the rig has a hero");
+            var run = talk.Run();
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+            Assert.AreEqual(Math.Clamp(before!.Value - 200, -1000, 1000), talk.Session.QueryHeroStoredStat(19));
         });
     }
 
