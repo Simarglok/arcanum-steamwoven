@@ -138,7 +138,9 @@ public partial class TerrainViewerApp
         _examineRunsForSelfTest++;
         GD.Print($"ARC-DEV-326 examine entity={AreaUseScriptHost.EntityId(row)} outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} detail={ran.Detail}");
         foreach (var entry in ScriptLineEntries(ran.Printed)) PostMessage(entry, "script line");
-        return !AreaUseScriptHost.ExamineSkips(ran);
+        if (!AreaUseScriptHost.ExamineSkips(ran)) return true;
+        _examineSkipsForSelfTest++;
+        return false;
     }
 
     /// <summary>
@@ -160,6 +162,7 @@ public partial class TerrainViewerApp
     }
 
     private int _examineRunsForSelfTest;
+    private int _examineSkipsForSelfTest;
 
     /// <summary>ARC-UI-108: the texts the item window shown now draws (the name and every non-empty line after it, 0x554F10); 0 when none is shown.</summary>
     internal int ItemWindowTextsForSelfTest => _messageLog.Shown is { Kind: AreaMessageKind.Item, ItemLines: var lines }
