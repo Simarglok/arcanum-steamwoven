@@ -230,6 +230,8 @@ class UniversalDevTests(unittest.TestCase):
         # ARC-DEV-3581: the viewer tests gate leaves out the opt-in real-data tests, which fail without DAT_ROOT.
         step = script[script.index("run_log tests.log"):script.index("run_log source-headless.log")]
         self.assertIn("--filter 'TestCategory!=RealData'", step)
+        # ARC-DEV-3581: every lock file the export rewrites is restored, whatever projects the viewer references.
+        self.assertIn("restore -- 'src/*/packages.lock.json' 'tools/terrain-viewer/*/packages.lock.json'", script)
 
 
 if __name__ == "__main__":
