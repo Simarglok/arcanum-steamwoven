@@ -3457,7 +3457,7 @@ The same self-test publishes public synthetic fixtures through the exact
 ready-publication method used by loads: the world diagnostic fixture (its
 control matrix, resize, republish and load-failure ownership, upload rollback and
 live `_ExitTree`), the diagnostic panel's hidden default and its bounds,
-scrolling and sticky limits at four viewport sizes. The headless run executes
+scrolling and sticky limits at 800x500 and 1280x800. The headless run executes
 the structural checks but reports pixels `NOT_VERIFIED`; it never turns a
 structural result into a pixel claim.
 

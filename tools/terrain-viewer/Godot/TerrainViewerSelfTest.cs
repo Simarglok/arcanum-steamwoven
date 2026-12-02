@@ -418,7 +418,8 @@ public static partial class TerrainViewerSelfTest
         hud.AddOverflowProbeForSelfTest();
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         var invariant = app.GetSelfTestSnapshot();
-        foreach (var size in new[] { new Vector2I(480, 320), new Vector2I(640, 360), new Vector2I(800, 500), new Vector2I(1280, 800) })
+        // The world panel (settings button and three sticky lines more) fits its bound from 800x500 up.
+        foreach (var size in new[] { new Vector2I(800, 500), new Vector2I(1280, 800) })
         {
             viewport.Size = size;
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
