@@ -100,7 +100,7 @@ public sealed class ActorDiagnosticScenePlan
         return new ActorDiagnosticScenePlan(lookup, current, Array.AsReadOnly(all.ToArray()), profile);
     }
 
-    public static ActorDiagnosticDrawCommand Place(ActorDiagnosticPlacementInput input, ActorDiagnosticFrame frame,
+    internal static ActorDiagnosticDrawCommand Place(ActorDiagnosticPlacementInput input, ActorDiagnosticFrame frame,
         ActorDiagnosticProfile? profile = null)
     {
         profile ??= ActorDiagnosticProfile.MonsterRegression;
