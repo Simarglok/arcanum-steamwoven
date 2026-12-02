@@ -94,7 +94,7 @@ public sealed class CharacterStatsOwner
         return Changed(null);
     }
 
-    /// <summary>Applies a non-innate effect; Race and Gender causes belong to the setters.</summary>
+    /// <summary>Applies a non-innate effect; Race and Gender causes are applied only at creation.</summary>
     public CharacterStatsMutationResult AddEffect(StatEffectDefinition? definition, EffectCause cause)
     {
         if (!CharacterStatRules.IsDefined(cause) || CharacterStatRules.IsInnate(cause))
