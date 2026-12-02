@@ -411,7 +411,7 @@ public sealed class AreaThrownItemScriptsTests
     [TestMethod]
     public void The_item_s_own_local_flag_is_written_back_and_read_by_its_next_run()
     {
-        // ARC-SCRIPT-3646 (ledger TI14).
+        // ARC-SCRIPT-3646 (ledger TZ1).
         WithRig(FlagKeepScript, (session, rig) =>
         {
             var item = session.QueryPlacedItems().Single().Entity;
@@ -499,7 +499,7 @@ public sealed class AreaThrownItemScriptsTests
     [TestMethod]
     public void An_item_that_destroys_itself_leaves_the_ground_and_is_still_heard_where_it_landed()
     {
-        // ARC-SCRIPT-3646 (ledger TI15, TI16).
+        // ARC-SCRIPT-3646 (ledger TZ4, TZ5).
         WithRig(SelfDestroyScript, (session, rig) =>
         {
             var placed = session.QueryPlacedItems().Single();

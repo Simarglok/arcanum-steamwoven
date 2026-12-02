@@ -440,7 +440,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// <summary>
     /// ARC-SCRIPT-3587 (slice 2i of epic #3523): checks and applies the effects of a thrown item's hit or miss run (<see cref="AreaThrownItemScripts"/>) as a use run's, through the shared applier and this host's per-request path: every request is
     /// checked before anything applies. <paramref name="own"/> holds the object-state requests the caller planned and carries out itself through <paramref name="applyOwn"/>, in action order with the others; a creation next to
-    /// <paramref name="item"/> is placed at <paramref name="tile"/>. ARC-SCRIPT-3646 (ledger TI14, 0x441980): the item's own local flags and counters are written back after the effects (<paramref name="loaded"/> is the loaded element of a map item at the run's point),
+    /// <paramref name="item"/> is placed at <paramref name="tile"/>. ARC-SCRIPT-3646 (ledger TZ1, 0x441980): the item's own local flags and counters are written back after the effects (<paramref name="loaded"/> is the loaded element of a map item at the run's point),
     /// unless the run destroyed or transformed the item (the original writes them onto the destroyed object); a destroy of the item itself is applied when it has no destroy script (<paramref name="destroyScript"/>). A teleport of the hero is recorded after the run applied (TT20).
     /// <c>Started</c> is whether the apply began: a result that is no success then left the earlier steps applied.
     /// </summary>
@@ -457,18 +457,19 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         _thrown = thrown;
         try
         {
-            _thrownCells[item.Code] = tile;
             var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), writeback => WriteThrownSlot(writeback, item, run.Point, loaded), item);
+            // Only a run that ended the item keeps its landing cell: an item that lives on may move and end elsewhere.
+            if (_session.IsItemDestroyed(item.Code)) _thrownCells[item.Code] = tile;
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
             return (finished, thrown.Reached);
         }
         finally { _thrown = previous; }
     }
 
-    // ARC-SCRIPT-3646: where each thrown item whose run this host applied landed; read only once the item is gone (<see cref="CellOf"/>).
+    // ARC-SCRIPT-3646: where each thrown item that its run, applied by this host, destroyed or transformed had landed (<see cref="CellOf"/>).
     private readonly Dictionary<string, CellCoord> _thrownCells = new(StringComparer.Ordinal);
 
-    // ARC-SCRIPT-3646 (ledger TI14, 0x441980 → 0x4F01D0): the changed header of the run goes back to the item. After a destroy or a transform the original writes it to the destroyed object, so nothing reads it. A made or kit item, and one
+    // ARC-SCRIPT-3646 (ledger TZ1, 0x441980 → 0x4F01D0): the changed header of the run goes back to the item. After a destroy or a transform the original writes it to the destroyed object, so nothing reads it. A made or kit item, and one
     // the session already keeps a slot of, takes it in the session's item slots; a map item as map changes against its loaded element, as a use run keeps an object's slot.
     private bool WriteThrownSlot(ScrWriteback writeback, ScrObjectRef item, int? point, ScrSlot? loaded)
     {
@@ -1243,7 +1244,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// <summary>ARC-SCRIPT-3561: where an object stands now (the PC's cell, an NPC's live cell, a row's world cell), for the viewer to play a play-sound-on request there; null when unknown.</summary>
     /// <remarks>ARC-SCRIPT-3646 (0x41B930 reads the object's location at the action): an item lying on the shown map is where it lies, and a thrown item that its run destroyed or transformed is still heard where it landed.</remarks>
     public CellCoord? CellOf(ScrObjectRef obj) => !IsPc(obj) && LyingCell(obj.Code) is { } lying ? lying
-        : _thrownCells.TryGetValue(obj.Code, out var landed) && _session.IsItemDestroyed(obj.Code) ? landed : Place(obj);
+        : _thrownCells.TryGetValue(obj.Code, out var landed) ? landed : Place(obj);
 
     private CellCoord? LyingCell(string entity) => _session.QueryPlacedItems().FirstOrDefault(placed => placed.Entity == entity && placed.Map.RuntimeMap == _shownMap)?.Cell;
 
@@ -2777,7 +2778,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             return true;
         }
         if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(request.Object)) return false; return true; }
-        // ARC-SCRIPT-3646 (ledger TI15, 0x43CCA0): the thrown item that destroys itself leaves the ground and is deleted at the action; the hosts end its goal and spell runs.
+        // ARC-SCRIPT-3646 (ledger TZ4, 0x43CCA0): the thrown item that destroys itself leaves the ground and is deleted at the action; the hosts end its goal and spell runs.
         if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
         {
             if (_session.IsItemDestroyed(request.Object.Code)) return true;
@@ -3398,7 +3399,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
                 if (StopRefusal(request.Object) is { } refused) return refused;
                 continue;
             }
-            // ARC-SCRIPT-3646 (TI15): the thrown item destroys itself; its destroy point is not run for a lying item.
+            // ARC-SCRIPT-3646 (TZ4): the thrown item destroys itself; its destroy point is not run for a lying item.
             if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
             {
                 if (flying.HasDestroyScript) return $"destroy of {request.Object.Code}, the thrown item, runs its destroy script, which is not modelled";
