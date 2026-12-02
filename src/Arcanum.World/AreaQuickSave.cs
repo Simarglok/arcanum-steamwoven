@@ -28,7 +28,7 @@ public static class AreaQuickSave
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(slot);
-        if (session.HasUnappliedItemRunEffects) return new(false, null, GameSessionFailure.None, "quick save refused: " + ItemRunsWaiting);
+        if (SessionWaiting(session) is { } waiting) return new(false, null, GameSessionFailure.None, "quick save refused: " + waiting);
         var placed = session.PlaceActor(session.Version, actor);
         if (placed.Disposition == GameSessionDisposition.Rejected)
             return new(false, null, placed.Failure, $"quick save refused: actor placement {placed.Failure}");
@@ -48,7 +48,7 @@ public static class AreaQuickSave
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(summary);
-        if (session.HasUnappliedItemRunEffects) return new(false, null, GameSessionFailure.None, "save refused: " + ItemRunsWaiting);
+        if (SessionWaiting(session) is { } waiting) return new(false, null, GameSessionFailure.None, "save refused: " + waiting);
         var placed = session.PlaceActor(session.Version, actor);
         if (placed.Disposition == GameSessionDisposition.Rejected)
             return new(false, null, placed.Failure, $"save refused: actor placement {placed.Failure}");
@@ -64,21 +64,46 @@ public static class AreaQuickSave
     /// <summary>ARC-SCRIPT-3599: why a save is refused while a committed item move waits for the host.</summary>
     public const string ItemRunsWaiting = "an item script's effects are not applied yet";
 
-    /// <summary>ARC-SCRIPT-3599: the most passes <see cref="SettleItemRuns"/> makes: applying one hand-up may commit a further item move that leaves its own.</summary>
-    public const int MaxItemRunSettlePasses = 8;
+    /// <summary>ARC-SCRIPT-3613: why a save is refused while an NPC's change of place waits: the session's one slot is in no save.</summary>
+    public const string NpcTeleportWaiting = "an NPC's teleport is not made yet";
+
+    /// <summary>ARC-SCRIPT-3613: why a save is refused while a critter a run created still waits for its inventory (the barter data is loading, or its map is not shown).</summary>
+    public const string CreatedInventoryWaiting = "a created critter's inventory is not generated yet";
+
+    /// <summary>ARC-SCRIPT-3613: why a save is refused while the tile script of a created or teleported critter waits (a conversation is open, or the tile scripts go on creating).</summary>
+    public const string TileScriptWaiting = "the tile script of a created or teleported critter has not run yet";
+
+    /// <summary>ARC-SCRIPT-3613: why a save is refused when a tile script run for it opened a conversation (F7 does nothing in one).</summary>
+    public const string TileScriptOpenedConversation = "a tile script opened a conversation";
+
+    /// <summary>ARC-SCRIPT-3599: the most passes <see cref="SettleHeldWork"/> makes: applying one hand-up or tile script may leave more work.</summary>
+    public const int MaxSettlePasses = 8;
+
+    /// <summary>ARC-SCRIPT-3613: the most NPC changes of place one pass of the host makes (one per request, as the frames make them).</summary>
+    public const int MaxChangesOfPlacePerPass = 512;
+
+    /// <summary>What the session holds for the host that no save holds (the writers refuse it), or null.</summary>
+    public static string? SessionWaiting(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return session.HasUnappliedItemRunEffects ? ItemRunsWaiting
+            : session.QueryChangeOfPlace() is { IsPlayerCharacter: false } ? NpcTeleportWaiting : null;
+    }
 
     /// <summary>
-    /// ARC-SCRIPT-3599: before a save, has the host apply what committed item moves left for it (<see cref="GameSessionOwner.HasUnappliedItemRunEffects"/>), which no save holds: a save taken in the
-    /// input batch of the move, before the frame that would have applied it, would keep the move's flags and quests and lose the rest. <paramref name="apply"/> is one pass of the host's frame step; it
-    /// is repeated while something is left, at most <see cref="MaxItemRunSettlePasses"/> times. True when nothing is left; otherwise the save writers refuse. A pass may start a map transfer, so the caller
+    /// ARC-SCRIPT-3599, ARC-SCRIPT-3613: before a save, has the host do what applied script runs left for a later frame, which no save holds (<see cref="SessionWaiting"/>, and the host's own queues,
+    /// <paramref name="hostWaiting"/>): a save taken before that frame would keep a run's flags and quests and lose the rest. <paramref name="apply"/> is one pass of the host's frame steps; it is
+    /// repeated while something is left, at most <see cref="MaxSettlePasses"/> times. Null when nothing is left; otherwise why the save is refused. A pass may start a map transfer, so the caller
     /// asks again whether it may save.
     /// </summary>
-    public static bool SettleItemRuns(GameSessionOwner session, Action apply)
+    public static string? SettleHeldWork(GameSessionOwner session, Action apply, Func<string?>? hostWaiting = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(apply);
-        for (var pass = 0; pass < MaxItemRunSettlePasses && session.HasUnappliedItemRunEffects; pass++) apply();
-        return !session.HasUnappliedItemRunEffects;
+        string? Waiting() => SessionWaiting(session) ?? hostWaiting?.Invoke();
+        var waiting = Waiting();
+        for (var pass = 0; pass < MaxSettlePasses && waiting is not null; pass++) { apply(); waiting = Waiting(); }
+        return waiting;
     }
 
     public static string Describe(GameSaveWriteResult write) => write.Failure switch
