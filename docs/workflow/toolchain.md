@@ -587,6 +587,20 @@ not as an `export` and not with the lanes variable:
   ordinary one (it has no priority). `./arcanum queue --history` and `--lanes` show it as `solo`.
 - **Start check.** The default start lines of the Godot kinds apply: a command that prints none of them (a measurement
   script of its own, a `dotnet` benchmark) gives `--expect REGEX` or `--start-within 0`.
+- **Memory** (ARC-DEV-3681). .NET on macOS turns to blocking garbage collections when the system reads near full
+  ([the game's collector](mac-performance-monitoring.md#the-games-garbage-collector-arc-render-3414), #3414), and idle
+  agent sessions kept open in Orca hold memory. At its start (after its wait) a solo run reads the system-wide free
+  percentage (`memory_pressure -Q`) and the pressure level (`sysctl -n kern.memorystatus_vm_pressure_level`: `normal`,
+  `warning`, `critical`), writes the line `ARCANUM_QUEUE ticket=N memory free=72% pressure=normal` to stderr and to its
+  log, and ends its PASS/FAIL line (`./arcanum queue --wait` too) with the same `memory ...` text; a `--verbose` or
+  nested solo run says it on stderr only. Below `LOW_FREE_PERCENT` = 60 (`tools/local_dev/memory_state.py`; the #3414
+  measurements were made at 63 % free) the text ends in `(low)` and a `warning:` line follows, and the run still starts.
+  With `--strict-memory` (solo only) a low reading refuses it instead: the command is not started and the run exits
+  **121** (the history keeps it as never started). A value that cannot be read is `unreadable` and never warns, refuses
+  or fails the run. The reading is one moment's: it says nothing about memory taken later in the run.
+  What to do when it is low: turn on Orca's [agent hibernation](https://orca.dev/docs/agents/hibernation)
+  (Settings > Experimental > Agent hibernation), close idle agent sessions, and see what holds the memory with
+  `orca diagnostics memory`.
 - **Owner is playing.** Like a window run, it does not start while [the mode](#owner-is-playing-mode-arc-dev-2272) is on
   (the game beside it would spoil the figures, and its window would take the focus); the runs behind it go on.
 - **Older checkouts.** The ticket is published as an `export` with the extra field `solo`, so every wrapper of a checkout
