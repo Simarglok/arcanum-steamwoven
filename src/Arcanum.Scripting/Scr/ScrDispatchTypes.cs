@@ -116,6 +116,8 @@ public interface IScrHost
     /// interpreter hands the later actions the placeholder <see cref="ScrTransformedObject.Placeholder"/> instead of the old attachee, and the host rebinds it to the made object (<see cref="ScrEffects.Rebind"/>) when it applies the request; a host that
     /// returns false (the default) keeps the old attachee, and reads the object after the transform itself.</summary>
     bool RebindsTransformedAttachee => false;
+    /// <summary>ARC-SCRIPT-3657: whether <see cref="IScrWorldQueries"/> answers a vicinity centred on the placeholder of the object a transform made (it stands where the old attachee stood); false (the default) ends such a run as not modelled.</summary>
+    bool AnswersTransformedVicinity => false;
 }
 
 /// <summary>ARC-SCRIPT-2440: the stand-in a run names for the object its transform (40) makes, before any host has made it.</summary>
@@ -1120,6 +1122,37 @@ public sealed class ScrEffects
     /// placeholder of the made object to it before it applies the later requests. The run's own <see cref="Writeback"/> (the old attachee's slot, which the original writes back to the old object) and <see cref="DestroyTrapObject"/> stay as they are.</summary>
     public ScrEffects Rebind(ScrObjectRef from, ScrObjectRef to) => Rewrite(o => o == from ? to : o, true);
 
+    /// <summary>
+    /// ARC-SCRIPT-3657: these effects in two parts, order kept in each family: the requests that name <paramref name="obj"/> (every family <see cref="Rebind"/> rewrites except the object-state requests, the slot writes and the
+    /// dialog start, which stay in <c>Others</c>; a print line names it as its triggerer or attachee) and everything else. For a host that must make the object before it can check or apply the requests on it: the object-state
+    /// requests stay for it to take one by one in action order, and <c>Named</c> holds no run-wide state (no writeback, flags or stores).
+    /// </summary>
+    public (ScrEffects Others, ScrEffects Named) SplitByName(ScrObjectRef obj)
+    {
+        bool Is(ScrObjectRef? o) => o == obj;
+        static (T[] Others, T[] Named) Part<T>(IReadOnlyList<T> all, Func<T, bool> named) => (all.Where(x => !named(x)).ToArray(), all.Where(named).ToArray());
+        var calls = Part(Calls, c => Is(c.Triggerer) || Is(c.Attachee));
+        var lines = Part(Lines, c => Is(c.Triggerer) || Is(c.Attachee));
+        var sounds = Part(Sounds, c => Is(c.Object));
+        var teleports = Part(Teleports, c => Is(c.Object));
+        var schemes = Part(Schemes, c => Is(c.Object));
+        var schematics = Part(Schematics, c => Is(c.Object));
+        var readings = Part(Readings, c => Is(c.Viewer));
+        var skillUses = Part(SkillUses, c => Is(c.Source) || Is(c.Item) || Is(c.Target));
+        var states = Part(States, c => Is(c.Object) || Is(c.Giver));
+        var effectChanges = Part(EffectChanges, c => Is(c.Object));
+        var eyeCandies = Part(EyeCandies, c => Is(c.Object));
+        var creations = Part(Creations, c => Is(c.Near));
+        var floats = Part(Floats, c => Is(c.Speaker) || Is(c.Pc));
+        var ammoUses = Part(AmmoUses, c => Is(c.Holder));
+        var newspapers = Part(Newspapers, c => Is(c.Speaker) || Is(c.Listener));
+        var others = new ScrEffects(Writeback, DestroyTrapObject, GlobalFlags, StoryState, Dialog, calls.Others, lines.Others, sounds.Others, teleports.Others, schemes.Others, schematics.Others, readings.Others, skillUses.Others, states.Others,
+            effectChanges.Others, eyeCandies.Others, SlotWrites, creations.Others, ObjectStates, floats.Others, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, ammoUses.Others, Fades, WorldChanges, Slides, newspapers.Others);
+        var named = new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, null, calls.Named, lines.Named, sounds.Named, teleports.Named, schemes.Named, schematics.Named, readings.Named, skillUses.Named, states.Named,
+            effectChanges.Named, eyeCandies.Named, null, creations.Named, null, floats.Named, ammoUses: ammoUses.Named, newspapers: newspapers.Named);
+        return (others, named);
+    }
+
     private ScrEffects Rewrite(Func<ScrObjectRef, ScrObjectRef> map, bool build)
     {
         ScrObjectRef? Opt(ScrObjectRef? o) => o is { } value ? map(value) : null;
@@ -1173,6 +1206,13 @@ public sealed class ScrRunResult
     public int? Point { get; internal set; }
     public IReadOnlyList<ScrTraceStep> Trace { get; }
     public ScrEffects Effects { get; }
+
+    /// <summary>ARC-SCRIPT-3657: the same dispatch with other effects, for a host that applies a run's effects in parts.</summary>
+    public ScrRunResult WithEffects(ScrEffects effects)
+    {
+        ArgumentNullException.ThrowIfNull(effects);
+        return new(Outcome, Stop, Script, StopLine, Refusal, Trace, effects, StopSite) { Point = Point };
+    }
 }
 
 /// <summary>How a dispatch runs: the rule mode's script switches, the admitted set (default <see cref="ScrAdmissionSet.S5"/>,
