@@ -40,7 +40,7 @@ public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point,
 /// <para>The set is <see cref="Admission"/>. ARC-SCRIPT-3587 (slice 2i of epic #3523): the run's effects are checked and applied by the shown map's use host as a use run's (<see cref="AreaUseScriptHost.ApplyThrownRun"/>, the shared <see cref="ScrEffectApplier"/>),
 /// so no effect family the use host applies is refused here. This host keeps only what a thrown item alone needs: the transform of the attachee (<see cref="ScrObjectStateChange.Transform"/>), and a follow or an attack
 /// (<see cref="ScrObjectStateChange.MakeFollow"/>, <see cref="ScrObjectStateChange.Attack"/>) of the critter the transform made, which the use host does not know yet; any other object-state request that names the item after its transform
-/// refuses the run, as does a follow of the made critter by anyone but the PC or a critter near the landing tile (ARC-SCRIPT-1842). The run is checked whole before anything applies; what can still fail after it (the session refuses the transform or the
+/// refuses the run, as does a transform of any other object or a second one, and a follow of the made critter by anyone but the PC or a critter near the landing tile (ARC-SCRIPT-1842). The run is checked whole before anything applies; what can still fail after it (the session refuses the transform or the
 /// follow, for example when its party records are full) stops the run with <see cref="AreaThrownItemOutcome.Stopped"/> and what was applied stays. The attachment's own local flags and counters are not written back (the six installed scripts change none, and a transformed item is gone).</para>
 /// <para>Limits: the old art's rotation and the hit-point share are not carried (<see cref="GameSessionOwner.TransformPlacedItem"/>); only a critter prototype is made (the original makes any basic prototype); only
 /// the hero's throw lands here; the created critter's own scripts (points 9, 19 and 26) are not run; a follower made this way has no companion body: it is in the party (led by the PC) but the AI host does not walk it after the hero. Caller-serialized; no Godot.</para>
@@ -124,9 +124,10 @@ public sealed class AreaThrownItemScripts
         var transformed = false;
         foreach (var request in run.Effects.ObjectStates)
         {
-            if (request.Change == ScrObjectStateChange.Transform && request.Object == itemRef)
+            if (request.Change == ScrObjectStateChange.Transform)
             {
-                if (transformed) return Refused("a second transform of the item is not modelled");
+                // Only here: the use host has no transform.
+                if (transformed || request.Object != itemRef) return Refused("a transform of any other object, or a second one, is not modelled");
                 if (_world.Critter is not { } critter || !critter(request.Value)) return Refused($"prototype {request.Value} is no critter prototype the session can create");
                 transformed = true;
             }

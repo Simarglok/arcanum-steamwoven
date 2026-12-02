@@ -19,7 +19,7 @@ namespace Arcanum.TerrainViewer.Tests;
 public sealed class AreaThrownItemScriptsTests
 {
     private const int Map = 1, PetScript = 700, AggressorScript = 701, FlagScript = 702, LedPetScript = 703, FlagOnlyScript = 704, StoryScript = 705, PetPrototype = 28460, AggressorPrototype = 27391;
-    private const int EffectsScript = 706, WorldScript = 707, TeleportScript = 708, AfterTransformScript = 709, GadgetScriptNumber = 15086;
+    private const int EffectsScript = 706, WorldScript = 707, TeleportScript = 708, AfterTransformScript = 709, TwiceScript = 710, GadgetScriptNumber = 15086;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -95,6 +95,7 @@ public sealed class AreaThrownItemScriptsTests
                 (ScrCatalogue.Action.ToggleInvulnerability, [Hero]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{TeleportScript:D5}teleport.scr", Script((ScrCatalogue.Action.Teleport, [Hero, (Number, 5000), (Number, 31), (Number, 41)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{AfterTransformScript:D5}after.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ToggleInvulnerability, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{TwiceScript:D5}other.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             return test(content);
         }
@@ -358,6 +359,20 @@ public sealed class AreaThrownItemScriptsTests
             StringAssert.Contains(ran.Detail, "after its transform");
             Assert.AreEqual(revision, session.Version.Revision);
             Assert.AreEqual(1, session.QueryPlacedItems().Count);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_second_transform_refuses_the_whole_run()
+    {
+        WithRig(TwiceScript, (session, rig) =>
+        {
+            var revision = session.Version.Revision;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, "or a second one");
+            Assert.AreEqual(revision, session.Version.Revision);
             return 0;
         });
     }

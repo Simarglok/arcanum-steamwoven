@@ -424,6 +424,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     }
 
     // ARC-SCRIPT-3587: the thrown item whose run's effects this host applies now (null otherwise): its landing tile, which places it for a creation next to it, and the object-state requests the thrown-item host carries out itself.
+    // It stays set during runs nested in the apply (a destroy point), whose requests would have to read like the thrown run's own to be taken for them.
     private ThrownApply? _thrown;
 
     private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply)
@@ -443,7 +444,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// </summary>
     internal (AreaScriptedUse Result, bool Started) ApplyThrownRun(ScrRunResult run, ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> applyOwn)
     {
-        if (_content is null) return (new(AreaScriptedUseOutcome.ContentUnavailable, null, [], run, $"script {run.Script}: no script content"), false);
+        if (_content is null)
+        {
+            ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, "no script content");
+            return (new(AreaScriptedUseOutcome.ContentUnavailable, null, [], run, $"script {run.Script}: no script content"), false);
+        }
         var thrown = new ThrownApply(item, tile, own, applyOwn);
         var previous = _thrown;
         _thrown = thrown;
@@ -2683,9 +2688,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     private bool Apply(ScrEffects effects, Func<ScrWriteback, bool> writeSlot)
     {
-        if (_thrown is { } thrown) thrown.Reached = true;
         // The effect rule of every blessing or curse the run adds is known before anything applies (a missing rule refuses the run whole).
         if (!AreaScriptStory.BlessingRulesResolve(_session, effects, IsPc, BlessingEffects)) return false;
+        // ARC-SCRIPT-3587: from here a failure leaves earlier steps applied.
+        if (_thrown is { } thrown) thrown.Reached = true;
         if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null) return false;
         // ARC-SCRIPT-3565: ammunition units before the deferred calls, as the dialog host orders them.
         if (ScrEffectApplier.ApplyAmmo(_session, effects, IsPc) is not null) return false;
