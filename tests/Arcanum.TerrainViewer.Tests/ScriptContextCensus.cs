@@ -54,7 +54,7 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
     public static ScrAdmissionSet Set(string kind)
     {
         if (kind == TileKind || kind == SectorKind) return AreaUseScriptHost.PlacedAdmission;
-        if (kind == SlideKind) return ScrAdmissionSet.SlideScripts;
+        if (kind == SlideKind) return AreaSlideScripts.Admission;
         if (kind == CallKind) return AreaScriptHost.CallSet(AreaScriptHost.SkillTalkAdmission);
         if (kind == ItemUseKind) return AreaUseScriptHost.ItemUseAdmission;
         if (kind == NpcDropKind) return AreaUseScriptHost.CombatPointAdmission;
