@@ -2481,7 +2481,7 @@ slide with the box (original art: never into git). Not done: script-queued slide
 ### Slide shows: end game and credits (ARC-RENDER-1171)
 
 The death's show loop (`AreaHeroDeath`, which keeps its name) serves the other two slide show types of the original too ([ledger SS1–SS6](../research/ledger/ui-audio.md#slide-shows-end-game-credits-and-the-queue-arc-render-1171)).
-`AreaSlideScripts.Run` runs the show type's script (997 end game, 998 death, 999 credits) with `ScrAdmissionSet.SlideScripts`, the hero as the player and the session's flags and quest log; its queue slide
+`AreaSlideScripts.Run` runs the show type's script (997 end game, 998 death, 999 credits) with the hero as the player and the session's flags and quest log, through the shown map's use host, which applies its other effects (ARC-SCRIPT-3645, ledger IV71; without a shown map `ScrAdmissionSet.SlideScripts` and the script stores only); its queue slide
 actions (131) give the slide numbers (up to 100), which the table `rules\slide.mes` turns into a picture and a voice as for the death. A death with nothing queued still shows slide 0 (PD4).
 
 - **Credits:** the main menu's Credits button (shown when the game's slide table was read, else hidden with the reason) fades the screen to black over the menu, shows the slides of script 999 (45 to 55 in the

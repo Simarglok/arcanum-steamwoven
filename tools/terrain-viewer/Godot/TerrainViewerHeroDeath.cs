@@ -285,7 +285,14 @@ public partial class TerrainViewerApp
         public IReadOnlyList<int> SlideQueue(AreaSlideKind kind)
         {
             if (app._slideQueueForSelfTest is { } synthetic) return synthetic(kind);
-            var result = AreaSlideScripts.Run(kind, app.SlideScriptContent(), app._areaSession);
+            // ARC-SCRIPT-3645: with a shown map its use host runs and applies the script; the awards, float lines, creations and printed lines are then a use run's.
+            var effects = app._readyArea is { } area ? app.UseScriptHost(area.Snapshot) : null;
+            var result = AreaSlideScripts.Run(kind, app.SlideScriptContent(), app._areaSession, effects);
+            if (effects is not null && result.Effects is { } used)
+            {
+                app.Awarded(effects, used);
+                foreach (var entry in app.ScriptLineEntries(used.Printed)) app.PostMessage(entry, "script line");
+            }
             GD.Print($"ARC-RENDER-1171 slide script {kind}: {result.Detail} queued={string.Join(",", result.Slides)}");
             return result.Slides;
         }
