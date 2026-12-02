@@ -119,9 +119,9 @@ public readonly record struct HeroBody(int Body, int Gender, int Armor = 0, int 
     /// <param name="shieldItemType">The shield slot's item's type (7 armour), or null for none.</param>
     public HeroBody? Armed(bool combatMode, uint? weaponUseArt, int? shieldItemType)
     {
-        var weapon = WeaponArtRules.WeaponPart(combatMode, weaponUseArt);
-        if (weapon >= WeaponArtRules.WeaponParts) return null;
-        return this with { Weapon = weapon, Shield = WeaponArtRules.ShieldPart(combatMode, shieldItemType) };
+        if (WeaponArtRules.WeaponPart(combatMode, weaponUseArt) >= WeaponArtRules.WeaponParts) return null;
+        var (weapon, shield) = WeaponArtRules.ShownParts(WeaponArtRules.WieldedArt(CritterArtType | BodyBits, combatMode, weaponUseArt, shieldItemType));
+        return this with { Weapon = weapon, Shield = shield };
     }
 
     /// <summary>The art id bits of the body itself: body type, gender, armour part and palette (no weapon, shield or animation).</summary>

@@ -45,10 +45,10 @@ public sealed class AreaAiShotTests
         ], true, true, true);
 
     // A human NPC (type 16, no monster flags) with every primary stat 20, level 1, throwing 5 points, 20 hit points, at world cell (10, 20).
-    private static AreaObjectRecord Npc(int index, CellCoord? at = null, long faction = 0) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, (at ?? NpcCell).X, (at ?? NpcCell).Y,
+    private static AreaObjectRecord Npc(int index, CellCoord? at = null, long faction = 0, long art = 0x20000000) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, (at ?? NpcCell).X, (at ?? NpcCell).Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
-            Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
+            Field(0, art), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
             Field(36, 0), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 1, 0),
             Array(39, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8), Array(40), Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
@@ -151,7 +151,7 @@ public sealed class AreaAiShotTests
         Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult>? struck = null,
         IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)>? ground = null, string? junkPiles = null, long bowUseArt = 0x60000000, long faction = 0, bool bystanderOnLine = true,
         bool npcHome2 = false, int bowWeight = 15, Func<bool>? lootWindowOpen = null, ISessionItemScriptHost? itemScripts = null, (int Index, CellCoord At, IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)> Items)? mapPile = null,
-        int[]? slabRows = null, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null)
+        int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -165,7 +165,7 @@ public sealed class AreaAiShotTests
             session.Dispose();
             session = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner!;
         }
-        var rows = (bystander ? new[] { Npc(0, null, faction), Item(1, useArt: bowUseArt, toHit: bowToHit), Npc(3, BystanderCell, faction) } : new[] { Npc(0), Item(1, useArt: bowUseArt, toHit: bowToHit) }).Concat(ground?.Select(g => g.Row) ?? [])
+        var rows = (bystander ? new[] { Npc(0, null, faction, npcArt), Item(1, useArt: bowUseArt, toHit: bowToHit), Npc(3, BystanderCell, faction) } : new[] { Npc(0, art: npcArt), Item(1, useArt: bowUseArt, toHit: bowToHit) }).Concat(ground?.Select(g => g.Row) ?? [])
             .Concat(Enumerable.Range(0, slabRows?.Length ?? 0).Select(i => Item(20 + i, weight: 1, location: 0)))
             .Concat(mapPile is { } piled ? [PileRow(piled.Index, piled.At), .. piled.Items.Select(i => i.Row)] : []).ToArray();
         // ARC-AI-1486: npcHome2 lists the NPC and its bow on map 2's seed only, as a companion carried from another map is (its home map's seed; the shown map's view does not list it).
@@ -589,6 +589,21 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(1, host.DrainNotices().Count(n => n.Kind == AreaAiNoticeKind.Rewield && n.Npc == npc));
         host.ReWield(npc, allSlots: false);
         Assert.IsFalse(host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Rewield), "nothing changed, nothing told");
+    }
+
+    // ARC-RENDER-3610 (WA11): a monster (class 12) and a unique NPC (13) art show the wielded weapon as a critter's does (4 here); an art
+    // of another class has no weapon part.
+    [TestMethod]
+    [DataRow(0x20000000L, 4)]
+    [DataRow(0xC1800000L, 4)]
+    [DataRow(0xD0000000L, 4)]
+    [DataRow(0x30000000L, 0)]
+    public void A_monster_and_a_unique_npc_show_their_weapon_as_a_critter_does(long art, int weapon)
+    {
+        var (session, host, npc, _) = Open(null, bowUseArt: 0x60000000 | 4 << 6, npcArt: art);
+        Assert.AreEqual((0, 0), host.ShownWeapon(npc), "none out of combat mode");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetCombatMode(session.Version, SessionCombatant.Critter(npc), true, new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } }).Disposition);
+        Assert.AreEqual((weapon, 0), host.ShownWeapon(npc));
     }
 
     [TestMethod]
