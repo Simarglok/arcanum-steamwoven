@@ -225,7 +225,7 @@ public partial class TerrainViewerApp
             // ends on the strip's top edge with the bars drawn and on the window's bottom edge with them hidden. A panel that missed the art (made after the content was read, as after a save window's
             // portraits) is given it at the next refresh, and the button then draws its art, not the dark fallback plate. ARC_AREA_FOLLOWER_PANEL_CAPTURE saves the window at each size (never committed).
             {
-                var barsForSelfTest = _gameBarForSelfTest; var paletteWasOpen = PaletteOpen; var windowBefore = DisplayServer.WindowGetSize();
+                var barsForSelfTest = _gameBarForSelfTest; var paletteWasOpen = PaletteOpen; var windowBefore = SmokeViewportSize();
                 // The diagnostic palette hides the bars, and automated runs keep them off unless a smoke asks: this step shows the player's view.
                 if (paletteWasOpen) ToggleWorldSettings();
                 portraits.UnbindArtForSelfTest();
