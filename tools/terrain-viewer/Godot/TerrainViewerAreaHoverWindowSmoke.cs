@@ -46,8 +46,8 @@ public partial class TerrainViewerApp
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
-            for (var i = 0; i < 600 && _hoverNames is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
-            for (var i = 0; i < 120 && _gameBarPanel is not { Visible: true }; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
+            for (long until = 0; _gameBarPanel is not { Visible: true } && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_gameBarPanel is { Visible: true } && !_messageLog.PaneMode, "the bars show in the message mode: " + _gameBarNotice);
             var index = HoverIndex()!;
             var seen = new List<string>();
@@ -157,7 +157,7 @@ public partial class TerrainViewerApp
             _aiForSmoke = true;
             try
             {
-                for (var i = 0; i < 300 && _aiHost is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; _aiHost is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 List<Vector2> points = []; AreaDrawCommand? body = null;
                 foreach (var candidate in index.Bodies.Where(c => c.Identity is { } id && index.Row(id).Type == AreaHoverRingRules.NpcType && !string.IsNullOrEmpty(index.Name(id))
                     && !AreaTakenByPc(c) && !canvas.AreaHiddenOf(c))
@@ -222,7 +222,7 @@ public partial class TerrainViewerApp
                         // The rings step through their frames at the art's rate (an art of one frame stays).
                         var frames = content.Art(arts.Under)!.Frames.Count; var first = canvas.AreaRing!.Under!.Key;
                         var stepped = frames <= 1;
-                        for (var i = 0; i < 400 && !stepped; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); stepped = canvas.AreaRing?.Under?.Key != first; }
+                        for (long until = 0; !stepped && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); stepped = canvas.AreaRing?.Under?.Key != first; }
                         Require(stepped, $"ring: the under ring stepped past frame {first.Frame} of {frames}");
                         if (!string.IsNullOrWhiteSpace(capture)) Require(before.SavePng($"{capture}-critter-before.png") == Error.Ok && after.SavePng($"{capture}-critter-ring.png") == Error.Ok, "ring capture saved");
                         var reaction = entity is null ? null : _aiHost?.StandardReaction(entity);
