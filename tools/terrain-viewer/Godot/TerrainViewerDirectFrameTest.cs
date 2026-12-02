@@ -114,6 +114,22 @@ public static partial class TerrainViewerSelfTest
             try { await InterfaceHd.WaitDirectDrawnAsync(Frames); }
             finally { held?.Dispose(); }
             Require(tick >= 6 && InterfaceHd.DirectPending == 0 && Current(texture), $"a scale asked for during the wait is waited for ({tick} frames, {InterfaceHd.DirectPending} pending, copy of {texture.AreaScale})");
+            // A resample asked for and finished inside the window leaves nothing pending: the new request alone asks for one more window.
+            var steps = 0;
+            async Task Quick(int count)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    if (++steps == 1)
+                    {
+                        device = 3.5f; _ = texture.IsHd;
+                        for (var wait = 0; wait < 900 && InterfaceHd.DirectPending > 0; wait++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                    }
+                    await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+            }
+            await InterfaceHd.WaitDirectDrawnAsync(Quick);
+            Require(steps >= 4 && Current(texture), $"a resample started and finished inside the window asks for one more window ({steps} steps, copy of {texture.AreaScale})");
 
             // ARC-RENDER-3045: a frame the pack has no redraw for fails once; another scale does not start another worker.
             var strayIdentity = HdInterfaceKey.Identity("synthetic3045.art", new byte[160].Select((_, i) => (byte)(i + 1)).ToArray());
