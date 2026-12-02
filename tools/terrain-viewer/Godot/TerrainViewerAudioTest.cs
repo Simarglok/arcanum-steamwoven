@@ -55,6 +55,15 @@ public static partial class TerrainViewerSelfTest
             var next = backend.Play(payload, AudioChannel.Voice, 10);
             var (old, fresh) = (reused.Handle!.Value, next.Handle!.Value);
             Require(fresh.Slot == 0 && fresh.Generation != old.Generation && !backend.Stop(old), "a reused slot ignores the old handle");
+            // ARC-DEV-3710: voices nobody ticked (as on a device that never finishes a sound) are taken back past their end, not before.
+            backend.StopAll();
+            var shots = new List<ViewerAudioResult>();
+            while (backend.ActiveVoices < ViewerAudioBackend.MaxVoices) shots.Add(backend.Play(payload, AudioChannel.Effects, 10));
+            Require(shots.All(r => r.Started) && backend.Play(payload, AudioChannel.Effects, 10).Status == ViewerAudioStatus.VoiceLimit, "one-shots within their length keep their voices");
+            for (var end = Time.GetTicksMsec() + 1300; Time.GetTicksMsec() < end;) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            var late = backend.Play(payload, AudioChannel.Effects, 10);
+            Require(late.Started && backend.ActiveVoices == ViewerAudioBackend.MaxVoices && shots.Count(r => backend.Volume(r.Handle!.Value) is null) == 1,
+                "past its length one one-shot gives up its voice");
             Require(AudioServer.BusCount == busesBuilt, "no bus was added while sounds played (ARC-BUG-1396)");
         }
         finally { backend.Dispose(); }
@@ -85,7 +94,7 @@ public static partial class TerrainViewerSelfTest
         }
         Require(TerrainViewerApp.InterfaceSoundIds.Distinct().Count() == TerrainViewerApp.InterfaceSoundIds.Count
             && TerrainViewerApp.InterfaceSoundIds.All(id => id is >= 3000 and <= 3028), "interface ids");
-        GD.Print($"ARC-UI-040 self-test audio PASS decode/start ({(audible ? "device" : "silent, no device")}), loop, flatten, refusals, voice limit, generations, buses removed, volume file");
+        GD.Print($"ARC-UI-040 self-test audio PASS decode/start ({(audible ? "device" : "silent, no device")}), loop, flatten, refusals, voice limit, overdue reclaim, generations, buses removed, volume file");
     }
 
     /// <summary>A mono 16-bit PCM square wave written independently for the test.</summary>

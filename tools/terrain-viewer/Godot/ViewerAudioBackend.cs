@@ -17,7 +17,7 @@ public enum ViewerAudioStatus
     NotAdmitted,
     /// <summary>The engine could not decode the admitted bytes.</summary>
     DecodeFailed,
-    /// <summary>All voices are busy (<see cref="ViewerAudioBackend.MaxVoices"/>); nothing is stolen.</summary>
+    /// <summary>All voices are busy (<see cref="ViewerAudioBackend.MaxVoices"/>); no sound still within its length is stolen.</summary>
     VoiceLimit,
     Disposed,
 }
@@ -45,6 +45,8 @@ public sealed class ViewerAudioBackend : IDisposable
         public AudioStreamPlayer? Player;
         public AudioChannel Channel;
         public bool Loop;
+        public ulong StartedMsec;
+        public bool Fading;
     }
 
     private readonly Node _parent;
@@ -112,16 +114,32 @@ public sealed class ViewerAudioBackend : IDisposable
         if (_disposed) return new(ViewerAudioStatus.Disposed, null);
         if (payload.Status != SoundPayloadStatus.Admitted) return new(ViewerAudioStatus.NotAdmitted, null);
         var slot = Array.FindIndex(_voices, v => v.Player is null);
+        if (slot < 0) slot = ReclaimOverdue();
         if (slot < 0) return new(ViewerAudioStatus.VoiceLimit, null);
         var stream = Decode(payload, loop);
         if (stream is null) return new(ViewerAudioStatus.DecodeFailed, null);
         var voice = _voices[slot];
-        voice.Generation++; voice.Channel = channel; voice.Loop = loop;
+        voice.Generation++; voice.Channel = channel; voice.Loop = loop; voice.StartedMsec = Time.GetTicksMsec(); voice.Fading = false;
         voice.Player = new AudioStreamPlayer { Stream = stream, Bus = PanBus(channel, pan), ProcessMode = Node.ProcessModeEnum.Always };
         SetVolume(voice.Player, volume);
         _parent.AddChild(voice.Player);
         voice.Player.Play();
         return new(Audible ? ViewerAudioStatus.Playing : ViewerAudioStatus.Silent, new(slot, voice.Generation));
+    }
+
+    /// <summary>With every voice busy: frees the one-shot furthest past its end in wall time (<see cref="AudioVoiceRules.Overdue"/>)
+    /// and gives its slot, or −1. A working device has finished such a sound; one that takes no samples never reports it, and the
+    /// voices would stay full for good (ARC-DEV-3710).</summary>
+    private int ReclaimOverdue()
+    {
+        var now = Time.GetTicksMsec();
+        var (slot, most) = (-1, 0.0);
+        for (var i = 0; i < _voices.Length; i++)
+            if (_voices[i] is { Player: { } player, Fading: false } voice
+                && AudioVoiceRules.Overdue(voice.Loop, (now - voice.StartedMsec) / 1000.0, player.Stream.GetLength()) is { } past && past > most)
+                (slot, most) = (i, past);
+        if (slot >= 0) Release(_voices[slot]);
+        return slot;
     }
 
     private static AudioStream? Decode(SoundPayload payload, bool loop)
@@ -173,6 +191,7 @@ public sealed class ViewerAudioBackend : IDisposable
         if (milliseconds <= 0) { Release(voice); return true; }
         var player = voice.Player!;
         voice.Loop = false;
+        voice.Fading = true; // its tween releases it; not a one-shot to take back
         var tween = player.CreateTween();
         tween.TweenProperty(player, "volume_db", -80.0, milliseconds / 1000.0);
         tween.TweenCallback(Callable.From(() => { if (Current(handle) is { } current) Release(current); }));

@@ -188,6 +188,11 @@ history held about 500 runs of such copies of one template).
   new scale pends, the earlier scale's copy keeps drawing, so "a copy draws and nothing is pending" was true when the worker ended between
   the two reads. The wait now requires the drawn copy's own scale (`HdInterfaceTexture.AreaScale`), and the stage holds the workers
   (`InterfaceHd.HoldDirectWorkers`) once to check that a pending scale is not taken for done on every run.
+- **Direct frame waits of the native smoke (ARC-DEV-3698).** The same gap without a seen failure: the Steamwoven and town-map smoke waited
+  for one read of `InterfaceHd.DirectPending == 0`, and a later draw may ask for a new scale while the earlier copy keeps drawing. The
+  shared wait (`InterfaceHd.WaitDirectDrawnAsync`) now ends only after a two-frame window in which nothing pends and no resample starts
+  (still bounded to about 1800 frames), and the town-map tile check (`TownMapHd.Check`) refuses an area copy of another scale than the
+  tile's window claims; its smoke waits for that on every tile. Both are checked on every headless self-test with held workers.
 - **Literal frame time under load (ARC-DEV-2005).** The Crash Site smoke failed now and then, only while other builds and smokes ran, with
   `GRID_OBSERVATION_NONMONOTONIC` (`ARC-DEV-065 observation-fault ... WorldFrameForSelfTest`, then `viewer failure stage=ActorPlan`, and the
   `ARC-RENDER-007 frontier=InvalidOperationException` / `native-smoke failure stage=Upload` pair every smoke fault ends with). It was an ordering
