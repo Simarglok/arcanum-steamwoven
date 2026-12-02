@@ -99,15 +99,16 @@ public partial class TerrainViewerApp
             // The same map: the window stays open and its held item goes back.
             Open(window, require);
             var stack = StackText();
-            if (window == "inventory") _inventoryPanel!.Hold(new(plain, null, 0));
-            require(window != "inventory" || _inventoryPanel!.Held is not null, "an item is held on the inventory window's cursor");
+            var grid0 = window == "barter" ? _barterPanel!.GridAreaForSelfTest : _inventoryPanel!.GridAreaForSelfTest;
+            grid0.Hold(new(plain, null, 0));
+            require(grid0.Held is not null, $"{window}: an item is held on the window's cursor");
             var map = _mapTransfers!.Map;
             var grid = (AreaGridSession)_worldActor.Session!;
             var target = map.Chart.ToWorld(AreaSmokeStandable(map, grid.State.CommittedCell, 4));
             if (target == map.Chart.ToWorld(grid.State.CommittedCell)) target = map.Chart.ToWorld(AreaSmokeStandable(map, new(grid.State.CommittedCell.X + 3, grid.State.CommittedCell.Y), 4));
             await ApplyScriptTeleportAsync(new(new(map.RuntimeMap, SessionEventKinds.PlayerEntity), 4998, checked((int)target.X), checked((int)target.Y)), require);
             require(WindowShown(window) && StackText() == stack && WindowPanelsMatchStack, $"{window}: the window stays open on the same map ({stack} -> {StackText()})");
-            require(_inventoryPanel?.Held is null, $"{window}: no item stays on the window's cursor");
+            require(grid0.Held is null, $"{window}: no item stays on the window's cursor");
             // Another map: every window closes.
             var conversation = _conversationHost!;
             await RunTalkTeleportAsync(conversation, TalkTeleportToKnaTha, require);
