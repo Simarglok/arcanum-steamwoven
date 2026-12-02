@@ -63,7 +63,7 @@ public static class WeaponArtRules
     /// <summary>
     /// The critter's art for its weapon and shield slots (0x465020): <paramref name="currentArt"/> with <see cref="WeaponPart"/> and
     /// <see cref="ShieldPart"/>. The combat-mode toggle sets it after changing the mode, the wield-on and wield-off hooks after a weapon
-    /// or shield change.
+    /// or shield change. No host calls this art-id form: play composes the parts into its body art (#3610).
     /// </summary>
     [OriginalFunction(0x465020, OriginalFunctionScope.Full)]
     public static uint WieldedArt(uint currentArt, bool combatMode, uint? weaponUseArt, int? shieldItemType) =>

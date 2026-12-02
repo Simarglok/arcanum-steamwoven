@@ -241,10 +241,13 @@ public sealed class GoalStartRulesTests
         Assert.ThrowsExactly<ArgumentNullException>(() => GoalStartRules.Start(null!, Request(GoalStarters.Walk, GoalType.MoveToTile), new Ports()));
         Assert.ThrowsExactly<ArgumentNullException>(() => GoalStartRules.Start(GoalRunTable.Empty, null!, new Ports()));
         Assert.ThrowsExactly<ArgumentNullException>(() => GoalStartRules.Start(GoalRunTable.Empty, Request(GoalStarters.Walk, GoalType.MoveToTile), null!));
-        Assert.ThrowsExactly<ArgumentNullException>(() => GoalStartRules.RetargetWalk(null!, A, GoalType.MoveToTile, new CellCoord(1, 1)));
     }
 
     // ---- retarget in place (GS14) ----
+
+    // The walk starters' first step: the running walk of the owner's first run, retargeted in place.
+    private static GoalRetargetResult Retarget(GoalRunTable table, string owner, GoalType walk, CellCoord destination) =>
+        table.RunRunningGoal(owner, walk) is { } run ? table.RetargetDestination(run.Handle, destination) : new(table, GoalRetargetOutcome.NoRun, null);
 
     private static GoalRunTable Walking(string owner, GoalType goal, CellCoord to)
     {
@@ -256,10 +259,10 @@ public sealed class GoalStartRulesTests
     public void AWalkToTheSameTileIsAcceptedAndToAnotherTileIsRetargetedInPlace()
     {
         var table = Walking(A, GoalType.MoveToTile, new CellCoord(2, 2));
-        var same = GoalStartRules.RetargetWalk(table, A, GoalType.MoveToTile, new CellCoord(2, 2));
+        var same = Retarget(table, A, GoalType.MoveToTile, new CellCoord(2, 2));
         Assert.AreEqual(GoalRetargetOutcome.Unchanged, same.Outcome);
         Assert.AreSame(table, same.Table);
-        var moved = GoalStartRules.RetargetWalk(table, A, GoalType.MoveToTile, new CellCoord(7, 8));
+        var moved = Retarget(table, A, GoalType.MoveToTile, new CellCoord(7, 8));
         Assert.AreEqual(GoalRetargetOutcome.Retargeted, moved.Outcome);
         Assert.IsTrue(moved.Table.TryGet(moved.Handle!.Value, out var run));
         Assert.AreEqual(new CellCoord(7, 8), run.Bottom.Tile);
@@ -272,13 +275,13 @@ public sealed class GoalStartRulesTests
     {
         // A run to a tile (4) is the walk's alias (3 lists 4).
         var running = Walking(A, GoalType.RunToTile, new CellCoord(1, 1));
-        Assert.AreEqual(GoalRetargetOutcome.Retargeted, GoalStartRules.RetargetWalk(running, A, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome);
-        Assert.AreEqual(GoalRetargetOutcome.NoRun, GoalStartRules.RetargetWalk(running, B, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome);
-        Assert.AreEqual(GoalRetargetOutcome.NoRun, GoalStartRules.RetargetWalk(GoalRunTable.Empty, A, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome);
-        Assert.AreEqual(GoalRetargetOutcome.NoRun, GoalStartRules.RetargetWalk(With(GoalRunTable.Empty, A, GoalType.Attack, "npc:foe"), A, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome, "an attack is not a walk");
+        Assert.AreEqual(GoalRetargetOutcome.Retargeted, Retarget(running, A, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome);
+        Assert.AreEqual(GoalRetargetOutcome.NoRun, Retarget(running, B, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome);
+        Assert.AreEqual(GoalRetargetOutcome.NoRun, Retarget(GoalRunTable.Empty, A, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome);
+        Assert.AreEqual(GoalRetargetOutcome.NoRun, Retarget(With(GoalRunTable.Empty, A, GoalType.Attack, "npc:foe"), A, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome, "an attack is not a walk");
         // An eye-candy overlay in the first slot hides the walk behind it: the starter then starts a new run (GS4).
         var hidden = With(GoalRunTable.Empty, A, GoalType.EyeCandy);
         hidden = hidden.Allocate(A, new GoalFrame(GoalType.MoveToTile, tile: new CellCoord(1, 1))).Table;
-        Assert.AreEqual(GoalRetargetOutcome.NoRun, GoalStartRules.RetargetWalk(hidden, A, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome);
+        Assert.AreEqual(GoalRetargetOutcome.NoRun, Retarget(hidden, A, GoalType.MoveToTile, new CellCoord(5, 5)).Outcome);
     }
 }

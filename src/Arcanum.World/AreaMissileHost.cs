@@ -257,11 +257,19 @@ public sealed class AreaMissileHost : IAiMissileWorld, IGoalStepHost
 
     private SpellMissile? Of(string missile) => _missiles.GetValueOrDefault(missile);
 
+    /// <summary>Goal 28 after a leg (0x424D90): a missile off its destination flies its line again.</summary>
+    [OriginalFunction(0x424D90, OriginalFunctionScope.Partial)]
     public bool MissileAtDestination(string missile, CellCoord destination) => Of(missile) is { } m && m.Flight.Tile == destination;
 
+    /// <summary>The arrival test (0x42A180): a missile on its destination arrives when it has no target object or the target stands on that
+    /// tile. A target whose tile is unknown (gone from the map) counts as arrived (Steamwoven: the original reads a freed object's
+    /// location, not modelled); the release's re-check then decides.</summary>
+    [OriginalFunction(0x42A180, OriginalFunctionScope.Partial)]
     public bool MissileTargetHere(string missile, string? target) =>
         Of(missile) is not { } m || target is null || _targetCell(target) is not { } there || there == m.Flight.Tile;
 
+    /// <summary>The retarget (0x42BEC0): the target's tile when it moved off the destination, where a new leg then flies.</summary>
+    [OriginalFunction(0x42BEC0, OriginalFunctionScope.Partial)]
     public CellCoord? MissileRetarget(string missile, string? target, CellCoord destination) =>
         target is not null && _targetCell(target) is { } there && there != destination ? there : null;
 

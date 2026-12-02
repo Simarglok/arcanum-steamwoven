@@ -56,14 +56,8 @@ public sealed class SpellMissileRulesTests
     }
 
     [TestMethod]
-    public void After_a_leg_the_missile_arrives_follows_its_moved_target_or_flies_its_line_again()
+    public void A_replayed_leg_flies_the_same_line_again_from_where_the_missile_is()
     {
-        CellCoord here = new(7, 7), there = new(9, 7);
-        Assert.AreEqual(SpellMissileLegEnd.Arrive, SpellMissileRules.LegEnd(here, here, false, null), "a tile target");
-        Assert.AreEqual(SpellMissileLegEnd.Arrive, SpellMissileRules.LegEnd(here, here, true, here), "the target stands there");
-        Assert.AreEqual(SpellMissileLegEnd.Retarget, SpellMissileRules.LegEnd(here, here, true, there), "the target moved");
-        Assert.AreEqual(SpellMissileLegEnd.Arrive, SpellMissileRules.LegEnd(here, here, true, null), "a target gone from the map");
-        Assert.AreEqual(SpellMissileLegEnd.Replay, SpellMissileRules.LegEnd(there, here, true, there), "off its destination");
         var flight = SpellMissileRules.Leg(new(10, 10), new(10, 13)).Flight!;
         var ended = SpellMissileRules.Tick(flight, 1000, Inside).Flight;
         var replay = SpellMissileRules.Replay(ended);

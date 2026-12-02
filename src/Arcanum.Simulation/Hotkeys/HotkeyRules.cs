@@ -60,9 +60,6 @@ public static class HotkeyRules
     /// <summary>The bar's entries and the recent actions (0x6835E0 and 0x683518, 0x58 bytes each).</summary>
     public const int Entries = 10, RecentActions = 2;
 
-    /// <summary>The keys 1..0 (scan codes 2..11) activate the entries 0..9 (0x54DE50 → 0x57F1D0).</summary>
-    public const int FirstScancode = 2, LastScancode = 11;
-
     /// <summary>An item entry's item sits in the inventory location 2000 + entry (0x465760 on the drop, 0x4657A0 reads it back): it takes
     /// no cell of the grid.</summary>
     public const int ItemLocationBase = 2000;
@@ -75,10 +72,6 @@ public static class HotkeyRules
 
     /// <summary>The weapon slot the type-4 branch and a weapon's wear use (1004).</summary>
     public const int WeaponSlot = 1004;
-
-    /// <summary>The entry a key's scan code activates (0x54DE50: 2..11 → 0..9), or null for another key.</summary>
-    public static int? EntryOfScancode(int scancode) =>
-        scancode is >= FirstScancode and <= LastScancode ? scancode - FirstScancode : null;
 
     /// <summary>The key handler's test before 0x57F1D0 (0x54DE50): a press (byte +0xC 0, F1), no other critter's turn in a turn-based round
     /// and the condition 0x566EF0 false (<paramref name="blocked"/>); 0x57F1D0 then skips an entry being dragged or empty.</summary>

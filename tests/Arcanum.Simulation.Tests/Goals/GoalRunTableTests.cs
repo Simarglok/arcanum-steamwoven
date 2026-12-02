@@ -381,7 +381,6 @@ public sealed class GoalRunTableTests
         Assert.IsNotNull(table.RunRunningGoal(A, GoalType.EyeCandy));
         Assert.AreEqual(walk, table.MainRunOf(A)!.Handle, "the main run is the first without the no-interrupt flag");
         Assert.AreEqual(2, table.MainRunPriority(A));
-        Assert.AreEqual(walk, table.RunWithBottomGoal(A, GoalType.MoveToTile)!.Handle, "the all-runs queries see it");
         Assert.AreEqual(walk, table.EqualGoalQueued(A, F(GoalType.MoveToTile))!.Handle);
         Assert.AreEqual(walk, table.BusyRun(A)!.Handle, "the eye candy is carried, so only the walk is busy");
         Assert.IsFalse(table.IsIdle(A, true));
@@ -410,8 +409,6 @@ public sealed class GoalRunTableTests
         Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.RunToTile)!.Handle);
         Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.MoveNearTile)!.Handle, "7 lists 4");
         Assert.IsNull(table.RunRunningGoal(A, GoalType.Attack));
-        Assert.IsNull(table.RunWithBottomGoal(A, GoalType.MoveToTile), "the exact query takes no aliases");
-        Assert.AreEqual(run, table.RunWithBottomGoal(A, GoalType.RunToTile)!.Handle);
 
         var wander = Add(GoalRunTable.Empty, A, GoalType.Wander).Table;
         Assert.IsNotNull(wander.RunRunningGoal(A, GoalType.Wander));

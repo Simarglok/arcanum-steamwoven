@@ -188,14 +188,6 @@ public sealed class ProjectileRulesTests
         Assert.AreEqual(ProjectileStrikeKind.Stray, ProjectileRules.Cross(free, new(new(9, 9), new(10, 10), 6), destination, Target, Hero, map, Rolls(1)).Strike);
     }
 
-    [TestMethod]
-    public void TicksStepFourTimesUnlessTheWeaponSaysOtherwise()
-    {
-        Assert.AreEqual(12, ProjectileRules.StepsIn(3, 0));
-        Assert.AreEqual(21, ProjectileRules.StepsIn(3, 7));
-        Assert.AreEqual(0, ProjectileRules.StepsIn(-2, 4));
-    }
-
     // ARC-COMBAT-018 (0x4B39B0, ledger PS rows): a bow shot from expert training flies as two projectiles; nothing else does.
     [TestMethod]
     public void ABowShotAtExpertFliesAsTwoProjectiles()

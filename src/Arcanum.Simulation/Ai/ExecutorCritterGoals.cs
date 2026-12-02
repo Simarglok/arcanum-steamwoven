@@ -26,9 +26,6 @@ public static partial class AiExecutorRules
     /// <summary>The get-up's cost in action points in a round.</summary>
     public const int GetUpCost = 5;
 
-    /// <summary>Whether <paramref name="goal"/> is one of the four critter-state goals.</summary>
-    public static bool IsCritterState(GoalType goal) => goal is GoalType.AnimateStunned or GoalType.KnockDown or GoalType.GetUp or GoalType.Dying;
-
     /// <summary>The stun goal's frame (the starter 0x4357B0): the countdown (20 − constitution) / 2, truncated toward zero; the animation plays at least once.</summary>
     public static GoalFrame StunFrame(int constitution) => new(GoalType.AnimateStunned) { Animation = StunAnimation, Count = (20 - constitution) / 2 };
 

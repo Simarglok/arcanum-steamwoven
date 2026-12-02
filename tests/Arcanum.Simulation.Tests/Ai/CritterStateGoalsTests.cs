@@ -339,7 +339,5 @@ public sealed class CritterStateGoalsTests
         Assert.AreEqual(19, AiExecutorRules.DyingAnimationOf(DeathAnimation.Leg));
         Assert.AreEqual(18, AiExecutorRules.DyingAnimationOf(DeathAnimation.Body));
         Assert.AreEqual(7, AiExecutorRules.DyingAnimationOf(DeathAnimation.Plain));
-        Assert.IsTrue(new[] { GoalType.Dying, GoalType.AnimateStunned, GoalType.KnockDown, GoalType.GetUp }.All(AiExecutorRules.IsCritterState));
-        Assert.IsFalse(AiExecutorRules.IsCritterState(GoalType.Attack));
     }
 }

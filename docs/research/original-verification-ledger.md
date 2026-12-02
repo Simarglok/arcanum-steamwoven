@@ -329,7 +329,7 @@ Nothing below is changed by this ledger; each needs the owner's word or its owni
    original keeps the written scope, which is the other reading D1 offered; under D8 a reconstruction slip gets
    no switch. **Decided 2026-10-17:** the owner chose the written scope in both settings.
 2. **Dodge 5 × level** ([attack resolver](../world/attack-resolver-runtime.md), ARC-COMBAT-001,
-   `AttackRules.DodgeEffectiveness`): implemented from the earlier reading; the original uses 2 × level. Under D8 both
+   `SkillCheckRules.Effectiveness` of `Skill.Dodge`): implemented from the earlier reading; the original uses 2 × level. Under D8 both
    settings follow the original; ARC-WORLD-023 changed the resolver to 2 × level.
 3. **Skills §9.5** ([skills study](skills-evidence.md#9-consequences-for-steamwoven-project-policy-proposals)):
    SK1, SK2, SK4 and SK5 are reconstruction slips, so the Original setting reproduces none of them; SK2's "one point

@@ -36,7 +36,7 @@ while (conversation.Phase == DialogConversationPhase.AwaitingSelection)
 | `Options` | 1..5 numbered `DialogOption`s with text kind, marker, transition, target/SCR line, token and optional `Block`. |
 | `Effects` | Ordered `DialogEffectReceipt`s: ordinal, turn, typed command, operation source, outcome, GF receipt. |
 | `End` / `Frontier` / `Failure` | Typed terminal outcome; no original text, raw expressions or exception messages. |
-| `RefreshOptions()` | Re-reads gates without effects under a new generation; old tokens become `NotOffered`. |
+| `RefreshOptions()` | Test seam (`internal`): re-reads gates without effects under a new generation; old tokens become `NotOffered`. Play rebuilds the offers when `Select` finds a changed gate. |
 | `Select(token)` | Current token only; re-reads the selected gates first (`StaleSelection` rebuilds offers). |
 | `Close()` | Host close while awaiting: no reply effect and no SCR continuation. |
 

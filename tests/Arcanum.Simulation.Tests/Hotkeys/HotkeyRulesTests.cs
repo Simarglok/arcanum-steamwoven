@@ -12,12 +12,8 @@ public sealed class HotkeyRulesTests
     private static HotkeyItemFacts Item(string entity, int type, uint flags = 0, int wear = -1) => new(entity, type, flags, wear);
 
     [TestMethod]
-    public void The_keys_1_to_0_are_the_entries_0_to_9()
+    public void A_key_activates_a_filled_entry_only_on_its_own_press()
     {
-        Assert.AreEqual(0, HotkeyRules.EntryOfScancode(2), "the key 1");
-        Assert.AreEqual(9, HotkeyRules.EntryOfScancode(11), "the key 0");
-        Assert.IsNull(HotkeyRules.EntryOfScancode(1), "Escape");
-        Assert.IsNull(HotkeyRules.EntryOfScancode(12), "the minus key");
         var spell = HotkeyEntry.ForSpell(62);
         Assert.IsTrue(HotkeyRules.KeyActivates(true, false, false, spell, false));
         Assert.IsFalse(HotkeyRules.KeyActivates(false, false, false, spell, false), "a release");

@@ -32,7 +32,7 @@ The source behaviour is read in the research note; this component takes these de
 | Cancellation | By kind and a predicate: any, remove all, and remove first, which removes exactly the first match in queue order. | Q9, TE4 |
 | Uniqueness | Per kind: many, replace, keep existing, merge, over a key made of leading payload slots. | Q10 |
 | AI ticks persisted | A kind may be `SavedUnlessRebuilt`: always captured. Restore under the `Steamwoven` setting (the default) keeps their timing; under the `Original` setting (`RebuildOnLoad`) it leaves them out and returns them so the owner schedules fresh ones, as the source does on load. | owner decisions OQ2, D8, P7 |
-| Real-second delays | `GameEventDelays.TryFromRealSeconds`: one checked product `seconds × 8000`, refused for negative or overflowing operands, instead of the source's 32-bit word arithmetic. | TE1 |
+| Real-second delays | Each producer multiplies `seconds × 8000` in 64-bit arithmetic, instead of the source's 32-bit word arithmetic. | TE1 |
 
 Not decided here: the call-at reference time (TE2) belongs to SCRIPT S5; the companion wait timer (TE8) to the party
 slice after ARC-RES-024 O3; the map-change rules (which events follow the PC, which kinds are removed and rebuilt) to

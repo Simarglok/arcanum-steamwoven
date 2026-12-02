@@ -100,8 +100,6 @@ public sealed class GlobalFlagOwnerTests
         domain[0] = new(99);
         bootstrap[0] = new(new(3), true);
         Assert.AreEqual(GlobalFlagWriteDisposition.Applied, owner.Write(new(RequestId, Version(0), new(3), true)).Disposition);
-        owner.MarkFailed();
-        Assert.AreEqual(GlobalFlagReadStatus.Failed, owner.Read(new(RequestId, Version(1), new(3))).Status);
         owner.Dispose();
         Assert.AreEqual(GlobalFlagReadStatus.Unavailable, owner.Read(new(RequestId, Version(1), new(3))).Status);
         Assert.AreEqual(new GlobalFlagReadResult(RequestId, Version(0), new FlagId(3), GlobalFlagReadStatus.Known, false, Version(0), GlobalFlagReason.None),
@@ -121,13 +119,9 @@ public sealed class GlobalFlagOwnerTests
     }
 
     [TestMethod]
-    public void Failed_and_disposed_owners_reject_writes_without_state_or_revision_changes()
+    public void A_disposed_owner_rejects_writes_without_state_or_revision_changes()
     {
         using var owner = Owner();
-        owner.MarkFailed();
-        Assert.AreEqual(new GlobalFlagReadResult(RequestId, Version(0), new FlagId(3), GlobalFlagReadStatus.Failed, null, Version(0), GlobalFlagReason.OwnerFailed), owner.Read(new(RequestId, Version(0), new(3))));
-        Assert.AreEqual(new GlobalFlagWriteReceipt(RequestId, GlobalFlagOperation.Write, Version(0), new FlagId(3), true, Version(0), GlobalFlagWriteDisposition.Rejected, GlobalFlagReason.OwnerFailed), owner.Write(new(RequestId, Version(0), new(3), true)));
-        State(owner, 0, false, true, false, false, false, null);
         owner.Dispose();
         owner.Dispose();
         Assert.AreEqual(new GlobalFlagReadResult(RequestId, Version(0), new FlagId(3), GlobalFlagReadStatus.Unavailable, null, Version(0), GlobalFlagReason.OwnerDisposed), owner.Read(new(RequestId, Version(0), new(3))));

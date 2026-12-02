@@ -18,7 +18,7 @@ public enum CharacterRace { Human, Dwarf, Elf, HalfElf, Gnome, Halfling, HalfOrc
 public enum CharacterGender { Female, Male }
 
 /// <summary>
-/// Why an effect is applied. Race and Gender are reserved for the race/gender setters (Background and Class are
+/// Why an effect is applied. Race and Gender are applied only when the owner is created (Background and Class are
 /// ordinary causes here). Values are Steamwoven identifiers, not wire codes: map data codes explicitly.
 /// </summary>
 public enum EffectCause { Race, Background, Class, Bless, Curse, Item, Spell, Injury, Tech, Gender }

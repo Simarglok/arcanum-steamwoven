@@ -222,6 +222,8 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     [OriginalFunction(0x4243E0, OriginalFunctionScope.Partial)]
     public int Remove(string owner, int entryIndex, int tag, bool anyTag) => RemoveRuns(owner, entryIndex, tag, anyTag, firstOnly: false);
 
+    /// <summary>The walk over the owner's runs whose bottom goal is exactly 45 (0x44E5F0/0x44E650: no alias, GT6, GT71).</summary>
+    [OriginalFunction(0x44E650, OriginalFunctionScope.Partial)]
     private int RemoveRuns(string owner, int entryIndex, int tag, bool anyTag, bool firstOnly)
     {
         var removed = 0;

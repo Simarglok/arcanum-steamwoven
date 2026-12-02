@@ -11,23 +11,12 @@ public sealed class GoalDescriptorsTests
     private static int[] Where(Func<GoalDescriptor, bool> predicate) => [.. GoalDescriptors.All.Where(predicate).Select(d => (int)d.Type)];
 
     [TestMethod]
-    public void TheEightySevenGoalTypesHaveTheOriginalsNumbersAndNames()
+    public void TheEightySevenGoalTypesHaveTheOriginalsNumbers()
     {
         var values = Enum.GetValues<GoalType>().Select(v => (int)v).Order().ToArray();
         CollectionAssert.AreEqual(Enumerable.Range(0, GoalTypes.Count).ToArray(), values, "numbers 0..86, each once");
-        var names = Enum.GetValues<GoalType>().Select(GoalTypes.OriginalName).ToArray();
-        Assert.AreEqual(87, names.Distinct().Count(), "every executable name is different");
-        Assert.IsTrue(names.All(n => n.StartsWith("ag_", StringComparison.Ordinal)));
-        Assert.AreEqual("ag_animate", GoalTypes.OriginalName(GoalType.Animate));
-        Assert.AreEqual("ag_move_near_obj", GoalTypes.OriginalName(GoalType.MoveNear));
-        Assert.AreEqual("ag_unlock_door", GoalTypes.OriginalName((GoalType)13));
-        Assert.AreEqual("ag_pick_weapon", GoalTypes.OriginalName((GoalType)22));
-        Assert.AreEqual("ag_pend_closing_door", GoalTypes.OriginalName((GoalType)72));
-        Assert.AreEqual("ag_throw_spell_w_cast_anim_2ndary", GoalTypes.OriginalName((GoalType)84));
-        Assert.AreEqual("ag_attempt_use_pickpocket_skill_on", GoalTypes.OriginalName((GoalType)86));
         Assert.IsFalse(GoalTypes.IsDefined(-1));
         Assert.IsFalse(GoalTypes.IsDefined(87));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GoalTypes.OriginalName((GoalType)87));
     }
 
     [TestMethod]

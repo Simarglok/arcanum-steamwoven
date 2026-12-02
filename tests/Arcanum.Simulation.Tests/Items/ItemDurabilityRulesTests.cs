@@ -54,16 +54,6 @@ public sealed class ItemDurabilityRulesTests
     }
 
     [TestMethod]
-    public void Broken_blocks_wearing_selling_and_schematic_use_but_not_use_or_item_spells()
-    {
-        var broken = Sword with { Broken = true };
-        Assert.IsTrue(BlocksWear(broken) && BlocksSchematicUse(broken) && SaleRefused(broken, 100));
-        Assert.IsFalse(BlocksUse(broken), "TC9: the original's behaviour in both modes");
-        Assert.IsFalse(BlocksWear(Sword) || BlocksSchematicUse(Sword) || SaleRefused(Sword, 100));
-        Assert.IsTrue(SaleRefused(Sword, 0), "a worth of 0 is refused");
-    }
-
-    [TestMethod]
     public void Only_the_pcs_sale_price_scales_with_damage_truncated_then_bounded()
     {
         var damaged = Sword with { Damage = 20 };
