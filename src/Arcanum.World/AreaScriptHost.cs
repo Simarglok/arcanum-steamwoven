@@ -43,7 +43,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
             .Concat([ScrCatalogue.Action.SetPcQuestState, ScrCatalogue.Action.MarkMapLocation, ScrCatalogue.Action.SetRumor,
                 ScrCatalogue.Action.AddReputation, ScrCatalogue.Action.RemoveReputation, ScrCatalogue.Action.PlaySound, ScrCatalogue.Action.PlaySoundOn, ScrCatalogue.Action.PlaySoundScheme,
                 ScrCatalogue.Action.CallScriptIn, ScrCatalogue.Action.CallScriptAt, ScrCatalogue.Action.RemoveScriptCall, ScrCatalogue.Action.SetAutoLevelScheme,
-                ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.ShowBook, ScrCatalogue.Action.ShowPicture, ScrCatalogue.Action.ShowPlaque, .. ScrAdmissionSet.StoryActions, ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.QueueNewspaper, ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.StopScriptEyeCandy, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.FadeAndTeleport]),
+                ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits, ScrCatalogue.Action.ShowBook, ScrCatalogue.Action.ShowPicture, ScrCatalogue.Action.ShowPlaque, .. ScrAdmissionSet.StoryActions, ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.QueueNewspaper, ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.StopScriptEyeCandy, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.FadeAndTeleport]),
         ScrAdmissionSet.S3.ValueKinds.Concat(ScrAdmissionSet.StoreValueKinds), ScrAdmissionSet.S3.FocusKinds);
 
     /// <summary>ARC-SKILLS-009: <see cref="Admission"/> plus get skill (47) of <see cref="ScrAdmissionSet.S11"/>, the set a run uses while
@@ -62,6 +62,8 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     /// </summary>
     public static IReadOnlyList<int> TalkStateActions { get; } = [ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak, ScrCatalogue.Action.PlayScriptEyeCandy,
         ScrCatalogue.Action.CallScript, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.CreateItem, ScrCatalogue.Action.TransformObject,
+        // ARC-SCRIPT-3565: use item with skill, started by the use host's AI path.
+        ScrCatalogue.Action.UseItemWithSkill,
         // ARC-SCRIPT-3562 (exe 0x447220 cases 0x34, 0x6A, 0x6E: no point, triggerer or PC gate): the shared applier's creations and world toggles, through the use host.
         ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.ToggleMonsterGenerator,
         // ARC-SCRIPT-3563 (exe 0x447220 runs these at every point): the object-state requests the use host applies in one path, planned by its own refusal (toggle state, kill, faction, destroy, stop attacking, walk and run, heals, animation,
@@ -122,7 +124,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     /// <summary>ARC-SCRIPT-3524: the deferred-call set built over a talk set (<see cref="CallAdmissionFor"/> over <see cref="AdmissionFor"/>), also for the static census.</summary>
     public static ScrAdmissionSet CallSet(ScrAdmissionSet talk) => AmmoSets.GetOrAdd(talk, set => new(set.Id + "-ammo",
         set.Conditions.Append(ScrCatalogue.Condition.IsWieldingItem),
-        set.Actions.Append(ScrCatalogue.Action.UseAmmoUnits).Append(ScrCatalogue.Action.MagickTechAdjustment).Append(ScrCatalogue.Action.PlayScriptEyeCandy)
+        set.Actions.Append(ScrCatalogue.Action.MagickTechAdjustment).Append(ScrCatalogue.Action.PlayScriptEyeCandy)
             .Append(ScrCatalogue.Action.GetHitPoints).Append(ScrCatalogue.Action.GetFatiguePoints),
         set.ValueKinds, set.FocusKinds, set.CounterIndexWraps));
 
@@ -225,7 +227,6 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     public int? ReactionOf(ScrObjectRef npc, ScrObjectRef pc) => IsPc(pc) && Speaker(npc) is { } speaker ? _state.Reaction(speaker.Index) : Queries?.ReactionOf(npc, pc);
 
     private readonly ScrEffectOutputs _outputs = new();
-    private readonly List<AreaSchematicScriptOpen> _schematics = [];
     private readonly List<AreaScriptFloat> _floats = [];
     private readonly List<AreaScriptEyeCandy> _eyeCandies = [];
 
@@ -258,12 +259,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
 
     /// <summary>ARC-TECHNOLOGY-005: the schematic window requests of the runs applied since the last call, in order, each already
     /// resolved (<see cref="ResolveSchematic"/>), for the viewer to open the hero's window or report the refusal.</summary>
-    public IReadOnlyList<AreaSchematicScriptOpen> TakeSchematics()
-    {
-        var schematics = _schematics.ToArray();
-        _schematics.Clear();
-        return schematics;
-    }
+    public IReadOnlyList<AreaSchematicScriptOpen> TakeSchematics() => _outputs.TakeSchematics();
 
     /// <summary>ARC-UI-049: the reading actions of the runs applied since the last call whose viewer is the PC, in order (the original
     /// opens the window for the local player only), for the viewer to show.</summary>
@@ -418,7 +414,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         : (Queries?.DialogState(attachee) ?? ScrDialogState.Normal)
             | (Speaker(attachee) is not null && _session.QueryNpcDead(attachee.Code) ? ScrDialogState.Dead : ScrDialogState.Normal);
     public ScrTrapCheck CheckTrapBeforeUse(ScrObjectRef triggerer, ScrObjectRef attachee) => ScrTrapCheck.NoTrap;
-    public bool IsTrapObject(ScrObjectRef attachee) => false;
+    public bool IsTrapObject(ScrObjectRef attachee) => Queries?.IsTrapObject(attachee) == true;
     public ScrObjectRef? Player() => Pc;
     // ARC-SCRIPT-1842 (0x45DE00): a speaker of this map follows the PC as the conversation state holds it, else the NPC leader the session holds for it (named on the speaker's map).
     public ScrObjectRef? Leader(ScrObjectRef critter) => Speaker(critter) is not { } speaker ? null : _state.Follows(speaker.Index) ? Pc
@@ -517,8 +513,6 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     private bool ApplyCore(ScrEffects effects)
     {
         ArgumentNullException.ThrowIfNull(effects);
-        // The viewer's set admits no use item with skill; a trap object is not modelled.
-        if (effects.DestroyTrapObject is not null || effects.SkillUses.Count > 0) return Reject("use item with skill or a trap object destroy is not applied here");
         // ARC-SCRIPT-2440 (TI5, F10, TI5e): a dialog action in the run of a transform would open the conversation with the made critter (a speaker no host here has): the run is left unapplied whole, so no conversation opens with the destroyed old NPC. No installed script can run it (TI5e, the census `TransformThenDialogCensusRealDataTests`), so the refusal is the whole model until one does (issue #2507).
         if (effects.Dialog is not null && effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Transform)) return Reject("a dialog action together with a transform");
         // ARC-SCRIPT-3563 (review): a dialog action after a destroy or toggle state of the NPC it names would open the conversation with a gone or hidden NPC (the conversation host guards the call path's destroy only): the run is left unapplied whole.
@@ -534,8 +528,8 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         if (useWrite is not null && useHost?.CanWriteUseSlot(useWrite) != true) return Reject("the speaker's use-slot write needs the shown map's use host");
         // ARC-SCRIPT-2198: the slots of other objects the run wrote, a disband, a create item and a transform go through the shown map's use host; the run is refused before anything applies when the use host cannot plan them (a transform always; a disband the session later rejects stops the later steps, as the other session steps do).
         var stateHost = useHost;
-        if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change != ScrObjectStateChange.GiveSpellMastery)
-            : stateHost.TalkStateRefusal(effects) is not null) return Reject("a slot write, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply");
+        if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.SkillUses.Count > 0 || effects.DestroyTrapObject is not null || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change != ScrObjectStateChange.GiveSpellMastery)
+            : stateHost.TalkStateRefusal(effects) is not null) return Reject("a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply");
         if (effects.Writeback is { } slotRequest && useWrite is null)
         {
             if (slotRequest.Source != ScrSource.Object || slotRequest.Point != ScrPoint.Dialog || slotRequest.Attachee is not { } slotAttachee
@@ -611,30 +605,13 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         // original drops it) or refuses (a negative id, a project guard) changes nothing and stops nothing. Effect sounds wait
         // for the viewer. Like the flags, they stay applied when a later step is refused (the original applies as it goes).
         ScrEffectApplier.ApplySounds(_session, effects, _outputs);
-        // ARC-MAGIC-041 (TI8): each use ammunition units request in action order, before the deferred calls (the powered shield's call spends a
-        // cell and then schedules the next call). The original ignores the answer of the unit use: a holder with too few units loses none and
-        // the script goes on, and so it does for an object the session holds no ammunition for (not the hero, not an NPC it lists): nothing is
-        // spent. Only a session limit (the record budget, the revision) stops the later steps, as a refused call request does.
-        foreach (var use in effects.AmmoUses)
-        {
-            var holder = IsPc(use.Holder) ? SessionAmmoHolder.Hero : new SessionAmmoHolder(use.Holder.Code);
-            var spent = _session.SpendAmmo(_session.Version, holder, use.AmmoType, use.Count);
-            if (spent.Disposition == GameSessionDisposition.Rejected
-                && spent.Failure is GameSessionFailure.BudgetExceeded or GameSessionFailure.RevisionExhausted) return Reject("the budget or revision of the session ran out");
-        }
+        // ARC-MAGIC-041 (TI8), ARC-SCRIPT-3565: the use ammunition units requests, before the deferred calls (the powered shield's call spends a cell and then schedules the next call).
+        if (ScrEffectApplier.ApplyAmmo(_session, effects, IsPc) is { } ammoWhy) return Reject(ammoWhy);
         // ARC-WORLD-039: deferred calls go to the session's queue in action order (the viewer pumps it); a refused request
         // stops the later steps, as a refused flag write does.
         if (ScrEffectApplier.ApplyCalls(_session, effects) is { } callsWhy) return Reject(callsWhy);
-        // ARC-SCRIPT-016: each scheme request in action order: the PC's own scheme, or an NPC's record with its map data; any other
-        // object is ignored (0x4A6D90). A number the session refuses (outside 0..199, a documented deviation) or a PC without a hero
-        // changes nothing and stops nothing, as the original's run goes on; a session that cannot take the change (the record budget,
-        // the revision) stops the later steps, as a refused call request does.
-        foreach (var request in effects.Schemes)
-        {
-            var target = request.Object == Pc ? SessionSchemeTarget.Hero
-                : _npcAdvancement?.Invoke(request.Object.Code) is { } npc ? SessionSchemeTarget.ForNpc(npc) : null;
-            if (target is not null && SchemeRefusalStops(_session.SetAutoLevelScheme(_session.Version, target, request.Scheme).Failure)) return Reject("the auto-level scheme was refused");
-        }
+        // ARC-SCRIPT-016: the set auto level scheme requests (the shared applier).
+        if (ScrEffectApplier.ApplySchemes(_session, effects, IsPc, request => _npcAdvancement?.Invoke(request.Code)) is { } schemeWhy) return Reject(schemeWhy);
         // ARC-MAGIC-030 (SC5): each give spell mastery request in action order, for the PC or an NPC of this map whose advancement the viewer reads; any other object is ignored (the
         // original does nothing for an object that is not a PC or NPC). The spell-book rule decides; a session that cannot take the change stops the later steps.
         // ARC-SCRIPT-1563 (GT194–GT196): a script's damage and heal apply here too, in the action order of the requests: the use host's session path (victim, amount, type, unresistable; the victim's taking-damage script is asked, GT198).
@@ -643,10 +620,12 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         if (!ScrEffectApplier.ApplyObjectStates(effects, ApplyObjectState, statesDone)) return Reject("an object-state change failed");
         foreach (var write in effects.SlotWrites)
             if (!stateHost!.WriteObjectSlot(write)) return Reject("the use host refused an object slot write");
-        // ARC-TECHNOLOGY-005 (SW8, TC2 both fixed): each start schematic UI request in action order, resolved now (the PC, or an NPC
-        // and its PC leader); it changes no session state, so it neither stops nor is stopped by a later step.
-        foreach (var request in effects.Schematics)
-            if (ResolveSchematic(request.Object, IsPc(request.Object), PcLeader(request.Object)) is { } open) _schematics.Add(open);
+        // ARC-SCRIPT-3565 (SX3): the use item with skill requests start through the use host (TalkStateRefusal planned them), after the run's other object effects, as a use run does.
+        ScrEffectApplier.ApplySkillUses(effects, use => LastSkillUse = stateHost!.StartSkillUse(use));
+        // ARC-TECHNOLOGY-005: the start schematic UI requests (the shared applier); an NPC that is no speaker still has its session PC leader.
+        ScrEffectApplier.ApplySchematics(effects, IsPc, obj => PcLeader(obj) ?? (_session.QueryPcLeader(obj.Code) is not null ? Pc : null), _outputs);
+        // ARC-SCRIPT-3565 (E3): a trap object whose script became 0 is destroyed in place of its writeback, through the use host.
+        if (effects.DestroyTrapObject is { } trap && !ScrEffectApplier.ApplyTrapDestroy(trap, stateHost!.DestroyTrapObjectOfRun)) return Reject("a trap object the use host could not destroy");
         // ARC-UI-049: a reading action shows its document to the PC only (0x4EE290); it changes no session state either.
         var fadesApplied = ScrEffectApplier.ApplyShow(_session, effects, IsPc, _outputs);
         if (!fadesApplied) return Reject("a fade the session refused");
@@ -698,6 +677,9 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         var conversation = Arcanum.Scripting.Dialog.DialogConversation.PrepareNpcLine(document, request, ports);
         return conversation.NpcLinePrepared && conversation.NpcLine is { } npcLine ? new(speaker, conversation, npcLine.Text) : null;
     }
+
+    /// <summary>ARC-SCRIPT-3565: what the AI host answered to the last use item with skill (79) a talk run applied (test and smoke seam; null before any).</summary>
+    public string? LastSkillUse { get; private set; }
 
     /// <summary>ARC-SCRIPT-1563: what the viewer answered to the last script damage a run of this host applied (test and smoke seam; null before any).</summary>
     public string? LastDamage { get; private set; }

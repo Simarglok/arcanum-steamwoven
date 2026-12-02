@@ -102,6 +102,10 @@ public sealed class AreaObjectBreakHostTests
             Write("scr/00844trapprint.scr", Program(0x1, Do(new(ScrCatalogue.Action.PrintLine, N(1), N(6))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("dlg/00844trapprint.dlg", System.Text.Encoding.Latin1.GetBytes("{1}{The trap clicks.}{}{}{}{}{}"));
             Write("scr/00845bustflag.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(BustFlag))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // ARC-SCRIPT-3565: 846 removes itself (header 0x4) after setting flag 2307; 847 starts the schematic window of the triggerer, sets its auto level scheme and uses a power cell of it.
+            Write("scr/00846autoremove.scr", Program(0x4, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2307))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00847sheet.scr", Program(0, Do(new(ScrCatalogue.Action.StartSchematicUi, (Triggerer, 0))), Do(new(ScrCatalogue.Action.SetAutoLevelScheme, (Triggerer, 0), N(3))),
+                Do(new(ScrCatalogue.Action.UseAmmoUnits, N(1), (Triggerer, 0))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2308))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00831local.scr", Program(0, Do(new(ScrCatalogue.Action.SetLocalFlag, N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
@@ -388,6 +392,45 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
+    // ARC-SCRIPT-3565 (E3, 0x441980): a trap object whose script became 0 is destroyed instead of the slot's writeback, its destroy point run first; a skip default keeps it.
+    [TestMethod]
+    public void A_trap_object_whose_script_removes_itself_is_destroyed_unless_its_destroy_point_keeps_it()
+    {
+        foreach (var (destroy, gone) in new[] { (0, true), (834, true), (835, false) })
+            WithContent(content =>
+            {
+                using var session = ConversationSessionFixture.Create();
+                var trap = Row(1, Arcanum.Data.Combat.CombatFieldReader.TrapType, 846, 0, destroy: destroy);
+                var (host, _) = Hosts(session, content, new Probe(), true, trap);
+                var ran = host.Run(trap, session.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+                Assert.IsTrue(host.GlobalFlag(2307));
+                Assert.AreEqual(gone ? SessionObjectCondition.Destroyed : SessionObjectCondition.Whole,
+                    session.QueryObjectCondition(new SessionMapId(1), AreaUseScriptHost.EntityId(trap), Arcanum.Simulation.Combat.DamageableObjectKind.Trap), $"destroy point {destroy}");
+                Assert.AreEqual(846, host.Slot(new ScrObjectRef(1, AreaUseScriptHost.EntityId(trap)), ScrPoint.Use)!.Value.Script, "no writeback");
+            });
+    }
+
+    // ARC-SCRIPT-3565: the use host applies start schematic UI, set auto level scheme and use ammunition units as the dialog host does.
+    [TestMethod]
+    public void A_use_run_opens_the_schematic_window_and_goes_on_past_a_scheme_and_a_cell_use_it_cannot_take()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var lever = Row(1, Scenery, 847, 0);
+            var (host, _) = Hosts(session, content, new Probe(), true, lever);
+            var ran = host.Run(lever, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(host.GlobalFlag(2308), "a session without a hero takes neither and the run applies");
+            CollectionAssert.AreEqual(new[] { new AreaSchematicScriptOpen(host.Pc, host.Pc, AreaSchematicScriptStatus.Open) }, host.TakeSchematics().ToArray());
+        });
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.DyingAdmission })
+            foreach (var action in new[] { ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits, ScrCatalogue.Action.UseItemWithSkill })
+                Assert.IsTrue(set.Actions.Contains(action), $"{set.Id} {action}");
+        Assert.IsTrue(AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseItemWithSkill) && AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits));
+    }
+
     // ARC-WORLD-2502: a container of the shown map is destroyed too (its invulnerable items are dropped by the session); a portal is still not modelled: the run is refused whole with the reason.
     [TestMethod]
     public void A_script_that_destroys_a_container_applies_and_one_that_destroys_a_portal_is_still_refused_whole()
@@ -409,7 +452,7 @@ public sealed class AreaObjectBreakHostTests
             var (host, _) = Hosts(session, content, new Probe(), true, door);
             var ran = host.Run(door, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
-            StringAssert.Contains(ran.Detail, "is not modelled (only an NPC, a scenery or a container of the shown map)");
+            StringAssert.Contains(ran.Detail, "is not modelled (only an NPC, a scenery, a container or a trap object of the shown map)");
             Assert.IsFalse(host.GlobalFlag(BustFlag), "nothing of the refused run applied");
         });
     }

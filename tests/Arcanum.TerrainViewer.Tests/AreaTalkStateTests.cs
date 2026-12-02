@@ -112,6 +112,10 @@ public sealed class AreaTalkStateTests
             Write("scr/00815adjust.scr", Program(
                 Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Triggerer, 0), N(-200))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 816 (ARC-SCRIPT-3565): the speaker uses pick locks (14, modifier 5) on the triggerer (the rig's world calls every target a portal), skip default.
+            Write("scr/00816pick.scr", Program(
+                Do(new(ScrCatalogue.Action.UseItemWithSkill, (Attachee, -1), (12, 0), (Triggerer, 0), N(14), N(5))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             Write("scr/00812toggle.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
                 Do(new(ScrCatalogue.Action.ToggleState, (Attachee, -1))),
@@ -230,6 +234,29 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             Assert.AreEqual(Math.Clamp(before!.Value - 200, -1000, 1000), talk.Session.QueryHeroStoredStat(19));
+        });
+    }
+
+    // ARC-SCRIPT-3565 (SX3): a talk run's use item with skill starts through the use host's AI path; without the starter the run is refused whole.
+    [TestMethod]
+    public void A_talk_run_starts_a_use_item_with_skill_through_the_use_host()
+    {
+        WithContent(content =>
+        {
+            foreach (var ai in new[] { true, false })
+            {
+                using var talk = Create(content, 816);
+                var asked = new List<(string Target, int Skill, int Modifier)>();
+                var door = new AreaScriptOpenable(new SessionOpenable(new SessionMapId(Map), "oid:door"), new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Portal, 0, 0, 0), new Arcanum.Simulation.Locks.PortalArt(true, 3, 7), 3);
+                var use = new AreaUseScriptHost(talk.Session, Map, [talk.Speaker.Row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Openable: _ => door,
+                    ScriptUseItemWithSkill: ai ? (_, _, target, skill, modifier) => { asked.Add((target, skill, modifier)); return "started"; } : null));
+                talk.Host.QueryHost = () => use;
+                var run = talk.Run();
+                Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+                Assert.AreEqual(ai, talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+                CollectionAssert.AreEqual(ai ? new[] { (AreaScriptHost.PcCode, 14, 5) } : [], asked);
+                Assert.AreEqual(ai ? "started" : null, talk.Host.LastSkillUse);
+            }
         });
     }
 

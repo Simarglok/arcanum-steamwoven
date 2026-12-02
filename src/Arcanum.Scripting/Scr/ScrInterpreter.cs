@@ -1255,7 +1255,7 @@ internal sealed class ScrInterpreter
     /// place of its own (its own number kept); a dialog action in the callee stores the run's flags and counters in the very slot the
     /// call-ex then writes back (X11), so the writeback is the slot it leaves; a callee that reaches call script is refused (the called
     /// script would skip the gates). Project limits: an absent object stops the caller's run; the
-    /// use point (the trap spot is not modelled for a nested run) and a trap object whose script becomes 0 refuse the dispatch, and a point
+    /// use point (the trap spot is not modelled for a nested run) refuse the dispatch; a trap object whose script becomes 0 is destroyed instead of its writeback, and a point
     /// outside 0..35 or the dialog-override slot ends it (<see cref="ScrStop.CallExPoint"/>).
     /// </summary>
     [OriginalFunction(0x44B170, OriginalFunctionScope.Partial)]
@@ -1305,8 +1305,15 @@ internal sealed class ScrInterpreter
         // A mind-controlled run keeps the NPC's own number whatever 2188 did to its own.
         var run = number == own.Script ? ran : ran with { Slot = ran.Slot with { Script = own.Script } };
         if (run.Slot == own) return;
+        // ARC-SCRIPT-3565 (E3, 0x441980: the nested entry point): a trap object whose script became 0 is destroyed instead of the writeback; the slot writes the callee made of it are dropped with it.
         if (run.Slot.Script == 0 && _host.IsTrapObject(obj))
-            throw new CallRefusedStop(new(at, ScrClauseSide.OnTrue, ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.CallScriptEx), _number, ScrStop.Refused);
+        {
+            _shared.Slots.Remove((obj, point));
+            for (var i = _shared.SlotWrites.Count - 1; i >= 0; i--)
+                if (_shared.SlotWrites[i] is { Source: ScrSource.Object } gone && gone.Attachee == obj) _shared.SlotWrites.RemoveAt(i);
+            _shared.ObjectStates.Add(new(ScrObjectStateChange.Destroy, obj));
+            return;
+        }
         _shared.Slots[(obj, point)] = run.Slot;
         // The callee's own dialog store of this slot (StoreDialogSlot) is superseded by the writeback; earlier call-exes keep theirs.
         for (var i = _shared.SlotWrites.Count - 1; i >= writes; i--)
