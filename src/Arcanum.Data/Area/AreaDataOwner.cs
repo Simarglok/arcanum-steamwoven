@@ -228,7 +228,7 @@ public sealed partial class AreaDataOwner : IDisposable
         return result.Snapshot!;
     }
 
-    public AreaFrameLease AcquireSelectedFrame(AreaSnapshot snapshot, AreaVisualKey visual, CancellationToken cancellationToken = default)
+    internal AreaFrameLease AcquireSelectedFrame(AreaSnapshot snapshot, AreaVisualKey visual, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         lock (_gate)
@@ -490,15 +490,15 @@ public sealed partial class AreaDataOwner : IDisposable
 
 /// <summary>No raw pixel view escapes this revocable lease. Explicit copies are separately
 /// charged and become caller-owned; disposing the provider cannot revoke a caller's copy.</summary>
-public sealed class AreaFrameLease : IDisposable
+internal sealed class AreaFrameLease : IDisposable
 {
     private readonly AreaDataOwner _owner;
     private ArtFrame? _frame;
     internal AreaFrameLease(AreaDataOwner owner, ArtFrame frame, AreaVisualRecord descriptor) { _owner = owner; _frame = frame; Descriptor = descriptor; }
     public AreaVisualRecord Descriptor { get; }
     public int PixelByteCount => Live().Rgba.Count;
-    public byte ReadPixelByte(int index) => _owner.Pixel(this, Live(), index);
-    public byte[] CopyRgba() => _owner.CopyPixels(this, Live());
+    internal byte ReadPixelByte(int index) => _owner.Pixel(this, Live(), index);
+    internal byte[] CopyRgba() => _owner.CopyPixels(this, Live());
     private ArtFrame Live() => _frame ?? throw new ObjectDisposedException(nameof(AreaFrameLease));
     internal void Revoke() => _frame = null;
     public void Dispose() => _owner.Release(this);

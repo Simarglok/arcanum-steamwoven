@@ -176,8 +176,8 @@ public sealed class CombatFieldReaderTests
         Assert.AreEqual(28, c.BaseStats.Count);
         Assert.AreEqual((14, 6, 10, 12, 4, 2, 0), (c.BaseStats[0], c.BaseStats[1], c.BaseStats[2], c.BaseStats[5], c.BaseStats[17], c.BaseStats[27], c.BaseStats[6]));
         Assert.AreEqual((12, 4, 25), (c.BasicSkills.Count, c.TechSkills.Count, c.SpellTech.Count));
-        Assert.AreEqual((2, 1), (CombatFieldReader.SkillPoints(c.BasicSkills[1]), CombatFieldReader.SkillTraining(c.BasicSkills[1])));
-        Assert.AreEqual((3, 3), (CombatFieldReader.SkillPoints(c.BasicSkills[2]), CombatFieldReader.SkillTraining(c.BasicSkills[2])));
+        Assert.AreEqual((2, 1), (c.BasicSkills[1] & 0x3F, CombatFieldReader.SkillTraining(c.BasicSkills[1])));
+        Assert.AreEqual((3, 3), (c.BasicSkills[2] & 0x3F, CombatFieldReader.SkillTraining(c.BasicSkills[2])));
         Assert.AreEqual(5, c.TechSkills[1]);
         // The mastery college is stored as −1 in an unsigned array.
         Assert.AreEqual((2, -1, 1), (c.SpellTech[3], c.SpellTech[16], c.SpellTech[21]));

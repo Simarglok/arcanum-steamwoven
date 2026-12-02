@@ -59,9 +59,6 @@ public static class CombatFieldReader
     private const int NpcFlagsSlot = 69, AiDataSlot = 71, ExperienceWorthSlot = 74, ExperiencePoolSlot = 75, FactionSlot = 81, RetailPriceMultiplierSlot = 82,
         ReactionBaseSlot = 84, SocialClassSlot = 85, WaitSlot = 89, GeneratorDataSlot = 90, NpcDamageSlot = 92;
 
-    /// <summary>Skill points of a stored basic or tech skill value (bits 0..5).</summary>
-    public static int SkillPoints(int stored) => stored & 0x3F;
-
     /// <summary>Training level of a stored basic or tech skill value (bits 6..7): 0 none .. 3 master.</summary>
     public static int SkillTraining(int stored) => (stored >> 6) & 0x3;
 

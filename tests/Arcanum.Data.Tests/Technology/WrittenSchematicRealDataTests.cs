@@ -18,7 +18,7 @@ public sealed class WrittenSchematicRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in schematic document check; this is not a synthetic pass.");
         var proto = Path.Combine(root, "data", "proto");
-        var lookup = PremadeHeroReader.DirectoryPrototypes(proto);
+        var lookup = PrototypeDirectoryFixture.Lookup(proto);
         var numbers = Directory.EnumerateFiles(proto, "*.pro").Select(Path.GetFileName).Where(n => n!.Length > 6 && n[..6].All(char.IsAsciiDigit))
             .Select(n => int.Parse(n![..6], CultureInfo.InvariantCulture)).Distinct().Order().ToArray();
         var written = numbers.Select(n => CombatFieldReader.ReadPrototype(lookup, n)).Where(r => r.Fields?.Object.Type == CombatFieldReader.WrittenType).ToList();
@@ -35,7 +35,7 @@ public sealed class WrittenSchematicRealDataTests
         Assert.AreEqual(5, found.Count(n => !documents.Contains(n)), "found records without a document (O3)");
 
         // Every found record has a discipline 0..7 through its first product's item discipline field.
-        var disciplines = SchematicCatalog.PrototypeDisciplines(lookup);
+        Func<int, int?> disciplines = prototype => CombatFieldReader.ReadPrototype(lookup, prototype).Fields?.Item?.Discipline;
         Assert.IsTrue(found.All(n => catalog.Discipline(n, disciplines) is >= 0 and < 8));
         var tabs = catalog.Tabs(Enumerable.Repeat(7, 8).ToArray(), [.. found], crafterIsPc: true, disciplines);
         Assert.AreEqual((56, 62), (tabs.Learned.Sum(t => t.Count), tabs.Found.Sum(t => t.Count)));

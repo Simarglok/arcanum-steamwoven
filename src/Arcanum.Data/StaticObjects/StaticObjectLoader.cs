@@ -73,7 +73,7 @@ public static class StaticObjectLoader
     /// Resolves a bounded structural resource chain for source indexes zero through four.
     /// This caller-owned operation does not authenticate an original-data identity.
     /// </summary>
-    public static StaticObjectInspection InspectSelectedResources(StaticObjectSource source, StaticObjectPrototypeSource prototypes,
+    internal static StaticObjectInspection InspectSelectedResources(StaticObjectSource source, StaticObjectPrototypeSource prototypes,
         StaticObjectLoaderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(source);

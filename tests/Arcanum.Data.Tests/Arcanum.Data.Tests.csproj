@@ -3,6 +3,11 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Shared/PrototypeDirectoryFixture.cs" Link="Shared/PrototypeDirectoryFixture.cs" />
+    <Compile Include="../Shared/EffectTablesFixture.cs" Link="Shared/EffectTablesFixture.cs" />
+    <Compile Include="../Shared/AreaInventoryFixture.cs" Link="Shared/AreaInventoryFixture.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/Arcanum.Data/Arcanum.Data.csproj" />
     <ProjectReference Include="../../tools/terrain-inspect/terrain-inspect.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

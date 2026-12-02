@@ -59,7 +59,7 @@ public sealed class TechTexts
         return FirstDegreeDescription + discipline + Disciplines * degree;
     }
 
-    public string? DegreeDescription(int discipline, int degree) => _degreeDescriptions[DegreeDescriptionMessage(discipline, degree) - FirstDegreeDescription];
+    internal string? DegreeDescription(int discipline, int degree) => _degreeDescriptions[DegreeDescriptionMessage(discipline, degree) - FirstDegreeDescription];
 
     /// <summary>Reads <c>mes\tech.mes</c> from the first base source holding it; a missing, unreadable, empty or refused file
     /// fails as the original's module init does.</summary>

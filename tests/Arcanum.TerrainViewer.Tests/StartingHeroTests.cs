@@ -279,7 +279,7 @@ public sealed class StartingHeroTests
             Assert.AreEqual(MesParseStatus.Parsed, parsed.Status, path);
             return parsed.File;
         }
-        return new(PremadeHeroReader.DirectoryPrototypes(Path.Combine(root, "data", "proto")), Table("rules/effect.mes")!,
+        return new(PrototypeDirectoryFixture.Lookup(Path.Combine(root, "data", "proto")), Table("rules/effect.mes")!,
             Table("rules/InvenSource.mes")!, Table("rules/InvenSourceBuy.mes"));
     }
 

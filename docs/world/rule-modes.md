@@ -38,7 +38,7 @@ MG43 (ARC-MAGIC-019). Switches recorded before the rule keep their owner decisio
 - `Arcanum.Session.RuleMode` names the mode (`Steamwoven`, `Original`); `RuleModeNames` gives the stable names
   `steamwoven` and `original`, exact and case-sensitive.
 - Each domain that has a switch owns one **profile**: an immutable, stateless record in its own assembly with a stable
-  `Name`, two static instances `Steamwoven` and `Original`, `All` and `FromName` (the shape of
+  `Name`, two static instances `Steamwoven` and `Original`, `All` and, where a caller looks one up by name, `FromName` (the shape of
   `CombatAnomalyProfile`). Each switch is a boolean named after the original's behaviour and documented with its
   ledger ID. A profile changed with `with` is a custom mix for comparison runs and must get its own name.
 - `Arcanum.Session.GameRules` composes the domain profiles of one mode: `GameRules.Steamwoven`, `GameRules.Original`,

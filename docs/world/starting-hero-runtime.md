@@ -24,7 +24,7 @@ the shared object wire reader), the race and female effects from `rules\effect.m
 inventory source set from `rules\InvenSource.mes` (and `rules\InvenSourceBuy.mes`), plus each listed item prototype. The
 caller supplies a prototype lookup (in play `ContentPrototypes.Read`, the base-source prototypes of the content stack the
 original reads, ARC-DATA-026; on the installed original all 13 PC prototypes and their kit items are loose in `data/proto`,
-SH-02/SH-05; `DirectoryPrototypes` over one folder is for synthetic fixtures) and the three rule tables (the tests resolve them through the
+SH-02/SH-05; a lookup over one loose folder is only the test fixture `PrototypeDirectoryFixture`) and the three rule tables (the tests resolve them through the
 [content stack](../research/content-precedence.md)). It creates no object and runs no script.
 
 The result is the hero **at the start of a new game** (S): setting the PC's level to 1 (0x4A6F00) keeps the prototype's race, gender,

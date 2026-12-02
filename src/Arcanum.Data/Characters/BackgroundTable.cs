@@ -210,7 +210,7 @@ public sealed class BackgroundTable
     /// <summary>Block 0's money (message 3 alone), the base the multiplayer money scaling divides by; null when it is absent or
     /// refused.</summary>
     [OriginalFunction(0x4C2A70, OriginalFunctionScope.Partial)]
-    public int? BaseMoney() => Slot(MoneySlot, out var money, out _) == BackgroundBlockStatus.Parsed ? money : null;
+    internal int? BaseMoney() => Slot(MoneySlot, out var money, out _) == BackgroundBlockStatus.Parsed ? money : null;
 
     /// <summary>
     /// The text of description <paramref name="description"/> (field 0x102): 0 reads 1000, the default text; 1..999 have none.

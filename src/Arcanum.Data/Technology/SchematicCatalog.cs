@@ -65,8 +65,8 @@ public sealed class SchematicCatalog
     public int TextCount => _texts.Count;
 
     /// <summary>The record at <paramref name="number"/> as the original reads it: any number, a missing entry reading as 0. The
-    /// original replaces −1 (an empty selection) by the placeholder first; that substitution is <see cref="RecordToShow"/>, so
-    /// here −1 is read as entries −1..5.</summary>
+    /// original replaces −1 (an empty selection) by the placeholder (<see cref="PlaceholderNumber"/>) first; that substitution is the
+    /// caller's, so here −1 is read as entries −1..5.</summary>
     public SchematicRecordRead Read(int number) =>
         _records.TryGetValue(number, out var record) ? new(TechnologyDataStatus.Read, record) : ReadRecord(_rules, number);
 
@@ -236,23 +236,11 @@ public sealed class SchematicCatalog
             Array.AsReadOnly(foundTabs.Select(l => (IReadOnlyList<int>)l.AsReadOnly()).ToArray()));
     }
 
-    /// <summary>The prototype-discipline lookup of <see cref="Discipline"/> over the item discipline field (0x61) of prototypes
-    /// (<see cref="Combat.CombatFieldReader.ReadPrototype"/>); null for a prototype that is missing or not an item.</summary>
-    public static Func<int, int?> PrototypeDisciplines(Func<int, Characters.PrototypeFile> lookup)
-    {
-        ArgumentNullException.ThrowIfNull(lookup);
-        return prototype => Combat.CombatFieldReader.ReadPrototype(lookup, prototype).Fields?.Item?.Discipline;
-    }
-
-    /// <summary>The record the window shows for a selection: the selected record, or for −1 (an empty tab) the placeholder
-    /// <c>6000 + 10 × discipline</c>, as the original's record read substitutes it.</summary>
-    public SchematicRecordRead RecordToShow(int selected, int discipline) => Read(selected == -1 ? PlaceholderNumber(discipline) : selected);
-
     /// <summary>One record: the seven entries n..n+6, name, description, art and quantity through C <c>atoi</c>, the three lists
     /// through <see cref="ParseAlternatives"/>. A missing entry is the original's missing-line message (it names the
     /// number and <c>rules\schematic.mes</c>): <c>atoi</c> reads it as 0, and the list parse reads its first three tokens as 0 and writes the
     /// other three past the field (TC6 class); Steamwoven keeps the three zeros and drops the rest in both modes. The
-    /// placeholder for a selection of −1 is <see cref="RecordToShow"/>.</summary>
+    /// placeholder for a selection of −1 is <see cref="PlaceholderNumber"/>.</summary>
     [OriginalFunction(0x56DBD0, OriginalFunctionScope.Partial)]
     private static SchematicRecordRead ReadRecord(MesFile rules, int number)
     {

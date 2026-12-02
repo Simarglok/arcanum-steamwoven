@@ -89,7 +89,7 @@ public sealed class MapList
 
     /// <summary>ARC-SCRIPT-050: the area of the runtime map (0x40FFE0): the row's <see cref="MapListEntry.Area"/> for a number 1..count, else 0.</summary>
     [OriginalFunction(0x40FFE0, OriginalFunctionScope.Full)]
-    public int AreaOfRuntime(int runtime) => runtime >= 1 && runtime <= Entries.Count ? Entries[runtime - 1].Area : 0;
+    internal int AreaOfRuntime(int runtime) => runtime >= 1 && runtime <= Entries.Count ? Entries[runtime - 1].Area : 0;
 
     // ARC-SCRIPT-050: the optional values after the start are read in a fixed order through one cursor (0x412681..0x41271C): "Type:",
     // then "WorldMap:" (0x532320 with 0x5A05D0), then "Area:" (0x5A05C8). Each test skips white space and must find its case-sensitive

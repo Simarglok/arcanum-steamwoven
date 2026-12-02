@@ -25,7 +25,7 @@ public sealed class ContentPrototypesRealDataTests
         Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
         using var stack = opened.Stack!;
         var prototypes = ContentPrototypes.Open(stack);
-        var folder = PremadeHeroReader.DirectoryPrototypes(Path.Combine(root, "data", "proto"));
+        var folder = PrototypeDirectoryFixture.Lookup(Path.Combine(root, "data", "proto"));
 
         Assert.AreEqual(1423, prototypes.Numbers.Count);
         Assert.AreEqual(0, prototypes.AmbiguousNumbers.Count + prototypes.UnrecognisedKeys.Count + prototypes.IgnoredModuleKeys.Count);
