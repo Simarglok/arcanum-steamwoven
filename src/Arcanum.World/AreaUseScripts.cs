@@ -408,6 +408,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// <summary>ARC-SCRIPT-3561: the effect sounds of the runs applied since the last call (play sound, play sound on, a fade without a movie), in order, for the viewer to play; scheme requests went to the session.</summary>
     public IReadOnlyList<ScrSound> TakeSounds() => _outputs.TakeSounds();
 
+    /// <summary>
+    /// ARC-SCRIPT-3567: applies the sounds, readings, fades and end game of the item runs the session committed (<see cref="GameSessionOwner.TakeItemScriptShows"/>) through the shared applier, into this host's
+    /// outputs, where the viewer takes them with a use run's. The host calls it in the frame the move was made in.
+    /// </summary>
+    public void ApplyItemScriptShows()
+    {
+        foreach (var effects in _session.TakeItemScriptShows())
+            if (!ScrEffectApplier.ApplyItemShows(_session, effects, IsPc, _outputs))
+                ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "the session's clock refused an item run's fade");
+    }
+
     /// <summary>ARC-UI-049: the reading actions of the runs applied since the last call whose viewer is the PC, in order.</summary>
     public IReadOnlyList<ScrReadingRequest> TakeReadings() => _outputs.TakeReadings();
 
