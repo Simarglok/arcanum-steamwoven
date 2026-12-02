@@ -133,7 +133,7 @@ public partial class TerrainViewerApp
             if (!string.IsNullOrWhiteSpace(capture))
             {
                 // ARC-UI-2289 capture at the owner's 2560 x 1440: the old look (factor 1) and the new one (the screen's whole factor, 2 there).
-                var floaterWindowBefore = DisplayServer.WindowGetSize();
+                var floaterWindowBefore = SmokeViewportSize();
                 await SetSmokeWindowSizeAsync(new Vector2I(2560, 1440));
                 await NextFrameAsync();
                 GD.Print($"ARC-UI-2289 capture window={GetViewport().GetVisibleRect().Size} factor={layer.Factor}");
@@ -274,7 +274,7 @@ public partial class TerrainViewerApp
             if (!string.IsNullOrWhiteSpace(capture))
             {
                 // The capture at the owner's 2560 x 1440: the old look (factor 1) and the new one (the screen's whole factor, 2 there).
-                var windowBefore = DisplayServer.WindowGetSize();
+                var windowBefore = SmokeViewportSize();
                 await SetSmokeWindowSizeAsync(new Vector2I(2560, 1440));
                 await NextFrameAsync();
                 GD.Print($"ARC-UI-2278 capture window={GetViewport().GetVisibleRect().Size} factor={layer.Factor}");

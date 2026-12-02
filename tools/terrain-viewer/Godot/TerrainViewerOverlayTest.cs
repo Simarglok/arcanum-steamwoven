@@ -99,8 +99,7 @@ public partial class TerrainViewerApp
         string? edgeSample = null;
         foreach (var size in new[] { new Vector2I(1280, 800), new(2560, 1440) })
         {
-            if (viewport is SubViewport sub) sub.Size = size; else DisplayServer.WindowSetSize(size);
-            await NextFrameAsync(); await NextFrameAsync();
+            await SetSmokeWindowSizeAsync(size); await NextFrameAsync();
             Require(WorldViewport == new Vector2(size.X, size.Y), $"viewport {size}");
             foreach (var z in new[] { .5, 1, 2 })
             {
@@ -184,7 +183,7 @@ public partial class TerrainViewerApp
             }
         }
         _camera.Camera.PositionSmoothingEnabled = smoothing;
-        if (viewport is SubViewport restore) restore.Size = originalSize; else DisplayServer.WindowSetSize(originalSize);
+        SetSmokeViewportSize(originalSize);
         await NextFrameAsync();
         // Fit/pan never change classification or reassess cached cells.
         var cached = _overlayLayer!.Overlay!; var before = cached.AssessCalls;
