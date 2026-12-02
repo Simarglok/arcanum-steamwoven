@@ -8,7 +8,7 @@ The morale rules of the retail 1.0.7.4 executable ([morale study](../research/np
 follower lists) and an `IAiRollSource`, and the writes they decide in `Arcanum.Session` (`GameSessionMorale.cs`) on the danger
 records of slice I3 ([danger state](ai-danger-state.md)). Flight and surrender requests go through the setter
 (`SetDangerState`), as the reaction to an attack and the danger update of slice I4 ([hostility and targets](ai-hostility.md))
-return them. No executor or host calls them yet: the scheduler (I6, [AI scheduler](ai-scheduler.md)) runs the danger update and perform only as host stages, and the host behind them (I10) and the executor (I7) are their first callers.
+return them. The scheduler (I6, [AI scheduler](ai-scheduler.md)) runs the danger update and perform as host stages; the viewer's AI host (I10) and the executor (I7) behind them are their callers, and the host's danger update runs the flee-spell step with the flee-list chooser on its FLEE path (ARC-AI-3608).
 
 ## Rules (`MoraleRules`)
 
@@ -58,11 +58,11 @@ retry changes nothing, so the back-off simply ends without a clear line.
 
 ## Not ready
 
-- **Callers.** `KillNotification` has its caller since ARC-AI-1134: the life step of every kill path (hero and NPC attack, spell, burn, trap, script damage and kill) tells the host (`GameSessionOwner.KillNotice`) once the dying script allowed the death and the death time is stamped; the session has written the victim's combat focus (field 0x11B) := the killer first (none for a damage with no source), and `AreaAiHost.NoticeKill` runs the rule over its world (`AreaAiHost` is the `IMoraleWorld`), applies it with `ApplyKillNotification` and ends the victim's flee goals; a death on a map other than the shown one, or of an NPC the host does not run, gets the focus write only. The AI pass (I6) runs the danger update and perform (0x4AC180) only as host stages, so nothing runs their FLEE and SURRENDER paths or combat perform yet. The fear effect and the dialog start (flee 0x4AF130 = the
+- **Callers.** `KillNotification` has its caller since ARC-AI-1134: the life step of every kill path (hero and NPC attack, spell, burn, trap, script damage and kill) tells the host (`GameSessionOwner.KillNotice`) once the dying script allowed the death and the death time is stamped; the session has written the victim's combat focus (field 0x11B) := the killer first (none for a damage with no source), and `AreaAiHost.NoticeKill` runs the rule over its world (`AreaAiHost` is the `IMoraleWorld`), applies it with `ApplyKillNotification` and ends the victim's flee goals; a death on a map other than the shown one, or of an NPC the host does not run, gets the focus write only. The fear effect and the dialog start (flee 0x4AF130 = the
   setter's FLEE), the fear effect's end and resurrection (stop fleeing) are their domains' callers.
 - **Execution.** The flee goal (type 25) and the run to the back-off's tile are the executor's ([AI executor](ai-executor.md),
   ARC-WORLD-086), which calls perform fleeing, the back-off step and the back-off start through its world; the "away" path's
-  tile is the host's; the flee-spell list chooser is `AiSupportRules.ChooseFleeAction` (slice I8, [AI support](ai-support.md)), which no host calls yet ([#3608](https://github.com/Simarglok/arcanum-steamwoven/issues/3608)).
+  tile is the host's; the flee-spell list chooser is `AiSupportRules.ChooseFleeAction` (slice I8, [AI support](ai-support.md)), which the AI host's danger update asks on its FLEE path (ARC-AI-3608).
 - **Set no-flee** (0x4AF1D0): the move-away goal's NO_FLEE is the session's `SetNoFlee` (ARC-WORLD-086, EX12), which first stops fleeing
   as 0x4AF170 does (ARC-AI-1513: an NPC in FLEE goes to NONE in the same revision, and the host ends its flee goals); the NO_FLEE of the
   critter's data stays the caller's fact. The other writer is the start of mind control, whose end (MR13 `MindControlLeavesNoFlee`, one remembered bit) belongs to the magic slice that
