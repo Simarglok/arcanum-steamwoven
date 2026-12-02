@@ -5,8 +5,8 @@
 The explicit `area` mode consumes the immutable
 [DATA-009 area snapshot and resource provider](../world/area-loader.md).
 It is an exterior diagnostic renderer, not a new map parser, game runtime or
-traversal authority. Historical `terrain-only`, `combined`, `actor-diagnostic`
-and `world-diagnostic` modes retain their narrower contracts.
+traversal authority. The
+`world-diagnostic` mode retains its narrower contract.
 
 Source completeness, visible submission, graphical checks, exported-artifact
 integrity, ordinary observation and independent acceptance are separate gates.

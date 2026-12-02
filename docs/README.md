@@ -46,7 +46,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 
 ## Rendering, input and scripting
 
-- [Terrain, static and bounded actor diagnostic viewer (ARC-RENDER-003/004/005)](rendering/terrain-viewer.md)
+- [Terrain, static, actor and world diagnostic viewer (ARC-RENDER-003/004/005)](rendering/terrain-viewer.md)
 - [Bounded actor visual contract — original-runtime parity NOT READY](rendering/actor-visual-contract.md)
 - [ARC-INPUT-001 diagnostic palette and WORLD keyboard/mouse route](input/diagnostic-palette.md)
 - [Crash Site day/night ambient and cave lighting (ARC-RENDER-010, ARC-RENDER-012)](rendering/area-lighting.md)

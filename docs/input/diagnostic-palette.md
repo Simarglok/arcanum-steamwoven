@@ -20,9 +20,9 @@ KM-01, KM-02, KM-05, KM-06, KM-07, KM-09 (variant B, chosen 2026-10-04), KM-10, 
 
 Gamepad behaviour is unchanged: left stick movement, right stick camera, camera and
 actor inversion settings, neutral gate/Follow/recenter, LT out / RT in zoom, Start.
-The standalone (non-WORLD) viewer modes and the Gamepad Lab keyboard scaffolding
-(`GodotInputAdapter` with `WorldRoute = false`) keep their historical lab keys; they
-are not an original-controls gate.
+The Gamepad Lab keyboard scaffolding (`GodotInputAdapter` with
+`WorldRoute = false`) keeps its historical lab keys; they are not an
+original-controls gate.
 
 ## Showing and hiding the diagnostic panel (ARC-DEV-050, ARC-DEV-052)
 

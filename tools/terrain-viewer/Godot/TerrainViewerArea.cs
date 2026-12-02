@@ -43,7 +43,7 @@ public partial class TerrainViewerApp
         // ARC-UI-039: the fixed human's frames, which the hero body swaps back to when the session has no hero of another body.
         _humanActorFrames = result.ActorPlan.Catalog.Values.ToArray();
         _readyElapsedMilliseconds = result.ElapsedMilliseconds;
-        _hud!.SetMode(arguments.Mode); InitializeWorld(); _actorTimeline = null; RetireWorldLifecycle();
+        _hud!.SetMode(arguments.Mode); InitializeWorld(); RetireWorldLifecycle();
         // The plan's chart: the exterior chart for the Crash Site, the whole-map chart for --area-map (ARC-RENDER-017).
         _worldActor.Configure(result.AreaStepSnapshot, WorldTime, chart: area.Plan.Chart);
         NoteMapWindow(result);

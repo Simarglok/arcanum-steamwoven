@@ -81,7 +81,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-065: the exception's type and its methods (no message, no file paths) name the failing code in a player's log.
             GD.Print("ARC-DEV-065 observation-fault " + ObservationFaultTrace(error));
             GD.Print("ARC-DEV-2005 clock-state " + WorldClockState());
-            PublishFailure(_arguments?.Mode ?? _readyMode, new(TerrainViewerErrorCode.ActorPlan, Stage: TerrainViewerFailureStage.ActorPlan));
+            PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, new(TerrainViewerErrorCode.ActorPlan, Stage: TerrainViewerFailureStage.ActorPlan));
             if (SelfTestBootstrap || _nativeSmoke) throw;
         }
         finally { _worldObservationTime = null; }
@@ -180,7 +180,7 @@ public partial class TerrainViewerApp
 
     private bool _worldUiFocused;
     private int _worldMenuAnalogDirection;
-    private bool IsWorld => (_arguments is not null && IsWorldMode(_arguments.Mode)) || IsWorldMode(_readyMode);
+    private bool IsWorld => _arguments is not null || _readyMode is not null;
     private bool PaletteOpen => _worldPanel?.IsOpen == true;
     // ARC-DEV-109 (MIG16 S2): the windows that are modes (conversation, inventory, sheet, logbook, schematics, barter, reading, world map)
     // are read from the interface mode stack; the panels outside the stack keep their own flags.
@@ -260,7 +260,7 @@ public partial class TerrainViewerApp
         WorldObservation(() => QuarantineWorldObserved(false));
         var published = _worldPublications;
         AdvanceWorldGrid(default);
-        if (_worldPublications == published && IsWorldMode(_readyMode) && _readyActorPlan is not null) PublishWorldSelection();
+        if (_worldPublications == published && _readyMode is not null && _readyActorPlan is not null) PublishWorldSelection();
     }
     private long _worldPublications;
     private void QuarantineWorldObserved(bool publish)
@@ -275,7 +275,7 @@ public partial class TerrainViewerApp
             _worldGridInput.Observe(session, WorldTime, ActorIntent.Neutral);
         _worldMenuAnalogDirection = 0;
         _dragging = false; _camera?.SafetyResetWorld();
-        if (publish && IsWorldMode(_readyMode) && _readyActorPlan is not null) PublishWorldSelection();
+        if (publish && _readyMode is not null && _readyActorPlan is not null) PublishWorldSelection();
     }
     private void ResetWorldScene() => WorldObservation(() => RequestWorldLifecycle(false));
     private void RequestWorldLifecycle(bool reload)
@@ -556,12 +556,12 @@ public partial class TerrainViewerApp
             && controllers.Where(raw => raw.DeviceId == active).All(raw => !InputStateReducer.HasAnyLevel(raw, context)) && !_dragging;
         var wasOpen = _worldGate.IsOpen;
         _worldGate.ObserveCompleteFrame(_worldFocused, WorldModal || WorldUiFocus || _worldLifecycleSession is not null, complete, neutral);
-        if (!wasOpen || !_worldGate.IsOpen || _readyActorPlan is null || !IsWorldMode(_readyMode))
+        if (!wasOpen || !_worldGate.IsOpen || _readyActorPlan is null || _readyMode is null)
         {
             AdvanceWorldGrid(default);
             // ARC-DEV-200 (SA44): the view scrolls in the dialog's mode, which the hero's input gate is closed for. Only a modal window closes the
             // gate here for this purpose: a gate waiting for a neutral frame, a lifecycle session or a transfer keeps the camera still.
-            if (context.ScrollUnderModal && _worldLifecycleSession is null && !AreaTransferPending && _readyActorPlan is not null && IsWorldMode(_readyMode)) ScrollGameViewUnderWindow(intents);
+            if (context.ScrollUnderModal && _worldLifecycleSession is null && !AreaTransferPending && _readyActorPlan is not null && _readyMode is not null) ScrollGameViewUnderWindow(intents);
             SettleWorldZoom(delta, false); RefreshReadyStatusPerFrame(delta); return;
         }
         var actor = intents.Aggregate(default(Vec2), (sum, intent) => sum + intent.Movement);
@@ -594,8 +594,8 @@ public partial class TerrainViewerApp
             SettleWorldZoom(delta, drive != 0);
             RefreshReadyStatusPerFrame(delta);
         }
-        catch (TerrainViewerException exception) { PublishFailure(_arguments?.Mode ?? _readyMode, exception.Error); }
-        catch (OverflowException) { PublishFailure(_arguments?.Mode ?? _readyMode, new(TerrainViewerErrorCode.ActorPlan, Stage: TerrainViewerFailureStage.ActorPlan)); }
+        catch (TerrainViewerException exception) { PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, exception.Error); }
+        catch (OverflowException) { PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, new(TerrainViewerErrorCode.ActorPlan, Stage: TerrainViewerFailureStage.ActorPlan)); }
     }
     /// <summary>ARC-DEV-200: the camera pan of a frame whose hero gate is closed (a dialog is up). The pan is the reducer's camera vector
     /// (the arrow keys and the right stick); the hero takes no part in it.</summary>
@@ -605,7 +605,7 @@ public partial class TerrainViewerApp
         var cameraActive = intents.Any(intent => intent.CameraActive);
         if (!cameraActive || !double.IsFinite(pan.X) || !double.IsFinite(pan.Y) || _camera is null) return;
         try { _camera.UpdateWorld(WorldAnchor, default, pan, false, true, WorldViewport); }
-        catch (TerrainViewerException exception) { PublishFailure(_arguments?.Mode ?? _readyMode, exception.Error); }
+        catch (TerrainViewerException exception) { PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, exception.Error); }
     }
     // ARC-DEV-380: set by a scene publication; the next PublishWorldSelection is timed.
     private bool _perfFirstSelection;
@@ -649,7 +649,7 @@ public partial class TerrainViewerApp
     }
     private void AdvanceWorldGrid(Vec2 actor)
     {
-        if (_worldActor.Session is not { } session || _readyActorPlan is null || !IsWorldMode(_readyMode)) return;
+        if (_worldActor.Session is not { } session || _readyActorPlan is null || _readyMode is null) return;
         if (ProcessAreaTransition()) return;
         // GR19 (ARC-DEV-078): a loaded round's load rule before anything this frame can charge or end a subturn.
         ResumeLoadedRound();

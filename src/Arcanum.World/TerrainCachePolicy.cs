@@ -16,11 +16,7 @@ public static class TerrainCachePolicy
     public const int MaxStaticDistinctKeys = 5;
     public const int MaxActorDistinctKeys = 195;
     public const int MaxHumanDistinctKeys = 55;
-    // Standalone modes retain their exclusive extension caps. WORLD explicitly
-    // reserves all three domains; the legacy overload remains actor-only.
-    public const int MaxCombinedDistinctKeys = MaxDistinctKeys + MaxStaticDistinctKeys;
-    public const int MaxActorModeDistinctKeys = MaxDistinctKeys + MaxActorDistinctKeys;
-    public const int MaxTotalDistinctKeys = MaxActorModeDistinctKeys;
+    // The scene reserves all three domains.
     public const int MaxWorldDistinctKeys = MaxDistinctKeys + MaxStaticDistinctKeys + MaxActorDistinctKeys;
     public const long MaxRgbaBytes = 256L * 1024 * 1024;
 
@@ -39,16 +35,10 @@ public static class TerrainCachePolicy
     }
 
     /// <summary>Checks a frame before its bytes are retained, preventing unbounded failed loads.</summary>
-    public static long AddCheckedFrame(long currentBytes, int currentCount, int width, int height)
-        => AddCheckedFrame(currentBytes, currentCount, width, height, TerrainViewerMode.ActorDiagnostic);
-
-    public static long AddCheckedFrame(long currentBytes, int currentCount, int width, int height, TerrainViewerMode mode,
+    public static long AddCheckedFrame(long currentBytes, int currentCount, int width, int height,
         ActorDiagnosticProfile? profile = null)
     {
-        profile ??= ActorDiagnosticProfile.ForMode(mode);
-        var limit = mode switch { TerrainViewerMode.WorldDiagnostic => MaxDistinctKeys + MaxStaticDistinctKeys + profile.DistinctKeys, TerrainViewerMode.TerrainOnly => MaxDistinctKeys,
-            TerrainViewerMode.CombinedStaticDiagnostic => MaxCombinedDistinctKeys, TerrainViewerMode.ActorDiagnostic => MaxActorModeDistinctKeys,
-            _ => throw new ArgumentOutOfRangeException(nameof(mode)) };
+        var limit = MaxDistinctKeys + MaxStaticDistinctKeys + (profile ?? ActorDiagnosticProfile.HumanFixed).DistinctKeys;
         if (currentCount < 0 || currentBytes < 0 || currentCount >= limit) throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.ResourceLimit));
         if (width <= 0 || height <= 0) throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.DecodeFailure));
         var total = checked(currentBytes + CheckedRgbaBytes(width, height));

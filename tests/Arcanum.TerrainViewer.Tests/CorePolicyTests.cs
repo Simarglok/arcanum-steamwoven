@@ -18,7 +18,8 @@ public sealed class CorePolicyTests
         Assert.AreEqual("c", TerrainViewerArguments.Parse([.. area, "--area-cave-mobile", "c"]).AreaCaveMobilePath);
         AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse([.. area, "--area-cave-mobile", " "]));
         AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse([.. area, "--area-cave-mobile", "c", "--area-cave-mobile", "d"]));
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--module", "m", "--resource", "r", "--source-id", "fixture", "--area-cave-mobile", "c"]));
+        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--mode", "world-diagnostic", "--module", "m", "--resource", "r",
+            "--actor-resource", "a", "--prototypes", "p", "--source-id", "fixture", "--area-cave-mobile", "c"]));
     }
 
     [TestMethod]
@@ -45,7 +46,7 @@ public sealed class CorePolicyTests
         Assert.AreEqual(("g", "elven ruins", (string?)null), (parsed.GameRoot, parsed.AreaMapName, parsed.PrototypePath));
         Assert.IsNotNull(parsed.ActorInput);
         foreach (var extra in new[] { new[] { "--prototypes", "p" }, ["--area-mobile", "o"], ["--area-effects", "e"], ["--area-patch", "x"],
-            ["--area-cave-mobile", "c"], ["--actor-map-x", "1"], ["--area-map", "other"], ["--game-root", "h"] })
+            ["--area-cave-mobile", "c"], ["--unknown", "1"], ["--area-map", "other"], ["--game-root", "h"] })
             AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse([.. map, .. extra]));
         Assert.AreEqual(new string('x', 128), TerrainViewerArguments.Parse([.. map[..^1], new string('x', 128)]).AreaMapName);
         foreach (var name in new[] { "", " ", "maps/x", "a\\b", "line\nbreak", new string('x', 129) })
@@ -71,30 +72,21 @@ public sealed class CorePolicyTests
     [TestMethod]
     public void Arguments_require_explicit_non_path_source_id_and_normalize_hashes()
     {
-        var result = TerrainViewerArguments.Parse(["--module", "m", "--resource", "r", "--source-id", "fixture", "--expect-module-sha256", new string('A', 64)]);
-        Assert.AreEqual(TerrainViewerMode.TerrainOnly, result.Mode);
+        string[] rest = ["--module", "m", "--resource", "r", "--actor-resource", "actor-r", "--prototypes", "p"];
+        string[] world = ["--mode", "world-diagnostic", .. rest];
+        var result = TerrainViewerArguments.Parse([.. world, "--source-id", "fixture", "--expect-module-sha256", new string('A', 64),
+            "--expect-actor-resource-sha256", new string('B', 64)]);
         Assert.IsTrue(result.SourceId == "fixture");
         Assert.IsTrue(result.ExpectedModuleSha256 == new string('a', 64));
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--module", "m", "--resource", "r", "--source-id", "a/b"]));
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--module", "m", "--resource", "r", "--source-id", "fixture", "--unknown"]));
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--module", "m", "--resource", "r", "--source-id", "fixture", "--prototypes", "p"]));
-        var combined = TerrainViewerArguments.Parse(["--mode", "combined", "--module", "m", "--resource", "r", "--source-id", "fixture", "--prototypes", "p"]);
-        Assert.AreEqual(TerrainViewerMode.CombinedStaticDiagnostic, combined.Mode);
-        Assert.AreEqual("p", combined.PrototypePath);
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--mode", "combined", "--module", "m", "--resource", "r", "--source-id", "fixture"]));
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--mode", "terrain-only", "--mode", "combined", "--module", "m", "--resource", "r", "--source-id", "fixture", "--prototypes", "p"]));
-        var actor = TerrainViewerArguments.Parse(["--mode", "actor-diagnostic", "--module", "m", "--resource", "r", "--actor-resource", "actor-r", "--prototypes", "p", "--source-id", "fixture",
-            "--actor-map-x", "-2", "--actor-map-y", "3", "--actor-camera-origin-x", "100", "--actor-camera-origin-y", "-50", "--actor-offset-x", "7", "--actor-offset-y", "-9",
-            "--actor-render-branch", "normal-uncached", "--actor-scale-percent", "100", "--actor-shrunk", "false", "--actor-action", "walk", "--actor-facing", "2", "--actor-frame", "1", "--expect-actor-resource-sha256", new string('B', 64)]);
-        Assert.AreEqual(TerrainViewerMode.ActorDiagnostic, actor.Mode);
-        Assert.AreEqual(ActorDiagnosticAction.Walk, actor.ActorInput!.Action);
-        Assert.IsTrue(actor.ActorResourcePath == "actor-r", "Actor resource must retain the caller-selected role.");
-        Assert.IsTrue(actor.ExpectedActorResourceSha256 == new string('b', 64), "Actor hash must normalize to lowercase.");
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--mode", "actor-diagnostic", "--module", "m", "--resource", "r", "--prototypes", "p", "--source-id", "fixture", "--actor-map-x", "0"]));
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--mode", "actor-diagnostic", "--module", "m", "--resource", "r", "--actor-resource", "a", "--actor-resource", "b", "--prototypes", "p", "--source-id", "fixture", "--actor-map-x", "0"]));
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--module", "m", "--resource", "r", "--source-id", "fixture", "--actor-resource", "a"]));
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--mode", "combined", "--module", "m", "--resource", "r", "--prototypes", "p", "--source-id", "fixture", "--expect-actor-resource-sha256", new string('a', 64)]));
-        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse(["--mode", "combined", "--module", "m", "--resource", "r", "--prototypes", "p", "--source-id", "fixture", "--actor-frame", "0"]));
+        Assert.IsTrue(result.ActorResourcePath == "actor-r", "Actor resource must retain the caller-selected role.");
+        Assert.IsTrue(result.ExpectedActorResourceSha256 == new string('b', 64), "Actor hash must normalize to lowercase.");
+        // No mode is a default.
+        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse([.. rest, "--source-id", "fixture"]));
+        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse([.. world, "--source-id", "a/b"]));
+        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse([.. world, "--source-id", "fixture", "--unknown"]));
+        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse([.. world, "--source-id", "fixture", "--unknown", "0"]));
+        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse([.. world, "--source-id", "fixture", "--actor-resource", "b"]));
+        AssertThrows<ArgumentException>(() => TerrainViewerArguments.Parse([.. world, "--source-id", "fixture", "--mode", "area"]));
     }
 
     [TestMethod]
@@ -294,7 +286,7 @@ public sealed class CorePolicyTests
         using var countCapFixture = SyntheticActorSourceFixture.Create();
         using var countCapOperation = countCapFixture.CreateOperation();
         var retainedBeforeCountCap = 0;
-        AssertViewerFailure(() => countCapOperation.Execute(countCapFixture.Module, countCapFixture.Input(), TerrainCachePolicy.MaxTotalDistinctKeys - 1,
+        AssertViewerFailure(() => countCapOperation.Execute(countCapFixture.Module, countCapFixture.Input(), TerrainCachePolicy.MaxDistinctKeys + TerrainCachePolicy.MaxStaticDistinctKeys + ActorDiagnosticProfile.MonsterRegression.DistinctKeys - 1,
             0, TerrainViewerProgress.Empty, CancellationToken.None, retained => retainedBeforeCountCap = retained),
             TerrainViewerErrorCode.ResourceLimit, TerrainViewerFailureStage.ActorDecode);
         Assert.AreEqual(1, retainedBeforeCountCap, "The aggregate key limit must be checked before retaining the second actor frame.");
@@ -612,7 +604,7 @@ public sealed class CorePolicyTests
         var entries = Enumerable.Range(0, TerrainCachePolicy.MaxDistinctKeys + 1).ToDictionary(i => new TerrainTextureKey("s", i, 0, 1, "a", 0, 0, 0), _ => (1, 1));
         AssertThrows<TerrainViewerException>(() => TerrainCachePolicy.Validate(entries));
         AssertThrows<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(TerrainCachePolicy.MaxRgbaBytes - 4, 0, 2, 1));
-        AssertThrows<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(0, TerrainCachePolicy.MaxTotalDistinctKeys, 1, 1));
+        AssertThrows<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(0, TerrainCachePolicy.MaxDistinctKeys + TerrainCachePolicy.MaxStaticDistinctKeys + ActorDiagnosticProfile.HumanFixed.DistinctKeys, 1, 1));
         AssertThrows<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(0, 0, 0, 1));
     }
 
@@ -650,6 +642,10 @@ public sealed class CorePolicyTests
         AssertThrows<ArgumentOutOfRangeException>(() => ArtDecoder.Decode(new byte[132 + (256 * 4)], new ArtFrameSelection(-1, 0, 0)));
     }
 
+    private static TerrainViewerArguments SyntheticArguments() => TerrainViewerArguments.Parse(["--mode", "world-diagnostic",
+        "--module", "synthetic-module", "--resource", "synthetic-resource", "--actor-resource", "synthetic-actor",
+        "--prototypes", "synthetic-prototypes", "--source-id", "fixture"]);
+
     [TestMethod]
     public async Task Coordinator_serializes_per_load_archive_decode_work_and_disposes_each_load_before_gate_release()
     {
@@ -657,7 +653,7 @@ public sealed class CorePolicyTests
         var secondOperation = new ImmediateArchiveOperation(() => Assert.AreEqual(1, firstOperation.DisposeCount,
             "The completed per-load archive must be disposed before the next serialized load starts."));
         var coordinator = new TerrainLoadCoordinator(new QueueArchiveOperationFactory(firstOperation, secondOperation));
-        var arguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+        var arguments = SyntheticArguments();
         var first = coordinator.LoadAsync(coordinator.BeginGeneration(), arguments);
         await firstOperation.Entered.Task;
         var second = coordinator.LoadAsync(coordinator.BeginGeneration(), arguments);
@@ -697,7 +693,7 @@ public sealed class CorePolicyTests
         var current = new ImmediateArchiveOperation();
         using (var coordinator = new TerrainLoadCoordinator(new QueueArchiveOperationFactory(success, current)))
         {
-            var arguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+            var arguments = SyntheticArguments();
             var staleGeneration = coordinator.BeginGeneration();
             var staleLoad = coordinator.LoadAsync(staleGeneration, arguments);
             await success.Entered.Task;
@@ -722,7 +718,7 @@ public sealed class CorePolicyTests
         var failure = new ThrowingBarrierArchiveOperation();
         var replacement = new ImmediateArchiveOperation();
         using var failureCoordinator = new TerrainLoadCoordinator(new QueueArchiveOperationFactory(failure, replacement));
-        var failureArguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+        var failureArguments = SyntheticArguments();
         var failedGeneration = failureCoordinator.BeginGeneration();
         var failedLoad = failureCoordinator.LoadAsync(failedGeneration, failureArguments);
         await failure.Entered.Task;
@@ -753,7 +749,7 @@ public sealed class CorePolicyTests
         var current = new ActorSourceOperationAdapter(currentFixture);
         using (var coordinator = new TerrainLoadCoordinator(new QueueArchiveOperationFactory(delayed, current)))
         {
-            var arguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+            var arguments = SyntheticArguments();
             var staleGeneration = coordinator.BeginGeneration();
             var staleLoad = coordinator.LoadAsync(staleGeneration, arguments);
             await delayed.Entered.Task;
@@ -776,7 +772,7 @@ public sealed class CorePolicyTests
         var replacementOperation = new ActorSourceOperationAdapter(replacementFixture);
         using (var coordinator = new TerrainLoadCoordinator(new QueueArchiveOperationFactory(failing, replacementOperation)))
         {
-            var arguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+            var arguments = SyntheticArguments();
             var staleGeneration = coordinator.BeginGeneration();
             var failedLoad = coordinator.LoadAsync(staleGeneration, arguments);
             await failing.Entered.Task;
@@ -799,7 +795,7 @@ public sealed class CorePolicyTests
         var operation = new ThrowingArchiveOperation();
         using (var coordinator = new TerrainLoadCoordinator(operation))
         {
-            var arguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+            var arguments = SyntheticArguments();
             await AssertThrowsAsync<TerrainViewerException>(coordinator.LoadAsync(coordinator.BeginGeneration(), arguments));
             Assert.AreEqual(1, operation.DisposeCount, "The failing per-load archive must be disposed before coordinator disposal.");
         }
@@ -812,7 +808,7 @@ public sealed class CorePolicyTests
         var cancelled = new CancellableBarrierOperation();
         var replacement = new ImmediateArchiveOperation();
         using var coordinator = new TerrainLoadCoordinator(new QueueArchiveOperationFactory(cancelled, replacement));
-        var arguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+        var arguments = SyntheticArguments();
         using var source = new CancellationTokenSource();
         var cancelledGeneration = coordinator.BeginGeneration();
         var load = coordinator.LoadAsync(cancelledGeneration, arguments, source.Token);
@@ -838,7 +834,7 @@ public sealed class CorePolicyTests
         var first = new BarrierArchiveDecodeOperation();
         var waiting = new ImmediateArchiveOperation();
         using var coordinator = new TerrainLoadCoordinator(new QueueArchiveOperationFactory(first, waiting));
-        var arguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+        var arguments = SyntheticArguments();
         var firstLoad = coordinator.LoadAsync(coordinator.BeginGeneration(), arguments);
         await first.Entered.Task;
         using var source = new CancellationTokenSource();
@@ -859,7 +855,7 @@ public sealed class CorePolicyTests
         var replacement = new ImmediateArchiveOperation();
         using var cancellation = new CancellationTokenSource();
         using var coordinator = new TerrainLoadCoordinator(new QueueArchiveOperationFactory(replacement), cancellation.Cancel);
-        var arguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+        var arguments = SyntheticArguments();
         await AssertThrowsAsync<OperationCanceledException>(coordinator.LoadAsync(coordinator.BeginGeneration(), arguments, cancellation.Token));
         Assert.AreEqual(0, replacement.DisposeCount, "Cancellation after permit acquisition must not create an operation.");
         Assert.AreEqual(1, coordinator.MaximumObservedConcurrency, "The acquired permit remains correctly accounted for.");
@@ -875,7 +871,7 @@ public sealed class CorePolicyTests
         var active = new CancellableBarrierOperation();
         var waiting = new ImmediateArchiveOperation();
         var coordinator = new TerrainLoadCoordinator(new QueueArchiveOperationFactory(active, waiting));
-        var arguments = TerrainViewerArguments.Parse(["--module", "synthetic-module", "--resource", "synthetic-resource", "--source-id", "fixture"]);
+        var arguments = SyntheticArguments();
         var activeGeneration = coordinator.BeginGeneration();
         var activeLoad = coordinator.LoadAsync(activeGeneration, arguments);
         await active.Entered.Task;

@@ -109,13 +109,13 @@ The supported logical mappings are ART `ARC-RENDER-001/002`, terrain `ARC-RENDER
     tools/arcanum-local launch art --dry-run
     tools/arcanum-local launch gamepad --dry-run
     tools/arcanum-local launch display --dry-run
-    tools/arcanum-local launch terrain --mode terrain-only --dry-run
+    tools/arcanum-local launch terrain --mode world-diagnostic --dry-run
 
 Every supported task and both pointer names are inspected before selection. Only a genuinely missing node under proved safe directories is absent: dangling/existing symlinks, special nodes, non-directory parents, unreadable authority and detected substitutions fail closed. The same read-only, directory-pinned no-follow proof governs optional config/registry reads and retention protection; unsafe local state cannot fall back to defaults or stale in-memory authority. Missing safe local state still uses the documented defaults without creating files.
 
 Launch selection is an explicit local `launchSelection` record, separate from `accepted` and `rollback`: it must name the exact configured root, task, and candidate currently bound by a supported pointer. A v2 manifest's `rootId` must equal that configured root. Launch uses a process argv, never a shell: engine arguments, literal `--`, then application arguments. Its macOS equivalent is `open APP --args [engine flags] -- [application flags]`. Ordinary launch rejects smoke/self-test/matrix/capture/automated resize/input/fullscreen flags and cannot build or export. A per-tool advisory lock and exact configured executable check reject duplication by default; `--allow-duplicate` is the sole opt-in (including when the launcher lease is held). It never kills processes or uses broad process-name matching. Launch and plan output omit executable, input, and candidate paths unless the caller passes the explicit local-only `--show-paths` option.
 
-Terrain actor diagnostic defaults are deliberately caller-labelled zero map/camera/offset anchors, `normal-uncached`, scale 100, shrunk false, Idle, facing 0, frame 0. In actor-diagnostic mode only, callers may explicitly provide `--actor-map-x`, `--actor-map-y`, `--actor-camera-origin-x`, `--actor-camera-origin-y`, `--actor-offset-x`, `--actor-offset-y`, `--actor-render-branch`, `--actor-scale-percent`, `--actor-shrunk`, `--actor-action`, `--actor-facing`, and `--actor-frame`. The launcher accepts only the viewer's fixed normal-uncached/100/non-shrunk profile, Idle/Walk, facing 0..7, and an action-valid frame; terrain-only and combined reject these options. This is diagnostic policy, not inferred world state or original-placement parity.
+A terrain launch requires `--mode`: no mode is a default.
 
 ## Retention lifecycle
 
@@ -133,8 +133,8 @@ current pointers or relax ambiguity checks to select it. Configure only an
 owned home when task isolation is required, explicit authenticated input roles
 (prototypes is a directory), then select `ROOT_ID:ARC-WORLD-001:<full-head>`.
 Ordinary invocation is explicitly `launch terrain --mode world-diagnostic`;
-default stays terrain-only, preview overrides and legacy-artifact WORLD mode
-reject. Manifest `app.ordinaryArgs` is metadata, not an implicit CLI default.
+a legacy-artifact WORLD mode
+rejects. Manifest `app.ordinaryArgs` is metadata, not an implicit CLI default.
 The closed `ARCANUM_TERRAIN_EXPORT_TASK=ARC-WORLD-001` endpoint adds focused
 tests and original source/export WORLD gates to the existing seven terrain
 gates. Missing/failed/unverified original input gates prevent registration.
@@ -181,7 +181,7 @@ Terrain additionally supports `ARC-GPAD-004` and `ARC-RENDER-006` in the same
 ignored world-builds root and v2 schema. Explicit task selection permits valid
 historical currents to coexist; every supported sibling is still inspected and
 unsafe/duplicate same-task/wrong-head authorities fail closed. RENDER006 ordinary
-WORLD uses HumanFixed, while standalone actor preview remains MonsterRegression.
+WORLD uses HumanFixed.
 
 Use `ARCANUM_TERRAIN_EXPORT_TASK=ARC-RENDER-006` with the existing leased endpoint.
 The inherited thirteen terrain/WORLD/GPAD gates plus `human-metadata`,
@@ -281,7 +281,7 @@ After successful immutable export and exact selection:
     ARCANUM_LOCAL_HOME=OWNED_CONFIG tools/arcanum-local launch terrain --mode world-diagnostic --dry-run
     ARCANUM_LOCAL_HOME=OWNED_CONFIG tools/arcanum-local launch terrain --mode world-diagnostic
 
-The actual grid source has no free fallback: preview overrides, wrong legacy
+The actual grid source has no free fallback: a wrong legacy
 task/head, malformed or unsafe sibling authorities, and missing inputs reject
 before launch. Retain all sixteen parent gates, plus source/exported
 `grid-original` reports validated against literal complete traces at all three

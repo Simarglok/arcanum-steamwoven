@@ -20,7 +20,7 @@ public static partial class TerrainViewerSelfTest
         var native = DisplayServer.GetName() != "headless";
         var root = System.IO.Directory.CreateTempSubdirectory("arc-hd-selftest-").FullName;
         using var cache = new TerrainTextureCache();
-        var synthetic = SyntheticActorFixture.Create(human: true);
+        var synthetic = SyntheticActorFixture.Create();
         cache.UploadActor(synthetic.Result.ActorTextures);
         var viewport = new SubViewport { Size = new(480, 400), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         var canvas = new TerrainCanvas { WorldSpritesFromPack = true }; viewport.AddChild(canvas); host.AddChild(viewport);
@@ -298,7 +298,7 @@ public static partial class TerrainViewerSelfTest
     // mirrored frame, scale 75, shrunk, additive) and the actor, with their nearest-pack frames.
     private static (int Length, List<AreaObjectRecord> Bodies, Dictionary<AreaFrameKey, DecodedAreaFrame> Frames, AreaScenePlan Plan,
         ActorDiagnosticPlacementInput Placement, ActorDiagnosticScenePlan Actor, HdNearestPack.Frame[] BodyFrames, HdNearestPack.Frame[] ActorFrames)
-        HdAreaScene(SyntheticActorLoad synthetic)
+        HdAreaScene(SyntheticActor synthetic)
     {
         // Five bodies over one cell: sizes, a mirrored frame, scale 75, shrunk, additive.
         var shapes = new (int W, int H, int HotX, int HotY, bool Mirrored, int Scale, uint Flags, uint Blit)[]

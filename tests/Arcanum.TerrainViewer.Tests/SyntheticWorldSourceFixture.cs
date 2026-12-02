@@ -76,7 +76,7 @@ internal sealed class SyntheticWorldSourceFixture : IDisposable
         internal override InputFingerprint ActorResource => _actor;
         // Only the admitted identity/metadata oracle is simulated. Parsing,
         // source selection, checked retention, planning and disposal are real.
-        internal override ActorDiagnosticProfile ActorProfile(TerrainViewerMode mode) => _fixture.Human
+        internal override ActorDiagnosticProfile ActorProfile => _fixture.Human
             ? ActorDiagnosticProfile.HumanFixed : ActorDiagnosticProfile.MonsterRegression;
         internal override bool AuthenticateOriginalActorMetadata => _fixture.AuthenticateHumanMetadata;
         internal override InputFingerprint Prototypes => new(0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");

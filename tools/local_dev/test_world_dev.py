@@ -51,10 +51,8 @@ class WorldDevTests(unittest.TestCase):
                 launch.terrain_arguments(inputs | {role: str(link)}, "world-diagnostic")
         with self.assertRaises(ValueError):
             launch.terrain_arguments(inputs | {"prototypes": inputs["module"]}, "world-diagnostic")
-        with self.assertRaises(ValueError):
-            launch.terrain_arguments(inputs, "world-diagnostic", {"actor_frame": "0"})
 
-    def test_cli_old_task_rejects_world_before_launch_and_world_preserves_old_default(self):
+    def test_cli_old_task_rejects_world_before_launch_and_terrain_needs_a_mode(self):
         pointer = self.authority_fixture(task="ARC-DEV-001", tool="terrain")
         conf = config.load_config(); conf["inputs"] = self.roles(); config.save_config(conf)
         cli = runpy.run_path(str(Path(__file__).resolve().parents[1] / "arcanum-local"))
@@ -65,13 +63,16 @@ class WorldDevTests(unittest.TestCase):
         pointer.unlink()
         self.authority_fixture(task="ARC-WORLD-001", tool="terrain")
         conf = config.load_config(); conf["inputs"] = self.roles_existing(conf); config.save_config(conf)
-        for mode, expected in (([], "terrain-only"), (["--mode", "world-diagnostic"], "world-diagnostic")):
-            args = cli["parser"]().parse_args(["launch", "terrain", "--dry-run", *mode])
-            with patch.object(launch, "start", return_value={}) as start:
-                cli["command_launch"](args)
-                observed = start.call_args.args[1]
-                self.assertEqual(observed[observed.index("--mode")+1], expected)
-                launch.assert_ordinary(observed)
+        args = cli["parser"]().parse_args(["launch", "terrain", "--dry-run"])
+        with patch.object(launch, "start") as start:
+            with self.assertRaisesRegex(ValueError, "requires --mode"): cli["command_launch"](args)
+            start.assert_not_called()
+        args = cli["parser"]().parse_args(["launch", "terrain", "--dry-run", "--mode", "world-diagnostic"])
+        with patch.object(launch, "start", return_value={}) as start:
+            cli["command_launch"](args)
+            observed = start.call_args.args[1]
+            self.assertEqual(observed[observed.index("--mode")+1], "world-diagnostic")
+            launch.assert_ordinary(observed)
 
     def roles_existing(self, conf):
         return {"sourceId": "public-fixture", **{role:str(self.root / role) for role in

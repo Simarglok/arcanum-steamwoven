@@ -604,50 +604,30 @@ class LocalDevTests(unittest.TestCase):
             launch.assert_ordinary(["--self-test"])
         self.assertNotIn("export", launch.argv_from_manifest({"app": {"executable": "/bin/true"}})[1])
 
-    def test_terrain_args_use_explicit_inputs_and_actor_defaults(self) -> None:
+    def test_terrain_args_use_explicit_inputs(self) -> None:
         inputs = {}
         for role in ("module", "terrainResource", "actorResource", "prototypes"):
             path = self.root / f"{role} input"
             path.mkdir() if role == "prototypes" else path.write_bytes(b"fixture")
             inputs[role] = str(path)
         inputs["sourceId"] = "synthetic-local"
-        combined = launch.terrain_arguments(inputs, "combined")
-        self.assertEqual(combined[:2], ["--mode", "combined"])
-        self.assertIn("--prototypes", combined)
-        actor = launch.terrain_arguments(inputs, "actor-diagnostic")
-        self.assertIn("--actor-resource", actor)
-        self.assertEqual(actor[actor.index("--actor-render-branch") + 1], "normal-uncached")
-        self.assertEqual(actor[actor.index("--actor-scale-percent") + 1], "100")
-        self.assertNotIn("--self-test", actor)
+        world = launch.terrain_arguments(inputs, "world-diagnostic")
+        self.assertIn("--actor-resource", world)
+        self.assertNotIn("--self-test", world)
         _, base = launch.argv_from_manifest({"app": {"executable": "/bin/true", "engineArgs": ["--rendering-driver", "gl_compatibility"], "ordinaryArgs": ["--ignored"]}})
-        argv = [*base[:base.index("--") + 1], *actor]
+        argv = [*base[:base.index("--") + 1], *world]
         self.assertEqual(argv[2], "--")
-        self.assertEqual(argv[3:5], ["--mode", "actor-diagnostic"])
+        self.assertEqual(argv[3:5], ["--mode", "world-diagnostic"])
         self.assertNotIn("--ignored", argv)
-
-    def test_actor_preview_overrides_are_bounded_and_action_frame_aware(self) -> None:
-        inputs = {}
-        for role in ("module", "terrainResource", "actorResource", "prototypes"):
-            path = self.root / role
-            path.mkdir() if role == "prototypes" else path.write_bytes(b"fixture")
-            inputs[role] = str(path)
-        inputs["sourceId"] = "synthetic"
-        actor = launch.terrain_arguments(inputs, "actor-diagnostic", {"actor_action": "walk", "actor_facing": 7, "actor_frame": 7})
-        self.assertEqual(actor[actor.index("--actor-action") + 1], "walk")
-        self.assertEqual(actor[actor.index("--actor-facing") + 1], "7")
-        with self.assertRaisesRegex(ValueError, "invalid for the chosen action"):
-            launch.terrain_arguments(inputs, "actor-diagnostic", {"actor_action": "walk", "actor_frame": 8})
-        with self.assertRaisesRegex(ValueError, "fixed normal-uncached"):
-            launch.terrain_arguments(inputs, "actor-diagnostic", {"actor_scale_percent": 101})
 
     def test_terrain_args_fail_closed_for_missing_role_or_symlink(self) -> None:
         with self.assertRaisesRegex(ValueError, "explicit terrain"):
-            launch.terrain_arguments({}, "terrain-only")
+            launch.terrain_arguments({}, "world-diagnostic")
         target = self.root / "target"; target.write_bytes(b"fixture")
         linked = self.root / "linked"; linked.symlink_to(target)
         inputs = {"module": str(linked), "terrainResource": str(target), "actorResource": str(target), "prototypes": str(target), "sourceId": "fixture"}
         with self.assertRaisesRegex(ValueError, "unavailable or unsafe"):
-            launch.terrain_arguments(inputs, "terrain-only")
+            launch.terrain_arguments(inputs, "world-diagnostic")
 
     def test_v2_pointer_requires_manifest_hash_and_containment(self) -> None:
         root = self.root / "artifacts"; current = root / "ARC-GPAD-003" / "current-v2.json"
@@ -1499,12 +1479,18 @@ else:
                 conf["launchSelection"] = {tool: f"test:{task}:{'a' * 40}"}
                 conf["inputs"] = {"module": str(executable), "terrainResource": str(executable), "sourceId": "synthetic"}
                 config.save_config(conf)
-                # Valid controls genuinely reach dry-run; hashless ART/UI is admitted only on absence.
+                # Valid controls genuinely reach dry-run; hashless ART/UI is admitted only on absence. No current mode
+                # launches the legacy terrain schema, so its control stops at the WORLD artifact gate, which only a
+                # resolved pointer reaches.
+                mode = ["--mode", "world-diagnostic"] if tool == "terrain" else []
                 pointer["manifestSha256"] = digest
                 current.write_text(json.dumps(pointer))
-                result = subprocess.run([sys.executable, "-B", str(source / "tools/arcanum-local"), "launch", tool, "--dry-run"], capture_output=True, text=True)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertFalse(json.loads(result.stdout)["started"])
+                result = subprocess.run([sys.executable, "-B", str(source / "tools/arcanum-local"), "launch", tool, *mode, "--dry-run"], capture_output=True, text=True)
+                if tool == "terrain":
+                    self.assertIn("world-diagnostic requires", result.stderr)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertFalse(json.loads(result.stdout)["started"])
                 for invalid in (missing, None, "", "a" * 63, "g" * 64, "A" * 64, "0" * 64):
                     if invalid is missing:
                         pointer.pop("manifestSha256", None)
@@ -1516,9 +1502,10 @@ else:
                         continue
                     with self.assertRaises(ValueError):
                         manifests.resolve_current(root, tool)
-                    result = subprocess.run([sys.executable, "-B", str(source / "tools/arcanum-local"), "launch", tool, "--dry-run"], capture_output=True, text=True)
+                    result = subprocess.run([sys.executable, "-B", str(source / "tools/arcanum-local"), "launch", tool, *mode, "--dry-run"], capture_output=True, text=True)
                     self.assertEqual(result.returncode, 2, result.stdout)
                     self.assertNotIn(str(root), result.stderr)
+                    self.assertNotIn("world-diagnostic requires", result.stderr)
                     snapshot = retention.protection_snapshot(conf, config.default_registry())
                     self.assertIn(["test", tool], snapshot["blockedDomains"])
                     self.assertEqual(retention.create_plan(conf, config.default_registry(), retention.inventory(conf, config.default_registry()))["payloads"], [])
