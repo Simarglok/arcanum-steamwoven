@@ -155,7 +155,7 @@ public sealed class AreaThrownItemScripts
         var lain = _session.QueryPlacedItems().First(placed => placed.Entity == item).Map;
         // The effects of other families that name the made critter wait until it is made.
         var (rest, named) = run.Effects.SplitByName(placeholder);
-        string? made = null; var followed = false; var attacks = new List<(string, string, string)>(); string? stopped = null; var leftOut = new List<string>();
+        string? made = null; var followed = false; var attacks = new List<(string, string, string)>(); string? stopped = null; var leftOut = new List<string>(); string? tailRefused = null;
         ScrObjectRef Bound(ScrObjectRef obj) => obj == placeholder ? new(_shownMap, made!) : obj;
         bool ApplyOwn(ScrObjectStateRequest request)
         {
@@ -208,10 +208,11 @@ public sealed class AreaThrownItemScripts
             var tail = _effects.ApplyThrownTail(run.WithEffects(named.Rebind(placeholder, madeRef)), madeRef);
             if (tail.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)
                 used = used with { Lines = [.. used.Lines, .. tail.Lines], Printed = [.. used.Printed, .. tail.Printed], NpcTeleports = [.. used.NpcTeleports, .. tail.NpcTeleports] };
-            else leftOut.Add(tail.Detail);
+            else tailRefused = tail.Detail;   // the use host noted this refusal itself
         }
-        // What was left out on the made critter is noted for the run-time record (the use host notes its own refusal of the other families).
+        // A request left out on the made critter is noted for the run-time record.
         foreach (var why in leftOut) ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, point, ScrRefusalRecord.CurrentHost, why);
+        if (tailRefused is not null) leftOut.Add(tailRefused);
         var outcome = applied && leftOut.Count == 0 ? AreaThrownItemOutcome.Applied : applied || started ? AreaThrownItemOutcome.Stopped
             : used.Outcome == AreaScriptedUseOutcome.ContentUnavailable ? AreaThrownItemOutcome.ContentUnavailable : AreaThrownItemOutcome.Refused;
         var detail = outcome == AreaThrownItemOutcome.Applied ? $"script {run.Script} {run.Outcome}: critter {made ?? "none"}, followed={followed}, attacks={attacks.Count}"

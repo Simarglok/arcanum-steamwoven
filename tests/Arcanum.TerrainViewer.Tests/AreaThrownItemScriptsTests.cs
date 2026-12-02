@@ -24,6 +24,7 @@ public sealed class AreaThrownItemScriptsTests
     private const int EffectsScript = 706, WorldScript = 707, TeleportScript = 708, AfterTransformScript = 709, TwiceScript = 710, GadgetScriptNumber = 15086;
     private const int FlagKeepScript = 711, FlagTransformScript = 712, SelfDestroyScript = 713, DestroyThenTransformScript = 714, GetChangesMissScript = 715;
     private const int MadeEffectsScript = 716, MadeLeftOutScript = 717, MadeVicinityScript = 718;
+    private const int MadeLineScript = 719, MadeTeleportScript = 720;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -114,6 +115,11 @@ public sealed class AreaThrownItemScriptsTests
                 (ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.ToggleInvulnerability, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{MadeVicinityScript:D5}vicinity.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]),
                 (ScrCatalogue.Action.ToggleInvulnerability, [((byte)ScrFocusKind.EveryoneInVicinity, 0)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeLineScript:D5}madeline.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.PrintLine, [(Number, 1), (Number, 4)]),
+                (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"dlg/{MadeLineScript:D5}madeline.dlg", System.Text.Encoding.Latin1.GetBytes("{1}{It stirs.}{It stirs.}{}{}{}{}"));
+            Write($"scr/{MadeTeleportScript:D5}madeteleport.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.PlaySoundOn, [(Number, 2904), Self]),
+                (ScrCatalogue.Action.Teleport, [Self, (Number, 5000), (Number, 31), (Number, 41)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             return test(content);
         }
@@ -399,6 +405,37 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     [TestMethod]
+    public void A_line_printed_after_the_transform_comes_out_with_the_run_s_result()
+    {
+        WithRig(MadeLineScript, (_, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual("It stirs.", ran.Effects!.Printed.Single().Text);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void Other_effects_on_the_made_critter_the_use_host_refuses_stop_the_run_after_the_transform_and_are_noted_once()
+    {
+        // The rig has no seam for an NPC's teleport.
+        WithRig(MadeTeleportScript, (_, rig) =>
+        {
+            var before = Noted();
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Stopped, ran.Outcome, ran.Detail);
+            Assert.IsNotNull(ran.Critter);
+            StringAssert.Contains(ran.Detail, "teleport");
+            Assert.AreEqual(0, rig.Use!.TakeSounds().Count, "the other effects on the critter are refused together");
+            Assert.AreEqual(before + 1, Noted());
+            return 0;
+
+            static long Noted() => ScrRefusalRecord.Shared.Entries().Where(e => e.Script == MadeTeleportScript).Sum(e => (long)e.Count);
+        });
+    }
+
+    [TestMethod]
     public void A_request_the_use_host_cannot_apply_to_the_made_critter_is_left_out_and_the_others_apply()
     {
         WithRig(MadeLeftOutScript, (session, rig) =>
@@ -624,5 +661,24 @@ public sealed class AreaThrownItemScriptsTests
             Assert.AreEqual(revision, session.Version.Revision);
             return 0;
         }, destroyScript: FlagOnlyScript);
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void No_installed_creature_item_has_a_destroy_script_its_transform_would_run()
+    {
+        // ARC-SCRIPT-3657: a transform of an item with a destroy script (point 2) is refused (#3659); the six creature items (ledger TI4-TI6) must not meet that refusal.
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in creature item check; this is not a synthetic pass.");
+        var discovery = ContentMountPlan.Discover(root);
+        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
+        var opened = ContentStack.Open(discovery.Plan!);
+        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
+        using var items = new AreaPrototypeItems(opened.Stack!);
+        foreach (var prototype in new[] { 15086, 15112, 15136, 15153, 15192, 15232 })
+        {
+            var scripts = items.Item(prototype)!.Scripts;
+            Assert.IsTrue(scripts.Any(s => s.Point == ScrPoint.Hit && s.Script > 0), prototype.ToString());
+            Assert.IsFalse(scripts.Any(s => s.Point == ScrPoint.Destroy && s.Script > 0), prototype.ToString());
+        }
     }
 }
