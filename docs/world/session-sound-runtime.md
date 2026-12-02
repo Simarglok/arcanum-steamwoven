@@ -24,7 +24,7 @@ original saves neither), so a load never replays a stinger.
 | `EnterMapSound(mapDefault?)` | A map opened in play, a transition or a reload of the area (SN19): every sound stops, a pending restore is dropped, combat music and the lock are reset, then the map info's `SoundScheme` pair plays; without that line (null) nothing plays until a sector or script asks. Not for a game load: `Restore` takes the loaded map's pair (below). |
 | `EnterSectorSound(music, ambient)` | The local PC placed in another sector (SN20): the pair plays unless both ids are 0. |
 | `FinishSoundTransition()` | The player reports that a transition (`/over`) song ended: the restore pair is requested and the flag cleared. No installed scheme has a transition song. |
-| `LockSound()` / `UnlockSound()` | A movie (SN10, nests): the slots stop and every request is dropped; the last unlock requests the pair saved by the first lock. No movie runtime calls it yet. |
+| `LockSound()` / `UnlockSound()` | A movie (SN10, nests): the slots stop and every request is dropped; the last unlock requests the pair saved by the first lock. No movie runtime calls it yet ([#3604](https://github.com/Simarglok/arcanum-steamwoven/issues/3604)). |
 | `AttachSoundSchemes(schemes)` | The host attaches the catalogue's facts: whether a scheme id fills its slot (an index entry without a list base, such as "No Sound", leaves it empty) and whether it starts a transition. Without them every non-zero id fills its slot. Not saved. |
 
 Combat music follows combat mode (SN17): when an NPC enters combat mode (`SetCombatMode`,

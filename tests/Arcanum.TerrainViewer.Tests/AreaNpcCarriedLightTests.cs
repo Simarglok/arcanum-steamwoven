@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Items;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Lighting;
@@ -137,7 +138,7 @@ public sealed class AreaNpcCarriedLightTests
         var (session, restock, combat) = Setup(0x1 | LargeLight, 0);
         using var _ = session;
         var wear = combat.WornItems(session, 1, Entity(0))!;
-        Assert.AreEqual(GameSessionDisposition.Changed, session.BreakItem(session.Version, Entity(1), wear[EquipmentSlot.Shield].Baseline).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(1), wear[EquipmentSlot.Shield].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Map, Entity(0), 22, 10).Disposition);
         Assert.AreEqual(CarriedLightSize.None, Light(session, restock, combat), "the unwielded torch's light is cleared by the recalculation");
     }

@@ -88,7 +88,7 @@ public sealed class SchematicAssemblyStateTests
         Assert.AreEqual(AssemblyButton.ItemMissing, owner.QueryHeroAssembly(parts, e => new SessionCraftFacts(e == "kit:2" ? 1006 : 10), Facts)!.Button);
         Assert.AreEqual(AssemblyButton.ItemMissing, owner.QueryHeroAssembly(parts, e => new SessionCraftFacts(10, DescriptionChanged: e == "kit:2"), Facts)!.Button);
         // The session's durability record wins over the host's facts.
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.BreakItem(owner.Version, "kit:2", new(10, 0, 0, false)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DamageItem(owner.Version, "kit:2", new(10, 0, 0, false), ItemDurabilityLimits.MaxDamageStep).Disposition);
         Assert.AreEqual(AssemblyButton.ItemMissing, owner.QueryHeroAssembly(parts, InBag, Facts)!.Button);
     }
 
@@ -187,7 +187,7 @@ public sealed class SchematicAssemblyStateTests
     {
         using var owner = Owner(limits: new GameSessionLimits(maxDurabilityRecords: 2));
         var parts = Schematic([2100], [2100]);
-        SessionInsertCheck meddling = _ => { owner.BreakItem(owner.Version, "kit:3", new(10, 0, 0, false)); return SessionInsertVerdict.Accepted; };
+        SessionInsertCheck meddling = _ => { owner.DamageItem(owner.Version, "kit:3", new(10, 0, 0, false), ItemDurabilityLimits.MaxDamageStep); return SessionInsertVerdict.Accepted; };
         Assert.AreEqual(GameSessionFailure.StaleVersion, owner.AssembleSchematic(owner.Version, parts, InBag, Facts, Kinds, meddling).Failure);
         Assert.AreEqual(2, owner.QueryHeroKit().Count(item => item.Kind == Part), "nothing consumed");
         // kit:3's break used one of two records; the two deletions need two more.

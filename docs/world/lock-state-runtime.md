@@ -48,7 +48,7 @@ whether it is a junk pile.
   recorded, together with the lock at the session hour (never locked for a junk pile). A
   recorded value out of range (a kind other than portal or container, a frame outside 0..31)
   counts as not recorded.
-- **Lock, jam and frame writes.** `SetOpenableLocked`, `SetOpenableJammed` and
+- **Lock, jam and frame writes.** `SetOpenableLocked`, `SetOpenableJammed` (test seam) and
   `SetOpenableFrame` each add one revision. The first write records three map changes of the
   entity: `lock.kind`, `lock.flags` and `lock.frame`. The snapshot already carries map changes,
   so the domain adds no schema version. A junk pile has no lock, so a lock or jam write to it
@@ -75,7 +75,7 @@ whether it is a junk pile.
   the list holds opens (the match rule is `KeyFits`). The list is filled by `AddHeroKey` and by the hero taking a key item
   ([inventory](inventory-runtime.md#key-items-arc-world-123)). NOT READY: the key-ring item and a key that stays loose, the
   followers' keys (the original also searches them) and any session without a hero (it holds no keys).
-- **Bust and magic.** `SetOpenableBusted` (ARC-WORLD-051) sets the busted bit on frame 0, as the
+- **Bust and magic.** `SetOpenableBusted` (test seam, ARC-WORLD-051) sets the busted bit on frame 0, as the
   original busts a window; its busted ART (bit 0x200) is not stored. A door the original destroys instead
   is destroyed in the [object damage](object-damage-runtime.md) domain (ARC-COMBAT-008, condition `Destroyed`),
   which also busts a window through the same bit when an attack breaks it. Magically held writes have no caller yet.

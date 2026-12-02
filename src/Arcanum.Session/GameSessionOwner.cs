@@ -1511,8 +1511,9 @@ public sealed partial class GameSessionOwner : IDisposable
             (state, facts, _) => LifeRules.RestHeal(state, facts, hours));
     }
 
-    /// <summary>The 15-second poison damage tick (<see cref="LifeRules.PoisonDamage"/>); a death stamps the current game time.</summary>
-    public SessionLifeResult PoisonDamageTick(GameSessionVersion expected, SessionLifeTarget target)
+    /// <summary>The 15-second poison damage tick (<see cref="LifeRules.PoisonDamage"/>); a death stamps the current game time.
+    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
+    internal SessionLifeResult PoisonDamageTick(GameSessionVersion expected, SessionLifeTarget target)
     {
         ThrowIfDisposed();
         var goes = TakingDamageGoesOn(target, ref expected);

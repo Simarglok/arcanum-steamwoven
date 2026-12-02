@@ -51,8 +51,9 @@ public sealed partial class GameSessionOwner
         bool locked) => LockWrite(expected, openable, baseline, (flags, hour) => LockRules.SetLocked(flags, locked, hour), LockRules.UnlockResetDelayMs);
 
     /// <summary>Jams or frees the object (ledger LK4), as a critical failure of pick locks does; jamming an object that was
-    /// not jammed schedules the Lock event a day later. A junk pile has no lock (NoChange). One revision.</summary>
-    public GameSessionMutationResult SetOpenableJammed(GameSessionVersion expected, SessionOpenable openable, SessionOpenableBaseline baseline,
+    /// not jammed schedules the Lock event a day later. A junk pile has no lock (NoChange). One revision.
+    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
+    internal GameSessionMutationResult SetOpenableJammed(GameSessionVersion expected, SessionOpenable openable, SessionOpenableBaseline baseline,
         bool jammed) => LockWrite(expected, openable, baseline, (flags, hour) => LockRules.SetJammed(flags, jammed, hour), LockRules.JamResetDelayMs);
 
     /// <summary>
@@ -78,8 +79,9 @@ public sealed partial class GameSessionOwner
 
     /// <summary>ARC-WORLD-051: marks the object busted (bit 0x80) on frame 0, as the original busts a window (ledger LK12): a
     /// busted portal is unlocked and opens for every walker. The busted ART (bit 0x200), a door the original destroys instead
-    /// and a destroyed state are the caller's. One revision; NoChange when already busted on frame 0.</summary>
-    public GameSessionMutationResult SetOpenableBusted(GameSessionVersion expected, SessionOpenable openable, SessionOpenableBaseline baseline)
+    /// and a destroyed state are the caller's. One revision; NoChange when already busted on frame 0.
+    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
+    internal GameSessionMutationResult SetOpenableBusted(GameSessionVersion expected, SessionOpenable openable, SessionOpenableBaseline baseline)
     {
         ThrowIfDisposed();
         if (!ValidOpenable(openable, baseline)) return Reject(GameSessionFailure.InvalidOpenable);

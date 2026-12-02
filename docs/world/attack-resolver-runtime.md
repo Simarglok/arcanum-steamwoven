@@ -141,7 +141,7 @@ and final values per type, multiplier, critical effects, armour wear and why
 damage was prevented. Applying it to HP, fatigue, poison, knockout, death and
 injuries is the [life state](life-state-runtime.md)'s job (ARC-COMBAT-002:
 `LifeDamage.FromAttack`, `LifeRules.ApplyDamage`, `GameSessionOwner.ApplyDamage`);
-applying the wear below is the session's (`GameSessionOwner.ApplyAttackWear`); drops and busting
+applying the wear below is the session's (the attack's wear steps; test seam `GameSessionOwner.ApplyAttackWear`); drops and busting
 stay with the item owners.
 
 ## Wear (ARC-COMBAT-007)

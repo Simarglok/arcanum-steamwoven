@@ -370,15 +370,7 @@ public sealed partial class GameSessionOwner
     /// (<see cref="GameSessionFailure.ItemNotAvailable"/>), an item that is not food or a scroll (<see cref="GameSessionFailure.InventoryMismatch"/>)
     /// and a full durability budget (the deletion's record). The item's destroy script (point 2) is the host's; the session does not
     /// run it. One revision.
-    /// </summary>
-    public GameSessionMutationResult DestroyUsedItem(GameSessionVersion expected, string entity, ISessionItemScriptHost? scripts = null)
-    {
-        var destroyed = DestroyUsedItemWithLines(expected, entity, scripts);
-        return new(destroyed.Disposition, destroyed.Failure, destroyed.Version);
-    }
-
-    /// <summary>
-    /// ARC-SCRIPT-2881: <see cref="DestroyUsedItem"/> with the lines the removal's remove-item script (28) printed (<see cref="InventoryMutationResult.Messages"/>, in order, with the run summaries in
+    /// ARC-SCRIPT-2881: the result carries the lines the removal's remove-item script (28) printed (<see cref="InventoryMutationResult.Messages"/>, in order, with the run summaries in
     /// <see cref="InventoryMutationResult.Scripts"/>) for the host to post as it posts any script's printed line; the result's <see cref="InventoryMutationResult.Item"/> is the destroyed entity.
     /// </summary>
     public InventoryMutationResult DestroyUsedItemWithLines(GameSessionVersion expected, string entity, ISessionItemScriptHost? scripts = null)
@@ -401,7 +393,7 @@ public sealed partial class GameSessionOwner
     // The script points the session knows of an item the hero holds (its seed row's, the slots kept or inherited).
     private IReadOnlyList<int> HeroItemPoints(string entity) => HeldKind(entity) is { } kind ? HeroNamedItem(entity, kind).ScriptPoints : [];
 
-    /// <summary>ARC-SCRIPT-1481: why <see cref="DestroyUsedItem"/> would refuse the item (not held or worn: <see cref="GameSessionFailure.ItemNotAvailable"/>; not food or a scroll: <see cref="GameSessionFailure.InventoryMismatch"/>;
+    /// <summary>ARC-SCRIPT-1481: why <see cref="DestroyUsedItemWithLines"/> would refuse the item (not held or worn: <see cref="GameSessionFailure.ItemNotAvailable"/>; not food or a scroll: <see cref="GameSessionFailure.InventoryMismatch"/>;
     /// full durability budget: <see cref="GameSessionFailure.BudgetExceeded"/>), or null when it would destroy it; changes nothing. A use script run checks it before it applies any effect.</summary>
     public GameSessionFailure? UsedItemDestructionRefusal(string entity, ISessionItemScriptHost? scripts = null)
     {

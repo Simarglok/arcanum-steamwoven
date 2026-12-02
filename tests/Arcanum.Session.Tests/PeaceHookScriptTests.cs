@@ -43,10 +43,10 @@ public sealed class PeaceHookScriptTests
         var owner = Owner();
         Join(owner, Virgil);
         Changed(owner.SetDangerState(owner.Version, Fight(Wolf, Hero)).Disposition);
-        Changed(owner.AddDangerEnemyTeam(owner.Version, Wolf, Hero).Disposition);
-        Changed(owner.SetDangerHitBy(owner.Version, Wolf, VirgilHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, Hero).Disposition);
+        Changed(owner.AttackWritesHitBy(owner.Version, Wolf, VirgilHandle).Disposition);
         Changed(owner.SetDangerState(owner.Version, Fight(Virgil, WolfHandle)).Disposition);
-        Changed(owner.AddDangerEnemy(owner.Version, Virgil, WolfHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Virgil, WolfHandle).Disposition);
         return owner;
     }
 
@@ -83,13 +83,13 @@ public sealed class PeaceHookScriptTests
     public void TheRestOfThePeaceReadsTheStateTheScriptLeft()
     {
         using var owner = Fighting();
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, SoggHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, SoggHandle).Disposition);
         // The script sets Virgil's and the wolf's last attacker to Sogg: the followers' loop forgets only what names the wolf.
         owner.DangerHookScript = hook =>
         {
             if (hook.Attachee != Wolf) return;
-            Changed(owner.SetDangerHitBy(owner.Version, Virgil, SoggHandle).Disposition);
-            Changed(owner.SetDangerHitBy(owner.Version, Wolf, SoggHandle).Disposition);
+            Changed(owner.AttackWritesHitBy(owner.Version, Virgil, SoggHandle).Disposition);
+            Changed(owner.AttackWritesHitBy(owner.Version, Wolf, SoggHandle).Disposition);
         };
         var peace = owner.MakePeace(owner.Version, new() { Entity = Wolf, Other = VirgilHandle, Facts = WithReaction });
         Assert.AreEqual(GameSessionDisposition.Changed, peace.Disposition);
@@ -106,7 +106,7 @@ public sealed class PeaceHookScriptTests
         using var owner = Fighting();
         Join(owner, Sogg);
         Changed(owner.SetCombatMode(owner.Version, VirgilHandle, true, Living).Disposition);
-        Assert.IsTrue(owner.LockDangerTarget(owner.Version, Fight(Virgil, WolfHandle)).Locked);
+        Assert.IsTrue(owner.FollowerLock(owner.Version, Fight(Virgil, WolfHandle)).Locked);
         var seen = new List<(SessionDangerHook Hook, bool InCombatMode, DangerFlags Virgil, DangerFlags Sogg, SessionCombatant? Focus)>();
         owner.DangerHookScript = hook => seen.Add((hook, owner.QueryCombatMode(VirgilHandle), owner.QueryDanger(Virgil).Flags, owner.QueryDanger(Sogg).Flags, owner.QueryDanger(Virgil).Focus));
         seen.Clear();
@@ -205,7 +205,8 @@ public sealed class PeaceHookScriptTests
         // Wolf is not fighting (peace twice): the second call's setter queues no exit script, so it is still one revision.
         Changed(owner.MakePeace(owner.Version, new() { Entity = Wolf, Other = VirgilHandle, Facts = WithReaction }).Disposition);
         hooks.Clear();
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, VirgilHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, VirgilHandle).Disposition);
+        CollectionAssert.Contains(owner.QueryDanger(Wolf).Enemies.ToArray(), Hero, "Virgil follows the hero: the team add lists the hero too");
         var revision = owner.Version.Revision;
         var again = owner.MakePeace(owner.Version, new() { Entity = Wolf, Other = VirgilHandle, Facts = WithReaction });
         Assert.AreEqual((GameSessionDisposition.Changed, revision + 1), (again.Disposition, owner.Version.Revision));

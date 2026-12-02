@@ -641,10 +641,10 @@ public sealed class SessionItemSpellTests
 
         var (owner, _, _) = UseSession();
         using var __ = owner;
-        Assert.AreEqual(GameSessionFailure.InventoryMismatch, owner.DestroyUsedItem(owner.Version, Wand).Failure);
-        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.DestroyUsedItem(owner.Version, "kit:9").Failure);
-        Assert.AreEqual(GameSessionFailure.StaleVersion, owner.DestroyUsedItem(owner.Version with { Revision = 7 }, Scroll).Failure);
-        Assert.AreEqual(GameSessionFailure.InvalidItem, owner.DestroyUsedItem(owner.Version, "").Failure);
+        Assert.AreEqual(GameSessionFailure.InventoryMismatch, owner.DestroyUsedItemWithLines(owner.Version, Wand).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.DestroyUsedItemWithLines(owner.Version, "kit:9").Failure);
+        Assert.AreEqual(GameSessionFailure.StaleVersion, owner.DestroyUsedItemWithLines(owner.Version with { Revision = 7 }, Scroll).Failure);
+        Assert.AreEqual(GameSessionFailure.InvalidItem, owner.DestroyUsedItemWithLines(owner.Version, "").Failure);
         Assert.AreEqual(0, owner.Version.Revision);
     }
     // ---- ARC-DEV-365 (T-g, ledger IA12): the item use on a tile (0x462FC0) ----

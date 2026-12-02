@@ -84,7 +84,7 @@ public sealed class HotkeyStateTests
         Assert.IsNull(owner.QueryHotkeyCount(2), "a spell entry prints no count");
         Assert.IsNull(owner.QueryHotkeyCount(3), "an empty entry");
         Assert.IsNull(owner.QueryHotkeyCount(10));
-        Changed(owner.DestroyUsedItem(owner.Version, "potion2"), owner);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyUsedItemWithLines(owner.Version, "potion2").Disposition);
         Assert.AreEqual(1, owner.QueryHotkeyCount(0), "the other potion was used up");
     }
 
@@ -102,7 +102,7 @@ public sealed class HotkeyStateTests
         Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.AssignHotkey(owner.Version, 5, HotkeyEntry.ForItem("potion2")).Failure,
             "another item entry holds the prototype (message 4000)");
 
-        Changed(owner.DestroyUsedItem(owner.Version, "potion"), owner);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyUsedItemWithLines(owner.Version, "potion").Disposition);
         Assert.IsTrue(owner.QueryHotkeys().Entries[0].IsEmpty && owner.QueryHotkeys().Entries[1].IsEmpty, "the removal clears both (IP6)");
 
         // A wear move runs the removal callback: both entries naming the weapon empty (HK6); one made for the worn weapon stays until it moves.

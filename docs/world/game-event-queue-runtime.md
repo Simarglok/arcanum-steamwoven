@@ -113,7 +113,7 @@ and its two roles; whether its objects still exist is decided when it fires.
 the END of a hero's timed effect: global, game time, saved, any number, at most `SessionEffectLimits.MaxTimedEffects` (64)
 on top of the life timers and calls. No entities; values: the game time it was set at, the duration, the effect number and
 the count of entries it removes. When due it removes the first entries of that number, one revision, and
-`SessionEventPassResult.Effects` reports it; `EndHeroTimedEffect` runs it early and cancels it. A restore checks it as a
+`SessionEventPassResult.Effects` reports it; `EndHeroTimedEffect` (test seam) runs it early and cancels it. A restore checks it as a
 call (set no later than the saved clock, exactly its duration before its deadline) and refuses one without a hero or of an
 innate number. See [durable effects](durable-effects-runtime.md).
 

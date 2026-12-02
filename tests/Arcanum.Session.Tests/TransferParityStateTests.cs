@@ -24,8 +24,8 @@ public sealed class TransferParityStateTests
 
     private static void Link(GameSessionOwner owner, string entity)
     {
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddDangerEnemy(owner.Version, entity, RatHandle).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerHitBy(owner.Version, entity, RatHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackAddsTeam(owner.Version, entity, RatHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackWritesHitBy(owner.Version, entity, RatHandle).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerState(owner.Version, new()
         {
             Entity = entity, State = DangerState.Flee, Target = RatHandle,
@@ -283,8 +283,8 @@ public sealed class TransferParityStateTests
     public void A_traveller_whose_record_held_only_links_leaves_no_danger_record_behind()
     {
         using var owner = Party(Virgil);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddDangerEnemy(owner.Version, Virgil, RatHandle).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerHitBy(owner.Version, Virgil, RatHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackAddsTeam(owner.Version, Virgil, RatHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackWritesHitBy(owner.Version, Virgil, RatHandle).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, Inside, [], owner.QueryTransferMoveList(new())).Disposition);
         Assert.AreEqual(0, owner.QueryDangerRecords().Records.Count, "a record with nothing left is not kept");
     }

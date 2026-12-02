@@ -30,10 +30,10 @@ public sealed class TeleportMapStateTests
     {
         using var owner = Create();
         Assert.IsNull(owner.QueryTeleportMap(Virgil));
-        Changed(owner.EnsureTeleportMap(owner.Version, Virgil, Exterior), owner, 1);
+        Changed(owner.WriteRouteStep(owner.Version, Virgil, Exterior, ensureTeleportMap: true), owner, 1);
         Assert.AreEqual(Exterior.RuntimeMap, owner.QueryTeleportMap(Virgil));
         var version = owner.Version;
-        Assert.AreEqual(GameSessionDisposition.NoChange, owner.EnsureTeleportMap(owner.Version, Virgil, Cave).Disposition, "WS3: written only while it is 0");
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.WriteRouteStep(owner.Version, Virgil, Cave, ensureTeleportMap: true).Disposition, "WS3: written only while it is 0");
         Assert.AreEqual(version, owner.Version);
         Assert.AreEqual(Exterior.RuntimeMap, owner.QueryTeleportMap(Virgil));
         // It is the NPC's own field, a mobile object field of its entry that names the teleport map.
@@ -47,7 +47,7 @@ public sealed class TeleportMapStateTests
     {
         // ARC-SCRIPT-1163 (NS3, 0x4EFDD0): the extended standpoint action overwrites field 243 (the getter's write only fills an empty one); the day and night standpoints are object fields of the entry as well.
         using var owner = Create();
-        Changed(owner.EnsureTeleportMap(owner.Version, Virgil, Exterior), owner, 1);
+        Changed(owner.WriteRouteStep(owner.Version, Virgil, Exterior, ensureTeleportMap: true), owner, 1);
         Changed(owner.SetTeleportMap(owner.Version, Virgil, Cave), owner, 2);
         Assert.AreEqual(Cave.RuntimeMap, owner.QueryTeleportMap(Virgil));
         Assert.AreEqual(GameSessionDisposition.NoChange, owner.SetTeleportMap(owner.Version, Virgil, Cave).Disposition);
@@ -70,18 +70,18 @@ public sealed class TeleportMapStateTests
     {
         using var owner = Create();
         var version = owner.Version;
-        Assert.AreEqual(GameSessionFailure.InvalidChangeKey, owner.EnsureTeleportMap(owner.Version, "bad id", Exterior).Failure);
-        Assert.AreEqual(GameSessionFailure.InvalidChangeKey, owner.EnsureTeleportMap(owner.Version, "sector:5:2", Exterior).Failure, "a static object is no NPC");
-        Assert.AreEqual(GameSessionFailure.InvalidChangeKey, owner.EnsureTeleportMap(owner.Version, "npc-1", Exterior).Failure, "only a mobile object has the field");
-        Assert.AreEqual(GameSessionFailure.InvalidMap, owner.EnsureTeleportMap(owner.Version, Virgil, new SessionMapId(0)).Failure);
+        Assert.AreEqual(GameSessionFailure.InvalidChangeKey, owner.WriteRouteStep(owner.Version, "bad id", Exterior, ensureTeleportMap: true).Failure);
+        Assert.AreEqual(GameSessionFailure.InvalidChangeKey, owner.WriteRouteStep(owner.Version, "sector:5:2", Exterior, ensureTeleportMap: true).Failure, "a static object is no NPC");
+        Assert.AreEqual(GameSessionFailure.InvalidChangeKey, owner.WriteRouteStep(owner.Version, "npc-1", Exterior, ensureTeleportMap: true).Failure, "only a mobile object has the field");
+        Assert.AreEqual(GameSessionFailure.InvalidMap, owner.WriteRouteStep(owner.Version, Virgil, new SessionMapId(0), ensureTeleportMap: true).Failure);
         Assert.AreEqual(GameSessionFailure.StaleVersion,
-            owner.EnsureTeleportMap(new GameSessionVersion(owner.Version.Owner, owner.Version.Revision + 1), Virgil, Exterior).Failure);
+            owner.WriteRouteStep(new GameSessionVersion(owner.Version.Owner, owner.Version.Revision + 1), Virgil, Exterior, ensureTeleportMap: true).Failure);
         Assert.AreEqual(version, owner.Version);
         Assert.IsNull(owner.QueryTeleportMap(Virgil));
         // The budget counts the field like any change.
         using var tight = Create(new GameSessionLimits(maxChangesPerMap: 1));
-        Changed(tight.EnsureTeleportMap(tight.Version, Virgil, Exterior), tight, 1);
-        Assert.AreEqual(GameSessionFailure.BudgetExceeded, tight.EnsureTeleportMap(tight.Version, Sogg, Exterior).Failure);
+        Changed(tight.WriteRouteStep(tight.Version, Virgil, Exterior, ensureTeleportMap: true), tight, 1);
+        Assert.AreEqual(GameSessionFailure.BudgetExceeded, tight.WriteRouteStep(tight.Version, Sogg, Exterior, ensureTeleportMap: true).Failure);
     }
 
     [TestMethod]
@@ -90,7 +90,7 @@ public sealed class TeleportMapStateTests
         using var owner = Create();
         foreach (var follower in new[] { Virgil, Sogg }) Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, follower).Disposition);
         // Sogg has one already: FM6 writes only while the field is 0.
-        Changed(owner.EnsureTeleportMap(owner.Version, Sogg, Cave), owner, 3);
+        Changed(owner.WriteRouteStep(owner.Version, Sogg, Cave, ensureTeleportMap: true), owner, 3);
         var list = owner.QueryTransferMoveList(new());
         var revision = owner.Version.Revision;
         var result = owner.ApplyChanges(owner.Version, new ActorPlacement(Cave, new(10, 20), NeighborDirection.XPlus), [], list);
@@ -144,7 +144,7 @@ public sealed class TeleportMapStateTests
     public void A_mover_that_has_a_teleport_map_keeps_it()
     {
         using var owner = Create();
-        Changed(owner.EnsureTeleportMap(owner.Version, Wolf, Cave), owner, 1);
+        Changed(owner.WriteRouteStep(owner.Version, Wolf, Cave, ensureTeleportMap: true), owner, 1);
         Assert.IsTrue(owner.RequestChangeOfPlace(Wolf, ChangeOfPlaceCaller.NpcWaypoint, Cave.RuntimeMap, new(10, 20), ChangeOfPlaceFlags.None, 0, _ => true).Accepted);
         Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, owner.ProcessChangeOfPlace(new Host()).Status);
         Assert.AreEqual(Cave.RuntimeMap, owner.QueryTeleportMap(Wolf), "the homecoming's own move never rewrites the tie");
@@ -154,7 +154,7 @@ public sealed class TeleportMapStateTests
     public void A_teleport_map_survives_a_save_and_a_load()
     {
         using var owner = Create();
-        Changed(owner.EnsureTeleportMap(owner.Version, Virgil, Exterior), owner, 1);
+        Changed(owner.WriteRouteStep(owner.Version, Virgil, Exterior, ensureTeleportMap: true), owner, 1);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
         StringAssert.Contains(text, "\"schemaVersion\":106,");
         StringAssert.Contains(text, "\"state\":[{\"entity\":\"oid:virgil\",\"property\":\"npc.teleport\",\"map\":79,\"value\":79}]");
