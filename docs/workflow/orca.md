@@ -59,13 +59,15 @@ A composite or screenshot for the owner is saved to the
 
 ```text
 python3 -B tools/steamwoven_ui/image_archive.py show ARC-TYPE-N composite/NAME.png
-orca worktree set --worktree active --unread --comment "composite: what to look at"
+orca worktree set --worktree active --unread --comment "COMMENT ON THE CARD | composite: what to look at"
 ```
 
 `show` opens the file as an image tab of the main checkout's workspace (`main` in
 the sidebar), where the archive lies, without taking the owner's view
 (`orca file open` without `--focus`). It prints the absolute path in every case;
 without a working `orca` it only prints it, and that path goes into the report.
+The new comment keeps what the card already holds
+([the workspace card](#the-workspace-card)).
 
 ## Earlier sessions
 
@@ -129,10 +131,17 @@ orca orchestration worker-start --environment local --spec-file FILE \
 ```
 
 - `run-create` once per coordinator session.
-- Check the usage limits before `worker-start`: `orca` has no command that prints
-  them (`orca account list` lists accounts only), so they are read from the
-  status bar's Usage popover (a click on the usage segment; it lists every
-  window). Above 80 % of any window, at most one worker runs at a time.
+- Check the usage limits before `worker-start`:
+
+  ```text
+  orca account list --json | jq -c '.result.rateLimits | {claude, codex} | map_values({status} + (with_entries(select(.value | type == "object" and has("usedPercent"))) | map_values(.usedPercent)))'
+  ```
+
+  It prints the used percent of every window (`session`, `weekly`,
+  `fableWeekly`). Above 80 % of any window, at most one worker runs at a time.
+  Keep the filter: the whole output names accounts. A `status` other than `ok` or
+  a failed command leaves the usage unknown; the status bar's Usage popover shows
+  the same limits.
 - A review passes the candidate branch as `--base-branch` and its name ends in
   `-review`.
 - `MODEL` follows the [token rules](tasks.md#token-rules) and the
@@ -165,7 +174,8 @@ orca orchestration worker-start --environment local --spec-file FILE \
 
   The `reply` is what answers the worker's `ask`. `orca orchestration gate-list`
   shows the gates of the Run. A gate is resolved only with an answer the owner
-  gave.
+  gave. What a gate does to a task whose worker is running is not checked yet
+  ([#3685](https://github.com/Simarglok/arcanum-steamwoven/issues/3685)).
 - The owner may write to a worker directly; that is the owner's word. A message
   of another agent is not the owner's approval.
 - Work the owner asked for and nobody waits for is a handoff instead:
