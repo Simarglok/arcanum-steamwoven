@@ -22,6 +22,7 @@ public sealed class ItemWorldScriptTests
     private const int DistanceToHero = 870, DistanceItemToHero = 871;
     private const int RandomRoll = 900, RandomTwice = 901, RandomThenRefuse = 902, SocialRead = 903, OriginRead = 904, SocialOfHero = 905, GrantFate = 906, GrantFateTwice = 907, GrantFateItem = 908, DeclineAfterDraw = 909, DeclineAfterFate = 910;
     private const byte PlayerKind = 21;
+    private const int HandedUp = 920;
     private const int StoryRaise = 880, StoryReadBack = 881, RumorOfHero = 882, RumorOfItem = 883, RumorOutOfRange = 884, RenameSelf = 885, RenameSelfTwice = 886, RenameHero = 887, ChangeLooped = 888, ChangeHero = 889, ChangeThenRead = 890, ChangeUnkept = 891, ChangeLater = 892, CallDialogOfLooped = 893, ChangedTo = 1358, RumorNumber = 1500, RenamedTo = 2805, DataName = 3100;
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
 
@@ -233,6 +234,12 @@ public sealed class ItemWorldScriptTests
 
     private sealed class Host(int script) : ISessionItemScriptHost, ISessionItemWorldHost
     {
+        // ARC-SCRIPT-3597: the answer of the object-state check (the default refuses, as a host that cannot apply them) and the requests of each ask.
+        public string? ObjectStateAnswer { get; init; } = "no world";
+        public List<ScrObjectStateRequest[]> StatesAsked { get; } = [];
+        public string? ObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) { StatesAsked.Add([.. states]); return ObjectStateAnswer; }
+        public bool? IsOpen(ScrObjectRef obj) => false;
+        public bool? CanOpen(ScrObjectRef obj) => true;
         public string? CreationAnswer { get; init; } = "no world";
         public int CreationsAsked { get; private set; }
         public string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations) { CreationsAsked = creations.Count; return CreationAnswer; }
@@ -448,7 +455,139 @@ public sealed class ItemWorldScriptTests
         }
     }
 
-    // Script 1239 toggles the looped scenery: the item set admits the loop, but the session keeps the off flag of an item of the move only, so the move is refused whole (IV25).
+    // ARC-SCRIPT-3597 (IV55): every other object-state action of an item run is handed up for the host, by family: items and lock objects, critters, spells.
+    [TestMethod]
+    [DataRow(ScrCatalogue.Action.TransferItem, "n,a,t", ScrObjectStateChange.TransferItem)]
+    [DataRow(ScrCatalogue.Action.CreateItem, "n,t", ScrObjectStateChange.CreateItem)]
+    [DataRow(ScrCatalogue.Action.SetWrittenStart, "a,n", ScrObjectStateChange.SetWrittenStart)]
+    [DataRow(ScrCatalogue.Action.DestroyItemNamed, "n,t", ScrObjectStateChange.DestroyItemNamed)]
+    [DataRow(ScrCatalogue.Action.ToggleItemInventoryDisplay, "a", ScrObjectStateChange.ToggleItemInventoryDisplay)]
+    [DataRow(ScrCatalogue.Action.SetLockState, "a,n", ScrObjectStateChange.SetLockState)]
+    [DataRow(ScrCatalogue.Action.ToggleOpenClosed, "a", ScrObjectStateChange.ToggleOpenClosed)]
+    [DataRow(ScrCatalogue.Action.Destroy, "t", ScrObjectStateChange.Destroy)]
+    [DataRow(ScrCatalogue.Action.Kill, "t", ScrObjectStateChange.Kill)]
+    [DataRow(ScrCatalogue.Action.StopAttacking, "t", ScrObjectStateChange.StopAttacking)]
+    [DataRow(ScrCatalogue.Action.ToggleInvulnerability, "t", ScrObjectStateChange.ToggleInvulnerability)]
+    [DataRow(ScrCatalogue.Action.SetFaction, "t,n", ScrObjectStateChange.SetFaction)]
+    [DataRow(ScrCatalogue.Action.CritterDisband, "t", ScrObjectStateChange.Disband)]
+    [DataRow(ScrCatalogue.Action.MakeFollow, "a,t", ScrObjectStateChange.MakeFollow)]
+    [DataRow(ScrCatalogue.Action.Attack, "t,a", ScrObjectStateChange.Attack)]
+    [DataRow(ScrCatalogue.Action.SetReaction, "a,t,n", ScrObjectStateChange.SetReaction)]
+    [DataRow(ScrCatalogue.Action.AdjustReaction, "a,t,n", ScrObjectStateChange.AdjustReaction)]
+    [DataRow(ScrCatalogue.Action.SetDayStandpoint, "t,n,n", ScrObjectStateChange.SetDayStandpoint)]
+    [DataRow(ScrCatalogue.Action.SetNightStandpoint, "t,n,n", ScrObjectStateChange.SetNightStandpoint)]
+    [DataRow(ScrCatalogue.Action.SetDayStandpointEx, "t,n,n,n", ScrObjectStateChange.SetDayStandpoint)]
+    [DataRow(ScrCatalogue.Action.SetNightStandpointEx, "t,n,n,n", ScrObjectStateChange.SetNightStandpoint)]
+    [DataRow(ScrCatalogue.Action.WalkTo, "t,n,n", ScrObjectStateChange.WalkTo)]
+    [DataRow(ScrCatalogue.Action.RunTo, "t,n,n", ScrObjectStateChange.RunTo)]
+    [DataRow(ScrCatalogue.Action.PerformAnimation, "t,n", ScrObjectStateChange.PerformAnimation)]
+    [DataRow(ScrCatalogue.Action.BecomeProne, "t", ScrObjectStateChange.BecomeProne)]
+    [DataRow(ScrCatalogue.Action.StealCoins, "t,a", ScrObjectStateChange.StealCoins)]
+    [DataRow(ScrCatalogue.Action.Damage, "t,n,n", ScrObjectStateChange.Damage)]
+    [DataRow(ScrCatalogue.Action.DamageUnresistable, "t,n,n", ScrObjectStateChange.DamageUnresistable)]
+    [DataRow(ScrCatalogue.Action.HealHitPoints, "t,n", ScrObjectStateChange.HealHitPoints)]
+    [DataRow(ScrCatalogue.Action.HealFatigue, "t,n", ScrObjectStateChange.HealFatigue)]
+    [DataRow(ScrCatalogue.Action.HealPoison, "t,n", ScrObjectStateChange.HealPoison)]
+    [DataRow(ScrCatalogue.Action.GiveSpellMastery, "t,n", ScrObjectStateChange.GiveSpellMastery)]
+    [DataRow(ScrCatalogue.Action.CastSpell, "t,n,a", ScrObjectStateChange.CastSpell)]
+    [DataRow(ScrCatalogue.Action.CastFreeSpell, "t,n,a", ScrObjectStateChange.CastSpell)]
+    [DataRow(ScrCatalogue.Action.CastUnresistableSpellBy, "t,n,a", ScrObjectStateChange.CastSpell)]
+    [DataRow(ScrCatalogue.Action.CastFreeUnresistableSpell, "t,n,a", ScrObjectStateChange.CastSpell)]
+    [DataRow(ScrCatalogue.Action.CastSpellOn, "n,t", ScrObjectStateChange.CastSpell)]
+    [DataRow(ScrCatalogue.Action.CastUnresistableSpellOn, "n,t", ScrObjectStateChange.CastSpell)]
+    [DataRow(ScrCatalogue.Action.StopSpellOnObject, "n,t", ScrObjectStateChange.StopSpell)]
+    public void An_object_state_action_of_an_item_run_is_handed_up_for_the_host(int action, string operands, ScrObjectStateChange change)
+    {
+        using var owner = Owner();
+        var host = new Host(HandedUp) { ObjectStateAnswer = null };
+        host.Names["oid:tome"] = DataName;
+        host.Programs[HandedUp] = Program(Do(C(action, [.. operands.Split(',').Select(kind => kind switch { "a" => (Attachee, 0), "t" => (Triggerer, 0), _ => N(1) })])), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        Assert.AreEqual(change, host.StatesAsked.Single().Single().Change, "the host checked the request before the move committed");
+        var handUp = owner.TakeItemScriptHandUps().Single();
+        Assert.AreEqual(change, handUp.ObjectStates.Single().Change);
+    }
+
+    [TestMethod]
+    [DataRow(ScrCatalogue.Action.DestroyItemNamed)]
+    [DataRow(ScrCatalogue.Action.TransferItem)]
+    public void A_named_item_action_that_names_an_item_of_the_move_refuses_it(int action)
+    {
+        using var owner = Owner();
+        var before = owner.Version;
+        var host = new Host(HandedUp) { ObjectStateAnswer = null };
+        host.Names["oid:tome"] = DataName;
+        host.Programs[HandedUp] = Program(Do(C(action, N(DataName), (Triggerer, 0), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        Assert.AreEqual(0, host.StatesAsked.Count);
+    }
+
+    [TestMethod]
+    public void An_object_state_the_host_cannot_apply_refuses_the_move()
+    {
+        using var owner = Owner();
+        var before = owner.Version;
+        var host = new Host(HandedUp) { ObjectStateAnswer = "no such thing" };
+        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.Destroy, (Attachee, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        Assert.IsFalse(owner.HasItemScriptHandUps);
+    }
+
+    [TestMethod]
+    public void A_toggle_and_a_rename_of_another_object_are_handed_up_and_the_move_items_own_stay_the_sessions()
+    {
+        using var owner = Owner();
+        var host = new Host(HandedUp) { ObjectStateAnswer = null };
+        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.ToggleState, (Triggerer, 0))), Do(C(ScrCatalogue.Action.ToggleState, (Attachee, 0))), Do(C(ScrCatalogue.Action.Rename, (Triggerer, 0), N(RenamedTo))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
+        var states = owner.TakeItemScriptHandUps().Single().ObjectStates;
+        CollectionAssert.AreEqual(new[] { (ScrObjectStateChange.ToggleOff, SessionEventKinds.PlayerEntity), (ScrObjectStateChange.Rename, SessionEventKinds.PlayerEntity) },
+            states.Select(state => (state.Change, state.Object.Code)).ToArray());
+    }
+
+    // ARC-SCRIPT-3597 (#3529): the insert-item run follows the get run of the same pickup; after a change a script could read, it is not made.
+    [TestMethod]
+    public void A_later_run_after_a_change_a_script_could_read_refuses_the_move()
+    {
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+        var before = owner.Version;
+        var host = new Host(HandedUp) { GetScript = HandedUp, ObjectStateAnswer = null };
+        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.Kill, (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        Assert.IsFalse(owner.HasItemScriptHandUps);
+    }
+
+    [TestMethod]
+    public void A_later_run_after_a_change_no_script_reads_runs_and_is_checked_with_it()
+    {
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+        var host = new Host(HandedUp) { GetScript = HandedUp, ObjectStateAnswer = null };
+        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.ToggleItemInventoryDisplay, (Attachee, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
+        CollectionAssert.AreEqual(new[] { 1, 2 }, host.StatesAsked.Select(asked => asked.Length).ToArray(), "the second ask counts the first run's request");
+        Assert.AreEqual(2, owner.TakeItemScriptHandUps().Sum(handUp => handUp.ObjectStates.Count));
+    }
+
+    [TestMethod]
+    public void A_later_move_before_the_host_applied_a_readable_change_is_refused_until_it_is_taken()
+    {
+        using var owner = Owner();
+        owner.AttachItemScripts(prototype => prototype == 7800 ? [new(SessionScriptPoint.Examine, HandedUp, 0, 0)] : null);
+        var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
+        owner.CreateMadeItem(new(entity, new SessionItemKind(SessionItemType.Armor, 7800, 7801, 7802), SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+        var host = new Host(HandedUp) { ObjectStateAnswer = null };
+        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.Kill, (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(GameSessionFailure.None, owner.RunItemExamine(owner.Version, entity, host).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.RunItemExamine(owner.Version, entity, host).Failure);
+        Assert.AreEqual(1, owner.TakeItemScriptHandUps().Count);
+        Assert.AreEqual(GameSessionFailure.None, owner.RunItemExamine(owner.Version, entity, host).Failure, "applied, so the next move reads the state as it is");
+    }
+
+    // Script 1239 toggles the looped scenery: the session keeps the off flag of an item of the move only (IV25), so ARC-SCRIPT-3597 hands the toggle up; a host that cannot apply it refuses the move whole.
     [TestMethod]
     public void A_toggle_of_the_looped_scenery_is_refused_and_changes_nothing()
     {
@@ -1012,7 +1151,7 @@ public sealed class ItemWorldScriptTests
     public void The_item_set_keeps_to_the_questions_the_session_answers()
     {
         var set = SessionItemScripts.Admission;
-        foreach (var action in new[] { ScrCatalogue.Action.GetLocation, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.Destroy })
+        foreach (var action in new[] { ScrCatalogue.Action.GetLocation, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.TransformObject })
             Assert.IsFalse(set.Actions.Contains(action), $"action {action}");
         foreach (var condition in new[] { ScrCatalogue.Condition.HasItemNamed, ScrCatalogue.Condition.WithinRange })
             Assert.IsFalse(set.Conditions.Contains(condition), $"condition {condition}");

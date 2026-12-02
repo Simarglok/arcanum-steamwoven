@@ -442,6 +442,20 @@ public interface ISessionItemScriptHost : IScrHost
 /// <summary>ARC-SCRIPT-013: how a transfer runs an item's insert-item script; ARC-SCRIPT-042: and an equipment move its item events.</summary>
 public static class SessionItemScripts
 {
+    // ARC-SCRIPT-3597: the object-state actions the host applies after the commit. Declared before Admission, whose initializer reads it.
+    private static readonly int[] HandedUpObjectActions =
+    [
+        ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.SetReaction, ScrCatalogue.Action.AdjustReaction, ScrCatalogue.Action.Attack,
+        ScrCatalogue.Action.TransferItem, ScrCatalogue.Action.SetDayStandpoint, ScrCatalogue.Action.SetNightStandpoint, ScrCatalogue.Action.SetDayStandpointEx,
+        ScrCatalogue.Action.SetNightStandpointEx, ScrCatalogue.Action.CastSpell, ScrCatalogue.Action.CastSpellOn, ScrCatalogue.Action.CastFreeSpell,
+        ScrCatalogue.Action.CastUnresistableSpellBy, ScrCatalogue.Action.CastFreeUnresistableSpell, ScrCatalogue.Action.CastUnresistableSpellOn, ScrCatalogue.Action.StopSpellOnObject,
+        ScrCatalogue.Action.SetLockState, ScrCatalogue.Action.ToggleOpenClosed, ScrCatalogue.Action.ToggleInvulnerability, ScrCatalogue.Action.Kill, ScrCatalogue.Action.Destroy,
+        ScrCatalogue.Action.Damage, ScrCatalogue.Action.DamageUnresistable, ScrCatalogue.Action.HealHitPoints, ScrCatalogue.Action.HealFatigue, ScrCatalogue.Action.HealPoison,
+        ScrCatalogue.Action.PerformAnimation, ScrCatalogue.Action.BecomeProne, ScrCatalogue.Action.WalkTo, ScrCatalogue.Action.RunTo, ScrCatalogue.Action.StopAttacking,
+        ScrCatalogue.Action.StealCoins, ScrCatalogue.Action.CreateItem, ScrCatalogue.Action.SetWrittenStart, ScrCatalogue.Action.DestroyItemNamed,
+        ScrCatalogue.Action.ToggleItemInventoryDisplay, ScrCatalogue.Action.GiveSpellMastery, ScrCatalogue.Action.SetFaction,
+    ];
+
     /// <summary>
     /// The commands an item event's script may use: <see cref="ScrAdmissionSet.S6"/> without the dialog action (no
     /// conversation starts from a transfer), with the story-state actions (get and set story state, 42 and 43, ARC-SCRIPT-2375: the session's story-state number, raised in the move's revision), set rumor (50) and rename (92, an item of the move); ARC-MAGIC-041 (TI8) keeps the
@@ -465,7 +479,9 @@ public static class SessionItemScripts
     /// element), planned in the move's own revision, and a move that changes an object the host cannot keep is refused.
     /// ARC-SCRIPT-2375 (ledger IV28–IV31) adds get story state (42), set story state (43), set rumor (50) and rename (92), which the runs plan in the move (the story number and the rumor the PC learns, the name number of an item of the move).
     /// ARC-SCRIPT-2377 (ledger IV44–IV46) adds random (37, drawn from the session's own generator in the move: the draws are kept with the move), get social class and get origin (38, 39: the host's world part answers them from the object's row) and grant fate point (117: the hero's
-    /// point, raised in the move's own revision). Destroy (68) stays out (IV47: the original removes an item already inserted).
+    /// point, raised in the move's own revision).
+    /// ARC-SCRIPT-3597 (ledger IV55) adds every other object-state action the use host applies (destroy 68, set written start 94, toggle item inventory display 127, the item actions, kill and the rest): the session hands these requests up
+    /// and the host applies them after the commit through the shared applier, checked before the commit by the world host. Destroy of the item of an insert-item run (IV47, #2593) is refused by that check.
     /// </summary>
     public static ScrAdmissionSet Admission { get; } = new("S14-item",
         ScrAdmissionSet.S6.Conditions.Concat([ScrCatalogue.Condition.Identified, ScrCatalogue.Condition.ItemsBeingRewielded, ScrCatalogue.Condition.IsNamed,
@@ -478,7 +494,8 @@ public static class SessionItemScripts
                 ScrCatalogue.Action.Random, ScrCatalogue.Action.GetSocialClass, ScrCatalogue.Action.GetOrigin, ScrCatalogue.Action.GrantFatePoint,
                 ScrCatalogue.Action.PlaySoundOn, ScrCatalogue.Action.PlaySoundScheme, ScrCatalogue.Action.ShowBook, ScrCatalogue.Action.ShowPicture, ScrCatalogue.Action.ShowPlaque,
                 ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits,
-                ScrCatalogue.Action.SetAutoLevelScheme]),
+                ScrCatalogue.Action.SetAutoLevelScheme])
+            .Concat(HandedUpObjectActions),
         ScrAdmissionSet.S6.ValueKinds.Concat(ScrAdmissionSet.StoreValueKinds),
         ScrAdmissionSet.S6.FocusKinds.Concat([ScrFocusKind.CurrentLoopedObject, ScrFocusKind.EveryContainerInVicinity, ScrFocusKind.AnyContainerInVicinity,
             ScrFocusKind.LocalObject, ScrFocusKind.EveryFollower, ScrFocusKind.AnyFollower,

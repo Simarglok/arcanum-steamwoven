@@ -238,6 +238,9 @@ public sealed partial class GameSessionOwner
         private readonly Dictionary<(int X, int Y), bool> _sectorBlocked = [];
         private readonly List<ScrCreateRequest> _creations = [];
         private bool _heroSchemeAsked;
+        // ARC-SCRIPT-3597: the object-state requests of the runs the host applies after the commit, and whether one of them changes something a later run could read.
+        private readonly List<ScrObjectStateRequest> _states = [];
+        private bool _unappliedState;
         // ARC-SCRIPT-2374 (IV18–IV21): the quest writes of the runs, planned over copies of what they touch (the PC's record, the quest's shared state) so the runs' later quest reads see them, and written by the commit without a revision
         // of their own. The experience awards of the move (ARC-SCRIPT-2410, IV20) are planned in order, each over the hero as the one before left it (a level-free award changes the experience only; one that raises a level is the move's last award and is queued for the host at the commit, ARC-SCRIPT-2394).
         private readonly Dictionary<int, SessionQuest> _questRecords = [];
@@ -328,7 +331,16 @@ public sealed partial class GameSessionOwner
 
         /// <summary>ARC-SCRIPT-2377 (IV44): whether the runs drew from the generator (the commit moves the session's stream on).</summary>
         // ARC-SCRIPT-3567, ARC-SCRIPT-3586: the runs with something the host applies after the commit (<see cref="HasHandUp"/>); one is enough to commit the move.
-        private IEnumerable<ScrEffects> HandUps => _runs.Select(run => run.Run.Effects).Where(HasHandUp);
+        private IEnumerable<(ScrEffects Effects, ScrObjectStateRequest[] States)> HandUps =>
+            _runs.Select(run => (run.Run.Effects, States: run.Run.Effects.ObjectStates.Where(IsHandedUp).ToArray())).Where(run => run.States.Length > 0 || HasHandUp(run.Effects));
+
+        // ARC-SCRIPT-3597: the object-state requests the session does not plan itself: change art number is planned here, and so are toggle state and rename of an item of the move; every other is the host's.
+        private bool IsHandedUp(ScrObjectStateRequest state) => state.Change switch
+        {
+            ScrObjectStateChange.ChangeArtNumber => false,
+            ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Rename => state.Object.Map != _map || !_items.ContainsKey(state.Object.Code),
+            _ => true,
+        };
 
         /// <summary>ARC-SCRIPT-3586: the blocked state a sector has after the move's earlier runs and the hand-ups not applied yet, else the session's.</summary>
         internal bool SectorBlockedNow(int x, int y) =>
@@ -414,10 +426,39 @@ public sealed partial class GameSessionOwner
             return true;
         }
 
+        // Whether the name is that of an item of the move, or one of them has a name nobody can tell.
+        private bool NamesAnItemOfTheMove(int name) => _items.Keys.Any(item =>
+            (PendingName(new ScrObjectRef(_map, item)) ?? (_host as ISessionItemWorldHost)?.NameOf(new ScrObjectRef(_map, item))
+                ?? (_owner.MadeKind(item) is { } kind ? _owner.QueryItemName(item, kind.Name) : null)) is not { } held || held == name);
+
+        // ARC-SCRIPT-3597: the handed-up requests of a run, checked by the world host together with those still waiting and those of the move's earlier runs, so a move is never committed with one the host cannot apply.
+        private GameSessionFailure PlanStates(ScrRunResult run, List<ScrObjectStateRequest> handed)
+        {
+            if (_owner._checkingItemObjectStates) return GameSessionOwner.ItemScriptUnsupported(run, "an object-state change of a move made while another is checked is not modelled");
+            // ARC-SCRIPT-3597 (#3529): a transfer or destroy of a named item finds the first item of that name in a list; one that names an item of the move would be checked against the lists as they were before the move.
+            if (handed.Any(state => state.Change is ScrObjectStateChange.TransferItem or ScrObjectStateChange.DestroyItemNamed && NamesAnItemOfTheMove(state.Value)))
+                return GameSessionOwner.ItemScriptUnsupported(run, "a transfer or destroy by the name of an item the move itself changes is not modelled");
+            string? refusal;
+            _owner._checkingItemObjectStates = true;
+            try
+            {
+                refusal = _host is ISessionItemWorldHost world ? world.ObjectStateRefusal([.. _owner.PendingObjectStates, .. _states, .. handed]) : "no world host";
+            }
+            finally { _owner._checkingItemObjectStates = false; }
+            _owner.ThrowIfDisposed();
+            if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "object state: " + refusal);
+            _states.AddRange(handed);
+            _unappliedState |= handed.Any(ReadByScripts);
+            return GameSessionFailure.None;
+        }
+
         // The run's changes join the move's: flags, the item slots (call-ex runs' first, then the event's own), and the effect changes.
         private GameSessionFailure Accept(ScrRunResult run)
         {
             var effects = run.Effects;
+            // ARC-SCRIPT-3597 (#3529): the host applies the handed-up object states after the whole move, so a later run (of this move or a later one of the frame) could read what they have not changed yet.
+            if (_unappliedState || _owner.PendingObjectStates.Any(ReadByScripts))
+                return GameSessionOwner.ItemScriptUnsupported(run, "a run after an object-state change the host has not applied yet is not modelled");
             var slots = new List<ScrWriteback>(effects.SlotWrites);
             if (effects.Writeback is { } own) slots.Add(own);
             // A changed attachment is kept for an item of the move (the item slot store) and, ARC-SCRIPT-2432 (IV40), for an object the host plans a map change for (a critter's attachment, as a use run keeps it); the PC's or any other
@@ -434,9 +475,15 @@ public sealed partial class GameSessionOwner
                 _artEdits.AddRange(edits);
                 _objectSlots[(owner, write.Point)] = write.Slot;
             }
-            // ARC-SCRIPT-2335 (IV5): a change art number is planned by the host (the art files, the container's lock identity); every other object state the admission keeps out.
+            // ARC-SCRIPT-2335 (IV5): a change art number is planned by the host (the art files, the container's lock identity); ARC-SCRIPT-3597: every request the session plans nothing for is handed up.
+            var handed = new List<ScrObjectStateRequest>();
             foreach (var state in effects.ObjectStates)
             {
+                if (IsHandedUp(state))
+                {
+                    handed.Add(state);
+                    continue;
+                }
                 // ARC-SCRIPT-2346 (IV9–IV11): toggle state of an item of the move flips its off flag, planned here as a map change of the item's own field.
                 if (state.Change == ScrObjectStateChange.ToggleOff)
                 {
@@ -449,13 +496,14 @@ public sealed partial class GameSessionOwner
                     if (!PlanName(state.Object, state.Value)) return GameSessionFailure.ItemScriptUnsupported;
                     continue;
                 }
-                if (state.Change != ScrObjectStateChange.ChangeArtNumber || _host is not ISessionItemWorldHost world || world.ArtPlan(state.Object, state.Value) is not { } plan) return GameSessionFailure.ItemScriptUnsupported;
+                if (_host is not ISessionItemWorldHost world || world.ArtPlan(state.Object, state.Value) is not { } plan) return GameSessionFailure.ItemScriptUnsupported;
                 // The plan is the request's own object, whatever the host plans (the commit writes unchecked keys otherwise).
                 if (plan.Map != new SessionMapId(state.Object.Map) || plan.Entity != state.Object.Code) return GameSessionFailure.ItemScriptUnsupported;
                 if (_owner.ArtEdits(plan) is not { } edits) return GameSessionFailure.ItemScriptUnsupported;
                 if (edits.Count > 0 && !_artEntities.Add(plan.Entity)) return GameSessionFailure.ItemScriptUnsupported;
                 _artEdits.AddRange(edits);
             }
+            if (handed.Count > 0 && PlanStates(run, handed) is var planned && planned != GameSessionFailure.None) return planned;
             // ARC-SCRIPT-2378 (IV32–IV34): toggle monster generator (110); the request carries the state the slot ends in. ARC-SCRIPT-3586: toggle sector blocked (106) likewise, but the host applies it; a sector the session's keys do not hold refuses the move.
             foreach (var change in effects.WorldChanges)
             {
@@ -1098,8 +1146,14 @@ public sealed partial class GameSessionOwner
 
         public bool GeneratorBlocked(int slot) => runs.PlannedGenerator(slot) ?? session.QueryGeneratorSlot(slot)?.Blocked ?? false;
         public bool? IsSwitchedOff(ScrObjectRef obj) => throw new InvalidOperationException("ITEM_SCRIPT_SWITCHED_OFF_NOT_ADMITTED");
-        public bool? IsOpen(ScrObjectRef obj) => throw new InvalidOperationException("ITEM_SCRIPT_OPEN_NOT_ADMITTED");
-        public bool? CanOpen(ScrObjectRef obj) => throw new InvalidOperationException("ITEM_SCRIPT_CAN_OPEN_NOT_ADMITTED");
+        // ARC-SCRIPT-3597: toggle open or closed asks the state it leaves; the obj is open condition is not admitted.
+        public bool? IsOpen(ScrObjectRef obj) => Known(World?.IsOpen(obj));
+        public bool? CanOpen(ScrObjectRef obj) => Known(World?.CanOpen(obj));
+        private bool Known(bool? answer)
+        {
+            if (answer is null) UnknownObject = true;
+            return answer ?? false;
+        }
         // ARC-SCRIPT-3586: the state a toggle sector blocked flips; the sector is blocked test is not admitted.
         public bool SectorBlocked(int x, int y) => runs.SectorBlockedNow(x, y);
 

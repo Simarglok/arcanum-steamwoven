@@ -61,8 +61,21 @@ public sealed class ScrEffectApplierTests
         Assert.IsTrue(FlagValue(session), "the earlier write stays applied: the original applies as it goes");
     }
 
-    private static string? HandUp(GameSessionOwner session, ScrEffects effects, ScrObjectRef pc, ScrEffectOutputs outputs, Func<ScrEffects, bool>? create = null) =>
-        ScrEffectApplier.ApplyItemHandUp(session, new(79, effects), obj => obj == pc, _ => null, _ => null, create ?? (_ => true), outputs);
+    private static string? HandUp(GameSessionOwner session, ScrEffects effects, ScrObjectRef pc, ScrEffectOutputs outputs, Func<ScrEffects, bool>? create = null,
+        Func<IReadOnlyList<ScrObjectStateRequest>, string?>? objectStates = null) =>
+        ScrEffectApplier.ApplyItemHandUp(session, new(79, effects, effects.ObjectStates), obj => obj == pc, _ => null, _ => null, create ?? (_ => true), objectStates ?? (_ => null), outputs);
+
+    [TestMethod]
+    public void AnItemRunsHandedUpObjectStatesGoToTheHostAfterTheTogglesAndAnUnmadeCreationStopsNone()
+    {
+        using var session = Create();
+        var pc = new ScrObjectRef(79, "pc");
+        var effects = new ScrEffects(null, null, [], null, creations: [new(5000, pc)], objectStates: [new(ScrObjectStateChange.Kill, pc), new(ScrObjectStateChange.Disband, pc)]);
+        var applied = new List<ScrObjectStateChange>();
+        Assert.AreEqual("a create object was not made", HandUp(session, effects, pc, new(), _ => false, states => { applied.AddRange(states.Select(state => state.Change)); return null; }));
+        CollectionAssert.AreEqual(new[] { ScrObjectStateChange.Kill, ScrObjectStateChange.Disband }, applied);
+        Assert.AreEqual("refused", HandUp(session, effects, pc, new(), objectStates: _ => "refused"));
+    }
 
     [TestMethod]
     public void AnItemRunsSectorToggleAndCreationsGoThroughTheSharedSteps()

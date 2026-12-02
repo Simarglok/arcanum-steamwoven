@@ -82,6 +82,8 @@ public sealed class AreaWorldObjectScriptTests
             Write("scr/00848gold.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10042), (Attachee, -1))), Do(RunDefault)));
             // ARC-SCRIPT-2912: create item 10043 (a prototype with a get script) in the attachee.
             // ARC-SCRIPT-2910: the same item created in the player (the hero's pack).
+            // ARC-SCRIPT-3597: create item 10041 in the player, then toggle the attachee's inventory display.
+            Write("scr/00859both.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10041), (Player, -1))), Do(new(ScrCatalogue.Action.ToggleItemInventoryDisplay, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00858heroscripted.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10043), (Player, -1))), Do(RunDefault)));
             Write("scr/00857scripted.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10043), (Attachee, -1))), Do(RunDefault)));
             Write("scr/00849touch.scr", Program(Do(new(ScrCatalogue.Action.TouchArt, N(1234))), Do(RunDefault)));
@@ -529,6 +531,47 @@ public sealed class AreaWorldObjectScriptTests
             using var loaded = ConversationSessionFixture.SaveAndLoad(session);
             Assert.AreEqual(new SessionItemFieldWrites(9, false), loaded.QueryItemFieldWrites(noteEntity));
             Assert.AreEqual(2, loaded.QueryAllItemFieldWrites().Count);
+        });
+    }
+
+    // ARC-SCRIPT-3597: a made item's examine script toggles its inventory display: the session hands the request up and the shown map's use host checks and applies it, though the item owns no object row.
+    [TestMethod]
+    public void An_item_runs_handed_up_object_state_is_checked_and_applied_by_the_use_host()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var host = Host(session, content, null);
+            session.AttachItemScripts(prototype => prototype == Herb.Prototype ? [new(SessionScriptPoint.Examine, 853, 0, 0)] : null);
+            var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
+            session.CreateMadeItem(new(entity, Herb, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+            var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
+            var ran = session.RunItemExamine(session.Version, entity, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (ran.Disposition, ran.Failure));
+            Assert.IsTrue(session.QueryItemFieldWrites(entity).IsEmpty, "nothing before the host applies it");
+            host.ApplyItemScriptHandUps();
+            Assert.AreEqual(new SessionItemFieldWrites(null, true), session.QueryItemFieldWrites(entity));
+        });
+    }
+
+    // ARC-SCRIPT-3597: each handed-up request is checked again just before it applies: here the host that applies knows no item prototype any more, so the create item is left out and noted and the display toggle after it still applies.
+    [TestMethod]
+    public void A_handed_up_request_that_cannot_apply_any_more_is_left_out_and_the_others_apply()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var shown = Host(session, content, null);
+            session.AttachItemScripts(prototype => prototype == Herb.Prototype ? [new(SessionScriptPoint.Examine, 859, 0, 0)] : null);
+            var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
+            session.CreateMadeItem(new(entity, Herb, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+            var items = new AreaItemScriptHost(session, [], content, shownScripts: () => shown);
+            var ran = session.RunItemExamine(session.Version, entity, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (ran.Disposition, ran.Failure));
+            shown = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+            shown.ApplyItemScriptHandUps();
+            Assert.IsNull(shown.LastCreatedItem, "the create item was left out");
+            Assert.AreEqual(new SessionItemFieldWrites(null, true), session.QueryItemFieldWrites(entity));
         });
     }
 

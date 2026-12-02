@@ -131,15 +131,6 @@ point 19	30128	0	action 52
 point 19	30129	0	action 52
 point 19	30302	0	condition 17
 point 21	1309	0	action 97
-point 21	1494	0	action 68
-point 21	1832	0	action 94
-point 21	2631	0	action 68
-point 21	2722	0	action 127
-point 21	2999	0	action 68
-point 21	3028	0	action 127
-point 21	3056	0	action 127
-point 21	3059	0	action 127
-point 21	30283	0	action 68
 point 23	1811	1	action 82
 point 23	2349	0	action 7
 point 23	2351	0	action 82
@@ -159,7 +150,6 @@ point 27	1680	15	action 78
 point 30	1106	0	action 24
 point 30	2560	0	focus 19
 point 30	3046	0	action 52
-point 32	1272	0	action 127
 point 32	2140	0	condition 8
 point 32	2141	0	condition 8
 point 32	2142	0	condition 8

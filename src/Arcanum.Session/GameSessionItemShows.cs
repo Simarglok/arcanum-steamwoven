@@ -3,7 +3,7 @@ using Arcanum.Scripting.Scr;
 namespace Arcanum.Session;
 
 /// <summary>ARC-SCRIPT-3567, ARC-SCRIPT-3586: a committed item run with something left for the host to apply, and the runtime map the move was made on (a sector toggle names no map of its own).</summary>
-public sealed record SessionItemScriptHandUp(int Map, ScrEffects Effects);
+public sealed record SessionItemScriptHandUp(int Map, ScrEffects Effects, IReadOnlyList<ScrObjectStateRequest> ObjectStates);
 
 public sealed partial class GameSessionOwner
 {
@@ -46,16 +46,26 @@ public sealed partial class GameSessionOwner
     // ARC-SCRIPT-3586: the creations on the map that wait for the host, which the check of a further move's creations counts with its own (the session's budgets do not know them yet).
     private IEnumerable<ScrCreateRequest> PendingCreations(int map) => _itemScriptHandUps.Where(handUp => handUp.Map == map).SelectMany(handUp => handUp.Effects.Creations);
 
-    private void QueueItemScriptHandUps(int map, IEnumerable<ScrEffects> runs)
+    // ARC-SCRIPT-3597: the object-state requests that wait for the host, which the check of a further move's requests counts with its own.
+    private IEnumerable<ScrObjectStateRequest> PendingObjectStates => _itemScriptHandUps.SelectMany(handUp => handUp.ObjectStates);
+
+    // ARC-SCRIPT-3597: whether a script could read what a request changes, so that a run made before the host applied it would read the old state. No script command reads an item's inventory display bit or written start line, or an animation.
+    private static bool ReadByScripts(ScrObjectStateRequest request) =>
+        request.Change is not (ScrObjectStateChange.ToggleItemInventoryDisplay or ScrObjectStateChange.SetWrittenStart or ScrObjectStateChange.PerformAnimation);
+
+    // ARC-SCRIPT-3597: set while the world host checks object-state requests, which may dry-run further item moves: such a move with requests of its own is refused, so the check cannot recurse.
+    private bool _checkingItemObjectStates;
+
+    private void QueueItemScriptHandUps(int map, IEnumerable<(ScrEffects Effects, ScrObjectStateRequest[] States)> runs)
     {
-        foreach (var effects in runs)
+        foreach (var (effects, states) in runs)
         {
             if (_itemScriptHandUps.Count == MaxPendingItemScriptHandUps)
             {
                 _itemScriptHandUps.RemoveAt(0);
                 ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's handed-up effects were dropped: the host did not take them");
             }
-            _itemScriptHandUps.Add(new(map, effects));
+            _itemScriptHandUps.Add(new(map, effects, Array.AsReadOnly(states)));
         }
     }
 }
