@@ -122,7 +122,9 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   (the `id` field of `gh api repos/.../issues/M`, not its number; checked from a
   cloud session on 2026-11-11), and also writes `Blocked by` in the body. A blocked issue has `status:blocked`; the thread that
   merges a blocker lists the issues it unblocks in its report, and the
-  coordinator moves them to `status:ready`. An epic is a parent issue
+  coordinator moves them to `status:ready` (the nightly
+  [backlog walk](orca.md#backlog-walk) does the same for one it finds left over,
+  and sets a missing `status:*` to `ready` when no blocker is open). An epic is a parent issue
   (`--parent`, label `epic`) of its slices; the parent carries no code of its own
   and no PR.
 - **Life of an issue.** The coordinator creates it (labels `type:*`, `area:*`,

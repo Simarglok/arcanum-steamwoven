@@ -37,7 +37,10 @@ below.
 If the first line of the prompt you were given starts with `READ ONLY`, skip this
 section, write nothing on GitHub and report both fixes as `skipped`.
 
-Each block prints one item per edit it made; `ok: false` is a failed edit.
+Run each with the longest tool timeout. Each block prints one item per edit it
+made, as the edit is made (stderr) and as the final array; `ok: false` is a failed
+edit. After a block that fails or is cut off, the report still names every edit it
+printed.
 
 A. **Blocked to ready**: an open issue, not an epic, whose only `status:*` is
    `status:blocked`, with at least one GitHub blocker relation and every one of
@@ -55,7 +58,9 @@ A. **Blocked to ready**: an open issue, not an epic, whose only `status:*` is
      | .number')
    for n in $numbers; do
      if gh issue edit "$n" --repo $repo --remove-label status:blocked --add-label status:ready </dev/null >/dev/null; then ok=true; else ok=false; fi
-     printf '{"n":%s,"url":"https://github.com/%s/issues/%s","ok":%s}\n' "$n" $repo "$n" $ok
+     item=$(printf '{"n":%s,"url":"https://github.com/%s/issues/%s","ok":%s}' "$n" $repo "$n" $ok)
+     echo "$item" >&2
+     echo "$item"
    done | jq -sc .
    ```
 
@@ -74,7 +79,9 @@ B. **Missing status to ready**: an open issue, not an epic, with no `status:*`
      | .number')
    for n in $numbers; do
      if gh issue edit "$n" --repo $repo --add-label status:ready </dev/null >/dev/null; then ok=true; else ok=false; fi
-     printf '{"n":%s,"url":"https://github.com/%s/issues/%s","ok":%s}\n' "$n" $repo "$n" $ok
+     item=$(printf '{"n":%s,"url":"https://github.com/%s/issues/%s","ok":%s}' "$n" $repo "$n" $ok)
+     echo "$item" >&2
+     echo "$item"
    done | jq -sc .
    ```
 
@@ -172,7 +179,8 @@ unless the fixes alone need more:
    `no relation X, closed relations left Y`).
 4. Then the items of each check that found any, as links `[#N](url)`, at most 10
    links on a line, with the short note of the check (missing labels; last branch
-   date and issue update date, `epic`; merged PR; no relation). When the lines
+   date and issue update date, `epic`; merged PR; no relation or closed relations
+   left, `epic`). When the lines
    would pass 30, cut the longest lists and end a cut list with `+K more`.
 
 No advice, no plan and no question: the owner and the coordinator decide.
