@@ -88,5 +88,5 @@ internal static class AreaCompositionFixture
         : command.Identity?.SourceIndex == 0 ? "A" : "B";
     internal static string Order(AreaScenePlan plan, ActorDiagnosticPlacementInput input, ActorDiagnosticDrawCommand actor)
         => string.Join(',',plan.Commands.Where(command => command.Phase < 4)
-            .Concat(AreaScenePlan.UprightOrder(plan.Commands,input,actor,ActorKey)).Select(Name));
+            .Concat(new AreaUprightOrder(plan.Commands).With(input,actor,ActorKey)).Select(Name));
 }
