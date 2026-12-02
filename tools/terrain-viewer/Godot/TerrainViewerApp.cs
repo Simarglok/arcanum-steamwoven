@@ -954,6 +954,8 @@ public partial class TerrainViewerApp : Node
 
     public override void _Input(InputEvent @event)
     {
+        // ARC-DEV-3487: nothing of the machine's own pad reaches an automated run, the GUI's built-in navigation included.
+        if (IgnoredHostPadEvent(@event)) { GetViewport().SetInputAsHandled(); return; }
         NotePacingActivity();
         ObserveControllerInput(@event);
         // ARC-DEV-2270: while the quit question asks, the game behind it takes no event (its panel answers keys and clicks).
