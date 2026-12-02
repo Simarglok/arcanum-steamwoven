@@ -134,10 +134,11 @@ public partial class TerrainViewerApp
         if (busy != QuickBusy.None && !SaveGoesBeforeTeleport(busy, messages)) { SetQuickStatus(prefix + "save refused: " + Describe(busy)); return null; }
         // ARC-DEV-321: an attempt goal 86 or 67 asked for in the last frame waits for the next frame's safe point, after its run popped; it is made now, so the save holds its outcome instead of losing it.
         ProcessPickPocketPending(); ProcessLockpickPending(); ProcessItemUsePending();
-        // ARC-SCRIPT-3599: what item moves (this input batch's, or the attempt's) left for the host is applied first; no save holds it.
-        SettleItemRunsForSave();
+        // ARC-SCRIPT-3599, ARC-SCRIPT-3613: what script runs (this input batch's, or the attempt's) left for a later frame is done first; no save holds it.
+        var unsettled = SettleScriptWorkForSave();
         // The attempt may run a caught-thief script, and an item run's hand-up a teleport, that starts a transfer: the busy check again.
         if ((busy = QuickBusyReason()) != QuickBusy.None && !SaveGoesBeforeTeleport(busy, messages)) { SetQuickStatus(prefix + "save refused: " + Describe(busy)); return null; }
+        if (unsettled is not null) { SetQuickStatus(prefix + "save refused: " + unsettled); return null; }
         // ARC-UI-1542: a light the session's changes of this frame (an input handler, the attempt just made) cause is recorded before the capture, or a load would take the new stamps as its baseline and lose it.
         SyncBarLights();
         // ARC-DEV-318 (MIG14 S9c): the hero's casting goal and the casts queued beneath it are saved with their runs (the gate ARC-MAGIC-015 set is gone).
@@ -160,14 +161,55 @@ public partial class TerrainViewerApp
         return result.Saved ? result.Library!.Name : null;
     }
 
-    /// <summary>ARC-SCRIPT-3599: the frame's own steps for what item moves left (<see cref="SyncItemScriptHandUps"/>, <see cref="SyncAreaAwards"/>) and for the inventories of the critters they created,
-    /// run before a save is captured. What cannot be applied here stays, and the save writer refuses.</summary>
-    private void SettleItemRunsForSave()
+    /// <summary>ARC-SCRIPT-3599, ARC-SCRIPT-3613: the frame's own steps for what script runs left for a later frame run before a save is captured: the session's item hand-ups and awards, the inventories
+    /// of created critters, the NPC teleports waiting for the change-of-place slot and the tile scripts of created or teleported critters. Null when nothing is left; otherwise why the save is
+    /// refused.</summary>
+    private string? SettleScriptWorkForSave()
     {
-        if (_areaSession is not { } session) return;
+        if (_areaSession is not { } session) return null;
+        var conversing = ConversationOpen;
+        // Also takes the generator-made critters the session holds for the frame into the inventory queue.
         TakeCreatedInventories(session);
-        // The inventory of a critter a pass created is generated in the same pass: wielding its gear may run item scripts that leave a hand-up or an award again.
-        AreaQuickSave.SettleItemRuns(session, () => { SyncItemScriptHandUps(); SyncAreaAwards(); TakeCreatedInventories(session); });
+        var waiting = AreaQuickSave.SettleHeldWork(session, () =>
+        {
+            // The inventory of a critter a pass created is generated in the same pass: wielding its gear may run item scripts that leave a hand-up or an award again.
+            SyncItemScriptHandUps(); SyncAreaAwards(); TakeCreatedInventories(session);
+            SettleNpcTeleportsForSave();
+            SettleTileScriptsForSave();
+        }, () => HostHeldScriptWork(session));
+        if (waiting is null && !conversing && ConversationOpen) waiting = AreaQuickSave.TileScriptOpenedConversation;
+        return waiting;
+    }
+
+    // What the viewer and its AI host still hold for a later frame, or null.
+    private string? HostHeldScriptWork(GameSessionOwner session)
+    {
+        if (_createdInventoryPending.Count > 0) return AreaQuickSave.CreatedInventoryWaiting;
+        if (_scriptTeleportQueue is { } teleports && ReferenceEquals(teleports.Session, session) && teleports.Map == CurrentAreaMap && teleports.Queue.Count > 0)
+            return AreaQuickSave.NpcTeleportWaiting;
+        // An automated run without its AI never runs the notices.
+        if (AiEnabled && (_npcTilePending.Any(n => n.Held) || (_aiHost is { } host && ReferenceEquals(host.Session, session) && host.HasEnteredNotices)))
+            return AreaQuickSave.TileScriptWaiting;
+        return null;
+    }
+
+    // One NPC change of place per request, as the frames' pings make them (a teleport's seconds advance the clocks the same way).
+    private void SettleNpcTeleportsForSave()
+    {
+        for (var made = 0; made < AreaQuickSave.MaxChangesOfPlacePerPass && AreaAiHostNow() is { NpcChangeOfPlaceWaits: true } host; made++)
+            ProcessNpcChangeOfPlace(host);
+    }
+
+    // The tile scripts of the creations and placements, in order, as the next AI frame runs them (none while a conversation is open).
+    private void SettleTileScriptsForSave()
+    {
+        if (!AiEnabled) return;
+        if (AreaAiHostNow() is { } host && _mapTransfers is not null)
+            foreach (var notice in host.TakeEnteredNotices())
+                if (notice.Cell is { } cell) QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), held: true);
+        if (_npcTilePending.Count == 0 || !RunNpcTilePending()) return;
+        _canvas?.SetAreaMovingBodies(AreaMovingCommands());
+        RefreshAreaStatus();
     }
 
     /// <summary>ARC-DEV-168: the texts of the save and load messages, read from the game's <c>MainMenu.mes</c> once a run.</summary>

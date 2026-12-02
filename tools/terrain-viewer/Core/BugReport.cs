@@ -428,7 +428,7 @@ public static class BugReportCapture
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(summary);
-        if (session.HasUnappliedItemRunEffects) return (null, AreaQuickSave.ItemRunsWaiting);
+        if (AreaQuickSave.SessionWaiting(session) is { } waiting) return (null, waiting);
         var placed = session.PlaceActor(session.Version, actor);
         if (placed.Disposition == GameSessionDisposition.Rejected) return (null, $"actor placement refused ({placed.Failure})");
         return (new(session.Capture(), summary(session), thumbnail), null);
