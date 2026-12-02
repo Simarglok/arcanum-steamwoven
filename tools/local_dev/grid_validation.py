@@ -87,7 +87,7 @@ def validate_report(report: object, head: str, host: str, require_keyboard_route
                     'Binding': binding, 'From': dict(X=source[0], Y=source[1]),
                     'To': dict(X=destination[0], Y=destination[1]), 'Direction': direction,
                     'StartTime': time, 'OpportunityId': index + 1, 'ProposedStepId': index + 1,
-                    'MaterialIntentKey': dict(Time=time, Sequence=index * 4 + 1), 'EvidenceRevision': 0,
+                    'MaterialIntentKey': dict(Time=time, Sequence=index * 4 + 1),
                 }.items()):
                     raise ValueError('grid runtime-generated exact key is incomplete or stale')
     # Reports from ARC-INPUT-001 onwards carry the original WORLD keyboard route:

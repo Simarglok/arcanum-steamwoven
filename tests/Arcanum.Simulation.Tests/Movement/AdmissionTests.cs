@@ -27,22 +27,13 @@ public sealed class AdmissionTests
     }
 
     [TestMethod]
-    public void M4_MissingIsOnePolicyRejectionAndExplicitNewerReassessment()
+    public void M4_MissingIsOnePolicyRejectionAndOnlyNewMaterialIntentRetries()
     {
         var r=Complete(Initial(),Request(2,[Batch(0,Press(0)),Batch(1,Press(1))]));
         Assert.AreEqual(new MovementEvent(T(0),1,MovementEventKind.StepRejected,Key(),"MissingAssessment",null),r.Events.Single());
         CollectionAssert.AreEqual(new[]{"PROJECT_POLICY"},r.Events[0].Provenance.ToArray());
         Assert.AreEqual(2L,r.State!.NextOpportunityId); Assert.AreEqual(1L,r.State.NextStepId);
         Assert.AreEqual(0,Complete(r.State,Request(3,[Batch(3,Press(2))])).Events.Count);
-        var key=Key(2,1,start:4,revision:1);
-        var a=Open(key);
-        var reassessed=Complete(r.State,Request(4,[Batch(4,MovementInput.Reassess(2,1))],[a]));
-        Transcript(reassessed.Events,[a],"4:S:1 4:A:1:Idle>Walk",2);
-        Assert.AreEqual(1L,reassessed.State!.EvidenceRevision);
-        Invalid(r.State,Request(4,[Batch(4,MovementInput.Reassess(2,0))]),MovementFailureKind.InvalidRevision);
-        Invalid(reassessed.State,Request(5,[Batch(5,MovementInput.Reassess(3,2))]),MovementFailureKind.WrongReassessmentPhase);
-        var returning=Complete(Initial(),Request(2,[Batch(0,Press(0)),Batch(2,Neutral(1))],[Open(Key())])).State!;
-        Invalid(returning,Request(3,[Batch(3,MovementInput.Reassess(2,1))]),MovementFailureKind.WrongReassessmentPhase);
         var material=Open(Key(2,1,to:new(0,1),direction:NeighborDirection.YPlus,start:4,materialTime:4,materialSequence:2));
         var turn=Complete(r.State,Request(4,[Batch(4,Press(2,NeighborDirection.YPlus))],[material]));
         Transcript(turn.Events,[material],"4:S:1 4:F:1:XPlus>YPlus 4:A:1:Idle>Walk",2);
@@ -52,14 +43,14 @@ public sealed class AdmissionTests
     }
 
     [TestMethod]
-    public void M4_ArrivalMaterialAndReassessmentCoalesceOneOpportunity()
+    public void M4_ArrivalAndMaterialCoalesceOneOpportunity()
     {
         var a=Open(Key());
-        var b=Open(Key(2,2,new(1,0),new(1,1),NeighborDirection.YPlus,8,8,2,1));
-        var r=Complete(Initial(),Request(8,[Batch(0,Press(0)),Batch(8,Neutral(1),Press(2,NeighborDirection.YPlus),MovementInput.Reassess(3,1))],[a,b]));
+        var b=Open(Key(2,2,new(1,0),new(1,1),NeighborDirection.YPlus,8,8,2));
+        var r=Complete(Initial(),Request(8,[Batch(0,Press(0)),Batch(8,Neutral(1),Press(2,NeighborDirection.YPlus))],[a,b]));
         Transcript(r.Events,[a,b],"0:S:1 0:A:1:Idle>Walk 4:C:1 8:R:1 8:S:2 8:F:2:XPlus>YPlus");
         Assert.AreEqual(3L,r.State!.NextOpportunityId); Assert.AreEqual(3L,r.State.NextStepId);
-        Assert.AreEqual(new InputKey(T(8),2),r.State.MaterialIntentKey); Assert.AreEqual(new InputKey(T(8),3),r.State.LatestInputKey);
+        Assert.AreEqual(new InputKey(T(8),2),r.State.MaterialIntentKey); Assert.AreEqual(new InputKey(T(8),2),r.State.LatestInputKey);
         var denied=new StepAssessmentTiming(Key(2,2,new(1,0),new(2,0),start:8),AssessmentCoverage.Unknown,null,null,["UNKNOWN"],["SYNTHETIC_POLICY"]);
         var d=Complete(Initial(),Request(8,[Batch(0,Press(0))],[a,denied]));
         Transcript(d.Events,[a,denied],"0:S:1 0:A:1:Idle>Walk 4:C:1 8:R:1 8:D:2 8:A:2:Walk>Idle");
@@ -78,7 +69,7 @@ public sealed class AdmissionTests
             key with{Binding=b with{CapabilitiesFingerprint="OTHER"}},key with{Binding=b with{AssessmentProfileId="OTHER"}},
             key with{Binding=b with{InputFingerprint="OTHER"}},key with{Binding=b with{EvidenceEpoch=8}},
             key with{OpportunityId=2},key with{ProposedStepId=2},key with{StartTime=T(1)},
-            key with{MaterialIntentKey=new(T(0),1)},key with{EvidenceRevision=1}
+            key with{MaterialIntentKey=new(T(0),1)}
         };
         foreach(var mutated in mutations)
             Invalid(Initial(),Request(8,[Batch(0,Press(0))],[Open(mutated)]),MovementFailureKind.IdentityMismatch);

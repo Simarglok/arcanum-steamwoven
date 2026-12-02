@@ -9,12 +9,8 @@ public sealed class StateConsistencyTests
 {
     [TestMethod]
     [DataRow("NeutralBeforeEntry")]
-    [DataRow("RevisionBeforeEntry")]
     [DataRow("AdmittedWithoutStep")]
     [DataRow("DeniedWithStep")]
-    [DataRow("RevisionWithoutInput")]
-    [DataRow("RevisionAfterEntry")]
-    [DataRow("RevisionReturning")]
     [DataRow("MissingWithStep")]
     [DataRow("DeniedProposedStepBehind")]
     [DataRow("AdmittedProposedStepBehind")]
@@ -49,12 +45,8 @@ public sealed class StateConsistencyTests
         var descriptor = mutation switch
         {
             "NeutralBeforeEntry" => before with { LatestIntent = ActorIntent.Neutral },
-            "RevisionBeforeEntry" => before with { EvidenceRevision = 1 },
             "AdmittedWithoutStep" => denied with { LastOpportunityDisposition = "Admitted" },
             "DeniedWithStep" => denied with { NextStepId = 2 },
-            "RevisionWithoutInput" => initial.Descriptor with { EvidenceRevision = 1 },
-            "RevisionAfterEntry" => after with { EvidenceRevision = 1 },
-            "RevisionReturning" => returning with { EvidenceRevision = 1 },
             "MissingWithStep" => missing with { NextStepId = 2 },
             "DeniedProposedStepBehind" => deniedAfterAdmission with { LastOpportunity = deniedAfterAdmission.LastOpportunity!.Value with { ProposedStepId = 1 } },
             "AdmittedProposedStepBehind" => two with { LastOpportunity = two.LastOpportunity!.Value with { ProposedStepId = 1 } },
@@ -77,7 +69,7 @@ public sealed class StateConsistencyTests
     }
 
     [TestMethod]
-    public void M5_R1_LegitimatePhaseRevisionAndReceiptProgressionRemainValid()
+    public void M5_R1_LegitimatePhaseAndReceiptProgressionRemainValid()
     {
         var initial = Initial();
         var a = Open(Key());
@@ -90,40 +82,31 @@ public sealed class StateConsistencyTests
         Assert.AreEqual(MovementPhase.Returning, returnedActive.Phase);
         Assert.AreEqual(ActorIntent.Toward(NeighborDirection.YPlus), returnedActive.LatestIntent);
         Assert.AreEqual(new InputKey(T(3), 2), returnedActive.MaterialIntentKey);
-        var neutralRevision = Complete(initial, Request(1, [Batch(1, MovementInput.Reassess(0, 1))])).State!;
-        Assert.AreEqual(1L, neutralRevision.EvidenceRevision);
-        Assert.IsNull(neutralRevision.MaterialIntentKey);
-        Assert.AreEqual(new InputKey(T(1), 0), neutralRevision.LatestInputKey);
+        var neutralOnly = Complete(initial, Request(1, [Batch(1, Neutral(0))])).State!;
+        Assert.IsNull(neutralOnly.MaterialIntentKey);
+        Assert.AreEqual(new InputKey(T(1), 0), neutralOnly.LatestInputKey);
         var denied = Complete(initial, Request(0, [Batch(0, Press(0))],
             [new StepAssessmentTiming(Key(), AssessmentCoverage.Unknown, null, null, ["UNKNOWN"], ["SYNTHETIC_POLICY"])])).State!;
-        var admitted = Complete(denied, Request(1, [Batch(1, MovementInput.Reassess(1, 1))],
-            [Open(Key(2, 1, start: 1, revision: 1))])).State!;
+        var admitted = Complete(denied, Request(1, [Batch(1, Neutral(1), Press(2))],
+            [Open(Key(2, 1, start: 1, materialTime: 1, materialSequence: 2))])).State!;
         Assert.AreEqual(3L, admitted.NextOpportunityId);
         Assert.AreEqual(2L, admitted.NextStepId);
         Assert.AreEqual("Admitted", admitted.LastOpportunityDisposition);
         Assert.AreEqual(1L, admitted.LastOpportunity!.Value.ProposedStepId);
-        var settled = Complete(admitted, Request(9, [Batch(9, Neutral(2))])).State!;
-        var revisedSettled = Complete(settled, Request(10, [Batch(10, MovementInput.Reassess(3, 2))])).State!;
-        Assert.AreEqual(2L, revisedSettled.EvidenceRevision);
-        Assert.AreEqual(1L, revisedSettled.LastOpportunity!.Value.EvidenceRevision);
-        Assert.AreEqual("Admitted", revisedSettled.LastOpportunityDisposition);
+        var settled = Complete(admitted, Request(9, [Batch(9, Neutral(3))])).State!;
+        Assert.AreEqual("Admitted", settled.LastOpportunityDisposition);
         var deniedAfterAdmission = Complete(admitted, Request(9)).State!;
         Assert.AreEqual("MissingAssessment", deniedAfterAdmission.LastOpportunityDisposition);
         Assert.AreEqual(2L, deniedAfterAdmission.NextStepId);
         Assert.AreEqual(4L, deniedAfterAdmission.NextOpportunityId);
         Assert.AreEqual(2L, deniedAfterAdmission.LastOpportunity!.Value.ProposedStepId);
         var neutralAfterDenial = Complete(denied, Request(1, [Batch(1, Neutral(1))])).State!;
-        var revisedDenied = Complete(neutralAfterDenial, Request(2, [Batch(2, MovementInput.Reassess(2, 1))])).State!;
-        Assert.AreEqual("Denied", revisedDenied.LastOpportunityDisposition);
-        Assert.AreEqual(1L, revisedDenied.EvidenceRevision);
-        Assert.AreEqual(0L, revisedDenied.LastOpportunity!.Value.EvidenceRevision);
-        foreach (var state in new[] { after, returnedActive, neutralRevision, denied, admitted, settled,
-            revisedSettled, deniedAfterAdmission, neutralAfterDenial, revisedDenied })
+        foreach (var state in new[] { after, returnedActive, neutralOnly, denied, admitted, settled,
+            deniedAfterAdmission, neutralAfterDenial })
         {
             Assert.IsTrue(MovementValidation.IsValidState(state));
             var snapshot = MovementRuntime.QuerySnapshot(state);
             Assert.AreEqual(state.LatestIntent, snapshot.LatestIntent);
-            Assert.AreEqual(state.EvidenceRevision, snapshot.EvidenceRevision);
             Assert.AreEqual(state.LastOpportunity, snapshot.LastOpportunity);
             var unchanged = Complete(state, new(state.Time, [], []));
             Assert.AreEqual(state.Descriptor, unchanged.State!.Descriptor);

@@ -15,7 +15,7 @@ public sealed class RuntimeDocumentationTests
             SimulationTime.At(0), NeighborDirection.XPlus);
         var key = new AdmissionKey(binding, new CellCoord(0, 0), new CellCoord(1, 0),
             NeighborDirection.XPlus, SimulationTime.At(0), 1, 1,
-            new InputKey(SimulationTime.At(0), 0), 0);
+            new InputKey(SimulationTime.At(0), 0));
         var assessment = new StepAssessmentTiming(key, AssessmentCoverage.Supported,
             AssessmentDisposition.Open, StepDuration.Of(8),
             ["SYNTHETIC_OPEN"], ["SYNTHETIC_POLICY"]);
