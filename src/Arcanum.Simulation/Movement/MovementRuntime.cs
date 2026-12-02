@@ -8,7 +8,7 @@ public static class MovementRuntime
         if (!MovementValidation.IsValidState(state)) throw new ArgumentException("Invalid state.", nameof(state));
         return new(state.Binding, state.Time, state.IsClosed, state.CommittedCell, state.Anchor, state.Phase,
             state.LatestIntent, state.LatestInputKey, state.MaterialIntentKey, state.Facing, state.Action, state.Segment,
-            state.EvidenceRevision, state.NextOpportunityId, state.NextStepId, state.NextEventOrdinal,
+            state.NextOpportunityId, state.NextStepId, state.NextEventOrdinal,
             state.LastOpportunity, state.LastOpportunityDisposition);
     }
 
@@ -80,22 +80,11 @@ public static class MovementRuntime
                 _s = _s with { Time = time };
                 var arrived = AdvanceMotion();
                 var materialAtSettlement = false;
-                var reassessment = false;
                 if (_batchIndex < _request.Batches.Count && _request.Batches[_batchIndex].Time == time)
                 {
                     foreach (var input in _request.Batches[_batchIndex].Entries)
                     {
                         var key = new InputKey(time, input.Sequence);
-                        if (input.Kind == MovementInputKind.RequestReassessment)
-                        {
-                            MovementValidation.Require(_s.Phase == MovementPhase.Settled,
-                                MovementFailureKind.WrongReassessmentPhase, batch: _batchIndex);
-                            MovementValidation.Require(input.EvidenceRevision > _s.EvidenceRevision,
-                                MovementFailureKind.InvalidRevision, batch: _batchIndex);
-                            _s = _s with { EvidenceRevision = input.EvidenceRevision, LatestInputKey = key };
-                            reassessment = true;
-                            continue;
-                        }
                         var changed = input.Intent != _s.LatestIntent;
                         materialAtSettlement |= changed && _s.Phase == MovementPhase.Settled;
                         _s = _s with { LatestIntent = input.Intent, LatestInputKey = key,
@@ -106,7 +95,7 @@ public static class MovementRuntime
                     _batchIndex++;
                 }
                 if (_s.Phase == MovementPhase.Settled && _s.LatestIntent.Active &&
-                    (arrived || materialAtSettlement || reassessment)) StartOpportunity();
+                    (arrived || materialAtSettlement)) StartOpportunity();
                 ChangeAction(_s.Phase == MovementPhase.Settled ? MovementAction.Idle : MovementAction.Walk);
                 if (time == _request.TargetTime) break;
             }
@@ -167,7 +156,7 @@ public static class MovementRuntime
             MovementValidation.Require(++_opportunities <= _s.Limits.MaxOpportunities, MovementFailureKind.CapacityExceeded);
             var direction = _s.LatestIntent.Direction!.Value;
             var key = new AdmissionKey(_s.Binding, _s.CommittedCell, MovementGeometry.Neighbor(_s.CommittedCell, direction),
-                direction, _s.Time, _s.NextOpportunityId, _s.NextStepId, _s.MaterialIntentKey!.Value, _s.EvidenceRevision);
+                direction, _s.Time, _s.NextOpportunityId, _s.NextStepId, _s.MaterialIntentKey!.Value);
             var nextOpportunity = checked(_s.NextOpportunityId + 1);
             _eventContext = key;
             _byOpportunity.TryGetValue(key.OpportunityId, out var assessment);
