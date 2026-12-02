@@ -181,12 +181,7 @@ public static class AreaStartingHero
         var moduleEffects = spells is null ? null : Table(stack, ModuleEffectsPath, module, required: false, out detail);
         if (spells is null || detail is not null) return Refused(AreaHeroStatus.TableUnavailable, hero, detail ?? "table");
         if (AreaAdvancement.Rules(game!, user!, spells, out detail) is not { } autoLevel) return Refused(AreaHeroStatus.AutoLevelInvalid, hero, detail!);
-        EffectRule? Effect(int number)
-        {
-            if (number >= EffectRules.FirstNumber) return EffectRules.Read(effects!, number).Rule;
-            if (moduleEffects?.Find(number) is not { } message || EffectRules.Parse(message.Bytes.Span, out var changes) != EffectRuleStatus.Parsed) return null;
-            return new(number, true, changes);
-        }
+        EffectRule? Effect(int number) => EffectRules.ReadLoaded(effects, moduleEffects, number);
         // ARC-DATA-026: prototypes from the content stack's base sources, as the original reads them.
         var prototypes = ContentPrototypes.Open(stack);
         var read = PremadeHeroReader.Read(new(prototypes.Read, effects, sources, buy), hero.BasicPrototype);
