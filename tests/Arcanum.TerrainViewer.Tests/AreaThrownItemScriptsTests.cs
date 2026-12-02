@@ -25,6 +25,10 @@ public sealed class AreaThrownItemScriptsTests
     private const int FlagKeepScript = 711, FlagTransformScript = 712, SelfDestroyScript = 713, DestroyThenTransformScript = 714, GetChangesMissScript = 715;
     private const int MadeEffectsScript = 716, MadeLeftOutScript = 717, MadeVicinityScript = 718;
     private const int MadeLineScript = 719, MadeTeleportScript = 720;
+    // ARC-SCRIPT-3658: the callees (721 sets a global flag, 722 a local flag) and the callers.
+    private const int CalleeScript = 721, CalleeFlagScript = 722, CallScript = 723, CallExSelfScript = 724, CallExSelfOverwrittenScript = 725, ChangeOtherPointScript = 726;
+    private const int MadeCallScript = 727, MadeCallExScript = 728, MadeChangeOtherScript = 729, MadeChangeRunPointScript = 730, MadeCallExEmptyScript = 731, MadeChangeEmptyScript = 732, ChangeDestroyThenDestroyScript = 733;
+    private const int MadePoint = ScrPoint.TakingDamage, MadeEmptyPoint = ScrPoint.Dying, MadeToggleScript = 734, ChangeGetScript = 735, ChangeHitScript = 736;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -120,6 +124,34 @@ public sealed class AreaThrownItemScriptsTests
             Write($"dlg/{MadeLineScript:D5}madeline.dlg", System.Text.Encoding.Latin1.GetBytes("{1}{It stirs.}{It stirs.}{}{}{}{}"));
             Write($"scr/{MadeTeleportScript:D5}madeteleport.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.PlaySoundOn, [(Number, 2904), Self]),
                 (ScrCatalogue.Action.Teleport, [Self, (Number, 5000), (Number, 31), (Number, 41)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            // ARC-SCRIPT-3658: call script, call script ex and change script, on the item and on the made critter.
+            const byte Local = 3;
+            Write($"scr/{CalleeScript:D5}callee.scr", Script((ScrCatalogue.Action.SetGlobalFlag, [(Local, 7)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{CalleeFlagScript:D5}calleeflag.scr", Script((ScrCatalogue.Action.SetLocalFlag, [(Number, 4)]), (ScrCatalogue.Action.SetGlobalFlag, [(Local, 7)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{CallScript:D5}call.scr", Script((ScrCatalogue.Action.CallScript, [(Number, CalleeScript), (Number, 0), Hero, Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{CallExSelfScript:D5}callexself.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Miss), (Number, CalleeFlagScript)]),
+                (ScrCatalogue.Action.CallScriptEx, [Self, (Number, ScrPoint.Miss), (Number, 0), Hero]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            // The run changes its own flags after the call: its copy of the run's own point overwrites what the callee wrote there.
+            Write($"scr/{CallExSelfOverwrittenScript:D5}overwrite.scr", Script((ScrCatalogue.Action.CallScriptEx, [Self, (Number, ScrPoint.Hit), (Number, 3), Hero]),
+                (ScrCatalogue.Action.SetLocalFlag, [(Number, 2)]), (ScrCatalogue.Action.ReturnRunDefault, []), (ScrCatalogue.Action.SetLocalFlag, [(Number, 4)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{ChangeOtherPointScript:D5}change.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Miss), (Number, CalleeScript)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeCallScript:D5}madecall.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.CallScript, [(Number, MadeToggleScript), (Number, 0), Hero, Self]),
+                (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeToggleScript:D5}madetoggle.scr", Script((ScrCatalogue.Action.ToggleInvulnerability, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeCallExScript:D5}madecallex.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.CallScriptEx, [Self, (Number, MadePoint), (Number, 0), Hero]),
+                (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeChangeOtherScript:D5}madechange.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ChangeScript, [Self, (Number, MadePoint), (Number, CalleeScript)]),
+                (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeChangeRunPointScript:D5}maderun.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Hit), (Number, CalleeScript)]),
+                (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeCallExEmptyScript:D5}madeempty.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.CallScriptEx, [Self, (Number, MadeEmptyPoint), (Number, 0), Hero]),
+                (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{MadeChangeEmptyScript:D5}madenoelement.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ChangeScript, [Self, (Number, MadeEmptyPoint), (Number, CalleeScript)]),
+                (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{ChangeDestroyThenDestroyScript:D5}changedestroy.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Destroy), (Number, CalleeScript)]),
+                (ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{ChangeGetScript:D5}changeget.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, SessionScriptPoint.Get), (Number, CalleeScript)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{ChangeHitScript:D5}changehit.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Hit), (Number, CalleeScript)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             return test(content);
         }
@@ -137,14 +169,24 @@ public sealed class AreaThrownItemScriptsTests
         public List<ScrTeleport> Teleported { get; } = [];
         public List<ScrObjectRef> Killed { get; } = [];
         public AreaUseScriptHost? Use { get; private set; }
+        /// <summary>ARC-SCRIPT-3658: the script a new critter's prototype holds at <see cref="MadePoint"/> (0: no element); null: the world answers no critter record.</summary>
+        public int? CritterScript { get; set; }
         public AreaThrownItemRun Run(int point = ScrPoint.Hit, string? target = null)
         {
-            var world = new AreaThrownItemWorld(_ => CritterPrototypes, (_, _) => Near, () => PcCell, entity => Made.Add(entity), (attacker, victim) => { Attacks.Add((attacker, victim)); return "None"; });
+            AreaObjectRecord Critter(string entity, CellCoord at)
+            {
+                var row = AreaAiHostRebindTests.NpcWith(new("created", Map, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(entity), 0), at, (1, 1));
+                return CritterScript is not { } script || script == 0 ? row : row with
+                {
+                    EffectiveFields = [.. row.EffectiveFields.Where(f => f.Slot != 31), new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(MadePoint, [0, 0, script])], null)],
+                };
+            }
+            var world = new AreaThrownItemWorld(_ => CritterPrototypes, (_, _) => Near, () => PcCell, entity => Made.Add(entity), (attacker, victim) => { Attacks.Add((attacker, victim)); return "None"; },
+                CritterScript is null ? null : _ => Critter("oid:critter:1", cell));
             var items = new AreaScriptWorld(() => PcCell ?? new(cell.X + 1, cell.Y), _ => false,
                 prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, () => new OpenMap(),
                 HeroTeleportRefusal: _ => null, RequestHeroTeleport: Teleported.Add, Kill: obj => { Killed.Add(obj); return true; },
-                CreatedRow: entity => session.QueryCreatedObject(entity) is { } made
-                    ? AreaAiHostRebindTests.NpcWith(new("created", Map, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(entity), 0), made.Cell, (1, 1)) : null);
+                CreatedRow: entity => session.QueryCreatedObject(entity) is { } made ? Critter(entity, made.Cell) : null);
             Use ??= new AreaUseScriptHost(session, Map, [], [], content, items);
             return new AreaThrownItemScripts(session, new AreaItemScriptHost(session, [], content), world, Use).Run(point, item, cell, target);
         }
@@ -486,6 +528,221 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     [TestMethod]
+    public void The_thrown_set_admits_call_script_call_script_ex_and_change_script()
+    {
+        foreach (var action in new[] { ScrCatalogue.Action.CallScript, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.ChangeScript })
+            Assert.IsTrue(AreaThrownItemScripts.Admission.Actions.Contains(action), action.ToString());
+    }
+
+    [TestMethod]
+    public void A_thrown_item_calls_another_script()
+    {
+        WithRig(CallScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsTrue(Flag(session, 7));
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_change_script_on_another_point_of_the_item_keeps_the_new_number_with_the_slot_s_flags()
+    {
+        // ARC-SCRIPT-3658 (ledger TZ11): only the script word is replaced.
+        WithRig(ChangeOtherPointScript, (session, rig) =>
+        {
+            var item = session.QueryPlacedItems().Single().Entity;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual((CalleeScript, 0u), (session.QueryItemScriptSlot(item, ScrPoint.Miss)!.Script, session.QueryItemScriptSlot(item, ScrPoint.Miss)!.LocalFlags));
+            Assert.AreEqual(ChangeOtherPointScript, session.QueryItemScriptSlot(item, ScrPoint.Hit)!.Script);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_call_script_ex_on_the_item_reads_the_changed_slot_and_keeps_the_callee_s_flags()
+    {
+        WithRig(CallExSelfScript, (session, rig) =>
+        {
+            var item = session.QueryPlacedItems().Single().Entity;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsTrue(Flag(session, 7));
+            var kept = session.QueryItemScriptSlot(item, ScrPoint.Miss)!;
+            Assert.AreEqual((CalleeFlagScript, 1u << 4), (kept.Script, kept.LocalFlags));
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_run_that_changes_its_own_flags_overwrites_what_a_call_script_ex_wrote_at_its_point()
+    {
+        // ARC-SCRIPT-3658 (ledger TZ15): the nested run writes the slot first, the outer run's changed copy after.
+        WithRig(CallExSelfOverwrittenScript, (session, rig) =>
+        {
+            var item = session.QueryPlacedItems().Single().Entity;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(1u << 2, session.QueryItemScriptSlot(item, ScrPoint.Hit)!.LocalFlags);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_map_item_s_changed_slot_at_another_point_is_kept_over_its_loaded_element_and_refused_without_one()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            var (map, entity) = DroppedMapItem(session, content, ChangeHitScript, hit: FlagOnlyScript);
+            var thrown = Thrown(session, map, content);
+            var ran = thrown.Run(ScrPoint.Miss, entity, session.QueryPlacedItems().Single().Cell);
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(CalleeScript, thrown.Slot(entity, ScrPoint.Hit)!.Value.Script);
+            return 0;
+        });
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            var (map, entity) = DroppedMapItem(session, content, ChangeHitScript);
+            var ran = Thrown(session, map, content).Run(ScrPoint.Miss, entity, session.QueryPlacedItems().Single().Cell);
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            return 0;
+        });
+        // A point the use host does not keep as a map change (the get point) is refused even with a loaded element.
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            var (map, entity) = DroppedMapItem(session, content, ChangeGetScript, FlagOnlyScript);
+            var ran = Thrown(session, map, content).Run(ScrPoint.Miss, entity, session.QueryPlacedItems().Single().Cell);
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_change_script_of_the_made_critter_without_its_prototype_s_record_refuses_the_run()
+    {
+        WithRig(MadeChangeOtherScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            Assert.AreEqual(0, rig.Made.Count);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_destroy_script_the_run_writes_on_the_item_refuses_a_later_destroy()
+    {
+        WithRig(ChangeDestroyThenDestroyScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            Assert.AreEqual(1, session.QueryPlacedItems().Count);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_script_called_after_the_transform_names_the_made_critter_as_its_attachee()
+    {
+        // ARC-SCRIPT-3658 (ledger TZ14).
+        WithRig(MadeCallScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(true, rig.Use!.IsInvulnerable(new(Map, ran.Critter!)));
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_call_script_ex_on_the_made_critter_runs_its_prototype_s_script_and_keeps_what_it_changed()
+    {
+        // ARC-SCRIPT-3658 (ledger TZ13).
+        WithRig(MadeCallExScript, (session, rig) =>
+        {
+            rig.CritterScript = CalleeFlagScript;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsTrue(Flag(session, 7));
+            Assert.AreEqual(1u << 4, rig.Use!.Slot(new(Map, ran.Critter!), MadePoint)!.Value.LocalFlags);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_call_script_ex_on_the_made_critter_at_a_point_with_no_script_runs_nothing()
+    {
+        WithRig(MadeCallExEmptyScript, (session, rig) =>
+        {
+            rig.CritterScript = CalleeFlagScript;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsFalse(Flag(session, 7));
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_call_script_ex_on_the_made_critter_without_its_prototype_s_record_refuses_the_run()
+    {
+        WithRig(MadeCallExScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            Assert.AreEqual(0, rig.Made.Count);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_change_script_on_another_point_of_the_made_critter_is_kept_on_it()
+    {
+        WithRig(MadeChangeOtherScript, (session, rig) =>
+        {
+            rig.CritterScript = CalleeFlagScript;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(CalleeScript, rig.Use!.Slot(new(Map, ran.Critter!), MadePoint)!.Value.Script);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_change_script_of_the_made_critter_at_the_run_s_point_is_lost_with_the_item()
+    {
+        // ARC-SCRIPT-3658 (ledger TZ12): the run's own pending result, written back to the destroyed item.
+        WithRig(MadeChangeRunPointScript, (session, rig) =>
+        {
+            rig.CritterScript = CalleeFlagScript;
+            var item = session.QueryPlacedItems().Single().Entity;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsNull(rig.Use!.Slot(new(Map, ran.Critter!), ScrPoint.Hit));
+            Assert.AreNotEqual(CalleeScript, session.QueryItemScriptSlot(item, ScrPoint.Hit)?.Script);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_change_script_of_the_made_critter_at_a_point_it_has_no_element_for_is_left_out_and_noted()
+    {
+        WithRig(MadeChangeEmptyScript, (session, rig) =>
+        {
+            rig.CritterScript = CalleeFlagScript;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Stopped, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, "slot of the made critter could not be kept");
+            Assert.IsNotNull(ran.Critter);
+            return 0;
+        });
+    }
+
+    [TestMethod]
     public void An_item_that_does_not_lie_on_the_ground_is_refused()
     {
         WithRig(PetScript, (session, rig) =>
@@ -528,15 +785,16 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     // A map item (generic) of the shown map with a slot at the miss point (and, optionally, a get script), taken by the hero and dropped again.
-    private static (AreaInventoryMap Map, string Entity) DroppedMapItem(GameSessionOwner session, ScriptContent content, int miss, int get = 0)
+    private static (AreaInventoryMap Map, string Entity) DroppedMapItem(GameSessionOwner session, ScriptContent content, int miss, int get = 0, int hit = 0)
     {
         var key = new AreaObjectKey(new string('a', 64), 1, AreaSourceKind.Mobile, 1, 0, 0, new string('b', 64), 100);
         var elements = get == 0 ? [new AreaSparseElement(ScrPoint.Miss, [1, 0, miss])]
             : new[] { new AreaSparseElement(SessionScriptPoint.Get, [0, 0, get]), new AreaSparseElement(ScrPoint.Miss, [1, 0, miss]) };
+        if (hit != 0) elements = [.. elements.Where(e => e.Key < ScrPoint.Hit), new AreaSparseElement(ScrPoint.Hit, [0, 0, hit]), .. elements.Where(e => e.Key > ScrPoint.Hit)];
         var row = new AreaObjectRecord(key, 0, 7, 0, "p", "p", "r", "s", AreaScope.Core, null, 10, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally,
             [], [new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, elements, null)], true, true, true);
         var entity = AreaUseScriptHost.EntityId(row);
-        int[] points = get == 0 ? [ScrPoint.Miss] : [SessionScriptPoint.Get, ScrPoint.Miss];
+        int[] points = [.. elements.Select(e => e.Key)];
         var map = new AreaInventoryMap(Map, new([], [new SessionSeedItem(entity, new(Gadget, 5, 0, 0, null, points), new CellCoord(10, 20))]),
             new Dictionary<string, AreaObjectRecord> { [entity] = row });
         Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(Map), map.Seed).Failure);
@@ -545,6 +803,12 @@ public sealed class AreaThrownItemScriptsTests
         var dropped = session.DropHeroItem(session.Version, entity, new(Gadget, false, points));
         Assert.AreEqual(GameSessionDisposition.Changed, dropped.Disposition, dropped.Failure.ToString());
         return (map, entity);
+    }
+
+    private static bool Flag(GameSessionOwner session, int number)
+    {
+        var flags = session.Flags;
+        return flags.Read(new(new(Guid.NewGuid()), flags.Version, new(number))).Value == true;
     }
 
     private static AreaThrownItemScripts Thrown(GameSessionOwner session, AreaInventoryMap map, ScriptContent content) =>
