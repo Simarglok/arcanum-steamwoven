@@ -438,7 +438,7 @@ public partial class TerrainViewerApp
     {
         OpenWorldMap(); await frames(4);
         if (!WorldMapOpen || _worldMapPanel?.ArtViewForSelfTest is not { } view) { GD.Print($"ARC-UI-3036 steamwoven {tag} the world map did not open here (not checked)"); if (WorldMapOpen) CloseWorldMapByPlayer(); return; }
-        for (var wait = 0; wait < 600 && !view.KitBackgroundShown; wait++) await frames(1);
+        for (long until = 0; !view.KitBackgroundShown && SmokeWaiting(ref until);) await frames(1);
         await frames(2);
         var zone = SteamwovenWindowZone.ZoneOf(plan);
         require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.WorldMap && panel.KitForSelfTest.Background.Count == 1 && view.KitBackgroundShown, $"[{tag}] the open world map takes the kit's map background (window {AreaGameBarPanel.KitBackgroundWindow}, pieces {panel.KitForSelfTest.Background.Count})");
@@ -937,7 +937,7 @@ public partial class TerrainViewerApp
                 SteamwovenKitStore.UseRoot(root);
                 window.ContentScaleSize = size;
                 await FitWindowToRenderTargetAsync(panel, window, size, frames, require);
-                for (var wait = 0; wait < 120 && (Vector2I)window.GetVisibleRect().Size != size; wait++) await frames(1);
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
                 require((Vector2I)window.GetVisibleRect().Size == size, $"[kit {size.X}x{size.Y}] the viewport is {size}, got {window.GetVisibleRect().Size}");
                 panel.Relayout();
                 await WaitFramesResampledAsync(frames);
@@ -1045,7 +1045,7 @@ public partial class TerrainViewerApp
                 EndInventory(); await frames(3);
                 // ARC-UI-3033: the real barter window of the map's trading NPC through the host: it takes the kit's background, its frame draws no background art of its own, and the rest of its content (grids, portrait, name,
                 // counters, buttons) is drawn over it as before; captured as PREFIX-hud-steamwoven-kit-WxH-barter-window.png.
-                for (var wait = 0; wait < 1800 && _barterData is null; wait++) { AdoptBarterData(); await frames(1); }
+                for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
                 if (SteamwovenBarter() is { } barterModel)
                 {
                     OpenBarterWindow(barterModel); await frames(6);

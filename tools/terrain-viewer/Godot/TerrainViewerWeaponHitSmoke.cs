@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private async Task RunAreaWeaponHitStageAsync(TerrainLoadResult? mapMode = null)
     {
-        for (var wait = 0; wait < 1800 && (ExtraArt() is null || !InventoryActive); wait++)
+        for (long until = 0; _areaSession?.QueryHero() is not null && (ExtraArt() is null || !InventoryActive) && SmokeWaiting(ref until);)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || _worldActor.Session is not AreaGridSession || !InventoryActive)
         { GD.Print($"{WeaponHitCode} native-smoke weapon-hit SKIP (needs --hero, an area session and the inventory)"); return; }
@@ -55,7 +55,7 @@ public partial class TerrainViewerApp
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            for (var wait = 0; wait < 600 && SpellCasterNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var caster = SpellCasterNow();
             Require(caster is not null, "the map's cast host is built (spell data " + _spellData?.Status + ")");
             if (_spellData?.WeaponEyeCandy is not { } table) { GD.Print($"{WeaponHitCode} native-smoke weapon-hit NONE (the weapon list is not read: {_spellData?.WeaponEyeCandyDetail})"); return; }

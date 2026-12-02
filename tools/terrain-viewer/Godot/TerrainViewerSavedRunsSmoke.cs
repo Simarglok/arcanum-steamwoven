@@ -46,6 +46,7 @@ public partial class TerrainViewerApp
             async Task Run(long gameSeconds, int cap)
             {
                 var until = Seconds() + gameSeconds;
+                // frames: each iteration steps the synthetic world clock
                 for (var frame = 0; frame < cap && Seconds() < until; frame++)
                 {
                     _areaSmokeTime++;
@@ -92,6 +93,7 @@ public partial class TerrainViewerApp
             for (var i = 0; i < 5; i++) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             // The loaded session's frames: the smoke's own frame stamp (a tenth of a second of animation time per frame, as the other post-load stages step).
             var resumedAt = Seconds();
+            // frames: each iteration steps the synthetic world clock
             for (var frame = 0; frame < 4000 && Seconds() < resumedAt + 20; frame++)
             {
                 TickAreaClock(hostMs += 100);
@@ -149,6 +151,7 @@ public partial class TerrainViewerApp
         require(written is { } w && w.Bottom.Tile == destination && w.PathFlags.HasFlag(GoalPathFlags.Replan), "the save holds the hero's walk with its replan flag");
         var running = _areaSession;
         // The live walk to its end first: where the hero stops is what the loaded walk must reach (a destination an NPC stands on, or the planner cannot reach, stops both short of it).
+        // frames: each iteration steps the synthetic world clock
         for (var frame = 0; frame < 600 && running!.QueryGoals().RunsOf(AiSchedulerRules.Pc).Any(); frame++)
         {
             tick(); AreaSmokeFrame();
@@ -164,6 +167,7 @@ public partial class TerrainViewerApp
         var loaded = _areaSession!;
         var savedAt = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
         require(loaded.QueryGoals().RunsOf(AiSchedulerRules.Pc).Any(r => r.Bottom.Tile == destination), "the loaded session holds the hero's walk");
+        // frames: each iteration steps the synthetic world clock
         for (var frame = 0; frame < 600 && loaded.QueryGoals().RunsOf(AiSchedulerRules.Pc).Any(); frame++)
         {
             tick(); AreaSmokeFrame();
@@ -185,6 +189,7 @@ public partial class TerrainViewerApp
         AreaObjectKey? Talking() => ConversationOpen ? _conversationSpeaker?.Row.Key : null;
         async Task<AreaObjectKey?> PlayToDialog(GameSessionOwner session)
         {
+            // frames: each iteration steps the synthetic world clock
             for (var frame = 0; frame < 600 && Talking() is null && (session.QueryGoals().RunsOf(AiSchedulerRules.Pc).Any() || _talkOpenPending is not null); frame++)
             {
                 tick(); AreaSmokeFrame();

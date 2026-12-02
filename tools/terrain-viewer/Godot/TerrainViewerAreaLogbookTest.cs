@@ -370,7 +370,7 @@ public partial class TerrainViewerApp
         // A map without a session clock has no session (ARC-WORLD-057: only one whose start clock cannot be read); there is
         // no logbook to observe.
         if (_areaSession is not { } session) { GD.Print("ARC-UI-008 native-smoke logbook SKIP (no area session)"); return; }
-        for (var i = 0; i < 600 && _logbookTexts is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptLogbookTexts(); }
+        for (long until = 0; _logbookTexts is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptLogbookTexts(); }
         Require(_logbookTexts is { Status: AreaLogbookTextsStatus.Ready, Texts: not null }, "texts " + _logbookTexts?.Status + " " + _logbookTexts?.Detail);
         var texts = _logbookTexts!.Texts!;
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;

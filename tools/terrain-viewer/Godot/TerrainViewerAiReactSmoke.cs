@@ -40,7 +40,7 @@ public partial class TerrainViewerApp
             GD.Print("ARC-DEV-264 ai-react smoke FAIL: " + why);
             throw new InvalidOperationException("AREA_AI_REACT_SMOKE_FAILED");
         }
-        for (var i = 0; i < 600 && SpellRecordsNow() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; SpellRecordsNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(_spellRecords is not null, "spell data " + _spellData?.Status + " " + _spellData?.Detail);
         var records = _spellRecords!;
         // The weakest aggressive single-target damage spell with a missile (so that a wolf survives the hit), in the data's order of damage then number.
@@ -93,6 +93,7 @@ public partial class TerrainViewerApp
             CellCoord? start = null; var distance = 0; var targetCell = default(CellCoord);
             foreach (var wanted in new[] { 16, 14, 12, 10, 8, 6, 4 }.Where(d => d <= Math.Max(spellRange, 4)))
             {
+                // frames: counts candidate animals
                 for (var c = 0; c < Math.Min(animals.Length, 12) && start is null; c++)
                 {
                     targetCell = map.Chart.ToChart(new(animals[c].Row.WorldX!.Value, animals[c].Row.WorldY!.Value));

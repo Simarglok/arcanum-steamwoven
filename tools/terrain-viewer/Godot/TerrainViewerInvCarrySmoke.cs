@@ -33,10 +33,10 @@ public partial class TerrainViewerApp
         if (_areaSession is not { } first || first.QueryHero() is null || _inventoryHost is null)
         { GD.Print("ARC-DEV-305 native-smoke inv-carry NONE (needs --hero, an area session and its inventory host)"); return; }
         if (InventoryOpen) EndInventory();
-        for (var i = 0; i < 1200 && _worldMapData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
+        for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
         Require(_worldMapData is { Status: AreaWorldMapDataStatus.Ready, Data: not null }, "world map data " + _worldMapData?.Status + " " + _worldMapData?.Detail);
         // ARC-MAGIC-031: the item names load on a worker; the stage reads the window's own text, so it waits for them as the other stages do (a race that a slow load turned into "name unavailable").
-        for (var i = 0; i < 600 && _hoverNames is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
+        for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
         Require(_hoverNames?.Status == AreaNamesStatus.Ready, "names " + _hoverNames?.Status);
         var data = _worldMapData!.Data!;
         var mapId = new SessionMapId(CurrentAreaMap);
@@ -155,7 +155,7 @@ public partial class TerrainViewerApp
             var session = _areaSession!;
             _worldMapPanel!.TeleportForSelfTest(target);
             Require(!WorldMapOpen && _mapHandoff is not null, "Teleport started the load: " + _worldMapPanel.MessageForSelfTest);
-            for (var i = 0; i < 36000 && (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && ReferenceEquals(_areaSession, session), "the far area loaded with the session carried");
             Settle();
             checks.Add(Check("after the window moved"));
@@ -168,7 +168,7 @@ public partial class TerrainViewerApp
             QuickKey(Key.F8);
             Require(_mapHandoff is not null || _quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
             if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-            for (var i = 0; i < 36000 && _mapHandoff is not null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null, "the load published a new session: " + _quickSaveStatus);
             Settle();
             checks.Add(Check("after the quick load"));
@@ -182,7 +182,7 @@ public partial class TerrainViewerApp
             var carried = _areaSession!;
             _worldMapPanel!.TeleportForSelfTest(town);
             Require(!WorldMapOpen && _mapHandoff is not null, "Teleport to the town started the load: " + _worldMapPanel.MessageForSelfTest);
-            for (var i = 0; i < 36000 && (_mapHandoff is not null || !ReferenceEquals(_areaSession, carried)); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, carried)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && ReferenceEquals(_areaSession, carried), "the town area loaded with the session carried");
             Settle();
             checks.Add(Check("in the town window"));
@@ -200,7 +200,7 @@ public partial class TerrainViewerApp
             QuickKey(Key.F8);
             Require(_mapHandoff is not null || _quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded in the temple map: " + _quickSaveStatus);
             if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-            for (var i = 0; i < 36000 && _mapHandoff is not null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null && _readyMapName?.Contains("panarii temple", StringComparison.OrdinalIgnoreCase) == true, $"the load published a new session in the temple map: {_quickSaveStatus} {_readyMapName}");
             Settle();
             checks.Add(Check("after the quick load in the temple map"));
@@ -220,14 +220,14 @@ public partial class TerrainViewerApp
             var townSession = _areaSession!;
             _worldMapPanel!.TeleportForSelfTest(target);
             Require(!WorldMapOpen && _mapHandoff is not null, "Teleport to the far area started the load again: " + _worldMapPanel.MessageForSelfTest);
-            for (var i = 0; i < 36000 && (_mapHandoff is not null || !ReferenceEquals(_areaSession, townSession)); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, townSession)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && ReferenceEquals(_areaSession, townSession), "the far area loaded again with the session carried");
             Settle();
             running = _areaSession;
             QuickKey(Key.F8);
             Require(_mapHandoff is not null, "F8 loads the town window's save with its window (a load into another window): " + _quickSaveStatus);
             await (_lastLoad ?? Task.CompletedTask);
-            for (var i = 0; i < 36000 && _mapHandoff is not null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null, "the load into the town window published a new session: " + _quickSaveStatus);
             Require(_inventoryHost is not null && !_inventoryHost.Maps.Any(shown => shown.TryGetRow(note, out _)), "the town window does not list the note (its row is read, not shown)");
             Require(_inventoryHost!.KnownRow(note) is not null, "the note's row was read from the window it was taken in");

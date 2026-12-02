@@ -33,7 +33,7 @@ public partial class TerrainViewerApp
     private static async Task<string> PerfStartupLineAsync(SceneTree tree, bool menu)
     {
         // The first frame after the publication (and after the menu's opening) is a one-shot mark; wait for it.
-        for (var i = 0; i < 1200 && (PerfProbe.TimeOf("load.first-frame") is null || (menu && PerfProbe.TimeOf("menu.first-frame") is null)); i++)
+        for (long until = 0; (PerfProbe.TimeOf("load.first-frame") is null || (menu && PerfProbe.TimeOf("menu.first-frame") is null)) && SmokeWaiting(ref until);)
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         double T(string name) => PerfProbe.TimeOf(name) ?? double.NaN;
         string Ms(double value) => double.IsNaN(value) ? "-" : PerfText(value);
@@ -67,7 +67,7 @@ public partial class TerrainViewerApp
             _worldFocused = true;
             GD.Print(await PerfStartupLineAsync(GetTree(), menu: false));
             if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await Frame(); }
-            for (var i = 0; i < 1200 && _worldMapData is null; i++) { await Frame(); AdoptWorldMapData(); }
+            for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await Frame(); AdoptWorldMapData(); }
 
             // The spell pane is not on the interface stack; every other window is.
             bool Shown(Key key) => key switch
@@ -132,7 +132,7 @@ public partial class TerrainViewerApp
     {
         if (DisplayServer.GetName() == "headless") { GD.Print("ARC-DEV-367 native-smoke perf-menu NONE (headless: no frame is drawn)"); return; }
         PerfProbe.Enable();
-        for (var i = 0; i < 1200 && !MainMenuOpen; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; !MainMenuOpen && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!MainMenuOpen) { GD.Print("ARC-DEV-367 native-smoke perf-menu NONE (the main menu did not open: " + _mainMenuStatus + ")"); return; }
         GD.Print(await PerfStartupLineAsync(GetTree(), menu: true));
         // A new game from the menu (the first pre-made hero), through the menu's own start; `game.new` is the synchronous call, a load it starts prints its own lines.

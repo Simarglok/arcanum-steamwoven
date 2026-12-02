@@ -43,7 +43,7 @@ public partial class TerrainViewerApp
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
-            for (var i = 0; i < 600 && _hoverNames is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
+            for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
 
             // The PC's gauges: fills and numbers from the hero's life (CH7); with the bars the vials' art (PA1–PA3), without them
             // the compact panel at the screen's bottom right (PA5, ARC-UI-024).
@@ -230,6 +230,7 @@ public partial class TerrainViewerApp
             HoverReleaseForSelfTest();
             // With the interface bars drawn (ARC-UI-018) the gauges fill the bottom strip's vials at the original's places, scaled with it.
             _gameBarForSelfTest = true;
+            // frames: the game bar follows its switch at the next frame
             for (var i = 0; i < 120 && _gameBarPanel is not { Visible: true }; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_gameBarPanel is { Visible: true }, "the interface bars are drawn: " + _gameBarNotice);
             for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -339,6 +340,7 @@ public partial class TerrainViewerApp
             for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!InventoryOpen, "the inventory closed");
             _gameBarForSelfTest = false;
+            // frames: the game bar follows its switch at the next frame
             for (var i = 0; i < 120 && _gameBarPanel is { Visible: true }; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!_heroGauges.PlacementForSelfTest.InBars && _heroGauges.ShownForSelfTest, "without the bars the gauges are in their panel again");

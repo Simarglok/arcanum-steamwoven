@@ -87,6 +87,7 @@ public partial class TerrainViewerApp
         var cell = new Vector2(AreaLootArtLayout.GridX + (listed.Location % AreaLootArtLayout.Columns + .5f) * AreaLootArtLayout.CellPixels,
             AreaLootArtLayout.GridY + (listed.Location / AreaLootArtLayout.Columns + .5f) * AreaLootArtLayout.CellPixels);
         _inventoryPanel.GridAreaForSelfTest.PressAt(cell);
+        // frames: an input event reaches the app within a few frames
         for (var i = 0; i < 30 && _spellCasts == casts; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(_inventoryPanel.GridAreaForSelfTest.Held is null, "the press lifted nothing");
         for (var frames = 0; frames < 800 && (_spellGoal is not null || _spellMissiles.Count > 0); frames++)
@@ -154,6 +155,7 @@ public partial class TerrainViewerApp
         // A press on the item casts at it through the window's own pointer path.
         var logStart = SpellCasterNow()!.Log.Count;
         _inventoryPanel.GridAreaForSelfTest.PressAt(AreaInventoryGridArea.CellCentre(item!.Slot));
+        // frames: an input event reaches the app within a few frames
         for (var i = 0; i < 30 && _spellCasts == casts && !(viaItem && !CursorOpen()); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(_inventoryPanel.GridAreaForSelfTest.Held is null, $"[{way}] the press lifted nothing");
         // The casting goal plays on the world frames' clock, as in the other cast steps.

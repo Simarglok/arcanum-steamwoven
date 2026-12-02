@@ -43,7 +43,7 @@ public static partial class TerrainViewerSelfTest
             bool Current(HdInterfaceTexture t) => t.IsAreaResampled && t.AreaScale == InterfaceHd.DirectScale(device, 4);
             async Task<bool> Settled(HdInterfaceTexture t)
             {
-                for (var wait = 0; wait < 900; wait++)
+                for (long until = 0; TerrainViewerApp.SmokeWaiting(ref until);)
                 {
                     if (Current(t) && InterfaceHd.DirectPending == 0) return true;
                     await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -105,7 +105,7 @@ public static partial class TerrainViewerSelfTest
             device = 4f / 3f;
             strayTexture.ScaleSource = () => device;
             Require(!strayTexture.IsHd, "a frame the pack has no redraw for draws Legacy");
-            for (var wait = 0; wait < 900 && InterfaceHd.DirectPending > 0; wait++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; InterfaceHd.DirectPending > 0 && TerrainViewerApp.SmokeWaiting(ref until);) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(InterfaceHd.DirectPending == 0 && !strayTexture.IsHd, "the failed resample settles");
             device = 1.8f;
             Require(!strayTexture.IsHd && InterfaceHd.DirectPending == 0, "another scale of the same frame starts no worker (negative cache)");

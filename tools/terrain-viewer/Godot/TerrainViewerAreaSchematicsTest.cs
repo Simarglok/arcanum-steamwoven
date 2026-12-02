@@ -258,7 +258,7 @@ public partial class TerrainViewerApp
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-TECHNOLOGY-005 schematics smoke: " + why); }
         if (_areaSession is not { } session) { GD.Print("ARC-TECHNOLOGY-005 native-smoke schematics SKIP (no area session)"); return; }
-        for (var i = 0; i < 600 && _schematicData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptSchematicData(); }
+        for (long until = 0; _schematicData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptSchematicData(); }
         Require(_schematicData is { Status: AreaSchematicDataStatus.Ready, Data: not null }, "data " + _schematicData?.Status + " " + _schematicData?.Detail);
         var data = _schematicData!.Data!;
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
@@ -365,7 +365,7 @@ public partial class TerrainViewerApp
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-TECHNOLOGY-006 NPC crafter smoke: " + why); }
         if (_areaSession is not { } session || _conversationHost is null) { GD.Print("ARC-TECHNOLOGY-006 native-smoke npc crafter SKIP (no area session or dialog host)"); return; }
-        for (var i = 0; i < 600 && _schematicData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptSchematicData(); }
+        for (long until = 0; _schematicData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptSchematicData(); }
         Require(_schematicData is { Status: AreaSchematicDataStatus.Ready, Data: not null }, "data " + _schematicData?.Status);
         var data = _schematicData!.Data!;
         var npc = _conversationHost.Speakers.Select(speaker => AreaConversationState.EntityId(speaker.Row))

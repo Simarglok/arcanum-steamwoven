@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
         { GD.Print($"ARC-DEV-353 native-smoke critter-light NONE map={_readyMapName} (no critter of this map carries a light)"); return; }
         _aiForSmoke = true;
         AreaAiHost? built = null;
-        for (var i = 0; i < 120 && (built = AreaAiHostNow()) is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; _areaSession?.QueryHero() is not null && (built = AreaAiHostNow()) is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (built is not { } host || !ReferenceEquals(host.Session, _areaSession))
         { _aiForSmoke = false; GD.Print("ARC-DEV-353 native-smoke critter-light NONE map=" + _readyMapName + " (no AI host: needs --hero)"); return; }
         static void Require(bool value, string why)

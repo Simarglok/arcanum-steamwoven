@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
             GD.Print("ARC-DEV-325 save-resume smoke FAIL: " + why);
             throw new InvalidOperationException("AREA_SAVE_RESUME_FAILED");
         }
-        for (var i = 0; i < 600 && SpellRecordsNow() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; SpellRecordsNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(_spellRecords is not null && SpellCasterNow() is not null, "spell data " + _spellData?.Status + " " + _spellData?.Detail);
         var map = mapMode is { Area: { } loaded, AreaStepSnapshot: { } mapSteps }
             ? new AreaMapRuntime(loaded.Snapshot, mapSteps, loaded.Plan.Chart) : _areaTransitions!.Current;
@@ -158,6 +158,7 @@ public partial class TerrainViewerApp
             Require(loadedHost is not null, "the loaded session has an AI host");
             Require(loadedHost!.Movers.Of(entity)?.Cell == savedCell, $"the loaded host's mover stands on the saved cell: {loadedHost.Movers.Of(entity)?.Cell} against {savedCell}");
             var trail = new List<CellCoord> { loadedPlace!.Value };
+            // frames: each iteration steps the synthetic world clock
             for (var f = 0; f < 600 && Distance(trail[^1]) > 1; f++)
             {
                 TickAreaClock(hostMs += 100);

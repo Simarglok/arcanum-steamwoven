@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            for (var wait = 0; wait < 600 && (SpellCasterNow() is null || SpellRecordsNow() is null); wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (SpellCasterNow() is null || SpellRecordsNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(SpellCasterNow() is not null && SpellRecordsNow() is not null, "the map's cast host and the spell records are built (spell data " + _spellData?.Status + ")");
             // A placement restarts the smoke clock in tenths of a second; the frames here are twentieths.
             scaled = true; _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
@@ -172,7 +172,7 @@ public partial class TerrainViewerApp
                 QuickKey(Key.F8);
                 Require(_mapHandoff is not null || _quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
                 if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-                for (var i = 0; i < 36000 && _mapHandoff is not null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null, "the load published a new session: " + _quickSaveStatus);
                 foreach (var (target, run) in casts)
                     Require(_areaSession!.QuerySpellRuns()[run] is not null && _areaSession.QueryGoals().Runs.Any(r => !r.Done && r.Owner == target && AiExecutorRules.IsEyeCandyGoal(r.Bottom.Goal)), $"after the load the maintained run {run} and the eye candy run of {target} are the saved ones");

@@ -44,7 +44,7 @@ public partial class TerrainViewerApp
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             SyncHeroBody();
-            for (var wait = 0; wait < 600 && SpellCasterNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(SpellCasterNow() is not null, "the map's cast host is built (spell data " + _spellData?.Status + ")");
             // A placement rebuilds the cast host (the runs of a replaced host are given up), so the host is asked for each time.
             SessionSpellCaster Caster() => SpellCasterNow() ?? throw new InvalidOperationException("AREA_HOLD_HERO_NO_CAST_HOST");

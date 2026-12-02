@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private async Task RunAreaScriptEyeCandyStageAsync(TerrainLoadResult? mapMode = null)
     {
-        for (var wait = 0; wait < 1800 && (ExtraArt() is null || !InventoryActive); wait++)
+        for (long until = 0; _areaSession?.QueryHero() is not null && (ExtraArt() is null || !InventoryActive) && SmokeWaiting(ref until);)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || _worldActor.Session is not AreaGridSession || !InventoryActive || _mapTransfers?.PlacedRunner is null)
         { GD.Print($"{ScriptEyeCandyCode} native-smoke script-eye-candy SKIP (needs --hero, an area session, the inventory and the map's placed-script runner)"); return; }
@@ -55,7 +55,7 @@ public partial class TerrainViewerApp
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            for (var wait = 0; wait < 600 && (SpellCasterNow() is null || SpellRecordsNow() is null); wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (SpellCasterNow() is null || SpellRecordsNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(SpellCasterNow() is not null && SpellRecordsNow() is not null, "the map's cast host and the spell records are built (spell data " + _spellData?.Status + ")");
             var table = _spellData?.ScriptEyeCandy;
             Require(table is not null, "the script eye-candy list is read: " + _spellData?.ScriptEyeCandyDetail);

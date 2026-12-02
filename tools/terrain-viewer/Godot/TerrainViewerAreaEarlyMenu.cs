@@ -378,7 +378,7 @@ public partial class TerrainViewerApp
         await CaptureLoadScreenAsync();
         choose(50);
         require(_menuLoadingSave && _mainMenu!.Window == AreaMenuWindow.SinglePlayer, "the loading menu takes no other input");
-        for (var i = 0; i < 6000 && (_menuLoadingSave || _sceneFlow is not null || MainMenuOpen); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; (_menuLoadingSave || _sceneFlow is not null || MainMenuOpen) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(!MainMenuOpen && _mainMenu is null && !_menuLoadingSave && !_menuAwaitsScene && _sceneFlow is null,
             $"the save's load ended and the menu went: open {MainMenuOpen} loading {_menuLoadingSave} flow {_sceneFlow?.Kind} status {_quickSaveStatus}");
         require(_transitionLoads == loadScreens + 1 && !_transitionScreen.Covering && _transitionPanel is { Visible: false },

@@ -293,7 +293,7 @@ public partial class TerrainViewerApp
                 {
                     var wrote = session.WriteTraitArt(session.Version, SessionSpellCaster.Hero, new SessionTraitArt(species, 0));
                     Require(wrote.Disposition == GameSessionDisposition.Changed, $"the monster body of species {species} was put on the hero: {wrote.Disposition} {wrote.Failure}");
-                    for (var i = 0; i < 900 && !(WantedHeroBody().IsMonster && _heroBodies.TryGetValue(WantedHeroBody(), out var load) && ReferenceEquals(load.Profile, _worldActor.Profile)); i++)
+                    for (long until = 0; !(WantedHeroBody().IsMonster && _heroBodies.TryGetValue(WantedHeroBody(), out var load) && ReferenceEquals(load.Profile, _worldActor.Profile)) && SmokeWaiting(ref until);)
                     { Frame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); SyncHeroBody(); }
                     var monster = _worldActor.Profile;
                     Require(WantedHeroBody() is { IsMonster: true } && monster.Idle.Selector >> 28 == 12, $"the hero is drawn with a monster profile for species {species}: {_heroBodyStatus}");
@@ -307,7 +307,7 @@ public partial class TerrainViewerApp
                 }
                 var restored = session.WriteTraitArt(session.Version, SessionSpellCaster.Hero, null);
                 Require(restored.Disposition == GameSessionDisposition.Changed, $"the monster body came off the hero: {restored.Disposition} {restored.Failure}");
-                for (var i = 0; i < 900 && !(!WantedHeroBody().IsMonster && ReferenceEquals(_worldActor.Profile, profile)); i++)
+                for (long until = 0; !(!WantedHeroBody().IsMonster && ReferenceEquals(_worldActor.Profile, profile)) && SmokeWaiting(ref until);)
                 { Frame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); SyncHeroBody(); }
                 Require(!WantedHeroBody().IsMonster, "the hero has its own body again");
                 Require(monsterReport != "none", "a monster body with the stunned ART was found among the candidates");
