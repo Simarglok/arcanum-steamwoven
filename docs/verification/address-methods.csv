@@ -1139,6 +1139,7 @@ tools/terrain-viewer/Godot/TerrainViewerSummon.cs,TakeSummonEvent,pending,
 tools/terrain-viewer/Godot/TerrainViewerSummonUndeadSmoke.cs,RunAreaSummonUndeadSmokeAsync,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerTeleport.cs,OpenTeleportWorldMap,pending,
 tools/terrain-viewer/Godot/TerrainViewerTeleport.cs,TeleportPick,pending,
+tools/terrain-viewer/Godot/TerrainViewerTeleportUnderMenu.cs,RefreshSaveListThumbnail,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerTraitBody.cs,TraitArtId,pending,
 tools/terrain-viewer/Godot/TerrainViewerTransitionScreen.cs,EndSpellRunsLeavingMap,pending,
 tools/terrain-viewer/Godot/TerrainViewerTrapDevices.cs,PlaceScriptTrapUse,pending,
