@@ -699,9 +699,10 @@ def run_log_crash(log: Path) -> bool:
         return False
 
 
-def failure_reason(log: Path | None, missing: Sequence[str] = (), skips: Sequence[str] = ()) -> list[str]:
+def failure_reason(code: int, log: Path | None, missing: Sequence[str] = (), skips: Sequence[str] = ()) -> list[str]:
     """ARC-DEV-3170: why a step failed, in at most run_log.EXCERPT_LINES short lines: the stages without a PASS line of a
-    run that exited 0 (with the viewer's NONE/SKIP reasons), else the log's failure lines."""
+    run that exited 0 (with the viewer's NONE/SKIP reasons), else the log's failure lines, after a line naming a timeout
+    or a failed start (the log's own lines may not show either)."""
     if missing:
         lines = [f"stages not run: {', '.join(missing)}", *skips]
         return [run_log.excerpt_line(line) for line in lines[:run_log.EXCERPT_LINES]]
@@ -709,7 +710,9 @@ def failure_reason(log: Path | None, missing: Sequence[str] = (), skips: Sequenc
         text = log.read_text(encoding="utf-8", errors="replace") if log is not None else ""
     except OSError:
         text = ""
-    return run_log.failure_excerpt(text.splitlines()) or ["no log to read"]
+    found = run_log.failure_excerpt(text.splitlines()) or ["no log to read"]
+    ended = {run_queue.TIMEOUT_EXIT: "the step timed out", start_check.FAILED_START_EXIT: "the run did not start"}.get(code)
+    return found if ended is None else [f"{ended} (exit {code})", *found][:run_log.EXCERPT_LINES]
 
 
 def stages_not_run(log: Path | None, stages: Sequence[str]) -> tuple[list[str], list[str]]:
@@ -721,7 +724,7 @@ def stages_not_run(log: Path | None, stages: Sequence[str]) -> tuple[list[str], 
         text = ""
     missing = [stage for stage in stages if any(line not in text for line in (STAGE_PASS[stage], *STAGE_ALSO_PASS.get(stage, ())))]
     codes = tuple(line.split()[0] + " " for stage in missing for line in (STAGE_PASS[stage], *STAGE_ALSO_PASS.get(stage, ())))
-    skips = [line.strip()[:200] for line in text.splitlines() if missing and SKIP_LINE.search(line)]
+    skips = [run_log.excerpt_line(line) for line in text.splitlines() if missing and SKIP_LINE.search(line)]
     return missing, sorted(skips, key=lambda line: not line.startswith(codes))[:3]
 
 
@@ -813,7 +816,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
                 for reason in reasons:
                     say(f"  viewer: {reason}")
                 code = STAGE_NOT_RUN
-        why = failure_reason(logs[-1] if logs else None, *unproven) if code != 0 else []
+        why = failure_reason(code, logs[-1] if logs else None, *unproven) if code != 0 else []
         if why:
             reasons_by_step[step.name] = why
         else:

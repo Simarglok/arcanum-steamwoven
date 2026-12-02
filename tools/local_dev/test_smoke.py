@@ -495,6 +495,38 @@ class ExecuteTests(unittest.TestCase):
         self.assertNotIn("failure", recorded[0])
         self.assertEqual(lines[-1], "SMOKE PASS 1 of 1 steps passed")
 
+    def test_a_failed_steps_reason_falls_back_redacts_before_it_cuts_and_names_a_timeout(self) -> None:  # ARC-DEV-3170
+        log = Path(self.temp.name) / "reason.log"
+        log.write_text("start\n\nERROR: first\nafter\n", encoding="utf-8")  # no FAIL line: from the first error
+        self.assertEqual(smoke.failure_reason(1, log), ["ERROR: first", "after"])
+        self.assertEqual(smoke.failure_reason(run_queue.TIMEOUT_EXIT, log),
+                         [f"the step timed out (exit {run_queue.TIMEOUT_EXIT})", "ERROR: first", "after"])
+        log.write_text("one\ntwo\nthree\n", encoding="utf-8")  # no error line: the log's end, within the bound
+        self.assertEqual(smoke.failure_reason(1, log), ["no error line; the log ends:", "two", "three"])
+        self.assertEqual(smoke.failure_reason(start_check.FAILED_START_EXIT, log),
+                         [f"the run did not start (exit {start_check.FAILED_START_EXIT})", "no error line; the log ends:", "two"])
+        self.assertEqual(smoke.failure_reason(1, None), ["no log to read"])
+        # the home folder is replaced before the cut, so a path straddling the bound leaves no part of it
+        log.write_text("ARC-UI-048 native-smoke worldmap SKIP " + "x" * (run_log.EXCERPT_WIDTH - 43) + f" {Path.home()}/private\n", encoding="utf-8")
+        skip = smoke.stages_not_run(log, ("worldmap",))[1][0]
+        self.assertNotIn(str(Path.home())[:3], skip)  # the cut falls 4 characters into the path
+        self.assertIn(" ~/", skip)
+
+    def test_a_step_that_passes_its_engine_crash_rerun_blames_nothing(self) -> None:  # ARC-DEV-3170
+        crash = "handle_crash: Program crashed with signal 11\n  at Godot.StringName.Finalize()\n"
+        log = Path(self.temp.name) / "crash.log"
+        codes = [-11, 0]
+
+        def runner(kind, command, *, label, timeout, quiet, start, log_sink, estimate=None) -> int:
+            code = codes.pop(0)
+            log.write_text(crash if code else "done\n", encoding="utf-8")
+            log_sink(log)
+            return code
+
+        lines: list[str] = []
+        self.assertEqual(smoke.execute([smoke.Step("stages", "window", ("g",), "^A$")], runner, lines.append, []), 0)
+        self.assertEqual(lines[-1], "SMOKE PASS 1 of 1 steps passed")
+
     def test_every_smoke_runs_quiet_and_start_checked_and_a_failure_does_not_stop_the_chain(self) -> None:
         steps = [smoke.Step("build", "dotnet", ("sh",), gate=True), smoke.Step("crash-site", "window", ("g",), "^A$"),
                  smoke.Step("main", "window", ("g",), "^B$"), smoke.Step("self-test", "window", ("g",))]
