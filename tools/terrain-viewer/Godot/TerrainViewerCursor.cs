@@ -76,10 +76,7 @@ public partial class TerrainViewerApp
             _cursorReapply = false;
             if (_cursorShown is not null)
             {
-                _cursorReleases++;
-                GD.Print($"ARC-UI-056 cursor released exiting={_exiting} mode={_readyMode} ready={CursorContent()?.Ready}");
-                _cursorShown = null; _cursorHeldShown = null;
-                Godot.Input.SetCustomMouseCursor(null);
+                ReleaseCursorArt();
                 SetCursorShape(_hoverCursor);
             }
             return;
@@ -111,6 +108,18 @@ public partial class TerrainViewerApp
         if (_cursorHeldShown != held?.Item) GD.Print($"ARC-UI-063 cursor held={held?.Item ?? "none"} art={art}");
         _cursorShown = (art, frame); _cursorHeldShown = held?.Item;
         if (reapply) CursorReappliesForSelfTest++;
+    }
+
+    /// <summary>Takes the art back from the display server; nothing to do while the system shapes are shown. ARC-DEV-1473: also
+    /// the app's <c>_ExitTree</c>: the display server keeps a reference to the custom cursor's texture and is destroyed after the
+    /// rendering server, so a cursor left set leaks that texture at exit.</summary>
+    private void ReleaseCursorArt()
+    {
+        if (_cursorShown is null) return;
+        _cursorReleases++;
+        GD.Print($"ARC-UI-056 cursor released exiting={_exiting} mode={_readyMode} ready={CursorContent()?.Ready}");
+        _cursorShown = null; _cursorHeldShown = null;
+        Godot.Input.SetCustomMouseCursor(null);
     }
 
     /// <summary>ARC-UI-063: the item held on the game cursor composed with the cursor art's frame (<see cref="AreaHeldCursor.Compose"/>);
