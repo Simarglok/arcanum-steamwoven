@@ -15,7 +15,7 @@ public sealed class OwnershipCapacityTests
         var reasons=new[]{"SYNTHETIC_OPEN"};var provenance=new[]{"SYNTHETIC_POLICY"};
         var record=new StepAssessmentTiming(Key(),AssessmentCoverage.Supported,AssessmentDisposition.Open,StepDuration.Of(8),reasons,provenance);
         var batches=new[]{batch,Batch(2,Neutral(1))};var records=new[]{record};var request=Request(4,batches,records);
-        entries[0]=Neutral(0);batches[0]=Batch(0,Neutral(0));records[0]=Open(Key() with{EvidenceRevision=99});
+        entries[0]=Neutral(0);batches[0]=Batch(0,Neutral(0));records[0]=Open(Key() with{OpportunityId=99});
         reasons[0]="MUTATED";provenance[0]="MUTATED";
         var previous=Initial();var before=MovementRuntime.QuerySnapshot(previous);
         var r=Complete(previous,request);var again=Complete(previous,request);

@@ -1223,7 +1223,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             say(f"end ticket={ticket['seq']} exit={exit_code} ran={ran:.0f}s")
         entry = {"seq": ticket["seq"], "kind": kind, "label": ticket["label"], "cwd": ticket["cwd"],
                  "command": ticket["command"], "estimateSeconds": ticket["estimateSeconds"], "enqueuedAt": ticket["enqueuedAt"],
-                 "startedAt": None if refused else ticket.get("startedAt"),  # a refused run's command never started
+                 # a refused run's command never started, nor one of a solo run stopped before it (ARC-DEV-3701)
+                 "startedAt": None if kind == "solo" and child is None else ticket.get("startedAt"),
                  "endedAt": ended, "exit": exit_code}
         if entry["startedAt"] and kind in HOLD_KINDS:  # ARC-DEV-400: what a red run is compared by, per lane
             entry.update({"lane": ticket.get("lane", kind), "peersStart": ticket.get("peers"),

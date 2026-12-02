@@ -145,7 +145,8 @@ late/duplicate/out-of-order keys, malformed direction/state, bad timing,
 overflow or mismatched permit identity reject the whole request with the original
 state. A well-formed coverage denial (`Unknown`, `Unsupported`, `Supported+Blocked`)
 emits one step rejection and leaves motion untouched; held intent is never
-retried on frame boundaries, and reassessment needs new explicit evidence. Legal
+retried on frame boundaries, and a new attempt needs a new material intent or an
+arrival. Legal
 states: Settled anchor equals committed center with no segment; OutboundBeforeEntry
 `0<=p<1/2`, committed=from; OutboundAfterEntry `1/2<=p<1`, committed=to; Returning
 has the latched cancellation, committed=from, anchor between release anchor and
@@ -163,7 +164,7 @@ through outbound/return/finish and no teleport recovery is invented.
 - `MovementState.CreateSettled(ActorBinding, CellCoord, SimulationTime,
   NeighborDirection, MovementLimits? = null)` creates a sealed immutable state
   with an open initial timestamp, neutral intent, Idle, retained initial facing,
-  no segment/material key, evidence revision0 and next opportunity/step/event
+  no segment/material key and next opportunity/step/event
   ordinals1. Invalid initial values throw `ArgumentException`.
 - `MovementRuntime.AdvanceTo(MovementState?, MovementRequest?)` returns an
   immutable `MovementResult`: `Completed` or `InvalidRequest`. It never mutates
@@ -184,14 +185,32 @@ through outbound/return/finish and no teleport recovery is invented.
   Derived exact entry, outbound arrival and return end are read-only. The state
   stores no history queue; only the active segment and latest opportunity receipt.
 - `InputBatch(SimulationTime, ReadOnlySpan<MovementInput>)` is one complete
-  timestamp. `MovementInput.Set(sequence, ActorIntent.Toward(direction))`,
-  `MovementInput.Set(sequence, ActorIntent.Neutral)` and
-  `MovementInput.Reassess(sequence, evidenceRevision)` are the only commands (no
-  host sends the reassessment yet, [#3611](https://github.com/Simarglok/arcanum-steamwoven/issues/3611)).
+  timestamp. `MovementInput.Set(sequence, ActorIntent.Toward(direction))` and
+  `MovementInput.Set(sequence, ActorIntent.Neutral)` are the only commands. There
+  is no reassessment command and no evidence revision
+  ([no reassessment](#no-reassessment-input-arc-dev-3611)).
 - `MovementRequest(SimulationTime target, ReadOnlySpan<InputBatch>,
   ReadOnlySpan<StepAssessmentTiming>)` owns bounded copies. Batches/assessments
   own their nested copies; every child is immutable and wrappers reject mutation.
   No lazy IEnumerable constructors or public state restore/with API exist.
+
+## No reassessment input (ARC-DEV-3611)
+
+The runtime once had a settled-only reassessment command carrying a newer evidence
+revision. No host ever sent it, so the command, its failure kinds and the evidence
+revision of the state and admission key are deleted. Play does not need it:
+
+- **In the original** (static reading, F1, nothing run; the absence is not proven
+  by a full cross-reference scan): nothing wakes a blocked walk. The object move
+  0x43E770 and its location change 0x444270 call nothing in the animation goals or
+  the event scheduler. A blocked walk ends or re-plans inside its own goal run
+  ([walk ledger](../research/ledger/world.md), LR1-LR11;
+  [NPC ledger](../research/ledger/npc-ai.md), EX16 and EX20).
+- **Our hosts** never wait on a refused step. The route follower stops with
+  `ROUTE_STEP_DENIED` or, where the host asks, plans again; a new attempt is an
+  ordinary neutral-then-press, a new material intent
+  ([click route](click-route-runtime.md)). Live occupancy is read at every
+  assessment.
 
 ## Finite exact numeric domain
 
@@ -255,13 +274,12 @@ public restore API or permission to append a closed timestamp.
 State validation also checks transition/receipt consistency: before-entry
 outbound requires active intent; a neutral post-entry finish must record its
 material release at or after entry; returning material input cannot predate the
-latched release. Active evidence revision equals the frozen admitted revision.
+latched release.
 An Admitted receipt consumed its proposed step, whereas Denied/MissingAssessment
 receipts did not. Receipt material keys cannot exceed the current material key;
 unchanged material retains its admitted/attempted direction. Settled ownership
-must match the last denied source or an admitted source/destination. Nonzero
-revision requires a timestamped input key. Invalid descriptors are refused, not
-normalized; these checks do not introduce a public restore or history API.
+must match the last denied source or an admitted source/destination. Invalid
+descriptors are refused, not normalized; these checks do not introduce a public restore or history API.
 
 ## Explicit admission, opportunities and ownership
 
@@ -271,7 +289,7 @@ AssessmentProfileId, InputFingerprint and nonnegative EvidenceEpoch. Opaque
 fingerprints are declarations, not a security attestation.
 
 `AdmissionKey` includes that entire binding plus From, To, Direction, StartTime,
-OpportunityId, ProposedStepId, MaterialIntentKey(time,sequence), EvidenceRevision.
+OpportunityId, ProposedStepId, MaterialIntentKey(time,sequence).
 `StepAssessmentTiming` adds Coverage, nullable Disposition, optional explicit D,
 and nonempty reason/provenance arrays. Only canonical `Supported+Open` with valid
 D admits. `Supported+Blocked`, `Unknown+null`, `Unsupported+null` are distinct
@@ -281,11 +299,9 @@ Foreign bindings, replay/stale identities, duplicate opportunity/start times,
 future horizon records and malformed combinations reject atomically.
 
 An opportunity occurs only at a settled material intent change with final active
-intent, an actual arrival with final active intent, or explicit settled-only
-reassessment with a strictly newer revision. Same-time causes coalesce after all
-inputs. Identical held reports, repeated neutral and empty calls are not causes.
-Neutral/repress is material. Reassessment during motion is invalid, not dynamic
-invalidation. Epoch/binding never changes in-place; admitted evidence is frozen.
+intent or an actual arrival with final active intent. Same-time causes coalesce
+after all inputs. Identical held reports, repeated neutral and empty calls are not
+causes. Neutral/repress is material. Epoch/binding never changes in-place; admitted evidence is frozen.
 
 Each opportunity consumes an opportunity ID; only admitted starts consume a step
 ID. Encountered record correlation uses opportunity ID or exact start timestamp,
@@ -339,7 +355,7 @@ var state = MovementState.CreateSettled(binding, new CellCoord(0, 0),
     SimulationTime.At(0), NeighborDirection.XPlus);
 var key = new AdmissionKey(binding, new CellCoord(0, 0), new CellCoord(1, 0),
     NeighborDirection.XPlus, SimulationTime.At(0), 1, 1,
-    new InputKey(SimulationTime.At(0), 0), 0);
+    new InputKey(SimulationTime.At(0), 0));
 var assessment = new StepAssessmentTiming(key, AssessmentCoverage.Supported,
     AssessmentDisposition.Open, StepDuration.Of(8),
     ["SYNTHETIC_OPEN"], ["SYNTHETIC_POLICY"]);
