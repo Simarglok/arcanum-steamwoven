@@ -2500,9 +2500,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _attackPlays.TryGetValue(id, out var play) && play.Frame(nowMs) is { } frame ? (play, frame) : null;
 
     /// <summary>
-    /// ARC-RENDER-038: the weapon part and shield bit the NPC's body shows now (0x465020, ledger WA1): none out of combat mode; in it the
-    /// use-art subtype of the item it wields (bare hands without one) and the shield bit for an armour item in its shield slot, its worn
-    /// items as the session shows them (<see cref="AreaCombatHost.Worn"/>; none read: bare hands).
+    /// ARC-RENDER-038: the weapon part and shield bit the NPC's body shows now (0x465020, <see cref="WeaponArtRules.WieldedArt"/> over its
+    /// art, ledger WA1, WA11): none out of combat mode; in it the use-art subtype of the item it wields (bare hands without one) and the
+    /// shield bit for an armour item in its shield slot, its worn items as the session shows them (<see cref="AreaCombatHost.Worn"/>;
+    /// none read: bare hands). A critter, monster or unique NPC art alike; an NPC whose fields are not read is taken as a critter.
     /// </summary>
     public (int Weapon, int Shield) ShownWeapon(string id)
     {
@@ -2515,7 +2516,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (_session.QueryCombatMode(SessionCombatant.Critter(id)))
         {
             var (use, _, shield) = Wielded(id);
-            shown = (WeaponArtRules.WeaponPart(true, use), WeaponArtRules.ShieldPart(true, shield));
+            var art = Fields(id)?.Object.CurrentArt ?? BodyArmorArtRules.CritterArt << 28;
+            shown = WeaponArtRules.ShownParts(WeaponArtRules.WieldedArt(art, true, use, shield));
         }
         _shown[id] = shown;
         return shown;
