@@ -101,11 +101,18 @@ Configuration does not scan a machine. `configure discover --game-root PATH` exa
     tools/arcanum-local configure discover --game-root PATH [--write-inputs]
     tools/arcanum-local configure inputs --module PATH --terrain-resource PATH --actor-resource PATH --prototypes PATH [--source-id LABEL] [--area-mobile PATH --area-effects PATH --area-patch PATH] [--cave-mobile PATH]
     tools/arcanum-local configure add-artifact-root --id ID PATH
-    tools/arcanum-local configure select-launch --tool terrain --candidate ROOT_ID:ARC-DEV-001:CANDIDATE
+    tools/arcanum-local configure select-launch --tool terrain --candidate ROOT_ID:ARC-DEV-015:CANDIDATE
 
 ## Ordinary diagnostics launch
 
-The supported logical mappings are ART `ARC-RENDER-001/002`, terrain `ARC-RENDER-003/004/005/006`, `ARC-DEV-001`, `ARC-DEV-015`, `ARC-WORLD-001/003` and `ARC-GPAD-004`, Gamepad `ARC-GPAD-001/002/003/005`, and Display `ARC-UI-001`. The resolver supports only their observed schema-v1 pointers and immutable `arcanum-build-manifest-v2`/`arcanum-build-current-v2` bindings. Unknown/mixed schemas, a missing or stale digest, an escape from a configured root, or ambiguous current selection fails closed. Required hashes must be full lowercase SHA-256; empty/malformed hashes cannot disable verification. Only observed ART/UI legacy pointers may omit the hash entirely; a supplied hash is always validated. It never chooses by modification time.
+The supported logical mappings are ART `ARC-RENDER-001/002`, terrain `ARC-DEV-015`, `ARC-RENDER-006/007/008`, `ARC-INPUT-001`, `ARC-WORLD-001/003/007/009` and `ARC-GPAD-004`, Gamepad `ARC-GPAD-001/002/003/005`, and Display `ARC-UI-001`. The resolver supports only their observed schema-v1 pointers and immutable `arcanum-build-manifest-v2`/`arcanum-build-current-v2` bindings. Unknown/mixed schemas, a missing or stale digest, an escape from a configured root, or ambiguous current selection fails closed. Required hashes must be full lowercase SHA-256; empty/malformed hashes cannot disable verification. Only observed ART/UI legacy pointers may omit the hash entirely; a supplied hash is always validated. It never chooses by modification time.
+
+Every registered terrain task is launched by one of the two terrain modes. ARC-DEV-3576 removed the registrations
+of ARC-RENDER-003/004/005 and ARC-DEV-001, which only the deleted manual modes ran, together with the
+ARC-RENDER-005 pointer schema and the `artifacts/builds` terrain export; the owner's machine held no payload of
+them. A leftover folder of one under a configured root is listed by `./arcanum clean` as a task the launcher does
+not know and is never removed ([build retention](build-retention.md)); a home whose registry or selection still
+names one fails closed.
 
     tools/arcanum-local launch art --dry-run
     tools/arcanum-local launch gamepad --dry-run

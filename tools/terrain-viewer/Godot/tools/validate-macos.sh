@@ -1,5 +1,5 @@
 #!/bin/sh
-# Bounded exact-head ARC-DEV-001 Terrain export and success-only registration.
+# Bounded exact-head terrain export and success-only registration.
 set -eu
 
 candidate_root=$(git rev-parse --show-toplevel)
@@ -7,13 +7,13 @@ project_root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
 main_root=$(dirname "$common_dir")
 head=$(git rev-parse HEAD)
-task=${ARCANUM_TERRAIN_EXPORT_TASK:-ARC-DEV-001}
-case "$task" in ARC-DEV-001) artifact_dir=builds ;; ARC-WORLD-001|ARC-GPAD-004|ARC-RENDER-006|ARC-WORLD-003|ARC-RENDER-007|ARC-INPUT-001|ARC-WORLD-007|ARC-WORLD-009|ARC-RENDER-008|ARC-DEV-015) artifact_dir=world-builds ;; *) printf '%s\n' 'Unsupported terrain export task.' >&2; exit 2 ;; esac
+task=${ARCANUM_TERRAIN_EXPORT_TASK:-ARC-DEV-015}
+case "$task" in ARC-WORLD-001|ARC-GPAD-004|ARC-RENDER-006|ARC-WORLD-003|ARC-RENDER-007|ARC-INPUT-001|ARC-WORLD-007|ARC-WORLD-009|ARC-RENDER-008|ARC-DEV-015) ;; *) printf '%s\n' 'Unsupported terrain export task.' >&2; exit 2 ;; esac
 # ARC-DEV-015: a universal map-mode build runs the synthetic gates, the focused tests and the exported host check, and
 # none of the gates that read the pinned Crash Site inputs (world/human/grid/area original, persistence).
 pinned=1
-case "$task" in ARC-DEV-001|ARC-DEV-015) pinned=0 ;; esac
-build_root=${ARCANUM_BUILD_ROOT:-"$main_root/artifacts/$artifact_dir/$task/$head"}
+case "$task" in ARC-DEV-015) pinned=0 ;; esac
+build_root=${ARCANUM_BUILD_ROOT:-"$main_root/artifacts/world-builds/$task/$head"}
 regression_task=$task
 # ARC-INPUT-001 (diagnostic palette) is delivered on the whole-core AREA build and
 # keeps every ARC-RENDER-007 gate; its palette matrices run in the synthetic gates.
@@ -23,7 +23,7 @@ regression_task=$task
 # original check in the native WORLD/AREA observations.
 area_task=0
 case "$task" in ARC-RENDER-007|ARC-INPUT-001|ARC-WORLD-007|ARC-WORLD-009|ARC-RENDER-008) area_task=1; regression_task=ARC-WORLD-003 ;; esac
-if test "$build_root" != "$main_root/artifacts/$artifact_dir/$task/$head"; then printf '%s\n' 'Build root must bind the closed exact-head terrain task.' >&2; exit 2; fi
+if test "$build_root" != "$main_root/artifacts/world-builds/$task/$head"; then printf '%s\n' 'Build root must bind the closed exact-head terrain task.' >&2; exit 2; fi
 if test -n "$(git status --porcelain)"; then printf '%s\n' 'Candidate must be clean and committed before exporting.' >&2; exit 2; fi
 if test "${ARCANUM_EXPORT_LEASE_HELD:-}" != 1; then
   : "${ARCANUM_LOCAL_ROOT_ID:?ARCANUM_LOCAL_ROOT_ID must identify the configured ignored artifact root}"
@@ -106,15 +106,10 @@ area_probe() {
 run_log locked-restore.log "$DOTNET" restore "$project_root/Arcanum.TerrainViewer.sln" --locked-mode
 run_log locked-build.log "$DOTNET" build "$project_root/Arcanum.TerrainViewer.sln" --no-restore
 run_log tests.log "$DOTNET" test "$candidate_root/tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj" --no-build
-if test "$task" != ARC-DEV-001; then
-  run_log source-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic --headless \
+run_log source-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic --headless \
     --raw-log "$build_root/evidence/source-headless.godot.log"
-  run_log source-graphical.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic \
+run_log source-graphical.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic \
     --raw-log "$build_root/evidence/source-graphical.godot.log"
-else
-  run_log source-headless.log "$GODOT" --headless --path "$project_root" -- --self-test
-  run_log source-graphical.log "$GODOT" --path "$project_root" -- --self-test
-fi
 if test "$pinned" = 1; then
   run_log source-world-original.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root"
   run_log source-world-persistence.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind persistence \
@@ -144,23 +139,16 @@ run_log export.log "$GODOT" --verbose --headless --path "$project_root" --export
 /usr/bin/grep -F '8.0.425' "$build_root/evidence/export.log" >/dev/null
 app="$build_root/ArcanumTerrainViewer.app/Contents/MacOS/Arcanum Terrain Viewer"
 test -x "$app"
-if test "$task" != ARC-DEV-001; then
-  run_log exported-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind synthetic --headless \
+run_log exported-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind synthetic --headless \
     --raw-log "$build_root/evidence/exported-headless.godot.log"
-  run_log exported-graphical.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind synthetic \
+run_log exported-graphical.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind synthetic \
     --raw-log "$build_root/evidence/exported-graphical.godot.log"
-else
-  run_log exported-headless.log "$app" --headless -- --self-test
-  run_log exported-graphical.log "$app" -- --self-test
-fi
 if test "$pinned" = 1; then
   run_log exported-world-original.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app"
   run_log exported-world-persistence.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind persistence \
     --raw-log "$build_root/evidence/exported-world-persistence.godot.log"
 fi
-if test "$task" != ARC-DEV-001; then
-  run_log hostfxr.log /usr/bin/python3 -B "$project_root/tools/hostfxr_validate.py" "$build_root/ArcanumTerrainViewer.app"
-fi
+run_log hostfxr.log /usr/bin/python3 -B "$project_root/tools/hostfxr_validate.py" "$build_root/ArcanumTerrainViewer.app"
 if test "$task" = ARC-RENDER-006 || test "$task" = ARC-WORLD-003 || test "$area_task" = 1; then
   run_log exported-human-original.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --task "$regression_task" --kind human --timeout 180
 fi

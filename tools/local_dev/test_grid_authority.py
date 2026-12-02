@@ -48,8 +48,7 @@ class GridAuthorityTests(unittest.TestCase):
         self.assertEqual(before,self.authority_snapshot())
         found,payload,_=manifests.resolve_current(current.parent.parent,'terrain',root_id='test',selected_task='ARC-WORLD-003')
         self.assertEqual(payload['task'],'ARC-WORLD-003');self.assertEqual(found.parent.name,'a'*40)
-        for task in ('ARC-RENDER-003','ARC-RENDER-004','ARC-RENDER-005','ARC-DEV-001',
-                'ARC-WORLD-001','ARC-GPAD-004','ARC-RENDER-006','ARC-WORLD-003'):
+        for task in ('ARC-WORLD-001','ARC-GPAD-004','ARC-RENDER-006','ARC-WORLD-003'):
             sibling=current.parent.parent/task/'current-v2.json';sibling.parent.mkdir(exist_ok=True)
             for state in ('dangling','malformed'):
                 if state=='dangling':sibling.symlink_to(self.root/'missing-authority')

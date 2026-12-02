@@ -91,7 +91,7 @@ def selected_root(conf: dict, registry: dict, tool: str) -> Path:
         raise ValueError("configure an explicit launch selection before launch")
     matches: list[Path] = []
     parts = selection.split(":")
-    selected_task = parts[1] if tool == "terrain" and len(parts) == 3 and parts[1] in ("ARC-WORLD-001", "ARC-GPAD-004", "ARC-RENDER-006", "ARC-WORLD-003", "ARC-RENDER-007", "ARC-INPUT-001", "ARC-WORLD-007", "ARC-WORLD-009", "ARC-RENDER-008", launch.UNIVERSAL_TASK) else None
+    selected_task = parts[1] if tool == "terrain" and len(parts) == 3 and parts[1] in manifests.SUPPORTED_TOOLS["terrain"] else None
     for root_id, root_text in roots.items():
         if not isinstance(root_id, str) or not isinstance(root_text, str):
             continue
@@ -116,7 +116,7 @@ def command_launch(args: argparse.Namespace) -> None:
     root = selected_root(conf, registry, tool)
     selection = conf.get("launchSelection", {}).get(tool, "")
     parts = selection.split(":")
-    selected_task = parts[1] if tool == "terrain" and len(parts) == 3 and parts[1] in ("ARC-WORLD-001", "ARC-GPAD-004", "ARC-RENDER-006", "ARC-WORLD-003", "ARC-RENDER-007", "ARC-INPUT-001", "ARC-WORLD-007", "ARC-WORLD-009", "ARC-RENDER-008", launch.UNIVERSAL_TASK) else None
+    selected_task = parts[1] if tool == "terrain" and len(parts) == 3 and parts[1] in manifests.SUPPORTED_TOOLS["terrain"] else None
     _, manifest, _ = manifests.resolve_current(root, tool, selected_task=selected_task)
     v2 = manifest.get("schema") == "arcanum-build-manifest-v2"
     # ARC-DEV-015: a universal build (exported without the pinned Crash Site gates) runs map mode only.
