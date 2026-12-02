@@ -57,6 +57,9 @@ public partial class TerrainViewerApp
         (string Entity, SessionLifeTarget Life)? ally = null;
         // ARC-AI-2678: the nearest other NPC of the map, whatever its distance: the foe an NPC's offensive cast is aimed at when the area excludes PCs.
         (string Entity, SessionLifeTarget Life)? foe = null; var nearestFoe = int.MaxValue;
+        // ARC-COMBAT-3609: the stage aims NPC casts at the hero and calms the NPCs between its legs, so the hero does not attack back here (0x4B8230 off for the stage, not saved).
+        var autoAttackBefore = _gameSettings;
+        _gameSettings = _gameSettings with { AutoAttack = false };
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
@@ -355,6 +358,7 @@ public partial class TerrainViewerApp
             _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
             if (scaled) _areaSmokeTime = (_areaSmokeTime + 19) / 20;
             RestoreHeroForSmoke(session, heroBefore);
+            _gameSettings = autoAttackBefore;
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
             _worldFocused = focused; RestoreWorldTestTime(testTime);
             PublishWorldSelection();

@@ -479,7 +479,8 @@ setting a new attack goal on the NPC or object the shot was fired at when none r
 session's weight row with the hero as holder). Steamwoven differences: the session keeps no projectile and no mark in a snapshot, so a
 session restored while a boomerang flies has it in the hand and may attack at once (the original's map keeps both); a turn on the
 hero's own tile ends the flight at once (the original's line of no step was not read). Not modelled: the return's hit script and
-item event (BR5, as PS5), the hook and the turn-based round's join of BR6, its goal-slot tests, a give-up's re-attack without a
+item event (BR5, as PS5), the hook and the turn-based round's join of BR6, its goal-slot tests (read as ATB3, [player victim's
+response](npc-ai.md#player-victims-response-arc-combat-3609); not applied here, #3666), a give-up's re-attack without a
 target, NPC boomerangs (no AI) and the struck object's alert.
 
 ## Hero knockdown (ARC-COMBAT-021)
