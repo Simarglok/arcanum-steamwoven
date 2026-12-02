@@ -82,6 +82,9 @@ public sealed class StateConsistencyTests
         Assert.AreEqual(MovementPhase.Returning, returnedActive.Phase);
         Assert.AreEqual(ActorIntent.Toward(NeighborDirection.YPlus), returnedActive.LatestIntent);
         Assert.AreEqual(new InputKey(T(3), 2), returnedActive.MaterialIntentKey);
+        var neutralOnly = Complete(initial, Request(1, [Batch(1, Neutral(0))])).State!;
+        Assert.IsNull(neutralOnly.MaterialIntentKey);
+        Assert.AreEqual(new InputKey(T(1), 0), neutralOnly.LatestInputKey);
         var denied = Complete(initial, Request(0, [Batch(0, Press(0))],
             [new StepAssessmentTiming(Key(), AssessmentCoverage.Unknown, null, null, ["UNKNOWN"], ["SYNTHETIC_POLICY"])])).State!;
         var admitted = Complete(denied, Request(1, [Batch(1, Neutral(1), Press(2))],
@@ -98,7 +101,7 @@ public sealed class StateConsistencyTests
         Assert.AreEqual(4L, deniedAfterAdmission.NextOpportunityId);
         Assert.AreEqual(2L, deniedAfterAdmission.LastOpportunity!.Value.ProposedStepId);
         var neutralAfterDenial = Complete(denied, Request(1, [Batch(1, Neutral(1))])).State!;
-        foreach (var state in new[] { after, returnedActive, denied, admitted, settled,
+        foreach (var state in new[] { after, returnedActive, neutralOnly, denied, admitted, settled,
             deniedAfterAdmission, neutralAfterDenial })
         {
             Assert.IsTrue(MovementValidation.IsValidState(state));
