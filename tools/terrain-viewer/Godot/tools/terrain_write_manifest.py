@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the exact-head ARC-DEV-001 Terrain v2 export manifest."""
+"""Write the exact-head terrain v2 export manifest."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -10,7 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-TASKS = {"ARC-DEV-001": "builds", "ARC-WORLD-001": "world-builds", "ARC-GPAD-004": "world-builds", "ARC-RENDER-006": "world-builds", "ARC-WORLD-003": "world-builds"}
+TASKS = {"ARC-WORLD-001": "world-builds", "ARC-GPAD-004": "world-builds", "ARC-RENDER-006": "world-builds", "ARC-WORLD-003": "world-builds"}
 TASKS["ARC-RENDER-007"] = "world-builds"
 TASKS["ARC-INPUT-001"] = "world-builds"
 TASKS["ARC-WORLD-007"] = "world-builds"
@@ -45,9 +45,9 @@ def git(root: Path, *args: str) -> str:
 
 
 def main() -> None:
-    if len(sys.argv) not in (6, 7):
-        raise SystemExit("usage: terrain_write_manifest.py CANDIDATE_ROOT MAIN_ROOT BUILD_ROOT HEAD APP [TASK]")
-    task = sys.argv[6] if len(sys.argv) == 7 else "ARC-DEV-001"
+    if len(sys.argv) != 7:
+        raise SystemExit("usage: terrain_write_manifest.py CANDIDATE_ROOT MAIN_ROOT BUILD_ROOT HEAD APP TASK")
+    task = sys.argv[6]
     if task not in TASKS:
         raise SystemExit("Unsupported terrain export task")
     gates = dict(GATES)

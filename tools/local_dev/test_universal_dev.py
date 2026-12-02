@@ -225,7 +225,7 @@ class UniversalDevTests(unittest.TestCase):
         self.assertEqual(writer["TASKS"][launch.UNIVERSAL_TASK], "world-builds")
         self.assertNotIn(launch.UNIVERSAL_TASK, writer["AREA_TASKS"])
         script = (tools / "validate-macos.sh").read_text()
-        self.assertIn("ARC-DEV-001|ARC-DEV-015) pinned=0", script)
+        self.assertIn("ARC-DEV-015) pinned=0", script)
         self.assertNotIn("ARC-DEV-015) area_task=1", script)
 
 

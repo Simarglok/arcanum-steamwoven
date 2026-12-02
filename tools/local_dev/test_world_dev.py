@@ -53,7 +53,7 @@ class WorldDevTests(unittest.TestCase):
             launch.terrain_arguments(inputs | {"prototypes": inputs["module"]}, "world-diagnostic")
 
     def test_cli_old_task_rejects_world_before_launch_and_terrain_needs_a_mode(self):
-        pointer = self.authority_fixture(task="ARC-DEV-001", tool="terrain")
+        pointer = self.authority_fixture(task="ARC-WORLD-009", tool="terrain")
         conf = config.load_config(); conf["inputs"] = self.roles(); config.save_config(conf)
         cli = runpy.run_path(str(Path(__file__).resolve().parents[1] / "arcanum-local"))
         args = cli["parser"]().parse_args(["launch", "terrain", "--mode", "world-diagnostic", "--dry-run"])
@@ -79,7 +79,7 @@ class WorldDevTests(unittest.TestCase):
             ("module", "terrainResource", "actorResource", "prototypes")}}
 
     def test_separate_root_keeps_legacy_pointer_and_second_world_pointer_rejects(self):
-        old = self.authority_fixture(task="ARC-DEV-001", tool="terrain")
+        old = self.authority_fixture(task="ARC-WORLD-009", tool="terrain")
         old_bytes = old.read_bytes()
         world = self.authority_fixture(task="ARC-WORLD-001", tool="terrain")
         separate = self.root / "world-builds"; separate.mkdir()
