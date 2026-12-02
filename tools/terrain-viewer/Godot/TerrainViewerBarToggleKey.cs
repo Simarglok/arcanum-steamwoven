@@ -13,8 +13,13 @@ public partial class TerrainViewerApp
     private bool HandleBarToggleKey(InputEventKey input)
     {
         var key = input.Keycode != Key.None ? input.Keycode : input.PhysicalKeycode;
-        if (key != Key.F10 || input.CtrlPressed || input.AltPressed || input.MetaPressed) return false;
-        if (_areaSession is null || _readyMode != TerrainViewerMode.Area || PaletteOpen) return false;
+        if (key != Key.F10 || _areaSession is null || _readyMode != TerrainViewerMode.Area || PaletteOpen) return false;
+        if (input.CtrlPressed || input.AltPressed || input.MetaPressed)
+        {
+            // No key of the original: nothing toggles, nothing is named reserved, and a press seen before is forgotten.
+            _barToggleArmed = false;
+            return !(input.CtrlPressed && input.ShiftPressed);
+        }
         if (input.Echo) return true;
         if (input.Pressed) { _barToggleArmed = true; return true; }
         if (!_barToggleArmed) return true;

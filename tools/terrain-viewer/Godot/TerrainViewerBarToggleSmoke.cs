@@ -37,8 +37,11 @@ public partial class TerrainViewerApp
         await CaptureHudAsync("f10-hidden", frames);
         await Tap(Key.F10, ctrl: true);
         Bars(false, "Ctrl+F10");
+        Require(_hud?.StickyText.Contains("Reserved:", StringComparison.Ordinal) != true, "Ctrl+F10 was named a reserved key: " + _hud?.StickyText);
         Send(Key.F10, false); await frames(2);
         Bars(false, "a release without its press");
+        Send(Key.F10, true); Send(Key.F10, false, ctrl: true); Send(Key.F10, false); await frames(2);
+        Bars(false, "a press whose release came with Ctrl, then a lone release");
 
         await Tap(Key.I, unicode: 'i');
         Require(InventoryOpen, "I opened the inventory with the bar hidden");
