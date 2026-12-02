@@ -99,6 +99,7 @@ public partial class TerrainViewerApp
         public bool HeroFellDown => app.HeroFellDownNow;
         public bool HeroStandsUp => app.HeroStandsUpNow;
         public bool HeroStateMayWait(bool getUp) => app.HeroStateMayWait(getUp);
+        public void HeroDyingEnded() => app.SpellCasterNow()?.DyingAnimationEnded(Arcanum.Session.SessionSpellCaster.Hero);
 
         // The route is the walk's feet: a step the walk gave it (ARC-DEV-149), or a far goal it follows, stops with the run.
         public void IdleRestart(GoalHandle ending) => app._aiHost?.IdleRestart(AiSchedulerRules.Pc, ending);

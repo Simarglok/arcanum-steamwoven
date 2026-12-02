@@ -35,6 +35,8 @@ public sealed class AreaHeroRunsHostTests
         public bool HeroStandsUp => StandsUp;
         public bool MayWait = true;
         public bool HeroStateMayWait(bool getUp) => MayWait;
+        public int DyingEnds;
+        public void HeroDyingEnded() => DyingEnds++;
         public bool Walking(CellCoord destination) => Following == destination;
         public void StopWalking(CellCoord destination, string why) { if (Following == destination) { Following = null; Stops.Add((destination, why)); } }
         public int Facing = 5;
@@ -1568,14 +1570,25 @@ public sealed class AreaHeroRunsHostTests
         Assert.IsNotNull(f.Host.DownRun, "the dying animation is playing");
         f.Run(400);
         Assert.IsNotNull(f.Host.DownRun, "and keeps the goal on the table");
+        Assert.AreEqual(0, f.Feet.DyingEnds, "ARC-MAGIC-3592: no end while the fall plays");
         f.Feet.FellDown = true;
         f.Run(200);
         Assert.IsNull(f.Host.DownRun, "the goal ends with the animation");
+        Assert.AreEqual(1, f.Feet.DyingEnds, "ARC-MAGIC-3592: the end is told once (0x42FF40)");
 
         f.Feet.FellDown = false; f.Feet.MayWait = false;
         Assert.IsTrue(f.Session.StartGoal(new("pc", GoalStarters.Generic, AiExecutorRules.DyingFrame(7)), new StunPorts()).Started);
         f.Run(200);
         Assert.IsNull(f.Host.DownRun, "a hero the viewer cannot draw falling dies at once");
+        Assert.AreEqual(2, f.Feet.DyingEnds, "ARC-MAGIC-3592: an unplayable fall reaches the end too");
+
+        f.Feet.MayWait = true;
+        Assert.IsTrue(f.Session.StartGoal(new("pc", GoalStarters.Generic, AiExecutorRules.DyingFrame(7)), new StunPorts()).Started);
+        f.Run(100);
+        f.Session.KillGoals("pc");
+        f.Feet.FellDown = true;
+        f.Run(200);
+        Assert.AreEqual(2, f.Feet.DyingEnds, "ARC-MAGIC-3592: a run cut short never reaches the end");
     }
 
     [TestMethod]

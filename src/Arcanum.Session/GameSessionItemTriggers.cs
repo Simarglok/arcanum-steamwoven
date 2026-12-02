@@ -152,8 +152,9 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-MAGIC-024: the item event of <paramref name="target"/>'s dying animation's end (0x42FF40, IC5,
     /// <see cref="ItemSpellTriggerRules.DyingEnd"/>): its dying with no other object when it is dead, else none (also for a target
-    /// the session cannot resolve). The host calls it when the animation ends (not for a goal with flag 0x200) and fires the event
-    /// (<see cref="SessionSpellCaster.DyingAnimationEnded"/>); the object flags and the end of the game are the host's.
+    /// the session cannot resolve). The hosts call it from the dying goal's last node and fires the event
+    /// (<see cref="SessionSpellCaster.DyingAnimationEnded"/>; the original skips the node's effects for a run with flag 0x200, which nothing in the retail game sets); the object
+    /// flags and the end of the game are the host's.
     /// </summary>
     public IReadOnlyList<SessionItemEvent> QueryDyingEndItemEvents(SessionLifeTarget target)
     {

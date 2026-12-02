@@ -144,7 +144,7 @@ public static partial class ItemSpellTriggerRules
         kind == ItemTriggerEvent.ParentDamagesOpponent ? [new(0, TargetHit)] : [];
 
     /// <summary>
-    /// ARC-MAGIC-024: the dying animation's end (0x42FF40, ledger IC5): for a dead critter (unless the goal's flag 0x200, the host's)
+    /// ARC-MAGIC-024: the dying animation's end (0x42FF40, ledger IC5): for a dead critter (the original also skips a run with flag 0x200, which nothing in the retail game sets)
     /// it fires the critter's dying (0x4CBC60) with no other object, after the object flags and, for the local PC, the end of the
     /// game (the host's). A kill with a killer has already fired dying with the killer (<see cref="DamageStep"/>), so such a
     /// critter fires it twice (Original, latent: no installed record uses <c>Parent_Dying</c>).
