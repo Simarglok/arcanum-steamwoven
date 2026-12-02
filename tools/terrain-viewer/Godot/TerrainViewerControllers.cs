@@ -58,6 +58,22 @@ public partial class TerrainViewerApp
         if (_promptPanel is not null) _promptPanel.Visible = false;
     }
 
+    /// <summary>A test's stand-in for the pads connected to the machine.</summary>
+    private int[]? _hostPadsForSelfTest;
+
+    /// <summary>The pads connected to the machine.</summary>
+    private IEnumerable<int> HostPads() => _hostPadsForSelfTest ?? global::Godot.Input.GetConnectedJoypads().Select(id => (int)id);
+
+    /// <summary>ARC-DEV-3487: the pads the world reads. An automated run reads none of the machine's: its pads are the simulated ones its test
+    /// selects. A connected pad otherwise becomes the reducer's active device, a test frame (simulated sticks only) is then incomplete and the
+    /// safety gate never opens.</summary>
+    private IEnumerable<int> LivePads() => AutomatedVisualRun ? [] : HostPads();
+
+    /// <summary>ARC-DEV-3487: an event of a pad connected to the machine, in an automated run. A test's events carry the simulated ids, which a
+    /// connected pad takes only from the fourth pad on (ids count from 0).</summary>
+    private bool IgnoredHostPadEvent(InputEvent input)
+        => AutomatedVisualRun && input is InputEventJoypadButton or InputEventJoypadMotion && HostPads().Contains(input.Device);
+
     private PadIdentity PadIdentityOf(int device)
         => _padIdentityForSelfTest?.Invoke(device) ?? new PadIdentity(global::Godot.Input.GetJoyName(device), global::Godot.Input.GetJoyGuid(device));
 
