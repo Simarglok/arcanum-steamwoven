@@ -48,6 +48,29 @@ internal static class ScrEffectApplier
         return null;
     }
 
+    /// <summary>ARC-SCRIPT-3717 (WE1, 0x4E9F70, 0x4EA100): the add effect and remove effect requests in action order: the PC's on the hero's list, another critter's on its list through <paramref name="npc"/>'s life target; an add takes the rule
+    /// <paramref name="definition"/> answers and the request's cause, a removal takes the first entry of the number (none left: nothing).</summary>
+    public static string? ApplyEffectChanges(GameSessionOwner session, ScrEffects effects, Func<ScrObjectRef, bool> isPc, Func<int, SessionEffectDefinition?> definition, Func<ScrObjectRef, SessionLifeTarget?> npc)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects);
+        foreach (var change in effects.EffectChanges)
+        {
+            var pc = isPc(change.Object);
+            var target = pc ? null : npc(change.Object);
+            if (!pc && target is null) return "an effect names a critter without a life target";
+            SessionEffectResult result;
+            if (change.Change == ScrEffectChange.Add)
+            {
+                if (definition(change.Effect) is not { } rule) return "an effect has no rule";
+                var cause = (Arcanum.Simulation.Character.EffectCause)change.Cause;
+                result = pc ? session.AddHeroEffect(session.Version, rule, cause) : session.AddNpcEffect(session.Version, target!, rule, cause);
+            }
+            else result = pc ? session.RemoveHeroEffect(session.Version, change.Effect) : session.RemoveNpcEffect(session.Version, target!, change.Effect);
+            if (result.Disposition == GameSessionDisposition.Rejected) return "the session refused an effect change";
+        }
+        return null;
+    }
+
     /// <summary>Deferred-call requests (schedule and remove) go to the session's queue in action order; a refused request stops the later steps.</summary>
     public static string? ApplyCalls(GameSessionOwner session, ScrEffects effects)
     {
