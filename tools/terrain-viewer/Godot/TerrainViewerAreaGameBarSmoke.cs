@@ -480,39 +480,94 @@ public partial class TerrainViewerApp
             }
 
             Require(InterfaceHd.Enabled == verifyHd, "the bar smoke is running in the requested interface mode");
-            await Move(combat);
-            Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 2, "Combat starts at Hover");
-            Require((combatControl.Texture is HdInterfaceTexture { IsHd: true }) == verifyHd, "Combat Hover uses the requested art");
-            var combatHoverPixels = ButtonPixels(combatRect);
-            var releasesBeforeCombat = _gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.ReleaseSound);
-            SendButton(combat, true);
-            Require(!HeroInCombatMode && _gameBar.Held == AreaBarButton.Combat, "the quick press holds Combat without toggling it");
-            SendButton(combat, false);
-            Require(HeroInCombatMode && _gameBar.Held is null, "the quick release immediately entered combat and cleared the hold");
-            await Frames(1);
-            Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 1, $"the first draw after a quick click shows Down, got {panel.FrameForSelfTest(AreaBarButton.Combat)}");
-            Require((combatControl.Texture is HdInterfaceTexture { IsHd: true }) == verifyHd, "Combat Down uses the requested art");
-            var quickDownPixels = ButtonPixels(combatRect);
-            Require(!quickDownPixels.AsSpan().SequenceEqual(combatHoverPixels), "quick Down differs from Hover in the viewport");
-            await WaitForSettled(AreaBarButton.Combat, 2);
-            Require(HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 2, "feedback settles to Hover with combat still on");
+            // ARC-DEV-3371: a smoke window is a real window, and its engine can take the hover of a GUI control away at any frame (the window's
+            // pointer leaving, or a motion the engine itself places at the real pointer). The quick click goes through the GUI (its press and
+            // release have no frame between them); what must outlive frames parks the engine's pointer off the bars and emits the button's own
+            // enter, exit and gui_input signals, so a pointer exit finds no hover of the button to take. This narrows the exposure, it does not
+            // close it: a real pointer moving onto the button during such a step and off again still exits it. A failure prints the trail.
+            var trail = new Queue<string>();
+            var trailStart = Time.GetTicksMsec();
+            void Trail(string what)
+            {
+                trail.Enqueue($"{Time.GetTicksMsec() - trailStart}ms {what} held={_gameBar.Held} hovered={_gameBar.Hovered}");
+                while (trail.Count > 32) trail.Dequeue();
+            }
+            string CombatState() => $"combat={HeroInCombatMode} frame={panel.FrameForSelfTest(AreaBarButton.Combat)} held={_gameBar.Held} hovered={_gameBar.Hovered} bars={panel.Visible} trail=[{string.Join("; ", trail)}]";
+            Action trailEnter = () => Trail("enter"), trailExit = () => Trail("exit"), trailFocus = () => Trail("window focus exited"), trailWindow = () => Trail("window mouse exited");
+            Control.GuiInputEventHandler trailInput = input => { if (input is InputEventMouseButton button) Trail($"{(button.Pressed ? "press" : "release")} device={button.Device} at={button.Position}"); };
+            combatControl.MouseEntered += trailEnter; combatControl.MouseExited += trailExit; combatControl.GuiInput += trailInput;
+            GetWindow().FocusExited += trailFocus; GetWindow().MouseExited += trailWindow;
+            try
+            {
+                var inside = combatControl.Size / 2;
+                var outsideCombat = new Vector2(combatControl.Size.X + 2, combatControl.Size.Y / 2);
+                void HoverCombat()
+                {
+                    var away = GetViewport().GetVisibleRect().GetCenter();
+                    GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
+                    Trail("test: emit enter");
+                    combatControl.EmitSignal(Control.SignalName.MouseEntered);
+                }
+                async Task OwnButton(Vector2 local, bool pressed)
+                {
+                    Trail($"test: emit {(pressed ? "press" : "release")} at={local}");
+                    combatControl.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton
+                    {
+                        ButtonIndex = MouseButton.Left, Pressed = pressed, Position = local, ButtonMask = pressed ? MouseButtonMask.Left : 0,
+                    });
+                    await Frames(1);
+                }
 
-            await Button(combat, true);
-            await WaitForDownFeedback();
-            Require(HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 1, "holding stays Down without toggling combat");
-            Require(ButtonPixels(combatRect).AsSpan().SequenceEqual(quickDownPixels), "the quick click drew the same pixels as held Down");
-            await Button(combat, false);
-            Require(!HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 2, "releasing a held press inside left combat and showed Hover");
+                HoverCombat();
+                await Frames(1);
+                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"Combat starts at Hover: {CombatState()}");
+                Require((combatControl.Texture is HdInterfaceTexture { IsHd: true }) == verifyHd, "Combat Hover uses the requested art");
+                var combatHoverPixels = ButtonPixels(combatRect);
+                var releasesBeforeCombat = _gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.ReleaseSound);
+                SendButton(combat, true);
+                Require(!HeroInCombatMode && _gameBar.Held == AreaBarButton.Combat, $"the quick press holds Combat without toggling it: {CombatState()}");
+                SendButton(combat, false);
+                Require(HeroInCombatMode && _gameBar.Held is null, $"the quick release immediately entered combat and cleared the hold: {CombatState()}");
+                HoverCombat();
+                await Frames(1);
+                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 1, $"the first draw after a quick click shows Down: {CombatState()}");
+                Require((combatControl.Texture is HdInterfaceTexture { IsHd: true }) == verifyHd, "Combat Down uses the requested art");
+                var quickDownPixels = ButtonPixels(combatRect);
+                Require(!quickDownPixels.AsSpan().SequenceEqual(combatHoverPixels), "quick Down differs from Hover in the viewport");
+                await WaitForSettled(AreaBarButton.Combat, 2);
+                Require(HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"feedback settles to Hover with combat still on: {CombatState()}");
 
-            await Button(combat, true);
-            var outsideCombat = combatRect.End + new Vector2(2, -combatRect.Size.Y / 2);
-            await Move(outsideCombat);
-            Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 0, "dragging away while held shows Idle");
-            await Button(outsideCombat, false);
-            Require(!HeroInCombatMode && _gameBar.Held is null && panel.FrameForSelfTest(AreaBarButton.Combat) == 0,
-                "releasing outside clears the hold and leaves combat off");
-            Require(_gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.ReleaseSound) == releasesBeforeCombat + 2,
-                "only the two inside releases activated Combat, once each");
+                await OwnButton(inside, true);
+                // A probe of two outside events during the hold: the window focus-out notification, and the engine dropping its GUI hover as on a
+                // window mouse exit (GUI input switched off and on; with a press held through the GUI that turned the button Idle). It raises
+                // neither the window's focus_exited signal nor the application's focus-out.
+                Trail("test: probe focus-out and hover drop");
+                GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
+                GetViewport().GuiDisableInput = true;
+                GetViewport().GuiDisableInput = false;
+                await WaitForDownFeedback();
+                Require(HeroInCombatMode, $"holding does not toggle combat: {CombatState()}");
+                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 1, $"holding stays Down: {CombatState()}");
+                Require(ButtonPixels(combatRect).AsSpan().SequenceEqual(quickDownPixels), "the quick click drew the same pixels as held Down");
+                await OwnButton(inside, false);
+                Require(!HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"releasing a held press inside left combat and showed Hover: {CombatState()}");
+
+                await OwnButton(inside, true);
+                Trail("test: emit exit");
+                combatControl.EmitSignal(Control.SignalName.MouseExited);
+                await Frames(1);
+                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 0, $"dragging away while held shows Idle: {CombatState()}");
+                await OwnButton(outsideCombat, false);
+                Require(!HeroInCombatMode && _gameBar.Held is null && panel.FrameForSelfTest(AreaBarButton.Combat) == 0,
+                    $"releasing outside clears the hold and leaves combat off: {CombatState()}");
+                Require(_gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.ReleaseSound) == releasesBeforeCombat + 2,
+                    "only the two inside releases activated Combat, once each");
+            }
+            finally
+            {
+                combatControl.MouseEntered -= trailEnter; combatControl.MouseExited -= trailExit; combatControl.GuiInput -= trailInput;
+                GetWindow().FocusExited -= trailFocus; GetWindow().MouseExited -= trailWindow;
+            }
             GD.Print($"ARC-UI-120 native Combat feedback PASS art={(verifyHd ? "HD" : "Legacy")} first-draw=Down held=Down settled=Hover canceled=Idle");
             await Click(AreaBarButton.Spells);
             if (SpellMapActive)
