@@ -593,11 +593,14 @@ not as an `export` and not with the lanes variable:
   percentage (`memory_pressure -Q`) and the pressure level (`sysctl -n kern.memorystatus_vm_pressure_level`: `normal`,
   `warning`, `critical`), writes the line `ARCANUM_QUEUE ticket=N memory free=72% pressure=normal` to stderr and to its
   log, and ends its PASS/FAIL line (`./arcanum queue --wait` too) with the same `memory ...` text; a `--verbose` or
-  nested solo run says it on stderr only. Below `LOW_FREE_PERCENT` = 60 (`tools/local_dev/memory_state.py`; the #3414
-  measurements were made at 63 % free) the text ends in `(low)` and a `warning:` line follows, and the run still starts.
-  With `--strict-memory` (solo only) a low reading refuses it instead: the command is not started and the run exits
-  **121** (the history keeps it as never started). A value that cannot be read is `unreadable` and never warns, refuses
-  or fails the run. The reading is one moment's: it says nothing about memory taken later in the run.
+  nested solo run says it on stderr only. The reading is low (ARC-DEV-3701) when the pressure level is `warning` or
+  `critical`; a `normal` level is never low, whatever the free percentage. Only when the level cannot be read does the
+  percentage decide: low below `FALLBACK_LOW_FREE_PERCENT` = 20 (`tools/local_dev/memory_state.py`), well under the
+  33-58 % the owner's Mac reads on an ordinary day. A low reading's text ends in `(low)`, a `warning:` line follows and
+  the run still starts. With `--strict-memory` (solo only) it refuses the run instead, on that same condition: the
+  command is not started and the run exits **121** (the history keeps it as never started, as it does a solo run stopped
+  before its command started). With neither value readable a run never warns, refuses or fails. The reading is one
+  moment's: it says nothing about memory taken later in the run.
   What to do when it is low: turn on Orca's [agent hibernation](https://orca.dev/docs/agents/hibernation)
   (Settings > Experimental > Agent hibernation), close idle agent sessions, and see what holds the memory with
   `orca diagnostics memory`.
