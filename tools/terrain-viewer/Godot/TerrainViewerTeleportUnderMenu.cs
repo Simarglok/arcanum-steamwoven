@@ -33,8 +33,23 @@ public partial class TerrainViewerApp
         }
     }
 
-    /// <summary>The menu and the save list take no input while the teleport's fade-out runs: the original's fade blocks (CP1).</summary>
-    private bool MenuInputBlockedByFade => TransitionFadePending;
+    /// <summary>A teleport was taken with the menu or a save list up, and its fades may still run.</summary>
+    private bool _teleportUnderMenu;
+
+    /// <summary>The menu and the save list take no input while a fade-out waits, nor while the load screen or the fade-in of a teleport taken under them covers the frame: the original's fades block (CP1).</summary>
+    private bool MenuInputBlockedByFade
+    {
+        get
+        {
+            if (TransitionFadePending) return true;
+            if (_teleportUnderMenu && _mapHandoff is null && !_transitionScreen.Covering) _teleportUnderMenu = false;
+            return _teleportUnderMenu;
+        }
+    }
+
+    /// <summary>A save made from the window does not wait for a script's teleport that its overwrite question held: the original saves and the pending request is in no save (MT2, MT3).</summary>
+    private bool SaveGoesBeforeTeleport(QuickBusy busy, AreaSaveMessageRoute messages) => busy == QuickBusy.TransferPending && messages == AreaSaveMessageRoute.Window
+        && !TransitionFadePending && _mapHandoff is null && _areaTransitions?.Pending is null && _mapTransfers?.Pending is { ByTalkScript: true };
 
     /// <summary>The map is about to load for a script's teleport: the open menu and save list are put aside, not ended, and come back over the new map (MT5). Their state, the selected row and the typed name stay.</summary>
     private void CarryMenuSurfacesAcrossLoad()
@@ -48,7 +63,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-SCRIPT-3630 the teleport keeps the open screens over the map load: menu={_menuCarried} saveList={_saveListCarried}");
     }
 
-    /// <summary>After a scene is published: the screens put aside come back over it. True when there were any.</summary>
+    /// <summary>After a scene is published: the screens put aside come back over it. True when they did.</summary>
     private bool RestoreCarriedMenuSurfaces()
     {
         if (_menuCarriedSession is not { } session) return false;
@@ -56,8 +71,9 @@ public partial class TerrainViewerApp
         _menuCarriedSession = null; _menuCarried = _saveListCarried = false;
         if (!QuickKeysActive || !ReferenceEquals(_areaSession, session))
         {
+            // The publication's own menu logic runs: nothing was brought back.
             DropCarriedMenuSurfaces("the session ended in the map load");
-            return true;
+            return false;
         }
         // A key held across the load must not act on its release afterwards.
         QuarantineWorld(); _quickKeys.Reset();
@@ -93,6 +109,7 @@ public partial class TerrainViewerApp
     /// <summary>The hero was moved on the shown map or to another: an open save window's preview shows the place left.</summary>
     private void NoteTeleportUnderSaveList()
     {
+        if (MainMenuOpen || SaveListOpen) _teleportUnderMenu = true;
         if (SaveListOpen && _saveList is { Mode: AreaSaveListMode.Save }) _saveListThumbnailStale = true;
     }
 

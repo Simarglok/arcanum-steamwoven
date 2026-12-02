@@ -665,6 +665,8 @@ public partial class TerrainViewerApp
     private void SyncMainMenu()
     {
         if (_mainMenu is not null && !QuickKeysActive && !_menuAwaitsScene && !MenuSurfacesCarried) { DropMainMenuShop(); _mainMenu.DropEditor(); CloseCharacterEditor(); _mainMenuPanel?.CloseView(); _mainMenu = null; }
+        // ARC-SCRIPT-3630: screens put aside for a map load that no longer runs (area mode left, a load that published no scene) end.
+        if (MenuSurfacesCarried && _mapHandoff is null) DropCarriedMenuSurfaces("the map load ended without the scene");
         SyncShopBarter();
     }
 

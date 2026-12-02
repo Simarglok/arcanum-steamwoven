@@ -36,6 +36,7 @@ public partial class TerrainViewerApp
             require(MainMenuOpen && _mainMenu is { Window: AreaMenuWindow.Options }, "the options screen stays open over the new map: " + _mainMenu?.Window);
             await CaptureTeleportMenuAsync("2-options-over-the-new-map");
             await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
+            await SettleAfterTeleportAsync();
             MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; });
             require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.InPlay, "the options screen is usable: Back goes to the menu");
             results.Add("options other map");
@@ -66,6 +67,7 @@ public partial class TerrainViewerApp
             require(DisplayServer.GetName() == "headless" || first.HasThumbnail, "the save has a preview");
             if (TeleportCaptureDirectory is { } shots && SaveLibrary.ReadThumbnail(first.Name) is { } preview) System.IO.File.WriteAllBytes(System.IO.Path.Combine(shots, "4-preview-of-the-save.png"), preview);
             await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
+            await SettleAfterTeleportAsync();
             results.Add("save window other map");
 
             // The load window: the same map.
@@ -95,6 +97,7 @@ public partial class TerrainViewerApp
 
             // The overwrite question waits; the preview of an overwrite after the teleport is a new one.
             await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
+            await SettleAfterTeleportAsync();
             OpenMainMenu(texts, AreaMenuWindow.InPlay);
             await OpenSaveWindowFromMenuAsync(require);
             SaveListCommand(() => { _saveList!.Select(1); return _saveList.Confirm(); });
@@ -107,6 +110,16 @@ public partial class TerrainViewerApp
             SaveListCommand(() => _saveList!.Answer(true));
             require(!SaveListOpen && !_saveListThumbnailStale, "the overwrite was saved with a new preview: " + _quickSaveStatus);
             results.Add("overwrite question waits");
+
+            // Yes to the overwrite question with a teleport waiting: the save is made first, of the place the hero stands on, and the teleport applies after it.
+            OpenMainMenu(texts, AreaMenuWindow.InPlay);
+            await OpenSaveWindowFromMenuAsync(require);
+            SaveListCommand(() => { _saveList!.Select(1); return _saveList.Confirm(); });
+            await RequireTeleportWaitsAsync("the overwrite question before Yes", require);
+            SaveListCommand(() => _saveList!.Answer(true));
+            require(!SaveListOpen && _quickSaveStatus?.Contains("refused", StringComparison.Ordinal) != true && _mapTransfers!.Pending is not null, "the save went before the waiting teleport: " + _quickSaveStatus);
+            await RequireQueuedTeleportAppliesAsync(require);
+            results.Add("overwrite saves before the waiting teleport");
             return results;
         }
         finally
