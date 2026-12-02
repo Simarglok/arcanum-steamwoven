@@ -2,8 +2,9 @@
 
 How the rules read in a session started from [Orca](https://orca.dev/docs)
 (ARC-DEV-3550, owner request 2026-12-01). Everything else in the workflow holds.
-The commands were checked against Orca 1.4.273; the exact syntax of a build is in
-`orca skills get orca-cli` and `orca <command> --help`.
+The commands were checked against Orca 1.4.273, those of images, usage, gates,
+the card read and session search against 1.4.287 (ARC-DEV-3679); the exact syntax
+of a build is in `orca skills get orca-cli` and `orca <command> --help`.
 
 ## The workspace is the worktree
 
@@ -37,7 +38,10 @@ The commands were checked against Orca 1.4.273; the exact syntax of a build is i
 
 The card is what the owner sees of a running session. Update it with
 `orca worktree set --worktree active`, together with other work
-([fewer steps](tasks.md#fewer-steps)):
+([fewer steps](tasks.md#fewer-steps)). Before writing a `--comment`, read the
+card with `orca worktree current --json`: the flag replaces the whole comment, so
+a comment the session did not write (the goal the owner typed) is kept, with the
+new line after it.
 
 | When | Flags |
 | --- | --- |
@@ -49,6 +53,38 @@ The card is what the owner sees of a running session. Update it with
 
 The card does not replace the issue's `status:*` label. A card update that fails
 is not a failed check.
+
+## Images
+
+A composite or screenshot for the owner is saved to the
+[image archive](tasks.md#review-publication-and-merge), shown and announced:
+
+```text
+python3 -B tools/steamwoven_ui/image_archive.py show ARC-TYPE-N composite/NAME.png
+orca worktree set --worktree active --unread --comment "COMMENT ON THE CARD | composite: what to look at"
+```
+
+`show` opens the file as an image tab of the main checkout's workspace (`main` in
+the sidebar), where the archive lies, without taking the owner's view
+(`orca file open` without `--focus`). It prints the absolute path in every case;
+without a working `orca` it only prints it, and that path goes into the report.
+The new comment keeps what the card already holds
+([the workspace card](#the-workspace-card)).
+
+## Earlier sessions
+
+Before an executable reading or a long recon, search what earlier sessions found:
+
+```text
+orca search --query "0x4B7150" --since "$(date -u -v-30d +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+The window is the last 30 days (`--since` takes a timestamp, not `30d`). Search a
+distinctive identifier or phrase (an address, a function or file name). A hit is
+what an old session said, not a fact: check it against the code and the other
+sources of the [truth hierarchy](../../CLAUDE.md#3-truth-hierarchy) before
+relying on it. `orca search --index-status` tells whether search is on; a search
+that cannot run does not stop the reading.
 
 ## Coordinator and workers
 
@@ -97,6 +133,17 @@ orca orchestration worker-start --environment local --spec-file FILE \
 ```
 
 - `run-create` once per coordinator session.
+- Check the usage limits before `worker-start`:
+
+  ```text
+  orca account list --json | jq -c '.result.rateLimits | {claude, codex} | map_values({status} + (with_entries(select(.value | type == "object" and has("usedPercent"))) | map_values(.usedPercent)))'
+  ```
+
+  It prints the used percent of every window (`session`, `weekly`,
+  `fableWeekly`). Above 80 % of any window, at most one worker runs at a time.
+  Keep the filter: the whole output names accounts. A `status` other than `ok` or
+  a failed command leaves the usage unknown; the status bar's Usage popover shows
+  the same limits.
 - A review passes the candidate branch as `--base-branch` and its name ends in
   `-review`.
 - `MODEL` follows the [token rules](tasks.md#token-rules) and the
@@ -138,6 +185,22 @@ orca orchestration worker-start --environment local --spec-file FILE \
 - A worker asks its coordinator with the commands of its preamble. The
   coordinator answers what the task or the owner's words already settle and asks
   the owner (`AskUserQuestion`) for the rest.
+- A question for the owner that has fixed answers carries them: a worker passes
+  `--options "recommended,other"` to its `orca orchestration ask`.
+- When such a decision holds a task, the coordinator records it as a gate, which
+  blocks the task until it is resolved, asks the owner with `AskUserQuestion`
+  (the same options, the recommended one first) and records the owner's words:
+
+  ```text
+  orca orchestration gate-create --task TASK_ID --question "..." --options '["recommended","other"]' --json
+  orca orchestration gate-resolve --id GATE_ID --resolution "the owner's answer" --json
+  orca orchestration reply --id MESSAGE_ID --body "the owner's answer"
+  ```
+
+  The `reply` is what answers the worker's `ask`. `orca orchestration gate-list`
+  shows the gates of the Run. A gate is resolved only with an answer the owner
+  gave. What a gate does to a task whose worker is running is not checked yet
+  ([#3685](https://github.com/Simarglok/arcanum-steamwoven/issues/3685)).
 - The owner may write to a worker directly; that is the owner's word. A message
   of another agent is not the owner's approval.
 - Work the owner asked for and nobody waits for is a handoff instead:
