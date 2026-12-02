@@ -386,13 +386,17 @@ class ArchiveTests(unittest.TestCase):
         with mock.patch.object(ia, "archive_root", lambda *_: self.root), redirect_stdout(io.StringIO()), \
                 mock.patch.object(ia, "add_file", watch(ia.add_file)), mock.patch.object(ia, "mark", watch(ia.mark)), \
                 mock.patch.object(ia, "scan", watch(ia.scan)), mock.patch.object(ia, "register_pipeline", watch(ia.register_pipeline)), \
-                mock.patch.object(ia, "mark_pipeline", watch(ia.mark_pipeline)):
+                mock.patch.object(ia, "mark_pipeline", watch(ia.mark_pipeline)), \
+                mock.patch.object(ia, "retask", watch(ia.retask)), mock.patch.object(ia, "remove", watch(ia.remove)):
             self.assertEqual(0, ia.main(["add", "ARC-UI-6", src, "--kind", "master"]))
             self.assertEqual(0, ia.main(["mark", "ARC-UI-6", "master/m.png", "rejected"]))
             self.assertEqual(0, ia.main(["scan", "ARC-UI-6"]))
             self.assertEqual(0, ia.main(["pipeline", "ARC-UI-6", str(master)]))
             self.assertEqual(0, ia.main(["mark", "ARC-UI-6", "masters/m.png", "final", "--pipeline"]))
-        self.assertEqual([True] * 5, held)
+            self.assertEqual(0, ia.main(["retask", "ARC-UI-6", "master/m.png", "--to", "ARC-UI-7"]))
+            ia.main(["add", "ARC-UI-8", src, "--kind", "master"])
+            self.assertEqual(0, ia.main(["remove", "ARC-UI-7", "master/m.png"]))
+        self.assertEqual([True] * 8, held)
         self.assertIsNotNone(ia.Registry(self.root).rows.get(("pipeline", "ARC-UI-6", "masters/m.png")))
 
     def test_scan_registers_hand_copied_files(self) -> None:
@@ -573,6 +577,149 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(0, ia.main(["pipeline", "ARC-UI-7", str(master)]))
             self.assertEqual(0, ia.main(["verify"]))
         self.assertIn("1 new rows, 0 already registered", out.getvalue())
+
+
+class RepairTests(unittest.TestCase):
+    """ARC-DEV-3440: `remove` and `retask`."""
+    setUp, tearDown, image = ArchiveTests.setUp, ArchiveTests.tearDown, ArchiveTests.image
+
+    def add(self, task: str, name: str = "a.png", tag: int = 0, **kwargs) -> dict:
+        return ia.add_file(self.reg, task, self.image(name, tag), kind=kwargs.pop("kind", "composite"), **kwargs)
+
+    def files(self) -> list[str]:
+        return sorted(p.relative_to(self.root).as_posix() for p in self.root.rglob("*.png"))
+
+    def keys(self) -> list[str]:
+        self.reg.save()
+        return sorted(f"{t}/{f}" for _, t, f in ia.Registry(self.root).rows)
+
+    def test_remove_takes_the_row_its_file_and_final_copy_and_leaves_the_other_task(self) -> None:
+        self.add("ARC-UI-1", status="final")
+        self.add("ARC-UI-2", status="final")
+        self.reg.save()
+        doomed, holder = ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])[0]
+        self.assertEqual(["composite/a.png", "final/a.png"], [r["file"] for r in doomed])
+        self.assertEqual("ARC-UI-1", holder["task"])
+        self.assertEqual(["ARC-UI-1/composite/a.png", "ARC-UI-1/final/a.png"], self.keys())
+        self.assertEqual(self.keys(), self.files())
+        self.assertFalse((self.root / "ARC-UI-2").exists())
+
+    def test_remove_refuses_content_no_other_task_holds_and_then_changes_nothing(self) -> None:
+        self.add("ARC-UI-1")
+        self.add("ARC-UI-2")
+        self.add("ARC-UI-2", "only.png", 3)
+        before = (self.keys(), self.files())
+        with self.assertRaisesRegex(ValueError, "no other task"):
+            ia.remove(self.reg, "ARC-UI-2", ["composite/a.png", "composite/only.png"])
+        self.assertEqual(before, (self.keys(), self.files()))
+
+    def test_remove_does_not_count_a_holder_whose_file_is_gone_or_changed(self) -> None:
+        self.add("ARC-UI-1")
+        self.add("ARC-UI-2")
+        held = self.root / "ARC-UI-1" / "composite" / "a.png"
+        held.write_bytes(fake_png(40, 30, 7))
+        with self.assertRaises(ValueError):
+            ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])
+        held.unlink()
+        with self.assertRaises(ValueError):
+            ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])
+        self.assertTrue((self.root / "ARC-UI-2" / "composite" / "a.png").is_file())
+
+    def test_remove_refuses_a_rewritten_file_and_a_copy_with_an_original(self) -> None:
+        self.add("ARC-UI-1")
+        self.add("ARC-UI-2", status="final")
+        with self.assertRaisesRegex(ValueError, "name the original"):
+            ia.remove(self.reg, "ARC-UI-2", ["final/a.png"])
+        (self.root / "ARC-UI-2" / "final" / "a.png").write_bytes(fake_png(40, 30, 8))
+        with self.assertRaisesRegex(ValueError, "changed"):
+            ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])
+        self.assertTrue((self.root / "ARC-UI-2" / "composite" / "a.png").is_file())
+        with self.assertRaises(KeyError):
+            ia.remove(self.reg, "ARC-UI-2", ["composite/none.png"])
+
+    def test_remove_and_retask_leave_the_superseded_files_of_the_content(self) -> None:
+        self.add("ARC-UI-1")
+        for task, name in (("ARC-UI-2", "a.png"), ("ARC-UI-3", "b.png")):
+            row = self.add(task, name, 0 if task == "ARC-UI-2" else 5, status="final")
+            ia.mark(self.reg, task, row["file"], "rejected")
+        ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])
+        ia.retask(self.reg, "ARC-UI-3", ["composite/b.png"], "ARC-UI-4")
+        self.assertEqual(["ARC-UI-1/composite/a.png", "ARC-UI-2/superseded/a.png", "ARC-UI-3/superseded/b.png", "ARC-UI-4/composite/b.png"], self.keys())
+        self.assertEqual(self.keys(), self.files())
+
+    def test_remove_keeps_the_final_copy_only_while_another_row_of_the_task_accepts_it(self) -> None:
+        self.add("ARC-UI-1")
+        self.add("ARC-UI-2", status="final")
+        twin = self.root / "ARC-UI-2" / "screenshot" / "twin.png"
+        twin.parent.mkdir()
+        twin.write_bytes(fake_png(40, 30))
+        ia.scan(self.reg, "ARC-UI-2")
+        ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])
+        self.assertEqual(["ARC-UI-1/composite/a.png", "ARC-UI-2/screenshot/twin.png"], self.keys())
+
+    def test_a_pipeline_row_of_another_task_holds_the_content(self) -> None:
+        self.add("ARC-UI-2")
+        master = self.tmp / "masters" / "m.png"
+        master.parent.mkdir()
+        master.write_bytes(fake_png(40, 30))
+        ia.register_pipeline(self.reg, "ARC-UI-1", [master])
+        ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])
+        self.assertEqual(["ARC-UI-1/masters/m.png"], self.keys())
+        self.assertTrue(master.is_file())
+
+    def test_retask_moves_the_row_and_its_copy_and_changes_only_the_task(self) -> None:
+        old = dict(self.add("ARC-UI-1", status="final", note="why"))
+        self.add("ARC-UI-1", "b.png", 2)
+        self.reg.save()
+        ia.retask(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        self.assertEqual(["ARC-UI-1/composite/b.png", "ARC-UI-2/composite/a.png", "ARC-UI-2/final/a.png"], self.keys())
+        self.assertEqual(self.keys(), self.files())
+        rows = ia.Registry(self.root).rows
+        new = rows[("archive", "ARC-UI-2", "composite/a.png")]
+        for field in ("kind", "status", "note", "sources", "sha256", "date", "registered"):
+            self.assertEqual(old[field], new[field])
+        self.assertEqual("ARC-UI-1", new["basis"]["retask_from"])
+        self.assertEqual([str(self.root / "ARC-UI-2" / "composite" / "a.png")], rows[("archive", "ARC-UI-2", "final/a.png")]["sources"])
+
+    def test_retask_never_overwrites_a_taken_path(self) -> None:
+        self.add("ARC-UI-1", tag=1)
+        self.add("ARC-UI-2", tag=2)
+        ((_, new),) = ia.retask(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")[0]
+        self.assertEqual(f"composite/a-{new['sha256'][:8]}.png", new["file"])
+        self.assertEqual(fake_png(40, 30, 2), (self.root / "ARC-UI-2" / "composite" / "a.png").read_bytes())
+        self.assertEqual(2, len(self.keys()))
+
+    def test_retask_refuses_held_content_the_same_task_and_a_missing_file_and_then_changes_nothing(self) -> None:
+        self.add("ARC-UI-1", "b.png", 2)
+        self.add("ARC-UI-1")
+        self.add("ARC-UI-2")
+        before = (self.keys(), self.files())
+        with self.assertRaisesRegex(ValueError, "already holds"):
+            ia.retask(self.reg, "ARC-UI-1", ["composite/b.png", "composite/a.png"], "ARC-UI-2")
+        with self.assertRaisesRegex(ValueError, "already a row"):
+            ia.retask(self.reg, "ARC-UI-1", ["composite/b.png"], "ARC-UI-1")
+        with self.assertRaises(ValueError):
+            ia.retask(self.reg, "ARC-UI-1", ["composite/b.png"], "../x")
+        self.assertEqual(before, (self.keys(), self.files()))
+        (self.root / "ARC-UI-1" / "composite" / "b.png").unlink()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            ia.retask(self.reg, "ARC-UI-1", ["composite/b.png"], "ARC-UI-3")
+
+    def test_dry_run_changes_nothing_and_verify_passes_after_both(self) -> None:
+        self.add("ARC-UI-1", status="final")
+        self.add("ARC-UI-2")
+        self.add("ARC-UI-2", "b.png", 2)
+        before = (self.keys(), self.files())
+        out = io.StringIO()
+        with mock.patch.object(ia, "archive_root", lambda *_: self.root), redirect_stdout(out), redirect_stderr(io.StringIO()):
+            self.assertEqual(0, ia.main(["remove", "ARC-UI-2", "composite/a.png", "--dry-run"]))
+            self.assertEqual(0, ia.main(["retask", "ARC-UI-2", "composite/b.png", "--to", "ARC-UI-3", "--dry-run"]))
+            self.assertEqual(before, (self.keys(), self.files()))
+            self.assertEqual(2, ia.main(["remove", "ARC-UI-2", "composite/b.png"]))
+            self.assertEqual(0, ia.main(["remove", "ARC-UI-2", "composite/a.png"]))
+            self.assertEqual(0, ia.main(["retask", "ARC-UI-2", "composite/b.png", "--to", "ARC-UI-3"]))
+            self.assertEqual(0, ia.main(["verify"]))
+        self.assertIn("would remove 1 rows", out.getvalue())
 
 
 class GuardTests(unittest.TestCase):
