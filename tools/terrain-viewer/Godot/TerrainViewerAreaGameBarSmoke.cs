@@ -662,6 +662,7 @@ public partial class TerrainViewerApp
             await Button(clock, true); await Button(clock, false);
             Require(ReferenceEquals(before, _worldRouteClick), "the world took no press from the strip: " + _worldRouteClick);
             Require(_gameBarSoundsForSelfTest.All(sound => sound.Started), "every bar sound started: " + Sounds());
+            await RunAreaBarToggleSmokeAsync(Frames, verifySteamwoven);
             // ARC-UI-1364: last, as its level-up and quest writes change the hero and the message window.
             await RunAreaBarLightsSmokeAsync(panel, Frames, Click);
             GD.Print($"ARC-UI-018 native-smoke bar PASS sounds={Sounds()}");

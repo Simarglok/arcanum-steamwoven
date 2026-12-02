@@ -1,0 +1,26 @@
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+// ARC-UI-3623: F10 hides and shows the interface bar of an AREA session (ledger IB1, IB2): on the release of a press the viewer saw,
+// never with Ctrl, Alt or Command (the original sends no key message then; Ctrl+Shift+F10 is the diagnostic panel's). Without an AREA
+// session the key stays reserved.
+public partial class TerrainViewerApp
+{
+    private bool _barToggleArmed;
+
+    private bool HandleBarToggleKey(InputEventKey input)
+    {
+        var key = input.Keycode != Key.None ? input.Keycode : input.PhysicalKeycode;
+        if (key != Key.F10 || input.CtrlPressed || input.AltPressed || input.MetaPressed) return false;
+        if (_areaSession is null || _readyMode != TerrainViewerMode.Area || PaletteOpen) return false;
+        if (input.Echo) return true;
+        if (input.Pressed) { _barToggleArmed = true; return true; }
+        if (!_barToggleArmed) return true;
+        _barToggleArmed = false;
+        _interfaceWindows.Bar.Toggle();
+        GD.Print($"ARC-UI-3623 interface bar hidden={_interfaceWindows.Bar.Hidden} (stack {StackText()})");
+        return true;
+    }
+}
