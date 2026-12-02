@@ -76,6 +76,7 @@ public partial class TerrainViewerApp
                 // ARC-DEV-2097: a body whose examine script answers skip default is never described (OH1), so it cannot show the window:
                 // the stage checks that it shows none and takes the next candidate.
                 var skipping = new HashSet<AreaObjectKey>();
+                static string Skipped(int count) => count == 0 ? "" : $"[examine-skips:{count}]";
                 while (true)
                 {
                     List<Vector2> points = []; AreaDrawCommand? body = null; var last = false;
@@ -94,7 +95,8 @@ public partial class TerrainViewerApp
                         if (last) { body = candidate; points = found; }
                         if (points.Count >= MinPoints) break;
                     }
-                    if (body is null) { seen.Add($"{kind}=none"); break; }
+                    // The skipped count tells a kind whose every candidate skips from a kind with no body.
+                    if (body is null) { seen.Add($"{kind}{Skipped(skipping.Count)}=none"); break; }
                     // The camera is on the last candidate framed: frame the chosen one again when it is not that one.
                     if (!last) points = await PickPoints(body);
                     Require(points.Count > 0, $"{kind}: the chosen body is picked again after framing it");
@@ -163,7 +165,7 @@ public partial class TerrainViewerApp
                     HoverAtForSelfTest(null);
                     Require(canvas.AreaHighlight is null && HoverWindowForSelfTest is null && log.ShownKindForSelfTest is not (AreaMessageKind.Item or AreaMessageKind.Object),
                         $"{kind}: leaving takes the highlight and the window away");
-                    seen.Add($"{kind}={row.PrototypeNumber}:{brighter}/{pairs.Length}");
+                    seen.Add($"{kind}{Skipped(skipping.Count)}={row.PrototypeNumber}:{brighter}/{pairs.Length}");
                     break;
                 }
             }
