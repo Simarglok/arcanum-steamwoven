@@ -29,7 +29,7 @@ internal static class MovementValidation
     internal static bool KeyShape(AdmissionKey k) => Binding(k.Binding) && Enum.IsDefined(k.Direction) &&
         MovementGeometry.Neighbor(k.From, k.Direction) == k.To && k.StartTime.IsValid && k.OpportunityId >= 1 &&
         k.ProposedStepId >= 1 && ValidKey(k.MaterialIntentKey) &&
-        k.MaterialIntentKey.Time.Value <= k.StartTime.Value && k.EvidenceRevision >= 0;
+        k.MaterialIntentKey.Time.Value <= k.StartTime.Value;
     internal static bool AssessmentShape(StepAssessmentTiming a)
     {
         if (!KeyShape(a.Key) || !Enum.IsDefined(a.Coverage) ||
@@ -63,21 +63,18 @@ internal static class MovementValidation
         var s = state!.Descriptor;
         Require(Binding(s.Binding) && s.Limits is not null && s.Time.IsValid && s.Anchor.U.IsValid && s.Anchor.V.IsValid &&
             Enum.IsDefined(s.Phase) && Enum.IsDefined(s.Facing) && Enum.IsDefined(s.Action) && Intent(s.LatestIntent) &&
-            s.EvidenceRevision >= 0 && s.NextOpportunityId >= 1 && s.NextStepId >= 1 && s.NextEventOrdinal >= 1 &&
+            s.NextOpportunityId >= 1 && s.NextStepId >= 1 && s.NextEventOrdinal >= 1 &&
             s.NextStepId <= s.NextOpportunityId, MovementFailureKind.InvalidState);
         foreach (var key in new[] { s.LatestInputKey, s.MaterialIntentKey })
             Require(key is null || (ValidKey(key.Value) && key.Value.Time.Value <= s.Time.Value), MovementFailureKind.InvalidState);
         Require(s.MaterialIntentKey is null || (s.LatestInputKey is { } latest &&
             Compare(s.MaterialIntentKey.Value, latest) <= 0), MovementFailureKind.InvalidState);
         Require(!s.LatestIntent.Active || s.MaterialIntentKey is not null, MovementFailureKind.InvalidState);
-        // A revision is consumed only by a timestamped reassessment input.
-        Require(s.EvidenceRevision == 0 || s.LatestInputKey is not null, MovementFailureKind.InvalidState);
         Require((s.LastOpportunity is null) == (s.LastOpportunityDisposition is null), MovementFailureKind.InvalidState);
         if (s.LastOpportunity is { } last)
         {
             Require(KeyShape(last) && last.Binding == s.Binding && last.OpportunityId == s.NextOpportunityId - 1 &&
                 last.ProposedStepId <= last.OpportunityId && last.StartTime.Value <= s.Time.Value &&
-                last.EvidenceRevision <= s.EvidenceRevision &&
                 s.LastOpportunityDisposition is "Admitted" or "MissingAssessment" or "Denied", MovementFailureKind.InvalidState);
             // The latest receipt determines whether that opportunity consumed a step.
             // Subtract from the validated next counter instead of incrementing a raw key.
@@ -106,7 +103,7 @@ internal static class MovementValidation
         Require(AssessmentShape(segment.Assessment) && segment.Assessment.Coverage == AssessmentCoverage.Supported &&
             segment.Assessment.Disposition == AssessmentDisposition.Open && k.Binding == s.Binding &&
             k.ProposedStepId == s.NextStepId - 1 && k.OpportunityId < s.NextOpportunityId &&
-            k.EvidenceRevision == s.EvidenceRevision && segment.StartTime.Value <= s.Time.Value &&
+            segment.StartTime.Value <= s.Time.Value &&
             s.Time.Value < segment.EndTime.Value && s.LastOpportunity == k && s.LastOpportunityDisposition == "Admitted" &&
             s.MaterialIntentKey is { } material && Compare(k.MaterialIntentKey, material) <= 0,
             MovementFailureKind.InvalidState);
@@ -146,9 +143,7 @@ internal static class MovementValidation
             long sequence = -1;
             foreach (var input in b.Entries)
             {
-                Require(input.Sequence > sequence && Enum.IsDefined(input.Kind) && Intent(input.Intent) &&
-                    (input.Kind == MovementInputKind.SetActorIntent ? input.EvidenceRevision == 0 :
-                        !input.Intent.Active && input.EvidenceRevision >= 0), MovementFailureKind.InvalidInput, batch: i);
+                Require(input.Sequence > sequence && Intent(input.Intent), MovementFailureKind.InvalidInput, batch: i);
                 var key = new InputKey(b.Time, input.Sequence);
                 Require(state.LatestInputKey is null || Compare(key, state.LatestInputKey.Value) > 0,
                     MovementFailureKind.InvalidInput, batch: i);
