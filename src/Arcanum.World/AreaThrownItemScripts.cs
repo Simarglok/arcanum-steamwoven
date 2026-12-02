@@ -161,6 +161,8 @@ public sealed class AreaThrownItemScripts
         // The effects of other families that name the made critter wait until it is made.
         var (others, named) = run.Effects.SplitByName(placeholder);
         var (rest, madeSlots) = others.TakeSlotWrites(placeholder);
+        // Without the prototype's record the made critter's slot was not read, and a write would clear its flags and counters (TZ11 keeps them).
+        if (madeSlots.Count > 0 && _world.CritterRow is null) return Refused("a slot of the made critter is not modelled without its prototype's record");
         string? made = null; var followed = false; var attacks = new List<(string, string, string)>(); string? stopped = null; var leftOut = new List<string>(); string? tailRefused = null;
         ScrObjectRef Bound(ScrObjectRef obj) => obj == placeholder ? new(_shownMap, made!) : obj;
         bool ApplyOwn(ScrObjectStateRequest request)
@@ -185,7 +187,7 @@ public sealed class AreaThrownItemScripts
                 _world.CritterMade?.Invoke(made);
                 // ARC-SCRIPT-3658 (TZ13): the slots call script ex and change script wrote on the made critter are kept at once, as the original writes them before its later actions.
                 foreach (var write in madeSlots)
-                    if (!_effects.WriteObjectSlot(write with { Attachee = new ScrObjectRef(_shownMap, made) })) leftOut.Add($"the point {write.Point} slot of the made critter is not kept (no loaded element)");
+                    if (!_effects.WriteObjectSlot(write with { Attachee = new ScrObjectRef(_shownMap, made) })) leftOut.Add($"the point {write.Point} slot of the made critter could not be kept (a point the host does not keep, no element there, or the session refused)");
                 return true;
             }
             var bound = request with { Object = Bound(request.Object), Other = request.Other is { } other ? Bound(other) : null };

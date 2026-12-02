@@ -492,7 +492,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     // ARC-SCRIPT-3658 (ledger TZ14): a slot of the thrown item itself that a call script ex or change script of its run wrote, at any point: kept where its own header write-back is kept, and lost with a destroyed item.
     private bool IsThrownItemSlot(ScrWriteback write) => _thrown is { } thrown && write.Source == ScrSource.Object && write.Attachee == thrown.Item;
     private bool CanKeepThrownItemSlot(ScrWriteback write) => _session.IsItemDestroyed(_thrown!.Item.Code) || _session.QueryPrototypeItemKind(_thrown.Item.Code) is not null
-        || _session.QueryItemScriptSlot(_thrown.Item.Code, write.Point) is not null || _thrown.LoadedAt(write.Point) is not null;
+        || _session.QueryItemScriptSlot(_thrown.Item.Code, write.Point) is not null || KeptAsMapChanges(write.Point) && _thrown.LoadedAt(write.Point) is not null;
 
     /// <summary>ARC-SCRIPT-3646: the slot of a map item at a point as the session's map changes left it over its loaded element <paramref name="loaded"/>.</summary>
     internal ScrSlot LyingItemSlot(ScrObjectRef item, int point, ScrSlot loaded) => OverMapChanges(item, point, loaded);

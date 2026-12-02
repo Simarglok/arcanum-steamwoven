@@ -28,7 +28,7 @@ public sealed class AreaThrownItemScriptsTests
     // ARC-SCRIPT-3658: the callees (721 sets a global flag, 722 a local flag) and the callers.
     private const int CalleeScript = 721, CalleeFlagScript = 722, CallScript = 723, CallExSelfScript = 724, CallExSelfOverwrittenScript = 725, ChangeOtherPointScript = 726;
     private const int MadeCallScript = 727, MadeCallExScript = 728, MadeChangeOtherScript = 729, MadeChangeRunPointScript = 730, MadeCallExEmptyScript = 731, MadeChangeEmptyScript = 732, ChangeDestroyThenDestroyScript = 733;
-    private const int MadePoint = ScrPoint.TakingDamage, MadeEmptyPoint = ScrPoint.Dying, MadeToggleScript = 734, ChangeGetScript = 735;
+    private const int MadePoint = ScrPoint.TakingDamage, MadeEmptyPoint = ScrPoint.Dying, MadeToggleScript = 734, ChangeGetScript = 735, ChangeHitScript = 736;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -151,6 +151,7 @@ public sealed class AreaThrownItemScriptsTests
             Write($"scr/{ChangeDestroyThenDestroyScript:D5}changedestroy.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Destroy), (Number, CalleeScript)]),
                 (ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{ChangeGetScript:D5}changeget.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, SessionScriptPoint.Get), (Number, CalleeScript)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{ChangeHitScript:D5}changehit.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Hit), (Number, CalleeScript)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             return test(content);
         }
@@ -595,19 +596,40 @@ public sealed class AreaThrownItemScriptsTests
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero(Map);
-            var (map, entity) = DroppedMapItem(session, content, ChangeGetScript, FlagOnlyScript);
+            var (map, entity) = DroppedMapItem(session, content, ChangeHitScript, hit: FlagOnlyScript);
             var thrown = Thrown(session, map, content);
             var ran = thrown.Run(ScrPoint.Miss, entity, session.QueryPlacedItems().Single().Cell);
             Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
-            Assert.AreEqual(CalleeScript, thrown.Slot(entity, SessionScriptPoint.Get)!.Value.Script);
+            Assert.AreEqual(CalleeScript, thrown.Slot(entity, ScrPoint.Hit)!.Value.Script);
             return 0;
         });
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero(Map);
-            var (map, entity) = DroppedMapItem(session, content, ChangeGetScript);
+            var (map, entity) = DroppedMapItem(session, content, ChangeHitScript);
             var ran = Thrown(session, map, content).Run(ScrPoint.Miss, entity, session.QueryPlacedItems().Single().Cell);
             Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            return 0;
+        });
+        // A point the use host does not keep as a map change (the get point) is refused even with a loaded element.
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            var (map, entity) = DroppedMapItem(session, content, ChangeGetScript, FlagOnlyScript);
+            var ran = Thrown(session, map, content).Run(ScrPoint.Miss, entity, session.QueryPlacedItems().Single().Cell);
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_change_script_of_the_made_critter_without_its_prototype_s_record_refuses_the_run()
+    {
+        WithRig(MadeChangeOtherScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            Assert.AreEqual(0, rig.Made.Count);
             return 0;
         });
     }
@@ -714,7 +736,7 @@ public sealed class AreaThrownItemScriptsTests
             rig.CritterScript = CalleeFlagScript;
             var ran = rig.Run();
             Assert.AreEqual(AreaThrownItemOutcome.Stopped, ran.Outcome, ran.Detail);
-            StringAssert.Contains(ran.Detail, "slot of the made critter is not kept");
+            StringAssert.Contains(ran.Detail, "slot of the made critter could not be kept");
             Assert.IsNotNull(ran.Critter);
             return 0;
         });
@@ -763,15 +785,16 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     // A map item (generic) of the shown map with a slot at the miss point (and, optionally, a get script), taken by the hero and dropped again.
-    private static (AreaInventoryMap Map, string Entity) DroppedMapItem(GameSessionOwner session, ScriptContent content, int miss, int get = 0)
+    private static (AreaInventoryMap Map, string Entity) DroppedMapItem(GameSessionOwner session, ScriptContent content, int miss, int get = 0, int hit = 0)
     {
         var key = new AreaObjectKey(new string('a', 64), 1, AreaSourceKind.Mobile, 1, 0, 0, new string('b', 64), 100);
         var elements = get == 0 ? [new AreaSparseElement(ScrPoint.Miss, [1, 0, miss])]
             : new[] { new AreaSparseElement(SessionScriptPoint.Get, [0, 0, get]), new AreaSparseElement(ScrPoint.Miss, [1, 0, miss]) };
+        if (hit != 0) elements = [.. elements.Where(e => e.Key < ScrPoint.Hit), new AreaSparseElement(ScrPoint.Hit, [0, 0, hit]), .. elements.Where(e => e.Key > ScrPoint.Hit)];
         var row = new AreaObjectRecord(key, 0, 7, 0, "p", "p", "r", "s", AreaScope.Core, null, 10, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally,
             [], [new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, elements, null)], true, true, true);
         var entity = AreaUseScriptHost.EntityId(row);
-        int[] points = get == 0 ? [ScrPoint.Miss] : [SessionScriptPoint.Get, ScrPoint.Miss];
+        int[] points = [.. elements.Select(e => e.Key)];
         var map = new AreaInventoryMap(Map, new([], [new SessionSeedItem(entity, new(Gadget, 5, 0, 0, null, points), new CellCoord(10, 20))]),
             new Dictionary<string, AreaObjectRecord> { [entity] = row });
         Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(Map), map.Seed).Failure);
