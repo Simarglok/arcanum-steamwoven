@@ -179,8 +179,9 @@ parent, its other object), computed by the rules and fired by the host; the sess
   `AreaAiHost.DyingFinished`, the hero's in `AreaHeroRunsHost` when its dying run ends by its own step (the fall played out, already
   lying, or one the viewer cannot play). A dying run cut short (interrupted, destroyed) never reaches the node and fires nothing; a
   critter alive again by then fires nothing; without a cast host nothing fires. The original's guard on run flag 0x200 is not built:
-  nothing in the retail game sets it. A kill with a killer has fired dying with the killer already, so such a critter fires it twice
-  (Original, latent).
+  nothing in the retail game sets it. A kill with a killer has fired dying with the killer already, so such a critter fires it twice:
+  the original's behaviour in both modes, without a switch, since no retail record uses `Parent_Dying`
+  ([rule modes](rule-modes.md), revisit in [#3627](https://github.com/Simarglok/arcanum-steamwoven/issues/3627)).
 
 `GameSessionOwner.FireItemEvents` walks each event's parent's worn items (the hero's as the session holds them, an NPC's from the
 host; any other parent fires nothing) through a trigger host; it is refused (nothing fires) from inside the run rules and during an
