@@ -273,10 +273,18 @@ rounding. The pan, zoom and actor controls are those of the mode (WORLD below,
 Escape restores windowed mode (fullscreen is the platform's kind: on macOS the exclusive mode, so the Dock and the menu bar stay hidden, also at the
 screen edge; elsewhere the plain one, ARC-UI-2771; the choice is stored as `display.window` of the launcher settings, and a first start without a
 settings file opens fullscreen; an automated run neither applies nor stores it). The resizable default is 1280x800.
-A responsive synthetic HUD matrix checks containment,
-sticky limitations, wrapped/scrollable detail and content at 800x500 and
-1280x800 (the world panel exceeds its bound in smaller windows,
-[#3575](https://github.com/Simarglok/arcanum-steamwoven/issues/3575)); resizing
+The smallest viewport of the bound is
+528x475, and it holds in every viewport at least that large (ARC-UI-3575, measured
+with the self-test's header, `AUTOMATED TEST MODE` included): from 528 px wide the
+settings button and the sticky header make the panel at least 166 px high, so the
+detail gets only what the bound leaves above that (nothing at 475 px). Below
+475 px high the panel is taller than the bound at any width. Narrower windows wrap
+the header onto more lines, so the bound starts only at a greater height: 549 px at
+485–527 wide (a 192 px panel), 623 px at 480–484 (218 px), 698 px at 320 (244 px).
+A notice line in the header or the interface bars' top strip raises the height
+needed; the follower frames' left inset narrows the panel, so it raises the width
+needed. A responsive synthetic HUD matrix checks containment, sticky limitations,
+wrapped/scrollable detail and content at 528x475, 800x500 and 1280x800; resizing
 does not change the actor, the cache or the zoom.
 
 In `area` mode, the original left click on an NPC whose effective SAP_DIALOG
@@ -3458,7 +3466,7 @@ The same self-test publishes public synthetic fixtures through the exact
 ready-publication method used by loads: the world diagnostic fixture (its
 control matrix, resize, republish and load-failure ownership, upload rollback and
 live `_ExitTree`), the diagnostic panel's hidden default and its bounds,
-scrolling and sticky limits at 800x500 and 1280x800. The headless run executes
+scrolling and sticky limits at 528x475, 800x500 and 1280x800. The headless run executes
 the structural checks but reports pixels `NOT_VERIFIED`; it never turns a
 structural result into a pixel claim.
 
