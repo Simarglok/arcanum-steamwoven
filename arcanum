@@ -15,7 +15,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, launch, main_smoke, manifests, menubar, package, qa, run_queue, smoke, start_check  # noqa: E402
+from tools.local_dev import clean, config, daily, launch, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -191,7 +191,7 @@ def queued(args: argparse.Namespace) -> int:
     if check is not None and args.verbose and not os.environ.get(run_queue.TICKET_ENV):  # a nested run is never checked
         run_queue.say("note: a --verbose run has no start check; check its start yourself")
     return run_queue.run(args.kind, command, label=args.label or "", timeout=args.timeout, quiet=not args.verbose,
-                         start=check, estimate=args.estimate)
+                         start=check, estimate=args.estimate, strict_memory=args.strict_memory)
 
 
 def package_build(args: argparse.Namespace) -> int:
@@ -465,6 +465,10 @@ def parser() -> argparse.ArgumentParser:
                          help="minutes before the run is stopped (default " + ", ".join(
                              f"{kind} {value:g}" for kind, value in run_queue.DEFAULT_TIMEOUT_MINUTES.items()) + "; 0: no limit)")
     command.add_argument("--label", help="a short note shown in ./arcanum queue")
+    command.add_argument("--strict-memory", action="store_true",
+                         help="with --kind solo: do not start the command when the system's free memory is below "
+                              f"{memory_state.LOW_FREE_PERCENT}%% at the run's start (exit {run_queue.LOW_MEMORY_EXIT}); without it "
+                              "a solo run only says the state and warns (ARC-DEV-3681)")
     command.add_argument("--expect", metavar="REGEX",
                          help="the start line the command prints when it started the intended mode (ARC-DEV-059); "
                               "replaces the defaults of window, headless, solo and export runs (the viewer's start, the "
