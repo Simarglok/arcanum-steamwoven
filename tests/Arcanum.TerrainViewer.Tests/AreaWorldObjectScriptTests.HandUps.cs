@@ -26,14 +26,16 @@ public sealed partial class AreaWorldObjectScriptTests
         public List<(string Npc, string? Item, string Target, int Skill, int Modifier)> Skills { get; } = [];
         public string? TeleportAnswer { get; set; }
         public bool Portal { get; set; } = true;
+        public List<AreaMapUseResult> HeroRequests { get; } = [];
 
-        public AreaScriptWorld World(string portal, AreaMapTransfers? transfers = null) => new(() => null, _ => false, _ => null, () => null,
-            Openable: obj => Portal && obj.Code == portal
-                ? new(new(new(1), portal), new(OpenableKind.Portal, 0, 0, 0), new PortalArt(true, 3, 7), 3) : null,
+        // The skill's target in these scripts is the player, so that it differs from the item; the stand-in answers it as a portal.
+        public AreaScriptWorld World(AreaMapTransfers? transfers = null) => new(() => null, _ => false, _ => null, () => null,
+            Openable: obj => Portal && obj.Code == AreaScriptHost.PcCode
+                ? new(new(new(1), obj.Code), new(OpenableKind.Portal, 0, 0, 0), new PortalArt(true, 3, 7), 3) : null,
             NpcTeleportRefusal: _ => TeleportAnswer, RequestNpcTeleport: Teleports.Add,
             ScriptUseItemWithSkill: (npc, item, target, skill, modifier) => { Skills.Add((npc, item, target, skill, modifier)); return "started"; },
             HeroTeleportRefusal: transfers is null ? null : transfers.ScriptTeleportRefusal,
-            RequestHeroTeleport: transfers is null ? null : teleport => transfers.QueueScriptTeleport(teleport));
+            RequestHeroTeleport: transfers is null ? null : teleport => HeroRequests.Add(transfers.QueueScriptTeleport(teleport)));
     }
 
     private sealed record PickupMove(GameSessionOwner Session, AreaObjectRecord Npc, string NpcEntity, string Item, AreaInventoryMap Map);
@@ -48,7 +50,7 @@ public sealed partial class AreaWorldObjectScriptTests
             [new SessionSeedItem(item, ItemFacts(SessionItemType.Food, 7006, scriptPoints: [SessionScriptPoint.Get]), new CellCoord(16, 20))]),
             new Dictionary<string, AreaObjectRecord> { [entity] = npc, [item] = row });
         Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(1), map.Seed).Failure);
-        var shown = new AreaUseScriptHost(session, 1, [npc], [map], content, world.World(item, transfers));
+        var shown = new AreaUseScriptHost(session, 1, [npc], [map], content, world.World(transfers));
         var picked = session.PickUpItemByNpc(session.Version, entity, item, _ => SessionInsertVerdict.Accepted, scripts: new AreaItemScriptHost(session, [map], content, shownScripts: () => shown));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
         Assert.IsTrue(session.HasItemScriptHandUps);
@@ -70,16 +72,16 @@ public sealed partial class AreaWorldObjectScriptTests
             using var session = ConversationSessionFixture.CreateWithHero();
             var world = new HandUpWorld();
             var move = NpcPicksUp(session, content, NpcBothScript, world);
-            new AreaUseScriptHost(session, 1, [move.Npc], [move.Map], content, world.World(move.Item)).ApplyItemScriptHandUps();
+            new AreaUseScriptHost(session, 1, [move.Npc], [move.Map], content, world.World()).ApplyItemScriptHandUps();
             var teleport = world.Teleports.Single();
             Assert.AreEqual((move.NpcEntity, 1, 5L, 6L), (teleport.Object.Code, teleport.RuntimeMap, (long)teleport.X, (long)teleport.Y));
-            Assert.AreEqual((move.NpcEntity, (string?)move.Item, move.Item, 14, 5), world.Skills.Single());
+            Assert.AreEqual((move.NpcEntity, (string?)move.Item, AreaScriptHost.PcCode, 14, 5), world.Skills.Single());
             Assert.IsFalse(session.HasItemScriptHandUps);
         });
     }
 
     [TestMethod]
-    [DataRow(NpcTeleportScript, "which is no NPC of the shown map")]
+    [DataRow(NpcTeleportScript, "a teleport of")]
     [DataRow(NpcSkillScript, "use item with skill by")]
     public void A_handed_up_npc_teleport_or_skill_use_is_left_out_after_a_map_change(int script, string reason)
     {
@@ -88,11 +90,12 @@ public sealed partial class AreaWorldObjectScriptTests
             using var session = ConversationSessionFixture.CreateWithHero();
             var world = new HandUpWorld();
             var move = NpcPicksUp(session, content, script, world);
-            var before = Recorded(reason);
+            var (before, others) = (Recorded(reason), Recorded("which is no NPC of the shown map"));
             // The shown map is another one by the time the host takes the hand-up.
-            new AreaUseScriptHost(session, 2, [], [], content, world.World(move.Item)).ApplyItemScriptHandUps();
+            new AreaUseScriptHost(session, 2, [], [], content, world.World()).ApplyItemScriptHandUps();
             Assert.AreEqual((0, 0, false), (world.Teleports.Count, world.Skills.Count, session.HasItemScriptHandUps), "dropped, not kept for a later map");
             Assert.AreEqual(before + 1, Recorded(reason), "the run-time record names why");
+            Assert.AreEqual(1, Recorded("which is no NPC of the shown map") - others, "refused by the shown-map check");
         });
     }
 
@@ -108,7 +111,7 @@ public sealed partial class AreaWorldObjectScriptTests
             var move = NpcPicksUp(session, content, script, world);
             var before = Recorded(reason);
             (world.TeleportAnswer, world.Portal) = ("left the cell", false);
-            new AreaUseScriptHost(session, 1, [move.Npc], [move.Map], content, world.World(move.Item)).ApplyItemScriptHandUps();
+            new AreaUseScriptHost(session, 1, [move.Npc], [move.Map], content, world.World()).ApplyItemScriptHandUps();
             Assert.AreEqual((0, 0, false), (world.Teleports.Count, world.Skills.Count, session.HasItemScriptHandUps));
             Assert.AreEqual(before + 1, Recorded(reason), "the run-time record names why");
         });
@@ -116,9 +119,9 @@ public sealed partial class AreaWorldObjectScriptTests
 
     // A transfer of the hero queued between the move and the take: it holds back neither the NPC's teleport nor its skill use, and it drops a hero teleport of the hand-up (TR4).
     [TestMethod]
-    [DataRow(NpcBothScript, 1)]
-    [DataRow(HeroTeleportScript, 0)]
-    public void With_a_map_transfer_pending_the_npcs_requests_start_and_the_heros_teleport_is_dropped(int script, int started)
+    [DataRow(NpcBothScript, 1, 0)]
+    [DataRow(HeroTeleportScript, 0, 1)]
+    public void With_a_map_transfer_pending_the_npcs_requests_start_and_the_heros_teleport_is_dropped(int script, int started, int dropped)
     {
         WithContent(content =>
         {
@@ -130,8 +133,10 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.IsNull(transfers.Pending);
             Assert.AreEqual(AreaUseOutcome.Accepted, transfers.QueueScriptTeleport(new ScrTeleport(new ScrObjectRef(1, "pc"), 5076, 9, 9, null)).Outcome);
             var pending = transfers.Pending;
-            new AreaUseScriptHost(session, 1, [move.Npc], [move.Map], content, world.World(move.Item, transfers)).ApplyItemScriptHandUps();
+            new AreaUseScriptHost(session, 1, [move.Npc], [move.Map], content, world.World(transfers)).ApplyItemScriptHandUps();
             Assert.AreEqual((started, started), (world.Teleports.Count, world.Skills.Count));
+            Assert.AreEqual(dropped, world.HeroRequests.Count(request => request.Outcome == AreaUseOutcome.TransitionPending), "the hero's request reached the transfers and was dropped");
+            Assert.AreEqual(dropped, world.HeroRequests.Count);
             Assert.AreSame(pending, transfers.Pending, "the first transfer stays as it was");
             Assert.IsFalse(session.HasItemScriptHandUps);
         });

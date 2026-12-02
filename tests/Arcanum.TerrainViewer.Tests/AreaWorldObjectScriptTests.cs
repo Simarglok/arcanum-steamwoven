@@ -83,12 +83,6 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00848gold.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10042), (Attachee, -1))), Do(RunDefault)));
             // ARC-SCRIPT-2912: create item 10043 (a prototype with a get script) in the attachee.
             // ARC-SCRIPT-2910: the same item created in the player (the hero's pack).
-            // ARC-SCRIPT-3607: the triggerer teleported; the triggerer uses the attachee (the item) on it with the pick-locks skill; both; the player teleported.
-            Write("scr/00870npcaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Triggerer, -1), N(5000), N(5), N(6))), Do(RunDefault)));
-            Write("scr/00871npcskill.scr", Program(Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Attachee, -1), N(14), N(5))), Do(RunDefault)));
-            Write("scr/00872npcboth.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Triggerer, -1), N(5000), N(5), N(6))),
-                Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Attachee, -1), N(14), N(5))), Do(RunDefault)));
-            Write("scr/00873heroaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
             // ARC-SCRIPT-3597: create item 10041 in the player, then toggle the attachee's inventory display.
             // ARC-SCRIPT-3598: the player teleported, and the attachee (the item) teleported.
             Write("scr/00860away.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
@@ -105,6 +99,12 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00856transfertwice.scr", Program(Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Attachee, -1), (Player, -1))), Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Player, -1), (Attachee, -1))), Do(RunDefault)));
             Write("scr/00855destroytwice.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7001), (Attachee, -1))), Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7001), (Attachee, -1))), Do(RunDefault)));
             Write("scr/00854twice.scr", Program(Do(new(ScrCatalogue.Action.ToggleItemInventoryDisplay, (Attachee, -1))), Do(new(ScrCatalogue.Action.ToggleItemInventoryDisplay, (Attachee, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-3607: the triggerer teleported; the triggerer uses the attachee (the item) on the player with the pick-locks skill; both; the player teleported.
+            Write("scr/00870npcaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Triggerer, -1), N(5000), N(5), N(6))), Do(RunDefault)));
+            Write("scr/00871npcskill.scr", Program(Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Player, -1), N(14), N(5))), Do(RunDefault)));
+            Write("scr/00872npcboth.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Triggerer, -1), N(5000), N(5), N(6))),
+                Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Player, -1), N(14), N(5))), Do(RunDefault)));
+            Write("scr/00873heroaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
