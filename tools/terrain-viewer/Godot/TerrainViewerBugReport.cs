@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
         if (_mainMenu is { Root: AreaMenuWindow.Main }) return (null, "the main menu is open before a game");
         var busy = QuickBusyReason();
         if (busy != QuickBusy.None) return (null, Describe(busy));
-        // ARC-SCRIPT-3599: as F7, what item moves left for the host is applied before the capture; a teleport it starts is a transfer.
+        // ARC-SCRIPT-3599: as F7, what item moves left for the host is applied before the capture (the report's facts and log stay those of the key's moment); a teleport it starts is a transfer.
         SettleItemRunsForSave();
         if ((busy = QuickBusyReason()) != QuickBusy.None) return (null, Describe(busy));
         var grid = (AreaGridSession)_worldActor.Session!;

@@ -165,8 +165,9 @@ public partial class TerrainViewerApp
     private void SettleItemRunsForSave()
     {
         if (_areaSession is not { } session) return;
-        AreaQuickSave.SettleItemRuns(session, () => { SyncItemScriptHandUps(); SyncAreaAwards(); });
         TakeCreatedInventories(session);
+        // The inventory of a critter a pass created is generated in the same pass: wielding its gear may run item scripts that leave a hand-up or an award again.
+        AreaQuickSave.SettleItemRuns(session, () => { SyncItemScriptHandUps(); SyncAreaAwards(); TakeCreatedInventories(session); });
     }
 
     /// <summary>ARC-DEV-168: the texts of the save and load messages, read from the game's <c>MainMenu.mes</c> once a run.</summary>
