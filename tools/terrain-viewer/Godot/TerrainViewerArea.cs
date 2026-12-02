@@ -75,7 +75,9 @@ public partial class TerrainViewerApp
         _camera!.SetAreaPlan(area.Plan, WorldViewport, window: _mapWindowCentre is not null, _mapOverview);
         _canvas!.AreaFailure = error =>
         {
-            GD.Print("ARC-RENDER-007 failure stage=VisibleUpload category=" + error.GetType().Name);
+            // ARC-RENDER-3424: a failed upload is rare and leaves only its log, so the line names the disposed object and the methods the error came through.
+            GD.Print("ARC-RENDER-007 failure stage=VisibleUpload category=" + error.GetType().Name
+                + (error is ObjectDisposedException disposed ? " object=" + disposed.ObjectName : string.Empty) + " " + ObservationFaultTrace(error));
             PublishFailure(TerrainViewerMode.Area, new(TerrainViewerErrorCode.RenderFailure, Stage: TerrainViewerFailureStage.Upload));
             if (_nativeSmoke) GetTree().Quit(1);
         };
