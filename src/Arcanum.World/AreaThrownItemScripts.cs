@@ -41,7 +41,7 @@ public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point,
 /// so no effect family the use host applies is refused here. This host keeps only what a thrown item alone needs: the transform of the attachee (<see cref="ScrObjectStateChange.Transform"/>), and a follow or an attack
 /// (<see cref="ScrObjectStateChange.MakeFollow"/>, <see cref="ScrObjectStateChange.Attack"/>) of the critter the transform made, which the use host does not know yet; any other object-state request that names the item after its transform
 /// refuses the run, as does a transform of any other object or a second one, and a follow of the made critter by anyone but the PC or a critter near the landing tile (ARC-SCRIPT-1842). The run is checked whole before anything applies; what can still fail after it (the session refuses the transform or the
-/// follow, for example when its party records are full) stops the run with <see cref="AreaThrownItemOutcome.Stopped"/> and what was applied stays. The attachment's own local flags and counters are not written back (the six installed scripts change none, and a transformed item is gone).</para>
+/// follow, for example when its party records are full) stops the run with <see cref="AreaThrownItemOutcome.Stopped"/> and what was applied stays. ARC-SCRIPT-3646: the item's own local flags and counters are written back unless the run destroyed or transformed it (ledger TI14), the item may destroy itself when it has no destroy script (TI15), and a transform after that destroy refuses the run.</para>
 /// <para>Limits: the old art's rotation and the hit-point share are not carried (<see cref="GameSessionOwner.TransformPlacedItem"/>); only a critter prototype is made (the original makes any basic prototype); only
 /// the hero's throw lands here; the created critter's own scripts (points 9, 19 and 26) are not run; a follower made this way has no companion body: it is in the party (led by the PC) but the AI host does not walk it after the hero. Caller-serialized; no Godot.</para>
 /// </summary>
@@ -71,12 +71,14 @@ public sealed class AreaThrownItemScripts
         _shownMap = effects.ShownMap;
     }
 
-    /// <summary>The attachment of <paramref name="item"/> at <paramref name="point"/>, as a run reads it: the session's kept or prototype slot (a made item), else the loaded one of a map item; null without a script there.</summary>
+    /// <summary>The attachment of <paramref name="item"/> at <paramref name="point"/>, as a run reads it: the session's kept or prototype slot (a made item), else the loaded one of a map item under the session's map changes (ARC-SCRIPT-3646); null without a script there.</summary>
     public ScrSlot? Slot(string item, int point)
     {
         if (_session.QueryItemScriptSlot(item, point) is { } kept) return new(kept.Script, kept.LocalFlags, kept.Counters);
-        return _session.QueryPlacedItems().FirstOrDefault(placed => placed.Entity == item) is { } p ? _items.Slot(new ScrObjectRef((p.Origin ?? p.Map).RuntimeMap, item), point) : null;
+        return _session.QueryPlacedItems().FirstOrDefault(placed => placed.Entity == item) is { } p && RefOf(p) is var of && _items.Slot(of, point) is { } loaded ? _effects.LyingItemSlot(of, point, loaded) : null;
     }
+
+    private static ScrObjectRef RefOf(SessionPlacedItem placed) => new((placed.Origin ?? placed.Map).RuntimeMap, placed.Entity);
 
     /// <summary>
     /// Runs the script of <paramref name="item"/> at <paramref name="point"/> (<see cref="ScrPoint.Hit"/> or <see cref="ScrPoint.Miss"/>) for a throw of the hero that landed it on <paramref name="tile"/> (the item lies there, in the session's
@@ -100,7 +102,7 @@ public sealed class AreaThrownItemScripts
         if (Slot(item, point) is not { Script: not 0 }) return new(AreaThrownItemOutcome.NoScript, point, item, null, "no script");
         if (_session.QueryPlacedItems().FirstOrDefault(placed => placed.Entity == item) is not { } placed)
             return new(AreaThrownItemOutcome.Refused, point, item, null, "the item does not lie on the ground");
-        var itemRef = new ScrObjectRef((placed.Origin ?? placed.Map).RuntimeMap, item);
+        var itemRef = RefOf(placed);
         var host = new Host(this, itemRef, tile);
         if (!host.ContentReady) return new(AreaThrownItemOutcome.ContentUnavailable, point, item, null, "no script content");
         ScrRunResult run;
@@ -121,13 +123,14 @@ public sealed class AreaThrownItemScripts
         AreaThrownItemRun Refused(string why) => new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script}: {why}");
         // The requests of this host: the transform of the attachee into a critter prototype, then a follow or an attack of that critter (the attachee after it). The rest are the use host's.
         var own = new HashSet<ScrObjectStateRequest>(); var others = new List<ScrObjectStateRequest>();
-        var transformed = false;
+        var transformed = false; var destroyed = false;
         foreach (var request in run.Effects.ObjectStates)
         {
             if (request.Change == ScrObjectStateChange.Transform)
             {
                 // Only here: the use host has no transform.
                 if (transformed || request.Object != itemRef) return Refused("a transform of any other object, or a second one, is not modelled");
+                if (destroyed) return Refused("a transform of the item after its destroy is not modelled");
                 if (_world.Critter is not { } critter || !critter(request.Value)) return Refused($"prototype {request.Value} is no critter prototype the session can create");
                 transformed = true;
             }
@@ -144,7 +147,7 @@ public sealed class AreaThrownItemScripts
             }
             else if (transformed && (request.Object == itemRef || request.Other == itemRef))
                 return Refused($"request {request.Change} of the item after its transform is not modelled");
-            else { others.Add(request); continue; }
+            else { others.Add(request); destroyed |= request.Change == ScrObjectStateChange.Destroy && request.Object == itemRef; continue; }
             own.Add(request);
         }
         // Requests are values: one the use host would apply before the transform that reads like one of this host's after it cannot be told apart.
@@ -174,7 +177,10 @@ public sealed class AreaThrownItemScripts
                     return true;
             }
         }
-        var (used, started) = _effects.ApplyThrownRun(run, itemRef, tile, own, ApplyOwn);
+        // Read before the apply: a transform or a destroy of the item ends its slots.
+        var loaded = _items.Slot(itemRef, point);
+        var destroyScript = Slot(item, ScrPoint.Destroy) is { Script: > 0 };
+        var (used, started) = _effects.ApplyThrownRun(run, itemRef, tile, own, ApplyOwn, loaded, destroyScript);
         var applied = used.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport;
         var outcome = applied ? AreaThrownItemOutcome.Applied : started ? AreaThrownItemOutcome.Stopped
             : used.Outcome == AreaScriptedUseOutcome.ContentUnavailable ? AreaThrownItemOutcome.ContentUnavailable : AreaThrownItemOutcome.Refused;

@@ -94,7 +94,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-SCRIPT-1594 (VT8, SA3): keeps the slot a run left on an item the session made from a prototype (a made item or one of the starting kit, which own no object row). The first write to such an item copies every point of the prototype's array
     /// onto it (the original's setter deep-copies the whole array into an instance that owns none, <see cref="ItemScriptRuns"/>), then the written point replaces its copy. A slot equal to the one the item reads now changes nothing. Refused for an
-    /// invalid entity or a point or script number outside the store's range (<see cref="GameSessionFailure.InvalidItem"/>), a stale version, an entity that is no made or kit item (<see cref="GameSessionFailure.ItemNotAvailable"/>), a full
+    /// invalid entity or a point or script number outside the store's range (<see cref="GameSessionFailure.InvalidItem"/>), a stale version, an entity that is no made or kit item and holds no kept slot at the point (<see cref="GameSessionFailure.ItemNotAvailable"/>), a full
     /// slot store (<see cref="GameSessionFailure.BudgetExceeded"/>) and an exhausted revision. One revision.
     /// </summary>
     public GameSessionMutationResult StoreItemScriptSlot(GameSessionVersion expected, SessionItemScriptSlot slot)
@@ -104,7 +104,8 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(slot.Entity) || slot.Point is < 0 or >= ScrPoint.Count || slot.Point == ScrPoint.DialogOverride
             || slot.Script is < 0 or > Arcanum.Data.Scripts.ScrCatalogue.MaxScriptNumber) return new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidItem, Version);
         if (!IsCurrent(expected)) return new(GameSessionDisposition.Rejected, GameSessionFailure.StaleVersion, Version);
-        if (MadeKind(slot.Entity) is null) return new(GameSessionDisposition.Rejected, GameSessionFailure.ItemNotAvailable, Version);
+        // ARC-SCRIPT-3646: a map item that a committed item run already gave a kept slot at the point takes the later write there too.
+        if (MadeKind(slot.Entity) is null && !_inventory.ScriptSlots.ContainsKey((slot.Entity, slot.Point))) return new(GameSessionDisposition.Rejected, GameSessionFailure.ItemNotAvailable, Version);
         var now = QueryItemScriptSlot(slot.Entity, slot.Point);
         if (now is { } same && same.Script == slot.Script && same.LocalFlags == slot.LocalFlags && same.Counters == slot.Counters
             || now is null && slot is { Script: 0, LocalFlags: 0, Counters: 0 }) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
