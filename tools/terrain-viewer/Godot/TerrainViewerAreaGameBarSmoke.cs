@@ -89,7 +89,8 @@ public partial class TerrainViewerApp
         public void Park()
         {
             var away = _app.GetViewport().GetVisibleRect().GetCenter();
-            _app.GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
+            // ARC-DEV-3746: viewport coordinates, so the middle stays the middle in a window scaled down by the content scale (the Steamwoven sizes).
+            _app.GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away }, true);
         }
 
         public void Hover()

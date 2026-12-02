@@ -267,47 +267,51 @@ public partial class TerrainViewerApp
     }
 
     // ARC-UI-3058 (kit pilot): ARC_STEAMWOVEN_BUTTON_STATES=1 with ARC_AREA_BAR_CAPTURE=PREFIX saves the whole viewport once per bottom-strip round button (Combat, Skills, Spells, Schematics)
-    // and state: PREFIX-hud-steamwoven-TAG-btn-BUTTON-idle|hover|down.png (local, never in git). The pointer is moved onto the button (Hover, frame 2), the left button is held there (Down, frame 1) and
-    // released outside the button, which cancels the press (no window opens, no toggle changes), as the bar smoke does. Off by default; the other captures are unchanged.
+    // and state: PREFIX-hud-steamwoven-TAG-btn-BUTTON-idle|hover|down.png (local, never in git). The button is hovered (Hover, frame 2), held (Down, frame 1) and released outside, which cancels
+    // the press (no window opens). The hover and the held press outlive frames, so they are the button's own signals (ARC-DEV-3746, see BarSmokePointer); the signals also need no window
+    // coordinates, which miss a button in a window of a size wider than the screen (scaled down by the content scale). Off by default; the other captures are unchanged.
     private async Task CaptureBottomButtonStatesAsync(string tag, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
     {
         if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_BUTTON_STATES") != "1" || System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_CAPTURE") is not { Length: > 0 }) return;
-        var stripRect = panel.StripRectForSelfTest(AreaBarStrip.Bottom);
-        void Motion(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
-        void Press(Vector2 at, bool pressed) => GetViewport().PushInput(new InputEventMouseButton
+        // A click on a toggle with no frame between press and release.
+        async Task ClickAsync(BarSmokePointer pointer)
         {
-            ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
-        }, true);
+            pointer.Hover(); pointer.Press(); pointer.ReleaseInside(); pointer.Leave();
+            await frames(4);
+        }
         foreach (var button in new[] { AreaBarButton.Combat, AreaBarButton.Skills, AreaBarButton.Spells, AreaBarButton.Schematics })
         {
-            // The frames are printed, not required, for rest and hover: the events are pushed in viewport coordinates (PushInput in local coordinates): the window of a size wider than the screen is scaled down by the content scale, and window coordinates then miss the button; the held frame is required (it assumes the play screen is up, so that a toggle press is accepted).
+            // The frames of rest and hover are printed, not required; the held frame is required (it assumes the play screen is up, so that a toggle press is accepted).
             var push = AreaGameBarLayout.Spec(button).Kind == AreaBarButtonKind.Push;
-            var at = panel.BallCentreForSelfTest(button);
-            var outside = new Vector2(at.X, stripRect.Position.Y - 40);
-            Motion(outside); await frames(6);
+            using var pointer = new BarSmokePointer(this, panel, button);
+            pointer.Park(); await frames(6);
             var idle = panel.FrameForSelfTest(button);
             await CaptureHudAsync($"steamwoven-{tag}-btn-{button}-idle", frames);
-            Motion(at); await frames(3);
+            pointer.Hover(); await frames(3);
             var hover = panel.FrameForSelfTest(button);
             await CaptureHudAsync($"steamwoven-{tag}-btn-{button}-hover", frames);
-            Press(at, true); await frames(3);
+            pointer.Press();
+            pointer.ProbeOutsideEvents();
+            await frames(3);
             var down = panel.FrameForSelfTest(button);
-            require(down == 1, $"[{tag}] {button} held shows frame 1, got {down}");
+            require(_gameBar.Held == button && down == 1, $"[{tag}] {button} held shows frame 1: {pointer.State()}");
             await CaptureHudAsync($"steamwoven-{tag}-btn-{button}-down", frames);
-            Motion(outside); await frames(2);
-            Press(outside, false); await frames(3);
+            require(_gameBar.Held == button && panel.FrameForSelfTest(button) == 1, $"[{tag}] {button} is still held on frame 1 after its capture: {pointer.State()}");
+            pointer.Leave();
+            pointer.ReleaseOutside();
+            require(_gameBar.Held is null, $"[{tag}] release outside clears the held button: {pointer.State()}");
+            await frames(3);
             // A toggle is on after its press: click it off at once, so the next button is captured with the bar at rest (the Skills pane open would show in the Spells and Schematics captures).
-            if (!push && _gameBar.IsOn(button)) { Motion(at); await frames(2); Press(at, true); await frames(2); Press(at, false); await frames(4); Motion(outside); await frames(3); }
+            if (!push && _gameBar.IsOn(button)) await ClickAsync(pointer);
             GD.Print($"ARC-UI-3058 steamwoven {tag} {button} kind={(push ? "Push" : "Toggle")} frames idle={idle} hover={hover} down={down}");
         }
         // Pressing a toggle turns it on at the press (the cancelled press leaves it on, and the Spells pane open): a click on each toggle that stayed on turns it off again, so the bar is as it was.
         foreach (var toggle in new[] { AreaBarButton.Skills, AreaBarButton.Spells })
         {
             if (!_gameBar.IsOn(toggle)) continue;
-            var centre = panel.BallCentreForSelfTest(toggle);
-            Motion(centre); await frames(2); Press(centre, true); await frames(2); Press(centre, false); await frames(4);
+            using var pointer = new BarSmokePointer(this, panel, toggle);
+            await ClickAsync(pointer);
         }
-        Motion(new Vector2(0, 0)); await frames(3);
         require(!_gameBar.IsOn(AreaBarButton.Skills) && !_gameBar.IsOn(AreaBarButton.Spells) && _gameBar.Held is null, $"[{tag}] the toggles are off again after the button states capture");
         GD.Print($"ARC-UI-3058 steamwoven {tag} bottom button states captured held={_gameBar.Held} skills-on={_gameBar.IsOn(AreaBarButton.Skills)} spells-on={_gameBar.IsOn(AreaBarButton.Spells)} combat={HeroInCombatMode}");
     }
@@ -592,11 +596,10 @@ public partial class TerrainViewerApp
             if (plan is not null && name is "sheet" or "map")
             {
                 var at = name == "sheet" ? _sheetPanel!.ArtViewForSelfTest!.PointForSelfTest(56.5, 54.5) : _worldMapPanel!.ArtViewForSelfTest!.WindowPointForSelfTest(69.5, 68.5);
+                // ARC-DEV-3746: no frame between press and release, so no press is left held in the GUI across a frame (see BarSmokePointer).
                 foreach (var pressed in new[] { true, false })
-                {
                     GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 }, inLocalCoords: true);
-                    await frames(2);
-                }
+                await frames(2);
                 require(!window.IsOpen(), $"[{tag}] a click on the lens of the {name} window at {at} closes it");
             }
             if (window.IsOpen()) window.Close();
