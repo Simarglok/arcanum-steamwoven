@@ -16,7 +16,7 @@ namespace Arcanum.World;
 /// point of the map's speakers is modelled; everything the viewer does not model answers "no" (no generator, no trap,
 /// alive and free, not jilted).
 /// </summary>
-public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkillQueries, IScrObjectQueries, IScrWorldQueries, IScrObjectStateQueries, IScrAreaQueries, IScrStoreQueries, IScrReactionQueries, IScrSpellQueries, IScrStoryQueries, IScrItemQueries, IScrVitalQueries, IScrCritterQueries, IScrCritterStateQueries, IScrCritterFieldQueries, IScrGroupQueries
+public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkillQueries, IScrObjectQueries, IScrWorldQueries, IScrObjectStateQueries, IScrAreaQueries, IScrStatAdjustQueries, IScrStoreQueries, IScrReactionQueries, IScrSpellQueries, IScrStoryQueries, IScrItemQueries, IScrVitalQueries, IScrCritterQueries, IScrCritterStateQueries, IScrCritterFieldQueries, IScrGroupQueries
 {
     /// <summary>The PC as the scripts see it; the viewer has one.</summary>
     public const string PcCode = SessionEventKinds.PlayerEntity;
@@ -90,7 +90,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     private static ScrAdmissionSet WithQueries(string id, ScrAdmissionSet set) => new(id,
         set.Conditions.Concat(ScrAdmissionSet.ObjectQueryConditions).Concat(ScrAdmissionSet.ObjectStateQueryConditions).Concat(ScrAdmissionSet.SpellQueryConditions)
             .Concat(ScrAdmissionSet.CritterQueryConditions).Concat(ScrAdmissionSet.CritterStateConditions).Concat(ScrAdmissionSet.CritterTailConditions),
-        set.Actions.Concat(ScrAdmissionSet.CritterFieldActions).Concat(ScrAdmissionSet.CritterArtActions).Concat([ScrCatalogue.Action.Random, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.GetArea, ScrCatalogue.Action.GetReaction, ScrCatalogue.Action.GiveSpellMastery,
+        set.Actions.Concat(ScrAdmissionSet.CritterFieldActions).Concat(ScrAdmissionSet.CritterArtActions).Concat([ScrCatalogue.Action.Random, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.GetArea, ScrCatalogue.Action.GetReaction, ScrCatalogue.Action.GiveSpellMastery, ScrCatalogue.Action.AdjustStat,
             ScrCatalogue.Action.Damage, ScrCatalogue.Action.DamageUnresistable, ScrCatalogue.Action.HealHitPoints, ScrCatalogue.Action.Attack,
             ScrCatalogue.Action.CastSpell, ScrCatalogue.Action.CastSpellOn, ScrCatalogue.Action.CastFreeSpell, ScrCatalogue.Action.CastUnresistableSpellBy, ScrCatalogue.Action.CastFreeUnresistableSpell,
             ScrCatalogue.Action.CastUnresistableSpellOn]).Concat(TalkStateActions), set.ValueKinds, set.FocusKinds.Concat(ScrAdmissionSet.GroupFocusKinds).Concat(TalkStateFocusKinds));
@@ -433,6 +433,9 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         : _state.Follows(speaker.Index) || _session.QueryPcLeader(critter.Code) is not null ? Pc : null;
     public bool IsPc(ScrObjectRef critter) => critter == Pc;
 
+    /// <summary>ARC-SCRIPT-3564 (adjust stat, action 137): answered by the shown map's use host (the same rule as a use run's); a talk run without one never admits the action.</summary>
+    public bool CanAdjustStat(ScrObjectRef obj, int stat) => Queries?.CanAdjustStat(obj, stat) == true;
+
     /// <summary>ARC-SCRIPT-2440 (TI5, F11): a talk run's transform makes the later actions of the run name the made critter (<see cref="Apply"/> rebinds the interpreter's placeholder to it).</summary>
     public bool RebindsTransformedAttachee => true;
 
@@ -603,7 +606,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         }
         _floats.AddRange(floats);
         _eyeCandies.AddRange(AreaScriptEyeCandy.Of(effects));
-        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _state.AddAward, BlessingEffects, null) is { } stateWhy) return Reject(stateWhy);
+        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _state.AddAward, BlessingEffects, stateHost is null ? null : stateHost.AdjustNpcStat) is { } stateWhy) return Reject(stateWhy);
         // ARC-SCRIPT-040: scheme pairs are the session's request, in action order; one the session drops (sound locked, as the
         // original drops it) or refuses (a negative id, a project guard) changes nothing and stops nothing. Effect sounds wait
         // for the viewer. Like the flags, they stay applied when a later step is refused (the original applies as it goes).
