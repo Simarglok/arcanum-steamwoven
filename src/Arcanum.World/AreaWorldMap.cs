@@ -238,13 +238,15 @@ public sealed class AreaWorldMap
     /// <summary>
     /// One travel step: the journey moves, <paramref name="advance"/> applies the game time (the host's clock and event passes),
     /// a newly discovered area becomes known and the last discovered record is cleared, and a finished journey sets
-    /// <see cref="Landing"/>.
+    /// <see cref="Landing"/>. While a fired encounter waits for the host (<see cref="GameSessionOwner.QueryEncounterAwaitsHost"/>) nothing moves: one long
+    /// frame holds several steps, and the host closes the map only after it, so the party stays where the roll fell (ARC-DEV-3736).
     /// </summary>
     [OriginalFunction(0x564A70, OriginalFunctionScope.Partial)]
     public AreaWorldMapStep Step(Action<long> advance)
     {
         ArgumentNullException.ThrowIfNull(advance);
         if (!Travelling) throw new InvalidOperationException("AREA_WORLD_MAP_NOT_TRAVELLING");
+        if (_session.QueryEncounterAwaitsHost()) return new(new(_journey.Pixel, WorldTravelGeometry.Location(_journey.Pixel, _data.Width), 0, 0, false, null), 0, 0);
         var step = _journey.Step(_session.IsAreaKnown, Rules, TravelCheck);
         Steps++;
         if (step.GameMs > 0) { advance(step.GameMs); GameMs = checked(GameMs + step.GameMs); }
