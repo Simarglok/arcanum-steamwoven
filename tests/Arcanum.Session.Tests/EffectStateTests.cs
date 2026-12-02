@@ -296,6 +296,34 @@ public sealed class EffectStateTests
     }
 
     [TestMethod]
+    public void ASchema106SaveLosesItsPendingTimedEffectEndAndKeepsEverythingElse()
+    {
+        using var owner = Saved();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ScheduleScriptCall(owner.Version, new(1, 0, null, null), 1000).Disposition);
+        var current = GameSessionSnapshotCodec.Encode(owner.Capture()).Replace("\"nextSequence\":2,", "\"nextSequence\":3,", StringComparison.Ordinal);
+        const string Pending = "\"nextSequence\":3,\"pending\":[";
+        StringAssert.Contains(current, Pending);
+        var end = $"{{\"sequence\":2,\"kind\":\"effect.hero.end\",\"deadlineMs\":{T0 + 8000},\"entities\":[],\"values\":[{T0},8000,120,1]}}";
+        var at = current.IndexOf('}', current.IndexOf("\"values\":", current.IndexOf("\"kind\":\"scr.call\"", StringComparison.Ordinal), StringComparison.Ordinal)) + 1;
+        var old = current.Insert(at, "," + end).Replace("\"schemaVersion\":107", "\"schemaVersion\":106", StringComparison.Ordinal);
+
+        var decoded = Decode(old);
+        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(decoded));
+        using var restored = Restore(decoded);
+        // The entries the END would have removed stay; the other pending event is kept.
+        CollectionAssert.AreEqual(Effects(owner), Effects(restored));
+        Assert.AreEqual("scr.call", restored.QueryEvents().Single().Kind);
+
+        // The current schema does not drop the kind: it is unknown to the restore.
+        var held = old.Replace("\"schemaVersion\":106", "\"schemaVersion\":107", StringComparison.Ordinal);
+        Assert.AreEqual(GameSessionFailure.InvalidEvents, GameSessionOwner.Restore(Decode(held), RestoreOptions()).Failure);
+
+        // A damaged older save keeps its typed failure and path.
+        var broken = GameSessionSnapshotCodec.TryDecode(old.Replace("\"pending\":[", "\"pending\":0,\"x\":[", StringComparison.Ordinal));
+        Assert.AreEqual((SnapshotDecodeFailure.WrongType, "$.events.pending"), (broken.Failure, broken.Path));
+    }
+
+    [TestMethod]
     public void DecodeAndRestoreRefuseEffectsNoChangeProduces()
     {
         using var owner = Saved();

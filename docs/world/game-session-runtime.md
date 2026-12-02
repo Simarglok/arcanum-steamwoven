@@ -362,7 +362,8 @@ floor, and newer schemas, are `UnsupportedSchema` ("written by an incompatible v
 not rewritten by a load; the next save of the loaded session writes the current schema. `GameSaveLibrary` and
 `GameSessionSaveSlot` are unchanged: they read through the codec.
 
-**The floor is schema 106** (ARC-DEV-3409). It is the current schema, so no step is held and no older save loads: saves of
+**The floor is schema 106** (ARC-DEV-3409). The current schema is 107 (ARC-DEV-3605: the step from 106 drops the pending
+`effect.hero.end` events of the removed timed-effect kind; the effect entries stay). Saves of
 schemas 56 (the first packaged build, ARC-DEV-047) to 105 are incompatible. Statements in this and other documents that an
 older save of one of those schemas loads or is upgraded describe the build of their time.
 

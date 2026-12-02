@@ -23,8 +23,21 @@ public static partial class GameSessionSnapshotCodec
     // Each step upgrades a root of schema `key` to schema `key + 1`; the caller then sets its schemaVersion. A step reaches its
     // sections through Section and adds through AddField only, so a damaged older save gets its typed failure and path; the
     // node tree's own exceptions are mapped below as damaged text. A step keeps its own frozen copy of any vocabulary it moves, so a
-    // later field of the current vocabulary does not change it. No step is held while the floor is the current schema.
-    private static readonly IReadOnlyDictionary<int, Action<JsonObject>> UpgradeSteps = new Dictionary<int, Action<JsonObject>>();
+    // later field of the current vocabulary does not change it.
+    private static readonly IReadOnlyDictionary<int, Action<JsonObject>> UpgradeSteps = new Dictionary<int, Action<JsonObject>>
+    {
+        // ARC-DEV-3605 (schema 107): the hero's timed-effect END event kind is gone. A pending one is dropped; the effect entries it
+        // would have removed stay. No game flow of any build scheduled one.
+        [106] = root =>
+        {
+            var events = Section(root, "events");
+            if (!events.TryGetPropertyValue("pending", out var node)) throw new DecodeException(SnapshotDecodeFailure.MissingField, "$.events.pending");
+            if (node is not JsonArray pending) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.events.pending");
+            for (var i = pending.Count - 1; i >= 0; i--)
+                if (pending[i] is JsonObject row && row["kind"] is JsonValue kind && kind.TryGetValue<string>(out var name) && name == "effect.hero.end")
+                    pending.RemoveAt(i);
+        },
+    };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from
     /// <see cref="OldestReadableSchemaVersion"/> up to the one before the current.</summary>

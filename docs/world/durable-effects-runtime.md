@@ -4,7 +4,7 @@ Status: **Implemented bounded component**, ARC-WORLD-029 (2026-10-17), top-20 it
 [game session](game-session-runtime.md): numbered effects with a cause that stay until something removes them (a
 blessing, a curse, an item or spell effect, a script's effect), and what an effect does to the hero's stats, its two maxima
 (hit points and fatigue) and its reaction effects. The list is saved (snapshot schema 13; blessings and curses, schema 17,
-[below](#blessings-and-curses-arc-world-035)); an END is a saved event.
+[below](#blessings-and-curses-arc-world-035)).
 Requirements: [FR-CHAR-022](../requirements/characters-skills.md#fr-char-022) (effects, their causes and removal) and the
 effect part of [FR-MAGIC-006](../requirements/combat-magic-tech.md#fr-magic-006) and
 [FR-MAGIC-007](../requirements/combat-magic-tech.md#fr-magic-007) (a timed run whose components add and remove an effect).
@@ -61,7 +61,8 @@ risk", Original).
 The effect list stores no duration, and no time-event kind carries an effect number: outside a run's END nothing in the
 original ends an effect after a time (ARC-DEV-3605; read from the exports at the callers of 0x4EA100, 0x4EA200, 0x4EA2E0
 and 0x4EA3C0, not run in the oracle). The session therefore has no timed effect of its own; the former `effect.hero.end`
-event kind (ARC-WORLD-029) was removed without a schema step, since nothing in the game ever scheduled it.
+event kind (ARC-WORLD-029) is removed with snapshot schema 107, whose upgrade step drops a pending one from a schema 106
+save. Nothing in the game ever scheduled it.
 
 ## Session domain (`Arcanum.Session`)
 
@@ -134,10 +135,9 @@ effect).
 - `Arcanum.Simulation.Tests/Character/EffectModifiersTests`: the order, the bounds and their −1 mark, truncation, validity.
 - `Arcanum.Simulation.Tests/Combat/LifeRulesTests`: effects over the whole maximum, under poison, the 32 000 bound.
 - `Arcanum.Session.Tests/EffectStateTests`: list order and the four removals whatever the cause, the damage shift of each
-  maximum (an unharmed hero who grows stronger keeps 30 of 34 hit points), step-by-step removal, a timed END on the queue
-  that takes an item's entry first, an interrupted END, every refusal, the bounds no removal can break (a capped maximum, 64
+  maximum (an unharmed hero who grows stronger keeps 30 of 34 hit points), step-by-step removal, every refusal, the bounds no removal can break (a capped maximum, 64
   reaction changes), a hero left without hit points by an effect with no death step (EF10; removing the effect adds the
-  maximum back to the damage, so the hero stays at none), the reaction effects, the canonical text with an END that fires
+  maximum back to the damage, so the hero stays at none), the reaction effects, the canonical text
   after a restore, decode and restore refusals.
 - Real data (opt-in `RealData`, `DAT_ROOT`): `EffectRealDataTests`. Of the 309 `effect.mes` entries and the module's one,
   all 310 parse, 5 of them with `*` or `/` (read as the original reads them since ARC-WORLD-035, decision 7; none on a
