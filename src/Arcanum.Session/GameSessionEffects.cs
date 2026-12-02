@@ -441,7 +441,7 @@ public sealed partial class GameSessionOwner
     {
         var definitions = new Dictionary<int, SessionEffectDefinition>(_effects.Definitions);
         if (added is not null) definitions[added.Number] = added;
-        var failure = PrepareEffects(steps, definitions, 0, out var prepared);
+        var failure = PrepareEffects(steps, definitions, out var prepared);
         if (failure != GameSessionFailure.None) return RejectEffect(failure);
         if (_revision == long.MaxValue) return RejectEffect(GameSessionFailure.RevisionExhausted);
 
@@ -464,14 +464,14 @@ public sealed partial class GameSessionOwner
     }
 
     // The trial: the steps on a character owner built from the hero, each moving the damage by the change of a maximum (the effect add
-    // 0x4E9F70 and the internal removal 0x4EA520; damage never goes below 0), then the life facts and the event budget for the timers and
-    // extraEvents more. Nothing is written.
-    private GameSessionFailure PrepareEffects(EffectStep[] steps, Dictionary<int, SessionEffectDefinition> definitions, int extraEvents, out PreparedEffects? prepared) =>
-        PrepareEffects(steps, definitions, extraEvents, [], out prepared);
+    // 0x4E9F70 and the internal removal 0x4EA520; damage never goes below 0), then the life facts and the event budget for the timers.
+    // Nothing is written.
+    private GameSessionFailure PrepareEffects(EffectStep[] steps, Dictionary<int, SessionEffectDefinition> definitions, out PreparedEffects? prepared) =>
+        PrepareEffects(steps, definitions, [], out prepared);
 
     // ARC-MAGIC-1658: stages are hero states the trial passes through before the steps (the removal and the add of the race and gender setters, each moving the damage as an effect's does): the character owner is built again from each
     // with the durable entries applied to it again. A state the character rules refuse, or an entry its owner refuses, is InvalidHero or InvalidEffect.
-    private GameSessionFailure PrepareEffects(EffectStep[] steps, Dictionary<int, SessionEffectDefinition> definitions, int extraEvents, IReadOnlyList<HeroStage> stages, out PreparedEffects? prepared)
+    private GameSessionFailure PrepareEffects(EffectStep[] steps, Dictionary<int, SessionEffectDefinition> definitions, IReadOnlyList<HeroStage> stages, out PreparedEffects? prepared)
     {
         prepared = null;
         // The staged owner and the steps would both be applied to it again by ApplyEffects: the stages stand alone.
@@ -528,7 +528,7 @@ public sealed partial class GameSessionOwner
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         var timers = Timers(true, before.State, state, null).Select(timer => TimerEvent(timer, SessionLifeTarget.Hero, 0, now, 1))
             .Where(pending => !IsPending(pending.Kind, null)).ToArray();
-        var events = timers.Length + extraEvents;
+        var events = timers.Length;
         if (events > 0 && (_events.Count > _events.Limits.MaxPending - events || _events.NextSequence > long.MaxValue - events ||
             now > long.MaxValue - SessionEventKinds.RestingDelayMs))
             return GameSessionFailure.EventBudgetExceeded;

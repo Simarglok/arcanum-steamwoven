@@ -235,7 +235,7 @@ poison schedule (0x4B1350), hit-point write (0x43D530), poison write (0x4B0980).
 Rules of the wiring:
 
 - **Scheduling with the step.** Every life call (`ApplyDamage`, `Kill`, `Heal`, the ticks) sets its timers in the same
-  step. The session's queue holds `SessionEventKinds.MaxPending` events ( four per NPC life record, 8,192 records
+  step. The session's queue holds `SessionEventKinds.MaxPending` events (four per NPC life record, 8,192 records
   since ARC-DATA-029, and four for the hero (its encumbrance timer since ARC-WORLD-087), plus the 1,024 deferred script calls,
   1,024 Lock events, 64 wait timers, 1,024 respawn events, 1,024 magic-tech events, since ARC-WORLD-062
   8,192 Item Decay events, since ARC-WORLD-084 8,192 AI ticks and since ARC-WORLD-094 2,048 restock events), so the

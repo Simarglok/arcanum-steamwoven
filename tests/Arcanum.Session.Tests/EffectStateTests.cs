@@ -321,6 +321,8 @@ public sealed class EffectStateTests
         // A damaged older save keeps its typed failure and path.
         var broken = GameSessionSnapshotCodec.TryDecode(old.Replace("\"pending\":[", "\"pending\":0,\"x\":[", StringComparison.Ordinal));
         Assert.AreEqual((SnapshotDecodeFailure.WrongType, "$.events.pending"), (broken.Failure, broken.Path));
+        var missing = GameSessionSnapshotCodec.TryDecode(old.Replace("\"pending\":[", "\"waiting\":[", StringComparison.Ordinal));
+        Assert.AreEqual((SnapshotDecodeFailure.MissingField, "$.events.pending"), (missing.Failure, missing.Path));
     }
 
     [TestMethod]

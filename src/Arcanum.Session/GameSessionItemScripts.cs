@@ -858,7 +858,7 @@ public sealed partial class GameSessionOwner
                 Failure = GameSessionFailure.BudgetExceeded;
                 return;
             }
-            if (_steps.Count > 0) Failure = _owner.PrepareEffects([.. _steps], _definitions, 0, out _prepared);
+            if (_steps.Count > 0) Failure = _owner.PrepareEffects([.. _steps], _definitions, out _prepared);
             // ARC-MAGIC-1644: an NPC wearer's actions are checked as one sequence on its list (nothing written).
             if (Failure == GameSessionFailure.None && _npc is { } npc && _npcOps.Count > 0)
                 Failure = _owner.ChangeNpcOps(_owner.Version, npc.Target, _npcOps, dryRun: true, revise: false).Failure;

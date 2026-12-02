@@ -66,7 +66,7 @@ same amount to the animation stamp in the same call.
 
 The queue core already has the three domains and the fixed pass order (real → game → animation, `GameEventClocks`, `PassOrder`). The session passes
 all three clocks instead of `(0, game, 0)`. The 17 session kinds stay on the game domain, which is where TL32 puts the kinds that exist in the original
-(poison, fatigue, resting, locks, respawn, decay, restock, the AI tick, script calls, party wait, spell run); the others (hero-effect end,
+(poison, fatigue, resting, locks, respawn, decay, restock, the AI tick, script calls, party wait, spell run); the others (hero-effect end, since removed by ARC-DEV-3605,
 encumbrance) are the project's own and keep their game domain. Two domains gain their first kinds in later slices, not here:
 
 - **Animation domain**: the goal steps and the `Light` events, with the goal table (MIG13) and the light animation (S6). Until then the
