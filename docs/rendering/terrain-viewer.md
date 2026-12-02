@@ -2,16 +2,14 @@
 
 `tools/terrain-viewer` is a standalone macOS Godot diagnostic viewer for exactly
 one fixed Crash Site terrain sector. It is not a game renderer: 4,096 resolved
-terrain records (3,033 tiles and 1,063 diagnostic facades) are terrain-only
-coverage, not the full Crash Site and not original visual parity.
+terrain records (3,033 tiles and 1,063 diagnostic facades) cover the terrain of
+that sector only, not the full Crash Site and not original visual parity.
 
 ## Inputs and launch
 
 `tools/arcanum-local` can retain caller-selected local input roles and prepare an
-ordinary diagnostic launch without exposing those paths in repository data. Its
-terrain actor defaults are explicitly labelled zero anchors/camera/offset,
-`normal-uncached`, scale 100, shrunk false, Idle/facing 0/frame 0; these are
-not inferred world state. See [local development](../workflow/local-development.md).
+ordinary diagnostic launch without exposing those paths in repository data. See
+[local development](../workflow/local-development.md).
 
 Use the `godot_canonical` function from the [shared toolchain](../workflow/toolchain.md), after restoring/building the viewer solution below. Launch the Godot project through the engine; its C# project is not a `dotnet run` executable.
 
@@ -20,47 +18,32 @@ policy, or extraction behavior (a start without arguments reads the stored game 
 It requires caller-selected inputs and a safe, non-path source label:
 
     godot_canonical --path tools/terrain-viewer/Godot -- \
-      --mode terrain-only --module PATH --resource PATH --source-id LABEL
+      --mode world-diagnostic --module PATH --resource PATH --actor-resource PATH \
+      --prototypes PATH --source-id LABEL
 
-Omitting `--mode` is terrain-only compatibility. `--mode combined` requires
-exactly one additional caller-selected `--prototypes PATH`; terrain-only rejects
-that option. Combined is a finite project diagnostic: it validates the fixed
-original-data profile, admits only source indexes 0 through 4, draws terrain
-tiles then diagnostic facades then the five static commands sorted by
-`(anchor.y, anchor.x, sourceIndex)`, and reports the separate 317/5/312 census.
-It does not establish original object order, occlusion, facade/wall/roof,
-lighting, palette, or overall visual parity.
-
-`--mode actor-diagnostic` is a separate, mutually exclusive fixed-profile
-diagnostic. It retains terrain but never adds the five static commands. It
-requires the terrain `--resource`, a separate `--actor-resource`, `--prototypes`,
-and every caller-selected actor field:
-`--actor-map-x`, `--actor-map-y`, `--actor-camera-origin-x`,
-`--actor-camera-origin-y`, `--actor-offset-x`, `--actor-offset-y`,
-`--actor-render-branch normal-uncached`, `--actor-scale-percent 100`,
-`--actor-shrunk false`, `--actor-action idle|walk`, `--actor-facing 0..7`, and
-`--actor-frame`. These fields are diagnostic caller policy, not recovered
-original state. Missing, duplicate, cached, scaled, shrunk, unknown, or
-out-of-range values fail closed. The actor route uses only the bounded
-source-derived normal branch and draws terrain, then actor, then its magenta
-rectangle and yellow anchor cross (only in the run's debug mode, ARC-DEV-064, or
-for a self-test raster oracle that asks for them). That is diagnostic layering,
-not original occlusion or placement parity.
-
-`--mode world-diagnostic` (ARC-WORLD-003 grid bridge) combines the same terrain, exactly
-five admitted statics and the fixed-profile actor. It requires explicit
+`--mode` is required: no mode is a default. `--mode world-diagnostic`
+(ARC-WORLD-003 grid bridge) is a finite project diagnostic over one fixed sector:
+terrain tiles and diagnostic facades, the static commands of source indexes 0
+through 4 (separate 317/5/312 census) and the fixed-profile actor. It requires
 `--module`, `--resource`, `--actor-resource`, `--prototypes` (an authenticated
-directory) and `--source-id`; it rejects all actor preview overrides. These
-roles never imply archive precedence. See [WORLD policy](#integrated-world-diagnostic-policy).
+directory) and `--source-id`. The actor's magenta rectangle and yellow anchor
+cross are drawn only in the run's debug mode (ARC-DEV-064) or for a self-test
+raster oracle that asks for them. This is diagnostic layering; it does not
+establish original object order, occlusion, facade/wall/roof, lighting, palette,
+placement or overall visual parity. These roles never imply archive precedence.
+See [WORLD policy](#integrated-world-diagnostic-policy). `--mode area` is the
+[area viewer](area-viewer.md).
+
+(The manual modes without the actor or without the statics were deleted by
+[ARC-DEV-3405](https://github.com/Simarglok/arcanum-steamwoven/issues/3405),
+[ADR decision 1](../architecture/disputed-code-adr.md).)
 
 The two resource paths have fixed non-interchangeable roles: `--resource` is
 the authenticated terrain archive and `--actor-resource` is the authenticated
-actor archive. The latter is required exactly once in actor and world diagnostic
-modes; `--expect-actor-resource-sha256` is an optional additive
-constraint. Terrain-only and combined reject both actor-resource options. The
-viewer has no archive list, lookup precedence, or fallback: actor ordinals are
-never attempted in the terrain archive, and terrain resolution never consults
-the actor archive.
+actor archive, required exactly once; `--expect-actor-resource-sha256` is an
+optional additive constraint. The viewer has no archive list, lookup precedence,
+or fallback: actor ordinals are never attempted in the terrain archive, and
+terrain resolution never consults the actor archive.
 
 It validates the fixed Crash Site profile before and after its read: fixed
 module/resource sizes and SHA-256 values, sector selector, all 4,096 outcomes,
@@ -236,8 +219,7 @@ otherwise; every run prints `ARC-DEV-047 build <line> user=<user folder>` at sta
 
 Core is Godot-independent. Each coordinator request creates one caller-owned,
 idempotently disposable archive operation owning two seek-based `DatArchive`
-objects normally and, in actor/world modes, the separately authenticated third
-actor `DatArchive`. The coordinator serializes inspection, selected-frame decoding,
+objects and the separately authenticated third actor `DatArchive`. The coordinator serializes inspection, selected-frame decoding,
 pre/post fingerprints, and per-load success/failure disposal before releasing
 its gate, and records maximum observed archive concurrency.
 It atomically publishes only after all records and deduplicated selected frames
@@ -245,8 +227,10 @@ succeed. The exact selected-frame identity is the source label, DAT ordinal,
 flags, declared size, normalized logical-name hash, group, frame, and requested
 palette.
 The cache preflights terrain frames against 4,096 identities, static frames
-against 5 identities (4,101 combined total), or actor frames against exactly
-184 identities for the monster profile (the human AREA profile `HumanFixedArea` 195 since ARC-COMBAT-005; caps 195, 4,291 actor-mode total, 4,296 world-mode total; each profile's exact key count is still enforced by its load), and the unchanged 256 MiB
+against 5 identities, and actor frames against the profile's exact key count
+(55 for `HumanFixed`, so 4,156 in total in `world-diagnostic`; the AREA profile
+`HumanFixedArea` 195 since ARC-COMBAT-005, cap 195; each count is enforced by its
+load), and the unchanged 256 MiB
 of packed RGBA before retaining it. Camera actions never access archives or grow
 that cache. After successful upload, the app retains only the safe source label
 and scalar decoded-count/load-time HUD metrics: neither the completed load
@@ -281,19 +265,19 @@ always says `DIAGNOSTIC — not gameplay/original parity` (and self-tests visibl
 say `AUTOMATED TEST MODE`); wrapped WordSmart detail scrolls within a sensible
 110–360px/~35%-viewport bound. The ready HUD displays diagnostic mode,
 aggregate counts, safe source label, current bounded zoom, decoded count,
-explicit cache count, and load milliseconds; it refreshes after pan, zoom,
+explicit cache count, and load milliseconds; it refreshes after zoom,
 fit/reset, and resize. The initial view fits the complete diagnostic bounds
 with 32-pixel margins. Zoom is bounded to 0.125–8.0 with nearest 1/1024 fit
-rounding. Arrow/WASD pans, wheel and `+`/`-` zoom, and left drag pans. `R`
-resets initial Fit, `F` recomputes Fit, and `L` reloads through the same
-generation-aware load route. Resize changes HUD layout only; the camera's
-current Fit or manual pan/zoom transform survives resize. F11 toggles fullscreen and
+rounding. The pan, zoom and actor controls are those of the mode (WORLD below,
+[area](area-viewer.md)). F11 toggles fullscreen and
 Escape restores windowed mode (fullscreen is the platform's kind: on macOS the exclusive mode, so the Dock and the menu bar stay hidden, also at the
 screen edge; elsewhere the plain one, ARC-UI-2771; the choice is stored as `display.window` of the launcher settings, and a first start without a
-settings file opens fullscreen; an automated run neither applies nor stores it). The resizable default is 1280x800. These are the standalone-mode controls; WORLD has the distinct controls below.
+settings file opens fullscreen; an automated run neither applies nor stores it). The resizable default is 1280x800.
 A responsive synthetic HUD matrix checks containment,
-sticky limitations, wrapped/scrollable detail and content at 480x320, 640x360,
-800x500, and 1280x800; resizing affects HUD layout only, not world state.
+sticky limitations, wrapped/scrollable detail and content at 800x500 and
+1280x800 (the world panel exceeds its bound in smaller windows,
+[#3575](https://github.com/Simarglok/arcanum-steamwoven/issues/3575)); resizing
+does not change the actor, the cache or the zoom.
 
 In `area` mode, the original left click on an NPC whose effective SAP_DIALOG
 attachment names a script talks to it (ARC-SCRIPT-005): since ARC-DEV-169 the click orders the hero's goal 21 (`ag_talk`), which
@@ -375,9 +359,9 @@ the closed `HumanFixed` profile:
 single-layer fixed type2/body0 female underwear0, palette0, mapping-only (no
 module/NPC/player appearance association). Idle has one frame at raw 6 FPS;
 Walk has ten frames at raw 17 FPS. These positive ART rates drive the diagnostic
-clock, not an original animation scheduler or movement-speed claim. The legacy
-standalone `actor-diagnostic` keeps `MonsterRegression`, 15/8 frames and the
-6/10 FPS override (raw 8/15). Both ratified action facing tables use physical
+clock, not an original animation scheduler or movement-speed claim. The
+`MonsterRegression` profile (15/8 frames, the 6/10 FPS override over raw 8/15)
+remains for synthetic regression tests only. Both ratified action facing tables use physical
 groups `[0,7,6,5,4,5,6,7]` and mirror only slots 1..3 (the AREA run ART of ARC-WORLD-020 reuses them, not
 independently verified). Action changes reset frame/interval;
 same-action facing changes preserve the interval. Runtime motion events and
@@ -534,7 +518,7 @@ estimate per [toolchain](../workflow/toolchain.md). The endpoint leases one
 final head through gates/export/codesign/observation freeze/v2 finalization and
 success-only registration. Select `WORLD_ROOT_ID:ARC-WORLD-003:<head>` and run
 `tools/arcanum-local launch terrain --mode world-diagnostic` for ordinary use.
-Default mode remains terrain-only. No test/capture/input/fullscreen automation
+`--mode` is required. No test/capture/input/fullscreen automation
 belongs in ordinary launch. Later observation logs/digest bindings stay outside
 sealed evidence; never edit a finalized package or rerun an unchanged endpoint.
 
@@ -940,7 +924,7 @@ game's state, never the object under the pointer: what a click would do there st
 - **Across a map window move** (ARC-UI-1357, FR-UI-002). While a window loads (`MapStreamInFlight`) the cursor art is not released
   even if the scene's ready mode is momentarily not `area`, and the first frame after the window swap hands the art to Godot
   again (`ARC-UI-056 window swap …` logs the swap's main-thread time and Godot's shape). The `stream` smoke stage checks (when the game's cursor art reads) that the art is shown, that no
-  move released it and that every swap re-applied it. `ClearPublishedScene` does set the ready mode to `TerrainOnly` for that span, so the hold is hardening, not a proven cure. The swap itself is one synchronous step of about 0.2-0.4 s, with no frame
+  move released it and that every swap re-applied it. `ClearPublishedScene` does clear the ready mode for that span, so the hold is hardening, not a proven cure. The swap itself is one synchronous step of about 0.2-0.4 s, with no frame
   between the clear and the publish, so the state never showed the system shape in the smoke; the owner's report of a system
   cursor for a moment at a window move is kept on the owner recheck list.
 - **Without the art** (`AreaCursorContent.Ready` false: the self-test, another layout, a missing or unreadable file, a frame
@@ -3427,7 +3411,6 @@ native Tab automatically scroll the focused control (including numeric editors)
 into view; navigation alone never edits zoom. Modal triggers do not zoom. Since
 ARC-INPUT-001 the world wheel and `+`/`-` do not zoom in WORLD (they did, with
 factors 1.25/0.8 stopping exactly at 1.00); exact zoom is a palette action.
-Standalone preview controls remain unchanged.
 
 Separate `user://world_diagnostic_zoom_v1.json` (an automated run uses its own file,
 [ARC-DEV-032](#automated-runs-and-the-players-settings-arc-dev-032)) stores numeric
@@ -3470,39 +3453,25 @@ A non-headless Godot run reads the `SubViewport` pixels; the dummy headless
 renderer cannot read a `ViewportTexture`, so its output explicitly records
 `graphical readback NOT_VERIFIED` rather than claiming rendered pixels.
 
-The same self-test also builds two public synthetic asymmetric actor ART inputs
-(Idle and Walk), decodes all 184 group/frame textures through `ArtDecoder`,
-then bootstraps a second real `TerrainViewerApp` in a fixed synthetic
-`SubViewport` and publishes them through the exact ready-publication method
-used by loads. It drives `1`/`2`, facing selection, step, play/pause and
-timeline advance for Idle and Walk across all eight requested facings. The
-non-headless matrix uses fixture-literal placement and two asymmetric pixels
-per reflection state, plus literal terrain and guide colors; it verifies HUD,
-cache, camera-transform and stationary caller-input policy. It also republishes
-and exercises shared load-failure clearing, a deterministic partial actor-upload
-rollback, and live `_ExitTree` through the normal production paths, proving
-ownership of exactly 185 textures (one terrain plus 184 actor), exact
-replacement disposal, and no double-clear/double-exit disposal. The headless run executes the same
-structural matrix but reports pixels `NOT_VERIFIED`; it never turns the
+The same self-test publishes public synthetic fixtures through the exact
+ready-publication method used by loads: the world diagnostic fixture (its
+control matrix, resize, republish and load-failure ownership, upload rollback and
+live `_ExitTree`), the diagnostic panel's hidden default and its bounds,
+scrolling and sticky limits at 800x500 and 1280x800. The headless run executes
+the structural checks but reports pixels `NOT_VERIFIED`; it never turns a
 structural result into a pixel claim.
 
-`--native-smoke` uses explicit original inputs, validates seven fixed
-representative ordinals through isolated production canvases, then drives the production scene at
-1280x800 and 1920x1080, injects keyboard/wheel/drag/reset/fit/F11/Escape events,
-checks Camera2D readback, command geometry/cache count, HUD global coordinates,
-fullscreen restoration where supported, manual-resize persistence, reload, and
-100 input-driven pan/zoom/reset/resize cycles. It requires each viewport readback to have exactly the requested
-dimensions and validates a terrain-texture landmark transformed through the
-active camera. In combined mode the same exact-size frame must additionally
-match an opaque pixel from the reverse-order selected static command; a
-terrain-only comparison with the static pass hidden is retained only as a
-supplementary control. An opaque clear colour or HUD alone cannot pass. A display clamp
-or unreadable terrain landmark is NOT_VERIFIED, never a size PASS. Fullscreen
-which cannot transition is also NOT_VERIFIED; failed restoration is a failure.
-With
+`--native-smoke` uses explicit original inputs with `--mode world-diagnostic` or
+`--mode area`. The world diagnostic smoke validates fixed representative
+terrain ordinals through isolated production canvases and reads back the
+production scene at exact window sizes: a terrain-texture landmark transformed
+through the active camera and an opaque pixel of the selected static command
+(a comparison with the static pass hidden is only a supplementary control). An
+opaque clear colour or HUD alone cannot pass. A display clamp or unreadable
+terrain landmark is NOT_VERIFIED, never a size PASS. With
 `--native-smoke-screenshot PATH`, it writes filenames containing both requested
-and actual dimensions. These game-graphics screenshots
-remain local and ignored.
+and actual dimensions. These game-graphics screenshots remain local and
+ignored.
 
 The previously retained blank source/export PNGs are failed historical evidence,
 not smoke passes. Current exact-head ARC-RENDER-005 local build evidence lives below
@@ -3539,8 +3508,7 @@ independent comparison. No oracle/no graphical renderer yields no human PASS.
 Reports contain task, full head, host, profile, authenticated original identity,
 coverage and actual viewports; old monster/WORLD PASS lines cannot substitute.
 
-Public `--self-test` retains the standalone184-key monster fixture and adds a
-distinct55-key human WORLD fixture through the real ready publication/canvas
+Public `--self-test` publishes a synthetic55-key human WORLD fixture through the real ready publication/canvas
 and lifecycle. It checks static ordering, control/zoom/modal/focus behavior,
 corner envelopes, reload and Nth-upload rollback/disposal without original assets.
 Synthetic, headless, automated original graphical and ordinary observations are
@@ -3619,14 +3587,12 @@ shell. Do not place those paths in a manifest, commit, or issue.
     "$DOTNET" test tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj --no-build
     godot_canonical --headless --path tools/terrain-viewer/Godot -- --self-test
     godot_canonical --path tools/terrain-viewer/Godot -- --self-test
-    godot_canonical --path tools/terrain-viewer/Godot -- --native-smoke --module "$MODULE" --resource "$RESOURCE" --source-id "$SOURCE_ID"
-    godot_canonical --path tools/terrain-viewer/Godot -- --native-smoke --mode actor-diagnostic --module "$MODULE" --resource "$RESOURCE" --actor-resource "$ACTOR_RESOURCE" --prototypes "$PROTOTYPES" --source-id "$SOURCE_ID" --actor-map-x 0 --actor-map-y 0 --actor-camera-origin-x 0 --actor-camera-origin-y 0 --actor-offset-x 0 --actor-offset-y 0 --actor-render-branch normal-uncached --actor-scale-percent 100 --actor-shrunk false --actor-action idle --actor-facing 0 --actor-frame 0
+    godot_canonical --path tools/terrain-viewer/Godot -- --native-smoke --mode world-diagnostic --module "$MODULE" --resource "$RESOURCE" --actor-resource "$ACTOR_RESOURCE" --prototypes "$PROTOTYPES" --source-id "$SOURCE_ID"
 
 After committing the source candidate, configure the ignored artifact root with `tools/arcanum-local configure add-artifact-root --id ID PATH` and use `ARCANUM_LOCAL_ROOT_ID=ID tools/terrain-viewer/Godot/tools/validate-macos.sh` with effective `TMPDIR` for the bounded exact-head ARC-DEV-001 endpoint. It proves/checks actual export/temp/build/cache devices, leases the candidate, validates source/export/runtime/codesign WITHOUT a manifest, freezes sampled observation, then runs manifest-only finalization and success-only registration/publication. Budget uses verified accepted/current output +10% or one complete configured payload estimate (`ARCANUM_OUTPUT_BYTES`/`ARCANUM_ESTIMATE_MANIFEST`), never aggregate history/source size. Godot/.NET temporary cache coverage is incomplete: `observedTemporaryBytes=null`/unavailable is distinct from both fallback estimates and measured zero. Finalized/ambiguous partial same-head candidates reject intact; review their artifacts read-only. See [local workflow](../workflow/local-development.md). ART remains next-export-only; this endpoint is Terrain-only. The manual ARC-RENDER-005 commands below remain historical diagnostic detail, not a substitute for that registration path. They export to the ignored
 `artifacts/builds/ARC-RENDER-005/<commit>/ArcanumTerrainViewer.app`, run its
-headless and non-headless `--self-test`, then each terrain-only, combined, and
-actor-diagnostic `--native-smoke` plus the ordinary actor launch with the same
-local arguments, then run
+headless and non-headless `--self-test` and `--native-smoke` (since
+ARC-DEV-3405 only the remaining modes), then run
 `codesign --verify --deep --strict --verbose=2` on that app. Record source and
 export results, requested/actual dimensions, measured load milliseconds,
 distinct texture count, checked RGBA bytes, maximum concurrency, and pre/post
@@ -3648,7 +3614,8 @@ editor-configured alternate SDK without changing global Godot or .NET settings:
     "$BUILD_ROOT/ArcanumTerrainViewer.app/Contents/MacOS/Arcanum Terrain Viewer" -- --self-test
     "$BUILD_ROOT/ArcanumTerrainViewer.app/Contents/MacOS/Arcanum Terrain Viewer" -- \
       --native-smoke --native-smoke-screenshot "$BUILD_ROOT/evidence/export-native-smoke.png" \
-      --module "$MODULE" --resource "$RESOURCE" --source-id "$SOURCE_ID"
+      --mode world-diagnostic --module "$MODULE" --resource "$RESOURCE" --actor-resource "$ACTOR_RESOURCE" \
+      --prototypes "$PROTOTYPES" --source-id "$SOURCE_ID"
     codesign --verify --deep --strict --verbose=2 "$BUILD_ROOT/ArcanumTerrainViewer.app"
     python3 -m json.tool "$BUILD_ROOT/manifest.json"
     python3 -m json.tool artifacts/builds/ARC-RENDER-004/current.json
@@ -3677,12 +3644,11 @@ scenery, roofs, collision, navigation, gameplay, dialogue, archive precedence,
 or original scene/visual parity. WORLD controller integration is diagnostic
 only; physical usability is not established by automation.
 
-The actor diagnostic uses the owner-authorized fixed Direct/SingleLayer
+The diagnostic actor uses the owner-authorized fixed Direct/SingleLayer
 Idle/Walk profile described by [actor visual evidence](../research/actor-visual-evidence.md).
 Raw ART FPS is only a preview clock; it does not establish a source scheduler,
-movement speed, world movement, collision, passability, or gameplay. Its HUD
-labels the caller-selected anchor/render policy and **Original placement parity:
-NOT VERIFIED**. This authorized presentation subset does not revise the
+movement speed, world movement, collision, passability, or gameplay. The HUD says
+**Original placement/movement/visual parity: NOT VERIFIED**. This authorized presentation subset does not revise the
 historical NOT READY conclusion for original-runtime parity.
 
 ## Quit question (ARC-DEV-2270)

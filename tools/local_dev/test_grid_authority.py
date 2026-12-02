@@ -79,7 +79,6 @@ class GridAuthorityTests(unittest.TestCase):
             path.write_text(json.dumps(payload|change));current.write_text(json.dumps(pointer|{'manifestSha256':manifests.sha256(path)}))
             self.assert_no_launch(cli,['--dry-run'])
         path.write_bytes(originalManifest);current.write_bytes(original)
-        self.assert_no_launch(cli,['--actor-frame','0','--dry-run'])
 
     def test_world003_finalized_partial_and_unsafe_lease_reject_before_child_and_authority_writes(self):
         path,_=self.v2_manifest(task='ARC-WORLD-003')

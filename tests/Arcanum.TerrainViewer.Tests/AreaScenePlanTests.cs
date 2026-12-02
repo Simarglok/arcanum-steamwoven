@@ -323,7 +323,7 @@ public sealed class AreaScenePlanTests
         var parsed = TerrainViewerArguments.Parse(args);
         Assert.AreEqual(TerrainViewerMode.Area,parsed.Mode); Assert.AreEqual("mobile",parsed.AreaMobilePath);
         Assert.AreEqual(ActorDiagnosticAction.Idle,parsed.ActorInput!.Action);
-        Assert.ThrowsExactly<ArgumentException>(()=>TerrainViewerArguments.Parse(args.Concat(new[]{"--actor-facing","5"}).ToArray()));
+        Assert.ThrowsExactly<ArgumentException>(()=>TerrainViewerArguments.Parse(args.Concat(new[]{"--unknown","5"}).ToArray()));
         Assert.ThrowsExactly<ArgumentException>(()=>TerrainViewerArguments.Parse(args.Where((_,i)=>i!=10&&i!=11).ToArray()));
         Assert.ThrowsExactly<ArgumentException>(()=>TerrainViewerArguments.Parse(args.Concat(new[]{"--area-mobile","second"}).ToArray()));
         Assert.AreEqual(("resource3","patch"),(parsed.AreaEffectsPath,parsed.AreaPatchPath));

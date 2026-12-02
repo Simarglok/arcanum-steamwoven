@@ -14,7 +14,7 @@ public sealed class DiagnosticWorldPolicyTests
         => new(new(x, y), facing, action);
 
     [TestMethod]
-    public void WorldArgumentsAreClosedAndKeepStandaloneModesSeparate()
+    public void WorldArgumentsAreClosedAndRequireAMode()
     {
         string[] complete = ["--mode", "world-diagnostic", "--module", "m", "--resource", "terrain-r",
             "--actor-resource", "actor-r", "--prototypes", "p", "--source-id", "fixture"];
@@ -30,25 +30,19 @@ public sealed class DiagnosticWorldPolicyTests
             Assert.ThrowsExactly<ArgumentException>(() => TerrainViewerArguments.Parse(complete.Where((_,i) => i != index && i != index+1).ToArray()));
             Assert.ThrowsExactly<ArgumentException>(() => TerrainViewerArguments.Parse([..complete,option,"duplicate"]));
         }
-        foreach (var option in new[] { "--actor-map-x", "--actor-map-y", "--actor-camera-origin-x", "--actor-camera-origin-y", "--actor-offset-x",
-            "--actor-offset-y", "--actor-render-branch", "--actor-scale-percent", "--actor-shrunk", "--actor-action", "--actor-facing", "--actor-frame" })
-            Assert.ThrowsExactly<ArgumentException>(() => TerrainViewerArguments.Parse([..complete,option,"0"]));
-        foreach (var old in new[] { "terrain-only", "combined" })
-            Assert.ThrowsExactly<ArgumentException>(() => TerrainViewerArguments.Parse(["--mode",old,..complete.Skip(2)]));
+        Assert.ThrowsExactly<ArgumentException>(() => TerrainViewerArguments.Parse(complete.Skip(2).ToArray()));
+        Assert.ThrowsExactly<ArgumentException>(() => TerrainViewerArguments.Parse(["--mode","unknown",..complete.Skip(2)]));
     }
 
     [TestMethod]
-    public void ModeAwareUnionBudgetsUseLiteralIndependentCapsAndByteEdges()
+    public void UnionBudgetUsesALiteralIndependentCapAndByteEdges()
     {
-        foreach (var (mode, cap) in new[] { (TerrainViewerMode.TerrainOnly,4096), (TerrainViewerMode.CombinedStaticDiagnostic,4101),
-            (TerrainViewerMode.ActorDiagnostic,4291), (TerrainViewerMode.WorldDiagnostic,4156) })
-        {
-            Assert.AreEqual(4L, TerrainCachePolicy.AddCheckedFrame(0,cap-1,1,1,mode));
-            Assert.ThrowsExactly<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(0,cap,1,1,mode));
-            Assert.AreEqual(268435456L,TerrainCachePolicy.AddCheckedFrame(268435452,0,1,1,mode));
-            Assert.ThrowsExactly<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(268435456,0,1,1,mode));
-            Assert.ThrowsExactly<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(0,0,0,1,mode));
-        }
+        const int cap = 4156;
+        Assert.AreEqual(4L, TerrainCachePolicy.AddCheckedFrame(0,cap-1,1,1));
+        Assert.ThrowsExactly<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(0,cap,1,1));
+        Assert.AreEqual(268435456L,TerrainCachePolicy.AddCheckedFrame(268435452,0,1,1));
+        Assert.ThrowsExactly<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(268435456,0,1,1));
+        Assert.ThrowsExactly<TerrainViewerException>(() => TerrainCachePolicy.AddCheckedFrame(0,0,0,1));
     }
 
     [TestMethod]

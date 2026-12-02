@@ -29,7 +29,7 @@ public static partial class TerrainViewerSelfTest
         if(fixture.Streams.Values.Any(s=>s.DisposeCount!=1)) throw new InvalidOperationException("AREA_OWNER_TRANSFERRED_HANDLES");
         // Exact visible residency is asserted below: no LRU retention.
         using var cache=new TerrainTextureCache { AreaRetainFrames = 0 };
-        var actor=SyntheticActorFixture.Create(human: true, area: true);
+        var actor=SyntheticActorFixture.Create(area: true);
         cache.UploadActor(actor.Result.ActorTextures);
         var viewport=new SubViewport { Size=new(480,400),TransparentBg=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Always };
         var canvas=new TerrainCanvas(); viewport.AddChild(canvas); host.AddChild(viewport);
@@ -81,7 +81,7 @@ public static partial class TerrainViewerSelfTest
                 var origin=(zoom==.5f?new Vector2(59.75f,100.25f):new Vector2(60,100))+pan-new Vector2(0,2520*zoom);
                 viewport.CanvasTransform=new Transform2D(0,new(zoom,zoom),0,origin);
                 canvas.AreaTerrainChunksEnabled=chunked;
-                canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Arguments.ActorInput!,cache);
+                canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Input,cache);
                 canvas.SetStaticVisibilityForReadback(true); await Settle();
                 if(canvas.AreaVisibleCommands.Select(c=>c.Visual).Distinct().Count()!=canvas.AreaVisibleCount
                     || canvas.AreaVisibleCount+canvas.AreaCulledCount!=16389 || (canvas.AreaChunkCount>0)!=chunked
@@ -119,7 +119,7 @@ public static partial class TerrainViewerSelfTest
             {
                 viewport.CanvasTransform=new Transform2D(0,new(zoom,zoom),0,new Vector2(240,200)+pan-new Vector2(0,MathF.Round(2520*zoom)));
                 canvas.AreaTerrainChunksEnabled=true;
-                canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Arguments.ActorInput!,cache); await Settle();
+                canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Input,cache); await Settle();
                 await SameAsPerCommand($"decimated zoom {zoom} pan {pan}",level);
                 views++;
             }
@@ -136,7 +136,7 @@ public static partial class TerrainViewerSelfTest
                 viewport.CanvasTransform=new Transform2D(0,new(zoom,zoom),0,origin);
                 canvas.AreaTerrainChunksEnabled=true; canvas.SetStaticVisibilityForReadback(false);
                 canvas.SetAreaAmbient(new(pair,channels));
-                canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Arguments.ActorInput!,cache); await Settle();
+                canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Input,cache); await Settle();
                 await SameAsPerCommand($"lit zoom {zoom}",level);
                 if(zoom==1f)
                     using(var image=viewport.GetTexture().GetImage())
@@ -165,7 +165,7 @@ public static partial class TerrainViewerSelfTest
             // B's logical center anchor (9,2547) is left of this world view.
             // Its selected canopy still covers the literal sample (20,2540).
             viewport.CanvasTransform=new Transform2D(0,Vector2.One,0,new(-15,-2400));
-            canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Arguments.ActorInput!,cache); await Settle();
+            canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Input,cache); await Settle();
             if(!canvas.AreaVisibleCommands.Any(c=>c.Identity?.Sector==86570436013L))
                 throw new InvalidOperationException("AREA_OWNER_OFFSCREEN_ANCHOR_CULL");
             using(var image=viewport.GetTexture().GetImage()) Pixel(image,1,new(-15,-2400),20,2540,"left");

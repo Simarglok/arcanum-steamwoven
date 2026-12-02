@@ -49,7 +49,6 @@ class LauncherSyncTests(unittest.TestCase):
             passed |= {token for token in argv if token.startswith("--")}
             for role in launch.MODE_ROLES[mode]:
                 self.assertIn(launch.ROLE_FLAGS[role], argv, f"{mode} must pass {role}")
-        passed |= {token for token in launch.terrain_arguments(self.inputs(), "actor-diagnostic", {}) if token.startswith("--")}
         for task, roles in launch.TASK_ROLES.items():
             argv = launch.terrain_arguments(self.inputs(), launch.TASK_MODES[task], task=task)
             passed |= {token for token in argv if token.startswith("--")}

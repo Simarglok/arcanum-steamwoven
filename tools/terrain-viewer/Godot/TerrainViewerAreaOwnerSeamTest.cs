@@ -28,7 +28,7 @@ public static partial class TerrainViewerSelfTest
             || result.Frames.Count!=2 || result.Plan.Commands.Count(c=>c.Identity is null&&c.FlipX)!=4)
             throw new InvalidOperationException("AREA_SEAM_STRICT_COVERAGE");
         fixture.Owner.Dispose(); var settledUsage=fixture.Owner.Usage;
-        using var cache=new TerrainTextureCache(); var actor=SyntheticActorFixture.Create(human: true, area: true);
+        using var cache=new TerrainTextureCache(); var actor=SyntheticActorFixture.Create(area: true);
         cache.UploadActor(actor.Result.ActorTextures);
         var viewport=new SubViewport { Size=new(480,400),TransparentBg=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Always };
         var canvas=new TerrainCanvas(); viewport.AddChild(canvas); host.AddChild(viewport);
@@ -47,7 +47,7 @@ public static partial class TerrainViewerSelfTest
                 var zoom=view.GetProperty("zoom").GetSingle();
                 var origin=new Vector2(view.GetProperty("origin_x").GetSingle(),view.GetProperty("origin_y").GetSingle());
                 viewport.CanvasTransform=new Transform2D(0,new(zoom,zoom),0,origin);
-                canvas.PublishArea(result.Plan,result.Frames,actor.Result.ActorPlan!,actor.Arguments.ActorInput!,cache);
+                canvas.PublishArea(result.Plan,result.Frames,actor.Result.ActorPlan!,actor.Input,cache);
                 await Settle();
                 if(canvas.AreaVisibleCount+canvas.AreaCulledCount!=16389
                     || canvas.AreaVisibleCommands.Select(c=>c.Visual).Distinct().Count()!=canvas.AreaVisibleCount)

@@ -23,17 +23,16 @@ public static class ActorDiagnosticSource
         => Create(module, resource, input, 0, 0, CancellationToken.None);
 
     public static ActorDiagnosticLoad Create(DatArchive module, DatArchive resource, ActorDiagnosticPlacementInput input,
-        int alreadyRetainedCount, long alreadyCheckedRgbaBytes, CancellationToken cancellationToken, Action<int>? retainedFrameCheckpoint = null,
-        TerrainViewerMode mode = TerrainViewerMode.ActorDiagnostic)
+        int alreadyRetainedCount, long alreadyCheckedRgbaBytes, CancellationToken cancellationToken, Action<int>? retainedFrameCheckpoint = null)
         => CreateWithBudget(module, resource, input, alreadyRetainedCount, alreadyCheckedRgbaBytes, cancellationToken,
-            TerrainLoadBudget.Default, point => retainedFrameCheckpoint?.Invoke(point.RetainedCount), mode);
+            TerrainLoadBudget.Default, point => retainedFrameCheckpoint?.Invoke(point.RetainedCount));
 
     internal static ActorDiagnosticLoad CreateWithBudget(DatArchive module, DatArchive resource, ActorDiagnosticPlacementInput input,
         int alreadyRetainedCount, long alreadyCheckedRgbaBytes, CancellationToken cancellationToken, TerrainLoadBudget budget,
-        Action<TerrainLoadCheckpoint>? retainedFrameCheckpoint, TerrainViewerMode mode,
+        Action<TerrainLoadCheckpoint>? retainedFrameCheckpoint,
         ActorDiagnosticProfile? profile = null, bool authenticateOriginalMetadata = true)
     {
-        profile ??= ActorDiagnosticProfile.ForMode(mode);
+        profile ??= ActorDiagnosticProfile.MonsterRegression;
         ArgumentNullException.ThrowIfNull(module);
         ArgumentNullException.ThrowIfNull(resource);
         if (input is null || input.MapX is null || input.MapY is null || input.CameraOriginX is null || input.CameraOriginY is null
@@ -51,7 +50,7 @@ public static class ActorDiagnosticSource
         var checkedRgbaBytes = alreadyCheckedRgbaBytes;
         foreach (var action in profile.Actions)
             checkedRgbaBytes = DecodeAction(resource, profile.Resource(action), profile, authenticateOriginalMetadata,
-                catalog, textures, alreadyRetainedCount, checkedRgbaBytes, cancellationToken, budget, retainedFrameCheckpoint, mode);
+                catalog, textures, alreadyRetainedCount, checkedRgbaBytes, cancellationToken, budget, retainedFrameCheckpoint);
         if (textures.Count != profile.DistinctKeys || catalog.Count != profile.DistinctKeys
             || (authenticateOriginalMetadata && profile.OriginalRgbaBytes is long expectedBytes && checkedRgbaBytes - alreadyCheckedRgbaBytes != expectedBytes))
             throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
@@ -66,7 +65,7 @@ public static class ActorDiagnosticSource
 
     private static long DecodeAction(DatArchive resource, ActorDiagnosticResource descriptor, ActorDiagnosticProfile profile, bool authenticateOriginalMetadata,
         ICollection<ActorDiagnosticFrame> catalog, IDictionary<ActorDiagnosticTextureKey, DecodedActorTexture> textures, int alreadyRetainedCount,
-        long checkedRgbaBytes, CancellationToken cancellationToken, TerrainLoadBudget budget, Action<TerrainLoadCheckpoint>? retainedFrameCheckpoint, TerrainViewerMode mode)
+        long checkedRgbaBytes, CancellationToken cancellationToken, TerrainLoadBudget budget, Action<TerrainLoadCheckpoint>? retainedFrameCheckpoint)
     {
         var entries = resource.Entries.Where(candidate => candidate.Ordinal == descriptor.Ordinal).ToArray();
         if (entries.Length != 1) throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
@@ -97,7 +96,7 @@ public static class ActorDiagnosticSource
                 try
                 {
                     checkedRgbaBytes = budget.Add(checkedRgbaBytes, checked(alreadyRetainedCount + textures.Count), textures.Count,
-                        Math.Min(budget.Actor, profile.DistinctKeys), decoded.Width, decoded.Height, mode, profile);
+                        Math.Min(budget.Actor, profile.DistinctKeys), decoded.Width, decoded.Height, profile);
                 }
                 catch (TerrainViewerException exception) when (exception.Error.Code is TerrainViewerErrorCode.ResourceLimit or TerrainViewerErrorCode.DecodeFailure)
                 { throw Failure(exception.Error.Code, TerrainViewerFailureStage.ActorDecode); }
@@ -141,13 +140,13 @@ public sealed class ActorDiagnosticSourceOperation : IDisposable
 
     public ActorDiagnosticLoad Execute(DatArchive module, ActorDiagnosticPlacementInput input, int alreadyRetainedCount,
         long alreadyCheckedRgbaBytes, TerrainViewerProgress progress, CancellationToken cancellationToken,
-        Action<int>? retainedFrameCheckpoint = null, TerrainViewerMode mode = TerrainViewerMode.ActorDiagnostic)
+        Action<int>? retainedFrameCheckpoint = null)
         => ExecuteWithBudget(module, input, alreadyRetainedCount, alreadyCheckedRgbaBytes, progress, cancellationToken,
-            TerrainLoadBudget.Default, point => retainedFrameCheckpoint?.Invoke(point.RetainedCount), mode);
+            TerrainLoadBudget.Default, point => retainedFrameCheckpoint?.Invoke(point.RetainedCount));
 
     internal ActorDiagnosticLoad ExecuteWithBudget(DatArchive module, ActorDiagnosticPlacementInput input, int alreadyRetainedCount,
         long alreadyCheckedRgbaBytes, TerrainViewerProgress progress, CancellationToken cancellationToken, TerrainLoadBudget budget,
-        Action<TerrainLoadCheckpoint>? retainedFrameCheckpoint, TerrainViewerMode mode,
+        Action<TerrainLoadCheckpoint>? retainedFrameCheckpoint,
         ActorDiagnosticProfile? profile = null, bool authenticateOriginalMetadata = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -157,7 +156,7 @@ public sealed class ActorDiagnosticSourceOperation : IDisposable
         catch (UnauthorizedAccessException) { throw OpenFailure(progress); }
         ArgumentNullException.ThrowIfNull(module);
         return ActorDiagnosticSource.CreateWithBudget(module, _archive, input, alreadyRetainedCount, alreadyCheckedRgbaBytes,
-            cancellationToken, budget, retainedFrameCheckpoint, mode, profile, authenticateOriginalMetadata);
+            cancellationToken, budget, retainedFrameCheckpoint, profile, authenticateOriginalMetadata);
     }
 
     public void Dispose()

@@ -16,12 +16,12 @@ public partial class TerrainDiagnosticHud : CanvasLayer
     private string? _notice;
     private Label? _detail;
     private ScrollContainer? _scroll;
-    private TerrainViewerMode _mode;
+    private TerrainViewerMode? _mode;
     private Button? _settings;
     private Label? _failure;
     private string? _failureText;
     public event Action? SettingsRequested;
-    public void SetMode(TerrainViewerMode mode) { _mode = mode; if (_settings is not null) _settings.Visible = mode is TerrainViewerMode.WorldDiagnostic or TerrainViewerMode.Area; }
+    public void SetMode(TerrainViewerMode mode) { _mode = mode; if (_settings is not null) _settings.Visible = true; }
 
     internal string Text => $"{_sticky?.Text}\n{_detail?.Text}";
     internal Vector2 GlobalPosition => _panel?.GlobalPosition ?? Vector2.Zero;
@@ -102,11 +102,9 @@ public partial class TerrainDiagnosticHud : CanvasLayer
     /// <param name="failure">ARC-DEV-052: the detail is a load or start failure, kept on screen while the panel is hidden.</param>
     internal void SetDiagnosticText(string detail, bool automatedTestMode, bool failure = false)
     {
-        var mode = _mode switch { TerrainViewerMode.Area => "area", TerrainViewerMode.WorldDiagnostic => "world-diagnostic", TerrainViewerMode.ActorDiagnostic => "actor-diagnostic",
-            TerrainViewerMode.CombinedStaticDiagnostic => "combined", _ => "terrain-only" };
-        var limitation = _mode is TerrainViewerMode.WorldDiagnostic or TerrainViewerMode.Area
-            ? "\nBounded adjacent grid — original Data admission, not gameplay\nOriginal placement/movement/visual parity: NOT VERIFIED"
-            : _mode == TerrainViewerMode.ActorDiagnostic ? "\nOriginal placement parity: NOT VERIFIED" : string.Empty;
+        var mode = _mode switch { TerrainViewerMode.Area => "area", TerrainViewerMode.WorldDiagnostic => "world-diagnostic", _ => "unresolved" };
+        var limitation = _mode is null ? string.Empty
+            : "\nBounded adjacent grid — original Data admission, not gameplay\nOriginal placement/movement/visual parity: NOT VERIFIED";
         _stickyBase = $"{(automatedTestMode ? "AUTOMATED TEST MODE\n" : string.Empty)}Mode: {mode}\nDIAGNOSTIC — not gameplay/original parity{limitation}";
         ComposeSticky();
         if (_detail is not null) _detail.Text = detail;
