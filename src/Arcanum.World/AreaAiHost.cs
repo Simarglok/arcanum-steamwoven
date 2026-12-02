@@ -1617,7 +1617,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _passSounds.Remove(npc);
         var plan = HostilityRules.DangerUpdate(this, npc, _session.AiRolls, _session.Rules.Combat);
         Trace(npc).Danger = $"{plan.Path} {plan.Request?.ToString() ?? "-"} {plan.Target ?? "-"}";
-        if (plan.Path == DangerUpdatePath.Flee) { _session.RunFleeSpellStep(_session.Version, npc, () => false); return; }
+        if (plan.Path == DangerUpdatePath.Flee) { FleeSpell(npc); return; }
         // ARC-AI-1518 (0x4AB460's end, ST5): a scan that found no target but perceived a concealed PC turns the scanner to face it; a step in progress goes on.
         if (plan.Scan is { Target: null, TurnToward: { } toward } && TryNpc(npc, out var scanner) && Tile(toward) is { } facing) FaceNpc(scanner, facing, keepStep: true);
         if (plan.Unlocks) _session.UnlockDangerTarget(_session.Version, npc);
@@ -1639,6 +1639,20 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (result.Transition is { AlertSound: true } && _scene.AlertedSound?.Invoke(npc) is { } bark) _passSounds[npc] = bark;
         if (choice is not null && (result.Transition is not { } transition || HostilityRules.KeepsChosenAction(transition, _session.Rules.Combat)))
             _passChoices[npc] = choice;
+    }
+
+    // ARC-AI-3608: the danger update's whole FLEE path, the flee-spell step (0x4AAF50): SPELL_FLEE set → cleared, nothing chosen; else the chooser over the NPC's
+    // flee list with itself as the target (AiSupportRules.ChooseFleeAction), and a found entry sets SPELL_FLEE. A cast or item use goes to this pass's perform as the
+    // pass record's choice, so the NPC does not flee that pass (a refused start has no fallback); an AI-action item is used at once and perform flees in the same pass.
+    private void FleeSpell(string npc)
+    {
+        AiChooserResult? chosen = null;
+        var result = _session.RunFleeSpellStep(_session.Version, npc, () => (chosen = AiSupportRules.ChooseFleeAction(this, npc, _session.AiRolls)).Found);
+        Trace(npc).Spell = $"flee {(result.Failure == GameSessionFailure.None ? result.Outcome : result.Failure)} spell={chosen?.Choice?.Spell.ToString() ?? "-"} item={chosen?.Choice?.Item ?? chosen?.Entry?.Item ?? "-"}";
+        if (result.Failure != GameSessionFailure.None || chosen is null) return;
+        // The original uses the item inside the chooser, before the bit's write; the session's step takes no call back into the owner, so the use follows it.
+        if (chosen.Outcome == AiChooserOutcome.ItemUsedAtOnce) UseItemAtOnce(npc, chosen);
+        else if (chosen.Choice is { } choice) _passChoices[npc] = choice;
     }
 
     /// <summary>The perform stage: <see cref="AiExecutorRules.Perform"/> with the danger source as the pass's target; a started run

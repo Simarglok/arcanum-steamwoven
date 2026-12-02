@@ -3,6 +3,7 @@ using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
+using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
@@ -43,24 +44,27 @@ public sealed class AreaAiFollowerTests
 
     // A human NPC (type 16, no monster flags unless given) with every primary stat 20, level 1, 20 hit points, at the world cell; heal 5
     // points when it heals.
-    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
+    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
-            Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, charisma, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, alignment, 0, 0, 0, 0, 0, 20, 1, 0),
-            Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, heal, 0), Array(40), Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
+            Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, charisma, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, alignment, 0, 0, fleeSpell ? 5 : 0, 0, 0, 20, 1, 0),
+            Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, heal, 0), Array(40), fleeSpell ? Array(41, SpellBook()) : Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
             Field(57, 0), Field(63, 0), Field(69, 0), Field(71, 0), Field(74, 10), Field(75, 10), Field(81, 0), Field(82, 0), Field(84, 0), Field(85, 0), Field(89, 0),
             Array(92),
         ], true, true, true);
 
+    // The spell book field (41): rank 1 in the invented spell's college, no mastery, no tech degrees.
+    private static long[] SpellBook() => [.. Enumerable.Range(0, 25).Select(i => i == AreaHealerCastTests.Spell / 5 ? 1L : i == 16 ? 0xFFFFFFFFL : 0L)];
+
     // A generic item (type 14) with the healing flag (generic flags 0x08), usage bonus 10 and three uses, in the pack (location 0).
-    private static AreaObjectRecord Item(int index) => new(Key(index), 0, 14, HealingPrototype, "p", "p", "r", "s",
+    private static AreaObjectRecord Item(int index, uint flags = 0x1) => new(Key(index), 0, 14, HealingPrototype, "p", "p", "r", "s",
         AreaScope.Core, null, null, null, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 10), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
-            Field(36, 0x1), Field(38, 1), Field(39, 0), Field(40, 1), Field(41, 0), Field(42, 0x60000000), Field(43, 0), Field(44, 0x60000000), Field(45, 0),
+            Field(36, flags), Field(38, 1), Field(39, 0), Field(40, 1), Field(41, 0), Field(42, 0x60000000), Field(43, 0), Field(44, 0x60000000), Field(45, 0),
             Field(46, 0), Field(49, 10000), Field(50, 10000), Field(51, 10000), Field(52, 10000), Field(53, 10000), Field(54, 0), Field(55, 0),
             Field(59, 0x08), Field(60, 10), Field(61, Uses),
         ], true, true, true);
@@ -116,7 +120,8 @@ public sealed class AreaAiFollowerTests
     private static Scene Open(bool companionWaits = false, bool followers = true, CellCoord? companionAt = null, CellCoord? corner = null,
         CellCoord? companionHome = null, bool healer = false, uint enemyFlags = 0, bool free = false, bool visitor = false, bool onDemand = false, bool homeless = false, string? dialogPartner = null, Action<string>? dialogEnded = null, Func<string, int?>? alertedSound = null,
         PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20,
-        Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null)
+        Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
+        bool fleeItem = false)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -129,12 +134,15 @@ public sealed class AreaAiFollowerTests
         // ARC-DEV-075: a visitor is a companion of another home map (2): it has no holder or row on this map, its record is its home map's,
         // given to the resolver (visitor) or read from a source on demand with the session naming the home (onDemand).
         var rows = healer ? new[] { Npc(0, enemy, critterFlags: enemyFlags), Npc(1, start, 5, alignment: companionAlignment, charisma: companionCharisma), Item(2) }
-            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma) };
+            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma) };
+        // ARC-AI-3608: the enemy's item with the valid-AI-action flag (0x200000) and the AI action 0, the flee list.
+        if (fleeItem) rows = [.. rows, Item(3, 0x200001)];
         SessionSeedHolder[] holders = visitor ? [new(Entity(0), SessionHolderKind.Npc, false, false, [], [])]
-            : [new(Entity(0), SessionHolderKind.Npc, false, false, [], []), new(Entity(1), SessionHolderKind.Npc, false, false, [], healer ? [Entity(2)] : [])];
+            : [new(Entity(0), SessionHolderKind.Npc, false, false, [], fleeItem ? [Entity(3)] : []), new(Entity(1), SessionHolderKind.Npc, false, false, [], healer ? [Entity(2)] : [])];
         var map = new AreaInventoryMap(1,
             new(holders,
-                healer ? [new SessionSeedItem(Entity(2), new(Healing, 1, 0, 0, null, []), null)] : []),
+                healer ? [new SessionSeedItem(Entity(2), new(Healing, 1, 0, 0, null, []), null)]
+                    : fleeItem ? [new SessionSeedItem(Entity(3), new(Healing, 1, 0, 0, null, []), null)] : []),
             rows.ToDictionary(row => Entity(row.Key.SourceIndex)));
         var home = new AreaInventoryMap(2, new([new SessionSeedHolder(Entity(1), SessionHolderKind.Npc, false, false, [], [])], []),
             new Dictionary<string, AreaObjectRecord> { [Entity(1)] = Npc(1, new(3, 4)) });
@@ -172,15 +180,15 @@ public sealed class AreaAiFollowerTests
         // ARC-SCRIPT-1996: a cast host over the same rows (the healer talk's spell of a companion), as the viewer builds it: an invented healing spell, the host forward-referenced for the movers.
         AreaAiHost? built = null;
         SessionSpellCaster? caster = null;
-        if (spells)
+        if (spells || fleeSpell)
         {
             var spellMap = new AreaSpellCastMap(session, 1, steps, [rows[0], rows[1]], combat, () => HeroCell, () => null,
                 placed: () => { var all = built?.Movers.All.ToDictionary(m => m.Key, m => ((long X, long Y)?)(m.Cell.X, m.Cell.Y)) ?? []; all[Key(1)] = (walks.Cells[Entity(1)].X, walks.Cells[Entity(1)].Y); return all; });
-            caster = new SessionSpellCaster(session, n => n == AreaHealerCastTests.Spell ? AreaHealerCastTests.Record() : null, spellMap, new AreaEventWorld(() => combat, () => null, ai: () => built));
+            caster = new SessionSpellCaster(session, n => n == AreaHealerCastTests.Spell ? AreaHealerCastTests.Record(fleeSpell ? 5 : -1) : null, spellMap, new AreaEventWorld(() => combat, () => null, ai: () => built));
         }
         var scene = new AreaAiScene
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags), enemy)], Combat = combat,
+            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell), enemy)], Combat = combat,
             HeroCell = () => HeroCell,
             Companions = () => [(Entity(1), Key(1), walks.Cells[Entity(1)])],
             Followers = followers ? walks : null,
@@ -1287,6 +1295,52 @@ public sealed class AreaAiFollowerTests
         Assert.IsFalse(AreaAiHost.CanHealAndFight(0x400000, 0, 0), "an invulnerable NPC never fights");
         Assert.IsFalse(AreaAiHost.CanHealAndFight(0, 0, 0x200), "a nigh-invulnerable NPC never fights");
         Assert.IsTrue(AreaAiHost.CanHealAndFight(0x100, 0x8, 0x2), "flags the rules do not read leave it fit");
+    }
+
+    [TestMethod]
+    public void A_fleeing_npc_casts_its_flee_list_spell_on_itself_instead_of_that_passs_flight_and_flees_the_next_pass()
+    {
+        // ARC-AI-3608 (0x4AAF50, 0x4AC180): the FLEE path's chooser over the flee list sets SPELL_FLEE and the cast is the pass's action; the next pass clears the bit and flees.
+        var scene = Open(fleeSpell: true);
+        Assert.IsTrue(scene.Host.SpellFlee(scene.Enemy, Pc), "the enemy flees from the hero");
+
+        scene.Host.UpdateDanger(scene.Enemy);
+        var danger = scene.Session.QueryDanger(scene.Enemy);
+        Assert.IsTrue(danger.Flags.HasFlag(DangerFlags.SpellFlee), scene.Host.TraceOf(scene.Enemy)?.Spell);
+        scene.Host.Perform(scene.Enemy);
+        Assert.AreEqual(DangerState.Flee, scene.Session.QueryDanger(scene.Enemy).State, "no perform fleeing: the cast is the pass's action");
+        var runs = scene.Session.QuerySpellRuns();
+        var magic = Enumerable.Range(0, SpellRunTable.Slots).Select(slot => runs[slot]).OfType<SpellRun>().Single(r => r.Spell == AreaHealerCastTests.Spell);
+        Assert.AreEqual(scene.Enemy, magic.Target?.Id, "aimed at the NPC itself: " + scene.Host.TraceOf(scene.Enemy)?.Perform);
+
+        scene.Host.UpdateDanger(scene.Enemy);
+        Assert.IsFalse(scene.Session.QueryDanger(scene.Enemy).Flags.HasFlag(DangerFlags.SpellFlee), "the next pass clears the bit and chooses nothing");
+        scene.Host.Perform(scene.Enemy);
+        Assert.AreEqual(DangerState.Surrender, scene.Session.QueryDanger(scene.Enemy).State, "perform fleeing: " + scene.Host.TraceOf(scene.Enemy)?.Perform);
+    }
+
+    [TestMethod]
+    public void A_fleeing_npc_uses_its_flee_list_item_at_once_sets_the_bit_and_flees_in_the_same_pass()
+    {
+        // ARC-AI-3608 (0x4ABF10 item entry → 0x462CC0): the item is used inside the step, the bit is set and the pass record stays empty, so perform flees.
+        var scene = Open(fleeItem: true);
+        Assert.IsTrue(scene.Host.SpellFlee(scene.Enemy, Pc), "the enemy flees from the hero");
+        scene.Host.UpdateDanger(scene.Enemy);
+        Assert.IsTrue(scene.Session.QueryDanger(scene.Enemy).Flags.HasFlag(DangerFlags.SpellFlee), scene.Host.TraceOf(scene.Enemy)?.Spell);
+        StringAssert.Contains(scene.Host.TraceOf(scene.Enemy)?.Item, "used at once");
+        scene.Host.Perform(scene.Enemy);
+        Assert.AreEqual(DangerState.Surrender, scene.Session.QueryDanger(scene.Enemy).State, "perform fleeing: " + scene.Host.TraceOf(scene.Enemy)?.Perform);
+    }
+
+    [TestMethod]
+    public void A_fleeing_npc_without_a_flee_list_entry_sets_no_bit_and_flees()
+    {
+        var scene = Open();
+        Assert.IsTrue(scene.Host.SpellFlee(scene.Enemy, Pc), "the enemy flees from the hero");
+        scene.Host.UpdateDanger(scene.Enemy);
+        Assert.IsFalse(scene.Session.QueryDanger(scene.Enemy).Flags.HasFlag(DangerFlags.SpellFlee));
+        scene.Host.Perform(scene.Enemy);
+        Assert.AreEqual(DangerState.Surrender, scene.Session.QueryDanger(scene.Enemy).State);
     }
 
     [TestMethod]

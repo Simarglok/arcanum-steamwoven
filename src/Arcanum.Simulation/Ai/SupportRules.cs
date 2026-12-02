@@ -180,7 +180,8 @@ public static class AiSupportRules
 
     /// <summary>
     /// The flee-spell step's choice (<see cref="MoraleRules.FleeSpell"/>, 0x4AAF50 in state FLEE): the chooser over the NPC's flee list
-    /// in mode 1, aimed at the NPC itself; a found entry makes <see cref="MoraleRules.FleeSpell"/> set SPELL_FLEE. No host calls it yet (#3608).
+    /// in mode 1, aimed at the NPC itself; a found entry makes <see cref="MoraleRules.FleeSpell"/> set SPELL_FLEE. The AI host's
+    /// danger update calls it on its FLEE path (ARC-AI-3608).
     /// </summary>
     public static AiChooserResult ChooseFleeAction(IAiSupportWorld world, string npc, IAiRollSource rolls)
     {

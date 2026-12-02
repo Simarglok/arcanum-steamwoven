@@ -24,12 +24,12 @@ public sealed class AreaHealerCastTests
     private static readonly CellCoord HeroCell = new(58, 12), NpcCell = new(59, 14);
 
     // An invented healing spell of the healing college's number: BEGIN heals its target by 7 (no save, any target), cost 4 fatigue, no casting animation (the casting goal 26).
-    internal static SessionSpellRecord Record() => SessionSpellRecords.Translate(new SpellRecord
+    internal static SessionSpellRecord Record(int fleeValue = -1) => SessionSpellRecords.Translate(new SpellRecord
     {
         Number = Spell, MinimumWillpower = 0, Cost = Cost, MaintainCost = 0, MaintainPeriod = 0, DurationSeconds = 0, DurationStat = -1, DurationStatLevel = 0, DurationStatModifier = 1, DurationTriggerCount = 0,
         ResistStat = -1, ResistModifier = 0, Range = 99, IsTechnology = false, ChargesFromCells = false, SkipsBeginCost = false, Info = SpellInfo.Friendly, Enabled = true, NoResist = false, NoReflect = true,
         CastingAnimation = -1, Missile = -1, CasterEyeCandy = [-1, -1, -1, -1, -1], TargetEyeCandy = [-1, -1, -1, -1, -1], NoStack = 0, CancelsSpellFlags = 0, CancelsEnvironmentSpellFlags = 0,
-        DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, ItemTriggers = 0, AiPriorities = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1], AiDefensiveSecond = 0,
+        DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, ItemTriggers = 0, AiPriorities = [fleeValue, -1, -1, -1, -1, -1, -1, -1, -1, -1], AiDefensiveSecond = 0,
         LinesPresent = [true, true, false, false, false], KeysRead = [],
         Areas = [new(0x4, 0, 0, 0, -1), new(0, 0, 0, 0, -1), new(0, 0, 0, 0, -1), new(0, 0, 0, 0, -1), new(0, 0, 0, 0, -1)],
         Components = [new(SpellAction.Begin, SpellComponentType.Heal, new(0x4, 0, 0, 0, -1), 0, 0, new DamageData(0, Healed, Healed, 0))],

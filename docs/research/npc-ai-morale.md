@@ -153,6 +153,18 @@ perform runs instead of the flight; an item entry without a spell is used at
 once by the chooser. The flag is set nowhere else, and the only code that
 clears it by name is this function (MR7).
 
+Re-read for the host wiring (ARC-AI-3608, 0x4AAF50, 0x4ABF10, 0x4A84F0, 0x4A92D0,
+0x4AC180; one reading of the exports, F1): the verdict is **in the original**, with
+no defect found beyond MR7. The pass record is new in every pass and the heal step
+is skipped in FLEE, so no earlier choice meets this one; the update returns right
+after the step, which asks for no state, sound or facing. A chosen cast or item
+use is perform's action for that pass in place of the flight, with no fallback when
+its start is refused (the next pass clears the flag and flees). An AI-action item
+makes the chooser report success, so the flag is set while the record keeps no
+action and the same pass flees. Perform has no special case for a flee run of an
+earlier pass: the cast and item goals meet it by their start priority (the
+project's goal table; not re-read here).
+
 The danger update (0x4A92D0) asks no flee question in states NONE (own scan →
 fight) and COMBAT_FOCUS (keep, retarget or calm down; stage A3), and does
 nothing at all for a sleeping NPC.
