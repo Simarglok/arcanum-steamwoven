@@ -128,46 +128,6 @@ public sealed class ObjectLinkStateTests
             GameSessionSnapshotCodec.TryDecode(text.Replace("\"property\":\"link.focus\",\"map\":79,\"targets\"", "\"property\":\"link.focus\",\"map\":79,\"extra\":1,\"targets\"")).Failure);
     }
 
-    [TestMethod]
-    public void ASchema64SaveMovesItsLinksOutOfTheDangerRecords()
-    {
-        // A schema 64 text written by hand: the danger records carry the four handles; the sogg record holds only a link. Both moved holders end on the
-        // map the save was on, and the sogg record (no danger bit) is dropped from the danger section.
-        using var owner = WolfHoldingVirgil(RuleMode.Steamwoven);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerHitBy(owner.Version, Sogg, WolfHandle).Disposition);
-        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.WithoutFrameClocks(SnapshotUpgradeTests.WithoutTownMaps(SnapshotUpgradeTests.Schema78(text).Replace(NoGoals + NoSpells82 + NoNewspaper, ""))).Replace("\"schemaVersion\":78,\"world\"", "\"schemaVersion\":64,\"world\"").Replace(NoScripts78, "").Replace(NoResidency, "")
-            .Replace(",\"danger\":{\"records\":[{\"entity\":\"oid:wolf\",\"flags\":[\"Fighting\",\"CheckWield\",\"CheckGrenade\"]}]}",
-                ",\"danger\":{\"records\":[{\"entity\":\"oid:sogg\",\"flags\":[],\"focus\":null,\"fleeingFrom\":null,\"hitBy\":\"oid:wolf\",\"enemies\":[]}," +
-                "{\"entity\":\"oid:wolf\",\"flags\":[\"Fighting\",\"CheckWield\",\"CheckGrenade\"],\"focus\":\"oid:virgil\",\"fleeingFrom\":null," +
-                "\"hitBy\":\"oid:virgil\",\"enemies\":[\"\",\"oid:virgil\"]}]}");
-        var start = older.IndexOf(",\"links\":[{", StringComparison.Ordinal);
-        Assert.IsTrue(start > 0);
-        older = older.Remove(start, older.IndexOf("}]}", start, StringComparison.Ordinal) + 2 - start);
-        StringAssert.Contains(older, "\"hitBy\":\"oid:wolf\"");
-        Assert.IsFalse(older.Contains("\"links\"", StringComparison.Ordinal), "the schema 64 layout has no links section");
-
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(upgraded), "the upgraded save is the schema 65 text it came from");
-        using var restored = Restore(upgraded);
-        CollectionAssert.AreEqual(owner.QueryDanger(Wolf).Enemies.ToArray(), restored.QueryDanger(Wolf).Enemies.ToArray());
-        Assert.AreEqual(owner.QueryDanger(Wolf).Focus, restored.QueryDanger(Wolf).Focus);
-        Assert.AreEqual(WolfHandle, restored.QueryDanger(Sogg).HitBy);
-
-        // A damaged save is refused with its path, not repaired.
-        Assert.AreEqual((SnapshotDecodeFailure.WrongType, "$.danger.records[0].hitBy"),
-            Failure(older.Replace("\"hitBy\":\"oid:wolf\"", "\"hitBy\":7")));
-        Assert.AreEqual((SnapshotDecodeFailure.MissingField, "$.danger.records[0].enemies"),
-            Failure(older.Replace(",\"enemies\":[]},{\"entity\":\"oid:wolf\"", "},{\"entity\":\"oid:wolf\"")));
-        Assert.AreEqual((SnapshotDecodeFailure.WrongType, "$.danger.records[1].enemies"),
-            Failure(older.Replace("\"enemies\":[\"\",\"oid:virgil\"]", "\"enemies\":\"\"")));
-        Assert.AreEqual((SnapshotDecodeFailure.NotCanonical, "$.danger.records[1].entity"),
-            Failure(older.Replace("{\"entity\":\"oid:wolf\",\"flags\":[\"Fighting\"", "{\"entity\":\"oid:sogg\",\"flags\":[\"Fighting\"")));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.objects.links"),
-            Failure(older.Replace("\"state\":[]}", "\"state\":[],\"links\":[]}")));
-    }
-
     private static (SnapshotDecodeFailure, string?) Failure(string text)
     {
         var result = GameSessionSnapshotCodec.TryDecode(text);

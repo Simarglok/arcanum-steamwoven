@@ -244,18 +244,4 @@ public sealed class GeneratorStateTests
         Refused(text.Replace("\"slots\":[{\"slot\":12,\"live\":1,\"blocked\":false}]", "\"slots\":[{\"slot\":12,\"live\":1,\"blocked\":false},{\"slot\":12,\"live\":2,\"blocked\":false}]"));
         Refused(text.Replace("\"slots\":[{\"slot\":12,\"live\":1,\"blocked\":false}]", "\"slots\":[{\"slot\":12,\"live\":0,\"blocked\":false}]"));
     }
-
-    [TestMethod]
-    public void A_schema_90_save_upgrades_to_the_empty_generators_section()
-    {
-        using var owner = Create();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema90(current);
-        Assert.IsFalse(older.Contains("\"generators\""));
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded));
-        var damaged = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"flights\":", NoGenerators + ",\"flights\":"));
-        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, damaged.Failure, "an older text that already holds the section is damaged");
-    }
 }

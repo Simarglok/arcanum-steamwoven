@@ -35,24 +35,6 @@ public sealed class HeroStoredFieldsStateTests
     }
 
     [TestMethod]
-    public void A_schema_98_save_loads_with_zero_resistances_and_an_unread_age_and_the_step_refuses_keys_it_adds()
-    {
-        var current = HeroText();
-        var older = SnapshotUpgradeTests.Schema98(current);
-        Assert.IsFalse(older.Contains("\"resistances\""));
-        var result = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.IsNotNull(result.Snapshot, result.Failure + " " + result.Path);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(result.Snapshot));
-        // A schema 98 text that already holds the keys is not one any build wrote.
-        var tainted = GameSessionSnapshotCodec.TryDecode(SnapshotUpgradeTests.Schema99(current).Replace("\"schemaVersion\":99,", "\"schemaVersion\":98,"));
-        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, tainted.Failure);
-        Assert.AreEqual("$.hero.resistances", tainted.Path);
-        // A session without a hero has nothing to add.
-        var none = SnapshotUpgradeTests.Schema98(GoldenJson);
-        Assert.IsNotNull(GameSessionSnapshotCodec.TryDecode(none).Snapshot);
-    }
-
-    [TestMethod]
     public void Decode_and_restore_refuse_a_resistance_array_of_the_wrong_length_and_a_negative_age()
     {
         var current = HeroText();

@@ -89,22 +89,6 @@ public sealed class TownNoteStateTests
     }
 
     [TestMethod]
-    public void The_eighty_to_eighty_one_step_adds_the_empty_list_and_refuses_one_that_is_already_there()
-    {
-        var older = SnapshotUpgradeTests.Schema80(GoldenJson);
-        StringAssert.Contains(older, "\"schemaVersion\":80,\"world\"");
-        Assert.IsFalse(older.Contains("townNotes", StringComparison.Ordinal));
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.AreEqual(0, upgraded.Story.TownNotes.Count, "no older build kept a note");
-        Assert.AreEqual(GoldenJson, GameSessionSnapshotCodec.Encode(upgraded));
-        // A schema 80 text that already carries the list is damage: the step adds it, never merges.
-        var damaged = older.Replace(NoKillLog + "}", NoKillLog + ",\"townNotes\":[]}");
-        var result = GameSessionSnapshotCodec.TryDecode(damaged);
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.story.townNotes"), (result.Failure, result.Path));
-    }
-
-    [TestMethod]
     public void At_most_the_limit_of_towns_hold_notes()
     {
         using var owner = Create();

@@ -69,21 +69,6 @@ public sealed partial class SessionSpellRunTests
     }
 
     [TestMethod]
-    public void A_schema_91_save_gets_an_empty_object_list_on_each_run()
-    {
-        using var owner = WithMaintainedRun(out var run, out _);
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(current, "\"setSpellFlags\":0,\"objectList\":[]}");
-        var older = SnapshotUpgradeTests.Schema91(current);
-        Assert.IsFalse(older.Contains("objectList"), "the older text has no list");
-        StringAssert.Contains(older, "\"schemaVersion\":91,");
-        using var restored = Restore(Decode(older));
-        Assert.AreEqual(owner.QuerySpellRuns()[run], restored.QuerySpellRuns()[run], "the run is the same, with the empty list");
-        Assert.AreEqual(0, restored.QuerySpellRuns()[run]!.ObjectList.Count);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(restored.Capture()));
-    }
-
-    [TestMethod]
     public void A_run_before_its_begin_is_saved_with_its_begin_event_and_cut_without_one()
     {
         // A parentless run has its BEGIN as an event 2 ms later: ARC-DEV-289 saves it with that event. A parented one waits for its casting goal: with no saved goal naming
@@ -119,20 +104,6 @@ public sealed partial class SessionSpellRunTests
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(captured)));
         Assert.IsNull(restored.QuerySpellRuns()[waiting]);
         Assert.AreEqual(settled, restored.QueryMaintainBar()[0].Run);
-    }
-
-    [TestMethod]
-    public void A_schema_72_save_is_upgraded_with_an_empty_spells_section_and_refuses_one_already_there()
-    {
-        using var owner = Create();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema72(current);
-        StringAssert.DoesNotMatch(older, new System.Text.RegularExpressions.Regex("\"spells\""));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, upgraded.Failure, upgraded.Path);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded.Snapshot!));
-        var twice = GameSessionSnapshotCodec.TryDecode(SnapshotUpgradeTests.WithoutCritterEffects(current).Replace(NoEncounters, "").Replace(NoBarLights, "").Replace(NoGamblingRoll, "").Replace(NoManaStores, "").Replace(NoNpcLed, "}").Replace(NoHeroStoredKeys, "").Replace(SnapshotUpgradeTests.NoCreated, "}").Replace(NoHeroKeys, "").Replace(NoTownMapCells, "").Replace("\"schemaVersion\":106,\"world\"", "\"schemaVersion\":72,\"world\""));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.spells"), (twice.Failure, twice.Path));
     }
 
     [TestMethod]

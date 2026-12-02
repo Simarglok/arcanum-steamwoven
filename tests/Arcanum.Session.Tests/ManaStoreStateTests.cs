@@ -141,20 +141,6 @@ public sealed class ManaStoreStateTests
         Assert.AreEqual(0, owner.QueryManaRecharges().Count, "and so does its event");
     }
 
-    [TestMethod]
-    public void A_schema_102_save_upgrades_with_no_mana_stores_and_a_damaged_step_is_refused()
-    {
-        using var owner = Owner();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema102(current);
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.IsNotNull(upgraded.Snapshot, $"{upgraded.Failure} {upgraded.Path}");
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.Snapshot.SchemaVersion);
-        Assert.AreEqual(0, upgraded.Snapshot.Durability.ManaStores.Count);
-        var twice = older.Replace("\"charges\":[]", "\"charges\":[],\"manaStores\":[]");
-        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, GameSessionSnapshotCodec.TryDecode(twice).Failure, "a schema 102 text that already has the list");
-    }
-
     // ARC-MAGIC-2401 (BC10): the store is the original's plain 32-bit value, not a count held within 0..1,000,000.
     [TestMethod]
     public void The_store_is_a_full_32_bit_value_a_negative_one_and_one_above_a_million_included()

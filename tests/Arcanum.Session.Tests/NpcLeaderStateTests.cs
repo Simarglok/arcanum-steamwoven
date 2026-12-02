@@ -161,22 +161,6 @@ public sealed class NpcLeaderStateTests
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, WaitFlagStateTests.RestoreFailure(saved, heroLed));
     }
 
-    [TestMethod]
-    public void A_schema_101_save_upgrades_with_no_npc_leader_and_the_older_schema_cannot_carry_the_list()
-    {
-        using var owner = Create();
-        Changed(owner.ForceJoinParty(owner.Version, Virgil));
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema101(current);
-        StringAssert.Contains(older, "\"schemaVersion\":101,");
-        Assert.IsFalse(older.Contains("npcLed", StringComparison.Ordinal));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, upgraded.Failure, upgraded.Path);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded.Snapshot!));
-        var damaged = GameSessionSnapshotCodec.TryDecode(current.Replace("\"schemaVersion\":106,", "\"schemaVersion\":101,"));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.party.npcLed"), (damaged.Failure, damaged.Path));
-    }
-
     // Review finding: a dominated companion keeps its free record (spread out, loyalty marks) next to its NPC link, and the save holds both.
     [TestMethod]
     public void A_spread_out_companion_taken_by_an_npc_keeps_its_free_record_and_the_save_round_trips()

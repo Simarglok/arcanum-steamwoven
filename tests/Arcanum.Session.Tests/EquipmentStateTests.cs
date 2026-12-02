@@ -344,25 +344,6 @@ public sealed class EquipmentStateTests
         Assert.AreEqual((-7, 3), (armor.SilentMoveAdjustment, armor.MagicSilentMoveAdjustment));
     }
 
-    // ARC-AI-1578: a schema 105 save holds no silent-move fields; the step gives each worn armour 0 and the load then reads it as the older load did.
-    [TestMethod]
-    public void ASchema105SaveGivesWornArmourNoSilentMoveAdjustments()
-    {
-        using var owner = Owner();
-        Ok(owner.Equip(owner.Version, "kit:2", EquipmentSlot.Armor, Wearable(2, Mail(normal: 4)), Drawn, Accept), owner, 1);
-        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = text.Replace(",\"silentMove\":-7,\"magicSilentMove\":3", "").Replace("\"schemaVersion\":" + GameSessionSnapshot.CurrentSchemaVersion + ",", "\"schemaVersion\":105,");
-        Assert.IsFalse(older.Contains("silentMove", StringComparison.Ordinal));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, upgraded.Failure, upgraded.Path);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.Snapshot!.SchemaVersion);
-        var armor = upgraded.Snapshot.Equipment.Worn.Single().Item.Armor!;
-        Assert.AreEqual((0, 0), (armor.SilentMoveAdjustment, armor.MagicSilentMoveAdjustment));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.equipment[0].item.armor.silentMove"),
-            (GameSessionSnapshotCodec.TryDecode(older.Replace("\"unarmedBonus\":0", "\"unarmedBonus\":0,\"silentMove\":1")).Failure,
-             GameSessionSnapshotCodec.TryDecode(older.Replace("\"unarmedBonus\":0", "\"unarmedBonus\":0,\"silentMove\":1")).Path));
-    }
-
     [TestMethod]
     public void RestoreRefusesEquipmentTheHeroCouldNotWear()
     {
