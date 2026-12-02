@@ -336,21 +336,6 @@ public sealed class AreaConversationHost
     private static int Field(AreaObjectRecord row, int slot) =>
         row.EffectiveFields.FirstOrDefault(field => field.Slot == slot) is { Presence: AreaPresence.Value, Number: { } n } && n is >= int.MinValue and <= int.MaxValue ? (int)n : 0;
 
-    /// <summary>The speaker whose drawn body covers a canvas point; the last (frontmost) covering command wins.</summary>
-    public AreaSpeaker? SpeakerAt(IReadOnlyList<AreaDrawCommand> commands, double x, double y)
-    {
-        for (var index = commands.Count - 1; index >= 0; index--)
-        {
-            var command = commands[index];
-            if (command.Identity is not { } identity || command.Additive) continue;
-            var d = command.Destination;
-            if (x < d.X || y < d.Y || x >= (long)d.X + d.Width || y >= (long)d.Y + d.Height) continue;
-            var speaker = Speakers.FirstOrDefault(candidate => candidate.Row.Key == identity);
-            if (speaker is not null) return speaker;
-        }
-        return null;
-    }
-
     /// <summary>Chebyshev distance from a world cell to the speaker (at <paramref name="at"/> when given: where a moving
     /// companion stands now, ARC-WORLD-016; its T0 cell otherwise).</summary>
     public static long Distance(AreaSpeaker speaker, long worldX, long worldY, Func<AreaSpeaker, (long X, long Y)>? at = null)

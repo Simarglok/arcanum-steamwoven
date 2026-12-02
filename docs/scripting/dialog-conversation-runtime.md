@@ -850,9 +850,9 @@ ARC_AREA_CONVERSATION_PROBE=1 [ARC_AREA_CONVERSATION_GAME_ROOT=…] [ARC_AREA_CO
   godot_canonical --path tools/terrain-viewer/Godot -- --self-test
 ```
 
-The Godot self-test has no dialog NPC in its synthetic core: the positive NPC hit test and
-reach are covered by the opt-in original host test (`SpeakerAt` on the real scene plan), and a
-real mouse click on a reply is not automated. Synthetic fixtures are invented. The opt-in original test checks the dialog archive hash
+The Godot self-test has no dialog NPC in its synthetic core: reach on the real map is covered
+by the opt-in original host test; it does not cover the viewer's NPC hit test (the object pick),
+and a real mouse click on a reply is not automated. Synthetic fixtures are invented. The opt-in original test checks the dialog archive hash
 before and after and asserts identifiers and command kinds only; screenshots of original
 text stay in an ignored local directory. Ordinary `./arcanum area` launches the registered
 ARC-RENDER-007 export, which predates this change until a new export is registered.

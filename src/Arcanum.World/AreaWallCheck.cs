@@ -24,7 +24,7 @@ public sealed record AreaWallCheckState(long BlockX, long BlockY, AreaWallRegion
     public IEnumerable<AreaObjectKey> HeldWalls => (IEnumerable<AreaObjectKey>?)Held ?? Fades.Keys;
     public static AreaWallCheckState Empty { get; } = new(0, 0, AreaWallRegions.None,
         new Dictionary<AreaObjectKey, AreaWallFade>().AsReadOnly(), false);
-    public AreaWallFade FadeOf(AreaObjectKey key) => Fades.TryGetValue(key, out var fade) ? fade : AreaWallFade.None;
+    internal AreaWallFade FadeOf(AreaObjectKey key) => Fades.TryGetValue(key, out var fade) ? fade : AreaWallFade.None;
 }
 
 /// <summary>The four triangles a 4×4 block is cut into by its diagonals; a tile on a diagonal is in two.</summary>
