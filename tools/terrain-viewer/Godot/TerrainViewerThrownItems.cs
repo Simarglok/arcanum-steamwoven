@@ -48,7 +48,7 @@ public partial class TerrainViewerApp
                 // ARC-DEV-402 (TG9): the transform's creation (0x4ED8B0 → 0x442260) ends with the location notification like any other creation.
                 if (owner.QueryCreatedObject(entity) is { } made) QueueCreationNotice(entity, made.Cell);
             },
-            Attack: (attacker, victim) => $"{ai.ScriptAttack(attacker, victim)}");
+            Attack: (attacker, victim) => $"{ai.ScriptAttack(attacker, victim)}", CritterRow: ScriptCritterRow);
         var ran = new AreaThrownItemScripts(owner, items, world, effects).Run(point, item, tile, target);
         // ARC-SCRIPT-3587: the awards, float lines, creations and printed lines of the run are a use run's; its sounds, readings, fades, eye candies and schematic windows are taken from the use host by the frame.
         if (ran.Effects is { } used)

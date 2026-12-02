@@ -21,12 +21,22 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    [review worker](../../../docs/workflow/orca.md#coordinator-and-workers). Fix
    the findings; one not fixed becomes an issue.
 5. **PR** from the branch as `Simarglok`, body with `Closes #N`, the checks and,
-   for docs-only, "docs-only, no checks run except docs_check".
+   for docs-only, "docs-only, no checks run except docs_check". A slice of a
+   [stack](../../../docs/workflow/tasks.md#stacked-prs) opens against the lower
+   branch (`gh pr create --base <lower-branch>`) and says `Stacked on #P`.
 6. **Update**: merge a fresh `origin/main`, check the diff lists only your files,
    rerun what the update touches and push; for code `./arcanum smoke verify-pr`
    must print `SMOKE verify-pr PASS`. Resolved conflicts or any other change to
-   the task's own diff need a new review.
-7. **Merge** (unless the owner asked to review it), as a command of its own:
+   the task's own diff need a new review. A stacked slice whose lower PR is not
+   merged stops before this step: it merges only the lower branch, and `main`
+   after the PR is retargeted.
+7. **Merge** (unless the owner asked to review it). First read the base:
+   `gh pr view <url> --json baseRefName`. Refuse to merge a PR whose base is not
+   `main`, and one whose body says `Stacked on #P` while
+   `gh pr view P --json state` is not `MERGED`: a
+   [stacked PR](../../../docs/workflow/tasks.md#stacked-prs) waits for the PR
+   below it, is retargeted and goes through step 6. Never merge several PRs at
+   once. Then, as a command of its own:
    `gh pr merge <url> --merge --match-head-commit <sha>`, where `<sha>` is the
    pushed head whose task diff was reviewed (after a clean update, the update's
    merge commit). Read back the

@@ -26,6 +26,8 @@ internal sealed class ScrInterpreter
         public ScrDialogStart? Dialog;
         // ARC-SCRIPT-2440: the transforms (40) of the dispatch so far, which number the placeholders of the objects they make.
         public int Transforms;
+        // ARC-SCRIPT-3658: the basic prototype of the object each placeholder stands for.
+        public readonly Dictionary<ScrObjectRef, int> Made = new();
         public readonly List<ScrCallRequest> Calls = new();
         public readonly List<ScrPrintLine> Lines = new();
         public readonly List<ScrSound> Sounds = new();
@@ -768,7 +770,12 @@ internal sealed class ScrInterpreter
                     _shared.ObjectStates.Add(new(ScrObjectStateChange.Transform, attachee, prototype));
                     // ARC-SCRIPT-2440 (TI5, F11): the original writes the new handle into the run's own record, so the later actions of the run (and of the scripts it calls) name the new object. A host that applies the transform
                     // (IScrHost.RebindsTransformedAttachee) rebinds this placeholder to it; the other hosts keep the old attachee, which they read after the transform themselves.
-                    if (_host.RebindsTransformedAttachee) _roles = _roles with { Attachee = ScrTransformedObject.Placeholder(attachee.Map, ++_shared.Transforms) };
+                    if (_host.RebindsTransformedAttachee)
+                    {
+                        var made = ScrTransformedObject.Placeholder(attachee.Map, ++_shared.Transforms);
+                        _shared.Made[made] = prototype;
+                        _roles = _roles with { Attachee = made };
+                    }
                 }
                 return (Step.Next, 0);
             }
@@ -910,7 +917,7 @@ internal sealed class ScrInterpreter
                 if (OptionalObject(a, 0) is not { } obj) return (Step.Next, 0);
                 if (point is < 0 or >= ScrPoint.Count) throw new CallRefusedStop(null, _number, ScrStop.CallExPoint);
                 if (_roles.Attachee == obj && point == _point) { _changedNumber = number; return (Step.Next, 0); }
-                var held = _shared.Slots.TryGetValue((obj, point), out var written) ? written : _host.Slot(obj, point) ?? new ScrSlot(0, 0, 0);
+                var held = HeldSlot(obj, point) ?? new ScrSlot(0, 0, 0);
                 var stored = held with { Script = number };
                 _shared.Slots[(obj, point)] = stored;
                 _shared.SlotWrites.RemoveAll(w => w.Source == ScrSource.Object && w.Point == point && w.Attachee == obj);
@@ -1230,6 +1237,12 @@ internal sealed class ScrInterpreter
             new(triggerer, attachee, null), _host, _options, _shared, _depth + 1, _point).Run(line);
     }
 
+    // The slot of an object's point as the dispatch holds it: a write earlier in the dispatch first, else the host's (of a made object, ARC-SCRIPT-3658, its prototype's).
+    private ScrSlot? HeldSlot(ScrObjectRef obj, int point) =>
+        _shared.Slots.TryGetValue((obj, point), out var written) ? written
+        : _shared.Made.TryGetValue(obj, out var prototype) && _host.AnswersTransformedSlots ? _host.TransformedSlot(prototype, point)
+        : _host.Slot(obj, point);
+
     /// <summary>
     /// ARC-SCRIPT-046: the dialog action of a called script (0x447282, ledger X11) before its conversation starts: the attachee's slot
     /// of the run's point takes the run's local flags and counters when they differ, its script number kept (no attachee, no store).
@@ -1262,12 +1275,13 @@ internal sealed class ScrInterpreter
     private void CallEx(ScrObjectRef? attachee, int point, int line, ScrObjectRef? triggerer, int at)
     {
         if (attachee is not { } obj) throw new MissingObjectStop(at);
-        if (ScrTransformedObject.Is(obj)) throw new CallRefusedStop(null, _number, ScrStop.NotModelled);   // ARC-SCRIPT-2440: the made object has no slot yet
+        // ARC-SCRIPT-2440: the made object has no slot yet, unless the host answers its prototype's (ARC-SCRIPT-3658).
+        if (ScrTransformedObject.Is(obj) && !_host.AnswersTransformedSlots) throw new CallRefusedStop(null, _number, ScrStop.NotModelled);
         if (point is < 0 or >= ScrPoint.Count || point == ScrPoint.DialogOverride) throw new CallRefusedStop(null, _number, ScrStop.CallExPoint);
         if (point == ScrPoint.Use)
             throw new CallRefusedStop(new(at, ScrClauseSide.OnTrue, ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.CallScriptEx), _number, ScrStop.Refused);
         if (_depth + 1 > _options.MaxCallDepth) throw new CallRefusedStop(null, _number, ScrStop.CallDepth);
-        var slot = _shared.Slots.TryGetValue((obj, point), out var written) ? written : _host.Slot(obj, point);
+        var slot = HeldSlot(obj, point);
         if (slot is not { Script: not 0 } own) return;
         var lookup = _host.Script(own.Script);
         if (ScrDispatcher.Unavailable(lookup) is { } unavailable)
