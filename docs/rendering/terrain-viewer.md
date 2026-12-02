@@ -930,6 +930,9 @@ game's state, never the object under the pointer: what a click would do there st
   wrapping; the others have one frame. The same cursor serves the world, the bars and the windows, as in the original;
   controls with a cursor shape of their own (a text field's I-beam) keep it. The log prints `ARC-UI-056 cursor art ready=…`
   once and `ARC-UI-056 cursor art=N mode=M` at each change.
+- **At exit** (ARC-DEV-1473). The app's `_ExitTree` gives the system cursor back (`ARC-UI-056 cursor released exiting=True`).
+  Godot's display server keeps a reference to the custom cursor's texture and is destroyed after the rendering server; a
+  cursor left set ends the log with a leaked-texture error and `RenderingServer::get_singleton()` is null (`~ImageTexture`).
 - **Across a map window move** (ARC-UI-1357, FR-UI-002). While a window loads (`MapStreamInFlight`) the cursor art is not released
   even if the scene's ready mode is momentarily not `area`, and the first frame after the window swap hands the art to Godot
   again (`ARC-UI-056 window swap …` logs the swap's main-thread time and Godot's shape). The `stream` smoke stage checks (when the game's cursor art reads) that the art is shown, that no
