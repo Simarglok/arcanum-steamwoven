@@ -183,6 +183,11 @@ history held about 500 runs of such copies of one template).
   is now `SelfTestFrameClock.Next`: a step after the test time, or after `GridInputQueue.Newest` when that is later. `OpenHoverGate`
   waits 150 ms in a self-test so the order shows on every run, not only under load. A new self-test stage that observes before its first
   synthetic frame needs nothing more.
+- **Direct frame wait under load (ARC-DEV-3297, #3672).** The headless self-test's direct frame stage failed now and then beside a
+  build (`ARC-RENDER-3002 direct frame self-test: a whole scale 3 of a 4x pack is resampled to 24x12`, or the LRU check `1.8 went`). While a
+  new scale pends, the earlier scale's copy keeps drawing, so "a copy draws and nothing is pending" was true when the worker ended between
+  the two reads. The wait now requires the drawn copy's own scale (`HdInterfaceTexture.AreaScale`), and the stage holds the workers
+  (`InterfaceHd.HoldDirectWorkers`) once to check that a pending scale is not taken for done on every run.
 - **Literal frame time under load (ARC-DEV-2005).** The Crash Site smoke failed now and then, only while other builds and smokes ran, with
   `GRID_OBSERVATION_NONMONOTONIC` (`ARC-DEV-065 observation-fault ... WorldFrameForSelfTest`, then `viewer failure stage=ActorPlan`, and the
   `ARC-RENDER-007 frontier=InvalidOperationException` / `native-smoke failure stage=Upload` pair every smoke fault ends with). It was an ordering
@@ -602,11 +607,14 @@ not as an `export` and not with the lanes variable:
   percentage (`memory_pressure -Q`) and the pressure level (`sysctl -n kern.memorystatus_vm_pressure_level`: `normal`,
   `warning`, `critical`), writes the line `ARCANUM_QUEUE ticket=N memory free=72% pressure=normal` to stderr and to its
   log, and ends its PASS/FAIL line (`./arcanum queue --wait` too) with the same `memory ...` text; a `--verbose` or
-  nested solo run says it on stderr only. Below `LOW_FREE_PERCENT` = 60 (`tools/local_dev/memory_state.py`; the #3414
-  measurements were made at 63 % free) the text ends in `(low)` and a `warning:` line follows, and the run still starts.
-  With `--strict-memory` (solo only) a low reading refuses it instead: the command is not started and the run exits
-  **121** (the history keeps it as never started). A value that cannot be read is `unreadable` and never warns, refuses
-  or fails the run. The reading is one moment's: it says nothing about memory taken later in the run.
+  nested solo run says it on stderr only. The reading is low (ARC-DEV-3701) when the pressure level is `warning` or
+  `critical`; a `normal` level is never low, whatever the free percentage. Only when the level cannot be read does the
+  percentage decide: low below `FALLBACK_LOW_FREE_PERCENT` = 20 (`tools/local_dev/memory_state.py`), well under the
+  33-58 % the owner's Mac reads on an ordinary day. A low reading's text ends in `(low)`, a `warning:` line follows and
+  the run still starts. With `--strict-memory` (solo only) it refuses the run instead, on that same condition: the
+  command is not started and the run exits **121** (the history keeps it as never started, as it does a solo run stopped
+  before its command started). With neither value readable a run never warns, refuses or fails. The reading is one
+  moment's: it says nothing about memory taken later in the run.
   What to do when it is low: turn on Orca's [agent hibernation](https://orca.dev/docs/agents/hibernation)
   (Settings > Experimental > Agent hibernation), close idle agent sessions, and see what holds the memory with
   `orca diagnostics memory`.

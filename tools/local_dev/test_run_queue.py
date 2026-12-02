@@ -19,6 +19,11 @@ from tools.local_dev import run_queue
 
 REPO = Path(__file__).resolve().parents[2]
 ARCANUM = REPO / "arcanum"
+# ARC-DEV-3701: a wrapper process of a solo run reads a synthetic memory state, never the machine's
+SYNTHETIC_MEMORY = ("import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); from tools.local_dev import memory_state; "
+                    "memory_state.MEMORY_PRESSURE_COMMAND = ('/bin/echo', 'System-wide memory free percentage: 72%'); "
+                    "memory_state.PRESSURE_LEVEL_COMMAND = ('/bin/echo', '1'); "
+                    "sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
 
 
 def ticket(seq: int, kind: str, started: bool = False, priority: int = run_queue.NORMAL, at: float | None = None,
@@ -1077,7 +1082,8 @@ class QueueRunTests(unittest.TestCase):
     def wrapper(self, kind: str, name: str, command: list[str], *, timeout: str | None = None,
                 environment: dict | None = None, estimate: float | None = None, cwd: Path | None = None) -> subprocess.Popen:
         before = len(self.live())
-        argv = [sys.executable, "-B", str(ARCANUM), "run", "--kind", kind, "--label", name, "--start-within", "0",
+        program = ["-c", SYNTHETIC_MEMORY, str(REPO)] if kind == "solo" else []
+        argv = [sys.executable, "-B", *program, str(ARCANUM), "run", "--kind", kind, "--label", name, "--start-within", "0",
                 *(["--timeout", timeout] if timeout else []), *(["--estimate", str(estimate)] if estimate is not None else []),
                 "--", *command]
         process = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=cwd,
@@ -1226,6 +1232,7 @@ class QueueRunTests(unittest.TestCase):
         entry = next(item for item in map(json.loads, (run_queue.folder() / "history.jsonl").read_text().splitlines())
                      if item["label"] == "s")
         self.assertEqual((entry["kind"], entry["lane"]), ("solo", "solo"))
+        self.assertEqual(entry["memory"], "memory free=72% pressure=normal")  # the synthetic reading
 
     def test_the_playing_mode_holds_a_solo_run_and_it_is_published_as_a_window_run_meanwhile(self) -> None:
         self.held("window", "w")

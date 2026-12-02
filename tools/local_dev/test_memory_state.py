@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -35,13 +36,25 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(state, LOW_STATE)
         self.assertEqual(state.describe(), "memory free=35% pressure=warning (low)")
         warning = state.warning()
-        for text in ("35% free", "Agent hibernation", "idle agent sessions", "orca diagnostics memory"):
+        for text in ("pressure level warning (35% free)", "Agent hibernation", "idle agent sessions", "orca diagnostics memory"):
             self.assertIn(text, warning)
 
-    def test_the_threshold_itself_is_not_low(self) -> None:
-        self.assertFalse(memory_state.MemoryState(memory_state.LOW_FREE_PERCENT, "normal").low)
-        self.assertTrue(memory_state.MemoryState(memory_state.LOW_FREE_PERCENT - 1, "normal").low)
+    def test_the_level_decides_whatever_the_free_percentage(self) -> None:
+        for free in (0, 5, 35, 72, None):
+            self.assertFalse(memory_state.MemoryState(free, "normal").low, free)
+            self.assertIsNone(memory_state.MemoryState(free, "normal").warning(), free)
+            for level in ("warning", "critical"):
+                self.assertTrue(memory_state.MemoryState(free, level).low, (free, level))
         self.assertEqual(memory_state.parse(NORMAL_OUTPUT, "4").pressure, "critical")
+        self.assertIn("pressure level critical (unreadable free)", memory_state.MemoryState(None, "critical").warning())
+
+    def test_the_free_percentage_decides_only_without_a_level(self) -> None:
+        limit = memory_state.FALLBACK_LOW_FREE_PERCENT
+        self.assertFalse(memory_state.MemoryState(limit, None).low)
+        state = memory_state.MemoryState(limit - 1, None)
+        self.assertTrue(state.low)
+        self.assertEqual(state.describe(), f"memory free={limit - 1}% pressure=unreadable (low)")
+        self.assertIn(f"{limit - 1}% free, below {limit}% (pressure level unreadable)", state.warning())
 
     def test_unreadable(self) -> None:
         for output, level in (("", ""), ("something else\n", "7"), ("System-wide memory free percentage: 900%\n", "x"),
@@ -130,7 +143,7 @@ class SoloRunTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(self.ran.exists())
         for text in (err, log):
-            self.assertIn("warning: memory is low: 35% free", text)
+            self.assertIn("warning: memory is low: pressure level warning (35% free)", text)
             self.assertIn("Agent hibernation", text)
         self.assertIn("(low)", out.splitlines()[0])
 
@@ -147,10 +160,32 @@ class SoloRunTests(unittest.TestCase):
         self.assertEqual([item for item in run_queue.tickets() if item], [])
 
     def test_strict_memory_lets_a_normal_or_unreadable_run_start(self) -> None:
-        for state in (NORMAL_STATE, UNREADABLE):
+        for state in (NORMAL_STATE, UNREADABLE, memory_state.MemoryState(5, "normal"),
+                      memory_state.MemoryState(memory_state.FALLBACK_LOW_FREE_PERCENT, None)):
             self.ran.unlink(missing_ok=True)
             self.assertEqual(self.solo(state, strict=True)[0], 0, state)
             self.assertTrue(self.ran.exists())
+
+    def test_strict_memory_refuses_on_the_fallback_too(self) -> None:
+        state = memory_state.MemoryState(memory_state.FALLBACK_LOW_FREE_PERCENT - 1, None)
+        self.assertEqual(self.solo(state, strict=True)[0], run_queue.LOW_MEMORY_EXIT)
+        self.assertFalse(self.ran.exists())
+
+    def test_a_run_stopped_during_the_memory_read_is_recorded_as_never_started(self) -> None:
+        def stopped() -> memory_state.MemoryState:
+            signal.raise_signal(signal.SIGTERM)
+            return NORMAL_STATE
+
+        command = [sys.executable, "-c", f"open({str(self.ran)!r}, 'w').write('x')"]
+        for quiet in (True, False):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = run_queue.run("solo", command, quiet=quiet, read_memory=stopped)
+            self.assertEqual(code, 128 + signal.SIGTERM)
+            self.assertFalse(self.ran.exists())
+            entry = self.entry()
+            self.assertEqual((entry["kind"], entry["exit"], entry["startedAt"]), ("solo", code, None))
+            self.assertNotIn("lane", entry)
+            self.assertEqual([item for item in run_queue.tickets() if item], [])
 
     def test_a_verbose_or_nested_solo_run_says_it_on_stderr(self) -> None:
         code, _, err, _ = self.solo(LOW_STATE, quiet=False)

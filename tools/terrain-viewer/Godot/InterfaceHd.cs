@@ -80,6 +80,21 @@ public static class InterfaceHd
     // ARC-RENDER-3002: direct frames wait on their own gate (two workers), so a grid of icons at a new scale never queues ahead of the window's other work.
     private static readonly SemaphoreSlim DirectGate = new(Math.Max(1, Math.Min(2, System.Environment.ProcessorCount / 4)));
 
+    /// <summary>ARC-DEV-3297: takes every free place of the direct workers' gate, so a resample queued now stays pending until the result is disposed (a self-test; main
+    /// thread, with nothing pending).</summary>
+    internal static IDisposable HoldDirectWorkers()
+    {
+        var taken = 0;
+        while (DirectGate.Wait(0)) taken++;
+        return new DirectWorkerHold(taken);
+    }
+
+    private sealed class DirectWorkerHold(int taken) : IDisposable
+    {
+        private int _taken = taken;
+        public void Dispose() { if (Interlocked.Exchange(ref _taken, 0) is var held and > 0) DirectGate.Release(held); }
+    }
+
     // Up to DirectKeep scales per frame, least recently asked for first out (a frame shared by views at up to four different scales does not resample again on every draw).
     private const int DirectKeep = 4;
     private static readonly ConditionalWeakTable<AreaInterfaceFrame, List<DirectFrameEntry>> DirectFrames = new();
@@ -433,6 +448,10 @@ public partial class HdInterfaceTexture : Texture2D
 
     /// <summary>ARC-RENDER-3002: true when what draws is the pack frame area-resampled to the device scale (a self-test reads it).</summary>
     internal bool IsAreaResampled => Active() is { } active && ReferenceEquals(active, _areaCanvas);
+
+    /// <summary>ARC-DEV-3297: the scale the uploaded area-resampled copy was made for (null while none is uploaded). While a new scale pends, the earlier scale's copy
+    /// keeps drawing, so a self-test that waits for a scale compares this, not only <see cref="IsAreaResampled"/>.</summary>
+    internal double? AreaScale => _areaCanvas is null ? null : _areaFrom?.Scale;
 
     /// <summary>ARC-RENDER-3002: the pixel size of the uploaded area-resampled copy (zero while none is uploaded; a self-test reads it).</summary>
     internal Vector2I AreaPixelSize => _area is { } image && _areaCanvas is not null ? new(image.GetWidth(), image.GetHeight()) : default;

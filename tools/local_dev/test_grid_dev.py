@@ -59,7 +59,7 @@ class GridReportTests(unittest.TestCase):
                         AssessmentProfileId='BASE_SECTOR_1452_1290_ADJACENT_V1',InputFingerprint=digest,EvidenceEpoch=7),
                         From=dict(X=source[0],Y=source[1]),To=dict(X=dest[0],Y=dest[1]),Direction=direction,
                         StartTime=time,OpportunityId=index+1,ProposedStepId=index+1,
-                        MaterialIntentKey=dict(Time=time,Sequence=index*4+1),EvidenceRevision=0)
+                        MaterialIntentKey=dict(Time=time,Sequence=index*4+1))
                     admissions.append(dict(from_=source,to=dest,direction=direction,records=317,gaps=0,
                         selectedEvidenceSha256=digest,evidenceEpoch=7,coverage='Supported',
                         disposition='Blocked' if name=='blocker' else 'Open',key=key))

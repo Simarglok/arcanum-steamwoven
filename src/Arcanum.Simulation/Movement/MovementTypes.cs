@@ -7,13 +7,12 @@ public enum MovementPhase { Settled, OutboundBeforeEntry, OutboundAfterEntry, Re
 public enum MovementAction { Idle, Walk }
 public enum AssessmentCoverage { Supported, Unknown, Unsupported }
 public enum AssessmentDisposition { Open, Blocked }
-public enum MovementInputKind { SetActorIntent, RequestReassessment }
 public enum MovementEventKind { StepStarted, StepCancelled, CellCommitted, CenterArrived, StepRejected, FacingChanged, ActionChanged }
 public enum MovementStatus { Completed, InvalidRequest }
 public enum MovementFailureKind
 {
     InvalidState, InvalidTarget, InvalidInput, InvalidAssessment, IdentityMismatch,
-    WrongReassessmentPhase, InvalidRevision, NumericOverflow, CapacityExceeded,
+    NumericOverflow, CapacityExceeded,
 }
 
 public readonly record struct ActorBinding(
@@ -25,11 +24,9 @@ public readonly record struct ActorIntent(bool Active, NeighborDirection? Direct
     public static ActorIntent Neutral => new(false, null);
     public static ActorIntent Toward(NeighborDirection direction) => new(true, direction);
 }
-public readonly record struct MovementInput(long Sequence, MovementInputKind Kind, ActorIntent Intent, long EvidenceRevision)
+public readonly record struct MovementInput(long Sequence, ActorIntent Intent)
 {
-    public static MovementInput Set(long sequence, ActorIntent intent) => new(sequence, MovementInputKind.SetActorIntent, intent, 0);
-    /// <summary>Asks a settled actor to read its evidence again at a newer revision. No host sends it yet (#3611).</summary>
-    public static MovementInput Reassess(long sequence, long revision) => new(sequence, MovementInputKind.RequestReassessment, ActorIntent.Neutral, revision);
+    public static MovementInput Set(long sequence, ActorIntent intent) => new(sequence, intent);
 }
 
 /// <summary>Session limits can be lowered, never raised above the policy maxima.</summary>
@@ -64,7 +61,7 @@ public sealed class InputBatch
 
 public readonly record struct AdmissionKey(ActorBinding Binding, CellCoord From, CellCoord To,
     NeighborDirection Direction, SimulationTime StartTime, long OpportunityId, long ProposedStepId,
-    InputKey MaterialIntentKey, long EvidenceRevision);
+    InputKey MaterialIntentKey);
 
 public sealed class StepAssessmentTiming
 {
@@ -138,7 +135,7 @@ internal sealed record MovementDescriptor(ActorBinding Binding, MovementLimits L
     SimulationTime Time, bool IsClosed, CellCoord CommittedCell, WorldAnchor Anchor,
     MovementPhase Phase, ActorIntent LatestIntent, InputKey? LatestInputKey, InputKey? MaterialIntentKey,
     NeighborDirection Facing, MovementAction Action, ActiveSegment? Segment,
-    long EvidenceRevision, long NextOpportunityId, long NextStepId, long NextEventOrdinal,
+    long NextOpportunityId, long NextStepId, long NextEventOrdinal,
     AdmissionKey? LastOpportunity, string? LastOpportunityDisposition);
 
 public sealed class MovementState
@@ -151,7 +148,7 @@ public sealed class MovementState
     {
         var state = new MovementState(new(binding, limits ?? new MovementLimits(), initialTime, false, cell,
             MovementGeometry.Center(cell), MovementPhase.Settled, ActorIntent.Neutral, null, null,
-            initialFacing, MovementAction.Idle, null, 0, 1, 1, 1, null, null));
+            initialFacing, MovementAction.Idle, null, 1, 1, 1, null, null));
         if (!MovementValidation.IsValidState(state)) throw new ArgumentException("Invalid initial state.");
         return state;
     }
@@ -168,7 +165,6 @@ public sealed class MovementState
     public NeighborDirection Facing => Descriptor.Facing;
     public MovementAction Action => Descriptor.Action;
     public ActiveSegment? Segment => Descriptor.Segment;
-    public long EvidenceRevision => Descriptor.EvidenceRevision;
     public long NextOpportunityId => Descriptor.NextOpportunityId;
     public long NextStepId => Descriptor.NextStepId;
     public long NextEventOrdinal => Descriptor.NextEventOrdinal;
@@ -179,7 +175,7 @@ public sealed class MovementState
 public sealed record MovementSnapshot(ActorBinding Binding, SimulationTime Time, bool IsClosed, CellCoord CommittedCell,
     WorldAnchor Anchor, MovementPhase Phase, ActorIntent LatestIntent, InputKey? LatestInputKey, InputKey? MaterialIntentKey,
     NeighborDirection Facing, MovementAction Action, ActiveSegment? Segment,
-    long EvidenceRevision, long NextOpportunityId, long NextStepId, long NextEventOrdinal,
+    long NextOpportunityId, long NextStepId, long NextEventOrdinal,
     AdmissionKey? LastOpportunity, string? LastOpportunityDisposition);
 public sealed record MovementFailure(MovementFailureKind Kind, int? InputBatchIndex = null,
     int? AssessmentIndex = null, AdmissionKey? Key = null);
