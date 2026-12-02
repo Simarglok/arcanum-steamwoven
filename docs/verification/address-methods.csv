@@ -728,6 +728,7 @@ src/Arcanum.World/AreaTraps.cs,WalkCheck,pending,
 src/Arcanum.World/AreaTraps.cs,WalkCheckNpc,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,ApplyMakeFollow,exempt,reference
 src/Arcanum.World/AreaUseScripts.cs,ApplyScriptAttack,exempt,host
+src/Arcanum.World/AreaUseScripts.cs,ApplyThrownRun,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,AreaOf,pending,
 src/Arcanum.World/AreaUseScripts.cs,AttackRefusal,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,BreakMayDestroy,exempt,host

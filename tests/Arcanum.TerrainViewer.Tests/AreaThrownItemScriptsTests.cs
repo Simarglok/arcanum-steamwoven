@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
@@ -20,6 +21,7 @@ public sealed class AreaThrownItemScriptsTests
 {
     private const int Map = 1, PetScript = 700, AggressorScript = 701, FlagScript = 702, LedPetScript = 703, FlagOnlyScript = 704, StoryScript = 705, PetPrototype = 28460, AggressorPrototype = 27391;
     private const int EffectsScript = 706, WorldScript = 707, TeleportScript = 708, AfterTransformScript = 709, TwiceScript = 710, GadgetScriptNumber = 15086;
+    private const int FlagKeepScript = 711, FlagTransformScript = 712, SelfDestroyScript = 713, DestroyThenTransformScript = 714, GetChangesMissScript = 715;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -96,6 +98,13 @@ public sealed class AreaThrownItemScriptsTests
             Write($"scr/{TeleportScript:D5}teleport.scr", Script((ScrCatalogue.Action.Teleport, [Hero, (Number, 5000), (Number, 31), (Number, 41)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{AfterTransformScript:D5}after.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ToggleInvulnerability, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{TwiceScript:D5}other.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{GetChangesMissScript:D5}getchange.scr", Script((ScrCatalogue.Action.ChangeScript, [((byte)ScrFocusKind.Attachee, 0), (3, ScrPoint.Miss), (3, FlagKeepScript)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            // ARC-SCRIPT-3646: the item's own local flag, a self-destroy after a sound and an eye candy on it, and a transform after the destroy.
+            Write($"scr/{FlagKeepScript:D5}keep.scr", Script((ScrCatalogue.Action.SetLocalFlag, [(Number, 2)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{FlagTransformScript:D5}keeptransform.scr", Script((ScrCatalogue.Action.SetLocalFlag, [(Number, 2)]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{SelfDestroyScript:D5}destroy.scr", Script((ScrCatalogue.Action.SetLocalFlag, [(Number, 2)]), (ScrCatalogue.Action.PlaySoundOn, [(Number, 2902), Self]),
+                (ScrCatalogue.Action.PlayScriptEyeCandy, [(Number, 4), Self]), (ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{DestroyThenTransformScript:D5}destroytransform.scr", Script((ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             return test(content);
         }
@@ -123,11 +132,12 @@ public sealed class AreaThrownItemScriptsTests
         }
     }
 
-    private static T WithRig<T>(int script, Func<GameSessionOwner, Rig, T> test, SessionItemKind? kind = null) =>
+    private static T WithRig<T>(int script, Func<GameSessionOwner, Rig, T> test, SessionItemKind? kind = null, int destroyScript = 0) =>
         WithContent(content =>
         {
             using var session = script == WorldScript ? ConversationSessionFixture.CreateWithHero(Map) : ConversationSessionFixture.Create(Map);
-            session.AttachItemScripts(prototype => prototype == Gadget.Prototype ? [new(ScrPoint.Hit, script, 0, 0), new(ScrPoint.Miss, script, 0, 0)] : null);
+            session.AttachItemScripts(prototype => prototype != Gadget.Prototype ? null
+                : destroyScript == 0 ? [new(ScrPoint.Hit, script, 0, 0), new(ScrPoint.Miss, script, 0, 0)] : [new(ScrPoint.Destroy, destroyScript, 0, 0), new(ScrPoint.Hit, script, 0, 0)]);
             var created = session.CreateGroundItem(session.Version, kind ?? Gadget, new(Map), new(300, 400), new OpenMap());
             Assert.AreEqual(GameSessionDisposition.Changed, created.Disposition, created.Failure.ToString());
             return test(session, new Rig(session, content, created.Item!, session.QueryPlacedItems().Single().Cell));
@@ -394,6 +404,154 @@ public sealed class AreaThrownItemScriptsTests
             session.TransformPlacedItem(session.Version, item, PetPrototype + AreaPrototypeItems.PrototypeOffset);
             var ran = rig.Run();
             Assert.AreNotEqual(AreaThrownItemOutcome.Applied, ran.Outcome);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void The_item_s_own_local_flag_is_written_back_and_read_by_its_next_run()
+    {
+        // ARC-SCRIPT-3646 (ledger TZ1).
+        WithRig(FlagKeepScript, (session, rig) =>
+        {
+            var item = session.QueryPlacedItems().Single().Entity;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(1u << 2, session.QueryItemScriptSlot(item, ScrPoint.Hit)!.LocalFlags);
+            Assert.AreEqual(0u, session.QueryItemScriptSlot(item, ScrPoint.Miss)!.LocalFlags, "only the point that ran");
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_transformed_item_keeps_no_write_back()
+    {
+        WithRig(FlagTransformScript, (session, rig) =>
+        {
+            var item = session.QueryPlacedItems().Single().Entity;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsNotNull(ran.Critter);
+            Assert.AreNotEqual(1u << 2, session.QueryItemScriptSlot(item, ScrPoint.Hit)?.LocalFlags, "the original writes it onto the destroyed object");
+            return 0;
+        });
+    }
+
+    // A map item (generic) of the shown map with a slot at the miss point (and, optionally, a get script), taken by the hero and dropped again.
+    private static (AreaInventoryMap Map, string Entity) DroppedMapItem(GameSessionOwner session, ScriptContent content, int miss, int get = 0)
+    {
+        var key = new AreaObjectKey(new string('a', 64), 1, AreaSourceKind.Mobile, 1, 0, 0, new string('b', 64), 100);
+        var elements = get == 0 ? [new AreaSparseElement(ScrPoint.Miss, [1, 0, miss])]
+            : new[] { new AreaSparseElement(SessionScriptPoint.Get, [0, 0, get]), new AreaSparseElement(ScrPoint.Miss, [1, 0, miss]) };
+        var row = new AreaObjectRecord(key, 0, 7, 0, "p", "p", "r", "s", AreaScope.Core, null, 10, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally,
+            [], [new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, elements, null)], true, true, true);
+        var entity = AreaUseScriptHost.EntityId(row);
+        int[] points = get == 0 ? [ScrPoint.Miss] : [SessionScriptPoint.Get, ScrPoint.Miss];
+        var map = new AreaInventoryMap(Map, new([], [new SessionSeedItem(entity, new(Gadget, 5, 0, 0, null, points), new CellCoord(10, 20))]),
+            new Dictionary<string, AreaObjectRecord> { [entity] = row });
+        Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(Map), map.Seed).Failure);
+        var picked = session.PickUpItem(session.Version, entity, _ => SessionInsertVerdict.Accepted, scripts: get == 0 ? null : new AreaItemScriptHost(session, [map], content));
+        Assert.AreEqual(GameSessionDisposition.Changed, picked.Disposition, picked.Failure.ToString());
+        var dropped = session.DropHeroItem(session.Version, entity, new(Gadget, false, points));
+        Assert.AreEqual(GameSessionDisposition.Changed, dropped.Disposition, dropped.Failure.ToString());
+        return (map, entity);
+    }
+
+    private static AreaThrownItemScripts Thrown(GameSessionOwner session, AreaInventoryMap map, ScriptContent content) =>
+        new(session, new AreaItemScriptHost(session, [map], content), new(null, null, () => null), new AreaUseScriptHost(session, Map, [], [map], content));
+
+    [TestMethod]
+    public void A_map_item_s_local_flag_is_kept_as_map_changes_over_its_loaded_slot_and_saved()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            var (map, entity) = DroppedMapItem(session, content, FlagKeepScript);
+            var thrown = Thrown(session, map, content);
+            var ran = thrown.Run(ScrPoint.Miss, entity, session.QueryPlacedItems().Single().Cell);
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            var written = new ScrSlot(FlagKeepScript, 1u | 1u << 2, 0);
+            Assert.AreEqual(written, thrown.Slot(entity, ScrPoint.Miss));
+            Assert.IsNull(session.QueryItemScriptSlot(entity, ScrPoint.Miss), "a map item's slot is a map change, as a use run keeps it");
+            using var loaded = ConversationSessionFixture.SaveAndLoad(session);
+            Assert.AreEqual(written, Thrown(loaded, map, content).Slot(entity, ScrPoint.Miss));
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_map_item_whose_slot_an_item_run_already_keeps_takes_the_write_there()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            // The get script replaces the miss point's script, which the session keeps in its item slots.
+            var (map, entity) = DroppedMapItem(session, content, FlagOnlyScript, GetChangesMissScript);
+            Assert.AreEqual(FlagKeepScript, session.QueryItemScriptSlot(entity, ScrPoint.Miss)!.Script);
+            var thrown = Thrown(session, map, content);
+            var ran = thrown.Run(ScrPoint.Miss, entity, session.QueryPlacedItems().Single().Cell);
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(1u | 1u << 2, session.QueryItemScriptSlot(entity, ScrPoint.Miss)!.LocalFlags);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void An_item_that_destroys_itself_leaves_the_ground_and_is_still_heard_where_it_landed()
+    {
+        // ARC-SCRIPT-3646 (ledger TZ4, TZ5).
+        WithRig(SelfDestroyScript, (session, rig) =>
+        {
+            var placed = session.QueryPlacedItems().Single();
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsTrue(session.IsItemDestroyed(placed.Entity));
+            Assert.AreEqual(0, session.QueryPlacedItems().Count);
+            var sound = rig.Use!.TakeSounds().Single(s => s.Kind == ScrSoundKind.OnObject);
+            Assert.AreEqual(placed.Cell, rig.Use.CellOf(sound.Object!.Value));
+            Assert.AreEqual(new ScrObjectRef(Map, placed.Entity), rig.Use.TakeEyeCandies().Single().Object);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_lying_item_s_sound_is_placed_on_its_cell()
+    {
+        WithRig(SelfDestroyScript, (session, rig) =>
+        {
+            var placed = session.QueryPlacedItems().Single();
+            rig.Run(ScrPoint.Hit);
+            var use = rig.Use!;
+            var made = session.CreateGroundItem(session.Version, Plain, new(Map), new(310, 410), new OpenMap());
+            Assert.AreEqual(session.QueryPlacedItems().Single(p => p.Entity == made.Item).Cell, use.CellOf(new(Map, made.Item!)));
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_self_destroy_of_an_item_with_a_destroy_script_refuses_the_whole_run()
+    {
+        WithRig(SelfDestroyScript, (session, rig) =>
+        {
+            var revision = session.Version.Revision;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, "destroy script");
+            Assert.AreEqual(revision, session.Version.Revision);
+            return 0;
+        }, destroyScript: FlagOnlyScript);
+    }
+
+    [TestMethod]
+    public void A_transform_after_the_item_destroyed_itself_refuses_the_whole_run()
+    {
+        WithRig(DestroyThenTransformScript, (session, rig) =>
+        {
+            var revision = session.Version.Revision;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, "after its destroy");
+            Assert.AreEqual(revision, session.Version.Revision);
             return 0;
         });
     }
