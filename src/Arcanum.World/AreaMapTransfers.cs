@@ -150,7 +150,7 @@ public sealed class AreaMapTransfers
 
     /// <summary>
     /// ARC-WORLD-2038 (ledger TT20): the hero's teleport a dialog script or a deferred call asked for (the original only records a request: the run goes on, the hero changes place at the next ping) is queued as the transfer, as a door's is
-    /// (<see cref="QueueDoorTeleport"/>) but with no door: the site is the hero's own request, named by no object and no script. ARC-SCRIPT-3598: a handed-up item run's hero teleport comes this way too (<c>ByTalkScript</c> then does not mean that a dialog is open). A transfer already pending drops it (TR4), the script's other effects stay.
+    /// (<see cref="QueueDoorTeleport"/>) but with no door: the site is the hero's own request, named by no object and no script. ARC-SCRIPT-3598, ARC-SCRIPT-3602: the hero teleport of a handed-up item run and of an item's use script comes this way too (<c>ByTalkScript</c> then does not mean that a dialog is open). A transfer already pending drops it (TR4), the script's other effects stay.
     /// </summary>
     public AreaMapUseResult QueueScriptTeleport(ScrTeleport teleport)
     {

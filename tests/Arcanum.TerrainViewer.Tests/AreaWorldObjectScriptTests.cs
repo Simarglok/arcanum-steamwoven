@@ -86,6 +86,9 @@ public sealed partial class AreaWorldObjectScriptTests
             // ARC-SCRIPT-3597: create item 10041 in the player, then toggle the attachee's inventory display.
             // ARC-SCRIPT-3598: the player teleported, and the attachee (the item) teleported.
             Write("scr/00860away.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
+            // ARC-SCRIPT-3602: global flag 40, then the player teleported, with run default or skip default.
+            Write("scr/00862flagaway.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(40))), Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
+            Write("scr/00863awayskip.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(SkipDefault)));
             Write("scr/00861itemaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5076), N(5), N(6))), Do(RunDefault)));
             Write("scr/00859both.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10041), (Player, -1))), Do(new(ScrCatalogue.Action.ToggleItemInventoryDisplay, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00858heroscripted.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10043), (Player, -1))), Do(RunDefault)));
@@ -680,6 +683,51 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.IsNull(host.ItemTeleportRefusal([other]));
             StringAssert.Contains(host.ItemTeleportRefusal([hero, other]), "another object");
             StringAssert.Contains(host.ItemSkillUseRefusal([new(other.Object, null, other.Object, 14, 0)]), "AI host");
+        });
+    }
+
+    // ARC-SCRIPT-3602 (TT20): the host's own item use takes the hero's teleport of the use script: checked before anything applies, queued once the run applied; a refused one leaves the use undone.
+    [TestMethod]
+    public void An_item_use_scripts_teleport_of_the_hero_is_checked_and_queued_as_the_map_transfer()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var (runtime, _) = AreaMapTransfersTests.Load();
+            var transfers = new AreaMapTransfers(runtime, AreaMapTransfersTests.Set(runtime), AreaMapTransfersTests.Destinations(runtime));
+            var away = Row(6, GenericType, ScrPoint.Use, 862);
+            var skip = Row(7, GenericType, ScrPoint.Use, 863);
+            string? answer = "arrival not admitted";
+            var queued = new List<ScrTeleport>();
+            var host = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, HeroTeleportRefusal: t => answer ?? transfers.ScriptTeleportRefusal(t),
+                RequestHeroTeleport: t => { queued.Add(t); transfers.QueueScriptTeleport(t); }), away, skip);
+            var bare = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null), away);
+            var entity = AreaUseScriptHost.EntityId(away);
+
+            foreach (var refused in new[] { bare.RunItemUse(1, entity, session.Rules.Scripts), host.RunItemUse(1, entity, session.Rules.Scripts) })
+            {
+                Assert.AreEqual(AreaScriptedUseOutcome.TeleportRefused, refused.Outcome, refused.Detail);
+                Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(refused));
+                Assert.IsFalse(AreaUseScriptHost.NpcItemUseGoesOn(refused));
+            }
+            Assert.AreEqual((false, 0), (host.GlobalFlag(40), queued.Count), "nothing of a refused run applies");
+            Assert.IsNull(transfers.Pending);
+
+            answer = null;
+            var ran = host.RunItemUse(1, entity, session.Rules.Scripts);
+            Assert.AreEqual((AreaScriptedUseOutcome.Teleport, ScrOutcome.RunDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
+            Assert.IsTrue(host.GlobalFlag(40));
+            Assert.AreEqual((77, 5L, 6L), (queued.Single().RuntimeMap, (long)queued.Single().X, (long)queued.Single().Y));
+            Assert.IsNotNull(transfers.Pending);
+            Assert.IsTrue(AreaUseScriptHost.ReadingGoesOn(ran));
+            Assert.IsTrue(AreaUseScriptHost.NpcItemUseGoesOn(ran));
+            // A pending transfer drops the next request (TR4); the run still applies and its answer decides.
+            var pending = transfers.Pending;
+            var stopped = host.RunItemUse(1, AreaUseScriptHost.EntityId(skip), session.Rules.Scripts);
+            Assert.AreEqual((AreaScriptedUseOutcome.Teleport, ScrOutcome.SkipDefault), (stopped.Outcome, stopped.Run!.Outcome), stopped.Detail);
+            Assert.AreSame(pending, transfers.Pending);
+            Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(stopped));
+            Assert.IsFalse(AreaUseScriptHost.NpcItemUseGoesOn(stopped));
         });
     }
 
