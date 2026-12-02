@@ -5,6 +5,7 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Locks;
+using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -554,6 +555,46 @@ public sealed class AreaWorldObjectScriptTests
             Assert.IsTrue(session.QueryItemFieldWrites(entity).IsEmpty, "nothing before the host applies it");
             host.ApplyItemScriptHandUps();
             Assert.AreEqual(new SessionItemFieldWrites(null, true), session.QueryItemFieldWrites(entity));
+        });
+    }
+
+    // ARC-SCRIPT-3599: a save between the move and the host's take would lose the handed-up state, so no save writer takes one; after the host's pass the save holds it.
+    [TestMethod]
+    public void A_save_between_an_item_move_and_the_hosts_take_is_refused_until_the_hand_up_is_applied()
+    {
+        WithContent(content =>
+        {
+            var directory = Directory.CreateTempSubdirectory("arc-script-3599-").FullName;
+            try
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                var host = Host(session, content, null);
+                session.AttachItemScripts(prototype => prototype == Herb.Prototype ? [new(SessionScriptPoint.Examine, 853, 0, 0)] : null);
+                var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
+                session.CreateMadeItem(new(entity, Herb, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+                var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
+                Assert.IsFalse(session.HasUnappliedItemRunEffects);
+                Assert.AreEqual(GameSessionDisposition.Changed, session.RunItemExamine(session.Version, entity, items).Disposition);
+                var cell = AreaGridSession.Cell(AreaGridSession.Spawn);
+                var placement = new ActorPlacement(new(1), new(checked((int)cell.X), checked((int)cell.Y)), NeighborDirection.XPlus);
+                var slot = GameSessionSaveSlot.QuickSave(directory);
+                var library = new GameSaveLibrary(directory);
+                var version = session.Version;
+                var quick = AreaQuickSave.Save(session, placement, slot);
+                var listed = AreaQuickSave.Save(session, placement, library, null, s => AreaSaveList.Summary(s, "save", "map"));
+                var (report, refusal) = BugReportCapture.Save(session, placement, s => AreaSaveList.Summary(s, "report", "map"), null);
+                Assert.AreEqual((false, false, true), (quick.Saved, listed.Saved, report is null));
+                StringAssert.Contains(quick.Status, AreaQuickSave.ItemRunsWaiting);
+                StringAssert.Contains(listed.Status, AreaQuickSave.ItemRunsWaiting);
+                Assert.AreEqual(AreaQuickSave.ItemRunsWaiting, refusal);
+                Assert.AreEqual((version, 0), (session.Version, Directory.GetFileSystemEntries(directory).Length), "nothing recorded or written");
+                Assert.IsFalse(AreaQuickSave.SettleItemRuns(session, () => { }), "a pass that applies nothing ends and reports it");
+                Assert.IsTrue(AreaQuickSave.SettleItemRuns(session, host.ApplyItemScriptHandUps));
+                Assert.IsTrue(AreaQuickSave.Save(session, placement, slot).Saved);
+                using var loaded = AreaQuickSave.Load(slot, session, _ => null).Owner!;
+                Assert.AreEqual(new SessionItemFieldWrites(null, true), loaded.QueryItemFieldWrites(entity), "the save holds the move's state effect");
+            }
+            finally { Directory.Delete(directory, recursive: true); }
         });
     }
 

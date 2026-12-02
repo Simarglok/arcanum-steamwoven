@@ -134,7 +134,9 @@ public partial class TerrainViewerApp
         if (busy != QuickBusy.None) { SetQuickStatus(prefix + "save refused: " + Describe(busy)); return null; }
         // ARC-DEV-321: an attempt goal 86 or 67 asked for in the last frame waits for the next frame's safe point, after its run popped; it is made now, so the save holds its outcome instead of losing it.
         ProcessPickPocketPending(); ProcessLockpickPending(); ProcessItemUsePending();
-        // The attempt may run a caught-thief script that starts a transfer: the busy check again.
+        // ARC-SCRIPT-3599: what item moves (this input batch's, or the attempt's) left for the host is applied first; no save holds it.
+        SettleItemRunsForSave();
+        // The attempt may run a caught-thief script, and an item run's hand-up a teleport, that starts a transfer: the busy check again.
         if ((busy = QuickBusyReason()) != QuickBusy.None) { SetQuickStatus(prefix + "save refused: " + Describe(busy)); return null; }
         // ARC-UI-1542: a light the session's changes of this frame (an input handler, the attempt just made) cause is recorded before the capture, or a load would take the new stamps as its baseline and lose it.
         SyncBarLights();
@@ -156,6 +158,16 @@ public partial class TerrainViewerApp
         if (messages == AreaSaveMessageRoute.QuickKey) PostMessage(AreaSaveMessages.QuickSaveAfter(SaveMessageTexts(), result.Saved), "save result");
         else if (messages == AreaSaveMessageRoute.Window) PostMessage(AreaSaveMessages.SaveWindowResult(SaveMessageTexts(), result.Saved), "save result");
         return result.Saved ? result.Library!.Name : null;
+    }
+
+    /// <summary>ARC-SCRIPT-3599: the frame's own steps for what item moves left (<see cref="SyncItemScriptHandUps"/>, <see cref="SyncAreaAwards"/>) and for the inventories of the critters they created,
+    /// run before a save is captured. What cannot be applied here stays, and the save writer refuses.</summary>
+    private void SettleItemRunsForSave()
+    {
+        if (_areaSession is not { } session) return;
+        TakeCreatedInventories(session);
+        // The inventory of a critter a pass created is generated in the same pass: wielding its gear may run item scripts that leave a hand-up or an award again.
+        AreaQuickSave.SettleItemRuns(session, () => { SyncItemScriptHandUps(); SyncAreaAwards(); TakeCreatedInventories(session); });
     }
 
     /// <summary>ARC-DEV-168: the texts of the save and load messages, read from the game's <c>MainMenu.mes</c> once a run.</summary>

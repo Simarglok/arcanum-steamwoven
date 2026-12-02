@@ -28,6 +28,7 @@ public static class AreaQuickSave
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(slot);
+        if (session.HasUnappliedItemRunEffects) return new(false, null, GameSessionFailure.None, "quick save refused: " + ItemRunsWaiting);
         var placed = session.PlaceActor(session.Version, actor);
         if (placed.Disposition == GameSessionDisposition.Rejected)
             return new(false, null, placed.Failure, $"quick save refused: actor placement {placed.Failure}");
@@ -47,6 +48,7 @@ public static class AreaQuickSave
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(summary);
+        if (session.HasUnappliedItemRunEffects) return new(false, null, GameSessionFailure.None, "save refused: " + ItemRunsWaiting);
         var placed = session.PlaceActor(session.Version, actor);
         if (placed.Disposition == GameSessionDisposition.Rejected)
             return new(false, null, placed.Failure, $"save refused: actor placement {placed.Failure}");
@@ -57,6 +59,26 @@ public static class AreaQuickSave
         var where = $"map {actor.Map.RuntimeMap} cell ({actor.Cell.X},{actor.Cell.Y}), session rev {session.Version.Revision}";
         var verb = write.Name == GameSaveLibrary.AutoName ? "quick saved" : "saved " + write.Name;
         return new(true, write.Snapshot, GameSessionFailure.None, $"{verb}: {where}" + (write.Warning is null ? "" : $" (warning: {write.Warning})"), write);
+    }
+
+    /// <summary>ARC-SCRIPT-3599: why a save is refused while a committed item move waits for the host.</summary>
+    public const string ItemRunsWaiting = "an item script's effects are not applied yet";
+
+    /// <summary>ARC-SCRIPT-3599: the most passes <see cref="SettleItemRuns"/> makes: applying one hand-up may commit a further item move that leaves its own.</summary>
+    public const int MaxItemRunSettlePasses = 8;
+
+    /// <summary>
+    /// ARC-SCRIPT-3599: before a save, has the host apply what committed item moves left for it (<see cref="GameSessionOwner.HasUnappliedItemRunEffects"/>), which no save holds: a save taken in the
+    /// input batch of the move, before the frame that would have applied it, would keep the move's flags and quests and lose the rest. <paramref name="apply"/> is one pass of the host's frame step; it
+    /// is repeated while something is left, at most <see cref="MaxItemRunSettlePasses"/> times. True when nothing is left; otherwise the save writers refuse. A pass may start a map transfer, so the caller
+    /// asks again whether it may save.
+    /// </summary>
+    public static bool SettleItemRuns(GameSessionOwner session, Action apply)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(apply);
+        for (var pass = 0; pass < MaxItemRunSettlePasses && session.HasUnappliedItemRunEffects; pass++) apply();
+        return !session.HasUnappliedItemRunEffects;
     }
 
     public static string Describe(GameSaveWriteResult write) => write.Failure switch

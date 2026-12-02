@@ -12,7 +12,7 @@ public sealed partial class GameSessionOwner
 
     // ARC-SCRIPT-3567, ARC-SCRIPT-3586: the effects of committed item runs that play a sound, open a reading or the schematic window, fade or end the game, spend ammunition, set an auto-level scheme, create an object or toggle a sector's
     // blocked state, and (ARC-SCRIPT-3598) of those that use an item with a skill or teleport the hero or an NPC. This project cannot reference the shared applier (Arcanum.World), so the session hands the runs up and the host applies them through it. Not state: never saved, and the host takes them in the frame the move was
-    // made in; what is not taken before a save is lost.
+    // made in; a save first has the host apply them and is refused while any waits (ARC-SCRIPT-3599, <see cref="HasUnappliedItemRunEffects"/>).
     private readonly List<SessionItemScriptHandUp> _itemScriptHandUps = [];
 
     /// <summary>
@@ -29,6 +29,10 @@ public sealed partial class GameSessionOwner
 
     /// <summary>ARC-SCRIPT-3567: whether <see cref="TakeItemScriptHandUps"/> has anything to give.</summary>
     public bool HasItemScriptHandUps => _itemScriptHandUps.Count > 0;
+
+    /// <summary>ARC-SCRIPT-3599: whether the committed item moves left something the host has not applied yet: a hand-up (<see cref="TakeItemScriptHandUps"/>) or an experience award with its follower
+    /// step (<see cref="TakeItemScriptAwards"/>). Neither is saved, so the save writers refuse a session that answers true.</summary>
+    public bool HasUnappliedItemRunEffects => _itemScriptHandUps.Count > 0 || _itemScriptAwards.Count > 0;
 
     private static bool HasHandUp(ScrEffects effects) =>
         effects.Sounds.Count > 0 || effects.Readings.Count > 0 || effects.Fades.Count > 0 || effects.Slides.Any(slide => slide.Kind == ScrSlideKind.EndGame)
