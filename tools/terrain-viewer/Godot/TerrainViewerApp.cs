@@ -1051,6 +1051,7 @@ public partial class TerrainViewerApp : Node
         _coordinator.Dispose();
         cancellation?.Dispose();
         _canvas?.ReleaseHd(); _hdSource?.Dispose();
+        ReleaseCursorArt(); // ARC-DEV-1473: the display server would hold the cursor's texture past the rendering server
         _conversationHost = null; ReleaseConversationContent(); ReleaseShopContent();
         DisposeAudio();
         // ARC-RENDER-3414: the body loaders' open art archives.
