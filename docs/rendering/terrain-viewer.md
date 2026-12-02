@@ -507,7 +507,7 @@ movement, occlusion/collision parity remain NOT READY/NOT VERIFIED; historical
 lab/five-static owner observations do not verify this integration.
 
 After source corrections and a clean committed candidate, use the closed
-WORLD endpoint (not the historical manual recipe below):
+WORLD endpoint:
 
     ARCANUM_LOCAL_HOME=OWNED_CONFIG ARCANUM_LOCAL_ROOT_ID=WORLD_ROOT_ID \
       ARCANUM_TERRAIN_EXPORT_TASK=ARC-WORLD-003 \
@@ -3475,11 +3475,8 @@ and actual dimensions. These game-graphics screenshots remain local and
 ignored.
 
 The previously retained blank source/export PNGs are failed historical evidence,
-not smoke passes. Current exact-head ARC-RENDER-005 local build evidence lives below
-`artifacts/builds/ARC-RENDER-005/<commit>/` with the app and `manifest.json`;
-an optional local screenshot directory is created only when a smoke invocation
-requests it. `artifacts/builds/ARC-RENDER-005/current.json` points to the exact
-commit-bound manifest/app. The artifact tree is ignored and must not be committed
+not smoke passes. A smoke screenshot directory is created only when a smoke
+invocation requests it. The artifact tree is ignored and must not be committed
 or attached. Evidence distinguishes synthetic checks, original automated checks,
 original visual inspection, and physical/readability. Only the first two are
 automatable here; local visual and physical/readability observations remain
@@ -3487,7 +3484,7 @@ explicitly NOT_VERIFIED unless a human records them.
 
 ## ARC-RENDER-006 closed human validation and export
 
-Use literal `ARCANUM_TERRAIN_EXPORT_TASK=ARC-RENDER-006` at the same DEV001
+Use literal `ARCANUM_TERRAIN_EXPORT_TASK=ARC-RENDER-006` at the same
 endpoint. The immutable v2 package is
 `artifacts/world-builds/ARC-RENDER-006/<full-head>/ArcanumTerrainViewer.app`.
 No new manifest schema or manual registration path is introduced. The thirteen
@@ -3590,42 +3587,7 @@ shell. Do not place those paths in a manifest, commit, or issue.
     godot_canonical --path tools/terrain-viewer/Godot -- --self-test
     godot_canonical --path tools/terrain-viewer/Godot -- --native-smoke --mode world-diagnostic --module "$MODULE" --resource "$RESOURCE" --actor-resource "$ACTOR_RESOURCE" --prototypes "$PROTOTYPES" --source-id "$SOURCE_ID"
 
-After committing the source candidate, configure the ignored artifact root with `tools/arcanum-local configure add-artifact-root --id ID PATH` and use `ARCANUM_LOCAL_ROOT_ID=ID tools/terrain-viewer/Godot/tools/validate-macos.sh` with effective `TMPDIR` for the bounded exact-head ARC-DEV-001 endpoint. It proves/checks actual export/temp/build/cache devices, leases the candidate, validates source/export/runtime/codesign WITHOUT a manifest, freezes sampled observation, then runs manifest-only finalization and success-only registration/publication. Budget uses verified accepted/current output +10% or one complete configured payload estimate (`ARCANUM_OUTPUT_BYTES`/`ARCANUM_ESTIMATE_MANIFEST`), never aggregate history/source size. Godot/.NET temporary cache coverage is incomplete: `observedTemporaryBytes=null`/unavailable is distinct from both fallback estimates and measured zero. Finalized/ambiguous partial same-head candidates reject intact; review their artifacts read-only. See [local workflow](../workflow/local-development.md). ART remains next-export-only; this endpoint is Terrain-only. The manual ARC-RENDER-005 commands below remain historical diagnostic detail, not a substitute for that registration path. They export to the ignored
-`artifacts/builds/ARC-RENDER-005/<commit>/ArcanumTerrainViewer.app`, run its
-headless and non-headless `--self-test` and `--native-smoke` (since
-ARC-DEV-3405 only the remaining modes), then run
-`codesign --verify --deep --strict --verbose=2` on that app. Record source and
-export results, requested/actual dimensions, measured load milliseconds,
-distinct texture count, checked RGBA bytes, maximum concurrency, and pre/post
-fingerprint equality in the ignored schema-v1 manifest. `current.json` may be
-updated only to that exact commit-bound directory.
-
-For the macOS export, keep the SDK selection process-local. This avoids an
-editor-configured alternate SDK without changing global Godot or .NET settings:
-
-    SOURCE_HEAD=$(git rev-parse HEAD)
-    BUILD_ROOT="artifacts/builds/ARC-RENDER-005/$SOURCE_HEAD"
-    env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" LANG="${LANG:-en_US.UTF-8}" \
-      PATH="$HOME/.local/share/dotnet:/usr/bin:/bin:/usr/sbin:/sbin" \
-      DOTNET_ROOT="$HOME/.local/share/dotnet" DOTNET_HOST_PATH="$HOME/.local/share/dotnet/dotnet" \
-      DOTNET_MULTILEVEL_LOOKUP=0 __GODOT_SHELL_ENV_SET=1 "$GODOT" --headless \
-      --path tools/terrain-viewer/Godot --export-release "macOS" "$BUILD_ROOT/ArcanumTerrainViewer.app"
-    # (ARC-RENDER-005 used --export-debug "macOS debug"; the preset is now the release export.)
-    "$BUILD_ROOT/ArcanumTerrainViewer.app/Contents/MacOS/Arcanum Terrain Viewer" --headless -- --self-test
-    "$BUILD_ROOT/ArcanumTerrainViewer.app/Contents/MacOS/Arcanum Terrain Viewer" -- --self-test
-    "$BUILD_ROOT/ArcanumTerrainViewer.app/Contents/MacOS/Arcanum Terrain Viewer" -- \
-      --native-smoke --native-smoke-screenshot "$BUILD_ROOT/evidence/export-native-smoke.png" \
-      --mode world-diagnostic --module "$MODULE" --resource "$RESOURCE" --actor-resource "$ACTOR_RESOURCE" \
-      --prototypes "$PROTOTYPES" --source-id "$SOURCE_ID"
-    codesign --verify --deep --strict --verbose=2 "$BUILD_ROOT/ArcanumTerrainViewer.app"
-    python3 -m json.tool "$BUILD_ROOT/manifest.json"
-    python3 -m json.tool artifacts/builds/ARC-RENDER-004/current.json
-
-Before treating an export as usable, inspect its Godot export log for canonical
-SDK `8.0.425` and no Homebrew SDK path, and verify `libhostfxr.dylib` exists in
-both exported architecture payloads. Run source and exported native smoke with
-separate ignored screenshot bases and record requested and actual readback
-dimensions. A clamped display remains `NOT_VERIFIED`, not a 1920x1080 pass.
+After committing the source candidate, configure the ignored artifact root with `tools/arcanum-local configure add-artifact-root --id ID PATH` and use `ARCANUM_LOCAL_ROOT_ID=ID tools/terrain-viewer/Godot/tools/validate-macos.sh` with effective `TMPDIR` for the bounded exact-head endpoint (it exports the universal ARC-DEV-015 build unless `ARCANUM_TERRAIN_EXPORT_TASK` names another [registered task](../workflow/local-development.md#ordinary-diagnostics-launch)). It proves/checks actual export/temp/build/cache devices, leases the candidate, validates source/export/runtime/codesign WITHOUT a manifest, freezes sampled observation, then runs manifest-only finalization and success-only registration/publication. Budget uses verified accepted/current output +10% or one complete configured payload estimate (`ARCANUM_OUTPUT_BYTES`/`ARCANUM_ESTIMATE_MANIFEST`), never aggregate history/source size. Godot/.NET temporary cache coverage is incomplete: `observedTemporaryBytes=null`/unavailable is distinct from both fallback estimates and measured zero. Finalized/ambiguous partial same-head candidates reject intact; review their artifacts read-only. See [local workflow](../workflow/local-development.md). ART remains next-export-only; this endpoint is Terrain-only.
 
 ## Provenance and limitations
 

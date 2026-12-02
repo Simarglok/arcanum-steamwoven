@@ -11,7 +11,7 @@ from . import config
 
 SUPPORTED_TOOLS = {
     "art": ("ARC-RENDER-001", "ARC-RENDER-002"),
-    "terrain": ("ARC-RENDER-003", "ARC-RENDER-004", "ARC-RENDER-005", "ARC-DEV-001", "ARC-WORLD-001", "ARC-GPAD-004", "ARC-RENDER-006", "ARC-WORLD-003", "ARC-RENDER-007", "ARC-INPUT-001", "ARC-WORLD-007", "ARC-WORLD-009", "ARC-RENDER-008", "ARC-DEV-015"),
+    "terrain": ("ARC-WORLD-001", "ARC-GPAD-004", "ARC-RENDER-006", "ARC-WORLD-003", "ARC-RENDER-007", "ARC-INPUT-001", "ARC-WORLD-007", "ARC-WORLD-009", "ARC-RENDER-008", "ARC-DEV-015"),
     "gamepad": ("ARC-GPAD-001", "ARC-GPAD-002", "ARC-GPAD-003", "ARC-GPAD-005"),
     "display": ("ARC-UI-001",),
 }
@@ -60,9 +60,8 @@ def _manifest(path: Path, expected_tool: str, expected_digest: str | None = None
     schema = manifest.get("schema")
     schema_version = manifest.get("schemaVersion")
     is_v1 = schema is None and schema_version == 1
-    is_terrain_v1 = schema == "ARC-RENDER-005-v1" and schema_version is None
     is_v2 = schema == "arcanum-build-manifest-v2" and schema_version is None
-    if not is_v2 and not is_v1 and not (expected_tool == "terrain" and is_terrain_v1):
+    if not is_v2 and not is_v1:
         raise ValueError("unsupported manifest schema")
     if is_v2:
         _validate_v2_manifest(manifest, expected_tool)
@@ -171,7 +170,7 @@ def resolve_current(root: Path, tool: str, *, root_id: str | None = None, select
         candidates.extend((root / task / "current.json", root / task / "current-v2.json"))
     pointers = [candidate for candidate in candidates if config.optional_authority_bytes(candidate) is not None]
     if selected_task is not None:
-        if tool != "terrain" or selected_task not in ("ARC-WORLD-001", "ARC-GPAD-004", "ARC-RENDER-006", "ARC-WORLD-003", "ARC-RENDER-007", "ARC-INPUT-001", "ARC-WORLD-007", "ARC-WORLD-009", "ARC-RENDER-008", "ARC-DEV-015"):
+        if tool != "terrain" or selected_task not in SUPPORTED_TOOLS[tool]:
             raise ValueError("unsupported task-specific current selection")
         # GPAD and historical WORLD must coexist at the closed world-builds
         # root. An explicit WORLD/GPAD selection disambiguates tasks, never duplicate
@@ -218,12 +217,6 @@ def resolve_pointer(root: Path, pointer_path: Path, tool: str, *, root_id: str |
         raw, expected_digest = pointer.get("manifestRelativePath"), _required_digest(pointer.get("manifestSha256"))
         if not isinstance(raw, str) or Path(raw).is_absolute():
             raise ValueError("legacy Gamepad pointer requires relative manifest and hash")
-        manifest_path = _contained(root, pointer_path.parent / raw)
-    elif tool == "terrain" and schema == "ARC-RENDER-005-v1" and schema_version is None:
-        raw = pointer.get("manifestRelativePath")
-        expected_digest = _required_digest(pointer.get("manifestSha256"))
-        if not isinstance(raw, str) or Path(raw).is_absolute():
-            raise ValueError("ARC-RENDER-005 pointer lacks manifest path")
         manifest_path = _contained(root, pointer_path.parent / raw)
     else:
         raise ValueError("unsupported or mixed pointer schema")

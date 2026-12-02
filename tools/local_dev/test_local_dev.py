@@ -160,7 +160,7 @@ class LocalDevTests(unittest.TestCase):
     def test_authority_all_literal_tasks_and_names_are_inspected(self) -> None:
         # Literal contract, deliberately not generated from SUPPORTED_TOOLS.
         groups = {"art": ("ARC-RENDER-001", "ARC-RENDER-002"),
-                  "terrain": ("ARC-RENDER-003", "ARC-RENDER-004", "ARC-RENDER-005", "ARC-DEV-001", "ARC-WORLD-001"),
+                  "terrain": ("ARC-WORLD-001", "ARC-DEV-015"),
                   "gamepad": ("ARC-GPAD-001", "ARC-GPAD-002", "ARC-GPAD-003"), "display": ("ARC-UI-001",)}
         for tool, tasks in groups.items():
             for task in tasks:
@@ -1206,7 +1206,7 @@ else:
         root = self.root / "artifacts"; root.mkdir()
         conf = self.conf(); registry = config.default_registry()
         fixtures = (("art", "ARC-RENDER-001", None), ("display", "ARC-UI-001", None),
-                    ("gamepad", "ARC-GPAD-001", None), ("terrain", "ARC-RENDER-005", "ARC-RENDER-005-v1"))
+                    ("gamepad", "ARC-GPAD-001", None))
         for tool, task, schema in fixtures:
             candidate = root / task / ("a" * 40); candidate.mkdir(parents=True)
             app = candidate / "Tool.app/Contents/MacOS/Tool"; app.parent.mkdir(parents=True); app.write_bytes(b"x")
@@ -1311,7 +1311,7 @@ else:
 
     def test_all_endpoint_mappings_low_destination_reject_before_child(self) -> None:
         manifest, _ = self.v2_manifest(); config.save_config(self.conf())
-        for tool, task in (("display", "ARC-UI-001"), ("gamepad", "ARC-GPAD-003"), ("terrain", "ARC-DEV-001")):
+        for tool, task in (("display", "ARC-UI-001"), ("gamepad", "ARC-GPAD-003"), ("terrain", "ARC-DEV-015")):
             payload = json.loads(manifest.read_text()); payload["logicalTool"] = tool; payload["task"] = task
             for value in (payload["exportBudget"]["preflight"], payload["exportBudget"]["observation"]):
                 value["tool"] = tool; value["candidateId"] = f"test:{task}:{'a' * 40}"
@@ -1451,7 +1451,7 @@ else:
         source = Path(__file__).resolve().parents[2]
         missing = object()
         fixtures = (("gamepad", "ARC-GPAD-003", "v2"), ("gamepad", "ARC-GPAD-001", "legacy"),
-                    ("terrain", "ARC-RENDER-005", "terrain"), ("art", "ARC-RENDER-001", "absolute"),
+                    ("art", "ARC-RENDER-001", "absolute"),
                     ("display", "ARC-UI-001", "absolute"))
         for tool, task, schema in fixtures:
             with self.subTest(tool=tool, schema=schema):
@@ -1467,11 +1467,10 @@ else:
                 else:
                     payload: dict = {"task": task, "candidate": {"commit": "a" * 40},
                                "app": {"executableRelativePath": "Tool.app/Contents/MacOS/Tool"}}
-                    payload.update({"schema": "ARC-RENDER-005-v1"} if schema == "terrain" else {"schemaVersion": 1})
+                    payload.update({"schemaVersion": 1})
                     path.write_text(json.dumps(payload))
                 digest = manifests.sha256(path)
-                pointer: dict = {"schema": "arcanum-build-current-v2"} if schema == "v2" else (
-                    {"schema": "ARC-RENDER-005-v1"} if schema == "terrain" else {"schemaVersion": 1})
+                pointer: dict = {"schema": "arcanum-build-current-v2"} if schema == "v2" else {"schemaVersion": 1}
                 pointer.update({"manifest": str(path)} if schema == "absolute" else
                                {"manifestRelativePath": f"{'a' * 40}/manifest.json"})
                 current = candidate.parent / "current.json"
@@ -1479,18 +1478,12 @@ else:
                 conf["launchSelection"] = {tool: f"test:{task}:{'a' * 40}"}
                 conf["inputs"] = {"module": str(executable), "terrainResource": str(executable), "sourceId": "synthetic"}
                 config.save_config(conf)
-                # Valid controls genuinely reach dry-run; hashless ART/UI is admitted only on absence. No current mode
-                # launches the legacy terrain schema, so its control stops at the WORLD artifact gate, which only a
-                # resolved pointer reaches.
-                mode = ["--mode", "world-diagnostic"] if tool == "terrain" else []
+                # Valid controls genuinely reach dry-run; hashless ART/UI is admitted only on absence.
                 pointer["manifestSha256"] = digest
                 current.write_text(json.dumps(pointer))
-                result = subprocess.run([sys.executable, "-B", str(source / "tools/arcanum-local"), "launch", tool, *mode, "--dry-run"], capture_output=True, text=True)
-                if tool == "terrain":
-                    self.assertIn("world-diagnostic requires", result.stderr)
-                else:
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertFalse(json.loads(result.stdout)["started"])
+                result = subprocess.run([sys.executable, "-B", str(source / "tools/arcanum-local"), "launch", tool, "--dry-run"], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse(json.loads(result.stdout)["started"])
                 for invalid in (missing, None, "", "a" * 63, "g" * 64, "A" * 64, "0" * 64):
                     if invalid is missing:
                         pointer.pop("manifestSha256", None)
@@ -1502,7 +1495,7 @@ else:
                         continue
                     with self.assertRaises(ValueError):
                         manifests.resolve_current(root, tool)
-                    result = subprocess.run([sys.executable, "-B", str(source / "tools/arcanum-local"), "launch", tool, *mode, "--dry-run"], capture_output=True, text=True)
+                    result = subprocess.run([sys.executable, "-B", str(source / "tools/arcanum-local"), "launch", tool, "--dry-run"], capture_output=True, text=True)
                     self.assertEqual(result.returncode, 2, result.stdout)
                     self.assertNotIn(str(root), result.stderr)
                     self.assertNotIn("world-diagnostic requires", result.stderr)

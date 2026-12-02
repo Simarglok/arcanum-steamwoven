@@ -112,6 +112,30 @@ class Render007DevTests(unittest.TestCase):
                         self.assertNotIn("area mode requires", str(error))
                         self.assertIn(task, launch.TASK_ROLES)
 
+    def test_every_registered_terrain_task_is_launched_by_some_mode(self):
+        # ARC-DEV-3576: a task no launcher mode admits is not registered. Only the mode/task pairing is under test.
+        pairing = "world-diagnostic requires|area mode requires|runs map mode only|requires terrain --mode area"
+        modes = (["--mode", "world-diagnostic"], ["--mode", "area"], ["--mode", "area", "--area-map", "synthetic"])
+        for task in manifests.SUPPORTED_TOOLS["terrain"]:
+            with self.subTest(task=task):
+                self.tearDown(); self.setUp()
+                self.authority_fixture(task=task, tool="terrain")
+                conf = config.load_config(); conf["launchSelection"] = {"terrain": f"test:{task}:" + "a" * 40}
+                config.save_config(conf)
+                cli = runpy.run_path(str(Path(__file__).resolve().parents[1] / "arcanum-local"))
+                launched = []
+                for mode in modes:
+                    args = cli["parser"]().parse_args(["launch", "terrain", *mode, "--dry-run"])
+                    with patch.object(launch, "terrain_arguments", return_value=[]), \
+                            patch.object(launch, "map_arguments", return_value=[]), \
+                            patch.object(launch, "start", return_value={"started": False}):
+                        try:
+                            cli["command_launch"](args)
+                            launched.append(mode)
+                        except ValueError as error:
+                            self.assertRegex(str(error), pairing)
+                self.assertTrue(launched, task)
+
     def test_area_family_tasks_bind_literally_to_the_area_gate_set(self):
         # ARC-INPUT-001 (diagnostic palette) and ARC-RENDER-008 (passability overlay) ship on the whole-core
         # AREA build with every ARC-RENDER-007 gate; nothing broader than the literal tasks is admitted.
