@@ -233,6 +233,7 @@ to change the schedule or the model, edit it (`ID` from `list`):
 ```text
 orca automations list
 orca automations show ID
+git fetch origin main
 orca automations edit ID --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
 orca automations edit ID --trigger weekly --day 1 --time 09:00
 orca automations edit ID --extra-agent-args="--model sonnet"
