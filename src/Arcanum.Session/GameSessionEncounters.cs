@@ -68,8 +68,8 @@ public sealed partial class GameSessionOwner
         return taken;
     }
 
-    /// <summary>A fired encounter whose notice the host has not taken yet: the original's hook (0x5595B0) closes the world map inside the event itself,
-    /// so a host that acts on the notice after its frame holds the travel steps until then (ARC-DEV-3736).</summary>
+    /// <summary>A fired encounter whose notice the host has not taken yet: the original closes the world map inside the event itself, so a host that acts
+    /// on the notice only after its frame holds the travel steps until then (ARC-DEV-3736).</summary>
     public bool QueryEncounterAwaitsHost() { ThrowIfDisposed(); return _encounterNotices.Exists(notice => notice.Outcome == SessionEncounterOutcome.Fired); }
 
     private SessionEncounterState CaptureEncounters() => new(_encounterUses.Select(pair => new SessionEncounterUse(pair.Key, pair.Value)).ToArray());
