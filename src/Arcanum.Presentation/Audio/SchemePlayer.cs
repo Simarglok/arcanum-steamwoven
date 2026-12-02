@@ -99,6 +99,14 @@ public sealed class SchemePlayer
         _lastTick = null; _combatStarts = combatStarts; _combatPlaying = false;
     }
 
+    /// <summary>The host stopped the scheme sounds but not combat music (a movie, SN10): the next update starts what the slots
+    /// hold afresh, even when they are the same schemes as before; combat music is left as it is.</summary>
+    public void ForgetSchemes()
+    {
+        foreach (var slot in _slots) { slot.Scheme = null; slot.Voices.Clear(); }
+        _lastTick = null;
+    }
+
     /// <summary>One frame: slot changes and combat at once, scheme sounds on the 250 ms tick.</summary>
     /// <param name="nowMs">Monotonic real time in milliseconds.</param>
     /// <param name="hour">The game hour 0–23.</param>

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Arcanum.Presentation.Movies;
+using Arcanum.Session;
 using Arcanum.Session.Settings;
 using Arcanum.World;
 using Godot;
@@ -59,7 +60,14 @@ public partial class TerrainViewerApp
             }
             var gameBefore = game.QueryClockSnapshot().GameTimestampMs; var realBefore = game.QueryFrameClocks().RealMs;
             var continued = 0;
+            // ARC-UI-3604: the movies lock the session's sound (SN10); the world pair must come back after them.
+            var soundBefore = game.QuerySound().State;
+            Require(game.QuerySound().LockDepth == 0, "the sound is not locked before the movies");
             Require(PlayMovies([1, 7], 0, () => continued++, "smoke") && MovieCovering, "the movies started");
+            var locked = game.QuerySound();
+            Require(locked is { LockDepth: 1, State: { Slot0: 0, Slot1: 0 } }, $"the movie start locked the session sound (depth {locked.LockDepth}, slots {locked.State.Slot0}/{locked.State.Slot1})");
+            Require(game.PlaySoundScheme(game.Version, soundBefore.Slot0 + 1, 0).Disposition == GameSessionDisposition.NoChange && game.QuerySound().State.Slot0 == 0,
+                "a scheme request during the movie is dropped");
             Require(_moviePanel is { IsOpen: true } && WorldModal && WorldFrozenFrame, "the movie screen covers the game and the world is a frozen frame");
             Require(Pump(() => _moviePanel!.FramesDrawn >= 3, 15), "frames of the first movie were drawn");
             var size = _moviePanel!.FrameSize;
@@ -72,7 +80,12 @@ public partial class TerrainViewerApp
             Require(HandleMovieInput(new InputEventKey { Pressed = true, Keycode = Key.Space }), "the key was taken");
             Require(Pump(() => _moviesSkipped == 1 && _moviePlayback is { } next && next.FramesShown >= 1 && next.Info.Width == 64, 15), $"the key ended the first movie and the second one started (skipped {_moviesSkipped})");
             Require(!_moviePanel.AudioPlaying || _moviePanel.FrameSize == new Vector2I(64, 48), "the first movie's audio stopped with it");
+            Require(game.QuerySound().LockDepth == 1, "the lock holds from the first movie of the queue to the second");
             Require(Pump(() => !MovieCovering, 20), "the second movie ran to its end");
+            var after = game.QuerySound();
+            Require(after.LockDepth == 0 && after.State.Slot0 == soundBefore.Slot0 && after.State.Slot1 == soundBefore.Slot1,
+                $"the movies' end unlocked and the world pair returned (depth {after.LockDepth}, slots {after.State.Slot0}/{after.State.Slot1}, before {soundBefore.Slot0}/{soundBefore.Slot1})");
+            GD.Print($"ARC-UI-3604 movie sound lock checked pair={soundBefore.Slot0}/{soundBefore.Slot1}");
             // ARC-INPUT-2647: the release of the skipping key is taken too (a menu under the movie acts on releases), once.
             Require(HandleMovieInput(new InputEventKey { Pressed = false, Keycode = Key.Space }) && !HandleMovieInput(new InputEventKey { Pressed = false, Keycode = Key.Space }),
                 "the release of the key that skipped the movie was taken once after the movie ended");

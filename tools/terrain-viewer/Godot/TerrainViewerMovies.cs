@@ -1,4 +1,5 @@
 using Arcanum.Presentation.Movies;
+using Arcanum.Session;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using GamepadLab.Core;
@@ -14,15 +15,18 @@ namespace Arcanum.TerrainViewer;
 // the Troika logo by path, 0x404810, then movie 8, 0x401000: before the first menu), the main menu's View Intro (movies 1 and 7), a new
 // game's start (movies 1 and 7, the request's flags 0x45) and (ARC-SCRIPT-1241) the script action 103 fade, whose movies 2 to 6 the dialog, use, tile, sector and dying scripts hand over after
 // jumping the game clock (SyncScriptFades). Movies play only in the game build (a packaged build, ARC-RENDER-1242, owner
-// 2026-11-12) and in the dedicated `movies` smoke stage (the three start-up movies can be skipped there too, ARC-UI-3453); the viewer of a source run and every other automated run play none. Sound: the scene's and the menu's sounds stop for the movie and nothing starts under it
-// (the original locks its sound system around a movie, 0x41C610; the session's own lock state is not touched here, as no scheme
-// request can come while the world stands still).
+// 2026-11-12) and in the dedicated `movies` smoke stage (the three start-up movies can be skipped there too, ARC-UI-3453); the viewer of a source run and every other automated run play none. Sound (ARC-UI-3604, SN10, SN40): the session's sound is locked for a
+// movie queue as the original locks it around a movie (0x41C610, 0x41C660), the scene's and the menu's sounds stop and nothing starts
+// under it; combat music keeps playing, and the pair the unlock requests starts afresh.
 public partial class TerrainViewerApp
 {
     private AreaMoviePanel? _moviePanel;
     private MoviePlayback? _moviePlayback;
     private readonly Queue<MovieItem> _movieQueue = new();
     private bool _startupMoviesDone;
+    // ARC-UI-3604: the running queue holds a movie (not the loading picture alone), and the session whose sound it locked.
+    private bool _movieLocksSound;
+    private GameSessionOwner? _movieLockedSession;
     // ARC-UI-3453: why the start-up movies are skipped (the command line or the launcher settings), null to play them.
     private string? _startupMoviesSkip;
 
@@ -110,7 +114,8 @@ public partial class TerrainViewerApp
         _movieStatus = $"playing {string.Join(",", numbers)} ({reason})";
         GD.Print($"ARC-RENDER-1170 movies {string.Join(",", numbers)} start ({reason})");
         // The scene's and the menu's sounds stand still for the movies; nothing starts under them (TickAudio).
-        StopMenuMusic(); _audio?.StopAll();
+        _movieLocksSound = numbers.Any(item => !item.Picture);
+        SilenceForMovie(); LockMovieSound();
         (_moviePanel ??= NewMoviePanel()).Open();
         return true;
     }
@@ -138,6 +143,31 @@ public partial class TerrainViewerApp
         PlayMovieItems(items, 0, null, "start-up");
     }
 
+    /// <summary>ARC-UI-3604: every sound stops but combat music (SN10); the scheme player forgets its slots, so the pair the unlock
+    /// requests starts its songs again although the slots hold the same schemes as before the movie.</summary>
+    private void SilenceForMovie()
+    {
+        StopMenuMusic();
+        _audio?.StopAllExcept(new[] { _combatStinger, _combatLoop }.OfType<ViewerAudioHandle>());
+        _schemeVoices.Clear(); _schemePlayer?.ForgetSchemes();
+        StopPositionalSound();
+    }
+
+    /// <summary>Locks the shown session's sound for the movies, once (0x41C610): scheme requests are dropped until the unlock.</summary>
+    private void LockMovieSound()
+    {
+        if (!_movieLocksSound || _areaSession is not { } session || session.QuerySound().LockDepth > 0) return;
+        if (session.LockSound(session.Version).Disposition == GameSessionDisposition.Changed) _movieLockedSession = session;
+    }
+
+    /// <summary>The movies ended (0x41C660). A session the scene dropped or replaced meanwhile is gone with its lock.</summary>
+    private void UnlockMovieSound()
+    {
+        var locked = _movieLockedSession;
+        (_movieLocksSound, _movieLockedSession) = (false, null);
+        if (locked is not null && ReferenceEquals(locked, _areaSession)) locked.UnlockSound(locked.Version);
+    }
+
     private AreaMoviePanel NewMoviePanel()
     {
         var panel = new AreaMoviePanel();
@@ -149,6 +179,8 @@ public partial class TerrainViewerApp
     private void TickMovies(double milliseconds)
     {
         if (!_movieActive) return;
+        // A map opened under the movies (the scene loading behind the first menu) reset the lock or brought a new session.
+        LockMovieSound();
         try
         {
             // The movie's own time is real time; a frame that took long (a hiccup) drops frames, it does not stretch the movie.
@@ -210,6 +242,8 @@ public partial class TerrainViewerApp
         _movieQueue.Clear();
         _moviePanel?.Close();
         _movieStatus = null;
+        // Before the continuation: it may open a map or start a game, whose sound requests must be heard.
+        UnlockMovieSound();
         var done = _movieDone; _movieDone = null;
         GD.Print($"ARC-RENDER-1170 movies done played={_moviesPlayed} skipped={_moviesSkipped} failed={_moviesFailed}");
         done?.Invoke();

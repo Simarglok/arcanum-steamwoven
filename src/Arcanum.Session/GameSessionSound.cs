@@ -61,10 +61,17 @@ public sealed record SoundRuleProfile
     /// </summary>
     public bool EmptyHitRecordSilent { get; init; }
 
+    /// <summary>
+    /// Ledger SN40: a movie played during combat music saves the empty slots, and the unlock's request replaces the saved
+    /// pre-combat pair with them, so leaving combat restores silence, as the retail executable does (0x41C610, 0x41C660,
+    /// 0x41BD50). Steamwoven keeps the saved pre-combat pair.
+    /// </summary>
+    public bool CombatMovieLosesSchemes { get; init; }
+
     public static readonly SoundRuleProfile Steamwoven = new() { Name = "steamwoven" };
     public static readonly SoundRuleProfile Original = new()
     {
-        Name = "original", CombatSaveLosesSchemes = true, HourWindowsNeverWrap = true, EmptyHitRecordSilent = true,
+        Name = "original", CombatSaveLosesSchemes = true, HourWindowsNeverWrap = true, EmptyHitRecordSilent = true, CombatMovieLosesSchemes = true,
     };
     public static IReadOnlyList<SoundRuleProfile> All { get; } = new[] { Steamwoven, Original };
     public static SoundRuleProfile? FromName(string? name) => All.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal));
@@ -218,10 +225,13 @@ internal sealed class SoundDomain
     }
 
     [OriginalFunction(0x41C660, OriginalFunctionScope.Partial)]
-    internal void Unlock(ISessionSoundSchemes? schemes)
+    internal void Unlock(ISessionSoundSchemes? schemes, SoundRuleProfile rules)
     {
         if (LockDepth == 0) return;
-        if (--LockDepth == 0) Play(_preLock[0], _preLock[1], schemes);
+        if (--LockDepth > 0) return;
+        // SN40: an empty saved pair under combat music is the combat's silence, not a world request.
+        if (_combat && _preLock[0] == 0 && _preLock[1] == 0 && !rules.CombatMovieLosesSchemes) return;
+        Play(_preLock[0], _preLock[1], schemes);
     }
 }
 
@@ -254,10 +264,10 @@ public sealed partial class GameSessionOwner
     public SessionSoundResult FinishSoundTransition(GameSessionVersion expected) =>
         SoundChange(expected, false, sound => sound.FinishTransition(_soundSchemes));
 
-    /// <summary>A movie starts (the lock nests): the slots stop and every scheme request is dropped until the last unlock. No movie runtime in play calls it or the unlock yet (#3604).</summary>
+    /// <summary>A movie starts (the lock nests): the slots stop and every scheme request is dropped until the last unlock. The viewer's movie playback calls it and the unlock.</summary>
     public SessionSoundResult LockSound(GameSessionVersion expected) => SoundChange(expected, false, sound => sound.Lock());
 
-    public SessionSoundResult UnlockSound(GameSessionVersion expected) => SoundChange(expected, false, sound => sound.Unlock(_soundSchemes));
+    public SessionSoundResult UnlockSound(GameSessionVersion expected) => SoundChange(expected, false, sound => sound.Unlock(_soundSchemes, Rules.Sound));
 
     // The change runs on a copy: NoChange when the copy equals the state, a revision only for a real change.
     private SessionSoundResult SoundChange(GameSessionVersion expected, bool invalid, Action<SoundDomain> change)

@@ -1077,6 +1077,8 @@ tools/terrain-viewer/Godot/TerrainViewerMaintainBar.cs,StopMaintainSlot,pending,
 tools/terrain-viewer/Godot/TerrainViewerMaintainBar.cs,SyncMaintainClosing,pending,
 tools/terrain-viewer/Godot/TerrainViewerMapNoteEntry.cs,AcceptMapNote,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerMapNoteEntry.cs,HandleMapNoteKey,exempt,host
+tools/terrain-viewer/Godot/TerrainViewerMovies.cs,LockMovieSound,exempt,host
+tools/terrain-viewer/Godot/TerrainViewerMovies.cs,UnlockMovieSound,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerOrderLine.cs,AcceptOrderLine,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerOrderLine.cs,HandleOrderLineKey,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerOrderLine.cs,HeroSpeechState,exempt,host
