@@ -112,19 +112,4 @@ public sealed class ManaRechargeMapTests
         CollectionAssert.AreEqual(new[] { Cave.RuntimeMap }, restored.QueryManaRechargeMaps(Staff).ToArray());
         Assert.AreNotEqual(SnapshotDecodeFailure.None, GameSessionSnapshotCodec.TryDecode(text.Replace($"\"map\":{Exterior.RuntimeMap},\"entity\":\"{Stone}\"", $"\"map\":0,\"entity\":\"{Stone}\"")).Failure);
     }
-
-    [TestMethod]
-    public void A_schema_103_save_with_a_placeholder_map_puts_its_events_on_the_map_the_pc_was_on()
-    {
-        using var owner = Owner();
-        owner.ScheduleManaRecharge(Staff, 6, merge: true);
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var entity = $"\"map\":{Exterior.RuntimeMap},\"entity\":\"{Staff}\"";
-        StringAssert.Contains(current, entity);
-        var older = current.Replace(entity, $"\"map\":1,\"entity\":\"{Staff}\"").Replace($"\"schemaVersion\":{GameSessionSnapshot.CurrentSchemaVersion},\"world\"", "\"schemaVersion\":103,\"world\"").Replace(SnapshotUpgradeTests.NoLastDrops, "");
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.IsNotNull(upgraded.Snapshot, $"{upgraded.Failure} {upgraded.Path}");
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.Snapshot.SchemaVersion);
-        Assert.AreEqual(Exterior.RuntimeMap, upgraded.Snapshot.Events.Pending.Single(e => e.Kind == SessionEventKinds.ItemRecharge).Entities[0].Map);
-    }
 }

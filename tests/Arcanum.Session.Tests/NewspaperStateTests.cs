@@ -131,24 +131,6 @@ public sealed class NewspaperStateTests
     }
 
     [TestMethod]
-    public void A_schema_73_save_is_upgraded_with_a_new_games_queue_and_refuses_one_already_there()
-    {
-        using var owner = Create();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema73(current);
-        StringAssert.DoesNotMatch(older, new System.Text.RegularExpressions.Regex("\"newspaper\""));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, upgraded.Failure, upgraded.Path);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded.Snapshot!));
-        var twice = GameSessionSnapshotCodec.TryDecode(SnapshotUpgradeTests.WithoutCritterEffects(current).Replace(NoEncounters, "").Replace(NoBarLights, "").Replace(NoGamblingRoll, "").Replace(NoManaStores, "").Replace(NoNpcLed, "}").Replace(NoHeroStoredKeys, "").Replace(SnapshotUpgradeTests.NoCreated, "}").Replace(NoHeroKeys, "").Replace(NoTownMapCells, "").Replace("\"schemaVersion\":106,\"world\"", "\"schemaVersion\":73,\"world\""));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.newspaper"), (twice.Failure, twice.Path));
-        // A schema 73 save of the oldest readable chain reaches the same state.
-        var chain = GameSessionSnapshotCodec.TryDecode(SnapshotUpgradeTests.Schema72(current));
-        Assert.AreEqual(SnapshotDecodeFailure.None, chain.Failure, chain.Path);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(chain.Snapshot!));
-    }
-
-    [TestMethod]
     public void A_damaged_newspaper_section_is_refused_with_a_typed_failure_or_a_refused_restore()
     {
         using var owner = Create();

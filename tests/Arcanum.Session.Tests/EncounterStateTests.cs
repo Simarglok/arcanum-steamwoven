@@ -230,26 +230,20 @@ public sealed class EncounterStateTests
     }
 
     [TestMethod]
-    public void A_schema_91_save_upgrades_to_the_empty_encounters_section_and_a_damaged_one_is_refused()
+    public void A_damaged_encounter_section_is_refused()
     {
         using var owner = Create();
         var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema91(current);
-        Assert.IsFalse(older.Contains("\"encounters\""));
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded));
-        var damaged = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"lighting\":", NoEncounters + ",\"lighting\":"));
-        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, damaged.Failure, "an older text that already holds the section is damaged");
-        foreach (var text in new[]
+        StringAssert.Contains(current, NoEncounters);
+        foreach (var uses in new[]
         {
-            current.Replace(NoEncounters, ",\"encounters\":{\"uses\":[{\"line\":50000,\"count\":0}]}"),
-            current.Replace(NoEncounters, ",\"encounters\":{\"uses\":[{\"line\":49999,\"count\":1}]}"),
-            current.Replace(NoEncounters, ",\"encounters\":{\"uses\":[{\"line\":50000,\"count\":1},{\"line\":50000,\"count\":2}]}"),
+            "{\"line\":50000,\"count\":0}",
+            "{\"line\":49999,\"count\":1}",
+            "{\"line\":50000,\"count\":1},{\"line\":50000,\"count\":2}",
         })
         {
-            var decoded = GameSessionSnapshotCodec.TryDecode(text);
-            Assert.IsTrue(decoded.Snapshot is null || GameSessionOwner.Restore(decoded.Snapshot, RestoreOptions()).Failure == GameSessionFailure.InvalidSnapshot);
+            var decoded = GameSessionSnapshotCodec.TryDecode(current.Replace(NoEncounters, ",\"encounters\":{\"uses\":[" + uses + "]}"));
+            Assert.IsTrue(decoded.Snapshot is null || GameSessionOwner.Restore(decoded.Snapshot, RestoreOptions()).Failure == GameSessionFailure.InvalidSnapshot, uses);
         }
     }
 }

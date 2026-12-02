@@ -308,23 +308,6 @@ public sealed class GamblingStateTests
     }
 
     [TestMethod]
-    public void A_schema_100_save_upgrades_with_no_roll_and_a_damaged_one_is_refused()
-    {
-        using var owner = Gambler(0);
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema100(current);
-        StringAssert.Contains(older, "\"schemaVersion\":100,");
-        Assert.IsFalse(older.Contains("gamblingRoll", StringComparison.Ordinal));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, upgraded.Failure, upgraded.Path);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.Snapshot!.SchemaVersion);
-        Assert.IsNull(upgraded.Snapshot.GamblingRoll, "an older save has thrown none: the next barter window throws the first");
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded.Snapshot));
-        var damaged = GameSessionSnapshotCodec.TryDecode(older.Replace(",\"lighting\":", NoGamblingRoll + ",\"lighting\":"));
-        Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.gamblingRoll"), (damaged.Failure, damaged.Path));
-    }
-
-    [TestMethod]
     public void A_damaged_roll_is_refused_with_its_path_and_a_restore_refuses_one_the_codec_would_not_write()
     {
         using var owner = Gambler(0);

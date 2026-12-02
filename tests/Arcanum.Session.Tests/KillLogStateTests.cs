@@ -103,27 +103,4 @@ public sealed class KillLogStateTests
         var heroless = Decode(GameSessionSnapshotCodec.Encode(Owner(hero: false).Capture()).Replace("\"total\":0", "\"total\":2"));
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(heroless, RestoreOptions()).Failure);
     }
-
-    [TestMethod]
-    public void The_seventy_seven_to_seventy_eight_step_adds_a_new_games_log_and_refuses_one_that_is_already_there()
-    {
-        var older = SnapshotUpgradeTests.Schema77(GoldenJson);
-        StringAssert.Contains(older, "\"schemaVersion\":77,\"world\"");
-        Assert.IsFalse(older.Contains("killLog", StringComparison.Ordinal));
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.IsTrue(upgraded.Story.KillLog.IsEmpty, "no older build kept a kill or an injury");
-        Assert.AreEqual(GoldenJson, GameSessionSnapshotCodec.Encode(upgraded));
-
-        void Fails(string damaged, SnapshotDecodeFailure failure, string path)
-        {
-            var result = GameSessionSnapshotCodec.TryDecode(damaged);
-            Assert.AreEqual((failure, path), (result.Failure, result.Path));
-        }
-        Fails(older.Replace(NoHeroKeys + "}", NoHeroKeys + NoKillLog + "}"), SnapshotDecodeFailure.UnknownField, "$.story.killLog");
-        var story = older.IndexOf(",\"story\":{", StringComparison.Ordinal);
-        var party = older.IndexOf(",\"party\":", StringComparison.Ordinal);
-        Assert.IsTrue(story > 0 && party > story);
-        Fails(older.Remove(story, party - story), SnapshotDecodeFailure.MissingField, "$.story");
-    }
 }

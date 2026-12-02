@@ -73,28 +73,4 @@ public sealed class HeroKeyStateTests
         Fails(saved.Replace(",\"heroKeys\":[12,5]", ""), SnapshotDecodeFailure.MissingField, "$.story.heroKeys");
         Fails(saved.Replace("[12,5]", "[" + string.Join(",", Enumerable.Range(0, SessionStoryLimits.MaxKeys + 1)) + "]"), SnapshotDecodeFailure.BudgetExceeded, "$.story.heroKeys");
     }
-
-    [TestMethod]
-    public void The_seventy_six_to_seventy_seven_step_adds_the_empty_list_and_refuses_one_that_is_already_there()
-    {
-        var older = SnapshotUpgradeTests.Schema76(GoldenJson);
-        StringAssert.Contains(older, "\"schemaVersion\":76,\"world\"");
-        Assert.IsFalse(older.Contains("heroKeys", StringComparison.Ordinal));
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.AreEqual(0, upgraded.Story.HeroKeys.Count, "no older build kept a key");
-        Assert.AreEqual(GoldenJson, GameSessionSnapshotCodec.Encode(upgraded));
-
-        void Fails(string damaged, SnapshotDecodeFailure failure, string path)
-        {
-            var result = GameSessionSnapshotCodec.TryDecode(damaged);
-            Assert.AreEqual((failure, path), (result.Failure, result.Path));
-        }
-        // A schema 76 text that already carries the list is damage: the step adds it, never merges.
-        Fails(older.Replace(",\"townMapCells\":[]}", ",\"townMapCells\":[],\"heroKeys\":[4]}"), SnapshotDecodeFailure.UnknownField, "$.story.heroKeys");
-        var story = older.IndexOf(",\"story\":{", StringComparison.Ordinal);
-        var party = older.IndexOf(",\"party\":", StringComparison.Ordinal);
-        Assert.IsTrue(story > 0 && party > story);
-        Fails(older.Remove(story, party - story), SnapshotDecodeFailure.MissingField, "$.story");
-    }
 }

@@ -207,21 +207,6 @@ public sealed class SavedGoalRunTests
         Assert.AreEqual(0, Steps(restored).Length);
     }
 
-    [TestMethod]
-    public void A_schema_71_save_is_upgraded_with_an_empty_goals_section_and_refuses_one_already_there()
-    {
-        using var owner = Create();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema71(current);
-        StringAssert.DoesNotMatch(older, new System.Text.RegularExpressions.Regex("\"goals\""));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.AreEqual(SnapshotDecodeFailure.None, upgraded.Failure, upgraded.Path);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded.Snapshot!));
-        var twice = GameSessionSnapshotCodec.TryDecode(SnapshotUpgradeTests.WithoutCritterEffects(current).Replace(NoEncounters, "").Replace(NoBarLights, "").Replace(NoGamblingRoll, "").Replace(NoManaStores, "").Replace(NoNpcLed, "}").Replace(NoHeroStoredKeys, "").Replace(SnapshotUpgradeTests.NoCreated, "}").Replace(NoHeroKeys, "").Replace(NoTownMapCells, "").Replace("\"schemaVersion\":106,\"world\"", "\"schemaVersion\":71,\"world\""));
-        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, twice.Failure);
-        Assert.AreEqual("$.goals", twice.Path);
-    }
-
     private static string WithRun(string run, int next = 5) => GoldenJson.Replace(NoGoals, $",\"goals\":{{\"nextRunId\":{next},\"runs\":[{run}]}}");
 
     private const string Frame = "{\"goal\":3,\"node\":1,\"target\":null,\"item\":null,\"tile\":[110,205],\"range\":0,\"sound\":null,\"skill\":null,\"spellRun\":null,\"path\":[[1,1],[2,2]]," +

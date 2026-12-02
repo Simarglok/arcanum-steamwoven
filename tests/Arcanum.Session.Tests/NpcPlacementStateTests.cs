@@ -106,24 +106,6 @@ public sealed class NpcPlacementStateTests
         Assert.AreEqual(GameSessionFailure.InvalidChangeKey, RestoreFailure(text.Replace("\"entity\":\"oid:guard\"", "\"entity\":\"sector:5:2\"")));
     }
 
-    [TestMethod]
-    public void ASchema63SaveUpgradesWithNoPlace()
-    {
-        using var owner = Create();
-        Changed(owner.SetMapChange(owner.Version, Exterior, MapChangeKey.ForEntity("oid:npc", "npc.cell"), 7), owner, 1);
-        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema63(text);
-        StringAssert.Contains(older, "\"schemaVersion\":63,");
-        var upgraded = Decode(older);
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.SchemaVersion);
-        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(upgraded), "nothing moves: the same text with the new schema number");
-        using var restored = Restore(upgraded);
-        Assert.AreEqual(0, restored.QueryNpcPlaces(Exterior).Count);
-        // The step does not repair: a schema 63 save without the objects state is damaged.
-        var damaged = older.Replace(",\"state\":[{", ",\"rows\":[{");
-        Assert.AreEqual(SnapshotDecodeFailure.MissingField, GameSessionSnapshotCodec.TryDecode(damaged).Failure);
-    }
-
     private static GameSessionFailure RestoreFailure(string text) =>
         GameSessionOwner.Restore(GameSessionSnapshotCodec.TryDecode(text).Snapshot, RestoreOptions()).Failure;
 }

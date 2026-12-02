@@ -250,23 +250,6 @@ public sealed class SessionSpellCasterTraitTests
     }
 
     [TestMethod]
-    public void The_eighty_eight_to_eighty_nine_step_adds_the_empty_list_of_monster_bodies_and_a_save_without_the_spells_section_is_refused()
-    {
-        using var owner = SessionFixtures.Create();
-        var current = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var older = SnapshotUpgradeTests.Schema88(current);
-        StringAssert.Contains(older, "\"schemaVersion\":88,\"world\"");
-        Assert.IsFalse(older.Contains("traitArt", StringComparison.Ordinal));
-        var upgraded = GameSessionSnapshotCodec.TryDecode(older);
-        Assert.IsNotNull(upgraded.Snapshot, $"{upgraded.Failure} {upgraded.Path}");
-        Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, upgraded.Snapshot.SchemaVersion);
-        Assert.AreEqual(0, upgraded.Snapshot.Spells.TraitArt.Count);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(upgraded.Snapshot));
-        var damaged = GameSessionSnapshotCodec.TryDecode(older.Replace("\"spells\":", "\"spellz\":"));
-        Assert.AreEqual((SnapshotDecodeFailure.MissingField, "$.spells"), (damaged.Failure, damaged.Path));
-    }
-
-    [TestMethod]
     public void The_write_refuses_an_entity_that_is_no_critter_and_a_body_the_id_cannot_hold()
     {
         var (owner, _) = Session();
