@@ -512,20 +512,22 @@ class ExecuteTests(unittest.TestCase):
         self.assertNotIn(str(Path.home())[:3], skip)  # the cut falls 4 characters into the path
         self.assertIn(" ~/", skip)
 
-    def test_a_step_that_passes_its_engine_crash_rerun_blames_nothing(self) -> None:  # ARC-DEV-3170
-        crash = "handle_crash: Program crashed with signal 11\n  at Godot.StringName.Finalize()\n"
-        log = Path(self.temp.name) / "crash.log"
-        codes = [-11, 0]
+    def test_the_last_line_blames_the_first_failed_step_not_an_order_dependent_one(self) -> None:  # ARC-DEV-3170
+        log = Path(self.temp.name) / "blame.log"
 
         def runner(kind, command, *, label, timeout, quiet, start, log_sink, estimate=None) -> int:
-            code = codes.pop(0)
-            log.write_text(crash if code else "done\n", encoding="utf-8")
+            code, text = {"smoke group": (1, "group FAIL after others"), "smoke alone": (0, smoke.STAGE_PASS["cast"]),
+                          "smoke late": (1, "late FAIL for real")}[label]
+            log.write_text(text + "\n", encoding="utf-8")
             log_sink(log)
             return code
 
+        steps = [smoke.Step("group", "window", ("g",), "^A$", requires=("cast",),
+                            again=lambda stage: smoke.Step("alone", "window", ("g",), requires=(stage,))),
+                 smoke.Step("late", "window", ("g",), "^B$")]
         lines: list[str] = []
-        self.assertEqual(smoke.execute([smoke.Step("stages", "window", ("g",), "^A$")], runner, lines.append, []), 0)
-        self.assertEqual(lines[-1], "SMOKE PASS 1 of 1 steps passed")
+        self.assertEqual(smoke.execute(steps, runner, lines.append, []), 1)
+        self.assertTrue(lines[-1].endswith(" - late: late FAIL for real"), lines[-1])
 
     def test_every_smoke_runs_quiet_and_start_checked_and_a_failure_does_not_stop_the_chain(self) -> None:
         steps = [smoke.Step("build", "dotnet", ("sh",), gate=True), smoke.Step("crash-site", "window", ("g",), "^A$"),
