@@ -116,6 +116,8 @@ internal static class SessionFixtures
     internal const string NoConcealment = ",\"concealment\":{\"hero\":false,\"npcs\":[]}";
     /// <summary>ARC-WORLD-071: no given items and no tracked gold piles.</summary>
     internal const string NoTransfers = ",\"given\":[],\"piles\":[]";
+    /// <summary>ARC-WORLD-085: no weight rows.</summary>
+    internal const string NoWeights = ",\"weights\":[]";
     // ARC-WORLD-079: no NPC danger record.
     internal const string NoDanger = ",\"danger\":{\"records\":[]}";
     internal const string NoSound = ",\"sound\":{\"slots\":[0,0],\"restorePending\":false,\"restore\":[0,0],\"combatMusic\":false,\"preCombat\":[0,0]}";

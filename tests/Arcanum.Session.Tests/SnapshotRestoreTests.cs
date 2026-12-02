@@ -130,6 +130,36 @@ public sealed class SnapshotRestoreTests
         // ARC-DEV-3409: every schema below the floor is refused by its number alone (SnapshotUpgradeTests holds the floor).
         foreach (var schema in Enumerable.Range(1, GameSessionSnapshotCodec.OldestReadableSchemaVersion - 1))
             Fails(With("\"schemaVersion\":106,\"world\"", $"\"schemaVersion\":{schema},\"world\""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
+        Fails(With(NoHotkeys, ""), SnapshotDecodeFailure.MissingField, "$.hotkeys");
+        Fails(With("\"recent\":[" + EmptyHotkey + ",", "\"recent\":["), SnapshotDecodeFailure.OutOfRange, "$.hotkeys.recent");
+        Fails(With("\"entries\":[" + EmptyHotkey, "\"entries\":[{\"kind\":5,\"item\":null,\"index\":-1}"), SnapshotDecodeFailure.OutOfRange, "$.hotkeys.entries[0].kind");
+        Fails(With("\"entries\":[" + EmptyHotkey, "\"entries\":[{\"kind\":3,\"item\":null,\"index\":-1}"), SnapshotDecodeFailure.OutOfRange, "$.hotkeys.entries[0]");
+        Fails(With("\"entries\":[" + EmptyHotkey, "\"entries\":[{\"kind\":1,\"item\":null,\"index\":-1}"), SnapshotDecodeFailure.OutOfRange, "$.hotkeys.entries[0]");
+        Fails(With("\"entries\":[" + EmptyHotkey, "\"entries\":[{\"kind\":3,\"item\":null,\"index\":10000}"), SnapshotDecodeFailure.OutOfRange, "$.hotkeys.entries[0].index");
+        Fails(With("\"entries\":[" + EmptyHotkey, "\"entries\":[{\"kind\":0,\"item\":null}"), SnapshotDecodeFailure.MissingField, "$.hotkeys.entries[0].index");
+        Fails(With(",\"grid\":[]", ""), SnapshotDecodeFailure.MissingField, "$.inventory.grid");
+        Fails(With(",\"lastDiscardedMade\":0", ""), SnapshotDecodeFailure.MissingField, "$.inventory.lastDiscardedMade");
+        Fails(With(",\"lastDiscardedMade\":0", ",\"lastDiscardedMade\":-1"), SnapshotDecodeFailure.OutOfRange, "$.inventory.lastDiscardedMade");
+        Fails(With(",\"identified\":[]", ""), SnapshotDecodeFailure.MissingField, "$.inventory.identified");
+        Fails(With(",\"charges\":[]", ""), SnapshotDecodeFailure.MissingField, "$.durability.charges");
+        Fails(With("\"junkPiles\":[],", ""), SnapshotDecodeFailure.MissingField, "$.objects.junkPiles");
+        Fails(With(NoWeights, ""), SnapshotDecodeFailure.MissingField, "$.inventory.weights");
+        Fails(With(",\"scriptSlots\":[]", ""), SnapshotDecodeFailure.MissingField, "$.inventory.scriptSlots");
+        Fails(With(",\"given\":[]", ""), SnapshotDecodeFailure.MissingField, "$.inventory.given");
+        Fails(With(",\"piles\":[]", ""), SnapshotDecodeFailure.MissingField, "$.inventory.piles");
+        Fails(With(NoDanger, ""), SnapshotDecodeFailure.MissingField, "$.danger");
+        Fails(With(NoStoryState, ""), SnapshotDecodeFailure.MissingField, "$.story.storyState");
+        Fails(With(NoConcealment, ""), SnapshotDecodeFailure.MissingField, "$.concealment");
+        Fails(With(",\"ammo\":[]", ""), SnapshotDecodeFailure.MissingField, "$.inventory.ammo");
+        Fails(With(",\"missed\":[]", ""), SnapshotDecodeFailure.MissingField, "$.advancement.missed");
+        Fails(With(",\"placed\":[]", ""), SnapshotDecodeFailure.MissingField, "$.inventory.placed");
+        Fails(With(",\"uses\":[]", ""), SnapshotDecodeFailure.MissingField, "$.durability.uses");
+        Fails(With(NoReputations, ""), SnapshotDecodeFailure.MissingField, "$.story.reputations");
+        Fails(With(",\"npcs\":[],\"placed\"", ",\"placed\""), SnapshotDecodeFailure.MissingField, "$.inventory.npcs");
+        Fails(With(",\"made\":[]", ""), SnapshotDecodeFailure.MissingField, "$.inventory.made");
+        Fails(With(NoSchematics, ""), SnapshotDecodeFailure.MissingField, "$.schematics");
+        Fails(With(NoDurability, ""), SnapshotDecodeFailure.MissingField, "$.durability");
+        Fails(With("\"revision\":2,", "\"\\uD800\":2,\"revision\":2,"), SnapshotDecodeFailure.MalformedJson, "$");
         Fails(With(EmptyParty, ""), SnapshotDecodeFailure.MissingField, "$.party");
         Fails(With(EmptyInventory, ""), SnapshotDecodeFailure.MissingField, "$.inventory");
         Fails(With(NoHero, ""), SnapshotDecodeFailure.MissingField, "$.hero");
