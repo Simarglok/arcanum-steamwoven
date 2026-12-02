@@ -268,7 +268,7 @@ public sealed partial class GoalRunTable
     /// <summary>
     /// The idle test (0x423470) on the owner's <b>first</b> run: a stack of one goal whose goal is animate (0), animate loop (1) or fidget (2), and the object's art
     /// is in animation 0 (<paramref name="artAnimationIsIdle"/>, the original's 0x503E20 of the art id, the caller's). An owner with no run is not idle (the original reads
-    /// memory before the table there; not shown to be reachable). No host calls it yet: its caller 0x4A9AD0 retaliates only for an idle hero (#3609).
+    /// memory before the table there; not shown to be reachable). Its caller is the PC victim's response 0x4A9AD0 (<see cref="Arcanum.Simulation.Ai.HeroAttackBackRules"/>).
     /// </summary>
     [OriginalFunction(0x423470, OriginalFunctionScope.Partial)]
     public bool IsIdle(string owner, bool artAnimationIsIdle) =>

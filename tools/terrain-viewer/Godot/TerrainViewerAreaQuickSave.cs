@@ -614,10 +614,11 @@ public partial class TerrainViewerApp
         finally { _loadScreenDeferForSelfTest = false; }
     }
 
-    // One key press and release through the production keyboard route.
-    private void QuickKey(Key key)
+    // One key press and release through the production keyboard route. ARC-DEV-1913: each event is disposed here, so no
+    // garbage wrapper waits for the finalizer thread while the engine shuts down.
+    private void QuickKey(Key key, bool ctrl = false)
     {
-        InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
-        InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false });
+        using (var press = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true, CtrlPressed = ctrl }) InputWorld(press);
+        using (var release = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false, CtrlPressed = ctrl }) InputWorld(release);
     }
 }

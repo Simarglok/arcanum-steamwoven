@@ -208,6 +208,7 @@ public partial class TerrainViewerApp
             // ARC-AI-2673 (ledger DSV5): an NPC's repair of an item the PC holds; a kit item's baseline lives in the hero load, not in the session.
             HeroItemCondition = entity => _inventoryHost?.RepairBaseline(session, entity, _areaKitDurability),
             HeroCombatMode = CombatModeContext,
+            HeroAutoAttack = () => _gameSettings.AutoAttack,
             // ARC-DEV-287 (MIG13 tail T6): the hero is pushed by the knockback through its grid actor.
             HeroPush = new ViewerHeroPush(this),
             // ARC-DEV-126 (MIG12 S7): a dialog is no pause, so the NPC the hero talks with is the AI gate's conversation partner and stands still (TL: the gate's Conversation stop).
@@ -1001,6 +1002,10 @@ public partial class TerrainViewerApp
                     break;
                 case AreaAiNoticeKind.Hit:
                     AiHit(notice);
+                    redraw = true;
+                    break;
+                case AreaAiNoticeKind.HeroAttacksBack:
+                    HeroAttacksBack(notice.Npc);
                     redraw = true;
                     break;
                 case AreaAiNoticeKind.Cast:
