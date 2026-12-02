@@ -237,8 +237,7 @@ public partial class TerrainViewerApp
     {
         _creationNoticesForSelfTest.Add((entity, new(cell.X, cell.Y)));
         if (_creationNoticesForSelfTest.Count > 64) _creationNoticesForSelfTest.RemoveAt(0);
-        if (_npcTilePending.Count >= 256) _npcTilePending.Dequeue();
-        _npcTilePending.Enqueue((entity, null, new(cell.X, cell.Y)));
+        QueueNpcTileNotice(entity, null, new(cell.X, cell.Y), held: true);
     }
 
     private AreaUseScriptHost? UseScriptHost(AreaSnapshot snapshot)
