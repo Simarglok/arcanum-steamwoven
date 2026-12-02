@@ -475,7 +475,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// (<c>sector:S:I</c>) is not one object across maps: this answers the records of every map that holds one, each naming its map; the object
     /// of one map is <see cref="QueryObjectState(SessionMapId, string)"/>.
     /// </summary>
-    public IReadOnlyList<SessionObjectField> QueryObjectState(string entity)
+    internal IReadOnlyList<SessionObjectField> QueryObjectState(string entity)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
@@ -488,7 +488,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// has one identity on every map, so it answers as <see cref="QueryObjectState(string)"/> does. A read only; empty for an object with no
     /// recorded change.
     /// </summary>
-    public IReadOnlyList<SessionObjectField> QueryObjectState(SessionMapId map, string entity)
+    internal IReadOnlyList<SessionObjectField> QueryObjectState(SessionMapId map, string entity)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);

@@ -273,7 +273,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>A waiting follower's missed level steps, or null when it has none (ARC-WORLD-047). An invalid entity id throws.</summary>
-    public IReadOnlyList<MissedLevelStep>? QueryMissedLevelSteps(string entity)
+    internal IReadOnlyList<MissedLevelStep>? QueryMissedLevelSteps(string entity)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(entity)) throw new ArgumentException("Invalid entity id.", nameof(entity));

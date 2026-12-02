@@ -371,7 +371,6 @@ src/Arcanum.Simulation/Ai/TileSharerRules.cs,AskBlocker,exempt,host
 src/Arcanum.Simulation/Ai/TileSharerRules.cs,Choose,exempt,host
 src/Arcanum.Simulation/Animation/SceneryAnimationRules.cs,Restart,pending,
 src/Arcanum.Simulation/Character/AutoLevelRules.cs,Parse,pending,
-src/Arcanum.Simulation/Character/AutoLevelRules.cs,SkillCap,pending,
 src/Arcanum.Simulation/Character/AutoLevelRules.cs,SpellMinimumLevel,pending,
 src/Arcanum.Simulation/Character/CharacterPointRules.cs,Guard,pending,
 src/Arcanum.Simulation/Character/CharacterStatRules.cs,MageBackgroundAdjustment,pending,

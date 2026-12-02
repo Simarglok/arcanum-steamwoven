@@ -24,7 +24,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>The pending Combat-Focus Wipe events: the NPC, its map and the deadline, in queue order.</summary>
-    public IReadOnlyList<(string Entity, SessionMapId Map, long DeadlineMs)> QueryFocusWipes()
+    internal IReadOnlyList<(string Entity, SessionMapId Map, long DeadlineMs)> QueryFocusWipes()
     {
         ThrowIfDisposed();
         return Array.AsReadOnly(_events.QueryPending(SessionEventKinds.FocusWipe)

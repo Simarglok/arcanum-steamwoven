@@ -11,7 +11,7 @@ public sealed partial class GameSessionOwner
     /// stack), or null without a hero. The stack is the host's and nothing is written; since ARC-WORLD-066
     /// <see cref="HeroCellSource"/> uses the hero's own stack and spends an applied payment.
     /// </summary>
-    public CellPayer? QueryHeroCellPayer(CellStack? cells)
+    internal CellPayer? QueryHeroCellPayer(CellStack? cells)
     {
         ThrowIfDisposed();
         return _hero is null ? null : new CellPayer(SpellPayerKind.Critter, CellOwnerKind.Critter, cells);
@@ -21,7 +21,7 @@ public sealed partial class GameSessionOwner
     /// The charge-cell facts of an item the hero holds as payer: its complexity and the hero's magick/tech aptitude, the cells
     /// from the hero's power-cell stack (the item's parent). Null without a hero.
     /// </summary>
-    public CellPayer? QueryHeroItemCellPayer(int itemComplexity, CellStack? cells)
+    internal CellPayer? QueryHeroItemCellPayer(int itemComplexity, CellStack? cells)
     {
         ThrowIfDisposed();
         return _hero is null ? null : new CellPayer(SpellPayerKind.Item, CellOwnerKind.Critter, cells, itemComplexity, HeroAptitude());
@@ -32,7 +32,7 @@ public sealed partial class GameSessionOwner
     /// each request returns the original's answer and keeps the plan (<see cref="ChargeCellSource.LastPlan"/>). Asking changes no
     /// session state; an applied plan is the host's to write until the session holds ammunition.
     /// </summary>
-    public ChargeCellSource CellSource(CellPayer payer)
+    internal ChargeCellSource CellSource(CellPayer payer)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(payer);
@@ -44,7 +44,7 @@ public sealed partial class GameSessionOwner
     /// the hero's effective aptitude): usable outside combat, the power the hero draws and, for a weapon, the combat failure
     /// chance. Null without a hero or for a complexity outside the equipment limits.
     /// </summary>
-    public TechDeviceUse? QueryHeroDeviceUse(int complexity, bool weapon)
+    internal TechDeviceUse? QueryHeroDeviceUse(int complexity, bool weapon)
     {
         ThrowIfDisposed();
         if (_hero is null || complexity is < -EquipmentLimits.MaxMagnitude or > EquipmentLimits.MaxMagnitude) return null;

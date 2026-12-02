@@ -175,7 +175,7 @@ public static class LauncherSettingsCodec
                 .Concat(unknownRules.Select(property => "rules." + property.Key)).Concat(unknownDisplay.Select(property => "display." + property.Key)).ToArray();
             return new(LauncherSettingsReadStatus.Read, settings, defaulted.AsReadOnly(), unknownKeys) { Unknown = unknown };
         }
-        // Text that is not valid UTF-16 is unreadable too (as in RuleModeSettingCodec), and so is a repeated key.
+        // Text that is not valid UTF-16 is unreadable too, and so is a repeated key.
         catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException or FormatException)
         {
             return Defaults(LauncherSettingsReadStatus.Invalid);

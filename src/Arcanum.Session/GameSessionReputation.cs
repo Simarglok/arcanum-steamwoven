@@ -73,7 +73,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>Whether the PC's reputations make it a member of the faction (<see cref="ReputationRules.GrantsFaction"/>).</summary>
-    public bool HeroGrantedFaction(int faction)
+    internal bool HeroGrantedFaction(int faction)
     {
         ThrowIfDisposed();
         return ReputationRules.GrantsFaction(HeldReputations(), _reputationCatalog, faction);

@@ -92,7 +92,7 @@ public sealed partial class GameSessionOwner
     /// ARC-WORLD-125: the trap baseline of a marker (a trap object, type 17, which no map data row backs) from its placed use slot and the script file's header flags the host reads; null when no slot was
     /// placed on it. The marker's object flags start as a trap object's, don't-draw (0x100), which its spotted mark clears.
     /// </summary>
-    public SessionTrapBaseline? QueryMarkerTrapBaseline(SessionMapId map, string entity, uint headerFlags)
+    internal SessionTrapBaseline? QueryMarkerTrapBaseline(SessionMapId map, string entity, uint headerFlags)
     {
         ThrowIfDisposed();
         return QueryPlacedTrapScript(map, entity) is { } placed

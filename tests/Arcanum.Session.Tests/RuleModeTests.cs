@@ -184,26 +184,4 @@ public sealed class RuleModeTests
         Assert.ThrowsExactly<ObjectDisposedException>(() => owner.Rules);
         Assert.ThrowsExactly<ObjectDisposedException>(() => owner.SelectRules(RuleMode.Original));
     }
-
-    [TestMethod]
-    public void SettingRoundTripsAndFallsBackToSteamwoven()
-    {
-        Assert.AreEqual("{\"schema\":1,\"rules\":\"steamwoven\"}", RuleModeSettingCodec.Serialize(RuleMode.Steamwoven));
-        Assert.AreEqual("{\"schema\":1,\"rules\":\"original\"}", RuleModeSettingCodec.Serialize(RuleMode.Original));
-        foreach (var mode in Enum.GetValues<RuleMode>())
-            Assert.AreEqual(mode, RuleModeSettingCodec.DeserializeOrSteamwoven(RuleModeSettingCodec.Serialize(mode)));
-        Assert.AreEqual(RuleMode.Original, RuleModeSettingCodec.DeserializeOrSteamwoven("{ \"rules\": \"original\", \"schema\": 1 }"));
-        foreach (var json in new[]
-        {
-            null, "", "not json", "[]", "\"original\"", "{}", "{\"schema\":1}",
-            "{\"schema\":2,\"rules\":\"original\"}", "{\"schema\":\"1\",\"rules\":\"original\"}",
-            "{\"schema\":1,\"rules\":\"Original\"}", "{\"schema\":1,\"rules\":1}",
-            "{\"schema\":1,\"rules\":\"original\",\"extra\":0}", "{\"schema\":1,\"rules\":\"original\",\"rules\":\"original\"}",
-            "{\"schema\":1.5,\"rules\":\"original\"}", "{\"schema\":1,\"rules\":\"\\ud800\"}",
-            "{\"schema\":1,\"rules\":\"\ud800\"}", "{\"schema\":1,\"rules\":\"original\",}", "{\"schema\":1,\"rules\":{\"a\":[[[]]]}}",
-            new string('[', 100) + new string(']', 100),
-        })
-            Assert.AreEqual(RuleMode.Steamwoven, RuleModeSettingCodec.DeserializeOrSteamwoven(json), json ?? "null");
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => RuleModeSettingCodec.Serialize((RuleMode)9));
-    }
 }

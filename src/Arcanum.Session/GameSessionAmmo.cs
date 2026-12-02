@@ -125,7 +125,7 @@ public sealed partial class GameSessionOwner
     /// no cells. An applied, paid plan spends the cells at once (<see cref="SpendAmmo"/> from the container, type 2); an unapplied request
     /// writes nothing. Null for an invalid entity or a container no attached seed lists.
     /// </summary>
-    public ISpellCellSource? ContainerCellSource(string container, int itemComplexity)
+    internal ISpellCellSource? ContainerCellSource(string container, int itemComplexity)
     {
         ThrowIfDisposed();
         return SessionValidation.Entity(container) && KnownContainer(container) ? new SessionCellSource(this, itemComplexity, container) : null;

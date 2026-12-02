@@ -128,7 +128,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>ARC-WORLD-1157 (PO6): the creatures a generator made so far as the session wrote it, or null when it wrote none (the map's stored dword then counts).</summary>
-    public int? QueryGeneratorMade(string entity)
+    internal int? QueryGeneratorMade(string entity)
     {
         ThrowIfDisposed();
         return SessionValidation.Entity(entity) ? _generators.Made(entity) : null;

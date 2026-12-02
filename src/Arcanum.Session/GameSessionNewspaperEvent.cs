@@ -17,7 +17,7 @@ public interface ISessionNewspaperWorld : ISessionEventWorld
 public sealed partial class GameSessionOwner
 {
     /// <summary>The pending Newspapers events' deadlines (game ms), in queue order: one in a running chain.</summary>
-    public IReadOnlyList<long> QueryNewspaperDeadlines() { ThrowIfDisposed(); return _events.QueryPending(SessionEventKinds.Newspaper).Select(e => e.DeadlineMs).ToArray(); }
+    internal IReadOnlyList<long> QueryNewspaperDeadlines() { ThrowIfDisposed(); return _events.QueryPending(SessionEventKinds.Newspaper).Select(e => e.DeadlineMs).ToArray(); }
 
     /// <summary>
     /// ARC-UI-1739 (0x4BF270 as the new game's start adds it, ledger NQ4): arms the Newspapers chain when the host has the newspaper texts and none is pending, to the next midnight (a day less the time of day on, as the new game's

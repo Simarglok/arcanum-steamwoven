@@ -60,7 +60,7 @@ public sealed partial class GameSessionOwner
     /// script points 25 (wield off) and 24 (wield on) with the wearer as the initiator. True when no worn item of the hero has either point: the runs then do nothing (a run of a point with no script returns at once) and the hero's light is
     /// derived from the wear (<see cref="QueryHeroLight"/>), not stored. False with a worn wield script (ARC-MAGIC-1744: <see cref="PlanHeroRewield"/> runs them, so this answers only whether there is anything to run) and without a hero.
     /// </remarks>
-    public bool HeroRewieldReady()
+    internal bool HeroRewieldReady()
     {
         ThrowIfDisposed();
         return _hero is not null && !_equipment.Worn.Values.Any(worn => worn.ScriptPoints.Contains(SessionScriptPoint.WieldOn) || worn.ScriptPoints.Contains(SessionScriptPoint.WieldOff));

@@ -47,9 +47,8 @@ MG43 (ARC-MAGIC-019). Switches recorded before the rule keep their owner decisio
   session in a mode (default Steamwoven; an undefined value is `InvalidDescriptor`), `GameSessionOwner.Rules` returns
   them and `GameSessionOwner.SelectRules(mode)` switches at once (`Changed`, `NoChange`, or `Rejected` for an
   undefined value).
-- `RuleModeSettingCodec` stores the player's choice as `{"schema":1,"rules":"steamwoven"|"original"}`; a missing,
-  unreadable or unknown value loads as Steamwoven. The settings menu writes it and calls `SelectRules`; the next new
-  game or load passes it to the descriptor or restore options.
+- The player's choice is stored in the launcher's settings (`rules.active`, below). The settings menu writes it and
+  calls `SelectRules`; the next new game or load passes it to the descriptor or restore options.
 
 ### Rules that make switching safe without a restart
 
@@ -214,8 +213,7 @@ The list covers every ledger row whose verdict is a bug of the original or a D2 
   modes; the Rules line switches the session in play, and every session the viewer then makes or loads takes the
   chosen mode. The choice is stored in the launcher's settings (ARC-DEV-046, the `launcher` line of the one settings file `arcanum.cfg`, ARC-UI-1130, `rules.active`)
   and every ordinary run starts in it; an automated run without a test file starts in Steamwoven.
-  `RuleModeSettingCodec` is not used (the launcher's codec holds the mode). Custom per-switch mixes are not offered
-  (after alpha).
+  Custom per-switch mixes are not offered (after alpha).
 - The SCR dispatcher (ARC-SCRIPT-008) takes `GameRules.Scripts` through its run options; no session code calls it yet.
 - The reaction domain (ARC-WORLD-026) reads `Rules.Reaction` in `GameSessionOwner.ReactToPcHit`; no host calls it yet.
 - The game data fixes (ARC-DATA-022) are read by `ScriptContent.Dialog` with `Rules.Data`; the AREA conversation

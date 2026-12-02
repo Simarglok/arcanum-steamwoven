@@ -240,9 +240,6 @@ public static class AutoLevelRules
     [OriginalFunction(0x4B0F50, OriginalFunctionScope.Full)]
     public static int StatCost(int value) => Math.Clamp(value, 1, 20) <= 1 ? 0 : 1;
 
-    /// <summary>The highest skill level a key stat allows (<see cref="SkillRules.KeyStatCap"/>, 0x4C5F70).</summary>
-    public static int SkillCap(int keyStat) => SkillRules.KeyStatCap(keyStat);
-
     /// <summary>The willpower a spell needs when its record names none (0x4502F0, the value before the spell table is loaded;
     /// 0x4502E0 reads the intelligence minimum, 5): 6, 9, 12, 15, 18 by rank; the rank-2 value outside 0..79.</summary>
     [OriginalFunction(0x4502F0, OriginalFunctionScope.Partial)]

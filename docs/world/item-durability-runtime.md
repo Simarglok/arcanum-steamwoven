@@ -87,7 +87,7 @@ The session tracks every item it knows: the hero's kit, the items the PC took, a
 (any map, any holder or the ground). An item keeps its host's baseline until the session changes it:
 
 - `QueryItemCondition(entity, baseline)`: the record, or the baseline; null for a deleted item. `IsItemDestroyed`,
-  `QueryDurability`.
+  `QueryDurability` (test seam).
 - `DamageItem(expected, entity, baseline, amount)`, `BreakItem`, `DestroyItem` (the "destroy weapon" critical: deleted at
   once without a break), `RepairItem(expected, entity, baseline, amount, percent, repairer)`. Each is one revision;
   refusals are typed (`InvalidItem`, `StaleVersion`, `ItemNotAvailable` for an item the session does not track or deleted,

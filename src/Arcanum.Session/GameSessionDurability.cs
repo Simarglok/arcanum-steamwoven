@@ -130,7 +130,7 @@ public sealed partial class GameSessionOwner
     public bool IsItemDestroyed(string entity) { ThrowIfDisposed(); return _durability.Destroyed.Contains(entity); }
 
     /// <summary>Detached copy of the saved durability records.</summary>
-    public SessionDurabilityState QueryDurability() { ThrowIfDisposed(); return _durability.Capture(); }
+    internal SessionDurabilityState QueryDurability() { ThrowIfDisposed(); return _durability.Capture(); }
 
     /// <summary>
     /// One damage step (<see cref="ItemDurabilityRules.AddDamage"/>) on an item the session tracks, as combat damage on an item

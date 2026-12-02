@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Arcanum.Data.Fixes;
 using Arcanum.Data.Written;
 using Arcanum.Scripting.Dialog;
@@ -173,38 +172,4 @@ public static class RuleModeNames
             default: mode = RuleMode.Steamwoven; return false;
         }
     }
-}
-
-/// <summary>
-/// The saved rule mode setting for the settings menu: <c>{"schema":1,"rules":"steamwoven"|"original"}</c>. A missing,
-/// unreadable or unknown value loads as <see cref="RuleMode.Steamwoven"/>; nothing else is stored, and the mode is
-/// never part of a session snapshot or quick save.
-/// </summary>
-public static class RuleModeSettingCodec
-{
-    public const int Schema = 1;
-
-    public static RuleMode DeserializeOrSteamwoven(string? json)
-    {
-        if (json is null) return RuleMode.Steamwoven;
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return RuleMode.Steamwoven;
-            // Exactly the two properties: an extra or repeated one is an unknown value.
-            var names = root.EnumerateObject().Select(property => property.Name).ToArray();
-            if (names.Length != 2 || !names.Contains("schema", StringComparer.Ordinal) || !names.Contains("rules", StringComparer.Ordinal))
-                return RuleMode.Steamwoven;
-            var schema = root.GetProperty("schema"); var rules = root.GetProperty("rules");
-            if (schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out var version) || version != Schema
-                || rules.ValueKind != JsonValueKind.String) return RuleMode.Steamwoven;
-            return RuleModeNames.TryParse(rules.GetString(), out var mode) ? mode : RuleMode.Steamwoven;
-        }
-        // Text that is not valid UTF-16 is unreadable too: a raw lone surrogate (ArgumentException) or an escaped one
-        // that the string read refuses (InvalidOperationException).
-        catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException) { return RuleMode.Steamwoven; }
-    }
-
-    public static string Serialize(RuleMode mode) => $"{{\"schema\":{Schema},\"rules\":\"{RuleModeNames.Name(mode)}\"}}";
 }
