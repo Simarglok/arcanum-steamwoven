@@ -159,7 +159,7 @@ Other notes:
   the session clock stand still for its whole length (frozen frame, [TL25](../architecture/original-time-loop.md), the same
   host rule as the death slide, ARC-DEV-126).
 - The sound system is locked for the length of a movie and unlocked after it
-  ([`SoundDomain.Lock`/`Unlock`](../world/session-sound-runtime.md) exist; "no movie runtime calls it yet").
+  (the viewer's playback calls [`SoundDomain.Lock`/`Unlock`](../world/session-sound-runtime.md#the-movie-lock-in-play-arc-ui-3604), ARC-UI-3604).
 - A failed open or a missing file plays nothing and returns control, never a black screen or a hang.
 - The audio track operand of action 103 selects a header track by id; 0 or absent means the default track.
 - Display: the frame sizes (720×346, 800×400, 800×600) are drawn on a game screen of at least 800×600; the exe

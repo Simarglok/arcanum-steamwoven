@@ -141,6 +141,22 @@ public sealed class SoundStateTests
     }
 
     [TestMethod]
+    [DataRow(false, 1, 40)]
+    [DataRow(true, 0, 0)]
+    public void A_movie_during_combat_music_keeps_the_pre_combat_pair_except_in_the_original_setting(bool original, int music, int ambient)
+    {
+        using var owner = Owner(hero: true);
+        owner.SelectRules(original ? RuleMode.Original : RuleMode.Steamwoven);
+        owner.PlaySoundScheme(owner.Version, 1, 40);
+        owner.SetCombatMode(owner.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        owner.SetCombatMode(owner.Version, Wolf, true, new() { Facts = new() { Speed = 7, Life = new() } });
+        Assert.IsTrue(State(owner).CombatMusic);
+        owner.LockSound(owner.Version);
+        owner.UnlockSound(owner.Version);
+        Assert.AreEqual((0, music, ambient), (owner.QuerySound().LockDepth, State(owner).PreCombat0, State(owner).PreCombat1));
+    }
+
+    [TestMethod]
     public void A_save_round_trips_and_a_combat_save_follows_the_rule_setting()
     {
         using var owner = Owner(hero: true);
