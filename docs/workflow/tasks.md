@@ -623,8 +623,10 @@ diff, needs a new review of that diff.
 with its own `gh pr merge`. Never use Orca's **Merge through #N** or any other
 merge of several PRs at once: each PR must pass its own
 `./arcanum smoke verify-pr` (a docs-only PR: `docs_check.py`) on the files it
-merges. A PR whose base is not `main` is never merged. A session does not delete
-the lower branch; the merge commands stay as above.
+merges. A PR whose base is not `main` is never merged, nor is one that says
+`Stacked on #P` while `gh pr view P --json state` is not `MERGED`, whatever its
+base. A session does not delete the lower branch; the merge commands stay as
+above.
 
 **Before an upper PR merges**, after the lower PR has merged:
 

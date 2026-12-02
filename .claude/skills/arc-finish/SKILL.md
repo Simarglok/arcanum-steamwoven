@@ -27,12 +27,16 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 6. **Update**: merge a fresh `origin/main`, check the diff lists only your files,
    rerun what the update touches and push; for code `./arcanum smoke verify-pr`
    must print `SMOKE verify-pr PASS`. Resolved conflicts or any other change to
-   the task's own diff need a new review.
+   the task's own diff need a new review. A stacked slice whose lower PR is not
+   merged stops before this step: it merges only the lower branch, and `main`
+   after the PR is retargeted.
 7. **Merge** (unless the owner asked to review it). First read the base:
    `gh pr view <url> --json baseRefName`. Refuse to merge a PR whose base is not
-   `main`: a [stacked PR](../../../docs/workflow/tasks.md#stacked-prs) waits for
-   the PR below it, is retargeted and goes through step 6 again. Never merge
-   several PRs at once. Then, as a command of its own:
+   `main`, and one whose body says `Stacked on #P` while
+   `gh pr view P --json state` is not `MERGED`: a
+   [stacked PR](../../../docs/workflow/tasks.md#stacked-prs) waits for the PR
+   below it, is retargeted and goes through step 6. Never merge several PRs at
+   once. Then, as a command of its own:
    `gh pr merge <url> --merge --match-head-commit <sha>`, where `<sha>` is the
    pushed head whose task diff was reviewed (after a clean update, the update's
    merge commit). Read back the

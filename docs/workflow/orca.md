@@ -14,7 +14,9 @@ The commands were checked against Orca 1.4.273; the exact syntax of a build is i
 - Orca names the branch itself unless it is given one. Before the first commit:
   `git fetch origin main`, then `git switch -c arc-type-n-slug origin/main`, and
   delete the empty branch Orca made. A workspace made with `--branch` already has
-  its name; check that its base is the fresh `origin/main`.
+  its name; check that its base is the fresh `origin/main`. A slice of a stack
+  branches from the lower slice's branch instead
+  ([stacked workers](#stacked-workers)).
 - The main checkout is the first line of `git worktree list`. `local/`,
   `research-private/` and `artifacts/` exist only there and are used under the
   same rules as from any worktree. Do not add them to `.worktreeinclude` or to
