@@ -117,7 +117,7 @@ public partial class TerrainViewerApp
     /// ARC-SCRIPT-3603 (ledger IV59-IV61): what the original's change of place does to the interface for the hero it moves. The preparation of the local PC (0x4D3D60, either path) puts the item held on a window's or the game's cursor back
     /// (0x575770); on the same map every window stays. On another map every window leaves, in the original's order: the inventory family with the quantity question over it (0x4D3E20 → 0x573590), then the dialog (0x568830), then the rest,
     /// which the original pops after the new map opened (0x57CE10); the screen is black through the load, so the viewer closes them here as well. The world map's journey is dropped, not landed: the teleport places the hero.
-    /// The panels outside the stack are the viewer's own and are not up when this runs.
+    /// The viewer's own panels outside the stack are not up when this runs; the Esc menu, the options screen and a save or load list may be, and stay (ARC-SCRIPT-3630).
     /// </summary>
     private void LeaveInterfaceForHeroTeleport(bool sameMap)
     {
