@@ -1,4 +1,5 @@
 using Arcanum.Session;
+using Arcanum.Simulation.Party;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.TerrainViewer.Core;
@@ -36,13 +37,14 @@ public partial class TerrainViewerApp
         var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
         var start = grid.State.CommittedCell;
         CellCoord? goal = null;
-        foreach (var (dx, dy) in new[] { (5, 0), (-5, 0), (0, 5), (0, -5), (4, 4), (-4, -4), (3, 0), (-3, 0), (0, 3), (0, -3) })
+        foreach (var (dx, dy) in new[] { (5, 0), (-5, 0), (0, 5), (0, -5), (6, 6), (-6, -6), (7, 0), (-7, 0), (0, 7), (0, -7) })
         {
             var near = new CellCoord(start.X + dx, start.Y + dy);
             if (!map.Chart.Contains(near)) continue;
             CellCoord cell;
             try { cell = AreaSmokeStandable(map, near, 1); } catch (InvalidOperationException) { continue; }
-            if (Math.Max(Math.Abs(cell.X - start.X), Math.Abs(cell.Y - start.Y)) >= 3) { goal = cell; break; }
+            // ARC-DEV-2077: beyond the follow start distance, so a follower that holds where it is does not stand on the goal.
+            if (FollowDistanceRules.Distance(cell, start) > FollowDistanceRules.StartDistance) { goal = cell; break; }
         }
         if (goal is not { } target) { GD.Print($"ARC-DEV-125 native-smoke frame clock SKIP map={_readyMapName} (no standable goal near the hero)"); return; }
 
@@ -60,11 +62,14 @@ public partial class TerrainViewerApp
             ConfigureAreaActor(map, start, NeighborDirection.XPlus);
             for (var i = 0; i < 64 && !_worldGate.IsOpen; i++) Frame(16);
             Require(_worldGate.IsOpen, "the actor's gate opens on the frame clock");
+            // At least one more frame: each follower of the rebuilt group decides before it is read.
             var waited = 0;
-            while (waited < FrameClockSmokeFrames && !FollowersAtRest()) { Frame(16); waited++; }
+            do { Frame(16); waited++; } while (waited < FrameClockSmokeFrames && !FollowersAtRest());
             Require(FollowersAtRest(), "the followers catch up with the placed hero");
         }
-        bool FollowersAtRest() => _areaCompanions?.Companions.All(c => c.Standing != CompanionStanding.Following || !c.FollowGoal && c.Grid.State.Phase == MovementPhase.Settled) != false;
+        // Not FollowGoal: the follow goal outlives the walk it started (OL19).
+        bool FollowersAtRest() => _areaCompanions?.Companions.All(c => c.Standing != CompanionStanding.Following
+            || c.LastUpdate.Action == FollowAction.Hold && c.Follow.Route.Status != RouteFollowStatus.Following && c.Grid.State.Phase == MovementPhase.Settled) != false;
         var prior = session.Rules.Mode;
         var walks = new List<object>();
         try
