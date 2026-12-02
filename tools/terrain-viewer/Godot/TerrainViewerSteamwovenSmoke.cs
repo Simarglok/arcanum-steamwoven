@@ -281,7 +281,8 @@ public partial class TerrainViewerApp
         }
         foreach (var button in new[] { AreaBarButton.Combat, AreaBarButton.Skills, AreaBarButton.Spells, AreaBarButton.Schematics })
         {
-            // The frames of rest and hover are printed, not required; the held frame is required (it assumes the play screen is up, so that a toggle press is accepted).
+            // The frames of rest and hover are printed, not required; the held frame is required (it assumes the play screen is up, so that a toggle press is accepted). A toggle holds nothing: its
+            // press turns it on, and that is its Down look.
             var push = AreaGameBarLayout.Spec(button).Kind == AreaBarButtonKind.Push;
             using var pointer = new BarSmokePointer(this, panel, button);
             pointer.Park(); await frames(6);
@@ -294,9 +295,10 @@ public partial class TerrainViewerApp
             pointer.ProbeOutsideEvents();
             await frames(3);
             var down = panel.FrameForSelfTest(button);
-            require(_gameBar.Held == button && down == 1, $"[{tag}] {button} held shows frame 1: {pointer.State()}");
+            bool Down() => (push ? _gameBar.Held == button : _gameBar.IsOn(button)) && panel.FrameForSelfTest(button) == 1;
+            require(Down(), $"[{tag}] {button} held shows frame 1: {pointer.State()}");
             await CaptureHudAsync($"steamwoven-{tag}-btn-{button}-down", frames);
-            require(_gameBar.Held == button && panel.FrameForSelfTest(button) == 1, $"[{tag}] {button} is still held on frame 1 after its capture: {pointer.State()}");
+            require(Down(), $"[{tag}] {button} still shows its held frame 1 after the capture: {pointer.State()}");
             pointer.Leave();
             pointer.ReleaseOutside();
             require(_gameBar.Held is null, $"[{tag}] release outside clears the held button: {pointer.State()}");
