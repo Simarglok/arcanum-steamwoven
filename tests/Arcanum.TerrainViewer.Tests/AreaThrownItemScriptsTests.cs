@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaThrownItemScriptsTests
 {
-    private const int Map = 1, PetScript = 700, AggressorScript = 701, FlagScript = 702, LedPetScript = 703, PetPrototype = 28460, AggressorPrototype = 27391;
+    private const int Map = 1, PetScript = 700, AggressorScript = 701, FlagScript = 702, LedPetScript = 703, FlagOnlyScript = 704, StoryScript = 705, PetPrototype = 28460, AggressorPrototype = 27391;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -78,6 +78,9 @@ public sealed class AreaThrownItemScriptsTests
                 (ScrCatalogue.Action.Attack, [(8, 0), (1, 0)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{FlagScript:D5}flag.scr", Script((ScrCatalogue.Action.TransformObject, [(3, PetPrototype)]),
                 (ScrCatalogue.Action.SetGlobalFlag, [(3, 3)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            // ARC-SCRIPT-3564: a flag write alone and a story-state write alone (no object request).
+            Write($"scr/{FlagOnlyScript:D5}flagonly.scr", Script((ScrCatalogue.Action.SetGlobalFlag, [(3, 3)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{StoryScript:D5}story.scr", Script((ScrCatalogue.Action.SetStoryState, [(3, 4)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             // ARC-SCRIPT-1842: the pet follows the throw's target (the extra object), an NPC.
             Write($"scr/{LedPetScript:D5}ledpet.scr", Script((ScrCatalogue.Action.TransformObject, [(3, PetPrototype)]),
                 (ScrCatalogue.Action.MakeFollow, [(1, 0), (12, 0)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
@@ -240,16 +243,45 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     [TestMethod]
-    public void A_script_that_writes_a_global_flag_is_refused_whole()
+    public void A_script_that_writes_a_global_flag_applies_it_through_the_shared_applier_with_its_object_requests()
     {
+        // ARC-SCRIPT-3564: the flag write no longer refuses the run; it is applied by ScrEffectApplier, then the transform follows.
         WithRig(FlagScript, (session, rig) =>
         {
-            var revision = session.Version.Revision;
+            var flags = session.Flags;
+            Assert.AreNotEqual(true, flags.Read(new(new(Guid.NewGuid()), flags.Version, new(3))).Value);
             var ran = rig.Run();
-            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome);
-            StringAssert.Contains(ran.Detail, "global state");
-            Assert.AreEqual(revision, session.Version.Revision);
-            Assert.AreEqual(1, session.QueryPlacedItems().Count);
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsNotNull(ran.Critter);
+            flags = session.Flags;
+            Assert.AreEqual(true, flags.Read(new(new(Guid.NewGuid()), flags.Version, new(3))).Value);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_run_with_only_global_state_applies_it_and_makes_nothing()
+    {
+        WithRig(FlagOnlyScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsNull(ran.Critter);
+            var flags = session.Flags;
+            Assert.AreEqual(true, flags.Read(new(new(Guid.NewGuid()), flags.Version, new(3))).Value);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_run_that_sets_the_story_state_raises_it_through_the_shared_applier()
+    {
+        WithRig(StoryScript, (session, rig) =>
+        {
+            var before = session.QueryStoryState();
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(Math.Max(before, 4), session.QueryStoryState());
             return 0;
         });
     }
