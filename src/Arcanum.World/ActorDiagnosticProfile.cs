@@ -165,7 +165,6 @@ public sealed class ActorDiagnosticProfile
         _ => "direct module ordinal643 single-layer monster",
     };
 
-    public static ActorDiagnosticProfile ForMode(TerrainViewerMode mode) => mode == TerrainViewerMode.WorldDiagnostic ? HumanFixed : MonsterRegression;
     public ActorDiagnosticResource Resource(ActorDiagnosticAction action) => action switch
     {
         ActorDiagnosticAction.Idle => Idle, ActorDiagnosticAction.Walk => Walk, ActorDiagnosticAction.Run => Run ?? throw MetadataFailure(),

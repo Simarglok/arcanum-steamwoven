@@ -23,7 +23,7 @@ public static partial class TerrainViewerSelfTest
     internal static SyntheticActorLoad WorldFixture()
     {
         using var grid = new Arcanum.TerrainViewer.Tests.GridWireFixture(policy: Arcanum.Data.Traversal.CardinalTraversalAdmissionPolicy.BoundedAdjacent);
-        var fixture = SyntheticActorFixture.Create(human: true);
+        var fixture = SyntheticActorFixture.Create();
         var terrainKey = fixture.Result.Textures.Keys.Single();
         var terrain = TerrainScenePlan.CreateSynthetic(new(-2600, -100, 5200, 2800),
             [new(1, terrainKey, TerrainKind.Tile, 30, 32, 0, 200, 100, new(TerrainDiagnosticMode.EditorDiagnostic, 0, 0, 0))]);
@@ -208,6 +208,20 @@ public static partial class TerrainViewerSelfTest
                 throw new InvalidOperationException("WORLD domain upload rollback failed.");
             childViewport.QueueFree(); await host.ToSignal(host.GetTree(),SceneTree.SignalName.ProcessFrame);
         }
+        // Live _ExitTree ownership before any clear; a second call must not double-dispose.
+        var exitViewport = new SubViewport { Size = new(800,600) };
+        var exiting = new TerrainViewerApp { SelfTestBootstrap = true }; exiting.SetProcess(false);
+        exitViewport.AddChild(exiting); host.AddChild(exitViewport);
+        await host.ToSignal(host.GetTree(),SceneTree.SignalName.ProcessFrame);
+        exiting.PublishSyntheticForSelfTest(fixture.Arguments, fixture.Result);
+        exiting._ExitTree();
+        var exited = exiting.GetSelfTestSnapshot();
+        if (exited.CacheCount != 0 || exited.CreatedTextures != 61 || exited.DisposedTextures != 61)
+            throw new InvalidOperationException("WORLD _ExitTree ownership failed.");
+        exiting._ExitTree();
+        if (exiting.GetSelfTestSnapshot().DisposedTextures != 61)
+            throw new InvalidOperationException("WORLD repeated _ExitTree double-disposed textures.");
+        exitViewport.QueueFree(); await host.ToSignal(host.GetTree(),SceneTree.SignalName.ProcessFrame);
         GD.Print("ARC-WORLD-001 integrated synthetic app PASS five statics/55 human actor/control matrix/resize/domain rollback; pixels=" + (DisplayServer.GetName() == "headless" ? "NOT_VERIFIED" : "PASS"));
     }
     // The ratio 14 former WORLD wheel-up events reached from the current view.

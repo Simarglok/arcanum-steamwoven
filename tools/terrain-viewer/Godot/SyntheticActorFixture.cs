@@ -7,7 +7,7 @@ using Arcanum.World;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>
-/// Public-data-only deterministic actor fixture for the application self-test.
+/// Public-data-only deterministic human actor fixture for the application self-test.
 /// It writes tiny asymmetric ART containers and decodes every texture through
 /// the production <see cref="ArtDecoder"/> before normal publication.
 /// </summary>
@@ -26,24 +26,22 @@ internal static class SyntheticActorFixture
     internal static readonly (byte R, byte G, byte B) VaultRightPixel = (77, 211, 120);
 
     /// <param name="area">ARC-WORLD-020/021: the human also carries run and vault frames (the AREA game view's profile).</param>
-    internal static SyntheticActorLoad Create(bool human = false, bool area = false)
+    internal static SyntheticActor Create(bool area = false)
     {
         var input = new ActorDiagnosticPlacementInput(0, 0, 100, 40, 0, 0,
             ActorDiagnosticRenderBranch.NormalUncached, 100, false, ActorDiagnosticAction.Idle, 0, 0,
             Width, Height, 4, 3, 0, 0);
         var frames = new List<ActorDiagnosticFrame>(TerrainCachePolicy.MaxActorDistinctKeys);
         var textures = new Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture>(TerrainCachePolicy.MaxActorDistinctKeys);
-        AddAction(ActorDiagnosticAction.Idle, human ? 2667 : 4753, human ? 0x20000000u : 0xc9001810u,
-            human ? 1 : 15, human ? 6 : 8, IdleLeftPixel, IdleRightPixel, frames, textures, human);
-        AddAction(ActorDiagnosticAction.Walk, human ? 2668 : 4754, human ? 0x20000040u : 0xc9001850u,
-            human ? 10 : 8, human ? 17 : 15, WalkLeftPixel, WalkRightPixel, frames, textures, human);
-        if (human && area)
+        AddAction(ActorDiagnosticAction.Idle, 2667, 0x20000000u, 1, 6, IdleLeftPixel, IdleRightPixel, frames, textures);
+        AddAction(ActorDiagnosticAction.Walk, 2668, 0x20000040u, 10, 17, WalkLeftPixel, WalkRightPixel, frames, textures);
+        if (area)
         {
-            AddAction(ActorDiagnosticAction.Run, 2671, 0x20000180u, 10, 20, RunLeftPixel, RunRightPixel, frames, textures, human);
-            AddAction(ActorDiagnosticAction.Vault, 2677, 0x20000340u, 9, 8, VaultLeftPixel, VaultRightPixel, frames, textures, human);
+            AddAction(ActorDiagnosticAction.Run, 2671, 0x20000180u, 10, 20, RunLeftPixel, RunRightPixel, frames, textures);
+            AddAction(ActorDiagnosticAction.Vault, 2677, 0x20000340u, 9, 8, VaultLeftPixel, VaultRightPixel, frames, textures);
         }
-        var actor = ActorDiagnosticScenePlan.CreateSynthetic(input, frames, !human ? ActorDiagnosticProfile.MonsterRegression
-            : area ? ActorDiagnosticProfile.HumanFixedArea : ActorDiagnosticProfile.HumanFixed);
+        var actor = ActorDiagnosticScenePlan.CreateSynthetic(input, frames,
+            area ? ActorDiagnosticProfile.HumanFixedArea : ActorDiagnosticProfile.HumanFixed);
         var terrainKey = new TerrainTextureKey("synthetic", 1, 0, 1, "terrain", 0, 0, 0);
         var terrain = TerrainScenePlan.CreateSynthetic(new TerrainRect(0, 0, 200, 100),
         [
@@ -62,25 +60,18 @@ internal static class SyntheticActorFixture
             ActorTextures = textures,
             DiagnosticPlan = DiagnosticScenePlan.Create(terrain, null, actor)
         };
-        var arguments = TerrainViewerArguments.Parse([
-            "--mode", "actor-diagnostic", "--module", "synthetic-module", "--resource", "synthetic-terrain",
-            "--actor-resource", "synthetic-actor", "--prototypes", "synthetic-prototypes", "--source-id", "synthetic",
-            "--actor-map-x", "0", "--actor-map-y", "0", "--actor-camera-origin-x", "100", "--actor-camera-origin-y", "40",
-            "--actor-offset-x", "0", "--actor-offset-y", "0", "--actor-render-branch", "normal-uncached",
-            "--actor-scale-percent", "100", "--actor-shrunk", "false", "--actor-action", "idle", "--actor-facing", "0", "--actor-frame", "0"
-        ]);
-        return new SyntheticActorLoad(arguments, result);
+        return new SyntheticActor(input, result);
     }
 
     private static void AddAction(ActorDiagnosticAction action, int ordinal, uint selector, int frameCount, int fps,
         (byte R, byte G, byte B) leftColor, (byte R, byte G, byte B) rightColor, ICollection<ActorDiagnosticFrame> frames,
-        IDictionary<ActorDiagnosticTextureKey, DecodedActorTexture> textures, bool human)
+        IDictionary<ActorDiagnosticTextureKey, DecodedActorTexture> textures)
     {
-        var palette = human ? 0 : 1;
+        const int palette = 0;
         var art = CreateActorArt(frameCount, fps, leftColor, rightColor, palette);
         for (var group = 0; group < ActorDiagnosticSource.PhysicalGroups; group++)
         {
-            if (human && group is >= 1 and <= 3) continue;
+            if (group is >= 1 and <= 3) continue;
             for (var frame = 0; frame < frameCount; frame++)
             {
                 var key = new ActorDiagnosticTextureKey(ordinal, selector, group, frame, palette);
@@ -147,5 +138,7 @@ internal static class SyntheticActorFixture
     }
 
 }
+
+internal sealed record SyntheticActor(ActorDiagnosticPlacementInput Input, TerrainLoadResult Result);
 
 internal sealed record SyntheticActorLoad(TerrainViewerArguments Arguments, TerrainLoadResult Result);

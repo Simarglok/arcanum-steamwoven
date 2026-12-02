@@ -139,8 +139,8 @@ instance offsets). It must not substitute prototype offsets, infer a missing
 offset as zero, pick another ART/resource winner or turn an unknown result into
 a plausible image. Absent offsets have no established prototype default. The
 resource input stays caller-selected and read-only; no original payload, path,
-frame or screenshot is persisted. The terrain viewer's `combined` mode
-(ARC-RENDER-004) consumes this envelope through a path-free resource identity
+frame or screenshot is persisted. The terrain viewer's static pass
+(ARC-RENDER-004; today in `world-diagnostic`) consumes this envelope through a path-free resource identity
 (DAT ordinal, flags, declared decoded size, normalized-name hash); selected
 inspection reports five `Resolved` records and every other record
 `OutsideResourceScope`.

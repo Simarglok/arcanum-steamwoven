@@ -32,9 +32,6 @@ ROLE_FLAGS = {"module": "--module", "terrainResource": "--resource", "prototypes
               "areaMobile": "--area-mobile", "areaEffects": "--area-effects", "areaPatch": "--area-patch",
               "caveMobile": "--area-cave-mobile", "gameRoot": "--game-root"}
 MODE_ROLES: dict[str, tuple[str, ...]] = {
-    "terrain-only": ("module", "terrainResource"),
-    "combined": ("module", "terrainResource", "prototypes"),
-    "actor-diagnostic": ("module", "terrainResource", "prototypes", "actorResource"),
     "world-diagnostic": ("module", "terrainResource", "prototypes", "actorResource"),
     "area": ("module", "terrainResource", "prototypes", "actorResource", "areaMobile", "areaEffects", "areaPatch"),
 }
@@ -164,37 +161,6 @@ def argv_from_manifest(manifest: dict[str, Any]) -> tuple[Path, list[str]]:
     return Path(executable), [*engine, "--", *user]
 
 
-ACTOR_DEFAULTS: dict[str, str] = {
-    "actor_map_x": "0", "actor_map_y": "0", "actor_camera_origin_x": "0", "actor_camera_origin_y": "0",
-    "actor_offset_x": "0", "actor_offset_y": "0", "actor_render_branch": "normal-uncached",
-    "actor_scale_percent": "100", "actor_shrunk": "false", "actor_action": "idle",
-    "actor_facing": "0", "actor_frame": "0",
-}
-
-
-def _actor_preview(overrides: dict[str, Any] | None) -> dict[str, str]:
-    values = dict(ACTOR_DEFAULTS)
-    for key, value in (overrides or {}).items():
-        if value is not None:
-            values[key] = str(value)
-    integer_keys = ("actor_map_x", "actor_map_y", "actor_camera_origin_x", "actor_camera_origin_y",
-                    "actor_offset_x", "actor_offset_y", "actor_scale_percent", "actor_facing", "actor_frame")
-    try:
-        parsed = {key: int(values[key]) for key in integer_keys}
-    except (KeyError, ValueError) as error:
-        raise ValueError("actor diagnostic preview values must be integers") from error
-    if values["actor_render_branch"] != "normal-uncached" or parsed["actor_scale_percent"] != 100 or values["actor_shrunk"] != "false":
-        raise ValueError("actor diagnostic only supports the fixed normal-uncached, scale-100, non-shrunk profile")
-    if values["actor_action"] not in {"idle", "walk"} or not 0 <= parsed["actor_facing"] <= 7 or parsed["actor_frame"] < 0:
-        raise ValueError("actor diagnostic action, facing, or frame is outside the fixed profile")
-    # The fixed source profile has 15 idle and 8 walk frames.  Rejecting a
-    # syntactically nonnegative but unavailable frame here avoids handing the
-    # viewer an invalid caller policy.
-    if parsed["actor_frame"] >= (15 if values["actor_action"] == "idle" else 8):
-        raise ValueError("actor diagnostic frame is invalid for the chosen action")
-    return values
-
-
 # ARC-DEV-050: the viewer's lone debug-mode argument (not a pair; it is taken out before the other arguments are parsed).
 DEBUG_MODE_FLAG = "--debug-mode"
 
@@ -296,13 +262,12 @@ def pinned_roles(mode: str, task: str | None = None) -> tuple[str, ...]:
     return tuple(role for role in roles if GAME_ROLES[role][1] is not None)
 
 
-def terrain_arguments(inputs: dict[str, Any], mode: str, overrides: dict[str, Any] | None = None, *, task: str | None = None,
-                      hero: str | None = None, verified: Any = None, main_menu: bool = False) -> list[str]:
+def terrain_arguments(inputs: dict[str, Any], mode: str, *, task: str | None = None, hero: str | None = None,
+                      verified: Any = None, main_menu: bool = False) -> list[str]:
     """Build the complete, explicit ordinary terrain diagnostic argument set.
 
     Inputs are revalidated on every launch because local configuration is not a
-    trust boundary.  The actor values are the documented diagnostic defaults,
-    never recovered world state.  ARC-DEV-015: `verified` is the roles whose pinned identity setup confirmed (the
+    trust boundary.  ARC-DEV-015: `verified` is the roles whose pinned identity setup confirmed (the
     configuration's installation record); when given, every pinned role of the mode must be among them.  None keeps a
     configuration written before the record existed, whose inputs were all verified when written.
     """
@@ -313,8 +278,6 @@ def terrain_arguments(inputs: dict[str, Any], mode: str, overrides: dict[str, An
         raise ValueError("--hero applies to area mode only")
     if main_menu and mode != "area":
         raise ValueError("--main-menu applies to area mode only")
-    if mode in {"world-diagnostic", "area"} and any(value is not None for value in (overrides or {}).values()):
-        raise ValueError("world diagnostic rejects actor preview overrides")
     task_roles = TASK_ROLES.get(task, ()) if isinstance(task, str) and TASK_MODES.get(task) == mode else ()
     required = MODE_ROLES[mode] + task_roles + ("sourceId",)
     if not isinstance(inputs, dict):
@@ -333,11 +296,8 @@ def terrain_arguments(inputs: dict[str, Any], mode: str, overrides: dict[str, An
         return _local(inputs, role, directory=directory)
 
     source_id = _source_id(inputs)
-    arguments = ["--mode", mode, "--module", local_file("module"), "--resource", local_file("terrainResource"), "--source-id", source_id]
-    if mode in {"combined", "actor-diagnostic", "world-diagnostic", "area"}:
-        arguments.extend(("--prototypes", local_file("prototypes", directory=True)))
-    if mode in {"world-diagnostic", "area"}:
-        arguments.extend(("--actor-resource", local_file("actorResource")))
+    arguments = ["--mode", mode, "--module", local_file("module"), "--resource", local_file("terrainResource"), "--source-id", source_id,
+                 "--prototypes", local_file("prototypes", directory=True), "--actor-resource", local_file("actorResource")]
     if mode == "area":
         for role in ("areaMobile", "areaEffects", "areaPatch"):
             arguments.extend((ROLE_FLAGS[role], local_file(role)))
@@ -345,16 +305,6 @@ def terrain_arguments(inputs: dict[str, Any], mode: str, overrides: dict[str, An
         arguments.extend((ROLE_FLAGS[role], local_file(role)))
     arguments.extend(hero_arguments(hero))
     arguments.extend(main_menu_arguments(main_menu, hero))
-    if mode == "actor-diagnostic":
-        actor = _actor_preview(overrides)
-        arguments.extend((
-            "--actor-resource", local_file("actorResource"),
-            "--actor-map-x", actor["actor_map_x"], "--actor-map-y", actor["actor_map_y"],
-            "--actor-camera-origin-x", actor["actor_camera_origin_x"], "--actor-camera-origin-y", actor["actor_camera_origin_y"],
-            "--actor-offset-x", actor["actor_offset_x"], "--actor-offset-y", actor["actor_offset_y"],
-            "--actor-render-branch", actor["actor_render_branch"], "--actor-scale-percent", actor["actor_scale_percent"],
-            "--actor-shrunk", actor["actor_shrunk"], "--actor-action", actor["actor_action"], "--actor-facing", actor["actor_facing"], "--actor-frame", actor["actor_frame"],
-        ))
     assert_ordinary(arguments)
     return arguments
 

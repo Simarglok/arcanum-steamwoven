@@ -212,7 +212,7 @@ public sealed class TerrainLoadCoordinator : IDisposable
                 return AreaLoadOperation.Execute(generation, arguments, cancellationToken);
             var started = Environment.TickCount64;
             var progress = TerrainViewerProgress.Empty;
-            var actorProfile = _admission.ActorProfile(arguments.Mode);
+            var actorProfile = _admission.ActorProfile;
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -222,25 +222,19 @@ public sealed class TerrainLoadCoordinator : IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 Verify(moduleBefore, _admission.Module.Size, _admission.Module.Sha256, arguments.ExpectedModuleSha256);
                 Verify(resourceBefore, _admission.Resource.Size, _admission.Resource.Sha256, arguments.ExpectedResourceSha256);
-                InputFingerprint? actorResourceBefore = null;
-                InputFingerprint? prototypeBefore = null;
-                if (arguments.Mode is TerrainViewerMode.ActorDiagnostic or TerrainViewerMode.WorldDiagnostic)
-                {
-                    actorResourceBefore = FingerprintActorFile(arguments.ActorResourcePath!);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    prototypeBefore = FingerprintActorPrototypeRoot(arguments.PrototypePath!);
-                    ActorDiagnosticSource.VerifyIdentity(actorResourceBefore, _admission.ActorResource.Size, _admission.ActorResource.Sha256, arguments.ExpectedActorResourceSha256);
-                    ActorDiagnosticSource.VerifyIdentity(prototypeBefore, _admission.Prototypes.Size, _admission.Prototypes.Sha256, null);
-                }
+                var actorResourceBefore = FingerprintActorFile(arguments.ActorResourcePath!);
+                cancellationToken.ThrowIfCancellationRequested();
+                var prototypeBefore = FingerprintActorPrototypeRoot(arguments.PrototypePath!);
+                ActorDiagnosticSource.VerifyIdentity(actorResourceBefore, _admission.ActorResource.Size, _admission.ActorResource.Sha256, arguments.ExpectedActorResourceSha256);
+                ActorDiagnosticSource.VerifyIdentity(prototypeBefore, _admission.Prototypes.Size, _admission.Prototypes.Sha256, null);
                 TerrainLoadReport report;
                 Dictionary<TerrainTextureKey, DecodedTerrainTexture> textures;
-                StaticSceneryScenePlan? staticPlan = null;
+                StaticSceneryScenePlan staticPlan;
                 var staticTextures = new Dictionary<StaticSceneryTextureKey, DecodedStaticTexture>();
-                ActorDiagnosticScenePlan? actorPlan = null;
+                ActorDiagnosticScenePlan actorPlan;
                 var actorTextures = new Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture>();
                 var staticCensus = 0;
                 var staticOutsideScope = 0;
-                CardinalTraversalSnapshot? traversal = null;
                 _module = _admission.OpenArchive(arguments.ModulePath);
                 cancellationToken.ThrowIfCancellationRequested();
                 _resource = _admission.OpenArchive(arguments.ResourcePath);
@@ -269,97 +263,82 @@ public sealed class TerrainLoadCoordinator : IDisposable
                     var key = TerrainTextureKey.FromRecord(record);
                     if (textures.ContainsKey(key)) continue;
                     var frame = TerrainLoader.DecodeSelectedFrame(_resource, record, new TerrainLoaderOptions().ArtOptions);
-                    checkedBytes = _budget.Add(checkedBytes, textures.Count, textures.Count, _budget.Terrain, frame.Width, frame.Height, arguments.Mode, actorProfile);
+                    checkedBytes = _budget.Add(checkedBytes, textures.Count, textures.Count, _budget.Terrain, frame.Width, frame.Height, actorProfile);
                     textures.Add(key, new DecodedTerrainTexture(key, frame.Width, frame.Height, frame.Rgba.ToArray()));
                     _checkpoint?.Invoke(new("terrain", textures.Count, textures.Count, checkedBytes));
                 }
-                if (arguments.Mode is TerrainViewerMode.CombinedStaticDiagnostic or TerrainViewerMode.WorldDiagnostic)
+                try
                 {
-                    try
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var inspection = _admission.InspectStatics(arguments, _module, _resource);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    staticCensus = inspection.TerminalRecordCount;
+                    staticOutsideScope = inspection.ResourceOutsideScopeCount;
+                    progress = progress.WithStaticCensus(staticCensus, inspection.ResourceResolvedCount, staticOutsideScope);
+                    try { staticPlan = StaticSceneryScenePlan.FromAuthenticatedInspection(inspection); }
+                    catch (TerrainViewerException) { throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.StaticPlan, Stage: TerrainViewerFailureStage.Plan, Progress: progress)); }
+                    foreach (var record in inspection.Records.Where(item => item.SourceIndex is >= 0 and <= 4))
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        var inspection = _admission.InspectStatics(arguments, _module, _resource);
+                        var command = staticPlan.Commands.Single(item => item.SourceIndex == record.SourceIndex);
+                        if (staticTextures.ContainsKey(command.TextureKey)) continue;
+                        ArtFrame frame;
+                        try { frame = StaticObjectLoader.DecodeSelectedFrame(_resource, record, new StaticObjectLoaderOptions().ArtOptions); }
+                        catch (StaticObjectException) { throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.StaticDecode, Stage: TerrainViewerFailureStage.StaticDecode, Progress: progress)); }
                         cancellationToken.ThrowIfCancellationRequested();
-                        staticCensus = inspection.TerminalRecordCount;
-                        staticOutsideScope = inspection.ResourceOutsideScopeCount;
-                        progress = progress.WithStaticCensus(staticCensus, inspection.ResourceResolvedCount, staticOutsideScope);
-                        try { staticPlan = StaticSceneryScenePlan.FromAuthenticatedInspection(inspection); }
-                        catch (TerrainViewerException) { throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.StaticPlan, Stage: TerrainViewerFailureStage.Plan, Progress: progress)); }
-                        foreach (var record in inspection.Records.Where(item => item.SourceIndex is >= 0 and <= 4))
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            var command = staticPlan.Commands.Single(item => item.SourceIndex == record.SourceIndex);
-                            if (staticTextures.ContainsKey(command.TextureKey)) continue;
-                            ArtFrame frame;
-                            try { frame = StaticObjectLoader.DecodeSelectedFrame(_resource, record, new StaticObjectLoaderOptions().ArtOptions); }
-                            catch (StaticObjectException) { throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.StaticDecode, Stage: TerrainViewerFailureStage.StaticDecode, Progress: progress)); }
-                            cancellationToken.ThrowIfCancellationRequested();
-                            checkedBytes = _budget.Add(checkedBytes, textures.Count + staticTextures.Count, staticTextures.Count, _budget.Statics, frame.Width, frame.Height, arguments.Mode, actorProfile);
-                            var rgba = frame.Rgba.ToArray();
-                            staticTextures.Add(command.TextureKey, new DecodedStaticTexture(command.TextureKey, frame.Width, frame.Height, rgba)
-                            { HdQuery = StaticHdQuery(_resource, record, frame, rgba) });
-                            _checkpoint?.Invoke(new("static", staticTextures.Count, textures.Count + staticTextures.Count, checkedBytes));
-                        }
-                        if (staticTextures.Count > TerrainCachePolicy.MaxStaticDistinctKeys)
-                            throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.ResourceLimit, Stage: TerrainViewerFailureStage.StaticDecode, Progress: progress));
+                        checkedBytes = _budget.Add(checkedBytes, textures.Count + staticTextures.Count, staticTextures.Count, _budget.Statics, frame.Width, frame.Height, actorProfile);
+                        var rgba = frame.Rgba.ToArray();
+                        staticTextures.Add(command.TextureKey, new DecodedStaticTexture(command.TextureKey, frame.Width, frame.Height, rgba)
+                        { HdQuery = StaticHdQuery(_resource, record, frame, rgba) });
+                        _checkpoint?.Invoke(new("static", staticTextures.Count, textures.Count + staticTextures.Count, checkedBytes));
                     }
-                    catch (TerrainViewerException) { throw; }
-                    catch (StaticObjectException exception)
-                    {
-                        var stage = exception.Stage switch
-                        {
-                            StaticObjectFailureStage.FingerprintInput => TerrainViewerFailureStage.StaticFingerprint,
-                            StaticObjectFailureStage.Mapping or StaticObjectFailureStage.Art => TerrainViewerFailureStage.StaticResource,
-                            _ => TerrainViewerFailureStage.StaticCensus
-                        };
-                        throw new TerrainViewerException(new TerrainViewerError(exception.Stage == StaticObjectFailureStage.FingerprintInput ? TerrainViewerErrorCode.StaticFingerprint : TerrainViewerErrorCode.StaticResource, Stage: stage, Progress: progress));
-                    }
+                    if (staticTextures.Count > TerrainCachePolicy.MaxStaticDistinctKeys)
+                        throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.ResourceLimit, Stage: TerrainViewerFailureStage.StaticDecode, Progress: progress));
                 }
-                if (arguments.Mode is TerrainViewerMode.ActorDiagnostic or TerrainViewerMode.WorldDiagnostic)
+                catch (TerrainViewerException) { throw; }
+                catch (StaticObjectException exception)
                 {
-                    try
+                    var stage = exception.Stage switch
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        // This archive has a deliberately separate authenticated role:
-                        // terrain resolution never consults it, and actor ordinal lookup
-                        // never consults the terrain resource.
-                        _actorOperation = new ActorDiagnosticSourceOperation(() => _admission.OpenArchive(arguments.ActorResourcePath!));
-                        var actor = _actorOperation.ExecuteWithBudget(_module, arguments.ActorInput!, textures.Count + staticTextures.Count, checkedBytes,
-                            progress, cancellationToken, _budget, count => _checkpoint?.Invoke(count), arguments.Mode,
-                            actorProfile, _admission.AuthenticateOriginalActorMetadata);
-                        if (actor.Textures.Count != actorProfile.DistinctKeys)
-                            throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.ActorMetadata, Stage: TerrainViewerFailureStage.ActorMetadata, Progress: progress));
-                        checkedBytes = actor.CheckedRgbaBytes;
-                        foreach (var item in actor.Textures) actorTextures.Add(item.Key, item.Value);
-                        actorPlan = actor.Plan;
-                    }
-                    catch (TerrainViewerException exception)
-                    {
-                        throw new TerrainViewerException(exception.Error with { Progress = exception.Error.Progress ?? progress });
-                    }
-
+                        StaticObjectFailureStage.FingerprintInput => TerrainViewerFailureStage.StaticFingerprint,
+                        StaticObjectFailureStage.Mapping or StaticObjectFailureStage.Art => TerrainViewerFailureStage.StaticResource,
+                        _ => TerrainViewerFailureStage.StaticCensus
+                    };
+                    throw new TerrainViewerException(new TerrainViewerError(exception.Stage == StaticObjectFailureStage.FingerprintInput ? TerrainViewerErrorCode.StaticFingerprint : TerrainViewerErrorCode.StaticResource, Stage: stage, Progress: progress));
+                }
+                try
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    // This archive has a deliberately separate authenticated role:
+                    // terrain resolution never consults it, and actor ordinal lookup
+                    // never consults the terrain resource.
+                    _actorOperation = new ActorDiagnosticSourceOperation(() => _admission.OpenArchive(arguments.ActorResourcePath!));
+                    var actor = _actorOperation.ExecuteWithBudget(_module, arguments.ActorInput!, textures.Count + staticTextures.Count, checkedBytes,
+                        progress, cancellationToken, _budget, count => _checkpoint?.Invoke(count),
+                        actorProfile, _admission.AuthenticateOriginalActorMetadata);
+                    if (actor.Textures.Count != actorProfile.DistinctKeys)
+                        throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.ActorMetadata, Stage: TerrainViewerFailureStage.ActorMetadata, Progress: progress));
+                    checkedBytes = actor.CheckedRgbaBytes;
+                    foreach (var item in actor.Textures) actorTextures.Add(item.Key, item.Value);
+                    actorPlan = actor.Plan;
+                }
+                catch (TerrainViewerException exception)
+                {
+                    throw new TerrainViewerException(exception.Error with { Progress = exception.Error.Progress ?? progress });
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                if (arguments.Mode == TerrainViewerMode.WorldDiagnostic)
-                {
-                    traversal = _admission.InspectTraversal(arguments, _module, _resource, generation);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (traversal.EvidenceEpoch != generation || !_admission.AcceptTraversalIdentity(traversal, moduleBefore, resourceBefore))
-                        throw new TerrainViewerException(new(TerrainViewerErrorCode.FingerprintMismatch, Stage: TerrainViewerFailureStage.Fingerprint));
-                }
+                var traversal = _admission.InspectTraversal(arguments, _module, _resource, generation);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (traversal.EvidenceEpoch != generation || !_admission.AcceptTraversalIdentity(traversal, moduleBefore, resourceBefore))
+                    throw new TerrainViewerException(new(TerrainViewerErrorCode.FingerprintMismatch, Stage: TerrainViewerFailureStage.Fingerprint));
                 _checkpoint?.Invoke(new("complete", actorTextures.Count, textures.Count + staticTextures.Count + actorTextures.Count, checkedBytes));
                 cancellationToken.ThrowIfCancellationRequested();
                 var moduleAfter = Fingerprint(arguments.ModulePath);
                 cancellationToken.ThrowIfCancellationRequested();
                 var resourceAfter = Fingerprint(arguments.ResourcePath);
-                InputFingerprint? actorResourceAfter = null;
-                InputFingerprint? prototypeAfter = null;
-                if (arguments.Mode is TerrainViewerMode.ActorDiagnostic or TerrainViewerMode.WorldDiagnostic)
-                {
-                    actorResourceAfter = FingerprintActorFile(arguments.ActorResourcePath!);
-                    prototypeAfter = FingerprintActorPrototypeRoot(arguments.PrototypePath!);
-                }
-                if (actorResourceBefore is not null && (actorResourceBefore != actorResourceAfter || prototypeBefore != prototypeAfter))
+                var actorResourceAfter = FingerprintActorFile(arguments.ActorResourcePath!);
+                var prototypeAfter = FingerprintActorPrototypeRoot(arguments.PrototypePath!);
+                if (actorResourceBefore != actorResourceAfter || prototypeBefore != prototypeAfter)
                     throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.ActorFingerprint,
                         Stage: TerrainViewerFailureStage.ActorFingerprint, Progress: progress));
                 if (moduleBefore != moduleAfter || resourceBefore != resourceAfter)
@@ -371,9 +350,7 @@ public sealed class TerrainLoadCoordinator : IDisposable
                 {
                     StaticPlan = staticPlan,
                     ActorPlan = actorPlan,
-                    DiagnosticPlan = arguments.Mode == TerrainViewerMode.WorldDiagnostic
-                        ? DiagnosticScenePlan.CreateWorldDiagnostic(plan, staticPlan!, actorPlan!, DiagnosticWorldBounds.Create(plan, staticPlan!, actorPlan!), progress)
-                        : DiagnosticScenePlan.Create(plan, staticPlan, actorPlan, progress),
+                    DiagnosticPlan = DiagnosticScenePlan.CreateWorldDiagnostic(plan, staticPlan, actorPlan, DiagnosticWorldBounds.Create(plan, staticPlan, actorPlan), progress),
                     StaticTextures = staticTextures,
                     ActorTextures = actorTextures,
                     ActorResourceFingerprint = actorResourceBefore,

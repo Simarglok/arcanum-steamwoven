@@ -45,7 +45,7 @@ public sealed class DiagnosticScenePlan
         TerrainViewerProgress? progress = null)
     {
         ArgumentNullException.ThrowIfNull(terrain);
-        if (statics is not null && actor is not null) throw new ArgumentException("Static and actor diagnostic modes are mutually exclusive.");
+        if (statics is not null && actor is not null) throw new ArgumentException("A scene plan takes statics or an actor, not both; the world plan takes both.");
         if (statics is null && actor is null) return new DiagnosticScenePlan(terrain, null, null, terrain.WorldBounds);
         var rectangles = terrain.Commands.Select(command => command.Destination)
             .Concat(statics?.Commands.Select(command => command.Destination) ?? Array.Empty<TerrainRect>())

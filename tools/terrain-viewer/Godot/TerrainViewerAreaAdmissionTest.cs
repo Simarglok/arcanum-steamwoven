@@ -12,8 +12,8 @@ public static partial class TerrainViewerSelfTest
     {
         if (DisplayServer.GetName() == "headless") return;
         const string digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-        var synthetic = SyntheticActorFixture.Create(human: true, area: true);
-        var input = synthetic.Arguments.ActorInput!;
+        var synthetic = SyntheticActorFixture.Create(area: true);
+        var input = synthetic.Input;
         using var cache = new TerrainTextureCache(); cache.UploadActor(synthetic.Result.ActorTextures);
         // Exercise both actual main viewport and a subviewport with identical
         // public data. Nothing here changes original camera/draw semantics.

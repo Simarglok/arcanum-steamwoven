@@ -145,8 +145,10 @@ public static partial class TerrainViewerSelfTest
             AssertAreaRetentionOrder();
             AssertReloadAndExitTextureOwnership(frame);
             AssertReadyStateRetainsOnlyHudMetrics();
-            Stage("SyntheticProductionApp");
-            await AssertSyntheticProductionAppAsync(host);
+            Stage("HiddenHudDefault");
+            await AssertHiddenHudDefaultAsync(host);
+            Stage("ResponsiveHud");
+            await AssertResponsiveHudAsync(host);
             Stage("SyntheticWorldApp");
             await AssertSyntheticWorldAppAsync(host);
             Stage("SyntheticWorldRetirement");
@@ -372,148 +374,6 @@ public static partial class TerrainViewerSelfTest
         viewport.QueueFree();
     }
 
-    /// <summary>
-    /// Drives a bootstrapped real TerrainViewerApp through its production ready
-    /// publication, input and timeline paths. Expected state/pixel tables are
-    /// literals, independent of the placement/facing implementation.
-    /// </summary>
-    private static async Task AssertSyntheticProductionAppAsync(Node host)
-    {
-        var viewport = new SubViewport { Size = new Vector2I(512, 300), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var app = new TerrainViewerApp { SelfTestBootstrap = true };
-        viewport.AddChild(app);
-        host.AddChild(viewport);
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-        app.ShowActorGuidesForSelfTest(); // the actor pixel oracle checks the guides (ARC-DEV-064: debug mode only in play)
-        var fixture = SyntheticActorFixture.Create();
-        app.PublishSyntheticForSelfTest(fixture.Arguments, fixture.Result);
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-        await AssertResponsiveHudAsync(host, viewport, app);
-        await AssertHiddenHudDefaultAsync(host);
-        // The HUD matrix above validates its actual production overlay. Hide
-        // that overlay only for later actor-pixel probes so a deliberately
-        // top-anchored diagnostic panel cannot cover their world landmarks.
-        app.GetNode<TerrainDiagnosticHud>("Hud").Visible = false;
-        var expectedFacings = new[] { (0, false), (7, true), (6, true), (5, true), (4, false), (5, false), (6, false), (7, false) };
-        var callerInput = fixture.Arguments.ActorInput!;
-        foreach (var actionCase in new[]
-        {
-            (Key.Key1, ActorDiagnosticAction.Idle, 15, 8, SyntheticActorFixture.IdleLeftPixel, SyntheticActorFixture.IdleRightPixel),
-            (Key.Key2, ActorDiagnosticAction.Walk, 8, 15, SyntheticActorFixture.WalkLeftPixel, SyntheticActorFixture.WalkRightPixel)
-        })
-        {
-            app._Input(new InputEventKey { Keycode = actionCase.Item1, Pressed = true });
-            await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            for (var turns = 0; turns < 8 && app.GetSelfTestSnapshot().Actor?.RequestedFacing != 0; turns++)
-                app._Input(new InputEventKey { Keycode = Key.Bracketright, Pressed = true });
-            for (var requested = 0; requested < 8; requested++)
-            {
-                var snapshot = app.GetSelfTestSnapshot();
-                AssertActorControlTransitionSnapshot(snapshot, callerInput, actionCase.Item2, requested, expectedFacings[requested].Item1,
-                    expectedFacings[requested].Item2, actionCase.Item3, actionCase.Item4, frame: 0, playing: false);
-                if (DisplayServer.GetName() != "headless")
-                {
-                    await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-                    using var image = viewport.GetTexture().GetImage();
-                    AssertSyntheticActorPixels(image, snapshot, actionCase.Item5, actionCase.Item6);
-                }
-                if (requested < 7) app._Input(new InputEventKey { Keycode = Key.Bracketright, Pressed = true });
-            }
-        }
-
-        // Walk's real input/timeline policy: step, play/advance, pause, then
-        // switch reset to Idle. The immutable caller input stays unchanged.
-        app._Input(new InputEventKey { Keycode = Key.Period, Pressed = true });
-        var forwardStep = app.GetSelfTestSnapshot();
-        AssertActorControlTransitionSnapshot(forwardStep, callerInput, ActorDiagnosticAction.Walk, 7, 7, false, 8, 15, frame: 1, playing: false);
-        app._Input(new InputEventKey { Keycode = Key.Comma, Pressed = true });
-        var reverseStep = app.GetSelfTestSnapshot();
-        AssertActorControlTransitionSnapshot(reverseStep, callerInput, ActorDiagnosticAction.Walk, 7, 7, false, 8, 15, frame: 0, playing: false);
-        app._Input(new InputEventKey { Keycode = Key.Space, Pressed = true });
-        app._Process(0.1);
-        var playbackAdvance = app.GetSelfTestSnapshot();
-        AssertActorControlTransitionSnapshot(playbackAdvance, callerInput, ActorDiagnosticAction.Walk, 7, 7, false, 8, 15, frame: 1, playing: true);
-        app._Input(new InputEventKey { Keycode = Key.Space, Pressed = true });
-        app._Process(1.0);
-        var pausedNonAdvance = app.GetSelfTestSnapshot();
-        AssertActorControlTransitionSnapshot(pausedNonAdvance, callerInput, ActorDiagnosticAction.Walk, 7, 7, false, 8, 15, frame: 1, playing: false);
-        app._Input(new InputEventKey { Keycode = Key.Key1, Pressed = true });
-        var idleReset = app.GetSelfTestSnapshot();
-        AssertActorControlTransitionSnapshot(idleReset, callerInput, ActorDiagnosticAction.Idle, 7, 7, false, 15, 8, frame: 0, playing: false);
-
-        var beforeCamera = app.GetSelfTestSnapshot();
-        app._Input(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true });
-        app._Input(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
-        app._Input(new InputEventMouseMotion { Relative = new Vector2(20, -10) });
-        app._Input(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false });
-        var afterCamera = app.GetSelfTestSnapshot();
-        AssertActorControlTransitionSnapshot(afterCamera, callerInput, ActorDiagnosticAction.Idle, 7, 7, false, 15, 8, frame: 0, playing: false);
-        if (afterCamera.Actor?.AnchorX != beforeCamera.Actor?.AnchorX || afterCamera.Actor?.AnchorY != beforeCamera.Actor?.AnchorY
-            || (afterCamera.CameraX, afterCamera.CameraY, afterCamera.CameraZoom) == (beforeCamera.CameraX, beforeCamera.CameraY, beforeCamera.CameraZoom)
-            || afterCamera.CanvasTransform == beforeCamera.CanvasTransform)
-            throw new InvalidOperationException("Inspection camera mutated stationary caller input or failed to update the canvas transform.");
-        // The app-level lifecycle must use normal publication/clearing rather
-        // than the cache in isolation: 1 terrain + 184 decoded actor textures.
-        if (afterCamera.CacheCount != 185 || afterCamera.CreatedTextures != 185 || afterCamera.DisposedTextures != 0)
-            throw new InvalidOperationException("Initial production-app texture ownership differs from the 185-texture fixture.");
-        app.PublishSyntheticForSelfTest(fixture.Arguments, fixture.Result);
-        var republished = app.GetSelfTestSnapshot();
-        if (republished.CacheCount != 185 || republished.CreatedTextures != 370 || republished.DisposedTextures != 185)
-            throw new InvalidOperationException("Production-app republish did not replace exactly 185 textures.");
-        app.PublishSyntheticFailureForSelfTest(TerrainViewerMode.ActorDiagnostic,
-            new TerrainViewerError(TerrainViewerErrorCode.RenderFailure, Stage: TerrainViewerFailureStage.Upload));
-        var cleared = app.GetSelfTestSnapshot();
-        if (cleared.CacheCount != 0 || cleared.DisposedTextures != 370 || !cleared.Hud.Contains("failure stage=Upload code=RenderFailure", StringComparison.Ordinal))
-            throw new InvalidOperationException("Production-app load failure did not clear its live 185 textures once.");
-        app.ClearSyntheticForSelfTest();
-        if (app.GetSelfTestSnapshot().DisposedTextures != 370)
-            throw new InvalidOperationException("Repeated production-app clear double-disposed textures.");
-        viewport.QueueFree();
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-
-        // Force an actor upload after terrain and one actor texture exist. The
-        // normal PublishReadyResult failure path must roll both back through
-        // PublishFailure without retaining an alternate test implementation.
-        var failingViewport = new SubViewport { Size = new Vector2I(512, 300), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var failingApp = new TerrainViewerApp { SelfTestBootstrap = true };
-        var attempts = 0;
-        failingApp.ConfigureSelfTestTextureCache(image =>
-        {
-            attempts++;
-            if (attempts == 3) throw new InvalidOperationException("injected actor upload failure");
-            return ImageTexture.CreateFromImage(image);
-        }, texture => texture.Dispose());
-        failingViewport.AddChild(failingApp); host.AddChild(failingViewport);
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-        try { failingApp.PublishSyntheticForSelfTest(fixture.Arguments, fixture.Result); }
-        catch (InvalidOperationException) { }
-        var failedUpload = failingApp.GetSelfTestSnapshot();
-        if (failedUpload.CacheCount != 0 || failedUpload.CreatedTextures != 2 || failedUpload.DisposedTextures != 2)
-            throw new InvalidOperationException("Production-app partial actor upload did not roll back exactly once.");
-        failingApp.ClearSyntheticForSelfTest();
-        if (failingApp.GetSelfTestSnapshot().DisposedTextures != 2)
-            throw new InvalidOperationException("Repeated production failure clear double-disposed textures.");
-        failingViewport.QueueFree();
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-
-        // Exercise live _ExitTree ownership before any clear; a second call is
-        // idempotent and must not double-dispose the 185 textures.
-        var exitViewport = new SubViewport { Size = new Vector2I(512, 300), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var exitApp = new TerrainViewerApp { SelfTestBootstrap = true };
-        exitViewport.AddChild(exitApp); host.AddChild(exitViewport);
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-        exitApp.PublishSyntheticForSelfTest(fixture.Arguments, fixture.Result);
-        exitApp._ExitTree();
-        var exited = exitApp.GetSelfTestSnapshot();
-        if (exited.CacheCount != 0 || exited.CreatedTextures != 185 || exited.DisposedTextures != 185)
-            throw new InvalidOperationException("Live production _ExitTree did not dispose exactly 185 textures.");
-        exitApp._ExitTree();
-        if (exitApp.GetSelfTestSnapshot().DisposedTextures != 185)
-            throw new InvalidOperationException("Repeated production _ExitTree double-disposed textures.");
-        exitViewport.QueueFree();
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-    }
-
     /// <summary>ARC-DEV-052: outside the debug mode and automated runs the panel starts hidden; a failure stays on screen as a
     /// line of its own while it is hidden, and Ctrl+Shift+F10 shows and hides the panel.</summary>
     private static async Task AssertHiddenHudDefaultAsync(Node host)
@@ -544,8 +404,16 @@ public static partial class TerrainViewerSelfTest
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
-    private static async Task AssertResponsiveHudAsync(Node host, SubViewport viewport, TerrainViewerApp app)
+    private static async Task AssertResponsiveHudAsync(Node host)
     {
+        var fixture = WorldFixture();
+        var viewport = new SubViewport { Size = new Vector2I(512, 300), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        var app = new TerrainViewerApp { SelfTestBootstrap = true }; app.SetProcess(false);
+        viewport.AddChild(app);
+        host.AddChild(viewport);
+        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+        app.PublishSyntheticForSelfTest(fixture.Arguments, fixture.Result);
+        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         var hud = app.GetNode<TerrainDiagnosticHud>("Hud");
         hud.AddOverflowProbeForSelfTest();
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -564,86 +432,16 @@ public static partial class TerrainViewerSelfTest
             var scrollMoved = !Mathf.IsEqualApprox(scrollBefore, hud.VerticalScrollValue);
             if (!hud.IsScrollable || !hud.HasVerticalOverflow || !scrollMoved || !hud.DetailWraps
                 || !hud.Text.Contains("AUTOMATED TEST MODE", StringComparison.Ordinal)
-                || !hud.Text.Contains("Mode: actor-diagnostic", StringComparison.Ordinal)
-                || !hud.Text.Contains("Original placement parity: NOT VERIFIED", StringComparison.Ordinal)
+                || !hud.Text.Contains("Mode: world-diagnostic", StringComparison.Ordinal)
+                || !hud.Text.Contains("Original placement/movement/visual parity: NOT VERIFIED", StringComparison.Ordinal)
                 || !hud.StickyVisible || hud.HasHorizontalClipping)
-                throw new InvalidOperationException($"Diagnostic HUD lost its sticky limits or scrollable detail contract at {size}: configured={hud.IsScrollable} overflow={hud.HasVerticalOverflow} moved={scrollMoved} scroll={scrollBefore}/{hud.VerticalScrollValue}/{hud.VerticalScrollMaximum}/{hud.VerticalScrollPage} wraps={hud.DetailWraps} sticky={hud.StickyVisible} clip={hud.HasHorizontalClipping}.");
+                throw new InvalidOperationException($"Diagnostic HUD lost its sticky limits or scrollable detail contract at {size}: configured={hud.IsScrollable} overflow={hud.HasVerticalOverflow} moved={scrollMoved} scroll={scrollBefore}->{hud.VerticalScrollValue} wraps={hud.DetailWraps} sticky={hud.StickyVisible} horizontal={hud.HasHorizontalClipping}.");
             var after = app.GetSelfTestSnapshot();
-            var expectedCanvas = new Transform2D(invariant.CanvasTransform.X, invariant.CanvasTransform.Y,
-                invariant.CanvasTransform.Origin + new Vector2((size.X - 512) / 2f, (size.Y - 300) / 2f));
-            if (after.Actor != invariant.Actor || !HasStationaryCallerInput(after.Input, invariant.Input!)
-                || after.CacheCount != invariant.CacheCount || after.CameraX != invariant.CameraX
-                || after.CameraY != invariant.CameraY || after.CameraZoom != invariant.CameraZoom
-                || !SameTransform(after.CanvasTransform, expectedCanvas))
+            if (after.Actor != invariant.Actor || after.Input != invariant.Input || after.CacheCount != invariant.CacheCount || after.CameraZoom != invariant.CameraZoom)
                 throw new InvalidOperationException("Viewport resize mutated renderer, actor input, or published scene state.");
         }
-    }
-
-    private static bool SameTransform(Transform2D actual, Transform2D expected)
-        => Mathf.IsEqualApprox(actual.X.X, expected.X.X) && Mathf.IsEqualApprox(actual.X.Y, expected.X.Y)
-            && Mathf.IsEqualApprox(actual.Y.X, expected.Y.X) && Mathf.IsEqualApprox(actual.Y.Y, expected.Y.Y)
-            && Mathf.IsEqualApprox(actual.Origin.X, expected.Origin.X) && Mathf.IsEqualApprox(actual.Origin.Y, expected.Origin.Y);
-
-    private static bool HasCompleteActorHud(TerrainViewerSelfTestSnapshot snapshot, ActorDiagnosticAction action, int facing, int group,
-        bool mirrored, int frameCount, int fps, int frame, bool playing)
-    {
-        var actionName = action == ActorDiagnosticAction.Idle ? "Idle" : "Walk";
-        var actionNumber = action == ActorDiagnosticAction.Idle ? 0 : 1;
-        var playback = playing ? "playing" : "paused";
-        var mirror = mirrored ? "yes" : "no";
-        var required = new[]
-        {
-            "Diagnostic mode actor-diagnostic", "terrain 4096/3033/1063", "static not requested", "source-id synthetic", "zoom ",
-            "terrain decoded 1", "static decoded 0", "cache 185", "Actor anchor policy: caller-selected diagnostic",
-            "Actor render state: caller-supplied normal-uncached | scale 100 | shrunk false", $"Actor: {actionName} (source action {actionNumber})",
-            $"Facing: requested {facing} -> physical group {group} | mirror {mirror}", $"Frame: {frame}/{frameCount}",
-            $"Playback: {playback} | raw ART FPS preview {fps} (not source scheduler/gameplay)", "World position: stationary",
-            "Layering: diagnostic terrain -> actor -> guides", "Original placement parity: NOT VERIFIED",
-            "Controls: 1 Idle | 2 Walk | [ ] facing | Space play/pause | , . step"
-        };
-        return required.All(item => snapshot.Hud.Contains(item, StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// One post-transition production snapshot must independently prove the
-    /// complete HUD policy and fixed caller/world placement. These literals are
-    /// deliberately not derived from the production planner or HUD formatter.
-    /// </summary>
-    private static void AssertActorControlTransitionSnapshot(TerrainViewerSelfTestSnapshot snapshot, ActorDiagnosticPlacementInput callerInput,
-        ActorDiagnosticAction action, int facing, int group, bool mirrored, int frameCount, int fps, int frame, bool playing)
-    {
-        var actor = snapshot.Actor ?? throw new InvalidOperationException("Synthetic app did not publish an actor command.");
-        if (actor.Action != action || actor.RequestedFacing != facing || actor.PhysicalGroup != group || actor.FlipX != mirrored
-            || actor.Frame != frame || actor.FrameCount != frameCount || actor.RawFramesPerSecond != fps || snapshot.Playing != playing
-            || snapshot.CacheCount != 185 || snapshot.HudPosition != new Vector2(16, 16)
-            || !HasStationaryCallerInput(snapshot.Input, callerInput)
-            || actor.Destination != new TerrainRect(96, 57, 9, 7) || actor.AnchorX != 100 || actor.AnchorY != 60
-            || !HasCompleteActorHud(snapshot, action, facing, group, mirrored, frameCount, fps, frame, playing))
-            throw new InvalidOperationException("Synthetic app control transition diverges from the literal HUD or stationary-placement policy.");
-    }
-
-    private static bool HasStationaryCallerInput(ActorDiagnosticPlacementInput? actual, ActorDiagnosticPlacementInput expected)
-        => actual is not null && actual.MapX == expected.MapX && actual.MapY == expected.MapY
-            && actual.CameraOriginX == expected.CameraOriginX && actual.CameraOriginY == expected.CameraOriginY
-            && actual.InstanceOffsetX == expected.InstanceOffsetX && actual.InstanceOffsetY == expected.InstanceOffsetY
-            && actual.RenderBranch == expected.RenderBranch && actual.ScalePercent == expected.ScalePercent && actual.Shrunk == expected.Shrunk
-            && actual.Width == expected.Width && actual.Height == expected.Height && actual.HotX == expected.HotX && actual.HotY == expected.HotY
-            && actual.ArtOffsetX == expected.ArtOffsetX && actual.ArtOffsetY == expected.ArtOffsetY;
-
-    private static void AssertSyntheticActorPixels(Image image, TerrainViewerSelfTestSnapshot snapshot,
-        (byte R, byte G, byte B) leftExpected, (byte R, byte G, byte B) rightExpected)
-    {
-        // Fixture literals do not read the produced command to establish actor
-        // placement: caller input fixes destination (96,57), anchor (100,60),
-        // and source pixels (1,1)/(7,1) for the decoded 9x7 ART.
-        var actor = snapshot.Actor ?? throw new InvalidOperationException("Synthetic app did not publish an actor command.");
-        if (actor.Destination != new TerrainRect(96, 57, 9, 7) || actor.AnchorX != 100 || actor.AnchorY != 60)
-            throw new InvalidOperationException("Synthetic actor placement differs from the literal fixture oracle.");
-        AssertTransformedPixel(image, snapshot.CanvasTransform, actor.FlipX ? 103 : 97, 58, leftExpected);
-        AssertTransformedPixel(image, snapshot.CanvasTransform, actor.FlipX ? 97 : 103, 58, rightExpected);
-        AssertTransformedPixel(image, snapshot.CanvasTransform, 10, 10, (41, 82, 143));
-        AssertGuideAt(image, snapshot.CanvasTransform, 96, 57, false);
-        AssertGuideAt(image, snapshot.CanvasTransform, 100, 60, true);
+        viewport.QueueFree();
+        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
     private static void AssertTransformedPixel(Image image, Transform2D transform, int worldX, int worldY, (byte R, byte G, byte B) expected)

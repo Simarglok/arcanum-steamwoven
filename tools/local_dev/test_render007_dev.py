@@ -39,7 +39,7 @@ class Render007DevTests(unittest.TestCase):
         inputs["prototypes"] = str(prototypes)
         return inputs
 
-    def test_area_argv_requires_every_role_and_rejects_actor_overrides(self):
+    def test_area_argv_requires_every_role(self):
         inputs = self.roles()
         argv = launch.terrain_arguments(inputs, "crash-site-area")
         self.assertEqual(argv, ["--mode", "area", "--module", inputs["module"],
@@ -53,8 +53,6 @@ class Render007DevTests(unittest.TestCase):
         link = self.root / "mobile-link"; link.symlink_to(inputs["areaMobile"])
         with self.assertRaises(ValueError):
             launch.terrain_arguments(inputs | {"areaMobile": str(link)}, "crash-site-area")
-        with self.assertRaises(ValueError):
-            launch.terrain_arguments(inputs, "crash-site-area", {"actor_frame": "0"})
         # The WORLD argv is unchanged by the optional area role.
         self.assertNotIn("--area-mobile", launch.terrain_arguments(inputs, "world-diagnostic"))
         self.assertNotIn("--area-effects", launch.terrain_arguments(inputs, "world-diagnostic"))
