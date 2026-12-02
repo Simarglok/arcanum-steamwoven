@@ -9,50 +9,47 @@ namespace Arcanum.TerrainViewer.Tests;
 /// <summary>
 /// Public synthetic 1TAD/ART producer for exercising the production actor
 /// source boundary. It deliberately creates real archives rather than a parser
-/// double: the module has ordinal 643 and the resource has ordinals 4753/4754.
+/// double: the resource has the human profile's idle and walk ordinals (2667/2668).
 /// </summary>
 internal sealed class SyntheticActorSourceFixture : IDisposable
 {
     private readonly byte[] _resourceBytes;
     private readonly DatReaderOptions? _resourceOptions;
-    private readonly TrackingMemoryStream _moduleStream;
     private TrackingMemoryStream? _openedResource;
 
-    private SyntheticActorSourceFixture(byte[] moduleBytes, byte[] resourceBytes, DatReaderOptions? resourceOptions)
+    private SyntheticActorSourceFixture(byte[] resourceBytes, DatReaderOptions? resourceOptions)
     {
-        _moduleStream = new TrackingMemoryStream(moduleBytes);
-        Module = DatArchive.Open(_moduleStream);
         _resourceBytes = resourceBytes;
         _resourceOptions = resourceOptions;
     }
 
-    public DatArchive Module { get; }
-    public int ModuleDisposeCount => _moduleStream.DisposeCount;
     public int ResourceDisposeCount => _openedResource?.DisposeCount ?? 0;
 
-    public static SyntheticActorSourceFixture Create(bool invalidIdleArt = false, bool missingIdle = false, int idleFrames = ActorDiagnosticSource.IdleFrames,
-        int walkFrames = ActorDiagnosticSource.WalkFrames, int idleFps = ActorDiagnosticSource.IdleFps, int walkFps = ActorDiagnosticSource.WalkFps,
-        int moduleEntryCount = ActorDiagnosticSource.ModuleOrdinal + 1, int? resourceEntryCount = null, bool missingWalk = false,
-        bool swapActionPayloads = false, int physicalGroupCount = ActorDiagnosticSource.PhysicalGroups, bool absentPalette = false,
+    private static ActorDiagnosticResource Idle => ActorDiagnosticProfile.HumanFixed.Idle;
+    private static ActorDiagnosticResource Walk => ActorDiagnosticProfile.HumanFixed.Walk;
+
+    public static SyntheticActorSourceFixture Create(bool invalidIdleArt = false, bool missingIdle = false, int? idleFrames = null,
+        int? walkFrames = null, int? idleFps = null, int? walkFps = null, int? resourceEntryCount = null, bool missingWalk = false,
+        bool swapActionPayloads = false, int? physicalGroupCount = null, bool absentPalette = false,
         bool invalidPalette = false, int? substituteIdleResourceOrdinal = null, DatReaderOptions? resourceOptions = null)
     {
-        var module = Dat(moduleEntryCount, _ => Array.Empty<byte>());
-        var highestOrdinal = Math.Max(ActorDiagnosticSource.WalkResourceOrdinal, substituteIdleResourceOrdinal ?? 0);
-        var defaultResourceEntryCount = substituteIdleResourceOrdinal is not null ? substituteIdleResourceOrdinal.Value + 1
-            : missingIdle ? ActorDiagnosticSource.IdleResourceOrdinal : missingWalk ? ActorDiagnosticSource.WalkResourceOrdinal : highestOrdinal + 1;
+        var groups = physicalGroupCount ?? Idle.PhysicalGroups;
+        var idle = (Frames: idleFrames ?? Idle.FramesPerGroup, Fps: idleFps ?? Idle.RawFramesPerSecond);
+        var walk = (Frames: walkFrames ?? Walk.FramesPerGroup, Fps: walkFps ?? Walk.RawFramesPerSecond);
+        if (swapActionPayloads) (idle, walk) = (walk, idle);
+        var defaultResourceEntryCount = substituteIdleResourceOrdinal is int substitute ? substitute + 1
+            : missingIdle ? Idle.Ordinal : missingWalk ? Walk.Ordinal : Walk.Ordinal + 1;
         var resource = Dat(resourceEntryCount ?? defaultResourceEntryCount, ordinal =>
         {
-            if (ordinal == ActorDiagnosticSource.IdleResourceOrdinal && !missingIdle && substituteIdleResourceOrdinal is null)
-                return invalidIdleArt ? [1] : Art(swapActionPayloads ? walkFrames : idleFrames, swapActionPayloads ? walkFps : idleFps,
-                    physicalGroupCount, absentPalette, invalidPalette);
-            if (ordinal == ActorDiagnosticSource.WalkResourceOrdinal && !missingWalk)
-                return Art(swapActionPayloads ? idleFrames : walkFrames, swapActionPayloads ? idleFps : walkFps,
-                    physicalGroupCount, absentPalette, invalidPalette);
+            if (ordinal == Idle.Ordinal && !missingIdle && substituteIdleResourceOrdinal is null)
+                return invalidIdleArt ? [1] : Art(idle.Frames, idle.Fps, groups, absentPalette, invalidPalette);
+            if (ordinal == Walk.Ordinal && !missingWalk)
+                return Art(walk.Frames, walk.Fps, groups, absentPalette, invalidPalette);
             if (ordinal == substituteIdleResourceOrdinal)
-                return Art(idleFrames, idleFps, physicalGroupCount, absentPalette, invalidPalette);
+                return Art(idle.Frames, idle.Fps, groups, absentPalette, invalidPalette);
             return Array.Empty<byte>();
         });
-        return new SyntheticActorSourceFixture(module, resource, resourceOptions);
+        return new SyntheticActorSourceFixture(resource, resourceOptions);
     }
 
     public ActorDiagnosticSourceOperation CreateOperation()
@@ -66,14 +63,14 @@ internal sealed class SyntheticActorSourceFixture : IDisposable
         => new(0, 0, 0, 0, 0, 0, ActorDiagnosticRenderBranch.NormalUncached, 100, false, action, facing, frame,
             1, 1, 0, 0, 0, 0);
 
-    public void Dispose() => Module.Dispose();
+    public void Dispose() { }
 
     private static byte[] Art(int framesPerGroup, int fps, int physicalGroupCount, bool absentPalette, bool invalidPalette)
     {
         const int headerBytes = 132;
         const int paletteBytes = 1024;
         const int frameHeaderBytes = 28;
-        if (physicalGroupCount is not 1 and not ActorDiagnosticSource.PhysicalGroups) throw new ArgumentOutOfRangeException(nameof(physicalGroupCount));
+        if (physicalGroupCount != 1 && physicalGroupCount != Idle.PhysicalGroups) throw new ArgumentOutOfRangeException(nameof(physicalGroupCount));
         if (invalidPalette) return new byte[headerBytes + 16];
         var total = physicalGroupCount * framesPerGroup;
         var table = headerBytes + (absentPalette ? 0 : paletteBytes);
@@ -82,7 +79,7 @@ internal sealed class SyntheticActorSourceFixture : IDisposable
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, physicalGroupCount == 1 ? 1u : 0u);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), fps);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(8), 8);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), absentPalette ? 0u : 1u);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12 + Idle.Palette * 4), absentPalette ? 0u : 1u);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(32), framesPerGroup);
         if (!absentPalette)
         {
@@ -154,10 +151,12 @@ internal sealed class SyntheticActorSourceFixture : IDisposable
 
 internal static class ActorSourceOperationSeam
 {
-    /// <summary>The production entry (<c>ExecuteWithBudget</c>) under the default load budget, on the operation's default profile.</summary>
-    internal static ActorDiagnosticLoad Execute(this ActorDiagnosticSourceOperation operation, DatArchive module, ActorDiagnosticPlacementInput input,
+    /// <summary>The production entry (<c>ExecuteWithBudget</c>) under the default load budget, on the human profile; the synthetic
+    /// ARTs cannot match its original metadata commitment.</summary>
+    internal static ActorDiagnosticLoad Execute(this ActorDiagnosticSourceOperation operation, ActorDiagnosticPlacementInput input,
         int alreadyRetainedCount, long alreadyCheckedRgbaBytes, TerrainViewerProgress progress, CancellationToken cancellationToken,
         Action<int>? retainedFrameCheckpoint = null)
-        => operation.ExecuteWithBudget(module, input, alreadyRetainedCount, alreadyCheckedRgbaBytes, progress, cancellationToken,
-            TerrainLoadBudget.Default, point => retainedFrameCheckpoint?.Invoke(point.RetainedCount));
+        => operation.ExecuteWithBudget(input, alreadyRetainedCount, alreadyCheckedRgbaBytes, progress, cancellationToken,
+            TerrainLoadBudget.Default, point => retainedFrameCheckpoint?.Invoke(point.RetainedCount),
+            ActorDiagnosticProfile.HumanFixed, authenticateOriginalMetadata: false);
 }

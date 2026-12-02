@@ -367,10 +367,9 @@ the closed `HumanFixed` profile:
 single-layer fixed type2/body0 female underwear0, palette0, mapping-only (no
 module/NPC/player appearance association). Idle has one frame at raw 6 FPS;
 Walk has ten frames at raw 17 FPS. These positive ART rates drive the diagnostic
-clock, not an original animation scheduler or movement-speed claim. The
-`MonsterRegression` profile (15/8 frames, the 6/10 FPS override over raw 8/15)
-remains for synthetic regression tests only, as an `internal` test seam
-(ARC-DEV-3577). Both ratified action facing tables use physical
+clock, not an original animation scheduler or movement-speed claim. Synthetic
+regression tests use the same profile (ARC-DEV-3634 retired the test-only monster
+profile). Both ratified action facing tables use physical
 groups `[0,7,6,5,4,5,6,7]` and mirror only slots 1..3 (the AREA run ART of ARC-WORLD-020 reuses them, not
 independently verified). Action changes reset frame/interval;
 same-action facing changes preserve the interval. Runtime motion events and

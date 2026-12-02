@@ -20,36 +20,32 @@ internal sealed class SyntheticWorldSourceFixture : IDisposable
     internal string ResourcePath { get; }
     internal string ActorPath { get; }
     internal string PrototypesPath { get; }
-    internal bool Human { get; }
     internal bool AuthenticateHumanMetadata { get; }
     internal Admission Identity { get; }
-    internal SyntheticWorldSourceFixture(bool corruptActor = false, bool corruptStatic = false, bool human = false,
+    internal SyntheticWorldSourceFixture(bool corruptActor = false, bool corruptStatic = false,
         Func<byte[],byte[]>? humanIdleTransform = null, bool moveHumanIdle = false, bool authenticateHumanMetadata = false)
     {
-        Human = human;
         AuthenticateHumanMetadata = authenticateHumanMetadata;
         Directory.CreateDirectory(_root);
         ModulePath = Path.Combine(_root, "module.dat"); ResourcePath = Path.Combine(_root, "terrain.dat");
         ActorPath = Path.Combine(_root, "actor.dat"); PrototypesPath = Path.Combine(_root, "prototypes");
         Directory.CreateDirectory(PrototypesPath);
-        var module = Enumerable.Range(0, 644).Select(i => ($"f{i}", Array.Empty<byte>())).ToArray();
-        module[0] = (SectorPath, Sector());
-        File.WriteAllBytes(ModulePath, Dat(module));
-        var terrain = Enumerable.Range(0, 4755).Select(i => ($"f{i}", Array.Empty<byte>())).ToArray();
+        File.WriteAllBytes(ModulePath, Dat([(SectorPath, Sector())]));
+        var terrain = Enumerable.Range(0, 2669).Select(i => ($"f{i}", Array.Empty<byte>())).ToArray();
         terrain[0] = ("art\\tile\\tilename.mes", Encoding.ASCII.GetBytes("{0}{aaa}{100}{bbb}{200}{ccc}{300}{ddd}{400}{000000}"));
         terrain[1] = ("art\\facade\\facadename.mes", Encoding.ASCII.GetBytes("{0}{zero}"));
         terrain[2] = ("art\\scenery\\scenery.mes", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(1,5).Select(i => $"{{{1000*i+1}}}{{s{i}.art}}"))));
         for (var i = 1; i <= 5; i++) terrain[i+2] = ($"art\\scenery\\s{i}.art", corruptStatic && i == 5 ? [1] : Art(1,1,8,0));
         // These ordinals deliberately coincide with the actor role. No union
         // deduplication by ordinal may remove either terrain frame.
-        terrain[4753] = ("ART/TILE/AAABSE0A.ART", Art(1,1,8,0));
-        terrain[4754] = ("ART/FACADE/ZERO.ART", Art(1,1,8,0));
+        terrain[2667] = ("ART/TILE/AAABSE0A.ART", Art(1,1,8,0));
+        terrain[2668] = ("ART/FACADE/ZERO.ART", Art(1,1,8,0));
         File.WriteAllBytes(ResourcePath, Dat(terrain));
-        var actor = Enumerable.Range(0, 4755).Select(i => ($"f{i}", Array.Empty<byte>())).ToArray();
-        actor[human ? 2667 : 4753] = ("idle.art", corruptActor ? [1] : Art(8,human ? 1 : 15,human ? 6 : 8,human ? 0 : 1));
-        actor[human ? 2668 : 4754] = ("walk.art", Art(8,human ? 10 : 8,human ? 17 : 15,human ? 0 : 1));
-        if (human && humanIdleTransform is not null) actor[2667] = ("idle.art", humanIdleTransform(actor[2667].Item2));
-        if (human && moveHumanIdle) { actor[2670] = actor[2667]; actor[2667] = ("empty",Array.Empty<byte>()); }
+        var actor = Enumerable.Range(0, 2671).Select(i => ($"f{i}", Array.Empty<byte>())).ToArray();
+        actor[2667] = ("idle.art", corruptActor ? [1] : Art(8,1,6,0));
+        actor[2668] = ("walk.art", Art(8,10,17,0));
+        if (humanIdleTransform is not null) actor[2667] = ("idle.art", humanIdleTransform(actor[2667].Item2));
+        if (moveHumanIdle) { actor[2670] = actor[2667]; actor[2667] = ("empty",Array.Empty<byte>()); }
         File.WriteAllBytes(ActorPath, Dat(actor));
         Identity = new Admission(this);
     }
@@ -76,8 +72,6 @@ internal sealed class SyntheticWorldSourceFixture : IDisposable
         internal override InputFingerprint ActorResource => _actor;
         // Only the admitted identity/metadata oracle is simulated. Parsing,
         // source selection, checked retention, planning and disposal are real.
-        internal override ActorDiagnosticProfile ActorProfile => _fixture.Human
-            ? ActorDiagnosticProfile.HumanFixed : ActorDiagnosticProfile.MonsterRegression;
         internal override bool AuthenticateOriginalActorMetadata => _fixture.AuthenticateHumanMetadata;
         internal override InputFingerprint Prototypes => new(0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
         internal override TerrainSectorSelector Selector => new(SectorPath, "BASE_SECTOR_1452_1290", 1452,1290,86570436012,92928,82560,64,64);

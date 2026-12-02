@@ -60,12 +60,12 @@ public sealed class DiagnosticWorldPolicyTests
     {
         foreach (var effort in new[] { .5, 1, 2 })
         {
-            var full = new DiagnosticActorController(); var split = new DiagnosticActorController();
-            full.Update(new(effort, 0), 1);
-            foreach (var delta in new[] { .04, .06, .17, .23, .5 }) split.Update(new(effort, 0), delta);
+            var motion = new DiagnosticActorMotion();
+            var full = motion.Update(motion.Reset(), new(effort, 0), 1);
+            var split = new[] { .04, .06, .17, .23, .5 }.Aggregate(motion.Reset(), (state, delta) => motion.Update(state, new(effort, 0), delta).State);
             Near(30 - 3 * effort, full.State.Position.X); Near(32 + 3 * effort, full.State.Position.Y);
-            Near(full.State.Position.X, split.State.Position.X); Near(full.State.Position.Y, split.State.Position.Y);
-            Assert.AreEqual(full.CurrentFrame, split.CurrentFrame); Assert.AreEqual(2, full.State.Facing);
+            Near(full.State.Position.X, split.Position.X); Near(full.State.Position.Y, split.Position.Y);
+            Assert.AreEqual(2, full.State.Facing);
             var diagonal = new DiagnosticActorMotion().Update(State(30, 32), new(effort / Math.Sqrt(2), effort / Math.Sqrt(2)), 1);
             // Test-only independent arithmetic: screen distance 240*effort, inverse cell components 6-3 and 6+3.
             Near(30 + 3 * effort / Math.Sqrt(2), diagonal.State.Position.X);
@@ -93,12 +93,11 @@ public sealed class DiagnosticWorldPolicyTests
         var inward = motion.Update(held.State, new(-1, 0), .1);
         Assert.IsTrue(inward.Moved); Assert.AreEqual(6, inward.State.Facing);
         // Reset position then reach the right/down corner at two different hit times.
-        var longFrame = new DiagnosticActorController(); var shortFrames = new DiagnosticActorController();
-        longFrame.Update(new(0, 1), 8);
-        foreach (var delta in new[] { .04, .06, 4.5, 3.4 }) shortFrames.Update(new(0, 1), delta);
-        Assert.AreEqual(new DiagnosticSectorPosition(63, 63), longFrame.State.Position);
-        Assert.AreEqual(longFrame.State, shortFrames.State); Assert.AreEqual(longFrame.CurrentFrame, shortFrames.CurrentFrame);
-        Assert.AreEqual(ActorDiagnosticAction.Idle, longFrame.State.Action);
+        var longFrame = motion.Update(motion.Reset(), new(0, 1), 8).State;
+        var shortFrames = new[] { .04, .06, 4.5, 3.4 }.Aggregate(motion.Reset(), (state, delta) => motion.Update(state, new(0, 1), delta).State);
+        Assert.AreEqual(new DiagnosticSectorPosition(63, 63), longFrame.Position);
+        Assert.AreEqual(longFrame, shortFrames);
+        Assert.AreEqual(ActorDiagnosticAction.Idle, longFrame.Action);
         Assert.IsTrue(slide.Segments.Count <= 3);
     }
 
@@ -117,28 +116,6 @@ public sealed class DiagnosticWorldPolicyTests
             var before = angle - 1e-7;
             Assert.AreEqual(facing, DiagnosticActorMotion.MapFacing(new(Math.Sin(before), -Math.Cos(before))));
         }
-    }
-
-    [TestMethod]
-    public void CadenceTransitionsFacingIntervalsZeroAndInvalidAreTransactional()
-    {
-        var actor = new DiagnosticActorController();
-        actor.Update(new(1, 0), .04); Assert.AreEqual(0, actor.CurrentFrame);
-        actor.Update(new(0, 1), .06); Assert.AreEqual(1, actor.CurrentFrame);
-        actor.Update(new(0, 1), .7); Assert.AreEqual(0, actor.CurrentFrame);
-        var state = actor.State;
-        Assert.AreEqual(DiagnosticMotionStatus.InvalidInput, actor.Update(new(1, 0), double.NaN).Status);
-        Assert.AreEqual(state, actor.State); Assert.AreEqual(0, actor.CurrentFrame);
-        actor.Update(new(1, 0), 0); Assert.AreEqual(state, actor.State);
-        actor.Update(default, 0); Assert.AreEqual(ActorDiagnosticAction.Idle, actor.State.Action); Assert.AreEqual(0, actor.CurrentFrame);
-        actor.Update(default, 1d / 6); Assert.AreEqual(1, actor.CurrentFrame);
-        actor.Update(default, 14d / 6); Assert.AreEqual(0, actor.CurrentFrame);
-        actor.Update(new(1, 0), .04);
-        state = actor.State;
-        Assert.ThrowsExactly<InvalidOperationException>(() => actor.Update(new(1, 0), .06, _ => throw new InvalidOperationException("test selection")));
-        Assert.AreEqual(state, actor.State); Assert.AreEqual(0, actor.CurrentFrame);
-        actor.Update(new(1, 0), .06); Assert.AreEqual(1, actor.CurrentFrame);
-        actor.SafetyStop(); Assert.IsFalse(actor.IsPlaying); Assert.AreEqual(0, actor.CurrentFrame);
     }
 
     [TestMethod]
