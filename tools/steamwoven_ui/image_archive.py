@@ -46,6 +46,7 @@ except ImportError:  # run as a script
 KINDS = ("raw-codex", "collage", "master", "composite", "screenshot", "reference", "unknown")
 STATUSES = ("final", "rejected", "intermediate", "unknown")
 NEW_KINDS = tuple(k for k in KINDS if k != "unknown")  # the CLI takes no new row of an unknown kind
+PIPELINE_STATUSES = tuple(s for s in STATUSES if s != "unknown")  # `mark` takes no pipeline row, so none starts unknown
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 TASK_RE = re.compile(r"(ARC-[A-Z]+-\d+(?:-[A-Za-z0-9]+)?|_unsorted/(?!\.+$)[A-Za-z0-9._-]+)")
 FINAL_DIR = "final"
@@ -440,6 +441,8 @@ def register_pipeline(registry: Registry, task: str, paths: list[Path], *, statu
     `final` when it has a fit record, else `intermediate`; a raw Codex output is `rejected` in an outbox folder of a
     set-aside attempt that no fit record uses, else `intermediate`. Returns the new rows and the number left alone."""
     check_task(task)
+    if status is not None and status not in PIPELINE_STATUSES:
+        raise ValueError(f"status {status!r} not in {PIPELINE_STATUSES}")
     ui = registry.root.parent.resolve()
     images = [p for given in paths for p in _pipeline_images(ui, Path(given))]  # all paths are checked before any row
     sources = _fit_sources(ui)
@@ -615,7 +618,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("pipeline", help="register pipeline images in place (masters, outbox, codex-work); existing rows stay as they are")
     s.add_argument("task")
     s.add_argument("paths", nargs="+", help="files or folders under masters/, outbox/ or codex-work/ of local/steamwoven-ui")
-    s.add_argument("--status", choices=STATUSES, help="status of every new row (default: from the folder and the fit records)")
+    s.add_argument("--status", choices=PIPELINE_STATUSES, help="status of every new row (default: from the folder and the fit records)")
     s.add_argument("--note", default="")
     s.set_defaults(func=cmd_pipeline)
     s = sub.add_parser("verify", help="every registered file exists and has its hash")

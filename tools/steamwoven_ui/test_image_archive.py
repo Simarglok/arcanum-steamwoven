@@ -480,6 +480,14 @@ class PipelineTests(unittest.TestCase):
         added, _ = self.register("outbox/B-X", "outbox/B-X/a.png", status="rejected", note="owner rejected")
         self.assertEqual([("rejected", "owner rejected")], [(r["status"], r["note"]) for r in added])
 
+    def test_a_new_pipeline_row_is_never_unknown(self) -> None:
+        self.image("masters/a.png")
+        with self.assertRaises(ValueError):
+            self.register("masters/a.png", status="unknown")
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            ia.main(["pipeline", "ARC-UI-7", "masters/a.png", "--status", "unknown"])
+        self.assertEqual({}, self.reg.rows)
+
     def test_a_path_outside_the_pipeline_folders_or_missing_registers_nothing(self) -> None:
         self.image("masters/a.png")
         self.image("composites/b.png")

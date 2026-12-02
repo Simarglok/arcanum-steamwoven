@@ -505,7 +505,8 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
   `_unsorted/<bucket>/`) and described by one row per file in `archive/registry.jsonl` (task, file, location, kind, status final/rejected/intermediate/unknown, sources,
   sha256, size, date, basis of the task and kind). `tools/steamwoven_ui/image_archive.py` (`dir`, `add`, `mark`, `scan`, `pipeline`, `index`, `verify`) is the only writer.
   The pipeline's own files (`masters/`, `outbox/`, `codex-work/`) may be registered where they are, without a copy (`pipeline <TASK> PATH...`; `location: pipeline`).
-  It adds rows only: a file that has a pipeline row, of any task, keeps it unchanged. Without `--status` a master with a fit record is `final`, a raw Codex output in an
+  It adds rows only: a file that has a pipeline row, of any task, keeps it unchanged, and no command changes the status of a pipeline row yet
+  ([#3584](https://github.com/Simarglok/arcanum-steamwoven/issues/3584)), so none is registered as `unknown`. Without `--status` a master with a fit record is `final`, a raw Codex output in an
   outbox folder of a set-aside attempt (`-attemptN`, `-vN`, `-prewood`) that no fit record uses is `rejected`, and every other file is `intermediate` (SWI-PRV-6).
   `fixtures.py build`, `label_parts.py build`, `sheet_parts.py build` and `window_parts.py build` write to the main checkout's `masters/`, and the tools with `--out`/`--work` print a warning
   for a folder inside a worktree or a temp folder. Not committed, not packaged (SWI-PRV-1); the HD pack resources are never touched.
