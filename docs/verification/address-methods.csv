@@ -741,6 +741,7 @@ src/Arcanum.World/AreaUseScripts.cs,FactionOf,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,GiveNpcPrototypeItem,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,HasBadAssociates,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsAnimal,exempt,host
+src/Arcanum.World/AreaUseScripts.cs,IsIdentified,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsInDialog,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsMonsterOfType,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsProwling,exempt,host
@@ -795,6 +796,7 @@ src/Arcanum.World/InterfaceModes.cs,QuickSaveClosesWindow,pending,
 src/Arcanum.World/InterfaceModes.cs,ScrollsGameView,pending,
 src/Arcanum.World/InterfaceModes.cs,ScrollsView,pending,
 src/Arcanum.World/OriginalScroll.cs,EdgeCode,pending,
+src/Arcanum.World/ScrEffectApplier.cs,ApplyEffectChanges,exempt,host
 src/Arcanum.World/ScrEffectApplier.cs,ApplySchemes,exempt,host
 src/Arcanum.World/ScrEffectApplier.cs,ApplyTrapDestroy,exempt,host
 tools/research/Arcanum.CrashSiteProbe/CombatCensusProbe.cs,CcEffectTokens,pending,

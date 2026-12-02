@@ -1126,6 +1126,12 @@ public partial class TerrainViewerApp
             if (HandleSaveListKey(saveListKey)) GetViewport().SetInputAsHandled();
             return;
         }
+        // ARC-UI-3623: F10 is a key of the original's main loop with no mode, window or turn test; only the main menu's own loop (above) has none.
+        if (input is InputEventKey barKey && HandleBarToggleKey(barKey))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         // ARC-UI-106: an open note text entry of the world map takes Enter and Escape before the global keys (Escape would open the menu over the entry); the typed keys
         // reach its field.
         if (WorldMapOpen && _worldMapPanel is { EditingNote: true } && input is InputEventKey entryKey)

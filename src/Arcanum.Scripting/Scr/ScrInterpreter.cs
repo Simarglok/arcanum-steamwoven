@@ -270,7 +270,7 @@ internal sealed class ScrInterpreter
         ScrCatalogue.Condition.MonsterOfType => MonsterOfTypeHolds(c, line),
         ScrCatalogue.Condition.WithinRange => WithinRange(c, line),
         // WE5: the identified count over the operand's objects; none identified is false and, for one object, all is true. An absent
-        // object names none, so the condition fails (the set's focus kinds name at most one object).
+        // object names none, so the condition fails (a focus kind that names several objects names no item, so each of them counts as not identified).
         ScrCatalogue.Condition.Identified => Objects(c, 0).Count(obj => Items.IsIdentified(obj) ?? throw new MissingObjectStop(line)) > 0,
         // WE6: the global the rewield (0x465530) sets around its runs.
         ScrCatalogue.Condition.ItemsBeingRewielded => Items.ItemsBeingRewielded(),

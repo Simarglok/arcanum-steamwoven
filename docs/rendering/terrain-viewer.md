@@ -969,7 +969,7 @@ maximum truncated toward zero.
   the numbers at 15, 578 and 755, 578, the poison at 15, 500), scaled with the bars and drawn over them, since ARC-UI-024
   with the original's vial art ([panel art](#panel-art-arc-ui-024)); they stay while a window the bars reach is open.
   Without the bars the original's compact panel stands at the screen's bottom right (ARC-UI-024), hidden while a window
-  or the palette is open. Without a hero there are none. Automated runs draw them only when their smoke asks or the bars
+  or the palette is open (under a dialog over a bar F10 hid it stays, [ARC-UI-3623](#interface-bar-toggle-arc-ui-3623)). Without a hero there are none. Automated runs draw them only when their smoke asks or the bars
   are drawn.
 - **Follower portraits** (CH9). In each frame of the [follower portraits](../world/companion-orders-runtime.md#area-viewer)
   (ARC-WORLD-046; the original's frames since ARC-UI-024) a health bar (its poisoned art while poisoned) and a fatigue bar,
@@ -1010,7 +1010,7 @@ FR-UI-002: the in-game panel's art after the [interface bars](#interface-bars-ar
   with the empty art past the gauge, is clamped to the gauge in both rule modes (a technical drawing overflow).
 - **Compact panel** (PA4–PA5). The original draws, instead of the bars, a 49 × 102 "Health/Fatigue Bar" panel at the
   screen's bottom right when the interface is hidden (only with its `-fullscreen` start option). The viewer draws it
-  whenever its bars are not drawn (it has no hide toggle): a (9, 9, 9) outline and divider, the health column (red, green
+  whenever its bars are not drawn, [F10](#interface-bar-toggle-arc-ui-3623) included: a (9, 9, 9) outline and divider, the health column (red, green
   while poisoned) and the fatigue column (blue), each filled from row d + 1 to row 100 where d is the damage percent
   (damage × 100 / maximum, so 2 of 3 hit points fill from row 34, not by the life percent), and each current value
   printed `%02d` in white at the fill's top, the poison level 40 rows lower; nothing filled at 100 % damage. The original
@@ -2868,8 +2868,33 @@ the pane, Fate Points opening and closing its window (and, in the same smoke, th
 [clock](#clock-and-date-arc-ui-1111)). Not done: the
 hot-key bar (later slices; the vials since ARC-UI-020, the message log since ARC-UI-023, the vials' art, the follower frames
 and the hovered portrait since [ARC-UI-024](#panel-art-arc-ui-024); the skill pane since ARC-UI-1113; the buttons' lit art since
-[ARC-UI-1364](#bar-buttons-lit-by-game-events-arc-ui-1364)), the town map, the toggle to the compact interface (the viewer shows the
-compact panel whenever its bars are not drawn).
+[ARC-UI-1364](#bar-buttons-lit-by-game-events-arc-ui-1364)), the town map. The toggle to the compact interface is [F10](#interface-bar-toggle-arc-ui-3623).
+
+### Interface bar toggle (ARC-UI-3623)
+
+F10 hides and shows the interface bars of an `area` session, as the original's toggle does
+([ledger IB1–IB8](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)): on the release of the key, never with
+Ctrl, Alt or Command, over any window, dialog or round, not in the main menu, the save list or the palette. The original
+needs its `-fullscreen` start option; the viewer toggles in every run, in both rule modes (baseline choice of #3623).
+
+- While hidden both strips and what stands on them are not drawn, the [compact panel](#panel-art-arc-ui-024) shows the PC's
+  health and fatigue (under a dialog too) and the world has the whole window, as it does under the bars.
+- The window modes 4, 5, 7–11, 14, 15, 19 and 20 (barter, world map, logbook, inventory, sheet, loot, steal, schematics,
+  reading, identify and repair) bring a hidden bar back while they are open; the quantity picker over barter, inventory,
+  loot or steal keeps it, and a spell, skill or item target over the inventory hides it while targeting. Dialog and sleep do
+  not bring it back. `InterfaceBarVisibility` (`Arcanum.World`) follows the mode stack's steps.
+- **Technical fix, both rule modes.** The original keeps its remembered word set when F10 hid a bar a window had brought
+  back, so a later window hid a bar the player had shown (IB4); the viewer forgets it when that window is left.
+- The state is not saved and lasts until the program ends, across new games and loads.
+
+Not ready: the compact message popup ([#3740](https://github.com/Simarglok/arcanum-steamwoven/issues/3740)); the M and K
+panes over a hidden bar and the other unread hidden-state points ([#3741](https://github.com/Simarglok/arcanum-steamwoven/issues/3741)).
+Without an `area` session F10 stays [reserved](#reserved-key-hint-arc-input-003).
+
+Checks: `InterfaceBarVisibilityTests` (the real mode stack) and the native smoke, part of `ARC_AREA_MAP_SMOKE_ONLY=bar`:
+`ARC-UI-3623 native-smoke bar-toggle PASS` (release, Ctrl+F10, a lone release, inventory, sheet and logbook over a hidden
+bar, F10 inside a window; with `ARC_AREA_BAR_STEAMWOVEN=1` the Steamwoven layout too; `ARC_AREA_BAR_CAPTURE` saves
+`-hud-f10-*.png` readbacks, ignored local files).
 
 ### Bar buttons lit by game events (ARC-UI-1364)
 
@@ -3021,7 +3046,7 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   (a technical display bug, ML7).
 
 Not ready: entry types 1–3 and 7–13 (listed in ML5), the original's other messages, a held inventory item released over the
-scroll areas (the original drops it through 0x575770), the compact interface's message window (F10). Since ARC-UI-024 a
+scroll areas (the original drops it through 0x575770), the [compact interface's message popup](#interface-bar-toggle-arc-ui-3623) (#3740). Since ARC-UI-024 a
 hovered follower's portrait and name take the window while shown ([panel art](#panel-art-arc-ui-024)): the log, its background
 included, was hidden until the hover ended. Since ARC-UI-057 the hovered object's window is the log's hover entry
 ([hovered object](#hovered-object-window-and-highlight-arc-ui-057)): an entry stored meanwhile takes the window at once (the
@@ -3265,9 +3290,9 @@ one schematic document registers).
 ### Reserved-key hint (ARC-INPUT-003)
 
 An original key that is reserved, not implemented ([keyboard routing](../input/diagnostic-palette.md#keyboard-routing)),
-is named in the HUD's sticky header ("Reserved: F10 = Compact interface (source reading only) (NOT IMPLEMENTED)") until the
+is named in the HUD's sticky header ("Reserved: V = Version information (NOT IMPLEMENTED)") until the
 next key press, so it is visible without scrolling; the detail text keeps its "last reserved key" entry. Native smoke
-after the logbook stage (exterior and map mode): `ARC-INPUT-003 native-smoke reserved-key hint PASS` (F10, F1 before
+after the logbook stage (exterior and map mode): `ARC-INPUT-003 native-smoke reserved-key hint PASS` (V since ARC-UI-3623, F10 before it, F1 before
 ARC-WORLD-046 made F1–F6 [follower orders](../world/companion-orders-runtime.md#area-viewer), pushed through the viewport's input
 path; the notice is in the sticky header, every header line shown inside the panel and the window;
 Z, an unmapped key, removes it).

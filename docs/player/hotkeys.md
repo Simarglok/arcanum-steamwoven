@@ -29,6 +29,7 @@ are this project's own.
 | Num Lock | Run by default on or off (the original's Num Lock lock; on a keyboard that has the key) |
 | Arrow keys | Pan the camera |
 | H | HD Off or On: the HD interface art and fonts and the relit night lighting together (needs a local [HD pack](../formats/hd-pack.md)); *Steamwoven* |
+| F10 | Hide or show the interface bars (on the key's release). The inventory, character sheet, logbook, world map and the other full windows bring a hidden bar back while they are open; the original does this only when started with `-fullscreen` |
 | F11 | Fullscreen on or off; *Steamwoven* |
 
 **Combat**
@@ -109,6 +110,6 @@ are this project's own.
 
 **Not there yet.** These original keys do nothing yet (the diagnostic panel, when shown, names them
 `Reserved: … (NOT IMPLEMENTED)`): O (options; Escape opens them),
-V (version), Home (centre on the hero), Enter (message), F10 (compact interface), F12 (screenshot). Attacking a follower
+V (version), Home (centre on the hero), Enter (message), F12 (screenshot). Attacking a follower
 (left Alt + click in combat mode) is refused as not ready yet. `,` `.` `/` pressed alone also show the reserved notice;
 held during an attack click they aim as listed under *Combat*.
