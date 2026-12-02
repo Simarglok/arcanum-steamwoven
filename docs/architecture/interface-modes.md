@@ -160,6 +160,12 @@ Built (owner decision D9, both rule modes, no switch): in the viewer a script's 
 
 Not built: the barter after `b:` and the world map after the dialog's map action still open once their dialog has ended (the original suspends the dialog under them, MIG5), the sleep window's own openers, the item-use opener's hotkey path. Tests: the Godot self-test (`ARC-UI-049` reading stage: plaque over the inventory, toggle, talk-goal dialog; the schematics stage: the same over the inventory).
 
+## A script's hero teleport (ARC-SCRIPT-3603)
+
+Read: ledger [IV58–IV62](../research/ledger/scripts.md#a-hero-teleport-and-the-open-interface-arc-script-3603). The original's ping carries a queued teleport out in every mode; on the same map every window stays and the item held on the cursor goes back; to another map the inventory family closes first, then the dialog, and after the new map opened the stack is popped for the rest.
+
+Built (IV63): a script transfer (`AreaMapTransfer.ByTalkScript`) is taken whatever window mode is on the stack; `LeaveInterfaceForHeroTeleport` puts the held items back and, to another map, closes the windows in that order (the last group before the load). The panels outside the stack still hold it; the original's Esc menu and options screen do not.
+
 ## Home key (ARC-INPUT-1122)
 
 The leftover of the game view's key handler (0x54DE50): the Home key, read in the exports of 0x54EB60, 0x54DE50, 0x4B8940, 0x4B8B30, 0x4B8CE0, 0x4B6D70 and 0x4B6D80 (owner decision D9, both rule modes, no switch).

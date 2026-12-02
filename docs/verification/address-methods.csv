@@ -904,6 +904,7 @@ tools/terrain-viewer/Core/AreaTownNotes.cs,IsNoteText,pending,
 tools/terrain-viewer/Core/AreaWorldMapArt.cs,LensContains,pending,
 tools/terrain-viewer/Core/DiagnosticGridActor.cs,public,pending,
 tools/terrain-viewer/Core/HeroAttackArt.cs,Clip,pending,
+tools/terrain-viewer/Godot/AreaBarterPanel.cs,PutBackHeld,exempt,reference
 tools/terrain-viewer/Godot/AreaCharacterArtDraw.cs,Centred,pending,
 tools/terrain-viewer/Godot/AreaCharacterArtDraw.cs,Character,pending,
 tools/terrain-viewer/Godot/AreaCharacterSheetArtView.cs,HitAt,pending,
@@ -911,6 +912,8 @@ tools/terrain-viewer/Godot/AreaCharacterSheetArtView.cs,LoneRelease,exempt,refer
 tools/terrain-viewer/Godot/AreaCharacterSheetSchemesView.cs,ArrowFrame,exempt,reference
 tools/terrain-viewer/Godot/AreaCharacterSheetSpellsView.cs,Greyed,pending,
 tools/terrain-viewer/Godot/AreaFollowerPortraits.cs,ResetPanel,exempt,reference
+tools/terrain-viewer/Godot/AreaInventoryPanel.cs,PutBackHeld,exempt,reference
+tools/terrain-viewer/Godot/AreaItemServicePanel.cs,PutBackHeld,exempt,reference
 tools/terrain-viewer/Godot/AreaLogbookArtView.cs,Turn,pending,
 tools/terrain-viewer/Godot/AreaMessageLogView.cs,ApplyArt,pending,
 tools/terrain-viewer/Godot/AreaReadingPanel.cs,UpdateRoundView,exempt,reference
@@ -1060,6 +1063,7 @@ tools/terrain-viewer/Godot/TerrainViewerHotkeys.cs,SpellEndsDialog,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerInterfaceModes.cs,ClearWindowsForProgrammaticOpen,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerInterfaceModes.cs,HandleGlobalKeyOverInterface,pending,
 tools/terrain-viewer/Godot/TerrainViewerInterfaceModes.cs,HandleRightPressOverWindow,pending,
+tools/terrain-viewer/Godot/TerrainViewerInterfaceModes.cs,LeaveInterfaceForHeroTeleport,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerItemAiming.cs,ApplyItemAim,pending,
 tools/terrain-viewer/Godot/TerrainViewerItemAiming.cs,HeroUseItem,pending,
 tools/terrain-viewer/Godot/TerrainViewerItemAiming.cs,HeroUseItemOnTile,pending,

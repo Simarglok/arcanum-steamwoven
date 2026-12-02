@@ -1,4 +1,5 @@
 using Arcanum.Session;
+using Arcanum.Simulation.Items;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
@@ -47,7 +48,9 @@ public partial class TerrainViewerApp
             // The hero is on another map now: the second move runs from its host, with no window open.
             Require(_conversationHost is { } arrivedHost && _mapTransfers is not null, "the new map has a conversation host and transfers");
             var withoutDialog = await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, Require);
-            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, WithoutDialog = withoutDialog, CallDialog = withCall }));
+            // ARC-SCRIPT-3603 (ledger IV59-IV61): the hero stands on the main map again: the same teleports with the inventory, barter and loot windows open.
+            var windows = await RunWindowTeleportsAsync(Require);
+            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows }));
         }
         finally { _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; _smokeTakesScriptedConversations = takesScripted; }
     }
@@ -74,6 +77,92 @@ public partial class TerrainViewerApp
         require(at == pending.Arrival, $"the hero stands on the arrival cell {pending.Arrival}: {at}");
         require(_mapTransfers is { Pending: null }, "no transfer is left pending");
         return new { Script = script, WithDialog = withDialog, From = before, To = pending.To.Name, Arrival = pending.Arrival };
+    }
+
+    /// <summary>ARC-SCRIPT-3603: the hero's script teleport with the inventory, barter and loot windows open (and an item held on the game cursor): on the same map the window stays and the held item goes back; to another map every window closes.</summary>
+    private async Task<object> RunWindowTeleportsAsync(Action<bool, string> require)
+    {
+        require(_areaSession is { } && _inventoryHost is not null && !AnyWindowOpen, $"the main map is shown with no window: {StackText()}");
+        // The hero holds an item to put on a cursor: a copy of a town holder's plain item, laid next to the hero and picked up, and some gold for the junk pile.
+        var owned = _areaSession!;
+        require(owned.GiveGoldToHero(owned.Version, 5).Disposition == GameSessionDisposition.Changed, "the hero got the gold");
+        var kind = owned.QueryMapInventory(new SessionMapId(CurrentAreaMap))!.Holders.SelectMany(h => h.Items)
+            .First(i => !i.Facts.Worn && i.Facts.ScriptPoints.Count == 0 && i.Facts.Kind.Type is SessionItemType.Weapon or SessionItemType.Food or SessionItemType.Generic).Facts.Kind;
+        var made = owned.CreateGroundItem(owned.Version, kind, new SessionMapId(AreaRuntimes()[CurrentAreaMap].RuntimeMap), owned.QueryActor().Cell, AreaDropMapNow()!, DropOwner.PcSide);
+        require(made.Disposition == GameSessionDisposition.Changed && AreaInventoryHost.Moved(_inventoryHost!.PickUp(owned, made.Item!)), $"the hero picked up a created item: {made.Failure}");
+        var plain = made.Item!;
+        var results = new List<object>();
+        foreach (var window in new[] { "inventory", "barter", "loot" })
+        {
+            var session = _areaSession!;
+            for (var i = 0; i < 1200 && (!InventoryActive || window == "barter" && _barterData?.Data is null); i++) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            // The same map: the window stays open and its held item goes back.
+            Open(window, require);
+            var stack = StackText();
+            var grid0 = window == "barter" ? _barterPanel!.GridAreaForSelfTest : _inventoryPanel!.GridAreaForSelfTest;
+            grid0.Hold(new(plain, null, 0));
+            require(grid0.Held is not null, $"{window}: an item is held on the window's cursor");
+            var map = _mapTransfers!.Map;
+            var grid = (AreaGridSession)_worldActor.Session!;
+            var target = map.Chart.ToWorld(AreaSmokeStandable(map, grid.State.CommittedCell, 4));
+            if (target == map.Chart.ToWorld(grid.State.CommittedCell)) target = map.Chart.ToWorld(AreaSmokeStandable(map, new(grid.State.CommittedCell.X + 3, grid.State.CommittedCell.Y), 4));
+            await ApplyScriptTeleportAsync(new(new(map.RuntimeMap, SessionEventKinds.PlayerEntity), 4998, checked((int)target.X), checked((int)target.Y)), require);
+            require(WindowShown(window) && StackText() == stack && WindowPanelsMatchStack, $"{window}: the window stays open on the same map ({stack} -> {StackText()})");
+            require(grid0.Held is null, $"{window}: no item stays on the window's cursor");
+            // Another map: every window closes.
+            var conversation = _conversationHost!;
+            await RunTalkTeleportAsync(conversation, TalkTeleportToKnaTha, require);
+            require(!AnyWindowOpen && !WindowShown(window) && WindowPanelsMatchStack && TargetsMatchStack, $"{window}: the change of map closed the window ({StackText()})");
+            await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
+            results.Add(new { Window = window, SameMapKept = stack, OtherMapClosed = true });
+        }
+        // An item on the game cursor (no window): a same-map teleport puts it back.
+        var refusedLift = HoldItemOnGameCursor(plain, "talk-teleport smoke");
+        require(refusedLift is null && GameCursorItemForSelfTest == plain, "an item of the hero's is on the game cursor: " + refusedLift);
+        var here = _mapTransfers!.Map;
+        var at = here.Chart.ToWorld(AreaSmokeStandable(here, ((AreaGridSession)_worldActor.Session!).State.CommittedCell, 4));
+        await ApplyScriptTeleportAsync(new(new(here.RuntimeMap, SessionEventKinds.PlayerEntity), 4998, checked((int)at.X), checked((int)at.Y)), require);
+        require(GameCursorItemForSelfTest is null, "the item on the game cursor went back");
+        results.Add(new { Window = "game cursor", PutBack = true });
+        return results;
+
+        bool WindowShown(string window) => window switch { "inventory" => WindowOpen(InterfaceMode.Inventory), "barter" => BarterOpen, _ => WindowOpen(InterfaceMode.Loot) };
+
+        void Open(string window, Action<bool, string> need)
+        {
+            var session = _areaSession!;
+            if (window == "inventory") OpenInventory();
+            else if (window == "barter")
+            {
+                var template = _companionTemplates.First(t => t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker) && session.QueryCompanion(t.Entity).Standing == CompanionStanding.Free);
+                var speaker = _conversationHost!.Speakers.ToList().FindIndex(s => s.ScriptId == template.Speaker.ScriptId);
+                var (barter, refusal) = BarterModel(_conversationHost!, template.Entity, speaker, substitute: false, "ARC-SCRIPT-3603 smoke barter");
+                need(barter is not null, "the barter model of a town speaker: " + refusal);
+                OpenBarterWindow(barter!);
+            }
+            else
+            {
+                var gold = GoldPileKind();
+                var first = session.DropHeroGold(session.Version, 1, gold);
+                var second = session.DropHeroGold(session.Version, 1, gold);
+                need(first.Disposition == GameSessionDisposition.Changed && second.Disposition == GameSessionDisposition.Changed, $"two coins dropped: {first.Failure} {second.Failure}");
+                var pile = session.QueryJunkPiles().FirstOrDefault(p => p.Items.Any(i => i.Entity == second.Item));
+                need(pile is not null, "the two drops made a junk pile");
+                OpenInventory(pile!.Entity);
+            }
+            need(WindowShown(window), $"the {window} window opened: {StackText()}");
+        }
+    }
+
+    /// <summary>ARC-SCRIPT-3603: queues <paramref name="teleport"/> as a script transfer and requires the next frames to apply it and the hero to stand on its arrival cell (a same-map one).</summary>
+    private async Task ApplyScriptTeleportAsync(Arcanum.Scripting.Scr.ScrTeleport teleport, Action<bool, string> require)
+    {
+        var queued = _mapTransfers!.QueueScriptTeleport(teleport);
+        require(_mapTransfers.Pending is { ByTalkScript: true }, $"a same-map script teleport queued: {queued.Outcome} {queued.Reason}");
+        var arrival = _mapTransfers.Pending!.Arrival;
+        for (var i = 0; i < 600 && (_mapTransfers.Pending is not null || AreaTransferPending); i++) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        var grid = (AreaGridSession)_worldActor.Session!;
+        require(_mapTransfers.Pending is null && grid.Chart.ToWorld(grid.State.CommittedCell) == arrival, $"the hero stands on {arrival}: {grid.Chart.ToWorld(grid.State.CommittedCell)} {_areaUseStatus}");
     }
 
     /// <summary>ARC-WORLD-2358: runs the speaker's dialog script as a deferred call through the viewer's event world and requires the conversation its run starts to open at the next frame; the speaker is looked up on the shown map's host.</summary>
