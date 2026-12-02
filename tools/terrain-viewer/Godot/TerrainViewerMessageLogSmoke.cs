@@ -37,8 +37,9 @@ public partial class TerrainViewerApp
                 {
                     ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                 });
-                await Frames(1);
             }
+            // ARC-DEV-3691: no frame between press and release, so no press is left held in the window's GUI across a frame.
+            await Frames(1);
         }
         var view = panel.MessageLog;
         var texts = LevelTexts(TimeSpan.FromSeconds(60)) ?? AreaLevelTexts.None;

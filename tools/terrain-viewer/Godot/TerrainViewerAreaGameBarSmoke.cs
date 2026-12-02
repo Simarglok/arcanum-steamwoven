@@ -53,6 +53,96 @@ public partial class TerrainViewerApp
         }
     }
 
+    // ARC-DEV-3371, ARC-DEV-3691: a smoke window is a real window, and its engine can take the hover of a GUI control, and with it the held
+    // press, away at any frame (the window's pointer leaving, or a motion the engine itself places at the real pointer). So no press is left
+    // held in the window's GUI across a frame. Presses and releases go through the GUI with no frame between them; a held step that outlives
+    // frames parks the engine's pointer off the bars and emits the button's own enter, exit and gui_input signals, so a pointer exit finds no
+    // hover of the button to take. This narrows the exposure, it does not close it: a real pointer moving onto the button during such a step
+    // and off again still exits it. Every failure of such a step prints the button's state and the trail.
+    private sealed class BarSmokePointer : IDisposable
+    {
+        private readonly TerrainViewerApp _app;
+        private readonly AreaGameBarPanel _panel;
+        private readonly AreaBarButton _button;
+        private readonly Queue<string> _trail = new();
+        private readonly ulong _start = Time.GetTicksMsec();
+        private readonly Action _enter, _exit, _focus, _window;
+        private readonly Control.GuiInputEventHandler _input;
+
+        public BarSmokePointer(TerrainViewerApp app, AreaGameBarPanel panel, AreaBarButton button)
+        {
+            _app = app; _panel = panel; _button = button;
+            Control = panel.GetNode<TextureRect>($"{AreaGameBarLayout.Spec(button).Strip}Strip/{button}");
+            _enter = () => Trail("enter"); _exit = () => Trail("exit");
+            _focus = () => Trail("window focus exited"); _window = () => Trail("window mouse exited");
+            _input = input => { if (input is InputEventMouseButton click) Trail($"{(click.Pressed ? "press" : "release")} device={click.Device} at={click.Position}"); };
+            Control.MouseEntered += _enter; Control.MouseExited += _exit; Control.GuiInput += _input;
+            app.GetWindow().FocusExited += _focus; app.GetWindow().MouseExited += _window;
+        }
+
+        public TextureRect Control { get; }
+
+        public string State() =>
+            $"button={_button} frame={_panel.FrameForSelfTest(_button)} held={_app._gameBar.Held} hovered={_app._gameBar.Hovered} bars={_panel.Visible} combat={_app.HeroInCombatMode} window-open={_app.AnyWindowOpen} notice='{_app._gameBarNotice}' trail=[{string.Join("; ", _trail)}]";
+
+        /// <summary>Parks the engine's pointer in the middle of the view, off the bars.</summary>
+        public void Park()
+        {
+            var away = _app.GetViewport().GetVisibleRect().GetCenter();
+            _app.GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
+        }
+
+        public void Hover()
+        {
+            Park();
+            Trail("test: emit enter");
+            Control.EmitSignal(Godot.Control.SignalName.MouseEntered);
+        }
+
+        /// <summary>The pointer dragged off the button.</summary>
+        public void Leave()
+        {
+            Trail("test: emit exit");
+            Control.EmitSignal(Godot.Control.SignalName.MouseExited);
+        }
+
+        public void Press() => Send(true, Control.Size / 2);
+        public void ReleaseInside() => Send(false, Control.Size / 2);
+        public void ReleaseOutside() => Send(false, new Vector2(Control.Size.X + 2, Control.Size.Y / 2));
+
+        // Two outside events during a hold: the window focus-out notification, and the engine dropping its GUI hover as on a window mouse
+        // exit (GUI input switched off and on; with a press held through the GUI that turned the button Idle). It raises neither the window's
+        // focus_exited signal nor the application's focus-out.
+        public void ProbeOutsideEvents()
+        {
+            Trail("test: probe focus-out and hover drop");
+            _app.GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
+            _app.GetViewport().GuiDisableInput = true;
+            _app.GetViewport().GuiDisableInput = false;
+        }
+
+        public void Dispose()
+        {
+            Control.MouseEntered -= _enter; Control.MouseExited -= _exit; Control.GuiInput -= _input;
+            _app.GetWindow().FocusExited -= _focus; _app.GetWindow().MouseExited -= _window;
+        }
+
+        private void Send(bool pressed, Vector2 local)
+        {
+            Trail($"test: emit {(pressed ? "press" : "release")} at={local}");
+            Control.EmitSignal(Godot.Control.SignalName.GuiInput, new InputEventMouseButton
+            {
+                ButtonIndex = MouseButton.Left, Pressed = pressed, Position = local, ButtonMask = pressed ? MouseButtonMask.Left : 0,
+            });
+        }
+
+        private void Trail(string what)
+        {
+            _trail.Enqueue($"{Time.GetTicksMsec() - _start}ms {what} held={_app._gameBar.Held} hovered={_app._gameBar.Hovered}");
+            while (_trail.Count > 32) _trail.Dequeue();
+        }
+    }
+
     private async Task RunAreaGameBarSmokeAsync()
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-018 bar smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-018 bar smoke: " + why); } }
@@ -82,10 +172,26 @@ public partial class TerrainViewerApp
             {
                 ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
             });
-            async Task Button(Vector2 at, bool pressed)
+            // A click through the window's GUI at where the engine's pointer was just moved: no frame between press and release (ARC-DEV-3691).
+            async Task Tap(Vector2 at)
             {
-                SendButton(at, pressed);
+                SendButton(at, true);
+                SendButton(at, false);
                 await Frames(1);
+            }
+            // The GUI's routing of a held press, with no frame in it: the engine's own motion enters the button and drags off it (Idle), and the
+            // release outside goes to the button that took the press and acts on nothing.
+            void GuiDragOut(BarSmokePointer pointer, AreaBarButton button, Vector2 at)
+            {
+                var away = GetViewport().GetVisibleRect().GetCenter();
+                pointer.Park();
+                GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+                SendButton(at, true);
+                Require(_gameBar.Held == button && _gameBar.Hovered == button, $"a motion and a press through the GUI hover and hold {button}: {pointer.State()}");
+                GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away, ButtonMask = MouseButtonMask.Left });
+                Require(_gameBar.Hovered != button && _gameBarPanel!.FrameForSelfTest(button) == 0, $"{button} goes Idle when the GUI drags the held press off it: {pointer.State()}");
+                SendButton(away, false);
+                Require(_gameBar.Held is null, $"the GUI gives the release outside to {button}, which took the press: {pointer.State()}");
             }
             void Key(Key key, char unicode = '\0')
             {
@@ -106,9 +212,10 @@ public partial class TerrainViewerApp
             var single = _mainMenuPanel!.ButtonCentreForSelfTest(0) ?? throw new InvalidOperationException("ARC-UI-018 bar smoke: no menu button");
             await Move(single);
             Require(Sounded(AreaGameBarLayout.MenuHoverSound), "the pointer over a menu button played 3026: " + Sounds());
-            await Button(single, true);
+            SendButton(single, true);
             Require(Sounded(AreaGameBarLayout.MenuPressSound), "a press on it played 3027: " + Sounds());
-            await Button(single, false);
+            SendButton(single, false);
+            await Frames(1);
             Require(_mainMenu!.Window == AreaMenuWindow.SinglePlayer, "the release opened Single Player: " + _mainMenu.Window);
             Choose(50); Choose(420);
             MainMenuCommand(() => _mainMenu!.Start());
@@ -128,7 +235,7 @@ public partial class TerrainViewerApp
                 _gameSettings = _gameSettings with { HdInterface = true };
                 SyncInterfaceHd();
                 if (verifySteamwoven) await VerifySteamwovenLayoutAsync(panel, Frames);
-                await VerifyTopBarHdAsync(panel, Frames, Move, Button);
+                await VerifyTopBarHdAsync(panel, Frames);
             }
             await CaptureHudAsync(verifySteamwoven ? "steamwoven" : verifyHd ? "hd" : "legacy", Frames);
             GD.Print($"ARC-UI-018 bar smoke bars factor={panel.Factor} top={panel.StripRectForSelfTest(AreaBarStrip.Top)} bottom={panel.StripRectForSelfTest(AreaBarStrip.Bottom)}");
@@ -168,9 +275,9 @@ public partial class TerrainViewerApp
                 await Move(clockAt);
                 Require(_gameBar.Hovered == AreaBarButton.Clock && panel.HoverTextForSelfTest == "", $"the pointer over the clock writes no name: hovered {_gameBar.Hovered}, text '{panel.HoverTextForSelfTest}'");
                 var clockBefore = clockSession.QueryClockSnapshot();
-                await Button(clockAt, true);
-                Require(_gameBar.Held == AreaBarButton.Clock && ClockLineForSelfTest is null, "a press on the clock writes nothing yet");
-                await Button(clockAt, false);
+                SendButton(clockAt, true);
+                Require(_gameBar.Held == AreaBarButton.Clock && ClockLineForSelfTest is null, $"a press on the clock holds it and writes nothing yet: held={_gameBar.Held} hovered={_gameBar.Hovered} line='{ClockLineForSelfTest}'");
+                SendButton(clockAt, false);
                 var clockAfter = clockSession.QueryClockSnapshot();
                 var clockTexts = _gameBarContent!.Texts;
                 var clockLines = Enumerable.Range((int)(clockBefore.GameTimestampMs / 1000), (int)(clockAfter.GameTimestampMs / 1000 - clockBefore.GameTimestampMs / 1000) + 1)
@@ -295,11 +402,18 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-UI-3108 bar smoke Character hover seen after {hoverWaited} extra frames");
             Require(panel.HoverTextForSelfTest == "Character Editor" && panel.FrameForSelfTest(AreaBarButton.Character) == 2,
                 $"hover: '{panel.HoverTextForSelfTest}' frame {panel.FrameForSelfTest(AreaBarButton.Character)} after {hoverWaited} extra frames");
-            _gameBarSoundsForSelfTest.Clear();
-            await Button(character, true);
-            Require(panel.FrameForSelfTest(AreaBarButton.Character) == 1 && Sounded(AreaGameBarLayout.PressSound) && !SheetOpen, "down: frame 1, 3000, nothing opened yet");
-            await Button(character, false);
-            Require(Sounded(AreaGameBarLayout.ReleaseSound) && SheetOpen, "the release played 3001 and opened the sheet: " + Sounds() + " " + _gameBarNotice);
+            using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Character))
+            {
+                _gameBarSoundsForSelfTest.Clear();
+                pointer.Hover();
+                pointer.Press();
+                pointer.ProbeOutsideEvents();
+                await Frames(1);
+                Require(panel.FrameForSelfTest(AreaBarButton.Character) == 1 && Sounded(AreaGameBarLayout.PressSound) && !SheetOpen, $"down: frame 1, 3000, nothing opened yet: {Sounds()} {pointer.State()}");
+                pointer.ReleaseInside();
+                await Frames(1);
+                Require(Sounded(AreaGameBarLayout.ReleaseSound) && SheetOpen, $"the release played 3001 and opened the sheet: {Sounds()} {pointer.State()}");
+            }
             // ARC-UI-127/132: the sheet stands on the bottom strip at every window size, centred; in HD it also reaches the top strip (the whole
             // free height at the art's exact scale, aspect ratio kept), the original's bitmaps stand at the largest whole scale that fits.
             // ARC_AREA_SHEET_CAPTURE=DIR saves a readback of the whole viewport per window size (ignored local path, original-derived).
@@ -338,7 +452,7 @@ public partial class TerrainViewerApp
             async Task Click(AreaBarButton button)
             {
                 var at = panel.ButtonCentreForSelfTest(button);
-                await Move(at); await Button(at, true); await Button(at, false);
+                await Move(at); await Tap(at);
             }
             await Click(AreaBarButton.Inventory);
             Require(!SheetOpen && InventoryOpen, "Inventory switched from the sheet to the inventory: " + _gameBarNotice);
@@ -361,46 +475,54 @@ public partial class TerrainViewerApp
                 (AreaBarButton.Schematics, () => SchematicsOpen),
             })
             {
-                var strip = AreaGameBarLayout.Spec(button).Strip;
-                var control = panel.GetNode<TextureRect>($"{strip}Strip/{button}");
+                using var pointer = new BarSmokePointer(this, panel, button);
+                var control = pointer.Control;
                 var at = control.GetGlobalRect().GetCenter();
-                var stripRect = panel.StripRectForSelfTest(strip);
-                var outside = new Vector2(at.X, strip == AreaBarStrip.Top ? stripRect.End.Y + 5 : stripRect.Position.Y - 5);
 
-                Require(!isOpen(), $"{button} feedback check starts with its window closed");
-                await Move(at);
+                Require(!isOpen(), $"{button} feedback check starts with its window closed: {pointer.State()}");
+                pointer.Hover();
+                await Frames(1);
                 var hoverFrame = panel.FrameForSelfTest(button);
                 var soundsBefore = _gameBarSoundsForSelfTest.Count;
-                await Button(at, true);
+                GuiDragOut(pointer, button, at);
+                Require(!isOpen(), $"{button} release outside through the GUI opens nothing: {pointer.State()}");
+                pointer.Hover();
+                pointer.Press();
+                pointer.ProbeOutsideEvents();
+                await Frames(1);
                 var heldFrame = panel.FrameForSelfTest(button);
                 var heldTexture = control.Texture;
                 Require(_gameBar.Held == button && !isOpen() && heldFrame == 1 && hoverFrame != heldFrame && heldTexture is not null,
-                    $"{button} shows Down while held without opening its window");
-                Require((heldTexture is HdInterfaceTexture { IsHd: true }) == verifyHd, $"{button} Down uses the requested art");
-                await Move(outside);
-                await Button(outside, false);
-                Require(_gameBar.Held is null && !isOpen() && panel.FrameForSelfTest(button) == 0, $"{button} cancels outside");
+                    $"{button} shows Down while held without opening its window (hover frame {hoverFrame}): {pointer.State()}");
+                Require((heldTexture is HdInterfaceTexture { IsHd: true }) == verifyHd, $"{button} Down uses the requested art: {pointer.State()}");
+                pointer.Leave();
+                await Frames(1);
+                Require(_gameBar.Held == button && panel.FrameForSelfTest(button) == 0, $"{button} goes Idle when dragged outside: {pointer.State()}");
+                pointer.ReleaseOutside();
+                await Frames(1);
+                Require(_gameBar.Held is null && !isOpen() && panel.FrameForSelfTest(button) == 0, $"{button} cancels outside: {pointer.State()}");
 
                 foreach (var opens in new[] { true, false })
                 {
-                    await Move(at);
+                    pointer.Park();
                     SendButton(at, true);
                     SendButton(at, false);
-                    Require(_gameBar.Held is null && isOpen() == opens, $"{button} release immediately {(opens ? "opens" : "closes")} its window");
+                    Require(_gameBar.Held is null && isOpen() == opens, $"{button} release immediately {(opens ? "opens" : "closes")} its window: {pointer.State()}");
+                    pointer.Hover();
                     await Frames(1);
                     var quickFrame = panel.FrameForSelfTest(button);
                     Require(panel.Visible && quickFrame == heldFrame && control.Texture == heldTexture,
-                        $"{button} first draw after quick {(opens ? "open" : "close")} shows held Down, got frame {quickFrame}");
+                        $"{button} first draw after quick {(opens ? "open" : "close")} shows held Down, got frame {quickFrame}: {pointer.State()}");
                     await WaitForSettled(button, hoverFrame);
-                    Require(panel.FrameForSelfTest(button) == hoverFrame, $"{button} feedback settles to Hover");
+                    Require(panel.FrameForSelfTest(button) == hoverFrame, $"{button} feedback settles to Hover: {pointer.State()}");
                 }
 
                 Require(_gameBarSoundsForSelfTest.Skip(soundsBefore).Select(sound => sound.Id).SequenceEqual(new[]
                 {
-                    AreaGameBarLayout.PressSound,
+                    AreaGameBarLayout.PressSound, AreaGameBarLayout.PressSound,
                     AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound,
                     AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound,
-                }), $"{button} keeps the press and release sounds for cancellation, opening and closing");
+                }), $"{button} keeps the press and release sounds for cancellation, opening and closing: {Sounds()} {pointer.State()}");
                 var art = verifyHd ? "HD" : "Legacy";
                 GD.Print($"ARC-UI-123 native {button} PASS held=Down quick-open=Down quick-close=Down settled=Hover canceled=Idle art={art}");
             }
@@ -409,7 +531,7 @@ public partial class TerrainViewerApp
             var book = _logbookPanel!.PanelRectForSelfTest;
             Require(book.Position.Y >= AreaGameBarPanel.TopInset && book.End.Y <= GetViewport().GetVisibleRect().Size.Y - AreaGameBarPanel.BottomInset,
                 $"the logbook {book} lies between the strips");
-            await Move(book.GetCenter()); await Button(book.GetCenter(), true); await Button(book.GetCenter(), false);
+            await Move(book.GetCenter()); await Tap(book.GetCenter());
             Require(LogbookOpen && _gameBar.Hovered is null, "a press inside the window is the window's");
             // ARC-UI-098 (LB23), through the real pointer route with the player's art: the lens shows the round view of the hero, a tab's hover writes
             // its own message of logbk_ui.mes to the message window and leaving takes it away, and a left release in the lens closes the window.
@@ -442,9 +564,17 @@ public partial class TerrainViewerApp
             await Move(bookView.WindowPointForSelfTest(300, 200));
             Require(_messageLog.Shown is not { Kind: AreaMessageKind.Hover }, "leaving the tab took the hint away");
             var lensPoint = bookView.WindowPointForSelfTest(AreaLogbookArtLayout.Lens.X + 40, AreaLogbookArtLayout.Lens.Y + 40);
-            await Move(lensPoint); await Button(lensPoint, true);
+            // ARC-DEV-3691: the press that stays held over a frame goes to the view itself; the click through the GUI has no frame in it.
+            bookView._GuiInput(new InputEventMouseButton
+            {
+                ButtonIndex = MouseButton.Left, Pressed = true, Position = bookView.GetGlobalTransform().AffineInverse() * lensPoint,
+            });
+            await Frames(1);
             Require(LogbookOpen, "a press in the lens does not close the window");
-            await Button(lensPoint, false);
+            await Move(lensPoint); SendButton(lensPoint, true);
+            Require(LogbookOpen, "a press in the lens through the GUI does not close the window");
+            SendButton(lensPoint, false);
+            await Frames(1);
             Require(!LogbookOpen && !WorldModal && !_logbookPanel.RoundViewShown, "a release in the lens closed the window");
             CloseLogbookByPlayer();
             // ARC-UI-2306: the world map window lies between the strips (800 × 400 at (0, 41)), so the bars stay up while it is open (its note entry runs on the bottom strip).
@@ -480,93 +610,50 @@ public partial class TerrainViewerApp
             }
 
             Require(InterfaceHd.Enabled == verifyHd, "the bar smoke is running in the requested interface mode");
-            // ARC-DEV-3371: a smoke window is a real window, and its engine can take the hover of a GUI control away at any frame (the window's
-            // pointer leaving, or a motion the engine itself places at the real pointer). The quick click goes through the GUI (its press and
-            // release have no frame between them); what must outlive frames parks the engine's pointer off the bars and emits the button's own
-            // enter, exit and gui_input signals, so a pointer exit finds no hover of the button to take. This narrows the exposure, it does not
-            // close it: a real pointer moving onto the button during such a step and off again still exits it. A failure prints the trail.
-            var trail = new Queue<string>();
-            var trailStart = Time.GetTicksMsec();
-            void Trail(string what)
+            using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Combat))
             {
-                trail.Enqueue($"{Time.GetTicksMsec() - trailStart}ms {what} held={_gameBar.Held} hovered={_gameBar.Hovered}");
-                while (trail.Count > 32) trail.Dequeue();
-            }
-            string CombatState() => $"combat={HeroInCombatMode} frame={panel.FrameForSelfTest(AreaBarButton.Combat)} held={_gameBar.Held} hovered={_gameBar.Hovered} bars={panel.Visible} trail=[{string.Join("; ", trail)}]";
-            Action trailEnter = () => Trail("enter"), trailExit = () => Trail("exit"), trailFocus = () => Trail("window focus exited"), trailWindow = () => Trail("window mouse exited");
-            Control.GuiInputEventHandler trailInput = input => { if (input is InputEventMouseButton button) Trail($"{(button.Pressed ? "press" : "release")} device={button.Device} at={button.Position}"); };
-            combatControl.MouseEntered += trailEnter; combatControl.MouseExited += trailExit; combatControl.GuiInput += trailInput;
-            GetWindow().FocusExited += trailFocus; GetWindow().MouseExited += trailWindow;
-            try
-            {
-                var inside = combatControl.Size / 2;
-                var outsideCombat = new Vector2(combatControl.Size.X + 2, combatControl.Size.Y / 2);
-                void HoverCombat()
-                {
-                    var away = GetViewport().GetVisibleRect().GetCenter();
-                    GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
-                    Trail("test: emit enter");
-                    combatControl.EmitSignal(Control.SignalName.MouseEntered);
-                }
-                async Task OwnButton(Vector2 local, bool pressed)
-                {
-                    Trail($"test: emit {(pressed ? "press" : "release")} at={local}");
-                    combatControl.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton
-                    {
-                        ButtonIndex = MouseButton.Left, Pressed = pressed, Position = local, ButtonMask = pressed ? MouseButtonMask.Left : 0,
-                    });
-                    await Frames(1);
-                }
-
-                HoverCombat();
+                pointer.Hover();
                 await Frames(1);
-                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"Combat starts at Hover: {CombatState()}");
-                Require((combatControl.Texture is HdInterfaceTexture { IsHd: true }) == verifyHd, "Combat Hover uses the requested art");
+                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"Combat starts at Hover: {pointer.State()}");
+                Require((combatControl.Texture is HdInterfaceTexture { IsHd: true }) == verifyHd, $"Combat Hover uses the requested art: {pointer.State()}");
                 var combatHoverPixels = ButtonPixels(combatRect);
                 var releasesBeforeCombat = _gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.ReleaseSound);
                 SendButton(combat, true);
-                Require(!HeroInCombatMode && _gameBar.Held == AreaBarButton.Combat, $"the quick press holds Combat without toggling it: {CombatState()}");
+                Require(!HeroInCombatMode && _gameBar.Held == AreaBarButton.Combat, $"the quick press holds Combat without toggling it: {pointer.State()}");
                 SendButton(combat, false);
-                Require(HeroInCombatMode && _gameBar.Held is null, $"the quick release immediately entered combat and cleared the hold: {CombatState()}");
-                HoverCombat();
+                Require(HeroInCombatMode && _gameBar.Held is null, $"the quick release immediately entered combat and cleared the hold: {pointer.State()}");
+                pointer.Hover();
                 await Frames(1);
-                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 1, $"the first draw after a quick click shows Down: {CombatState()}");
-                Require((combatControl.Texture is HdInterfaceTexture { IsHd: true }) == verifyHd, "Combat Down uses the requested art");
+                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 1, $"the first draw after a quick click shows Down: {pointer.State()}");
+                Require((combatControl.Texture is HdInterfaceTexture { IsHd: true }) == verifyHd, $"Combat Down uses the requested art: {pointer.State()}");
                 var quickDownPixels = ButtonPixels(combatRect);
-                Require(!quickDownPixels.AsSpan().SequenceEqual(combatHoverPixels), "quick Down differs from Hover in the viewport");
+                Require(!quickDownPixels.AsSpan().SequenceEqual(combatHoverPixels), $"quick Down differs from Hover in the viewport: {pointer.State()}");
                 await WaitForSettled(AreaBarButton.Combat, 2);
-                Require(HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"feedback settles to Hover with combat still on: {CombatState()}");
+                Require(HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"feedback settles to Hover with combat still on: {pointer.State()}");
 
-                await OwnButton(inside, true);
-                // A probe of two outside events during the hold: the window focus-out notification, and the engine dropping its GUI hover as on a
-                // window mouse exit (GUI input switched off and on; with a press held through the GUI that turned the button Idle). It raises
-                // neither the window's focus_exited signal nor the application's focus-out.
-                Trail("test: probe focus-out and hover drop");
-                GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
-                GetViewport().GuiDisableInput = true;
-                GetViewport().GuiDisableInput = false;
+                pointer.Press();
+                pointer.ProbeOutsideEvents();
                 await WaitForDownFeedback();
-                Require(HeroInCombatMode, $"holding does not toggle combat: {CombatState()}");
-                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 1, $"holding stays Down: {CombatState()}");
-                Require(ButtonPixels(combatRect).AsSpan().SequenceEqual(quickDownPixels), "the quick click drew the same pixels as held Down");
-                await OwnButton(inside, false);
-                Require(!HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"releasing a held press inside left combat and showed Hover: {CombatState()}");
-
-                await OwnButton(inside, true);
-                Trail("test: emit exit");
-                combatControl.EmitSignal(Control.SignalName.MouseExited);
+                Require(HeroInCombatMode, $"holding does not toggle combat: {pointer.State()}");
+                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 1, $"holding stays Down: {pointer.State()}");
+                Require(ButtonPixels(combatRect).AsSpan().SequenceEqual(quickDownPixels), $"the quick click drew the same pixels as held Down: {pointer.State()}");
+                pointer.ReleaseInside();
                 await Frames(1);
-                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 0, $"dragging away while held shows Idle: {CombatState()}");
-                await OwnButton(outsideCombat, false);
+                Require(!HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"releasing a held press inside left combat and showed Hover: {pointer.State()}");
+
+                pointer.Press();
+                await Frames(1);
+                pointer.Leave();
+                await Frames(1);
+                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 0, $"dragging away while held shows Idle: {pointer.State()}");
+                pointer.ReleaseOutside();
+                await Frames(1);
                 Require(!HeroInCombatMode && _gameBar.Held is null && panel.FrameForSelfTest(AreaBarButton.Combat) == 0,
-                    $"releasing outside clears the hold and leaves combat off: {CombatState()}");
+                    $"releasing outside clears the hold and leaves combat off: {pointer.State()}");
+                GuiDragOut(pointer, AreaBarButton.Combat, combat);
+                Require(!HeroInCombatMode, $"a release outside through the GUI leaves combat off: {pointer.State()}");
                 Require(_gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.ReleaseSound) == releasesBeforeCombat + 2,
-                    "only the two inside releases activated Combat, once each");
-            }
-            finally
-            {
-                combatControl.MouseEntered -= trailEnter; combatControl.MouseExited -= trailExit; combatControl.GuiInput -= trailInput;
-                GetWindow().FocusExited -= trailFocus; GetWindow().MouseExited -= trailWindow;
+                    $"only the two inside releases activated Combat, once each: {pointer.State()}");
             }
             GD.Print($"ARC-UI-120 native Combat feedback PASS art={(verifyHd ? "HD" : "Legacy")} first-draw=Down held=Down settled=Hover canceled=Idle");
             await Click(AreaBarButton.Spells);
@@ -582,7 +669,7 @@ public partial class TerrainViewerApp
             for (var wait = 0; wait < 600 && !FateArtReadyForSelfTest; wait++) await Frames(1);
             Require(FateArtReadyForSelfTest, "the Fate Point window's art read: " + _fateContent?.Detail);
             var topStrip = panel.StripRectForSelfTest(AreaBarStrip.Top);
-            var outsideTopButtons = topStrip.Position + new Vector2(720, 20) * panel.Factor;
+            var topStripClock = topStrip.Position + new Vector2(720, 20) * panel.Factor;
             foreach (var (button, notice) in new (AreaBarButton, string?)[]
             {
                 (AreaBarButton.FatePoints, null), // ARC-UI-1112: the button toggles the Fate Point window (a notice only without a living hero)
@@ -593,18 +680,20 @@ public partial class TerrainViewerApp
                 var artFrames = panel.ArtFrames(spec.Art);
                 Require(artFrames is { Length: >= 2 }, $"{button} has a Down frame");
                 var hoverFrame = AreaGameBarLayout.Frame(AreaBarButtonLook.Hovered, artFrames!.Length);
-                var control = panel.GetNode<TextureRect>($"TopStrip/{button}");
+                using var pointer = new BarSmokePointer(this, panel, button);
+                var control = pointer.Control;
                 var rect = control.GetGlobalRect();
                 var at = rect.GetCenter();
                 string TextureSource()
                 {
-                    Require(control.Texture is not null, $"{button} has a button texture");
+                    Require(control.Texture is not null, $"{button} has a button texture: {pointer.State()}");
                     if (control.Texture is HdInterfaceTexture { IsHd: true }) return "HD";
                     return verifyHd ? "Legacy fallback" : "Legacy";
                 }
 
-                await Move(at);
-                Require(panel.FrameForSelfTest(button) == hoverFrame, $"{button} starts at Hover");
+                pointer.Hover();
+                await Frames(1);
+                Require(panel.FrameForSelfTest(button) == hoverFrame, $"{button} starts at Hover: {pointer.State()}");
                 var hoverSource = TextureSource();
                 var hoverPixels = ButtonPixels(rect);
                 var soundsBefore = _gameBarSoundsForSelfTest.Count;
@@ -614,52 +703,60 @@ public partial class TerrainViewerApp
                 bool Acted(bool opened) => notice is not null ? _gameBarNotice == notice
                     : button == AreaBarButton.FatePoints ? FateOpen == (opened ? !fateWas : fateWas) : SleepOpen == (opened ? !sleepWas : sleepWas);
                 SendButton(at, true);
-                Require(_gameBar.Held == button && _gameBarNotice == previousNotice, $"{button} press only holds the button");
+                Require(_gameBar.Held == button && _gameBarNotice == previousNotice, $"{button} press only holds the button: {pointer.State()}");
                 SendButton(at, false);
-                Require(_gameBar.Held is null && Acted(true), $"{button} release acts immediately");
+                Require(_gameBar.Held is null && Acted(true), $"{button} release acts immediately: {pointer.State()}");
+                pointer.Hover();
                 await Frames(1);
                 var firstFrame = panel.FrameForSelfTest(button);
-                Require(firstFrame == 1, $"{button} first draw after quick click is Down, got {firstFrame}");
+                Require(firstFrame == 1, $"{button} first draw after quick click is Down, got {firstFrame}: {pointer.State()}");
                 var downSource = TextureSource();
                 var downPixels = ButtonPixels(rect);
-                Require(!downPixels.AsSpan().SequenceEqual(hoverPixels), $"{button} Down differs from Hover in the viewport");
+                Require(!downPixels.AsSpan().SequenceEqual(hoverPixels), $"{button} Down differs from Hover in the viewport: {pointer.State()}");
                 await WaitForSettled(button, hoverFrame);
-                Require(panel.FrameForSelfTest(button) == hoverFrame, $"{button} settles to Hover");
+                Require(panel.FrameForSelfTest(button) == hoverFrame, $"{button} settles to Hover: {pointer.State()}");
 
-                await Button(at, true);
+                pointer.Press();
+                pointer.ProbeOutsideEvents();
                 await WaitForDownFeedback();
-                Require(_gameBar.Held == button && panel.FrameForSelfTest(button) == 1, $"{button} stays Down while held");
+                Require(_gameBar.Held == button && panel.FrameForSelfTest(button) == 1, $"{button} stays Down while held: {pointer.State()}");
                 Require(TextureSource() == downSource && ButtonPixels(rect).AsSpan().SequenceEqual(downPixels),
-                    $"{button} quick Down matches held Down in the viewport");
-                await Button(at, false);
+                    $"{button} quick Down matches held Down in the viewport: {pointer.State()}");
+                pointer.ReleaseInside();
+                await Frames(1);
                 Require(_gameBar.Held is null && Acted(notice is not null) && panel.FrameForSelfTest(button) == hoverFrame,
-                    $"{button} held release acts and shows Hover");
+                    $"{button} held release acts and shows Hover: {pointer.State()}");
 
-                await Button(at, true);
-                await Move(outsideTopButtons);
-                Require(panel.FrameForSelfTest(button) == 0, $"{button} goes Idle when dragged outside");
+                pointer.Press();
+                await Frames(1);
+                pointer.Leave();
+                await Frames(1);
+                Require(panel.FrameForSelfTest(button) == 0, $"{button} goes Idle when dragged outside: {pointer.State()}");
                 var idleSource = TextureSource();
-                await Button(outsideTopButtons, false);
-                Require(_gameBar.Held is null && panel.FrameForSelfTest(button) == 0, $"{button} outside release stays Idle and clears the hold");
+                pointer.ReleaseOutside();
+                await Frames(1);
+                Require(_gameBar.Held is null && panel.FrameForSelfTest(button) == 0, $"{button} outside release stays Idle and clears the hold: {pointer.State()}");
+                GuiDragOut(pointer, button, at);
+                Require(Acted(notice is not null), $"{button} release outside through the GUI acts on nothing: {pointer.State()}");
                 Require(_gameBarSoundsForSelfTest.Skip(soundsBefore).Select(sound => sound.Id).SequenceEqual(new[]
                 {
                     AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound,
                     AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound,
-                    AreaGameBarLayout.PressSound,
-                }), $"{button} plays one press sound per press and one release sound per inside release");
+                    AreaGameBarLayout.PressSound, AreaGameBarLayout.PressSound,
+                }), $"{button} plays one press sound per press and one release sound per inside release: {Sounds()} {pointer.State()}");
                 GD.Print($"ARC-UI-121 native {button} PASS first-draw=Down ({downSource}) held=Down settled=Hover frame={hoverFrame} ({hoverSource}) canceled=Idle ({idleSource})");
             }
 
-            await RunAreaFateSmokeAsync(panel, Frames, Move, Button, pressed => Key(pressed), Click);
+            await RunAreaFateSmokeAsync(panel, Frames, Move, Tap, pressed => Key(pressed), Click);
 
             await RunAreaMessageLogSmokeAsync(panel);
 
             // A press on the top strip right of every button (its clock) is the bar's, not the world's.
-            var clock = outsideTopButtons;
+            var clock = topStripClock;
             var before = _worldRouteClick;
             await Move(clock);
             Require(panel.HoverTextForSelfTest == "", "leaving the buttons cleared the hover name");
-            await Button(clock, true); await Button(clock, false);
+            await Tap(clock);
             Require(ReferenceEquals(before, _worldRouteClick), "the world took no press from the strip: " + _worldRouteClick);
             Require(_gameBarSoundsForSelfTest.All(sound => sound.Started), "every bar sound started: " + Sounds());
             await RunAreaBarToggleSmokeAsync(Frames, verifySteamwoven);
