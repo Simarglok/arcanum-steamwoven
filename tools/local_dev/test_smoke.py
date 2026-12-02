@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import launch, run_queue, smoke, smoke_history, start_check
+from tools.local_dev import launch, run_log, run_queue, smoke, smoke_history, start_check
 
 REPO = Path(__file__).resolve().parents[2]
 ENVIRON = {"HOME": "/Users/x", "PATH": "/usr/bin", "DOTNET_ROOT": "/sdk", "DAT_ROOT": "/game", "ARC_HD_PACK": "/hd",
@@ -414,6 +414,11 @@ class PlanTests(unittest.TestCase):
             smoke.parse_known_failures([{"stage": "ranged", "symptom": "(", "task": "unassigned", "since": "2026-11-11"}])
 
 
+def verdict(line: str) -> str:
+    """The last smoke line without the reason of the first failed step (ARC-DEV-3170)."""
+    return line.split(" - ", 1)[0]
+
+
 class ExecuteTests(unittest.TestCase):
     def setUp(self) -> None:
         patched = mock.patch.object(run_queue, "playing_state", return_value=None); patched.start(); self.addCleanup(patched.stop)  # ARC-DEV-2902: never the live owner-playing state (game process, real queue folder)
@@ -453,6 +458,43 @@ class ExecuteTests(unittest.TestCase):
         self.assertEqual((recorded[0]["passed"], recorded[0]["tree"], recorded[0]["custom"], recorded[0]["knownOnly"]),
                          (["cast"], "T9", False, False))
 
+    def test_a_failed_step_keeps_its_reason_in_the_history_and_on_the_last_line(self) -> None:  # ARC-DEV-3170
+        log = Path(self.temp.name) / "run-000000000043-window.log"
+        fail = "ARC-UI-048 native-smoke worldmap FAIL clock gained 1 ms"
+        log.write_text("ERROR: a harmless early one\n" + "noise\n" * 5 + f"{fail}\n\nERROR: boom {Path.home()}/x " + "y" * 400
+                       + "\nthird\nfourth\n", encoding="utf-8")
+        recorded: list[dict] = []
+        step = smoke.Step("stages", "window", ("g",), "^A$", requires=("worldmap",))
+        lines: list[str] = []
+        with mock.patch.object(smoke_history, "append", recorded.append), \
+                mock.patch.object(smoke_history, "work_tree", return_value="T9"), \
+                mock.patch.object(smoke_history, "queue_line", return_value=None):
+            smoke.execute([step], lambda *a, log_sink, **k: (log_sink(log), 1)[1], lines.append, [])
+        why = recorded[0]["failure"]
+        self.assertEqual((len(why), why[0], why[2]), (run_log.EXCERPT_LINES, fail, "third"))
+        self.assertTrue(why[1].startswith("ERROR: boom ~/x ") and why[1].endswith(" ..."))
+        self.assertLessEqual(len(why[1]), run_log.EXCERPT_WIDTH + 4)
+        self.assertEqual(lines[-1], "SMOKE FAIL 0 of 1 steps passed - stages: " + " | ".join(why))
+        # exit 0 without the stage's PASS line: the reason is the stage not run, with the viewer's SKIP line
+        log.write_text("ARC-UI-048 native-smoke worldmap SKIP (no area session)\n", encoding="utf-8")
+        lines.clear()
+        recorded.clear()
+        with mock.patch.object(smoke_history, "append", recorded.append), \
+                mock.patch.object(smoke_history, "work_tree", return_value="T9"), \
+                mock.patch.object(smoke_history, "queue_line", return_value=None):
+            smoke.execute([step], lambda *a, log_sink, **k: (log_sink(log), 0)[1], lines.append, [])
+        self.assertEqual(recorded[0]["failure"], ["stages not run: worldmap", "ARC-UI-048 native-smoke worldmap SKIP (no area session)"])
+        self.assertIn(" - stages: stages not run: worldmap | ARC-UI-048", lines[-1])
+        # a passed step keeps none
+        log.write_text(smoke.STAGE_PASS["worldmap"] + "\n", encoding="utf-8")
+        recorded.clear()
+        with mock.patch.object(smoke_history, "append", recorded.append), \
+                mock.patch.object(smoke_history, "work_tree", return_value="T9"), \
+                mock.patch.object(smoke_history, "queue_line", return_value=None):
+            smoke.execute([step], lambda *a, log_sink, **k: (log_sink(log), 0)[1], lines.append, [])
+        self.assertNotIn("failure", recorded[0])
+        self.assertEqual(lines[-1], "SMOKE PASS 1 of 1 steps passed")
+
     def test_every_smoke_runs_quiet_and_start_checked_and_a_failure_does_not_stop_the_chain(self) -> None:
         steps = [smoke.Step("build", "dotnet", ("sh",), gate=True), smoke.Step("crash-site", "window", ("g",), "^A$"),
                  smoke.Step("main", "window", ("g",), "^B$"), smoke.Step("self-test", "window", ("g",))]
@@ -463,7 +505,7 @@ class ExecuteTests(unittest.TestCase):
                                  ("window", "smoke self-test", True, start_check.GODOT_START)])
         self.assertIn("  crash-site  FAIL exit=1", lines)
         self.assertIn("  main        PASS exit=0", lines)
-        self.assertEqual(lines[-1], "SMOKE FAIL 3 of 4 steps passed")
+        self.assertEqual(verdict(lines[-1]), "SMOKE FAIL 3 of 4 steps passed")
         code, _, lines = self.run_steps(steps, {})
         self.assertEqual((code, lines[-1]), (0, "SMOKE PASS 4 of 4 steps passed"))
 
@@ -493,7 +535,7 @@ class ExecuteTests(unittest.TestCase):
         self.assertIn("  ai: fails alone too (exit 1)", lines)
         self.assertIn("  life: passes alone, so it fails only after the other stages of stages-main", lines)
         self.assertIn("  stages-retry-life  PASS exit=0", lines)
-        self.assertEqual((code, lines[-1]), (1, "SMOKE FAIL 2 of 4 steps passed"))  # the failed group stays failed
+        self.assertEqual((code, verdict(lines[-1])), (1, "SMOKE FAIL 2 of 4 steps passed"))  # the failed group stays failed
         # a stopped retry ends the chain; a step without `again` is not retried
         code, calls, lines = self.run_steps(steps, {"stages-main": 1, "stages-retry-ai": 130}, {"stages-main": pass_line("cast")})
         self.assertEqual((code, len(calls)), (130, 2))
@@ -529,7 +571,7 @@ class ExecuteTests(unittest.TestCase):
         group = smoke.Step("stages-main", "window", ("g",), requires=("cast", "ai"), again=again)
         ok = {"stages-main": pass_line("cast"), "stages-retry-ai": pass_line("ai")}
         code, _, lines = self.run_steps([group], {"stages-main": run_queue.TIMEOUT_EXIT}, ok)
-        self.assertEqual((code, lines[-1]), (1, "SMOKE FAIL 1 of 2 steps passed"))  # a hung group is a failure, whatever passes alone
+        self.assertEqual((code, verdict(lines[-1])), (1, "SMOKE FAIL 1 of 2 steps passed"))  # a hung group is a failure, whatever passes alone
         code, _, lines = self.run_steps([group], {"stages-main": 1}, {**ok, "stages-main": pass_line("cast")})
         self.assertEqual(code, 0)
         known = [smoke.KnownFailure("ai", re.compile("boom"), "unassigned", "2026-11-12")]
@@ -630,7 +672,7 @@ class ExecuteTests(unittest.TestCase):
         self.assertIn("  not run: crash-site, main", lines)
         code, calls, lines = self.run_steps(steps, {"crash-site": 130})
         self.assertEqual((code, len(calls)), (130, 2))
-        self.assertEqual(lines[-1], "SMOKE FAIL 1 of 3 steps passed")
+        self.assertEqual(verdict(lines[-1]), "SMOKE FAIL 1 of 3 steps passed")
 
 
     def test_transfer_needs_the_visitor_fight_pass_line_too(self) -> None:
@@ -661,13 +703,13 @@ class ExecuteTests(unittest.TestCase):
                             for line in lines), lines)
         self.assertIn("  viewer: ARC-UI-050 native-smoke barter SKIP (no living hero: start with --hero)", lines)
         self.assertIn(f"  stages  FAIL exit={smoke.STAGE_NOT_RUN}", lines)
-        self.assertEqual(lines[-1], "SMOKE FAIL 1 of 2 steps passed")
+        self.assertEqual(verdict(lines[-1]), "SMOKE FAIL 1 of 2 steps passed")
         early = "ARC-UI-050 native-smoke barter SKIP (x)\nARC-UI-021 native-smoke floaters NONE (y)\n" * 2
         _, _, lines = self.run_steps(steps, {}, {"stages": early + "ARC-WORLD-092 native-smoke ai x NONE (no NPC)\n"})
         self.assertEqual([line for line in lines if line.startswith("  viewer: ")][0],
                          "  viewer: ARC-WORLD-092 native-smoke ai x NONE (no NPC)")  # the missing stage's own line first
         code, _, lines = self.run_steps(steps, {})  # no log: nothing shows the stages ran
-        self.assertEqual((code, lines[-1]), (1, "SMOKE FAIL 1 of 2 steps passed"))
+        self.assertEqual((code, verdict(lines[-1])), (1, "SMOKE FAIL 1 of 2 steps passed"))
         code, _, lines = self.run_steps(steps, {"stages": 1}, {"stages": ""})  # a failed run keeps its own exit
         self.assertIn("  stages  FAIL exit=1", lines)
         self.assertFalse(any("stages not run" in line for line in lines))
@@ -713,7 +755,7 @@ class ExecuteTests(unittest.TestCase):
         self.assertIn("  known on main, not this PR: crash-site (unassigned, since 2026-11-11)", lines)
         self.assertIn("  stages      FAIL exit=1", lines)
         self.assertIn("  only known failures on main (not this PR): stages, map, crash-site", lines)
-        self.assertEqual(lines[-1], "SMOKE FAIL 0 of 4 steps passed (3 of the 4 failed with only known failures on main)")
+        self.assertEqual(verdict(lines[-1]), "SMOKE FAIL 0 of 4 steps passed (3 of the 4 failed with only known failures on main)")
         self.assertEqual([line for line in lines if line.startswith("  not run for another reason")], [])
         # the summary lines still parse as before (daily.py reads them)
         self.assertTrue(all(re.match(r"^\s+(\S+)\s+(PASS|FAIL) exit=(\d+)$", line) or not re.match(r"^\s+\S+\s+(PASS|FAIL)", line)
@@ -735,7 +777,7 @@ class ExecuteTests(unittest.TestCase):
         self.assertIn("  known on main, not this PR: ranged (ARC-COMBAT-026, since 2026-11-11)", lines)
         self.assertIn("  not run for another reason: ai", lines)  # ai is no known failure
         self.assertNotIn("  only known failures on main (not this PR): stages", lines)
-        self.assertEqual(lines[-1], "SMOKE FAIL 0 of 1 steps passed")
+        self.assertEqual(verdict(lines[-1]), "SMOKE FAIL 0 of 1 steps passed")
         # the symptom must show: the same stage failing another way is not known
         lines.clear()
         log["stages"] = f"{smoke.STAGE_PASS['cast']} x\nranged smoke FAIL: a new reason\n"

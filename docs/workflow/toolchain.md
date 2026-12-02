@@ -288,7 +288,9 @@ history held about 500 runs of such copies of one template).
   `smoke-stages.jsonl` in the launch queue's folder, next to `history.jsonl` and keyed by the same ticket number (`seq`): the step
   name, kind, checkout, the requested stages, `stageMs` (each stage's milliseconds in run order), `waitSeconds` (enqueue to start:
   the queue wait), `ranSeconds`, `outsideStagesSeconds` (the process start, the map load and the exit, which no stage clock covers),
-  the exit code. The summary of `./arcanum smoke` prints the same as `SMOKE times`; `python3 -B -m tools.local_dev.smoke_history [N]`
+  the exit code, and for a failed step `failure` (ARC-DEV-3170): at most 3 lines of at most 200 characters saying why (from the log's
+  first `FAIL` line, else its first error line, else its last lines; for a run that exited 0, the stages without a PASS line), with the
+  home folder written as `~`; it stays when the log itself is removed (only the newest 200 logs are kept). The summary of `./arcanum smoke` prints the same as `SMOKE times`; `python3 -B -m tools.local_dev.smoke_history [N]`
   prints the last N recorded steps. The queue itself (`run_queue.py`) and its `history.jsonl` are unchanged (its labels stay
   `smoke STEP-NAME`; the stage list lives in this file), and a failure to write the record is a note, never a failed smoke. The
   file keeps the newest 5,000 lines once it passes 2 MB. `stages` lists the requested stages (for a battery run the PASS names the step requires), `stageMs` the parts the viewer timed, so
@@ -387,7 +389,8 @@ history held about 500 runs of such copies of one template).
   default for its kind (30 for a smoke).
 - **Result.** A failed smoke does not stop the chain; a failed build or import, or a stopped run, does. Each step
   prints the queue's `PASS`/`FAIL` lines with its log, then `SMOKE summary` lists every step (`PASS exit=0` or
-  `FAIL exit=E`, and the steps not run) and the last line is `SMOKE PASS N of N steps passed` or `SMOKE FAIL ...`;
+  `FAIL exit=E`, and the steps not run) and the last line is `SMOKE PASS N of N steps passed` or `SMOKE FAIL ...`, which ends with
+  ` - STEP: REASON` of the first failed step (the same lines as `failure` above, so output filtered to this line still says why);
   the exit is 0 only when every step passed. `--dry-run` prints each step's command and start line and runs nothing
   (it still checks the stage names and the configured inputs). Run `./arcanum smoke` on its own, never inside
   `./arcanum run` (it refuses: each smoke takes its own place and checks its own start).
