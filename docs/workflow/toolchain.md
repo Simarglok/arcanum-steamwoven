@@ -138,6 +138,8 @@ history held about 500 runs of such copies of one template).
   line `ARC-DEV-403 automated run: Master bus muted`), so the tests are not heard: the audio device stays the real one,
   the sounds still start and play, and the audio checks (`audible=True`, the loop and voice "is playing" checks) hold, as
   they would not under the Dummy driver. `--env ARC_SMOKE_SOUND=1` on a smoke lets it be heard.
+  **Gamepads.** An automated run reads no controller connected to the machine (ARC-DEV-3487): not at start, not per frame
+  and not by its events; the smokes drive their own simulated pads.
   `--env ARC_SMOKE_MODULE=NAME` (ARC-RENDER-3107) names another module archive of the same installation (`<game>/modules/NAME.dat`, for example `Vormantown`) for the viewer's `--module`;
   the launcher reads it, the file must exist and not be a link (it is not pinned by size and hash like the configured module), and the viewer's area load still opens the Arcanum module only (the Vormantown maps do not load yet, see the town-map note).
 - **Click and walk changes** ([smoke scope](tasks.md#smoke-scope), ARC-DEV-239). A PR that changes click or walk handling

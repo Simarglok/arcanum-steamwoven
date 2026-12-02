@@ -238,11 +238,12 @@ public partial class TerrainViewerApp
         _worldFocusWindow.FocusEntered += WorldWindowFocusEntered;
         _worldFocusWindow.FocusExited += WorldWindowFocusExited;
         _worldAdapter.Clear(); _worldAdapter.WorldRoute = true; _worldAdapter.PaletteOpen = false; _worldChord.Reset();
-        _worldReducer.SetStartupDevices(Input.GetConnectedJoypads().Select(id => (int)id));
+        SelectStartupPads();
         _worldFocused = GetWindow().HasFocus();
         _worldUiFocused = WorldUiFocus;
         QuarantineWorld();
     }
+    private void SelectStartupPads() => _worldReducer.SetStartupDevices(LivePads());
     private InputContext WorldContext(double delta = 0, bool advance = false) => new(
         CameraDeadzone: _worldSettings.CameraDeadzone, ActorDeadzone: _worldSettings.ActorDeadzone,
         CameraSensitivity: _worldSettings.CameraSensitivity, ActorSensitivity: _worldSettings.ActorSensitivity,
@@ -509,9 +510,8 @@ public partial class TerrainViewerApp
         if (complete)
         {
             _worldAdapter.RefreshKeyboardLevels(Input.IsKeyPressed);
-            foreach (var id in Input.GetConnectedJoypads())
+            foreach (var device in LivePads())
             {
-                var device = (int)id;
                 if (!_worldAdapter.RefreshControllerLevels(device, axis => Input.GetJoyAxis(device, axis), button => Input.IsJoyButtonPressed(device, button), worldZoom: true))
                 { complete = false; break; }
                 controllers.Add(_worldAdapter.SampleController(device, true)!);
