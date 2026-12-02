@@ -30,6 +30,12 @@ measurement or the diagnosis of a failed run. The rules themselves are in
   rebuilds); rerun the smokes queued before an edit.
 - Never `pkill` or `killall` smoke or `dotnet` processes: the machine is shared.
   Stop only the process you started.
+- A viewer smoke sets, reads and restores its size with
+  `SetSmokeWindowSizeAsync`, `SmokeViewportSize` and `SetSmokeViewportSize`
+  (`TerrainViewerSmokeWindow.cs`), never with `DisplayServer.WindowSetSize` or
+  `WindowGetSize`: on macOS Godot drops the former without a word while the OS
+  window fills its screen's visible frame, and the latter then answers that
+  frame, not the viewport (ARC-DEV-3485, ARC-DEV-3726).
 - Smoke failures that come from the machine, not the change: the original game
   running at the same time (failures that name an 800 x 474 viewport), or a
   connected gamepad (`AREA_SMOKE_GATE_CLOSED`,
