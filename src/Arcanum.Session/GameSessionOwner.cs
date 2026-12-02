@@ -3278,7 +3278,7 @@ public sealed partial class GameSessionOwner : IDisposable
         new(null, failure, clockFailure, flagReason);
 }
 
-/// <summary>Forwarding view, so callers cannot reach the owner's Dispose or MarkFailed.</summary>
+/// <summary>Forwarding view, so callers cannot reach the owner's Dispose.</summary>
 internal sealed class SessionFlags(GlobalFlagOwner owner) : IVersionedGlobalFlagOwner
 {
     public GlobalFlagBinding Binding => owner.Binding;

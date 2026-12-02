@@ -194,9 +194,10 @@ public static class HostilityRules
     /// guard and the source a leaderless monster), is not upset by it and perceives it (e). Then, perceived or not, a dead NPC the
     /// scanner protects hands over its valid, perceived focus (f, avenge 0x4AE450). With nothing found the NPC turns toward the
     /// last concealed PC it perceived.
+    /// Test seam: play reaches the same scan through <see cref="DangerUpdate"/> and <see cref="Validate"/>.
     /// </summary>
     [OriginalFunction(0x4AB460, OriginalFunctionScope.Partial)]
-    public static ScanResult FindTarget(IHostilityWorld world, string npc, CombatAnomalyProfile profile)
+    internal static ScanResult FindTarget(IHostilityWorld world, string npc, CombatAnomalyProfile profile)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(profile);

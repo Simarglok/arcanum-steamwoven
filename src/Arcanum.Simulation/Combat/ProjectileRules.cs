@@ -227,10 +227,6 @@ public static class ProjectileRules
         return tile == flight.Tile ? (next, null) : (next, new ProjectileCrossing(flight.Tile, tile, Distance(flight.Start, flight.Tile)));
     }
 
-    /// <summary>The steps a flight takes in <paramref name="ticks"/> ticks of <see cref="TickMs"/>: <paramref name="stepsPerTick"/> each,
-    /// <see cref="DefaultStepsPerTick"/> when it is 0 or less.</summary>
-    public static long StepsIn(long ticks, int stepsPerTick) => checked(Math.Max(0, ticks) * (stepsPerTick > 0 ? stepsPerTick : DefaultStepsPerTick));
-
     /// <summary>
     /// What the projectile does when it leaves <see cref="ProjectileCrossing.Left"/> (0x4B2870, called before it moves on; the start
     /// tile counts as left on the first crossing, the last tile it enters is never left): leaving its destination, a missed shot flies

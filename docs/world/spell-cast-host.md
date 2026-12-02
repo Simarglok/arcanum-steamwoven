@@ -263,7 +263,7 @@ the BEGIN waits for the missile's arrival. The rules are Godot-free (`SpellMissi
 3. **The flight (`Leg`, `Tick`, SM3–SM5).** A leg is the combat projectile's line (10-pixel steps between the two tiles' centres,
    at most 100). Every 35 ms the missile takes the entry's `Proj Speed:` steps (4 when 0), one art frame a step, and nothing on the
    tiles it crosses is tested: no strike, no obstruction, no range. When a leg's steps run out it waits one pace of its art
-   (1000 / its frame rate, 100 ms when that does not read), then (`LegEnd`): on its destination with its target object there, or a
+   (1000 / its frame rate, 100 ms when that does not read), then (`MissileAtDestination`, `MissileTargetHere`, `MissileRetarget`): on its destination with its target object there, or a
    tile cast, it arrives; a target that moved is followed on a new leg from the missile's tile; elsewhere it flies its line again.
    A missile already on its destination at the launch (a cast at the caster's own tile) arrives at once.
 4. **The arrival (`ArriveMissile`, SM3; SM6 for a failed re-check).** The release: the target re-check and the BEGIN, as the casting goal's (`Release`); a

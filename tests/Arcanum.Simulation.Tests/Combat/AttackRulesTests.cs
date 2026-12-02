@@ -1,4 +1,6 @@
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Simulation.Tests.Combat;
@@ -48,42 +50,53 @@ public sealed class AttackRulesTests
             AttackRules.AttackEffectiveness(skill, level, false, false, GameDifficulty.Normal, false);
     }
 
+    private static int Dodge(int level, bool extraordinaryIntelligence, bool isPc, GameDifficulty difficulty) => SkillCheckRules.Effectiveness(Skill.Dodge, level,
+        new SkillEffectivenessFacts { ExtraordinaryIntelligence = extraordinaryIntelligence, LocalPc = isPc, Difficulty = difficulty });
+
+    private static IReadOnlyList<EffectModifier> Adjustment(int value) => value == 0 ? [] : [new EffectModifier(StatModifierOperator.Add, value)];
+
+    // Any combat skill: the shared check's divisors 20 and 7.
+    private static int CriticalHit(int effectiveness, HitLocation? aimed, int magic, int backstab, int adjustment) => SkillCheckRules.CriticalSuccessChance(
+        Skill.Melee, effectiveness, new SkillCriticalFacts { AimedLocation = aimed, WeaponMagicCriticalHit = magic, BackstabTerm = backstab, CriticalHitEffects = Adjustment(adjustment) });
+
+    private static int CriticalMiss(int effectiveness, int itemHp, int itemMaxHp, int magic, int adjustment) => SkillCheckRules.CriticalFailureChance(
+        Skill.Melee, effectiveness, new SkillCriticalFacts { Item = itemMaxHp > 0, ItemHitPoints = itemHp, ItemMaxHitPoints = itemMaxHp, WeaponMagicCriticalMiss = magic, CriticalMissEffects = Adjustment(adjustment) });
+
     [TestMethod]
     public void DodgeEffectivenessIsTwiceTheLevelAsInTheOriginal()
     {
         // The retail 1.0.7.4 executable computes 2L (ARC-RES-048).
-        Assert.AreEqual(0, AttackRules.DodgeEffectiveness(0, false, false, GameDifficulty.Normal));
-        Assert.AreEqual(20, AttackRules.DodgeEffectiveness(10, false, false, GameDifficulty.Normal));
-        Assert.AreEqual(40, AttackRules.DodgeEffectiveness(20, false, false, GameDifficulty.Normal));
-        Assert.AreEqual(30, AttackRules.DodgeEffectiveness(10, true, false, GameDifficulty.Normal));
-        Assert.AreEqual(30, AttackRules.DodgeEffectiveness(10, false, true, GameDifficulty.Easy));
-        Assert.AreEqual(30, AttackRules.DodgeEffectiveness(20, false, true, GameDifficulty.Hard));
+        Assert.AreEqual(0, Dodge(0, false, false, GameDifficulty.Normal));
+        Assert.AreEqual(20, Dodge(10, false, false, GameDifficulty.Normal));
+        Assert.AreEqual(40, Dodge(20, false, false, GameDifficulty.Normal));
+        Assert.AreEqual(30, Dodge(10, true, false, GameDifficulty.Normal));
+        Assert.AreEqual(30, Dodge(10, false, true, GameDifficulty.Easy));
+        Assert.AreEqual(30, Dodge(20, false, true, GameDifficulty.Hard));
         // The highest reachable value stays below the 95 cap.
-        Assert.AreEqual(75, AttackRules.DodgeEffectiveness(20, true, true, GameDifficulty.Easy));
+        Assert.AreEqual(75, Dodge(20, true, true, GameDifficulty.Easy));
     }
 
     [TestMethod]
     public void CriticalChances()
     {
-        Assert.AreEqual(3, AttackRules.CriticalHitChance(75, null, 0, 0, 0));
-        Assert.AreEqual(13, AttackRules.CriticalHitChance(75, HitLocation.Head, 0, 0, 0));
-        Assert.AreEqual(9, AttackRules.CriticalHitChance(75, HitLocation.Arm, 0, 0, 0));
-        Assert.AreEqual(9, AttackRules.CriticalHitChance(75, HitLocation.Leg, 0, 0, 0));
-        Assert.AreEqual(3 + 5 + 15 - 2, AttackRules.CriticalHitChance(75, null, 5, 15, -2));
+        Assert.AreEqual(3, CriticalHit(75, null, 0, 0, 0));
+        Assert.AreEqual(13, CriticalHit(75, HitLocation.Head, 0, 0, 0));
+        Assert.AreEqual(9, CriticalHit(75, HitLocation.Arm, 0, 0, 0));
+        Assert.AreEqual(9, CriticalHit(75, HitLocation.Leg, 0, 0, 0));
+        Assert.AreEqual(3 + 5 + 15 - 2, CriticalHit(75, null, 5, 15, -2));
         Assert.AreEqual(15, AttackRules.TrueBackstabCriticalBonus(10, SkillTraining.Expert, 5));
         Assert.AreEqual(35, AttackRules.TrueBackstabCriticalBonus(10, SkillTraining.Master, 5));
         Assert.AreEqual(-10, AttackRules.TrueBackstabCriticalBonus(0, SkillTraining.Apprentice, 10));
 
-        Assert.AreEqual(3, AttackRules.CriticalMissChance(75, 0, 0, 0, 0));
-        Assert.AreEqual(10, AttackRules.CriticalMissChance(25, 0, 0, 0, 0));
+        Assert.AreEqual(3, CriticalMiss(75, 0, 0, 0, 0));
+        Assert.AreEqual(10, CriticalMiss(25, 0, 0, 0, 0));
         // Never below 2, also for effectiveness above 100.
-        Assert.AreEqual(2, AttackRules.CriticalMissChance(90, 0, 0, 0, 0));
-        Assert.AreEqual(2, AttackRules.CriticalMissChance(125, 0, 0, 0, 0));
+        Assert.AreEqual(2, CriticalMiss(90, 0, 0, 0, 0));
+        Assert.AreEqual(2, CriticalMiss(125, 0, 0, 0, 0));
         // Wear: 100 × 50 / (100 × 7) = 7.
-        Assert.AreEqual(3 + 7, AttackRules.CriticalMissChance(75, 50, 100, 0, 0));
-        Assert.AreEqual(3, AttackRules.CriticalMissChance(75, 100, 100, 0, 0));
-        Assert.AreEqual(3 + 4 + 1, AttackRules.CriticalMissChance(75, 0, 0, 4, 1));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AttackRules.CriticalMissChance(75, 101, 100, 0, 0));
+        Assert.AreEqual(3 + 7, CriticalMiss(75, 50, 100, 0, 0));
+        Assert.AreEqual(3, CriticalMiss(75, 100, 100, 0, 0));
+        Assert.AreEqual(3 + 4 + 1, CriticalMiss(75, 0, 0, 4, 1));
 
         Assert.AreEqual(0, AttackRules.DodgeCriticalMissChance(SkillTraining.None));
         Assert.AreEqual(10, AttackRules.DodgeCriticalMissChance(SkillTraining.Apprentice));

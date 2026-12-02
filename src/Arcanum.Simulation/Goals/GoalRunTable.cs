@@ -161,11 +161,14 @@ public sealed partial class GoalRunTable
     }
 
     /// <summary>
-    /// Changes a running walk's destination in place (0x433640, ledger GS14): the same destination is accepted with no change; a new one overwrites the bottom goal's
+    /// Changes a running walk's destination in place: the same destination is accepted with no change; a new one overwrites the bottom goal's
     /// destination and sets the run's path flag "replan", so the walk re-plans without a new run. Only a run whose bottom goal walks to a tile (move to tile 3, run to tile 4,
     /// move near tile 7, run near tile 55) has a destination to change; any other run is refused (<see cref="GoalRetargetOutcome.NotAWalk"/>). The movement gate that precedes
-    /// the retarget in the original is the caller's (<see cref="GoalStartRules.RetargetWalk"/>).
+    /// the retarget in the original is the caller's. This is the first step of the main walk and run starters (0x433640, ledger GS14):
+    /// the caller passes the gate, finds the owner's first run with <see cref="RunRunningGoal"/> and writes the new destination here;
+    /// with no such run it starts one. The move-near starter 0x4341C0 does the same (F1 in GS14, not read again here).
     /// </summary>
+    [OriginalFunction(0x433640, OriginalFunctionScope.Partial)]
     public GoalRetargetResult RetargetDestination(GoalHandle handle, CellCoord destination)
     {
         if (!TryGet(handle, out var run)) return new(this, GoalRetargetOutcome.NoRun, null);
@@ -237,15 +240,6 @@ public sealed partial class GoalRunTable
         return null;
     }
 
-    /// <summary>"A run whose bottom goal is N" (0x44E650): the first run, in slot order, whose bottom goal is exactly <paramref name="goal"/> (no aliases).</summary>
-    [OriginalFunction(0x44E650, OriginalFunctionScope.Partial)]
-    public GoalRun? RunWithBottomGoal(string owner, GoalType goal)
-    {
-        foreach (var run in RunsOf(owner))
-            if (run.Bottom.Goal == goal) return run;
-        return null;
-    }
-
     /// <summary>"A busy run" (0x44E8C0): the first run whose bottom goal lacks the carry flag (the please-move and step-apart starters ask a critter that has none to move).</summary>
     [OriginalFunction(0x44E8C0, OriginalFunctionScope.Full)]
     public GoalRun? BusyRun(string owner)
@@ -274,7 +268,7 @@ public sealed partial class GoalRunTable
     /// <summary>
     /// The idle test (0x423470) on the owner's <b>first</b> run: a stack of one goal whose goal is animate (0), animate loop (1) or fidget (2), and the object's art
     /// is in animation 0 (<paramref name="artAnimationIsIdle"/>, the original's 0x503E20 of the art id, the caller's). An owner with no run is not idle (the original reads
-    /// memory before the table there; not shown to be reachable).
+    /// memory before the table there; not shown to be reachable). No host calls it yet: its caller 0x4A9AD0 retaliates only for an idle hero (#3609).
     /// </summary>
     [OriginalFunction(0x423470, OriginalFunctionScope.Partial)]
     public bool IsIdle(string owner, bool artAnimationIsIdle) =>

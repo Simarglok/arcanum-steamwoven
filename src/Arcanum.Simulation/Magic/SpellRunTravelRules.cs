@@ -20,23 +20,11 @@ namespace Arcanum.Simulation.Magic;
 public static class SpellRunTravelRules
 {
     /// <summary>
-    /// The runs the player's change of map ends, in slot order (0x44F7A0). <paramref name="travels"/> answers whether an object is on the travel list;
+    /// Whether one run in use goes with the travellers (0x44F7A0's test): every object it names is none or on the list. A change of map ends the runs that do not, in slot order. <paramref name="travels"/> answers whether an object is on the travel list;
     /// an item (a run object of an item type) is on it when the run's parent is a holder that travels: right for an item the caster holds (an item's own spell), an approximation for an item target, whose real holder the run does not know (the original tests the item's own handle against the list). <paramref name="summoned"/> lists the objects
     /// a run holds as summoned (the cast host's), the second list the original tests.
     /// </summary>
     [OriginalFunction(0x44F7A0, OriginalFunctionScope.Partial)]
-    public static ImmutableArray<int> RunsLeft(IEnumerable<SpellRun> runs, Func<string, bool> travels, Func<SpellRun, IEnumerable<string>> summoned)
-    {
-        ArgumentNullException.ThrowIfNull(runs);
-        ArgumentNullException.ThrowIfNull(travels);
-        ArgumentNullException.ThrowIfNull(summoned);
-        var left = ImmutableArray.CreateBuilder<int>();
-        foreach (var run in runs)
-            if (!Goes(run, travels, summoned)) left.Add(run.Id);
-        return left.ToImmutable();
-    }
-
-    /// <summary>Whether one run in use goes with the travellers: every object it names is none or on the list (0x44F7A0's test).</summary>
     public static bool Goes(SpellRun run, Func<string, bool> travels, Func<SpellRun, IEnumerable<string>> summoned)
     {
         ArgumentNullException.ThrowIfNull(run);

@@ -38,7 +38,6 @@ public enum GlobalFlagReason
     MissingBootstrapValue,
     OwnerUnavailable,
     OwnerDisposed,
-    OwnerFailed,
     RevisionExhausted,
     InvalidDescriptor,
     UnsupportedSchema,

@@ -5,7 +5,6 @@ public sealed class GlobalFlagOwner : IVersionedGlobalFlagOwner, IDisposable
 {
     private readonly Dictionary<FlagId, bool?> _values;
     private long _revision;
-    private bool _failed;
     private bool _disposed;
 
     private GlobalFlagOwner(GlobalFlagBinding binding, long revision, Dictionary<FlagId, bool?> values)
@@ -82,9 +81,6 @@ public sealed class GlobalFlagOwner : IVersionedGlobalFlagOwner, IDisposable
     /// <summary>Copies data, not a live view. Capture remains diagnostic after failure/disposal.</summary>
     public GlobalFlagSnapshot CaptureSnapshot() => new(Binding, Version,
         Binding.Domain.Select(flag => new GlobalFlagEntry(flag, _values[flag])).ToArray());
-
-    /// <summary>Terminal host-reported failure; preserves flag state/revision, with no exception payload.</summary>
-    public void MarkFailed() => _failed = true;
     public void Dispose() => _disposed = true;
 
     private GlobalFlagReason Check(GlobalFlagRequestId requestId, GlobalFlagVersion expected, FlagId flag)
@@ -92,7 +88,6 @@ public sealed class GlobalFlagOwner : IVersionedGlobalFlagOwner, IDisposable
         var reason = GlobalFlagValidation.Request(Binding, requestId, expected, flag);
         if (reason != GlobalFlagReason.None) return reason;
         if (_disposed) return GlobalFlagReason.OwnerDisposed;
-        if (_failed) return GlobalFlagReason.OwnerFailed;
         if (expected.Revision != _revision) return GlobalFlagReason.StaleRevision;
         return GlobalFlagReason.None;
     }

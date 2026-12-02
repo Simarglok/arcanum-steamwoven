@@ -212,17 +212,6 @@ public sealed class BaseEffectiveTests
     }
 
     [TestMethod]
-    public void InnateTableIsCopiedAtCreation()
-    {
-        var races = new Dictionary<CharacterRace, StatEffectDefinition>();
-        var owner = Owner(innate: new(races, InnateEffectTable.Empty.GenderEffects));
-        races[CharacterRace.Elf] = Effect(1, Add(CharacterStat.Dexterity, 5));
-        Changed(owner.SetRace(CharacterRace.Elf));
-        Assert.AreEqual(8, Snap(owner).GetEffective(CharacterStat.Dexterity));
-        Assert.AreEqual(0, Snap(owner).AppliedEffects.Length);
-    }
-
-    [TestMethod]
     public void QueryRejectsOutOfRangeContextAndUnknownStatAccessThrows()
     {
         var owner = Owner();

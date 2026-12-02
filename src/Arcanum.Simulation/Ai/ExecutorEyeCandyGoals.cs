@@ -70,14 +70,6 @@ public static partial class AiExecutorRules
     /// <summary>The frame of a hover run (the AGoal component, 0x4514E0 → 0x44D500).</summary>
     public static GoalFrame HoverFrame() => new(GoalType.Floating);
 
-    /// <summary>The pixel offset the hover has applied after <paramref name="steps"/> bob steps (0 steps: the begin's raise): −15, then the bob (GT69).</summary>
-    public static int HoverOffsetAfter(int steps)
-    {
-        var offset = -HoverRaise; var counter = 1;
-        for (var i = 0; i < steps; i++) (counter, offset) = HoverBob(counter, offset);
-        return offset;
-    }
-
     // One bob step (0x431150): a positive counter counts up and moves the offset by +2 (past 5 it becomes −1, the move stays +2); a non-positive one counts down and moves by −2 (past −5 it becomes 1).
     private static (int Counter, int Offset) HoverBob(int counter, int offset)
     {

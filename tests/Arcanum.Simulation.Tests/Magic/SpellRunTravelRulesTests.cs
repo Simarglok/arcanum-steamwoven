@@ -17,7 +17,7 @@ public sealed class SpellRunTravelRulesTests
 
     private static IEnumerable<string> NoSummoned(SpellRun run) => [];
 
-    private static int[] Left(params SpellRun[] runs) => SpellRunTravelRules.RunsLeft(runs, Travels, NoSummoned).ToArray();
+    private static int[] Left(params SpellRun[] runs) => runs.Where(run => !SpellRunTravelRules.Goes(run, Travels, NoSummoned)).Select(run => run.Id).ToArray();
 
     [TestMethod]
     public void A_run_whose_source_parent_and_target_all_travel_goes_and_any_other_ends()
@@ -53,11 +53,5 @@ public sealed class SpellRunTravelRulesTests
         var summon = Run(3, Hero, Hero, Hero);
         Assert.IsTrue(SpellRunTravelRules.Goes(summon, Travels, _ => ["oid:friend"]));
         Assert.IsFalse(SpellRunTravelRules.Goes(summon, Travels, _ => ["oid:friend", "oid:imp"]), "a summoned critter that stays ends the run");
-    }
-
-    [TestMethod]
-    public void The_ids_come_in_slot_order()
-    {
-        CollectionAssert.AreEqual(new[] { 1, 5, 9 }, Left(Run(1, Stranger, null, null), Run(3, Hero, Hero, Hero), Run(5, null, null, Stranger), Run(9, Hero, Stranger, Hero)));
     }
 }

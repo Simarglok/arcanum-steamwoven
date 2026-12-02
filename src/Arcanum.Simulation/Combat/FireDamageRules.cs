@@ -14,9 +14,6 @@ public static class FireDamageRules
     /// <summary>Fire damage of goal 77 and the normal damage of an eye candy's burn (0x42A720's base amounts).</summary>
     public const int FireAmount = 3, NormalAmount = 1;
 
-    /// <summary>The object types the burn hurts: 5..16 (mask 0x1FFE0).</summary>
-    public static bool HurtType(int objectType) => objectType is >= 5 and <= 16;
-
     /// <summary>The damage packet of one burn: 3 fire, or 1 normal for <paramref name="normal"/> (frame flag 0x4000); doubled in a round (both entries). ARC-DEV-352 (GT94): a burn with a source adds
     /// <paramref name="bonus"/> (the source's stat 16 × 5 / 100 − 1, 0 without a source) to the base before the doubling (the order is F1-low); the amount is never below 0.</summary>
     public static DamageByType Damage(bool normal, bool doubled, int bonus = 0)

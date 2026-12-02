@@ -25,7 +25,7 @@ public sealed class AreaAiHostCritterStateTests
         return (f, host, target, host.Frames());
     }
 
-    private static bool Running(AreaAiHost host, string who) => host.Session.QueryGoals().RunsOf(who).Any(r => AiExecutorRules.IsCritterState(r.Bottom.Goal));
+    private static bool Running(AreaAiHost host, string who) => host.Session.QueryGoals().RunsOf(who).Any(r => r.Bottom.Goal is GoalType.AnimateStunned or GoalType.KnockDown or GoalType.GetUp or GoalType.Dying);
 
     private static int Drive(AreaAiHost host, Arcanum.World.FrameStep step, string who, Action? each = null)
     {

@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace Arcanum.Simulation.Goals;
 
 /// <summary>
@@ -186,40 +184,12 @@ public enum GoalType
     AttemptPickpocket = 86,
 }
 
-/// <summary>The goal-type numbers and the executable's own names for them.</summary>
+/// <summary>The goal-type numbers; the executable's own names are in the comments of <see cref="GoalType"/>.</summary>
 public static class GoalTypes
 {
     /// <summary>The number of goal types: 0..86 (the descriptor table has 87 slots, 85 with a descriptor).</summary>
     public const int Count = 87;
 
-    // The goal-name table 0x5A164C of the retail 1.0.7.4 executable, read from its file image (ARC-DEV-131, docs/architecture/goal-table.md, "The S2 read").
-    private static readonly ImmutableArray<string> OriginalNames =
-    [
-        "ag_animate", "ag_animate_loop", "ag_anim_fidget", "ag_move_to_tile", "ag_run_to_tile", "ag_attempt_move", "ag_move_to_pause",
-        "ag_move_near_tile", "ag_move_near_obj", "ag_move_straight", "ag_attempt_move_straight", "ag_open_door", "ag_attempt_open_door",
-        "ag_unlock_door", "ag_jump_window", "ag_pickup_item", "ag_attempt_pickup", "ag_pickpocket", "ag_attack", "ag_attempt_attack",
-        "ag_kill", "ag_talk", "ag_pick_weapon", "ag_chase", "ag_follow", "ag_flee", "ag_throw_spell", "ag_attempt_spell", "ag_shoot_spell",
-        "ag_hit_by_spell", "ag_hit_by_weapon", "ag_dying", "ag_destroy_obj", "ag_use_skill_on", "ag_attempt_use_skill_on", "ag_skill_conceal",
-        "ag_projectile", "ag_throw_item", "ag_use_object", "ag_use_item_on_object", "ag_use_item_on_object_with_skill", "ag_use_item_on_tile",
-        "ag_use_item_on_tile_with_skill", "ag_knockback", "ag_floating", "ag_eye_candy", "ag_eye_candy_reverse", "ag_eye_candy_callback",
-        "ag_eye_candy_reverse_callback", "ag_close_door", "ag_attempt_close_door", "ag_animate_reverse", "ag_move_away_from_obj", "ag_rotate",
-        "ag_unconceal", "ag_run_near_tile", "ag_run_near_obj", "ag_animate_stunned", "ag_eye_candy_end_callback",
-        "ag_eye_candy_reverse_end_callback", "ag_animate_kneel_magic_hands", "ag_attempt_move_near", "ag_knock_down", "ag_anim_get_up",
-        "ag_attempt_move_straight_knockback", "ag_wander", "ag_wander_seek_darkness", "ag_use_picklock_skill_on", "ag_please_move",
-        "ag_attempt_spread_out", "ag_animate_door_open", "ag_animate_door_closed", "ag_pend_closing_door", "ag_throw_spell_friendly",
-        "ag_attempt_spell_friendly", "ag_eye_candy_fire_dmg", "ag_eye_candy_reverse_fire_dmg", "ag_animate_loop_fire_dmg",
-        "ag_attempt_move_straight_spell", "ag_move_near_obj_combat", "ag_attempt_move_near_combat", "ag_use_container",
-        "ag_throw_spell_w_cast_anim", "ag_attempt_spell_w_cast_anim", "ag_throw_spell_w_cast_anim_2ndary", "ag_back_off_from",
-        "ag_attempt_use_pickpocket_skill_on",
-    ];
-
     /// <summary>Whether <paramref name="number"/> is one of the 87 goal numbers.</summary>
     public static bool IsDefined(int number) => number is >= 0 and < Count;
-
-    /// <summary>The executable's own name of a goal type (the goal-name table), for logs and overlays.</summary>
-    public static string OriginalName(GoalType type)
-    {
-        if (!IsDefined((int)type)) throw new ArgumentOutOfRangeException(nameof(type));
-        return OriginalNames[(int)type];
-    }
 }

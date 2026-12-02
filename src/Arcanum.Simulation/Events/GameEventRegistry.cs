@@ -72,21 +72,3 @@ public sealed class GameEventRegistry
         new($"Event kind '{kind.Name}' {what}.", "kinds");
 }
 
-/// <summary>
-/// Delay arithmetic for producers. The source builds a real-seconds delay as <c>seconds × 1000</c> and then multiplies
-/// only the millisecond word by 8, which overflows or wraps for large or negative operands (anomaly TE1); this is the
-/// project default instead: one checked signed 64-bit product, refused when negative or overflowing.
-/// </summary>
-public static class GameEventDelays
-{
-    /// <summary>Game milliseconds per real second at the source's 8× rate (ARC-RES-046 K2).</summary>
-    public const long GameMillisecondsPerRealSecond = 8_000;
-
-    public static bool TryFromRealSeconds(long seconds, out long gameMilliseconds)
-    {
-        gameMilliseconds = 0;
-        if (seconds < 0 || seconds > long.MaxValue / GameMillisecondsPerRealSecond) return false;
-        gameMilliseconds = seconds * GameMillisecondsPerRealSecond;
-        return true;
-    }
-}

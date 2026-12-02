@@ -90,7 +90,6 @@ paths that copy a stat owner still pass 0 ([ledger AQ wiring note](../research/l
 | `CharacterStatsOwner.Create(CharacterStatsDefinition)` | Validates race, gender, limits and every innate effect, copies the innate table, applies the race and gender effects at revision 0. Failure returns a typed failure and **no owner**. |
 | `Query(CharacterStatContext)` | Detached `CharacterStatsSnapshot`: race, gender, revision, applied effects, `GetBase`/`GetEffective`/`GetRange`/`IsExtraordinary` for every stat. Derived values are recomputed from current state on every query, so they never go stale. |
 | `SetBase(stat, value)` | Stored stats only. Changed, NoChange (same value) or Rejected (`InvalidStat`, `DerivedStatReadOnly`, `OutOfRange`). |
-| `SetRace` / `SetGender` | Remove the old innate effect, set, apply the new one (missing table entry = no effect). Same value is NoChange. |
 | `AddEffect(definition, cause)` / `RemoveEffect(id)` | Non-innate effects with typed rejection (`InvalidEffect`, `InvalidCause`, `EffectCapacityExceeded`, `UnknownEffect`). |
 
 Every accepted mutation increments `Revision` once; rejected and no-op calls leave state

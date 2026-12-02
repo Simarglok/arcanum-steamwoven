@@ -106,6 +106,27 @@ public sealed class AreaMissileHostTests
     }
 
     [TestMethod]
+    public void AfterALegTheMissileArrivesFollowsItsMovedTargetOrFliesItsLineAgain()
+    {
+        using var f = new Fixture();
+        Assert.IsTrue(f.Launch(4, to: Near, from: Near));
+        var missile = f.Host.Missiles.Single().Entity;
+        var moved = new CellCoord(104, 103);
+        Assert.IsFalse(f.Host.MissileAtDestination(missile, moved), "off its destination: the line again (0x424D90)");
+        Assert.IsTrue(f.Host.MissileAtDestination(missile, Near));
+        Assert.IsTrue(f.Host.MissileTargetHere(missile, null), "a tile target");
+        f.TargetAt = Near;
+        Assert.IsTrue(f.Host.MissileTargetHere(missile, Npc), "the target stands there");
+        Assert.IsNull(f.Host.MissileRetarget(missile, Npc, Near));
+        f.TargetAt = moved;
+        Assert.IsFalse(f.Host.MissileTargetHere(missile, Npc), "the target moved");
+        Assert.AreEqual(moved, f.Host.MissileRetarget(missile, Npc, Near));
+        f.TargetAt = null;
+        Assert.IsTrue(f.Host.MissileTargetHere(missile, Npc), "a target gone from the map");
+        Assert.IsNull(f.Host.MissileRetarget(missile, Npc, Near));
+    }
+
+    [TestMethod]
     public void ATargetThatMovedIsFollowedOnANewLeg()
     {
         using var f = new Fixture();

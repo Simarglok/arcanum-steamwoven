@@ -45,7 +45,7 @@ ARC-DATA-021).
 | --- | --- |
 | Wear (ledger EQ1, `EquipmentRules.CheckWear`) | refused; the session passes its record of the condition to the check |
 | Sale (0x462170) | refused, price 0 (also for a worth of 0) |
-| Schematic component search | skipped (`BlocksSchematicUse`, for TECH-4) |
+| Schematic component search | skipped (`SchematicAssemblyRules`, the component search) |
 | Use and item spells | **not** blocked (TC9, the original's behaviour in both modes) |
 
 ## Price and repair quote

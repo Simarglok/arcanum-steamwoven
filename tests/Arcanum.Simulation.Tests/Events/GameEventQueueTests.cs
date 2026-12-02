@@ -472,20 +472,4 @@ public sealed class GameEventQueueTests
         Assert.ThrowsExactly<ArgumentException>(() => new GameEventQueue(new GameEventRegistry(1, [Kind()]), new GameEventQueueLimits(MaxPending: 0)));
         Assert.ThrowsExactly<ArgumentException>(() => new GameEventQueue(new GameEventRegistry(1, [Kind()]), new GameEventQueueLimits(MaxPending: 4, MaxPerPass: 5)));
     }
-
-    [TestMethod]
-    public void RealSecondDelaysAreCheckedProducts()
-    {
-        Assert.IsTrue(GameEventDelays.TryFromRealSeconds(0, out var zero));
-        Assert.AreEqual(0, zero);
-        Assert.IsTrue(GameEventDelays.TryFromRealSeconds(60, out var minute));
-        Assert.AreEqual(480_000, minute);
-        // The source's 32-bit word wraps above 536,870 s (TE1); the project product does not.
-        Assert.IsTrue(GameEventDelays.TryFromRealSeconds(600_000, out var large));
-        Assert.AreEqual(4_800_000_000, large);
-        Assert.IsTrue(GameEventDelays.TryFromRealSeconds(long.MaxValue / 8_000, out _));
-        Assert.IsFalse(GameEventDelays.TryFromRealSeconds(long.MaxValue / 8_000 + 1, out var overflow));
-        Assert.AreEqual(0, overflow);
-        Assert.IsFalse(GameEventDelays.TryFromRealSeconds(-1, out _));
-    }
 }

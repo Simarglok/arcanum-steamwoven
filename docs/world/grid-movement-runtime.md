@@ -186,7 +186,8 @@ through outbound/return/finish and no teleport recovery is invented.
 - `InputBatch(SimulationTime, ReadOnlySpan<MovementInput>)` is one complete
   timestamp. `MovementInput.Set(sequence, ActorIntent.Toward(direction))`,
   `MovementInput.Set(sequence, ActorIntent.Neutral)` and
-  `MovementInput.Reassess(sequence, evidenceRevision)` are the only commands.
+  `MovementInput.Reassess(sequence, evidenceRevision)` are the only commands (no
+  host sends the reassessment yet, [#3611](https://github.com/Simarglok/arcanum-steamwoven/issues/3611)).
 - `MovementRequest(SimulationTime target, ReadOnlySpan<InputBatch>,
   ReadOnlySpan<StepAssessmentTiming>)` owns bounded copies. Batches/assessments
   own their nested copies; every child is immutable and wrappers reject mutation.

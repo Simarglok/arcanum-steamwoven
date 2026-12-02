@@ -353,7 +353,4 @@ public static partial class AiExecutorRules
 
     // A walk that cannot go on: the run ends (a PC's refused step re-routes nothing); an attack's walk (its frame names the target) ends alone, so the attack goal plans another approach, which its cap bounds (ARC-DEV-181).
     private static Transition BlockedWalk(GoalFrame goal) => goal.Target is null ? End(AiExecutorReason.StepBlocked) : new(Move.PopTwo, Reason: AiExecutorReason.StepBlocked);
-
-    /// <summary>The frame of the hero's walk run: goal 3 to <paramref name="destination"/>, or goal 4 when <paramref name="run"/>.</summary>
-    public static GoalFrame HeroWalkFrame(CellCoord destination, bool run) => new(run ? GoalType.RunToTile : GoalType.MoveToTile, null, destination);
 }
