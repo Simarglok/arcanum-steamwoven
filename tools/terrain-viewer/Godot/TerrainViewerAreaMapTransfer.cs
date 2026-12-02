@@ -432,11 +432,11 @@ public partial class TerrainViewerApp
         // ARC-DEV-204: a change that waits for its fade-out is the only one: another request met meanwhile is dropped, not queued behind it.
         if (TransitionFadePending) { _mapTransfers.Clear(); return false; }
         if (_mapTransfers.Pending is null) ProcessAreaMapStream(session);
-        // ARC-WORLD-2261, ARC-SCRIPT-3603 (ledger TT20, IV58, IV63): the original's ping applies a script's teleport at the next frame under every interface mode, so the hero's teleport a script run of the talk, deferred-call and item hosts asked for waits for no window; the viewer's own surfaces (menu, lists, palette, report box, covers, movies) still hold it.
-        if (_mapTransfers.Pending is not { } transfer || (transfer.ByTalkScript ? PanelOutsideStackOpen : WorldModal) || session.State.Phase != MovementPhase.Settled) return false;
+        // ARC-WORLD-2261, ARC-SCRIPT-3603 (ledger TT20, IV58, IV63): the original's ping applies a script's teleport at the next frame under every interface mode, so the hero's teleport a script run of the talk, deferred-call and item hosts asked for waits for no window, nor for the Esc menu, the options screen or the save and load lists (ARC-SCRIPT-3630); their confirm boxes and the viewer's own surfaces (palette, report box, covers, movies) still hold it.
+        if (_mapTransfers.Pending is not { } transfer || (transfer.ByTalkScript ? ScriptTeleportHeld : WorldModal) || session.State.Phase != MovementPhase.Settled) return false;
         _mapTransfers.Clear();
         // ARC-SCRIPT-3603 (IV59-IV61): the interface's part of the change of place, while the old host, session and companions are still the windows' own.
-        if (transfer.ByTalkScript) LeaveInterfaceForHeroTeleport(transfer.SameMap);
+        if (transfer.ByTalkScript) { LeaveInterfaceForHeroTeleport(transfer.SameMap); NoteTeleportUnderSaveList(); }
         // A map change leaves combat mode, as the source's teleport does (ARC-COMBAT-004).
         LeaveCombatModeForMapChange();
         // ARC-DEV-113 (MIG11 S2): with a session the transfer is the session's change of place, requested and run by this frame's ping.
@@ -571,6 +571,7 @@ public partial class TerrainViewerApp
         var origin = _arguments!;
         // ARC-DEV-204 (B16): the old map is closed and the new one opens sector by sector: black with the original's clock until it is there.
         BeginTransitionLoad();
+        if (transfer.ByTalkScript) CarryMenuSurfacesAcrossLoad();
         var leaving = moveList is null ? LeavingCompanions() : (LeavingCompanions(moveList), MoveList: null);
         LeaveFollowersCombatMode(moveList ?? leaving.MoveList);
         _mapHandoff = new(_areaSession, transfer.FromMap, transfer.To.Name, session.State.Facing, origin, session.Chart.ToWorld(session.State.CommittedCell), transfer.To.Name,
@@ -603,6 +604,7 @@ public partial class TerrainViewerApp
             // Exiting, or the origin did not load again either: the carried sessions end here.
             if (handoff.Fallback) GD.Print("ARC-WORLD-031 transfer fallback failed " + _lastPublishedFailure);
             ClearTransition();
+            if (MenuSurfacesCarried) DropCarriedMenuSurfaces("the map did not load");
             _mapHandoff = null; handoff.Session?.Dispose(); handoff.Previous?.Dispose();
             return;
         }
@@ -618,7 +620,7 @@ public partial class TerrainViewerApp
         _mapHandoff = handoff with { Loading = handoff.Origin.AreaMapName!, Failure = failure };
         _arguments = origin;
         await StartLoadAsync(origin, false);
-        if (_mapHandoff is { } failed) { ClearTransition(); _mapHandoff = null; failed.Session?.Dispose(); failed.Previous?.Dispose(); }
+        if (_mapHandoff is { } failed) { ClearTransition(); if (MenuSurfacesCarried) DropCarriedMenuSurfaces("the map did not load"); _mapHandoff = null; failed.Session?.Dispose(); failed.Previous?.Dispose(); }
     }
 
     /// <summary>Per advance in map mode: every step the actor started into a tile, in order, for the jump point and tile

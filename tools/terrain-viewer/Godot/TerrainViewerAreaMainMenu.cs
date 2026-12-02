@@ -58,6 +58,8 @@ public partial class TerrainViewerApp
     /// <summary>After a scene is published: opens the menu the first time, when asked for and the scene has a session.</summary>
     private void MaybeOpenMainMenu(TerrainViewerArguments arguments)
     {
+        // ARC-SCRIPT-3630: the screens a script's teleport kept over the map load come back over this publication.
+        if (RestoreCarriedMenuSurfaces()) return;
         // ARC-UI-012: the start scene a quit or a new game elsewhere asked for opens the menu again or starts the game.
         if (_sceneFlow is { } flow && string.Equals(flow.Map, arguments.AreaMapName, StringComparison.Ordinal))
         {
@@ -335,7 +337,7 @@ public partial class TerrainViewerApp
     /// <summary>Runs one step of the menu and then the command it returns.</summary>
     private void MainMenuCommand(Func<AreaMenuCommand> step, bool cancels = false)
     {
-        if (!MainMenuOpen || _mainMenu is null) return;
+        if (!MainMenuOpen || _mainMenu is null || MenuInputBlockedByFade) return;
         // ARC-DEV-381: a choice that waits for the start scene takes no other input; Escape or Back takes it back.
         if (_menuDeferred is not null) { if (cancels) CancelDeferredMenuCommand(); return; }
         // ARC-DEV-387: a save's map is loading under the menu; it takes no input until the save is in.
@@ -629,7 +631,7 @@ public partial class TerrainViewerApp
     private void EndMainMenuForTeardown()
     {
         // ARC-DEV-381: the early menu stands over no scene, so the first scene's publication tears nothing of it down.
-        if (_mainMenu is null || _menuAwaitsScene) return;
+        if (_mainMenu is null || _menuAwaitsScene || MenuSurfacesCarried) return;
         GD.Print("ARC-UI-011 main menu closed: the scene ended (another map loads)");
         DropMainMenuShop();
         _mainMenu.DropEditor(); CloseCharacterEditor();
@@ -662,7 +664,9 @@ public partial class TerrainViewerApp
     /// <summary>Per frame: a session that is gone (a reset, map mode left) ends the menu.</summary>
     private void SyncMainMenu()
     {
-        if (_mainMenu is not null && !QuickKeysActive && !_menuAwaitsScene) { DropMainMenuShop(); _mainMenu.DropEditor(); CloseCharacterEditor(); _mainMenuPanel?.CloseView(); _mainMenu = null; }
+        if (_mainMenu is not null && !QuickKeysActive && !_menuAwaitsScene && !MenuSurfacesCarried) { DropMainMenuShop(); _mainMenu.DropEditor(); CloseCharacterEditor(); _mainMenuPanel?.CloseView(); _mainMenu = null; }
+        // ARC-SCRIPT-3630: screens put aside for a map load that no longer runs (area mode left, a load that published no scene) end.
+        if (MenuSurfacesCarried && _mapHandoff is null) DropCarriedMenuSurfaces("the map load ended without the scene");
         SyncShopBarter();
     }
 

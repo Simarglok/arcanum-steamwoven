@@ -50,7 +50,9 @@ public partial class TerrainViewerApp
             var withoutDialog = await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, Require);
             // ARC-SCRIPT-3603 (ledger IV59-IV61): the hero stands on the main map again: the same teleports with the inventory, barter and loot windows open.
             var windows = await RunWindowTeleportsAsync(Require);
-            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows }));
+            // ARC-SCRIPT-3630: under the Esc menu, the options screen and the save and load lists.
+            var menus = await RunMenuTeleportsAsync(Require);
+            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows, Menus = menus }));
         }
         finally { _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; _smokeTakesScriptedConversations = takesScripted; }
     }

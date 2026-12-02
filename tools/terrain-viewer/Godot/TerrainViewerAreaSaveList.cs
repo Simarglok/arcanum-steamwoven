@@ -69,6 +69,7 @@ public partial class TerrainViewerApp
             RefreshAreaStatus();
             return;
         }
+        _saveListThumbnailStale = false;
         _saveListThumbnail = mode == AreaSaveListMode.Save && CaptureSaveThumbnail() is { } png ? new(png) : null;
         if (_saveListPanel is null)
         {
@@ -78,7 +79,7 @@ public partial class TerrainViewerApp
             _saveListPanel.ConfirmRequested += () => SaveListCommand(() => _saveList!.Confirm());
             _saveListPanel.DeleteRequested += () => SaveListCommand(() => _saveList!.RequestDelete());
             _saveListPanel.AnswerRequested += yes => SaveListCommand(() => _saveList!.Answer(yes));
-            _saveListPanel.CloseRequested += () => EndSaveList();
+            _saveListPanel.CloseRequested += () => { if (!MenuInputBlockedByFade) EndSaveList(); };
             _saveListPanel.DescriptionChanged += text =>
             {
                 if (_saveList is null) return;
@@ -119,13 +120,14 @@ public partial class TerrainViewerApp
     /// <summary>Runs one step of the window (a selection, a confirm, an answer) and then the command it returns.</summary>
     private void SaveListCommand(Func<AreaSaveCommand> step)
     {
-        if (!SaveListOpen || _saveList is null || _pendingLoad is not null) return; // ARC-UI-1504: the window takes no input while its load waits for the screen
+        if (!SaveListOpen || _saveList is null || _pendingLoad is not null || MenuInputBlockedByFade) return; // ARC-UI-1504: the window takes no input while its load waits for the screen
         var command = step();
         switch (command.Kind)
         {
             case AreaSaveCommandKind.SaveNew:
             case AreaSaveCommandKind.Overwrite:
                 var name = command.Kind == AreaSaveCommandKind.SaveNew ? null : command.Name;
+                RefreshSaveListThumbnail();
                 // As the original, a save that succeeded closes the window (SL5); a failure keeps it with the reason.
                 if (SaveGame(name, command.Description, _saveListThumbnail?.Png, "Save ", AreaSaveMessageRoute.Window) is not null) EndSaveList(finished: true);
                 else RefreshSaveList(command.Name, _quickSaveStatus);
@@ -187,6 +189,7 @@ public partial class TerrainViewerApp
     /// <summary>While the window is open it owns the keys; false lets a typed key reach the description field.</summary>
     private bool HandleSaveListKey(InputEventKey key)
     {
+        if (MenuInputBlockedByFade) return true;
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
         var typing = _saveListPanel!.TypingDescription;
         // ARC-INPUT-2647 (save and load lists are the menu handler's windows 7 and 8, 0x546EE0, ledger SF6): Escape acts on the
@@ -221,6 +224,7 @@ public partial class TerrainViewerApp
 
     private void HandleSaveListPulse(IntentFrame intent)
     {
+        if (MenuInputBlockedByFade) return;
         if (intent.Cancel) { if (!_saveList!.Cancel()) EndSaveList(); else _saveListPanel!.Render(_saveList, SelectedPreview()); }
         else if (intent.Confirm) SaveListCommand(() => _saveList!.Confirm());
         else if (intent.MenuPressedDirection != 0) SaveListCommand(() => { _saveList!.Move(intent.MenuPressedDirection); return AreaSaveCommand.Nothing; });
