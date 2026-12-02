@@ -990,6 +990,7 @@ public sealed class ItemWorldScriptTests
         {
             using var owner = Owner(withExperience: true);
             Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(script)).Disposition, $"script {script}");
+            Assert.IsTrue(owner.HasUnappliedItemRunEffects, "ARC-SCRIPT-3599: an award with a follower step waits for the host, so no save is taken");
             Assert.AreEqual((1400, 2, 1), (Points(owner), owner.QueryHero()!.Level, owner.TakeItemScriptAwards().Count), $"script {script}: both awards are given, the level written once");
         }
     }
