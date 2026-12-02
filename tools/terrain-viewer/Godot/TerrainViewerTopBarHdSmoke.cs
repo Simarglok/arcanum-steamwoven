@@ -8,8 +8,7 @@ public partial class TerrainViewerApp
 {
     // ARC-UI-116: opt-in extension of the native bar smoke. The pack and captures stay local.
     // The existing smoke supplies isolated settings; no game settings are saved here.
-    private async Task VerifyTopBarHdAsync(AreaGameBarPanel panel, Func<int, Task> frames,
-        Func<Vector2, Task> move, Func<Vector2, bool, Task> button)
+    private async Task VerifyTopBarHdAsync(AreaGameBarPanel panel, Func<int, Task> frames)
     {
         static void Require(bool ok, string why)
         {
@@ -36,30 +35,30 @@ public partial class TerrainViewerApp
         }
         Require(count == 13, "13 bounded frames resolved");
         var strip = panel.StripRectForSelfTest(AreaBarStrip.Top);
-        // ARC-DEV-1759: a spot on the strip that no button covers (the clock window, 648..776, filled the old spot at x 720).
-        var outside = strip.Position + new Vector2(400, 20) * panel.Factor;
         var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_CAPTURE");
         var geometry = new List<object>();
         foreach (var spec in AreaGameBarLayout.Buttons.Where(s => numbers.Contains(s.Art)))
         {
-            var at = panel.ButtonCentreForSelfTest(spec.Button);
-            await move(outside);
+            // ARC-DEV-3691: the held frame outlives frames, so it is driven by the button's own signals (see BarSmokePointer).
+            using var pointer = new BarSmokePointer(this, panel, spec.Button);
+            pointer.Park();
             await Observe("idle", 0);
-            await move(at);
+            pointer.Hover();
             await Observe("hover", 2);
-            await button(at, true);
+            pointer.Press();
+            pointer.ProbeOutsideEvents();
             await Observe("down", 1);
             // Release outside the button: exercise its held frame without opening a window.
-            await move(outside);
-            await button(outside, false);
-            Require(_gameBar.Held is null, "release outside clears the held button");
+            pointer.Leave();
+            pointer.ReleaseOutside();
+            Require(_gameBar.Held is null, $"release outside clears the held button: {pointer.State()}");
 
             async Task Observe(string state, int expected)
             {
                 await frames(2);
-                Require(panel.FrameForSelfTest(spec.Button) == expected, $"{spec.Button} {state} uses frame {expected}");
-                var control = panel.GetNode<TextureRect>($"TopStrip/{spec.Button}");
-                Require(control.Texture is HdInterfaceTexture hd && hd.IsHd, $"{spec.Button} {state} draws HD");
+                Require(panel.FrameForSelfTest(spec.Button) == expected, $"{spec.Button} {state} uses frame {expected}: {pointer.State()}");
+                var control = pointer.Control;
+                Require(control.Texture is HdInterfaceTexture hd && hd.IsHd, $"{spec.Button} {state} draws HD: {pointer.State()}");
                 Require(panel.GetNode<TextureRect>("TopStrip/Art").Texture is HdInterfaceTexture top && top.IsHd,
                     "the strip draws HD");
                 var rect = control.GetGlobalRect();
