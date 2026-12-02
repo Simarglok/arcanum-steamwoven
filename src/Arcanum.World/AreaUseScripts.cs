@@ -2193,9 +2193,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         finally { _clicked = previous; }
     }
 
-    /// <summary>ARC-SCRIPT-2644: the oldest run of the destroy point a gate made and nobody took yet (its award, message and float queues belong to the viewer); null when none is waiting. <see cref="TakeDestroyPointRuns"/> takes them all.</summary>
-    public AreaScriptedUse? TakeBreakDestroyRun() => _destroyPointRuns.Count > 0 ? _destroyPointRuns.Dequeue() : null;
-
     /// <summary>
     /// ARC-SCRIPT-2749 (ledger BS3g): every destroy-point run the gates made since the last take, oldest first (two deleting steps of one pass, such as an armour and a weapon wearing out under one attack, each keep their own run); the viewer shows their lines and awards.
     /// </summary>

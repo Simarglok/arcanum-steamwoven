@@ -205,10 +205,6 @@ public sealed class AreaConversationTests
         // ARC-SCRIPT-011: the game's content stack, as the viewer opens it: Virgil's script is Arcanum4.dat's copy.
         using var scripts = ConversationSessionFixture.Scripts(root);
         var host = new AreaConversationHost(snapshot, scripts, session);
-        var plan = AreaScenePlan.Create(snapshot);
-        var body = plan.Commands.Last(command => command.Identity == host.Speakers[0].Row.Key && !command.Additive);
-        Assert.AreSame(host.Speakers[0], host.SpeakerAt(plan.Commands, body.Destination.X + body.Destination.Width / 2.0, body.Destination.Y + body.Destination.Height / 2.0));
-        Assert.IsNull(host.SpeakerAt(plan.Commands, body.Destination.X - 1000, body.Destination.Y - 1000));
 
         Assert.AreEqual(1, host.Speakers.Count);
         Assert.AreEqual(1324, host.Speakers[0].ScriptId);

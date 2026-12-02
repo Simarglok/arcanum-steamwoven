@@ -49,8 +49,8 @@ public sealed class AreaPortalsOriginalTests
                 var steps = result.AreaStepSnapshot!;
                 var crossing = Crossing(steps, portal, portals, session);
                 if (crossing is null) continue;
-                var crossed = portals.OpenCrossed(session, crossing);
-                Assert.AreEqual(portal, crossed.Single());
+                Assert.AreEqual(portal, portals.CrossedClosed(session, crossing).Single());
+                Assert.IsTrue(new AreaDoorHost(session, portals, () => [], (_, _) => { }).OpenNow(portal));
                 Assert.AreEqual(portal.OpenFrame, portals.Frame(session, portal));
                 Assert.AreEqual(portal.Art.Rotation is 0 or 1 or 6 or 7 ? 6 : 3, portal.OpenFrame);
                 opened++;

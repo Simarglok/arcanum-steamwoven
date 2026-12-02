@@ -43,7 +43,7 @@ public sealed class AreaAiBedTests
         scene.Host.RunStandpoints(scene.Npc);
         StringAssert.Contains(Route(scene), "bed: seated");
         Assert.AreEqual(scene.Npc, occupancy.Occupant(BedKey));
-        Assert.AreEqual(BedKey, scene.Host.BedOfSleeper(scene.Npc));
+        Assert.AreEqual(BedKey, occupancy.BedOf(scene.Npc));
         Assert.IsTrue(scene.Host.Arrived.Contains(scene.Npc), "NPC flag 0x200");
         Assert.IsTrue(scene.Host.Sleeping(scene.Npc), "critter flag 0x1000 over the data's");
         Assert.AreEqual(0x1000, scene.Session.QueryObjectFlags(scene.Npc).CritterSet);
@@ -380,7 +380,7 @@ public sealed class AreaAiBedTests
         scene.Host.RunStandpoints(scene.Npc);
         Assert.AreEqual(scene.Npc, occupancy.Occupant(OtherBedKey), "the bed of the saved field, though the NPC stands nearer the other standpoint");
         Assert.IsNull(occupancy.Occupant(BedKey));
-        Assert.AreEqual(OtherBedKey, scene.Host.BedOfSleeper(scene.Npc));
+        Assert.AreEqual(OtherBedKey, occupancy.BedOf(scene.Npc));
         Assert.AreEqual(BedCodeOfOtherBed, scene.Session.QueryNpcBed(scene.Npc));
     }
 

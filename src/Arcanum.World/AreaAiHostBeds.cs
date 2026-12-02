@@ -38,9 +38,6 @@ public sealed partial class AreaAiHost
     /// <summary>The NPCs of this host whose standpoint latch (the original's NPC flag 0x200) is set.</summary>
     public IReadOnlySet<string> Arrived => _npcs.Keys.Where(LatchOf).ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>The bed an NPC lies in, or null.</summary>
-    public AreaObjectKey? BedOfSleeper(string npc) => _scene.Beds?.Occupancy.BedOf(npc);
-
     // ARC-WORLD-1525 (VBG14): the original saves the occupant in the bed's field 0x46; here the sleeper's session field names the bed (SessionNpcBed), by the bed's sector and ordinal. A bed of the mobile list or out of the code's range has no code
     // and is not saved: the re-seat takes the bed of the nearer standpoint then, as for an older save. A refused write leaves the record as it was (the fallback covers it).
     private static long? BedCode(AreaObjectKey bed) =>
