@@ -252,8 +252,7 @@ public partial class TerrainViewerApp
             Require(_canvas.VisualProfile == VisualProfile.Hd && _canvas.AreaHdStats.Hd > 0, "HD committed: " + _canvas.HdStatusText());
             Require(GetSelfTestSnapshot().Hud.Contains("H visual Legacy/HD: HD; pack ui006-nearest-4x 4x", StringComparison.Ordinal), "HUD names the profile and pack");
             // Modifiers and the palette: Ctrl+H is not the toggle; under the palette H is ignored; the palette action toggles.
-            InputWorld(new InputEventKey { Keycode = Key.H, PhysicalKeycode = Key.H, Pressed = true, CtrlPressed = true });
-            InputWorld(new InputEventKey { Keycode = Key.H, PhysicalKeycode = Key.H, Pressed = false, CtrlPressed = true });
+            QuickKey(Key.H, ctrl: true);
             Require(_canvas.VisualGeneration == generation + 1, "Ctrl+H toggled");
             ToggleWorldSettings();
             Require(WorldModal, "palette opened");
