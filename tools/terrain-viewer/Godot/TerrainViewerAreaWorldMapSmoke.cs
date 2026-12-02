@@ -267,7 +267,7 @@ public partial class TerrainViewerApp
                 {
                     var captureSizeText = System.Environment.GetEnvironmentVariable("ARC_WORLDMAP_SMOKE_SIZE")?.Split('x');
                     var picked = captureSizeText is [var cw, var ch] && int.TryParse(cw, out var captureWidth) && int.TryParse(ch, out var captureHeight) && captureWidth >= 800 && captureHeight >= 600 ? new Vector2I(captureWidth, captureHeight) : (Vector2I?)null;
-                    var displayBefore = DisplayServer.WindowGetSize();
+                    var displayBefore = SmokeViewportSize();
                     if (picked is { } pickedSize) { await SetSmokeWindowSizeAsync(pickedSize); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                     artView.SetPixelsPerUnitForSelfTest(System.Environment.GetEnvironmentVariable("ARC_WORLDMAP_SMOKE_PICTURE") == "before" ? Math.Max(.25, artView.DeviceScale()) : null);
                     artView.SetOffsetForSelfTest(AreaWorldMapArtLayout.CentreOn(markedPixel.X, markedPixel.Y, artView.MaxOffset, artView.PixelsPerUnit));

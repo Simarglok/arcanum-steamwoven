@@ -328,7 +328,7 @@ public partial class TerrainViewerApp
                     Require(sheetImage is not null && sheetImage.SavePng(System.IO.Path.Combine(sheetDir, $"sheet-{(verifyHd ? "hd" : "legacy")}-{sheetImage.GetWidth()}x{sheetImage.GetHeight()}.png")) == Error.Ok, "sheet readback saved");
                 }
             }
-            var sheetSize = DisplayServer.WindowGetSize();
+            var sheetSize = SmokeViewportSize();
             await SheetOnHud($"at {sheetSize}");
             await SetSmokeWindowSizeAsync(new Vector2I(1920, 1080));
             await SheetOnHud("at 1920 x 1080");
