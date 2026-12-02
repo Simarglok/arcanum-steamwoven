@@ -478,7 +478,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         if (effects.Teleports.Count == 0) return null;
         var heroAsked = effects.Teleports.Any(t => IsPc(t.Object));
         // ARC-WORLD-2261 (TT20): a conversation the same run starts is no reason to refuse the hero's teleport. The original opens the dialog inside the run (0x567460, which ends the run: only a teleport before the dialog action is recorded) and
-        // the ping applies the request at the next frame whatever mode is open; the transfer is a ByTalkScript one, which the viewer takes with the dialog window open.
+        // the ping applies the request at the next frame whatever mode is open; the transfer is a ByTalkScript one, which the viewer takes under any interface-mode window (IV58).
         if (heroAsked && effects.Teleports.Any(t => !IsPc(t.Object))) return "a run that teleports the hero and another object is not modelled";
         foreach (var teleport in effects.Teleports)
         {
