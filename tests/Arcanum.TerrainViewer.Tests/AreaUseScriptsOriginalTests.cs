@@ -192,6 +192,64 @@ public sealed class AreaUseScriptsOriginalTests
         Assert.IsTrue(host.GlobalFlag(1100), "line 0 sets global flag 1100");
     }
 
+    // ARC-SCRIPT-3622: the eight guarded use sites of `fal'kins maze` that newly run (scripts 2609-2616; each calls 2618, whose first line floats a line, and float line entered the use set with ARC-RENDER-2197, PR #2659)
+    // teleport the PC once their guard, global flag 2728, holds: seven within the maze (catalogue 5069), script 2616 to the start map (5000). Script 2608 ran before and is not counted here.
+    [TestMethod, TestCategory("RealData")]
+    public void The_use_sites_of_falkins_maze_that_run_since_float_line_teleport_behind_global_flag_2728()
+    {
+        var root = Root();
+        using var content = ConversationSessionFixture.Scripts(root);
+        var result = AreaLoadOperation.Execute(1, Arguments(root, "fal'kins maze"), default);
+        var map = new AreaMapRuntime(result.Area!.Snapshot, result.AreaStepSnapshot!, result.Area.Plan.Chart);
+        var transfers = new AreaMapTransfers(map, result.MapTransitions!, result.MapDestinations!);
+        var teleports = new List<(int Script, int Catalogue, int X, int Y)>();
+        foreach (var key in transfers.ScriptedTriggers)
+        {
+            var script = transfers.ScriptedSite(key)!.Script;
+            if (script == 2608) continue;
+            using var session = ConversationSessionFixture.Create(map.RuntimeMap);
+            SetGlobalFlag(session, 2728);
+            var ran = new AreaUseScriptHost(session, map.RuntimeMap, map.Snapshot.Objects, [], content).Run(transfers.Object(key), session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.Teleport, ran.Outcome, $"{script}: {ran.Detail}");
+            Assert.AreEqual("pc", ran.Teleport!.Object.Code);
+            teleports.Add((script, ran.Teleport.CatalogueMap, ran.Teleport.X, ran.Teleport.Y));
+        }
+        CollectionAssert.AreEquivalent(new[]
+        {
+            (2609, 5069, 603, 539), (2610, 5069, 603, 667), (2611, 5069, 731, 539), (2612, 5069, 667, 731),
+            (2613, 5069, 535, 479), (2614, 5069, 731, 667), (2615, 5069, 667, 603), (2616, 5000, 28410, 31170),
+        }, teleports, string.Join(" | ", teleports));
+    }
+
+    // ARC-SCRIPT-3622: the four start-map tiles of script 2023 run in a new game since set auto level scheme entered the use set (ARC-SCRIPT-3565, PR #3583). The script teleports Virgil (to map 5023) when he steps on a tile with
+    // global flag 2593 set at story state 15, and that path is still not applied: its change script writes the first-heartbeat slot of an object the host has no loaded element for, so the run is refused whole (#3626).
+    [TestMethod, TestCategory("RealData")]
+    public void The_departure_path_of_start_map_tile_script_2023_is_still_refused_on_a_missing_slot_element()
+    {
+        var root = Root();
+        using var content = ConversationSessionFixture.Scripts(root);
+        var result = AreaLoadOperation.Execute(1, Arguments(root, "arcanum1-024-fixed"), default);
+        var snapshot = result.Area!.Snapshot;
+        var tiles = result.MapTransitions!.Placed.Where(p => p.Script == 2023).ToArray();
+        Assert.AreEqual(4, tiles.Length);
+        foreach (var tile in tiles)
+        {
+            using var session = ConversationSessionFixture.Create(snapshot.RuntimeMap);
+            var teleports = new List<ScrTeleport>();
+            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, NpcTeleportRefusal: _ => null, RequestNpcTeleport: teleports.Add);
+            var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, world);
+            var virgil = snapshot.Objects.Where(r => r.Type == 16).Select(r => new ScrObjectRef(snapshot.RuntimeMap, AreaUseScriptHost.EntityId(r)))
+                .Single(r => host.NameOf(r) == 6409);
+            SetGlobalFlag(session, 2593);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.RaiseStoryState(session.Version, 15).Disposition);
+
+            var ran = host.RunPlaced(tile, session.Rules.Scripts, _ => "no teleport", virgil);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, $"the point 10 slot of {virgil.Code}");
+            Assert.AreEqual(0, teleports.Count, "nothing applied");
+        }
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void Every_guarded_use_site_and_every_tile_and_sector_script_runs_or_is_refused_by_its_set()
     {
@@ -232,9 +290,9 @@ public sealed class AreaUseScriptsOriginalTests
         // ARC_TILE_CENSUS, when set, names a file the first stops of the refused tile scripts are written to (reason, count, one sample script; no game data).
         if (Environment.GetEnvironmentVariable("ARC_TILE_CENSUS") is { Length: > 0 } reasonFile)
             File.WriteAllLines(reasonFile, tileReasons.OrderByDescending(p => p.Value).Select(p => $"{p.Value}\t{p.Key}\t{tileSamples[p.Key]}"));
-        // 21 guarded use sites on 6 maps: 11 run and their guards hold the teleport back (one more since ARC-SCRIPT-1165 admitted the story and time commands, one more since ARC-SCRIPT-1772 admitted the critter getters, toggle invulnerability and rename); 10 need conditions or actions
-        // outside the set (immediate calls, loops, other conditions) and are refused.
-        CollectionAssert.AreEquivalent(new[] { (AreaScriptedUseOutcome.NoTeleport, 11), (AreaScriptedUseOutcome.Refused, 10) },
+        // 21 guarded use sites on 6 maps: 19 run and their guards hold the teleport back, 2 are refused (scripts 2319 and 2644, the focus kind any container in the vicinity, #3007). 11 ran until ARC-RENDER-2197 (PR #2659) put float
+        // line in the use set, which runs the eight sites of `fal'kins maze` whose callee 2618 floats a line (measured at that merge by ARC-SCRIPT-3622; their teleports behind the guard are checked above).
+        CollectionAssert.AreEquivalent(new[] { (AreaScriptedUseOutcome.NoTeleport, 19), (AreaScriptedUseOutcome.Refused, 2) },
             outcomes.Select(p => (p.Key, p.Value)).ToArray(), string.Join(", ", outcomes.Select(p => $"{p.Key}={p.Value}")));
         // 3,012 tile and 20 sector scripts on the 79 maps map mode opens (the start map holds 2,439 tile scripts): since
         // ARC-SCRIPT-018 (call script, assign object, get object type) 644 tile scripts run, since ARC-SCRIPT-019 (story state and
@@ -260,6 +318,8 @@ public sealed class AreaUseScriptsOriginalTests
         // Re-measured on 2026-11-16 (ARC-SCRIPT-2321, set S64): 1,768 without a teleport and 930 refused before the focus kind any scenery in the vicinity (16); its 20 tile sites of script 2561 on the k'na tha map run now (1,788 and 910), and the group kinds
         // (ARC-SCRIPT-2319, S61) and toggle state in the use set (ARC-SCRIPT-2248) 5 more (1,793 and 905), the container kinds (ARC-SCRIPT-2322, S62) 3 more (1,796 and 902); the 12 more runs than the 1,756 above came with the portal focus kind 19 of ARC-SCRIPT-2041. The teleports (136), the rejected effects (178) and the sector counts (20) did not move.
         // Re-measured on 2026-11-16 with ARC-SCRIPT-2320 (set S65, the follower focus kinds, ledger FK1–FK7): 13 more tile scripts run without a teleport (1,809 and 889 refused); the teleports (136), the rejected effects (178) and the sector counts (20) did not move. The pinned counts of the other opt-in admission checks (loop break, NPC state, attack, spell state, story and time, world object) moved with the follower kinds the same way.
+        // Re-measured on 2026-12-02 (ARC-SCRIPT-3622): 4 more tile scripts run without a teleport and 4 fewer are refused (1,813 and 885), the four start-map tiles of script 2023, since set auto level scheme entered the use set
+        // (ARC-SCRIPT-3565, PR #3583, slice 2f of epic #3523); the teleports (136), the rejected effects (178) and the sector counts (20) did not move.
         var tile = Arcanum.Data.Maps.MapTransitionTrigger.TileEntry; var sector = Arcanum.Data.Maps.MapTransitionTrigger.SectorEntry;
         // Since ARC-SCRIPT-1165 (set S34: the story and time commands) the 62 exit tiles of script 2698 on the Tulla battle interiors run to their teleport too.
         static bool IsTullaExit(string t) => t.StartsWith("tulla interior - battle - ", StringComparison.Ordinal) && t.EndsWith(":2698", StringComparison.Ordinal);
@@ -269,9 +329,15 @@ public sealed class AreaUseScriptsOriginalTests
         CollectionAssert.AreEquivalent(Enumerable.Repeat("iron clan hq:2203", 5).Append("void-kerghans castle:3070").ToArray(), teleports.Where(t => !IsTullaExit(t) && !IsVoidExit(t)).ToArray(), string.Join(", ", teleports));
         CollectionAssert.AreEquivalent(new[]
         {
-            ((tile, AreaScriptedUseOutcome.Teleport), 136), ((tile, AreaScriptedUseOutcome.NoTeleport), 1809), ((tile, AreaScriptedUseOutcome.Refused), 889),
+            ((tile, AreaScriptedUseOutcome.Teleport), 136), ((tile, AreaScriptedUseOutcome.NoTeleport), 1813), ((tile, AreaScriptedUseOutcome.Refused), 885),
             ((tile, AreaScriptedUseOutcome.EffectsRejected), 178), ((sector, AreaScriptedUseOutcome.NoTeleport), 20),
         }, placedOutcomes.Select(p => (p.Key, p.Value)).ToArray(), string.Join(", ", placedOutcomes.Select(p => $"{p.Key}={p.Value}")));
+    }
+
+    private static void SetGlobalFlag(GameSessionOwner session, int flag)
+    {
+        var flags = session.Flags;
+        Assert.AreEqual(GlobalFlagWriteDisposition.Applied, flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), flags.Version, new FlagId(flag), true)).Disposition);
     }
 
     private static string Root()
