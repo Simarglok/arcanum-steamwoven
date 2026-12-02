@@ -183,6 +183,11 @@ history held about 500 runs of such copies of one template).
   is now `SelfTestFrameClock.Next`: a step after the test time, or after `GridInputQueue.Newest` when that is later. `OpenHoverGate`
   waits 150 ms in a self-test so the order shows on every run, not only under load. A new self-test stage that observes before its first
   synthetic frame needs nothing more.
+- **Direct frame wait under load (ARC-DEV-3297, #3672).** The headless self-test's direct frame stage failed now and then beside a
+  build (`ARC-RENDER-3002 direct frame self-test: a whole scale 3 of a 4x pack is resampled to 24x12`, or the LRU check `1.8 went`). While a
+  new scale pends, the earlier scale's copy keeps drawing, so "a copy draws and nothing is pending" was true when the worker ended between
+  the two reads. The wait now requires the drawn copy's own scale (`HdInterfaceTexture.AreaScale`), and the stage holds the workers
+  (`InterfaceHd.HoldDirectWorkers`) once to check that a pending scale is not taken for done on every run.
 - **Literal frame time under load (ARC-DEV-2005).** The Crash Site smoke failed now and then, only while other builds and smokes ran, with
   `GRID_OBSERVATION_NONMONOTONIC` (`ARC-DEV-065 observation-fault ... WorldFrameForSelfTest`, then `viewer failure stage=ActorPlan`, and the
   `ARC-RENDER-007 frontier=InvalidOperationException` / `native-smoke failure stage=Upload` pair every smoke fault ends with). It was an ordering
