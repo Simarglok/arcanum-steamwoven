@@ -147,22 +147,6 @@ public sealed class AreaPortals
         return new LivePassages(this, session, walker);
     }
 
-    /// <summary>The closed portals a started step crosses and may pass, opened to their last frame in the session (one
-    /// revision each); the caller animates them. A portal that cannot open (one frame) is not listed.</summary>
-    public IReadOnlyList<AreaPortal> OpenCrossed(GameSessionOwner session, AreaStepAssessment step)
-    {
-        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(step);
-        var opened = new List<AreaPortal>();
-        if (step.Disposition != CardinalTraversalDisposition.Open) return opened;
-        foreach (var key in step.Portals)
-        {
-            if (!_portals.TryGetValue(key, out var portal) || Frame(session, portal) != 0 || portal.OpenFrame == 0) continue;
-            if (session.SetOpenableFrame(session.Version, Openable(portal), portal.Baseline, portal.OpenFrame).Disposition == GameSessionDisposition.Changed)
-                opened.Add(portal);
-        }
-        return opened;
-    }
-
     /// <summary>ARC-DEV-138 (MIG13 S7): the closed portals a started step crosses and may pass, in the order the step lists them; nothing is written. The caller starts each
     /// portal's own run (<see cref="AreaDoorHost.Open"/>), whose steps open it in the session. A portal that cannot open (one frame) is not listed.</summary>
     public IReadOnlyList<AreaPortal> CrossedClosed(GameSessionOwner session, AreaStepAssessment step)

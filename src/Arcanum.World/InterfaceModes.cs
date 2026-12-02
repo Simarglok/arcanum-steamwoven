@@ -85,8 +85,8 @@ public static class InterfaceModes
 
     /// <summary>True for the window modes that bring the interface bar back when F10 had hidden it, and hide it again on leave
     /// (the note under the mode table): 4, 5, 7–11, 14, 15, 19 and 20. Not modelled: modes 19 and 20 re-hide it even when going to 13, which the
-    /// others do not (the next mode is not an argument here; the host reads the step).</summary>
-    public static bool RestoresHiddenBar(InterfaceMode mode) => mode is InterfaceMode.Barter or InterfaceMode.WorldMap or InterfaceMode.Logbook
+    /// others do not (the next mode is not an argument here; the host reads the step). Not wired: the F10 toggle is #3623.</summary>
+    internal static bool RestoresHiddenBar(InterfaceMode mode) => mode is InterfaceMode.Barter or InterfaceMode.WorldMap or InterfaceMode.Logbook
         or InterfaceMode.Inventory or InterfaceMode.Character or InterfaceMode.Loot or InterfaceMode.Steal or InterfaceMode.Schematic
         or InterfaceMode.Book or InterfaceMode.InventoryKind5 or InterfaceMode.InventoryKind6;
 

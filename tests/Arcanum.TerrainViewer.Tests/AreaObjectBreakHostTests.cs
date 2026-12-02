@@ -805,10 +805,9 @@ public sealed class AreaObjectBreakHostTests
                 session.AttachObjectDestroyGate(host.BreakMayDestroy);
                 session.DamageObject(session.Version, BreakTarget(statue, kind), 10);
                 Assert.AreEqual(condition, ConditionOf(session, statue, kind));
-                var ran = host.TakeBreakDestroyRun();
-                Assert.IsNotNull(ran, "the gate's run is kept");
+                var ran = host.TakeDestroyPointRuns().Single(); // the gate's run is kept
                 CollectionAssert.AreEqual(new[] { new AreaPrintedLine(6, text) }, ran.Printed.ToArray());
-                Assert.IsNull(host.TakeBreakDestroyRun(), "taken once");
+                Assert.AreEqual(0, host.TakeDestroyPointRuns().Count, "taken once");
             });
         // A run an earlier break left untaken stays for the viewer (ARC-SCRIPT-2749); a break of an object with no point adds none.
         WithContent(content =>
@@ -821,8 +820,7 @@ public sealed class AreaObjectBreakHostTests
             session.DamageObject(session.Version, BreakTarget(statue, kind), 10);
             session.DamageObject(session.Version, BreakTarget(plain, kind), 10);
             // ARC-SCRIPT-2749: an untaken run stays for the viewer (a later break does not drop it), and the second break, with no point, adds none.
-            Assert.IsNotNull(host.TakeBreakDestroyRun(), "the first run is still waiting");
-            Assert.IsNull(host.TakeBreakDestroyRun(), "the second break had no point");
+            Assert.AreEqual(1, host.TakeDestroyPointRuns().Count, "the first run is still waiting, and the second break had no point");
         });
     }
 
@@ -859,12 +857,12 @@ public sealed class AreaObjectBreakHostTests
             var (host, _) = Hosts(session, content, new Probe(), true, goes, stays, plain);
             Assert.IsTrue(host.ItemMayDestroy(AreaUseScriptHost.EntityId(goes)), "a point that does not skip the default lets the item go");
             Assert.IsTrue(host.GlobalFlag(2303), "the point ran");
-            Assert.IsNotNull(host.TakeBreakDestroyRun());
+            Assert.AreEqual(1, host.TakeDestroyPointRuns().Count);
             Assert.IsFalse(host.ItemMayDestroy(AreaUseScriptHost.EntityId(stays)), "a skip default keeps the item");
             Assert.IsTrue(host.GlobalFlag(2304));
-            Assert.IsNotNull(host.TakeBreakDestroyRun());
+            Assert.AreEqual(1, host.TakeDestroyPointRuns().Count);
             Assert.IsTrue(host.ItemMayDestroy(AreaUseScriptHost.EntityId(plain)), "no point, no run");
-            Assert.IsNull(host.TakeBreakDestroyRun());
+            Assert.AreEqual(0, host.TakeDestroyPointRuns().Count);
             Assert.IsTrue(host.ItemMayDestroy("not-a-row"), "an item the host holds no row for goes");
         });
     }
@@ -908,7 +906,7 @@ public sealed class AreaObjectBreakHostTests
             host.OtherMapRow = obj => obj.Map == 2 && obj.Code == entity ? row : null;
             Assert.IsFalse(host.ItemMayDestroy(entity), "the origin row's skip default keeps the carried item");
             Assert.IsTrue(host.GlobalFlag(2304));
-            Assert.IsNotNull(host.TakeBreakDestroyRun());
+            Assert.AreEqual(1, host.TakeDestroyPointRuns().Count);
         });
     }
 
@@ -936,8 +934,7 @@ public sealed class AreaObjectBreakHostTests
             var item = Row(1, 5, 0, 0, destroy: 843);
             var (host, _) = Hosts(session, content, new Probe(), true, item);
             Assert.IsFalse(host.ItemMayDestroy(AreaUseScriptHost.EntityId(item)));
-            var ran = host.TakeBreakDestroyRun();
-            Assert.IsNotNull(ran);
+            var ran = host.TakeDestroyPointRuns().Single();
             CollectionAssert.AreEqual(new[] { new AreaPrintedLine(6, "It holds.") }, ran.Printed.ToArray());
         });
     }

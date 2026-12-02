@@ -392,7 +392,8 @@ public sealed class AreaScenePlan
         _ => (int)((art >> 11) & 7),
     };
 
-    public static IReadOnlyList<AreaDrawCommand> UprightOrder(IEnumerable<AreaDrawCommand> commands,
+    /// <summary>The upright bodies and the actor marker by one full stable sort: the tests' reference for <see cref="AreaUprightOrder"/>.</summary>
+    internal static IReadOnlyList<AreaDrawCommand> UprightOrder(IEnumerable<AreaDrawCommand> commands,
         ActorDiagnosticPlacementInput placement, ActorDiagnosticDrawCommand actor, AreaObjectKey actorIdentity, AreaChart? chart = null)
     {
         var marker = ActorMarker(placement, actor, actorIdentity, chart ?? AreaChart.Exterior);
