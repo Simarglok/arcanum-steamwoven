@@ -507,7 +507,7 @@ movement, occlusion/collision parity remain NOT READY/NOT VERIFIED; historical
 lab/five-static owner observations do not verify this integration.
 
 After source corrections and a clean committed candidate, use the closed
-WORLD endpoint (not the historical manual recipe below):
+WORLD endpoint:
 
     ARCANUM_LOCAL_HOME=OWNED_CONFIG ARCANUM_LOCAL_ROOT_ID=WORLD_ROOT_ID \
       ARCANUM_TERRAIN_EXPORT_TASK=ARC-WORLD-003 \

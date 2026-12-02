@@ -110,9 +110,11 @@ The supported logical mappings are ART `ARC-RENDER-001/002`, terrain `ARC-DEV-01
 Every registered terrain task is launched by one of the two terrain modes. ARC-DEV-3576 removed the registrations
 of ARC-RENDER-003/004/005 and ARC-DEV-001, which only the deleted manual modes ran, together with the
 ARC-RENDER-005 pointer schema and the `artifacts/builds` terrain export; the owner's machine held no payload of
-them. A leftover folder of one under a configured root is listed by `./arcanum clean` as a task the launcher does
-not know and is never removed ([build retention](build-retention.md)); a home whose registry or selection still
-names one fails closed.
+them. A leftover folder of one is never removed: `./arcanum clean` lists it as a task the launcher does not know
+when its configured root is a folder of `artifacts/` (an `artifacts/builds` that is not configured is listed as not a
+configured root) and does not list it under other roots ([build retention](build-retention.md)). A plain registry
+build entry of one is ignored; a launch selection, accepted or rollback record that names one blocks pruning of
+terrain builds, and `builds repair-registry` cannot drop it (`configure select-launch` overwrites a selection).
 
     tools/arcanum-local launch art --dry-run
     tools/arcanum-local launch gamepad --dry-run
