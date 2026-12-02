@@ -500,10 +500,7 @@ public partial class TerrainViewerApp : Node
             if (_exiting) return;
             if (arguments.Mode == TerrainViewerMode.Area)
             {
-                var frontier = exception.Message.StartsWith("AREA_", StringComparison.Ordinal)
-                    && exception.Message.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
-                    ? exception.Message : exception.GetType().Name;
-                GD.Print("ARC-RENDER-007 frontier=" + frontier);
+                GD.Print("ARC-RENDER-007 frontier=" + SmokeFrontier.Of(exception.Message, exception.GetType().Name));
                 // ARC-DEV-2005: a smoke's failure names its own fault (the closed-vocabulary message and the methods, never paths or bytes), not only the exception's type.
                 if (_nativeSmoke || SelfTestBootstrap) GD.Print("ARC-DEV-2005 frontier-fault " + SmokeFaultDetail(exception));
                 // An incomplete area names its first issues (codes and stages, never paths or bytes).
@@ -513,8 +510,7 @@ public partial class TerrainViewerApp : Node
             var error = new TerrainViewerError(TerrainViewerErrorCode.RenderFailure,
                 Stage: TerrainViewerFailureStage.Upload,
                 Progress: result is null ? TerrainViewerProgress.Empty : ProgressFromResult(result));
-            if (CensusLoadFailed(exception.Message.StartsWith("AREA_", StringComparison.Ordinal) && exception.Message.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
-                ? exception.Message : exception.GetType().Name)) return;
+            if (CensusLoadFailed(SmokeFrontier.Of(exception.Message, exception.GetType().Name))) return;
             if (_nativeSmoke) { GD.Print(FormatFailure(arguments.Mode, error)); GetTree().Quit(1); return; }
             if (!_coordinator.TryPublish(requestGeneration, () => PublishFailure(arguments.Mode, error))) return;
         }

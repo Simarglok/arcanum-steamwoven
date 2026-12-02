@@ -207,6 +207,12 @@ history held about 500 runs of such copies of one template).
   time of day). Each capture of the check now waits for the visual switch and every HD decode to end (the wait of the HD smokes, printed as
   `ARC-DEV-2294 wall capture waited N frames for HD decodes`; `AREA_WALL_HD_NOT_SETTLED` after 1800 frames) and is taken once two consecutive captures are
   identical; a failing fade compare (`AREA_WALL_FADE_NOT_OBSERVED`) with `ARC_AREA_TRANSITION_CAPTURE` set saves the three captures as `-walls-fail-faded|opaque|again.png`.
+- **The cave transition of map 79 (ARC-DEV-1900).** The `frontier=InvalidOperationException` / `stage=Upload` failure right after
+  `ARC-WORLD-009 transition` to map 79 (seen 2026-11-13 and 2026-11-14, also in #2058) was the wall-fade check above. It was load only in how
+  often it showed, not in its cause: its message carries details after the code (`AREA_WALL_FADE_NOT_OBSERVED visible=...`), and the frontier line then
+  printed only the exception type, so the failure looked nameless. ARC-DEV-2005 removed the cause (the prompt strip) and ARC-DEV-2294 made each
+  capture wait for two identical frames. The frontier line now prints a message's leading `AREA_` code whatever follows it
+  (`SmokeFrontier.Of`, also in a map census's load failure); the details stay on the `ARC-DEV-2005 frontier-fault` line.
 - **Stage boundary reset (ARC-DEV-408, ARC-DEV-1187).** A stage that passes alone and fails after others had a second cause besides the test
   time: what the earlier stages left in the shared session. `TerrainViewerSmokeStageSet` calls `SmokeStageBoundary`
   (`TerrainViewerSmokeStageReset.cs`) at every change of stage in the viewer. The first call with a hero and a session saves a baseline into a
