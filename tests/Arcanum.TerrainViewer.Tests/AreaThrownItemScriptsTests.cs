@@ -19,6 +19,7 @@ namespace Arcanum.TerrainViewer.Tests;
 public sealed class AreaThrownItemScriptsTests
 {
     private const int Map = 1, PetScript = 700, AggressorScript = 701, FlagScript = 702, LedPetScript = 703, FlagOnlyScript = 704, StoryScript = 705, PetPrototype = 28460, AggressorPrototype = 27391;
+    private const int EffectsScript = 706, WorldScript = 707, TeleportScript = 708, AfterTransformScript = 709, GadgetScriptNumber = 15086;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -84,6 +85,16 @@ public sealed class AreaThrownItemScriptsTests
             // ARC-SCRIPT-1842: the pet follows the throw's target (the extra object), an NPC.
             Write($"scr/{LedPetScript:D5}ledpet.scr", Script((ScrCatalogue.Action.TransformObject, [(3, PetPrototype)]),
                 (ScrCatalogue.Action.MakeFollow, [(1, 0), (12, 0)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            // ARC-SCRIPT-3587: the use host's effect families from a thrown item's run.
+            const byte Number = 3;
+            (byte, int) Hero = ((byte)ScrFocusKind.Player, 0), Self = ((byte)ScrFocusKind.Attachee, 0);
+            Write($"scr/{EffectsScript:D5}effects.scr", Script((ScrCatalogue.Action.PlaySound, [(Number, 2901)]), (ScrCatalogue.Action.ShowBook, [(Number, 1020), Hero]),
+                (ScrCatalogue.Action.Fade, [(Number, 5), (Number, 0), (Number, 3), (Number, 0)]), (ScrCatalogue.Action.EndGame, []), (ScrCatalogue.Action.StartSchematicUi, [Hero]),
+                (ScrCatalogue.Action.UseAmmoUnits, [(Number, 1), Hero]), (ScrCatalogue.Action.SetAutoLevelScheme, [Hero, (Number, 3)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{WorldScript:D5}world.scr", Script((ScrCatalogue.Action.ToggleSectorBlocked, [(Number, 2), (Number, 3)]), (ScrCatalogue.Action.CreateObject, [(Number, GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset), Self]),
+                (ScrCatalogue.Action.ToggleInvulnerability, [Hero]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{TeleportScript:D5}teleport.scr", Script((ScrCatalogue.Action.Teleport, [Hero, (Number, 5000), (Number, 31), (Number, 41)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{AfterTransformScript:D5}after.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ToggleInvulnerability, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             return test(content);
         }
@@ -98,17 +109,23 @@ public sealed class AreaThrownItemScriptsTests
         public bool CritterPrototypes { get; set; } = true;
         public IReadOnlyList<string> Near { get; set; } = [];
         public CellCoord? PcCell { get; set; }
+        public List<ScrTeleport> Teleported { get; } = [];
+        public AreaUseScriptHost? Use { get; private set; }
         public AreaThrownItemRun Run(int point = ScrPoint.Hit, string? target = null)
         {
             var world = new AreaThrownItemWorld(_ => CritterPrototypes, (_, _) => Near, () => PcCell, entity => Made.Add(entity), (attacker, victim) => { Attacks.Add((attacker, victim)); return "None"; });
-            return new AreaThrownItemScripts(session, new AreaItemScriptHost(session, [], content), world, Map).Run(point, item, cell, target);
+            var items = new AreaScriptWorld(() => PcCell ?? new(cell.X + 1, cell.Y), _ => false,
+                prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, () => new OpenMap(),
+                HeroTeleportRefusal: _ => null, RequestHeroTeleport: Teleported.Add);
+            Use ??= new AreaUseScriptHost(session, Map, [], [], content, items);
+            return new AreaThrownItemScripts(session, new AreaItemScriptHost(session, [], content), world, Use).Run(point, item, cell, target);
         }
     }
 
     private static T WithRig<T>(int script, Func<GameSessionOwner, Rig, T> test, SessionItemKind? kind = null) =>
         WithContent(content =>
         {
-            using var session = ConversationSessionFixture.Create(Map);
+            using var session = script == WorldScript ? ConversationSessionFixture.CreateWithHero(Map) : ConversationSessionFixture.Create(Map);
             session.AttachItemScripts(prototype => prototype == Gadget.Prototype ? [new(ScrPoint.Hit, script, 0, 0), new(ScrPoint.Miss, script, 0, 0)] : null);
             var created = session.CreateGroundItem(session.Version, kind ?? Gadget, new(Map), new(300, 400), new OpenMap());
             Assert.AreEqual(GameSessionDisposition.Changed, created.Disposition, created.Failure.ToString());
@@ -284,6 +301,73 @@ public sealed class AreaThrownItemScriptsTests
             Assert.AreEqual(Math.Max(before, 4), session.QueryStoryState());
             return 0;
         });
+    }
+
+    [TestMethod]
+    public void A_run_s_sounds_readings_fade_end_game_schematic_ammunition_and_scheme_go_through_the_use_host()
+    {
+        // ARC-SCRIPT-3587: every one reaches the use host's outputs, where the viewer takes them with a use run's.
+        WithRig(EffectsScript, (_, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            var use = rig.Use!;
+            CollectionAssert.AreEqual(new[] { 2901 }, use.TakeSounds().Select(sound => sound.Id).Where(id => id == 2901).ToArray());
+            Assert.AreEqual(1, use.TakeReadings().Count);
+            Assert.IsTrue(use.TakeEndGame());
+            Assert.AreEqual(1, use.TakeSchematics().Count);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_run_s_sector_toggle_creation_and_object_state_apply_before_its_transform()
+    {
+        WithRig(WorldScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsNotNull(ran.Critter);
+            Assert.IsTrue(session.QuerySectorBlocked(new(Map), 2, 3));
+            Assert.AreEqual(1, rig.Use!.TakeCreations().Count, "the item made next to the thrown one, on its landing tile");
+            Assert.AreEqual(1, session.QueryPlacedItems().Count, "the made item; the thrown one is a critter now");
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_run_s_teleport_of_the_hero_is_recorded_after_it_applied()
+    {
+        WithRig(TeleportScript, (_, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual((31, 41), (rig.Teleported.Single().X, rig.Teleported.Single().Y));
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_request_on_the_item_after_its_transform_refuses_the_whole_run()
+    {
+        WithRig(AfterTransformScript, (session, rig) =>
+        {
+            var revision = session.Version.Revision;
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome);
+            StringAssert.Contains(ran.Detail, "after its transform");
+            Assert.AreEqual(revision, session.Version.Revision);
+            Assert.AreEqual(1, session.QueryPlacedItems().Count);
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void The_thrown_set_admits_every_effect_action_the_use_host_applies()
+    {
+        foreach (var action in new[] { ScrCatalogue.Action.PlaySound, ScrCatalogue.Action.ShowBook, ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked,
+            ScrCatalogue.Action.UseAmmoUnits, ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseItemWithSkill, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.Destroy })
+            Assert.IsTrue(AreaThrownItemScripts.Admission.Actions.Contains(action), action.ToString());
     }
 
     [TestMethod]

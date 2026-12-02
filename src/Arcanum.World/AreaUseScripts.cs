@@ -423,6 +423,39 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
                 ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's handed-up effects: " + why);
     }
 
+    // ARC-SCRIPT-3587: the thrown item whose run's effects this host applies now (null otherwise): its landing tile, which places it for a creation next to it, and the object-state requests the thrown-item host carries out itself.
+    private ThrownApply? _thrown;
+
+    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply)
+    {
+        public ScrObjectRef Item => item;
+        public CellCoord Tile => tile;
+        public bool Owns(ScrObjectStateRequest request) => own.Contains(request);
+        public bool Apply(ScrObjectStateRequest request) => apply(request);
+        public bool Reached { get; set; }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3587 (slice 2i of epic #3523): checks and applies the effects of a thrown item's hit or miss run (<see cref="AreaThrownItemScripts"/>) as a use run's, through the shared applier and this host's per-request path: every request is
+    /// checked before anything applies. <paramref name="own"/> holds the object-state requests the caller planned and carries out itself through <paramref name="applyOwn"/>, in action order with the others; a creation next to
+    /// <paramref name="item"/> is placed at <paramref name="tile"/>. The attachment's own local flags and counters are not written back. A teleport of the hero is recorded after the run applied (TT20).
+    /// <c>Started</c> is whether the apply began: a result that is no success then left the earlier steps applied.
+    /// </summary>
+    internal (AreaScriptedUse Result, bool Started) ApplyThrownRun(ScrRunResult run, ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> applyOwn)
+    {
+        if (_content is null) return (new(AreaScriptedUseOutcome.ContentUnavailable, null, [], run, $"script {run.Script}: no script content"), false);
+        var thrown = new ThrownApply(item, tile, own, applyOwn);
+        var previous = _thrown;
+        _thrown = thrown;
+        try
+        {
+            var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, item);
+            if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
+            return (finished, thrown.Reached);
+        }
+        finally { _thrown = previous; }
+    }
+
     // ARC-SCRIPT-3597: the object states of a handed-up item run, applied by the shared step through this host's one per-request path. The move itself is applied now (and the shown map may be another one), so each request is checked
     // again just before it applies, over the state the earlier ones left: one that cannot apply any more is left out and noted, and the others still apply. The lines the item scripts of its item actions printed wait for the viewer.
     private string? ApplyItemObjectStates(IReadOnlyList<ScrObjectStateRequest> states)
@@ -1175,6 +1208,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     private CellCoord? Place(ScrObjectRef obj)
     {
         if (IsPc(obj)) return _world?.PcCell() ?? _session.QueryActor().Cell;
+        if (_thrown is { } thrown && thrown.Item == obj) return thrown.Tile;
         if (_world?.CritterCell?.Invoke(obj) is { } live) return live;
         return Row(obj) is { WorldX: { } x, WorldY: { } y } && x is >= int.MinValue and <= int.MaxValue && y is >= int.MinValue and <= int.MaxValue
             ? new CellCoord((int)x, (int)y) : null;
@@ -2649,6 +2683,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     private bool Apply(ScrEffects effects, Func<ScrWriteback, bool> writeSlot)
     {
+        if (_thrown is { } thrown) thrown.Reached = true;
         // The effect rule of every blessing or curse the run adds is known before anything applies (a missing rule refuses the run whole).
         if (!AreaScriptStory.BlessingRulesResolve(_session, effects, IsPc, BlessingEffects)) return false;
         if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null) return false;
@@ -2683,6 +2718,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// <summary>ARC-SCRIPT-3563 (slice 2d of epic #3523): one object-state request of a run, applied as the use host applies it in action order (<see cref="ObjectStateRefusal"/> planned it); the dialog host's talk run hands every request but a transform to it through <see cref="AreaScriptHost.Apply"/>, so the two hosts cannot drift apart. False when the session refuses (the later requests do not apply).</summary>
     internal bool ApplyObjectState(ScrObjectStateRequest request)
     {
+        if (_thrown is { } thrown && thrown.Owns(request)) return thrown.Apply(request);
         if (request.Change is ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed or ScrObjectStateChange.CreateItem
             or ScrObjectStateChange.TransferItem or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetWrittenStart or ScrObjectStateChange.ToggleItemInventoryDisplay)
         {
@@ -3294,6 +3330,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         var touched = new HashSet<(string? Holder, int Name)>();
         foreach (var request in objectStates)
         {
+            // ARC-SCRIPT-3587: the thrown-item host planned this one itself.
+            if (_thrown?.Owns(request) == true) continue;
             if (request.Change == ScrObjectStateChange.StopAttacking)
             {
                 if (!IsPc(request.Object) && (request.Object.Map != _shownMap || Row(request.Object) is not { Type: NpcType }))
