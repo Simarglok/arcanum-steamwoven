@@ -83,6 +83,9 @@ public sealed class AreaWorldObjectScriptTests
             // ARC-SCRIPT-2912: create item 10043 (a prototype with a get script) in the attachee.
             // ARC-SCRIPT-2910: the same item created in the player (the hero's pack).
             // ARC-SCRIPT-3597: create item 10041 in the player, then toggle the attachee's inventory display.
+            // ARC-SCRIPT-3598: the player teleported, and the attachee (the item) teleported.
+            Write("scr/00860away.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
+            Write("scr/00861itemaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5076), N(5), N(6))), Do(RunDefault)));
             Write("scr/00859both.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10041), (Player, -1))), Do(new(ScrCatalogue.Action.ToggleItemInventoryDisplay, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00858heroscripted.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10043), (Player, -1))), Do(RunDefault)));
             Write("scr/00857scripted.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10043), (Attachee, -1))), Do(RunDefault)));
@@ -572,6 +575,64 @@ public sealed class AreaWorldObjectScriptTests
             shown.ApplyItemScriptHandUps();
             Assert.IsNull(shown.LastCreatedItem, "the create item was left out");
             Assert.AreEqual(new SessionItemFieldWrites(null, true), session.QueryItemFieldWrites(entity));
+        });
+    }
+
+    // ARC-SCRIPT-3598: the hero's teleport of an item run is checked before the move commits and queued by the shown map's use host after it; a host without the seams, a refusing transfer and a teleport of an object that is no NPC leave the move undone.
+    [TestMethod]
+    public void An_item_runs_teleport_of_the_hero_is_checked_and_queued_by_the_use_host()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var script = 860;
+            session.AttachItemScripts(prototype => prototype == Herb.Prototype ? [new(SessionScriptPoint.Examine, script, 0, 0)] : null);
+            var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
+            session.CreateMadeItem(new(entity, Herb, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+            var queued = new List<ScrTeleport>();
+            string? answer = "arrival not admitted";
+            var host = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, HeroTeleportRefusal: _ => answer, RequestHeroTeleport: queued.Add));
+            var bare = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+            var shown = bare;
+            var items = new AreaItemScriptHost(session, [], content, shownScripts: () => shown);
+            var version = session.Version;
+            Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, session.RunItemExamine(session.Version, entity, items).Failure, "no seams");
+            shown = host;
+            Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, session.RunItemExamine(session.Version, entity, items).Failure, "the transfer refuses");
+            answer = null;
+            script = 861;
+            Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, session.RunItemExamine(session.Version, entity, items).Failure, "the item is no NPC of the shown map");
+            Assert.AreEqual((version, 0), (session.Version, queued.Count));
+            script = 860;
+            var ran = session.RunItemExamine(session.Version, entity, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (ran.Disposition, ran.Failure));
+            Assert.AreEqual(0, queued.Count, "nothing before the host applies it");
+            host.ApplyItemScriptHandUps();
+            Assert.AreEqual((77, true), (queued.Single().RuntimeMap, host.IsPc(queued.Single().Object)));
+            // Checked again at apply time: a transfer that refuses it by then leaves it out.
+            Assert.AreEqual(GameSessionFailure.None, session.RunItemExamine(session.Version, entity, items).Failure);
+            answer = "arrival not admitted";
+            host.ApplyItemScriptHandUps();
+            Assert.AreEqual((1, false), (queued.Count, session.HasItemScriptHandUps));
+        });
+    }
+
+    // ARC-SCRIPT-3598: an NPC's teleport goes through the world's NPC seam as a use run's does; the hero's together with another object's is not told apart.
+    [TestMethod]
+    public void An_item_runs_teleport_of_an_npc_uses_the_npc_seam_and_a_mixed_move_is_refused()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(1, 16, ScrPoint.Use, 853);
+            var moved = new List<ScrTeleport>();
+            var host = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, NpcTeleportRefusal: _ => null, RequestNpcTeleport: moved.Add,
+                HeroTeleportRefusal: _ => null, RequestHeroTeleport: moved.Add), npc);
+            var other = new ScrTeleport(new ScrObjectRef(1, AreaUseScriptHost.EntityId(npc)), 5076, 5, 6, null);
+            var hero = other with { Object = host.Pc };
+            Assert.IsNull(host.ItemTeleportRefusal([other]));
+            StringAssert.Contains(host.ItemTeleportRefusal([hero, other]), "another object");
+            StringAssert.Contains(host.ItemSkillUseRefusal([new(other.Object, null, other.Object, 14, 0)]), "AI host");
         });
     }
 

@@ -62,8 +62,26 @@ public sealed class ScrEffectApplierTests
     }
 
     private static string? HandUp(GameSessionOwner session, ScrEffects effects, ScrObjectRef pc, ScrEffectOutputs outputs, Func<ScrEffects, bool>? create = null,
-        Func<IReadOnlyList<ScrObjectStateRequest>, string?>? objectStates = null) =>
-        ScrEffectApplier.ApplyItemHandUp(session, new(79, effects, effects.ObjectStates), obj => obj == pc, _ => null, _ => null, create ?? (_ => true), objectStates ?? (_ => null), outputs);
+        Func<IReadOnlyList<ScrObjectStateRequest>, string?>? objectStates = null, Func<ScrSkillUse, string?>? skillUse = null, Func<IReadOnlyList<ScrTeleport>, string?>? teleports = null) =>
+        ScrEffectApplier.ApplyItemHandUp(session, new(79, effects, effects.ObjectStates), obj => obj == pc, _ => null, _ => null, create ?? (_ => true), objectStates ?? (_ => null),
+            skillUse ?? (_ => null), teleports ?? (_ => null), outputs);
+
+    // ARC-SCRIPT-3598: the skill uses start after the object states, then the teleports are recorded; a refused object state or skill use stops neither the other requests nor the teleports, and the first reason is the answer.
+    [TestMethod]
+    public void An_item_runs_skill_uses_and_teleports_go_to_the_host_after_the_object_states()
+    {
+        using var session = Create();
+        var pc = new ScrObjectRef(79, "pc");
+        var npc = new ScrObjectRef(79, "npc");
+        var effects = new ScrEffects(null, null, [], null, objectStates: [new(ScrObjectStateChange.Kill, pc)],
+            skillUses: [new(npc, null, pc, 14, 5), new(npc, null, pc, 14, 6)], teleports: [new(npc, 5076, 5, 6, null)]);
+        var order = new List<string>();
+        Assert.AreEqual("state", HandUp(session, effects, pc, new(), objectStates: _ => { order.Add("state"); return "state"; },
+            skillUse: use => { order.Add($"skill {use.Modifier}"); return "skill"; }, teleports: asked => { order.Add($"teleports {asked.Count}"); return null; }));
+        CollectionAssert.AreEqual(new[] { "state", "skill 5", "skill 6", "teleports 1" }, order);
+        Assert.AreEqual("teleport refused", HandUp(session, effects, pc, new(), teleports: _ => "teleport refused"));
+        Assert.IsNull(HandUp(session, effects, pc, new()));
+    }
 
     [TestMethod]
     public void AnItemRunsHandedUpObjectStatesGoToTheHostAfterTheTogglesAndAnUnmadeCreationStopsNone()

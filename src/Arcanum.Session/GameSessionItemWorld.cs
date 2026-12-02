@@ -12,6 +12,12 @@ public interface ISessionItemWorldHost
     /// <summary>ARC-SCRIPT-3597: the first of the object-state requests of an item move's runs (those still waiting first) the host cannot apply after the commit, named; null when every one can be. A host without an answer refuses them.</summary>
     string? ObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) => "the host applies no object states";
 
+    /// <summary>ARC-SCRIPT-3598: the first use item with skill request (79) of an item move's runs (those still waiting first) the host cannot start after the commit, named; null when every one can be. A host without an answer refuses them.</summary>
+    string? SkillUseRefusal(IReadOnlyList<ScrSkillUse> uses) => "the host starts no use item with skill";
+
+    /// <summary>ARC-SCRIPT-3598: why the teleports of an item move's runs (44, 102; those still waiting first), of the hero or of NPCs, cannot be recorded after the commit, named; null when they can be. A host without an answer refuses them.</summary>
+    string? TeleportRefusal(IReadOnlyList<ScrTeleport> teleports) => "the host takes no teleports";
+
     /// <summary>ARC-SCRIPT-3597: whether a portal or container is open, and whether a toggle of a closed one ends open (<see cref="IScrWorldObjectQueries"/>); null for an object the host does not know, which refuses the move.</summary>
     bool? IsOpen(ScrObjectRef obj) => null;
     bool? CanOpen(ScrObjectRef obj) => null;

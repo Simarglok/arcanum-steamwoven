@@ -326,6 +326,14 @@ public partial class TerrainViewerApp
                 var (flags, seconds) = AreaChangeOfPlace.Flags(teleport.Fade);
                 GD.Print($"ARC-WORLD-1837 script-teleport npc={teleport.Object.Code} to={teleport.X},{teleport.Y} request={ai.RequestScriptTeleport(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y), flags, seconds)}");
             },
+            // ARC-SCRIPT-3598 (TT20): the hero's teleport of a handed-up item run is the same request a dialog script's is (TerrainViewerConversation.cs), queued as the map transfer.
+            HeroTeleportRefusal: teleport => ReferenceEquals(_readyArea?.Snapshot, snapshot) && _mapTransfers is { } transfers ? transfers.ScriptTeleportRefusal(teleport) : "no map transfers for this map",
+            RequestHeroTeleport: teleport =>
+            {
+                if (!ReferenceEquals(_readyArea?.Snapshot, snapshot) || _mapTransfers is not { } transfers) return;
+                var queued = transfers.QueueScriptTeleport(teleport);
+                GD.Print($"ARC-SCRIPT-3598 item-script-teleport hero outcome={queued.Outcome} to={queued.Site?.DestinationCatalogue} arrival={queued.Site?.Arrival} reason={queued.Reason}");
+            },
             // ARC-SCRIPT-2514 (BS3c): a script's destroy of a scenery or container ends the object's goal runs and tells its spell runs.
             ObjectDestroyed: EndDestroyedObjectRuns,
             // ARC-SCRIPT-2752 (SX3): a script's use item with skill (79) starts the NPC's goal 40 in the AI host.

@@ -2,7 +2,7 @@ using Arcanum.Scripting.Scr;
 
 namespace Arcanum.Session;
 
-/// <summary>ARC-SCRIPT-3567, ARC-SCRIPT-3586: a committed item run with something left for the host to apply, and the runtime map the move was made on (a sector toggle names no map of its own).</summary>
+/// <summary>ARC-SCRIPT-3567, ARC-SCRIPT-3586, ARC-SCRIPT-3598: a committed item run with something left for the host to apply, and the runtime map the move was made on (a sector toggle names no map of its own).</summary>
 public sealed record SessionItemScriptHandUp(int Map, ScrEffects Effects, IReadOnlyList<ScrObjectStateRequest> ObjectStates);
 
 public sealed partial class GameSessionOwner
@@ -11,7 +11,7 @@ public sealed partial class GameSessionOwner
     public const int MaxPendingItemScriptHandUps = 256;
 
     // ARC-SCRIPT-3567, ARC-SCRIPT-3586: the effects of committed item runs that play a sound, open a reading or the schematic window, fade or end the game, spend ammunition, set an auto-level scheme, create an object or toggle a sector's
-    // blocked state. This project cannot reference the shared applier (Arcanum.World), so the session hands the runs up and the host applies them through it. Not state: never saved, and the host takes them in the frame the move was
+    // blocked state, and (ARC-SCRIPT-3598) of those that use an item with a skill or teleport the hero or an NPC. This project cannot reference the shared applier (Arcanum.World), so the session hands the runs up and the host applies them through it. Not state: never saved, and the host takes them in the frame the move was
     // made in; what is not taken before a save is lost.
     private readonly List<SessionItemScriptHandUp> _itemScriptHandUps = [];
 
@@ -32,7 +32,7 @@ public sealed partial class GameSessionOwner
 
     private static bool HasHandUp(ScrEffects effects) =>
         effects.Sounds.Count > 0 || effects.Readings.Count > 0 || effects.Fades.Count > 0 || effects.Slides.Any(slide => slide.Kind == ScrSlideKind.EndGame)
-        || effects.AmmoUses.Count > 0 || effects.Schemes.Count > 0 || effects.Schematics.Count > 0 || effects.Creations.Count > 0
+        || effects.AmmoUses.Count > 0 || effects.Schemes.Count > 0 || effects.Schematics.Count > 0 || effects.Creations.Count > 0 || effects.SkillUses.Count > 0 || effects.Teleports.Count > 0
         || effects.WorldChanges.Any(change => change.Change == ScrWorldChange.SectorBlocked);
 
     // ARC-SCRIPT-3586: the state a sector of the map ends in under the hand-ups the host has not applied yet, or null: a later move of the same frame toggles from it.
@@ -45,6 +45,11 @@ public sealed partial class GameSessionOwner
 
     // ARC-SCRIPT-3586: the creations on the map that wait for the host, which the check of a further move's creations counts with its own (the session's budgets do not know them yet).
     private IEnumerable<ScrCreateRequest> PendingCreations(int map) => _itemScriptHandUps.Where(handUp => handUp.Map == map).SelectMany(handUp => handUp.Effects.Creations);
+
+    // ARC-SCRIPT-3598: the use item with skill requests and the teleports that wait for the host, which the check of a further move's counts with its own.
+    private IEnumerable<ScrSkillUse> PendingSkillUses => _itemScriptHandUps.SelectMany(handUp => handUp.Effects.SkillUses);
+
+    private IEnumerable<ScrTeleport> PendingTeleports => _itemScriptHandUps.SelectMany(handUp => handUp.Effects.Teleports);
 
     // ARC-SCRIPT-3597: the object-state requests that wait for the host, which the check of a further move's requests counts with its own.
     private IEnumerable<ScrObjectStateRequest> PendingObjectStates => _itemScriptHandUps.SelectMany(handUp => handUp.ObjectStates);

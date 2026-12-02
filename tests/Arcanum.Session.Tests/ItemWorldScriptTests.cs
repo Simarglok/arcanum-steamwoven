@@ -98,6 +98,54 @@ public sealed class ItemWorldScriptTests
         return Program([.. lines]);
     }
 
+    // ARC-SCRIPT-3598: use item with skill of an item run is checked by the world host and handed up; a refusal leaves the move undone.
+    [TestMethod]
+    public void A_use_item_with_skill_of_an_item_run_is_checked_and_handed_up()
+    {
+        var program = Program(Do(C(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, 0), (Attachee, 0), (Triggerer, 0), N(14), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        using var owner = Owner();
+        var host = new Host(HandedUp) { SkillUseAnswer = null };
+        host.Programs[HandedUp] = program;
+        var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        Assert.AreEqual((14, 5), host.SkillUsesAsked.Single().Select(use => (use.Skill, use.Modifier)).Single());
+        Assert.AreEqual(5, owner.TakeItemScriptHandUps().Single().Effects.SkillUses.Single().Modifier);
+
+        using var refusing = Owner();
+        var before = refusing.Version;
+        var no = new Host(HandedUp);
+        no.Programs[HandedUp] = program;
+        var refused = refusing.PickUpItem(before, "oid:tome", Accept, no);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, refusing.Version));
+        Assert.IsFalse(refusing.HasItemScriptHandUps);
+    }
+
+    // ARC-SCRIPT-3598: the teleports of an item run, 44 and 102, of the hero or another object, likewise; a later run of the move is not held back (the original moves the object at the next ping too) and its check counts the earlier ones.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_teleport_of_an_item_run_is_checked_and_handed_up(bool fade)
+    {
+        var action = fade ? C(ScrCatalogue.Action.FadeAndTeleport, N(2), N(0), N(0), (Triggerer, 0), N(5076), N(5), N(6)) : C(ScrCatalogue.Action.Teleport, (Triggerer, 0), N(5076), N(5), N(6));
+        var program = Program(Do(action), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+        var host = new Host(HandedUp) { GetScript = HandedUp, TeleportAnswer = null };
+        host.Programs[HandedUp] = program;
+        var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        CollectionAssert.AreEqual(new[] { 1, 2 }, host.TeleportsAsked.Select(asked => asked.Length).ToArray(), "the second ask counts the first run's teleport");
+        var handed = owner.TakeItemScriptHandUps().SelectMany(handUp => handUp.Effects.Teleports).ToArray();
+        Assert.AreEqual((2, 77, 5L, 6L, fade), (handed.Length, handed[0].RuntimeMap, (long)handed[0].X, (long)handed[0].Y, handed[0].Fade is not null));
+
+        using var refusing = Owner();
+        var before = refusing.Version;
+        var no = new Host(HandedUp);
+        no.Programs[HandedUp] = program;
+        var refused = refusing.PickUpItem(before, "oid:tome", Accept, no);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, refusing.Version));
+        Assert.IsFalse(refusing.HasItemScriptHandUps);
+    }
+
     // ARC-SCRIPT-2347 (IV13): the same display case, gated on the hero's quest state, on the looped object's type read into a variable and on the looped object kept in an object variable.
     private static ScrProgram QuestGated(int state) => Program(Do(C(ScrCatalogue.Action.LoopFor, (EveryContainer, 0))),
         If(C(ScrCatalogue.Condition.PcQuestState, (Triggerer, 0), N(QuestNumber), N(state)), C(ScrCatalogue.Action.ChangeArtNumber, (Looped, 0), N(NewArt))),
@@ -240,6 +288,13 @@ public sealed class ItemWorldScriptTests
         public string? ObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) { StatesAsked.Add([.. states]); return ObjectStateAnswer; }
         public bool? IsOpen(ScrObjectRef obj) => false;
         public bool? CanOpen(ScrObjectRef obj) => true;
+        // ARC-SCRIPT-3598: the answers of the use item with skill and teleport checks (the default refuses) and the requests of each ask.
+        public string? SkillUseAnswer { get; init; } = "no world";
+        public List<ScrSkillUse[]> SkillUsesAsked { get; } = [];
+        public string? SkillUseRefusal(IReadOnlyList<ScrSkillUse> uses) { SkillUsesAsked.Add([.. uses]); return SkillUseAnswer; }
+        public string? TeleportAnswer { get; init; } = "no world";
+        public List<ScrTeleport[]> TeleportsAsked { get; } = [];
+        public string? TeleportRefusal(IReadOnlyList<ScrTeleport> teleports) { TeleportsAsked.Add([.. teleports]); return TeleportAnswer; }
         public string? CreationAnswer { get; init; } = "no world";
         public int CreationsAsked { get; private set; }
         public string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations) { CreationsAsked = creations.Count; return CreationAnswer; }

@@ -237,6 +237,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-3586: the state each toggled sector of the move ends in (read by the later runs; the host applies the toggles), the creations of the runs (checked together against the world host) and whether a run asked the hero's auto-level scheme.
         private readonly Dictionary<(int X, int Y), bool> _sectorBlocked = [];
         private readonly List<ScrCreateRequest> _creations = [];
+        private readonly List<ScrSkillUse> _skillUses = [];
+        private readonly List<ScrTeleport> _teleports = [];
         private bool _heroSchemeAsked;
         // ARC-SCRIPT-3597: the object-state requests of the runs the host applies after the commit, and whether one of them changes something a later run could read.
         private readonly List<ScrObjectStateRequest> _states = [];
@@ -548,6 +550,21 @@ public sealed partial class GameSessionOwner
                 var refusal = _host is ISessionItemWorldHost creator ? creator.CreationRefusal([.. _owner.PendingCreations(_map), .. _creations]) : "no world host";
                 _owner.ThrowIfDisposed();
                 if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "create object " + refusal);
+            }
+            // ARC-SCRIPT-3598: likewise the use item with skill requests and the teleports, which the host applies after the commit. A teleport only records a request in the original too (the object moves at the next ping), so later runs read the old place.
+            if (effects.SkillUses.Count > 0)
+            {
+                _skillUses.AddRange(effects.SkillUses);
+                var refusal = _host is ISessionItemWorldHost user ? user.SkillUseRefusal([.. _owner.PendingSkillUses, .. _skillUses]) : "no world host";
+                _owner.ThrowIfDisposed();
+                if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "use item with skill: " + refusal);
+            }
+            if (effects.Teleports.Count > 0)
+            {
+                _teleports.AddRange(effects.Teleports);
+                var refusal = _host is ISessionItemWorldHost mover ? mover.TeleportRefusal([.. _owner.PendingTeleports, .. _teleports]) : "no world host";
+                _owner.ThrowIfDisposed();
+                if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "teleport: " + refusal);
             }
             // ARC-SCRIPT-2394 (IV20): a stat read or a power ratio read (the aptitude is derived from the magick and tech points an auto-level scheme may buy) of a run after an earlier run's level-raising award read the hero before it; the same run's own award: a get stat after it in the trace (or one a call-ex callee makes, whose order the trace does not show) read the hero before it.
             if (_raisedBeforeRun && (_reads.StatReads.Count > 0 || _reads.RatioReads > 0)) return GameSessionFailure.ItemScriptUnsupported;
