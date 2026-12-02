@@ -188,8 +188,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     {
         ScrPoint.Use => "use." + part,
         ScrPoint.Dialog => "dialog." + part,
-        _ => $"scr{point}.{part}",
+        // ARC-SCRIPT-3716: slots are read on AI ticks, so the names of a point are built once.
+        _ => SlotProperties.GetOrAdd((point, part), static key => $"scr{key.Point}.{key.Part}"),
     };
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Point, string Part), string> SlotProperties = new();
     /// <summary>The spell flag the original reads as mind-controlled (field 20, bit 27; ledger SG3).</summary>
     public const uint MindControlledFlag = 0x0800_0000;
 
@@ -1310,7 +1313,19 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     // ARC-WORLD-125: an object whose map data holds no use slot still has the (empty) element in the original (SA1); a script trap device writes its slot onto such an object, so the use point reads as an empty
     // slot under the written script exactly when the session holds one. Every other point and every object the session wrote nothing on keep reading the loaded slot alone.
     private ScrSlot? LoadedOrPlaced(AreaObjectRecord row, string entity, int point) =>
-        LoadedSlot(row, point) ?? (point == ScrPoint.Use && _session.QueryObjectChange(new SessionMapId(row.Key.RuntimeMap), MapChangeKey.ForEntity(entity, SlotProperty(ScrPoint.Use, ScriptPart))) is not null ? new ScrSlot(0, 0, 0) : null);
+        LoadedSlot(row, point) ?? (point == ScrPoint.Use && Written(row, entity, point, ScriptPart) ? new ScrSlot(0, 0, 0)
+            : CreatesElement(row, point) && (Written(row, entity, point, ScriptPart) || Written(row, entity, point, LocalFlagsPart) || Written(row, entity, point, CountersPart)) ? new ScrSlot(0, 0, 0) : null);
+
+    private bool Written(AreaObjectRecord row, string entity, int point, string part) =>
+        _session.QueryObjectChange(new SessionMapId(row.Key.RuntimeMap), MapChangeKey.ForEntity(entity, SlotProperty(point, part))) is not null;
+
+    // ARC-SCRIPT-3716 (ledger TZ23; case 99 of 0x447220, 0x4E7740): a slot write onto an element the object's attachment array lacks makes it, from zeros. Built for the heartbeat point of an NPC alone (script 2707 writes it onto NPCs
+    // that load none); an element that is there but unreadable is never replaced, and every other point still needs its loaded element.
+    private static bool CreatesElement(AreaObjectRecord row, int point) => point == ScrPoint.Heartbeat && row.Type == NpcType
+        && row.EffectiveFields.SingleOrDefault(field => field.Slot == 31)?.Elements.Any(e => e.Key == point) != true;
+
+    // The element a slot write is stored against: the loaded or placed one, else the zero element the write itself makes; null where the host cannot keep the write.
+    private ScrSlot? WriteBaseline(AreaObjectRecord row, string entity, int point) => LoadedOrPlaced(row, entity, point) ?? (CreatesElement(row, point) ? new ScrSlot(0, 0, 0) : null);
 
     /// <summary>The slot of the object at the point. The use slot is the loaded one under the session's map changes, and since
     /// ARC-WORLD-110 its script is 0 once the trap state removed the trap it names (docs/world/trap-state-runtime.md).</summary>
@@ -1333,8 +1348,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     }
 
     // The points whose slot a run writes back as map changes (SlotProperty). ARC-DEV-312: the dying point's slot is kept under scr12.* (no save schema step: the keys are strings).
+    // ARC-SCRIPT-3716 (ledger TZ22): the will-KOS point is kept too (scr22.*), and the will-KOS run reads it live (0x441980 reads the element at every call).
     private static bool KeptAsMapChanges(int point) => point is ScrPoint.Examine or ScrPoint.Use or ScrPoint.Dialog or CatchingThiefPoint or ScrPoint.FirstHeartbeat or ScrPoint.Heartbeat or ScrPoint.TakingDamage or ScrPoint.NewSector or ScrPoint.LeaderSleeping or ScrPoint.Bust or ScrPoint.Dying or ScrPoint.Destroy
-        or ScrPoint.EnterCombat or ScrPoint.ExitCombat or ScrPoint.StartCombat or ScrPoint.EndCombat or ScrPoint.CaughtThief or ScrPoint.LeaderKilling or ScrPoint.Unlock or ScrPoint.Raise or ScrPoint.Hit or ScrPoint.CritterHits or ScrPoint.CriticalHit or ScrPoint.Miss or ScrPoint.CriticalMiss;
+        or ScrPoint.EnterCombat or ScrPoint.ExitCombat or ScrPoint.StartCombat or ScrPoint.EndCombat or ScrPoint.CaughtThief or ScrPoint.LeaderKilling or ScrPoint.Unlock or ScrPoint.Raise or ScrPoint.WillKos or ScrPoint.Hit or ScrPoint.CritterHits or ScrPoint.CriticalHit or ScrPoint.Miss or ScrPoint.CriticalMiss;
 
     // The trap's view of the use slot: the loaded one under the session's script and counters; null without a use slot or for a stored
     // script number outside the catalogue's range (it names no script the content holds).
@@ -2709,9 +2725,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: a conversation with the destroyed {talker.Code} is not modelled");
         // A slot a callee's dialog stored, or (ARC-SCRIPT-047) a call-ex run changed, is kept as the object's map changes of that point, which
         // need its loaded element; a point the host does not keep, or an object without the element (the original writes its sparse
-        // attachment array), leaves the run unapplied, checked before anything applies.
+        // attachment array; the host makes only an NPC's heartbeat element, CreatesElement), leaves the run unapplied, checked before anything applies.
         if (effects.SlotWrites.FirstOrDefault(w => IsThrownItemSlot(w) ? !CanKeepThrownItemSlot(w) : w.Source != ScrSource.Object || !KeptAsMapChanges(w.Point) || w.Attachee is not { } owner
-            || Row(owner) is not { } held || LoadedOrPlaced(held, owner.Code, w.Point) is null) is { } unkept)
+            || Row(owner) is not { } held || WriteBaseline(held, owner.Code, w.Point) is null) is { } unkept)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: the point {unkept.Point} slot of {unkept.Attachee?.Code ?? "no object"} a callee or a change script wrote is not kept (no loaded element)");
         // ARC-SCRIPT-2881: the lines the used-up item's remove-item script (28) printed with the deletion follow the run's own, also when a later action of the run was refused (the deletion and its 28 are committed by then).
         var removalFrom = _removalMessages.Count;
@@ -3792,7 +3808,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     /// <summary>ARC-SCRIPT-2198: whether <see cref="WriteObjectSlot(ScrWriteback)"/> can store the slot (an object of the shown map with the loaded element at a point kept as map changes), a pure lookup.</summary>
     internal bool CanWriteObjectSlot(ScrWriteback writeback) => writeback is { Source: ScrSource.Object, Attachee: { } attachee } && KeptAsMapChanges(writeback.Point)
-        && (IsPrototypeItem(attachee) || Row(attachee) is { } row && LoadedOrPlaced(row, attachee.Code, writeback.Point) is not null);
+        && (IsPrototypeItem(attachee) || Row(attachee) is { } row && WriteBaseline(row, attachee.Code, writeback.Point) is not null);
 
     /// <summary>ARC-SCRIPT-2198: stores the slot of another object a talk run wrote (change script, a call-ex callee's result) as map changes, as a use run does.</summary>
     internal bool WriteObjectSlot(ScrWriteback writeback) => CanWriteObjectSlot(writeback) && WriteObjectSlot(writeback, writeback.Attachee!.Value);
@@ -3819,7 +3835,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     private MapChangeEdit[]? ObjectSlotEdits(ScrWriteback writeback)
     {
         if (writeback.Source != ScrSource.Object || writeback.Attachee is not { } attachee || !KeptAsMapChanges(writeback.Point)
-            || Row(attachee) is not { } row || LoadedOrPlaced(row, attachee.Code, writeback.Point) is not { } loaded) return null;
+            || Row(attachee) is not { } row || WriteBaseline(row, attachee.Code, writeback.Point) is not { } loaded) return null;
         return SlotEdits(attachee, writeback.Point, writeback.Slot, loaded);
     }
 
