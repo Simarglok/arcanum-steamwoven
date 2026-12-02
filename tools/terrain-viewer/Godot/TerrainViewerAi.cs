@@ -844,6 +844,8 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-SCRIPT-1562 (WE2, CP7, CP8): the effective magick-tech aptitude (stat 16) of an NPC of the shown map for a combat-point script's magick-tech adjustments (91, 80): its combat values under its effect list and its poison and crippled legs
     /// (<see cref="SessionCritterCombat.EffectiveStat"/>), the stat getter's range clamp left to the callers; null without combat values.</summary>
+    private SessionLifeTarget? ScriptEffectTarget(string npc) => _areaSession is { } session ? _combatHost?.Build(session, CurrentAreaMap, npc).Combat?.Target : null;
+
     private int? ScriptAptitude(string npc)
     {
         if (_areaSession is not { } session || _combatHost?.Build(session, CurrentAreaMap, npc).Combat is not { } combat) return null;
