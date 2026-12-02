@@ -24,6 +24,7 @@ another session's newer status stays (ARC-DEV-3439).
     image_archive.py mark ARC-UI-3040 masters/a.png intermediate --pipeline --note TEXT    # a pipeline row; no file is touched
     image_archive.py remove ARC-UI-3040 composite/A.png ... [--dry-run]    # delete rows and files another task also holds
     image_archive.py retask ARC-UI-3040 composite/A.png ... --to ARC-UI-3041 [--dry-run]    # move rows and files to a task
+    image_archive.py show ARC-UI-3040 composite/A.png    # open a saved image as an Orca tab of the main checkout's workspace
     image_archive.py index [TASK]                    # counts per task, kind and status
     image_archive.py verify                          # every row's file exists and still has its hash
 """
@@ -59,6 +60,7 @@ FINAL_DIR = "final"
 SUPERSEDED_DIR = "superseded"
 REGISTRY_NAME = "registry.jsonl"
 PIPELINE_FOLDERS = ("masters", "outbox", "codex-work")  # under local/steamwoven-ui: images registered where they are
+ORCA_TIMEOUT_S = 30
 RETRY_RE = re.compile(r"-(attempt\d+|prewood|v\d+)$")  # an outbox batch folder of a set-aside attempt
 
 
@@ -541,6 +543,31 @@ def retask(registry: Registry, task: str, rels: list[str], to: str) -> list[list
     return plan
 
 
+def saved_file(task: str, rel: str, root: Path | None = None) -> Path:
+    """The absolute path of an existing file inside the task folder; nothing outside it is named."""
+    folder = task_dir(task, create=False, root=root).resolve()
+    path = (folder / rel).resolve()
+    if not path.is_relative_to(folder) or not path.is_file():
+        raise ValueError(f"{task} has no file {rel!r}")
+    return path
+
+
+def open_in_orca(path: Path) -> str | None:
+    """Open `path` as a tab of the main checkout's Orca workspace, never taking the owner's view (no `--focus`).
+    Returns None when Orca took it, else why it did not; the caller still has the path to give."""
+    command = ["orca", "file", "open", str(path), "--worktree", f"path:{prompt_library.main_checkout()}"]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=ORCA_TIMEOUT_S)
+    except FileNotFoundError:
+        return "no `orca` command"
+    except (OSError, subprocess.SubprocessError) as error:
+        return str(error)
+    if done.returncode == 0:
+        return None
+    said = (done.stderr.strip() or done.stdout.strip()).splitlines()
+    return f"`orca file open` exited {done.returncode}" + (f": {said[0][:200]}" if said else "")
+
+
 def guess_kind(path: str) -> str:
     """Kind from the path and file name (a heuristic; rows record `kind_basis: heuristic`)."""
     low = path.lower()
@@ -749,6 +776,14 @@ def cmd_retask(args) -> int:
     return 0
 
 
+def cmd_show(args) -> int:
+    path = saved_file(args.task, args.file)
+    why = open_in_orca(path)
+    print(path)
+    print("opened as an Orca tab of the main checkout's workspace" if why is None else f"not opened in Orca ({why}); give the path above")
+    return 0
+
+
 def cmd_index(args) -> int:
     reg = Registry()
     counts: dict[tuple, int] = {}
@@ -835,6 +870,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--to", required=True, metavar="TASK")
     s.add_argument("--dry-run", action="store_true", help="check and list, change nothing")
     s.set_defaults(func=cmd_retask)
+    s = sub.add_parser("show", help="open a saved image as an Orca tab of the main checkout's workspace; without Orca only print its path")
+    s.add_argument("task")
+    s.add_argument("file", help="path inside the task folder, e.g. composite/A.png")
+    s.set_defaults(func=cmd_show)
     s = sub.add_parser("index", help="counts per task, kind and status")
     s.add_argument("task", nargs="?")
     s.set_defaults(func=cmd_index)
