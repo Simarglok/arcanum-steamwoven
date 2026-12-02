@@ -71,12 +71,27 @@ public partial class TerrainViewerApp
                 }
                 return found;
             }
+            // ARC-DEV-3728: what a hover's examine run would answer, asked without running it (a real hover applies the run's effects to the session, and later stages see them).
+            AreaExamineProbe? Probe(AreaObjectKey id) => _readyArea is { } ready && _areaSession is { } probed && UseScriptHost(ready.Snapshot) is { } scripts
+                ? scripts.ProbeExamine(index.Row(id), probed.Rules.Scripts) : null;
+            // The examine scripts already run to a "skip default" by a hover of this stage: one run each.
+            var examined = new HashSet<int>();
             foreach (var kind in new[] { AreaHoverWindowKind.Item, AreaHoverWindowKind.Container, AreaHoverWindowKind.Portal, AreaHoverWindowKind.Scenery })
             {
-                // ARC-DEV-2097: a body whose examine script answers skip default is never described (OH1), so it cannot show the window:
-                // the stage checks that it shows none and takes the next candidate.
+                // ARC-DEV-2097: a body whose examine script answers skip default is never described (OH1), so it cannot show the window.
+                // ARC-DEV-3728: of those, one body per script is hovered, and only when its run changes nothing in the game (its printed lines are
+                // taken out of the message window again), to check that it shows none; the others are passed over by the probe, unframed and unrun.
                 var skipping = new HashSet<AreaObjectKey>();
-                static string Skipped(int count) => count == 0 ? "" : $"[examine-skips:{count}]";
+                var hovered = 0;
+                string Skipped() => skipping.Count == 0 ? "" : $"[examine-skips:{skipping.Count},run:{hovered}]";
+                bool Candidate(AreaDrawCommand c)
+                {
+                    var id = c.Identity!.Value;
+                    if (skipping.Contains(id)) return false;
+                    if (Probe(id) is not { Skips: true } probe || probe.ChangesNothing && !examined.Contains(probe.Script)) return true;
+                    skipping.Add(id);
+                    return false;
+                }
                 while (true)
                 {
                     List<Vector2> points = []; AreaDrawCommand? body = null; var last = false;
@@ -85,9 +100,9 @@ public partial class TerrainViewerApp
                     // is taken (the first with at least MinPoints stops the search).
                     const int MinPoints = 16;
                     foreach (var candidate in index.Bodies.Where(c => c.Identity is { } id && index.Row(id) is var row && AreaHoverWindow.Kind(row.Type) == kind
-                        && AreaHoverWindow.Highlighted(row) && !string.IsNullOrEmpty(index.Name(id)) && !skipping.Contains(id) && !AreaTakenByPc(c) && !canvas.AreaHiddenOf(c))
+                        && AreaHoverWindow.Highlighted(row) && !string.IsNullOrEmpty(index.Name(id)) && !AreaTakenByPc(c) && !canvas.AreaHiddenOf(c))
                         // An animated scenery changes frame between the two readbacks, so the still bodies come first.
-                        .OrderBy(c => _sceneryBodies.ContainsKey(c.Identity!.Value)).Take(6))
+                        .OrderBy(c => _sceneryBodies.ContainsKey(c.Identity!.Value)).Where(Candidate).Take(6))
                     {
                         HoverAtForSelfTest(null);
                         var found = await PickPoints(candidate);
@@ -96,7 +111,7 @@ public partial class TerrainViewerApp
                         if (points.Count >= MinPoints) break;
                     }
                     // The skipped count tells a kind whose every candidate skips from a kind with no body.
-                    if (body is null) { seen.Add($"{kind}{Skipped(skipping.Count)}=none"); break; }
+                    if (body is null) { seen.Add($"{kind}{Skipped()}=none"); break; }
                     // The camera is on the last candidate framed: frame the chosen one again when it is not that one.
                     if (!last) points = await PickPoints(body);
                     Require(points.Count > 0, $"{kind}: the chosen body is picked again after framing it");
@@ -106,9 +121,15 @@ public partial class TerrainViewerApp
                     HoverAtForSelfTest(null);
                     Require(canvas.AreaHighlight is null && canvas.AreaHighlightDrawnForSelfTest is null, $"{kind}: no highlight without a hover");
                     using var before = await Frame();
+                    var probed = Probe(key);
                     var skipsBefore = _examineSkipsForSelfTest;
+                    var versionBefore = _areaSession!.Version;
+                    var keptMessages = _messageLog.Keep();
                     HoverAtForSelfTest(at);
                     Require(HoverKeyForSelfTest == key, $"{kind}: the body is the pick");
+                    var skipped = _examineSkipsForSelfTest != skipsBefore;
+                    Require(skipped == probed is { Skips: true }, $"{kind}: the examine answered as probed: skipped {skipped}, probe {probed}");
+                    Require(!skipped || _areaSession.Version == versionBefore, $"{kind}: a skipping examine run left the session as it was: version {versionBefore} -> {_areaSession.Version}, probe {probed}");
                     using var after = await Frame();
                     // The body's frame: the index's, or for an animated scenery (ARC-RENDER-035) the frame its animation shows now.
                     Require(canvas.AreaHighlightDrawnForSelfTest is { Additive: true, Unlit: true, Alpha: 255, Multiply: false, WadeRows: 0 } drawn
@@ -122,14 +143,15 @@ public partial class TerrainViewerApp
                     Require(darker == 0 && brighter > 0, $"{kind}: of {pairs.Length} picked pixels {brighter} brighter and {darker} darker");
                     var window = HoverWindowForSelfTest;
                     var log = _gameBarPanel!.MessageLog;
-                    if (_examineSkipsForSelfTest != skipsBefore)
+                    if (skipped)
                     {
                         Require(window is null && log.ShownKindForSelfTest is not (AreaMessageKind.Item or AreaMessageKind.Object),
                             $"{kind}: an examine that skips default leaves no description: {window} drawn {log.ShownKindForSelfTest}");
                         HoverAtForSelfTest(null);
                         Require(canvas.AreaHighlight is null, $"{kind}: leaving the undescribed body takes the highlight away");
-                        GD.Print($"ARC-DEV-2097 native-smoke hover-window examine-skips kind={kind} entity={AreaUseScriptHost.EntityId(row)} prototype={row.PrototypeNumber}");
-                        skipping.Add(key);
+                        keptMessages(); _gameBarPanel.MessageLog.Render();
+                        GD.Print($"ARC-DEV-2097 native-smoke hover-window examine-skips kind={kind} entity={AreaUseScriptHost.EntityId(row)} prototype={row.PrototypeNumber} script={probed!.Script}");
+                        examined.Add(probed.Script); skipping.Add(key); hovered++;
                         continue;
                     }
                     if (kind == AreaHoverWindowKind.Item)
@@ -165,7 +187,7 @@ public partial class TerrainViewerApp
                     HoverAtForSelfTest(null);
                     Require(canvas.AreaHighlight is null && HoverWindowForSelfTest is null && log.ShownKindForSelfTest is not (AreaMessageKind.Item or AreaMessageKind.Object),
                         $"{kind}: leaving takes the highlight and the window away");
-                    seen.Add($"{kind}{Skipped(skipping.Count)}={row.PrototypeNumber}:{brighter}/{pairs.Length}");
+                    seen.Add($"{kind}{Skipped()}={row.PrototypeNumber}:{brighter}/{pairs.Length}");
                     break;
                 }
             }

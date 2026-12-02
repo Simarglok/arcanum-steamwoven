@@ -127,6 +127,10 @@ public sealed class AreaHeartbeatScriptTests
             Write("scr/00801cancel.scr", Program(Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             Write("scr/00802allow.scr", Program(Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00803falloff.scr", Program(Do(new(ScrCatalogue.Action.SetLocalFlag, N(1)))));
+            // ARC-DEV-3728: 817 draws from the generator into a local and skips the default.
+            Write("scr/00817draw.scr", Program(Do(new(ScrCatalogue.Action.Random, N(1), N(1000), (Local, 0))), Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // ARC-DEV-3728: 818 prints a line and skips the default (script 3052's shape).
+            Write("scr/00818prints.scr", Program(Do(new(ScrCatalogue.Action.PrintLine, N(1), N(6))), Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             // ARC-DEV-254: 804 deals 3 normal damage to its attachee from a taking-damage slot (a nested damage, GT200).
             Write("scr/00804nested.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(3), N(0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // ARC-AI-2821 (TQ14): 816 is a will-KOS script that vetoes the kill-on-sight (skips the default) only for a candidate that is the player (object type 15), and lets the evaluation go on for any other candidate.
@@ -927,6 +931,43 @@ public sealed class AreaHeartbeatScriptTests
             Assert.IsNull(Use(none, Ref(6)).Run, "script 0");
             Assert.IsNull(Use(other, Ref(7)).Run, "no slot at the use point");
             Assert.IsNull(host.RunUseScript("oid:nobody", null, null, rules).Run, "not a row of the shown map");
+        });
+    }
+
+    [TestMethod]
+    public void An_examine_probe_answers_as_the_run_would_and_applies_nothing()
+    {
+        // ARC-DEV-3728: the hover-window check asks what a hover's examine run would answer without applying it to the session.
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var skips = Row(1, 16, 801, point: ScrPoint.Examine);
+            var allows = Row(2, 16, 802, point: ScrPoint.Examine);
+            var writes = Row(3, 16, 803, point: ScrPoint.Examine); // sets a local flag: the slot would be written back
+            var draws = Row(4, 16, 817, point: ScrPoint.Examine);
+            var none = Row(5, 16, 0, point: ScrPoint.Examine);
+            var prints = Row(6, 16, 818, point: ScrPoint.Examine);
+            var host = Host(session, content, null, skips, allows, writes, draws, none, prints);
+            var rules = session.Rules.Scripts;
+            var before = session.Version;
+
+            Assert.AreEqual(new AreaExamineProbe(801, true, true), host.ProbeExamine(skips, rules));
+            Assert.AreEqual(new AreaExamineProbe(802, false, true), host.ProbeExamine(allows, rules));
+            Assert.AreEqual(new AreaExamineProbe(803, true, false), host.ProbeExamine(writes, rules));
+            Assert.AreEqual(new AreaExamineProbe(817, true, false), host.ProbeExamine(draws, rules));
+            Assert.AreEqual(new AreaExamineProbe(818, true, true), host.ProbeExamine(prints, rules), "a printed line changes nothing in the game");
+            Assert.IsNull(host.ProbeExamine(none, rules), "script 0");
+            Assert.AreEqual(before, session.Version, "a probe changes nothing, a write or a draw included");
+
+            Assert.IsTrue(AreaUseScriptHost.ExamineSkips(host.RunExamine(skips, rules)));
+            Assert.IsTrue(AreaUseScriptHost.ExamineSkips(host.RunExamine(prints, rules)));
+            Assert.AreEqual(before, session.Version, "the run of a script the probe says changes nothing leaves the session as it was");
+            // A draw leaves the version alone, so the generator is compared with a session nobody probed.
+            using var untouched = ConversationSessionFixture.Create();
+            int Next(GameSessionOwner owner) => owner.Roll("test.probe", 1, 1_000_000).Roll!.Value;
+            Assert.AreEqual(Next(untouched), Next(session), "the probes drew nothing");
+            Assert.IsTrue(AreaUseScriptHost.ExamineSkips(host.RunExamine(draws, rules)));
+            Assert.AreNotEqual(Next(untouched), Next(session), "outside a probe the draw is made");
         });
     }
 

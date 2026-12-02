@@ -329,8 +329,7 @@ public partial class TerrainViewerApp
             if (host.Tile(entity) is { } near && session.QueryDanger(entity).State == DangerState.CombatFocus && session.QueryLife(target.Build.Combat!.Target).View is { Status.IsActive: true })
             {
                 // ARC-DEV-2097: where the hero stands now: the hero-knockback pass above moved it off the cell read before the fight.
-                var heroNow = map.Chart.ToWorld(((AreaGridSession)_worldActor.Session!).State.CommittedCell);
-                var heroCell = new CellCoord(checked((int)heroNow.X), checked((int)heroNow.Y));
+                var heroCell = HeroWorldCell()!.Value;
                 var closeBy = AiExecutorRules.Distance(near, heroCell);
                 static long Apart(CellCoord a, CellCoord b) => (long)(a.X - b.X) * (a.X - b.X) + (long)(a.Y - b.Y) * (a.Y - b.Y);
                 var begun = session.StartBackOff(session.Version, entity);
