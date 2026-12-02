@@ -121,7 +121,7 @@ public interface IScrHost
     /// <summary>ARC-SCRIPT-3658 (ledger TZ13): whether <see cref="TransformedSlot"/> answers the attachments of the object a transform made before the host has made it, so call script ex and change script may name it; false (the default) ends a
     /// call script ex of it as not modelled.</summary>
     bool AnswersTransformedSlots => false;
-    /// <summary>ARC-SCRIPT-3658 (0x407840 → 0x408BB0): the slot at <paramref name="point"/> of a new object of the basic prototype <paramref name="basicPrototype"/>, which reads its prototype's element; null without one. Asked only when <see cref="AnswersTransformedSlots"/>.</summary>
+    /// <summary>ARC-SCRIPT-3658 (ledger TZ13): the slot at <paramref name="point"/> of a new object of the basic prototype <paramref name="basicPrototype"/>, which reads its prototype's element; null without one. Asked only when <see cref="AnswersTransformedSlots"/>.</summary>
     ScrSlot? TransformedSlot(int basicPrototype, int point) => null;
 }
 
