@@ -500,12 +500,28 @@ public sealed class ItemWorldScriptTests
     {
         using var owner = Owner();
         var host = new Host(HandedUp) { ObjectStateAnswer = null };
+        host.Names["oid:tome"] = DataName;
         host.Programs[HandedUp] = Program(Do(C(action, [.. operands.Split(',').Select(kind => kind switch { "a" => (Attachee, 0), "t" => (Triggerer, 0), _ => N(1) })])), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
         Assert.AreEqual(change, host.StatesAsked.Single().Single().Change, "the host checked the request before the move committed");
         var handUp = owner.TakeItemScriptHandUps().Single();
         Assert.AreEqual(change, handUp.ObjectStates.Single().Change);
+    }
+
+    [TestMethod]
+    [DataRow(ScrCatalogue.Action.DestroyItemNamed)]
+    [DataRow(ScrCatalogue.Action.TransferItem)]
+    public void A_named_item_action_that_names_an_item_of_the_move_refuses_it(int action)
+    {
+        using var owner = Owner();
+        var before = owner.Version;
+        var host = new Host(HandedUp) { ObjectStateAnswer = null };
+        host.Names["oid:tome"] = DataName;
+        host.Programs[HandedUp] = Program(Do(C(action, N(DataName), (Triggerer, 0), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        Assert.AreEqual(0, host.StatesAsked.Count);
     }
 
     [TestMethod]

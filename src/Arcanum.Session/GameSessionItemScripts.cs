@@ -426,10 +426,18 @@ public sealed partial class GameSessionOwner
             return true;
         }
 
+        // Whether the name is that of an item of the move, or one of them has a name nobody can tell.
+        private bool NamesAnItemOfTheMove(int name) => _items.Keys.Any(item =>
+            (PendingName(new ScrObjectRef(_map, item)) ?? (_host as ISessionItemWorldHost)?.NameOf(new ScrObjectRef(_map, item))
+                ?? (_owner.MadeKind(item) is { } kind ? _owner.QueryItemName(item, kind.Name) : null)) is not { } held || held == name);
+
         // ARC-SCRIPT-3597: the handed-up requests of a run, checked by the world host together with those still waiting and those of the move's earlier runs, so a move is never committed with one the host cannot apply.
         private GameSessionFailure PlanStates(ScrRunResult run, List<ScrObjectStateRequest> handed)
         {
             if (_owner._checkingItemObjectStates) return GameSessionOwner.ItemScriptUnsupported(run, "an object-state change of a move made while another is checked is not modelled");
+            // ARC-SCRIPT-3597 (#3529): a transfer or destroy of a named item finds the first item of that name in a list; one that names an item of the move would be checked against the lists as they were before the move.
+            if (handed.Any(state => state.Change is ScrObjectStateChange.TransferItem or ScrObjectStateChange.DestroyItemNamed && NamesAnItemOfTheMove(state.Value)))
+                return GameSessionOwner.ItemScriptUnsupported(run, "a transfer or destroy by the name of an item the move itself changes is not modelled");
             string? refusal;
             _owner._checkingItemObjectStates = true;
             try

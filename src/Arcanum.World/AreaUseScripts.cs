@@ -420,20 +420,29 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
                 ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's handed-up effects: " + why);
     }
 
-    // ARC-SCRIPT-3597: the object states of a handed-up item run, checked again (the move itself is applied now, and the shown map may be another one) and applied by the shared step through this host's one per-request path;
-    // the lines the item scripts of its item actions printed wait for the viewer.
+    // ARC-SCRIPT-3597: the object states of a handed-up item run, applied by the shared step through this host's one per-request path. The move itself is applied now (and the shown map may be another one), so each request is checked
+    // again just before it applies, over the state the earlier ones left: one that cannot apply any more is left out and noted, and the others still apply. The lines the item scripts of its item actions printed wait for the viewer.
     private string? ApplyItemObjectStates(IReadOnlyList<ScrObjectStateRequest> states)
     {
-        if (ItemObjectStateRefusal(states) is { } why) return why;
+        string? left = null;
         var from = _removalMessages.Count;
-        var applied = ScrEffectApplier.ApplyObjectStates(states, ApplyObjectState);
+        var applied = ScrEffectApplier.ApplyObjectStates(states, request =>
+        {
+            if (ItemObjectStateRefusal([request]) is not { } why) return ApplyObjectState(request);
+            left ??= why;
+            return true;
+        });
         _itemHandUpLines.AddRange(_removalMessages.GetRange(from, _removalMessages.Count - from));
         _removalMessages.RemoveRange(from, _removalMessages.Count - from);
-        return applied ? null : "the session refused an object state";
+        return applied ? left : "the session refused an object state";
     }
 
     /// <summary>ARC-SCRIPT-3597: the first object-state request of an item move's runs this host cannot apply, named; null when every one can be.</summary>
-    internal string? ItemObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) => ObjectStateRefusal([], states);
+    internal string? ItemObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) =>
+        // A move made while an item's use run applies must not borrow that run's destroy of the item in use: the hand-up is applied later, with no item in use.
+        _itemUse is { } used && states.Any(request => request.Change == ScrObjectStateChange.Destroy && request.Object == used)
+            ? $"destroy of {used.Code}, the item in use, is not modelled in an item move"
+            : ObjectStateRefusal([], states);
 
     private readonly List<SessionScriptMessage> _itemHandUpLines = [];
 
