@@ -54,12 +54,12 @@ one revision or a typed refusal (`InvalidDangerTarget`, `InvalidDangerFacts`, `S
 | Operation | Original | What it does |
 | --- | --- | --- |
 | `SetDangerState(request)` | setter 0x4AABE0 | The rules above under the active combat setting, applied together: bits, fleeing-from, focus; rule 8 through the reaction owner (the hostility-variant reaction with the session's enemy list, the delta through the PC's effects, a follower's leader check armed as any reaction drop does), needing `SessionDangerRequest.Reaction` for a fight on the hero; a surrender of an NPC in combat mode runs the toggle's refusals (`SessionDangerRequest.CombatMode` facts needed) and, when it acts, unlocks the target and clears the combat-mode bit (kept in the Original setting, CL4). Returns the transition, the hook (`SessionDangerHook`: point, triggerer, attachee), `LeftCombatMode` and the reaction adjustment. |
-| `LockDangerTarget(request)` | lock 0x4AFBD0 | Unlock, the setter for COMBAT_FOCUS on the target with no sound, and the lock only when the NPC then reads COMBAT_FOCUS on that target (`Locked`). |
+| `ApplyFollowerRule` (step `Lock`) | lock 0x4AFBD0 | Unlock, the setter for COMBAT_FOCUS on the target with no sound, and the lock only when the NPC then reads COMBAT_FOCUS on that target (`Locked`). |
 | `UnlockDangerTarget` | unlock 0x4AFC70 | Clears the lock. |
-| `AddDangerEnemy`, `AddDangerEnemyTeam` | add 0x4AF930, team 0x4AF8C0 | The PC leader of an NPC is the hero when it follows or waits for it; the hero's team is the hero and then its follower array in order, any other head alone. |
-| `RemoveDangerEnemy` | remove 0x4AF9D0 | As `RemoveEnemy`. |
+| `ApplyAttackEvent` (team adds) | add 0x4AF930, team 0x4AF8C0 | The PC leader of an NPC is the hero when it follows or waits for it; the hero's team is the hero and then its follower array in order, any other head alone. |
+| `RemoveDangerEnemy` (test seam) | remove 0x4AF9D0 | As `RemoveEnemy`. |
 | `PurgeDangerEnemies` | remove 0x4AF9D0, null handle (the pick 0x4AFA90 calls it first) | Drops the entries the host's existence test refuses, in the remove's order; one revision, NoChange when none. |
-| `SetDangerHitBy` | field 0x11C | Who-hit-me-last (the attack event and peace of slice I4 write it). |
+| `ApplyAttackEvent` (`WritesHitBy`) | field 0x11C | Who-hit-me-last (the attack event and peace of slice I4 write it). |
 | `AllowAttacking` | 0x4AA580 | `NoAttack` cleared for an NPC led by the hero, or for every NPC of the hero's follower array. |
 | `QueryDanger`, `QueryDangerRecords` (test seam) | | A record (baseline when none) and the detached domain. |
 

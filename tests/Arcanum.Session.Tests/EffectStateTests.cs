@@ -86,10 +86,10 @@ public sealed class EffectStateTests
         Ok(owner.RemoveHeroEffectsCausedBy(owner.Version, EffectCause.Item), owner, 1);
         Assert.AreEqual(GameSessionDisposition.NoChange, owner.RemoveHeroEffectsCausedBy(owner.Version, EffectCause.Item).Disposition);
         Ok(owner.AddHeroEffect(owner.Version, Strong, EffectCause.Spell, count: 2), owner, 2);
-        Ok(owner.RemoveAllHeroEffects(owner.Version, 120), owner, 3);
+        Ok(owner.RemoveHeroEffect(owner.Version, 120, int.MaxValue), owner, 3);
         Assert.AreEqual((0, 0, 8), (Effects(owner).Length, owner.QueryHeroEffects()!.Definitions.Count, Strength(owner)));
         Assert.AreEqual(GameSessionDisposition.NoChange, owner.RemoveHeroEffect(owner.Version, 120).Disposition);
-        Assert.AreEqual(GameSessionDisposition.NoChange, owner.RemoveAllHeroEffects(owner.Version, 121).Disposition);
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.RemoveHeroEffect(owner.Version, 121, int.MaxValue).Disposition);
 
         // Every entry of a cause.
         Ok(owner.AddHeroEffect(owner.Version, Strong, EffectCause.Bless), owner, 1);
@@ -239,7 +239,7 @@ public sealed class EffectStateTests
         // The innate race effect's number: adding or removing it would meet the innate entry first.
         Refused(owner.AddHeroEffect(owner.Version, Strong with { Number = 67 }, EffectCause.Spell), owner, GameSessionFailure.InnateEffect);
         Refused(owner.RemoveHeroEffect(owner.Version, 67), owner, GameSessionFailure.InnateEffect);
-        Refused(owner.RemoveAllHeroEffects(owner.Version, 67), owner, GameSessionFailure.InnateEffect);
+        Refused(owner.RemoveHeroEffect(owner.Version, 67, int.MaxValue), owner, GameSessionFailure.InnateEffect);
 
         // One rule per number; the stale version and the capacity.
         Ok(owner.AddHeroEffect(owner.Version, Strong, EffectCause.Spell), owner, 1);

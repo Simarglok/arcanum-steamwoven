@@ -214,61 +214,15 @@ public sealed partial class GameSessionOwner
         return result.Failure != GameSessionFailure.None ? RejectDanger(result.Failure) : plan.Commit(result);
     }
 
-    /// <summary>
-    /// The target lock (0x4AFBD0, the follower fan-out of an ordered attack): unlock, the setter asked for COMBAT_FOCUS on the
-    /// target (no sound), and the lock set only when the state read then reports COMBAT_FOCUS on that target. The request's
-    /// state must be COMBAT_FOCUS and its target set. One revision for the whole step.
-    /// </summary>
-    [OriginalFunction(0x4AFBD0, OriginalFunctionScope.Full)]
-    public SessionDangerResult LockDangerTarget(GameSessionVersion expected, SessionDangerRequest request)
-    {
-        ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(request);
-        var failure = CheckDangerRequest(request);
-        if (failure == GameSessionFailure.None && request.Target is null) failure = GameSessionFailure.InvalidDangerTarget;
-        if (failure == GameSessionFailure.None && request.State != DangerState.CombatFocus) failure = GameSessionFailure.InvalidDangerFacts;
-        if (failure != GameSessionFailure.None) return RejectDanger(failure);
-        if (!IsCurrent(expected)) return RejectDanger(GameSessionFailure.StaleVersion);
-        var plan = new DangerPlan(this);
-        var result = plan.Lock(request);
-        return result.Failure != GameSessionFailure.None ? RejectDanger(result.Failure) : plan.Commit(result);
-    }
-
     /// <summary>The target unlock (0x4AFC70): the lock bit cleared.</summary>
     [OriginalFunction(0x4AFC70, OriginalFunctionScope.Full)]
     public SessionDangerResult UnlockDangerTarget(GameSessionVersion expected, string entity) =>
         ChangeDanger(expected, entity, null, false, plan => plan.Update(entity, record => record with { Flags = record.Flags & ~DangerFlags.TargetLocked }));
 
-    /// <summary>Who-hit-me-last := <paramref name="attacker"/> (none clears it; the attack event's step 10 and peace, slice I4).</summary>
-    public SessionDangerResult SetDangerHitBy(GameSessionVersion expected, string entity, SessionCombatant? attacker) =>
-        ChangeDanger(expected, entity, attacker, false, plan => plan.Update(entity, record => record with { HitBy = attacker }));
-
-    /// <summary>
-    /// The enemy-list add (<see cref="DangerRules.SkipsEnemy"/>): skipped when the owner follows or waits for the hero and the
-    /// entry is the hero or another of its followers, or when the entry is listed; otherwise appended. The original's
-    /// presentation refresh of the owner's combat category (0x4B80E0) is the host's.
-    /// </summary>
-    public SessionDangerResult AddDangerEnemy(GameSessionVersion expected, string owner, SessionCombatant entry)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-        return ChangeDanger(expected, owner, entry, false, plan => plan.AddEnemy(owner, entry));
-    }
-
-    /// <summary>
-    /// The team add (0x4AF8C0): head := the offender's PC leader (the hero for its followers), else the offender; for the hero
-    /// the team is the hero and then its follower array in order, otherwise the head alone; each member goes through
-    /// <see cref="AddDangerEnemy"/>.
-    /// </summary>
-    [OriginalFunction(0x4AF8C0, OriginalFunctionScope.Partial)]
-    public SessionDangerResult AddDangerEnemyTeam(GameSessionVersion expected, string owner, SessionCombatant offender)
-    {
-        ArgumentNullException.ThrowIfNull(offender);
-        return ChangeDanger(expected, owner, offender, false, plan => plan.AddTeam(owner, offender));
-    }
-
     /// <summary>The enemy-list remove (<see cref="DangerRules.RemoveEnemy"/>): every entry equal to <paramref name="entry"/>, the
-    /// last entry filling each hole.</summary>
-    public SessionDangerResult RemoveDangerEnemy(GameSessionVersion expected, string owner, SessionCombatant entry)
+    /// last entry filling each hole.
+    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
+    internal SessionDangerResult RemoveDangerEnemy(GameSessionVersion expected, string owner, SessionCombatant entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return ChangeDanger(expected, owner, entry, false, plan =>
@@ -519,6 +473,8 @@ public sealed partial class GameSessionOwner
 
         internal void Update(string entity, Func<SessionDanger, SessionDanger> step) => _staged[entity] = step(Get(entity));
 
+        // The enemy-list add (DangerRules.SkipsEnemy): skipped when the owner follows or waits for the hero and the entry is the hero or another of its followers, or when the entry is listed; otherwise appended.
+        // The original's presentation refresh of the owner's combat category (0x4B80E0) is the host's.
         internal void AddEnemy(string entity, SessionCombatant entry)
         {
             var record = Get(entity);
@@ -529,6 +485,7 @@ public sealed partial class GameSessionOwner
 
         // The team add (0x4AF8C0): the offender's PC leader up the chain (0x45DDA0: the hero for its followers and their followers) or the offender, and for the hero its follower tree (0x4413E0 → 0x441260:
         // the direct followers in array order, then each follower's own followers).
+        [OriginalFunction(0x4AF8C0, OriginalFunctionScope.Partial)]
         internal void AddTeam(string entity, SessionCombatant offender)
         {
             var head = offender.IsHero || owner.PcLeads(offender.Entity!) ? SessionCombatant.Hero : offender;
@@ -547,6 +504,7 @@ public sealed partial class GameSessionOwner
 
         // The target lock (0x4AFBD0): unlock, the setter for COMBAT_FOCUS on the target with no sound, and the lock only when the
         // NPC then reads COMBAT_FOCUS on that target.
+        [OriginalFunction(0x4AFBD0, OriginalFunctionScope.Full)]
         internal SessionDangerResult Lock(SessionDangerRequest request)
         {
             Update(request.Entity, record => record with { Flags = record.Flags & ~DangerFlags.TargetLocked });

@@ -88,7 +88,7 @@ The session tracks every item it knows: the hero's kit, the items the PC took, a
 
 - `QueryItemCondition(entity, baseline)`: the record, or the baseline; null for a deleted item. `IsItemDestroyed`,
   `QueryDurability` (test seam).
-- `DamageItem(expected, entity, baseline, amount)`, `BreakItem`, `DestroyItem` (the "destroy weapon" critical: deleted at
+- `DamageItem(expected, entity, baseline, amount)` (a step that empties the hit points breaks), `DestroyItem` (the "destroy weapon" critical: deleted at
   once without a break), `RepairItem(expected, entity, baseline, amount, percent, repairer)`. Each is one revision;
   refusals are typed (`InvalidItem`, `StaleVersion`, `ItemNotAvailable` for an item the session does not track or deleted,
   `BudgetExceeded` past `GameSessionLimits.MaxDurabilityRecords`, 8,192 by default). The result (`ItemDurabilityResult`) names the condition, the break step and, for
@@ -112,8 +112,8 @@ deleted or a kit numbering that only an unlisted deletion would explain (`Invali
 
 ## Callers
 
-Combat (ARC-COMBAT-007): `GameSessionOwner.ApplyAttackWear`, which the hero's attack (`AttackCritter`) runs and NPC AI
-will run, calls `DamageItem` for armour wear (+ 10 at the hit location), the critical "damage weapon" (+ 10) and the
+Combat (ARC-COMBAT-007): the attack's wear steps, which the hero's and NPCs' attacks run (`ApplyAttackWear` is their test
+seam), call `DamageItem` for armour wear (+ 10 at the hit location), the critical "damage weapon" (+ 10) and the
 attacker's weapon wear by the struck material, and `DestroyItem` for the "destroy/explode weapon" critical
 ([attack wear](attack-resolver-runtime.md#wear-arc-combat-007), ledger CW1–CW10). The hero's attack on an item on the ground
 (`AttackObject`, ARC-COMBAT-008, [object damage](object-damage-runtime.md)) damages it through `DamageItem`. Trade

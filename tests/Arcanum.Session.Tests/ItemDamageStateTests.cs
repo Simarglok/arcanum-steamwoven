@@ -113,7 +113,7 @@ public sealed class ItemDamageStateTests
         using var owner = Owner();
         var asked = 0;
         owner.AttachItemDestroyGate(_ => { asked++; return false; });
-        Assert.AreEqual(ItemBreakStep.Broken, owner.BreakItem(owner.Version, "vase", Vase.Baseline).Break);
+        Assert.AreEqual(ItemBreakStep.Broken, owner.DamageItem(owner.Version, "vase", Vase.Baseline, ItemDurabilityLimits.MaxDamageStep).Break);
         Assert.AreEqual(ItemBreakStep.Deleted, owner.DamageItem(owner.Version, "vase", Vase.Baseline, 10).Break);
         Assert.IsTrue(owner.IsItemDestroyed("vase"));
         Assert.AreEqual(0, asked, "nothing there shows a destroy point's lines (ARC-SCRIPT-2722 scope)");

@@ -92,7 +92,7 @@ public sealed class DangerStateTests
         Assert.AreEqual(GameSessionDisposition.NoChange, owner.SetDangerState(owner.Version, Fight(Wolf, Hero)).Disposition);
 
         // The hero on the NPC's enemy list makes the reaction read 0, so nothing is lowered.
-        Changed(owner.AddDangerEnemy(owner.Version, Sogg, Hero), owner, 2);
+        Changed(owner.AttackAddsTeam(owner.Version, Sogg, Hero), owner, 2);
         var listed = Changed(owner.SetDangerState(owner.Version, Fight(Sogg, Hero)), owner, 3);
         Assert.IsNull(listed.Reaction);
         Assert.IsNull(owner.QueryReactionRecord(Sogg));
@@ -105,7 +105,7 @@ public sealed class DangerStateTests
         {
             using var owner = Owner(rules);
             Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, WolfHandle, true, Living).Disposition);
-            Changed(owner.LockDangerTarget(owner.Version, Fight(Wolf, Hero)), owner, 2);
+            Changed(owner.FollowerLock(owner.Version, Fight(Wolf, Hero)), owner, 2);
             var surrender = new SessionDangerRequest { Entity = Wolf, State = DangerState.Surrender, Target = Hero };
             Rejected(owner.SetDangerState(owner.Version, surrender), owner, GameSessionFailure.InvalidDangerFacts, 2);
             var result = Changed(owner.SetDangerState(owner.Version, surrender with { CombatMode = Living }), owner, 3);
@@ -125,7 +125,7 @@ public sealed class DangerStateTests
         {
             using var owner = Owner(rules);
             Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, WolfHandle, true, Living).Disposition);
-            Changed(owner.LockDangerTarget(owner.Version, Fight(Wolf, Hero)), owner, 2);
+            Changed(owner.FollowerLock(owner.Version, Fight(Wolf, Hero)), owner, 2);
             var stoned = new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts { Traits = LifeTraits.Stoned } } };
             var result = Changed(owner.SetDangerState(owner.Version, new() { Entity = Wolf, State = DangerState.Surrender, Target = Hero, CombatMode = stoned }), owner, 3);
             Assert.IsFalse(result.LeftCombatMode);
@@ -140,7 +140,7 @@ public sealed class DangerStateTests
     {
         using var owner = Owner();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, WolfHandle, true, Living).Disposition);
-        Assert.IsTrue(Changed(owner.LockDangerTarget(owner.Version, Fight(Wolf, Hero)), owner, 2).Locked);
+        Assert.IsTrue(Changed(owner.FollowerLock(owner.Version, Fight(Wolf, Hero)), owner, 2).Locked);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(Wolf, new LifeFacts(), default)).Disposition);
         Assert.IsFalse(owner.QueryCombatMode(WolfHandle));
         Assert.AreEqual(DangerState.CombatFocus, owner.QueryDanger(Wolf).State);
@@ -167,23 +167,21 @@ public sealed class DangerStateTests
     public void ALockHoldsTheFocusUntilUnlockedOrCombatModeEnds()
     {
         using var owner = Owner();
-        Rejected(owner.LockDangerTarget(owner.Version, Fight(Wolf, null)), owner, GameSessionFailure.InvalidDangerTarget, 0);
-        Rejected(owner.LockDangerTarget(owner.Version, Fight(Wolf, VirgilHandle) with { State = DangerState.Flee }), owner, GameSessionFailure.InvalidDangerFacts, 0);
-        var locked = Changed(owner.LockDangerTarget(owner.Version, Fight(Wolf, VirgilHandle)), owner, 1);
+        var locked = Changed(owner.FollowerLock(owner.Version, Fight(Wolf, VirgilHandle)), owner, 1);
         Assert.IsTrue(locked.Locked);
         Assert.AreEqual(DangerScriptPoint.EnterCombat, locked.Hook!.Value.Point);
         var ignored = owner.SetDangerState(owner.Version, Fight(Wolf, SoggHandle));
         Assert.AreEqual((GameSessionDisposition.NoChange, DangerSetterRule.TargetLocked), (ignored.Disposition, ignored.Transition!.Value.Rule));
         Assert.AreEqual(VirgilHandle, owner.QueryDanger(Wolf).Focus);
         // A new lock moves it (unlock first); an unlock clears it.
-        Assert.IsTrue(Changed(owner.LockDangerTarget(owner.Version, Fight(Wolf, SoggHandle)), owner, 2).Locked);
+        Assert.IsTrue(Changed(owner.FollowerLock(owner.Version, Fight(Wolf, SoggHandle)), owner, 2).Locked);
         Assert.AreEqual(SoggHandle, owner.QueryDanger(Wolf).Focus);
         Changed(owner.UnlockDangerTarget(owner.Version, Wolf), owner, 3);
         Assert.AreEqual(GameSessionDisposition.NoChange, owner.UnlockDangerTarget(owner.Version, Wolf).Disposition);
 
         // Leaving combat mode unlocks (0x4B411C).
         Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, WolfHandle, true, Living).Disposition);
-        Changed(owner.LockDangerTarget(owner.Version, Fight(Wolf, VirgilHandle)), owner, 5);
+        Changed(owner.FollowerLock(owner.Version, Fight(Wolf, VirgilHandle)), owner, 5);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, WolfHandle, false, Living).Disposition);
         Assert.IsFalse(owner.QueryDanger(Wolf).Flags.HasFlag(DangerFlags.TargetLocked));
         Assert.AreEqual(DangerState.CombatFocus, owner.QueryDanger(Wolf).State);
@@ -193,7 +191,7 @@ public sealed class DangerStateTests
     public void ALockThatTheSetterRefusesDoesNotHold()
     {
         using var owner = Owner();
-        var refused = owner.LockDangerTarget(owner.Version, Fight(Wolf, VirgilHandle) with { Facts = new(NpcFightingOff: true) });
+        var refused = owner.FollowerLock(owner.Version, Fight(Wolf, VirgilHandle) with { Facts = new(NpcFightingOff: true) });
         Assert.AreEqual((GameSessionDisposition.NoChange, false, DangerSetterRule.FightingOff), (refused.Disposition, refused.Locked, refused.Transition!.Value.Rule));
         Assert.AreEqual(DangerFlags.None, owner.QueryDanger(Wolf).Flags);
     }
@@ -205,12 +203,12 @@ public sealed class DangerStateTests
         Join(owner, Virgil);
         Join(owner, Sogg);
         var revision = owner.Version.Revision;
-        Changed(owner.AddDangerEnemyTeam(owner.Version, Wolf, VirgilHandle), owner, revision + 1);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, VirgilHandle), owner, revision + 1);
         CollectionAssert.AreEqual(new[] { Hero, VirgilHandle, SoggHandle }, owner.QueryDanger(Wolf).Enemies.ToArray());
-        Assert.AreEqual(GameSessionDisposition.NoChange, owner.AddDangerEnemyTeam(owner.Version, Wolf, Hero).Disposition, "all listed");
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.AttackAddsTeam(owner.Version, Wolf, Hero).Disposition, "all listed");
         // A follower of the hero never lists its own side; an NPC offender is its own team.
-        Assert.AreEqual(GameSessionDisposition.NoChange, owner.AddDangerEnemyTeam(owner.Version, Virgil, Hero).Disposition);
-        Changed(owner.AddDangerEnemyTeam(owner.Version, Virgil, WolfHandle), owner, revision + 2);
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.AttackAddsTeam(owner.Version, Virgil, Hero).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Virgil, WolfHandle), owner, revision + 2);
         CollectionAssert.AreEqual(new[] { WolfHandle }, owner.QueryDanger(Virgil).Enemies.ToArray());
 
         // The remove fills the hole with the last entry.
@@ -222,10 +220,10 @@ public sealed class DangerStateTests
         Changed(owner.PurgeDangerEnemies(owner.Version, Wolf, entry => entry != SoggHandle), owner, revision + 4);
         CollectionAssert.AreEqual(new[] { VirgilHandle }, owner.QueryDanger(Wolf).Enemies.ToArray());
         Rejected(owner.PurgeDangerEnemies(owner.Version, "bad id", _ => true), owner, GameSessionFailure.InvalidDangerTarget, revision + 4);
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, SoggHandle), owner, revision + 5);
-        Changed(owner.SetDangerHitBy(owner.Version, Wolf, SoggHandle), owner, revision + 6);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, SoggHandle), owner, revision + 5);
+        Changed(owner.AttackWritesHitBy(owner.Version, Wolf, SoggHandle), owner, revision + 6);
         Assert.AreEqual(SoggHandle, owner.QueryDanger(Wolf).HitBy);
-        Rejected(owner.AddDangerEnemy(owner.Version, "bad id", Hero), owner, GameSessionFailure.InvalidDangerTarget, revision + 6);
+        Rejected(owner.AttackAddsTeam(owner.Version, "bad id", Hero), owner, GameSessionFailure.InvalidDangerTarget, revision + 6);
     }
 
     [TestMethod]
@@ -234,7 +232,7 @@ public sealed class DangerStateTests
         using var owner = Owner();
         Join(owner, Virgil);
         Changed(owner.SetDangerState(owner.Version, Fight(Wolf, Hero)), owner, 2);
-        Changed(owner.AddDangerEnemyTeam(owner.Version, Wolf, Hero), owner, 3);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, Hero), owner, 3);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
         // Schema 65: the danger section holds the bits; the links are the rows of objects.links, on the map the hero stood on (ARC-DEV-095).
         StringAssert.Contains(text, ",\"danger\":{\"records\":[{\"entity\":\"oid:wolf\",\"flags\":[\"Fighting\",\"CheckWield\",\"CheckGrenade\"]}]},\"sound\"");
@@ -268,7 +266,7 @@ public sealed class DangerStateTests
         // The last revision refuses a change and applies nothing.
         using var full = Restore(Decode(System.Text.RegularExpressions.Regex.Replace(text, "\"module\":(\"[^\"]*\"),\"revision\":\\d+,",
             "\"module\":$1,\"revision\":" + long.MaxValue + ",")));
-        Rejected(full.SetDangerHitBy(full.Version, Sogg, Hero), full, GameSessionFailure.RevisionExhausted, long.MaxValue);
+        Rejected(full.AttackWritesHitBy(full.Version, Sogg, Hero), full, GameSessionFailure.RevisionExhausted, long.MaxValue);
         Assert.IsNull(full.QueryDanger(Sogg).HitBy);
     }
 
@@ -295,12 +293,12 @@ public sealed class DangerStateTests
     public void TheBudgetsRefuseANewRecordOrEnemy()
     {
         using var owner = GameSessionOwner.Create(Descriptor(new GameSessionLimits(maxDangerRecords: 1, maxDangerEnemies: 1)) with { Hero = HalfElf() }).Owner!;
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, Hero), owner, 1);
-        Rejected(owner.AddDangerEnemy(owner.Version, Wolf, VirgilHandle), owner, GameSessionFailure.BudgetExceeded, 1);
-        Rejected(owner.SetDangerHitBy(owner.Version, Virgil, Hero), owner, GameSessionFailure.BudgetExceeded, 1);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, Hero), owner, 1);
+        Rejected(owner.AttackAddsTeam(owner.Version, Wolf, VirgilHandle), owner, GameSessionFailure.BudgetExceeded, 1);
+        Rejected(owner.AttackWritesHitBy(owner.Version, Virgil, Hero), owner, GameSessionFailure.BudgetExceeded, 1);
         Changed(owner.RemoveDangerEnemy(owner.Version, Wolf, Hero), owner, 2);
         Assert.AreEqual(0, owner.QueryDangerRecords().Records.Count);
-        Changed(owner.SetDangerHitBy(owner.Version, Virgil, Hero), owner, 3);
+        Changed(owner.AttackWritesHitBy(owner.Version, Virgil, Hero), owner, 3);
     }
 
     // ARC-WORLD-1864: the team add (0x4AF8C0) and the enemy add (0x4AF930) read the chain of leaders (0x45DDA0), so a companion's summon is the hero's side and the hero's team holds the followers of followers (0x441260).
@@ -314,16 +312,16 @@ public sealed class DangerStateTests
         Assert.AreEqual(GameSessionFailure.None, owner.ForceJoinLeader(owner.Version, Summon, Virgil).Failure);
         Assert.AreEqual(GameSessionFailure.None, owner.ForceJoinLeader(owner.Version, Pet, Summon).Failure);
         Assert.AreEqual(GameSessionFailure.None, owner.ForceJoinLeader(owner.Version, SoggPet, Sogg).Failure);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddDangerEnemyTeam(owner.Version, Wolf, SessionCombatant.Critter(Pet)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackAddsTeam(owner.Version, Wolf, SessionCombatant.Critter(Pet)).Disposition);
         CollectionAssert.AreEqual(new[] { Hero, VirgilHandle, SoggHandle, SessionCombatant.Critter(Summon), SessionCombatant.Critter(Pet), SessionCombatant.Critter(SoggPet) }, owner.QueryDanger(Wolf).Enemies.ToArray(),
             "the offender's chain reaches the hero: the hero, its followers in array order, then each follower's tree in turn (not breadth first)");
         // The summon of the hero's companion is on the hero's side: it lists neither the hero nor a follower of the hero; a critter outside the chain does.
-        Assert.AreEqual(GameSessionDisposition.NoChange, owner.AddDangerEnemyTeam(owner.Version, Summon, Hero).Disposition);
-        Assert.AreEqual(GameSessionDisposition.NoChange, owner.AddDangerEnemy(owner.Version, Pet, SoggHandle).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddDangerEnemy(owner.Version, Summon, SessionCombatant.Critter(Free)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.AttackAddsTeam(owner.Version, Summon, Hero).Disposition);
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.AttackAddsTeam(owner.Version, Pet, SoggHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackAddsTeam(owner.Version, Summon, SessionCombatant.Critter(Free)).Disposition);
         // A free NPC whose chain never reaches the hero (it follows the wolf) is its own team: only it is listed, not the hero's side.
         Assert.AreEqual(GameSessionFailure.None, owner.ForceJoinLeader(owner.Version, Free, Wolf).Failure);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddDangerEnemyTeam(owner.Version, Sogg, SessionCombatant.Critter(Free)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackAddsTeam(owner.Version, Sogg, SessionCombatant.Critter(Free)).Disposition);
         CollectionAssert.AreEqual(new[] { SessionCombatant.Critter(Free) }, owner.QueryDanger(Sogg).Enemies.ToArray());
     }
 }

@@ -44,12 +44,12 @@ public sealed class HostilityTests
         using var owner = Owner();
         Join(owner, Virgil);
         Changed(owner.SetDangerState(owner.Version, Fight(Wolf, Hero)).Disposition);
-        Changed(owner.AddDangerEnemyTeam(owner.Version, Wolf, Hero).Disposition);
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, SoggHandle).Disposition);
-        Changed(owner.SetDangerHitBy(owner.Version, Wolf, VirgilHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, Hero).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, SoggHandle).Disposition);
+        Changed(owner.AttackWritesHitBy(owner.Version, Wolf, VirgilHandle).Disposition);
         Changed(owner.SetDangerState(owner.Version, Fight(Virgil, WolfHandle)).Disposition);
-        Changed(owner.SetDangerHitBy(owner.Version, Virgil, WolfHandle).Disposition);
-        Changed(owner.AddDangerEnemy(owner.Version, Virgil, WolfHandle).Disposition);
+        Changed(owner.AttackWritesHitBy(owner.Version, Virgil, WolfHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Virgil, WolfHandle).Disposition);
         Assert.AreEqual(0, owner.QueryReaction(Wolf, Npc60, Pc).View!.Effective, "the listed hero reads 0");
         var revision = owner.Version.Revision;
 
@@ -79,8 +79,8 @@ public sealed class HostilityTests
     {
         using var owner = Owner();
         Changed(owner.SetDangerState(owner.Version, Fight(Wolf, SoggHandle)).Disposition);
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, SoggHandle).Disposition);
-        Changed(owner.AddDangerEnemy(owner.Version, Sogg, WolfHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, SoggHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Sogg, WolfHandle).Disposition);
         var peace = owner.MakePeace(owner.Version, new() { Entity = Wolf, Other = SoggHandle });
         Assert.AreEqual((GameSessionDisposition.Changed, SoggHandle, 0), (peace.Disposition, peace.Steps.Single().Head, peace.Steps.Single().Followers.Count));
         Assert.AreEqual(0, owner.QueryDanger(Wolf).Enemies.Count);
@@ -98,7 +98,7 @@ public sealed class HostilityTests
         const string Summon = "oid:imp", Boss = "oid:boss", Minion = "oid:minion";
         Join(owner, Virgil);
         Assert.AreEqual(GameSessionFailure.None, owner.ForceJoinLeader(owner.Version, Summon, Virgil).Failure);
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, Hero).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, Hero).Disposition);
         Changed(owner.SetDangerState(owner.Version, Fight(Wolf, SessionCombatant.Critter(Summon))).Disposition);
         var peace = owner.MakePeace(owner.Version, new() { Entity = Wolf, Other = SessionCombatant.Critter(Summon), Facts = WithReaction }).Steps.Single();
         Assert.AreEqual(Hero, peace.Head, "the summon's chain reaches the hero");
@@ -120,9 +120,9 @@ public sealed class HostilityTests
             Join(owner, Virgil);
             Join(owner, Sogg);
             Changed(owner.SetCombatMode(owner.Version, VirgilHandle, true, Living).Disposition);
-            var locked = owner.LockDangerTarget(owner.Version, Fight(Virgil, WolfHandle));
+            var locked = owner.FollowerLock(owner.Version, Fight(Virgil, WolfHandle));
             Assert.IsTrue(locked.Locked);
-            Changed(owner.AddDangerEnemy(owner.Version, Virgil, WolfHandle).Disposition);
+            Changed(owner.AttackAddsTeam(owner.Version, Virgil, WolfHandle).Disposition);
             var revision = owner.Version.Revision;
 
             var hero = new SessionStopAttackingRequest { Combatant = Hero };
@@ -215,27 +215,29 @@ public sealed class HostilityTests
         Assert.AreEqual(before, GameSessionSnapshotCodec.Encode(owner.Capture()), "nothing applied");
     }
 
+    private static SessionCombatant? Pick(GameSessionOwner owner, Func<SessionCombatant, bool> valid) =>
+        HostilityRules.PickEnemy(owner.QueryDanger(Wolf).Enemies, valid, owner.AiRolls);
+
     [TestMethod]
     public void TheEnemyListPickDrawsFromTheSessionGeneratorAlsoForAnEmptyList()
     {
         using var owner = Owner();
         long Position() => owner.Roll("test", 1, 2).Roll!.Position;
         var before = Position();
-        Assert.AreEqual(new SessionEnemyPickResult(GameSessionFailure.None, null), owner.PickDangerEnemy(Wolf, _ => true));
+        Assert.IsNull(Pick(owner, _ => true));
         Assert.AreEqual(before + 2, Position(), "an empty list draws once");
 
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, SoggHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, SoggHandle).Disposition);
         before = Position();
-        Assert.AreEqual(SoggHandle, owner.PickDangerEnemy(Wolf, _ => true).Pick);
+        Assert.AreEqual(SoggHandle, Pick(owner, _ => true));
         Assert.AreEqual(before + 1, Position(), "a one-entry list draws nothing");
-        Assert.IsNull(owner.PickDangerEnemy(Wolf, _ => false).Pick);
+        Assert.IsNull(Pick(owner, _ => false));
 
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, VirgilHandle).Disposition);
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, Hero).Disposition);
-        var picks = Enumerable.Range(0, 30).Select(_ => owner.PickDangerEnemy(Wolf, _ => true).Pick).ToHashSet();
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, VirgilHandle).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, Hero).Disposition);
+        var picks = Enumerable.Range(0, 30).Select(_ => Pick(owner, _ => true)).ToHashSet();
         Assert.AreEqual(3, picks.Count, "every start comes up");
-        Assert.AreEqual(VirgilHandle, owner.PickDangerEnemy(Wolf, entry => entry == VirgilHandle).Pick);
-        Assert.AreEqual(GameSessionFailure.InvalidDangerTarget, owner.PickDangerEnemy("bad id", _ => true).Failure);
+        Assert.AreEqual(VirgilHandle, Pick(owner, entry => entry == VirgilHandle));
     }
 
     [TestMethod]
@@ -244,7 +246,7 @@ public sealed class HostilityTests
         using var owner = Owner();
         Assert.AreEqual(ReactionRules.Effective(60, Npc60, Pc), owner.QueryReaction(Wolf, Npc60 with { PcOnEnemyList = true }, Pc).View!.Effective,
             "the caller's fact is replaced");
-        Changed(owner.AddDangerEnemy(owner.Version, Wolf, Hero).Disposition);
+        Changed(owner.AttackAddsTeam(owner.Version, Wolf, Hero).Disposition);
         Assert.AreEqual(0, owner.QueryReaction(Wolf, Npc60, Pc).View!.Effective);
         // A deliberate hit then lowers nothing: the hostility variant already reads 0.
         var hit = owner.ReactToPcHit(owner.Version, Wolf, Npc60, Pc, new(5, 30), true);

@@ -70,9 +70,6 @@ public sealed record SessionAttackEventRequest
     public required AttackEventPlan Plan { get; init; }
 }
 
-/// <summary>An enemy-list pick: the entry, or none, or the typed reason the pick was refused.</summary>
-public sealed record SessionEnemyPickResult(GameSessionFailure Failure, SessionCombatant? Pick);
-
 /// <summary>
 /// The session generator behind the AI rules' <see cref="IAiRollSource"/> (ARC-WORLD-080): each roll is labelled <c>ai.</c> and
 /// the <see cref="AiRollPurpose"/> name; refusals throw as in <see cref="SessionCombatRolls"/>, and so does a range with
@@ -198,7 +195,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// The attack event's writes (0x4A9650 steps 10 and 11) in one revision, as the plan decided them: who-hit-me-last := the
     /// attacker (<see cref="AttackEventPlan.WritesHitBy"/>), the attacker's team onto the victim's enemy list and, for an NPC
-    /// attacker, the victim's team onto the attacker's (<see cref="AddDangerEnemyTeam"/>). A plan that stopped early writes
+    /// attacker, the victim's team onto the attacker's (the team add, 0x4AF8C0). A plan that stopped early writes
     /// nothing (NoChange); a plan that adds the victim's team for the hero is <see cref="GameSessionFailure.InvalidDangerFacts"/>.
     /// The rest of the plan (reaction, followers, noise, the reaction to an attack) is the caller's.
     /// </summary>
@@ -219,23 +216,6 @@ public sealed partial class GameSessionOwner
             if (attack.AddsVictimTeam) plan.AddTeam(request.Attacker.Entity!, SessionCombatant.Critter(request.Victim));
         }
         return plan.Commit(new SessionDangerResult(GameSessionDisposition.NoChange, GameSessionFailure.None, Version));
-    }
-
-    /// <summary>
-    /// The enemy-list pick (<see cref="HostilityRules.PickEnemy{T}"/>) over the NPC's enemy list with the host's target validity
-    /// (<paramref name="valid"/>, which must not call back into the owner): the start drawn from the session generator
-    /// (<c>ai.EnemyListStart</c>, also for an empty list). It writes nothing and does not move the revision. An invalid entity id
-    /// is <see cref="GameSessionFailure.InvalidDangerTarget"/>; an exhausted generator <see cref="GameSessionFailure.RandomExhausted"/>.
-    /// </summary>
-    public SessionEnemyPickResult PickDangerEnemy(string entity, Func<SessionCombatant, bool> valid)
-    {
-        ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(valid);
-        if (!SessionValidation.Entity(entity)) return new(GameSessionFailure.InvalidDangerTarget, null);
-        var enemies = _danger.Get(entity).Enemies;
-        // Only a one-entry list draws nothing (equal bounds).
-        if (_random.Draws == long.MaxValue && enemies.Count != 1) return new(GameSessionFailure.RandomExhausted, null);
-        return new(GameSessionFailure.None, HostilityRules.PickEnemy(enemies, valid, AiRolls));
     }
 
     // Peace for one NPC into the plan (0x4AA300). <paramref name="then"/> takes the finished step and goes on with the call; the original runs the setter's exit script (slot 14) before the followers' loop, so with a host

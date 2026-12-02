@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Technology;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.HeroStateTests;
@@ -87,7 +88,7 @@ public sealed class SchematicKnowledgeStateTests
 
         // The document's deletion needs a durability record.
         using var spent = Owner(new GameSessionLimits(maxDurabilityRecords: 1));
-        Assert.AreEqual(GameSessionDisposition.Changed, spent.BreakItem(spent.Version, "kit:3", new(10, 0, 0, false)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, spent.DamageItem(spent.Version, "kit:3", new(10, 0, 0, false), ItemDurabilityLimits.MaxDamageStep).Disposition);
         Assert.AreEqual(GameSessionFailure.BudgetExceeded, spent.ReadWrittenItem(spent.Version, "kit:1", Schematic(4000)).Failure);
         Assert.AreEqual(0, spent.QueryHeroFoundSchematics()!.Value.Length);
     }

@@ -129,7 +129,7 @@ public sealed partial class GameSessionOwner
 {
     /// <summary>
     /// ARC-COMBAT-007: the armour and weapon wear of one resolved attack (<see cref="AttackResolution.Wear"/>), for any attacker and
-    /// recipient: the hero's attack (<see cref="AttackCritter"/> calls it) and, later, an NPC's. In the original's order
+    /// recipient: the hero's attack (test seam: the attacks of play run the same steps themselves). In the original's order
     /// (0x4B4390): the armour at the hit location of whoever took the damage loses 10 (<see cref="DamageItem"/>, which breaks it at
     /// 0 hit points, and a broken one is deleted), that critter's wielded weapon takes the critical "damage weapon" (10) and then
     /// "destroy weapon" or "explode weapon" (<see cref="DestroyItem"/>) unless it is invulnerable, and last the attacker's side
@@ -142,8 +142,8 @@ public sealed partial class GameSessionOwner
     /// invalid entity, baseline or art subtype, an entity in two slots, an item the session does not track or deleted, a weapon wear
     /// without the attacker's weapon, armour or weapon steps on a wearer that is no critter, a broken critter target, a life target
     /// the session cannot resolve: <see cref="GameSessionFailure.InvalidWear"/>), the version. No wear at all is NoChange.
-    /// </summary>
-    public SessionAttackWearResult ApplyAttackWear(GameSessionVersion expected, SessionAttackWear wear)
+    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
+    internal SessionAttackWearResult ApplyAttackWear(GameSessionVersion expected, SessionAttackWear wear)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(wear);

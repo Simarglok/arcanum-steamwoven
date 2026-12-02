@@ -102,7 +102,7 @@ public sealed class ItemDurabilityStateTests
     public void A_second_break_deletes_the_item_from_every_list_and_seed()
     {
         using var owner = Owner();
-        Ok(owner.BreakItem(owner.Version, "kit:2", Baseline), owner, 1);
+        Ok(owner.DamageItem(owner.Version, "kit:2", Baseline, ItemDurabilityLimits.MaxDamageStep), owner, 1);
         var deleted = Ok(owner.DamageItem(owner.Version, "kit:2", Baseline, 20), owner, 2);
         Assert.AreEqual((ItemBreakStep.Deleted, (ItemCondition?)null), (deleted.Break, deleted.Condition));
         Assert.IsTrue(owner.IsItemDestroyed("kit:2"));
@@ -130,7 +130,7 @@ public sealed class ItemDurabilityStateTests
         Assert.AreEqual((ItemRepairStatus?)ItemRepairStatus.Repaired, repaired.Repair);
         Assert.AreEqual(Baseline with { Damage = 6, Adjustment = 3 }, repaired.Condition, "hp_adj 5 − 20 × 10 / 100");
 
-        Ok(owner.BreakItem(owner.Version, "vest", Baseline), owner, 3);
+        Ok(owner.DamageItem(owner.Version, "vest", Baseline, ItemDurabilityLimits.MaxDamageStep), owner, 3);
         var refused = owner.RepairItem(owner.Version, "vest", Baseline, 5, 5, RepairTraining.Expert);
         Assert.AreEqual((GameSessionDisposition.NoChange, (ItemRepairStatus?)ItemRepairStatus.NothingToRepair), (refused.Disposition, refused.Repair));
         var mended = Ok(owner.RepairItem(owner.Version, "vest", Baseline, 5, 5, RepairTraining.Master), owner, 4);
@@ -142,7 +142,7 @@ public sealed class ItemDurabilityStateTests
     {
         using var owner = Owner();
         Ok(owner.DamageItem(owner.Version, "sword", Baseline, 3), owner, 1);
-        Ok(owner.BreakItem(owner.Version, "apple", Baseline), owner, 2);
+        Ok(owner.DamageItem(owner.Version, "apple", Baseline, ItemDurabilityLimits.MaxDamageStep), owner, 2);
         Ok(owner.DestroyItem(owner.Version, "kit:3", Baseline), owner, 3);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
         StringAssert.Contains(text, ",\"durability\":{\"items\":[" +
@@ -230,7 +230,7 @@ public sealed class ItemDurabilityStateTests
         // The best-item choice reads the session's broken bit: a broken blade is not wielded.
         using var chooser = Owner();
         SessionWearableLookup lookup = entity => entity == "kit:1" ? blade : null;
-        Ok(chooser.BreakItem(chooser.Version, "kit:1", condition), chooser, 1);
+        Ok(chooser.DamageItem(chooser.Version, "kit:1", condition, ItemDurabilityLimits.MaxDamageStep), chooser, 1);
         chooser.EquipBest(chooser.Version, lookup, (_, _) => true, Accept);
         Assert.AreEqual(0, chooser.QueryEquipment().Worn.Count);
         using var whole = Owner();

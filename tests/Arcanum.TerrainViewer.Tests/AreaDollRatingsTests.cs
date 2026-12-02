@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Items;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
@@ -67,7 +68,7 @@ public sealed class AreaDollRatingsTests
 
         // The armour breaks and comes off: the rating falls, the damage rating stays (bare hands either way).
         var wear = host.WornItems(session, 1, guard)!;
-        Assert.AreEqual(GameSessionDisposition.Changed, session.BreakItem(session.Version, Entity(1), wear[EquipmentSlot.Armor].Baseline).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(1), wear[EquipmentSlot.Armor].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
         var bare = host.DollRatings(session, guard)!;
         Assert.IsTrue(bare.Armour < dressed.Armour, $"{bare.Armour} under {dressed.Armour}");
         Assert.AreEqual(dressed.Damage, bare.Damage);

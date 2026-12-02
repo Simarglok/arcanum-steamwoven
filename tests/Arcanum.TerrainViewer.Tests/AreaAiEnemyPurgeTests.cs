@@ -35,7 +35,7 @@ public sealed class AreaAiEnemyPurgeTests
         var focus = session.SetDangerState(session.Version, new SessionDangerRequest { Entity = f.A, State = DangerState.CombatFocus, Target = SessionCombatant.Critter(f.B) });
         Assert.AreEqual(GameSessionDisposition.Changed, focus.Disposition, focus.Failure.ToString());
         foreach (var entry in new[] { gone, SessionCombatant.Critter(f.B), SessionCombatant.Hero })
-            Assert.AreEqual(GameSessionDisposition.Changed, session.AddDangerEnemy(session.Version, f.A, entry).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyAttackEvent(session.Version, new() { Attacker = entry, Victim = f.A, Plan = new() { AddsAttackerTeam = true } }).Disposition);
         CollectionAssert.AreEqual(new[] { gone, SessionCombatant.Critter(f.B), SessionCombatant.Hero }, session.QueryDanger(f.A).Enemies.ToArray());
 
         host.UpdateDanger(f.A);

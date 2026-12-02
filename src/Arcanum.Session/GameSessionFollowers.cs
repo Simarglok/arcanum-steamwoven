@@ -23,7 +23,7 @@ public sealed partial class GameSessionOwner
 {
     /// <summary>
     /// The follower rule's writes (0x4A9C00), in one revision: <see cref="FollowerRuleStep.Lock"/> runs the target lock
-    /// (<see cref="LockDangerTarget"/>), <see cref="FollowerRuleStep.Focus"/> asks the setter for COMBAT_FOCUS on the target (no
+    /// (0x4AFBD0), <see cref="FollowerRuleStep.Focus"/> asks the setter for COMBAT_FOCUS on the target (no
     /// sound), <see cref="FollowerRuleStep.Complain"/> changes the follower's reaction toward a hero leader by
     /// <see cref="FollowerRules.ComplaintReaction"/> through the reaction change rules (nothing for an NPC leader, R2; a drop arms the
     /// follower's leader check); the other steps write nothing (the reaction to an attack is the caller's, with its should-flee). The
