@@ -201,10 +201,13 @@ Speed (the timing stays at Speed 8).
 
 ## Implemented / not implemented / remaining work
 
-Implemented: the fixed-profile terrain-viewer diagnostic consumes this bounded
+Implemented: the fixed-profile terrain-viewer diagnostic consumed this bounded
 shape with an explicit caller anchor/state, all admitted frames, and raw-FPS
-preview controls. It remains a diagnostic presentation subset, not a runtime
-API or placement-parity result.
+preview controls. That manual preview was deleted by
+[ARC-DEV-3405](https://github.com/Simarglok/arcanum-steamwoven/issues/3405); the
+shape remains in synthetic regression tests
+([#3577](https://github.com/Simarglok/arcanum-steamwoven/issues/3577)). It was a
+diagnostic presentation subset, not a runtime API or placement-parity result.
 
 Not implemented: these types in `Arcanum.Data`; a general actor parser;
 composite equipment; source scheduler; movement; collision; pathfinding;

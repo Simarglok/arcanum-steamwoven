@@ -219,8 +219,7 @@ otherwise; every run prints `ARC-DEV-047 build <line> user=<user folder>` at sta
 
 Core is Godot-independent. Each coordinator request creates one caller-owned,
 idempotently disposable archive operation owning two seek-based `DatArchive`
-objects normally and, in actor/world modes, the separately authenticated third
-actor `DatArchive`. The coordinator serializes inspection, selected-frame decoding,
+objects and the separately authenticated third actor `DatArchive`. The coordinator serializes inspection, selected-frame decoding,
 pre/post fingerprints, and per-load success/failure disposal before releasing
 its gate, and records maximum observed archive concurrency.
 It atomically publishes only after all records and deduplicated selected frames
@@ -228,8 +227,10 @@ succeed. The exact selected-frame identity is the source label, DAT ordinal,
 flags, declared size, normalized logical-name hash, group, frame, and requested
 palette.
 The cache preflights terrain frames against 4,096 identities, static frames
-against 5 identities (4,101 combined total), or actor frames against exactly
-184 identities for the monster profile (the human AREA profile `HumanFixedArea` 195 since ARC-COMBAT-005; caps 195, 4,291 actor-mode total, 4,296 world-mode total; each profile's exact key count is still enforced by its load), and the unchanged 256 MiB
+against 5 identities, and actor frames against the profile's exact key count
+(55 for `HumanFixed`, so 4,156 in total in `world-diagnostic`; the AREA profile
+`HumanFixedArea` 195 since ARC-COMBAT-005, cap 195; each count is enforced by its
+load), and the unchanged 256 MiB
 of packed RGBA before retaining it. Camera actions never access archives or grow
 that cache. After successful upload, the app retains only the safe source label
 and scalar decoded-count/load-time HUD metrics: neither the completed load
@@ -264,19 +265,19 @@ always says `DIAGNOSTIC — not gameplay/original parity` (and self-tests visibl
 say `AUTOMATED TEST MODE`); wrapped WordSmart detail scrolls within a sensible
 110–360px/~35%-viewport bound. The ready HUD displays diagnostic mode,
 aggregate counts, safe source label, current bounded zoom, decoded count,
-explicit cache count, and load milliseconds; it refreshes after pan, zoom,
+explicit cache count, and load milliseconds; it refreshes after zoom,
 fit/reset, and resize. The initial view fits the complete diagnostic bounds
 with 32-pixel margins. Zoom is bounded to 0.125–8.0 with nearest 1/1024 fit
-rounding. Arrow/WASD pans, wheel and `+`/`-` zoom, and left drag pans. `R`
-resets initial Fit, `F` recomputes Fit, and `L` reloads through the same
-generation-aware load route. Resize changes HUD layout only; the camera's
-current Fit or manual pan/zoom transform survives resize. F11 toggles fullscreen and
+rounding. The pan, zoom and actor controls are those of the mode (WORLD below,
+[area](area-viewer.md)). F11 toggles fullscreen and
 Escape restores windowed mode (fullscreen is the platform's kind: on macOS the exclusive mode, so the Dock and the menu bar stay hidden, also at the
 screen edge; elsewhere the plain one, ARC-UI-2771; the choice is stored as `display.window` of the launcher settings, and a first start without a
-settings file opens fullscreen; an automated run neither applies nor stores it). The resizable default is 1280x800. These are the standalone-mode controls; WORLD has the distinct controls below.
+settings file opens fullscreen; an automated run neither applies nor stores it). The resizable default is 1280x800.
 A responsive synthetic HUD matrix checks containment,
-sticky limitations, wrapped/scrollable detail and content at 480x320, 640x360,
-800x500, and 1280x800; resizing affects HUD layout only, not world state.
+sticky limitations, wrapped/scrollable detail and content at 800x500 and
+1280x800 (the world panel exceeds its bound in smaller windows,
+[#3575](https://github.com/Simarglok/arcanum-steamwoven/issues/3575)); resizing
+does not change the actor, the cache or the zoom.
 
 In `area` mode, the original left click on an NPC whose effective SAP_DIALOG
 attachment names a script talks to it (ARC-SCRIPT-005): since ARC-DEV-169 the click orders the hero's goal 21 (`ag_talk`), which
@@ -3410,7 +3411,6 @@ native Tab automatically scroll the focused control (including numeric editors)
 into view; navigation alone never edits zoom. Modal triggers do not zoom. Since
 ARC-INPUT-001 the world wheel and `+`/`-` do not zoom in WORLD (they did, with
 factors 1.25/0.8 stopping exactly at 1.00); exact zoom is a palette action.
-Standalone preview controls remain unchanged.
 
 Separate `user://world_diagnostic_zoom_v1.json` (an automated run uses its own file,
 [ARC-DEV-032](#automated-runs-and-the-players-settings-arc-dev-032)) stores numeric
@@ -3508,8 +3508,7 @@ independent comparison. No oracle/no graphical renderer yields no human PASS.
 Reports contain task, full head, host, profile, authenticated original identity,
 coverage and actual viewports; old monster/WORLD PASS lines cannot substitute.
 
-Public `--self-test` retains the standalone184-key monster fixture and adds a
-distinct55-key human WORLD fixture through the real ready publication/canvas
+Public `--self-test` publishes a synthetic55-key human WORLD fixture through the real ready publication/canvas
 and lifecycle. It checks static ordering, control/zoom/modal/focus behavior,
 corner envelopes, reload and Nth-upload rollback/disposal without original assets.
 Synthetic, headless, automated original graphical and ordinary observations are
@@ -3645,12 +3644,11 @@ scenery, roofs, collision, navigation, gameplay, dialogue, archive precedence,
 or original scene/visual parity. WORLD controller integration is diagnostic
 only; physical usability is not established by automation.
 
-The actor diagnostic uses the owner-authorized fixed Direct/SingleLayer
+The diagnostic actor uses the owner-authorized fixed Direct/SingleLayer
 Idle/Walk profile described by [actor visual evidence](../research/actor-visual-evidence.md).
 Raw ART FPS is only a preview clock; it does not establish a source scheduler,
-movement speed, world movement, collision, passability, or gameplay. Its HUD
-labels the caller-selected anchor/render policy and **Original placement parity:
-NOT VERIFIED**. This authorized presentation subset does not revise the
+movement speed, world movement, collision, passability, or gameplay. The HUD says
+**Original placement/movement/visual parity: NOT VERIFIED**. This authorized presentation subset does not revise the
 historical NOT READY conclusion for original-runtime parity.
 
 ## Quit question (ARC-DEV-2270)

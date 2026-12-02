@@ -81,7 +81,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-065: the exception's type and its methods (no message, no file paths) name the failing code in a player's log.
             GD.Print("ARC-DEV-065 observation-fault " + ObservationFaultTrace(error));
             GD.Print("ARC-DEV-2005 clock-state " + WorldClockState());
-            PublishFailure((_arguments?.Mode ?? _readyMode)!.Value, new(TerrainViewerErrorCode.ActorPlan, Stage: TerrainViewerFailureStage.ActorPlan));
+            PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, new(TerrainViewerErrorCode.ActorPlan, Stage: TerrainViewerFailureStage.ActorPlan));
             if (SelfTestBootstrap || _nativeSmoke) throw;
         }
         finally { _worldObservationTime = null; }
@@ -594,8 +594,8 @@ public partial class TerrainViewerApp
             SettleWorldZoom(delta, drive != 0);
             RefreshReadyStatusPerFrame(delta);
         }
-        catch (TerrainViewerException exception) { PublishFailure((_arguments?.Mode ?? _readyMode)!.Value, exception.Error); }
-        catch (OverflowException) { PublishFailure((_arguments?.Mode ?? _readyMode)!.Value, new(TerrainViewerErrorCode.ActorPlan, Stage: TerrainViewerFailureStage.ActorPlan)); }
+        catch (TerrainViewerException exception) { PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, exception.Error); }
+        catch (OverflowException) { PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, new(TerrainViewerErrorCode.ActorPlan, Stage: TerrainViewerFailureStage.ActorPlan)); }
     }
     /// <summary>ARC-DEV-200: the camera pan of a frame whose hero gate is closed (a dialog is up). The pan is the reducer's camera vector
     /// (the arrow keys and the right stick); the hero takes no part in it.</summary>
@@ -605,7 +605,7 @@ public partial class TerrainViewerApp
         var cameraActive = intents.Any(intent => intent.CameraActive);
         if (!cameraActive || !double.IsFinite(pan.X) || !double.IsFinite(pan.Y) || _camera is null) return;
         try { _camera.UpdateWorld(WorldAnchor, default, pan, false, true, WorldViewport); }
-        catch (TerrainViewerException exception) { PublishFailure((_arguments?.Mode ?? _readyMode)!.Value, exception.Error); }
+        catch (TerrainViewerException exception) { PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, exception.Error); }
     }
     // ARC-DEV-380: set by a scene publication; the next PublishWorldSelection is timed.
     private bool _perfFirstSelection;

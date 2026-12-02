@@ -702,11 +702,7 @@ public partial class TerrainViewerApp : Node
         GD.Print($"ARC-RENDER-004 static production-canvas source-index={command.SourceIndex} status=PASS");
     }
 
-    /// <summary>
-    /// Actor-mode native evidence goes through the ready app's real input
-    /// routes, timeline and published production canvas.  It intentionally
-    /// never changes caller-owned map/camera/instance anchor input.
-    /// </summary>
+    /// <summary>Reads the published actor command back from the production canvas: an opaque decoded pixel and the guides.</summary>
     private async Task AssertActorRasterAsync(TerrainLoadResult result, ActorDiagnosticDrawCommand actor)
     {
         if (!result.ActorTextures.TryGetValue(actor.TextureKey, out var decoded)
@@ -944,7 +940,7 @@ public partial class TerrainViewerApp : Node
             catch (Exception exception) when (exception is InvalidOperationException or GridReplayCapacityException or OverflowException)
             {
                 GD.Print($"ARC-WORLD-003 runtime FAIL {exception.GetType().Name} (no state/arrival fabrication)");
-                PublishFailure((_arguments?.Mode ?? _readyMode)!.Value,new(TerrainViewerErrorCode.ActorPlan,Stage:TerrainViewerFailureStage.ActorPlan));
+                PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic,new(TerrainViewerErrorCode.ActorPlan,Stage:TerrainViewerFailureStage.ActorPlan));
             }
             // ARC-UI-026: the hero's death, on the frame's real time.
             SyncHeroDeath(delta);
