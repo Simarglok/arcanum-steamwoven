@@ -37,7 +37,7 @@ shown or not.
 **Ctrl+Shift+F10** shows the panel and hides it again, in every mode and window, with or without the debug mode. It is
 per run: every start begins hidden or shown again as above. The
 HUD consumes the chord's press (and its release while Ctrl and Shift are still held) before the world's key routing, so F10
-alone stays the original's reserved interface key; a later bare F10 release does nothing, as reserved keys act on a press. The panel's text keeps updating while it is hidden.
+alone stays the original's interface key; a later bare F10 release does nothing, as the toggle acts only on the release of a press it saw. The panel's text keeps updating while it is hidden.
 
 ## Palette
 
@@ -120,9 +120,9 @@ WORLD host (`TerrainViewerWorld.cs`).
    implemented**: Escape, F1–F5, F7, F8, F12, NumLock, Enter, Space, Home, 1–0, A, C, F,
    I, L, O, R, S, T, V, W, and F6, F10, E, K, M (not checked in the executable, F0), plus held `,` `.` `/`.
    A reserved key has no debug action and is not redirected; the HUD names the last
-   one ("F10 = Compact interface (source reading only) (original; NOT IMPLEMENTED)") at the end of its
+   one ("V = Version information (original; NOT IMPLEMENTED)") at the end of its
    detail text and, since ARC-INPUT-003, in the sticky header above the scrolled detail
-   ("Reserved: F10 = Compact interface (source reading only) (NOT IMPLEMENTED)"), visible without scrolling
+   ("Reserved: V = Version information (NOT IMPLEMENTED)"), visible without scrolling
    until the next key press (at window heights below about 550 px the header may then
    take the whole HUD panel). Exception: while
    `area` has a game session, F7/F8 are the original quick save/load on key
@@ -141,11 +141,12 @@ WORLD host (`TerrainViewerWorld.cs`).
    Ctrl+LMB on the ground runs once ([ARC-WORLD-020](../world/gait-runtime.md)); while it has a game session R
    toggles the combat mode ([ARC-COMBAT-004](../rendering/terrain-viewer.md#combat-mode-arc-combat-004)); while its session party is
    wired F1–F6 send the original's follower order presets on key release
-   ([ARC-WORLD-046](../world/companion-orders-runtime.md#area-viewer)). So in `area` with a
-   session, its inventory and its party the keys still reserved are Escape, F10, F12, Enter, Space, Home, 1–0, A, E,
+   ([ARC-WORLD-046](../world/companion-orders-runtime.md#area-viewer)); while it has a game session F10 hides and shows
+   the interface bar on key release ([ARC-UI-3623](../rendering/terrain-viewer.md#interface-bar-toggle-arc-ui-3623)). So in `area` with a
+   session, its inventory and its party the keys still reserved are Escape, F12, Enter, Space, Home, 1–0, A, E,
    F, K, M, O, S, V, W and held `,` `.` `/` (I too when the inventory seed was refused, F1–F6 too while the session party is
    not wired); without a session
-   (`world-diagnostic`, or a map or exterior drawn without a session clock) F1–F8, I, C, L, R and T are reserved
+   (`world-diagnostic`, or a map or exterior drawn without a session clock) F1–F8, F10, I, C, L, R and T are reserved
    too, and Num Lock in `world-diagnostic`. Every other key is unmapped. Reserved/unmapped keys are not keyboard input-method events either.
    The original's character letters A, C, F, I, L, R, S, T and W act bare or with Shift only: with Ctrl, Alt or Command
    held (alone or with Shift) they open, close or toggle nothing and are not reported as reserved, because the
