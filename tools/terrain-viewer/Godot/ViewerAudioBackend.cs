@@ -46,6 +46,7 @@ public sealed class ViewerAudioBackend : IDisposable
         public AudioChannel Channel;
         public bool Loop;
         public ulong StartedMsec;
+        public bool Fading;
     }
 
     private readonly Node _parent;
@@ -118,7 +119,7 @@ public sealed class ViewerAudioBackend : IDisposable
         var stream = Decode(payload, loop);
         if (stream is null) return new(ViewerAudioStatus.DecodeFailed, null);
         var voice = _voices[slot];
-        voice.Generation++; voice.Channel = channel; voice.Loop = loop; voice.StartedMsec = Time.GetTicksMsec();
+        voice.Generation++; voice.Channel = channel; voice.Loop = loop; voice.StartedMsec = Time.GetTicksMsec(); voice.Fading = false;
         voice.Player = new AudioStreamPlayer { Stream = stream, Bus = PanBus(channel, pan), ProcessMode = Node.ProcessModeEnum.Always };
         SetVolume(voice.Player, volume);
         _parent.AddChild(voice.Player);
@@ -134,7 +135,7 @@ public sealed class ViewerAudioBackend : IDisposable
         var now = Time.GetTicksMsec();
         var (slot, most) = (-1, 0.0);
         for (var i = 0; i < _voices.Length; i++)
-            if (_voices[i] is { Player: { } player } voice
+            if (_voices[i] is { Player: { } player, Fading: false } voice
                 && AudioVoiceRules.Overdue(voice.Loop, (now - voice.StartedMsec) / 1000.0, player.Stream.GetLength()) is { } past && past > most)
                 (slot, most) = (i, past);
         if (slot >= 0) Release(_voices[slot]);
@@ -190,6 +191,7 @@ public sealed class ViewerAudioBackend : IDisposable
         if (milliseconds <= 0) { Release(voice); return true; }
         var player = voice.Player!;
         voice.Loop = false;
+        voice.Fading = true; // its tween releases it; not a one-shot to take back
         var tween = player.CreateTween();
         tween.TweenProperty(player, "volume_db", -80.0, milliseconds / 1000.0);
         tween.TweenCallback(Callable.From(() => { if (Current(handle) is { } current) Release(current); }));
