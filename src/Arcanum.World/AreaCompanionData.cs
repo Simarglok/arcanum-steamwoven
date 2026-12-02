@@ -2,7 +2,6 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
-using Arcanum.Data.Messages;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Party;
@@ -47,14 +46,7 @@ public sealed class AreaCompanionData
         var effects = AreaStartingHero.Table(stack, AreaStartingHero.EffectsPath, ContentLoadPhase.GameStart, required: true, out var detail);
         var module = effects is null ? null : AreaStartingHero.Table(stack, AreaStartingHero.ModuleEffectsPath, ContentLoadPhase.ModuleLoaded, required: false, out detail);
         if (effects is null || detail is not null) return (AreaCompanionDataStatus.EffectsUnavailable, null, detail ?? "effects");
-        return (AreaCompanionDataStatus.Ready, new AreaCompanionData(table.Table, number => Effect(effects, module, number)), table.Detail);
-    }
-
-    private static EffectRule? Effect(MesFile effects, MesFile? module, int number)
-    {
-        if (number >= EffectRules.FirstNumber) return EffectRules.Read(effects, number).Rule;
-        if (module?.Find(number) is not { } message || EffectRules.Parse(message.Bytes.Span, out var changes) != EffectRuleStatus.Parsed) return null;
-        return new(number, true, changes);
+        return (AreaCompanionDataStatus.Ready, new AreaCompanionData(table.Table, number => EffectRules.ReadLoaded(effects, module, number)), table.Detail);
     }
 
     /// <summary>
