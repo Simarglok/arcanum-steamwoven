@@ -260,7 +260,8 @@ The viewer hosts the core (`tools/terrain-viewer/Godot/TerrainViewerControllers.
   pad family and the scheme ("PlayStation pad - A Direct", "Xbox pad - original controls (Options > Controls)"); with touch the same
   ("Touch - C Touch+pad"). Once a scheme has prompts (`PromptBindings.ForPad/ForTouch`, none built yet: a prompt must never name an input
   that does nothing) the line lists them per context (`Modal` is the bottom line of every window, `Target` the near-target prompt) with the
-  glyphs of the pad's family, rebound by the user's remaps (`PromptBindings.Remapped`, by prompt id).
+  glyphs of the pad's family, rebound by the user's remaps (`PromptBindings.Remapped`, by prompt id; no remap setting is wired yet, and
+  `ControllerFoundation.SetRemap` is an internal test seam).
 - **Open, filed as issues:** the near-target prompt next to a highlighted world target needs the scheme's target highlight (with
   [#1380](https://github.com/Simarglok/arcanum-steamwoven/issues/1380) and [#1382](https://github.com/Simarglok/arcanum-steamwoven/issues/1382));
   the rest of the foundation: hold/toggle, pause rules and stick settings ([#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375)),

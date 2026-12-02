@@ -3,5 +3,8 @@
     <AssemblyName>Arcanum.Input</AssemblyName>
     <RootNamespace>Arcanum.Input</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Arcanum.TerrainViewer.Tests" />
+  </ItemGroup>
   <Import Project="../../experiments/gamepad-lab/tools/ExportLocks.targets" />
 </Project>

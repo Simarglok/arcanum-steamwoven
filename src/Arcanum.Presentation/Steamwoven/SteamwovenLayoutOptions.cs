@@ -32,9 +32,6 @@ public sealed record SteamwovenLayoutOptions(SteamwovenColumnMode Column)
             : throw new ArgumentOutOfRangeException(nameof(k), "the column mode is defined for k = 1");
     }
 
-    /// <summary>These options with the world side rectangles running to the window's edges.</summary>
-    public SteamwovenLayoutOptions WithWorldToEdges(bool worldToEdges = true) => this with { Column = Column with { WorldToEdges = worldToEdges } };
-
     /// <summary>Whether the column mode is valid and its strips satisfy the grid and window-zone rules.</summary>
     public bool IsValid =>
         Column.IsValid

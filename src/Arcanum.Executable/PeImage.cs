@@ -88,15 +88,6 @@ public sealed class PeImage
     public IReadOnlyList<PeSection> Sections { get; }
     public IReadOnlyList<PeImport> Imports { get; }
 
-    /// <summary>The section holding the absolute address, if any.</summary>
-    public PeSection? SectionAt(uint address)
-    {
-        var rva = address - ImageBase;
-        foreach (var section in Sections)
-            if (rva >= section.VirtualAddress && rva - section.VirtualAddress < section.MappedSize) return section;
-        return null;
-    }
-
     /// <summary>Maps the headers (read only) and every section with its own access at the image base, then copies their bytes.</summary>
     /// <exception cref="ArgumentException">A range of the image is already mapped.</exception>
     public void LoadInto(MachineMemory memory)
