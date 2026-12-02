@@ -131,7 +131,6 @@ public sealed class AreaInventory
     /// (not on the ground, not in a list), so no consumer places or lends them.</summary>
     public IReadOnlyList<AreaInventoryDetachedItem> Detached { get; }
 
-    public bool TryGetItem(int sourceIndex, out AreaInventoryItem item) => _items.TryGetValue(sourceIndex, out item!);
     public bool TryGetHolder(int sourceIndex, out AreaInventoryHolder holder) => _holders.TryGetValue(sourceIndex, out holder!);
 
     /// <summary>The holder's items in list order; empty for an unknown holder.</summary>

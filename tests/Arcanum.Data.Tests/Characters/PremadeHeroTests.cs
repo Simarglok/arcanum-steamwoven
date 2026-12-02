@@ -412,29 +412,4 @@ public sealed class PremadeHeroTests
         files[8188] = new(PrototypeFileStatus.Found, Prototype(8188, 8));
         Assert.AreEqual(PremadeHeroFailure.ItemTypeUnsupported, PremadeHeroReader.ReadItem(read, 8168, out _, out _), "gold is coins");
     }
-
-    [TestMethod]
-    public void TheDirectoryLookupFindsOneFilePerNumber()
-    {
-        var root = Path.Combine(Path.GetTempPath(), $"premade-hero-test-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(root);
-        try
-        {
-            File.WriteAllBytes(Path.Combine(root, "016089 - PC.PRO"), [1, 2]);
-            File.WriteAllBytes(Path.Combine(root, "006049 - Weapon.pro"), [3]);
-            File.WriteAllBytes(Path.Combine(root, "006049 - Other.pro"), [4]);
-            File.WriteAllBytes(Path.Combine(root, "008188 - Armor.txt"), [5]);
-            File.WriteAllBytes(Path.Combine(root, "008189 - Big.pro"), new byte[PremadeHeroReader.MaxPrototypeBytes + 1]);
-            var lookup = PremadeHeroReader.DirectoryPrototypes(root);
-            var found = lookup(16089);
-            Assert.AreEqual(PrototypeFileStatus.Found, found.Status);
-            CollectionAssert.AreEqual(new byte[] { 1, 2 }, found.Bytes);
-            Assert.AreEqual(PrototypeFileStatus.Ambiguous, lookup(6049).Status);
-            Assert.AreEqual(PrototypeFileStatus.Missing, lookup(8188).Status);
-            Assert.AreEqual(PrototypeFileStatus.TooLarge, lookup(8189).Status);
-            Assert.AreEqual(PrototypeFileStatus.Missing, lookup(1_000_000).Status);
-            Assert.AreEqual(PrototypeFileStatus.Unreadable, PremadeHeroReader.DirectoryPrototypes(Path.Combine(root, "absent"))(1).Status);
-        }
-        finally { Directory.Delete(root, recursive: true); }
-    }
 }

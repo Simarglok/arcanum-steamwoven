@@ -116,7 +116,7 @@ public sealed class EffectRealDataTests
             {
                 using var owner = CreateWith(HalfElf());
                 var effect = BlessingRules.EffectOf(table, number).Effect!.Value;
-                var rule = EffectRules.ReadAny(effects, module, effect).Rule!;
+                var rule = EffectTablesFixture.ReadAny(effects, module, effect).Rule!;
                 var added = owner.AddHeroBlessing(owner.Version, kind, number, SessionEffectDefinition.FromRule(rule));
                 outcomes[$"{kind} {added.Failure}"] = outcomes.GetValueOrDefault($"{kind} {added.Failure}") + 1;
                 if (added.Disposition != GameSessionDisposition.Changed) continue;

@@ -157,9 +157,8 @@ public sealed class SchematicCatalogTests
         Assert.AreEqual(-1, catalog.SelectLearned(degrees, 1, 1));
         Assert.AreEqual(-1, catalog.SelectLearned([0, 1, 0, 0, 0, 0, 0, 0], 0, 0), "a count of 0 selects nothing");
         Assert.AreEqual(-1, catalog.SelectLearned([0, 0, 7, 0, 0, 0, 0, 0], 2, 0), "a degree without a record");
-        Assert.AreEqual(6020, catalog.RecordToShow(-1, 2).Record!.Number, "an empty tab shows 6000 + 10 × discipline");
-        Assert.AreEqual(SchematicKind.Placeholder, catalog.RecordToShow(-1, 2).Record!.Kind);
-        Assert.AreEqual(2010, catalog.RecordToShow(2010, 0).Record!.Number);
+        Assert.AreEqual(6020, catalog.Read(SchematicCatalog.PlaceholderNumber(2)).Record!.Number, "an empty tab shows 6000 + 10 × discipline");
+        Assert.AreEqual(SchematicKind.Placeholder, catalog.Read(SchematicCatalog.PlaceholderNumber(2)).Record!.Kind);
         Assert.ThrowsExactly<ArgumentException>(() => catalog.SelectLearned([8, 0, 0, 0, 0, 0, 0, 0], 0, 0));
 
         // The found tab: the crafter's list, grouped by the first product's discipline through the caller's lookup.

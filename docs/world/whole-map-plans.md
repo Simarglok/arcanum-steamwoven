@@ -314,7 +314,7 @@ profile made the plan except the profile's own expected-output check.
   publishes them only after checking each against the built objects (`AreaEndpoints.Check`: a present static core
   object with that id and prototype whose own use script, word 2 of the use element of its effective script field, is
   the endpoint's script); a profile's expected endpoint that the data do not carry fails the build
-  (`InputIdentityMismatch`). `AreaEndpoints.FromTransitions` derives endpoints by the general rule: the unconditional
+  (`InputIdentityMismatch`). The test fixture `AreaEndpointFixture` derives endpoints by the general rule and checks the pinned ones against it: the unconditional
   use sites of the map's transition data ([map transitions](map-transitions.md), ARC-DATA-025) whose trigger is a
   static object of the given core sectors. Catalogue plans name no endpoints (map mode reads the map's transitions
   itself, ARC-WORLD-031); the pinned viewer path has no content stack, so the profiles name theirs.

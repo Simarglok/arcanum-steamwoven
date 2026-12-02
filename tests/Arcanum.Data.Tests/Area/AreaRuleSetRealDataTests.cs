@@ -59,7 +59,7 @@ public sealed class AreaRuleSetRealDataTests
         var catalog = WorldCatalog.Open(stack);
         var transitions = MapTransitions.Read(catalog, MapList.Read(stack), catalog.Find(map)!, scripts);
         var core = pinned.Sectors.Where(s => s.Scope == AreaScope.Core).Select(s => s.Coordinate).ToHashSet();
-        var derived = AreaEndpoints.FromTransitions(transitions, core.Contains);
+        var derived = AreaEndpointFixture.FromTransitions(transitions, core.Contains);
         Console.WriteLine($"ARC-DATA-036 {map} core={core.Count} endpoints={derived.Count}");
         CollectionAssert.AreEqual((isCave ? CaveProfile.Endpoints : OriginalProfile.Endpoints).ToArray(), derived.ToArray());
         CollectionAssert.AreEqual(derived.ToArray(), pinned.Endpoints.ToArray());

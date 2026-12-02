@@ -342,7 +342,6 @@ public sealed class HdReviewTests
 
         Assert.AreEqual((2, 1, 0), (index.Count(HdReviewStatus.Unreviewed), index.Count(HdReviewStatus.Approved), index.Count(HdReviewStatus.Rejected)));
         Assert.AreEqual(2, index.ForArt(frames[0].ArtSha256).Count);
-        Assert.AreEqual(1, index.ForName(frames[2].NameSha256).Count);
         Assert.AreEqual(0, index.ForArt(new string('0', 64)).Count);
         Assert.AreSame(pack.Entries[1], index.Find(frames[1].ArtSha256, SyntheticHdPack.Frame.View, 2, 2, 0));
 

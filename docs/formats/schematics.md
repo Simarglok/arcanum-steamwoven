@@ -21,15 +21,15 @@ Code: [`src/Arcanum.Data/Technology`](../../src/Arcanum.Data/Technology); tests:
 
 - `TechTexts.Open(stack, options)` reads `mes\tech.mes`; `TechTexts.Read(file)` reads a parsed table; `MessageCount`
   is the number of messages the file holds.
-  `DisciplineNames`, `DegreeNames`, `DisciplineDescriptions` (eight each), `DegreeDescription(discipline, degree)`,
+  `DisciplineNames`, `DegreeNames`, `DisciplineDescriptions` (eight each), `DegreeDescription(discipline, degree)` (internal test seam; the sheet decodes the message `DegreeDescriptionMessage` names),
   `AlreadyKnown` (88), `Learned` (89), `Missing` (the numbers of 0..89 the file lacks).
 - `SchematicCatalog.Open(stack, options)` reads `rules\schematic.mes`, then `mes\schematic_text.mes`;
   `SchematicCatalog.Create(rules, texts)` builds the same from parsed tables (synthetic data or another loader).
 - `SchematicCatalog`: `Records` (every record holding one of its entries n..n+6), `Read(number)` (any number, as the
-  original reads it, except that the original first replaces −1 by the placeholder, which is `RecordToShow` here),
+  original reads it, except that the original first replaces −1 by the placeholder, the caller's step here),
   `Text(number)` and `TextCount` (`schematic_text.mes`), `LearnedCount`, `LearnedStarts` (the full list), `Learned(d)`,
   `Discipline(number, prototypeDiscipline)`, `Select(list, shown, discipline, page, prototypeDiscipline)`,
-  `SelectLearned(degrees, discipline, page)`, `RecordToShow(selected, discipline)`, `Unread`; static `KindOf(number)`,
+  `SelectLearned(degrees, discipline, page)`, `Unread`; static `KindOf(number)`,
   `PlaceholderNumber(d)`, `LearnedNumber(d, degree)`, `ParseAlternatives(line)`.
 - `SchematicRecord` (immutable): `Number`, `Kind` (`Learned`, `Found`, `Placeholder`, `Other`), `NameText`,
   `DescriptionText`, `Art`, `Component1`, `Component2`, `Product` (`SchematicAlternatives`), `Quantity`,
@@ -106,7 +106,7 @@ list line refuses the whole catalogue; entries at offsets 7..9 belong to no reco
   tab, the found count on the found tab) of 0 gives −1; otherwise the page-th number (from 0) of the list whose
   discipline matches, else −1. The window keeps the page below the count; the selection does not compare them.
   `SelectLearned(degrees, d, page)` is the learned tab: the full list with the stored degree as the count.
-- **Shown record** (`RecordToShow`): the selection, or for −1 the placeholder `6000 + 10 × discipline`.
+- **Shown record**: the selection, or for −1 the placeholder `6000 + 10 × discipline` (`PlaceholderNumber`).
 - **Learned number** (`LearnedNumber`): `1990 + 200 × discipline + 10 × degree` for degree 1..7 (the editor's tooltips);
   on the installed data it equals the degree-th learned record of each discipline.
 

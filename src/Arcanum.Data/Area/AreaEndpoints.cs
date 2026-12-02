@@ -15,19 +15,6 @@ public static class AreaEndpoints
     public const int UseSap = 1;
     private const int ScriptsField = 31;
 
-    /// <summary>The endpoints of the unconditional use sites in <paramref name="transitions"/> whose trigger is a static
-    /// object of a sector <paramref name="core"/> accepts, ordered by sector and ordinal.</summary>
-    public static IReadOnlyList<AreaEndpoint> FromTransitions(MapTransitionSet transitions, Func<AreaSectorCoordinate, bool> core)
-    {
-        ArgumentNullException.ThrowIfNull(transitions);
-        ArgumentNullException.ThrowIfNull(core);
-        return transitions.Unconditional
-            .Where(s => s.Trigger == MapTransitionTrigger.Use && s.Object is { Sector: { } sector, Prototype: not null } && core(new(sector.X, sector.Y)))
-            .Select(s => new AreaEndpoint(s.Object!.Sector!.Value.Id, s.Object.Index, s.Object.Prototype!.Value, UseSap, s.Script, s.DestinationCatalogue,
-                s.DestinationRuntime, s.Arrival.X, s.Arrival.Y, s.Object.OwnIdSha256))
-            .OrderBy(e => e.Sector).ThenBy(e => e.Ordinal).ToArray();
-    }
-
     /// <summary>The script a use click on <paramref name="item"/> runs: word 2 of the use element of its effective script
     /// field, or null without one.</summary>
     public static int? UseScript(AreaObjectRecord item)

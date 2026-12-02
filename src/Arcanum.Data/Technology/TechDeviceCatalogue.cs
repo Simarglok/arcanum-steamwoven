@@ -32,8 +32,6 @@ public sealed record TechRecordEntry(int Spell, int Cost, int MaintainCost, int 
     /// a cost of 0 or less pays nothing there (the payment returns before its branches).</summary>
     public TechMaintainPayment MaintainPayment => !Maintained || MaintainCost <= 0 ? TechMaintainPayment.None
         : ChargesFromCells ? TechMaintainPayment.Cells : TechMaintainPayment.SourcePayment;
-    /// <summary>The cost the record's ChargeNBranch components ask on an action's run (summed).</summary>
-    public int BranchCost(SpellAction action) => CellBranches.Where(b => b.Action == action).Sum(b => b.Cost);
 }
 
 /// <summary>One item spell slot that names a technology record: the item's prototype, object type, magick/tech complexity

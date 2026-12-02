@@ -31,8 +31,8 @@ Code: [`src/Arcanum.Data/Combat`](../../src/Arcanum.Data/Combat); tests:
   refusal stops it. An item or critter from a sector file instead of the mobile
   aggregate is refused (`StaticObjectUnsupported`), as the inventory view does.
 - `CombatFieldReader.WeaponSkill(flags, complexity, range, ammoType)` is the
-  original's item weapon skill (0x465D80) over stored fields; `SkillPoints` and
-  `SkillTraining` split a stored skill value.
+  original's item weapon skill (0x465D80) over stored fields; a stored skill value holds the
+  points in bits 0..5 and the training level in bits 6..7 (`SkillTraining`).
 
 Every result is a `CombatFieldRead` or `CombatAreaRead`: `Failure` `None` with
 fields, or a typed refusal (`PrototypeMissing`, `PrototypeAmbiguous`,

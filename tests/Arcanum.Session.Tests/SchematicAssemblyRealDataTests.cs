@@ -19,7 +19,7 @@ public sealed class SchematicAssemblyRealDataTests
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in assembly check; this is not a synthetic pass.");
-        var lookup = PremadeHeroReader.DirectoryPrototypes(Path.Combine(root, "data", "proto"));
+        var lookup = PrototypeDirectoryFixture.Lookup(Path.Combine(root, "data", "proto"));
         ComponentFacts? Facts(int prototype) => CombatFieldReader.ReadPrototype(lookup, prototype).Fields?.Item is { } item
             ? new ComponentFacts(item.MagickTechComplexity, item.Discipline) : null;
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;

@@ -55,7 +55,7 @@ Derived formulas over effective inputs (C integer division, truncation toward ze
 - `Background`, `Hour`, `OutdoorTile` and `NatureTile`: the Day (62), Night (63), Sky (64) and Nature (65) Mage backgrounds move **magick points** by ±4 (+4 when the condition holds, −4 when
   not): Day by the hour 6..17, Night the reverse, Sky by an outdoor tile, Nature by a tile whose name has flag `n`. Aptitude reads the moved magick points. `Background` is the PC's
   background block (0 for an NPC and for any other background, which add nothing); `Hour` is 0..23 (an invalid hour is `InvalidContext`); the two tile facts come from
-  `TileSoundTable.MageGround` over `WorldSector.TileArt` and are false where the sector cannot be locked (outside the map).
+  `TileSoundTable.MageGround` over the cell's tile art word and are false where the sector cannot be locked (outside the map).
 
 The hero's callers read the context from the session (ARC-MAGIC-031): `GameSessionOwner.HeroStatContext(poison, crippledLegs)` adds the hero's background and the clock's hour to the ground the viewer supplies
 (`GameSessionOwner.HeroGround`, from `AreaHeroGround`: the sector adjustment of the hero's cell and its tile's outdoor and nature facts, neutral where the shown window holds none; ARC-DEV-398: its two terrain-sized indexes live exactly as long as their window snapshot, not in fields of the long-lived ground, so a reload's retired window is collectable). NPC stat reads and the attack

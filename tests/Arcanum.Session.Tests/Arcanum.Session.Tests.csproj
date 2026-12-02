@@ -13,6 +13,8 @@
     <PackageReference Include="MSTest.TestAdapter" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../Shared/PrototypeDirectoryFixture.cs" Link="Shared/PrototypeDirectoryFixture.cs" />
+    <Compile Include="../Shared/EffectTablesFixture.cs" Link="Shared/EffectTablesFixture.cs" />
     <!-- ARC-DEV-008: the IL hash of oracle receipts, shared by the test that writes them and the test that checks them. -->
     <Compile Include="../Shared/MethodIlHash.cs" Link="Shared/MethodIlHash.cs" />
   </ItemGroup>

@@ -183,7 +183,7 @@ public sealed class WorldSector
     /// (0x4D7090, 0x4D70B0). The sector-from-location step is the caller's.
     /// </summary>
     [OriginalFunction(0x4D70B0, OriginalFunctionScope.Partial)]
-    public uint TileArt(int x, int y) => Tiles[(y & 63) << 6 | (x & 63)];
+    internal uint TileArt(int x, int y) => Tiles[(y & 63) << 6 | (x & 63)];
 
     public TerrainSerializedBlockMask? BlockMask { get; }
     public int DeclaredObjects { get; }
