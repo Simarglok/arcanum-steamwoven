@@ -418,8 +418,9 @@ public static partial class TerrainViewerSelfTest
         hud.AddOverflowProbeForSelfTest();
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         var invariant = app.GetSelfTestSnapshot();
-        // The world panel (settings button and three sticky lines more) fits its bound from 800x500 up.
-        foreach (var size in new[] { new Vector2I(800, 500), new Vector2I(1280, 800) })
+        // ARC-UI-3575: 528x475 is the smallest viewport of the bound (narrower wraps the header onto more lines, lower
+        // leaves less than the 166 px of the button and the header); docs/rendering/terrain-viewer.md.
+        foreach (var size in new[] { new Vector2I(528, 475), new Vector2I(800, 500), new Vector2I(1280, 800) })
         {
             viewport.Size = size;
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
