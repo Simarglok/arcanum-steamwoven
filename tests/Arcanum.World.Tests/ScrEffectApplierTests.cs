@@ -62,6 +62,27 @@ public sealed class ScrEffectApplierTests
     }
 
     [TestMethod]
+    public void AnItemRunsShowsGoThroughTheSharedSteps()
+    {
+        using var session = Create();
+        var pc = new ScrObjectRef(79, "pc");
+        var other = new ScrObjectRef(79, "npc");
+        var effects = new ScrEffects(null, null, [], null,
+            sounds: [new(ScrSoundKind.Effect, 3000)],
+            readings: [new(ScrReadingKind.Book, 1020, pc), new(ScrReadingKind.Book, 1021, other)],
+            fades: [new(3600, 0, 0, 0)],
+            slides: [new(ScrSlideKind.EndGame, 0)]);
+        var before = session.QueryClockSnapshot().GameTimestampMs;
+        var outputs = new ScrEffectOutputs();
+        Assert.IsTrue(ScrEffectApplier.ApplyItemShows(session, effects, obj => obj == pc, outputs));
+        CollectionAssert.AreEqual(new[] { 3000 }, outputs.TakeSounds().Select(sound => sound.Id).ToArray());
+        CollectionAssert.AreEqual(new[] { 1020 }, outputs.TakeReadings().Select(reading => reading.Number).ToArray(), "only the PC reads");
+        Assert.AreEqual(1, outputs.TakeFadeClears());
+        Assert.IsTrue(outputs.TakeEndGame());
+        Assert.AreEqual(before + 3_600_000, session.QueryClockSnapshot().GameTimestampMs);
+    }
+
+    [TestMethod]
     public void DeferredCallsAreQueuedInActionOrder()
     {
         using var session = Create();

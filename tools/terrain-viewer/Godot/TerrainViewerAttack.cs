@@ -1139,6 +1139,9 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-2394: the awards an item move's script gave (a completed quest, give quest experience), taken in the frame the move was made in.
         if (_areaSession is { } items)
             foreach (var award in items.TakeItemScriptAwards()) LevelAreaFollowers(award);
+        // ARC-SCRIPT-3567: the sounds, readings, fades and end game of an item move's script, applied in the frame the move was made in; the viewer takes them with a use run's.
+        if (_areaSession is { HasItemScriptShows: true } && _readyArea is { } shownArea && UseScriptHost(shownArea.Snapshot) is { } shows)
+            shows.ApplyItemScriptShows();
     }
 
     private void LevelAreaFollowers(SessionExperienceAward? award)

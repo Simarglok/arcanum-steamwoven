@@ -144,6 +144,15 @@ internal static class ScrEffectApplier
     }
 
     /// <summary>
+    /// ARC-SCRIPT-3567: what is left to apply of a committed item run the session handed up (<see cref="GameSessionOwner.TakeItemScriptShows"/>): its sounds, then its readings, fades and end game, by the two steps above. False as <see cref="ApplyShow"/>.
+    /// </summary>
+    public static bool ApplyItemShows(GameSessionOwner session, ScrEffects effects, Func<ScrObjectRef, bool> isPc, ScrEffectOutputs outputs)
+    {
+        ApplySounds(session, effects, outputs);
+        return ApplyShow(session, effects, isPc, outputs);
+    }
+
+    /// <summary>
     /// ARC-SCRIPT-3562: the weights, script arrays and no-drop flags of the prototypes an item a script creates reads until its first write (ARC-DEV-097, MIG8 SA4); not saved, so attached before the creations.
     /// </summary>
     public static void AttachCreationData(GameSessionOwner session, AreaScriptWorld world)
