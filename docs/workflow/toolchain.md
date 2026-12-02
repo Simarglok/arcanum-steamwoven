@@ -289,8 +289,8 @@ history held about 500 runs of such copies of one template).
   name, kind, checkout, the requested stages, `stageMs` (each stage's milliseconds in run order), `waitSeconds` (enqueue to start:
   the queue wait), `ranSeconds`, `outsideStagesSeconds` (the process start, the map load and the exit, which no stage clock covers),
   the exit code, and for a failed step `failure` (ARC-DEV-3170): at most 3 lines of at most 200 characters saying why (from the log's
-  first `FAIL` line, else its first error line, else its last lines; for a run that exited 0, the stages without a PASS line), with the
-  home folder written as `~`; it stays when the log itself is removed (only the newest 200 logs are kept). The summary of `./arcanum smoke` prints the same as `SMOKE times`; `python3 -B -m tools.local_dev.smoke_history [N]`
+  first `FAIL` line, else its first error line, else its last lines; for a run that exited 0, the stages without a PASS line; a timeout or a failed start is named on
+  the first of them), with the home folder written as `~`; it stays when the log itself is removed (only the newest 200 logs are kept). The summary of `./arcanum smoke` prints the same as `SMOKE times`; `python3 -B -m tools.local_dev.smoke_history [N]`
   prints the last N recorded steps. The queue itself (`run_queue.py`) and its `history.jsonl` are unchanged (its labels stay
   `smoke STEP-NAME`; the stage list lives in this file), and a failure to write the record is a note, never a failed smoke. The
   file keeps the newest 5,000 lines once it passes 2 MB. `stages` lists the requested stages (for a battery run the PASS names the step requires), `stageMs` the parts the viewer timed, so
