@@ -14,7 +14,9 @@ The commands were checked against Orca 1.4.273; the exact syntax of a build is i
 - Orca names the branch itself unless it is given one. Before the first commit:
   `git fetch origin main`, then `git switch -c arc-type-n-slug origin/main`, and
   delete the empty branch Orca made. A workspace made with `--branch` already has
-  its name; check that its base is the fresh `origin/main`.
+  its name; check that its base is the fresh `origin/main`. A slice of a stack
+  branches from the lower slice's branch instead
+  ([stacked workers](#stacked-workers)).
 - The main checkout is the first line of `git worktree list`. `local/`,
   `research-private/` and `artifacts/` exist only there and are used under the
   same rules as from any worktree. Do not add them to `.worktreeinclude` or to
@@ -107,6 +109,29 @@ orca orchestration worker-start --environment local --spec-file FILE \
   dispatch:ID --subject "..." --body "..."` steers it and
   `orca orchestration worker-read --dispatch ID` reads it.
 - A failed start is not repeated blindly: follow what its receipt prints.
+
+#### Stacked workers
+
+A slice of a [stack](tasks.md#stacked-prs) is started like any task worker,
+except that `--base-branch` is the lower slice's branch, as pushed to `origin`:
+
+```text
+git fetch origin
+orca orchestration worker-start --environment local --spec-file FILE \
+  --task-title "ARC-TYPE-N short title" --worktree new-child --name arc-type-n-slug \
+  --base-branch origin/arc-type-m-slug --agent claude --model MODEL --keep-open --json
+```
+
+- The spec names the lower issue, PR and branch. The worker makes its branch from
+  that one (`git switch -c arc-type-n-slug --no-track origin/arc-type-m-slug`),
+  not from `origin/main`.
+- The worker records the stack in its PR: `gh pr create --base arc-type-m-slug`,
+  with `Stacked on #P` (the lower PR) in the body beside `Closes #N`. Its card
+  comment names the lower PR too.
+- Its review worker gets the upper candidate branch as `--base-branch`, and its
+  spec gives `origin/arc-type-m-slug` as the base of the diff.
+- After a fix in a lower slice the coordinator tells the upper worker with
+  `orca orchestration send`, and that worker merges the lower branch.
 
 ### Messages and decisions
 
