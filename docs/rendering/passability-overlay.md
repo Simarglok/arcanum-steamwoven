@@ -122,8 +122,7 @@ last attempted step (`from->to direction coverage/disposition reason`) and the l
   `ARC-RENDER-008 original overlay PASS` with the matched Open `(6,1)->(7,1)`, Blocked
   `(6,1)->(5,1)`, Open reverse, a positive directional Blocked and an Outside cell; the
   native runners require this marker. No original bytes or pixels are stored.
-- Export: literal task `ARC-RENDER-008` with the ARC-RENDER-007 gate set; `./arcanum
-  area` prefers its build.
+- Export: literal task `ARC-RENDER-008` with the ARC-RENDER-007 gate set.
 
 **NOT VERIFIED:** visual or collision parity with the original executable; physical
 controller comfort. Coverage stays the movement authority's (whole core at T0 or the

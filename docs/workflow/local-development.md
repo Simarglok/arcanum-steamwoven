@@ -62,7 +62,8 @@ is exported without the pinned Crash Site gates and launches map mode only. `--h
 `elf-female`, `half-orc-female`, `half-elf-female`; `./arcanum status` lists them); without it the viewer keeps the
 diagnostic PC profile. It needs no new input role (the viewer reads the hero from the module archive's game folder) and
 is passed as `tools/arcanum-local launch terrain --mode area --hero NAME`, which accepts it for an
-ARC-RENDER-008 build or, with map mode, an ARC-DEV-015 build: a build exported before ARC-WORLD-027 refuses the
+ARC-RENDER-008 build or, with map mode, an ARC-DEV-015 build (`./arcanum` launches only the latter): a build exported
+before ARC-WORLD-027 refuses the
 argument, so `--hero` needs a new export. `--main-menu` (ARC-UI-011, [main menu](../rendering/terrain-viewer.md#main-menu-arc-ui-011))
 opens the original's main menu over the scene first (a new game as a pre-made hero picked in the menu, the last save,
 the load window, exit); it is refused with `--hero`, reaches the viewer as `--main-menu true` through
