@@ -466,6 +466,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         finally { _thrown = previous; }
     }
 
+    /// <summary>ARC-SCRIPT-3657 (ledger TZ2): one object-state request of a thrown run on the critter its transform made, bound to it: checked now, over the state the earlier steps left, and applied through the one per-request path.
+    /// <c>Why</c> names a request this host cannot apply, which is left out; <c>Ok</c> is false when the session refused the apply.</summary>
+    internal (bool Ok, string? Why) ApplyMadeRequest(ScrObjectStateRequest request) =>
+        ObjectStateRefusal([], [request]) is { } why ? (true, why) : (ApplyObjectState(request), null);
+
+    /// <summary>ARC-SCRIPT-3657: checks and applies the other effects of a thrown run that name the critter <paramref name="made"/> by its transform (<see cref="ScrEffects.SplitByName"/>, rebound to it), after the run's own were applied.</summary>
+    internal AreaScriptedUse ApplyThrownTail(ScrRunResult tail, ScrObjectRef made) => Finish(tail, teleport => ItemTeleportRefusal([teleport]), _ => true, made);
+
     // ARC-SCRIPT-3646: where each thrown item that its run, applied by this host, destroyed or transformed had landed (<see cref="CellOf"/>).
     private readonly Dictionary<string, CellCoord> _thrownCells = new(StringComparer.Ordinal);
 

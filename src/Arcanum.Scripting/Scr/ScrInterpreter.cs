@@ -1525,7 +1525,7 @@ internal sealed class ScrInterpreter
     {
         if (_roles.Attachee is not { } centre) return [];
         // ARC-SCRIPT-2440: around the object a transform made (not made yet while the run is read) is not answerable; the run stops rather than loop over nobody.
-        if (ScrTransformedObject.Is(centre)) throw new CallRefusedStop(null, _number, ScrStop.NotModelled);
+        if (ScrTransformedObject.Is(centre) && !_host.AnswersTransformedVicinity) throw new CallRefusedStop(null, _number, ScrStop.NotModelled);
         var list = (kind is ScrFocusKind.EverySceneryInVicinity or ScrFocusKind.AnySceneryInVicinity ? World.SceneryInVicinity(centre) : kind == ScrFocusKind.EveryPortalInVicinity ? Portals.PortalsInVicinity(centre) : kind is ScrFocusKind.EveryContainerInVicinity or ScrFocusKind.AnyContainerInVicinity ? Containers.ContainersInVicinity(centre) : World.CrittersInVicinity(centre))
             ?? throw new InvalidOperationException("SCR_WORLD_VICINITY_NULL");
         return _options.Rules.VicinityListCapped && list.Count > ScrWorld.VicinityListCap ? list.Take(ScrWorld.VicinityListCap).ToArray() : list;
