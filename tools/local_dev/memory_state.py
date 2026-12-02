@@ -10,10 +10,11 @@ import re
 import subprocess
 from typing import Any, Callable
 
-# The system-wide free percentage below which a measurement is warned (or refused with --strict-memory). The #3414
-# measurements were made with `kern.memorystatus_level` at 63 % free, where .NET already read a memory load of 97-99 %
-# (docs/workflow/mac-performance-monitoring.md), so a run with less free than that is not comparable with them.
-LOW_FREE_PERCENT = 60
+# ARC-DEV-3701: a reading is low when macOS itself says so (the pressure level). The free percentage decides only when
+# the level cannot be read. This Mac reads 33-58 % free on an ordinary day, so the fallback sits well below that range:
+# a value under it is not an ordinary day, and a normal day never warns through it.
+LOW_PRESSURE_LEVELS = ("warning", "critical")
+FALLBACK_LOW_FREE_PERCENT = 20
 MEMORY_PRESSURE_COMMAND = ("/usr/bin/memory_pressure", "-Q")
 PRESSURE_LEVEL_COMMAND = ("/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level")
 PRESSURE_LEVELS = {"1": "normal", "2": "warning", "4": "critical"}
@@ -31,8 +32,11 @@ class MemoryState:
 
     @property
     def low(self) -> bool:
-        """An unreadable free percentage is never low."""
-        return self.free_percent is not None and self.free_percent < LOW_FREE_PERCENT
+        """The pressure level decides; without a readable level, free memory below the fallback. Nothing readable is
+        never low."""
+        if self.pressure is not None:
+            return self.pressure in LOW_PRESSURE_LEVELS
+        return self.free_percent is not None and self.free_percent < FALLBACK_LOW_FREE_PERCENT
 
     def describe(self) -> str:
         free = "unreadable" if self.free_percent is None else f"{self.free_percent}%"
@@ -41,8 +45,10 @@ class MemoryState:
     def warning(self) -> str | None:
         if not self.low:
             return None
-        return (f"memory is low: {self.free_percent}% free, below {LOW_FREE_PERCENT}%; .NET may collect garbage with "
-                f"blocking pauses and spoil the timings (#3414); {ADVICE}")
+        free = "unreadable" if self.free_percent is None else f"{self.free_percent}%"
+        why = (f"pressure level {self.pressure} ({free} free)" if self.pressure is not None else
+               f"{free} free, below {FALLBACK_LOW_FREE_PERCENT}% (pressure level unreadable)")
+        return f"memory is low: {why}; .NET may collect garbage with blocking pauses and spoil the timings (#3414); {ADVICE}"
 
 
 def parse(memory_pressure: str, pressure_level: str) -> MemoryState:
