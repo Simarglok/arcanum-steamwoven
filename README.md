@@ -68,7 +68,7 @@ from the exported developer builds, builds the player's alpha and puts every God
 ```
 
 `area` and `map` also take `--debug-mode`, `--dry-run` (print the command) and `--no-queue`. They run the current build
-exported by ARC-DEV-015 (the universal map-mode build, preferred) or ARC-RENDER-008, so a feature on `main` shows only
+exported by ARC-DEV-015 (the universal map-mode build), so a feature on `main` shows only
 after that build is exported again ([universal map-mode export](docs/workflow/local-development.md#universal-map-mode-candidate-arc-dev-015)).
 Runs are quiet: the whole output goes to a log file, the terminal keeps `PASS` or `FAIL` with the first error
 ([launch queue](docs/workflow/toolchain.md#launch-queue-arc-dev-033)). A Godot run checks its own start: it waits up to

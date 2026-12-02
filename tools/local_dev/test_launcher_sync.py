@@ -259,17 +259,15 @@ class LauncherSyncTests(unittest.TestCase):
     def test_project_launcher_modes_bind_known_modes_and_tasks(self):
         project = runpy.run_path(str(REPO / "arcanum"), run_name="arcanum_module")
         modes = project["MODES"]
-        # Map mode (ARC-RENDER-017) exists in the universal build (ARC-DEV-015) and the newest AREA task.
-        self.assertEqual(project["MAP_MODE"], ("area", (launch.UNIVERSAL_TASK, "ARC-RENDER-008")))
+        # Map mode (ARC-RENDER-017) is launched from the universal build (ARC-DEV-015) only.
+        self.assertEqual(project["MAP_MODE"], ("area", launch.UNIVERSAL_TASK))
         # Same pairing arcanum-local enforces at launch: area mode only from
         # ARC-RENDER-007, ARC-INPUT-001 (diagnostic palette), ARC-WORLD-007 (LMB click-to-move) ARC-WORLD-009 (cave) or ARC-RENDER-008 (passability overlay).
         # Since ARC-RENDER-028 no MODES entry launches the pinned crash-site-area profile (`area` is map mode).
         allowed = {"world-diagnostic": {"ARC-WORLD-001", "ARC-GPAD-004", "ARC-RENDER-006", "ARC-WORLD-003"}}
-        for mode, tasks in modes.values():
+        for mode, task in modes.values():
             self.assertIn(mode, launch.MODE_ROLES)
-            self.assertTrue(tasks and len(set(tasks)) == len(tasks), mode)
-            for task in tasks:
-                self.assertIn(task, allowed[mode], mode)
+            self.assertIn(task, allowed[mode], mode)
 
     def test_area_is_map_mode_on_the_main_world_map(self):
         # ARC-RENDER-028: the pinned Crash Site exterior is no launcher mode; `area` opens the main map in map mode.
@@ -297,7 +295,7 @@ class LauncherSyncTests(unittest.TestCase):
                          tuple(launch.GAME_ROLES[role][0] for role in ("module", "actorResource", "terrainResource")))
 
     def test_area_run_launches_the_map_mode_build_with_the_main_map(self):
-        # ARC-RENDER-028: `run` for `area` tries the map-mode tasks in order and launches map mode on the main map.
+        # ARC-RENDER-028: `run` for `area` takes the map-mode task's build and launches map mode on the main map.
         project = runpy.run_path(str(REPO / "arcanum"), run_name="arcanum_module")
         run = project["run"]
         conf = {"artifactRoots": {project["ROOT_ID"]: str(self.root)}, "launchSelection": {"terrain": "previous"}}
@@ -305,8 +303,6 @@ class LauncherSyncTests(unittest.TestCase):
 
         def resolve(root, tool, *, root_id, selected_task):
             tried.append(selected_task)
-            if selected_task == launch.UNIVERSAL_TASK:
-                raise ValueError("no build")
             return self.root / "build" / "manifest.json", None, None
 
         saved = []
@@ -316,11 +312,37 @@ class LauncherSyncTests(unittest.TestCase):
                 patch.object(run.__globals__["config"], "save_config", lambda value: saved.append(value)):
             args = project["parser"]().parse_args(["area", "--hero", "elf-male", "--sector", "1409,1314", "--dry-run"])
             self.assertEqual(0, run(args))
-        self.assertEqual(tried, list(project["MAP_MODE"][1]))
+        self.assertEqual(tried, [launch.UNIVERSAL_TASK])
         self.assertEqual(calls[0][:3], ("configure", "select-launch", "--tool"))
         self.assertEqual(calls[1], ("launch", "terrain", "--mode", "area", "--area-map", "Arcanum1-024-fixed", "--hero", "elf-male",
                                     "--area-map-sector", "1409,1314", "--dry-run"))
         self.assertEqual(saved[-1]["launchSelection"]["terrain"], "previous", "a dry run restores the previous selection")
+
+    def test_map_mode_without_a_universal_build_says_to_export_it(self):
+        # ARC-DEV-3406: no older build stands in for a missing universal one.
+        project = runpy.run_path(str(REPO / "arcanum"), run_name="arcanum_module")
+        run = project["run"]
+        conf = {"artifactRoots": {project["ROOT_ID"]: str(self.root)}}
+        tried, calls = [], []
+
+        def resolve(root, tool, *, root_id, selected_task):
+            tried.append(selected_task)
+            raise ValueError("expected exactly one selected task current pointer")
+
+        for command in (["map", "void"], ["area"]):
+            tried.clear()
+            with self.subTest(command=command), \
+                    patch.dict(run.__globals__, {"local": lambda *arguments: calls.append(arguments) or 0}), \
+                    patch.object(run.__globals__["manifests"], "resolve_current", resolve), \
+                    patch.object(run.__globals__["config"], "load_config", lambda: conf), \
+                    patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                self.assertEqual(2, run(project["parser"]().parse_args([*command, "--dry-run"])))
+                self.assertEqual(tried, [launch.UNIVERSAL_TASK])
+                self.assertIn(f"ARCANUM_TERRAIN_EXPORT_TASK={launch.UNIVERSAL_TASK}", stderr.getvalue())
+                self.assertIn("selected task current pointer", stderr.getvalue(), "the reason is kept")
+        self.assertEqual(calls, [], "nothing is selected or launched")
+        anchor = "## Universal map-mode candidate (ARC-DEV-015)\n"
+        self.assertIn(anchor, (REPO / "docs/workflow/local-development.md").read_text())
 
     def test_the_oracle_launcher_matches_the_tool_and_the_tests(self):
         # ARC-DEV-007: `./arcanum oracle` names the oracle's functions, their OriginalExe tests and the pinned executable.
