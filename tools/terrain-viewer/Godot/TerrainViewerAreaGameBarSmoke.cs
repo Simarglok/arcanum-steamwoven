@@ -179,14 +179,17 @@ public partial class TerrainViewerApp
                 SendButton(at, false);
                 await Frames(1);
             }
-            // The GUI's routing of a held press, with no frame in it: the release outside goes to the button that took the press and acts on nothing.
+            // The GUI's routing of a held press, with no frame in it: the engine's own motion enters the button and drags off it (Idle), and the
+            // release outside goes to the button that took the press and acts on nothing.
             void GuiDragOut(BarSmokePointer pointer, AreaBarButton button, Vector2 at)
             {
                 var away = GetViewport().GetVisibleRect().GetCenter();
+                pointer.Park();
                 GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
                 SendButton(at, true);
-                Require(_gameBar.Held == button, $"a press through the GUI holds {button}: {pointer.State()}");
+                Require(_gameBar.Held == button && _gameBar.Hovered == button, $"a motion and a press through the GUI hover and hold {button}: {pointer.State()}");
                 GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away, ButtonMask = MouseButtonMask.Left });
+                Require(_gameBar.Hovered != button && _gameBarPanel!.FrameForSelfTest(button) == 0, $"{button} goes Idle when the GUI drags the held press off it: {pointer.State()}");
                 SendButton(away, false);
                 Require(_gameBar.Held is null, $"the GUI gives the release outside to {button}, which took the press: {pointer.State()}");
             }
@@ -561,8 +564,15 @@ public partial class TerrainViewerApp
             await Move(bookView.WindowPointForSelfTest(300, 200));
             Require(_messageLog.Shown is not { Kind: AreaMessageKind.Hover }, "leaving the tab took the hint away");
             var lensPoint = bookView.WindowPointForSelfTest(AreaLogbookArtLayout.Lens.X + 40, AreaLogbookArtLayout.Lens.Y + 40);
-            await Move(lensPoint); SendButton(lensPoint, true);
+            // ARC-DEV-3691: the press that stays held over a frame goes to the view itself; the click through the GUI has no frame in it.
+            bookView._GuiInput(new InputEventMouseButton
+            {
+                ButtonIndex = MouseButton.Left, Pressed = true, Position = bookView.GetGlobalTransform().AffineInverse() * lensPoint,
+            });
+            await Frames(1);
             Require(LogbookOpen, "a press in the lens does not close the window");
+            await Move(lensPoint); SendButton(lensPoint, true);
+            Require(LogbookOpen, "a press in the lens through the GUI does not close the window");
             SendButton(lensPoint, false);
             await Frames(1);
             Require(!LogbookOpen && !WorldModal && !_logbookPanel.RoundViewShown, "a release in the lens closed the window");
