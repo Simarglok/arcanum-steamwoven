@@ -2,10 +2,9 @@
 
 Status: **Implemented bounded component**, ARC-WORLD-029 (2026-10-17), top-20 item 17. The hero's effect list in the
 [game session](game-session-runtime.md): numbered effects with a cause that stay until something removes them (a
-blessing, a curse, an item or spell effect, a script's effect), timed effects whose END waits on the session's
-[event queue](game-event-queue-runtime.md) (ARC-WORLD-024), and what an effect does to the hero's stats, its two maxima
+blessing, a curse, an item or spell effect, a script's effect), and what an effect does to the hero's stats, its two maxima
 (hit points and fatigue) and its reaction effects. The list is saved (snapshot schema 13; blessings and curses, schema 17,
-[below](#blessings-and-curses-arc-world-035)); an END is a saved event.
+[below](#blessings-and-curses-arc-world-035)).
 Requirements: [FR-CHAR-022](../requirements/characters-skills.md#fr-char-022) (effects, their causes and removal) and the
 effect part of [FR-MAGIC-006](../requirements/combat-magic-tech.md#fr-magic-006) and
 [FR-MAGIC-007](../requirements/combat-magic-tech.md#fr-magic-007) (a timed run whose components add and remove an effect).
@@ -53,11 +52,17 @@ both bounds, so a bound of −1 is never applied and a −1 met after a lower mi
 installed rule uses −1); its "ignore innate" variant skips race, background, class and gender. Maximum hit points and maximum fatigue apply their effects to the whole
 sum of points, adjustment and stat part (the hit-point maximum 0x43D5A0, the fatigue maximum 0x45D670, EF8).
 
-A timed spell is a magick or tech run, not a timed effect: its Effect component (0x451F20, EF9) adds `Count` entries
+A timed spell is a magick or tech run: its Effect component (0x451F20, EF9) adds `Count` entries
 (plus `Scaled × parent aptitude / 100` for a critter parent) at BEGIN and removes as many with the typed removal at END,
 which the run's duration schedules ([magic core](../research/magic-core-evidence.md#duration-maintenance-and-ending-fr-magic-006)).
 The END therefore removes the first entries of the number, which may be an item's or a curse's (ledger row "Effect remove
 risk", Original).
+
+The effect list stores no duration, and no time-event kind carries an effect number: outside a run's END nothing in the
+original ends an effect after a time (ARC-DEV-3605; read from the exports at the callers of 0x4EA100, 0x4EA200, 0x4EA2E0
+and 0x4EA3C0, not run in the oracle). The session therefore has no timed effect of its own; the former `effect.hero.end`
+event kind (ARC-WORLD-029) is removed with snapshot schema 107, whose upgrade step drops a pending one from a schema 106
+save. Nothing in the game ever scheduled it.
 
 ## Session domain (`Arcanum.Session`)
 
@@ -67,19 +72,16 @@ every pre-made hero's prototype does (ARC-RES-027 SH-03); their stat changes are
 
 | Entry | Contract |
 | --- | --- |
-| `QueryHeroEffects()` | The innate entries, the durable entries, the rule of each number in use and the pending timed effects; `Count(number)` counts the whole list. Null without a hero. |
+| `QueryHeroEffects()` | The innate entries, the durable entries and the rule of each number in use; `Count(number)` counts the whole list. Null without a hero. |
 | `AddHeroEffect(expected, definition, cause, count = 1)` | The add (0x4E9F70) `count` times. Refusals in order: no hero (`EffectsUnavailable`); a rule the session does not admit, a cause of the race and gender setters or the life domain's scars (injury), a count below 1 (`InvalidEffect`); an innate number (`InnateEffect`: its typed removal would meet the innate entry first); a number in use with other changes (`EffectMismatch`); the version; more than 1024 durable entries (`SessionEffectLimits.MaxHeroEffects`, 64 before ARC-DEV-366; `EffectCapacityExceeded`); entries that could leave the consumers' bounds once some of them are removed (`InvalidEffect`, below); the event budget and revision. One revision. |
-| `AddHeroTimedEffect(expected, definition, cause, count, durationMs)` (test seam, #3605) | The same, and an END event (`effect.hero.end`) after 1 ms up to `int.MaxValue × 8000` ms of game time (a `Duration:` in real seconds × 8000); at most 64 pending ENDs. The result's `TimedEffect` is its queue sequence. |
 | `RemoveHeroEffect(expected, number, count = 1)` | The typed removal (0x4EA100) `count` times; an innate number is `InnateEffect`; NoChange when nothing matches. |
 | `RemoveHeroEffect(expected, number, int.MaxValue)`, `RemoveHeroEffectsCausedBy(expected, cause, all)` (test seam) | The other three removals (every entry of a number; the first or every entry of a cause); race, gender and injury causes are `InvalidEffect`. |
-| `EndHeroTimedEffect(expected, sequence)` (test seam, #3605) | The run interrupted (a dispel, a stop, the death of its caster or target): its END now and its event cancelled; `UnknownTimedEffect` when none is pending. |
-| `ProcessEvents` | A due END removes its entries without a version check, one revision; `SessionEventPassResult.Effects` reports it. |
 
 **Bounds that no removal can break.** An add is admitted only when every subset of the resulting entries stays within the
 bounds of their consumers: at most 64 changes of each reaction value (the reaction rules' limit), and each maximum below
 32 000 in either direction even if the minimum and maximum changes that hold it and the changes that pull it the other way
 were removed (a hero's maximum before effects is at most 406: no pools, every stat and the level at their life limits).
-So a removal or a due END never meets a refusal, and an END is never dropped unrun. Real data is far inside these bounds.
+So a removal never meets a refusal. Real data is far inside these bounds.
 
 Each change runs its steps on a trial character owner first; for each step the hero's life facts are rebuilt and each
 maximum's difference moves its damage (clamped at 0, saturating at the life limit), then the fatigue recovery timer is
@@ -133,10 +135,9 @@ effect).
 - `Arcanum.Simulation.Tests/Character/EffectModifiersTests`: the order, the bounds and their −1 mark, truncation, validity.
 - `Arcanum.Simulation.Tests/Combat/LifeRulesTests`: effects over the whole maximum, under poison, the 32 000 bound.
 - `Arcanum.Session.Tests/EffectStateTests`: list order and the four removals whatever the cause, the damage shift of each
-  maximum (an unharmed hero who grows stronger keeps 30 of 34 hit points), step-by-step removal, a timed END on the queue
-  that takes an item's entry first, an interrupted END, every refusal, the bounds no removal can break (a capped maximum, 64
+  maximum (an unharmed hero who grows stronger keeps 30 of 34 hit points), step-by-step removal, every refusal, the bounds no removal can break (a capped maximum, 64
   reaction changes), a hero left without hit points by an effect with no death step (EF10; removing the effect adds the
-  maximum back to the damage, so the hero stays at none), the reaction effects, the canonical text with an END that fires
+  maximum back to the damage, so the hero stays at none), the reaction effects, the canonical text
   after a restore, decode and restore refusals.
 - Real data (opt-in `RealData`, `DAT_ROOT`): `EffectRealDataTests`. Of the 309 `effect.mes` entries and the module's one,
   all 310 parse, 5 of them with `*` or `/` (read as the original reads them since ARC-WORLD-035, decision 7; none on a
@@ -204,9 +205,8 @@ the deferred blessings of FR-CHAR-024 are not part of this.
 - **NPCs (ARC-DEV-348, ARC-MAGIC-027).** The session keeps an effect list per NPC [below](#npc-effect-lists-arc-dev-348); the Effect component takes it and the stat and resistance changes reach the NPC's combat values (ARC-MAGIC-027, [consumers](#consumers-of-resistance-and-stat-changes-arc-magic-027), which also lists what is left).
 - **Spell runs (ARC-DEV-303).** The cast host's Effect component ([spell cast host](spell-cast-host.md#effect-component-and-the-entangle-re-resistance-arc-dev-303)) adds and removes these entries on the hero
   (`AddHeroEffect` with the spell cause, `RemoveHeroEffect`); Entangle's effect 62 (speed −5) is the first. Since ARC-MAGIC-027 it reaches an NPC's list too.
-- **Runs.** A timed effect stands for a run made only of Effect components. Active spells (magic slice 4) own maintenance,
-  the `INT / 4` cap, the scaled count and its MG17, and every ending trigger: they will call `EndHeroTimedEffect` (test seam) or replace
-  the END kind. The session ends no timed effect by itself on death, unconsciousness, rest or travel.
+- **Runs.** The session ends no effect by itself on death, unconsciousness, rest or travel; maintenance and every
+  ending trigger of a spell belong to the spell runs.
 - **Dead without a death time.** An effect that takes the hero's hit points to none (EF10) runs no death step: the hero
   reads as dead with no death time, and removing the effect leaves it there (the maximum returns to the damage). Hosts must
   not take a death time as the only sign of death.

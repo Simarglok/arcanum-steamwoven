@@ -254,7 +254,7 @@ public sealed partial class GameSessionOwner
             }
             for (var n = taken.Count - 1; n >= 0; n--) working.RemoveAt(taken[n]);
         }
-        if (steps.Count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, null, Version);
+        if (steps.Count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, Version);
         // A change adopts the loaded list: an add or a removal alike takes a place in the session's lists.
         if (!held && _effects.Critters.Count >= SessionNpcEffectLimits.MaxCritters) return RejectEffect(GameSessionFailure.EffectCapacityExceeded);
 
@@ -296,7 +296,7 @@ public sealed partial class GameSessionOwner
         if (timers.Length > 0 && (_events.Count > _events.Limits.MaxPending - timers.Length || _events.NextSequence > long.MaxValue - timers.Length ||
             now > long.MaxValue - SessionEventKinds.RestingDelayMs)) return RejectEffect(GameSessionFailure.EventBudgetExceeded);
         if (_revision == long.MaxValue) return RejectEffect(GameSessionFailure.RevisionExhausted);
-        if (dryRun) return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, null, null, Version);
+        if (dryRun) return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, null, Version);
 
         var record = held ? list! : new CritterEffectList();
         record.Entries.Clear();
@@ -313,7 +313,7 @@ public sealed partial class GameSessionOwner
             if (_events.ScheduleAfter(kind, payload, SessionEventKinds.Delay(TimerOf(kind)), EventClocks(now)).Disposition != GameEventScheduleDisposition.Added)
                 throw new InvalidOperationException("Timer scheduling failed after admission.");
         if (revise) Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, lifeChanged ? next2 : null, null, new(_identity, _revision));
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, lifeChanged ? next2 : null, new(_identity, _revision));
 
         static int Shift(int damage, long change) => (int)Math.Clamp(damage + change, 0, LifeLimits.MaxDamage);
     }

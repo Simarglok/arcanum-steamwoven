@@ -8,7 +8,7 @@ namespace Arcanum.Session.Tests;
 [TestClass]
 public sealed class SnapshotUpgradeTests
 {
-    private const string Current = "\"schemaVersion\":106,\"world\"";
+    private const string Current = "\"schemaVersion\":107,\"world\"";
 
     [TestMethod]
     public void Every_older_readable_schema_has_a_step_to_the_next()

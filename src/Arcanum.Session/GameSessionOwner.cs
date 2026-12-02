@@ -53,7 +53,6 @@ public sealed partial class GameSessionOwner : IDisposable
     private T? PassWorldAs<T>() where T : class => _passWorld as T ?? (_passWorld as ISessionWrappingEventWorld)?.Wrapped as T;
     private List<SessionLifeFiring>? _passFirings;
     private List<SessionScriptCallFiring>? _passCalls;
-    private List<SessionEffectFiring>? _passEffects;
     private List<SessionLockFiring>? _passLocks;
     private List<SessionWaitFiring>? _passWaits;
     private List<SessionRespawnFiring>? _passRespawns;
@@ -1599,7 +1598,6 @@ public sealed partial class GameSessionOwner : IDisposable
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         var firings = new List<SessionLifeFiring>();
         var calls = new List<SessionScriptCallFiring>();
-        var effects = new List<SessionEffectFiring>();
         var locks = new List<SessionLockFiring>();
         var waits = new List<SessionWaitFiring>();
         var respawns = new List<SessionRespawnFiring>();
@@ -1644,7 +1642,6 @@ public sealed partial class GameSessionOwner : IDisposable
         _passFoldTicks = null;
         _passFirings = firings;
         _passCalls = calls;
-        _passEffects = effects;
         _passLocks = locks;
         _passWaits = waits;
         GameEventPassResult pass;
@@ -1671,7 +1668,6 @@ public sealed partial class GameSessionOwner : IDisposable
             _passWorld = null;
             _passFirings = null;
             _passCalls = null;
-            _passEffects = null;
             _passLocks = null;
             _passWaits = null;
             _passRespawns = null;
@@ -1688,7 +1684,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-DEV-104 (K1 §3.4): the first ticks of the folds a touch inside the pass made.
         var (foldTicks, foldTicksRefused) = FlushFoldTicks();
         return new(pass.Failure == GameEventFailure.None ? GameSessionFailure.None : GameSessionFailure.InvalidEventPass, pass,
-            firings.AsReadOnly(), new(_identity, _revision)) { ScriptCalls = calls.AsReadOnly(), Effects = effects.AsReadOnly(),
+            firings.AsReadOnly(), new(_identity, _revision)) { ScriptCalls = calls.AsReadOnly(),
             Locks = locks.AsReadOnly(), Waits = waits.AsReadOnly(), Respawns = respawns.AsReadOnly(), SpellRuns = spellRuns.AsReadOnly(),
             Decays = decays.AsReadOnly(), BodyDecays = bodyDecays.AsReadOnly(), AiTicks = aiTicks.AsReadOnly(), Restocks = restocks.AsReadOnly(), TrapDevices = trapDevices.AsReadOnly(), RealSteps = realSteps.AsReadOnly(), GoalSteps = goalSteps.AsReadOnly(), GoalsReconciled = goalsReconciled, NpcEncumbranceEnds = npcEncumbranceEnds.AsReadOnly(),
             DeferredFoldTicks = foldTicks, DeferredFoldTicksRefused = foldTicksRefused };
@@ -3019,16 +3015,6 @@ public sealed partial class GameSessionOwner : IDisposable
                 converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, 0, new(pending.Entities, pending.Values)));
                 continue;
             }
-            if (pending.Kind == SessionEventKinds.HeroEffectEnd)
-            {
-                // A timed effect's END (ARC-WORLD-029): the hero's, set no later than the saved clock, exactly its duration
-                // before its deadline, of a number no innate entry has.
-                if (heroState is null || !pending.Entities.IsEmpty || pending.Values[0] < 0 || pending.Values[0] > clockMs ||
-                    pending.Values[1] is < 1 or > SessionEffectLimits.MaxDurationMs || pending.DeadlineMs != pending.Values[0] + pending.Values[1] ||
-                    EffectDomain.IsInnate(heroState, (int)pending.Values[2])) return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, 0, new(pending.Entities, pending.Values)));
-                continue;
-            }
             if (pending.Kind == SessionEventKinds.HeroEncumbrance)
             {
                 // The hero's encumbrance timer (ARC-WORLD-087): set no later than the saved clock, one of the drain intervals before its
@@ -3201,7 +3187,6 @@ public sealed partial class GameSessionOwner : IDisposable
         }
         if (converted.Count(e => e.Kind == SessionEventKinds.ScriptCall) > SessionEventKinds.MaxScriptCalls ||
             converted.Count(e => e.Kind == SessionEventKinds.AiTick) > SessionEventKinds.MaxAiTicks ||
-            converted.Count(e => e.Kind == SessionEventKinds.HeroEffectEnd) > SessionEffectLimits.MaxTimedEffects ||
             converted.Count(e => e.Kind == SessionEventKinds.LockReset) > SessionEventKinds.MaxLockResets ||
             converted.Count(e => e.Kind == SessionEventKinds.ObjectRespawn) > SessionEventKinds.MaxObjectRespawns ||
             converted.Count(e => e.Kind == SessionEventKinds.ItemDecay) > SessionEventKinds.MaxItemDecays ||

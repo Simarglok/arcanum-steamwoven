@@ -21,14 +21,9 @@ public static class SessionEffectLimits
     /// hero's character owner holds as many applied (stat-changing) effects as this list admits entries.
     /// </summary>
     public const int MaxHeroEffects = 1024;
-    /// <summary>Pending timed effects (their END events) a session holds: 64, though an END can outlive the entries it would
-    /// remove (the bound the durable list had before ARC-DEV-366, which kept the two equal).</summary>
-    public const int MaxTimedEffects = 64;
     /// <summary>Entries of the hero's blessing list, and of its curse list (ARC-WORLD-035): each adds one effect entry; 64 as before
     /// ARC-DEV-366, which raised the durable list's bound alone.</summary>
     public const int MaxBlessings = 64;
-    /// <summary>The longest duration: int.MaxValue real seconds at the game rate (8 game ms per real ms).</summary>
-    public const long MaxDurationMs = int.MaxValue * 8000L;
     /// <summary>The largest magnitude of a change the hero's character owner, reaction and life rules admit.</summary>
     public const int MaxModelledMagnitude = 1000;
     /// <summary>The largest magnitude of any change: the nine digits the effect rules read.</summary>
@@ -57,18 +52,14 @@ public sealed record SessionEffectDefinition(int Number, ImmutableArray<EffectCh
 /// <summary>One entry of the hero's effect list: its number and cause (the source's two parallel critter arrays).</summary>
 public readonly record struct SessionEffect(int Number, EffectCause Cause);
 
-/// <summary>A pending timed effect: the END its event runs (remove <see cref="Count"/> entries of <see cref="Number"/>),
-/// when it was set and when it is due.</summary>
-public sealed record SessionTimedEffect(long Sequence, long ScheduledAtMs, long DeadlineMs, int Number, int Count);
-
 /// <summary>
 /// The hero's effect list (ARC-WORLD-029): <see cref="Innate"/> are the race and female effects the list starts with (their
 /// stat changes are the hero's <see cref="SessionHeroState.RaceEffect"/> and <see cref="SessionHeroState.GenderEffect"/>),
-/// <see cref="Effects"/> the durable entries after them in list order, <see cref="Definitions"/> the rule of each number
-/// they use, and <see cref="Timed"/> the pending ENDs in queue order.
+/// <see cref="Effects"/> the durable entries after them in list order, and <see cref="Definitions"/> the rule of each number
+/// they use.
 /// </summary>
 public sealed record SessionHeroEffectsView(IReadOnlyList<SessionEffect> Innate, IReadOnlyList<SessionEffect> Effects,
-    IReadOnlyList<SessionEffectDefinition> Definitions, IReadOnlyList<SessionTimedEffect> Timed)
+    IReadOnlyList<SessionEffectDefinition> Definitions)
 {
     /// <summary>Entries of <paramref name="number"/> in the whole list, innate ones included (0x4EA4A0).</summary>
     [OriginalFunction(0x4EA4A0, OriginalFunctionScope.Full)]
@@ -113,14 +104,11 @@ public enum SessionBlessingKind { Blessing, Curse }
 public readonly record struct SessionBlessing(int Number, int Effect, long TimeMs);
 
 /// <summary>
-/// An effect change: how many entries it added or removed, the hero's life record when the change of a maximum moved its
-/// damage (null when the life record did not change), and the queue sequence of a timed effect's END (null otherwise).
+/// An effect change: how many entries it added or removed, and the hero's life record when the change of a maximum moved its
+/// damage (null when the life record did not change).
 /// </summary>
 public sealed record SessionEffectResult(GameSessionDisposition Disposition, GameSessionFailure Failure, int Entries,
-    SessionLifeRecord? Life, long? TimedEffect, GameSessionVersion Version);
-
-/// <summary>A timed effect's END that ran in an event pass, and what it did.</summary>
-public sealed record SessionEffectFiring(GameEvent Event, SessionEffectResult Result);
+    SessionLifeRecord? Life, GameSessionVersion Version);
 
 // The special changes the session models (indices of the effect rules' special collection).
 internal enum EffectSpecial { MaxHitPoints = 0, MaxFatigue = 1, Reaction = 2, BadReaction = 7, GoodReaction = 8, XpGain = 9 }
@@ -304,7 +292,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (_hero is null) return null;
         return new(Array.AsReadOnly(EffectDomain.Innate(_hero.State)), Array.AsReadOnly(_effects.Entries.ToArray()),
-            _effects.Capture().Definitions, TimedEffects());
+            _effects.Capture().Definitions);
     }
 
     /// <summary>
@@ -323,22 +311,7 @@ public sealed partial class GameSessionOwner
     public SessionEffectResult AddHeroEffect(GameSessionVersion expected, SessionEffectDefinition definition, EffectCause cause, int count = 1)
     {
         ThrowIfDisposed();
-        return AddEffects(expected, definition, cause, count, null);
-    }
-
-    /// <summary>
-    /// A timed effect: <see cref="AddHeroEffect"/>, and an END after <paramref name="durationMs"/> of game time (1 ms up to
-    /// <see cref="SessionEffectLimits.MaxDurationMs"/>; a spell's <c>Duration:</c> seconds × 8000) that removes
-    /// <paramref name="count"/> entries of the number, as the END of a timed magick or tech run whose components only add and
-    /// remove that effect does. The END removes the first entries with that number, whatever added them, as the source does.
-    /// Its sequence is <see cref="SessionEffectResult.TimedEffect"/>. One revision.
-    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
-    internal SessionEffectResult AddHeroTimedEffect(GameSessionVersion expected, SessionEffectDefinition definition, EffectCause cause,
-        int count, long durationMs)
-    {
-        ThrowIfDisposed();
-        if (durationMs is < 1 or > SessionEffectLimits.MaxDurationMs) return RejectEffect(GameSessionFailure.InvalidEffect);
-        return AddEffects(expected, definition, cause, count, durationMs);
+        return AddEffects(expected, definition, cause, count);
     }
 
     /// <summary>
@@ -367,22 +340,6 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (!EffectDomain.OwnCause(cause)) return RejectEffect(GameSessionFailure.InvalidEffect);
         return RemoveEffects(expected, null, all ? int.MaxValue : 1, cause);
-    }
-
-    /// <summary>
-    /// Ends a pending timed effect now (the run interrupted: a dispel, an explicit stop, the death of its caster or target):
-    /// its END runs at once and its event is cancelled. <see cref="GameSessionFailure.UnknownTimedEffect"/> when no END with
-    /// that sequence is pending.
-    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
-    internal SessionEffectResult EndHeroTimedEffect(GameSessionVersion expected, long sequence)
-    {
-        ThrowIfDisposed();
-        if (_hero is null) return RejectEffect(GameSessionFailure.EffectsUnavailable);
-        var pending = _events.QueryPending().FirstOrDefault(e => e.Kind == SessionEventKinds.HeroEffectEnd && e.Sequence == sequence);
-        if (pending is null) return RejectEffect(GameSessionFailure.UnknownTimedEffect);
-        if (_passWorld is not null) return RejectEffect(GameSessionFailure.InvalidEventPass);
-        var result = RemoveEffects(expected, (int)pending.Payload.Values[2], (int)pending.Payload.Values[3], null, cancel: pending);
-        return result;
     }
 
     /// <summary>The hero's blessings or curses in list order (ARC-WORLD-035), or null for a session without a hero. An undefined
@@ -414,10 +371,10 @@ public sealed partial class GameSessionOwner
         if (_hero is null) return RejectEffect(GameSessionFailure.EffectsUnavailable);
         if (!IsCurrent(expected)) return RejectEffect(GameSessionFailure.StaleVersion);
         var list = _effects.List(kind);
-        if (list.Any(b => b.Number == number)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, null, Version);
+        if (list.Any(b => b.Number == number)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, Version);
         if (list.Count >= SessionEffectLimits.MaxBlessings) return RejectEffect(GameSessionFailure.EffectCapacityExceeded);
         var cause = kind == SessionBlessingKind.Blessing ? EffectCause.Bless : EffectCause.Curse;
-        return AddEffects(expected, effect, cause, 1, null, now => list.Add(new(number, effect.Number, now)));
+        return AddEffects(expected, effect, cause, 1, now => list.Add(new(number, effect.Number, now)));
     }
 
     /// <summary>
@@ -435,27 +392,12 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return RejectEffect(GameSessionFailure.StaleVersion);
         var list = _effects.List(kind);
         var index = list.FindIndex(b => b.Number == number);
-        if (index < 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, null, Version);
+        if (index < 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, Version);
         return RemoveEffects(expected, list[index].Effect, 1, null, apply: _ => list.RemoveAt(index));
     }
 
-    // An END that came due: its removals, without a version check, as any timer's step.
-    internal GameEventHandlerOutcome FireEffectEnd(GameEventFiring firing)
-    {
-        if (_hero is null) return GameEventHandlerOutcome.Refused;
-        var values = firing.Event.Payload.Values;
-        var result = RemoveEffects(Version, (int)values[2], (int)values[3], null);
-        _passEffects?.Add(new(firing.Event, result));
-        return result.Disposition == GameSessionDisposition.Rejected ? GameEventHandlerOutcome.Refused : GameEventHandlerOutcome.Completed;
-    }
-
-    private IReadOnlyList<SessionTimedEffect> TimedEffects() => Array.AsReadOnly(_events.QueryPending()
-        .Where(e => e.Kind == SessionEventKinds.HeroEffectEnd)
-        .Select(e => new SessionTimedEffect(e.Sequence, e.Payload.Values[0], e.DeadlineMs, (int)e.Payload.Values[2], (int)e.Payload.Values[3]))
-        .ToArray());
-
     private SessionEffectResult AddEffects(GameSessionVersion expected, SessionEffectDefinition definition, EffectCause cause, int count,
-        long? durationMs, Action<long>? apply = null)
+        Action<long>? apply = null)
     {
         if (_hero is null) return RejectEffect(GameSessionFailure.EffectsUnavailable);
         if (!EffectDomain.IsValid(definition) || !EffectDomain.OwnCause(cause) || count < 1) return RejectEffect(GameSessionFailure.InvalidEffect);
@@ -468,14 +410,13 @@ public sealed partial class GameSessionOwner
         if (!EffectDomain.Bounded([.. _effects.Entries, .. Enumerable.Repeat(new SessionEffect(definition.Number, cause), count)], definitions, innate: HeroInnateRules()))
             return RejectEffect(GameSessionFailure.InvalidEffect);
         var steps = Enumerable.Repeat(new EffectStep(new SessionEffect(definition.Number, cause), -1), count).ToArray();
-        return Commit(steps, definition, durationMs is { } d ? (definition.Number, count, d) : null, null, apply);
+        return Commit(steps, definition, apply);
     }
 
     // The first matches by number or cause, up to count of them, as the source's loops find them: each removal shifts the
     // later entries up. An innate entry ahead of the durable ones would be the first match of its number, so a typed removal
-    // of an innate number is refused (no durable entry or timed END can have one).
-    private SessionEffectResult RemoveEffects(GameSessionVersion expected, int? number, int count, EffectCause? cause, GameEvent? cancel = null,
-        Action<long>? apply = null)
+    // of an innate number is refused (no durable entry can have one).
+    private SessionEffectResult RemoveEffects(GameSessionVersion expected, int? number, int count, EffectCause? cause, Action<long>? apply = null)
     {
         if (_hero is null) return RejectEffect(GameSessionFailure.EffectsUnavailable);
         if (number is { } n && EffectDomain.IsInnate(_hero.State, n)) return RejectEffect(GameSessionFailure.InnateEffect);
@@ -490,37 +431,24 @@ public sealed partial class GameSessionOwner
             shifted++;
         }
         var steps = indices.Select(index => new EffectStep(null, index)).ToArray();
-        if (steps.Length == 0 && cancel is null && apply is null) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, null, Version);
-        return Commit(steps, null, null, cancel, apply);
+        if (steps.Length == 0 && apply is null) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, Version);
+        return Commit(steps, null, apply);
     }
 
     // Every change: the steps on a trial character owner, each moving the damage by the change of a maximum, then the
     // admission of the life facts, the timers and the revision; nothing is written before every check passed.
-    private SessionEffectResult Commit(EffectStep[] steps, SessionEffectDefinition? added, (int Number, int Count, long Duration)? timed,
-        GameEvent? cancel, Action<long>? apply = null)
+    private SessionEffectResult Commit(EffectStep[] steps, SessionEffectDefinition? added, Action<long>? apply = null)
     {
         var definitions = new Dictionary<int, SessionEffectDefinition>(_effects.Definitions);
         if (added is not null) definitions[added.Number] = added;
-        var failure = PrepareEffects(steps, definitions, timed is null ? 0 : 1, out var prepared);
+        var failure = PrepareEffects(steps, definitions, out var prepared);
         if (failure != GameSessionFailure.None) return RejectEffect(failure);
-        if (timed is not null && _events.QueryPending().Count(e => e.Kind == SessionEventKinds.HeroEffectEnd) >= SessionEffectLimits.MaxTimedEffects)
-            return RejectEffect(GameSessionFailure.EventBudgetExceeded);
         if (_revision == long.MaxValue) return RejectEffect(GameSessionFailure.RevisionExhausted);
 
         ApplyEffects(prepared!);
-        var now = prepared!.Now;
-        long? sequence = null;
-        if (timed is { } t)
-        {
-            var scheduled = _events.ScheduleAfter(SessionEventKinds.HeroEffectEnd, GameEventPayload.Of([], now, t.Duration, t.Number, t.Count),
-                t.Duration, EventClocks(now));
-            if (scheduled.Disposition != GameEventScheduleDisposition.Added) throw new InvalidOperationException("END scheduling failed after admission.");
-            sequence = scheduled.Event!.Sequence;
-        }
-        if (cancel is not null) _events.RemoveFirst(cancel.Kind, e => e.Sequence == cancel.Sequence);
-        apply?.Invoke(now);
+        apply?.Invoke(prepared!.Now);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Length, prepared.LifeChanged ? _life.Hero : null, sequence,
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Length, prepared!.LifeChanged ? _life.Hero : null,
             new(_identity, _revision));
     }
 
@@ -536,14 +464,14 @@ public sealed partial class GameSessionOwner
     }
 
     // The trial: the steps on a character owner built from the hero, each moving the damage by the change of a maximum (the effect add
-    // 0x4E9F70 and the internal removal 0x4EA520; damage never goes below 0), then the life facts and the event budget for the timers and
-    // extraEvents more. Nothing is written.
-    private GameSessionFailure PrepareEffects(EffectStep[] steps, Dictionary<int, SessionEffectDefinition> definitions, int extraEvents, out PreparedEffects? prepared) =>
-        PrepareEffects(steps, definitions, extraEvents, [], out prepared);
+    // 0x4E9F70 and the internal removal 0x4EA520; damage never goes below 0), then the life facts and the event budget for the timers.
+    // Nothing is written.
+    private GameSessionFailure PrepareEffects(EffectStep[] steps, Dictionary<int, SessionEffectDefinition> definitions, out PreparedEffects? prepared) =>
+        PrepareEffects(steps, definitions, [], out prepared);
 
     // ARC-MAGIC-1658: stages are hero states the trial passes through before the steps (the removal and the add of the race and gender setters, each moving the damage as an effect's does): the character owner is built again from each
     // with the durable entries applied to it again. A state the character rules refuse, or an entry its owner refuses, is InvalidHero or InvalidEffect.
-    private GameSessionFailure PrepareEffects(EffectStep[] steps, Dictionary<int, SessionEffectDefinition> definitions, int extraEvents, IReadOnlyList<HeroStage> stages, out PreparedEffects? prepared)
+    private GameSessionFailure PrepareEffects(EffectStep[] steps, Dictionary<int, SessionEffectDefinition> definitions, IReadOnlyList<HeroStage> stages, out PreparedEffects? prepared)
     {
         prepared = null;
         // The staged owner and the steps would both be applied to it again by ApplyEffects: the stages stand alone.
@@ -600,9 +528,9 @@ public sealed partial class GameSessionOwner
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         var timers = Timers(true, before.State, state, null).Select(timer => TimerEvent(timer, SessionLifeTarget.Hero, 0, now, 1))
             .Where(pending => !IsPending(pending.Kind, null)).ToArray();
-        var events = timers.Length + extraEvents;
+        var events = timers.Length;
         if (events > 0 && (_events.Count > _events.Limits.MaxPending - events || _events.NextSequence > long.MaxValue - events ||
-            now > long.MaxValue - Math.Max(SessionEffectLimits.MaxDurationMs, SessionEventKinds.RestingDelayMs)))
+            now > long.MaxValue - SessionEventKinds.RestingDelayMs))
             return GameSessionFailure.EventBudgetExceeded;
         prepared = new(steps, definitions, state, state != before.State, timers, now) { Staged = stages.Count > 0 ? trial : null, StagedIds = stages.Count > 0 ? ids : null };
         return GameSessionFailure.None;
@@ -677,7 +605,7 @@ public sealed partial class GameSessionOwner
         _effects.Maximum(EffectSpecial.MaxHitPoints, HeroInnateRules()), _effects.Maximum(EffectSpecial.MaxFatigue, HeroInnateRules())));
 
     private SessionEffectResult RejectEffect(GameSessionFailure failure) =>
-        new(GameSessionDisposition.Rejected, failure, 0, null, null, new(_identity, _revision));
+        new(GameSessionDisposition.Rejected, failure, 0, null, new(_identity, _revision));
 
     // Saved effects: only with a hero; every entry of an own cause with a rule of its number, every rule admitted and in use,
     // by ascending number; the entries applied in order to the restored hero, whose life facts must stay valid.

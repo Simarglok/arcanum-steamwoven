@@ -201,7 +201,7 @@ while a book is in the hero's pack the discipline's expertise is higher by the h
   the book reads before it adds. The viewer's `AreaInventoryHost.EffectRules` is the hero's effect tables (`AreaItemScriptHost.EffectDefinition`); until
   ARC-DEV-366 the host knew no effect rule at all, so every item script that adds an effect was refused in the viewer.
 - **Room.** The original's effect list has no bound ([EF1](../research/ledger/character.md)); the session's bound for the hero is 1024 entries
-  (`SessionEffectLimits.MaxHeroEffects`; 64 before): eight books at the stat ceiling (100) need 800. The blessing and curse lists, the timed effects and an NPC's
+  (`SessionEffectLimits.MaxHeroEffects`; 64 before): eight books at the stat ceiling (100) need 800. The blessing and curse lists and an NPC's
   list keep their 64.
 - **Not ready.** Taking a book out of the pack by a path that runs no removal (a drop, a sale, a gift, a theft, the placed-item pickup) is still refused
   where it was ([above](#item-events-arc-script-041)), so a book's effects end only with the grid move above; where the books lie in the world is not

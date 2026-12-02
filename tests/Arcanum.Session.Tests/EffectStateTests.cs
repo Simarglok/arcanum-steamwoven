@@ -67,7 +67,7 @@ public sealed class EffectStateTests
         using var owner = Owner();
         var view = owner.QueryHeroEffects()!;
         CollectionAssert.AreEqual(new SessionEffect[] { new(67, EffectCause.Race) }, view.Innate.ToArray());
-        Assert.AreEqual((0, 0, 0, 1), (view.Effects.Count, view.Definitions.Count, view.Timed.Count, view.Count(67)));
+        Assert.AreEqual((0, 0, 1), (view.Effects.Count, view.Definitions.Count, view.Count(67)));
 
         Ok(owner.AddHeroEffect(owner.Version, Strong, EffectCause.Spell), owner, 1);
         Ok(owner.AddHeroEffect(owner.Version, Nimble, EffectCause.Item), owner, 1);
@@ -148,45 +148,6 @@ public sealed class EffectStateTests
     }
 
     [TestMethod]
-    public void ATimedEffectEndsOnTheQueueAndRemovesTheFirstEntriesOfItsNumber()
-    {
-        using var owner = Owner();
-        var world = new World();
-        Ok(owner.AddHeroEffect(owner.Version, Strong, EffectCause.Item), owner, 1);
-        var timed = Ok(owner.AddHeroTimedEffect(owner.Version, Strong, EffectCause.Spell, 2, 80_000), owner, 2);
-        var pending = owner.QueryHeroEffects()!.Timed.Single();
-        Assert.AreEqual(new SessionTimedEffect(timed.TimedEffect!.Value, T0, T0 + 80_000, 120, 2), pending);
-        Assert.AreEqual(14, Strength(owner));
-
-        Advance(owner, 79_999);
-        Assert.AreEqual(0, owner.ProcessEvents(world).Effects.Count);
-        Advance(owner, 1);
-        var revision = owner.Version.Revision;
-        var pass = owner.ProcessEvents(world);
-        var firing = pass.Effects.Single();
-        Assert.AreEqual((GameSessionDisposition.Changed, 2, revision + 1), (firing.Result.Disposition, firing.Result.Entries, owner.Version.Revision));
-        // The END removes the item's entry first, as the source's typed removal does; one spell entry stays.
-        CollectionAssert.AreEqual(new SessionEffect[] { new(120, EffectCause.Spell) }, Effects(owner));
-        Assert.AreEqual((0, 10), (owner.QueryHeroEffects()!.Timed.Count, Strength(owner)));
-    }
-
-    [TestMethod]
-    public void AnInterruptedTimedEffectEndsAtOnce()
-    {
-        using var owner = Owner();
-        var timed = Ok(owner.AddHeroTimedEffect(owner.Version, Strong, EffectCause.Spell, 1, 1000), owner, 1).TimedEffect!.Value;
-        Refused(owner.EndHeroTimedEffect(owner.Version, timed + 1), owner, GameSessionFailure.UnknownTimedEffect);
-        Refused(owner.EndHeroTimedEffect(new(owner.Identity, 0), timed), owner, GameSessionFailure.StaleVersion);
-        Ok(owner.EndHeroTimedEffect(owner.Version, timed), owner, 1);
-        Assert.AreEqual((0, 0, 8), (Effects(owner).Length, owner.QueryEvents().Count, Strength(owner)));
-        // An END whose entries are already gone still cancels its event.
-        timed = Ok(owner.AddHeroTimedEffect(owner.Version, Strong, EffectCause.Spell, 1, 1000), owner, 1).TimedEffect!.Value;
-        Ok(owner.RemoveHeroEffect(owner.Version, 120), owner, 1);
-        Ok(owner.EndHeroTimedEffect(owner.Version, timed), owner, 0);
-        Assert.AreEqual(0, owner.QueryEvents().Count);
-    }
-
-    [TestMethod]
     public void RefusalsAreTypedAndChangeNothing()
     {
         using (var plain = Owner(hero: false))
@@ -194,7 +155,6 @@ public sealed class EffectStateTests
             Assert.IsNull(plain.QueryHeroEffects());
             Refused(plain.AddHeroEffect(plain.Version, Strong, EffectCause.Spell), plain, GameSessionFailure.EffectsUnavailable);
             Refused(plain.RemoveHeroEffect(plain.Version, 120), plain, GameSessionFailure.EffectsUnavailable);
-            Refused(plain.EndHeroTimedEffect(plain.Version, 1), plain, GameSessionFailure.EffectsUnavailable);
         }
         using var owner = Owner();
         void Invalid(SessionEffectDefinition definition, EffectCause cause = EffectCause.Spell, int count = 1) =>
@@ -252,9 +212,6 @@ public sealed class EffectStateTests
             GameSessionFailure.EffectCapacityExceeded);
         Ok(owner.AddHeroEffect(owner.Version, Nimble, EffectCause.Spell, SessionEffectLimits.MaxHeroEffects - 2), owner, SessionEffectLimits.MaxHeroEffects - 2);
         Refused(owner.AddHeroEffect(owner.Version, Nimble, EffectCause.Spell), owner, GameSessionFailure.EffectCapacityExceeded);
-        Refused(owner.AddHeroTimedEffect(owner.Version, Nimble, EffectCause.Spell, 1, 0), owner, GameSessionFailure.InvalidEffect);
-        Refused(owner.AddHeroTimedEffect(owner.Version, Nimble, EffectCause.Spell, 1, SessionEffectLimits.MaxDurationMs + 1), owner,
-            GameSessionFailure.InvalidEffect);
         Assert.AreEqual(SessionEffectLimits.MaxHeroEffects, Effects(owner).Length);
     }
 
@@ -266,12 +223,12 @@ public sealed class EffectStateTests
         // entry 32,030, beyond the pinned death damage, so the 32nd is refused before the cap could ever be removed.
         var cap = new SessionEffectDefinition(130, [Change(EffectAttributeKind.Special, 0, 100, EffectChangeOperator.Maximum)]);
         var boost = new SessionEffectDefinition(131, [Change(EffectAttributeKind.Special, 0, 1000)]);
-        var timed = Ok(owner.AddHeroTimedEffect(owner.Version, cap, EffectCause.Spell, 1, 1000), owner, 1).TimedEffect!.Value;
+        Ok(owner.AddHeroEffect(owner.Version, cap, EffectCause.Spell), owner, 1);
         Ok(owner.AddHeroEffect(owner.Version, boost, EffectCause.Item, 31), owner, 31);
         Refused(owner.AddHeroEffect(owner.Version, boost, EffectCause.Item), owner, GameSessionFailure.InvalidEffect);
         Assert.AreEqual(100, Life(owner).MaxHitPoints);
-        // The cap's END can always run.
-        Ok(owner.EndHeroTimedEffect(owner.Version, timed), owner, 1);
+        // The cap's removal can always run.
+        Ok(owner.RemoveHeroEffect(owner.Version, 130), owner, 1);
         Assert.AreEqual(31 * 1000 + 30, Life(owner).MaxHitPoints);
 
         // At most 64 changes of a reaction value (the reaction rules' limit): nine entries of seven are 63, a tenth is refused.
@@ -322,26 +279,50 @@ public sealed class EffectStateTests
         var owner = Owner();
         Ok(owner.AddHeroEffect(owner.Version, Strong, EffectCause.Item), owner, 1);
         Ok(owner.AddHeroEffect(owner.Version, Hardy, EffectCause.Spell), owner, 1);
-        Ok(owner.AddHeroTimedEffect(owner.Version, Strong, EffectCause.Spell, 1, 8000), owner, 1);
+        Ok(owner.AddHeroEffect(owner.Version, Strong, EffectCause.Spell), owner, 1);
         return owner;
     }
 
     [TestMethod]
-    public void EffectsAndTheirEndsRoundTripThroughTheSnapshot()
+    public void EffectsRoundTripThroughTheSnapshot()
     {
         using var owner = Saved();
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
         StringAssert.Contains(text, EffectsJson + NoExperience + NoAdvancement + ",\"random\":");
-        StringAssert.Contains(text, $"{{\"sequence\":1,\"kind\":\"effect.hero.end\",\"deadlineMs\":{T0 + 8000},\"entities\":[],\"values\":[{T0},8000,120,1]}}");
         using var restored = Restore(Decode(text));
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
         CollectionAssert.AreEqual(Effects(owner), Effects(restored));
         Assert.AreEqual((Strength(owner), Life(owner)), (Strength(restored), Life(restored)));
+    }
 
-        // The END fires after the restore and takes the item's entry, the first of its number.
-        Advance(restored, 8000);
-        Assert.AreEqual(1, restored.ProcessEvents(new World()).Effects.Count);
-        CollectionAssert.AreEqual(new SessionEffect[] { new(122, EffectCause.Spell), new(120, EffectCause.Spell) }, Effects(restored));
+    [TestMethod]
+    public void ASchema106SaveLosesItsPendingTimedEffectEndAndKeepsEverythingElse()
+    {
+        using var owner = Saved();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ScheduleScriptCall(owner.Version, new(1, 0, null, null), 1000).Disposition);
+        var current = GameSessionSnapshotCodec.Encode(owner.Capture()).Replace("\"nextSequence\":2,", "\"nextSequence\":3,", StringComparison.Ordinal);
+        const string Pending = "\"nextSequence\":3,\"pending\":[";
+        StringAssert.Contains(current, Pending);
+        var end = $"{{\"sequence\":2,\"kind\":\"effect.hero.end\",\"deadlineMs\":{T0 + 8000},\"entities\":[],\"values\":[{T0},8000,120,1]}}";
+        var at = current.IndexOf('}', current.IndexOf("\"values\":", current.IndexOf("\"kind\":\"scr.call\"", StringComparison.Ordinal), StringComparison.Ordinal)) + 1;
+        var old = current.Insert(at, "," + end).Replace("\"schemaVersion\":107", "\"schemaVersion\":106", StringComparison.Ordinal);
+
+        var decoded = Decode(old);
+        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(decoded));
+        using var restored = Restore(decoded);
+        // The entries the END would have removed stay; the other pending event is kept.
+        CollectionAssert.AreEqual(Effects(owner), Effects(restored));
+        Assert.AreEqual("scr.call", restored.QueryEvents().Single().Kind);
+
+        // The current schema does not drop the kind: it is unknown to the restore.
+        var held = old.Replace("\"schemaVersion\":106", "\"schemaVersion\":107", StringComparison.Ordinal);
+        Assert.AreEqual(GameSessionFailure.InvalidEvents, GameSessionOwner.Restore(Decode(held), RestoreOptions()).Failure);
+
+        // A damaged older save keeps its typed failure and path.
+        var broken = GameSessionSnapshotCodec.TryDecode(old.Replace("\"pending\":[", "\"pending\":0,\"x\":[", StringComparison.Ordinal));
+        Assert.AreEqual((SnapshotDecodeFailure.WrongType, "$.events.pending"), (broken.Failure, broken.Path));
+        var missing = GameSessionSnapshotCodec.TryDecode(old.Replace("\"pending\":[", "\"waiting\":[", StringComparison.Ordinal));
+        Assert.AreEqual((SnapshotDecodeFailure.MissingField, "$.events.pending"), (missing.Failure, missing.Path));
     }
 
     [TestMethod]
@@ -376,16 +357,10 @@ public sealed class EffectStateTests
         var heroless = GameSessionSnapshotCodec.Encode(Owner(hero: false).Capture());
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(heroless.Replace(
             NoEffects, EffectsJson, StringComparison.Ordinal)), RestoreOptions()).Failure);
-        // An END without a hero, of an innate number, or one whose deadline is not its duration after its start.
-        var endJson = $"{{\"sequence\":1,\"kind\":\"effect.hero.end\",\"deadlineMs\":{T0 + 8000},\"entities\":[],\"values\":[{T0},8000,120,1]}}";
-        Assert.AreEqual(GameSessionFailure.InvalidEvents, GameSessionOwner.Restore(Decode(heroless.Replace(
-            "\"nextSequence\":1,\"pending\":[]", "\"nextSequence\":2,\"pending\":[" + endJson + "]", StringComparison.Ordinal)), RestoreOptions()).Failure);
-        Refused($"\"values\":[{T0},8000,120,1]", $"\"values\":[{T0},8000,67,1]", GameSessionFailure.InvalidEvents);
-        Refused($"\"values\":[{T0},8000,120,1]", $"\"values\":[{T0},8001,120,1]", GameSessionFailure.InvalidEvents);
-        Refused($"\"values\":[{T0},8000,120,1]", $"\"values\":[{T0},8000,120,0]", GameSessionFailure.InvalidEvents);
+        // ARC-DEV-3605: the removed timed-effect END kind is an unknown kind now (no build's game flow ever scheduled one).
+        Refused("\"nextSequence\":1,\"pending\":[]", "\"nextSequence\":2,\"pending\":[" +
+            $"{{\"sequence\":1,\"kind\":\"effect.hero.end\",\"deadlineMs\":{T0 + 8000},\"entities\":[],\"values\":[{T0},8000,120,1]}}]",
+            GameSessionFailure.InvalidEvents);
     }
 
-    private static void Advance(GameSessionOwner owner, long ms) =>
-        Assert.AreEqual(ClockMutationDisposition.Changed,
-            owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, ms, ClockAdvanceReason.OrdinaryAdvance).Disposition);
 }

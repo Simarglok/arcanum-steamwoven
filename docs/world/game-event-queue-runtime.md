@@ -109,14 +109,6 @@ a host that is only an `ISessionEventWorld` consumes a due call unrun. `SessionE
 A restore checks a saved call as a life timer (set no later than the saved clock, exactly its delay before its deadline)
 and its two roles; whether its objects still exist is decided when it fires.
 
-**Timed effects (ARC-WORLD-029).** The kind `effect.hero.end` (also added to registry version 1 without a new version) is
-the END of a hero's timed effect: global, game time, saved, any number, at most `SessionEffectLimits.MaxTimedEffects` (64)
-on top of the life timers and calls. No entities; values: the game time it was set at, the duration, the effect number and
-the count of entries it removes. When due it removes the first entries of that number, one revision, and
-`SessionEventPassResult.Effects` reports it; `EndHeroTimedEffect` (test seam) runs it early and cancels it. A restore checks it as a
-call (set no later than the saved clock, exactly its duration before its deadline) and refuses one without a hero or of an
-innate number. See [durable effects](durable-effects-runtime.md).
-
 **Lock events (ARC-WORLD-050).** The kind `lock.reset` (also added to registry version 1 without a new version) is the
 original's Lock event: game time, saved, scoped to its object's map (it waits while another map is active), any number, at
 most `SessionEventKinds.MaxLockResets` (1,024) on top of the others. One entity, the portal or container; one value, the
@@ -243,9 +235,9 @@ poison schedule (0x4B1350), hit-point write (0x43D530), poison write (0x4B0980).
 Rules of the wiring:
 
 - **Scheduling with the step.** Every life call (`ApplyDamage`, `Kill`, `Heal`, the ticks) sets its timers in the same
-  step. The session's queue holds 55,428 events (`SessionEventKinds.MaxPending`: four per NPC life record, 8,192 records
+  step. The session's queue holds `SessionEventKinds.MaxPending` events (four per NPC life record, 8,192 records
   since ARC-DATA-029, and four for the hero (its encumbrance timer since ARC-WORLD-087), plus the 1,024 deferred script calls,
-  64 timed-effect ENDs, 1,024 Lock events, 64 wait timers, 1,024 respawn events, 1,024 magic-tech events, since ARC-WORLD-062
+  1,024 Lock events, 64 wait timers, 1,024 respawn events, 1,024 magic-tech events, since ARC-WORLD-062
   8,192 Item Decay events, since ARC-WORLD-084 8,192 AI ticks and since ARC-WORLD-094 2,048 restock events), so the
   timers of a step always fit; a step whose timers would not fit, or whose deadline would pass the clock's range, is
   refused whole (`EventBudgetExceeded`) with nothing drawn or changed.
@@ -301,7 +293,7 @@ D2: the Steamwoven mode applies one tick per period, the Original mode keeps two
 ```
 
 Pending events are in queue order. Decoding checks shapes and ranges: registry and next sequence at least 1, at most
-45,187 events (34,883 before ARC-WORLD-045, 34,947 before ARC-COMBAT-008, 35,971 before ARC-MAGIC-010, 36,995 before ARC-WORLD-062), 4 entities and 8 values each, a kind spelled as a code, maps at least 1 and entity ids
+`SessionEventKinds.MaxPending` events, 4 entities and 8 values each, a kind spelled as a code, maps at least 1 and entity ids
 (`OutOfRange`, `BudgetExceeded`, missing, unknown and wrongly typed fields). Restore refuses (`InvalidEvents`) another
 registry version, an unknown kind, a value count other than the kind's (2 for poison recovery, else 1), a recovery
 value other than 1 or 2, an NPC with timers on two maps, a timer whose deadline is not its kind's delay after its scheduling time or that was

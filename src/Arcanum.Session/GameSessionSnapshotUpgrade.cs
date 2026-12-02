@@ -21,10 +21,23 @@ public static partial class GameSessionSnapshotCodec
     public const int OldestReadableSchemaVersion = 106;
 
     // Each step upgrades a root of schema `key` to schema `key + 1`; the caller then sets its schemaVersion. A step reaches its
-    // sections through Section and adds through AddField only, so a damaged older save gets its typed failure and path; the
+    // sections through Section and adds through AddField (or drops rows of a list it checked), so a damaged older save gets its typed failure and path; the
     // node tree's own exceptions are mapped below as damaged text. A step keeps its own frozen copy of any vocabulary it moves, so a
-    // later field of the current vocabulary does not change it. No step is held while the floor is the current schema.
-    private static readonly IReadOnlyDictionary<int, Action<JsonObject>> UpgradeSteps = new Dictionary<int, Action<JsonObject>>();
+    // later field of the current vocabulary does not change it.
+    private static readonly IReadOnlyDictionary<int, Action<JsonObject>> UpgradeSteps = new Dictionary<int, Action<JsonObject>>
+    {
+        // ARC-DEV-3605 (schema 107): the hero's timed-effect END event kind is gone. A pending one is dropped; the effect entries it
+        // would have removed stay. No game flow of any build scheduled one.
+        [106] = root =>
+        {
+            var events = Section(root, "events");
+            if (!events.TryGetPropertyValue("pending", out var node)) throw new DecodeException(SnapshotDecodeFailure.MissingField, "$.events.pending");
+            if (node is not JsonArray pending) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.events.pending");
+            for (var i = pending.Count - 1; i >= 0; i--)
+                if (pending[i] is JsonObject row && row["kind"] is JsonValue kind && kind.TryGetValue<string>(out var name) && name == "effect.hero.end")
+                    pending.RemoveAt(i);
+        },
+    };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from
     /// <see cref="OldestReadableSchemaVersion"/> up to the one before the current.</summary>
@@ -59,7 +72,7 @@ public static partial class GameSessionSnapshotCodec
         // A lone UTF-16 surrogate escaped in a string has no string value to write back.
         catch (Exception e) when (e is JsonException or InvalidOperationException) { throw new DecodeException(SnapshotDecodeFailure.MalformedJson, "$"); }
         // The document parsed already, so this is a repeated property name in an object a step unpacked (the root or a section it
-        // extends), which the node tree refuses as it is built; a repeat elsewhere passes through to the strict decode and its path.
+        // extends, or a row whose fields it reads), which the node tree refuses as it is built; a repeat elsewhere passes through to the strict decode and its path.
         catch (ArgumentException) { throw new DecodeException(SnapshotDecodeFailure.DuplicateField, "$"); }
     }
 
