@@ -177,7 +177,7 @@ original, and no switch is needed (owner decision 2026-10-20).
 `RemoveHeroBlessing(expected, kind, number)` with `SessionBlessingKind` `Blessing` or `Curse`. Add: the hero, the version,
 NoChange when held (the effect is not looked at), at most 64 entries per list (`SessionEffectLimits.MaxBlessings`, `EffectCapacityExceeded`), then
 `AddHeroEffect`'s checks and step with the bless or curse cause; the host passes the effect rule it read for the number
-(`BlessingRules.EffectOf`, then the number's rule as below, `SessionEffectDefinition.FromRule`) and shows the received message on a
+(`BlessingRules.EffectOf`, then the number's rule as above, `SessionEffectDefinition.FromRule`) and shows the received message on a
 change. Remove: NoChange when not held; else the entry leaves the list and the first effect entry of the effect number it
 added is removed (none may be left). Each change is one revision; the entry keeps the effect number it added, which is what
 the source reads again at removal. Both modes behave as the original, the unreachable placeholder curses included (BC6).

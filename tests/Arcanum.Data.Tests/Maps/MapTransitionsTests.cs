@@ -204,7 +204,7 @@ public sealed class MapTransitionsTests
     [TestMethod]
     public void Area_endpoints_are_the_unconditional_use_sites_of_static_objects_in_the_core()
     {
-        // ARC-DATA-036 (AreaEndpoints.FromTransitions): a placed object's use site in a core sector is an endpoint; a mobile's
+        // ARC-DATA-036 (AreaEndpointFixture.FromTransitions): a placed object's use site in a core sector is an endpoint; a mobile's
         // use site, tile and sector entries, a conditional use site and a sector outside the core are not.
         Maps();
         Script(10, Lines((Always, Teleport(0, 5001, 7, 8), Nothing)));
