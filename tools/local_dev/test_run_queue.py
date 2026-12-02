@@ -1027,13 +1027,28 @@ class QueueRunTests(unittest.TestCase):
         self.processes: list[subprocess.Popen] = []
 
     def tearDown(self) -> None:
-        (self.root / "release").write_text("go")  # a held run of a failed test ends at once
+        try:
+            self.stop_processes()
+        finally:
+            self.env.stop()
+            self.temp.cleanup()
+
+    def stop_processes(self) -> None:
+        """End what the test started, commands included, before its folder is removed (ARC-DEV-3090). SIGTERM, because a
+        stopped wrapper stops its command's group and waits for it; a killed one leaves the command running, and it then
+        wrote its log into the folder while the folder was being removed (OSError 66, Directory not empty)."""
         for process in self.processes:
             if process.poll() is None:
+                process.terminate()
+        stuck = []
+        for process in self.processes:
+            try:
+                process.wait(run_queue.KILL_GRACE_SECONDS + 30)
+            except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
-        self.env.stop()
-        self.temp.cleanup()
+                stuck.append(process.args)
+        self.assertEqual(stuck, [], "did not end after SIGTERM, so their commands may still run")
 
     def queued(self, kind: str, name: str, seconds: float, *, timeout: str | None = None,
                estimate: float | None = None, cwd: Path | None = None) -> subprocess.Popen:
@@ -1706,6 +1721,16 @@ class QueueRunTests(unittest.TestCase):
         self.assertEqual(run("--wait", "--pause").returncode, 2)
         self.assertEqual(run("--all", "--wait", "5").returncode, 2)
         self.assertFalse(run_queue.pause_file().exists())
+
+    def test_stopping_a_tests_runs_ends_their_commands_before_its_folder_is_removed(self) -> None:  # ARC-DEV-3090
+        self.held("window", "running")
+        self.until(lambda: any(item.get("childPid") for item in self.live()))
+        child = next(item["childPid"] for item in self.live())
+        self.queued("window", "waiting", 0.1)
+        self.stop_processes()  # no release: the held command ends only by being stopped
+        with self.assertRaises(ProcessLookupError):  # its wrapper waited for it, so it is gone, not merely signalled
+            os.kill(child, 0)
+        self.assertEqual(self.runs(), [])
 
     def test_a_waiter_spawns_no_process_and_is_refused_inside_a_run(self) -> None:
         self.held("window", "watched")
