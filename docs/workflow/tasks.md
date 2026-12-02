@@ -557,6 +557,9 @@ committed files. Do not copy the game or the full vault into each worktree.
   composite/NAME.png final`); `... scan` registers files copied there by hand.
   Every new file names its kind (`add` requires `--kind`; `scan --kind` for a
   file it cannot tell).
+  A row saved under the wrong task is moved with `retask` and a duplicate of
+  another task's content deleted with `remove` ([TRD SWI-PRV-5](../ui/steamwoven-interface-trd.md#provenance-and-storage)),
+  never by hand.
   Every file has a row in `archive/registry.jsonl` (task, file, kind, status
   final/rejected/intermediate/unknown, source, hash, date). Tools that take
   `--out`/`--work` warn when the folder is inside a worktree or a temp folder.
