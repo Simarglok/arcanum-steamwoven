@@ -89,6 +89,14 @@ public static partial class TerrainViewerSelfTest
                 for (var wait = 0; wait < 900 && !(scaled.IsAreaResampled && scaled.AreaPixelSize == new Vector2I(copyW, copyH) && InterfaceHd.DirectPending == 0); wait++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(scaled.IsHd && scaled.IsAreaResampled && scaled.AreaPixelSize == new Vector2I(copyW, copyH), $"device scale {whole}: the copy of {copyW}x{copyH} draws ({scaled.AreaPixelSize})");
             }
+            // ARC-DEV-3698: while a new scale pends the 4x copy keeps drawing, and the smoke's check does not take it for the window's.
+            using (InterfaceHd.HoldDirectWorkers())
+            {
+                device = 3f;
+                Require(scaled.IsAreaResampled && InterfaceHd.DirectPending == 1 && !TownMapHd.Check(scaled, pack).Ok, "while scale 3 pends, the 4x copy does not pass the check: " + TownMapHd.Check(scaled, pack));
+            }
+            for (var wait = 0; wait < 900 && !(TownMapHd.Check(scaled, pack).Ok && InterfaceHd.DirectPending == 0); wait++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(TownMapHd.Check(scaled, pack) is (true, "HD") && scaled.AreaPixelSize == new Vector2I(192, 96), $"the copy of scale 3 passes the check ({scaled.AreaPixelSize})");
             Require(InterfaceHd.DirectScaleFirst(4.8, 4) == 4 && InterfaceHd.DirectScaleFirst(1.8, 4) == 1.8 && InterfaceHd.DirectScaleFirst(0, 4) is null && InterfaceHd.DirectScaleFirst(2, 1) is null, "the copy's scale is the device scale, at most the pack's");
 
             // Another tile's pixels, a tile the pack has no entry for, a bad name, a tile of another size and a tile Godot reads alone each draw as before.

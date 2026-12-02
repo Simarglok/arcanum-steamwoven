@@ -647,7 +647,10 @@ public partial class TerrainViewerApp
         Require(view.TownTexturesForSelfTest > 0 && view.TownTexturesForSelfTest <= 400, $"tiles read as drawn: {view.TownTexturesForSelfTest}");
         // ARC-RENDER-3106: the tile textures keep the tile size of the plan whatever the HD setting (the grid, the party marker and the fog cell above are the original's); with the HD setting on and the pack
         // holding an entry for a tile that tile draws the redraw from the area copy of this window's device scale (the copies are made on a worker: wait for them), otherwise the original pixels.
-        for (long until = 0; InterfaceHd.DirectPending > 0 && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        // ARC-DEV-3698: the pending count alone is not enough, a later draw may ask for a new scale: every tile must draw the copy of the scale claimed now.
+        bool TownCopiesDrawn() => InterfaceHd.DirectPending == 0
+            && (!InterfaceHd.Enabled || InterfaceHd.Pack is not { } drawnPack || view.TownTextureList().All(tile => TownMapHd.Check(tile.Texture, drawnPack).Ok));
+        for (long until = 0; !TownCopiesDrawn() && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         for (var f = 0; f < 3; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var townHdProblems = new List<string>();
         int townHdTextures = 0, townHdDrawing = 0, townHdCopies = 0;
