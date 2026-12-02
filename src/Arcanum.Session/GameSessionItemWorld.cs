@@ -9,6 +9,9 @@ namespace Arcanum.Session;
 /// </summary>
 public interface ISessionItemWorldHost
 {
+    /// <summary>ARC-SCRIPT-3586: the first create object of a move's item runs (all of them so far) the host cannot make beside its object on the shown map, named; null when every one can be. The session refuses the move otherwise.</summary>
+    string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations);
+
     /// <summary>
     /// The containers in the vicinity of <paramref name="item"/>, the attachee of the run: the scan around the item's own location field, which the original does not write at an insertion (IV2). Null when the host does not
     /// know that location (an item made at run time, one the map data does not place): the session then refuses the move.

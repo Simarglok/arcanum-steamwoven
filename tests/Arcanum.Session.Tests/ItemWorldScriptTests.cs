@@ -18,7 +18,7 @@ public sealed class ItemWorldScriptTests
     private const byte Counter = 0, Triggerer = 0, Attachee = 1, LocalVariable = 2, Number = 3, Looped = 10, LocalObject = 11, EveryContainer = 17, AnyContainer = 18, EveryFollower = 2, AnyFollower = 3, EveryScenery = 15, AnyScenery = 16, Everyone = 8, Anyone = 9;
     private const int Every = 810, Any = 811, Twice = 812, EveryFollowerScript = 813, AnyFollowerScript = 814, ToggleSelf = 815, ToggleSelfTwice = 816, ToggleHero = 817, Quest = 820, Typed = 821, Assigned = 822, DeadGated = 823, GeneratorGated = 824, GeneratorSlot = 7, ScenerySweep = 850, ScenerySweepAny = 851, CritterCalls = 852, CritterCallsAny = 853, Callee = 3500, CalleeLine = 4, ScenerySwitch = 854, CaseName = 1205, NewArt = 4, BaselineArt = 100, QuestNumber = 1005, ContainerType = 2,
         SetQuest = 830, CompleteQuest = 831, GiveSmall = 832, GiveBig = 833, GiveTwice = 834, SetThenRead = 835, SetOnItem = 836, SetInvalid = 837, CompleteBig = 838, SetThenGive = 839, GiveThenStat = 840, StatThenGive = 841, GiveThenRatio = 842, RatioThenGive = 843, SetCallRead = 844, GiveThenXp = 845, XpThenGive = 846, SetThenStop = 847, XpEffect = 60,
-        ToggleGen = 860, ToggleGenTwice = 861, ToggleGenThenRead = 862, ToggleGenOutside = 863, ToggleGenThenSector = 864, ToggleTwoSlots = 865;
+        ToggleGen = 860, ToggleGenTwice = 861, ToggleGenThenRead = 862, ToggleGenOutside = 863, ToggleGenThenSector = 864, ToggleTwoSlots = 865, ToggleSectorTwice = 866, MakeObject = 867, SchemeThenAward = 868, AwardThenScheme = 869, SpendAndOpen = 872, ToggleSector = 873;
     private const int DistanceToHero = 870, DistanceItemToHero = 871;
     private const int RandomRoll = 900, RandomTwice = 901, RandomThenRefuse = 902, SocialRead = 903, OriginRead = 904, SocialOfHero = 905, GrantFate = 906, GrantFateTwice = 907, GrantFateItem = 908, DeclineAfterDraw = 909, DeclineAfterFate = 910;
     private const byte PlayerKind = 21;
@@ -170,11 +170,12 @@ public sealed class ItemWorldScriptTests
     }
 
     // ARC-SCRIPT-2378 (IV32–IV35): toggle monster generator (110) of the given slots in order, then optionally the condition 46 of `slot` read on the looped containers (the later read sees the toggle).
-    private static ScrProgram ToggleGenerators(int[] slots, bool read = false, bool sector = false)
+    private static ScrProgram ToggleSectors(int times) => Program([.. Enumerable.Repeat(Do(C(ScrCatalogue.Action.ToggleSectorBlocked, N(1), N(1))), times), Do(C(ScrCatalogue.Action.ReturnRunDefault))]);
+
+    private static ScrProgram ToggleGenerators(int[] slots, bool read = false)
     {
         var lines = new List<(Clause, Clause, Clause)>();
         foreach (var slot in slots) lines.Add(Do(C(ScrCatalogue.Action.ToggleMonsterGenerator, N(slot))));
-        if (sector) lines.Add(Do(C(ScrCatalogue.Action.ToggleSectorBlocked, N(1), N(1))));
         if (read)
         {
             lines.Add(Do(C(ScrCatalogue.Action.LoopFor, (EveryContainer, 0))));
@@ -232,6 +233,9 @@ public sealed class ItemWorldScriptTests
 
     private sealed class Host(int script) : ISessionItemScriptHost, ISessionItemWorldHost
     {
+        public string? CreationAnswer { get; init; } = "no world";
+        public int CreationsAsked { get; private set; }
+        public string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations) { CreationsAsked = creations.Count; return CreationAnswer; }
         public Dictionary<int, ScrProgram> Programs { get; } = new() { [Every] = Loop(EveryContainer, Looped), [Any] = Loop(EveryContainer, AnyContainer), [Twice] = Loop(EveryContainer, Looped, 2),
             [Quest] = QuestGated(2), [Typed] = TypeGated(ContainerType), [Assigned] = AssignGated(),
             [DeadGated] = Gated(C(ScrCatalogue.Condition.IsDead, (Looped, 0))), [GeneratorGated] = Gated(C(ScrCatalogue.Condition.MonsterGenDisabled, N(GeneratorSlot))),
@@ -240,7 +244,12 @@ public sealed class ItemWorldScriptTests
             [SetQuest] = SetQuestOf(Triggerer, 1004, 2), [CompleteQuest] = SetQuestOf(Triggerer, 1004, 4), [GiveSmall] = Give(1), [GiveBig] = Give(5), [GiveTwice] = Give(1, 2),
             [SetThenRead] = SetAndRead(1004, 2), [SetOnItem] = SetQuestOf(Attachee, 1004, 4), [SetInvalid] = SetQuestOf(Triggerer, 5, 2), [CompleteBig] = SetQuestOf(Triggerer, 1003, 4), [SetThenGive] = SetAndGive(1004, 4, 1), [GiveThenStat] = GiveAndStat(5, false), [StatThenGive] = GiveAndStat(5, true), [GiveThenRatio] = GiveAndRatio(5, false), [RatioThenGive] = GiveAndRatio(5, true), [SetCallRead] = SetCallAndRead(1004, 2), [GiveThenXp] = GiveThenAddXp(), [XpThenGive] = AddXpThenGive(), [SetThenStop] = SetThenCallOutsidePoints(),
             [ToggleGen] = ToggleGenerators([GeneratorSlot]), [ToggleGenTwice] = ToggleGenerators([GeneratorSlot, GeneratorSlot]), [ToggleGenThenRead] = ToggleGenerators([GeneratorSlot], read: true),
-            [ToggleGenOutside] = ToggleGenerators([300, -1]), [ToggleGenThenSector] = ToggleGenerators([GeneratorSlot], sector: true), [ToggleTwoSlots] = ToggleGenerators([GeneratorSlot, GeneratorSlot + 1, GeneratorSlot]),
+            [ToggleGenOutside] = ToggleGenerators([300, -1]), [ToggleSector] = ToggleSectors(1), [ToggleSectorTwice] = ToggleSectors(2),
+            [MakeObject] = Program(Do(C(ScrCatalogue.Action.CreateObject, N(5000), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            [SpendAndOpen] = Program(Do(C(ScrCatalogue.Action.UseAmmoUnits, N(2), (Triggerer, 0))), Do(C(ScrCatalogue.Action.StartSchematicUi, (Triggerer, 0))), Do(C(ScrCatalogue.Action.SetAutoLevelScheme, (Triggerer, 0), N(3))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            [SchemeThenAward] = Program(Do(C(ScrCatalogue.Action.SetAutoLevelScheme, (Triggerer, 0), N(3))), Do(C(ScrCatalogue.Action.GiveQuestExperience, (Triggerer, 0), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            [AwardThenScheme] = Program(Do(C(ScrCatalogue.Action.GiveQuestExperience, (Triggerer, 0), N(5))), Do(C(ScrCatalogue.Action.SetAutoLevelScheme, (Triggerer, 0), N(3))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            [ToggleTwoSlots] = ToggleGenerators([GeneratorSlot, GeneratorSlot + 1, GeneratorSlot]),
             [RandomRoll] = RandomProgram(1), [RandomTwice] = RandomProgram(2), [RandomThenRefuse] = RandomProgram(1, thenRefuse: true), [SocialRead] = FieldProgram(ScrCatalogue.Action.GetSocialClass), [OriginRead] = FieldProgram(ScrCatalogue.Action.GetOrigin),
             [SocialOfHero] = FieldProgram(ScrCatalogue.Action.GetSocialClass, (Triggerer, 0)), [GrantFate] = FateProgram(Triggerer), [GrantFateTwice] = FateProgram(Triggerer, 2), [GrantFateItem] = FateProgram(Attachee),
             [DeclineAfterDraw] = Program(Do(C(ScrCatalogue.Action.Random, N(1), N(1000), (LocalVariable, 0))), Do(C(ScrCatalogue.Action.ReturnSkipDefault))),
@@ -587,15 +596,93 @@ public sealed class ItemWorldScriptTests
         Assert.IsNull(outside.QueryGeneratorSlot(300), "a slot outside 0..255 changes nothing (0x4BABF0 and 0x4BABD0 test the range)");
     }
 
+    // ARC-SCRIPT-3586: toggle sector blocked is planned for the move's later runs and handed up to the host; a second move of the frame toggles from the pending state.
     [TestMethod]
-    public void A_move_the_session_cannot_apply_stays_refused_and_leaves_the_slot()
+    public void A_sector_toggle_commits_the_move_and_waits_for_the_host_with_the_state_it_ends_in()
     {
         using var owner = Owner();
+        var ran = owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(ToggleSector));
+        Assert.AreEqual(GameSessionDisposition.Changed, ran.Disposition);
+        Assert.IsFalse(owner.QuerySectorBlocked(Exterior, 1, 1), "the host applies it");
+        var handUp = owner.TakeItemScriptHandUps().Single();
+        Assert.AreEqual(Exterior.RuntimeMap, handUp.Map);
+        Assert.AreEqual((ScrWorldChange.SectorBlocked, 1, 1, true), (handUp.Effects.WorldChanges[0].Change, handUp.Effects.WorldChanges[0].A, handUp.Effects.WorldChanges[0].B, handUp.Effects.WorldChanges[0].Blocked));
+
+        using var twice = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, twice.PickUpItem(twice.Version, "oid:tome", Accept, new Host(ToggleSectorTwice)).Disposition);
+        var changes = twice.TakeItemScriptHandUps().Single().Effects.WorldChanges;
+        CollectionAssert.AreEqual(new[] { true, false }, changes.Select(change => change.Blocked).ToArray(), "the second toggle reads the first");
+    }
+
+    // Two moves before the host takes anything: the examine of two made items, each with its own script.
+    private static InventoryMutationResult TwoMoves(GameSessionOwner owner, int firstScript, int secondScript, Host host)
+    {
+        owner.AttachItemScripts(prototype => prototype is 7900 or 7901 ? [new(SessionScriptPoint.Examine, prototype == 7900 ? firstScript : secondScript, 0, 0)] : null);
+        var made = new[] { 7900, 7901 }.Select(prototype =>
+        {
+            var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
+            owner.CreateMadeItem(new(entity, new(SessionItemType.Armor, prototype, 7801, 7802), SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+            return entity;
+        }).ToArray();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RunItemExamine(owner.Version, made[0], host).Disposition);
+        return owner.RunItemExamine(owner.Version, made[1], host);
+    }
+
+    [TestMethod]
+    public void A_later_move_reads_the_hand_ups_the_host_has_not_applied()
+    {
+        using var sector = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, TwoMoves(sector, ToggleSector, ToggleSector, new Host(ToggleSector)).Disposition);
+        CollectionAssert.AreEqual(new[] { true, false }, sector.TakeItemScriptHandUps().SelectMany(handUp => handUp.Effects.WorldChanges).Select(change => change.Blocked).ToArray());
+
+        using var create = Owner();
+        var host = new Host(MakeObject) { CreationAnswer = null };
+        Assert.AreEqual(GameSessionDisposition.Changed, TwoMoves(create, MakeObject, MakeObject, host).Disposition);
+        Assert.AreEqual(2, host.CreationsAsked, "the waiting creation is checked with the new one");
+
+        using var scheme = Owner(withExperience: true, experience: 999);
+        var refused = TwoMoves(scheme, SpendAndOpen, GiveBig, new Host(SpendAndOpen));
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
+    }
+
+    // ARC-SCRIPT-3586: create object is checked by the world host before anything applies, then handed up.
+    [TestMethod]
+    public void A_create_object_the_world_host_can_make_is_handed_up_and_one_it_cannot_refuses_the_move()
+    {
+        using var owner = Owner();
+        var host = new Host(MakeObject) { CreationAnswer = null };
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Disposition);
+        Assert.AreEqual(1, host.CreationsAsked);
+        Assert.AreEqual(1, owner.TakeItemScriptHandUps().Single().Effects.Creations.Count);
+
+        using var refused = Owner();
+        var before = refused.Version;
+        var result = refused.PickUpItem(before, "oid:tome", Accept, new Host(MakeObject) { CreationAnswer = "no world" });
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (result.Disposition, result.Failure, refused.Version));
+        Assert.IsFalse(refused.HasItemScriptHandUps);
+    }
+
+    [TestMethod]
+    public void Ammunition_schematic_and_scheme_requests_are_handed_up()
+    {
+        using var owner = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(SpendAndOpen)).Disposition);
+        var effects = owner.TakeItemScriptHandUps().Single().Effects;
+        Assert.AreEqual((1, 1, 1), (effects.AmmoUses.Count, effects.Schematics.Count, effects.Schemes.Count));
+    }
+
+    // ARC-SCRIPT-3586: the host sets a scheme after the commit, so an award of the move that raises a level after it is refused; a scheme after the award is in the original's order.
+    [TestMethod]
+    public void A_level_raising_award_after_a_hero_scheme_refuses_the_move()
+    {
+        using var owner = Owner(withExperience: true, experience: 999);
         var before = owner.Version;
-        var refused = owner.PickUpItem(before, "oid:tome", Accept, new Host(ToggleGenThenSector));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version), "toggle sector blocked is not in the set");
-        Assert.AreEqual(false, Blocked(owner));
-        Assert.IsTrue(SessionItemScripts.Admission.Actions.Contains(ScrCatalogue.Action.ToggleMonsterGenerator) && !SessionItemScripts.Admission.Actions.Contains(ScrCatalogue.Action.ToggleSectorBlocked));
+        var refused = owner.PickUpItem(before, "oid:tome", Accept, new Host(SchemeThenAward));
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+
+        using var after = Owner(withExperience: true, experience: 999);
+        Assert.AreEqual(GameSessionDisposition.Changed, after.PickUpItem(after.Version, "oid:tome", Accept, new Host(AwardThenScheme)).Disposition);
+        Assert.AreEqual(1, after.TakeItemScriptHandUps().Count);
     }
 
     // ARC-SCRIPT-2426 (IV36-IV39): distance between of a looped critter and the hero reads the host's locations (the larger axis difference, HW3) and the move goes on in its one revision.

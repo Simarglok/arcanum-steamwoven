@@ -446,8 +446,8 @@ public static class SessionItemScripts
     /// The commands an item event's script may use: <see cref="ScrAdmissionSet.S6"/> without the dialog action (no
     /// conversation starts from a transfer), with the story-state actions (get and set story state, 42 and 43, ARC-SCRIPT-2375: the session's story-state number, raised in the move's revision), set rumor (50) and rename (92, an item of the move); ARC-MAGIC-041 (TI8) keeps the
     /// deferred calls, call script in (54) and remove script call (125), which the move schedules and removes in the session's event queue as it
-    /// commits (<c>ItemScriptRuns.Commit</c>); use ammunition units (135) stays out, since the only script that uses it runs it from a deferred call
-    /// (a host of its own), never from the event; ARC-SCRIPT-042 adds the item-effect commands of <see cref="ScrAdmissionSet.S14"/>:
+    /// commits (<c>ItemScriptRuns.Commit</c>); ARC-SCRIPT-3586 adds create object (52), toggle sector blocked (106), start schematic UI (129), use ammunition units (135) and set auto level scheme (139), which the host applies after the commit
+    /// (<see cref="GameSessionOwner.TakeItemScriptHandUps"/>); ARC-SCRIPT-042 adds the item-effect commands of <see cref="ScrAdmissionSet.S14"/>:
     /// the identified and rewielding conditions, add and remove effect, call-ex, the magick-tech adjustment, play script eye candy and play
     /// sound (82; the eye candy and the sound stay in the runs' effects for the host to show and play); ARC-DEV-152 adds the value kinds of the
     /// script stores (<see cref="ScrAdmissionSet.StoreValueKinds"/>: global variables, the hero's variables and flags, read and written as the
@@ -477,7 +477,8 @@ public static class SessionItemScripts
                 ScrCatalogue.Action.AssignObject, ScrCatalogue.Action.GetObjectType, ScrCatalogue.Action.SetPcQuestState, ScrCatalogue.Action.GiveQuestExperience, ScrCatalogue.Action.ToggleMonsterGenerator, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.DistanceBetween,
                 ScrCatalogue.Action.Random, ScrCatalogue.Action.GetSocialClass, ScrCatalogue.Action.GetOrigin, ScrCatalogue.Action.GrantFatePoint,
                 ScrCatalogue.Action.PlaySoundOn, ScrCatalogue.Action.PlaySoundScheme, ScrCatalogue.Action.ShowBook, ScrCatalogue.Action.ShowPicture, ScrCatalogue.Action.ShowPlaque,
-                ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame]),
+                ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits,
+                ScrCatalogue.Action.SetAutoLevelScheme]),
         ScrAdmissionSet.S6.ValueKinds.Concat(ScrAdmissionSet.StoreValueKinds),
         ScrAdmissionSet.S6.FocusKinds.Concat([ScrFocusKind.CurrentLoopedObject, ScrFocusKind.EveryContainerInVicinity, ScrFocusKind.AnyContainerInVicinity,
             ScrFocusKind.LocalObject, ScrFocusKind.EveryFollower, ScrFocusKind.AnyFollower,

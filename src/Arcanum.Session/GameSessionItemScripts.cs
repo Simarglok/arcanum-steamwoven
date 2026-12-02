@@ -234,6 +234,10 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2375 (IV30): the name number each renamed item of the move has so far, which a later run of the move reads (NameOf) before the commit writes it.
         private readonly Dictionary<string, int> _namePending = new(StringComparer.Ordinal);
         private readonly List<int> _rumors = [];
+        // ARC-SCRIPT-3586: the state each toggled sector of the move ends in (read by the later runs; the host applies the toggles), the creations of the runs (checked together against the world host) and whether a run asked the hero's auto-level scheme.
+        private readonly Dictionary<(int X, int Y), bool> _sectorBlocked = [];
+        private readonly List<ScrCreateRequest> _creations = [];
+        private bool _heroSchemeAsked;
         // ARC-SCRIPT-2374 (IV18–IV21): the quest writes of the runs, planned over copies of what they touch (the PC's record, the quest's shared state) so the runs' later quest reads see them, and written by the commit without a revision
         // of their own. The experience awards of the move (ARC-SCRIPT-2410, IV20) are planned in order, each over the hero as the one before left it (a level-free award changes the experience only; one that raises a level is the move's last award and is queued for the host at the commit, ARC-SCRIPT-2394).
         private readonly Dictionary<int, SessionQuest> _questRecords = [];
@@ -320,11 +324,15 @@ public sealed partial class GameSessionOwner
         /// <summary>Whether committing changes the session: a flag write, a script store cell that differs from the session's (ARC-DEV-152),
         /// a slot or an effect change, a deferred call to schedule or one to remove that is pending (ARC-MAGIC-041).</summary>
         internal bool Changes => _writes.Count > 0 || _slots.Count > 0 || _steps.Count > 0 || _npcOps.Count > 0 || _owner.EffectiveChanges(_artEdits).Length > 0 || _owner.ScriptCallsChange(_calls) || _reads.StoreChanges || _questRecords.Count > 0 || _questShared.Count > 0 || _questGains.Count > 0 || GeneratorChanges
-            || _storyRaised is { } raised && raised > _owner._story.StoryState || _rumors.Any(rumor => !_owner._story.Rumors.ContainsKey(rumor)) || RandomDrawn || FateChanges || Shows.Any();
+            || _storyRaised is { } raised && raised > _owner._story.StoryState || _rumors.Any(rumor => !_owner._story.Rumors.ContainsKey(rumor)) || RandomDrawn || FateChanges || HandUps.Any();
 
         /// <summary>ARC-SCRIPT-2377 (IV44): whether the runs drew from the generator (the commit moves the session's stream on).</summary>
-        // ARC-SCRIPT-3567: the runs whose sounds, readings, fades or end game the host applies after the commit; one is enough to commit the move.
-        private IEnumerable<ScrEffects> Shows => _runs.Select(run => run.Run.Effects).Where(HasShow);
+        // ARC-SCRIPT-3567, ARC-SCRIPT-3586: the runs with something the host applies after the commit (<see cref="HasHandUp"/>); one is enough to commit the move.
+        private IEnumerable<ScrEffects> HandUps => _runs.Select(run => run.Run.Effects).Where(HasHandUp);
+
+        /// <summary>ARC-SCRIPT-3586: the blocked state a sector has after the move's earlier runs and the hand-ups not applied yet, else the session's.</summary>
+        internal bool SectorBlockedNow(int x, int y) =>
+            _sectorBlocked.TryGetValue((x, y), out var blocked) ? blocked : _owner.PendingSectorBlocked(_map, x, y) ?? _owner.QuerySectorBlocked(new SessionMapId(_map), x, y);
 
         private bool RandomDrawn => _trialRandom is { } trial && trial.Draws != _randomStart;
 
@@ -448,9 +456,15 @@ public sealed partial class GameSessionOwner
                 if (edits.Count > 0 && !_artEntities.Add(plan.Entity)) return GameSessionFailure.ItemScriptUnsupported;
                 _artEdits.AddRange(edits);
             }
-            // ARC-SCRIPT-2378 (IV32–IV34): toggle monster generator (110) is the one world change the set admits; the request carries the state the slot ends in (the sector toggle stays out of the set).
+            // ARC-SCRIPT-2378 (IV32–IV34): toggle monster generator (110); the request carries the state the slot ends in. ARC-SCRIPT-3586: toggle sector blocked (106) likewise, but the host applies it; a sector the session's keys do not hold refuses the move.
             foreach (var change in effects.WorldChanges)
             {
+                if (change.Change == ScrWorldChange.SectorBlocked)
+                {
+                    if (SessionSectorBlock.Pack(change.A, change.B) is null) return GameSessionOwner.ItemScriptUnsupported(run, $"the sector ({change.A},{change.B}) to toggle is not one the session keeps");
+                    _sectorBlocked[(change.A, change.B)] = change.Blocked;
+                    continue;
+                }
                 if (change.Change != ScrWorldChange.GeneratorBlocked || change.A is < 0 or >= Arcanum.Simulation.Ai.GeneratorSettings.SlotCount) return GameSessionFailure.ItemScriptUnsupported;
                 _generatorBlocked[change.A] = change.Blocked;
             }
@@ -477,6 +491,16 @@ public sealed partial class GameSessionOwner
             }
             if (effects.StoryState is { } raised && raised > StoryNow) _storyRaised = raised;
             if (AwardOrderHazard(run)) return GameSessionFailure.ItemScriptUnsupported;
+            // ARC-SCRIPT-3586: the host sets the schemes after the commit, so an award of the move that raises a level would buy under the old scheme where the original had the new one already.
+            if (SchemeAwardHazard(run)) return GameSessionOwner.ItemScriptUnsupported(run, "a level-raising award after a set auto level scheme of the hero is not modelled");
+            // ARC-SCRIPT-3586: the creations of the move so far are checked together by the world host, so a move is never committed with one the host cannot make.
+            if (effects.Creations.Count > 0)
+            {
+                _creations.AddRange(effects.Creations);
+                var refusal = _host is ISessionItemWorldHost creator ? creator.CreationRefusal([.. _owner.PendingCreations(_map), .. _creations]) : "no world host";
+                _owner.ThrowIfDisposed();
+                if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "create object " + refusal);
+            }
             // ARC-SCRIPT-2394 (IV20): a stat read or a power ratio read (the aptitude is derived from the magick and tech points an auto-level scheme may buy) of a run after an earlier run's level-raising award read the hero before it; the same run's own award: a get stat after it in the trace (or one a call-ex callee makes, whose order the trace does not show) read the hero before it.
             if (_raisedBeforeRun && (_reads.StatReads.Count > 0 || _reads.RatioReads > 0)) return GameSessionFailure.ItemScriptUnsupported;
             if (!_raisedBeforeRun && _awardRaisesLevel && AwardReadHazard(run)) return GameSessionFailure.ItemScriptUnsupported;
@@ -527,6 +551,27 @@ public sealed partial class GameSessionOwner
                 callEx |= action == Arcanum.Data.Scripts.ScrCatalogue.Action.CallScriptEx;
             }
             return callEx || firstChange < lastAward;
+        }
+
+        // ARC-SCRIPT-3586: whether the first award of the move that raises a level comes after a set auto level scheme of the hero: an earlier run's (or an earlier move's the host has not applied yet), or this run's own where the trace shows the action before an award (a call-ex callee's order it does not show).
+        private bool SchemeAwardHazard(ScrRunResult run)
+        {
+            var asks = run.Effects.Schemes.Any(request => _host.IsPc(request.Object));
+            var earlier = _heroSchemeAsked || _owner.PendingScheme(_host.IsPc);
+            _heroSchemeAsked |= asks;
+            if (_raisedBeforeRun || !_awardRaisesLevel) return false;
+            if (earlier) return true;
+            if (!asks) return false;
+            var trace = run.Trace;
+            var lastAward = -1; var firstScheme = int.MaxValue; var callEx = false;
+            for (var i = 0; i < trace.Count; i++)
+            {
+                var action = trace[i].Action;
+                if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.SetPcQuestState or Arcanum.Data.Scripts.ScrCatalogue.Action.GiveQuestExperience) lastAward = i;
+                if (action == Arcanum.Data.Scripts.ScrCatalogue.Action.SetAutoLevelScheme) firstScheme = Math.Min(firstScheme, i);
+                callEx |= action == Arcanum.Data.Scripts.ScrCatalogue.Action.CallScriptEx;
+            }
+            return callEx || firstScheme < lastAward;
         }
 
         /// <summary>The hero's experience gain effects (<see cref="EffectSpecial.XpGain"/>) under the list the move's earlier runs left: the session's own list for an NPC wearer (the runs' list is the NPC's then).</summary>
@@ -803,7 +848,7 @@ public sealed partial class GameSessionOwner
             if (_npc is { } npc && _npcOps.Count > 0 && _owner.ChangeNpcOps(_owner.Version, npc.Target, _npcOps, dryRun: false, revise: false).Failure != GameSessionFailure.None)
                 throw new InvalidOperationException("ITEM_SCRIPT_NPC_EFFECTS_COMMIT");
             if (_calls.Count > 0) _owner.ApplyScriptCalls(_calls);
-            _owner.QueueItemScriptShows(Shows);
+            _owner.QueueItemScriptHandUps(_map, HandUps);
             foreach (var change in _owner.EffectiveChanges(_artEdits))
             {
                 if (change.Value is { } value) _owner._maps.Set(change.Map, change.Key, value);
@@ -823,8 +868,9 @@ public sealed partial class GameSessionOwner
         if (run.Stop == ScrStop.UnreadableScript) return ItemScriptUnsupported(run, "a script file that cannot be read");
         var effects = run.Effects;
         // ARC-MAGIC-041: the deferred calls are the session's now (the move puts them in the event queue as it commits).
-        if (effects.DestroyTrapObject is not null || effects.Dialog is not null || effects.AmmoUses.Count > 0)
-            return ItemScriptUnsupported(run, "a trap object destroy, a dialog action or an ammunition use in an item script");
+        // ARC-SCRIPT-3586: a trap object destroy needs a trap object as the attachee, which an item is not.
+        if (effects.DestroyTrapObject is not null || effects.Dialog is not null)
+            return ItemScriptUnsupported(run, "a trap object destroy or a dialog action in an item script");
         foreach (var write in effects.GlobalFlags)
         {
             var read = _flags.Read(new GlobalFlagReadRequest(new GlobalFlagRequestId(Guid.NewGuid()), _flags.Version, new FlagId(write.Index)));
@@ -1042,7 +1088,7 @@ public sealed partial class GameSessionOwner
         }
 
         // ARC-SCRIPT-2347 (IV14, IV15): obj is dead goes to the host's world part (an object it does not know refuses the move); monster generator disabled (46) reads the session's generator table as the use host does (a slot without an entry is
-        // not blocked), under the toggles the move's earlier runs planned (ARC-SCRIPT-2378). The switched-off test, the open and can-open tests and the sector test are not admitted and throw if asked.
+        // not blocked), under the toggles the move's earlier runs planned (ARC-SCRIPT-2378). The switched-off test and the open and can-open tests are not admitted and throw if asked.
         public bool? IsDead(ScrObjectRef obj)
         {
             var dead = World?.IsDead(obj);
@@ -1054,7 +1100,8 @@ public sealed partial class GameSessionOwner
         public bool? IsSwitchedOff(ScrObjectRef obj) => throw new InvalidOperationException("ITEM_SCRIPT_SWITCHED_OFF_NOT_ADMITTED");
         public bool? IsOpen(ScrObjectRef obj) => throw new InvalidOperationException("ITEM_SCRIPT_OPEN_NOT_ADMITTED");
         public bool? CanOpen(ScrObjectRef obj) => throw new InvalidOperationException("ITEM_SCRIPT_CAN_OPEN_NOT_ADMITTED");
-        public bool SectorBlocked(int x, int y) => throw new InvalidOperationException("ITEM_SCRIPT_SECTOR_NOT_ADMITTED");
+        // ARC-SCRIPT-3586: the state a toggle sector blocked flips; the sector is blocked test is not admitted.
+        public bool SectorBlocked(int x, int y) => runs.SectorBlockedNow(x, y);
 
         internal bool UnknownFlag { get; private set; }
         /// <summary>An item question about an object the session and the host do not know.</summary>
