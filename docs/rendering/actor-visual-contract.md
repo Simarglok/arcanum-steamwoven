@@ -123,7 +123,7 @@ WORLD selects one complete fixed human layer, not a reusable character engine.
 The mapping-only source is type2/body0 female fixed underwear/armor0, shield0,
 weapon0, layer0/order0, requested=effective palette0. It has no proven human
 NPC/module association and exposes no race, appearance, equipment or compositing
-selection. Historical standalone actor preview remains MonsterRegression.
+selection. The historical standalone preview profile, MonsterRegression, is an internal test seam (ARC-DEV-3577).
 
 | Dimension | Bounded evidence / production contract | Not established |
 |---|---|---|

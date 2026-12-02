@@ -151,3 +151,13 @@ internal sealed class SyntheticActorSourceFixture : IDisposable
         }
     }
 }
+
+internal static class ActorSourceOperationSeam
+{
+    /// <summary>The production entry (<c>ExecuteWithBudget</c>) under the default load budget, on the operation's default profile.</summary>
+    internal static ActorDiagnosticLoad Execute(this ActorDiagnosticSourceOperation operation, DatArchive module, ActorDiagnosticPlacementInput input,
+        int alreadyRetainedCount, long alreadyCheckedRgbaBytes, TerrainViewerProgress progress, CancellationToken cancellationToken,
+        Action<int>? retainedFrameCheckpoint = null)
+        => operation.ExecuteWithBudget(module, input, alreadyRetainedCount, alreadyCheckedRgbaBytes, progress, cancellationToken,
+            TerrainLoadBudget.Default, point => retainedFrameCheckpoint?.Invoke(point.RetainedCount));
+}

@@ -5,27 +5,17 @@ namespace Arcanum.World;
 /// <summary>Closed numeric actor catalogues; no names, appearance discovery or general actor records.</summary>
 public static class ActorDiagnosticSource
 {
-    // Historical standalone preview constants retained for compatibility only.
-    public const int ModuleOrdinal = 643;
-    public const uint BaseSelector = 0xc9001810;
+    // The MonsterRegression profile's numbers, read by the viewer's self-test and the synthetic test archives.
+    internal const int ModuleOrdinal = 643;
     public const uint IdleSelector = 0xc9001810;
     public const uint WalkSelector = 0xc9001850;
     public const int IdleResourceOrdinal = 4753;
     public const int WalkResourceOrdinal = 4754;
-    public const int Palette = 1;
     public const int PhysicalGroups = 8;
     public const int IdleFrames = 15;
-    public const int WalkFrames = 8;
+    internal const int WalkFrames = 8;
     public const int IdleFps = 8;
-    public const int WalkFps = 15;
-
-    public static ActorDiagnosticLoad Create(DatArchive module, DatArchive resource, ActorDiagnosticPlacementInput input)
-        => Create(module, resource, input, 0, 0, CancellationToken.None);
-
-    public static ActorDiagnosticLoad Create(DatArchive module, DatArchive resource, ActorDiagnosticPlacementInput input,
-        int alreadyRetainedCount, long alreadyCheckedRgbaBytes, CancellationToken cancellationToken, Action<int>? retainedFrameCheckpoint = null)
-        => CreateWithBudget(module, resource, input, alreadyRetainedCount, alreadyCheckedRgbaBytes, cancellationToken,
-            TerrainLoadBudget.Default, point => retainedFrameCheckpoint?.Invoke(point.RetainedCount));
+    internal const int WalkFps = 15;
 
     internal static ActorDiagnosticLoad CreateWithBudget(DatArchive module, DatArchive resource, ActorDiagnosticPlacementInput input,
         int alreadyRetainedCount, long alreadyCheckedRgbaBytes, CancellationToken cancellationToken, TerrainLoadBudget budget,
@@ -129,7 +119,7 @@ public static class ActorDiagnosticSource
 }
 
 /// <summary>Owns one actor archive with path-free open failures and idempotent disposal.</summary>
-public sealed class ActorDiagnosticSourceOperation : IDisposable
+internal sealed class ActorDiagnosticSourceOperation : IDisposable
 {
     private readonly Func<DatArchive> _openArchive;
     private DatArchive? _archive;
@@ -137,12 +127,6 @@ public sealed class ActorDiagnosticSourceOperation : IDisposable
 
     public ActorDiagnosticSourceOperation(Func<DatArchive> openArchive)
         => _openArchive = openArchive ?? throw new ArgumentNullException(nameof(openArchive));
-
-    public ActorDiagnosticLoad Execute(DatArchive module, ActorDiagnosticPlacementInput input, int alreadyRetainedCount,
-        long alreadyCheckedRgbaBytes, TerrainViewerProgress progress, CancellationToken cancellationToken,
-        Action<int>? retainedFrameCheckpoint = null)
-        => ExecuteWithBudget(module, input, alreadyRetainedCount, alreadyCheckedRgbaBytes, progress, cancellationToken,
-            TerrainLoadBudget.Default, point => retainedFrameCheckpoint?.Invoke(point.RetainedCount));
 
     internal ActorDiagnosticLoad ExecuteWithBudget(DatArchive module, ActorDiagnosticPlacementInput input, int alreadyRetainedCount,
         long alreadyCheckedRgbaBytes, TerrainViewerProgress progress, CancellationToken cancellationToken, TerrainLoadBudget budget,
