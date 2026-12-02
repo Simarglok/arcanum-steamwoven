@@ -268,7 +268,7 @@ public partial class TerrainViewerApp
 
     // ARC-UI-3058 (kit pilot): ARC_STEAMWOVEN_BUTTON_STATES=1 with ARC_AREA_BAR_CAPTURE=PREFIX saves the whole viewport once per bottom-strip round button (Combat, Skills, Spells, Schematics)
     // and state: PREFIX-hud-steamwoven-TAG-btn-BUTTON-idle|hover|down.png (local, never in git). The button is hovered (Hover, frame 2), held (Down, frame 1) and released outside, which cancels
-    // the press (no window opens). The hover and the held press outlive frames, so they are the button's own signals (ARC-DEV-3746, see BarSmokePointer); the signals also need no window
+    // a push button's press (no window opens; a toggle turns on at the press and is clicked off afterwards). The hover and the held press outlive frames, so they are the button's own signals (ARC-DEV-3746, see BarSmokePointer); the signals also need no window
     // coordinates, which miss a button in a window of a size wider than the screen (scaled down by the content scale). Off by default; the other captures are unchanged.
     private async Task CaptureBottomButtonStatesAsync(string tag, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
     {
