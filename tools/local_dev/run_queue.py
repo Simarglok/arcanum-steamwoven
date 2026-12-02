@@ -30,7 +30,7 @@ import sys
 import time
 from typing import Any, Callable, Sequence
 
-from . import config, menubar, run_log, start_check
+from . import config, memory_state, menubar, run_log, start_check
 
 SCHEMA = "arcanum-run-queue-v1"
 KINDS = ("window", "headless", "export", "dotnet", "quick", "solo")
@@ -70,6 +70,7 @@ EXCLUSIVE_LANES = frozenset({EXPORT, SINGLE, SOLO})
 STOPPED_EXITS = frozenset({128 + signal.SIGHUP, 128 + signal.SIGINT, 128 + signal.SIGTERM})
 KILL_GRACE_SECONDS = 10.0
 TIMEOUT_EXIT = 124
+LOW_MEMORY_EXIT = 121  # ARC-DEV-3681: --strict-memory refused a solo run on low memory; its command did not start
 FRONT, NORMAL, LOW = 0, 1, 2  # ticket priority: FRONT for the owner's ./arcanum area|world|map launches and ./arcanum package (ARC-DEV-400); LOW for ./arcanum main-smoke (ARC-DEV-2226): every ordinary run goes first
 TICKET_ENV, KIND_ENV = "ARCANUM_QUEUE_TICKET", "ARCANUM_QUEUE_KIND"
 MAX_LABEL, MAX_COMMAND = 120, 400
@@ -1079,10 +1080,25 @@ def shutdown_build_servers(environment: dict[str, str], live: Sequence[dict[str,
     return None
 
 
+def memory_note(strict: bool, read: Callable[[], memory_state.MemoryState]) -> tuple[memory_state.MemoryState, list[str], bool]:
+    """ARC-DEV-3681: the memory reading at the start of a solo run, the lines that say it (the state, then a warning
+    when it is low) and whether `strict` refuses the run for it."""
+    state = read()
+    lines = [state.describe()]
+    warning = state.warning()
+    if warning is not None:
+        lines.append(f"warning: {warning}")
+    refused = strict and state.low
+    if refused:
+        lines.append(f"refused: --strict-memory, the command was not started (exit {LOW_MEMORY_EXIT})")
+    return state, lines, refused
+
+
 def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | None = None, priority: int = NORMAL,
         hold: Callable[[], None] | None = None, sleep: Callable[[float], None] = time.sleep, quiet: bool = False,
         start: start_check.StartCheck | None = None, log_sink: Callable[[Path], None] | None = None,
-        estimate: float | None = None) -> int:
+        estimate: float | None = None, strict_memory: bool = False,
+        read_memory: Callable[[], memory_state.MemoryState] = memory_state.read) -> int:
     """Wait for this run's turn, run the command, give the place to the next run. Returns the command's exit code,
     TIMEOUT_EXIT when it ran out of time, or 128+N when this wrapper was stopped by signal N. `hold`, called after the
     command succeeded, keeps the place while something the command left running is still open (the detached viewer).
@@ -1092,11 +1108,14 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     a nested or --verbose run is not checked. `log_sink` is told a quiet run's log file (ARC-DEV-063: the smoke runner
     reads its stages' PASS lines there). `estimate` (ARC-DEV-390) is the seconds the command is expected to take, for the
     queue order (the kind's default when None): a short run is not queued behind a long one that arrived a little
-    before it."""
+    before it. A `solo` run (ARC-DEV-3681) says the memory state when it starts, in its log and on its PASS/FAIL line,
+    and warns when it is low; `strict_memory` then refuses it (LOW_MEMORY_EXIT)."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}")
     if not command:
         raise ValueError("give the command after --")
+    if strict_memory and kind != "solo":
+        raise ValueError("--strict-memory goes with --kind solo")
     minutes = DEFAULT_TIMEOUT_MINUTES[kind] if timeout is None else timeout
     if minutes < 0:
         raise ValueError("--timeout must be 0 (no limit) or a positive number of minutes")
@@ -1106,6 +1125,12 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     seconds = min(seconds, MAX_ESTIMATE_SECONDS)
     if nested(kind):
         say(f"nested ticket={os.environ[TICKET_ENV]} (runs inside its place)")
+        if kind == "solo":
+            _, lines, refused = memory_note(strict_memory, read_memory)
+            for line in lines:
+                say(line)
+            if refused:
+                return LOW_MEMORY_EXIT
         code = subprocess.call(list(command))
         if code == 0 and hold is not None:
             hold()
@@ -1138,33 +1163,46 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     previous = {number: signal.signal(number, stop) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     exit_code = 1
     environment: dict[str, str] = {}
+    memory: memory_state.MemoryState | None = None
+    refused = False
     try:
         _wait_turn(fd, ticket, sleep)
         waited = ticket["startedAt"] - ticket["enqueuedAt"]
         say(f"start ticket={ticket['seq']} kind={kind} waited={waited:.0f}s")
         environment = command_environment(kind, ticket["seq"])
+        notes: list[str] = []
+        if kind == "solo":  # ARC-DEV-3681: read at the start of the run, not when it was queued
+            memory, notes, refused = memory_note(strict_memory, read_memory)
+            for line in notes:
+                say(f"ticket={ticket['seq']} {line}")
         # Godot kinds hand the ticket's lock to the command, so a run whose wrapper was killed keeps its place while
         # its command still runs (until its limit, see _expired); dotnet runs do not (their build servers would
         # inherit it).
         critical[0] = True
-        if log is None:
-            child = subprocess.Popen(list(command), env=environment, start_new_session=True,
-                                     pass_fds=(fd,) if kind in HOLD_KINDS else ())
-        else:
+        output = None
+        if log is not None:
             output = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-            try:  # the child keeps its own copy of the descriptor
-                child = subprocess.Popen(list(command), env=environment, start_new_session=True, stdin=subprocess.DEVNULL,
-                                         stdout=output, stderr=subprocess.STDOUT,
-                                         pass_fds=(fd,) if kind in HOLD_KINDS else ())
-            finally:
+        try:  # the child keeps its own copy of the descriptor, and writes after the lines written here
+            if output is not None and notes:
+                os.write(output, "".join(f"ARCANUM_QUEUE ticket={ticket['seq']} {line}\n" for line in notes).encode())
+            if not refused:
+                streams: dict[str, Any] = {} if output is None else {
+                    "stdin": subprocess.DEVNULL, "stdout": output, "stderr": subprocess.STDOUT}
+                child = subprocess.Popen(list(command), env=environment, start_new_session=True,
+                                         pass_fds=(fd,) if kind in HOLD_KINDS else (), **streams)
+        finally:
+            if output is not None:
                 os.close(output)
         critical[0] = False
         if stopped:
             raise KeyboardInterrupt
-        with _QueueLock():
-            ticket["childPid"], ticket["childStart"] = child.pid, _process_start(child.pid)
-            _write(fd, ticket)
-        exit_code = _supervise(child, minutes, ticket["seq"], start if log is not None else None, log, reason, sleep)
+        if child is None:
+            exit_code = LOW_MEMORY_EXIT
+        else:
+            with _QueueLock():
+                ticket["childPid"], ticket["childStart"] = child.pid, _process_start(child.pid)
+                _write(fd, ticket)
+            exit_code = _supervise(child, minutes, ticket["seq"], start if log is not None else None, log, reason, sleep)
         if exit_code == 0 and hold is not None:
             hold()
         if exit_code == TIMEOUT_EXIT:
@@ -1185,11 +1223,13 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             say(f"end ticket={ticket['seq']} exit={exit_code} ran={ran:.0f}s")
         entry = {"seq": ticket["seq"], "kind": kind, "label": ticket["label"], "cwd": ticket["cwd"],
                  "command": ticket["command"], "estimateSeconds": ticket["estimateSeconds"], "enqueuedAt": ticket["enqueuedAt"],
-                 "startedAt": ticket.get("startedAt"),
+                 "startedAt": None if refused else ticket.get("startedAt"),  # a refused run's command never started
                  "endedAt": ended, "exit": exit_code}
-        if ticket.get("startedAt") and kind in HOLD_KINDS:  # ARC-DEV-400: what a red run is compared by, per lane
+        if entry["startedAt"] and kind in HOLD_KINDS:  # ARC-DEV-400: what a red run is compared by, per lane
             entry.update({"lane": ticket.get("lane", kind), "peersStart": ticket.get("peers"),
                           "peersEnd": _peers_now(ticket["seq"]), "loadStart": ticket.get("loadStart"), "loadEnd": _load()})
+        if memory is not None:
+            entry["memory"] = memory.describe()
         _history(entry)
         try:
             path.unlink()
@@ -1198,6 +1238,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         os.close(fd)
     if log is not None and ticket.get("startedAt"):
         lines = run_log.summary(log, exit_code, ended - ticket["startedAt"])
+        if memory is not None:  # ARC-DEV-3681: the PASS/FAIL line says what the timings were measured with
+            lines[0] += f" {memory.describe()}"
         if reason:  # ARC-DEV-059: why the start check failed the run, right under the FAIL line
             lines.insert(1, f"start check: {reason[0]}")
         print("\n".join(lines), flush=True)
@@ -1418,6 +1460,8 @@ def _wait_lines(seq: int, entry: dict[str, Any]) -> list[str]:
     else:
         timing = f" ran={ran:.0f}s" if ran is not None else ""
         lines = [f"{'PASS' if code == 0 else 'FAIL'} exit={code}{timing} (no log: a --verbose run or the log was removed)"]
+    if isinstance(entry.get("memory"), str):  # ARC-DEV-3681: a solo run's PASS/FAIL line keeps its memory state
+        lines[0] += f" {entry['memory']}"
     lines[0] += f" ticket={seq} kind={entry.get('kind')} label=\"{entry.get('label', '')}\""
     return lines
 
