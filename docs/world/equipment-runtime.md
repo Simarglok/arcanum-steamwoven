@@ -223,7 +223,7 @@ snapshot schema 54; 0 for none; since ARC-UI-068 a pre-made hero's comes from it
   the original. Refused, in order: no hero (`InvalidHero`); a background outside 0..999 or a rule of another number (`InvalidBackground`);
   then the refusals of `AddHeroEffect` (a rule it does not admit, an innate number, a rule that differs from the one in use, the
   version, the capacity, the bounds, the revision).
-- **`ClearHeroBackground(expected)`** (0x4C2650): zeroes both numbers and removes the first entry with the background cause, whatever
+- **`ClearHeroBackground(expected)` (test seam)** (0x4C2650): zeroes both numbers and removes the first entry with the background cause, whatever
   its number (0x4EA2E0), in one revision; `NoChange` when both numbers are 0 and no entry has that cause. Refused without a hero
   (`InvalidHero`), on a stale version and with the other refusals of an effect change (the revision).
 

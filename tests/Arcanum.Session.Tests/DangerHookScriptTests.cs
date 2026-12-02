@@ -65,7 +65,7 @@ public sealed class DangerHookScriptTests
         {
             // The script sends the NPC after Sogg (the target lock's setter call moves the focus at once, as the script's own attack order would).
             if (hook.Point != DangerScriptPoint.EnterCombat) return;
-            Assert.IsTrue(owner.LockDangerTarget(owner.Version, Fight(hook.Attachee, SoggHandle)).Locked);
+            Assert.IsTrue(owner.FollowerLock(owner.Version, Fight(hook.Attachee, SoggHandle)).Locked);
             inside.Add(owner.QueryDanger(hook.Attachee).Focus);
         };
         var fight = owner.SetDangerState(owner.Version, Fight(Wolf, Hero));
@@ -87,7 +87,7 @@ public sealed class DangerHookScriptTests
                 if (hook.Point == DangerScriptPoint.EnterCombat)
                     Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerState(owner.Version, new() { Entity = hook.Attachee, State = DangerState.None }).Disposition);
             };
-            var locked = owner.LockDangerTarget(owner.Version, Fight(Wolf, SoggHandle));
+            var locked = owner.FollowerLock(owner.Version, Fight(Wolf, SoggHandle));
             Assert.IsFalse(locked.Locked, rules.ToString());
             Assert.IsFalse(owner.QueryDanger(Wolf).Flags.HasFlag(DangerFlags.TargetLocked), rules.ToString());
         }
@@ -127,7 +127,7 @@ public sealed class DangerHookScriptTests
         using var owner = Owner();
         var hooks = new List<SessionDangerHook>();
         owner.DangerHookScript = hooks.Add;
-        var locked = owner.LockDangerTarget(owner.Version, Fight(Wolf, SoggHandle));
+        var locked = owner.FollowerLock(owner.Version, Fight(Wolf, SoggHandle));
         Assert.IsTrue(locked.Locked);
         Assert.AreEqual(new SessionDangerHook(DangerScriptPoint.EnterCombat, SoggHandle, Wolf), hooks.Single());
         Assert.AreEqual(SoggHandle, owner.QueryDanger(Wolf).Focus);

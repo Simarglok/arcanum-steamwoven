@@ -34,7 +34,7 @@ public static class SessionNpcStandpoint
 public sealed partial class GameSessionOwner
 {
     /// <summary>
-    /// ARC-SCRIPT-1163 (NS3, 0x4EFDD0 on field 243): the extended standpoint actions write the NPC's teleport map outright (the catalogue map number less 4,999), not only while it is unset (<see cref="EnsureTeleportMap"/>). The record of a mobile object is one
+    /// ARC-SCRIPT-1163 (NS3, 0x4EFDD0 on field 243): the extended standpoint actions write the NPC's teleport map outright (the catalogue map number less 4,999), not only while it is unset (<see cref="WriteRouteStep"/> with <c>ensureTeleportMap</c>). The record of a mobile object is one
     /// whatever map it names, so it moves to <paramref name="map"/>. The same value is <see cref="GameSessionDisposition.NoChange"/>; a map below 1, or an entity that is not a mobile object, is refused as there.
     /// </summary>
     public GameSessionMutationResult SetTeleportMap(GameSessionVersion expected, string entity, SessionMapId map)
@@ -58,23 +58,6 @@ public sealed partial class GameSessionOwner
         foreach (var (_, value) in QueryEntityChanges(entity, SessionTeleportMap.Property))
             return value is >= 1 and <= int.MaxValue ? (int)value : null;
         return null;
-    }
-
-    /// <summary>
-    /// ARC-DEV-116 (FM10, WS3, 0x45F6D0): the teleport map getter's write: while the NPC has none, the open map becomes its teleport map (one revision);
-    /// a teleport map already set is left alone (<see cref="GameSessionDisposition.NoChange"/>). An entity that is not a mobile object (<c>oid:</c>)
-    /// is refused (<see cref="GameSessionFailure.InvalidChangeKey"/>), as is a map below 1.
-    /// </summary>
-    [Arcanum.Simulation.OriginalFunction(0x45F6D0, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    public GameSessionMutationResult EnsureTeleportMap(GameSessionVersion expected, string entity, SessionMapId openMap)
-    {
-        ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(entity);
-        if (!SessionValidation.Map(openMap)) return Reject(GameSessionFailure.InvalidMap);
-        if (!SessionValidation.Entity(entity) || !entity.StartsWith(ObjectStateVocabulary.EntityPrefix, StringComparison.Ordinal)) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        if (QueryTeleportMap(entity) is not null) return NoChange();
-        return SetMapChange(expected, openMap, SessionTeleportMap.Key(entity), openMap.RuntimeMap);
     }
 
     // FM6 (0x4D3D60, both cases): every NPC the change of place prepares gets the open map as its teleport map while it has none. The edits join the

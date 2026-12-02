@@ -281,7 +281,7 @@ public sealed partial class SessionSpellCaster
 
     /// <summary>
     /// ARC-MAGIC-022: the use's spending of a used food or scroll (0x4574D0, then the destruction 0x43CCA0): the session deletes it
-    /// (<see cref="GameSessionOwner.DestroyUsedItem"/> for the hero's; ARC-WORLD-108: <see cref="GameSessionOwner.RemoveItemFromNpc"/>
+    /// (<see cref="GameSessionOwner.DestroyUsedItemWithLines"/> for the hero's; ARC-WORLD-108: <see cref="GameSessionOwner.RemoveItemFromNpc"/>
     /// for an NPC's, refused for food or a scroll it wears), then the source of every run whose parent or source is the item is cleared
     /// (the original clears first; nothing reads the runs in between). Nothing is cleared when the deletion is refused. False when
     /// nothing was deleted, also for an item the host does not know or that is not food or a scroll. ARC-SCRIPT-2881: the deletion runs the item's

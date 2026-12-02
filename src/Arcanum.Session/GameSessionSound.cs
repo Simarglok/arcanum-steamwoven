@@ -254,7 +254,7 @@ public sealed partial class GameSessionOwner
     public SessionSoundResult FinishSoundTransition(GameSessionVersion expected) =>
         SoundChange(expected, false, sound => sound.FinishTransition(_soundSchemes));
 
-    /// <summary>A movie starts (the lock nests): the slots stop and every scheme request is dropped until the last unlock.</summary>
+    /// <summary>A movie starts (the lock nests): the slots stop and every scheme request is dropped until the last unlock. No movie runtime in play calls it or the unlock yet (#3604).</summary>
     public SessionSoundResult LockSound(GameSessionVersion expected) => SoundChange(expected, false, sound => sound.Lock());
 
     public SessionSoundResult UnlockSound(GameSessionVersion expected) => SoundChange(expected, false, sound => sound.Unlock(_soundSchemes));

@@ -69,10 +69,10 @@ every pre-made hero's prototype does (ARC-RES-027 SH-03); their stat changes are
 | --- | --- |
 | `QueryHeroEffects()` | The innate entries, the durable entries, the rule of each number in use and the pending timed effects; `Count(number)` counts the whole list. Null without a hero. |
 | `AddHeroEffect(expected, definition, cause, count = 1)` | The add (0x4E9F70) `count` times. Refusals in order: no hero (`EffectsUnavailable`); a rule the session does not admit, a cause of the race and gender setters or the life domain's scars (injury), a count below 1 (`InvalidEffect`); an innate number (`InnateEffect`: its typed removal would meet the innate entry first); a number in use with other changes (`EffectMismatch`); the version; more than 1024 durable entries (`SessionEffectLimits.MaxHeroEffects`, 64 before ARC-DEV-366; `EffectCapacityExceeded`); entries that could leave the consumers' bounds once some of them are removed (`InvalidEffect`, below); the event budget and revision. One revision. |
-| `AddHeroTimedEffect(expected, definition, cause, count, durationMs)` | The same, and an END event (`effect.hero.end`) after 1 ms up to `int.MaxValue × 8000` ms of game time (a `Duration:` in real seconds × 8000); at most 64 pending ENDs. The result's `TimedEffect` is its queue sequence. |
+| `AddHeroTimedEffect(expected, definition, cause, count, durationMs)` (test seam, #3605) | The same, and an END event (`effect.hero.end`) after 1 ms up to `int.MaxValue × 8000` ms of game time (a `Duration:` in real seconds × 8000); at most 64 pending ENDs. The result's `TimedEffect` is its queue sequence. |
 | `RemoveHeroEffect(expected, number, count = 1)` | The typed removal (0x4EA100) `count` times; an innate number is `InnateEffect`; NoChange when nothing matches. |
-| `RemoveAllHeroEffects(expected, number)`, `RemoveHeroEffectsCausedBy(expected, cause, all)` | The other three removals; race, gender and injury causes are `InvalidEffect`. |
-| `EndHeroTimedEffect(expected, sequence)` | The run interrupted (a dispel, a stop, the death of its caster or target): its END now and its event cancelled; `UnknownTimedEffect` when none is pending. |
+| `RemoveHeroEffect(expected, number, int.MaxValue)`, `RemoveHeroEffectsCausedBy(expected, cause, all)` (test seam) | The other three removals (every entry of a number; the first or every entry of a cause); race, gender and injury causes are `InvalidEffect`. |
+| `EndHeroTimedEffect(expected, sequence)` (test seam, #3605) | The run interrupted (a dispel, a stop, the death of its caster or target): its END now and its event cancelled; `UnknownTimedEffect` when none is pending. |
 | `ProcessEvents` | A due END removes its entries without a version check, one revision; `SessionEventPassResult.Effects` reports it. |
 
 **Bounds that no removal can break.** An add is admitted only when every subset of the resulting entries stays within the
@@ -204,7 +204,7 @@ the deferred blessings of FR-CHAR-024 are not part of this.
 - **Spell runs (ARC-DEV-303).** The cast host's Effect component ([spell cast host](spell-cast-host.md#effect-component-and-the-entangle-re-resistance-arc-dev-303)) adds and removes these entries on the hero
   (`AddHeroEffect` with the spell cause, `RemoveHeroEffect`); Entangle's effect 62 (speed −5) is the first. Since ARC-MAGIC-027 it reaches an NPC's list too.
 - **Runs.** A timed effect stands for a run made only of Effect components. Active spells (magic slice 4) own maintenance,
-  the `INT / 4` cap, the scaled count and its MG17, and every ending trigger: they will call `EndHeroTimedEffect` or replace
+  the `INT / 4` cap, the scaled count and its MG17, and every ending trigger: they will call `EndHeroTimedEffect` (test seam) or replace
   the END kind. The session ends no timed effect by itself on death, unconsciousness, rest or travel.
 - **Dead without a death time.** An effect that takes the hero's hit points to none (EF10) runs no death step: the hero
   reads as dead with no death time, and removing the effect leaves it there (the maximum returns to the damage). Hosts must

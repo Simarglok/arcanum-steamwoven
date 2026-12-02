@@ -84,7 +84,6 @@ src/Arcanum.Session/GameSessionCheckWield.cs,NpcHolderOfItem,exempt,reference
 src/Arcanum.Session/GameSessionCombatMode.cs,QueryCanExitCombatMode,pending,
 src/Arcanum.Session/GameSessionCreatedObjects.cs,CreateCritterNear,pending,
 src/Arcanum.Session/GameSessionCritterIndexedWrites.cs,QueryNpcEffectiveStat,exempt,reference
-src/Arcanum.Session/GameSessionDanger.cs,AddDangerEnemy,pending,
 src/Arcanum.Session/GameSessionDanger.cs,PurgeDangerEnemies,exempt,host
 src/Arcanum.Session/GameSessionEncounters.cs,ArmRandomEncounter,exempt,host
 src/Arcanum.Session/GameSessionEncounters.cs,TakeEncounterNotices,exempt,host
@@ -242,7 +241,7 @@ src/Arcanum.Session/GameSessionSectors.cs,QuerySectorLoaded,pending,
 src/Arcanum.Session/GameSessionSkills.cs,SetHeroSkillTraining,pending,
 src/Arcanum.Session/GameSessionSpellBook.cs,MasterHeroCollege,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,DestroyLyingItem,pending,
-src/Arcanum.Session/GameSessionSpellRuns.cs,DestroyUsedItem,pending,
+src/Arcanum.Session/GameSessionSpellRuns.cs,DestroyUsedItemWithLines,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,MaintainBarTakes,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,PaySpellFatigue,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,QueryMaintainBarOpenSlots,pending,

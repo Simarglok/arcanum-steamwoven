@@ -192,8 +192,9 @@ public sealed partial class GameSessionOwner
         static ResidencyOpenResult Invalid(int index, string why) => new(ResidencyStatus.InvalidRows, 0, $"row {index}: {why}");
     }
 
-    /// <summary>ARC-DEV-103: closes the open residency (the map closes). False when none was open.</summary>
-    public bool CloseResidency()
+    /// <summary>ARC-DEV-103: closes the open residency (the map closes). False when none was open.
+    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
+    internal bool CloseResidency()
     {
         ThrowIfDisposed();
         var was = _residency is not null;

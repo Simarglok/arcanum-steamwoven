@@ -428,7 +428,7 @@ public sealed class AreaAiRouteTests
     public void The_sessions_teleport_map_wins_over_the_rows_and_a_map_the_viewer_does_not_list_drops_the_request()
     {
         var scene = Open(Npc(Day | Night, [(20, 20)], 0, (1, 1), (1, 1)), mapListed: map => map == Map);
-        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.EnsureTeleportMap(scene.Session.Version, scene.Npc, Home).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.WriteRouteStep(scene.Session.Version, scene.Npc, Home, ensureTeleportMap: true).Disposition);
         Assert.IsTrue(scene.Host.RunWaypoints(scene.Npc));
         StringAssert.Contains(scene.Host.TraceOf(scene.Npc)!.Route, "RequestTeleport to map 9");
         Assert.IsFalse(scene.Host.FlushHomecomings(), "map 9 is not in the viewer's list: the project refuses the request (CD1)");
@@ -510,7 +510,7 @@ public sealed class AreaAiRouteTests
     public void A_former_follower_tied_to_another_map_is_sent_home_by_a_request_and_a_following_one_takes_no_step()
     {
         var scene = Open(Npc(Day | Night, [(20, 20)], 0, (1, 1), (1, 1)), companion: true, mapListed: map => map is Map or 9);
-        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.EnsureTeleportMap(scene.Session.Version, scene.Npc, Home).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.WriteRouteStep(scene.Session.Version, scene.Npc, Home, ensureTeleportMap: true).Disposition);
         Assert.IsTrue(scene.Host.RunWaypoints(scene.Npc));
         Assert.AreEqual(NpcCell, scene.Walks.Cells[scene.Npc], "it stands where it was until the ping");
         Assert.IsTrue(scene.Host.FlushHomecomings());
@@ -518,7 +518,7 @@ public sealed class AreaAiRouteTests
 
         // The hero's follower has a leader: the standpoint step is not its own and nothing is asked.
         var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true, mapListed: map => map is Map or 9);
-        Assert.AreEqual(GameSessionDisposition.Changed, led.Session.EnsureTeleportMap(led.Session.Version, led.Npc, Home).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, led.Session.WriteRouteStep(led.Session.Version, led.Npc, Home, ensureTeleportMap: true).Disposition);
         led.Host.RunStandpoints(led.Npc);
         Assert.AreEqual(0, led.Host.PendingHomecomings.Count);
         Assert.AreEqual(NpcCell, led.Walks.Cells[led.Npc]);
@@ -528,7 +528,7 @@ public sealed class AreaAiRouteTests
     public void A_former_follower_waits_for_the_slot_and_a_rebuilt_host_keeps_it_in_Steamwoven_but_overwrites_in_the_Original_setting()
     {
         var steamwoven = Open(Npc(Day | Night, [(20, 20)], 0, (1, 1), (1, 1)), mapListed: map => map is Map or 9);
-        Assert.AreEqual(GameSessionDisposition.Changed, steamwoven.Session.EnsureTeleportMap(steamwoven.Session.Version, steamwoven.Npc, Home).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, steamwoven.Session.WriteRouteStep(steamwoven.Session.Version, steamwoven.Npc, Home, ensureTeleportMap: true).Disposition);
         Assert.IsTrue(steamwoven.Host.RunWaypoints(steamwoven.Npc));
         Assert.IsTrue(steamwoven.Host.RunWaypoints(steamwoven.Npc), "the same NPC asking again keeps one request");
         Assert.AreEqual(1, steamwoven.Host.PendingHomecomings.Count);
@@ -545,7 +545,7 @@ public sealed class AreaAiRouteTests
 
         // The Original setting makes the request at once, over a pending one (RL21: the first is lost).
         var original = Open(Npc(Day | Night, [(20, 20)], 0, (1, 1), (1, 1)), rules: RuleMode.Original, mapListed: map => map is Map or 9);
-        Assert.AreEqual(GameSessionDisposition.Changed, original.Session.EnsureTeleportMap(original.Session.Version, original.Npc, Home).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, original.Session.WriteRouteStep(original.Session.Version, original.Npc, Home, ensureTeleportMap: true).Disposition);
         Assert.IsTrue(original.Session.RequestChangeOfPlace(Entity(5), ChangeOfPlaceCaller.NpcWaypoint, 9, new(1, 1), ChangeOfPlaceFlags.None, 0, _ => true).Accepted);
         Assert.IsTrue(original.Host.RunWaypoints(original.Npc));
         StringAssert.Contains(original.Host.TraceOf(original.Npc)!.Route, $"Overwrote (lost {Entity(5)})");
@@ -561,7 +561,7 @@ public sealed class AreaAiRouteTests
     public void A_pending_hero_request_is_never_replaced_by_an_npcs_homecoming_in_either_setting(RuleMode rules)
     {
         var scene = Open(Npc(Day | Night, [(20, 20)], 0, (1, 1), (1, 1)), rules: rules, mapListed: map => map is Map or 9);
-        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.EnsureTeleportMap(scene.Session.Version, scene.Npc, Home).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.WriteRouteStep(scene.Session.Version, scene.Npc, Home, ensureTeleportMap: true).Disposition);
         Assert.IsTrue(scene.Session.RequestHeroChangeOfPlace(ChangeOfPlaceCaller.TeleportSpell, 9, new(1, 1), ChangeOfPlaceFlags.None, 0, _ => true).Accepted);
         Assert.IsTrue(scene.Host.RunWaypoints(scene.Npc));
         Assert.IsFalse(scene.Host.FlushHomecomings(), "the hero's pending request refuses the NPC's (or holds it back)");

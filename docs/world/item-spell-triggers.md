@@ -100,7 +100,7 @@ round, so a goal refused there frees its run while a food or scroll is still spe
    ready: nothing is cast, where the original opens the inventory and casts at the use's target.
 2. **Item used** (0x4CBF70, IU7): the executor with `ItemUsed` (0x1000) and the use's target as the other object; its runs play as
    the other executors' (goal 73).
-3. **Spend**, food and scrolls only (`SessionSpellCaster.SpendUsedItem`): the session deletes the item (`GameSessionOwner.DestroyUsedItem`,
+3. **Spend**, food and scrolls only (`SessionSpellCaster.SpendUsedItem`): the session deletes the item (`GameSessionOwner.DestroyUsedItemWithLines`,
    refused for an item the hero does not hold or wears, that is not food or a scroll, or past the durability budget), then the source
    of every run whose parent or source is the item is cleared (0x4574D0, IU8; the original clears first, and nothing reads the runs
    in between); a refused deletion clears nothing. Its destroy script is the host's. A scroll is spent whatever its slot-0 cast did.

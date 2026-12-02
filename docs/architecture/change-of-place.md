@@ -192,7 +192,7 @@ through its teleport map (field 243, FM10) and sends a leaderless NPC back there
 waypoint or standpoint on the teleport map (CP15).
 
 - **The teleport map** is object state of the NPC's directory entry: the mobile object field `npc.teleport` (schema 69), a record that names the
-  teleport map and holds its number, `GameSessionOwner.QueryTeleportMap` and `EnsureTeleportMap` (the getter's write: while it is unset the open map
+  teleport map and holds its number, `GameSessionOwner.QueryTeleportMap` and `WriteRouteStep` with `ensureTeleportMap` (the getter's write: while it is unset the open map
   becomes the tie, once). It is written by the change of place's preparation (CP16, FM6): every traveller of the hero's change (same map or another), with the
   hero's map at that moment, and a non-player mover, in the same revision as the move (`ApplyChangesCore`); and by the first route step of a leaderless
   NPC (WS3). An entity that is not a mobile object (`oid:`) takes none.

@@ -155,14 +155,6 @@ public sealed partial class GameSessionOwner
         return DurabilityWrite(expected, entity, baseline, current => ItemDurabilityRules.AddDamage(current, amount), destroyPoint);
     }
 
-    /// <summary>The break (<see cref="ItemDurabilityRules.Break"/>) of an item the session tracks, as a script or a critical
-    /// effect breaks it: first broken, then deleted. Refusals as <see cref="DamageItem"/>. One revision.</summary>
-    public ItemDurabilityResult BreakItem(GameSessionVersion expected, string entity, ItemCondition baseline)
-    {
-        ThrowIfDisposed();
-        return DurabilityWrite(expected, entity, baseline, ItemDurabilityRules.Break);
-    }
-
     /// <summary>Deletes an item the session tracks at once, without a break (the "destroy weapon" critical, combat core C21).
     /// Refusals as <see cref="DamageItem"/>. One revision.</summary>
     public ItemDurabilityResult DestroyItem(GameSessionVersion expected, string entity, ItemCondition baseline) =>

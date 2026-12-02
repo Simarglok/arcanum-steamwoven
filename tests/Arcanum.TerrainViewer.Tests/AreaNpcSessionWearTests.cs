@@ -118,8 +118,8 @@ public sealed class AreaNpcSessionWearTests
 
         // A broken torch and armour are taken off: a new build without them, and the event world's facts lose the resistance.
         var wear = host.WornItems(session, 1, guard)!;
-        Assert.AreEqual(GameSessionDisposition.Changed, session.BreakItem(session.Version, Entity(1), wear[EquipmentSlot.Shield].Baseline).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, session.BreakItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(1), wear[EquipmentSlot.Shield].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
         var bare = host.Build(session, 1, guard);
         Assert.AreNotSame(first, bare);
         Assert.AreEqual(SessionCritterCombatFailure.None, bare.Failure);
@@ -192,7 +192,7 @@ public sealed class AreaNpcSessionWearTests
 
         // The armour breaks and the regeneration dresses the guard with a made armour, which has no row.
         var wear = host.WornItems(session, 1, guard)!;
-        Assert.AreEqual(GameSessionDisposition.Changed, session.BreakItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
         Assert.IsNull(host.WornArmorEntity(session, 1, guard), "a broken armour is taken off");
         Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleRestock(session.Version, guard, hasSource: true).Disposition);
         Assert.AreEqual(ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, RestockRules.MaxDelayMs).Disposition);
@@ -233,7 +233,7 @@ public sealed class AreaNpcSessionWearTests
 
         // The armour breaks and the regeneration dresses the guard with a made body armour: the hook gives the art that armour's part.
         var wear = host.WornItems(session, 1, guard)!;
-        Assert.AreEqual(GameSessionDisposition.Changed, session.BreakItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleRestock(session.Version, guard, hasSource: true).Disposition);
         Assert.AreEqual(ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, RestockRules.MaxDelayMs).Disposition);
         Assert.AreEqual(GameSessionFailure.None, session.ProcessEvents(new ArmourWorld()).Restocks.Single().Regenerations.Single().Wield!.Failure);
@@ -321,9 +321,9 @@ public sealed class AreaNpcSessionWearTests
         {
             var (session, host, scripts) = (rig.Session, rig.Host, rig.Scripts);
             var wear = host.WornItems(session, 1, guard)!;
-            Assert.AreEqual(GameSessionDisposition.Changed, session.BreakItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline).Disposition, "the first break takes the armour off (it stays in the list, broken)");
+            Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition, "the first break takes the armour off (it stays in the list, broken)");
             Assert.AreEqual(0, scripts.ArmorOf(who));
-            Assert.AreEqual(GameSessionDisposition.Changed, session.BreakItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline).Disposition, "the second break deletes it");
+            Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition, "the second break deletes it");
             Assert.AreEqual(0, scripts.ArmorOf(who));
         }
         using (var rig = Fresh(armour: false))

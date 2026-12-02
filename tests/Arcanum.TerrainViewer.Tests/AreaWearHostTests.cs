@@ -59,7 +59,7 @@ public sealed class AreaWearHostTests
         var torch = worn[EquipmentSlot.Shield];
         Assert.AreEqual((Entity(1), new ItemCondition(10, 0, 0, false)), (torch.Entity, torch.Baseline));
 
-        Assert.AreEqual(GameSessionDisposition.Changed, session.BreakItem(session.Version, Entity(1), torch.Baseline).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(1), torch.Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
         Assert.AreEqual(0, host.WornItems(session, 1, Entity(0))!.Count, "a broken item is taken off");
         Assert.IsNull(host.WornItems(session, 2, Entity(0)), "a map the host does not cover");
 

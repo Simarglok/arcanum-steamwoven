@@ -332,8 +332,8 @@ public sealed partial class GameSessionOwner
     /// <paramref name="count"/> entries of the number, as the END of a timed magick or tech run whose components only add and
     /// remove that effect does. The END removes the first entries with that number, whatever added them, as the source does.
     /// Its sequence is <see cref="SessionEffectResult.TimedEffect"/>. One revision.
-    /// </summary>
-    public SessionEffectResult AddHeroTimedEffect(GameSessionVersion expected, SessionEffectDefinition definition, EffectCause cause,
+    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
+    internal SessionEffectResult AddHeroTimedEffect(GameSessionVersion expected, SessionEffectDefinition definition, EffectCause cause,
         int count, long durationMs)
     {
         ThrowIfDisposed();
@@ -344,9 +344,11 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// Removes the first entry of <paramref name="number"/>, <paramref name="count"/> times (0x4EA100: a
     /// script's remove-effect action, an Effect component that removes). Refused with <see cref="GameSessionFailure.InnateEffect"/>
-    /// when the first entry would be an innate one (the race and gender setters own them); NoChange when there is none.
+    /// when the first entry would be an innate one (the race and gender setters own them); NoChange when there is none. A <paramref name="count"/> of
+    /// <see cref="int.MaxValue"/> removes every entry of the number (0x4EA200).
     /// </summary>
     [OriginalFunction(0x4EA100, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x4EA200, OriginalFunctionScope.Partial)]
     public SessionEffectResult RemoveHeroEffect(GameSessionVersion expected, int number, int count = 1)
     {
         ThrowIfDisposed();
@@ -354,22 +356,13 @@ public sealed partial class GameSessionOwner
         return RemoveEffects(expected, number, count, null);
     }
 
-    /// <summary>Removes every entry of <paramref name="number"/> (0x4EA200); innate numbers are refused.</summary>
-    [OriginalFunction(0x4EA200, OriginalFunctionScope.Partial)]
-    public SessionEffectResult RemoveAllHeroEffects(GameSessionVersion expected, int number)
-    {
-        ThrowIfDisposed();
-        if (number is < SessionEffectLimits.FirstNumber or > SessionEffectLimits.LastNumber) return RejectEffect(GameSessionFailure.InvalidEffect);
-        return RemoveEffects(expected, number, int.MaxValue, null);
-    }
-
     /// <summary>
     /// Removes the first entry with <paramref name="cause"/>, or every one when <paramref name="all"/>
     /// (0x4EA2E0, 0x4EA3C0). The race, gender and injury causes are refused.
-    /// </summary>
+    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
     [OriginalFunction(0x4EA2E0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x4EA3C0, OriginalFunctionScope.Partial)]
-    public SessionEffectResult RemoveHeroEffectsCausedBy(GameSessionVersion expected, EffectCause cause, bool all = false)
+    internal SessionEffectResult RemoveHeroEffectsCausedBy(GameSessionVersion expected, EffectCause cause, bool all = false)
     {
         ThrowIfDisposed();
         if (!EffectDomain.OwnCause(cause)) return RejectEffect(GameSessionFailure.InvalidEffect);
@@ -380,8 +373,8 @@ public sealed partial class GameSessionOwner
     /// Ends a pending timed effect now (the run interrupted: a dispel, an explicit stop, the death of its caster or target):
     /// its END runs at once and its event is cancelled. <see cref="GameSessionFailure.UnknownTimedEffect"/> when no END with
     /// that sequence is pending.
-    /// </summary>
-    public SessionEffectResult EndHeroTimedEffect(GameSessionVersion expected, long sequence)
+    /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
+    internal SessionEffectResult EndHeroTimedEffect(GameSessionVersion expected, long sequence)
     {
         ThrowIfDisposed();
         if (_hero is null) return RejectEffect(GameSessionFailure.EffectsUnavailable);

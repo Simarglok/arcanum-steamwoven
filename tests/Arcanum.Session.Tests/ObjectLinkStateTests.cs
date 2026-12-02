@@ -41,9 +41,9 @@ public sealed class ObjectLinkStateTests
     {
         var owner = Owner(rules);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerState(owner.Version, Focus(Wolf, VirgilHandle)).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerHitBy(owner.Version, Wolf, VirgilHandle).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddDangerEnemy(owner.Version, Wolf, Hero).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddDangerEnemy(owner.Version, Wolf, VirgilHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackWritesHitBy(owner.Version, Wolf, VirgilHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackAddsTeam(owner.Version, Wolf, Hero).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackAddsTeam(owner.Version, Wolf, VirgilHandle).Disposition);
         return owner;
     }
 
@@ -82,7 +82,7 @@ public sealed class ObjectLinkStateTests
     public void TheLinksRoundTripAsRowsOfTheObjectsSectionAndAHolderWithNoBitHasNoDangerRecord()
     {
         using var owner = WolfHoldingVirgil(RuleMode.Steamwoven);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerHitBy(owner.Version, Sogg, WolfHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackWritesHitBy(owner.Version, Sogg, WolfHandle).Disposition);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
         StringAssert.Contains(text, "\"schemaVersion\":106,");
         StringAssert.Contains(text, ",\"danger\":{\"records\":[{\"entity\":\"oid:wolf\",\"flags\":[\"Fighting\",\"CheckWield\",\"CheckGrenade\"]}]},");
@@ -196,7 +196,7 @@ public sealed class ObjectLinkStateTests
         VirgilStandsOn(owner, Cave);
         Moves(owner, AtCave);
         // The owl's link to Virgil was written on the cave: Virgil stands there, so it stays when the exterior opens, and is judged (kept) when the cave opens.
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerHitBy(owner.Version, Owl, VirgilHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackWritesHitBy(owner.Version, Owl, VirgilHandle).Disposition);
         Moves(owner, AtExterior);
         Assert.AreEqual(VirgilHandle, owner.QueryDanger(Owl).HitBy, "a link of the cave is not judged when the exterior opens");
         Assert.IsNull(owner.QueryDanger(Wolf).HitBy, "the wolf's link to the object that left is erased");
@@ -234,7 +234,7 @@ public sealed class ObjectLinkStateTests
     public void APlacementOnAnotherMapOpensItAndAHolderLeftWithNoLinkAndNoBitIsGone()
     {
         using var owner = WolfHoldingVirgil(RuleMode.Original);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerHitBy(owner.Version, Sogg, VirgilHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackWritesHitBy(owner.Version, Sogg, VirgilHandle).Disposition);
         VirgilStandsOn(owner, Cave);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, AtCave).Disposition);
         Assert.AreEqual(3, owner.QueryObjectLinks(Wolf).Count, "the cave opened, the wolf's links are the exterior's");
@@ -252,7 +252,7 @@ public sealed class ObjectLinkStateTests
     public void TheRecordBudgetCountsHoldersOfBitsAndHoldersOfLinksTogether()
     {
         using var owner = WolfHoldingVirgil(RuleMode.Steamwoven);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerHitBy(owner.Version, Sogg, WolfHandle).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackWritesHitBy(owner.Version, Sogg, WolfHandle).Disposition);
         var snapshot = Decode(GameSessionSnapshotCodec.Encode(owner.Capture()));
         // The wolf holds bits and links, the sogg links alone: two records, though the danger section lists one.
         Assert.AreEqual(GameSessionFailure.BudgetExceeded, GameSessionOwner.Restore(snapshot, RestoreOptions(new GameSessionLimits(maxDangerRecords: 1))).Failure);
