@@ -1,3 +1,4 @@
+using Arcanum.Data.Scripts;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
@@ -14,6 +15,19 @@ namespace Arcanum.World;
 /// </summary>
 internal static class ScrEffectApplier
 {
+    /// <summary>
+    /// ARC-SCRIPT-3587: the actions whose effects the use host applies that a host which hands its run to it (<see cref="AreaUseScriptHost.ApplyThrownRun"/>) admits: sounds, readings, fades, end game, creations, the sector and generator toggles,
+    /// ammunition units, auto level schemes, schematic windows, use item with skill, teleports, lines, float lines, eye candies and every object-state action (<see cref="SessionItemScripts.HandedUpObjectActions"/>, toggle state, change art number, rename).
+    /// </summary>
+    public static IReadOnlyList<int> HostEffectActions { get; } =
+    [
+        ScrCatalogue.Action.PlaySound, ScrCatalogue.Action.PlaySoundOn, ScrCatalogue.Action.PlaySoundScheme, ScrCatalogue.Action.ShowBook, ScrCatalogue.Action.ShowPicture, ScrCatalogue.Action.ShowPlaque,
+        ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.ToggleMonsterGenerator, ScrCatalogue.Action.UseAmmoUnits,
+        ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseItemWithSkill, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.FadeAndTeleport,
+        ScrCatalogue.Action.PrintLine, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.PlayScriptEyeCandy, ScrCatalogue.Action.PlaySpellEyeCandy, ScrCatalogue.Action.StopScriptEyeCandy,
+        ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.ChangeArtNumber, ScrCatalogue.Action.Rename, .. SessionItemScripts.HandedUpObjectActions,
+    ];
+
     /// <summary>Global flags, global variables and the hero's variables and flags, story state and quest/area/rumor/reputation requests, newspaper queue, in action order.</summary>
     public static string? ApplyState(GameSessionOwner session, ScrEffects effects, Func<ScrObjectRef, bool> isPc, Action<SessionExperienceAward> award,
         Func<SessionBlessingKind, int, SessionEffectDefinition?>? blessingEffect, Func<ScrObjectRef, int, int, bool>? adjustOther)

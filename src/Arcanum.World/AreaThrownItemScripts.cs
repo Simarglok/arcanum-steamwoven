@@ -25,6 +25,8 @@ public enum AreaThrownItemOutcome { NoScript, ContentUnavailable, Refused, Appli
 /// run made it follow the PC and <see cref="Attacks"/> the attacks it raised (attacker, victim, what the host answered).</summary>
 public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point, string Item, ScrRunResult? Run, string Detail)
 {
+    /// <summary>ARC-SCRIPT-3587: what the use host made of the run's effects (its printed lines and teleport are the viewer's); null for a run that did not reach it.</summary>
+    public AreaScriptedUse? Effects { get; init; }
     public string? Critter { get; init; }
     public bool Followed { get; init; }
     public IReadOnlyList<(string Attacker, string Victim, string Detail)> Attacks { get; init; } = [];
@@ -35,34 +37,38 @@ public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point,
 /// the triggerer and the target as the extra object, whatever the weapon's type (0x4B3770, and the range end 0x4B2870 for a flight that ended short); a thrown item lies on the landing tile before it runs. The installed users are the six
 /// creature items (flag 0x20, prototypes 15086, 15112, 15136, 15153, 15192 and 15232): their scripts transform the item into a critter of a basic prototype (action 40), make it follow the PC with the follow check skipped (21), or, for
 /// 29017, attack everyone in the vicinity (36).
-/// <para>The set is <see cref="Admission"/> (<see cref="ScrAdmissionSet.S1"/> and the three actions, the single-object focus kinds and the vicinity kinds): a script outside it is refused whole. The host applies only what the run's object
-/// requests ask for (<see cref="ScrObjectStateChange.Transform"/>, <see cref="ScrObjectStateChange.MakeFollow"/>, <see cref="ScrObjectStateChange.Attack"/>) and refuses a run that wrote a trap-object request; global flags, the story state and calls go through <see cref="ScrEffectApplier"/> (ARC-SCRIPT-3564). The run is checked whole before anything applies; global state goes first, then the requests in order, as the original applies as it goes (what can still fail after it: the session refuses the transform or the follow, for example when its party records are full; the run then stops with <see cref="AreaThrownItemOutcome.Stopped"/> and what was applied stays). The attachment's own local flags and counters are not written back (the six installed scripts change none, and a transformed item is gone). The run applies in action order and reads the attachee as the critter once a
-/// transform made one (the original makes the new object the run's attachee); a follow or an attack before a transform, a follow of anyone but the PC or a critter near the landing tile (ARC-SCRIPT-1842), and an attacker that is not the attachee are not modelled and refuse the run.</para>
-/// <para>Limits of the first slice: the old art's rotation and the hit-point share are not carried (<see cref="GameSessionOwner.TransformPlacedItem"/>); only a critter prototype is made (the original makes any basic prototype); only
+/// <para>The set is <see cref="Admission"/>. ARC-SCRIPT-3587 (slice 2i of epic #3523): the run's effects are checked and applied by the shown map's use host as a use run's (<see cref="AreaUseScriptHost.ApplyThrownRun"/>, the shared <see cref="ScrEffectApplier"/>),
+/// so no effect family the use host applies is refused here. This host keeps only what a thrown item alone needs: the transform of the attachee (<see cref="ScrObjectStateChange.Transform"/>), and a follow or an attack
+/// (<see cref="ScrObjectStateChange.MakeFollow"/>, <see cref="ScrObjectStateChange.Attack"/>) of the critter the transform made, which the use host does not know yet; any other object-state request that names the item after its transform
+/// refuses the run, as does a transform of any other object or a second one, and a follow of the made critter by anyone but the PC or a critter near the landing tile (ARC-SCRIPT-1842). The run is checked whole before anything applies; what can still fail after it (the session refuses the transform or the
+/// follow, for example when its party records are full) stops the run with <see cref="AreaThrownItemOutcome.Stopped"/> and what was applied stays. The attachment's own local flags and counters are not written back (the six installed scripts change none, and a transformed item is gone).</para>
+/// <para>Limits: the old art's rotation and the hit-point share are not carried (<see cref="GameSessionOwner.TransformPlacedItem"/>); only a critter prototype is made (the original makes any basic prototype); only
 /// the hero's throw lands here; the created critter's own scripts (points 9, 19 and 26) are not run; a follower made this way has no companion body: it is in the party (led by the PC) but the AI host does not walk it after the hero. Caller-serialized; no Godot.</para>
 /// </summary>
 public sealed class AreaThrownItemScripts
 {
-    /// <summary>The commands a thrown item's script may use: <see cref="ScrAdmissionSet.S1"/> (control flow, the returns, local flags and counters, arithmetic, global flags and story state) plus transform (40), force follow (21) and
-    /// attack (36) of <see cref="ScrAdmissionSet.S33"/>, the single-object focus kinds and everyone or anyone in the vicinity. Its global flag and story-state writes are applied by the shared applier.</summary>
+    /// <summary>The commands a thrown item's script may use: <see cref="ScrAdmissionSet.S1"/> (control flow, the returns, local flags and counters, arithmetic, global flags and story state), transform (40), force follow (21) and
+    /// attack (36), the actions whose effects the use host applies (<see cref="ScrEffectApplier.HostEffectActions"/>), the single-object focus kinds and everyone or anyone in the vicinity.</summary>
     public static ScrAdmissionSet Admission { get; } = new("S33-thrown-item", ScrAdmissionSet.S1.Conditions,
-        ScrAdmissionSet.S1.Actions.Concat([ScrCatalogue.Action.TransformObject, ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.Attack]), ScrAdmissionSet.S1.ValueKinds,
+        ScrAdmissionSet.S1.Actions.Append(ScrCatalogue.Action.TransformObject).Union(ScrEffectApplier.HostEffectActions), ScrAdmissionSet.S1.ValueKinds,
         [ScrFocusKind.Triggerer, ScrFocusKind.Attachee, ScrFocusKind.ExtraObject, ScrFocusKind.Player, ScrFocusKind.EveryoneInVicinity, ScrFocusKind.AnyoneInVicinity], counterIndexWraps: true);
 
     private readonly GameSessionOwner _session;
     private readonly AreaItemScriptHost _items;
     private readonly AreaThrownItemWorld _world;
     private readonly int _shownMap;
+    private readonly AreaUseScriptHost _effects;
 
+    /// <param name="effects">The shown map's use host, which checks and applies the run's effects and answers the open, sector and generator questions.</param>
     /// <param name="items">The item script host of the shown map's inventory (the attachments of map items and the game's scripts); the session's own slots (made items) are asked first.</param>
     /// <param name="shownMap">The shown map's runtime number: the map of the PC and the NPCs of a run.</param>
-    public AreaThrownItemScripts(GameSessionOwner session, AreaItemScriptHost items, AreaThrownItemWorld world, int shownMap)
+    public AreaThrownItemScripts(GameSessionOwner session, AreaItemScriptHost items, AreaThrownItemWorld world, AreaUseScriptHost effects)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _items = items ?? throw new ArgumentNullException(nameof(items));
         _world = world ?? throw new ArgumentNullException(nameof(world));
-        if (shownMap <= 0) throw new ArgumentOutOfRangeException(nameof(shownMap));
-        _shownMap = shownMap;
+        _effects = effects ?? throw new ArgumentNullException(nameof(effects));
+        _shownMap = effects.ShownMap;
     }
 
     /// <summary>The attachment of <paramref name="item"/> at <paramref name="point"/>, as a run reads it: the session's kept or prototype slot (a made item), else the loaded one of a map item; null without a script there.</summary>
@@ -80,8 +86,8 @@ public sealed class AreaThrownItemScripts
     {
         using var _host = ScrRefusalRecord.ForHost("thrown-item");
         var ran = RunCore(point, item, tile, target);
-        // ARC-SCRIPT-3555: a refusal of the host's own (the dispatcher records refused and not-modelled runs itself).
-        if (ran.Outcome is AreaThrownItemOutcome.Refused or AreaThrownItemOutcome.ContentUnavailable
+        // ARC-SCRIPT-3555: a refusal of the host's own (the dispatcher records refused and not-modelled runs itself, the use host the effects it refuses).
+        if (ran.Outcome is AreaThrownItemOutcome.Refused or AreaThrownItemOutcome.ContentUnavailable && ran.Effects is null
             && ran.Run is not { Outcome: ScrOutcome.Refused } and not { Stop: ScrStop.NotModelled })
             ScrRefusalRecord.Shared.RejectEffects(ran.Run?.Script ?? 0, point, ScrRefusalRecord.CurrentHost, ran.Detail);
         return ran;
@@ -107,84 +113,86 @@ public sealed class AreaThrownItemScripts
         if (run.Stop == ScrStop.NoScript) return new(AreaThrownItemOutcome.NoScript, point, item, run, "no script");
         if (run.Outcome == ScrOutcome.Refused || run.Stop is ScrStop.UnreadableScript or ScrStop.MissingScript or ScrStop.NotModelled)
             return new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script} {run.Stop}{(run.Refusal is { } refusal ? ": " + refusal.Code : "")}");
-        var effects = run.Effects;
-        // ARC-SCRIPT-3564: global flags, the story state and calls go through the shared applier (ScrEffectApplier), as the use and dialog hosts apply them. A trap-object request has no home here: refused whole, nothing applied.
-        if (effects.DestroyTrapObject is not null)
-            return new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script} wrote a trap-object request, which a thrown item's run does not keep");
         return Apply(point, item, itemRef, run, tile);
     }
 
     private AreaThrownItemRun Apply(int point, string item, ScrObjectRef itemRef, ScrRunResult run, CellCoord tile)
     {
         AreaThrownItemRun Refused(string why) => new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script}: {why}");
-        var requests = run.Effects.ObjectStates;
-        // The whole run is checked before anything is applied: the first request must be the transform of the attachee into a critter prototype, the rest name that critter (the attachee after it) as the follower or the attacker.
+        // The requests of this host: the transform of the attachee into a critter prototype, then a follow or an attack of that critter (the attachee after it). The rest are the use host's.
+        var own = new HashSet<ScrObjectStateRequest>(); var others = new List<ScrObjectStateRequest>();
         var transformed = false;
-        foreach (var request in requests)
+        foreach (var request in run.Effects.ObjectStates)
         {
-            switch (request.Change)
+            if (request.Change == ScrObjectStateChange.Transform)
             {
-                case ScrObjectStateChange.Transform:
-                    if (transformed || request.Object != itemRef) return Refused("a transform of any other object, or a second one, is not modelled");
-                    if (_world.Critter is not { } critter || !critter(request.Value)) return Refused($"prototype {request.Value} is no critter prototype the session can create");
-                    transformed = true;
-                    break;
-                case ScrObjectStateChange.MakeFollow:
-                    if (!transformed || request.Object != itemRef) return Refused("a follow of anything but the transformed attachee is not modelled");
-                    // ARC-SCRIPT-1842 (#1322): the leader is the PC or a critter the world names around the landing tile (the original's join 0x45DE90 does not test the leader; an object that is no critter would be a leader no host
-                    // describes, as in the use host's make follow).
-                    if (request.Other is not { } leader || leader.Code != AreaScriptHost.PcCode && (leader.Map != _shownMap || _world.CrittersNear?.Invoke(tile, ScrWorld.VicinityReach).Contains(leader.Code) != true))
-                        return Refused("a follow of anyone but the PC or a critter near the landing tile is not modelled");
-                    break;
-                case ScrObjectStateChange.Attack:
-                    if (!transformed || request.Other != itemRef) return Refused("an attack by anything but the transformed attachee is not modelled");
-                    if (_world.Attack is null) return Refused("no attack host");
-                    break;
-                default: return Refused($"request {request.Change} is not modelled for a thrown item");
+                // Only here: the use host has no transform.
+                if (transformed || request.Object != itemRef) return Refused("a transform of any other object, or a second one, is not modelled");
+                if (_world.Critter is not { } critter || !critter(request.Value)) return Refused($"prototype {request.Value} is no critter prototype the session can create");
+                transformed = true;
             }
+            else if (transformed && request.Change == ScrObjectStateChange.MakeFollow && request.Object == itemRef)
+            {
+                // ARC-SCRIPT-1842 (#1322): the leader is the PC or a critter the world names around the landing tile (the original's join 0x45DE90 does not test the leader; an object that is no critter would be a leader no host
+                // describes, as in the use host's make follow).
+                if (request.Other is not { } leader || leader.Code != AreaScriptHost.PcCode && (leader.Map != _shownMap || _world.CrittersNear?.Invoke(tile, ScrWorld.VicinityReach).Contains(leader.Code) != true))
+                    return Refused("a follow of anyone but the PC or a critter near the landing tile is not modelled");
+            }
+            else if (transformed && request.Change == ScrObjectStateChange.Attack && request.Other == itemRef)
+            {
+                if (_world.Attack is null) return Refused("no attack host");
+            }
+            else if (transformed && (request.Object == itemRef || request.Other == itemRef))
+                return Refused($"request {request.Change} of the item after its transform is not modelled");
+            else { others.Add(request); continue; }
+            own.Add(request);
         }
-        // The whole run is planned: its global state goes first (the original applies as it goes; the object requests of this host follow), then the deferred calls.
-        // S1 admits no award, blessing or stat action, so those requests cannot reach this step (awards and blessing rules are left out on purpose).
-        var award = new List<SessionExperienceAward>();
-        var stateWhy = ScrEffectApplier.ApplyState(_session, run.Effects, critter => critter.Code == AreaScriptHost.PcCode, award.Add, null, null) ?? ScrEffectApplier.ApplyCalls(_session, run.Effects);
-        if (stateWhy is not null) return new(AreaThrownItemOutcome.Stopped, point, item, run, $"script {run.Script}: the session refused its global state ({stateWhy})");
-        if (requests.Count == 0) return new(AreaThrownItemOutcome.Applied, point, item, run, $"script {run.Script} {run.Outcome}: no request");
-        string? made = null; var followed = false; var attacks = new List<(string, string, string)>();
-        foreach (var request in requests)
+        // Requests are values: one the use host would apply before the transform that reads like one of this host's after it cannot be told apart.
+        if (others.Any(own.Contains)) return Refused("the same follow or attack before and after the transform is not modelled");
+        string? made = null; var followed = false; var attacks = new List<(string, string, string)>(); string? stopped = null;
+        bool ApplyOwn(ScrObjectStateRequest request)
         {
             switch (request.Change)
             {
                 case ScrObjectStateChange.Transform:
                 {
                     var result = _session.TransformPlacedItem(_session.Version, item, request.Value + AreaPrototypeItems.PrototypeOffset);
-                    if (result.Critter is not { } created)
-                        return new(AreaThrownItemOutcome.Stopped, point, item, run, $"script {run.Script}: the transform did not happen ({result.Disposition} {result.Failure})");
+                    if (result.Critter is not { } created) { stopped = $"the transform did not happen ({result.Disposition} {result.Failure})"; return false; }
                     made = created.Entity;
                     _world.CritterMade?.Invoke(made);
-                    break;
+                    return true;
                 }
                 case ScrObjectStateChange.MakeFollow:
                 {
                     var joined = _session.ForceJoinLeader(_session.Version, made!, request.Other!.Value.Code);
-                    if (joined.Disposition == GameSessionDisposition.Rejected)
-                        return new(AreaThrownItemOutcome.Stopped, point, item, run, $"script {run.Script}: the follow was refused ({joined.Failure})") { Critter = made, Attacks = attacks };
+                    if (joined.Disposition == GameSessionDisposition.Rejected) { stopped = $"the follow was refused ({joined.Failure})"; return false; }
                     followed = true;
-                    break;
+                    return true;
                 }
-                case ScrObjectStateChange.Attack:
-                {
-                    var victim = request.Object.Code;
-                    attacks.Add((made!, victim, _world.Attack!(made!, victim)));
-                    break;
-                }
+                default:
+                    attacks.Add((made!, request.Object.Code, _world.Attack!(made!, request.Object.Code)));
+                    return true;
             }
         }
-        return new(AreaThrownItemOutcome.Applied, point, item, run, $"script {run.Script} {run.Outcome}: critter {made}, followed={followed}, attacks={attacks.Count}") { Critter = made, Followed = followed, Attacks = attacks };
+        var (used, started) = _effects.ApplyThrownRun(run, itemRef, tile, own, ApplyOwn);
+        var applied = used.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport;
+        var outcome = applied ? AreaThrownItemOutcome.Applied : started ? AreaThrownItemOutcome.Stopped
+            : used.Outcome == AreaScriptedUseOutcome.ContentUnavailable ? AreaThrownItemOutcome.ContentUnavailable : AreaThrownItemOutcome.Refused;
+        var detail = applied ? $"script {run.Script} {run.Outcome}: critter {made ?? "none"}, followed={followed}, attacks={attacks.Count}"
+            : stopped is not null ? $"script {run.Script}: {stopped}" : used.Detail;
+        return new(outcome, point, item, run, detail) { Critter = made, Followed = followed, Attacks = attacks, Effects = used };
     }
 
     // The run's world: the item's own attachment and the game's scripts (the item script host), the PC and the shown map's NPCs around the landing tile.
-    private sealed class Host(AreaThrownItemScripts owner, ScrObjectRef item, CellCoord tile) : IScrHost, IScrWorldQueries
+    private sealed class Host(AreaThrownItemScripts owner, ScrObjectRef item, CellCoord tile) : IScrHost, IScrWorldQueries, IScrWorldObjectQueries
     {
+        // ARC-SCRIPT-3587: the open, sector and generator questions of the toggles are the shown map's use host's.
+        private IScrWorldObjectQueries Shown => owner._effects;
+        public bool? IsOpen(ScrObjectRef obj) => Shown.IsOpen(obj);
+        public bool? CanOpen(ScrObjectRef obj) => Shown.CanOpen(obj);
+        public bool SectorBlocked(int x, int y) => Shown.SectorBlocked(x, y);
+        public bool GeneratorBlocked(int slot) => Shown.GeneratorBlocked(slot);
+
         internal bool ContentReady => owner._items.HasContent;
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => attachee == item ? owner.Slot(item.Code, point) : null;
