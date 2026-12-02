@@ -188,8 +188,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     {
         ScrPoint.Use => "use." + part,
         ScrPoint.Dialog => "dialog." + part,
-        _ => $"scr{point}.{part}",
+        // ARC-SCRIPT-3716: slots are read on AI ticks, so the names of a point are built once.
+        _ => SlotProperties.GetOrAdd((point, part), static key => $"scr{key.Point}.{key.Part}"),
     };
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Point, string Part), string> SlotProperties = new();
     /// <summary>The spell flag the original reads as mind-controlled (field 20, bit 27; ledger SG3).</summary>
     public const uint MindControlledFlag = 0x0800_0000;
 
