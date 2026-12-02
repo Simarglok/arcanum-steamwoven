@@ -198,8 +198,7 @@ record lookup is indexed once, records are not duplicated per cell. Original fil
 are streamed read-only, not copied or retained as evidence assets.
 
 `evidenceEpoch` is a nonnegative immutable long generation label allocated by the
-integration owner, not a query counter/time/global monotonic service or Simulation
-EvidenceRevision. Assess/reverse/return/finish never advances it. Deep identity
+integration owner, not a query counter, time or global monotonic service. Assess/reverse/return/finish never advances it. Deep identity
 comparison allows equivalent reconstructed evidence; changed evidence or epoch
 rejects. Context/epoch are separate from the selected evidence digest.
 
@@ -353,9 +352,9 @@ Sector,From/To local and admitted world/ordinal,Direction,Coverage,Disposition,
 ReasonCode and bounded provenance-ID summary. It is evidence, not a permit.
 WORLD003 must accept the authenticated ORIGINAL binding, exact endpoints/direction,
 actor association/capabilities/context/profile/epoch, then supply its OWN
-opportunity/start/material-key/revision/positive duration contract. Diagnostic PC
+opportunity/start/material-key/positive duration contract. Diagnostic PC
 context is not the rendered monster by convenience. Map enums deliberately;
-Data epoch is not Simulation EvidenceRevision. Simulation summary caps cannot
+Data epoch is not a Simulation counter. Simulation summary caps cannot
 justify discarding full317 records or gaps as a silent Open. See
 [grid runtime](grid-movement-runtime.md) and [traversal research contract](area-traversal-contract.md).
 
