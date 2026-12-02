@@ -427,9 +427,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     // It stays set during runs nested in the apply (a destroy point), whose requests would have to read like the thrown run's own to be taken for them.
     private ThrownApply? _thrown;
 
-    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply, bool destroyScript)
+    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply, Func<int, ScrSlot?> loadedAt, bool destroyScript)
     {
         public ScrObjectRef Item => item;
+        public ScrSlot? LoadedAt(int point) => loadedAt(point);
         public bool HasDestroyScript => destroyScript;
         public CellCoord Tile => tile;
         public bool Owns(ScrObjectStateRequest request) => own.Contains(request);
@@ -445,14 +446,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// <c>Started</c> is whether the apply began: a result that is no success then left the earlier steps applied.
     /// </summary>
     internal (AreaScriptedUse Result, bool Started) ApplyThrownRun(ScrRunResult run, ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> applyOwn,
-        ScrSlot? loaded, bool destroyScript)
+        ScrSlot? loaded, Func<int, ScrSlot?> loadedAt, bool destroyScript)
     {
         if (_content is null)
         {
             ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, "no script content");
             return (new(AreaScriptedUseOutcome.ContentUnavailable, null, [], run, $"script {run.Script}: no script content"), false);
         }
-        var thrown = new ThrownApply(item, tile, own, applyOwn, destroyScript);
+        var thrown = new ThrownApply(item, tile, own, applyOwn, loadedAt, destroyScript);
         var previous = _thrown;
         _thrown = thrown;
         try
@@ -487,6 +488,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             return _session.StoreItemScriptSlot(_session.Version, new(item.Code, writeback.Point, writeback.Slot.Script, writeback.Slot.LocalFlags, writeback.Slot.Counters)).Disposition != GameSessionDisposition.Rejected;
         return loaded is { } element && _session.ApplyChanges(_session.Version, null, SlotEdits(item, writeback.Point, writeback.Slot, element)).Disposition != GameSessionDisposition.Rejected;
     }
+
+    // ARC-SCRIPT-3658 (ledger TZ14): a slot of the thrown item itself that a call script ex or change script of its run wrote, at any point: kept where its own header write-back is kept, and lost with a destroyed item.
+    private bool IsThrownItemSlot(ScrWriteback write) => _thrown is { } thrown && write.Source == ScrSource.Object && write.Attachee == thrown.Item;
+    private bool CanKeepThrownItemSlot(ScrWriteback write) => _session.IsItemDestroyed(_thrown!.Item.Code) || _session.QueryPrototypeItemKind(_thrown.Item.Code) is not null
+        || _session.QueryItemScriptSlot(_thrown.Item.Code, write.Point) is not null || _thrown.LoadedAt(write.Point) is not null;
 
     /// <summary>ARC-SCRIPT-3646: the slot of a map item at a point as the session's map changes left it over its loaded element <paramref name="loaded"/>.</summary>
     internal ScrSlot LyingItemSlot(ScrObjectRef item, int point, ScrSlot loaded) => OverMapChanges(item, point, loaded);
@@ -2704,7 +2710,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // A slot a callee's dialog stored, or (ARC-SCRIPT-047) a call-ex run changed, is kept as the object's map changes of that point, which
         // need its loaded element; a point the host does not keep, or an object without the element (the original writes its sparse
         // attachment array), leaves the run unapplied, checked before anything applies.
-        if (effects.SlotWrites.FirstOrDefault(w => w.Source != ScrSource.Object || !KeptAsMapChanges(w.Point) || w.Attachee is not { } owner
+        if (effects.SlotWrites.FirstOrDefault(w => IsThrownItemSlot(w) ? !CanKeepThrownItemSlot(w) : w.Source != ScrSource.Object || !KeptAsMapChanges(w.Point) || w.Attachee is not { } owner
             || Row(owner) is not { } held || LoadedOrPlaced(held, owner.Code, w.Point) is null) is { } unkept)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: the point {unkept.Point} slot of {unkept.Attachee?.Code ?? "no object"} a callee or a change script wrote is not kept (no loaded element)");
         // ARC-SCRIPT-2881: the lines the used-up item's remove-item script (28) printed with the deletion follow the run's own, also when a later action of the run was refused (the deletion and its 28 are committed by then).
@@ -2765,7 +2771,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         // ARC-SCRIPT-046: the slots a called script's dialog action stored (an object's use slot), and (ARC-SCRIPT-047) the slots call-ex
         // runs changed, as map changes.
         foreach (var stored in effects.SlotWrites)
-            if (stored.Attachee is not { } owner || !WriteObjectSlot(stored, owner)) return false;
+            if (IsThrownItemSlot(stored) ? !WriteThrownSlot(stored, _thrown!.Item, stored.Point, _thrown.LoadedAt(stored.Point))
+                : stored.Attachee is not { } owner || !WriteObjectSlot(stored, owner)) return false;
         // ARC-SCRIPT-2752 (SX3): the use-item-with-skill starter of each request in order, after the run's other effects (SkillUseRefusal checked them; a slot write that fails after it leaves the goal started); the original ignores the starter's answer, so a refusal of the gate or the table goes on.
         ScrEffectApplier.ApplySkillUses(effects, use => StartSkillUse(use));
         // ARC-SCRIPT-3565 (E3): a trap object whose script became 0 is destroyed in place of its writeback (TrapDestroyRefusal checked it).
