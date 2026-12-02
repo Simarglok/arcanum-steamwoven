@@ -1,7 +1,9 @@
+using System.Reflection;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Magic;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -52,6 +54,53 @@ public sealed class AreaAiHostCritterStateTests
         Assert.AreEqual((7, 4), host.ArtOf(f.A), $"the last frame stays; frames={frames} trace={host.TraceOf(f.A)?.Step} seen={string.Join(",", seen)}");
         Assert.IsTrue(seen.Count >= 3, "its frames were shown on the way: " + string.Join(",", seen));
         Assert.AreEqual(DyingAnimationRules.FallDown, host.ShownAnimation(f.A));
+    }
+
+    [TestMethod]
+    public void TheEndOfAnNpcsDyingAnimationFiresItsWornItemsDyingEvent()
+    {
+        // ARC-MAGIC-3592 (0x42FF40): the dying goal's last node, not the kill, asks for the event through the shown map's cast host.
+        using var f = AreaAiHostRebindTests.Open();
+        var steps = AreaAiHostRebindTests.Sector(0, 0);
+        var item = f.B; // any valid entity id serves as the worn item
+        var map = DispatchProxy.Create<ISpellCastMap, WornMap>();
+        ((WornMap)(object)map).Inner = new AreaSpellCastMap(f.Session, 1, steps, [f.RowA, f.RowB], f.Combat, () => new(0, 0), () => null);
+        ((WornMap)(object)map).Wearer = f.A;
+        ((WornMap)(object)map).Item = item;
+        AreaAiHost? host = null;
+        var caster = new SessionSpellCaster(f.Session, _ => null, map, new AreaEventWorld(() => f.Combat, () => null, ai: () => host));
+        var triggers = new Triggers();
+        caster.ItemTriggers = triggers;
+        host = f.Build(f.Scene(0, steps, [AreaAiHostRebindTests.NpcA(f)]) with { AnimationClip = (_, animation) => animation == 7 ? new(5, 10) : null, Spells = () => caster });
+        var step = host.Frames();
+        var target = f.Combat.Build(f.Session, f.A).Combat?.Target ?? throw new AssertFailedException("the NPC has no combat build");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.Kill(f.Session.Version, target).Disposition);
+        Assert.IsTrue(host.DyingRunning(f.A));
+        Drive(host, step, f.A, () => { if (host.DyingRunning(f.A)) Assert.AreEqual(0, triggers.Calls.Count, "the animation still plays"); });
+        Assert.IsFalse(host.DyingRunning(f.A));
+        CollectionAssert.AreEqual(new[] { (0x100000u, item, f.A, (string?)null) }, triggers.Calls, "the dying with no other object, once");
+    }
+
+    public class WornMap : DispatchProxy
+    {
+        public ISpellCastMap Inner = null!;
+        public string Wearer = "", Item = "";
+        protected override object? Invoke(MethodInfo? method, object?[]? args) =>
+            method!.Name == nameof(ISpellCastMap.WornItems) && (string)args![0]! == Wearer
+                ? new[] { new SpellAcidItem(Item, 1005, true, 0) } : method.Invoke(Inner, args);
+    }
+
+    private sealed class Triggers : ISessionItemTriggers
+    {
+        public List<(uint Mask, string Item, string Holder, string? Other)> Calls { get; } = [];
+        public bool Supports(string item) => true;
+        public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null)
+        {
+            Calls.Add((eventMask, item, holder, other));
+            return SessionItemTriggerResult.None;
+        }
+        public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) => SessionItemTriggerResult.None;
+        public SessionItemTriggerResult Remove(string item, string holder) => SessionItemTriggerResult.None;
     }
 
     [TestMethod]

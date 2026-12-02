@@ -2408,7 +2408,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (id != Pc && RawBuild(id) is { } build && LifeState(id) is { } state && state.Conditions.HasFlag(LifeConditions.Stunned)) _session.ClearStun(_session.Version, build.Target);
     }
 
-    public void DyingFinished(string id) { }
+    /// <summary>ARC-MAGIC-3592: the dying goal's last node (0x42FF40): a critter that is still dead gets the dying item event of its worn items with no other object
+    /// (<see cref="SessionSpellCaster.DyingAnimationEnded"/>). Nothing fires without a cast host; the node's flags are the session's kill's.</summary>
+    public void DyingFinished(string id) => _scene.Spells?.Invoke()?.DyingAnimationEnded(id);
 
     public void Face(string id, string toward)
     {

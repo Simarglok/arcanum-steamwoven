@@ -174,17 +174,21 @@ parent, its other object), computed by the rules and fired by the host; the sess
   and its other object, else its parent, as the damage source (since ARC-MAGIC-025 a run's other object is the executor's attacker
   global: the attacker of an attack start's first worn item and of an attacks a location, IC10). `ApplyDamage` without
   parties (a script's damage, a critical miss that hurts the hero) gives only the fatigue setter's call, which needs no context.
-- **`DyingEnd`** (0x42FF40, IC5, IC7): `QueryDyingEndItemEvents` gives a dead critter's **dying** with no other object; the host asks
-  when the dying animation ends (not for a goal with flag 0x200). NOT READY: no host calls the entry yet
-  ([#3592](https://github.com/Simarglok/arcanum-steamwoven/issues/3592)). A kill with a killer has fired dying with the killer already, so
-  such a critter fires it twice (Original, latent).
+- **`DyingEnd`** (0x42FF40, IC5, IC7, DE1–DE3): `QueryDyingEndItemEvents` gives a dead critter's **dying** with no other object. Since
+  ARC-MAGIC-3592 the hosts ask at the dying goal's last node, through `SessionSpellCaster.DyingAnimationEnded`: an NPC's goal 31 in
+  `AreaAiHost.DyingFinished`, the hero's in `AreaHeroRunsHost` when its dying run ends by its own step (the fall played out, already
+  lying, or one the viewer cannot play). A dying run cut short (interrupted, destroyed) never reaches the node and fires nothing; a
+  critter alive again by then fires nothing; without a cast host nothing fires. The original's guard on run flag 0x200 is not built:
+  nothing in the retail game sets it. A kill with a killer has fired dying with the killer already, so such a critter fires it twice:
+  the original's behaviour in both modes, without a switch, since no retail record uses `Parent_Dying`
+  ([rule modes](rule-modes.md), revisit in [#3627](https://github.com/Simarglok/arcanum-steamwoven/issues/3627)).
 
 `GameSessionOwner.FireItemEvents` walks each event's parent's worn items (the hero's as the session holds them, an NPC's from the
 host; any other parent fires nothing) through a trigger host; it is refused (nothing fires) from inside the run rules and during an
 event pass. The cast host (`SessionSpellCaster`) fires the events of its own steps through its `ItemTriggers`: a spell's damage
 step (applied while the run rules act, so its events wait), a payment's fatigue and its event passes' life steps fire after the
 action's or pass's notes are applied (`Act`, `ProcessEvents`); `FireItemEvents` takes a host's own life results and
-`DyingAnimationEnded` a critter's dying animation end. The runs a firing starts play their goals at once, and the events their
+`DyingAnimationEnded` a critter's dying animation end (the dying goal's last node). The runs a firing starts play their goals at once, and the events their
 damage calls for join the same firing, in order, up to 64 walks (`MaxItemEventsPerFiring`; the rest are dropped and logged as
 `ItemEventsDropped`). A firing the session refuses (a host's callback from inside the run rules or an event pass) leaves the events
 for the action's or pass's own firing. Without `ItemTriggers` nothing fires and the events are dropped.

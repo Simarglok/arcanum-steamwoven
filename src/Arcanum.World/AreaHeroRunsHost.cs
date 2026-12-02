@@ -22,6 +22,8 @@ public interface IAreaHeroRunsViewer
     void HeroFalls(bool on);
     /// <summary>ARC-DEV-189: the viewer can go on playing the fall or (<paramref name="getUp"/>) the get-up, so the run may keep waiting for it.</summary>
     bool HeroStateMayWait(bool getUp);
+    /// <summary>ARC-MAGIC-3592: the hero's dying goal reached its end (0x42FF40): the dying item event of a dead hero's worn items.</summary>
+    void HeroDyingEnded();
     /// <summary>ARC-DEV-189: the fall has played to its last frame and the hero lies (or is not lying any more).</summary>
     bool HeroFellDown { get; }
     /// <summary>ARC-DEV-189: the hero stands on its feet (the get-up has played, or nothing lies).</summary>
@@ -793,7 +795,10 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
                 case GoalType.Dying:
                     // ARC-COMBAT-1741: the dying goal lasts while the hero's fall plays (the viewer's machine plays it for a dead hero: the dying animation), so the death cover's 5 s count from its end; a hero
                     // that already lies, or that the viewer cannot draw falling, ends it at once.
-                    return _viewer.HeroFellDown || !_viewer.HeroStateMayWait(false) ? SessionGoalStepAnswer.End : SessionGoalStepAnswer.After(DownStepMs);
+                    if (!_viewer.HeroFellDown && _viewer.HeroStateMayWait(false)) return SessionGoalStepAnswer.After(DownStepMs);
+                    // ARC-MAGIC-3592: the end of the dying (0x42FF40), also for a fall the hero already lies in or the viewer cannot play; an interrupted run takes no step here and fires nothing.
+                    _viewer.HeroDyingEnded();
+                    return SessionGoalStepAnswer.End;
                 default:
                     return SessionGoalStepAnswer.End;
             }
