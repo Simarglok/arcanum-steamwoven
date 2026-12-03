@@ -154,6 +154,53 @@ public sealed class CombatRoundTests
         Refused(owner.SetCombatTurn(new(owner.Identity, revision), Wolf, world), owner, GameSessionFailure.StaleVersion, owner.Version.Revision);
     }
 
+    private sealed class EntryHost(GameSessionOwner owner) : ISessionCombatEntry
+    {
+        internal List<(string Step, SessionCombatant Actor, bool InCombatMode)> Calls { get; } = [];
+        public void PlayHeadSubturn() => Calls.Add(("play", owner.QueryCombatRound()!.Actor, owner.QueryCombatMode(Hero)));
+        public void CutHeadSubturn() => Calls.Add(("cut", owner.QueryCombatRound()!.Actor, owner.QueryCombatMode(Hero)));
+    }
+
+    // ARC-COMBAT-3833 (0x4B3F80 → 0x4B71E0, 0x4B6E70; ledger ATB15, ATB16). The order of the fight is wolf, bandit, hero.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_hero_entering_turn_based_combat_mode_holds_the_turn_of_the_new_round(RuleMode mode)
+    {
+        var original = mode == RuleMode.Original;
+        using var owner = Owner(mode);
+        var host = new EntryHost(owner);
+        var clock = Now(owner);
+
+        var entered = owner.ToggleHeroCombatMode(owner.Version, new SessionCombatModeContext { TurnBased = true, World = Fight(), Entry = host }, SessionCombatExit.Clear);
+
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, true), (entered.Disposition, entered.Failure, entered.InCombatMode));
+        Assert.AreEqual(owner.Version, entered.Version);
+        var points = owner.QueryCombatRound()!.ActionPoints;
+        Round(owner, 1, Hero, points, Wolf, Bandit, Hero);
+        var hero = Started(Hero, points);
+        CollectionAssert.AreEqual(original ? new[] { Began(1), Started(Wolf, 7), hero } : [Began(1), hero], entered.Round!.Events.ToArray());
+        CollectionAssert.AreEqual(original ? new[] { ("play", Wolf, true), ("cut", Hero, true) } : [], host.Calls.ToArray());
+        Assert.AreEqual(original ? 2 : 1, owner.QueryCombatSubturnStarts());
+        Assert.AreEqual(clock, Now(owner), "the head's truncated subturn takes no time");
+
+        // Those ahead of the PC lose the first round; the next one begins at the head.
+        Ok(owner.EndCombatTurn(owner.Version, Hero, Fight()), owner);
+        Assert.AreEqual((2, Wolf), (owner.QueryCombatRound()!.Turn, owner.QueryCombatRound()!.Actor));
+    }
+
+    [TestMethod]
+    public void The_turn_based_switch_in_combat_mode_leaves_the_turn_with_the_head_of_the_order()
+    {
+        // 0x4B6C90 starts the round without a turn set on the PC.
+        using var owner = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, Hero, true, SessionCombatModeContext.RealTime).Disposition);
+
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SwitchTurnBased(owner.Version, false, true, Fight()).Disposition);
+
+        Assert.AreEqual(Wolf, owner.QueryCombatRound()!.Actor);
+    }
+
     [TestMethod]
     public void ARoundTakesTheSquareAroundTheHeroWithItsPartyLast()
     {

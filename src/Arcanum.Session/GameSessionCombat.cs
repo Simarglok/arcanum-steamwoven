@@ -264,6 +264,20 @@ public sealed partial class GameSessionOwner
         });
     }
 
+    // ARC-COMBAT-3833: the round of the hero's entry into combat mode. The Original setting begins it as any round (the head of the order holds the turn; the entry then hands it to the PC); Steamwoven
+    // begins it with the hero's subturn, so nobody acts before it.
+    private SessionCombatResult StartEntryRound(GameSessionVersion expected, ISessionCombatWorld world)
+    {
+        if (_rules.Combat.CombatEntryRunsHeadSubturn) return StartCombatRound(expected, world);
+        if (_hero is null) return RejectCombat(GameSessionFailure.CombatUnavailable);
+        if (!IsCurrent(expected)) return RejectCombat(GameSessionFailure.StaleVersion);
+        if (_combat.Round is not null) return NoCombatChange();
+        return RunCombat(expected, world, plan =>
+        {
+            if (!BeginRound(plan, 1, heroFirst: true)) throw new CombatPlanException(GameSessionFailure.CombatUnavailable);
+        });
+    }
+
     /// <summary>Ends the round (the PC leaving combat mode, or turn-based combat switched off). NoChange without one.</summary>
     public SessionCombatResult EndCombatRound(GameSessionVersion expected)
     {
@@ -547,7 +561,7 @@ public sealed partial class GameSessionOwner
     // The source's begin-turn: rescan and merge (the participants of the previous round stay where they were, critters new
     // to the round go in front, the last found first), round order, the first participant that may act (else the active
     // hero), its subturn.
-    private bool BeginRound(CombatPlan plan, int turn)
+    private bool BeginRound(CombatPlan plan, int turn, bool heroFirst = false)
     {
         var scanned = ScanParticipants(plan.World);
         // The first round is the scan itself (the source builds its list from the scan, then merges the same scan again).
@@ -569,6 +583,7 @@ public sealed partial class GameSessionOwner
             }
             index = participants.IndexOf(SessionCombatant.Hero);
         }
+        if (heroFirst) index = participants.IndexOf(SessionCombatant.Hero);
         plan.Round = new(turn, participants, index, 0);
         plan.Events.Add(new(SessionCombatEventKind.RoundBegan, null, turn));
         StartSubturn(plan);

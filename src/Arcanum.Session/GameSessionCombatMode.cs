@@ -33,8 +33,24 @@ public sealed record SessionCombatModeContext
     public ISessionCombatWorld? World { get; init; }
     public SessionCombatantFacts? Facts { get; init; }
     public bool Concealed { get; init; }
+    /// <summary>The host of the truncated subturn the original's entry gives the head of the new round (ARC-COMBAT-3833); null: no host plays it.</summary>
+    public ISessionCombatEntry? Entry { get; init; }
 
     public static SessionCombatModeContext RealTime { get; } = new();
+}
+
+/// <summary>
+/// ARC-COMBAT-3833: the host's part of the hero's entry into a turn-based round in the Original setting
+/// (<see cref="CombatAnomalyProfile.CombatEntryRunsHeadSubturn"/>). The session calls it during <see cref="GameSessionOwner.SetCombatMode"/>, after the round began and the mode was written; both methods may call
+/// the session.
+/// </summary>
+public interface ISessionCombatEntry
+{
+    /// <summary>The head of the new round holds the turn: its subturn runs, without the subturn's end (<see cref="GameSessionOwner.RunAiEntrySubturnHook"/>).</summary>
+    void PlayHeadSubturn();
+
+    /// <summary>The hero has taken the turn from the head: the interrupt of the head's runs (0x4B6E70).</summary>
+    void CutHeadSubturn();
 }
 
 /// <summary>
@@ -245,7 +261,7 @@ public sealed partial class GameSessionOwner
         SessionCombatResult? round = null;
         if (combatant.IsHero && context.TurnBased)
         {
-            round = entering ? StartCombatRound(expected, context.World!) : EndCombatRound(expected);
+            round = entering ? StartEntryRound(expected, context.World!) : EndCombatRound(expected);
             if (round.Disposition == GameSessionDisposition.Rejected && !(entering && round.Failure == GameSessionFailure.CombatUnavailable))
                 return RejectCombatMode(round.Failure) with { Round = round };
         }
@@ -257,7 +273,20 @@ public sealed partial class GameSessionOwner
         if (combatant.IsHero && entering) AllowFollowersOnCombatModeEntry();
         else if (!combatant.IsHero && !entering) UnlockOnCombatModeExit(combatant.Entity!);
         Revise();
+        if (combatant.IsHero && entering && round is { Disposition: GameSessionDisposition.Changed } started && _rules.Combat.CombatEntryRunsHeadSubturn)
+            round = TakeEntryTurn(started, context);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, SessionCombatModeRefusal.None, entering, Version) { Round = round };
+    }
+
+    // ARC-COMBAT-3833, the original's order (0x4B3F80): the round's start left the turn with the head of the order, whose subturn the host plays; then the PC takes the turn (0x4B6E70) if the round still runs,
+    // and the host cuts what the head started. A turn set the session refuses leaves the round as the head's subturn left it.
+    [OriginalFunction(0x4B3F80, OriginalFunctionScope.Partial)]
+    private SessionCombatResult TakeEntryTurn(SessionCombatResult started, SessionCombatModeContext context)
+    {
+        context.Entry?.PlayHeadSubturn();
+        var taken = SetCombatTurn(new(_identity, _revision), SessionCombatant.Hero, context.World!);
+        if (taken.Disposition == GameSessionDisposition.Changed) context.Entry?.CutHeadSubturn();
+        return started with { Failure = taken.Failure, Events = [.. started.Events, .. taken.Events], Version = new(_identity, _revision) };
     }
 
     // Whether a surrender's combat-mode exit (0x4B3F20) acts for an NPC in combat mode: the toggle's refusals for leaving.

@@ -163,6 +163,14 @@ public sealed record CombatAnomalyProfile
     public bool OwnFollowerAttackTakesTurn { get; init; }
 
     /// <summary>
+    /// ATB16 (ARC-COMBAT-3833; 0x4B3F80 → 0x4B71E0, then 0x4B6E70 on the PC; a gameplay bug of the original): a hero entering turn-based combat mode takes the turn of the new round only after the round's start has
+    /// given the head of the order a truncated subturn: an NPC there runs its heartbeat and one AI pass, the turn set to the PC then cuts what the interrupt at level 3 can end, before any node of a run the pass started
+    /// (a cast's goal too), and what the heartbeat and the pass wrote stays. In Steamwoven the hero holds the new round from its first subturn and nobody acts before it (coordinator's decision for the owner, 2026-12-03). The reading is static,
+    /// not run in the function oracle.
+    /// </summary>
+    public bool CombatEntryRunsHeadSubturn { get; init; }
+
+    /// <summary>
     /// WG5 (ARC-AI-1313; ledger VA19, SWB21; classed a gameplay bug of the original, proposed to the owner under the rule of 2026-10-28): the standpoint step's wander start tests the sleeping bit it read at entry, so a wanderer that the
     /// step has just put to bed (NPC flag 0x200 clear, a bed on the standpoint tile) still starts its wander goal in the same step and walks off its bed while marked asleep. Steamwoven starts no wander for an NPC that is asleep after the bed look-up.
     /// </summary>
@@ -258,6 +266,7 @@ public sealed record CombatAnomalyProfile
         RangedBlockerHitNotifiesAimedTarget = true,
         HeroAttacksBackAtOwnFollowers = true,
         OwnFollowerAttackTakesTurn = true,
+        CombatEntryRunsHeadSubturn = true,
     };
 
     /// <summary>Both settings, default first.</summary>
