@@ -16,7 +16,7 @@ namespace Arcanum.World;
 /// point of the map's speakers is modelled; everything the viewer does not model answers "no" (no generator, no trap,
 /// alive and free, not jilted).
 /// </summary>
-public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkillQueries, IScrObjectQueries, IScrWorldQueries, IScrObjectStateQueries, IScrAreaQueries, IScrStatAdjustQueries, IScrStoreQueries, IScrReactionQueries, IScrSpellQueries, IScrStoryQueries, IScrItemQueries, IScrVitalQueries, IScrCritterQueries, IScrCritterStateQueries, IScrCritterFieldQueries, IScrGroupQueries
+public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost, IScrSkillQueries
 {
     /// <summary>The PC as the scripts see it; the viewer has one.</summary>
     public const string PcCode = SessionEventKinds.PlayerEntity;
@@ -52,51 +52,17 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     public static ScrAdmissionSet SkillAdmission { get; } = new("S3-area-sound-calls-scheme-schematic-reading-skill", Admission.Conditions,
         Admission.Actions.Append(ScrCatalogue.Action.GetSkill), Admission.ValueKinds, Admission.FocusKinds);
 
-    /// <summary>ARC-SCRIPT-2198: the focus kinds the loops of <see cref="TalkStateActions"/> need: the vicinity's critters (8, 9; the use host's <see cref="IScrWorldQueries.CrittersInVicinity"/> answers) and the current looped object (10).</summary>
-    public static IReadOnlyList<ScrFocusKind> TalkStateFocusKinds { get; } = [ScrFocusKind.EveryoneInVicinity, ScrFocusKind.AnyoneInVicinity, ScrFocusKind.CurrentLoopedObject];
-
     /// <summary>
-    /// ARC-SCRIPT-2198 (Kerghan's dialog script 1105, docs/research/bink-movies.md section 7): the actions the talk set holds besides the queries while the shown map's use host answers: the loop of a focus list (18, 19, 20; the interpreter runs it), play script eye candy
-    /// (120, a presentation request <see cref="Apply"/> already collects), call script (7) and call script ex (81; the callee's slot answers are <see cref="Slot"/>'s), change script (99; a slot of another object is stored through the use host), critter disband (22) and
-    /// create item (66; the use host's plan and apply), create object (52), toggle sector blocked (106) and toggle monster generator (110) (ARC-SCRIPT-3562; the shared applier through the use host), and transform (40; one transform of a placed NPC, ARC-SCRIPT-2440: the use host's plan and apply, <see cref="AreaUseScriptHost.TransformRefusal"/>).
+    /// ARC-SCRIPT-3526 (epic #3523, slice 3): the set a talk runs while <see cref="QueryHost"/> gives a use host of this host's map: the interpreter's whole set
+    /// (<see cref="ScrAdmissionSet.Latest"/>), without get skill (47) while the session has no hero (the PC's levels are the hero's). The host answers every
+    /// query (<see cref="ScrDelegatingQueries"/>) and <see cref="Apply"/> applies every effect the installed dialog and deferred-call scripts reach; one it cannot apply leaves
+    /// the run unapplied whole.
     /// </summary>
-    public static IReadOnlyList<int> TalkStateActions { get; } = [ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak, ScrCatalogue.Action.PlayScriptEyeCandy,
-        ScrCatalogue.Action.CallScript, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.CreateItem, ScrCatalogue.Action.TransformObject,
-        // ARC-SCRIPT-3565: use item with skill, started by the use host's AI path.
-        ScrCatalogue.Action.UseItemWithSkill,
-        // ARC-SCRIPT-3562 (exe 0x447220 cases 0x34, 0x6A, 0x6E: no point, triggerer or PC gate): the shared applier's creations and world toggles, through the use host.
-        ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.ToggleMonsterGenerator,
-        // ARC-SCRIPT-3563 (exe 0x447220 runs these at every point): the object-state requests the use host applies in one path, planned by its own refusal (toggle state, kill, faction, destroy, stop attacking, walk and run, heals, animation,
-        // steal, prone, stop spell, make follow, reactions, standpoints, lock and open toggles, invulnerability, rename).
-        ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.Kill, ScrCatalogue.Action.SetFaction, ScrCatalogue.Action.Destroy, ScrCatalogue.Action.StopAttacking, ScrCatalogue.Action.WalkTo, ScrCatalogue.Action.RunTo,
-        ScrCatalogue.Action.HealFatigue, ScrCatalogue.Action.HealPoison, ScrCatalogue.Action.PerformAnimation, ScrCatalogue.Action.StealCoins, ScrCatalogue.Action.BecomeProne, ScrCatalogue.Action.StopSpellOnObject,
-        ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.SetReaction, ScrCatalogue.Action.AdjustReaction, ScrCatalogue.Action.SetDayStandpoint, ScrCatalogue.Action.SetNightStandpoint, ScrCatalogue.Action.SetLockState,
-        ScrCatalogue.Action.ToggleOpenClosed, ScrCatalogue.Action.ToggleInvulnerability, ScrCatalogue.Action.Rename];
+    public static ScrAdmissionSet TalkAdmission { get; } = new("S3-area-talk-latest-without-skill", ScrAdmissionSet.Latest.Conditions,
+        ScrAdmissionSet.Latest.Actions.Where(a => a != ScrCatalogue.Action.GetSkill), ScrAdmissionSet.Latest.ValueKinds, ScrAdmissionSet.Latest.FocusKinds, ScrAdmissionSet.Latest.CounterIndexWraps);
 
-    /// <summary>
-    /// ARC-SCRIPT-050 (slice 2 of the script trigger audit): <see cref="Admission"/> plus what the shown map's use host answers for a talk
-    /// (<see cref="QueryHost"/>): the guard conditions of <see cref="ScrAdmissionSet.S4"/> (PC quest state, holds an item named, is named,
-    /// wields an item named, has a reputation), obj is dead (22) and obj is switched off (27) of <see cref="ScrAdmissionSet.S18"/>, random (37) of
-    /// <see cref="ScrAdmissionSet.S15"/>, float line (23) and get area (84) of <see cref="ScrAdmissionSet.S19"/>, and (ARC-DEV-178, B19) get reaction
-    /// (29) of <see cref="ScrAdmissionSet.S23"/>. ARC-MAGIC-030 (MT21b): plus the spell conditions body spell (14), influenced by spell (35), knows spell (48) and mastered spell college (49)
-    /// and give spell mastery in college (112) of <see cref="ScrAdmissionSet.S31"/>, which the use host answers and this host writes. ARC-SCRIPT-1563 (GT194–GT196): plus damage (60), apply unresistable damage (138) and heal hit points (75) of
-    /// <see cref="ScrAdmissionSet.S30"/>, which <see cref="Apply"/> hands to the use host's session path (a talk's poison script 1059, a deferred call's poison chain). ARC-SCRIPT-1620 (TI6): plus attack (36) of <see cref="ScrAdmissionSet.S33"/>, which <see cref="Apply"/> hands to the use host's AI path (the PC or an NPC of the shown map as the attacker).
-    /// ARC-SCRIPT-1733 (CS1–CS12): plus obj is animal (37), obj is in combat (31) and the nine critter-state conditions of <see cref="ScrAdmissionSet.CritterStateConditions"/>, which the use host answers. ARC-SCRIPT-1771 (CS12–CS14): plus the three of <see cref="ScrAdmissionSet.CritterTailConditions"/>; ARC-SCRIPT-1772: plus the critter getters (38, 39, 89) of <see cref="ScrAdmissionSet.CritterFieldActions"/> (the writes, toggle invulnerability and rename, stay out of the talk set: this host applies no object state besides its own).
-    /// ARC-SCRIPT-1168: plus the six cast actions (48, 61, 118, 121, 122, 136) of <see cref="ScrAdmissionSet.S29"/>, which <see cref="Apply"/> hands to the use host's cast path (the PC or an NPC of the shown map as caster or target).
-    /// </summary>
-    public static ScrAdmissionSet TalkAdmission { get; } = WithQueries("S3-area-talk-queries", Admission);
-
-    /// <summary>ARC-SCRIPT-050: <see cref="SkillAdmission"/> with the commands of <see cref="TalkAdmission"/>.</summary>
-    public static ScrAdmissionSet SkillTalkAdmission { get; } = WithQueries("S3-area-talk-queries-skill", SkillAdmission);
-
-    private static ScrAdmissionSet WithQueries(string id, ScrAdmissionSet set) => new(id,
-        set.Conditions.Concat(ScrAdmissionSet.ObjectQueryConditions).Concat(ScrAdmissionSet.ObjectStateQueryConditions).Concat(ScrAdmissionSet.SpellQueryConditions)
-            .Concat(ScrAdmissionSet.CritterQueryConditions).Concat(ScrAdmissionSet.CritterStateConditions).Concat(ScrAdmissionSet.CritterTailConditions),
-        set.Actions.Concat(ScrAdmissionSet.CritterFieldActions).Concat(ScrAdmissionSet.CritterArtActions).Concat([ScrCatalogue.Action.Random, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.GetArea, ScrCatalogue.Action.GetReaction, ScrCatalogue.Action.GiveSpellMastery, ScrCatalogue.Action.AdjustStat,
-            ScrCatalogue.Action.Damage, ScrCatalogue.Action.DamageUnresistable, ScrCatalogue.Action.HealHitPoints, ScrCatalogue.Action.Attack,
-            ScrCatalogue.Action.CastSpell, ScrCatalogue.Action.CastSpellOn, ScrCatalogue.Action.CastFreeSpell, ScrCatalogue.Action.CastUnresistableSpellBy, ScrCatalogue.Action.CastFreeUnresistableSpell,
-            ScrCatalogue.Action.CastUnresistableSpellOn]).Concat(TalkStateActions), set.ValueKinds, set.FocusKinds.Concat(ScrAdmissionSet.GroupFocusKinds).Concat(TalkStateFocusKinds));
-
+    /// <summary>ARC-SCRIPT-3526: <see cref="TalkAdmission"/> with get skill: <see cref="ScrAdmissionSet.Latest"/> itself.</summary>
+    public static ScrAdmissionSet SkillTalkAdmission => ScrAdmissionSet.Latest;
 
     /// <summary>The set a run of this host uses: <see cref="SkillAdmission"/> with a session hero, else <see cref="Admission"/>; ARC-SCRIPT-050:
     /// with the query commands of <see cref="TalkAdmission"/> while <see cref="QueryHost"/> gives a use host of this host's map.</summary>
@@ -128,21 +94,19 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         set.ValueKinds, set.FocusKinds, set.CounterIndexWraps));
 
     /// <summary>ARC-SCRIPT-1586 (ledger VT1, VT2, PZ11): get hit points, the current and the maximum of the PC as the session's life gives them, or of what the shown map's use host answers while it answers (an NPC of that map); null for any other object (the run stops as not modelled).</summary>
-    public (int Current, int Maximum)? HitPoints(ScrObjectRef obj) => Queries is not null ? Answering.HitPoints(obj)
+    public override (int Current, int Maximum)? HitPoints(ScrObjectRef obj) => Queries is not null ? Answering.HitPoints(obj)
         : IsPc(obj) && _session.QueryHeroLife() is { } life ? (life.Status.HitPoints, life.Status.MaxHitPoints) : null;
 
     /// <summary>ARC-SCRIPT-1586 (VT2): get fatigue points, as <see cref="HitPoints"/>; the deferred wield-on poison scripts 2677, 2679, 2681 and 2682 read the wearer's fatigue after their first damage.</summary>
-    public (int Current, int Maximum)? FatiguePoints(ScrObjectRef obj) => Queries is not null ? Answering.FatiguePoints(obj)
+    public override (int Current, int Maximum)? FatiguePoints(ScrObjectRef obj) => Queries is not null ? Answering.FatiguePoints(obj)
         : IsPc(obj) && _session.QueryHeroLife() is { } life ? (life.Status.Fatigue, life.Status.MaxFatigue) : null;
 
     /// <summary>ARC-SCRIPT-1482 (WE2): a worn item's power ratio for the PC (<see cref="GameSessionOwner.QueryWornPowerRatio"/>), the item found by its entity alone (a deferred call's item role keeps the map it was scheduled on after the hero travelled, as every role but the PC's and its followers' does); for any other owner the shown map's use host answers (<see cref="AreaUseScriptHost.PowerRatio"/>: ARC-SCRIPT-1662, 100 for a container or scenery owner) while it answers; null otherwise (the run stops, as for an object the host does not know).</summary>
-    public int? PowerRatio(ScrObjectRef item, ScrObjectRef owner) => owner == Pc ? _session.QueryWornPowerRatio(item.Code) : Queries?.PowerRatio(item, owner);
+    public override int? PowerRatio(ScrObjectRef item, ScrObjectRef owner) => owner == Pc ? _session.QueryWornPowerRatio(item.Code) : Queries?.PowerRatio(item, owner);
 
-    /// <summary>No set of this host holds the identified condition: the host knows no object's identified state.</summary>
-    public bool? IsIdentified(ScrObjectRef obj) => null;
-
-    /// <summary>No set of this host holds the rewielding condition: no rewield runs here.</summary>
-    public bool ItemsBeingRewielded() => false;
+    /// <summary>The identified and rewielding questions (conditions 47, 50) are the shown map's use host's; without one no set of this host holds them.</summary>
+    public override bool? IsIdentified(ScrObjectRef obj) => Queries?.IsIdentified(obj);
+    public override bool ItemsBeingRewielded() => Queries?.ItemsBeingRewielded() ?? false;
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<ScrAdmissionSet, ScrAdmissionSet> AmmoSets = new();
 
@@ -157,23 +121,22 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     // The use host's PC is the session actor's: its map must be this host's too, or float line would never find this host's PC.
     private AreaUseScriptHost? Queries => QueryHost?.Invoke() is { } host && host.ShownMap == _map.RuntimeMap && host.Pc == Pc ? host : null;
 
-    // ARC-SCRIPT-3562: the sector and generator toggles of a talk run read their present state through the shown map's use host (the talk set holds them only while it answers); the open toggle is not in the set.
-    bool? IScrWorldObjectQueries.IsOpen(ScrObjectRef obj) => ((IScrWorldObjectQueries?)Queries)?.IsOpen(obj);
-    bool? IScrWorldObjectQueries.CanOpen(ScrObjectRef obj) => ((IScrWorldObjectQueries?)Queries)?.CanOpen(obj);
-    bool IScrWorldObjectQueries.SectorBlocked(int x, int y) => ((IScrWorldObjectQueries?)Queries)?.SectorBlocked(x, y) ?? false;
-    bool IScrWorldObjectQueries.GeneratorBlocked(int slot) => ((IScrWorldObjectQueries?)Queries)?.GeneratorBlocked(slot) ?? false;
+    // ARC-SCRIPT-3562: the world-object questions answer "unknown" or "no" without a use host of this map (a deferred call's set without one never holds them).
+    public override bool? IsOpen(ScrObjectRef obj) => ((IScrWorldObjectQueries?)Queries)?.IsOpen(obj);
+    public override bool? CanOpen(ScrObjectRef obj) => ((IScrWorldObjectQueries?)Queries)?.CanOpen(obj);
+    public override bool SectorBlocked(int x, int y) => ((IScrWorldObjectQueries?)Queries)?.SectorBlocked(x, y) ?? false;
+    public override bool GeneratorBlocked(int slot) => ((IScrWorldObjectQueries?)Queries)?.GeneratorBlocked(slot) ?? false;
 
     /// <summary>ARC-DEV-191 (GA2): the area of the PC's map as the shown map's use host answers it (what get area stores for the PC), null without such a host of this map
     /// or when it cannot answer (outside map mode, the start map's sector unread); the dialog's <c>ia</c> condition.</summary>
     public int? PcMapArea() => Queries is { } host ? host.AreaOf(host.Pc) : null;
 
+    /// <summary>ARC-SCRIPT-3526: every other question of the interpreter is the shown map's use host's, the world service.</summary>
+    protected override IScrWorldService World => Answering;
+
     private AreaUseScriptHost Answering => Queries ?? throw new InvalidOperationException("AREA_SCRIPT_QUERIES_UNAVAILABLE: the run's set holds a query command and no use host of this map answers it.");
 
-    public int QuestState(ScrObjectRef obj, int quest) => Answering.QuestState(obj, quest);
-    public bool HoldsItemNamed(ScrObjectRef obj, int name) => Answering.HoldsItemNamed(obj, name);
-    public int NameOf(ScrObjectRef obj) => Answering.NameOf(obj);
-    public bool IsMindControlled(ScrObjectRef obj) => Answering.IsMindControlled(obj);
-    public int? WieldedItemName(ScrObjectRef obj, int location) => Queries is not null ? Answering.WieldedItemName(obj, location) : IsPc(obj) ? HeroWielded(location) : null;
+    public override int? WieldedItemName(ScrObjectRef obj, int location) => Queries is not null ? Answering.WieldedItemName(obj, location) : IsPc(obj) ? HeroWielded(location) : null;
 
     // ARC-MAGIC-041 (TI8): the wear question of a deferred call when no use host of this map answers (the powered shield's timer must not die
     // because the shown map changed): the hero's own kit and carried items, as the use host reads them (AreaUseScriptHost.WieldedItemName, SG4).
@@ -185,45 +148,10 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
             .Concat(_session.QueryPcInventory().Where(item => item.Entity == worn.Entity).Select(item => (int?)_session.QueryItemName(item.Entity, item.Kind.Name)))
             .Concat(_session.QueryMadeItems().Where(item => item.Entity == worn.Entity).Select(item => (int?)_session.QueryItemName(item.Entity, item.Kind.Name))).FirstOrDefault();
     }
-    public bool HasReputation(ScrObjectRef obj, int reputation) => Answering.HasReputation(obj, reputation);
-    public int? ObjectType(ScrObjectRef obj) => Answering.ObjectType(obj);
-    public IReadOnlyList<ScrObjectRef> SceneryInVicinity(ScrObjectRef centre) => Answering.SceneryInVicinity(centre);
-    public IReadOnlyList<ScrObjectRef> CrittersInVicinity(ScrObjectRef centre) => Answering.CrittersInVicinity(centre);
-    public IReadOnlyList<ScrObjectRef> FollowersOf(ScrObjectRef leader) => Answering.FollowersOf(leader);
-    public (long X, long Y)? Location(ScrObjectRef obj) => Answering.Location(obj);
-    public bool? IsDead(ScrObjectRef obj) => Answering.IsDead(obj);
-    public bool? IsSwitchedOff(ScrObjectRef obj) => Answering.IsSwitchedOff(obj);
-    public int Random(int low, int high) => Answering.Random(low, high);
-    public int? AreaOf(ScrObjectRef obj) => Answering.AreaOf(obj);
-    public int? SpellFlags(ScrObjectRef obj) => Answering.SpellFlags(obj);
-    // ARC-SCRIPT-1733: the critter-state conditions (CS1–CS9) and, with them, obj is animal and obj is in combat are the shown map's use host's answers, as the other object queries are.
-    public bool? IsAnimal(ScrObjectRef obj) => Answering.IsAnimal(obj);
-    public bool? IsInCombat(ScrObjectRef obj) => Answering.IsInCombat(obj);
-    public bool? MetPcBefore(ScrObjectRef npc, ScrObjectRef pc) => Answering.MetPcBefore(npc, pc);
-    public bool? IsInvisible(ScrObjectRef obj) => Answering.IsInvisible(obj);
-    public bool? IsSurrendered(ScrObjectRef obj) => Answering.IsSurrendered(obj);
-    public bool? IsInDialog(ScrObjectRef obj) => Answering.IsInDialog(obj);
-    public bool? CanSee(ScrObjectRef observer, ScrObjectRef target) => Answering.CanSee(observer, target);
-    public bool? CanHear(ScrObjectRef listener, ScrObjectRef source) => Answering.CanHear(listener, source);
-    public bool? IsInvulnerable(ScrObjectRef obj) => Answering.IsInvulnerable(obj);
-    public bool? IsUndead(ScrObjectRef obj) => Answering.IsUndead(obj);
-    public bool? IsProwling(ScrObjectRef obj) => Answering.IsProwling(obj);
-    // ARC-SCRIPT-1772: the critter getters are the shown map's use host's answers too.
-    public int? SocialClassOf(ScrObjectRef obj) => Answering.SocialClassOf(obj);
-    public int? OriginOf(ScrObjectRef obj) => Answering.OriginOf(obj);
-    public int? FactionOf(ScrObjectRef obj) => Answering.FactionOf(obj);
-    public int? ArmorOf(ScrObjectRef obj) => Answering.ArmorOf(obj);
-    // ARC-SCRIPT-1771: bad associates (CS12) and monster of type (CS13) are the shown map's use host's answers too; obj is within range (CS14) reads only the object's location (IScrWorldQueries).
-    public bool? HasBadAssociates(ScrObjectRef obj) => Answering.HasBadAssociates(obj);
-    public bool? IsMonsterOfType(ScrObjectRef obj, int type) => Answering.IsMonsterOfType(obj, type);
-    public bool? IsInfluencedBy(ScrObjectRef obj, int spell) => Answering.IsInfluencedBy(obj, spell);
-    public bool? KnowsSpell(ScrObjectRef obj, int spell) => Answering.KnowsSpell(obj, spell);
-    public int? MasteredCollege(ScrObjectRef obj) => Answering.MasteredCollege(obj);
-
     /// <summary>ARC-DEV-178 (B19, GR1): the standard effective reaction (0x4C0CC0) of one of this host's speakers toward the PC, read as the dialog's
     /// reaction conditions read it (the session's reaction with the speaker's and the PC's facts, the enemy list included); ARC-SCRIPT-2505: any other NPC of the shown map toward the PC is the use host's answer
     /// (<see cref="AreaUseScriptHost.ReactionOf"/>); null (the dispatch ends as not modelled) for any other pair.</summary>
-    public int? ReactionOf(ScrObjectRef npc, ScrObjectRef pc) => IsPc(pc) && Speaker(npc) is { } speaker ? _state.Reaction(speaker.Index) : Queries?.ReactionOf(npc, pc);
+    public override int? ReactionOf(ScrObjectRef npc, ScrObjectRef pc) => IsPc(pc) && Speaker(npc) is { } speaker ? _state.Reaction(speaker.Index) : Queries?.ReactionOf(npc, pc);
 
     private readonly ScrEffectOutputs _outputs = new();
     private readonly List<AreaScriptFloat> _floats = [];
@@ -401,10 +329,10 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
 
     /// <summary>ARC-DEV-100 (GV1–GV4): the session's global variables and the hero's variables and flags, which <see cref="Admission"/> admits.
     /// A session without a hero reads 0 for the PC's.</summary>
-    public int GlobalVariable(int index) => _session.QueryGlobalVariable(index);
+    public override int GlobalVariable(int index) => _session.QueryGlobalVariable(index);
     // ARC-DEV-265: the session holds the hero's arrays alone; another PC reads 0 (SessionScriptLimits.IsHero).
-    public int PcVariable(ScrObjectRef pc, int index) => SessionScriptLimits.IsHero(pc) ? _session.QueryPcVariable(index) : 0;
-    public bool PcFlag(ScrObjectRef pc, int index) => SessionScriptLimits.IsHero(pc) && _session.QueryPcFlag(index);
+    public override int PcVariable(ScrObjectRef pc, int index) => SessionScriptLimits.IsHero(pc) ? _session.QueryPcVariable(index) : 0;
+    public override bool PcFlag(ScrObjectRef pc, int index) => SessionScriptLimits.IsHero(pc) && _session.QueryPcFlag(index);
     public bool IsMonsterGenerator(ScrObjectRef attachee) => false;
     // ARC-DEV-304 (SU15, E6), ARC-SCRIPT-2464: the dialog gates of an NPC of this map: dead as the session holds it (map data or killed), so point 9 of a dead NPC whose dialog file lacks the death-speech flag 0x8 runs default;
     // surrendered (0x4AF210, flag 0x10) and mind-controlled (spell flag 0x8000000, which runs 2188) as the shown map's use host answers them, for the speaker as for any other NPC of the map (a callee's attachee on another
@@ -429,7 +357,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     public bool IsPc(ScrObjectRef critter) => critter == Pc;
 
     /// <summary>ARC-SCRIPT-3564 (adjust stat, action 137): answered by the shown map's use host (the same rule as a use run's); a talk run without one never admits the action.</summary>
-    public bool CanAdjustStat(ScrObjectRef obj, int stat) => Queries?.CanAdjustStat(obj, stat) == true;
+    public override bool CanAdjustStat(ScrObjectRef obj, int stat) => Queries?.CanAdjustStat(obj, stat) == true;
 
     /// <summary>ARC-SCRIPT-2440 (TI5, F11): a talk run's transform makes the later actions of the run name the made critter (<see cref="Apply"/> rebinds the interpreter's placeholder to it).</summary>
     public bool RebindsTransformedAttachee => true;
@@ -441,11 +369,11 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     public Func<AreaObjectRecord, string?>? NpcName { get; set; }
 
     // SQ1–SQ12 (ARC-SCRIPT-1165): the story and time questions, from the session.
-    public ScrGameTime? Time() => AreaScriptStoryQueries.Time(_session);
-    public int GlobalQuestState(int quest) => AreaScriptStoryQueries.GlobalQuestState(_session, quest);
-    public bool? RumorKnown(ScrObjectRef obj, int rumor) => AreaScriptStoryQueries.RumorKnown(_session, IsPc(obj), rumor);
-    public bool RumorQuelled(int rumor) => AreaScriptStoryQueries.RumorQuelled(_session, rumor);
-    public bool? HasBlessing(ScrObjectRef obj, int number, bool curse) => AreaScriptStoryQueries.HasBlessing(_session, IsPc(obj), number, curse);
+    public override ScrGameTime? Time() => AreaScriptStoryQueries.Time(_session);
+    public override int GlobalQuestState(int quest) => AreaScriptStoryQueries.GlobalQuestState(_session, quest);
+    public override bool? RumorKnown(ScrObjectRef obj, int rumor) => AreaScriptStoryQueries.RumorKnown(_session, IsPc(obj), rumor);
+    public override bool RumorQuelled(int rumor) => AreaScriptStoryQueries.RumorQuelled(_session, rumor);
+    public override bool? HasBlessing(ScrObjectRef obj, int number, bool curse) => AreaScriptStoryQueries.HasBlessing(_session, IsPc(obj), number, curse);
 
 
     /// <summary>ARC-SKILLS-009 (SX1, SX2): the PC's effective level from the session hero (0 without one; the run's set then has no get
@@ -512,6 +440,9 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
     private bool ApplyCore(ScrEffects effects)
     {
         ArgumentNullException.ThrowIfNull(effects);
+        // ARC-SCRIPT-3526 (ledger): print line (24) and queue slide (131) are admitted with the whole interpreter set, and no installed dialog or deferred-call script reaches them; a run that asks for either is left unapplied whole.
+        if (effects.Lines.Count > 0) return Reject("a print line a talk run cannot show");
+        if (effects.Slides.Any(request => request.Kind != ScrSlideKind.EndGame)) return Reject("a queued slide a talk run cannot keep");
         // ARC-SCRIPT-2440 (TI5, F10, TI5e): a dialog action in the run of a transform would open the conversation with the made critter (a speaker no host here has): the run is left unapplied whole, so no conversation opens with the destroyed old NPC. No installed script can run it (TI5e, the census `TransformThenDialogCensusRealDataTests`), so the refusal is the whole model until one does (issue #2507).
         if (effects.Dialog is not null && effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Transform)) return Reject("a dialog action together with a transform");
         // ARC-SCRIPT-3563 (review): a dialog action after a destroy or toggle state of the NPC it names would open the conversation with a gone or hidden NPC (the conversation host guards the call path's destroy only): the run is left unapplied whole.
@@ -527,7 +458,7 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         if (useWrite is not null && useHost?.CanWriteUseSlot(useWrite) != true) return Reject("the speaker's use-slot write needs the shown map's use host");
         // ARC-SCRIPT-2198: the slots of other objects the run wrote, a disband, a create item and a transform go through the shown map's use host; the run is refused before anything applies when the use host cannot plan them (a transform always; a disband the session later rejects stops the later steps, as the other session steps do).
         var stateHost = useHost;
-        if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.SkillUses.Count > 0 || effects.DestroyTrapObject is not null || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change != ScrObjectStateChange.GiveSpellMastery)
+        if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.SkillUses.Count > 0 || effects.DestroyTrapObject is not null || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.EffectChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change != ScrObjectStateChange.GiveSpellMastery)
             : stateHost.TalkStateRefusal(effects) is not null) return Reject("a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply");
         if (effects.Writeback is { } slotRequest && useWrite is null)
         {
@@ -604,6 +535,8 @@ public sealed class AreaScriptHost : IScrHost, IScrWorldObjectQueries, IScrSkill
         // original drops it) or refuses (a negative id, a project guard) changes nothing and stops nothing. Effect sounds wait
         // for the viewer. Like the flags, they stay applied when a later step is refused (the original applies as it goes).
         ScrEffectApplier.ApplySounds(_session, effects, _outputs);
+        // ARC-SCRIPT-3526 (WE1): the add effect and remove effect requests, where a use run applies them (TalkStateRefusal planned them).
+        if (effects.EffectChanges.Count > 0 && !stateHost!.ApplyEffectChangesOfRun(effects)) return Reject("the session refused an effect change");
         // ARC-MAGIC-041 (TI8), ARC-SCRIPT-3565: the use ammunition units requests, before the deferred calls (the powered shield's call spends a cell and then schedules the next call).
         if (ScrEffectApplier.ApplyAmmo(_session, effects, IsPc) is { } ammoWhy) return Reject(ammoWhy);
         // ARC-WORLD-039: deferred calls go to the session's queue in action order (the viewer pumps it); a refused request

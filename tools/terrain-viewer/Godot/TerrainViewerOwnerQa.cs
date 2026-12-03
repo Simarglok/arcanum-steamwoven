@@ -190,8 +190,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-DEV-2797 owner checks sent step={id} current={_ownerQa.CurrentId ?? "none"} problem={problem ?? "none"}");
         _ownerQaPanel.Refresh((result.Saved ? "Report saved in " : "Report INCOMPLETE in ") + result.Folder
             + (problem is null ? ", its folder name recorded for " + id + "." : ". Not fully written: " + problem)
-            + (moved && problem is null ? _ownerQa.CurrentId is null ? $" No step is listed now: {_ownerQa.Problem}."
-                : $" Now on {_ownerQa.CurrentId}{(_ownerQa.CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {id}, pick it in the Answered group." : "")
+            + (moved && problem is null ? _ownerQa.MovedNotice(id) : "")
             + (result.Failed.Count == 0 ? "" : " Not written: " + string.Join("; ", result.Failed)));
     }
 
@@ -472,6 +471,15 @@ public partial class TerrainViewerApp
             Press(Key.Escape);
             await Frames(1);
             Require(System.IO.Directory.GetDirectories(reports).Length == before + 2, "one report folder for the one Send and one for the tagged Ctrl+B");
+            // ARC-DEV-3863: a fresh list without steps replaces the list under the open overlay; Send's notice still ends in a sentence.
+            Press(Key.Q, ctrl: true);
+            await Frames(1);
+            Require(OwnerQaOpen && _ownerQa!.CurrentId is not null, "the overlay opens once more with a current step");
+            System.IO.File.WriteAllText(checksPath, "{\"version\":1,\"commit\":\"empty123\",\"steps\":[]}");
+            _ownerQaPanel!.PressForSelfTest("send");
+            Require(_ownerQa!.CurrentId is null && _ownerQaPanel.NoticeForSelfTest.Contains("No step is listed now: the list has no steps.", StringComparison.Ordinal),
+                "the Send notice says the list has no steps: " + _ownerQaPanel.NoticeForSelfTest);
+            await Frames(1);
             GD.Print("ARC-DEV-2190 native-smoke owner-qa PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = CurrentAreaMap, Results = all.Length }));
         }
         finally

@@ -87,6 +87,9 @@ public sealed class RuleModeTests
         // ARC-WORLD-073: LR5, the walk ends before a segment's last step onto a living critter under Original only.
         Assert.IsTrue(GameRules.Original.Navigation.SegmentEndCritterEndsWalk);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.SegmentEndCritterEndsWalk);
+        // ARC-WORLD-3694: LR4/LR5/EX20, a refused step ends the walk under Original only.
+        Assert.IsTrue(GameRules.Original.Navigation.RefusedStepEndsWalk);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.RefusedStepEndsWalk);
         // ARC-TECHNOLOGY-009: WRD3 and AMA5 are Steamwoven fixes with Original switches.
         Assert.IsTrue(GameRules.Original.Written.UnprefixedMessageLosesFirstCharacter);
         Assert.IsFalse(GameRules.Steamwoven.Written.UnprefixedMessageLosesFirstCharacter);
