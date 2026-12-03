@@ -575,9 +575,12 @@ before it. It replaces the earlier
 - **Limits.** A run that exceeds its limit has its whole process group stopped (SIGTERM, then SIGKILL after 10 s) and
   exits 124 with `ARCANUM_QUEUE timeout`. `--timeout MIN` changes the limit, `--timeout 0` removes it. Stopping the
   wrapper (Ctrl-C, SIGTERM, SIGHUP, a stopped background task) stops its command and gives up its place; the wrapper
-  exits with the command's exit code, or 128+N when stopped by signal N. A wrapper killed with SIGKILL cannot stop its
-  command: a Godot command then keeps the place until it ends or its limit plus 10 s passes, when the next waiter
-  (or `./arcanum queue`) stops its process group; a `dotnet` command keeps running outside the queue.
+  exits with 128+N when stopped by signal N, also when the signal arrives while the run is already ending. A stopped
+  or timed-out run gives up its place only when its whole process group has ended: a member that outlives the command
+  or ignores SIGTERM gets SIGKILL after the 10 s (ARC-DEV-3767); a process that must outlive its run starts a session
+  of its own, as the launcher's detached viewer does. A wrapper killed with SIGKILL cannot stop its command: a Godot
+  command then keeps the place until it ends or its limit passes, when the next waiter (or `./arcanum queue`) stops
+  its process group the same way; a `dotnet` command keeps running outside the queue.
 - **Crashes.** Each place is a ticket file in `~/Library/Application Support/Arcanum Steamwoven/run-queue/` (or
   `$ARCANUM_LOCAL_HOME/run-queue`) whose lock the wrapper holds; for Godot kinds the command holds it too, so a run
   whose wrapper was killed keeps its place until its command ends or runs out of time. The kernel drops the lock of a dead process, and a

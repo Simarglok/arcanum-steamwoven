@@ -69,6 +69,10 @@ EXCLUSIVE_LANES = frozenset({EXPORT, SINGLE, SOLO})
 # ARC-DEV-400: a run that ended with one of these was stopped on purpose (SIGHUP, SIGINT, SIGTERM of its wrapper): not red.
 STOPPED_EXITS = frozenset({128 + signal.SIGHUP, 128 + signal.SIGINT, 128 + signal.SIGTERM})
 KILL_GRACE_SECONDS = 10.0
+# ARC-DEV-3767: SIGKILL ends a process at once; this only bounds the wait for one the system cannot end (an
+# uninterruptible one, or one nobody reaps), so a stop never holds the queue for ever.
+KILLED_WAIT_SECONDS = 30.0
+GROUP_POLL_SECONDS = 0.05
 TIMEOUT_EXIT = 124
 LOW_MEMORY_EXIT = 121  # ARC-DEV-3681: --strict-memory refused a solo run on low memory; its command did not start
 FRONT, NORMAL, LOW = 0, 1, 2  # ticket priority: FRONT for the owner's ./arcanum area|world|map launches and ./arcanum package (ARC-DEV-400); LOW for ./arcanum main-smoke (ARC-DEV-2226): every ordinary run goes first
@@ -527,15 +531,20 @@ def _locked(path: Path) -> bool:
 
 def _live(path: Path, ticket: dict[str, Any]) -> bool:
     """A ticket is live while its flock is held by its wrapper or its command. A lock held only by some descendant
-    that outlived both (a build server that inherited the descriptor) does not keep a place."""
+    that outlived both (a build server that inherited the descriptor) does not keep a place. The exception is a run a
+    waiter is stopping (`_expired`): it keeps its place while any member of its command's group is left (ARC-DEV-3767)."""
+    if ticket.get("stopping") and _left_behind(ticket.get("childPid")):
+        return True
     if not _locked(path):
         return False
     return _alive(ticket.get("pid"), ticket.get("pidStart")) or _alive(ticket.get("childPid"), ticket.get("childStart"))
 
 
 def _expired(ticket: dict[str, Any], now: float) -> bool:
-    """A run whose wrapper was killed has nobody to enforce its limit: once the limit and the grace have passed, a
-    waiter stops its command's process group (SIGTERM, then SIGKILL after KILL_GRACE_SECONDS) and drops it."""
+    """A run whose wrapper was killed has nobody to enforce its limit: once the limit has passed, a waiter stops its
+    command's process group (SIGTERM, then SIGKILL after KILL_GRACE_SECONDS). The run is dropped only when no member of
+    the group is left. Marks the ticket `stopping` when it signals, for the caller to save: the command itself may end
+    on SIGTERM while another member of its group does not (ARC-DEV-3767)."""
     minutes, started, child = ticket.get("timeoutMinutes"), ticket.get("startedAt"), ticket.get("childPid")
     if not started or not isinstance(minutes, (int, float)) or minutes <= 0 or not isinstance(child, int) or child <= 0:
         return False
@@ -544,9 +553,57 @@ def _expired(ticket: dict[str, Any], now: float) -> bool:
     late = now - (started + minutes * 60)
     if late < 0:
         return False
+    number = signal.SIGKILL if late >= KILL_GRACE_SECONDS else signal.SIGTERM
     if _alive(child, ticket.get("childStart")):
-        _signal_group(child, signal.SIGKILL if late >= KILL_GRACE_SECONDS else signal.SIGTERM)
-    return late >= KILL_GRACE_SECONDS
+        _signal_group(child, number)
+        ticket["stopping"] = True
+        return False  # signalled is not ended: a later look finds what is left
+    if ticket.get("stopping") and _left_behind(child):
+        if number == signal.SIGKILL:  # SIGTERM reached the whole group while its leader lived: only SIGKILL is left
+            _signal_started_group(child, number)
+        return False
+    return number == signal.SIGKILL
+
+
+def _signal_started_group(pid: int, number: int) -> bool:
+    """Signal (0: only look) the process group of a command the queue started with `start_new_session`, also after that
+    leader has ended: the group's id stays taken while any member lives, so it names nothing else (ARC-DEV-2280). Never
+    the queue's own group. False when no member is left."""
+    if not isinstance(pid, int) or pid <= 1 or pid == os.getpgrp():
+        return False
+    try:
+        os.killpg(pid, number)
+    except ProcessLookupError:
+        return False
+    except PermissionError:  # macOS: the members left are not reaped yet
+        pass
+    return True
+
+
+def _left_behind(pid: Any) -> bool:
+    """Whether members are left of the group that the ended command `pid` led. A process now at `pid` means the group
+    is gone and the number is someone else's (a pid is not reused while a group of that id has a member)."""
+    if not isinstance(pid, int) or pid <= 1:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return _signal_started_group(pid, 0)
+    except PermissionError:
+        pass
+    return False
+
+
+def _write_back(path: Path, ticket: dict[str, Any]) -> None:
+    """Save a ticket whose wrapper is gone. Call under the queue lock; the same file, so its lock holders keep it."""
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return
+    try:
+        _write(fd, ticket)
+    finally:
+        os.close(fd)
 
 
 def _unlink(path: Path) -> None:
@@ -572,12 +629,16 @@ def tickets(prune: bool = True) -> list[tuple[Path, dict[str, Any]]]:
                                       "priority": FRONT, **({"paused": True} if path.name == PAUSE_NAME else {})}))
             elif prune:
                 _unlink(path)
-        elif _live(path, ticket) and not (prune and _expired(ticket, now)):
-            if ticket.get("solo"):  # ARC-DEV-3443: the exclusive run it is, whatever it is published as (_wait_turn)
-                ticket["kind"] = "export"
-            result.append((path, ticket))
-        elif prune and not (_locked(path) and _alive(ticket.get("pid"), ticket.get("pidStart"))):
-            _unlink(path)
+        else:
+            marked = ticket.get("stopping")
+            if _live(path, ticket) and not (prune and _expired(ticket, now)):
+                if ticket.get("stopping") and not marked:
+                    _write_back(path, ticket)
+                if ticket.get("solo"):  # ARC-DEV-3443: the exclusive run it is, whatever it is published as (_wait_turn)
+                    ticket["kind"] = "export"
+                result.append((path, ticket))
+            elif prune and not (_locked(path) and _alive(ticket.get("pid"), ticket.get("pidStart"))):
+                _unlink(path)
     if prune:
         for path in base.glob(".new-*"):
             if not _locked(path):
@@ -1150,6 +1211,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         if log_sink is not None:
             log_sink(log)
     child: subprocess.Popen[bytes] | None = None
+    over = False  # the command ended by itself, or its supervision already stopped its group
     stopped: list[int] = []
     critical = [False]  # while starting or stopping the command a signal is only recorded, never raised
 
@@ -1203,6 +1265,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
                 ticket["childPid"], ticket["childStart"] = child.pid, _process_start(child.pid)
                 _write(fd, ticket)
             exit_code = _supervise(child, minutes, ticket["seq"], start if log is not None else None, log, reason, sleep)
+            over = True
         if exit_code == 0 and hold is not None:
             hold()
         if exit_code == TIMEOUT_EXIT:
@@ -1210,13 +1273,15 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     except KeyboardInterrupt:
         critical[0] = True
         reason.clear()  # a stopped wrapper's exit is the signal's, not a start check's
-        if child is not None and child.poll() is None:
+        if child is not None and not over:  # whether or not the command itself has ended on the signal already
             _stop_group(child)
         exit_code = 128 + (stopped[0] if stopped else signal.SIGINT)
     finally:
         critical[0] = True
         for number, handler in previous.items():
             signal.signal(number, handler)
+        if stopped:  # ARC-DEV-3767: also one that was only recorded while this run was ending: the caller's chain stops
+            exit_code = 128 + stopped[0]
         ended = time.time()
         if ticket.get("startedAt"):
             ran = ended - ticket["startedAt"]
@@ -1291,13 +1356,28 @@ def _signal_group(pid: int, number: int) -> None:
         pass
 
 
+def _group_ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
+    """Wait up to `seconds` for the command and every other member of its process group to end."""
+    deadline = time.monotonic() + seconds
+    while True:
+        if child.poll() is not None and not _signal_started_group(child.pid, 0):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(GROUP_POLL_SECONDS)
+
+
 def _stop_group(child: subprocess.Popen[bytes]) -> None:
-    _signal_group(child.pid, signal.SIGTERM)
-    try:
-        child.wait(KILL_GRACE_SECONDS)
-    except subprocess.TimeoutExpired:
-        _signal_group(child.pid, signal.SIGKILL)
-        child.wait()
+    """End the command's whole process group before its place is given up: SIGTERM, then SIGKILL for whatever is left
+    after the grace, also when the command itself ended on SIGTERM (ARC-DEV-3767). A process that must outlive its run
+    starts in a session of its own, as the launcher's detached viewer does."""
+    _signal_started_group(child.pid, signal.SIGTERM)
+    if _group_ended(child, KILL_GRACE_SECONDS):
+        return
+    _signal_started_group(child.pid, signal.SIGKILL)
+    child.wait()
+    if not _group_ended(child, KILLED_WAIT_SECONDS):
+        say(f"note: a member of process group {child.pid} is still there after SIGKILL")
 
 
 def _supervise(child: subprocess.Popen[bytes], minutes: float, seq: int = 0, check: start_check.StartCheck | None = None,
