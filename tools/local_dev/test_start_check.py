@@ -9,7 +9,7 @@ import tempfile
 import time
 import unittest
 
-from tools.local_dev import start_check
+from tools.local_dev import run_queue, start_check
 
 REPO = Path(__file__).resolve().parents[2]
 ARCANUM = REPO / "arcanum"
@@ -88,7 +88,8 @@ class WrapperStartTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.env = {**os.environ, "ARCANUM_LOCAL_HOME": str(Path(self.temp.name) / "home"),
-                    "ARCANUM_QUEUE_BUILD_SERVER_SHUTDOWN": "0"}
+                    "ARCANUM_QUEUE_BUILD_SERVER_SHUTDOWN": "0",
+                    run_queue.SLEEP_WATCH_ENV: "0"}  # ARC-DEV-3945: not this Mac's power state
         self.env.pop("ARCANUM_QUEUE_TICKET", None)
 
     def tearDown(self) -> None:

@@ -662,6 +662,9 @@ only when cheap readings show something: the clock that counts through sleep ran
   and no power setting is changed. A marked result or timing is not evidence: run it again. A nested run is covered by
   its parent's mark; a `--verbose` run has the stderr line and the history entry. A dark wake shorter than 30 s that
   begins and ends inside a run without any sleep is not seen.
+- **Wrapper tests** whose runs expect exact result lines set `ARCANUM_QUEUE_SLEEP_WATCH=0` (ARC-DEV-3945): such a run
+  starts no watch and reads no power state, so a Mac in dark wake does not change their result. Tests only; the mark has
+  its own tests (`test_sleep_state`).
 
 ### Solo runs (ARC-DEV-3443)
 
