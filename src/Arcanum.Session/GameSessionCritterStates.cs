@@ -16,6 +16,8 @@ public sealed partial class GameSessionOwner
     /// </summary>
     private void StartCritterStates(SessionLifeTarget target, LifeOutcome outcome, LifeFacts facts)
     {
+        // ARC-SCRIPT-3941, ARC-SCRIPT-3952: an NPC a script destroyed (its dying script's transform) starts no goal. The original starts a hit's states before the kill, whose destroy ends them (0x423FF0), and nothing after it.
+        if (!target.IsHero && ScriptDestroyed(target.Entity!)) return;
         // A life step inside a spell run (spell damage, the busy window of the spell system) cannot start a goal: the table refuses while the spell-run rules hold it. The start waits
         // for the system's end (DrainCritterStarts), as the stun's call of the starter does not fail in the original.
         if (TableBusy())
@@ -45,6 +47,11 @@ public sealed partial class GameSessionOwner
         }
         if (stunDropped) ClearStun(Version, target);
     }
+
+    // A created critter's destroy is its removal; a placed NPC of the active map holds the destroy as a map change.
+    private bool ScriptDestroyed(string entity) =>
+        SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && _inventory.Objects.CreatedObject(entity) is null
+        || _maps.Get(new SessionMapId(_actor.Map.RuntimeMap), MapChangeKey.ForEntity(entity, ObjectDestroyedProperty)) == 1;
 
     private readonly List<(SessionLifeTarget Target, LifeOutcome Outcome, LifeFacts Facts, int Map)> _pendingCritterStarts = [];
     private const int MaxPendingCritterStarts = 256;

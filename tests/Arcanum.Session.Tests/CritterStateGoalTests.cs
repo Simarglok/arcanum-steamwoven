@@ -53,6 +53,22 @@ public sealed class CritterStateGoalTests
         Assert.IsTrue(owner.DrainGoalEnds().Any(), "its end is told to the host, which runs the end nodes");
     }
 
+    // ARC-SCRIPT-3952: a lethal stunning hit whose dying script answers skip default still starts the stun on an NPC that stands, and none on one the script destroyed.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ADyingScriptThatDestroyedAPlacedNpcLeavesItNoCritterStateRun(bool destroyed)
+    {
+        using var owner = Session();
+        owner.DyingScript = request =>
+        {
+            if (destroyed) Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyMapNpc(owner.Version, new SessionMapId(request.Map), request.Victim, new(1, 1)).Disposition);
+            return false;
+        };
+        Hit(owner, new LifeDamage { HitPoints = 500, Effects = CriticalHitEffects.Stun });
+        CollectionAssert.AreEqual(destroyed ? [] : new[] { GoalType.AnimateStunned }, Goals(owner));
+    }
+
     [TestMethod]
     public void AKnockdownResultStartsTheKnockDownAndAnUnconsciousCritterIsNotKnockedDownAgain()
     {
