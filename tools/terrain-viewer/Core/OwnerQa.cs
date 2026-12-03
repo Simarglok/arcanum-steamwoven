@@ -36,6 +36,9 @@ public static class OwnerQaFiles
     /// shows no steps (and says why), Ctrl+B tags no report with a step of it. The page and <c>./arcanum qa refresh</c> write a fresh one
     /// (keep the number in step with <c>LIST_MAX_AGE_HOURS</c> of <c>tools/local_dev/qa.py</c>).</summary>
     public static readonly TimeSpan MaxListAge = TimeSpan.FromDays(3);
+    /// <summary>ARC-DEV-3246: how far ahead of the clock a list's date may be (clock skew); one dated further ahead has no age to trust
+    /// and is refused like an old one (keep in step with <c>LIST_MAX_AHEAD_HOURS</c> of <c>tools/local_dev/qa.py</c>).</summary>
+    public static readonly TimeSpan MaxListAhead = TimeSpan.FromHours(1);
     /// <summary>The statuses the overlay can record (the page's <c>open</c> is only ever the default).</summary>
     public static readonly string[] Marks = ["same", "differs", "cannot-test"];
 
@@ -76,20 +79,33 @@ public static class OwnerQaFiles
 
     /// <summary>The steps of <c>checks.json</c> and the commit of the list; an empty list and a message when it cannot be read.
     /// ARC-DEV-3130: with <paramref name="nowUtc"/> given, a list older than <see cref="MaxListAge"/> (its <c>ts</c>, else the file time) is
-    /// refused the same way: no steps, the message says the age and the command that rebuilds it.</summary>
+    /// refused the same way: no steps, the message says the age and the command that rebuilds it. ARC-DEV-3246: so is a list dated more
+    /// than <see cref="MaxListAhead"/> ahead of <paramref name="nowUtc"/>.</summary>
     public static (IReadOnlyList<OwnerQaStep> Steps, string Commit, string? Problem) ReadChecks(string folder, DateTime? nowUtc = null)
+    {
+        var (steps, commit, problem, _) = ReadList(folder, nowUtc);
+        return (steps, commit, problem);
+    }
+
+    /// <summary><see cref="ReadChecks"/>, and whether the list was read and refused for its date (not a read problem that may pass).</summary>
+    internal static (IReadOnlyList<OwnerQaStep> Steps, string Commit, string? Problem, bool Refused) ReadList(string folder, DateTime? nowUtc)
     {
         var path = Path.Combine(folder, ChecksFile);
         try
         {
             var info = new FileInfo(path);
-            if (!info.Exists) return ([], "", "no checks.json: run ./arcanum qa once");
-            if (info.Length > MaxFileBytes) return ([], "", "checks.json is too large");
+            if (!info.Exists) return ([], "", "no checks.json: run ./arcanum qa once", false);
+            if (info.Length > MaxFileBytes) return ([], "", "checks.json is too large", false);
             using var document = JsonDocument.Parse(File.ReadAllBytes(path));
             var root = document.RootElement;
             var commitText = root.TryGetProperty("commit", out var listCommit) && listCommit.ValueKind == JsonValueKind.String ? listCommit.GetString() ?? "" : "";
-            if (nowUtc is { } now && ListAge(root, info, now) is { } age && age > MaxListAge)
-                return ([], commitText, $"the list is {(int)age.TotalDays} days old (from {(commitText.Length > 0 ? commitText : "an unknown commit")}): run ./arcanum qa refresh");
+            if (nowUtc is { } now)
+            {
+                var age = ListAge(root, info, now);
+                var from = commitText.Length > 0 ? commitText : "an unknown commit";
+                if (age > MaxListAge) return ([], commitText, $"the list is {(int)age.TotalDays} days old (from {from}): run ./arcanum qa refresh", true);
+                if (age < -MaxListAhead) return ([], commitText, $"the list is dated in the future (from {from}): check the clock, then run ./arcanum qa refresh", true);
+            }
             var steps = new List<OwnerQaStep>();
             foreach (var item in root.GetProperty("steps").EnumerateArray())
             {
@@ -98,23 +114,23 @@ public static class OwnerQaFiles
                 if (BugReportCheck.Normalize(id) is null) continue;
                 steps.Add(new(id, Text("section"), Text("step"), Text("expected"), Text("status")));
             }
-            return (steps, commitText, null);
+            return (steps, commitText, null, false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            return ([], "", "checks.json cannot be read: " + error.Message);
+            return ([], "", "checks.json cannot be read: " + error.Message, false);
         }
     }
 
-    /// <summary>The age of the list: the time since its <c>ts</c> (the page writes it), else since the file was last written; never negative.</summary>
-    private static TimeSpan? ListAge(JsonElement root, FileInfo info, DateTime nowUtc)
+    /// <summary>The age of the list: the time since its <c>ts</c> (the page writes it), else since the file was last written; negative when
+    /// that date is ahead of the clock.</summary>
+    private static TimeSpan ListAge(JsonElement root, FileInfo info, DateTime nowUtc)
     {
         var written = info.LastWriteTimeUtc;
         if (root.TryGetProperty("ts", out var ts) && ts.ValueKind == JsonValueKind.String
             && DateTime.TryParse(ts.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed))
             written = parsed;
-        var age = nowUtc - written;
-        return age < TimeSpan.Zero ? TimeSpan.Zero : age;
+        return nowUtc - written;
     }
 
     /// <summary>ARC-DEV-2768 rule: a step is answered when it has a status other than open (recorded, else the list's own) or a report
@@ -326,9 +342,11 @@ public sealed class OwnerQaSession
     /// <summary>Reads the list and the results again; the current step stays when it is still in the list.</summary>
     public void Reload()
     {
-        var (steps, commit, problem) = OwnerQaFiles.ReadChecks(Folder, DateTime.UtcNow);
+        var (steps, commit, problem, refused) = OwnerQaFiles.ReadList(Folder, DateTime.UtcNow);
         Problem = problem;
-        if (problem is null || _steps.Count == 0) { _steps = steps; ListCommit = commit; }   // a transient read problem keeps the list in hand
+        // A transient read problem keeps the list in hand; ARC-DEV-3246: a list refused for its date (it aged past the limit while the
+        // game ran) does not, so its steps are dropped and the file is cleared below.
+        if (problem is null || refused || _steps.Count == 0) { _steps = steps; ListCommit = commit; }
         _results = OwnerQaFiles.ReadResults(Folder);
         // ARC-DEV-3130: with no list to trust (stale, missing, unreadable) no step is current and the file Ctrl+B reads is cleared, so a
         // step of an old list is not offered, written fresh at every start of the game and stamped on the next report.
