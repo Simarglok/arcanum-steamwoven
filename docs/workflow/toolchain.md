@@ -824,6 +824,9 @@ library only). It lists the steps of [the owner re-check list](owner-checks.md) 
   player's, is unchanged. The game appends its results to the same `results.jsonl` in the same format plus `build` (the build's
   commit) and `src: game`; the running page creates the issue of a new `differs` every 20 s (a failed attempt waits for `qa sync`),
   and `qa sync` does it on demand, once per step either way. See the [viewer](../rendering/terrain-viewer.md#owner-checks-overlay-arc-dev-2190).
+- **Picked checks only (ARC-DEV-3245).** The viewer writes `active-check.txt` only for a step the owner picked (a row of the
+  overlay, Next open, Reopen, a mark; the page's opened step is followed). The step the overlay chooses itself at its start or after a
+  report is shown, not written; see the [viewer](../rendering/terrain-viewer.md#owner-checks-overlay-arc-dev-2190).
 - **Answered checks (ARC-DEV-2768).** A step is answered when its status is not `open` (a mark, or the list's own), or a report folder is
   recorded in its result (the overlay's Send, or a Ctrl+B report tagged with the step, which the game records in `results.jsonl` with the
   status the step shows), or a report whose `Check:` line names it is in the reports folder (a report sent while no QA folder was found).

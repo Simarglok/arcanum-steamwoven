@@ -37,6 +37,7 @@ public partial class AreaOwnerQaPanel : CanvasLayer
     internal string DetailForSelfTest => _detail.Text;
     internal Rect2 PanelRectForSelfTest => _panel.GetRect();
     internal void SetNoteForSelfTest(string text) => _note.Text = text;
+    internal void ChooseRowForSelfTest(int index) => _list.EmitSignal(ItemList.SignalName.ItemSelected, (long)index);
     internal void PressForSelfTest(string name)
     {
         var button = name switch { "same" => _same, "differs" => _differs, "cannot-test" => _cannot, "next" => _next, "send" => _send, "close" => _close,
@@ -149,7 +150,8 @@ public partial class AreaOwnerQaPanel : CanvasLayer
         {
             var result = session.ResultOf(current.Id);
             _detail.Text = $"{current.Id} - {current.Section}\nStep: {current.Step}\nExpected: {current.Expected}\nResult: {session.EffectiveStatus(current)}{(session.IsAnswered(current) ? " (answered)" : "")}"
-                + (result?.Report is { } report ? $", report {report}" : "") + (result?.Note is { Length: > 0 } note ? $"\nNote: {note}" : "");
+                + (result?.Report is { } report ? $", report {report}" : "") + (result?.Note is { Length: > 0 } note ? $"\nNote: {note}" : "")
+                + (session.CurrentPicked ? "" : "\nNot tagged on Ctrl+B yet: click its row to pick it.");
             if (_note.Text.Length == 0 && result?.Note is { Length: > 0 } saved) _note.Text = saved;
         }
         ResizePanel();
@@ -206,11 +208,15 @@ public partial class AreaOwnerQaPlate : CanvasLayer
         AddChild(_panel);
     }
 
-    /// <summary>Shows <paramref name="step"/> (id and step text) or hides the plate when null.</summary>
-    public void Set(OwnerQaStep? step, bool visible)
+    /// <summary>The line of a current step the owner has not picked (ARC-DEV-3245).</summary>
+    public const string NotTagged = "Not tagged on Ctrl+B: pick it with Ctrl+Q.";
+
+    /// <summary>Shows <paramref name="step"/> (id and step text) or hides the plate when null; a step the owner did not pick
+    /// (<paramref name="picked"/> false) says that Ctrl+B does not tag it.</summary>
+    public void Set(OwnerQaStep? step, bool visible, bool picked)
     {
         _panel.Visible = visible && step is not null;
-        _label.Text = step is null ? "" : $"Check {step.Id}: {step.Step}";
+        _label.Text = step is null ? "" : $"Check {step.Id}: {step.Step}" + (picked ? "" : "\n" + NotTagged);
         _panel.Size = Vector2.Zero;
     }
 }

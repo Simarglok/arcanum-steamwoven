@@ -284,15 +284,18 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
-    public void After_a_send_the_next_unanswered_step_is_current_and_written_for_Ctrl_B()
+    public void After_a_send_the_next_unanswered_step_is_current_but_not_tagged_until_picked()
     {
         WriteChecks();
         var session = new OwnerQaSession(_folder, "b");
         string? Active() => BugReportCheck.ReadActive(Path.Combine(_folder, BugReportCheck.FileName), DateTime.UtcNow);
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
         Assert.AreEqual("ARC-DEV-100#1", Active());
         Assert.IsNull(session.RecordReport("2026-11-15_10-00-00", "works", Now));
         Assert.AreEqual("ARC-UI-200#1", session.CurrentId, "ARC-DEV-100#2 is `same` in the list");
-        Assert.AreEqual("ARC-UI-200#1", Active());
+        Assert.IsFalse(session.CurrentPicked);
+        session.TouchActive();
+        Assert.IsNull(Active(), "neither the answered step nor the offered one is tagged");
         Assert.AreEqual("ARC-UI-200#1", session.Rows()[0].Id);
         // the answered step can be picked again
         Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
@@ -325,7 +328,7 @@ public sealed class OwnerQaTests
         Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#1", out problem));
         Assert.IsNull(problem);
         Assert.AreEqual("ARC-UI-200#1", session.CurrentId);
-        Assert.AreEqual("ARC-UI-200#1", Active());
+        Assert.IsNull(Active(), "ARC-DEV-3245: the offered step is not written");
         // the page opened a step the session has not polled yet: a report tagged with it moves on from it
         Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
         Assert.IsNull(session.Reopen(Now));
@@ -333,7 +336,8 @@ public sealed class OwnerQaTests
         OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#2");
         Report("ARC-DEV-100#2");
         Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#2", out _));
-        Assert.AreEqual("ARC-UI-200#1", Active(), "the next unanswered step after the reported one");
+        Assert.AreEqual("ARC-UI-200#1", session.CurrentId, "the next unanswered step after the reported one");
+        Assert.IsNull(Active());
         // the page chose another step after the report was tagged: it stays
         OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#2");
         Assert.IsFalse(session.MoveOnAfterReport("ARC-DEV-100#1", out _));
@@ -389,11 +393,11 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
-    public void A_read_problem_keeps_the_list_and_the_current_step_and_the_default_step_is_written_for_Ctrl_B()
+    public void A_read_problem_keeps_the_list_and_the_current_step_and_a_picked_step_is_written_again()
     {
         WriteChecks();
         var session = new OwnerQaSession(_folder, "b");
-        Assert.AreEqual("ARC-DEV-100#1", BugReportCheck.ReadActive(Path.Combine(_folder, BugReportCheck.FileName), DateTime.UtcNow));
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
         File.WriteAllText(Path.Combine(_folder, OwnerQaFiles.ChecksFile), "");
         session.Reload();
         Assert.IsNotNull(session.Problem);
@@ -402,6 +406,58 @@ public sealed class OwnerQaTests
         File.Delete(Path.Combine(_folder, BugReportCheck.FileName));
         session.TouchActive();
         Assert.AreEqual("ARC-DEV-100#1", BugReportCheck.ReadActive(Path.Combine(_folder, BugReportCheck.FileName), DateTime.UtcNow));
+    }
+
+    [TestMethod]
+    public void A_step_the_owner_did_not_pick_is_not_tagged_on_a_report()
+    {
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        string? Tag() => OwnerQaFiles.CheckForReport(active, DateTime.UtcNow);
+        // the session's own choice at its start: current for the window, nothing for Ctrl+B, also after the overlay opens
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.AreEqual("ARC-DEV-100#1", session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked);
+        session.Reload();
+        session.TouchActive();
+        Assert.IsFalse(File.Exists(active));
+        // picking the current step tags it, and a later session reads the pick
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        Assert.AreEqual("ARC-DEV-100#1", Tag());
+        Assert.IsTrue(new OwnerQaSession(_folder, "b").CurrentPicked);
+        // the page opens the step the session had only offered
+        File.Delete(active);
+        var offered = new OwnerQaSession(_folder, "b");
+        OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#1");
+        Assert.IsTrue(offered.FollowActive());
+        Assert.IsTrue(offered.CurrentPicked);
+        // a mark, Reopen and Next open are picks
+        File.Delete(active);
+        var marked = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(marked.Mark("same", "", DateTime.UtcNow));
+        Assert.AreEqual("ARC-DEV-100#1", Tag());
+        File.Delete(active);
+        var reopened = new OwnerQaSession(_folder, "b");
+        Assert.IsFalse(reopened.CurrentPicked);
+        Assert.IsNull(reopened.Reopen(DateTime.UtcNow));
+        Assert.AreEqual(reopened.CurrentId, Tag());
+        File.Delete(active);
+        Assert.IsNull(OwnerQaFiles.AppendResult(_folder, "ARC-DEV-100#1", "open", "", null, "b", DateTime.UtcNow));
+        var next = new OwnerQaSession(_folder, "b");
+        Assert.IsTrue(next.AdvanceToNextOpen(out _));
+        Assert.AreEqual(next.CurrentId, Tag());
+    }
+
+    [TestMethod]
+    public void An_answered_step_left_in_the_file_is_cleared_when_the_session_offers_another()
+    {
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#2");   // `same` in the list
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.AreEqual("ARC-DEV-100#1", session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked);
+        Assert.IsFalse(File.Exists(active));
     }
 
     [TestMethod]

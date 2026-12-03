@@ -300,7 +300,9 @@ public static class OwnerQaFiles
 /// <summary>
 /// ARC-DEV-2190: what the overlay shows and does, without Godot: the list, the results, the current step and the filter. The current
 /// step is the open step of the QA folder (<c>active-check.txt</c>; the page and the overlay share it) or, with none, the first open step;
-/// it is listed first. Every change of a result or of the current step goes through the files, so the page sees it.
+/// it is listed first. Every change of a result or of a picked step goes through the files, so the page sees it. ARC-DEV-3245: only a
+/// step the owner picked (the page, a row of the list, Next open, Reopen, a mark) is written to <c>active-check.txt</c>; a step the
+/// session chose itself (at its start, or after a report) is current for the window and the plate only, and the file is cleared.
 /// </summary>
 public sealed class OwnerQaSession
 {
@@ -312,6 +314,8 @@ public sealed class OwnerQaSession
     public string ListCommit { get; private set; } = "";
     public string? Problem { get; private set; }
     public string? CurrentId { get; private set; }
+    /// <summary>ARC-DEV-3245: whether the owner picked the current step; only then is it written for Ctrl+B.</summary>
+    public bool CurrentPicked { get; private set; }
     public OwnerQaFilter Filter { get; set; } = OwnerQaFilter.Open;
     /// <summary>ARC-DEV-2768: whether the collapsed "answered" group at the end of the list is expanded.</summary>
     public bool AnsweredShown { get; set; }
@@ -326,7 +330,7 @@ public sealed class OwnerQaSession
         _results = OwnerQaFiles.ReadResults(Folder);
         // ARC-DEV-3130: with no list to trust (stale, missing, unreadable) no step is current and the file Ctrl+B reads is cleared, so a
         // step of an old list is not offered, written fresh at every start of the game and stamped on the next report.
-        if (_steps.Count == 0) { CurrentId = null; if (problem is not null) OwnerQaFiles.WriteActive(Folder, null); return; }
+        if (_steps.Count == 0) { CurrentId = null; CurrentPicked = false; if (problem is not null) OwnerQaFiles.WriteActive(Folder, null); return; }
         if (CurrentId is null || _steps.All(step => step.Id != CurrentId))
         {
             var active = BugReportCheck.ReadActive(Path.Combine(Folder, BugReportCheck.FileName), DateTime.UtcNow);
@@ -334,13 +338,22 @@ public sealed class OwnerQaSession
             // unanswered step is current, when there is one; the answered one stays reachable in the collapsed group.
             var firstOpen = _steps.FirstOrDefault(step => !IsAnswered(step))?.Id;
             var activeStep = active is not null ? _steps.FirstOrDefault(step => step.Id == active) : null;
-            CurrentId = activeStep is not null && (!IsAnswered(activeStep) || firstOpen is null) ? active : firstOpen;
-            if (CurrentId is not null && CurrentId != active) OwnerQaFiles.WriteActive(Folder, CurrentId);   // the plate's step is the one Ctrl+B tags
+            if (activeStep is not null && (!IsAnswered(activeStep) || firstOpen is null)) { CurrentId = active; CurrentPicked = true; }
+            else Offer(firstOpen);
         }
     }
 
-    /// <summary>Writes the current step again (a fresh file time: Ctrl+B ignores a file older than 12 hours, and the page clears it at its start).</summary>
-    public void TouchActive() { if (CurrentId is not null) OwnerQaFiles.WriteActive(Folder, CurrentId); }
+    /// <summary>Writes a picked current step again (a fresh file time: Ctrl+B ignores a file older than 12 hours, and the page clears it at its start).</summary>
+    public void TouchActive() { if (CurrentPicked && CurrentId is not null) OwnerQaFiles.WriteActive(Folder, CurrentId); }
+
+    /// <summary>ARC-DEV-3245: makes a step current without the owner picking it: nothing may be tagged with it, so the file is cleared.
+    /// Null when done, else the reason.</summary>
+    private string? Offer(string? id)
+    {
+        CurrentId = id;
+        CurrentPicked = false;
+        return OwnerQaFiles.WriteActive(Folder, null);
+    }
 
     public OwnerQaStep? Current => _steps.FirstOrDefault(step => step.Id == CurrentId);
     public OwnerQaResult? ResultOf(string id) => _results.GetValueOrDefault(id);
@@ -370,55 +383,70 @@ public sealed class OwnerQaSession
         return rows;
     }
 
-    /// <summary>Clears the answer of the current step: an <c>open</c> result with no report (the note stays). Null when done, else the reason.</summary>
+    /// <summary>Clears the answer of the current step (and picks it): an <c>open</c> result with no report (the note stays). Null when done,
+    /// else the reason.</summary>
     public string? Reopen(DateTime utcNow)
     {
-        if (CurrentId is null) return "no current step";
+        if (CurrentId is not { } id) return "no current step";
         _results = OwnerQaFiles.ReadResults(Folder);
-        var problem = OwnerQaFiles.AppendResult(Folder, CurrentId, "open", ResultOf(CurrentId)?.Note ?? "", null, Build, utcNow);
-        if (problem is null) Reload();
-        return problem;
+        return OwnerQaFiles.AppendResult(Folder, id, "open", ResultOf(id)?.Note ?? "", null, Build, utcNow) ?? ReloadAndPick(id);
     }
 
-    /// <summary>Makes a step the current one (the page and Ctrl+B follow). Null when done, else the reason.</summary>
+    /// <summary>After the owner acted on <paramref name="id"/>: reads the files again and keeps it picked while the list still has it.</summary>
+    private string? ReloadAndPick(string id)
+    {
+        Reload();
+        if (CurrentId != id) return null;
+        return SetCurrent(id) is { } problem ? "the result is recorded, but the step could not be written for Ctrl+B: " + problem : null;
+    }
+
+    /// <summary>The owner picks a step: it becomes the current one (the page and Ctrl+B follow). Null when done, else the reason.</summary>
     public string? SetCurrent(string id)
     {
         if (_steps.All(step => step.Id != id)) return "unknown step";
         CurrentId = id;
+        CurrentPicked = true;
         return OwnerQaFiles.WriteActive(Folder, id);
     }
 
-    /// <summary>Follows the page: when <c>active-check.txt</c> names another step of the list, it becomes the current one (nothing is
-    /// written). True when the current step changed.</summary>
+    /// <summary>Follows the page: when <c>active-check.txt</c> names a step of the list, it becomes the current, picked one (nothing is
+    /// written). True when the current step or its pick changed.</summary>
     public bool FollowActive()
     {
         var active = BugReportCheck.ReadActive(Path.Combine(Folder, BugReportCheck.FileName), DateTime.UtcNow);
-        if (active is null || active == CurrentId || _steps.All(step => step.Id != active)) return false;
+        if (active is null || (active == CurrentId && CurrentPicked) || _steps.All(step => step.Id != active)) return false;
         CurrentId = active;
+        CurrentPicked = true;
         return true;
     }
 
-    /// <summary>Makes the next open step after the current one (in list order, wrapping) the current one; false when none is open.</summary>
+    /// <summary>Next open (the owner's pick): the next open step after the current one becomes current; false when none is open.</summary>
     public bool AdvanceToNextOpen(out string? problem)
     {
         problem = null;
+        if (NextOpenId() is not { } next) return false;
+        problem = SetCurrent(next);
+        return true;
+    }
+
+    /// <summary>The next unanswered step after the current one (in list order, wrapping), or null.</summary>
+    private string? NextOpenId()
+    {
         var start = _steps.ToList().FindIndex(step => step.Id == CurrentId);
         for (var offset = 1; offset <= _steps.Count; offset++)
         {
             var step = _steps[(start + offset + _steps.Count) % _steps.Count];
-            if (step.Id != CurrentId && !IsAnswered(step)) { problem = SetCurrent(step.Id); return true; }
+            if (step.Id != CurrentId && !IsAnswered(step)) return step.Id;
         }
-        return false;
+        return null;
     }
 
-    /// <summary>Records a mark for the current step: the note, and the report folder name of the last report sent for it.</summary>
+    /// <summary>Records a mark for the current step (which picks it): the note, and the report folder name of the last report sent for it.</summary>
     public string? Mark(string status, string note, DateTime utcNow)
     {
-        if (CurrentId is null || status is not ("same" or "differs" or "cannot-test")) return "no current step or a wrong mark";
+        if (CurrentId is not { } id || status is not ("same" or "differs" or "cannot-test")) return "no current step or a wrong mark";
         _results = OwnerQaFiles.ReadResults(Folder);   // the page may have changed the step since the window opened
-        var problem = OwnerQaFiles.AppendResult(Folder, CurrentId, status, note, ResultOf(CurrentId)?.Report, Build, utcNow);
-        if (problem is null) Reload();
-        return problem;
+        return OwnerQaFiles.AppendResult(Folder, id, status, note, ResultOf(id)?.Report, Build, utcNow) ?? ReloadAndPick(id);
     }
 
     /// <summary>Records the folder name of a report sent for the current step, keeping the status the step shows (recorded, else the list's,
@@ -430,19 +458,22 @@ public sealed class OwnerQaSession
         var problem = OwnerQaFiles.RecordReportFor(Folder, step.Id, folderName, note, Build, utcNow);
         if (problem is not null) return problem;
         MoveOnAfterReport(step.Id, out var moveProblem);
-        return moveProblem is null ? null : "the report is recorded, but the next step could not be written for Ctrl+B: " + moveProblem;
+        return moveProblem is null ? null : "the report is recorded, but the Ctrl+B tag could not be cleared: " + moveProblem;
     }
 
     /// <summary>ARC-DEV-2797: after a report was recorded for <paramref name="reported"/> (the overlay's Send or a tagged Ctrl+B report):
-    /// when it is still the current step (the one <c>active-check.txt</c> names counts), the next unanswered step becomes current and is
-    /// written for Ctrl+B; with none left, or when the owner or the page already chose another step, that one stays. True when it moved
-    /// on from the reported step; <paramref name="problem"/> says why the new step could not be written.</summary>
+    /// when it is still the current step (the one <c>active-check.txt</c> names counts), the next unanswered step becomes current but not
+    /// picked (ARC-DEV-3245: the file is cleared, so the answered step and the offered one both stay off the next Ctrl+B); with none
+    /// left, or when the owner or the page already chose another step, that one stays. True when it moved on from the reported step;
+    /// <paramref name="problem"/> says why the file could not be cleared.</summary>
     public bool MoveOnAfterReport(string reported, out string? problem)
     {
         problem = null;
         Reload();
         FollowActive();
-        return CurrentId == reported && AdvanceToNextOpen(out problem);
+        if (CurrentId != reported || NextOpenId() is not { } next) return false;
+        problem = Offer(next);
+        return true;
     }
 }
 

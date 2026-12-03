@@ -2210,7 +2210,7 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   marker are read again every two seconds and at each Ctrl+Q, so `qa overlay off` hides the plate and `on` shows it without a restart.
 - **List.** The steps of `local/qa/checks.json`, the current step first (the step of `active-check.txt`, else the first open one;
   picking a row makes it current and writes the file, so Ctrl+B and the page follow, and the plate follows the page within two
-  seconds), the others by filter: Open, This section, All. A recorded status wins over the list's own. ARC-DEV-3130: a list older than 72 hours is refused (no steps, the message names its age and `./arcanum qa refresh`) and the file
+  seconds; only a picked step is written, see Picked step below), the others by filter: Open, This section, All. A recorded status wins over the list's own. ARC-DEV-3130: a list older than 72 hours is refused (no steps, the message names its age and `./arcanum qa refresh`) and the file
   Ctrl+B reads is cleared, so a step of an old list is never made current.
 - **Result.** Same / Differs / Cannot test append one event to `local/qa/results.jsonl` (the page's format, plus `build` = the build's
   commit and `src: game`) with the note and the step's last report folder; the page shows it at once and `./arcanum qa sync` or the
@@ -2220,14 +2220,19 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   report folder (the same writer and places) tagged with the step (`Check:` line, ARC-DEV-2189); the folder name is recorded in the
   step's result (status kept, `open` when none). One send per opening; the note is the player's text.
 - **Move on (ARC-DEV-2797).** After Send, and after a Ctrl+B report tagged with the current step, the next unanswered step (list order,
-  wrapping) is current in the same run: the window, the plate and `active-check.txt`; the sent note is cleared. A report tagged with another
+  wrapping) is current in the same run in the window and the plate, but not picked (ARC-DEV-3245): `active-check.txt` is cleared, so
+  neither the sent step nor the offered one tags the next report; the sent note is cleared. A report tagged with another
   step leaves the current one, as does a report when no unanswered step is left. To mark the sent step, pick it in the Answered group.
+- **Picked step (ARC-DEV-3245).** `active-check.txt` holds only a step the owner picked: opened on the page, chosen as a row of the
+  list (also the row of the current step), Next open, Reopen or a mark. The step the session chooses itself (at its start, or the
+  move after a report) is current in the window and the plate only and the file is cleared; the plate adds `Not tagged on Ctrl+B:
+  pick it with Ctrl+Q.` and the detail text says to click its row. Send report still tags the step shown in the window.
 - **Answered group (ARC-DEV-2768).** A step with a status other than open or with a report folder recorded is answered (a Ctrl+B report
   tagged with the step is recorded in `results.jsonl` too, status kept). Answered steps leave the list and sit in a collapsed group at its
   end (button `Answered (n)` expands it; rows show `[same 2026-11-18]`, `[answered ...]` for a report only). A new overlay starts on the
   first unanswered step even when `active-check.txt` still names an answered one; Next open skips answered steps. **Reopen** appends an
   `open` result with no report (the note stays). The smoke `report` stage checks the group and Reopen.
-- **Plate.** While a step is current a read-only plate at the top left (`Check ARC-TYPE-NNN#k: step`) stays on screen; it takes no click and
+- **Plate.** While a step is current a read-only plate at the top left (`Check ARC-TYPE-NNN#k: step`, plus the not-tagged line) stays on screen; it takes no click and
   no key and draws no original art.
 - **Smoke.** Stage `report` also runs the overlay (marker `ARC-DEV-2190 native-smoke owner-qa PASS`, required beside the report's own):
   a synthetic folder of three steps through `ARC_OWNER_QA_DIR`; the key does nothing before it is set; the window fits the screen with the
