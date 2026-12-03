@@ -6,7 +6,7 @@ retention plan/apply path, which rechecks every protection under the registry lo
 ARC-DEV-3647: `apply` also removes the package of a candidate that a failed export left behind, once that is proved.
 ARC-DEV-055: `apply` also removes the outdated player packages of `./arcanum package` (each platform's previous/ and an
 interrupted install's leftover); the current package of each platform always stays.
-Everything else (unregistered or unmanaged builds, worktrees, caches) is reported for the owner, never removed here.
+Everything else (other unregistered or unmanaged builds, worktrees, caches) is reported for the owner, never removed here.
 """
 from __future__ import annotations
 
@@ -485,15 +485,15 @@ def apply(checkout: Path) -> dict[str, Any]:
                 return {"retired": retired, "planId": plan_id, "status": f"stopped: {error}", "removed": removed,
                         "freedBytes": _planned_bytes(plan, removed)}
             freed = _planned_bytes(plan, removed)
+        refused = []  # each failed export is independent: one that cannot be removed does not hold back the others
         for candidate_id in failed:
             try:
                 freed += retention.prune_failed_export(conf, registry, candidate_id, _processes)
+                removed.append(candidate_id)
             except (OSError, ValueError, subprocess.CalledProcessError) as error:
-                return {"retired": retired, "planId": plan_id, "status": f"stopped: {candidate_id}: {error}",
-                        "removed": removed, "freedBytes": freed}
-            removed.append(candidate_id)
-    return {"retired": retired, "planId": plan_id, "status": "applied" if removed else "nothing-to-remove",
-            "removed": removed, "freedBytes": freed}
+                refused.append(f"{candidate_id}: {error}")
+    status = f"stopped: {'; '.join(refused)}" if refused else "applied" if removed else "nothing-to-remove"
+    return {"retired": retired, "planId": plan_id, "status": status, "removed": removed, "freedBytes": freed}
 
 
 def _planned_bytes(plan: dict[str, Any], removed: list[str]) -> int:

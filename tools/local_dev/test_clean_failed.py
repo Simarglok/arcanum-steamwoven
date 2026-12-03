@@ -127,12 +127,15 @@ class FailedExportCleanTests(unittest.TestCase):
         self.assert_kept(candidate_id, candidate, "running process", (f"{candidate}/{APP}/Contents/MacOS/GamepadLab",))
         self.assertEqual(self.found(candidate_id)["class"], "failed")
 
-    def test_a_process_that_starts_after_the_report_stops_apply(self) -> None:
+    def test_a_process_that_starts_after_the_report_stops_only_its_candidate(self) -> None:
         candidate_id, candidate = self.failed("a")
-        with mock.patch.object(clean, "_processes", side_effect=[[], [f"python3 writer {candidate}"]]):
+        other_id, other = self.failed("b")
+        busy = [f"python3 writer {candidate}"]
+        with mock.patch.object(clean, "_processes", side_effect=[[], busy, busy]):
             result = clean.apply(self.root)
-        self.assertTrue(result["status"].startswith("stopped"), result)
-        self.assertEqual(result["removed"], []); self.assertTrue((candidate / APP).exists())
+        self.assertTrue(result["status"].startswith(f"stopped: {candidate_id}"), result)
+        self.assertEqual(result["removed"], [other_id])
+        self.assertTrue((candidate / APP).exists()); self.assertFalse((other / APP).exists())
 
     def test_registered_selected_or_ambiguous_candidates_are_not_failed_exports(self) -> None:
         candidate_id, candidate = self.failed("a")
