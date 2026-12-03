@@ -814,6 +814,7 @@ src/Arcanum.World/OriginalScroll.cs,EdgeCode,pending,
 src/Arcanum.World/ScrEffectApplier.cs,ApplyEffectChanges,exempt,host
 src/Arcanum.World/ScrEffectApplier.cs,ApplySchemes,exempt,host
 src/Arcanum.World/ScrEffectApplier.cs,ApplyTrapDestroy,exempt,host
+src/Arcanum.World/ScrEffectApplier.cs,KillHero,exempt,host
 tools/research/Arcanum.CrashSiteProbe/CombatCensusProbe.cs,CcEffectTokens,pending,
 tools/terrain-viewer/Core/AreaArtText.cs,Blend,pending,
 tools/terrain-viewer/Core/AreaBarterArt.cs,Background,pending,

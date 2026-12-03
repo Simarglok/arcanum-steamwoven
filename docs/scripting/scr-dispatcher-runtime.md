@@ -908,6 +908,7 @@ danger points, caught thief, destroy, BUST) and, since ARC-SCRIPT-3914, every pl
 `AreaUseScriptHost.Admission` (named `EventAdmission` until then): `ScrAdmissionSet.Latest`, transform object (40) included since ARC-SCRIPT-3915 (below). A conversation asked for by a use click, a
 door's, a container's or a use component's script opens at the next safe point; examine, unlock, catching thief, item use, trap script and bed runs that ask for one are
 left unapplied ([ledger TZ45–TZ49](../research/ledger/scripts.md#the-use-hosts-player-points-arc-script-3914)).
+Since ARC-SCRIPT-3929 a run's kill (58) of the PC applies too, a death with no killer through the session's life step (installed tile script 2151; [ledger TZ76–TZ79](../research/ledger/scripts.md#a-script-kill-of-the-pc-arc-script-3929)).
 The narrower per-point sets the sections above name (heartbeat, new sector, will-KOS, taking damage, combat point, caught thief, dying, destroy point, BUST) are history.
 A run the host cannot apply, or one that asks to queue a slide outside a slide run, is left unapplied with the reason
 ([ledger TZ40–TZ44](../research/ledger/scripts.md#one-set-for-the-use-hosts-event-points-arc-script-3892)).
