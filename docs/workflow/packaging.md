@@ -122,7 +122,7 @@ it like the player package ([details](mac-performance-monitoring.md#profiling-pa
 The complete smoke run (the Crash Site smoke, the map batteries and every stage) runs only here, and only when `main` changed since the last package
 ([smoke scope](tasks.md#smoke-scope)). One command does the whole day:
 
-    ./arcanum daily               # fetch origin main; skip if both packages hold it; else checks, smoke chain, packages
+    ./arcanum daily               # fetch origin main; skip if both packages hold it; else checks, smoke, export gates, packages
     ./arcanum daily --dry-run     # fetch, say whether it would build and print the steps; run nothing else
     ./arcanum daily --force       # build although the packages hold origin/main or the last day failed on it
 
@@ -130,7 +130,7 @@ It is `tools/local_dev/daily.py` (tests `tools/local_dev/test_daily.py`). It is 
 steps takes its own place in the [launch queue](toolchain.md#launch-queue-arc-dev-033), so it refuses to run inside
 `./arcanum run`, and one `daily` runs at a time per repository (a lock in the git folder; `--dry-run` takes none).
 
-**Any failure blocks the packages** (owner decision 2026-10-29): a failed check or smoke ends the day with no package,
+**Any failure blocks the packages** (owner decision 2026-10-29): a failed check, smoke or export gate ends the day with no package,
 the packages stay at their last commit, and the report names each failed step with its run log and first error, so a
 thread to find and fix it starts from the report; the first day after the fix packages. **The smoke runs even when
 the root checks failed or timed out** (owner decision 2026-11-15, ARC-DEV-2224: the daily of 11-15 ran no smoke after a
@@ -142,7 +142,7 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    `BUILD.txt` of both `artifacts/packages/macos` and `artifacts/packages/windows` holds that commit with a
    `map-smoke PASS` line, the mark of a package `daily` made: a package made by hand (`map-smoke NOT RUN`) does not
    count, so the chain still runs for it. `SKIP` with exit 1 when the last `daily` run found that same commit failing
-   its root checks or smoke (its report's `failed commit` line): a failing `main` is not run again every day; the fix's
+   its root checks, smoke or export gates (its report's `failed commit` line): a failing `main` is not run again every day; the fix's
    commit runs, or `--force`. A stopped run, a cut-off smoke chain, a failed package or a red run that overlapped sleep
    (below) is not the commit's failure and is tried again.
 2. A fresh detached `git worktree` of that commit in an `arcanum-daily-*` folder of the system temporary folder: the
@@ -166,7 +166,14 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    import, the Crash Site smoke, the map batteries and then every stage the viewer accepts (about twenty processes; about 35
    minutes of slot with the two long stages). A failed, not run or stopped step means no package (it runs also after red root checks, which block the package too); a group of stages that fails only after other stages of its process
    and whose every stage passes alone in the retry (order-dependent, ARC-DEV-396) is reported but does not end the day.
-5. `./arcanum package mac`, then `win`, of that same commit (`--ref COMMIT --no-fetch`), each told the chain's result as
+5. The universal [ARC-DEV-015 export gates](local-development.md#routine-check-of-the-export-arc-dev-3648) (ARC-DEV-3648),
+   as one `--kind export` queue run in a second fresh worktree of the commit, gates only: nothing is registered. It runs
+   after a red check or smoke too (not after a stopped smoke); a failed or stopped export, or one whose worktree cannot be
+   made, means no package. Two of its gates open windows, so the playing mode is read again before it: with the owner
+   playing it is not run and nothing packages (`RESULT SKIP`, exit 0, nothing recorded against the commit; a red check
+   or smoke of the same day still fails it). The gates'
+   logs are copied to `artifacts/packages/logs/daily/export-gates/`.
+6. `./arcanum package mac`, then `win`, of that same commit (`--ref COMMIT --no-fetch`), each told the chain's result as
    `--map-smoke`, which `BUILD.txt` keeps as its `map-smoke` line (`PASS (crash-site, main, town, wild, ruins, stages-main, ...)`: the steps that ran); a
    plain `./arcanum package` writes `map-smoke NOT RUN (...)`. Each platform is tried even when the other failed.
 
@@ -178,7 +185,7 @@ not tested), and no power setting is changed. At its end it reads
 `pmset -g log` for the time from its start: the report's second line says either `sleep: none during this run`, or
 `WARNING sleep: this run overlapped system sleep from ...: asleep N s, in dark wake M s of T s; its results and
 timings cannot be trusted`, or that this is unknown (the log cannot be read or does not reach back). The mark alone
-blocks nothing: a green run still packages. A red run whose checks and smoke overlapped sleep still packages nothing
+blocks nothing: a green run still packages. A red run whose checks, smoke and export gates overlapped sleep still packages nothing
 but gets no `failed commit` line, so the next day runs the same commit again.
 
 Every step's whole output goes to `artifacts/packages/logs/daily/STEP.log` (the queue's own run logs as well), and the
@@ -186,8 +193,9 @@ report, one line per step, for each failed step (and each failed smoke) its run 
 of context and last error, and a `RESULT` line, to
 `artifacts/packages/logs/daily/report.txt` (the next run replaces the folder); stdout shows the same `DAILY` lines.
 Nothing else under `artifacts/packages` is written by `daily` itself, so the bug reports beside a package
-(`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS` or `SKIP` of a packaged commit;
-1 `RESULT FAIL` (a check, the smoke chain or a package failed; the line names the failed checks and the smoke result together; a package that passed is still installed and named),
+(`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS`, `SKIP` of a packaged commit or a
+playing owner (at the start or before the export gates: `RESULT SKIP`);
+1 `RESULT FAIL` (a check, the smoke chain, the export gates or a package failed; the line names the failed checks, the smoke and the export result together; a package that passed is still installed and named),
 `RESULT STOPPED` (a stop signal; the worktree is still removed) or `SKIP` of a commit that already failed.
 
 ## What makes the package different from a developer build
