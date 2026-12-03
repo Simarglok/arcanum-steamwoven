@@ -100,6 +100,19 @@ public sealed class CompanionFollower
     }
 
     /// <summary>
+    /// ARC-AI-3908 (ledger LR12): an ordered goal of exactly one step the AI host's walk gave, from <paramref name="from"/> (the cell the follower stands on or is stepping to)
+    /// to the neighbouring <paramref name="to"/>, admitted past living critters (<see cref="RouteFollower.GiveStep"/>). False, and nothing changes, for a cell outside the
+    /// step source or cells that are not neighbours.
+    /// </summary>
+    public bool GiveStep(CellCoord from, CellCoord to, SimulationTime at)
+    {
+        if (!at.IsValid) throw new ArgumentException("FOLLOW_TIME_INVALID", nameof(at));
+        if (!_source.Contains(to) || !Route.GiveStep(from, to, at, passesCritters: true)) return false;
+        _ordered = true; _unreachable = null; _stopSeen = false;
+        return true;
+    }
+
+    /// <summary>
     /// Decides at <paramref name="observedAt"/> (the frame boundary the host drives to next). <paramref name="following"/>
     /// is the session standing: a waiting or free NPC drops its goal (a started step still ends at its cell centre).
     /// </summary>

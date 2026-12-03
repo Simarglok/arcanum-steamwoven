@@ -61,7 +61,8 @@ public sealed class AreaAiRouteTests
     {
         public readonly Dictionary<string, CellCoord> Cells = new() { [companion.Entity] = companion.Origin };
         public IReadOnlyList<AreaAiNpc> Npcs { get; } = [companion];
-        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false) { Cells[entity] = next; return true; }
+        public bool LastPassed;
+        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) { Cells[entity] = next; LastPassed = passesCritters; return true; }
         public void Face(string entity, CellCoord toward) { }
         public bool Jump(string entity, CellCoord cell) { Cells[entity] = cell; return true; }
     }
@@ -127,6 +128,25 @@ public sealed class AreaAiRouteTests
         Assert.IsFalse(scene.Host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Entered), "no tile script is told for a body");
         Assert.AreEqual(HeroCell, scene.Rebuild().Tile(scene.Npc), "a host built again restores the body on the hero's cell");
         Assert.AreEqual(HeroImmediateResult.None, AreaHeroPull.PullBody(null, scene.Npc, HeroCell), "no AI host, no body");
+    }
+
+    // ARC-AI-3908 (EX20, LR12): a living critter (the hero) on the next tile of an NPC's walk. Original refuses it only on the stored path's last step (or in a flight);
+    // Steamwoven refuses it on any step.
+    [TestMethod]
+    [DataRow(RuleMode.Original, AiStepBlock.Clear, true)]
+    [DataRow(RuleMode.Steamwoven, AiStepBlock.Occupied, false)]
+    public void A_living_critter_on_a_middle_step_of_a_walk_follows_the_rule_mode(RuleMode rules, AiStepBlock middle, bool passes)
+    {
+        var next = new CellCoord(NpcCell.X + 1, NpcCell.Y);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => next, rules: rules);
+        Assert.AreEqual(middle, scene.Host.StepBlocked(scene.Npc, next, false, lastOfPath: false), "a middle step");
+        Assert.AreEqual(AiStepBlock.Occupied, scene.Host.StepBlocked(scene.Npc, next, false, lastOfPath: true), "the last step");
+        Assert.AreEqual(AiStepBlock.Occupied, scene.Host.StepBlocked(scene.Npc, next, true, lastOfPath: false), "a flight tests every step");
+        var companion = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => next, rules: rules, companion: true);
+        companion.Host.BeginStep(companion.Npc, next, false);
+        Assert.IsFalse(companion.Walks.LastPassed, "an ordinary step of a companion's walk");
+        companion.Host.BeginCritterUntestedStep(companion.Npc, next, false);
+        Assert.AreEqual(passes, companion.Walks.LastPassed, "a middle step of a companion's walk");
     }
 
     private static CellCoord Cell(Scene scene) => scene.Host.Tile(scene.Npc)!.Value;
