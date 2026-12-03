@@ -65,6 +65,7 @@ that moves the revision makes the round call `StaleVersion` with no effect.
 | `EndCombatTurn(expected, combatant, world)` | Action points 0 and the next subturn (the source's end of a critter's turn). |
 | `CompleteCombatActions(expected, world)` | The animations-complete check and its 2 ms turn event as one step: the stalled-actor check, a forced spend, the next subturn. |
 | `AddCombatant(expected, combatant)` | An NPC joins the round (the AI's insert 0x4B7E00): appended, re-ordered, whose subturn it is unchanged. The area AI host calls it for every NPC that is not dead after the reaction to an attack (ARC-AI-1521). |
+| `SetCombatTurn(expected, combatant, world)` | The source's turn set (0x4B6E70, ATB7): the combatant (added and re-ordered when missing) gets a new subturn with fresh action points; the last holder gets no subturn end. NoChange without a round. The area AI host asks it for the attacker of a hero that an attack event put into combat mode (ARC-COMBAT-3665; Steamwoven not for the hero's own follower). |
 | `QueryActionPointCheck(combatant, cost)` / `QueryCombatActionGate(combatant, cost, facts)` | The preview and the goal-start gate. |
 
 Every mutation takes the expected version, decides the whole step on a copy (reading the host's answers once per NPC and

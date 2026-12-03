@@ -1264,6 +1264,9 @@ about 90 s (the slowest module, `test_run_queue`, is the limit). The per-module 
 The `test_run_queue` tests that need a run to hold its place while others queue (ARC-DEV-2254, issue #2254: under load the
 fixed-length runs ended before the waiters registered) holds that run with `held()` until `release()` instead of timing it, so a
 loaded Mac cannot fail them; a new test of that kind does the same.
+A caller's `GIT_DIR`, `GIT_WORK_TREE` and the other variables that name a repository win over `git -C` (ARC-DEV-3829: a test's
+temporary repository became the real one), so importing `tools.local_dev` drops them from the process, in the tests and in the
+launcher alike; a test module outside `tools/local_dev` that makes a repository imports `tools.local_dev` too.
 
 **Root checks (owner decision 2026-11-15, ARC-DEV-2225, measure 3 of the [smoke-stability package](smoke-stability.md)):**
 `run_tests.py` and `./arcanum smoke self-test --headless` are part of the root checks of CLAUDE.md section 2, because bugs of the
