@@ -201,9 +201,11 @@ folder and Play off while it runs, the unpacked folder chosen and started by Pla
 the game data prepared on Play over a stand-in: the progress and Cancel on the screen, a cancel and a refusal named, a prepared folder starting with its
 cache mounted, a stored folder opening the screen on a failure.
 The real tool runs only in the opt-in `The_real_installer_unpacks_into_the_verified_game_folder` test
-([opt-in data](../workflow/toolchain.md#opt-in-original-data)). Native smoke on the original data: `LAUNCHER_SETTINGS_TEST_PATH=FILE
-ARC_AREA_MAP_SMOKE_ONLY=menu` and `godot_canonical --path tools/terrain-viewer/Godot -- --native-smoke` (a first run
-with `FILE` absent, or with `--launcher`) prints `ARC-UI-014 native-smoke launcher PASS` (the detected or stored folder
+([opt-in data](../workflow/toolchain.md#opt-in-original-data)). Native smoke on the original data:
+`./arcanum smoke pr --stages launcher` ([the stage](../workflow/toolchain.md#smoke-runner-arc-dev-061)), or by hand
+`LAUNCHER_SETTINGS_TEST_PATH=FILE ARC_AREA_MAP_SMOKE_ONLY=menu` and
+`godot_canonical --path tools/terrain-viewer/Godot -- --native-smoke` (a first run with `FILE` absent, or with
+`--launcher`) prints `ARC-UI-014 native-smoke launcher PASS` (the detected or stored folder
 ready, an empty folder refused, Original chosen, Play storing it and starting under Original), then
 `ARC-UI-011 native-smoke main menu PASS`; with `FILE` holding a stored folder and no `--launcher` the log says
 `launcher reason=None` and the menu smoke runs at once. Not done: applying the display's monitor and UI scale at start, keyboard and
