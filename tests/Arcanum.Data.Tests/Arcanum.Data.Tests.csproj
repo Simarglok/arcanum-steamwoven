@@ -6,6 +6,7 @@
     <Compile Include="../Shared/PrototypeDirectoryFixture.cs" Link="Shared/PrototypeDirectoryFixture.cs" />
     <Compile Include="../Shared/EffectTablesFixture.cs" Link="Shared/EffectTablesFixture.cs" />
     <Compile Include="../Shared/AreaInventoryFixture.cs" Link="Shared/AreaInventoryFixture.cs" />
+    <Compile Include="../Shared/RealDataPins.cs" Link="Shared/RealDataPins.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Arcanum.Data/Arcanum.Data.csproj" />

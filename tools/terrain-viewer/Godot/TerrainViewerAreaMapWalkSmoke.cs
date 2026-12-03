@@ -105,6 +105,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-3212: the walk is driven by a route, not by the stick, so the view follows the hero only while the camera tracks the actor: it
             // is put on the hero (Follow, tracking) once here, and each window swap must keep it there (ARC-RENDER-3129).
             _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
+            // frames: the synthetic smoke clock steps once per iteration, so the count bounds the walk's own time (a window load takes 1 s of wall time per step)
             while (frames < WalkFrameLimit)
             {
                 // The frame's main-thread cost: the walk, its route plans (a corridor over the window included) and the steering.
