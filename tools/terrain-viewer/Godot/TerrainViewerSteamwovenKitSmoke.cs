@@ -843,7 +843,7 @@ public partial class TerrainViewerApp
         // Viewport coordinates, as PointForSelfTest gives them (ARC-DEV-3746).
         void Gui(InputEvent input) => GetViewport().PushInput(input, true);
         // The engine's pointer in a gap beside the view, so that what the engine does to its own hover cannot reach the view.
-        void Park(Control view)
+        Vector2 Park(Control view)
         {
             var screen = GetViewport().GetVisibleRect();
             var rect = view.GetGlobalRect();
@@ -852,11 +852,12 @@ public partial class TerrainViewerApp
             var free = gaps.Where(at => screen.HasPoint(at) && !rect.Grow(1).HasPoint(at)).ToList();
             require(free.Count > 0, $"[{tag}] a point of the screen {screen} lies beside the view {rect}");
             Gui(Motion(free[0]));
+            return free[0];
         }
-        // The window's GUI routing, with no frame in it: its motion lights the control, its press holds it, and the release dragged off it goes to the view that took the press and acts on nothing.
-        void GuiRoutes(string what, Control view, Func<(int? Hovered, int? Held)> pointer, int art, Vector2 at, Vector2 off)
+        // The window's GUI routing, with no frame in it: its motion lights the control, its press holds it, and the release dragged off the view goes to the view that took the press and acts on nothing.
+        void GuiRoutes(string what, Control view, Func<(int? Hovered, int? Held)> pointer, int art, Vector2 at)
         {
-            Park(view);
+            var off = Park(view);
             Gui(Motion(at));
             require(pointer().Hovered == art, $"[{tag}] a motion through the GUI hovers {what}: {pointer()}");
             Gui(Click(at, true));
@@ -864,8 +865,7 @@ public partial class TerrainViewerApp
             Gui(Motion(off, MouseButtonMask.Left));
             require(pointer() == (null, art), $"[{tag}] the held press dragged off {what} through the GUI unlights it: {pointer()}");
             Gui(Click(off, false));
-            require(pointer() == (null, null), $"[{tag}] the GUI gives the release beside {what} to its view: {pointer()}");
-            Park(view);
+            require(pointer() == (null, null), $"[{tag}] the GUI gives the release off the view to the view of {what}: {pointer()}");
         }
         // A look that outlives frames is the view's own input (viewport point in, no hover or press in the window's GUI).
         void Move(Control view, Vector2 at) => view._GuiInput(Motion(view.GetGlobalTransform().AffineInverse() * at));
@@ -898,7 +898,7 @@ public partial class TerrainViewerApp
         var tab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
         var tabMiddle = sheet.GetGlobalTransform() * new Vector2(tab.X + 16, tab.Y + 16);
         var beside = sheet.GetGlobalTransform() * new Vector2(300, 200);
-        GuiRoutes("the schematics tab", sheet, () => sheet.PointerArtsForSelfTest, tab.Art, tabMiddle, beside);
+        GuiRoutes("the schematics tab", sheet, () => sheet.PointerArtsForSelfTest, tab.Art, tabMiddle);
         Move(sheet, beside);
         await Outlive();
         Check("the schematics tab at rest", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 0, tabMiddle, KitFace);
@@ -930,7 +930,7 @@ public partial class TerrainViewerApp
         {
             // The middle of the arrow's ink: the arrows are 18 x 22 units.
             var middle = window.PointForSelfTest(place.X + 9, place.Y + 11);
-            GuiRoutes($"the {name} arrow", window, () => window.PointerArtsForSelfTest, art, middle, away);
+            GuiRoutes($"the {name} arrow", window, () => window.PointerArtsForSelfTest, art, middle);
             Move(window, away);
             await Outlive();
             Check($"the {name} arrow at rest", window.KitFacesForSelfTest, window.OwnFaceArtsForSelfTest, art, 0, middle, KitFace);
