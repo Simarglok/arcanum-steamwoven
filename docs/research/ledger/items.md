@@ -256,7 +256,7 @@ Census of the installed data (`AreaRestockCensusTests`, opt-in `DAT_ROOT`, retai
 [`AreaRestockCensusTests.pins.txt`](../../../tests/Arcanum.TerrainViewer.Tests/AreaRestockCensusTests.pins.txt), which the test
 writes itself ([real-data pins](../../workflow/toolchain.md#real-data-pins-arc-data-1435), ARC-DEV-2339). On 2026-12-03 the whole
 maps with an inventory view hold 438 containers, 139 with a source, 116 with flag 0x200 (all with a source), none with 0x400;
-257 of 2141 NPCs have a source; 42 of 2430 items are persistent. The pin of 2026-11-06 (434 containers, 2120 NPCs, 2362 items)
+257 of 2141 NPCs have a source; 42 of 2430 items are persistent. The earlier pins (434 containers, 2026-11-06; 2120 NPCs and 2362 items, 2026-11-07)
 left out `ruins of szabo` (4, 21 and 68), whose view was then refused for an NPC gold handle outside its holder's list
 (`GoldHandleMismatch`) and reads since ARC-WORLD-2036 ([stale gold handles](../../world/area-inventory-view.md#stale-gold-handles-and-held-items-outside-a-window-arc-world-2036)).
 Four maps still have no view (`GroundItemParented`, [#3761](https://github.com/Simarglok/arcanum-steamwoven/issues/3761)) and are
