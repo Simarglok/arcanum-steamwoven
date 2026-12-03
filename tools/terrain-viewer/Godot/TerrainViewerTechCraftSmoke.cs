@@ -13,6 +13,10 @@ namespace Arcanum.TerrainViewer;
 
 public partial class TerrainViewerApp
 {
+    // ARC-TECHNOLOGY-2587: the random seed the gun shot starts at. Of the shot's draws the 5th is the attack check and is 1; the technology failure,
+    // magick cancel (3rd, 4th) and dodge (7th) draws are 96 or more, so neither the aptitudes nor a target's dodge turn the hit away.
+    private const ulong TechShotSeed = 816016;
+
     // ARC-DEV-362 (technology audit ARC-RES-104, slice T-a) native observation (stage "tech-craft", only when named, with --hero, best on the map "crash site cave"
     // whose bodies hold bullets): the whole technology chain on the player's data, through the production windows.
     //  1. Degrees: the hero is given points and buys Herbology degrees 1 and 2 and Gun Smithy degree 1 with the sheet tech page's + press.
@@ -20,7 +24,7 @@ public partial class TerrainViewerApp
     //     prototype; the products are new items of the pack, the components are gone; the hero, hurt to one hit point, uses one of each through the inventory
     //     window (the item-use path and the item-trigger host), and the hit points rise and the item is gone.
     //  3. Gun Smithy: the first learned schematic (a firearm) is assembled, worn in the weapon slot (the hero then attacks with the Firearms skill), given the
-    //     bullets of the map, and shot at a living NPC from three to six cells away until a shot hits; the shots spend the bullets.
+    //     bullets of the map, and shot once at a living NPC from three to six cells away; the shot hits (from a pinned random seed), hurts the NPC and spends the bullets.
     //  3b. ARC-MAGIC-049: record 203 (the Cast component of the explosive weapons) cast at the shot NPC with no caster starts spell 205 as a run of its own: the NPC is hurt and the flash is summoned.
     //  4. F7 and F8: the degrees, the products, the worn gun and the bullets are the same after the load.
     // The hero's hit points and fatigue and the shot NPC's life are put back; the rest (points, degrees, items, the worn gun, the bullets taken) is the stage's own state: the stage runs alone (smoke.py) and its F8 replaces the session.
@@ -141,8 +145,7 @@ public partial class TerrainViewerApp
                 : session.TakeAmmoFromNpc(session.Version, stack.Holder, stack.Item.Entity, units, stack.Item.Facts.Kind, _inventoryHost.InsertCheck, _inventoryHost!.ItemScripts(session));
             TechSmokeRequire(AreaInventoryHost.Moved(taken), $"the hero took the bullets ({units} from {stack.Holder ?? "the ground"}): {taken.Disposition} {taken.Failure}");
             var ammoBefore = session.QueryHeroAmmo().Where(a => a.AmmoType == ammoType).Sum(a => a.Units);
-            const int MaxShots = 10;
-            TechSmokeRequire(ammoBefore >= MaxShots * weapon.AmmoConsumption, $"the hero holds the bullets of {MaxShots} shots ({ammoBefore})");
+            TechSmokeRequire(ammoBefore >= weapon.AmmoConsumption, $"the hero holds the bullets of a shot ({ammoBefore})");
 
             // The target: a living NPC with a clear line from a cell three to six cells away.
             static CellCoord World(AreaObjectRecord row) => new(checked((int)row.WorldX!.Value), checked((int)row.WorldY!.Value));
@@ -177,39 +180,38 @@ public partial class TerrainViewerApp
             if (!HeroInCombatMode) ToggleCombatMode();
             TechSmokeRequire(HeroInCombatMode, "the hero is in combat mode");
 
-            var hits = 0; var shots = 0; var misses = new List<string>();
-            // frames: counts shots; the frames inside run on the synthetic clock
-            for (; shots < MaxShots && hits == 0; shots++)
-            {
-                session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-                var hpBefore = TargetHitPoints();
-                _lastCritterAttackForSelfTest = null; _projectileEndsForSelfTest.Clear();
-                CancelAreaAttack(null);
-                _attack = new(target, target.Build.Combat!, null);
-                StartAttackGoal(_attack);
-                AttackSettleForSelfTest();
-                TechSmokeRequire(_attack is not null && !AttackApproaching, $"the attack starts without a walk: {_attackNotice}");
-                var goal = _attack!;
-                for (var frames = 0; frames < 4000 && _attack is not null && goal.Attacks == 0; frames++) Frame();
-                var attacks = goal.Attacks;
-                CancelAreaAttack(null);
-                HeroRunsHost()?.LoseAll("SMOKE_STUN_CUT");
-                TechSmokeRequire(attacks == 1, $"one shot ran (attacks {attacks}, notice {_attackNotice})");
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                var shot = _lastCritterAttackForSelfTest;
-                TechSmokeRequire(shot?.Resolution is { Refusal: AttackRefusal.None }, $"the shot was not refused ({shot?.Failure} {shot?.Resolution?.Refusal})");
-                var outcome = shot!.Resolution!.Outcome;
-                for (var frames = 0; frames < 400 && (_projectiles.Count > 0 || frames < 40); frames++) Frame();
-                if (outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit)
-                {
-                    hits++;
-                    TechSmokeRequire(TargetHitPoints() < hpBefore || session.QueryLife(life).View?.Status.IsDead == true, $"the hit hurt the NPC (hit points {hpBefore} -> {TargetHitPoints()})");
-                }
-                else misses.Add(outcome.ToString());
-            }
-            TechSmokeRequire(hits >= 1, $"a firearm shot hit within 10 shots (misses {string.Join(",", misses)})");
+            // ARC-TECHNOLOGY-2587: the hit is a seeded roll with a low chance (13 of 100 for this hero and gun), so one shot is fired from a random
+            // position the stage sets itself, and the draws earlier stages made no longer decide it (TechShotSeed).
+            session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+            var hpBefore = TargetHitPoints();
+            _lastCritterAttackForSelfTest = null; _projectileEndsForSelfTest.Clear();
+            CancelAreaAttack(null);
+            _attack = new(target, target.Build.Combat!, null);
+            TechSmokeRequire(session.RestoreRandom(new SessionRandomState(TechShotSeed, 0)), "the shot's random seed was set");
+            StartAttackGoal(_attack);
+            AttackSettleForSelfTest();
+            TechSmokeRequire(_attack is not null && !AttackApproaching, $"the attack starts without a walk: {_attackNotice}");
+            var goal = _attack!;
+            // frames: waits for the one shot; the frames inside run on the synthetic clock
+            for (var frames = 0; frames < 4000 && _attack is not null && goal.Attacks == 0; frames++) Frame();
+            var attacks = goal.Attacks;
+            CancelAreaAttack(null);
+            HeroRunsHost()?.LoseAll("SMOKE_STUN_CUT");
+            TechSmokeRequire(attacks == 1, $"one shot ran (attacks {attacks}, notice {_attackNotice})");
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var shot = _lastCritterAttackForSelfTest;
+            TechSmokeRequire(shot?.Resolution is { Refusal: AttackRefusal.None }, $"the shot was not refused ({shot?.Failure} {shot?.Resolution?.Refusal})");
+            var resolution = shot!.Resolution!;
+            var check = resolution.AttackCheck;
+            var rolled = string.Join(",", resolution.Rolls.Select(r => $"{r.Purpose}={r.Value}"));
+            TechSmokeRequire(check is not null && check.Effectiveness > check.Difficulty, $"the shot has a chance to hit (check {check}, rolls {rolled})");
+            TechSmokeRequire(check!.Roll == 1 && resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit,
+                $"the pinned shot hits (outcome {resolution.Outcome} {resolution.MissCause}, rolls {rolled}; if the shot now draws in another order, TechShotSeed needs another value)");
+            for (var frames = 0; frames < 400 && (_projectiles.Count > 0 || frames < 40); frames++) Frame();
+            TechSmokeRequire(TargetHitPoints() < hpBefore || session.QueryLife(life).View?.Status.IsDead == true, $"the hit hurt the NPC (hit points {hpBefore} -> {TargetHitPoints()})");
             var ammoAfter = session.QueryHeroAmmo().Where(a => a.AmmoType == ammoType).Sum(a => a.Units);
-            TechSmokeRequire(ammoAfter == ammoBefore - shots * weapon.AmmoConsumption, $"each shot spent {weapon.AmmoConsumption} bullet(s) ({ammoBefore} -> {ammoAfter} after {shots} shots)");
+            TechSmokeRequire(ammoAfter == ammoBefore - weapon.AmmoConsumption, $"the shot spent {weapon.AmmoConsumption} bullet(s) ({ammoBefore} -> {ammoAfter})");
+            var hitChance = check.Effectiveness - check.Difficulty;
             if (HeroInCombatMode) ToggleCombatMode();
             session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
 
@@ -252,7 +254,7 @@ public partial class TerrainViewerApp
             var loaded = State(_areaSession!);
             TechSmokeRequire(loaded.SequenceEqual(saved), $"the load restored the degrees, items, gun and bullets: lost {string.Join(", ", saved.Except(loaded))}; new {string.Join(", ", loaded.Except(saved))}");
             GD.Print("ARC-DEV-362 native-smoke tech-craft PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Map = _readyMapName, Intelligence = intelligence, Herbology = heals, Gun = new { Record = gunRecord, Shots = shots, Hits = hits, Misses = misses.Count, Bullets = $"{ammoBefore}->{ammoAfter}" },
+                Map = _readyMapName, Intelligence = intelligence, Herbology = heals, Gun = new { Record = gunRecord, HitChance = hitChance, Outcome = resolution.Outcome.ToString(), Bullets = $"{ammoBefore}->{ammoAfter}" },
                 Held = saved.Length, Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally

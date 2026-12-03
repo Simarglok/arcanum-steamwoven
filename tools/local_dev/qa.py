@@ -70,6 +70,7 @@ ACTIVE_FILE = "active-check.txt"     # the one line the viewer's Ctrl+B reads (B
 CHECKS_FILE = "checks.json"          # the list snapshot the in-game overlay reads (OwnerQa.cs, ARC-DEV-2190)
 OVERLAY_MARKER = "owner-qa.on"       # its presence turns the overlay on in a build started from this checkout (OwnerQa.cs)
 LIST_MAX_AGE_HOURS = 72              # a snapshot older than this is refused by the game (OwnerQaFiles.MaxListAge, ARC-DEV-3130)
+LIST_MAX_AHEAD_HOURS = 1             # one dated further ahead of the clock too (OwnerQaFiles.MaxListAhead, ARC-DEV-3246)
 AUTO_SYNC_SECONDS = 20               # the running page creates the issues of differs steps recorded by the game this often ...
 SETTLE_SECONDS = 20                  # ... once the step's latest result is this old (a note or a report may still follow the mark)
 CHECK_PREFIX = "Check: "              # the report.md line of BugReportCheck.LinePrefix
@@ -225,7 +226,8 @@ class Store:
             raise
 
     def checks_age_hours(self) -> float | None:
-        """The age of ``checks.json`` in hours (its ``ts``, else the file time); None when there is none or it cannot be read."""
+        """The age of ``checks.json`` in hours (its ``ts``, else the file time); None when there is none or it cannot be read.
+        A date more than ``LIST_MAX_AHEAD_HOURS`` ahead of the clock cannot be trusted: the age is infinite (ARC-DEV-3246)."""
         path = self.directory / CHECKS_FILE
         try:
             seconds = time.time() - path.stat().st_mtime
@@ -238,6 +240,8 @@ class Store:
         parsed = _iso_epoch(ts)
         if parsed is not None:
             seconds = time.time() - parsed
+        if seconds < -LIST_MAX_AHEAD_HOURS * 3600:
+            return float("inf")
         return max(seconds, 0.0) / 3600
 
     def active_step(self) -> str | None:
@@ -776,6 +780,13 @@ def auto_sync(app: QaApp, seconds: float = AUTO_SYNC_SECONDS, rounds: int | None
             print(f"qa: FAILED to create the issue of {step_id}; ./arcanum qa sync retries", file=sys.stderr)
 
 
+def _age_text(age: float | None) -> str:
+    """``checks_age_hours`` in words; the infinite age is a date ahead of the clock (ARC-DEV-3246)."""
+    if age is None:
+        return "missing"
+    return "dated in the future" if age == float("inf") else f"{age:.0f} h old"
+
+
 def run(args: argparse.Namespace) -> int:
     try:
         data_dir = args.data_dir or default_data_dir()
@@ -802,7 +813,7 @@ def run(args: argparse.Namespace) -> int:
     if args.action == "refresh":
         path = app.store.directory / CHECKS_FILE
         if args.dry_run:
-            print(f"qa: would rebuild {path} from {args.ref} ({len(app.parsed.steps)} steps; now {'missing' if age is None else f'{age:.0f} h old'})")
+            print(f"qa: would rebuild {path} from {args.ref} ({len(app.parsed.steps)} steps; now {_age_text(age)})")
             return 0
         if app.warning and CHECKS_FILE in app.warning:
             print(f"arcanum qa: {app.warning}", file=sys.stderr)
