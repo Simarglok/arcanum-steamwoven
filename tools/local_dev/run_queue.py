@@ -1330,6 +1330,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             say(f"timeout ticket={ticket['seq']} after {minutes:g} min; stopped its process group")
     except KeyboardInterrupt:
         critical[0] = True
+        _release_queue_lock()  # ARC-DEV-3824: if the interrupt left it open, not held while the stop and the end go on
         reason.clear()  # a stopped wrapper's exit is the signal's, not a start check's
         if child is not None and not over:  # whether or not the command itself has ended on the signal already
             _stop_group(child, mark)
