@@ -38,7 +38,7 @@ public partial class TerrainViewerApp
     // button gives the message mode back; M replaces mode 8 with the spells mode; taking the weapon off closes mode 8 and hides the button,
     // wielding it again shows the button. ARC_AREA_WEAPON_PANE_CAPTURE=PREFIX saves PREFIX-before.png (the diagnostic pane, the look before
     // ARC-UI-2304), PREFIX-button.png (the message mode with the button) and PREFIX-pane.png (mode 8 with a slot's name).
-    private async Task RunWeaponPaneStripSmokeAsync(GameSessionOwner session, Func<int, Task> frames, Func<Vector2, Task> click, Func<Vector2, Vector2?, Task> hover)
+    private async Task RunWeaponPaneStripSmokeAsync(GameSessionOwner session, Func<int, Task> frames, Func<Vector2, Task> click, Action<Vector2, Vector2?> hover)
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-2304 weapon-pane smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-2304 weapon-pane smoke: " + why); } }
         if (session.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon) is not { Item.Weapon: not null } wielded
@@ -85,7 +85,7 @@ public partial class TerrainViewerApp
             }
             var slot = Enumerable.Range(0, lent!.Spells.Count).First(i => Castable(lent.Spells[i]));
             var spell = lent.Spells[slot];
-            await hover(new Vector2(40, 120), null);
+            hover(new Vector2(40, 120), null);
             await frames(3);
             var view = _weaponBarView;
             Require(view is { Visible: true } && !_messageLog.PaneMode, "the strip shows the weapon parts in the message mode");
@@ -167,7 +167,7 @@ public partial class TerrainViewerApp
                 $"counter 4 shows {expected4} in its rectangle: '{counters.Counter4ForSelfTest}'");
 
             var at = view.SlotCentreForSelfTest(slot)!.Value;
-            await hover(at, at + new Vector2(0, 40));
+            hover(at, at + new Vector2(0, 40));
             Require(_messageLog.PaneMode && _gameBarPanel!.MessageLog.PaneNameForSelfTest == AreaSpellsPage.SpellName(_spellData?.Data, spell),
                 $"entering slot {slot} names spell {spell}: '{_gameBarPanel!.MessageLog.PaneNameForSelfTest}'");
             await Capture("pane");

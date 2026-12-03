@@ -42,20 +42,19 @@ public partial class TerrainViewerApp
         var panel = _schematicsPanel!;
         var art = panel.ArtViewForSelfTest;
         await Frame();
-        async Task Click(double x, double y, bool release = true)
+        // ARC-UI-3902: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame runs between a motion
+        // and what it lights or writes, nor between a press and its release.
+        async Task Click(double x, double y)
         {
             var at = art.PointForSelfTest(x, y);
-            foreach (var pressed in release ? new[] { true, false } : new[] { false })
-            {
+            foreach (var pressed in new[] { true, false })
                 GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 });
-                await Frame();
-            }
+            await Frame();
         }
-        async Task Move(double x, double y)
+        void Move(double x, double y)
         {
             var at = art.PointForSelfTest(x, y);
             GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
-            await Frame();
         }
         var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_SCHEMATIC_CAPTURE");
         async Task Capture(string suffix)
@@ -69,7 +68,7 @@ public partial class TerrainViewerApp
         Require(panel.View is { Page: 0 }, "the window opens on page 0");
         // The previous button is hidden on page 0: a click on its place does nothing.
         var (px, py) = AreaSchematicWindowLayout.Previous;
-        await Move(px + 2, py + 2);
+        Move(px + 2, py + 2);
         Require(art.HoveredForSelfTest is null, "the previous button is hidden on the first page and takes no pointer");
         var soundsBefore = _schematicSounds.Count;
         await Click(px + 2, py + 2);
@@ -103,9 +102,9 @@ public partial class TerrainViewerApp
         Require(panel.View is { Tab: AreaSchematicTab.Learned }, "the learned tab shows the learned list");
         // The pointer over the assemble button writes its text (schematic_text.mes 3) to the text bar.
         var (ax, ay) = AreaSchematicWindowLayout.Assemble;
-        await Move(ax + 4, ay + 4);
+        Move(ax + 4, ay + 4);
         Require(_messageLog.Shown is { Kind: AreaMessageKind.Hover } && art.HoveredForSelfTest is not null, "the pointer over assemble writes a hover text");
-        await Move(5, 395);
+        Move(5, 395);
         // The shown record's components are put in the pack: both slots turn to found and the button to can-assemble; a click on the button assembles.
         var data = _schematicData!.Data!;
         var shownRecord = data.Catalog.Read(panel.View!.Record).Record!;

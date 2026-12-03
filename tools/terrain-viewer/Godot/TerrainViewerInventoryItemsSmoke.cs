@@ -24,7 +24,8 @@ public partial class TerrainViewerApp
             throw new InvalidOperationException("AREA_INV_UI_ITEM_STEPS_FAILED");
         }
         async Task Frames(int count = 2) { for (var i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-        async Task Button(Vector2 at, MouseButton button, bool pressed)
+        // ARC-UI-3902: the engine can take a hover, and with it a held press, away at any frame (see BarSmokePointer): no frame runs between a press and its release.
+        void Button(Vector2 at, MouseButton button, bool pressed)
         {
             GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
             GetViewport().PushInput(new InputEventMouseButton
@@ -32,7 +33,6 @@ public partial class TerrainViewerApp
                 ButtonIndex = button, Pressed = pressed, Position = at, GlobalPosition = at,
                 ButtonMask = pressed ? (button == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right) : 0,
             });
-            await Frames(1);
         }
         var session = _areaSession!;
         var simulatedBars = _gameBarForSelfTest; _gameBarForSelfTest = true;
@@ -76,22 +76,21 @@ public partial class TerrainViewerApp
             Require(droppables.Length == 2, $"the hero holds two items for the bar (kit {session.QueryHeroKit().Count}, taken {session.QueryPcInventory().Count}, made {session.QueryMadeItems().Count}, grid {session.QueryHeroGrid().Items.Count}, worn {worn.Count})");
             var (droppable, spare) = (droppables[0], droppables[1]);
             const int slotNumber = 7;
-            await Button(CellAt(droppable), MouseButton.Left, true);
+            Button(CellAt(droppable), MouseButton.Left, true);
             Require(_inventoryPanel.Held is { } held && held.Entity == droppable.Entity, "a press on the item took it onto the cursor");
             var target = view.SlotCentreForSelfTest(slotNumber);
             GetViewport().PushInput(new InputEventMouseMotion { Position = target, GlobalPosition = target });
-            await Frames(1);
-            await Button(target, MouseButton.Left, false);
+            Button(target, MouseButton.Left, false);
             await Frames(2);
             var entry = session.QueryHotkeys().Entries[slotNumber];
             Require(entry.Kind == HotkeyKind.Item && entry.Item == droppable.Entity && _inventoryPanel.Held is null,
                 $"the release over slot {slotNumber} put {droppable.Entity} there (entry {entry.Kind} {entry.Item}, held {_inventoryPanel.Held?.Entity ?? "none"}): {_inventoryStatus}");
             // A release over the strip but off the slots puts the item back (the window's own release): the next item stays on the grid.
             var gap = (view.SlotCentreForSelfTest(4) + view.SlotCentreForSelfTest(5)) / 2;
-            await Button(CellAt(spare), MouseButton.Left, true);
+            Button(CellAt(spare), MouseButton.Left, true);
             Require(_inventoryPanel.Held is not null, "the next item is pressed");
             GetViewport().PushInput(new InputEventMouseMotion { Position = gap, GlobalPosition = gap });
-            await Button(gap, MouseButton.Left, false);
+            Button(gap, MouseButton.Left, false);
             await Frames(2);
             Require(_inventoryPanel.Held is null && session.QueryHotkeys().Entries[4].IsEmpty && session.QueryHotkeys().Entries[5].IsEmpty
                 && session.QueryHeroGrid().Items.Any(item => item.Entity == spare.Entity), "a release between the slots changed no entry and put the item back");
@@ -107,8 +106,8 @@ public partial class TerrainViewerApp
             Require(usable.Facts is not null, "the hero holds a plain food item to use");
             {
                 _lastItemUse = null;
-                await Button(CellAt(usable.Item), MouseButton.Right, true);
-                await Button(CellAt(usable.Item), MouseButton.Right, false);
+                Button(CellAt(usable.Item), MouseButton.Right, true);
+                Button(CellAt(usable.Item), MouseButton.Right, false);
                 await Frames(3);
                 Require(LastItemUseForSelfTest is { Gate: AreaItemUseGate.Use, Step: not null } used && used.Item == usable.Item.Entity,
                     $"a right release on {usable.Item.Entity} used it (held {_inventoryPanel.Held?.Entity ?? "none"}, in view {_inventoryPanel.ViewForSelfTest?.Pc.Any(line => line.Entity == usable.Item.Entity)}): {LastItemUseForSelfTest?.Gate} {LastItemUseForSelfTest?.Step} {LastItemUseForSelfTest?.Message}");
@@ -119,8 +118,8 @@ public partial class TerrainViewerApp
             var note = Grid().FirstOrDefault(item => KindOf(item.Entity) is { Type: SessionItemType.Written });
             Require(note is not null, "the hero holds a written item to read");
             {
-                await Button(CellAt(note!), MouseButton.Right, true);
-                await Button(CellAt(note!), MouseButton.Right, false);
+                Button(CellAt(note!), MouseButton.Right, true);
+                Button(CellAt(note!), MouseButton.Right, false);
                 // frames: an input event reaches the app within a few frames
                 for (var frame = 0; frame < 20 && !ReadingOpen; frame++) await Frames(1);
                 Require(ReadingOpen && !InventoryOpen, $"a right release on the note {note!.Entity} opened the reading window: {LastItemUseForSelfTest?.Gate} {LastItemUseForSelfTest?.Message} {_readingStatus}");

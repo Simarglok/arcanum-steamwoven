@@ -17,7 +17,7 @@ public partial class TerrainViewerApp
     // the inventory window); a right drag from a button puts it on a hotkey slot; the Spells pane takes the window back (Skills goes up); the pointer
     // above the strip gives the window to the log while the toggle stays down; K a second time puts the pane away.
     private async Task RunSkillPaneStripSmokeAsync(GameSessionOwner session, Func<int, Task> frames, Func<Vector2, Task> click,
-        Func<Vector2, Vector2?, Task> hover, Func<Vector2, MouseButton, bool, Task> button)
+        Action<Vector2, Vector2?> hover, Action<Vector2, MouseButton, bool> button)
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-1113 skill-pane smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-1113 skill-pane smoke: " + why); } }
         CancelSpellTargeting(null);
@@ -45,7 +45,7 @@ public partial class TerrainViewerApp
         var texts = _gameBarContent!.Texts;
         foreach (var b in buttons)
         {
-            await hover(centres[b], centres[b] + new Vector2(0, 40));
+            hover(centres[b], centres[b] + new Vector2(0, 40));
             Require(_messageLog.PaneMode && log.PaneNameForSelfTest == texts.SkillButtonName(b),
                 $"entering button {b} names it: '{log.PaneNameForSelfTest}' wanted '{texts.SkillButtonName(b)}'");
         }
@@ -88,10 +88,10 @@ public partial class TerrainViewerApp
         }
 
         // A right drag from the disarm traps button puts it on slot 5.
-        await hover(centres[2], centres[2] + new Vector2(0, 40));
-        await button(centres[2], MouseButton.Right, true);
+        hover(centres[2], centres[2] + new Vector2(0, 40));
+        button(centres[2], MouseButton.Right, true);
         Require(_hotkeyDrag is { Kind: HotkeyDragSourceKind.SkillButton }, "a right press on the pane's button starts a drag");
-        await button(_hotkeyBarView!.SlotCentreForSelfTest(5), MouseButton.Right, false);
+        button(_hotkeyBarView!.SlotCentreForSelfTest(5), MouseButton.Right, false);
         Require(_hotkeyDrag is null && session.QueryHotkeys().Entries[5] == HotkeyEntry.ForSkill(SkillBarButton.DisarmTraps), "the release over slot 5 put the button there: " + _hotkeyNotice);
         session.ClearHotkey(session.Version, 5);
 
@@ -144,7 +144,8 @@ public partial class TerrainViewerApp
             outcomes.Add("stat hot spots in a pane mode");
         }
         // The pointer above the strip gives the window to the log; the toggle stays down (ML8).
-        await hover(new Vector2(40, 120), null);
+        hover(new Vector2(40, 120), null);
+        await frames(1); // the strip's parts follow the log's mode at the next frame; no GUI hover is read here
         Require(!_messageLog.PaneMode && !view.Visible && _gameBar.IsOn(AreaBarButton.Skills), "the pointer above the strip gave the window to the log; Skills stays down");
         HotkeyKey(Key.K);
         await frames(3);
@@ -157,7 +158,7 @@ public partial class TerrainViewerApp
     // never committed (the report's images). Runs inside the smoke, so nothing else reads what it leaves.
     private bool _skillBarHiddenForCapture;
 
-    private async Task CaptureSkillPaneAsync(AreaSkillBarView view, Vector2 pickPocket, Func<int, Task> frames, Func<Vector2, Vector2?, Task> hover)
+    private async Task CaptureSkillPaneAsync(AreaSkillBarView view, Vector2 pickPocket, Func<int, Task> frames, Action<Vector2, Vector2?> hover)
     {
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SKILLPANE_CAPTURE") is not { Length: > 0 } capture) return;
         var strip = _gameBarPanel!.StripRectForSelfTest(AreaBarStrip.Bottom);
@@ -172,13 +173,13 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-UI-1113 capture {name} {region.GetWidth()}x{region.GetHeight()}");
         }
         // The pointer rests inside the strip below the buttons, so the pane keeps the window (ML8).
-        await hover(pickPocket + new Vector2(0, 40), pickPocket + new Vector2(0, 41));
+        hover(pickPocket + new Vector2(0, 40), pickPocket + new Vector2(0, 41));
         ClearMessagePaneName();
         _skillBarHiddenForCapture = true;
         await Save("before");
         _skillBarHiddenForCapture = false;
         await Save("after");
-        await hover(pickPocket, pickPocket + new Vector2(0, 40));
+        hover(pickPocket, pickPocket + new Vector2(0, 40));
         await Save("hover");
     }
 }
