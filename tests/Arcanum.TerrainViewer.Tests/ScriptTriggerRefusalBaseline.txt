@@ -13,7 +13,6 @@ point 19	2954	0	action 90
 point 19	2998	0	action 90
 point 19	3066	0	action 90
 point 19	3072	0	action 90
-point 21	1309	0	action 97
 point 26	3080	0	action 70
 point 32	2146	0	action 111
 point 9	1000	75	condition 2

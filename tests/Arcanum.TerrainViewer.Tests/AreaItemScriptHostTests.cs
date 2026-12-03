@@ -4,6 +4,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
+using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
@@ -318,5 +319,24 @@ public sealed class AreaItemScriptHostTests
             Assert.AreEqual(1, session.QueryHeroTechnology()!.Value[3].Expertise - session.QueryHeroTechnology()!.Value[2].Expertise);
             return 0;
         });
+    }
+
+    // ARC-SCRIPT-3893 (ledger TZ67): installed script 1309, an insert-item script, reads the current hour and schedules a call of script 1308. Opt-in: DAT_ROOT.
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_insert_item_script_1309_runs_and_schedules_its_call()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required; this is not a synthetic pass."); return; }
+        using var content = ConversationSessionFixture.Scripts(root);
+        using var session = ConversationSessionFixture.Create();
+        var map = new AreaInventoryMap(1, new([], [new SessionSeedItem(Entity(0), Facts(10), new CellCoord(10, 20))]),
+            new Dictionary<string, AreaObjectRecord> { [Entity(0)] = Row(0, 7, 10, 20, 1309) });
+        var host = new AreaInventoryHost([map], scripts: content);
+        Assert.AreEqual(GameSessionFailure.None, host.Attach(session));
+        // The script goes on only while global flag 2126 is set.
+        var flags = session.Flags;
+        Assert.AreEqual(GlobalFlagWriteDisposition.Applied, flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), flags.Version, new FlagId(2126), true)).Disposition);
+        var picked = host.PickUp(session, Entity(0));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        Assert.AreEqual(1308, session.QueryScriptCalls().Single().Call.Script);
     }
 }
