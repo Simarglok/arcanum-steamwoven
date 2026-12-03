@@ -60,11 +60,26 @@ public sealed class ScriptStatTests
         Assert.AreEqual(SessionHeroLimits.MinAlignment, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment));
     }
 
+    // ARC-SCRIPT-3894 (GS5): the getter has no branch for the gender (26) and the race (27): the stored value, the effect list's changes, the table range (gender 0..1, race 0..11).
+    [TestMethod]
+    public void The_gender_and_the_race_are_the_stored_values_with_the_effect_lists_changes_clamped()
+    {
+        using var owner = CreateWith(HalfElf());
+        var gender = (int)owner.QueryHero()!.Gender;
+        Assert.AreEqual(gender, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatGender));
+        Assert.AreEqual((int)CharacterRace.HalfElf, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatRace));
+        var far = new SessionEffectDefinition(134, [Change(GameSessionOwner.ScriptStatGender, 5), Change(GameSessionOwner.ScriptStatRace, 40)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroEffect(owner.Version, far, EffectCause.Spell).Disposition);
+        Assert.AreEqual(1, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatGender));
+        Assert.AreEqual(11, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatRace));
+        Assert.AreEqual(CharacterRace.HalfElf, owner.QueryHero()!.Race, "the stored race stays");
+    }
+
     [TestMethod]
     public void A_stat_the_session_does_not_hold_and_a_session_without_a_hero_answer_nothing()
     {
         using var owner = CreateWith(HalfElf());
-        foreach (var stat in new[] { -1, 8, 15, 18, 20, 21, 24, 26, 27, 1000 }) Assert.IsNull(owner.QueryHeroScriptStat(stat), $"stat {stat}");
+        foreach (var stat in new[] { -1, 8, 15, 18, 20, 21, 24, 25, 28, 1000 }) Assert.IsNull(owner.QueryHeroScriptStat(stat), $"stat {stat}");
         using var none = Create();
         foreach (var stat in new[] { 0, 4, 17, 19 }) Assert.IsNull(none.QueryHeroScriptStat(stat));
         Assert.IsFalse(none.QueryHeroDumbBackground());

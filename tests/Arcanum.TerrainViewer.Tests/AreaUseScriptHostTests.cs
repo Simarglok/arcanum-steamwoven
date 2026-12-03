@@ -937,6 +937,32 @@ public sealed class AreaUseScriptHostTests
         });
     }
 
+    // ARC-SCRIPT-3894 (GS6): get stat of an NPC of the shown map reads the world's stored stats and, for the aptitude, the sector the NPC stands in; no world answer or an NPC of another map is not modelled.
+    [TestMethod]
+    public void The_use_host_answers_the_stats_of_an_npc_of_the_shown_map_from_the_world()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var npcRow = Row(9, 16, 0, 9000);
+            var npc = new ScrObjectRef(1, Entity(9));
+            var stats = new int[28];
+            (stats[17], stats[22], stats[26], stats[27]) = (7, 4, 1, 2);
+            var target = SessionLifeTarget.Critter(npc.Code, new Arcanum.Simulation.Combat.LifeFacts(), default);
+            var asked = new List<CellCoord>();
+            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
+                NpcStats: entity => entity == npc.Code ? new(target, stats) : null, SectorAptitude: cell => { asked.Add(cell); return 3; });
+            var host = new AreaUseScriptHost(session, 1, [Gate(0), npcRow], [Inventory()], content, world);
+            Assert.AreEqual(7, host.EffectiveStat(npc, 17));
+            Assert.AreEqual(2, host.EffectiveStat(npc, 27));
+            Assert.AreEqual(23, host.EffectiveStat(npc, 16), "(50 * 4) / 10 + 3");
+            Assert.AreEqual(1, asked.Count);
+            Assert.IsNull(host.EffectiveStat(npc, 26));
+            Assert.IsNull(host.EffectiveStat(new ScrObjectRef(2, npc.Code), 17));
+            Assert.IsNull(new AreaUseScriptHost(session, 1, [Gate(0), npcRow], [Inventory()], content).EffectiveStat(npc, 17));
+        });
+    }
+
     // ARC-DEV-157 (B20, TG4): a tile script may loop over everyone in the vicinity; a tile has no attachee, so the list is empty (PG3) and the loop body does not run.
     [TestMethod]
     public void A_tile_script_loops_over_the_vicinity_of_no_attachee_as_an_empty_list()

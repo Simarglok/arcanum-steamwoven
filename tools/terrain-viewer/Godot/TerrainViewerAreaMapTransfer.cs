@@ -315,6 +315,8 @@ public partial class TerrainViewerApp
             },
             // ARC-SCRIPT-1562: the magick-tech adjustments (91, 80) of a combat-point script read an NPC's effective aptitude from the session's life.
             Aptitude: ScriptAptitude,
+            // ARC-SCRIPT-3894: get stat of an NPC reads its stored stats and the aptitude adjustment of the sector it stands in.
+            NpcStats: ScriptNpcStats, SectorAptitude: ScriptSectorAptitude,
             // ARC-SCRIPT-3717: a combat-point script's add effect and remove effect on an NPC change its list through its life target.
             NpcEffectTarget: ScriptEffectTarget,
             // ARC-SCRIPT-1733 (CS5, CS6): obj can see obj and obj can hear obj are the AI host's sight (0x4AF260) and hearing (0x4AF470, normal loudness) checks of an NPC.

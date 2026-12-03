@@ -38,25 +38,41 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-MAGIC-1644 (GS1, WE2): the stat <paramref name="stat"/> of an NPC wearer as get stat reads it (the stat getter, ledger GS1), by the original's number: the primary stats (0..7) and the aptitude (16) are the effective values under the
-    /// given effect list with the NPC's poison and crippled legs, the level (17) and the alignment (19) the stored values; null for any other stat (GS3) and for stored values or a list the character rules refuse.
+    /// ARC-SCRIPT-3894 (GS5, GS6): the stat <paramref name="stat"/> of an NPC as get stat reads it (the original's stat getter, ledger GS5), from its stored stats (<paramref name="stored"/>, a follower's record laid over them) and its effect list
+    /// (the session's, else the loaded one): the primary stats (0..7), the aptitude (16, with <paramref name="sectorAptitude"/>, the adjustment of the sector the NPC stands in), the level (17), the alignment (19) and the race (27).
+    /// Null for another stat, a target that is no mobile NPC, and stored values or a list the character rules refuse.
     /// </summary>
-    private int? NpcScriptStat(NpcWearer npc, int stat, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions)
+    public int? QueryNpcScriptStat(string entity, SessionLifeTarget target, IReadOnlyList<int> stored, int stat, int sectorAptitude)
     {
-        if (stat == ScriptStatLevel) return npc.Stored.Count == SessionCritterIndexedWrites.StatCount ? npc.Stored[17] : null;
-        if (stat == ScriptStatAlignment) return npc.Stored.Count == SessionCritterIndexedWrites.StatCount ? npc.Stored[19] : null;
+        ThrowIfDisposed();
+        ArgumentException.ThrowIfNullOrEmpty(entity);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(stored);
+        if (QueryNpcEffects(target) is not { } list) return null;
+        return NpcScriptStat(new NpcWearer(entity, target, NpcStatsOverSheet(entity, stored)), stat, list.Entries, list.Definitions.ToDictionary(rule => rule.Number), sectorAptitude);
+    }
+
+    /// <summary>
+    /// ARC-MAGIC-1644 (GS1, WE2): the stat <paramref name="stat"/> of an NPC as get stat reads it (the stat getter, ledger GS1), by the original's number: the primary stats (0..7) and the aptitude (16) are the effective values under the
+    /// given effect list with the NPC's poison and crippled legs (the aptitude with <paramref name="sectorAptitude"/>; an item event gives none), the level (17), the alignment (19) and the race (27) the stored values with the list's changes of that stat,
+    /// clamped; null for any other stat (GS3) and for stored values or a list the character rules refuse.
+    /// </summary>
+    private int? NpcScriptStat(NpcWearer npc, int stat, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions, int sectorAptitude = 0)
+    {
+        if (stat is ScriptStatLevel or ScriptStatAlignment or ScriptStatRace)
+            return npc.Stored.Count == SessionCritterIndexedWrites.StatCount ? ClampStoredScriptStat(stat, npc.Stored[stat], EffectDomain.StatChanges(entries, definitions, stat)) : null;
         if (stat is not (>= 0 and <= 7 or ScriptStatAptitude)) return null;
-        return NpcScriptSnapshot(npc, entries, definitions)?.GetEffective(stat == ScriptStatAptitude ? CharacterStat.MagickTechAptitude : (CharacterStat)stat);
+        return NpcScriptSnapshot(npc, entries, definitions, sectorAptitude)?.GetEffective(stat == ScriptStatAptitude ? CharacterStat.MagickTechAptitude : (CharacterStat)stat);
     }
 
     // The NPC wearer's effective stats under the given effect list, with its poison and crippled legs; null for stored values or a list the character rules refuse.
-    private CharacterStatsSnapshot? NpcScriptSnapshot(NpcWearer npc, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions)
+    private CharacterStatsSnapshot? NpcScriptSnapshot(NpcWearer npc, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions, int sectorAptitude = 0)
     {
         if (NpcScriptOwner(npc, entries, definitions) is not { } owner) return null;
         var state = QueryLife(npc.Target).View?.Record.State;
         var poison = state is { } life ? Math.Clamp(life.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel) : 0;
         var crippled = state is { } legs && legs.Conditions.HasFlag(LifeConditions.CrippledLegsBoth);
-        return owner.Query(new(0, poison, crippled)).Snapshot;
+        return owner.Query(new(Math.Clamp(sectorAptitude, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment), poison, crippled)).Snapshot;
     }
 
     /// <summary>

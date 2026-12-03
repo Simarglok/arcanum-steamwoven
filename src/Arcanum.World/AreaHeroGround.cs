@@ -40,6 +40,15 @@ public sealed class AreaHeroGround
         return Resolve(cell, index.Aptitude, index.Art, _tiles());
     }
 
+    /// <summary>ARC-SCRIPT-3894 (AQ3): the aptitude adjustment of the sector of a world cell in the snapshot; 0 for a cell whose sector the snapshot does not hold.</summary>
+    public static int SectorAptitude(AreaSnapshot snapshot, CellCoord cell)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        foreach (var sector in snapshot.Sectors)
+            if (sector.Present && sector.Coordinate.X == cell.X >> 6 && sector.Coordinate.Y == cell.Y >> 6) return sector.AptitudeAdjustment;
+        return 0;
+    }
+
     private static Index Build(AreaSnapshot snapshot)
     {
         var art = new Dictionary<(long, long), uint>(snapshot.Terrain.Count);
