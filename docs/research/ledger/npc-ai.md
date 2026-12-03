@@ -1083,8 +1083,9 @@ Built (ARC-COMBAT-3667): `HeroAttackBackRules.Start` (ATB9, ATB11, ATB12) over t
 asked by the viewer's attack-back with the movement gate, the hero's Body of Air, the equal attack goal queued
 (`AreaHeroRunsHost.StartContext`) and the run start. The entry's and the idle fidgets are recorded as without effect on the idle
 test (ATB10); their other effect, a busy hero, is stood in for in `AreaAiHost.TileCritters`: the hero in combat mode outside a
-round counts as busy, so the attack-back's finder names nobody there, and an NPC's step apart leaves the hero out. Limits: the
-fidgets are not goal-2 runs here, so a fidget the original lost to a stop from outside (GS24) is not tracked and the finder stays
-silent then too; NPC fidgets are notices and an idle NPC in combat mode is not counted busy ([#3860](https://github.com/Simarglok/arcanum-steamwoven/issues/3860)); critter flags 2 bit 0x4
+round with the turn-based option off counts as busy, so the attack-back's finder names nobody there, and an NPC's step apart
+leaves the hero out. Limits: the fidgets are not goal-2 runs here, so the hero counts busy also where the original holds none
+(lost to a stop from outside, GS24; never started because of animation 5 or a main run at the entry; replaced by carried goals) and
+the finder stays silent then too; NPC fidgets are notices and an idle NPC in combat mode is not counted busy ([#3860](https://github.com/Simarglok/arcanum-steamwoven/issues/3860)); critter flags 2 bit 0x4
 is not modelled. A "default
 throws" weapon is not thrown while the game cursor holds another item.

@@ -168,12 +168,12 @@ public sealed class AreaAiHeroAttackBackTests
     }
 
     // ARC-COMBAT-3667: the attack starter behind the response (0x434B00) over NPCs standing on the hero's tile.
-    private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host) Stacked(bool both, bool heroInCombat)
+    private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host) Stacked(bool both, bool heroInCombat, bool turnBased = false)
     {
         var f = AreaAiHostRebindTests.Open();
         var hero = AreaAiHostRebindTests.HeroCell;
         AreaAiNpc[] npcs = both ? [new(f.A, f.RowA, hero), new(f.B, f.RowB, hero)] : [new(f.A, f.RowA, hero)];
-        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), npcs));
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), npcs) with { HeroTurnBased = () => turnBased });
         if (heroInCombat) f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
         return (f, host);
     }
@@ -181,9 +181,11 @@ public sealed class AreaAiHeroAttackBackTests
     private static GoalType? Goal(AreaAiHost host, string npc) => host.RunOf(npc)?.Bottom.Goal;
 
     [TestMethod]
-    public void A_hero_with_no_fidget_asks_its_tile_sharer_to_move_and_does_not_attack()
+    [DataRow(false, false, DisplayName = "out of combat mode")]
+    [DataRow(true, true, DisplayName = "in combat mode with the turn-based option on and no round")]
+    public void A_hero_with_no_fidget_asks_its_tile_sharer_to_move_and_does_not_attack(bool inCombat, bool turnBased)
     {
-        var (f, host) = Stacked(both: false, heroInCombat: false);
+        var (f, host) = Stacked(both: false, heroInCombat: inCombat, turnBased);
         using var _ = f;
         var started = 0;
 
