@@ -1457,7 +1457,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public long DistanceToPc(string npc) => Tile(npc) is { } at && Tile(Pc) is { } pc ? AiExecutorRules.Distance(at, pc) : -1;
 
     /// <summary>ARC-AI-2793: whether the host holds the NPC's row (<see cref="Find"/>); <see cref="Rebind"/> forgets a standing NPC the new window does not hold, while its tick chain goes on.</summary>
-    // ARC-RENDER-3126: true exactly when Find answers (its guards), without reading the critter's whole record: every AI tick asks.
+    // ARC-RENDER-3126: true exactly when Find answers (its guards), without reading the critter's whole record: every AI tick asks. ARC-SCRIPT-3941: but false for a removed created critter, whose cached row Find answers until the next sync.
     public bool Knows(string npc) => npc == Pc ? _session.QueryHeroLife() is not null
         : CreatedGone(npc) ? false
         : !_npcs.ContainsKey(npc) && CompanionCell(npc) is null ? ObjectFound(npc) is not null

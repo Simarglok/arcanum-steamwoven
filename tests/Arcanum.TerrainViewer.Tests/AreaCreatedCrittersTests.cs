@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Objects;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -275,6 +276,28 @@ public sealed class AreaCreatedCrittersTests
         }
         using var restored = ConversationSessionFixture.SaveAndLoad(f.Session);
         Assert.IsNull(restored.QueryCreatedObject(old));
+    }
+
+    // ARC-SCRIPT-3941: a created critter its dying script removes (the installed 2909's transform) gets no death processing and starts no goal under its old name.
+    [TestMethod]
+    public void A_created_critter_its_dying_script_removes_starts_no_goal()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var created = new AreaCreatedCritters(f.Session, Row);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        var old = Make(f, new(60, 14)).Entity;
+        f.Inventory.Resolver.SetCreated(created.Maps(new(Map)));
+        host.SyncCreated(created.Npcs(new(Map)));
+        var target = host.AiLifeTarget(old);
+        Assert.IsNotNull(target);
+        f.Session.DyingScript = request =>
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, old).Disposition);
+            return false;
+        };
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, f.Session.ApplyDamage(f.Session.Version, target, new LifeDamage { HitPoints = 100_000 }).Disposition);
+        Assert.IsNull(f.Session.QueryCreatedObject(old), "the dying script ran");
+        Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(old).Count());
     }
 
     private sealed class OpenDropMap : Arcanum.Simulation.Items.IDropMap

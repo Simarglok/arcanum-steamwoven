@@ -278,6 +278,17 @@ public sealed class SchedulerRulesTests
         }
     }
 
+    // ARC-SCRIPT-3941: a combat script that removes the NPC ends the pass: no recovery write, no heal, search, danger update or perform follows.
+    [TestMethod]
+    public void ACombatScriptThatRemovesTheNpcEndsThePass()
+    {
+        var world = new World { InCombat = { Npc }, Round = true, Actor = Npc, Source = Leader, Flags = new() { Conditions = LifeConditions.Blinded } };
+        world.OnScript = _ => world.Forgotten = true;
+        var pass = AiSchedulerRules.Pass(world, Npc, new Rolls(), Steamwoven);
+        CollectionAssert.AreEqual(new[] { "script 15 oid:sogg" }, world.Calls);
+        Assert.AreEqual((AiGateStop.Dead, (AiPipelineChoice?)null), (pass.Gate!.Stop, pass.Choice));
+    }
+
     [TestMethod]
     public void CombatModeRunsTheCombatScriptsWithTheSourceBeforeTheTurnTest()
     {

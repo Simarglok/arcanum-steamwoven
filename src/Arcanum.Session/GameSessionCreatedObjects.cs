@@ -227,7 +227,9 @@ public sealed partial class GameSessionOwner
         if (_revision >= long.MaxValue - 2) return GameSessionFailure.RevisionExhausted;
         var drops = PlanCreatedCritterDrops([held], cell);
         if (drops.Refusal != GameSessionFailure.None) return drops.Refusal;
-        return RunCreatedDestroyRemovals(drops, scripts).Done is { } dry ? dry.Failure : null;
+        var removal = RunCreatedDestroyRemovals(drops, scripts);
+        if (removal.Done is { } dry) return dry.Failure;
+        return RemovalChangesFit(removal, []) ? null : GameSessionFailure.BudgetExceeded;
     }
 
     /// <summary>

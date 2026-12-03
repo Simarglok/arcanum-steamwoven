@@ -3498,7 +3498,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 // ARC-WORLD-2493: the destroy drops the NPC's invulnerable items (0x4639E0), which the session's budgets may refuse; checked before any effect applies.
                 if (!CreatedCritter(request.Object) && Place(request.Object) is { } dropCell && _session.DestroyMapNpcRefusal(new SessionMapId(request.Object.Map), request.Object.Code, dropCell, ItemScripts) is { } dropWhy)
                     return $"destroy of {request.Object.Code} is refused by the session ({dropWhy})";
-                // ARC-SCRIPT-3941: the session's removal of a created critter drops, unlinks and leaves the party itself (above and below ask only the destroy script).
+                if (FollowsPc(request.Object)) return $"destroy of {request.Object.Code}, a follower of the PC, is not modelled";
+                // ARC-SCRIPT-3941: the session's removal of a created critter drops and unlinks it itself, so below only its destroy script is asked.
                 if (CreatedCritter(request.Object))
                 {
                     if (Place(request.Object) is { } createdCell && _session.DestroyCreatedObjectRefusal(request.Object.Code, createdCell, ItemScripts) is { } createdWhy)
@@ -3506,7 +3507,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                     if (LoadedSlot(npc, ScrPoint.Destroy) is { Script: not 0 } ownDestroy) return $"destroy of {request.Object.Code} runs its destroy script {ownDestroy.Script}, which is not modelled";
                     continue;
                 }
-                if (FollowsPc(request.Object)) return $"destroy of {request.Object.Code}, a follower of the PC, is not modelled";
                 // ARC-SCRIPT-1842: the map change does not reach the session's destroy (which unlinks, 0x45E180), so a leader or follower of an NPC is left as it is.
                 if (_session.QueryLeader(request.Object.Code) is not null || _session.QueryFollowers(request.Object.Code).Count > 0)
                     return $"destroy of {request.Object.Code}, which leads or follows an NPC, is not modelled";
