@@ -279,7 +279,7 @@ public static partial class AiExecutorRules
         if (refusal == AiStartRefusal.None && world.BoomerangInFlight(attacker)) refusal = AiStartRefusal.BoomerangInFlight;
         if (refusal != AiStartRefusal.None)
         {
-            AiTileSharerRules.StepApart(world, attacker);
+            AiTileSharerRules.StepApart(world, attacker, ownFidgetEnded: refusal == AiStartRefusal.BoomerangInFlight);
             return new(AiPerformKind.Attack, current, refusal);
         }
         var mover = world.Mover(attacker);
