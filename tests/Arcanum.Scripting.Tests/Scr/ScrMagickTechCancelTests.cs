@@ -83,9 +83,18 @@ public sealed class ScrMagickTechCancelTests
         var unknown = With(Program(Do(C(ScrCatalogue.Action.GetMagickTechAdjustment, N(10), (Attachee, 0), (Triggerer, 0), (Triggerer, 0), (Local, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))), 0);
         var run = Hit(unknown);
         Assert.AreEqual((ScrStop.MissingObject, 0), (run.Stop, run.StopLine), "a pair the host has no answer for");
-        var absent = With(Program(Do(C(ScrCatalogue.Action.GetMagickTechAdjustment, N(10), (Attachee, 0), (Triggerer, 0), (Extra, 0), (Local, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))), 0);
-        var noExtra = ScrDispatcher.RunObject(new(7, Sword, Pc, null), absent, new() { Admission = Set });
-        Assert.AreEqual((ScrStop.MissingObject, 0), (noExtra.Stop, noExtra.StopLine), "no extra object");
+    }
+
+    [TestMethod]
+    public void A_run_without_an_extra_object_has_no_target_to_cancel_the_value_and_asks_nothing()
+    {
+        // TZ29: the wield-off 30077 names the extra object as the target, which a point-25 run does not have; the value is stored whole, whatever the host would answer.
+        var program = Program(Do(C(ScrCatalogue.Action.GetMagickTechAdjustment, N(37), (Attachee, 0), (Triggerer, 0), (Extra, 0), (Local, 0))),
+            L(C(ScrCatalogue.Condition.Equal, (Local, 0), N(37)), C(ScrCatalogue.Action.SetGlobalFlag, N(7)), C(0)), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var host = With(program, 100);
+        var run = ScrDispatcher.RunObject(new(7, Sword, Pc, null), host, new() { Admission = Set });
+        Assert.AreEqual((ScrOutcome.RunDefault, 7), (run.Outcome, run.Effects.GlobalFlags.Single().Index));
+        Assert.AreEqual(0, host.Asked.Count);
     }
 
     [TestMethod]
