@@ -1214,6 +1214,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private ScrObjectRef? _itemUse;
     // ARC-SCRIPT-1590: the NPC that uses the item of the run (null: the PC), whose list the destroy of the item in use leaves.
     private ScrObjectRef? _itemUser;
+    // ARC-SCRIPT-3942: the item of a RunItemUse run only (a combat point's run also names its attachee in _itemUse), which a transform turns into an item.
+    private ScrObjectRef? _usedItem;
 
     /// <summary>
     /// ARC-DEV-316 (B32 tail): the row of the item whose use script runs (<see cref="RunItemUse"/>) when its origin map is one the host was
@@ -2436,6 +2438,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (user is { } npc && !IsPc(npc) && (npc.Map != _shownMap || Row(npc) is not { Type: NpcType })) return Early(AreaScriptedUseOutcome.Refused, "the user is not an NPC of the shown map");
         _itemUse = item;
         _itemUser = user is { } holder && !IsPc(holder) ? holder : null;
+        var usedBefore = _usedItem;
+        _usedItem = item;
         try
         {
             if (Row(item) is null && !IsPrototypeItem(item)) return Early(AreaScriptedUseOutcome.Refused, "the item is not a row of a loaded map");
@@ -2444,7 +2448,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } asked }) _world!.RequestHeroTeleport!(asked);
             return finished;
         }
-        finally { _itemUse = null; _itemUser = null; }
+        finally { _itemUse = null; _itemUser = null; _usedItem = usedBefore; }
     }
 
     /// <summary>
@@ -3784,7 +3788,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     // ARC-SCRIPT-3942: whether the object is the item whose use script runs now.
-    private bool TransformsItemInUse(ScrObjectRef obj) => _itemUse is { } used && used.Equals(obj);
+    private bool TransformsItemInUse(ScrObjectRef obj) => _usedItem is { } used && used.Equals(obj);
 
     // ARC-SCRIPT-3942 (ledger TZ58-TZ60; 0x447220 case 0x28, 0x43CCA0, 0x4617F0): why the item in use cannot become an item of the prototype, or null. Modelled: the hero's own
     // undamaged generic item into a generic item prototype with no get or insert-item script (installed: 1198, 15087 into 15088).

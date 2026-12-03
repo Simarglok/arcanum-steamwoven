@@ -142,6 +142,22 @@ public sealed class AreaItemTransformTests
         });
     }
 
+    // A combat point names its attachee as the item of the run too (for an item read by identity): its transform stays the critter's, not the item path.
+    [TestMethod]
+    public void A_combat_point_run_does_not_take_the_item_path()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(1, NpcType, null) with { EffectiveFields = [new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(ScrPoint.CritterHits, [0, 0, TransformScript])], null)] };
+            var host = new AreaUseScriptHost(session, 1, [npc], [], content, World(_ => Made()));
+            var attacker = new ScrObjectRef(1, AreaUseScriptHost.EntityId(npc));
+            var ran = host.RunCombatPoint(ScrPoint.CritterHits, attacker, host.Pc, host.Pc, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, "no critter prototype");
+        });
+    }
+
     // ARC-SCRIPT-3942 opt-in (DAT_ROOT): the installed use script 1198 with the installed prototype 15088, run on an invented item row and an invented target NPC named as its target is (6556).
     [TestMethod, TestCategory("RealData")]
     public void The_installed_item_use_script_1198_toggles_its_target_and_transforms_the_item()
