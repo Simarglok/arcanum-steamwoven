@@ -2105,7 +2105,9 @@ window's frame, buttons and list are the original's with the game's art (below),
   diagnostic window. The menu stage (`ARC-UI-062 native-smoke save window art PASS`, Load Game from the single-player window with
   the F7 auto-save listed and its hints in the message window, a press on its row selecting it, Previous Screen clicked back to the menu) and the scene stage (the in-play Save Game window, row "New") check it:
   the art read, the rows as drawn, the selected row shown, the pointer lighting the confirm button; `ARC_AREA_SAVE_CAPTURE=PATH`
-  saves each window's picture to an ignored path (`-load` / `-save` added to the name).
+  saves each window's picture to an ignored path (`-load` / `-save` added to the name). `ARC_SAVE_HD_VERIFY=1` (with `ARC_HD_PACK`; ARC-UI-115, ARC-DEV-2293)
+  runs each window's checks with the HD interface on, so these pictures are HD, and it also opens the save window after the F7 auto-save
+  ([HD readbacks](#hd-readbacks-of-the-menu-windows-arc-dev-2293)).
 - **Picture and info (ARC-UI-067,** [ledger MW22–MW25](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): the selected
   save's picture in the preview (281, 96, 468 × 300; PROJECT: centred, as the stored picture keeps the screen's shape); over it, while the info display is on, the hero's name, the
   small portrait at (484, 139), "Level N" (MainMenu.mes 5051), the description (the auto-save's "Auto-Save"), the place (5050 when
@@ -2338,7 +2340,8 @@ and layout (below), the other windows the project's.
   (`ARC-UI-066 native-smoke browser art PASS`: the art read, the first hero's texts, its portrait, Next lit under the pointer, a
   click on Next showing the second hero and on Previous the first again, Back to the new-game window, each story's line count
   in the PASS line; the menu smoke's new game then starts by a click on Start); `ARC_AREA_PREMADE_CAPTURE=PATH` saves the browser's
-  picture to an ignored path.
+  picture to an ignored path (HD with `ARC_AREA_PREMADE_HD_VERIFY=1` and `ARC_HD_PACK`,
+  [HD readbacks](#hd-readbacks-of-the-menu-windows-arc-dev-2293)).
 - **Last Save.** Loads the newest save of the [save list](#save-list-arc-ui-010) (F8's choice) through the load path
   and closes the menu; with no save the window stays (the original says nothing; here the window says "no save to
   continue from"); a load refused before anything changes keeps the menu and names the reason. A save of another map
@@ -2634,10 +2637,8 @@ until ARC-UI-068 (the original look, below).
   are not shown; Accept's refusal (506) is the line at the top. Without the art (the self-tests) the window keeps the project's
   panel. The menu stage checks it after opening the window (`ARC-UI-068 native-smoke new character art PASS`: the art read, the
   generic human man's texts and portrait, the gender's and race's bands, a click on the race's right and left arrows, the name
-  field's click and a press beside it); `ARC_AREA_NEWCHAR_CAPTURE=PATH` saves the window's picture to an ignored path. ARC-DEV-2271: `ARC_HD_PACK` alone makes the profile HD but leaves the
-  interface switch (the saved HD setting, which an automated run does not read) Off, so that capture was Legacy art; `ARC_AREA_NEWCHAR_HD_VERIFY=1` (with `ARC_HD_PACK`) switches the HD interface on for the
-  capture only (it acts only together with `ARC_AREA_NEWCHAR_CAPTURE`) (the same switch as the bar and sheet smokes) and restores it, because the rest of the menu smoke compares Legacy pixels. Run:
-  `./arcanum smoke pr --stages menu --main-menu --env ARC_HD_PACK=<pack> --env ARC_AREA_NEWCHAR_HD_VERIFY=1 --env ARC_AREA_NEWCHAR_CAPTURE=<local png>`.
+  field's click and a press beside it); `ARC_AREA_NEWCHAR_CAPTURE=PATH` saves the window's picture to an ignored path (HD with `ARC_AREA_NEWCHAR_HD_VERIFY=1` and `ARC_HD_PACK`,
+[HD readbacks](#hd-readbacks-of-the-menu-windows-arc-dev-2293)).
 
 Since ARC-UI-034 Accept opens the [character editor](#character-editor-in-creation-mode-arc-ui-034) instead of starting the
 game, and since ARC-UI-036 the editor's Accept opens the [opening shop](#opening-shop-arc-ui-036), whose kit (the background's
@@ -2650,6 +2651,25 @@ steps her portraits, has Accept refuse the default name, types a name through th
 editor and checks the session (`ARC-UI-030 native-smoke new character PASS`, `ARC-UI-034 native-smoke character editor PASS`,
 then `ARC-UI-033 native-smoke name and portrait PASS`). Checks: `AreaNewCharacterTests`, `CharacterNameRulesTests`,
 `HeroNameTests`, `AreaStatsPageTests`, `AreaNewCharacterArtTests`.
+
+#### HD readbacks of the menu windows (ARC-DEV-2293)
+
+`ARC_HD_PACK` alone makes the profile HD but leaves the interface switch (the saved HD setting, which an automated run does not read)
+Off, so a capture without a verify switch is Legacy art (ARC-DEV-2271). The menu stage has three opt-in switches, each needing
+`ARC_HD_PACK` and each switching the HD interface on for its window's part only, because the rest of the menu smoke compares Legacy
+pixels:
+
+| Window | Switch | Capture | HD checks |
+| --- | --- | --- | --- |
+| Premade browser | `ARC_AREA_PREMADE_HD_VERIFY=1` | `ARC_AREA_PREMADE_CAPTURE` | every art frame of the window and the hero's portrait draw HD |
+| Save and load windows | `ARC_SAVE_HD_VERIFY=1` | `ARC_AREA_SAVE_CAPTURE` (all its pictures) | every art frame of the window draws HD; the window's own checks run in HD |
+| New character | `ARC_AREA_NEWCHAR_HD_VERIFY=1` | `ARC_AREA_NEWCHAR_CAPTURE` | the portrait draws HD |
+
+For each window the smoke first reads it back in Legacy and in HD and requires at least 1 % of the window's pixels to differ
+(`ARC-DEV-2293 native-smoke HD readback PASS window=... changed=...`), and every picture saved inside the HD part requires the switch
+still on. A verify switch without a capture path runs the checks and saves nothing. The captures come from the player's data and pack:
+they stay local and are never committed. Run:
+`./arcanum smoke pr --stages menu --main-menu --env ARC_HD_PACK=<pack> --env ARC_AREA_PREMADE_HD_VERIFY=1 --env ARC_AREA_PREMADE_CAPTURE=<local png> --env ARC_SAVE_HD_VERIFY=1 --env ARC_AREA_SAVE_CAPTURE=<local png> --env ARC_AREA_NEWCHAR_HD_VERIFY=1 --env ARC_AREA_NEWCHAR_CAPTURE=<local png>`.
 
 ### Character editor in creation mode (ARC-UI-034)
 

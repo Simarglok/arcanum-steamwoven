@@ -42,6 +42,8 @@ public partial class AreaPremadeBrowserArtView : Control
     public bool ArtSet => _fonts is not null;
     internal AreaPremadeBrowserView? ViewForSelfTest => Visible ? _view : null;
     internal bool PortraitForSelfTest => Visible && _portrait is not null;
+    /// <summary>ARC-DEV-2293: the large portrait's texture, or null.</summary>
+    internal Texture2D? PortraitTextureForSelfTest => _portrait;
     /// <summary>ARC-UI-3039: the kit's three draws of the screen as of the last draw (top strip, body, bottom strip), null while the screen draws its own art.</summary>
     internal IReadOnlyList<SteamwovenKitDraw>? KitScreenForSelfTest => _kit.DrawsForSelfTest;
     /// <summary>ARC-UI-3039: the original arts drawn as the backdrop in the last draw (336, 335, 766 as far as the pack has them; none over the kit).</summary>

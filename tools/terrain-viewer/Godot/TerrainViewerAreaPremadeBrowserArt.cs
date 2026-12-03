@@ -83,7 +83,7 @@ public partial class TerrainViewerApp
     /// story and fifteen stats, its large portrait read) and every hero's story broken into lines; the pointer over Next lights it, a
     /// click on Next shows the second hero and a click on Previous the first again; a click on Back goes back to the new-game window and
     /// Pick Character opens the browser again at the first hero. ARC_AREA_PREMADE_CAPTURE saves an in-app readback of the window to the
-    /// caller's ignored path.</summary>
+    /// caller's ignored path (in HD with ARC_AREA_PREMADE_HD_VERIFY=1).</summary>
     private async Task PremadeBrowserArtForSmoke(Action<bool, string> require)
     {
         async Task Frames(int count)
@@ -119,11 +119,25 @@ public partial class TerrainViewerApp
         require(height > 0 && counts.All(count => count != "none"), "every hero's story breaks into lines and starts empty (lines/rows that fit): "
             + string.Join(",", counts));
         await Frames(2);
-        if (System.Environment.GetEnvironmentVariable("ARC_AREA_PREMADE_CAPTURE") is { Length: > 0 } capture)
+        // ARC-DEV-2293: ARC_AREA_PREMADE_HD_VERIFY=1 (with ARC_HD_PACK) switches the HD interface on for this part only, checks the browser's art and the
+        // hero's large portrait draw HD and saves ARC_AREA_PREMADE_CAPTURE from it; without the switch the capture is Legacy art.
+        var premadeCapture = System.Environment.GetEnvironmentVariable("ARC_AREA_PREMADE_CAPTURE") is { Length: > 0 } premadePath ? premadePath : null;
+        if (HdVerifyOn("ARC_AREA_PREMADE_HD_VERIFY"))
         {
-            using var image = GetViewport().GetTexture().GetImage();
-            require(image.SavePng(capture) == Error.Ok, "the capture saved to " + capture);
+            await HdInterfaceForSmoke("premade browser", () => (art.ScreenPointForSelfTest(0, 0), art.ScreenPointForSelfTest(800, 600)), async pack =>
+            {
+                require(art.TexturesForSelfTest.Count > 0, "the browser holds its art");
+                foreach (var (number, frames) in art.TexturesForSelfTest)
+                    require(frames.Length > 0 && frames.All(frame => frame is HdInterfaceTexture { IsHd: true }),
+                        $"ARC-DEV-2293: premade browser art {number}, {frames.Length} frames resolve HD");
+                var (portraitOk, portraitDetail) = PortraitHd.Check(art.PortraitTextureForSelfTest, pack, 128);
+                require(portraitOk, "the browser's portrait at 128 x 128: " + portraitDetail);
+                await Frames(1);
+                if (premadeCapture is not null) SaveSmokeReadback(premadeCapture, require);
+                GD.Print($"ARC-DEV-2293 native-smoke premade browser HD PASS arts={art.TexturesForSelfTest.Count} portrait={portraitDetail}");
+            }, require);
         }
+        else if (premadeCapture is not null) SaveSmokeReadback(premadeCapture, require);
         var (_, nx, ny) = AreaPremadeBrowserArtLayout.Button(AreaPremadeBrowserButton.Next);
         var next = art.ScreenPointForSelfTest(nx + 15, ny + 15);
         GetViewport().PushInput(new InputEventMouseMotion { Position = next, GlobalPosition = next });
@@ -214,37 +228,24 @@ public partial class TerrainViewerApp
             $"the generic character's texts come from the game: {character.Name} | {character.Gender} | {character.Race} | {character.BackgroundName} | {string.Join(", ", character.Stats)}");
         require(art.PortraitForSelfTest, "the character's large portrait read: " + character.Portrait);
         await Frames(2);
-        if (System.Environment.GetEnvironmentVariable("ARC_AREA_NEWCHAR_CAPTURE") is { Length: > 0 } capture)
+        // ARC-DEV-2271, ARC-DEV-2293: ARC_HD_PACK alone makes the profile HD but leaves the interface switch (the saved HD setting an automated run does not read)
+        // Off. ARC_AREA_NEWCHAR_HD_VERIFY=1 (with ARC_HD_PACK) switches the HD interface on for this part only and saves ARC_AREA_NEWCHAR_CAPTURE from it.
+        var newCharacterCapture = System.Environment.GetEnvironmentVariable("ARC_AREA_NEWCHAR_CAPTURE") is { Length: > 0 } newCharacterPath ? newCharacterPath : null;
+        if (HdVerifyOn("ARC_AREA_NEWCHAR_HD_VERIFY"))
         {
-            // ARC-DEV-2271: ARC_HD_PACK alone makes the profile HD but leaves the interface switch (the saved HD setting an automated run does not read) Off, so the
-            // window was captured in Legacy art. ARC_AREA_NEWCHAR_HD_VERIFY=1 (with ARC_HD_PACK) switches the HD interface on for the capture only, like the bar and sheet
-            // smokes, and restores it at once: the rest of the menu smoke compares Legacy pixels (the label blend) and stays in Legacy.
-            var verifyHd = System.Environment.GetEnvironmentVariable("ARC_AREA_NEWCHAR_HD_VERIFY") == "1";
-            var savedInterfaceHd = _gameSettings.HdInterface;
-            if (verifyHd) require(_canvas?.HdSource?.Pack is not null, "HD verification needs ARC_HD_PACK");
-            try
+            await HdInterfaceForSmoke("new character", () => (art.ScreenPointForSelfTest(0, 0), art.ScreenPointForSelfTest(800, 600)), async pack =>
             {
-                if (verifyHd)
-                {
-                    _gameSettings = _gameSettings with { HdInterface = true };
-                    SyncInterfaceHd();
-                    require(InterfaceHd.Enabled, "HD interface switch enabled for the capture");
-                    await Frames(3);
-                    // ARC-UI-2865: the window's large portrait keeps its 128 x 128 size and, when the pack holds portraits, draws the pack's redraw (the premade browser
-                    // reads the same large file through the same texture call).
-                    var packPortraits = _canvas!.HdSource!.Pack!.Entries.Count(e => e.Kind == Arcanum.Data.Hd.HdEntryKind.Portrait);
-                    var (portraitOk, portraitDetail) = PortraitHd.Check(art.PortraitTextureForSelfTest, _canvas.HdSource.Pack, 128);
-                    require(portraitOk, "the creation window's portrait at 128 x 128: " + portraitDetail);
-                    GD.Print($"ARC-UI-2865 native creation portrait HD PASS packPortraits={packPortraits} {portraitDetail}");
-                }
-                using var image = GetViewport().GetTexture().GetImage();
-                require(image.SavePng(capture) == Error.Ok, "the capture saved to " + capture);
-            }
-            finally
-            {
-                if (verifyHd) { _gameSettings = _gameSettings with { HdInterface = savedInterfaceHd }; SyncInterfaceHd(); await Frames(3); }
-            }
+                // ARC-UI-2865: the window's large portrait keeps its 128 x 128 size and, when the pack holds portraits, draws the pack's redraw (the premade browser
+                // reads the same large file through the same texture call).
+                var packPortraits = pack.Entries.Count(e => e.Kind == Arcanum.Data.Hd.HdEntryKind.Portrait);
+                var (portraitOk, portraitDetail) = PortraitHd.Check(art.PortraitTextureForSelfTest, pack, 128);
+                require(portraitOk, "the creation window's portrait at 128 x 128: " + portraitDetail);
+                GD.Print($"ARC-UI-2865 native creation portrait HD PASS packPortraits={packPortraits} {portraitDetail}");
+                await Frames(1);
+                if (newCharacterCapture is not null) SaveSmokeReadback(newCharacterCapture, require);
+            }, require);
         }
+        else if (newCharacterCapture is not null) SaveSmokeReadback(newCharacterCapture, require);
         var gender = AreaNewCharacterArtLayout.GenderBand;
         await Move(gender.X + gender.Width / 2, gender.Y + gender.Height / 2);
         require(art.HoverForSelfTest == AreaNewCharacterHover.Gender && art.DescriptionForSelfTest is { Title: null } shownGender && shownGender.Text == first.GenderText,
