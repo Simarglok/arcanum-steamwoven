@@ -640,8 +640,9 @@ public sealed class OwnerQaTests
         }
         finally { File.SetUnixFileMode(_folder, mode); }
         Assert.IsNotNull(session.TagProblem);
-        // the leftover itself is still followed, and the message about it stays
-        session.FollowActive();
+        // ARC-DEV-3904: the leftover is not followed, and the message about it stays
+        Assert.IsFalse(session.FollowActive());
+        Assert.IsFalse(session.CurrentPicked);
         Assert.IsNotNull(session.TagProblem);
 
         Assert.IsNull(OwnerQaFiles.WriteActive(_folder, pagePick));
@@ -673,6 +674,78 @@ public sealed class OwnerQaTests
 
         Assert.IsTrue(session.FollowActive(), "the overlay redraws without the message");
         Assert.IsNull(session.TagProblem);
+    }
+
+    [TestMethod]
+    public void A_leftover_of_a_failed_clear_is_not_taken_as_a_pick_by_the_poll_or_a_reload()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Inconclusive("needs a folder that refuses a delete (Unix modes)"); return; }
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        Assert.IsNull(OwnerQaFiles.RecordReportFor(_folder, "ARC-DEV-100#1", "report-1", "", "b", DateTime.UtcNow));
+        var mode = File.GetUnixFileMode(_folder);
+        try
+        {
+            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#1", out var problem));
+            Assert.IsNotNull(problem);
+        }
+        finally { File.SetUnixFileMode(_folder, mode); }
+
+        Assert.IsFalse(session.Poll(DateTime.UtcNow));
+        Assert.AreEqual("ARC-UI-200#1", session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked);
+        Assert.IsNotNull(session.TagProblem);
+
+        // a list that no longer has the current step: the reload offers another one and does not take the leftover either
+        File.WriteAllText(Path.Combine(_folder, OwnerQaFiles.ChecksFile), JsonSerializer.Serialize(new
+        {
+            version = 1,
+            commit = "new1234",
+            steps = new[]
+            {
+                new { id = "ARC-DEV-100#2", section = "s", step = "x", expected = "x", status = "open" },
+                new { id = "ARC-DEV-100#1", section = "s", step = "x", expected = "x", status = "open" },
+            },
+        }));
+        session.Reload();
+        Assert.AreEqual("ARC-DEV-100#2", session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked);
+        Assert.IsFalse(File.Exists(active), "the offer cleared the leftover now that it can");
+        Assert.IsNull(session.TagProblem);
+
+        // a file the page writes afterwards is followed as before
+        Assert.IsNull(OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#1"));
+        Assert.IsTrue(session.FollowActive());
+        Assert.AreEqual("ARC-DEV-100#1", session.CurrentId);
+        Assert.IsTrue(session.CurrentPicked);
+    }
+
+    [TestMethod]
+    public void A_leftover_of_a_failed_clear_of_a_dropped_list_is_not_a_pick_when_a_fresh_list_arrives()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Inconclusive("needs a folder that refuses a delete (Unix modes)"); return; }
+        WriteChecks("old1234", DateTime.UtcNow.AddDays(-10));
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        File.WriteAllText(active, "ARC-DEV-100#1\n");
+        var mode = File.GetUnixFileMode(_folder);
+        OwnerQaSession session;
+        try
+        {
+            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            session = new OwnerQaSession(_folder, "b");
+        }
+        finally { File.SetUnixFileMode(_folder, mode); }
+        Assert.IsNotNull(session.TagProblem);
+
+        WriteChecks("new1234", DateTime.UtcNow);
+        session.Reload();
+        Assert.AreEqual("ARC-DEV-100#1", session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked);
+        Assert.IsNull(session.TagProblem);
+        Assert.IsFalse(File.Exists(active));
     }
 
     [TestMethod]
