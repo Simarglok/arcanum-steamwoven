@@ -780,6 +780,13 @@ def auto_sync(app: QaApp, seconds: float = AUTO_SYNC_SECONDS, rounds: int | None
             print(f"qa: FAILED to create the issue of {step_id}; ./arcanum qa sync retries", file=sys.stderr)
 
 
+def _age_text(age: float | None) -> str:
+    """``checks_age_hours`` in words; the infinite age is a date ahead of the clock (ARC-DEV-3246)."""
+    if age is None:
+        return "missing"
+    return "dated in the future" if age == float("inf") else f"{age:.0f} h old"
+
+
 def run(args: argparse.Namespace) -> int:
     try:
         data_dir = args.data_dir or default_data_dir()
@@ -806,7 +813,7 @@ def run(args: argparse.Namespace) -> int:
     if args.action == "refresh":
         path = app.store.directory / CHECKS_FILE
         if args.dry_run:
-            print(f"qa: would rebuild {path} from {args.ref} ({len(app.parsed.steps)} steps; now {'missing' if age is None else f'{age:.0f} h old'})")
+            print(f"qa: would rebuild {path} from {args.ref} ({len(app.parsed.steps)} steps; now {_age_text(age)})")
             return 0
         if app.warning and CHECKS_FILE in app.warning:
             print(f"arcanum qa: {app.warning}", file=sys.stderr)

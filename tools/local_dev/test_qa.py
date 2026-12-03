@@ -622,6 +622,7 @@ class OverlayTests(unittest.TestCase):
                 later = (datetime.datetime.now(datetime.timezone.utc) + ahead).strftime("%Y-%m-%dT%H:%M:%SZ")
                 (Path(tmp) / qa.CHECKS_FILE).write_text(json.dumps({"version": 1, "commit": "x", "ts": later, "steps": []}), encoding="utf-8")
                 self.assertEqual(trusted, store.checks_age_hours() <= qa.LIST_MAX_AGE_HOURS, ahead)
+                self.assertEqual("0 h old" if trusted else "dated in the future", qa._age_text(store.checks_age_hours()))
             (Path(tmp) / qa.CHECKS_FILE).write_text('{"version":1,"steps":[]}', encoding="utf-8")        # no ts: the file is fresh
             self.assertLess(store.checks_age_hours(), 1)
             (Path(tmp) / qa.CHECKS_FILE).write_text("not json", encoding="utf-8")
