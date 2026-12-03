@@ -575,9 +575,13 @@ before it. It replaces the earlier
 - **Limits.** A run that exceeds its limit has its whole process group stopped (SIGTERM, then SIGKILL after 10 s) and
   exits 124 with `ARCANUM_QUEUE timeout`. `--timeout MIN` changes the limit, `--timeout 0` removes it. Stopping the
   wrapper (Ctrl-C, SIGTERM, SIGHUP, a stopped background task) stops its command and gives up its place; the wrapper
-  exits with the command's exit code, or 128+N when stopped by signal N. A wrapper killed with SIGKILL cannot stop its
-  command: a Godot command then keeps the place until it ends or its limit plus 10 s passes, when the next waiter
-  (or `./arcanum queue`) stops its process group; a `dotnet` command keeps running outside the queue.
+  exits with 128+N when stopped by signal N, also when the signal arrives while the run is already ending. A stopped
+  or timed-out run gives up its place only when its whole process group has ended: a member that outlives the command
+  or ignores SIGTERM gets SIGKILL after the 10 s (ARC-DEV-3767); a process that must outlive its run starts a session
+  of its own, as the launcher's detached viewer does. A wrapper killed with SIGKILL cannot stop its command: a Godot
+  command then keeps the place until it ends or its limit passes, when the next waiter (or `./arcanum queue`) stops
+  its process group the same way (a group that survives SIGKILL for 30 s, or one first looked at an hour late, is
+  dropped); a `dotnet` command keeps running outside the queue.
 - **Crashes.** Each place is a ticket file in `~/Library/Application Support/Arcanum Steamwoven/run-queue/` (or
   `$ARCANUM_LOCAL_HOME/run-queue`) whose lock the wrapper holds; for Godot kinds the command holds it too, so a run
   whose wrapper was killed keeps its place until its command ends or runs out of time. The kernel drops the lock of a dead process, and a
@@ -1678,7 +1682,7 @@ Tests: `python3 -B -m unittest tools.steamwoven_ui.test_school_kit` (in the batc
 
 Viewer (ARC-UI-3320): the kit smoke (`./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440`) writes the 28 plates, their two overlays and the empty glyphs flat into its synthetic kit, reads back the idle and pressed face on the three pages' round buttons and the circle cut, and repeats the pages with a set that has no round plate (the art's own frames through the layer). A look capture adds `--env ARC_AREA_BAR_CAPTURE=<prefix> --env ARC_STEAMWOVEN_KIT_LOOK=<folder with plate.<name>[_hover|_pressed].png masters>` (the colour reads are skipped); the pages' captures are `<prefix>-hud-steamwoven-kit-2560x1440-sheet-<page>.png` (kit parts), `...-roundless.png` (kit sheet, the art's own buttons) and `...-own.png` (no kit sheet).
 
-Viewer (ARC-UI-3341): the same smoke writes the idle, pressed and hover faces of the schematics tab and the schematic window's two page arrows flat into the synthetic kit, rests, hovers and presses each control (the window is given a middle page of three so both arrows show), reads the face and its colour back, and repeats with a set without those parts (the arts' own frames). With the capture arguments it writes `<prefix>-hud-steamwoven-kit-2560x1440-faces-<tab|previous|next>-<idle|hover|pressed>-<kit|own>.png`. Real fixtures come from the look folder or from `ARC_STEAMWOVEN_KIT_FIXTURES=<baked root>` (which wins for a part both hold).
+Viewer (ARC-UI-3341): the same smoke writes the idle, pressed and hover faces of the schematics tab and the schematic window's two page arrows flat into the synthetic kit, rests, hovers and presses each control (the window is given a middle page of three so both arrows show), reads the face and its colour back, and repeats with a set without those parts (the arts' own frames). The window's GUI routes a motion, a press and a release to each control with no frame between them; the hover and the held press that outlive frames are the view's own input, with the engine's pointer parked off the view and a focus-out and hover drop probed during each (ARC-DEV-3749, see `BarSmokePointer`). With the capture arguments it writes `<prefix>-hud-steamwoven-kit-2560x1440-faces-<tab|previous|next>-<idle|hover|pressed>-<kit|own>.png`. Real fixtures come from the look folder or from `ARC_STEAMWOVEN_KIT_FIXTURES=<baked root>` (which wins for a part both hold).
 
 ## Steamwoven map markers and empty-slot covers, batch B-BUTTONS slice 7 (ARC-UI-3207)
 

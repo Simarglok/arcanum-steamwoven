@@ -26,6 +26,8 @@ public partial class TerrainDiagnosticHud : CanvasLayer
     internal string Text => $"{_sticky?.Text}\n{_detail?.Text}";
     internal Vector2 GlobalPosition => _panel?.GlobalPosition ?? Vector2.Zero;
     internal float Height => _panel?.Size.Y ?? 0;
+    /// <summary>Self-test (ARC-UI-3640): the height of the window the detail scrolls in.</summary>
+    internal float DetailViewHeight => _scroll?.Size.Y ?? 0;
     internal bool IsScrollable => _scroll is not null && _scroll.HorizontalScrollMode == ScrollContainer.ScrollMode.Disabled
         && _scroll.VerticalScrollMode == ScrollContainer.ScrollMode.Auto;
     internal bool HasVerticalOverflow => _scroll is not null && _scroll.GetVScrollBar().MaxValue > _scroll.GetVScrollBar().Page;
@@ -105,7 +107,9 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         var mode = _mode switch { TerrainViewerMode.Area => "area", TerrainViewerMode.WorldDiagnostic => "world-diagnostic", _ => "unresolved" };
         var limitation = _mode is null ? string.Empty
             : "\nBounded adjacent grid — original Data admission, not gameplay\nOriginal placement/movement/visual parity: NOT VERIFIED";
-        _stickyBase = $"{(automatedTestMode ? "AUTOMATED TEST MODE\n" : string.Empty)}Mode: {mode}\nDIAGNOSTIC — not gameplay/original parity{limitation}";
+        // ARC-UI-3640: the run, mode and limit labels share one wrapped line; on lines of their own they left the detail no
+        // height in a small window (9 px at 800x500).
+        _stickyBase = $"{(automatedTestMode ? "AUTOMATED TEST MODE · " : string.Empty)}Mode: {mode} · DIAGNOSTIC — not gameplay/original parity{limitation}";
         ComposeSticky();
         if (_detail is not null) _detail.Text = detail;
         _failureText = failure ? detail : null;
