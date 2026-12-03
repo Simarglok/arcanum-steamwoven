@@ -259,7 +259,11 @@ class Store:
             except FileNotFoundError:
                 pass
             except OSError as error:                  # a file that cannot be removed must not stop the page or its exit
-                print(f"qa: could not remove {self.active_path}: {error}", file=sys.stderr)
+                try:                                  # ARC-DEV-3913: emptied in place it names no step for the viewer either
+                    with open(self.active_path, "r+b") as handle:
+                        handle.truncate(0)
+                except OSError:
+                    print(f"qa: could not remove {self.active_path}: {error}", file=sys.stderr)
 
     def seen(self) -> set[str] | None:
         """The step ids of the last visit; None when there was none."""

@@ -5,6 +5,7 @@ import contextlib
 import datetime
 import io
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -207,6 +208,19 @@ class ActiveCheckTests(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()) as quiet:
                 store.clear_active()                       # reports on stderr, raises nothing
             self.assertIn("could not remove", quiet.getvalue())
+
+    @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "needs a folder that refuses a delete")
+    def test_a_file_the_folder_will_not_delete_is_emptied(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = qa.Store(Path(tmp) / "qa")
+            store.write_active("ARC-UI-200#1")
+            store.directory.chmod(0o500)
+            try:
+                store.clear_active()
+                self.assertEqual("", store.active_path.read_text())
+                self.assertIsNone(store.active_step())
+            finally:
+                store.directory.chmod(0o700)
 
     def test_reports_carry_their_check_and_only_from_the_head(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

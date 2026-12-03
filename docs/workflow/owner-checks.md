@@ -29,7 +29,7 @@ The page writes the step the owner picked to `local/qa/active-check.txt` (not th
 one above; see [the toolchain](toolchain.md#owner-qa-page-arc-dev-2187) and [the viewer](../rendering/terrain-viewer.md).
 
 The viewer's overlay writes the file only for a step the owner picked there (ARC-DEV-3245), so the step it shows by itself tags
-nothing until picked. A report is tagged only with a live check (ARC-DEV-3130): the active file is younger than 12 hours, the `checks.json` beside it is
+nothing until picked. A report is tagged only with a live check (ARC-DEV-3130): the active file is no leftover of a failed clear (ARC-DEV-3913, [the viewer](../rendering/terrain-viewer.md#owner-checks-overlay-arc-dev-2190)), is younger than 12 hours, the `checks.json` beside it is
 younger than 72 hours (and dated no more than 1 hour ahead of the clock) and lists the step, and the step was not answered more than 12 hours ago; otherwise the report carries no `Check:` line. See
 [the toolchain](toolchain.md#owner-qa-page-arc-dev-2187) (`./arcanum qa refresh` rebuilds the list).
 
