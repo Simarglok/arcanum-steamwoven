@@ -24,6 +24,14 @@ SYNTHETIC_MEMORY = ("import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); fro
                     "memory_state.MEMORY_PRESSURE_COMMAND = ('/bin/echo', 'System-wide memory free percentage: 72%'); "
                     "memory_state.PRESSURE_LEVEL_COMMAND = ('/bin/echo', '1'); "
                     "sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
+# ARC-DEV-1633: a wrapper process whose own run limit is gated, so a test never races the limit against a process start
+GATED_LIMIT = ("import os, runpy, sys, time; sys.path.insert(0, sys.argv.pop(1)); from tools.local_dev import run_queue; "
+               "gate = sys.argv.pop(1); supervise = run_queue._supervise\n"
+               "def gated(child, *args, **options):\n"
+               "    while not os.path.exists(gate) and child.poll() is None: time.sleep(0.02)\n"
+               "    return supervise(child, *args, **options)\n"
+               "run_queue._supervise = gated; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
+HANG_GUARD_SECONDS = 60.0  # how long a test waits for something that must happen before it fails: a guard, not a measure
 
 
 def ticket(seq: int, kind: str, started: bool = False, priority: int = run_queue.NORMAL, at: float | None = None,
@@ -1058,33 +1066,40 @@ class QueueRunTests(unittest.TestCase):
         return self.wrapper(kind, name, [sys.executable, "-c", code], timeout=timeout, estimate=estimate, cwd=cwd)
 
     def ticket_note(self, name: str) -> str:
-        """Code for a command to log its own ticket: `turn` is when the wrapper took its place (its own start event) and
-        `waited` is that minus when its ticket was queued. A timed assertion on these leaves out the process start of the
-        wrapper and of the command, which took seconds on a loaded Mac (ARC-DEV-2257)."""
+        """Code for a command to log `turn`, when its wrapper took its place (read from its own ticket): an order check on
+        it leaves out the process start of the command, which took seconds on a loaded Mac (ARC-DEV-2257)."""
         ticket = str(run_queue.folder())
         return (f"import json, os; t = None\n"
                 f"for _ in range(100):\n"
                 f"    try: t = json.load(open(os.path.join({ticket!r}, 't-%012d.json' % int(os.environ[{run_queue.TICKET_ENV!r}]))))\n"
                 f"    except (OSError, ValueError): time.sleep(0.02)\n"
                 f"    else: break\n"
-                f"open({str(self.log)!r}, 'a').write('turn {name} %f\\nwaited {name} %f\\n' % (t['startedAt'], t['startedAt'] - t['enqueuedAt']))\n")
+                f"open({str(self.log)!r}, 'a').write('turn {name} %f\\n' % t['startedAt'])\n")
 
     def held(self, kind: str, name: str, *, cwd: Path | None = None, environment: dict | None = None,
-             estimate: float | None = None) -> subprocess.Popen:
-        """A run that holds its place until `release()`, so a test's overlap and order do not depend on how fast the
-        machine starts the next wrapper (a loaded Mac took seconds, which broke fixed run lengths)."""
+             estimate: float | None = None, until_file: str = "release") -> subprocess.Popen:
+        """A run that holds its place until `release()` (of its `until_file`), so a test's overlap and order do not depend
+        on how fast the machine starts the next wrapper (a loaded Mac took seconds, which broke fixed run lengths). It also
+        ends when the test's folder is gone, and after ten minutes if nothing ever ends the test."""
         code = (f"import os, time; open({str(self.log)!r}, 'a').write('start {name} %f\\n' % time.time()); "
                 f"{self.ticket_note(name)}"
-                f"deadline = time.time() + 90\n"
-                f"while not os.path.exists({str(self.root / 'release')!r}) and time.time() < deadline: time.sleep(0.05)\n"
+                f"deadline = time.time() + 600\n"
+                f"while (not os.path.exists({str(self.root / until_file)!r}) and os.path.isdir({str(self.root)!r}) "
+                f"and time.time() < deadline): time.sleep(0.05)\n"
                 f"open({str(self.log)!r}, 'a').write('end {name} %f\\n' % time.time())")
         return self.wrapper(kind, name, [sys.executable, "-c", code], cwd=cwd, environment=environment, estimate=estimate)
 
-    def release(self) -> None:
-        (self.root / "release").write_text("go")
+    def release(self, until_file: str = "release") -> None:
+        (self.root / until_file).write_text("go")
 
     def started(self, *names: str) -> None:
-        self.until(lambda: self.log.exists() and all(f"start {name} " in self.log.read_text() for name in names), 60.0)
+        self.until(lambda: self.log.exists() and all(f"start {name} " in self.log.read_text() for name in names))
+
+    def said(self, name: str, text: str) -> None:
+        """Wait until the wrapper of `name` has written `text` to its stderr. A `queued ticket=` line also means that it
+        handles the stop signals now: its ticket is visible a little before that."""
+        path = self.root / f"{name}.stderr"
+        self.until(lambda: text in path.read_text())
 
     def live(self) -> list[dict]:
         with run_queue._QueueLock():
@@ -1095,19 +1110,23 @@ class QueueRunTests(unittest.TestCase):
         return [item for item in self.live() if not item.get("paused") and not item.get("playing")]
 
     def wrapper(self, kind: str, name: str, command: list[str], *, timeout: str | None = None,
-                environment: dict | None = None, estimate: float | None = None, cwd: Path | None = None) -> subprocess.Popen:
+                environment: dict | None = None, estimate: float | None = None, cwd: Path | None = None,
+                limit_gate: Path | None = None) -> subprocess.Popen:
         before = len(self.live())
         program = ["-c", SYNTHETIC_MEMORY, str(REPO)] if kind == "solo" else []
+        if limit_gate is not None:  # the wrapper's own limit starts only once this file exists
+            program = ["-c", GATED_LIMIT, str(REPO), str(limit_gate)]
         argv = [sys.executable, "-B", *program, str(ARCANUM), "run", "--kind", kind, "--label", name, "--start-within", "0",
                 *(["--timeout", timeout] if timeout else []), *(["--estimate", str(estimate)] if estimate is not None else []),
                 "--", *command]
-        process = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=cwd,
-                                   env={**os.environ, **(environment or {})})
+        with open(self.root / f"{name}.stderr", "wb") as stderr:
+            process = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=stderr, cwd=cwd,
+                                       env={**os.environ, **(environment or {})})
         self.processes.append(process)
         self.until(lambda: len(self.live()) > before or process.poll() is not None)
         return process
 
-    def until(self, condition, limit: float = 20.0) -> None:
+    def until(self, condition, limit: float = HANG_GUARD_SECONDS) -> None:
         deadline = time.monotonic() + limit
         while not condition():
             self.assertLess(time.monotonic(), deadline, "condition not reached")
@@ -1124,7 +1143,7 @@ class QueueRunTests(unittest.TestCase):
         for process in self.processes:
             process.wait(60)
 
-    def test_godot_runs_start_one_at_a_time_in_arrival_order_without_gaps(self) -> None:
+    def test_godot_runs_start_one_at_a_time_in_arrival_order(self) -> None:
         self.held("window", "a")  # held until the others are queued: a fixed length ran out on a loaded Mac (ARC-DEV-2254)
         self.started("a")
         names = ["b", "c", "d", "e"]
@@ -1136,9 +1155,30 @@ class QueueRunTests(unittest.TestCase):
         order = sorted(["a", *names], key=lambda name: found[f"start {name}"])
         self.assertEqual(order, ["a", *names])
         for earlier, later in zip(order, order[1:]):
-            gap = found[f"turn {later}"] - found[f"end {earlier}"]  # to the later wrapper taking its place, not its command's start
-            self.assertGreaterEqual(gap, 0.0)
-            self.assertLess(gap, 2.5)  # the poll interval, not a lock-retry back-off
+            self.assertGreaterEqual(found[f"turn {later}"], found[f"end {earlier}"])  # one at a time
+
+    def test_a_waiting_run_takes_a_freed_place_at_its_next_poll(self) -> None:
+        # no gaps between runs: a waiter sleeps the poll interval each time, never a growing lock-retry back-off. Counted in
+        # polls, not seconds: how long a loaded Mac takes to wake a process is not the queue's doing (ARC-DEV-1633)
+        def waiting(label: str) -> tuple:
+            return run_queue._enqueue("window", label, ["true"], run_queue.NORMAL, 0.0, 60.0)
+        fd, path, holder = waiting("holder")
+        run_queue._wait_turn(fd, holder, lambda _: self.fail("the first run waits for nothing"))
+        mine_fd, mine_path, mine = waiting("mine")
+        sleeps: list[float] = []
+
+        def sleep(seconds: float) -> None:
+            sleeps.append(seconds)
+            self.assertLessEqual(len(sleeps), 20, "did not take the freed place at its next poll")
+            if len(sleeps) == 20:
+                path.unlink()
+                os.close(fd)
+        try:
+            run_queue._wait_turn(mine_fd, mine, sleep)
+        finally:
+            mine_path.unlink()
+            os.close(mine_fd)
+        self.assertEqual(sleeps, [run_queue.POLL_SECONDS] * 20)
 
     def test_a_short_run_that_arrived_later_starts_before_a_long_one_and_the_ticket_keeps_the_estimate(self) -> None:
         self.held("window", "running")
@@ -1159,7 +1199,7 @@ class QueueRunTests(unittest.TestCase):
         self.held("window", "w")
         self.started("w")
         self.queued("quick", "q", 0.2, cwd=other)
-        self.until(lambda: "end q " in self.log.read_text(), 60.0)  # q ends while w still holds the slot
+        self.until(lambda: "end q " in self.log.read_text())  # q ends while w still holds the slot
         self.release()
         self.finish()
         found = self.events()
@@ -1183,7 +1223,7 @@ class QueueRunTests(unittest.TestCase):
         self.held("window", "w")
         self.started("w")
         self.queued("dotnet", "d", 0.2)
-        self.until(lambda: "end d " in self.log.read_text(), 60.0)  # d ends while w still holds the slot
+        self.until(lambda: "end d " in self.log.read_text())  # d ends while w still holds the slot
         self.release()
         self.finish()
         found = self.events()
@@ -1229,15 +1269,18 @@ class QueueRunTests(unittest.TestCase):
         self.held("window", "w")
         self.held("dotnet", "d")
         self.started("w", "d")
-        solo = self.queued("solo", "s", 1.0)
+        solo = self.held("solo", "s", until_file="release-s")
         time.sleep(1.0)
         self.assertNotIn("start s ", self.log.read_text())
         self.release()
-        self.until(lambda: "start s " in self.log.read_text(), 60.0)
+        self.started("s")
         ticket_ = self.published("s")
         self.assertEqual((ticket_["kind"], ticket_["lane"], ticket_["timeoutMinutes"]), ("export", "solo", 60.0))
         for kind in ("dotnet", "quick", "headless", "window"):
             self.queued(kind, f"after-{kind}", 0.1)
+        time.sleep(1.0)  # several polls beside the running solo run
+        self.assertNotIn("start after-", self.log.read_text())
+        self.release("release-s")
         self.finish()
         found = self.events()
         self.assertEqual(solo.returncode, 0)
@@ -1258,7 +1301,7 @@ class QueueRunTests(unittest.TestCase):
             self.until(lambda: self.published("s").get("kind") == "window")
             self.assertEqual(self.published("s")["lane"], "short")
             self.queued("dotnet", "d", 0.1)
-            self.until(lambda: "end d " in self.log.read_text(), 60.0)  # not held back by the held solo run
+            self.until(lambda: "end d " in self.log.read_text())  # not held back by the held solo run
             self.assertNotIn("start s ", self.log.read_text())
             lines = run_queue.status()
             self.assertTrue(any(line.startswith("waiting #") and " solo " in line and line.endswith("(owner playing)")
@@ -1273,23 +1316,39 @@ class QueueRunTests(unittest.TestCase):
         self.assertEqual(solo.returncode, 0)
         self.assertGreaterEqual(self.events()["start s"], self.events()["end w"])
 
+    def shell_wait(self, until_file: str) -> str:
+        """Shell code that waits for `release(until_file)`; it also ends when the test's folder is gone."""
+        return f"while [ -d '{self.root}' ] && [ ! -e '{self.root / until_file}' ]; do sleep 0.05; done"
+
+    def gone(self, pid: int) -> bool:
+        return subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode != 0
+
     def test_a_killed_wrapper_frees_the_place_when_its_command_ends_even_if_a_descendant_kept_the_lock(self) -> None:
-        # The command leaves a background process that inherits the ticket's descriptor and outlives everything.
-        first = self.wrapper("window", "crash", ["sh", "-c", f"echo started >> {self.root / 'crash'}; sleep 20 & sleep 1"])  # the descendant outlives any slow start of the next wrapper (ARC-DEV-2257)
-        self.until(lambda: (self.root / "crash").exists())
+        # The command leaves a background process that inherits the ticket's descriptor and outlives it: it ends only on
+        # `release("release-descendant")`, after the next run has had its turn (ARC-DEV-1633: no run lengths to outrun).
+        pid_file = self.root / "descendant.pid"
+        code = (f"({self.shell_wait('release-descendant')}) & echo $! > '{pid_file}.new'; mv '{pid_file}.new' '{pid_file}'; "
+                f"{self.shell_wait('release')}")
+        first = self.wrapper("window", "crash", ["sh", "-c", code])
+        self.until(pid_file.exists)
         os.kill(first.pid, signal.SIGKILL)
         first.wait()
         self.queued("window", "next", 0.1)
+        self.said("next", "queued ticket=")  # behind the command the killed wrapper left running
+        self.release()
         self.finish()
-        self.assertLess(self.events()["waited next"], 5.0)  # queued to taking its place: the wrapper's own start is left out
+        self.assertIn("end next", self.events())
+        self.assertFalse(self.gone(int(pid_file.read_text())), "the descendant ended before the next run did")
+        self.release("release-descendant")
 
     def test_a_run_out_of_time_has_its_process_group_stopped(self) -> None:
-        pid_file = self.root / "bg.pid"
-        process = self.wrapper("headless", "slow", ["sh", "-c", f"sleep 30 & echo $! > {pid_file}; wait"], timeout="0.01")
-        self.assertEqual(process.wait(30), run_queue.TIMEOUT_EXIT)
-        self.until(lambda: pid_file.exists())
+        pid_file = self.root / "bg.pid"  # the limit starts once the command has written it (ARC-DEV-1633)
+        process = self.wrapper("headless", "slow", ["sh", "-c", f"sleep 120 & echo $! > '{pid_file}.new'; "
+                                                    f"mv '{pid_file}.new' '{pid_file}'; wait"],
+                               timeout="0.01", limit_gate=pid_file)
+        self.assertEqual(process.wait(HANG_GUARD_SECONDS), run_queue.TIMEOUT_EXIT)
         background = int(pid_file.read_text())
-        self.until(lambda: subprocess.run(["ps", "-p", str(background)], capture_output=True).returncode != 0)
+        self.until(lambda: self.gone(background))
         self.assertEqual(run_queue.tickets(), [])
 
     def test_a_stopped_waiter_leaves_the_queue(self) -> None:
@@ -1297,6 +1356,7 @@ class QueueRunTests(unittest.TestCase):
         self.started("a")
         waiter = self.queued("window", "gone", 0.1)
         self.queued("window", "b", 0.1)
+        self.said("gone", "queued ticket=")  # a signal right after the ticket appears would still kill it outright
         waiter.send_signal(signal.SIGTERM)
         self.assertEqual(waiter.wait(30), 128 + signal.SIGTERM)
         self.release()
@@ -1326,15 +1386,17 @@ class QueueRunTests(unittest.TestCase):
         self.finish()
 
     def test_an_orphaned_godot_command_is_stopped_after_its_limit(self) -> None:
-        first = self.wrapper("window", "orphan", ["sleep", "60"], timeout="0.01")
+        # the first wrapper never enforces its limit itself, so however late it is killed the limit is left to the waiter
+        first = self.wrapper("window", "orphan", ["sleep", "600"], timeout="0.01", limit_gate=self.root / "never")
         self.until(lambda: any(item.get("childPid") for item in self.live()))
         child = next(item["childPid"] for item in self.live())
+        self.addCleanup(run_queue._signal_group, child, signal.SIGKILL)  # nothing else would end it if the test failed
         os.kill(first.pid, signal.SIGKILL)
         first.wait()
         self.queued("window", "after", 0.1)
-        self.finish()
-        self.assertLess(self.events()["waited after"], run_queue.KILL_GRACE_SECONDS + 5)
-        self.until(lambda: subprocess.run(["ps", "-p", str(child)], capture_output=True).returncode != 0)
+        self.finish()  # the command would sleep far past the guard: `after` ran because the waiter stopped it
+        self.assertIn("end after", self.events())
+        self.until(lambda: self.gone(child))
 
     def test_numbering_survives_a_lost_counter(self) -> None:
         self.held("window", "a")
@@ -1514,23 +1576,21 @@ class QueueRunTests(unittest.TestCase):
 
     def test_a_waiting_window_run_says_the_owner_is_playing_and_starts_when_the_mode_ends(self) -> None:
         run_queue.set_playing(True, 60.0, "test")
-        code = f"open({str(self.log)!r}, 'a').write('start w 0\\n')"
-        process = subprocess.Popen([sys.executable, "-B", str(ARCANUM), "run", "--kind", "window", "--start-within", "0", "--",
-                                    sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        self.processes.append(process)
-        self.until(lambda: len(self.runs()) == 1)
-        time.sleep(1.0)
-        self.assertIsNone(process.poll())
-        run_queue.set_playing(False)
-        _, stderr = process.communicate(timeout=60)
+        try:
+            process = self.queued("window", "w", 0.1)
+            self.said("w", "waiting-for=owner playing")  # it has looked at the queue while the mode was on (ARC-DEV-1633)
+            self.assertIsNone(process.poll())
+        finally:
+            run_queue.set_playing(False)
+        self.finish()
+        stderr = (self.root / "w.stderr").read_text()
         self.assertEqual(process.returncode, 0, stderr)
-        self.assertIn("waiting-for=owner playing", stderr)
         self.assertIn("./arcanum queue --not-playing", stderr)
-        self.assertIn("start w", self.log.read_text())
+        self.assertIn("end w", self.events())
 
     def test_the_mode_ends_by_itself_at_its_limit(self) -> None:
         run_queue.set_playing(True, 0.04, "test")  # 2.4 s
-        state = run_queue.playing_state()
+        state = json.loads(run_queue.playing_file().read_text())  # as written: the limit may pass before it is read
         process = self.queued("window", "w", 0.1)
         self.finish()  # starts once the limit has passed, nobody ended the mode
         self.assertEqual(process.returncode, 0)
