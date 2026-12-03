@@ -61,8 +61,9 @@ EXIT_SECONDS = int(STOP_GRACE_SECONDS + KILLED_WAIT_SECONDS) + 120
 LABEL = "com.arcanum.steamwoven.daily"
 HOUR = 3  # the local hour the daily's agent starts at
 TEMP_PREFIX = "arcanum-daily-"
-# The smoke steps that are not smokes: the chain's viewer build and project import. Their failure means the commit does
-# not build as a viewer, so no package is made from it.
+# The smoke steps that are not smokes: the chain's viewer build and project import (the import is left out when the
+# self-test step before it passed, ARC-DEV-2237). Their failure means the commit does not build as a viewer, so no package
+# is made from it.
 SMOKE_GATES = ("build", "import")
 SUMMARY_LINE = re.compile(r"^\s+(\S+)\s+(PASS|FAIL|ORDER) exit=(\d+)$")  # ORDER: ARC-DEV-396, a group that fails only after other stages
 LOCK = "arcanum-daily.lock"
@@ -486,6 +487,10 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             # A check that was stopped (a signal, not a red or slow check) says the day was cut short: no smoke is started.
             day.note(f"RESULT FAIL root checks failed ({', '.join(failed)}): a check was stopped, so no smoke and no package")
             return code
+        if codes["self-test"] != 0:
+            # ARC-DEV-2237: the smoke chain skips the project import when the project's .godot folder exists, and a build
+            # or import the red self-test step cut off may have left half of one; without it the chain imports itself.
+            shutil.rmtree(checkout / smoke.VIEWER / ".godot", ignore_errors=True)
         # ARC-DEV-2224: red or timed-out root checks do not hide the smoke; it runs, both results are reported, and either
         # one blocks the package.
         smoke_code, text = day.run(smoke_step())

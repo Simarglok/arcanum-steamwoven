@@ -157,8 +157,9 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    tests (`./arcanum run --kind dotnet`), then the `dat_probe.py` and `oracle.py` self-tests, the `tools/local_dev` unit
    tests (`tools/local_dev/run_tests.py`), `docs_check.py` (30 minutes at most each of these four) and
    `./arcanum smoke self-test --headless` (ARC-DEV-2237: step 4 does not run it; the command takes its own places in the
-   launch queue for the viewer build, the project import and the self-test, under the queue's limits, so step 4 finds the
-   project imported). They run without the owner's opt-in
+   launch queue for the viewer build, the project import and the self-test, under the queue's limits; after a passing one
+   step 4 finds the project imported, after a red one the daily removes the project's `.godot` folder, so step 4 imports
+   again rather than smoke what a cut-off build or import left). They run without the owner's opt-in
    variables (`DAT_ROOT`, `ARC_*`, `ARCANUM_*` but the launcher's home), so no real-data test turns on. The oracle
    self-test uses the main checkout's `local/original-oracle/venv` (or `ARCANUM_ORACLE_VENV`), its cache of the locked
    Unicorn, rather than installing it into the fresh worktree each day; one that cannot load Unicorn is a failed check.
@@ -167,8 +168,8 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    queue's limit (the dotnet step's 45 minutes, counted from the start of the run, with the seconds it waited for its
    place first; in the smoke chain's log the last timeout and its own ticket), the daily's own limit of an unqueued step
    (30 minutes), or, with no queue line in the log, "cause unknown" (queue wait cannot be told from run time).
-4. `./arcanum smoke complete` ([smoke runner](toolchain.md#smoke-runner-arc-dev-061), ARC-DEV-396): its viewer build and
-   import, the Crash Site smoke, the map batteries and then every stage the viewer accepts (about twenty processes; about 35
+4. `./arcanum smoke complete` ([smoke runner](toolchain.md#smoke-runner-arc-dev-061), ARC-DEV-396): its viewer build (and
+   the import, unless step 3's self-test left the project imported), the Crash Site smoke, the map batteries and then every stage the viewer accepts (about twenty processes; about 35
    minutes of slot with the two long stages). A failed, not run or stopped step means no package (it runs also after red root checks, which block the package too); a group of stages that fails only after other stages of its process
    and whose every stage passes alone in the retry (order-dependent, ARC-DEV-396) is reported but does not end the day.
 5. The universal [ARC-DEV-015 export gates](local-development.md#routine-check-of-the-export-arc-dev-3648) (ARC-DEV-3648),

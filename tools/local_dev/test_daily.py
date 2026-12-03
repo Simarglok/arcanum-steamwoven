@@ -18,7 +18,7 @@ import unittest
 from typing import Callable
 from unittest import mock
 
-from tools.local_dev import daily, package, run_queue
+from tools.local_dev import daily, package, run_queue, smoke
 
 REPO = Path(__file__).resolve().parents[2]
 SMOKE_PASS = """SMOKE settings folder /tmp/arcanum-smoke-x
@@ -305,6 +305,24 @@ class DailyTests(unittest.TestCase):
                 report = self.report()
                 self.assertIn(f"RESULT FAIL root checks failed ({name}); smoke passed: no package", report)
                 self.assertIn(f"  {text}", report)
+
+    def test_only_a_passing_self_test_leaves_its_project_import_to_the_smoke(self) -> None:  # ARC-DEV-2237
+        for code in (0, 1):
+            with self.subTest(code=code):
+                found: list[bool] = []
+
+                def runner(command, cwd, environment, log, minutes) -> int:
+                    imported = cwd / smoke.VIEWER / ".godot"
+                    if log.stem == "self-test":
+                        (imported / "mono").mkdir(parents=True)
+                    if log.stem == "smoke":
+                        found.append(imported.exists())
+                    return self.runner(command, cwd, environment, log, minutes)
+
+                self.codes = {"self-test": code}
+                daily.daily(root=self.repo, output=self.output, runner=runner, environ=self.environ, fetch=False, force=True,
+                            keep_work=False, dry_run=False, now=lambda: datetime(2026, 10, 29, 4, 0, tzinfo=timezone.utc))
+                self.assertEqual(found, [code == 0])
 
     def test_the_daily_runs_every_root_check_of_the_agent_rules(self) -> None:  # ARC-DEV-2237: the lists drifted apart
         rules = (Path(__file__).resolve().parents[2] / "AGENTS.md").read_text(encoding="utf-8")
