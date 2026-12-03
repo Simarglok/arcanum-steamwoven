@@ -4,7 +4,7 @@
 scripts|60
 admitted whole by use|28
 admitted whole by placed|36
-admitted whole by heartbeat|10
-admitted whole by dying|38
+admitted whole by heartbeat|58
+admitted whole by dying|58
 admitted whole by talk|58
-admitted whole by combat|36
+admitted whole by combat|58

@@ -14,8 +14,7 @@ public sealed class AreaStoryScriptAdmissionTests
     [TestMethod]
     public void The_use_heartbeat_dying_and_talk_sets_hold_the_story_and_time_commands_and_the_dialog_set_without_a_query_host_does_too()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.DyingAdmission,
-                     AreaScriptHost.Admission, AreaScriptHost.SkillAdmission, AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission, AreaScriptHost.Admission, AreaScriptHost.SkillAdmission, AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
         {
             foreach (var condition in ScrAdmissionSet.StoryConditions) Assert.IsTrue(set.Conditions.Contains(condition), $"{set.Id}: condition {condition}");
             foreach (var action in ScrAdmissionSet.StoryActions) Assert.IsTrue(set.Actions.Contains(action), $"{set.Id}: action {action}");
@@ -33,8 +32,8 @@ public sealed class AreaStoryScriptAdmissionTests
         var opened = ContentStack.Open(discovery.Plan!);
         Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
         using var content = ScriptContent.Over(opened.Stack!);
-        var sets = new (string Name, ScrAdmissionSet Set)[] { ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission), ("heartbeat", AreaUseScriptHost.HeartbeatAdmission),
-            ("dying", AreaUseScriptHost.DyingAdmission), ("talk", AreaScriptHost.SkillTalkAdmission) };
+        var sets = new (string Name, ScrAdmissionSet Set)[] { ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission), ("heartbeat", AreaUseScriptHost.EventAdmission),
+            ("dying", AreaUseScriptHost.EventAdmission), ("talk", AreaScriptHost.SkillTalkAdmission) };
         var without = new (string Name, ScrAdmissionSet Set)[] { ("S33", ScrAdmissionSet.S33), ("S34", ScrAdmissionSet.S34) };
         var counts = sets.Concat(without).ToDictionary(s => s.Name, _ => 0);
         var withStory = 0;
@@ -58,6 +57,6 @@ public sealed class AreaStoryScriptAdmissionTests
         // ARC-SCRIPT-1815: the heartbeat set gained the scenery and object-variable focus kinds, assign object and float line (heartbeats 41, from 29).
         // Re-measured 2026-11-16 (ARC-SCRIPT-2321, set S64): the any-scenery focus kind (16) moves none of these; the counts moved with the sets merged since the line above (group and container kinds S61 and S62, toggle state, portal kind; issue #1846).
         // Re-measured 2026-12-02 (ARC-SCRIPT-3563): the talk set holds the use host's object-state actions (53 of 96).
-        Assert.AreEqual((96, 52, 40, 61, 47, 82, 86), (withStory, counts["S34"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"], counts["talk"]));
+        Assert.AreEqual((96, 52, 40, 61, 86, 86, 86), (withStory, counts["S34"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"], counts["talk"]));
     }
 }

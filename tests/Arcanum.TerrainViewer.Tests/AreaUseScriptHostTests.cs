@@ -540,7 +540,7 @@ public sealed class AreaUseScriptHostTests
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.Create();
-            foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.DyingAdmission })
+            foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
                 Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.LoopBreak), set.Id);
             Assert.IsFalse(AreaScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.LoopBreak), "the dialog host has no loops");
             var marker = Row(2, 3, 0, 1673);
@@ -629,8 +629,7 @@ public sealed class AreaUseScriptHostTests
     public void A_use_scripts_fade_jumps_the_game_clock_and_hands_its_movie_to_the_viewer()
     {
         Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.Fade));
-        Assert.IsTrue(AreaUseScriptHost.PlacedAdmission.Actions.Contains(ScrCatalogue.Action.Fade) && AreaUseScriptHost.DyingAdmission.Actions.Contains(ScrCatalogue.Action.Fade), "tile, sector and dying scripts");
-        Assert.IsFalse(AreaUseScriptHost.HeartbeatAdmission.Actions.Contains(ScrCatalogue.Action.Fade), "a heartbeat never fades");
+        Assert.IsTrue(AreaUseScriptHost.PlacedAdmission.Actions.Contains(ScrCatalogue.Action.Fade) && AreaUseScriptHost.EventAdmission.Actions.Contains(ScrCatalogue.Action.Fade), "tile, sector and event scripts");
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.Create();
@@ -977,7 +976,7 @@ public sealed class AreaUseScriptHostTests
         {
             using var session = ConversationSessionFixture.Create();
             var tile = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(3, 4), 72, new(198, 257), 0, 0, 782);
-            foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.DyingAdmission, AreaUseScriptHost.CombatPointAdmission })
+            foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
             {
                 Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.QueueNewspaper) && set.Actions.Contains(ScrCatalogue.Action.FloatNewspaperHeadline), set.Id);
                 Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);

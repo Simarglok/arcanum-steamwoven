@@ -4,5 +4,5 @@
 scripts|46
 admitted whole by use|1
 admitted whole by placed|4
-admitted whole by heartbeat|2
+admitted whole by heartbeat|43
 admitted whole by talk|44

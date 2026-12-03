@@ -170,7 +170,7 @@ public sealed class AreaRaiseScriptTests
         {
             var read = content.Script(number);
             Assert.AreEqual(ScriptContentStatus.Read, read.Status, number.ToString());
-            var admitted = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.DyingAdmission);
+            var admitted = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.EventAdmission);
             Assert.IsTrue(admitted.IsAdmitted, $"script {number}: {admitted.Refusal}");
         }
     }
