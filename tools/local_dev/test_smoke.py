@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import launch, run_log, run_queue, smoke, smoke_history, start_check
+from tools.local_dev import focus_guard, launch, run_log, run_queue, smoke, smoke_history, start_check
 
 REPO = Path(__file__).resolve().parents[2]
 ENVIRON = {"HOME": "/Users/x", "PATH": "/usr/bin", "DOTNET_ROOT": "/sdk", "DAT_ROOT": "/game", "ARC_HD_PACK": "/hd",
@@ -314,6 +314,37 @@ class PlanTests(unittest.TestCase):
         for slow in smoke.SLOW_STAGES:
             self.assertGreater(smoke.estimate((slow,), full=True), 5 * smoke.estimate(("cast",)))
         self.assertTrue(set(smoke.SLOW_STAGES) <= set(smoke.map_stages()))
+
+    def test_the_launcher_stage_starts_without_inputs_on_isolated_settings(self) -> None:  # ARC-DEV-3447
+        focus = self.root / "focus.dylib"
+        step = smoke.plan(parse("pr", "--stages", "launcher,cast", "--no-build"), self.conf, self.prefs, ENVIRON, True,
+                          say=self.said.append, focus_lib=focus)
+        self.assertEqual([item.requires for item in step], [("launcher",), ("cast",)])
+        launcher = step[0]
+        command = list(launcher.command)
+        # no input arguments at all: the viewer takes the launcher's way, as a player's first start does
+        self.assertEqual(command[command.index("--") + 1:], ["--native-smoke", "--launcher"])
+        self.assertIn("ARC_AREA_MAP_SMOKE_ONLY=launcher,menu", command)  # Play starts the game, the menu stage follows
+        self.assertIn(f"LAUNCHER_SETTINGS_TEST_PATH={self.prefs / launcher.settings / 'launcher_settings.cfg'}", command)
+        self.assertIn(f"{focus_guard.INSERT}={focus}", command)
+        self.assertEqual(launcher.expect, smoke.LAUNCHER_START)
+        self.assertRegex("ARC-UI-014 launcher open reason=Requested file=Missing folder=Ready canPlay=True", launcher.expect)
+        self.assertNotRegex("ARC-UI-014 launcher open reason=FirstRun file=Missing folder=Ready canPlay=True", launcher.expect)
+
+    def test_the_launcher_stage_needs_the_launcher_and_the_menu_pass_lines(self) -> None:  # ARC-DEV-3447
+        log = self.root / "launcher.log"
+        both = smoke.STAGE_PASS["launcher"] + " {}\n" + smoke.STAGE_PASS["menu"] + " {}\n"
+        log.write_text(both, encoding="utf-8")
+        self.assertEqual(smoke.stages_not_run(log, ("launcher",))[0], [])
+        for line in (smoke.STAGE_PASS["launcher"], smoke.STAGE_PASS["menu"]):
+            log.write_text(line + " {}\n", encoding="utf-8")
+            self.assertEqual(smoke.stages_not_run(log, ("launcher",))[0], ["launcher"], line)
+
+    def test_the_launcher_stage_refuses_a_hero_less_pin_it_cannot_take(self) -> None:  # ARC-DEV-3447
+        with self.assertRaisesRegex(ValueError, "stage launcher does not run at --sector"):
+            self.plan("pr", "--stages", "launcher", "--sector", smoke.TOWN)
+        with self.assertRaisesRegex(ValueError, "stage launcher does not run on map"):
+            self.plan("pr", "--stages", "launcher", "--map", smoke.RUINS)
 
     # ARC-DEV-391: the stage-to-configuration table, grouping and the early error
 

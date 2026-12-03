@@ -133,6 +133,7 @@ STAGE_PASS = {
     "follower-home": "ARC-DEV-351 native-smoke follower-return PASS", "follower-far": "ARC-DEV-170 native-smoke follower-far PASS", "teleport-follow": "ARC-MAGIC-1147 native-smoke teleport-follow PASS", "talk-teleport": "ARC-WORLD-2261 native-smoke talk-teleport PASS", "npc-resident": "ARC-DEV-170 native-smoke npc-resident PASS", "saved-runs": "ARC-DEV-208 native-smoke saved-runs PASS", "npc-door": "ARC-DEV-209 native-smoke npc-door PASS", "npc-roof": "ARC-WORLD-2792 native-smoke npc-roof PASS", "npc-tile": "ARC-DEV-206 native-smoke npc-tile PASS", "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS", "door-close": "ARC-DEV-138 native-smoke door-close PASS",
     "tile-ghost": "ARC-DEV-298 native-smoke tile-ghost PASS", "container-click": "ARC-DEV-299 native-smoke container-click PASS", "fire-order": "ARC-DEV-203 native-smoke fire-order PASS", "indoor-fade": "ARC-DEV-203 native-smoke indoor-fade PASS",
     "route-barrel": "ARC-DEV-247 native-smoke route-barrel PASS", "critter-fall": "ARC-DEV-248 native-smoke critter-fall PASS", "save-resume": "ARC-DEV-325 native-smoke save-resume PASS", "cast-multi": "ARC-DEV-250 native-smoke cast-multi PASS", "companion-click": "ARC-DEV-263 native-smoke companion-click PASS", "grenade": "ARC-DEV-249 native-smoke grenade PASS", "please-move": "ARC-AI-1315 native-smoke please-move PASS", "ai-react": "ARC-DEV-264 native-smoke ai-react PASS", "npc-shot": "ARC-DEV-282 native-smoke npc-shot PASS", "npc-object": "ARC-AI-1757 native-smoke npc-object PASS", "npc-throw": "ARC-DEV-1762 native-smoke npc-throw PASS", "placement-census": "ARC-DEV-308 native-smoke placement-census PASS", "inv-carry": "ARC-DEV-305 native-smoke inv-carry PASS", "take-return": "ARC-WORLD-3122 native-smoke take-return PASS", "spell-end": "ARC-DEV-301 native-smoke spell-end PASS", "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS", "spirit-talk": "ARC-DEV-304 native-smoke spirit-talk PASS", "healer-talk": "ARC-SCRIPT-1790 native-smoke healer-talk PASS", "kerghan-talk": "ARC-SCRIPT-2504 native-smoke kerghan-talk PASS", "sleep": "ARC-WORLD-1160 native-smoke sleep PASS", "bed": "ARC-WORLD-1162 native-smoke bed PASS", "bed-blow": "ARC-COMBAT-2167 native-smoke bed-blow PASS", "spell-effects": "ARC-DEV-1148 native-smoke spell-effects PASS", "created-scenery": "ARC-DEV-347 native-smoke created-scenery PASS", "object-art": "ARC-SCRIPT-1735 native-smoke object-art PASS", "created-critter": "ARC-DEV-370 native-smoke created-critter PASS", "script-critters": "ARC-DEV-371 native-smoke script-critters PASS", "script-eye-candy": "ARC-SCRIPT-1592 native-smoke script-eye-candy PASS", "script-triggers": "ARC-DEV-2816 native-smoke script-triggers PASS", "weapon-hit": "ARC-RENDER-1990 native-smoke weapon-hit PASS", "encounters": "ARC-WORLD-1159 native-smoke encounters PASS", "worn-light": "ARC-DEV-335 native-smoke worn-light PASS", "critter-light": "ARC-DEV-353 native-smoke critter-light PASS", "eye-light": "ARC-MAGIC-1229 native-smoke eye-light PASS", "summon-flash": "ARC-DEV-352 native-smoke summon-flash PASS", "summon-wall": "ARC-DEV-352 native-smoke summon-wall PASS", "summon-undead": "ARC-MAGIC-053 native-smoke summon-undead PASS", "tech-craft": "ARC-DEV-362 native-smoke tech-craft PASS", "tech-products": "ARC-MAGIC-051 native-smoke tech-products PASS", "item-aim": "ARC-DEV-365 native-smoke item-aim PASS", "disarm": "ARC-SKILLS-1156 native-smoke disarm PASS",
+    "launcher": "ARC-UI-014 native-smoke launcher PASS",
     "perf": "ARC-DEV-367 native-smoke perf PASS", "soak": "ARC-DEV-1398 native-smoke soak PASS", "relight": "ARC-RES-1978 native-smoke relight PASS", "movies": "ARC-RENDER-1170 native-smoke movies PASS", "movement": "ARC-MAGIC-036 native-smoke movement PASS", "creature-item": "ARC-MAGIC-042 native-smoke creature-item PASS", "trait-body": "ARC-MAGIC-046 native-smoke trait-body PASS", "weapon-art": "ARC-RENDER-1544 native-smoke weapon-art PASS", "body-styles": "ARC-MAGIC-045 native-smoke body-styles PASS", "perf-menu": "ARC-DEV-367 native-smoke perf-menu PASS",
 }
 # ARC-DEV-1556: a stage whose own PASS line is not the whole check: the lines that must also be in the log. `transfer` runs the
@@ -142,7 +143,8 @@ STAGE_PASS = {
 # (`follower-far`, `teleport-follow`) check it there too (led-far).
 STAGE_ALSO_PASS = {"transfer": ("ARC-DEV-065 native-smoke visitor-fight PASS", "ARC-AI-1695 native-smoke led-carry PASS", "ARC-AI-1695 native-smoke led-home PASS"),
                    "follower-far": ("ARC-AI-1695 native-smoke led-far PASS",), "teleport-follow": ("ARC-AI-1695 native-smoke led-far PASS",),
-                   "report": ("ARC-DEV-2190 native-smoke owner-qa PASS", "ARC-DEV-3389 native-smoke perf-overlay PASS")}
+                   "report": ("ARC-DEV-2190 native-smoke owner-qa PASS", "ARC-DEV-3389 native-smoke perf-overlay PASS"),
+                   "launcher": ("ARC-UI-011 native-smoke main menu PASS",)}
 BATTERY_STAGES = ("map", "resources")
 # The stages a hero must play: without a session hero the viewer skips them (the AI stages silently). The map battery
 # plays the hero's stages too (cast, turn-based, ranged, container, junk ...). `transfer` is one (ARC-DEV-1547): its visitor-fight
@@ -150,6 +152,12 @@ BATTERY_STAGES = ("map", "resources")
 HERO_STAGES = frozenset({"relight", "map", "cast", "turn-based", "knockdown", "ranged", "container", "junk", "hover", "barter", "life",
                          "floaters", "ai", "ai-turn-based", "ai-cast", "ai-follower", "premade", "opening", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "dead-window", "inv-ui", "transfer", "follower-home", "follower-far", "teleport-follow", "talk-teleport", "npc-resident", "saved-runs", "npc-door", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "door-close", "fire-order", "indoor-fade", "route-barrel", "critter-fall", "save-resume", "cast-multi", "grenade", "companion-click", "npc-shot", "npc-object", "npc-throw", "ai-react", "placement-census", "inv-carry", "take-return", "worldmap", "spell-end", "ai-cast-pass", "hold-hero", "spell-effects", "movement", "creature-item", "movies", "spirit-talk", "healer-talk", "kerghan-talk", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "script-triggers", "weapon-hit", "encounters", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "soak"})
 AUTO_HERO = "human-male"  # the full chain's hero on the main map; a map of the chain gets its own (elven ruins: elf-female)
+# ARC-DEV-3447: `launcher` opens the launcher screen of a start without inputs: the viewer gets no input arguments, only `--native-smoke
+# --launcher`, so it finds the game folder as a player's first start does (a fresh settings file in the step's own folder). Its Play
+# starts the main map with the main menu, where the `menu` stage then runs, so the step shows that Play really started the game.
+LAUNCHER = "launcher"
+LAUNCHER_THEN = ("menu",)
+LAUNCHER_START = "^ARC-UI-014 launcher open reason=Requested "
 # The stages the viewer runs only when `map` is not in the list (its else branch), and those of them the map battery runs
 # as well (the tests read both from TerrainViewerApp.cs).
 ALONE_STAGES = frozenset({"barter", "menu", "scene", "options", "plants", "bar", "life", "floaters", "death", "slides", "ai",
@@ -223,6 +231,7 @@ _MAIN_ONLY = dict(only_map=True)
 _MENU = dict(menu=True, only_map=True, only_sector=True, own=True)
 _BOTH = dict(only_sector=True, also_sectors=(None, TOWN))  # the transfer block: the Crash Site start or the town
 STAGE_NEEDS: dict[str, StageNeeds] = {
+    "launcher": _needs(**_MENU),  # no inputs at all: its own process by nature (ARC-DEV-3447)
     "map": _needs(portable=True), "resources": _needs(portable=True),
     "transfer": _needs(**_MAIN_ONLY, **_BOTH), "roundtrip": _needs(**_MAIN_ONLY, **_BOTH),
     "follower-home": _needs(**_MAIN_ONLY, **_BOTH), "stream": _needs(**_MAIN_ONLY), "worldmap": _needs(**_MAIN_ONLY),
@@ -407,11 +416,16 @@ def soak_estimate(stages: Sequence[str], extra: Sequence[tuple[str, str]], base:
 def map_step(name: str, inputs: dict, prefs_root: Path, environ: Mapping[str, str], godot: str, map_name: str, *,
              hero: str | None, sector: str | None, stages: Sequence[str] = (), main_menu: bool = False,
              extra: Sequence[tuple[str, str]] = ()) -> Step:
-    viewer = ["--native-smoke", *launch.map_arguments(inputs, map_name, hero=hero, sector=sector, main_menu=main_menu,
-                                                      debug_mode=any(stage in DEBUG_STAGES for stage in stages),
-                                                      module=dict(extra).get(MODULE_ENV))]
-    return Step(name, "window", godot_command(godot, prefs_root / name, viewer, environ, stages=stages, extra=extra),
-                start_line(map_name, main_menu), settings=name, timeout=soak_timeout(stages, extra) if stages else BATTERY_MINUTES,
+    launcher = LAUNCHER in stages
+    if launcher:
+        viewer, shown_stages, expect = ["--native-smoke", "--launcher"], (*stages, *LAUNCHER_THEN), LAUNCHER_START
+    else:
+        viewer = ["--native-smoke", *launch.map_arguments(inputs, map_name, hero=hero, sector=sector, main_menu=main_menu,
+                                                          debug_mode=any(stage in DEBUG_STAGES for stage in stages),
+                                                          module=dict(extra).get(MODULE_ENV))]
+        shown_stages, expect = stages, start_line(map_name, main_menu)
+    return Step(name, "window", godot_command(godot, prefs_root / name, viewer, environ, stages=shown_stages, extra=extra),
+                expect, settings=name, timeout=soak_timeout(stages, extra) if stages else BATTERY_MINUTES,
                 requires=tuple(stages) or BATTERY_STAGES,
                 estimate=soak_estimate(stages, extra, estimate(stages, full=any(name == ALL_ENV for name, _ in extra))))
 
