@@ -53,8 +53,10 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-005: an attack animation playing keeps the hero in combat mode (the exit gate's attempt-attack test).
         // ARC-COMBAT-020: with the turn-based setting on, entering starts a round and leaving ends it.
         // ARC-COMBAT-1935 (ledger VC59, VC60): and the NPCs near the hero that fight it or its followers keep it in combat mode too (the gate's NPC threat scan).
-        // ARC-COMBAT-3833: the AI host plays the head's truncated subturn of the round an entry begins (Original setting).
-        var result = session.ToggleHeroCombatMode(session.Version, CombatModeContext() with { Entry = AreaAiHostNow() }, CombatExitFacts());
+        // ARC-COMBAT-3833: the AI host plays the head's truncated subturn of the round an entry begins (Original setting). Asked for before the version is read: building it can revise the session.
+        var context = CombatModeContext() with { Entry = AreaAiHostNow() };
+        var exit = CombatExitFacts();
+        var result = session.ToggleHeroCombatMode(session.Version, context, exit);
         if (!HeroInCombatMode) CancelAreaAttack("left combat mode");
         if (result.Round is { Disposition: GameSessionDisposition.Changed } && session.QueryCombatRound() is not null) InterruptForRound();
         LogRound(result.Round?.Events ?? []);
