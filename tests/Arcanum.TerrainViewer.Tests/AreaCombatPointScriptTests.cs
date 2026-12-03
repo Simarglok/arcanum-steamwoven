@@ -433,16 +433,13 @@ public sealed class AreaCombatPointScriptTests
     }
 
     [TestMethod]
-    public void The_combat_point_set_is_the_placed_set_with_the_damage_and_cast_commands_and_the_magick_tech_adjustments()
+    public void The_use_hosts_one_set_holds_the_damage_and_cast_commands_and_the_magick_tech_adjustments()
     {
-        var set = AreaUseScriptHost.EventAdmission;
-        Assert.IsTrue(AreaUseScriptHost.PlacedAdmission.IsSubsetOf(set), "everything the placed set runs");
+        var set = AreaUseScriptHost.Admission;
         Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), "the interpreter's largest set holds it");
         foreach (var action in new[] { ScrCatalogue.Action.Damage, ScrCatalogue.Action.DamageUnresistable, ScrCatalogue.Action.CastSpell, ScrCatalogue.Action.CastFreeSpell,
             ScrCatalogue.Action.MagickTechAdjustment, ScrCatalogue.Action.GetMagickTechAdjustment, ScrCatalogue.Action.PlayScriptEyeCandy })
             Assert.IsTrue(set.Actions.Contains(action), "action " + action);
-        // The other placed sets stay as they were: a tile script has no magick-tech adjustment.
-        Assert.IsFalse(AreaUseScriptHost.PlacedAdmission.Actions.Contains(ScrCatalogue.Action.GetMagickTechAdjustment));
     }
 
     // One hit of an NPC with the weapon (script <script>, complexity) on a victim: the damage the script dealt, or null when it dealt none.
@@ -805,13 +802,10 @@ public sealed class AreaCombatPointScriptTests
     }
 
     [TestMethod]
-    public void The_combat_point_set_holds_obj_is_in_combat_and_adjust_stat_and_the_other_placed_sets_do_not()
+    public void The_use_hosts_one_set_holds_obj_is_in_combat_and_adjust_stat()
     {
-        Assert.IsTrue(AreaUseScriptHost.EventAdmission.Conditions.Contains(ScrCatalogue.Condition.IsInCombat));
-        Assert.IsTrue(AreaUseScriptHost.EventAdmission.Actions.Contains(ScrCatalogue.Action.AdjustStat));
-        Assert.IsFalse(AreaUseScriptHost.PlacedAdmission.Actions.Contains(ScrCatalogue.Action.AdjustStat));
-        // ARC-SCRIPT-1733: obj is in combat and the critter-state conditions are in the placed set too since the set S53 (the three tail conditions since S54); adjust stat stays the combat points' alone.
-        Assert.IsTrue(AreaUseScriptHost.PlacedAdmission.Conditions.Contains(ScrCatalogue.Condition.IsInCombat));
+        Assert.IsTrue(AreaUseScriptHost.Admission.Conditions.Contains(ScrCatalogue.Condition.IsInCombat));
+        Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.AdjustStat));
     }
 
     // ARC-SCRIPT-1704 (CP14, IV2): the vicinity of a weapon is scanned around the weapon's own location field, never its holder's. A weapon row of the shown map (an NPC's) is centred on its row tile; the critters around it, not the far one, are damaged.

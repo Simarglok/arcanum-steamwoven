@@ -148,7 +148,7 @@ public sealed class AreaLeaderKillingScriptTests
         using var content = ConversationSessionFixture.Scripts(root);
         var read = content.Script(1014);
         Assert.AreEqual(ScriptContentStatus.Read, read.Status, read.Detail);
-        var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.EventAdmission);
+        var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.Admission);
         Assert.IsTrue(admission.IsAdmitted, $"script 1014 is admitted whole by the dying set: {admission.Refusal}");
     }
 }

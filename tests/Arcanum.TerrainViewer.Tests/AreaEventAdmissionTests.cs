@@ -10,7 +10,7 @@ using Arcanum.World;
 
 namespace Arcanum.TerrainViewer.Tests;
 
-/// <summary>ARC-SCRIPT-3892 (ledger TZ40–TZ43): the one set of the use host's NPC and object event points, and what a run under it applies or leaves unapplied.</summary>
+/// <summary>ARC-SCRIPT-3892 (ledger TZ40–TZ49): the one set of the use host's points, and what a run under it applies or leaves unapplied.</summary>
 [TestClass]
 public sealed class AreaEventAdmissionTests
 {
@@ -64,11 +64,11 @@ public sealed class AreaEventAdmissionTests
         new(session, 1, [npc], [], content, new AreaScriptWorld(() => new CellCoord(12, 21), _ => false, _ => null, () => null));
 
     [TestMethod]
-    public void The_event_set_is_the_interpreters_set_without_transform_and_get_skill()
+    public void The_use_hosts_set_is_the_interpreters_set_without_transform()
     {
-        var set = AreaUseScriptHost.EventAdmission;
+        var set = AreaUseScriptHost.Admission;
         var latest = ScrAdmissionSet.Latest;
-        CollectionAssert.AreEquivalent(new[] { ScrCatalogue.Action.TransformObject, ScrCatalogue.Action.GetSkill }, latest.Actions.Except(set.Actions).ToArray());
+        CollectionAssert.AreEquivalent(new[] { ScrCatalogue.Action.TransformObject }, latest.Actions.Except(set.Actions).ToArray());
         Assert.IsTrue(set.Actions.IsSubsetOf(latest.Actions));
         Assert.IsTrue(set.Conditions.SetEquals(latest.Conditions) && set.FocusKinds.SetEquals(latest.FocusKinds) && set.ValueKinds.SetEquals(latest.ValueKinds));
         Assert.AreEqual(latest.CounterIndexWraps, set.CounterIndexWraps);

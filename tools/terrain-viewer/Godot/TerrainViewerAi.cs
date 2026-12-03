@@ -712,6 +712,7 @@ public partial class TerrainViewerApp
         if (target == SessionSpellCaster.Hero || _areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return false;
         var code = ScriptCodeOfCast(target);
         var ran = Awarded(host, host.RunUseScript(code, new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, code), new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, code), owner.Rules.Scripts));
+        QueueScriptTalk(ran);
         // True when a script ran and its effects applied (a refused or rejected run is not one).
         var applied = ran.Run is not null && ran.Outcome == AreaScriptedUseOutcome.NoTeleport;
         if (ran.Run is not null) GD.Print($"ARC-MAGIC-048 use-component target={target} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");

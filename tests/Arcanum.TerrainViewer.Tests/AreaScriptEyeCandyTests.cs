@@ -261,7 +261,7 @@ public sealed class AreaScriptEyeCandyTests
     [TestMethod]
     public void The_dialog_and_use_sets_admit_stop_script_eye_candy_beside_play()
     {
-        foreach (var set in new[] { AreaScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.EventAdmission })
+        foreach (var set in new[] { AreaScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.StopScriptEyeCandy), set.Id);
         Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy), "the use set holds the play too");
     }
@@ -317,8 +317,8 @@ public sealed class AreaScriptEyeCandyTests
         var opened = ContentStack.Open(discovery.Plan!);
         Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
         using var content = ScriptContent.Over(opened.Stack!);
-        var sets = new (string Name, ScrAdmissionSet Set)[] { ("dialog", AreaScriptHost.Admission), ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission),
-            ("heartbeat", AreaUseScriptHost.EventAdmission), ("dying", AreaUseScriptHost.EventAdmission) };
+        var sets = new (string Name, ScrAdmissionSet Set)[] { ("dialog", AreaScriptHost.Admission), ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.Admission),
+            ("heartbeat", AreaUseScriptHost.Admission), ("dying", AreaUseScriptHost.Admission) };
         var counts = sets.ToDictionary(s => s.Name, _ => 0);
         var withStop = new List<int>();
         var refusedByUse = new List<string>();
@@ -355,7 +355,7 @@ public sealed class AreaScriptEyeCandyTests
         Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
         using var content = ScriptContent.Over(opened.Stack!);
         static ScrAdmissionSet WithS64Types(ScrAdmissionSet host) => new(host.Id + "+S64-types", ScrAdmissionSet.S64.Conditions, ScrAdmissionSet.S64.Actions, host.ValueKinds, host.FocusKinds, counterIndexWraps: true);
-        foreach (var (number, name, set) in new (int, string, ScrAdmissionSet)[] { (2561, "placed", AreaUseScriptHost.PlacedAdmission), (1734, "event", WithS64Types(AreaUseScriptHost.EventAdmission)) })
+        foreach (var (number, name, set) in new (int, string, ScrAdmissionSet)[] { (2561, "placed", AreaUseScriptHost.Admission), (1734, "event", WithS64Types(AreaUseScriptHost.Admission)) })
         {
             Assert.IsTrue(content.Script(number) is { Status: ScriptContentStatus.Read, Program: { } }, $"script {number} is installed");
             var program = content.Script(number).Program!;
@@ -364,18 +364,18 @@ public sealed class AreaScriptEyeCandyTests
             Assert.IsTrue(result.IsAdmitted, $"{number} by the {name} set: {result.Refusal?.Code}@{result.Refusal?.Line}/{result.Refusal?.Type}/{result.Refusal?.Kind}");
             Assert.IsFalse(ScrAdmission.Admit(program, ScrAdmissionSet.S61).IsAdmitted, $"{number} is refused without kind 16");
         }
-        var bust = ScrAdmission.Admit(content.Script(1734).Program!, AreaUseScriptHost.EventAdmission);
+        var bust = ScrAdmission.Admit(content.Script(1734).Program!, AreaUseScriptHost.Admission);
         Assert.IsTrue(bust.IsAdmitted, $"1734 by the event set: {bust.Refusal?.Code}@{bust.Refusal?.Line}/{bust.Refusal?.Type}/{bust.Refusal?.Kind}");
         // ARC-SCRIPT-2501 (BS3): the destroy points (2) of the four installed sceneries that carry one (1734, 1194, 2403, 2560) under the destroy-point set (2560 stops on the focus kind 19, the k'na tha map's own); the container
         // script 2092 (points 2 and 30, destroys the sceneries it loops over) is admitted whole by the bust set, which holds destroy (68).
         foreach (var number in new[] { 1734, 1194, 2403 })
         {
             Assert.IsTrue(content.Script(number) is { Status: ScriptContentStatus.Read, Program: { } }, $"script {number} is installed");
-            var point = ScrAdmission.Admit(content.Script(number).Program!, AreaUseScriptHost.EventAdmission);
+            var point = ScrAdmission.Admit(content.Script(number).Program!, AreaUseScriptHost.Admission);
             Console.WriteLine($"SCENERY-DESTROY-ADMISSION|script {number}|destroy point|admitted {point.IsAdmitted}|{point.Refusal?.Code}@{point.Refusal?.Line}/{point.Refusal?.Type}/{point.Refusal?.Kind}");
             Assert.IsTrue(point.IsAdmitted, $"{number} by the destroy-point set: {point.Refusal?.Code}@{point.Refusal?.Line}/{point.Refusal?.Type}/{point.Refusal?.Kind}");
         }
-        var container = ScrAdmission.Admit(content.Script(2092).Program!, AreaUseScriptHost.EventAdmission);
+        var container = ScrAdmission.Admit(content.Script(2092).Program!, AreaUseScriptHost.Admission);
         Console.WriteLine($"SCENERY-DESTROY-ADMISSION|script 2092|bust|admitted {container.IsAdmitted}|{container.Refusal?.Code}@{container.Refusal?.Line}/{container.Refusal?.Type}/{container.Refusal?.Kind}");
         Assert.IsTrue(container.IsAdmitted, $"2092 by the bust set: {container.Refusal?.Code}@{container.Refusal?.Line}/{container.Refusal?.Type}/{container.Refusal?.Kind}");
     }
@@ -393,7 +393,7 @@ public sealed class AreaScriptEyeCandyTests
         using var content = ScriptContent.Over(opened.Stack!);
         Assert.IsTrue(content.Script(2827) is { Status: ScriptContentStatus.Read, Program: { } }, "script 2827 is installed");
         var program = content.Script(2827).Program!;
-        var taking = ScrAdmission.Admit(program, AreaUseScriptHost.EventAdmission);
+        var taking = ScrAdmission.Admit(program, AreaUseScriptHost.Admission);
         Console.WriteLine($"TAKING-DAMAGE-ADMISSION|script 2827|taking damage|admitted {taking.IsAdmitted}|{taking.Refusal?.Code}@{taking.Refusal?.Line}/{taking.Refusal?.Type}/{taking.Refusal?.Kind}");
         Assert.IsTrue(taking.IsAdmitted, $"2827 by the taking-damage set: {taking.Refusal?.Code}@{taking.Refusal?.Line}/{taking.Refusal?.Type}/{taking.Refusal?.Kind}");
     }

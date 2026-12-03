@@ -87,7 +87,7 @@ public sealed class ScrStoryTests
         public int? WieldedItemName(ScrObjectRef obj, int location) => null;
         public bool HasReputation(ScrObjectRef obj, int reputation) => false;
         public int? ObjectType(ScrObjectRef obj) => null;
-        public int SkillLevel(ScrObjectRef obj, int skill) => 0;
+        public int? SkillLevel(ScrObjectRef obj, int skill) => 0;
     }
 
     [TestMethod]

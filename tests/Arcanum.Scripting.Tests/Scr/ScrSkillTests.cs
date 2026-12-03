@@ -20,7 +20,8 @@ public sealed class ScrSkillTests
         public FakeHost Inner { get; } = inner;
         public Dictionary<(ScrObjectRef, int), int> Levels { get; } = new();
         public List<(ScrObjectRef, int)> Asked { get; } = new();
-        public int SkillLevel(ScrObjectRef obj, int skill) { Asked.Add((obj, skill)); return Levels.TryGetValue((obj, skill), out var level) ? level : 0; }
+        public bool Unanswered { get; init; }
+        public int? SkillLevel(ScrObjectRef obj, int skill) { Asked.Add((obj, skill)); return Unanswered ? null : Levels.TryGetValue((obj, skill), out var level) ? level : 0; }
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => Inner.Slot(attachee, point);
         public ScrScriptLookup Script(int number) => Inner.Script(number);
         public bool GlobalFlag(int index) => Inner.GlobalFlag(index);
@@ -61,6 +62,15 @@ public sealed class ScrSkillTests
         Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, "the run goes on after each store");
         Assert.AreEqual(12u | 7u << 8, run.Effects.Writeback!.Slot.Counters, "the levels in counters 0 and 1; 0 for skill 16 and −1");
         CollectionAssert.AreEqual(new[] { (Pc, 6), (Npc, 13) }, host.Asked, "the host is asked only for 0..15, with the number as the script gives it");
+    }
+
+    [TestMethod]
+    public void Get_skill_the_host_cannot_answer_ends_the_dispatch_as_not_modelled()
+    {
+        var host = new SkillHost(new FakeHost()) { Unanswered = true };
+        host.Inner.Attach(Npc, Use, 2023, Program(Do(GetSkill(6, Triggerer, 0)), Do(C(ScrCatalogue.Action.ReturnSkipDefault))));
+        var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, S11);
+        Assert.AreEqual(ScrStop.NotModelled, run.Stop);
     }
 
     [TestMethod]

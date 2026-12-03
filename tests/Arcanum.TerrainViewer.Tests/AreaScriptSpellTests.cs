@@ -314,7 +314,7 @@ public sealed class AreaScriptSpellTests
     [TestMethod]
     public void The_use_heartbeat_dying_and_talk_sets_hold_the_five_spell_commands_and_the_hosts_answer_them()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission, AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
         {
             foreach (var condition in ScrAdmissionSet.SpellQueryConditions) Assert.IsTrue(set.Conditions.Contains(condition), $"{set.Id}: condition {condition}");
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.GiveSpellMastery), $"{set.Id}: action 112");
@@ -333,7 +333,7 @@ public sealed class AreaScriptSpellTests
     public void The_installed_scripts_with_the_spell_commands_are_admitted_by_the_hosts_sets()
     {
         using var content = ScriptAdmissionPins.OpenInstalled();
-        var sets = new (string Name, ScrAdmissionSet Set)[] { ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission), ("heartbeat", AreaUseScriptHost.EventAdmission),
+        var sets = new (string Name, ScrAdmissionSet Set)[] { ("use host", AreaUseScriptHost.Admission),
             ("talk", AreaScriptHost.SkillTalkAdmission) };
         var blockers = new SortedDictionary<string, int>(StringComparer.Ordinal);
         // Ledger SC9: the scripts that use one of the five commands; the sets admit few of them whole.
@@ -357,11 +357,10 @@ public sealed class AreaScriptSpellTests
         using var content = ScriptAdmissionPins.OpenInstalled();
         int[] conditions = [ScrCatalogue.Condition.IsPolymorphed, ScrCatalogue.Condition.IsShrunk, ScrCatalogue.Condition.HasMirrorImage];
         int[] actions = [ScrCatalogue.Action.PlaySpellEyeCandy, ScrCatalogue.Action.StopScriptEyeCandy];
-        var sets = new (string Name, ScrAdmissionSet Set)[] { ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission), ("heartbeat", AreaUseScriptHost.EventAdmission),
-            ("dying", AreaUseScriptHost.EventAdmission), ("talk", AreaScriptHost.SkillTalkAdmission), ("combat", AreaUseScriptHost.EventAdmission) };
+        var sets = new (string Name, ScrAdmissionSet Set)[] { ("use host", AreaUseScriptHost.Admission), ("talk", AreaScriptHost.SkillTalkAdmission) };
         ScriptAdmissionPins.Verify("tests/Arcanum.TerrainViewer.Tests/AreaScriptSpellTests.state.pins.txt", "a spell-state condition (12, 13, 16) or action (104, 124)", content,
             program => program.Lines.Any(l => conditions.Contains(l.Condition.Type) || actions.Contains(l.OnTrue.Type) || actions.Contains(l.OnFalse.Type)), sets);
         // ARC-SCRIPT-1815: script 2231, which the main map's 21 heartbeats of point 19 carry, loops over the scenery around its NPC and stops a script eye candy; the scenery focus was its one missing command.
-        Assert.IsTrue(content.Script(2231) is { Status: ScriptContentStatus.Read, Program: { } script2231 } && ScrAdmission.Admit(script2231, AreaUseScriptHost.EventAdmission).IsAdmitted, "the main map's heartbeat 2231 (21 sites) is admitted whole");
+        Assert.IsTrue(content.Script(2231) is { Status: ScriptContentStatus.Read, Program: { } script2231 } && ScrAdmission.Admit(script2231, AreaUseScriptHost.Admission).IsAdmitted, "the main map's heartbeat 2231 (21 sites) is admitted whole");
     }
 }

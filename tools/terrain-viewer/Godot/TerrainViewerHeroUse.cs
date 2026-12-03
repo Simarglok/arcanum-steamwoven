@@ -139,6 +139,7 @@ public partial class TerrainViewerApp
             if (result.Outcome == AreaUseOutcome.Accepted) StopWorldRoute("ROUTE_REPLACED_BY_USE");
             _areaUseStatus = DescribeMapUse(result);
             PostScriptedLines();
+            QueueScriptTalk(_mapTransfers.LastScripted);
             GD.Print("ARC-WORLD-031 use " + System.Text.Json.JsonSerializer.Serialize(new { Outcome = result.Outcome.ToString(), result.Distance, result.Reason, Actor = actor,
                 To = result.Site?.DestinationCatalogue, Arrival = result.Site?.Arrival }));
         }

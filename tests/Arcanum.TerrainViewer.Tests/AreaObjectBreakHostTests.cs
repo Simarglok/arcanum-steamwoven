@@ -176,7 +176,7 @@ public sealed class AreaObjectBreakHostTests
             Assert.IsTrue(session.HeroHasReputation(1005));
             var candies = host.TakeEyeCandies();
             Assert.AreEqual(1, candies.Count, "the play script eye candy of the run reaches the viewer's request list");
-            Assert.IsTrue(ScrAdmission.Admit(Read(content, 832), AreaUseScriptHost.EventAdmission).IsAdmitted);
+            Assert.IsTrue(ScrAdmission.Admit(Read(content, 832), AreaUseScriptHost.Admission).IsAdmitted);
         });
         // A bust with no attacker has no PC triggerer, so the quest, rumor and reputation requests that name the triggerer ask for nobody (fresh session: nothing set before).
         WithContent(content =>
@@ -201,8 +201,8 @@ public sealed class AreaObjectBreakHostTests
     [TestMethod]
     public void A_taking_damage_script_may_play_an_eye_candy_and_destroy_a_scenery_and_the_run_applies()
     {
-        Assert.IsTrue(AreaUseScriptHost.EventAdmission.Actions.Contains(ScrCatalogue.Action.Destroy));
-        Assert.IsTrue(AreaUseScriptHost.EventAdmission.Actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy));
+        Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.Destroy));
+        Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy));
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.Create();
@@ -422,7 +422,7 @@ public sealed class AreaObjectBreakHostTests
             Assert.IsTrue(host.GlobalFlag(2308), "a session without a hero takes neither and the run applies");
             CollectionAssert.AreEqual(new[] { new AreaSchematicScriptOpen(host.Pc, host.Pc, AreaSchematicScriptStatus.Open) }, host.TakeSchematics().ToArray());
         });
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.EventAdmission, AreaUseScriptHost.PlacedAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
             foreach (var action in new[] { ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits, ScrCatalogue.Action.UseItemWithSkill })
                 Assert.IsTrue(set.Actions.Contains(action), $"{set.Id} {action}");
         Assert.IsTrue(AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseItemWithSkill) && AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits));

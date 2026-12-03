@@ -112,7 +112,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
     [TestMethod]
     public void The_event_set_admits_the_scenery_focus_assign_object_and_float_line()
     {
-        var set = AreaUseScriptHost.EventAdmission;
+        var set = AreaUseScriptHost.Admission;
         Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EverySceneryInVicinity) && set.FocusKinds.Contains(ScrFocusKind.LocalObject));
         Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.AssignObject) && set.Actions.Contains(ScrCatalogue.Action.FloatLine));
         Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest));
@@ -171,7 +171,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
     [TestMethod]
     public void Every_script_host_set_that_admits_the_scenery_focus_admits_the_any_scenery_focus_too()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
         {
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EverySceneryInVicinity), set.Id);
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.AnySceneryInVicinity), set.Id);
@@ -183,13 +183,13 @@ public sealed class AreaHeartbeatSceneryLoopTests
     [TestMethod]
     public void The_use_placed_and_event_sets_admit_the_portal_focus()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
         {
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EveryPortalInVicinity), set.Id);
             Assert.IsFalse(set.FocusKinds.Contains(ScrFocusKind.AnyPortalInVicinity), set.Id);
             Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
         }
-        Assert.IsTrue(AreaUseScriptHost.EventAdmission.FocusKinds.Contains(ScrFocusKind.EveryPortalInVicinity));
+        Assert.IsTrue(AreaUseScriptHost.Admission.FocusKinds.Contains(ScrFocusKind.EveryPortalInVicinity));
     }
 
     [TestMethod]
@@ -215,7 +215,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
     [TestMethod]
     public void Every_set_that_runs_a_script_on_an_object_admits_the_container_focus_kinds()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
         {
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EveryContainerInVicinity), set.Id);
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.AnyContainerInVicinity), set.Id);
@@ -366,17 +366,14 @@ public sealed class AreaHeartbeatSceneryLoopTests
         });
     }
 
-    // ARC-SCRIPT-2248 (ledger OT1–OT5): toggle state (56), which only the heartbeat set held, is in the use set and so in the placed, dying and combat-point sets built on it.
+    // ARC-SCRIPT-2248 (ledger OT1–OT5): toggle state (56), which the use host's one set holds.
     [TestMethod]
-    public void Every_set_that_runs_a_script_on_an_object_admits_toggle_state()
+    public void The_use_hosts_set_admits_toggle_state()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
-            Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.ToggleState), set.Id);
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
-            Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
-        Assert.IsFalse(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.Kill), "kill stays with the heartbeat and dying sets");
+        Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.ToggleState));
+        Assert.IsTrue(AreaUseScriptHost.Admission.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest));
         Assert.IsTrue(ScrAdmission.Admit(ProgramOf(ToggleScript), AreaUseScriptHost.Admission).IsAdmitted);
-        Assert.IsTrue(ScrAdmission.Admit(ProgramOf(PortalToggleScript), AreaUseScriptHost.PlacedAdmission).IsAdmitted);
+        Assert.IsTrue(ScrAdmission.Admit(ProgramOf(PortalToggleScript), AreaUseScriptHost.Admission).IsAdmitted);
     }
 
     private static ScrProgram ProgramOf(int number)
