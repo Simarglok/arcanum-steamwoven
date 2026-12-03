@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaMapCompanionOriginalTests
 {
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_interior_dialog_npc_has_follow_facts_from_the_data()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");

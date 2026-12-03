@@ -14,23 +14,22 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class DestroyPointCensusRealDataTests
 {
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Installed_destroy_points_by_object_type_against_the_destroy_point_set()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
         var report = new List<string>();
-        var first = AreaLoadOperation.Execute(1, Arguments(root, "crematorium-lev 1"), default);
+        var first = InteriorLoads.Load(root, "crematorium-lev 1")!;
         var rows = new Dictionary<(int Type, int Script), int>();
         // ARC-SCRIPT-2722 (OD4): the original fires a trap before the break, whose destroy point runs inside it; the host runs the destroy point first. It matters only for an object that has both, so count them.
         var trappedWithPoint = new List<string>();
         var maps = 0;
-        foreach (var destination in first.MapDestinations!.Values)
+        foreach (var destination in first.Destinations!.Values)
         {
-            var result = AreaLoadOperation.Execute(1, Arguments(root, destination.Name), default);
-            if (result.Area is null) continue;
+            if (InteriorLoads.Load(root, destination.Name) is not { } load) continue;
             maps++;
-            foreach (var row in result.Area.Snapshot.Objects.GroupBy(AreaUseScriptHost.EntityId).Select(g => g.First()))
+            foreach (var row in load.Snapshot.Objects.GroupBy(AreaUseScriptHost.EntityId).Select(g => g.First()))
                 if (AreaUseScriptHost.LoadedSlot(row, ScrPoint.Destroy) is { Script: > 0 } slot)
                 {
                     rows[(row.Type, slot.Script)] = rows.GetValueOrDefault((row.Type, slot.Script)) + 1;
@@ -59,8 +58,4 @@ public sealed class DestroyPointCensusRealDataTests
         Assert.AreEqual(0, trappedWithPoint.Count, string.Join("; ", trappedWithPoint));
         Assert.AreEqual(0, refused.Count, string.Join("; ", refused.Select(r => $"type {r.Type} script {r.Script}: {r.Why}")));
     }
-
-    private static TerrainViewerArguments Arguments(string root, string map) => TerrainViewerArguments.Parse(["--mode", "crash-site-area",
-        "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
-        "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", map]);
 }

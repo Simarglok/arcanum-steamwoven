@@ -250,21 +250,21 @@ public sealed class AreaUseScriptsOriginalTests
         }
     }
 
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_guarded_use_site_and_every_tile_and_sector_script_runs_or_is_refused_by_its_set()
     {
         var root = Root();
         using var content = ConversationSessionFixture.Scripts(root);
-        var first = AreaLoadOperation.Execute(1, Arguments(root, "crematorium-lev 1"), default);
+        var first = InteriorLoads.Load(root, "crematorium-lev 1")!;
         var outcomes = new Dictionary<AreaScriptedUseOutcome, int>();
         var placedOutcomes = new Dictionary<(Arcanum.Data.Maps.MapTransitionTrigger, AreaScriptedUseOutcome), int>();
         var teleports = new List<string>();
         var tileReasons = new Dictionary<string, int>(); var tileSamples = new Dictionary<string, string>();
-        foreach (var destination in first.MapDestinations!.Values)
+        foreach (var destination in first.Destinations!.Values)
         {
-            var result = AreaLoadOperation.Execute(1, Arguments(root, destination.Name), default);
-            var map = new AreaMapRuntime(result.Area!.Snapshot, result.AreaStepSnapshot!, result.Area.Plan.Chart);
-            var transfers = new AreaMapTransfers(map, result.MapTransitions!, result.MapDestinations!);
+            var load = InteriorLoads.Load(root, destination.Name)!;
+            var map = new AreaMapRuntime(load.Snapshot, load.Steps!, load.Chart);
+            var transfers = new AreaMapTransfers(map, load.Transitions!, load.Destinations!);
             foreach (var key in transfers.ScriptedTriggers)
             {
                 // A new game's state: no flag set, no quest, nothing carried.
@@ -273,7 +273,7 @@ public sealed class AreaUseScriptsOriginalTests
                 outcomes[ran.Outcome] = outcomes.GetValueOrDefault(ran.Outcome) + 1;
             }
             // ARC-SCRIPT-017: every tile and sector script of the map, each in a new game's state.
-            foreach (var placed in result.MapTransitions!.Placed)
+            foreach (var placed in load.Transitions!.Placed)
             {
                 using var session = ConversationSessionFixture.Create(map.RuntimeMap);
                 var ran = new AreaUseScriptHost(session, map.RuntimeMap, map.Snapshot.Objects, [], content).RunPlaced(placed, session.Rules.Scripts);
