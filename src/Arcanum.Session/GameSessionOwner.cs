@@ -2893,9 +2893,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-DEV-187 (MIG13 S13a): the hero's stun starts on the table too (the other states of the hero stay the viewer's until S13b/S13c).
         // ARC-DEV-312 (GT34): the dying goal is started by the kill itself, so a stopped death starts none (the step's other events still do).
         var started = deathStopped ? outcome with { Events = outcome.Events & ~LifeEvents.Died } : outcome;
-        // ARC-SCRIPT-3941: a created critter its dying script removed (a transform) starts no goal: its runs ended with it.
-        var removed = !target.IsHero && SessionCreatedObject.KindOf(target.Entity!) == SessionCreatedKind.Critter && _inventory.Objects.CreatedObject(target.Entity!) is null;
-        if (!removed && (target.IsHero || map == _actor.Map.RuntimeMap) && started.Events != LifeEvents.None) StartCritterStates(target, started, facts!);
+        if ((target.IsHero || map == _actor.Map.RuntimeMap) && started.Events != LifeEvents.None) StartCritterStates(target, started, facts!);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, outcome, new(_identity, _revision)) { ItemEvents = itemEvents, DeathStopped = deathStopped };
     }
 

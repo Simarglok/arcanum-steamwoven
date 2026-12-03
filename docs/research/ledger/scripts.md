@@ -1490,6 +1490,13 @@ Source: issue #3717. No new executable reading: the original behaviour is WE1–
 | TZ56 | what Steamwoven builds: pending damage | A taking-damage run (point 23) that destroyed its victim, by a transform or a destroy, cancels the damage step whatever it returned (`AreaUseScriptHost.TakingDamageStops`; 0x4B4390 returns on the destroyed flag, TZ51). | In the original |
 | TZ57 | what Steamwoven builds: the destroy of a created critter | A script's destroy (68) of a created critter removes it through the same session step instead of writing the map change of a placed NPC. One that follows the PC or has a destroy script at its row is still left unapplied, as a placed NPC's is. | Steamwoven |
 
+## No critter-state goal for a destroyed placed NPC (ARC-SCRIPT-3952)
+
+| ID | Subject | Statement | Verdict |
+|---|---|---|---|
+| TZ62 | the goals of a killing hit (0x4B4390; exe read 2026-12-03, one reader, decompiled export only: 0x4B4390, 0x435A90, 0x423FF0, 0x4F5690, 0x460780, 0x4CBAD0, 0x4CBE70, 0x4B5580, 0x424070, head of 0x44D540) | The stun flag and the knock-down start of a hit come before its hit points are written and before the kill (0x45DA20); after the kill returns the damage apply starts no goal on the victim, and the dying goal is the kill's own, which a destroyed victim never reaches (TZ51). A goal started earlier on the same hit is among the runs the destroy ends (0x423FF0, TD2). Not read: a destroyed test in the goal start itself (0x44D730). | In the original |
+| TZ63 | what Steamwoven builds, and limits | Steamwoven starts a hit's critter-state goals after the dying script, so `GameSessionOwner.StartCritterStates` starts none for an NPC a script destroyed: a placed NPC of the active map with the destroy map change (installed transforms 1528, 2339, TZ50) as a created critter the session no longer holds (TZ55). This covers the starts that waited for a spell run's end. The runs such a placed NPC held before the destroy are still not ended ([#3959](https://github.com/Simarglok/arcanum-steamwoven/issues/3959)). No save schema change. | Steamwoven |
+
 ## A transform of the item in use (ARC-SCRIPT-3942)
 
 | ID | Subject | Statement | Verdict |
