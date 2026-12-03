@@ -255,8 +255,9 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-2768: a Ctrl+B report tagged with an owner check is recorded in the QA folder's results (the folder of the
-    /// active-check file), so the check counts as answered and leaves the active list. Best effort: nothing here fails a report.</summary>
-    private static void RecordTaggedBugReport(BugReportResult result, string? check)
+    /// active-check file), so the check counts as answered and leaves the active list; the overlay's current check moves on
+    /// (ARC-DEV-2797). Best effort: nothing here fails a report.</summary>
+    private void RecordTaggedBugReport(BugReportResult result, string? check)
     {
         if (check is null || result.Folder is null) return;
         try
@@ -267,6 +268,7 @@ public partial class TerrainViewerApp
             var build = ViewerBuild.Current;
             var problem = OwnerQaFiles.RecordReportFor(folder, check, System.IO.Path.GetFileName(result.Folder.TrimEnd('/', '\\')), "", build.Commit ?? build.Text, DateTime.UtcNow);
             if (problem is not null) GD.Print("ARC-DEV-2768 tagged report not recorded: " + problem);
+            else MoveOwnerQaOnAfterReport(folder, check);
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException or System.IO.IOException)
         {
