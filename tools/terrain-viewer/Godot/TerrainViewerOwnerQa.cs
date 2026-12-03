@@ -426,6 +426,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-3859: a list that passes the age limit under the running game is dropped by the frame's own poll, the overlay closed.
             var checksPath = System.IO.Path.Combine(folder, OwnerQaFiles.ChecksFile);
             var freshList = System.IO.File.ReadAllText(checksPath);
+            var heldStep = _ownerQa!.CurrentId ?? "ARC-DEV-9001#1";
             var ageing = System.Text.Json.Nodes.JsonNode.Parse(freshList)!.AsObject();
             ageing["ts"] = (DateTime.UtcNow - OwnerQaFiles.MaxListAge + TimeSpan.FromSeconds(4)).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
             System.IO.File.WriteAllText(checksPath, ageing.ToJsonString());
@@ -437,8 +438,9 @@ public partial class TerrainViewerApp
             Require(!_ownerQaPlate.IsShown && _ownerQa is { Steps.Count: 0 } && !System.IO.File.Exists(activePath),
                 $"the poll dropped the expired list: plate={_ownerQaPlate.TextForSelfTest} file={System.IO.File.Exists(activePath)}");
             System.IO.File.WriteAllText(checksPath, freshList);
-            _ownerQa!.Reload(); UpdateOwnerQaPlate();
-            Require(_ownerQaPlate.IsShown, "the fresh list brings the plate back: " + _ownerQa.Problem);
+            _ownerQa!.Reload();
+            AfterOwnerQaStepChange(_ownerQa.SetCurrent(heldStep));   // every step may be answered by now: pick the one held before
+            Require(_ownerQaPlate.IsShown && _ownerQa.CurrentId == heldStep, "the fresh list brings the plate back: " + _ownerQa.Problem);
             Press(Key.Q, ctrl: true);
             await Frames(1);
             Require(OwnerQaOpen && _areaSession.Version.Revision == revisionAfter, "the overlay opens again and still records nothing");
