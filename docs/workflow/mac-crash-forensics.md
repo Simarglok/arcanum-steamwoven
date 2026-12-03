@@ -179,6 +179,37 @@ goal before the move after it had begun) showed the same ranges for these counte
 each counter's `rise` from the `ARC-DEV-2279 soak summary` line, put it into `ViewerSoakLimits.Allowances` (the number `FromRise` is given)
 and replace this table; `ViewerSoakTests` pins the results.
 
+### Soak of window moves (ARC-DEV-3845)
+
+The `soak` stage reads its counters after two whole map loads, so what a map unload frees is never judged, and it runs without the AI host.
+The `soak-moves` stage ([toolchain](toolchain.md)) walks the main map's window moves alone, with the AI host on (69 NPCs in the town window, one
+host kept and rebound at each move) and no map unload, and reads the counters between the walks. Sound voices come and go with real time and the AI
+changes what is drawn, so single readings jump (up to 146 objects and 33 nodes in the run below); the stage therefore judges each counter's
+**floor**, the least reading of 60 s (`ViewerSoakReport.Floors`): the last floor after the warm-up against the first.
+
+**2026-12-03, 45 minutes** (`./arcanum smoke pr --stages soak-moves --env ARC_SOAK_STAGE_MINUTES=45`, Debug viewer from the checkout, Godot 4.7.2
+.NET, Mobile renderer on Metal): 495 cycles, 990 window moves, 990 rebinds of one AI host, 40,299 AI goal steps, 5 walks that took another goal,
+no map load after the start. First floor to last floor nothing climbed (objects 4,039 to 4,035, nodes 261 to 260, live .NET heap 485.8 to 486.5 MiB).
+The *largest rise* below is the most any later floor stood above an earlier one (`rise` in the `ARC-DEV-3845 soak floors` line); most of it is the
+return from a lower stretch, not growth. The allowance is `ViewerSoakLimits.FromRise` of it, as above.
+
+| Counter (floors) | Range of the floors after the warm-up | Largest rise | Allowance |
+| --- | --- | --- | --- |
+| live .NET heap (`gcLive`) | 485.5 to 486.9 MiB | 1.5 MiB | 3 MiB |
+| Godot static memory | 52.4 to 54.8 MiB | 2.4 MiB | 5 MiB |
+| video memory | 99.8 to 108.3 MiB | 8.5 MiB | 17 MiB |
+| working set | 724 to 923 MiB | 198.3 MiB | 397 MiB |
+| objects | 3,982 to 4,072 | 90 | 180 |
+| resources | 20 | 0 | 2 |
+| nodes | 259 to 269 | 10 | 20 |
+| orphan nodes | 0 | 0 | 2 |
+| threads | 40 to 43 | 3 | 6 |
+| open files | 102 to 104 | 2 | 4 |
+
+Limits: one run, one sector, one machine. A run of the default 6 minutes makes about 120 window moves, about 60 of them between its first and last
+floors, so it sees one node or one 1024x1024 texture kept per move, but not one bare object per move (that needs a run of about 12 minutes). To retune: run the stage for 30 to 60 minutes, take each counter's
+`rise` from the `ARC-DEV-3845 soak floors` line into `ViewerSoakLimits.MoveAllowances` and replace this table; `ViewerSoakTests` pins the results.
+
 ## A game that vanished without a crash report (ARC-DEV-2280)
 
 In the 2274 idle run the game (pid 8604, opened with `open -g -n` at 18:14:44, outside every queue

@@ -16,12 +16,14 @@ public partial class TerrainViewerApp
     private bool _lifeBarsForSelfTest;
 
     /// <summary>Shows the PC's gauges while a session with a hero drives crash-site-area: in the interface bar's vials while the bars
-    /// are shown, else in their own panel while no window is open (ARC-UI-3623: or under a dialog over a bar F10 hid, which a dialog does not bring back). Cheap when nothing changed.</summary>
+    /// are shown, else in their own panel while no window is open, and over any window or dialog while F10 has hidden the bar
+    /// (ARC-UI-3741: the original's compact interface stays until the bar shows; not under the main menu, the save list, the palette, a
+    /// death or movie cover or the report box). Cheap when nothing changed.</summary>
     private void RefreshHeroGauges()
     {
         var inBars = _gameBarPanel is { Visible: true };
         var shown = _readyArea is not null && _areaSession is { } session && session.QueryHero() is not null && _readyMode == TerrainViewerMode.Area
-            && (inBars || !WorldModal || _interfaceWindows.Bar.Hidden && ConversationOpen && !MainMenuOpen && !SaveListOpen && !PaletteOpen) && (!ViewerAutomatedStorage.Automated || _lifeBarsForSelfTest || _gameBarForSelfTest);
+            && (inBars || !WorldModal || _interfaceWindows.Bar.Hidden && !MainMenuOpen && !SaveListOpen && !PaletteOpen && !HeroDeathCovering && !MovieCovering && !ReportModalOpen) && (!ViewerAutomatedStorage.Automated || _lifeBarsForSelfTest || _gameBarForSelfTest);
         var barFont = TextFonts()?.Bar;
         var stamp = (_areaSession, _areaSession?.Version.Revision ?? -1, shown, inBars, (object?)TextFonts());
         if (_heroGaugeStamp == stamp) return;

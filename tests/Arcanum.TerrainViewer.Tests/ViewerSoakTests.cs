@@ -127,6 +127,48 @@ public sealed class ViewerSoakTests
     }
 
     [TestMethod]
+    public void AFloorIgnoresAValueThatComesAndGoesAndKeepsOneThatStays()
+    {
+        // ARC-DEV-3845: a reading every 10 s; the counted objects jump now and then (a sound voice) around 5,000.
+        static ViewerSoakSample[] Run(Func<int, int> objects) => [.. Enumerable.Range(12, 13).Select(i => Sample(10 * i, 1, objects: objects(10 * i)))];
+        var jumping = Run(t => t is 120 or 180 or 240 ? 5500 : 5000);
+        CollectionAssert.AreEqual(new long[] { 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000 }, ViewerSoakReport.Floors(jumping, x => x.Objects).ToArray());
+        // The last reading alone stands 500 higher than the first: the two-reading verdict fails on it, the floors do not.
+        var spikedEnd = Run(t => t == 240 ? 5500 : 5000);
+        Assert.AreEqual(1, ViewerSoakLimits.Exceeded(spikedEnd).Count);
+        Assert.AreEqual(0, ViewerSoakLimits.ExceededFloors(spikedEnd, ViewerSoakLimits.MoveAllowances).Count);
+        // 181 objects that stay raise the floor past the allowance of 180, though a spike on the first reading hides them from the two-reading verdict.
+        var leaking = Run(t => t == 120 ? 5500 : t >= 180 ? 5181 : 5000);
+        var problems = ViewerSoakLimits.ExceededFloors(leaking, ViewerSoakLimits.MoveAllowances);
+        Assert.AreEqual(1, problems.Count, string.Join("; ", problems));
+        StringAssert.Contains(problems[0], "objects floor grew by 181 (allowed 180): 5000 -> 5181");
+        Assert.AreEqual(0, ViewerSoakLimits.Exceeded(leaking).Count);
+        var summary = ViewerSoakReport.FloorSummary(leaking, ViewerSoakLimits.MoveAllowances);
+        StringAssert.Contains(summary, "readings=13 floor=60s");
+        StringAssert.Contains(summary, "objects 5000.0 -> 5181.0 rise 181.0 allowed 180.0");
+    }
+
+    [TestMethod]
+    public void FloorsNeedReadingsThatSpanOneOfThemAndLeaveOutAnUnreadableCounter()
+    {
+        // A floor spans 60 s (half of what a 4-minute run keeps after the warm-up): 50 s of readings make none, 60 s make two.
+        Assert.AreEqual(2, ViewerSoakReport.Floors([Sample(120, 1), Sample(180, 1)], x => x.Objects).Count);
+        Assert.AreEqual(0, ViewerSoakReport.Floors([Sample(120, 1), Sample(170, 1)], x => x.Objects).Count);
+        var problems = ViewerSoakLimits.ExceededFloors([Sample(0, 1), Sample(130, 1), Sample(180, 1)], ViewerSoakLimits.MoveAllowances);
+        StringAssert.Contains(problems.Single(), "too few readings after the 120s warm-up (2)");
+        Assert.AreEqual(0, ViewerSoakLimits.ExceededFloors([Sample(130, 1, objects: 5000, files: -1), Sample(200, 1, objects: 5000, files: -1)], ViewerSoakLimits.MoveAllowances).Count);
+    }
+
+    [TestMethod]
+    public void TheWindowMoveAllowancesAreTwiceTheMeasuredFloorRiseRoundedUp()
+    {
+        // ARC-DEV-3845: docs/workflow/mac-crash-forensics.md, "Soak of window moves".
+        const long mib = 1024 * 1024;
+        CollectionAssert.AreEqual(new[] { "gcLive=3", "godotStatic=5", "video=17", "workingSet=397", "objects=180", "resources=2", "nodes=20", "orphanNodes=2", "threads=6", "openFiles=4" },
+            ViewerSoakLimits.MoveAllowances.Select(a => $"{a.Name}={(a.Allowed >= mib ? a.Allowed / mib : a.Allowed)}").ToArray());
+    }
+
+    [TestMethod]
     public void ResourceLineHasEveryCounterAndTheDescriptorCount()
     {
         var mib = 1024L * 1024;

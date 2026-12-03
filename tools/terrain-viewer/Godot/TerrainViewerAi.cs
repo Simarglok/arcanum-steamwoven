@@ -37,6 +37,8 @@ public partial class TerrainViewerApp
     private bool _aiForSmoke;
     // ARC-WORLD-099: the fidgets the AI host reported (smoke stage ai).
     private int _aiFidgets, _heroFidgets;
+    // ARC-DEV-3845: the AI host's goal steps the frames took (the soak-moves stage reads that the host runs across the window moves).
+    private long _aiStepsSeen;
     // ARC-WORLD-109: the NPC skill attempts seen (the ai-skill smoke reads it).
     private int _aiSkills;
     // ARC-WORLD-102: the NPC casts the AI host played and released (smoke stage ai-cast).
@@ -980,6 +982,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-371: the encounter creatures a tick destroyed are destroyed in the session here, from the frame, never from inside a tick.
         if (_areaSession is { } scriptedSession) { DrainEncounterDestroys(scriptedSession, host); TakeCreatedInventories(scriptedSession); }
         var steps = AiFrameParticipant.TakeSteps();
+        _aiStepsSeen += steps;
         // ARC-WORLD-095: in a round the runs' charges and subturn ends reach the round log and the status line's action points.
         var roundEvents = host.DrainRoundEvents();
         LogRound(roundEvents);

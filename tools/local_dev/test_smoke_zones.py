@@ -69,11 +69,11 @@ class ZoneTableTests(unittest.TestCase):
         known = smoke.map_stages()
         stages = smoke_zones.complete_stages(known)
         # ARC-DEV-1398: the soak zone runs only when named, so the complete run leaves it out
-        self.assertEqual(set(stages), set(known) - smoke_zones.IN_BATTERIES - {"soak"})
+        self.assertEqual(set(stages), set(known) - smoke_zones.IN_BATTERIES - {"soak", "soak-moves"})
         self.assertEqual(stages[-3:], ("walk", "container-click", "census"))
         self.assertEqual(smoke_zones.stages_of((COMPLETE,), known), tuple(smoke_zones.stages_of(
             tuple(name for name in smoke_zones.ZONES if name not in smoke_zones.ON_REQUEST), known)))
-        self.assertEqual(smoke_zones.stages_of((SOAK,), known), ("soak",))
+        self.assertEqual(smoke_zones.stages_of((SOAK,), known), ("soak", "soak-moves"))
 
     def test_the_trigger_table_is_well_formed_and_every_row_names_something_real(self) -> None:
         tracked = subprocess.run(("git", "ls-files"), cwd=REPO, capture_output=True, text=True, check=True).stdout.splitlines()
@@ -234,9 +234,12 @@ class ZonePlanTests(unittest.TestCase):
         # ARC-DEV-1398: the leak soak is never selected by a diff, `complete` leaves it out, and a named run gets a process of its own
         # (the stage's own default minutes plus the tail; `--env ARC_SOAK_STAGE_MINUTES` moves the timeout with it).
         steps = self.plan("pr", "--zones", "soak", "--no-build")
-        self.assertEqual(self.stages(steps), ["soak"])
-        self.assertEqual(steps[0].timeout, smoke.SOAK_DEFAULT_MINUTES + smoke.SOAK_TAIL_MINUTES)
-        self.assertEqual(steps[0].requires, ("soak",))
+        self.assertEqual(self.stages(steps), ["soak", "soak-moves"])  # each in a process of its own (ARC-DEV-3845)
+        self.assertEqual([s.requires for s in steps], [("soak",), ("soak-moves",)])
+        self.assertEqual({s.timeout for s in steps}, {smoke.SOAK_DEFAULT_MINUTES + smoke.SOAK_TAIL_MINUTES})
+        moves = self.plan("pr", "--stages", "soak-moves", "--env", "ARC_SOAK_STAGE_MINUTES=45", "--no-build")[0]
+        self.assertEqual(moves.timeout, 45 + smoke.SOAK_TAIL_MINUTES)
+        self.assertGreaterEqual(moves.estimate, 45 * 60)
         long = self.plan("pr", "--stages", "soak", "--env", "ARC_SOAK_STAGE_MINUTES=45", "--no-build")[0]
         self.assertEqual(long.timeout, 45 + smoke.SOAK_TAIL_MINUTES)
         self.assertIn("ARC_SOAK_STAGE_MINUTES=45", long.command)
@@ -274,7 +277,7 @@ class ZonePlanTests(unittest.TestCase):
         self.assertEqual(names[:5], ["crash-site", "main", "town", "wild", "ruins"])
         known = smoke.map_stages()
         self.assertEqual(sorted(self.stages(steps[5:])), sorted(smoke_zones.complete_stages(known)))
-        self.assertEqual(len(smoke_zones.complete_stages(known)) + 3, len(known))  # the two batteries' and `soak`
+        self.assertEqual(len(smoke_zones.complete_stages(known)) + 4, len(known))  # the two batteries', `soak` and `soak-moves`
         # the stages the batteries do not vouch for are all listed: 74 of the 76 at this base
         self.assertEqual(sorted(self.stages(steps[1:5])), ["map"] * 4 + ["resources"] * 4)
         self.assertTrue(names[-3:] == ["stages-main-walk", "stages-town-container-click", "stages-main-census"], names[-3:])
