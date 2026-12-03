@@ -272,7 +272,7 @@ Plan slice S8 of the [dispatcher research](../research/scr-event-dispatcher.md#1
   (`GameSessionOwner.QueryWornPowerRatio`, a worn item's ratio), the eye candy and, since ARC-SCRIPT-1586, the vitals questions get hit points and get fatigue points (107, 108), which the scripts 2677, 2679, 2681 and 2682 read after their first damage, and its damage (60, 138) and heal hit points (75)
   of the hero come from the talk set while the shown map's use host answers: they go through the use host's session path, no
   attacker (ARC-SCRIPT-1563, ledger [PZ11](../research/ledger/combat.md#poison-sources-arc-res-1329)). The item-event set itself has no damage action and needs none.
-- **Item questions.** The identified test is the host's (`ISessionItemScriptHost.IsIdentified`); the power ratio of the
+- **Item questions.** The identified test is the host's (`ISessionItemScriptHost.IsIdentified`; the viewer's host answers it from the item's loaded row and the session's identified mark, ARC-SCRIPT-3748, ledger [TZ28](../research/ledger/scripts.md#the-identified-test-of-an-items-wield-arc-script-3748)); the power ratio of the
   magick-tech adjustment is the session's, for an item of the move and the hero (its effective magick/tech aptitude under the effect
   changes of the move's earlier runs) or another item of the move (not a critter: 100); items are never being rewielded (no rewield
   yet, WE6).
@@ -303,8 +303,8 @@ times; wield off reaches the same script's removal loop through call-ex, which r
 - **Rewield** (0x465530, WE6): the original runs every worn item's wield off and wield on when the hero's magick or tech points
   change (the stat setter, stats 22 and 23), with the rewielding condition true; the session's advancement does not, so a worn
   scaled item keeps the count of its wield (the condition answers false).
-- **Hosts.** The AREA viewer's inventory window calls `Equip` and `Unequip` with its item script host (ARC-UI-015); that host
-  answers no effect rule and no identified test, so such a run refuses there.
+- **Hosts.** The AREA viewer's inventory window calls `Equip` and `Unequip` with its item script host (ARC-UI-015), which answers effect rules (ARC-DEV-366) and the identified test of an object with a loaded row (ARC-SCRIPT-3748);
+  a made or kit item's test is unanswered, so a run that asks it refuses there (no installed script does).
 - **Other paths.** Giving a worn item with item event points to an NPC (ARC-WORLD-071) and throwing such a wielded weapon
   (ARC-COMBAT-017) are refused (`ItemScriptUnsupported`), as those paths run no item events; a worn item deleted by wear or destruction,
   a weapon a critical miss drops (ARC-COMBAT-009) and an item whose first break takes it off (ARC-WORLD-053) leave the slot without their
