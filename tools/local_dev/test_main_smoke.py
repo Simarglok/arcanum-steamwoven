@@ -3,8 +3,11 @@ one issue and writes the red-on-main flag on red, clears it on green, and `smoke
 synthetic git repo."""
 from __future__ import annotations
 
+import argparse
 import contextlib
+from contextlib import redirect_stdout
 from datetime import datetime, timezone
+import io
 import json
 import os
 from pathlib import Path
@@ -426,7 +429,33 @@ class LaunchdTests(unittest.TestCase):
         self.assertGreater(data["ExitTimeOut"], daily.STOP_GRACE_SECONDS + daily.KILLED_WAIT_SECONDS)
 
 
-# A stand-in for ./arcanum main-smoke in the scratch repository: it records its start, and on SIGTERM takes a moment to
+class DailyLaunchdTests(unittest.TestCase):
+    def test_the_daily_agent_runs_at_night_and_gives_a_stopped_run_the_time_to_end(self) -> None:  # ARC-DEV-3784
+        data = plistlib.loads(daily.launchd_plist(Path("/repo with space"), {"PATH": "/usr/bin"}))
+        self.assertEqual(data["Label"], "com.arcanum.steamwoven.daily")
+        self.assertEqual(data["StartCalendarInterval"], {"Hour": 3, "Minute": 0})
+        self.assertNotIn("StartInterval", data)
+        self.assertFalse(data["RunAtLoad"])
+        self.assertTrue(data["StandardOutPath"].endswith("Library/Logs/arcanum-daily.log"))
+        self.assertEqual(data["StandardErrorPath"], data["StandardOutPath"])
+        self.assertGreater(data["ExitTimeOut"], daily.STOP_GRACE_SECONDS + daily.KILLED_WAIT_SECONDS)
+        script = data["ProgramArguments"][2]
+        self.assertIn("'/repo with space'", script)
+        self.assertIn("./arcanum daily;", script)
+        self.assertNotIn("main-smoke", script)
+        self.assertEqual(data["EnvironmentVariables"]["PATH"], "/usr/bin")
+
+    def test_print_launchd_writes_the_plist_and_runs_nothing(self) -> None:
+        parser = argparse.ArgumentParser()
+        daily.configure(parser)
+        out = io.StringIO()
+        with mock.patch.object(package, "main_checkout", return_value=Path("/repo")), \
+                mock.patch.object(daily, "daily", side_effect=AssertionError("nothing runs")), redirect_stdout(out):
+            self.assertEqual(daily.run(parser.parse_args(["--print-launchd"])), daily.PASS)
+        self.assertEqual(plistlib.loads(out.getvalue().encode("utf-8"))["Label"], daily.LABEL)
+
+
+# A stand-in for ./arcanum main-smoke or ./arcanum daily in the scratch repository: it records its start, and on SIGTERM takes a moment to
 # stop, as the real command does while it ends its step.
 FAKE_COMMAND = """#!{python}
 import os, signal, sys, time
@@ -466,6 +495,8 @@ LAUNCHD_WAIT = 60.0  # only for a failing test; a passing one waits for the mark
 class LaunchdStopTests(unittest.TestCase):
     """ARC-DEV-3769: the generated agent's own program, stopped as launchd stops it: SIGTERM to the shell alone."""
 
+    plist = staticmethod(main_smoke.launchd_plist)
+
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -485,7 +516,7 @@ class LaunchdStopTests(unittest.TestCase):
             subprocess.run([git, "-C", str(origin), *arguments], check=True, capture_output=True)
         subprocess.run([git, "clone", "-q", str(origin), str(self.repo)], check=True, capture_output=True)
         self.git = git
-        self.data = plistlib.loads(main_smoke.launchd_plist(self.repo, {"PATH": f"{tools}:{os.environ['PATH']}"}))
+        self.data = plistlib.loads(self.plist(self.repo, {"PATH": f"{tools}:{os.environ['PATH']}"}))
 
     def start(self, **extra: str) -> subprocess.Popen[bytes]:
         environment = {**self.data["EnvironmentVariables"], "TMPDIR": str(self.tmp), "MARKS": str(self.marks), **extra}
@@ -540,6 +571,12 @@ class LaunchdStopTests(unittest.TestCase):
                 self.assertNotEqual(shell.wait(LAUNCHD_WAIT), 0)
                 self.assertEqual(self.marked(), marks, "a started checkout ends before its folder is removed")
                 self.assert_nothing_left()
+
+
+class DailyLaunchdStopTests(LaunchdStopTests):
+    """ARC-DEV-3784: the same stops of the daily's agent."""
+
+    plist = staticmethod(daily.launchd_plist)
 
 
 if __name__ == "__main__":

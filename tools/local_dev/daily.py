@@ -27,7 +27,9 @@ from datetime import datetime, timezone
 import fcntl
 import os
 from pathlib import Path
+import plistlib
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -52,6 +54,11 @@ STOP_GRACE_SECONDS = run_queue.KILL_GRACE_SECONDS + 20.0
 KILLED_WAIT_SECONDS = 30.0  # for the members of a SIGKILLed group to be reaped
 STOP_POLL_SECONDS = 0.05
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
+# ARC-DEV-3769: from launchd's SIGTERM to its SIGKILL of a stopped agent: a step that needs the whole of its stop
+# (stop_step), then the removal of the command's worktrees and of the agent's own.
+EXIT_SECONDS = int(STOP_GRACE_SECONDS + KILLED_WAIT_SECONDS) + 120
+LABEL = "com.arcanum.steamwoven.daily"
+HOUR = 3  # the local hour the daily's agent starts at
 TEMP_PREFIX = "arcanum-daily-"
 # The smoke steps that are not smokes: the chain's viewer build and project import. Their failure means the commit does
 # not build as a viewer, so no package is made from it.
@@ -461,8 +468,11 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
     try:
         assertion = sleep_state.hold()
         day.note(assertion.line)
-        package.git(root, "worktree", "add", "--detach", str(checkout), commit)
-        added.append(checkout)
+        # ARC-DEV-3784: a checkout that started ends before a stop unwinds: cut off, the git that writes its files would go
+        # on while the folder is removed.
+        with stops_deferred():
+            package.git(root, "worktree", "add", "--detach", str(checkout), commit)
+            added.append(checkout)
         day.note(f"checkout {checkout}")
         codes = {step.name: day.run(step)[0] for step in check_steps(python)}
         failed = [name for name, value in codes.items() if value != 0]
@@ -498,13 +508,14 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 unrun = "owner is playing"
             else:
                 try:
-                    package.git(root, "worktree", "add", "--detach", str(export_checkout), commit)
+                    with stops_deferred():
+                        package.git(root, "worktree", "add", "--detach", str(export_checkout), commit)
+                        added.append(export_checkout)
                 except package.PackageError as error:
                     if str(error).startswith("stopped by signal"):
                         raise
                     unrun = f"its worktree could not be made: {error}"
             if unrun is None:
-                added.append(export_checkout)
                 scratch.mkdir()
                 try:
                     export_code = day.run(export_step(gates, scratch), export_checkout)[0]
@@ -558,11 +569,6 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         # A second stop while cleaning up must not leave the worktree behind (the next day removes it anyway).
         held = {number: signal.signal(number, signal.SIG_IGN) for number in STOP_SIGNALS}
         try:
-            slept = (judged or sleep_state.overlap(started, now())).line()
-            day.report.insert(1, slept)  # right under the header: it qualifies every result below
-            say(slept)
-            if assertion is not None:
-                assertion.release()
             if keep_work:
                 say(f"work kept at {work} (the next daily run removes it)")
             else:
@@ -572,6 +578,12 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                     except package.PackageError as error:
                         say(f"note: {error}")
                 shutil.rmtree(work, ignore_errors=True)
+            # ARC-DEV-3784: after the removals, as reading the power log may take a long while and a launchd stop has a limit.
+            slept = (judged or sleep_state.overlap(started, now())).line()
+            day.report.insert(1, slept)  # right under the header: it qualifies every result below
+            say(slept)
+            if assertion is not None:
+                assertion.release()
             (logs / "report.txt").write_text("\n".join(day.report) + "\n", encoding="utf-8")
             say(f"report {logs / 'report.txt'}")
         finally:
@@ -591,6 +603,51 @@ def lock(root: Path) -> int:
     return handle
 
 
+def agent_script(root: Path, command: str) -> str:
+    """The zsh script of a launchd agent that runs `./arcanum COMMAND` from its own fresh worktree of origin/main.
+    launchd's stop signals only this shell (ARC-DEV-3769), so the fetch and the command run as background children the
+    shell passes the stop on to and waits for; the shell then removes its own worktree. The checkout stays in the
+    foreground, so a stop waits for it: a signal to `git worktree add` alone would leave the git that writes the files
+    running while the folder is removed."""
+    return (
+        'stop=0; child=; W=; code=0; '
+        'trap \'stop=1; [ -n "$child" ] && kill -TERM "$child" 2>/dev/null\' TERM HUP INT QUIT; '
+        # run a step: not at all once stopped; INT and QUIT as in the foreground (a background child would ignore them);
+        # a wait that a trapped signal cut short is taken up again until the child has ended
+        'step() { [ $stop = 0 ] || return 143; (trap - INT QUIT; exec "$@") & child=$!; '
+        '[ $stop = 0 ] || kill -TERM $child 2>/dev/null; '
+        'wait $child; code=$?; while kill -0 $child 2>/dev/null; do wait $child; code=$?; done; child=; return $code; }; '
+        f'REPO={shlex.quote(str(root))}; step git -C "$REPO" fetch origin main -q || '
+        f'{{ [ $stop = 0 ] || echo "{command} agent: stopped during the fetch"; exit 1; }}; '
+        'W=$(mktemp -d "${TMPDIR:-/tmp}/arcanum-launch.XXXXXX") || exit 1; '
+        'if git -C "$REPO" worktree add --detach -q "$W/wt" origin/main; then '
+        f'cd "$W/wt" && step /usr/bin/caffeinate -i ./arcanum {command}; code=$?; else code=1; fi; '
+        'cd /; [ -e "$W/wt" ] && git -C "$REPO" worktree remove --force "$W/wt"; rm -rf "$W"; '
+        f'if [ $stop = 1 ]; then if [ -e "$W" ]; then echo "{command} agent: stopped, could not remove $W"; '
+        f'else echo "{command} agent: stopped, its worktree is removed"; fi; fi; exit $code')
+
+
+def agent_plist(root: Path, environ: dict[str, str], *, label: str, command: str, schedule: dict[str, object]) -> bytes:
+    """The launchd agent that runs `./arcanum COMMAND` on `schedule`: from a fresh worktree of origin/main, so the command
+    itself is never stale, under caffeinate; it logs to ~/Library/Logs/arcanum-COMMAND.log."""
+    log = str(Path.home() / f"Library/Logs/arcanum-{command}.log")
+    return plistlib.dumps({
+        "Label": label,
+        "ProgramArguments": ["/bin/zsh", "-c", agent_script(root, command)],
+        **schedule,
+        "ExitTimeOut": EXIT_SECONDS,
+        "EnvironmentVariables": {"PATH": environ.get("PATH", "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin"), "HOME": str(Path.home())},
+        "StandardOutPath": log,
+        "StandardErrorPath": log,
+        "RunAtLoad": False,
+    })
+
+
+def launchd_plist(root: Path, environ: dict[str, str]) -> bytes:
+    """The daily's launchd agent, every day at HOUR:00 (ARC-DEV-3784)."""
+    return agent_plist(root, environ, label=LABEL, command="daily", schedule={"StartCalendarInterval": {"Hour": HOUR, "Minute": 0}})
+
+
 def configure(command: argparse.ArgumentParser) -> None:
     """The `./arcanum daily` arguments."""
     command.add_argument("--force", action="store_true", help="build even when both packages were made by daily from origin/main")
@@ -598,9 +655,15 @@ def configure(command: argparse.ArgumentParser) -> None:
     command.add_argument("--keep-work", action="store_true", help="keep the temporary worktree for a look (until the next daily run)")
     command.add_argument("--dry-run", action="store_true", help="fetch, say whether it would build and print the steps; "
                          "run nothing else")
+    command.add_argument("--print-launchd", action="store_true", help=f"print the launchd agent (every day at {HOUR:02d}:00) "
+                         "for ~/Library/LaunchAgents/" + LABEL + ".plist and exit; the owner loads it")
 
 
 def run(args: argparse.Namespace) -> int:
+    if args.print_launchd:
+        sys.stdout.write(launchd_plist(package.main_checkout(), dict(os.environ)).decode("utf-8"))
+        return PASS
+
     def stopped(number: int, _frame: object) -> None:
         for other in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):  # once: a second stop must not cut the cleanup short
             signal.signal(other, signal.SIG_IGN)
