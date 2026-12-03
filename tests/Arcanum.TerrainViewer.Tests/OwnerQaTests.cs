@@ -86,6 +86,66 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void A_list_that_turns_stale_under_a_running_session_drops_its_steps_and_clears_the_file_on_the_next_reload()
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        WriteChecks("abc1234", DateTime.UtcNow);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        Assert.IsTrue(File.Exists(active));
+        // the same list, now older than the limit
+        WriteChecks("abc1234", DateTime.UtcNow - OwnerQaFiles.MaxListAge - TimeSpan.FromHours(1));
+        session.Reload();
+        StringAssert.Contains(session.Problem, "3 days old");
+        Assert.AreEqual(0, session.Steps.Count);
+        Assert.AreEqual(0, session.Rows().Count);
+        Assert.IsNull(session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked);
+        Assert.IsFalse(File.Exists(active));
+        session.TouchActive();
+        Assert.IsFalse(File.Exists(active), "nothing is written again for a dropped step");
+    }
+
+    [TestMethod]
+    public void A_list_that_turns_stale_during_a_send_records_the_report_and_leaves_no_step()
+    {
+        WriteChecks("abc1234", DateTime.UtcNow);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        WriteChecks("abc1234", DateTime.UtcNow.AddDays(-10));
+        Assert.IsNull(session.RecordReport("2026-11-15_10-00-00", "", DateTime.UtcNow));
+        Assert.AreEqual("2026-11-15_10-00-00", OwnerQaFiles.ReadResults(_folder)["ARC-DEV-100#1"].Report);
+        Assert.IsNull(session.CurrentId);
+        Assert.AreEqual(0, session.Steps.Count);
+        Assert.IsFalse(File.Exists(Path.Combine(_folder, BugReportCheck.FileName)));
+    }
+
+    [TestMethod]
+    public void A_list_dated_ahead_of_the_clock_beyond_the_skew_is_refused()
+    {
+        WriteChecks("fut1234", Now.AddMinutes(10));
+        Assert.IsNull(OwnerQaFiles.ReadChecks(_folder, Now).Problem, "within the clock skew");
+        WriteChecks("fut1234", Now.AddDays(2));
+        var (steps, _, problem) = OwnerQaFiles.ReadChecks(_folder, Now);
+        Assert.AreEqual(0, steps.Count);
+        StringAssert.Contains(problem, "dated in the future");
+        StringAssert.Contains(problem, "./arcanum qa refresh");
+        // a list with no ts is judged by its file time the same way
+        WriteChecks("nots123");
+        File.SetLastWriteTimeUtc(Path.Combine(_folder, OwnerQaFiles.ChecksFile), Now.AddDays(2));
+        StringAssert.Contains(OwnerQaFiles.ReadChecks(_folder, Now).Problem, "dated in the future");
+        // a running session drops such a list too
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        WriteChecks("abc1234", DateTime.UtcNow);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        WriteChecks("fut1234", DateTime.UtcNow.AddDays(2));
+        session.Reload();
+        Assert.AreEqual(0, session.Steps.Count);
+        Assert.IsFalse(File.Exists(active));
+    }
+
+    [TestMethod]
     public void A_report_is_tagged_only_with_a_live_unanswered_step_of_a_fresh_list()
     {
         var active = Path.Combine(_folder, BugReportCheck.FileName);
