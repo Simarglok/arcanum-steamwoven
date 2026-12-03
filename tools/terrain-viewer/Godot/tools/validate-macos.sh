@@ -23,9 +23,17 @@ regression_task=$task
 # original check in the native WORLD/AREA observations.
 area_task=0
 case "$task" in ARC-RENDER-007|ARC-INPUT-001|ARC-WORLD-007|ARC-WORLD-009|ARC-RENDER-008) area_task=1; regression_task=ARC-WORLD-003 ;; esac
-if test "$build_root" != "$main_root/artifacts/world-builds/$task/$head"; then printf '%s\n' 'Build root must bind the closed exact-head terrain task.' >&2; exit 2; fi
+# ARC-DEV-3648: ARCANUM_TERRAIN_GATES_DIR runs every gate of the universal export into that new folder and nothing else: no
+# local configuration, lease, manifest or registration (the daily package build's routine check of the export).
+gates_dir=${ARCANUM_TERRAIN_GATES_DIR:-}
+if test -n "$gates_dir"; then
+  if test "$task" != ARC-DEV-015; then printf '%s\n' 'The gates-only run is the universal ARC-DEV-015 export.' >&2; exit 2; fi
+  case "$gates_dir" in /*) ;; *) printf '%s\n' 'The gates-only folder must be an absolute path.' >&2; exit 2 ;; esac
+  if test -e "$gates_dir"; then printf '%s\n' 'The gates-only folder must not exist yet.' >&2; exit 2; fi
+  build_root=$gates_dir
+elif test "$build_root" != "$main_root/artifacts/world-builds/$task/$head"; then printf '%s\n' 'Build root must bind the closed exact-head terrain task.' >&2; exit 2; fi
 if test -n "$(git status --porcelain)"; then printf '%s\n' 'Candidate must be clean and committed before exporting.' >&2; exit 2; fi
-if test "${ARCANUM_EXPORT_LEASE_HELD:-}" != 1; then
+if test -z "$gates_dir" && test "${ARCANUM_EXPORT_LEASE_HELD:-}" != 1; then
   : "${ARCANUM_LOCAL_ROOT_ID:?ARCANUM_LOCAL_ROOT_ID must identify the configured ignored artifact root}"
   : "${TMPDIR:?TMPDIR must identify the effective temporary destination}"
   set --
@@ -46,7 +54,9 @@ if test "${ARCANUM_EXPORT_LEASE_HELD:-}" != 1; then
     --write-root "$candidate_root" --write-root "$HOME/.nuget/packages" \
     --write-root "$HOME/Library/Application Support/Godot" "$@" -- /bin/sh "$0"
 fi
-case "${ARCANUM_EXPORT_PHASE:-}" in
+phase=${ARCANUM_EXPORT_PHASE:-}
+if test -n "$gates_dir"; then phase=validate; fi
+case "$phase" in
   finalize)
     exec /usr/bin/python3 -B "$project_root/tools/terrain_write_manifest.py" "$candidate_root" "$main_root" "$build_root" "$head" "$build_root/ArcanumTerrainViewer.app/Contents/MacOS/Arcanum Terrain Viewer" "$task" ;;
   validate) ;;
@@ -166,4 +176,14 @@ if test "$area_task" = 1; then
 fi
 run_log codesign.log /usr/bin/codesign --verify --deep --strict --verbose=2 "$build_root/ArcanumTerrainViewer.app"
 cleanup_candidate
+if test -n "$gates_dir"; then
+  # What the finalize phase of a real export requires (ARC-DEV-3581: lock files left changed failed only there).
+  left=$(git -C "$candidate_root" status --porcelain)
+  if test -n "$left"; then
+    printf 'validate-macos: step clean-tree FAILED exit=1: the export left the checkout changed\n%s\n' "$left"
+    exit 1
+  fi
+  printf '%s\n' "validate-macos: step done: every export gate passed on $head (gates only, nothing registered)."
+  exit 0
+fi
 printf '%s\n' "Validated $head; observation and manifest finalization pending."

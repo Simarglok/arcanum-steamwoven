@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -318,6 +319,40 @@ class ExportStepTests(unittest.TestCase):
             self.assertEqual((evidence / "ok.log").read_text(), "fine\n")
             self.assertTrue(run_log.is_error(result.stdout.splitlines()[2]))
             self.assertFalse(run_log.is_error(result.stdout.splitlines()[0]))
+
+
+@unittest.skipUnless(os.access("/Applications/Godot_mono.app/Contents/MacOS/Godot", os.X_OK), "the pinned Godot is absent")
+class ExportGatesRunTests(unittest.TestCase):
+    """ARC-DEV-3648: the daily's gates-only export run of the real script in a synthetic repository with a failing SDK: no
+    local configuration, the failed gate named, a non-zero exit."""
+
+    def test_a_failing_gate_fails_the_gates_only_run_and_a_used_folder_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            repo, sdk, gates = root / "repo", root / "sdk", root / "gates"
+            tools = repo / "tools" / "terrain-viewer" / "Godot" / "tools"
+            tools.mkdir(parents=True)
+            sdk.mkdir()
+            for project in ("src/One", "tools/terrain-viewer/Godot"):  # the lock files the script's cleanup restores
+                (repo / project).mkdir(parents=True, exist_ok=True)
+                (repo / project / "packages.lock.json").write_text("{}\n")
+            shutil.copyfile(REPO / "tools/terrain-viewer/Godot/tools/validate-macos.sh", tools / "validate-macos.sh")
+            (sdk / "dotnet").write_text("#!/bin/sh\necho 'error NU1004: synthetic restore failure'\nexit 7\n")
+            (sdk / "dotnet").chmod(0o755)
+            environment = {"HOME": str(root), "PATH": "/usr/bin:/bin", "TMPDIR": str(root), "DOTNET_ROOT": str(sdk),
+                           "ARCANUM_TERRAIN_GATES_DIR": str(gates), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+            for arguments in (("init", "-q"), ("add", "tools", "src"), ("commit", "-qm", "c")):
+                subprocess.run(["git", *arguments], cwd=repo, check=True, capture_output=True, env=environment)
+            command = ["/bin/sh", "tools/terrain-viewer/Godot/tools/validate-macos.sh"]
+            result = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=60, env=environment)
+            self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+            self.assertIn("validate-macos: step locked-restore.log FAILED exit=7", result.stdout)
+            self.assertIn("synthetic restore failure", result.stdout)
+            self.assertFalse((repo / "artifacts").exists(), "nothing is written where a real export registers")
+            again = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=60, env=environment)
+            self.assertEqual(again.returncode, 2)
+            self.assertIn("must not exist yet", again.stderr)
 
 
 if __name__ == "__main__":
