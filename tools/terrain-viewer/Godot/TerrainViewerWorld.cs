@@ -757,7 +757,7 @@ public partial class TerrainViewerApp
     }
     /// <summary>ARC-WORLD-016: the planner sees a companion where it stood when the route was planned; when it then steps
     /// into the route, the denied goal is planned again around it (at most <see cref="ActorDenialRetries"/> times per goal).
-    /// Since ARC-WORLD-074 a companion refuses the PC's step only in combat mode. Under Original the walk ends instead (ARC-WORLD-3694).
+    /// Since ARC-WORLD-074 a companion refuses the PC's step only in combat mode. Under Original the walk ends instead, an approach's walk excepted (ARC-WORLD-3694).
     /// <paramref name="route"/> is null unless this frame's advance was driven by a following route, so a stick bump into
     /// a companion never revives an earlier, finished route.</summary>
     private void RetryActorDenial(RouteFollower? route, SimulationTime frontier)
@@ -824,7 +824,7 @@ public partial class TerrainViewerApp
             _worldRoute = new RouteFollower(RouteSourceFor(area),
                 corridorLimits: new RouteCorridorLimits(), corridorAllowed: () => _areaSession?.Rules.Navigation.FarClickDoesNotMove != true, straightRetry: true,
                 segmentEndCritterEndsWalk: () => _areaSession?.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true,
-                refusedStepEndsWalk: () => _areaSession?.Rules.Navigation.RefusedStepEndsWalk == true)
+                refusedStepEndsWalk: () => _areaSession?.Rules.Navigation.RefusedStepEndsWalk == true && HeroRunsHost()?.Approaching != true)
             {
                 // ARC-DEV-302 (GT148, D8): a held hero's route (a far goal the follower walks itself) asks for no step while the hold lasts.
                 Held = HeroStepsHeld,

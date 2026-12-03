@@ -163,7 +163,7 @@ moved (the stores are identity-keyed). On a map load the list and the followers'
   prompt use where the companion is drawn and stands now; nothing is picked on his empty T0 cell.
 - The PC's click route is planned around the companions as they stand at planning time. When one then steps into it
   and the step is denied by the live overlay (`DESTINATION_ACTOR_OCCUPIED`, `SHOULDER_ACTOR_OCCUPIED`), the same goal
-  is planned again, at most 8 times per goal. Under the Original rule mode the walk ends instead (ARC-WORLD-3694,
+  is planned again, at most 8 times per goal. Under the Original rule mode the walk to a clicked tile ends instead (ARC-WORLD-3694,
   [click route](click-route-runtime.md#follower-routefollower)).
 - HUD: `companion script 1324 <standing> at (x,y) [visiting] <phase> follow=<action> route=<status> jumps=<n>`,
   `away: script 1324 on map 79` and `skipped: …`; the log prints `ARC-WORLD-016 companion …` step lines and `ARC-WORLD-017

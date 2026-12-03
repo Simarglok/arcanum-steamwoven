@@ -135,7 +135,10 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   refused cell (ARC-WORLD-073) nor the companion retry (ARC-WORLD-016, `RouteFollower.RetryDeniedGoal`) runs and the walk
   stops with `ROUTE_STEP_DENIED`; under Steamwoven both stay. A step the goal table's walk gave the follower is never planned
   around by the follower: its refusal ends the walk (an attack's approach plans another one, AP5), and under Original the
-  companion retry no longer revives it. A closed door on the way is not such a refusal: the viewer's admitted step opens a
+  companion retry no longer revives it. The switch is the walk's only: while the hero has an approach run (use, pickup,
+  talk or attack, `AreaHeroRunsHost.IsHeroApproach`) the host leaves the retry on in both modes, since the original's
+  approach walk (goal 61) pops to its parent, which plans again (LR11, AP5); the table's own end of a use, pickup or talk
+  approach at a refused step is unchanged ([#3899](https://github.com/Simarglok/arcanum-steamwoven/issues/3899)). A closed door on the way is not such a refusal: the viewer's admitted step opens a
   crossed closed portal, as the original opens it before the step, and a locked one refuses (LR5). Test: `RouteWalkTests.A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven`.
 - `Drive` runs `Next`/`Observe` through the host's advance up to the frame target,
   at most 1,024 sub-advances per call, and returns every `MovementResult` in order for

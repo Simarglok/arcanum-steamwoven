@@ -27,7 +27,8 @@ public sealed record NavigationRuleProfile
     /// <summary>ARC-WORLD-3694 (ledger LR4, LR5, EX20): the original ends the PC's walk at a refused step and plans nothing again (a
     /// door that closed, a companion that stepped into the way in combat). Steamwoven plans the goal again around it
     /// (<see cref="RouteFollower.DenialReplanMaximum"/>, ARC-WORLD-073; the companion retry of ARC-WORLD-016); Original ends the walk.
-    /// Read at each refused step. The attack's approach plans another approach in both (ledger AP5: goal 79).</summary>
+    /// Read at each refused step. It is the walk's end only: an approach (use, pickup, talk, attack) is planned again in the original
+    /// (goal 61 pops to its parent, ledger LR11 and AP5), so the host does not apply it to one.</summary>
     public bool RefusedStepEndsWalk { get; init; }
 
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
