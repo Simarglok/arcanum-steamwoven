@@ -60,6 +60,7 @@ that moves the revision makes the round call `StaleVersion` with no effect.
 | --- | --- |
 | `QueryCombatRound()` | The round (turn number, participants, current index, action points left) or null. |
 | `StartCombatRound(expected, world)` | Round 1 and the first subturn. Needs a hero (`CombatUnavailable`); NoChange when a round is active; `InvalidCombatFacts` for a scan without the hero, a repeated or invalid participant, or invalid facts; `CombatUnavailable` when nobody can act. |
+| The hero's entry (`SetCombatMode` with `TurnBased`) | 0x4B3F80 (ATB15, ATB16): the new round's turn is the hero's. Steamwoven begins the round with the hero's subturn. Original begins it at the head of the order, calls `context.Entry` (`ISessionCombatEntry`: the AI host plays an NPC head's heartbeat and pass without the subturn's end), sets the turn to the hero and has the host cut the head's runs. The turn-based switch and a load set no turn to the hero. |
 | `EndCombatRound(expected)` | The round ends (the PC leaves combat mode, turn-based combat is switched off). |
 | `ConsumeActionPoints(expected, combatant, cost, world)` | The charge above. `Free` (NoChange) without a round or outside the combatant's subturn. An overexertion takes the hero's fatigue damage through the life domain in the same revision, with its recovery timer; if it knocks the hero out its subturn ends at once. |
 | `EndCombatTurn(expected, combatant, world)` | Action points 0 and the next subturn (the source's end of a critter's turn). |

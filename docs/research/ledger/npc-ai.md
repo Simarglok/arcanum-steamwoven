@@ -1065,8 +1065,27 @@ please-move steps of 0x434B00 and the entry's fidget: ATB9–ATB14).
 Built (ARC-COMBAT-3609): `HeroAttackBackRules` (ATB3, ATB4, ATB6), asked by `AreaAiHost.AttackEvent` after the dialog end and
 combat mode; the viewer starts the attack (ATB5) when it applies the host's `HeroAttacksBack` notice and asks the state again
 then. ARC-COMBAT-3665 (one reading, F1, 2026-12-03) built the turn set (ATB7, ATB8): `GameSessionOwner.SetCombatTurn`, asked by `AreaAiHost.AttackEvent` when the hero
-entered combat mode and a round runs; Steamwoven leaves the turn alone for an own follower (the coordinator's answer of 2026-12-03). Not ready: the PC's own turn at the entry's round start (#3833). ARC-COMBAT-3666 put the hero's returning boomerang through the same response
+entered combat mode and a round runs; Steamwoven leaves the turn alone for an own follower (the coordinator's answer of 2026-12-03). The PC's own turn at the entry's round start is ATB15–ATB19 (ARC-COMBAT-3833). ARC-COMBAT-3666 put the hero's returning boomerang through the same response
 (`AreaAiHost.HeroBoomerangBack`, [BR8–BR10](combat.md)); an NPC's boomerang is not built (#3848).
+
+ARC-COMBAT-3833 (F1, one reader, 2026-12-03, the executable exports; a second pass of the same reader on the cast withdrew its first
+claim that a started cast survives; static reading, nothing run in the function oracle) read the PC's entry into a turn-based round:
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| ATB15 | combat-mode entry (0x4B3F80), local PC with the turn-based option on | The combat-mode bit is written first. Then the round start (0x4B71E0; a 0 answer returns at once with the bit left set and the art and interface calls skipped) and, only while the round flag is still 1, the turn set on the PC (0x4B6E70). A round already running answers 1 at once and the PC takes its turn. The turn set tests no life or activity (the entry's gates did); the cursor is searched from the head, so those ahead of the PC are passed over with no end script, clock or countdown; the PC's followers lie behind it, so the next round begins at the head after them. The other callers of the round start give the PC nothing: the turn-based switch (0x4B6C90) and the load (0x4B2020). | Original |
+| ATB16 | the truncated first subturn (0x4B73A0, 0x4B75D0, 0x4B6E70, 0x4B7010) | Inside the round start the first participant that is not skipped (0x4B7580) gets a whole subturn start: action points, and for an NPC the heartbeat (point 19), on "continue" one AI pass, and without a run action points 0 and the completion check (which only asks for the 2 ms event; the event then meets the PC with points and does nothing). No frame passes before the PC's turn set, which interrupts that NPC's runs at level 3 (0x424070), so no node of a run it started runs. What the heartbeat and the pass wrote stays (focus, danger, float lines, wielding, combat mode). Run on the PC itself (nobody else active) the subturn start runs no hook and the turn set grants the points again. | Original (gameplay bug: `CombatEntryRunsHeadSubturn`) |
+| ATB17 | a cast the truncated pass starts (0x4AC180, 0x4AC250, 0x455C30) | The cast starts goal 26 or 82 (priority 3), both invocation checks (0x4564E0) passing inside the hook; the level-3 interrupt ends it before goal 27, so nothing is released, no fatigue or action points are paid. A source item of type 9 or 10 is already destroyed. Goal 26's end node does not free the spell run (QC5–QC7), which stays active and can charge the caster the BEGIN cost when its target dies. | Original (item and run: part of ATB16's bug; run-time end not checked) |
+| ATB18 | subturn give-up inside the hook (0x4B7C90, 0x4B7690, 0x4B7740) | A heartbeat that knocks out or stuns the head passes the turn synchronously, down the order and even into a next round with its second of game time, before the PC's turn set. | Original (code path; needs the oracle) |
+| ATB19 | round start (0x4B71E0), every entry skipped | The PC takes the cursor when active; an active PC missing from the list ends the round with the only 0 answer; an inactive PC ends it through the subturn start. | Original |
+
+Built (ARC-COMBAT-3833): a hero entering turn-based combat mode holds the turn of the new round. Original
+(`CombatEntryRunsHeadSubturn`) begins the round at the head of the order, the AI host plays an NPC head's hook without the subturn's end
+(`GameSessionOwner.RunAiEntrySubturnHook`, `ISessionCombatEntry`), the session sets the turn to the hero and the host's next observation
+cuts the head's runs at once. Steamwoven begins the round with the hero's subturn; the skips of those before the first able
+participant, with their stun countdowns, stay. Limits: the host's cut runs the same level-3 table interrupt and cast goals behave as at
+any other interrupt (ATB17's item loss and leaked run are not separately checked in the viewer); a turn the pass itself gives away
+inside the hook (ATB18) is played by the next round frame, not nested; the 0 answer of ATB15 is not modelled.
 
 ARC-COMBAT-3667 (one reading, F1, 2026-12-03, the executable exports) read the starter's tails:
 

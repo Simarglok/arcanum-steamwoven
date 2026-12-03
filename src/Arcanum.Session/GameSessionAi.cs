@@ -116,14 +116,22 @@ public sealed partial class GameSessionOwner
     /// its subturn (<see cref="SessionCombatEventKind.SubturnStarted"/>) and after each animation it finishes; a non-PC actor's
     /// heartbeat and pass run, and with no animation left its subturn ends (<see cref="EndCombatTurn"/>).
     /// </summary>
-    public SessionAiResult RunAiSubturnHook(GameSessionVersion expected, SessionCombatant critter, ISessionAiWorld world)
+    public SessionAiResult RunAiSubturnHook(GameSessionVersion expected, SessionCombatant critter, ISessionAiWorld world) => SubturnHook(expected, critter, world, endsSubturn: true);
+
+    /// <summary>
+    /// ARC-COMBAT-3833: the subturn hook of the head of a round the hero's entry into combat mode just began, whose subturn is truncated (the PC's turn set follows at once). Without a run the original
+    /// only zeroes the action points and asks the turn-based event, which then meets the PC's turn, so the subturn is not ended here: no end script, no time and no next participant.
+    /// </summary>
+    public SessionAiResult RunAiEntrySubturnHook(GameSessionVersion expected, SessionCombatant critter, ISessionAiWorld world) => SubturnHook(expected, critter, world, endsSubturn: false);
+
+    private SessionAiResult SubturnHook(GameSessionVersion expected, SessionCombatant critter, ISessionAiWorld world, bool endsSubturn)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(critter);
         ArgumentNullException.ThrowIfNull(world);
         if (!ValidCombatant(critter)) return new(GameSessionFailure.InvalidCombatant, Version);
         if (!IsCurrent(expected)) return new(GameSessionFailure.StaleVersion, Version);
-        var adapter = new SessionAiAdapter(this, world);
+        var adapter = new SessionAiAdapter(this, world) { HoldsSubturn = !endsSubturn };
         var hook = AiSchedulerRules.SubturnHook(adapter, critter.Entity ?? AiSchedulerRules.Pc, AiRolls, _rules.Combat);
         return new(GameSessionFailure.None, Version) { Pass = hook.Pass, Hook = hook, WriteFailure = adapter.WriteFailure, Round = adapter.Round };
     }
@@ -241,8 +249,12 @@ public sealed partial class GameSessionOwner
         /// <summary>The subturn's end the hook made.</summary>
         internal SessionCombatResult? Round { get; private set; }
 
+        /// <summary>ARC-COMBAT-3833: the hook of a truncated subturn leaves the turn where it is.</summary>
+        internal bool HoldsSubturn { get; init; }
+
         public void EndSubturn(string npc)
         {
+            if (HoldsSubturn) return;
             Round = owner.EndCombatTurn(owner.Version, npc == AiSchedulerRules.Pc ? SessionCombatant.Hero : SessionCombatant.Critter(npc), host);
             Fail(Round.Failure);
         }

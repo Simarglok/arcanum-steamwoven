@@ -347,7 +347,7 @@ public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Tar
 /// the heal skill's rung and goal 40, pickups, a thrown item's flight, grenades, the back-off's away path, the attack order's target and pass, the comment lines, NPC
 /// ranged attacks, scripts at the AI points, routines and waypoints, saved NPC positions.
 /// </summary>
-public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorld, ISessionLootWindowWorld, ISessionBodyWorld, IAiPerformWorld, IMoraleWorld, IAiSupportWorld, IAiGrenadeWorld, IAiItemSearchWorld, IGoalStepHost
+public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorld, ISessionLootWindowWorld, ISessionBodyWorld, IAiPerformWorld, IMoraleWorld, IAiSupportWorld, IAiGrenadeWorld, IAiItemSearchWorld, IGoalStepHost, ISessionCombatEntry
 {
     private const string Pc = AiSchedulerRules.Pc;
     // Object flags: destroyed, off, don't draw, invisible, invulnerable; critter flags; spell flags; NPC flags (HostilityCritter's bits).
@@ -626,6 +626,24 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // A check that passes the turn on (an actor seen again with unchanged action points) is the next observation's turn set.
         if (previous is not null && previous != Pc) InterruptRuns(previous, GoalInterruptRules.OrdinaryActions);
     }
+
+    /// <summary>
+    /// ARC-COMBAT-3833 (Original setting, 0x4B71E0's first subturn): the round the hero's entry began is followed (its start's interrupts), and an NPC at its head gets its subturn hook, the heartbeat and
+    /// one AI pass, without the subturn's end.
+    /// </summary>
+    void ISessionCombatEntry.PlayHeadSubturn()
+    {
+        ObserveRound();
+        if (_session.QueryCombatRound() is not { } round || round.Actor.IsHero) return;
+        var npc = round.Actor.Entity!;
+        HookedSubturn = _session.QueryCombatSubturnStarts();
+        var hook = _session.RunAiEntrySubturnHook(_session.Version, round.Actor, this);
+        var failed = hook.Failure != GameSessionFailure.None ? hook.Failure : hook.WriteFailure;
+        Trace(npc).Reaction += failed == GameSessionFailure.None ? " truncated subturn" : $" truncated subturn: {failed}";
+    }
+
+    /// <summary>ARC-COMBAT-3833: the PC's turn set after the head's truncated subturn is followed at once, so the head's runs are cut before any step of theirs.</summary>
+    void ISessionCombatEntry.CutHeadSubturn() => ObserveRound();
 
     /// <summary>The notices since the last call, in order.</summary>
     public IReadOnlyList<AreaAiNotice> DrainNotices()
@@ -4812,7 +4830,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private SessionCombatModeContext? HeroIntoCombatMode()
     {
         if (_session.QueryHero() is null || _session.QueryCombatMode(SessionCombatant.Hero)) return null;
-        var context = _scene.HeroCombatMode?.Invoke() ?? SessionCombatModeContext.RealTime;
+        var context = (_scene.HeroCombatMode?.Invoke() ?? SessionCombatModeContext.RealTime) with { Entry = this };
         _session.SetCombatMode(_session.Version, SessionCombatant.Hero, true, context);
         return context;
     }
