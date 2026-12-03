@@ -20,12 +20,16 @@ Findings (each is an error, the exit code is 1 when there is one):
 * ``conflict`` a line of a page that starts with a merge-conflict marker (``<<<<<<<`` or ``>>>>>>>`` plus a space or the
               line end), outside fenced code (ARC-DEV-3220).
 * ``stale``   an entry of ``KNOWN_ORPHANS`` that no longer exists or is no longer an orphan.
+* ``root-checks`` the root check block of ``AGENTS.md`` or of ``docs/workflow/toolchain.md`` is missing or differs from
+              the commands of the daily build (``check_steps`` in ``tools/local_dev/daily.py``, ARC-DEV-3821; importing
+              it needs Python 3.10+).
 
 Links inside fenced code blocks and inline code are examples, not links.
 """
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import importlib.util
 import os
 from pathlib import Path
@@ -53,6 +57,9 @@ SYNTHETIC_PATH_FILES = ("tools/local_dev/test_smoke_zones.py", "tools/docs_check
 OWNER_LIST = "docs/project/owner-recheck-list.md"
 CONFLICT_MARKER = re.compile(r"^(?:<{7}|>{7})(?: |$)")
 OWNER_PARSER = Path(__file__).resolve().parent / "local_dev" / "owner_checks.py"
+# the pages that hold a copy of the root check block, each with the text its ```sh block follows in the same section
+ROOT_CHECK_BLOCKS = {"AGENTS.md": r"accepted task's checks and the root checks",
+                     "docs/workflow/toolchain.md": r"(?m)^## Root solution synthetic checks$"}
 
 
 def owner_list_problems(page: str, text: str) -> list[str]:
@@ -65,6 +72,42 @@ def owner_list_problems(page: str, text: str) -> list[str]:
     finally:
         sys.modules.pop(spec.name, None)
     return [f"{page}:{problem.line}: owner: {problem.message}" for problem in module.parse(text).problems]
+
+
+def daily_root_checks() -> list[str]:
+    """The commands of the daily build's root check steps, one per line of a root check block."""
+    repo = str(Path(__file__).resolve().parents[1])
+    if repo not in sys.path:
+        sys.path.append(repo)
+    from tools.local_dev import daily
+    steps = daily.check_steps("python3")
+    run = [step.command[-1] if step.name == "dotnet" else " ".join(step.command) for step in steps]
+    return [command.strip() for line in run for command in line.split("&&")]
+
+
+def root_check_problems(pages: dict[str, str]) -> list[str]:
+    """Where a copy of the root check block and the daily's steps differ, as ``page: root-checks: message``; the order
+    does not matter. ``"$DOTNET"`` stands for ``dotnet``, and the solution name after ``build`` and ``test`` may be left
+    out."""
+    def normal(command: str) -> str:
+        command = command.strip().replace('"$DOTNET"', "dotnet")
+        return re.sub(r"^dotnet (build|test) Arcanum\.Steamwoven\.sln\b", r"dotnet \1", command)
+
+    wanted = Counter(map(normal, daily_root_checks()))
+    problems = []
+    for page, anchor in ROOT_CHECK_BLOCKS.items():
+        found = re.search(anchor, pages.get(page, ""))
+        section = pages[page][found.end():].split("\n## ")[0] if found else ""
+        block = re.search(r"```sh\n(.*?)```", section, re.DOTALL)
+        if block is None:
+            problems.append(f"{page}: root-checks: the root check block is missing")
+            continue
+        held = Counter(normal(command) for line in block.group(1).splitlines() if line.strip()
+                       for command in line.split("&&"))
+        problems += [f"{page}: root-checks: the daily does not run: {command}" for command in (held - wanted).elements()]
+        problems += [f"{page}: root-checks: the block lacks what the daily runs: {command}"
+                     for command in (wanted - held).elements()]
+    return problems
 
 
 def repository_files(root: Path) -> list[str]:
@@ -218,6 +261,8 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
     for page in known:
         if page not in present:
             problems.append(f"{page}: stale: it is in KNOWN_ORPHANS but does not exist")
+    if "AGENTS.md" in present:  # the synthetic trees of the self-test have no agent rules
+        problems += root_check_problems(texts)
     return problems
 
 

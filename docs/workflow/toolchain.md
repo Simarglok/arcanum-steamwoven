@@ -1297,8 +1297,9 @@ second command beside the batch. Added time per PR: about 90 s for the tests and
 build when the checkout has none). A new `tools/local_dev` test that waits for fixed seconds must be made fast (hold and release
 instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks
 ([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)), these two included (ARC-DEV-2237; `run_tests.py` as an
-unqueued step of its own there, so the report names it); `tools.local_dev.test_daily` fails when that copy and the block in
-AGENTS.md differ.
+unqueued step of its own there, so the report names it). `tools/docs_check.py` fails (`root-checks`, ARC-DEV-3821) when that
+copy and the block in AGENTS.md or the one under [root solution synthetic checks](#root-solution-synthetic-checks) differ,
+so a docs-only PR cannot change a block alone; `tools.local_dev.test_daily` holds the same comparison for code changes.
 
 ## Godot script ids (ARC-DEV-3837)
 
