@@ -200,22 +200,29 @@ public partial class TerrainViewerApp
                 var npcRow = _inventoryHost!.Maps.Single(m => m.RuntimeMap == CurrentAreaMap).Row(npc);
                 var npcLands = session.ApplyDamage(session.Version, npcTarget, new LifeDamage { Effects = CriticalHitEffects.Stun });
                 Require(npcLands.Outcome?.Events.HasFlag(LifeEvents.Stunned) == true, $"the NPC's stun landed: {npcLands.Disposition} {npcLands.Failure}");
-                var npcFrames = new HashSet<int>(); var npcTicks = 0; var npcSeen = false; var npcDrawn = false;
+                // ARC-COMBAT-3882: the NPC's stun is counted, as the hero's, while its goal (57) is on the table; the facts the session started it from give the constitution.
+                Arcanum.Simulation.Goals.GoalRun? NpcStun() => session.QueryGoals().RunsOf(npc).FirstOrDefault(r => r.Bottom.Goal == Arcanum.Simulation.Goals.GoalType.AnimateStunned);
+                var npcConstitution = npcTarget.Facts!.Constitution;
+                var npcPlays = NpcStun()?.Bottom.Count;
+                Require(npcPlays is not null, $"the NPC's stun started its goal: entity={npc}");
+                var npcFrames = new HashSet<int>(); var npcTicks = 0; var npcDrawn = false;
                 // The NPC's plays are at most 10 (constitution 0).
                 var npcLimit = StunTickLimit(10, npcClip?.Frames ?? 0, npcClip?.FramesPerSecond ?? 0);
-                for (var i = 0; i < npcLimit; i++, npcTicks++)
+                for (var i = 0; i < npcLimit && NpcStun() is not null; i++, npcTicks++)
                 {
                     Frame(); _areaAmbient!.AdvanceMilliseconds(50, AmbientSector());
                     SyncAreaCombatBodies();
-                    if (_aiHost?.ArtOf(npc) is { Animation: AreaFallenPoses.Stunned } art) { npcSeen = true; npcFrames.Add(art.Frame); npcDrawn |= _fallenBodies.ContainsKey(npcRow.Key); }
-                    else if (npcSeen || i > 60) break;
+                    if (_aiHost?.ArtOf(npc) is { Animation: AreaFallenPoses.Stunned } art) { npcFrames.Add(art.Frame); npcDrawn |= _fallenBodies.ContainsKey(npcRow.Key); }
                 }
                 if (npcClip is { } clip)
-                    Require(npcSeen && npcFrames.Count > 1 && npcDrawn, $"the NPC's stun played {npcFrames.Count} frames over {npcTicks} ticks and was drawn as a pose ({npcDrawn})");
-                else Require(!npcSeen, "an NPC with no stunned ART shows none");
+                {
+                    var npcMinimum = StunTickMinimum(npcConstitution, clip.Frames, clip.FramesPerSecond);
+                    Require(npcFrames.Count > 1 && npcDrawn && npcTicks >= npcMinimum, $"the NPC's stun lasted its plays and was drawn as a pose ({npcDrawn}): {npcTicks} ticks, at least {npcMinimum} (constitution {npcConstitution}, {npcPlays} plays, art {clip.Frames}f@{clip.FramesPerSecond}, frames [{string.Join(",", npcFrames.Order())}])");
+                }
+                else Require(npcFrames.Count == 0, "an NPC with no stunned ART shows none");
                 Frame();
                 Require(session.QueryLife(npcTarget).View?.Status.IsActive != false && _aiHost?.ArtOf(npc) is null, $"the NPC's stun ended: its bit is clear and its art is back to standing (ticks {npcTicks} of {npcLimit})");
-                GD.Print($"ARC-COMBAT-1741 npc stun lasted entity={npc} ticks={npcTicks} frames={npcFrames.Count} art={(npcClip is { } c ? $"{c.Frames}f@{c.FramesPerSecond}" : "none")}");
+                GD.Print($"ARC-COMBAT-1741 npc stun lasted entity={npc} ticks={npcTicks} minimum={(npcClip is { } m ? StunTickMinimum(npcConstitution, m.Frames, m.FramesPerSecond) : 0)} frames={npcFrames.Count} constitution={npcConstitution} plays={npcPlays} art={(npcClip is { } c ? $"{c.Frames}f@{c.FramesPerSecond}" : "none")}");
             }
             // ARC-DEV-189 (MIG13 S13c): a knock-down result leaves the hero conscious and it still falls: the session starts goal 62, which interrupts the walk, forces the fall and ends when it lies;
             // the viewer's own rule then gets the conscious hero up.

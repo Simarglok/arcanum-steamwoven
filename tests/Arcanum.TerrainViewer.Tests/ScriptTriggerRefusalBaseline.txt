@@ -1,20 +1,7 @@
 # ARC-SCRIPT-3524 (epic #3523): refused run contexts of the installed scripts, one row per context: host kind, script, start line, first refusal under the set of the host that runs it. The census
 # (ScriptContextCensus) reads every attachment, dialog return line, resume line and call target; slices of #3523 and #2835 remove rows, never add them. MaxRefusedContexts in ScriptTriggerCensusTests is the count.
-call	1060	56	focus 19
-call	1151	9	condition 36
-call	1181	3	action 34
-call	1337	0	action 59
 call	1370	1	ComputedGoto
 call	1378	0	ComputedGoto
-call	1405	10	action 34
-call	1597	0	condition 36
-call	1632	0	action 15
-call	2206	0	action 59
-call	2206	10	action 59
-call	2572	0	focus 19
-call	2712	0	action 15
-call	2975	0	action 71
-call	29015	0	action 78
 item use	1198	0	condition 22
 item use	1614	0	action 71
 item use	2261	0	action 60
@@ -152,109 +139,18 @@ point 7	2351	0	condition 22
 point 7	29006	0	action 71
 point 7	30070	0	condition 22
 point 8	29006	0	action 71
-point 9	1000	0	action 33
 point 9	1000	75	condition 2
-point 9	1000	83	action 33
-point 9	1000	89	action 33
-point 9	1000	99	action 33
-point 9	1010	0	action 33
-point 9	1011	0	action 33
-point 9	1012	0	action 33
-point 9	1033	0	action 34
-point 9	1040	8	focus 17
-point 9	1040	16	focus 17
-point 9	1040	24	focus 17
-point 9	1046	49	action 126
-point 9	1047	0	action 33
 point 9	1047	48	condition 23
-point 9	1060	0	condition 36
-point 9	1060	15	condition 36
-point 9	1060	48	focus 19
-point 9	1060	62	focus 19
-point 9	1067	9	focus 15
-point 9	1074	31	action 33
-point 9	1074	49	action 104
-point 9	1074	53	action 126
-point 9	1076	0	action 33
-point 9	1077	0	action 33
-point 9	1086	0	action 33
-point 9	1089	0	action 33
-point 9	1110	11	action 104
-point 9	1116	0	action 33
 point 9	1116	22	condition 23
-point 9	1116	57	action 33
 point 9	1243	23	condition 52
-point 9	1269	2	action 126
 point 9	1279	7	action 70
-point 9	1291	15	action 108
-point 9	1292	2	focus 19
-point 9	1297	3	action 41
-point 9	1299	10	focus 17
-point 9	1299	20	focus 17
-point 9	1353	0	action 33
-point 9	1355	0	action 34
-point 9	1356	5	action 15
-point 9	1358	52	action 126
-point 9	1365	10	action 34
-point 9	1366	10	action 34
-point 9	1441	4	action 33
-point 9	1441	7	action 41
-point 9	1441	16	action 41
-point 9	1464	8	action 33
-point 9	1483	39	action 108
-point 9	1536	12	action 33
-point 9	1572	2	action 33
-point 9	1605	14	action 33
-point 9	1605	27	action 126
-point 9	1618	2	action 33
+point 9	1605	14	condition 23
 point 9	1620	6	ComputedGoto
-point 9	1626	10	action 78
-point 9	1639	2	focus 19
-point 9	1644	11	action 126
-point 9	1646	30	action 126
-point 9	1649	39	action 126
-point 9	1650	31	action 126
-point 9	1672	0	action 78
-point 9	1672	7	action 78
-point 9	1672	15	action 78
-point 9	1677	11	action 126
-point 9	1680	10	action 77
 point 9	1726	0	ComputedGoto
 point 9	1726	2	ComputedGoto
-point 9	1748	3	action 33
-point 9	1748	16	action 33
-point 9	1749	37	action 33
-point 9	1752	3	action 33
-point 9	1752	16	action 33
-point 9	1753	3	action 33
-point 9	1753	16	action 33
-point 9	1754	3	action 33
-point 9	1754	16	action 33
 point 9	1757	6	ComputedGoto
-point 9	1758	111	action 126
-point 9	1762	0	action 33
-point 9	1812	0	action 33
-point 9	1813	0	action 33
-point 9	1814	0	action 33
-point 9	1815	0	action 33
-point 9	1816	0	action 33
-point 9	1817	0	action 33
-point 9	1818	0	action 33
-point 9	1819	0	action 33
-point 9	1820	0	action 33
 point 9	1821	0	ComputedGoto
-point 9	1824	0	action 33
-point 9	1825	2	action 108
-point 9	1825	22	action 108
-point 9	1842	2	action 126
-point 9	1864	3	action 108
-point 9	1864	11	action 108
-point 9	1864	20	action 108
-point 9	1890	0	action 33
-point 9	1923	2	action 126
-point 9	1925	25	action 33
 point 9	1952	6	ComputedGoto
-point 9	1953	0	action 33
 point 9	1956	0	ComputedGoto
 point 9	1956	2	ComputedGoto
 point 9	1956	5	ComputedGoto
@@ -264,40 +160,14 @@ point 9	1960	5	ComputedGoto
 point 9	1966	0	ComputedGoto
 point 9	1966	2	ComputedGoto
 point 9	1966	5	ComputedGoto
-point 9	1991	0	action 33
-point 9	1992	0	action 33
-point 9	1993	0	action 33
-point 9	1994	0	action 33
-point 9	1995	0	action 33
 point 9	1996	0	ComputedGoto
 point 9	1996	2	ComputedGoto
 point 9	1996	5	ComputedGoto
 point 9	2017	6	ComputedGoto
-point 9	2017	218	action 33
 point 9	2098	6	ComputedGoto
-point 9	2194	0	action 33
-point 9	2237	3	action 33
-point 9	2237	16	action 33
-point 9	2238	3	action 33
-point 9	2238	16	action 33
-point 9	2282	2	focus 19
-point 9	2282	11	focus 19
 point 9	2357	0	ComputedGoto
 point 9	2357	2	ComputedGoto
 point 9	2357	5	ComputedGoto
-point 9	2630	7	action 104
-point 9	2727	0	action 33
-point 9	2818	0	action 33
-point 9	2834	17	action 126
-point 9	2886	11	action 126
-point 9	2900	2	focus 19
-point 9	2900	7	focus 19
-point 9	2962	4	action 104
-point 9	2969	2	condition 36
-point 9	2969	14	focus 19
-point 9	3007	0	action 33
-point 9	3029	0	action 33
-point 9	3055	0	action 33
 tile	1628	0	action 47
 tile	1779	0	ComputedGoto
 tile	2061	0	condition 27

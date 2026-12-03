@@ -279,11 +279,11 @@ public partial class TerrainViewerApp
     /// the selected row in view; the pointer over the confirm button lights it (frame 2, GB4). ARC_AREA_SAVE_CAPTURE saves an in-app
     /// readback of the window to the caller's ignored path (the mode's name is added before the extension).</summary>
     private Task SaveListArtForSmoke(Action<bool, string> require) =>
-        SaveWindowHdForSmoke(() => SaveListArtForSmokeCore(require), require);
+        SaveWindowHdForSmoke("art", () => SaveListArtForSmokeCore(require), require);
 
     // ARC-UI-115, ARC-DEV-2293: ARC_SAVE_HD_VERIFY=1 (with ARC_HD_PACK) runs the window's part with the HD interface switched on, never persisted, so the
     // ARC_AREA_SAVE_CAPTURE pictures are HD; restored even after a failed assertion.
-    private async Task SaveWindowHdForSmoke(Func<Task> check, Action<bool, string> require)
+    private async Task SaveWindowHdForSmoke(string part, Func<Task> check, Action<bool, string> require)
     {
         if (!HdVerifyOn("ARC_SAVE_HD_VERIFY"))
         {
@@ -300,7 +300,7 @@ public partial class TerrainViewerApp
                 require(frames.Length > 0 && frames.All(frame => frame is HdInterfaceTexture { IsHd: true }),
                     $"ARC-UI-115: save/load art {number}, {frames.Length} frames resolve HD");
             await check();
-            GD.Print("ARC-UI-115 native-smoke save/load HD PASS " + mode);
+            GD.Print($"ARC-UI-115 native-smoke save/load HD PASS {mode} part={part}");
         }, require);
     }
 
@@ -434,7 +434,7 @@ public partial class TerrainViewerApp
     /// its portrait; a click on the toggle hides them with the button down and the next shows them again (MW25).
     /// ARC_AREA_SAVE_CAPTURE adds "-info" before the extension.</summary>
     private Task SaveInfoForSmoke(Action<bool, string> require, Func<Vector2, Task> click) =>
-        SaveWindowHdForSmoke(() => SaveInfoForSmokeCore(require, click), require);
+        SaveWindowHdForSmoke("info", () => SaveInfoForSmokeCore(require, click), require);
 
     private async Task SaveInfoForSmokeCore(Action<bool, string> require, Func<Vector2, Task> click)
     {
