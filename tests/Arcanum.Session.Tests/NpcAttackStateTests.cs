@@ -296,7 +296,6 @@ public sealed class NpcAttackStateTests
         Refused(new(rat) { Distance = 2 }, GameSessionFailure.InvalidAttack);
         Refused(new(rat) { Distance = -1 }, GameSessionFailure.InvalidAttack);
         Refused(new(rat) { TargetCell = new(1 << 24, 0) }, GameSessionFailure.InvalidAttack);
-        Refused(new(Combat(carried: [Worn(5, EquipmentSlot.Weapon, Weapon(CombatWeaponSkill.Throwing, range: 12))])), GameSessionFailure.AttackUnsupported);
         Refused(new(Combat(carried: [Worn(5, EquipmentSlot.Weapon, Weapon(CombatWeaponSkill.Bow, range: 12))])) { Distance = 13 }, GameSessionFailure.InvalidAttack);
         Refused(new(rat), GameSessionFailure.StaleVersion, new GameSessionVersion(owner.Identity, 5));
 

@@ -334,8 +334,25 @@ attack is refused while it flies, it turns at its first end, flies back to the h
 auto re-attack starts).
 
 Not ready: the return's hit script and item event (BR5, as PS5), the response in an automated run without the AI host (the
-ranged smoke lends it one for the response), NPC boomerangs (#3848), a dead or broken target or a wall (not attacked again), the struck object's alert, and a boomerang across a save (the
+ranged smoke lends it one for the response), a dead or broken target or a wall (not attacked again), the struck object's alert, and a boomerang across a save (the
 session keeps neither the shot nor the mark: a restored hero has it in the hand).
+
+## NPC boomerangs (ARC-COMBAT-3848)
+
+Requirements: [FR-COMBAT-007](../requirements/combat-magic-tech.md#fr-combat-007), [FR-COMBAT-012](../requirements/combat-magic-tech.md#fr-combat-012).
+Rules: [ledger BR and NB rows](../research/ledger/combat.md#npc-boomerangs-arc-combat-3848).
+
+| Rule | Value |
+| --- | --- |
+| Weapon | `SessionNpcAttackValues.Supported` includes a wielded weapon of the throwing skill; goal 37 (`ThrowByNpc`) still refuses it. It stays in the hand. |
+| Check range | The thrown range of the weapon's weight as the NPC holds it (`SessionNpcAttack.BoomerangWeight`) under its strength and training; reach and flight keep the weapon's range. |
+| Away | `QueryNpcBoomerangInFlight` refuses the NPC's next attack start (`AiStartRefusal.BoomerangInFlight`, after the level-3 interrupt, with the step apart). |
+| Flight | As the hero's: a strike or `ReturnShot` turns it, it flies back to the tile the thrower stands on at the turn, striking nothing; `EndShot` clears the mark. Saved with its turn (schema 108; the step from 107 marks saved NPC shots as none). |
+| Back | `AreaAiHost.NpcBoomerangBack`: the player's dialog ends only in the Original setting (`NpcBoomerangEndsDialog`); a thrower out of combat mode enters it (in a round the turn then goes to a living critter target); outside a round with the player's "auto attack" option on and goals that allow it, the attack starter attacks the target again (running above 8 fatigue). |
+
+Viewer (AREA): `ARC-DEV-282 npc-shot-launch … boomerang`, `ARC-COMBAT-019 boomerang-turn`, then `ARC-COMBAT-3848 npc-boomerang-back
+shot=… thrower=… target=… reattack=…`. Native smoke in the npc-shot stage: `ARC-COMBAT-3848 native-smoke npc-boomerang PASS` (a real
+archer's weapon lent the fields of an installed boomerang). No installed NPC with a boomerang is claimed. Not ready: as the ledger lists.
 
 ## Inventory throw (ARC-COMBAT-023)
 

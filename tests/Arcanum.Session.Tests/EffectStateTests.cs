@@ -305,7 +305,7 @@ public sealed class EffectStateTests
         StringAssert.Contains(current, Pending);
         var end = $"{{\"sequence\":2,\"kind\":\"effect.hero.end\",\"deadlineMs\":{T0 + 8000},\"entities\":[],\"values\":[{T0},8000,120,1]}}";
         var at = current.IndexOf('}', current.IndexOf("\"values\":", current.IndexOf("\"kind\":\"scr.call\"", StringComparison.Ordinal), StringComparison.Ordinal)) + 1;
-        var old = current.Insert(at, "," + end).Replace("\"schemaVersion\":107", "\"schemaVersion\":106", StringComparison.Ordinal);
+        var old = current.Insert(at, "," + end).Replace("\"schemaVersion\":108", "\"schemaVersion\":106", StringComparison.Ordinal);
 
         var decoded = Decode(old);
         Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(decoded));
@@ -315,7 +315,7 @@ public sealed class EffectStateTests
         Assert.AreEqual("scr.call", restored.QueryEvents().Single().Kind);
 
         // The current schema does not drop the kind: it is unknown to the restore.
-        var held = old.Replace("\"schemaVersion\":106", "\"schemaVersion\":107", StringComparison.Ordinal);
+        var held = old.Replace("\"schemaVersion\":106", "\"schemaVersion\":108", StringComparison.Ordinal);
         Assert.AreEqual(GameSessionFailure.InvalidEvents, GameSessionOwner.Restore(Decode(held), RestoreOptions()).Failure);
 
         // A damaged older save keeps its typed failure and path.

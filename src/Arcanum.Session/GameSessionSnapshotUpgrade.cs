@@ -37,6 +37,20 @@ public static partial class GameSessionSnapshotCodec
                 if (pending[i] is JsonObject row && row["kind"] is JsonValue kind && kind.TryGetValue<string>(out var name) && name == "effect.hero.end")
                     pending.RemoveAt(i);
         },
+        // ARC-COMBAT-3848 (schema 108): an NPC's shot in flight says whether it is a boomerang's and turned back; no older save holds one (an NPC attack with a boomerang was refused).
+        [107] = root =>
+        {
+            var flights = Section(root, "flights");
+            if (!flights.TryGetPropertyValue("npcArrows", out var node)) throw new DecodeException(SnapshotDecodeFailure.MissingField, "$.flights.npcArrows");
+            if (node is not JsonArray arrows) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.flights.npcArrows");
+            for (var i = 0; i < arrows.Count; i++)
+            {
+                var at = $"$.flights.npcArrows[{i}]";
+                if (arrows[i] is not JsonObject row) throw new DecodeException(SnapshotDecodeFailure.WrongType, at);
+                AddField(row, at, "boomerang", false);
+                AddField(row, at, "returning", false);
+            }
+        },
     };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from

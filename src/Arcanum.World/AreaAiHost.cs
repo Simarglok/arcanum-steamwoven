@@ -2773,6 +2773,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var result = _session.AttackObjectByNpc(_session.Version, new SessionNpcObjectAttack(attacker)
         {
             Target = struck, Wall = struck is null, Distance = AiExecutorRules.Distance(from, cell), AttackerWorn = _scene.Combat.WornItems(_session, id), AttackerCell = from, DropMap = _scene.DropMap?.Invoke(),
+            BoomerangWeight = BoomerangWeight(id),
             Flight = _scene.LaunchShotAtObject is not null, TakingDamage = TakingDamageOfObject(id, victim), HitScripts = HitScriptsOf(id, victim), ArmourScripts = ArmourScriptsOf(id, null),
         });
         Trace(id).Hit = $"{what}: {result.Disposition} {result.Failure} {result.Resolution?.Outcome} {result.Object?.Damage}";
@@ -2880,10 +2881,26 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return result;
     }
 
-    // The end of a shot that struck (or could not): ARC-COMBAT-1717: a thrown weapon's shot stays for the item's landing (<see cref="GameSessionOwner.LandThrownItem"/>, the viewer's, which ends the shot).
+    // The end of a shot that struck (or could not): ARC-COMBAT-1717: a thrown weapon's shot stays for the item's landing (<see cref="GameSessionOwner.LandThrownItem"/>, the viewer's, which ends the shot);
+    // ARC-COMBAT-3848: a boomerang's stays too: it turns back and ends where it arrives.
     private void EndStruckShot(SessionShot shot)
     {
-        if (_session.QueryThrownShot(shot) is null) _session.EndShot(shot);
+        if (_session.QueryThrownShot(shot) is null && !_session.QueryBoomerangShot(shot)) _session.EndShot(shot);
+    }
+
+    // ARC-COMBAT-3848 (0x461370 with the NPC as holder, TW5): the weight of the wielded weapon, which a boomerang's check range reads (RH4); 0 without one or with facts out of range.
+    private int BoomerangWeight(string id)
+    {
+        if (_scene.Combat.Worn(_session, id)?.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon) is not { Entity: not null } wielded
+            || wielded.Fields.Weapon is not { } weapon || !weapon.Flags.HasFlag(CombatWeaponFlags.Boomerangs)
+            || wielded.Fields.Item is not { } stored || Build(id) is not { } build || LifeState(id) is not { } state) return 0;
+        var aptitude = Math.Clamp(build.EffectiveStat(CharacterStat.MagickTechAptitude, state), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
+        try
+        {
+            return Math.Clamp(Arcanum.Simulation.Items.CarryRules.ItemWeight(new(wielded.Fields.Object.Type, stored.Weight, stored.MagicWeight, stored.MagickTechComplexity),
+                Arcanum.Simulation.Items.CarryHolder.Critter, aptitude), 0, ThrowRules.MaxWeight);
+        }
+        catch (ArgumentException) { return 0; }
     }
 
     // The NPC's attack facts on the hero or another NPC (null: no combat values); ARC-DEV-282: <paramref name="flight"/> lets a shot on the ranged path fly.
@@ -2897,6 +2914,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Target = targetBuild,
             Distance = Tile(id) is { } a && Tile(target) is { } b ? AiExecutorRules.Distance(a, b) : 1,
             AttackerWorn = _scene.Combat.WornItems(_session, id),
+            BoomerangWeight = BoomerangWeight(id),
             TargetWorn = target == Pc ? _scene.HeroWorn?.Invoke() : _scene.Combat.WornItems(_session, target),
             AttackerCell = Tile(id),
             TargetCell = target == Pc ? null : Tile(target),
@@ -3976,7 +3994,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public void Unwield(string npc, string item) => Trace(npc).Throw = $"unwield {item} (kept until the throw)";
     /// <summary>ARC-WORLD-109: the skill animation's art (0x436220's test) is the fixed stand-in's, so every NPC the host walks has it.</summary>
     public bool HasSkillArt(string npc) => Walks(npc);
-    public bool BoomerangInFlight(string npc) => false;
+    public bool BoomerangInFlight(string npc) => _session.QueryNpcBoomerangInFlight(npc);
     // The starters' interrupt (0x424070 at level 3, GS13): the end nodes of the runs it ended run now, and a refusal (a run whose current goal has priority 4 or 5) refuses the start.
     public bool InterruptLowerAnimations(string id) => InterruptOwner(id, GoalInterruptRules.OrdinaryActions).Succeeded;
 
@@ -4815,6 +4833,34 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// (and for a target the viewer cannot name): no turn and no attack then. The original asks its attack and the turn set with that null too; Steamwoven does neither in both settings.
     /// </summary>
     public bool HeroBoomerangBack(string? target) => PcResponds(target, mayTakeTurn: target is not null && Life(target) is not null);
+
+    /// <summary>
+    /// ARC-COMBAT-3848 (the second end of 0x4B2690 into 0x4A9AD0 with an NPC as the thrower, ledger BR8–BR10, NB rows): the NPC's boomerang is back. Nothing when the thrower and
+    /// <paramref name="target"/> (the session entity the shot was fired at; null: the flight goal's own end, or a wall) are the same. The player's open dialog ends (the original's single-player hook answers
+    /// the local player for any object; <see cref="CombatAnomalyProfile.NpcBoomerangEndsDialog"/>, kept in the Original setting only). A thrower out of combat mode enters it (an NPC starts no round) and, in a
+    /// round, the turn is set to a living critter target. Then, outside a round with the player's "auto attack" option on and with goals that allow it (0x423300, 0x423470), it attacks the target again
+    /// through the attack starter 0x434B00 (a "default throws" weapon throws; fatigue above 8 runs). A dead target is not attacked (the original's run ends at its first test). True when an attack started.
+    /// </summary>
+    public bool NpcBoomerangBack(string thrower, string? target)
+    {
+        ArgumentNullException.ThrowIfNull(thrower);
+        if (thrower == Pc || thrower == target || !Walks(thrower)) return false;
+        if (_session.Rules.Combat.NpcBoomerangEndsDialog && _scene.ConversationPartner?.Invoke() is { } partner) EndConversation(partner);
+        if (!_session.QueryCombatMode(SessionCombatant.Critter(thrower)))
+        {
+            EnterCombatMode(thrower);
+            // The hero is a critter too (Life names none for it).
+            if (target is not null && (target == Pc ? Status(Pc) is { IsDead: false } : Life(target) is not null) && Combatant(target) is { } other && _session.QueryCombatRound() is not null
+                && _scene.HeroCombatMode?.Invoke().World is { } world)
+                _session.SetCombatTurn(_session.Version, other, world);
+        }
+        if (target is null || Status(target) is { IsDead: true }
+            || !HeroAttackBackRules.CritterAttacksBack(_session.QueryGoals(), thrower, AttackPose(thrower, _nowMs) is null, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null)) return false;
+        var current = RunOf(thrower);
+        var started = Started(thrower, current, AiExecutorRules.StartAttack(this, thrower, target, null, current));
+        Trace(thrower).Reaction += started ? $" boomerang back: attacks {target}" : " boomerang back: no attack";
+        return started;
+    }
 
     // The PC's response (0x4A9AD0) to the other object, its attacker or its returning boomerang's target: first the dialog-end callback (0x5F848C → 0x5678D0, GT140: it ends the PC's dialog, whoever the partner
     // is), then the entry into combat mode (0x4B3F50); ARC-COMBAT-3665 (ATB1, ATB7, ATB8): only a hero that was out of combat mode enters it, and in a round (the one its entry started) the turn goes to the

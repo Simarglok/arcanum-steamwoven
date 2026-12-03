@@ -20,6 +20,8 @@ public sealed record SessionNpcAttack(SessionCritterCombat Attacker)
 {
     public SessionCritterCombat? Target { get; init; }
     public int Distance { get; init; } = 1;
+    /// <summary>ARC-COMBAT-3848: the weight (0x461370, the NPC as holder) of the wielded weapon, read for a boomerang's check range; 0 when the host names none.</summary>
+    public int BoomerangWeight { get; init; }
     public IReadOnlyDictionary<EquipmentSlot, SessionWearItem>? AttackerWorn { get; init; }
     public IReadOnlyDictionary<EquipmentSlot, SessionWearItem>? TargetWorn { get; init; }
     public CellCoord? AttackerCell { get; init; }
@@ -332,11 +334,36 @@ public sealed partial class GameSessionOwner
     /// <summary>ARC-DEV-282: an NPC's arrow or bullet in flight: the shooter, the attack values and the check decided at the shot, whether it hit, and its target (an NPC's entity; a marker for the hero).</summary>
     private sealed record NpcArrow(string Shooter, SessionNpcAttackValues Values, AttackResolution Check, bool Hit, string Target, string? WeaponItem = null)
     {
+        /// <summary>ARC-COMBAT-3848: the shot of a boomerang that stays in the NPC's hand (attack flag 0x1000, 0x4B24F0).</summary>
+        public bool Boomerang { get; init; }
+        /// <summary>ARC-COMBAT-3848: the boomerang turned back (flag 0x2000) and strikes nothing more.</summary>
+        public bool Returning { get; init; }
         /// <summary>ARC-COMBAT-1717: the thrown weapon's projectile art (not saved: the saved flight carries the art the projectile flies with).</summary>
         public uint? ThrownArt { get; init; }
     }
 
     private readonly Dictionary<SessionShot, NpcArrow> _npcArrows = [];
+
+    // ARC-COMBAT-3848 (0x465D80: weapon flag 0x40 makes a weapon's skill throwing): a wielded weapon of the throwing skill is a boomerang.
+    private static bool IsBoomerang(SessionNpcAttackValues values) => values.Skill == CombatSkill.Throwing && values.Weapon.Kind == WeaponKind.Weapon;
+
+    // ARC-COMBAT-3848 (RH4, BR7; as the hero's BoomerangHero): the check's range is the thrown range of the weapon's weight under the NPC's effective strength and throwing training.
+    private static CombatWeapon ThrownBoomerang(CombatWeapon weapon, SessionNpcAttackValues values, int weight) =>
+        weapon with { Range = ThrowRules.Range(values.Combatant.Strength, values.Training, Math.Clamp(weight, 0, ThrowRules.MaxWeight)) };
+
+    // A struck NPC shot ends; ARC-COMBAT-3848: a boomerang's turns back.
+    private void EndNpcStrike(SessionShot shot, NpcArrow arrow)
+    {
+        if (arrow.Boomerang) _npcArrows[shot] = arrow with { Returning = true };
+        else _npcArrows.Remove(shot);
+    }
+
+    /// <summary>ARC-COMBAT-3848: whether a boomerang of <paramref name="npc"/> is away (the NPC's field 219 bit 0x4, as <see cref="QueryBoomerangInFlight"/> for the hero): it starts no attack (ledger BR2, NB1).</summary>
+    public bool QueryNpcBoomerangInFlight(string npc)
+    {
+        ThrowIfDisposed();
+        return _npcArrows.Values.Any(arrow => arrow.Boomerang && arrow.Shooter == npc);
+    }
 
     /// <summary>ARC-DEV-282: an NPC's shot in flight as the projectile needs it: whether the attack decided at the shot hit, and the weapon's range that ends the flight (PF9). Null for a shot not an NPC arrow's.</summary>
     public SessionNpcShotFacts? QueryNpcShot(SessionShot shot)
@@ -372,7 +399,7 @@ public sealed partial class GameSessionOwner
         // ARC-DEV-282: the strike of an NPC's shot in flight: the shot is the NPC's, its target is not the shooter itself and a missed shot does not strike its own target.
         NpcArrow? arrow = null;
         var targetKey = target?.Entity ?? HeroArrowTarget;
-        if (strike is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || !arrow.Hit && arrow.Target == targetKey))
+        if (strike is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || !arrow.Hit && arrow.Target == targetKey || arrow.Returning))
             return RejectAttack(GameSessionFailure.InvalidAttack);
         SessionNpcAttackValues values;
         // ARC-COMBAT-2693: a grenade's stray strike is the grenade's, not the wielded weapon's: the NPC's weapon takes no wear from it.
@@ -393,8 +420,8 @@ public sealed partial class GameSessionOwner
         if (throwing is not null)
         {
             // TW7, ARC-COMBAT-2699 (TW8, 0x42AB90 asks nothing of the weapon's skill, the check is the throwing skill's): any wielded weapon the attack supports (a melee, bow or firearms one) is thrown, so a bow or firearm
-            // reaches the ammunition check too; a throwing-skill weapon (a boomerang) is not a supported NPC attack and is refused with the others.
-            if (values.Weapon.Kind != WeaponKind.Weapon) return RejectAttack(GameSessionFailure.AttackUnsupported);
+            // reaches the ammunition check too; a throwing-skill weapon (a boomerang, ARC-COMBAT-3848) is attacked with, never thrown by goal 37, and is refused with the others.
+            if (values.Weapon.Kind != WeaponKind.Weapon || values.Skill == CombatSkill.Throwing) return RejectAttack(GameSessionFailure.AttackUnsupported);
             var (level, training) = Levelled(attacker).SkillValues(CombatSkill.Throwing, attackerRecord.State);
             values = values with
             {
@@ -435,11 +462,13 @@ public sealed partial class GameSessionOwner
             ? (Holder: new SessionAmmoHolder(attacker.Entity), Type: ammoType, Count: weapon.AmmoConsumption) : ((SessionAmmoHolder Holder, int Type, int Count)?)null;
         var unsupplied = ammunition is { } need && (need.Type is < 0 or >= SessionAmmoRecord.AmmoTypes || (NpcStackOfType(attacker.Entity!, need.Type)?.Units ?? 0) < need.Count);
         var striker = values.Combatant;
+        // ARC-COMBAT-3848 (0x4B24F0: weapon flag 0x40): a boomerang stays in the hand and is checked with the thrown range of its weight (BR7); its reach and flight keep the weapon's range.
+        var boomerang = arrow is null && throwing is null && IsBoomerang(values);
         var request = new AttackRequest
         {
             Attacker = striker,
             Target = defender,
-            Weapon = weapon,
+            Weapon = boomerang ? ThrownBoomerang(weapon, values, attack.BoomerangWeight) : weapon,
             Skill = values.Skill,
             SkillLevel = values.SkillLevel,
             Training = values.Training,
@@ -469,7 +498,8 @@ public sealed partial class GameSessionOwner
         catch (ArgumentException) { return RejectAttack(GameSessionFailure.InvalidAttack); }
         _random = rolls.Trial;
         // ARC-DEV-282: the shot ends with its strike (the hero's EndStrike); a shot that flies is in flight from now on, hit or miss, as the hero's (ARC-COMBAT-018: two for a bow at expert).
-        if (strike is { } strikeShot) _npcArrows.Remove(strikeShot);
+        // ARC-COMBAT-3848: a boomerang's shot is not gone with its strike: it turns back (0x4B2690).
+        if (strike is { } strikeShot) EndNpcStrike(strikeShot, arrow!);
         // The hero's armed "critical miss" fate turns an NPC's attack into a critical miss (FT6, 0x4B3170): cleared at once, in a
         // revision of its own before the damage steps, as for the hero's own fates.
         if (resolution.Fate != FateUse.None && arrow is null)
@@ -504,6 +534,7 @@ public sealed partial class GameSessionOwner
                 throwFlies ? throwing!.Item : attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.Entity)
             {
                 ThrownArt = throwFlies ? attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt : null,
+                Boomerang = boomerang,
             };
             var shots = new SessionShot[projectiles];
             for (var i = 0; i < projectiles; i++)

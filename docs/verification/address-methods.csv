@@ -365,6 +365,7 @@ src/Arcanum.Simulation/Ai/ExecutorTypes.cs,TileCritters,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,Unconscious,pending,
 src/Arcanum.Simulation/Ai/FollowerRules.cs,HeroAttackTauntFacts,exempt,reference
 src/Arcanum.Simulation/Ai/FollowerRules.cs,NearDeathOfHit,pending,
+src/Arcanum.Simulation/Ai/HeroAttackBackRules.cs,AttacksBack,exempt,host
 src/Arcanum.Simulation/Ai/HeroAttackBackRules.cs,Start,exempt,host
 src/Arcanum.Simulation/Ai/HostilityRules.cs,RangedBlockerNotice,exempt,reference
 src/Arcanum.Simulation/Ai/MoraleRules.cs,StartsFleeGoal,pending,
@@ -536,6 +537,7 @@ src/Arcanum.World/AreaAiHost.cs,MindController,exempt,host
 src/Arcanum.World/AreaAiHost.cs,MoveToLeader,pending,
 src/Arcanum.World/AreaAiHost.cs,NeedsAmmunition,exempt,host
 src/Arcanum.World/AreaAiHost.cs,NoticeKill,exempt,host
+src/Arcanum.World/AreaAiHost.cs,NpcBoomerangBack,exempt,host
 src/Arcanum.World/AreaAiHost.cs,ObserveLeaves,pending,
 src/Arcanum.World/AreaAiHost.cs,ObserveRound,pending,
 src/Arcanum.World/AreaAiHost.cs,OccupantInPlaceOf,exempt,reference
