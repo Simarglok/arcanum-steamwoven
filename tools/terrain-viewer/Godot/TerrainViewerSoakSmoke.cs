@@ -240,9 +240,8 @@ public partial class TerrainViewerApp
             if (movesOnly) GD.Print(ViewerSoakReport.FloorSummary(samples, ViewerSoakLimits.MoveAllowances));
             var exceeded = movesOnly ? ViewerSoakLimits.ExceededFloors(samples, ViewerSoakLimits.MoveAllowances) : ViewerSoakLimits.Exceeded(samples);
             Require(exceeded.Count == 0, "counters past their allowance after the warm-up: " + string.Join("; ", exceeded));
-            GD.Print($"{task} native-smoke {stage} PASS " + (movesOnly
-                ? System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, AiRebinds = _aiHostRebinds, AiSteps = aiSteps, WalkStalls = walkStalls })
-                : System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, SleepRefused = sleepRefused })));
+            if (movesOnly) GD.Print("ARC-DEV-3845 native-smoke soak-moves PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, AiRebinds = _aiHostRebinds, AiSteps = aiSteps, WalkStalls = walkStalls }));
+            else GD.Print("ARC-DEV-1398 native-smoke soak PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, SleepRefused = sleepRefused }));
         }
         finally
         {
