@@ -806,6 +806,28 @@ class RepairTests(unittest.TestCase):
         self.assertEqual([str(self.root / "ARC-UI-2" / "composite" / f"a-{digest[:8]}.png")],
                          self.reg.rows[("archive", "ARC-UI-2", "final/a.png")]["sources"])
 
+    def test_a_retask_stopped_after_its_moves_saves_every_row_of_the_file(self) -> None:
+        self.add("ARC-UI-1", status="final")
+        self.reg.save()
+        with mock.patch.object(ia, "_prune", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            with ia.writing(self.root) as reg:
+                ia.retask(reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        self.reg = ia.Registry(self.root)
+        self.assertEqual(["ARC-UI-2/composite/a.png", "ARC-UI-2/final/a.png"], self.keys())
+        self.assertEqual(self.keys(), self.files())
+
+    def test_a_rerun_takes_the_hash_name_over_a_same_content_file_that_was_there_before(self) -> None:
+        self.add("ARC-UI-1", status="final")
+        hand = self.root / "ARC-UI-2" / "composite" / "a.png"  # copied by hand, not registered
+        hand.parent.mkdir(parents=True)
+        hand.write_bytes((self.root / "ARC-UI-1" / "composite" / "a.png").read_bytes())
+        self.stopped_retask(["composite/a.png"], 1, KeyboardInterrupt)
+        self.reg = ia.Registry(self.root)
+        digest = self.reg.rows[("archive", "ARC-UI-1", "composite/a.png")]["sha256"]
+        ia.retask(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        self.assertIn(("archive", "ARC-UI-2", f"composite/a-{digest[:8]}.png"), self.reg.rows)
+        self.assertEqual([f"ARC-UI-2/composite/a-{digest[:8]}.png", "ARC-UI-2/composite/a.png", "ARC-UI-2/final/a.png"], self.files())
+
     def test_a_rerun_takes_no_other_bytes_for_a_missing_file(self) -> None:
         self.add("ARC-UI-1")
         self.add("ARC-UI-2", tag=9)

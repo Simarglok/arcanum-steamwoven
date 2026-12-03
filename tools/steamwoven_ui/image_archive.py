@@ -520,7 +520,7 @@ def _arrived(registry: Registry, to: str, row: dict) -> str | None:
     if os.path.lexists(_row_path(registry, row)) or not folder.is_dir():
         return None
     found = [(Path(row["file"]).parent / p.name).as_posix() for p in folder.iterdir() if p.is_file() and not p.is_symlink()]
-    for rel in sorted(found, key=lambda f: (f != row["file"], len(f), f)):
+    for rel in sorted(found, key=lambda f: (len(f), f), reverse=True):  # the move took the first free name: try the last first
         if _renames(rel, row["file"], row["sha256"]) and ("archive", to, rel) not in registry.rows \
                 and sha256_file(registry.root / to / rel) == row["sha256"]:
             return rel
@@ -586,9 +586,10 @@ def retask(registry: Registry, task: str, rels: list[str], to: str) -> list[list
                 raise ValueError(f"{to}/{new['file']} appeared since it was checked")
             target.parent.mkdir(parents=True, exist_ok=True)
             os.replace(src, target)
-        for old, new in pairs:  # only after every move of the named file: a failed one keeps its rows
+        for old, new in reversed(pairs):  # only after every move of the named file; its own row last, so a rerun still finds it
             registry.drop(old)
             registry.put(new)
+        for old, _ in pairs:
             _prune(registry, _row_path(registry, old).parent)
         registry._write()
     return plan
