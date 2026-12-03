@@ -122,7 +122,8 @@ history held about 500 runs of such copies of one template).
   awaits and can end early stays only where the count is what bounds it, with `// frames: <why>` on the line above;
   `tools/local_dev/test_smoke_waits.py` fails any other, whether the loop header or its body steps the counter, in a
   `for`, `while` or `do ... while` loop (ARC-DEV-3780), whatever the counter starts at, whichever way it steps and
-  wherever it is declared (ARC-DEV-3806).
+  wherever it is declared (ARC-DEV-3806). It is a text scan: only `++`, `--`, `+=`, `-=` and `x = x +/- y` count as
+  steps, and beside `SmokeWaiting` only an `if` that looks at a count is read, not a ternary `throw`.
 - **Smoke windows, focus and sound (ARC-DEV-403)** <a id="smoke-windows-and-focus-arc-dev-403"></a>. A smoke opens a real Godot
   window, and Godot makes itself the foreground application when it starts (it asks for it through `TransformProcessType`,
   `setActivationPolicy:`, `activateIgnoringOtherApps:` and `makeKeyAndOrderFront:`), which took the keyboard focus from the

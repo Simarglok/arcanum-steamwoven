@@ -153,7 +153,9 @@ def counted(header: str, condition: str, body: str, incrementor: str) -> bool:
         return True
     nested, plain = nested_loops(condition, body)
     counters = (stepped(body) | stepped(incrementor)) - nested
-    bounds = {name for name in counters if compares(name, condition)}
+    # A `for`'s own counter bounds it however the condition uses it: `i * 16 < limit`, `Within(i)`.
+    bounds = {name for name in counters
+              if compares(name, condition) or (name in stepped(incrementor) and re.search(rf"(?<![\w.]){name}\b", condition))}
     if bounds and ("&&" in condition or LEAVES.search(body)):
         return True
     # Beside a clock bound a count only matters when it ends the wait itself; a traced first frame does not.
@@ -242,6 +244,9 @@ class SmokeWaitTests(unittest.TestCase):
             "for (var i = 600; !Done(); i--) { await Frame(); if (i <= 0) return; }",
             "for (var i = first; ; i++) { await Frame(); if (Done()) return; }",
             "for (var i = first; i < list.Count; i++) { await Frame(); if (Done()) break; }",
+            "for (var i = 0; i * 16 < 5000 && !Done(); i++) await Frame();",
+            "for (i = first; i - first < 600; i++) { await Frame(); if (Done()) break; }",
+            "for (var i = 0; Within(i) && !Done(); i++) await Frame();",
         ):
             self.assertEqual(1, len(unmarked_counted_waits(sample)), sample)
 
