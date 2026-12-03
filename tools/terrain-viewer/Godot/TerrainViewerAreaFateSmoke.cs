@@ -88,6 +88,7 @@ public partial class TerrainViewerApp
         Require(Points() == start - 3 && !view.DownForSelfTest((int)FateKind.FullHeal) && !session.HeroFateArmed(FateKind.FullHeal), "the full heal was used at once and its button popped up");
 
         // Spend what is left, then a press with no point refuses and pops back.
+        // frames: counts attempts: one press per fate kind, each press its own input
         for (var kind = (int)FateKind.Heal; kind < AreaFateLayout.Kinds && Points() > 0; kind++) await Press(kind);
         Require(Points() == 0, "the points ran out");
         var refusedBefore = FateLogForSelfTest.Count;

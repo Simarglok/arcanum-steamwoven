@@ -197,6 +197,8 @@ public sealed class AreaItemScriptIdentifiedTests
                     inventory.ShownScripts = () => shown;
                 }
                 var worn = session.Equip(session.Version, entity, slot, wearable, (_, _) => true, inventory.InsertCheck, inventory.ItemScripts(session));
+                if (found.Prototype == 8096 && worn.Disposition == GameSessionDisposition.Changed)
+                    AssertScaledTriples(session.QueryHeroEffects()!.Effects);
                 string outcome;
                 if (worn.Disposition != GameSessionDisposition.Changed) outcome = $"wield {worn.Failure} {worn.Refusal}";
                 else
@@ -216,10 +218,10 @@ public sealed class AreaItemScriptIdentifiedTests
             "8119 30086 False wield WearRefused WrongSize", "8119 30086 True wield WearRefused WrongSize",
             "8082 30115 False wield WearRefused WrongSize", "8082 30115 True wield WearRefused WrongSize",
             "8108 30147 False wield WearRefused WrongSize", "8108 30147 True wield WearRefused WrongSize",
-            // Script 30155 adds an effect with the race cause, which the session does not own.
-            "8096 30155 False wield InvalidEffect None", "8096 30155 True wield InvalidEffect None",
         }, other, string.Join("; ", other));
         Assert.AreEqual(2, wields.Count(w => w is { Prototype: 6057, Script: 30059, Outcome: "worn and taken off" }), "the installed staff of the issue");
+        // ARC-SCRIPT-3760: script 30155 adds an effect with the race cause (line 15), and its wield-off lines remove it by number.
+        Assert.AreEqual(2, wields.Count(w => w is { Prototype: 8096, Script: 30155, Outcome: "worn and taken off" }), "the installed item 8096");
     }
 
     // ARC-SCRIPT-3015 (TZ29, TZ30): the installed item 6050 comes off again and again; its wield-off 30077 asks get magick-tech adjustment (80) without a target, and now and then plays a sound and damages the wearer,
@@ -244,6 +246,14 @@ public sealed class AreaItemScriptIdentifiedTests
         var effects = session.QueryHeroEffects()!.Effects;
         Assert.AreEqual(2 * (rounds + 1), effects.Count, "two entries of effect 222 for each wear");
         Assert.IsTrue(effects.All(e => e is { Number: 222, Cause: EffectCause.Item }), string.Join("; ", effects.Distinct()));
+    }
+
+    // ARC-SCRIPT-3760: the wield-on of 8096 adds its three effects once per scaled step, each with its own cause.
+    private static void AssertScaledTriples(IReadOnlyList<SessionEffect> effects)
+    {
+        var triple = new[] { new SessionEffect(240, EffectCause.Item), new SessionEffect(245, EffectCause.Race), new SessionEffect(237, EffectCause.Item) };
+        Assert.IsTrue(effects.Count > 0 && effects.Count % 3 == 0, $"{effects.Count} entries");
+        CollectionAssert.AreEqual(Enumerable.Range(0, effects.Count).Select(i => triple[i % 3]).ToArray(), effects.ToArray(), string.Join("; ", effects));
     }
 
     private static bool Asks(ScriptContent content, int script) => script > 0 && content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } program }
