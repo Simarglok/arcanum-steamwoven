@@ -621,6 +621,61 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    [DataRow("ARC-DEV-100#1", DisplayName = "the page picks the offered step")]
+    [DataRow("ARC-UI-200#1", DisplayName = "the page picks another step")]
+    [DataRow(null, DisplayName = "the page clears the file")]
+    public void A_failed_clear_is_no_longer_reported_once_the_page_changes_the_file(string? pagePick)
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Inconclusive("needs a folder that refuses a delete (Unix modes)"); return; }
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#2");   // an answered step: the session offers another one and clears the file
+        File.SetLastWriteTimeUtc(active, DateTime.UtcNow.AddMinutes(-1));
+        var mode = File.GetUnixFileMode(_folder);
+        OwnerQaSession session;
+        try
+        {
+            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            session = new OwnerQaSession(_folder, "b");
+        }
+        finally { File.SetUnixFileMode(_folder, mode); }
+        Assert.IsNotNull(session.TagProblem);
+        // the leftover itself is still followed, and the message about it stays
+        session.FollowActive();
+        Assert.IsNotNull(session.TagProblem);
+
+        Assert.IsNull(OwnerQaFiles.WriteActive(_folder, pagePick));
+
+        Assert.IsTrue(session.FollowActive());
+        Assert.IsNull(session.TagProblem);
+        Assert.AreEqual(pagePick is not null, session.CurrentPicked);
+    }
+
+    [TestMethod]
+    public void A_failed_clear_of_a_file_nothing_follows_is_dropped_when_the_page_removes_it()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Inconclusive("needs a folder that refuses a delete (Unix modes)"); return; }
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        File.WriteAllText(active, "ARC-GONE-1#1\n");   // a step the list does not have
+        var mode = File.GetUnixFileMode(_folder);
+        OwnerQaSession session;
+        try
+        {
+            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            session = new OwnerQaSession(_folder, "b");
+        }
+        finally { File.SetUnixFileMode(_folder, mode); }
+        Assert.IsNotNull(session.TagProblem);
+        Assert.IsFalse(session.FollowActive());
+
+        File.Delete(active);
+
+        Assert.IsTrue(session.FollowActive(), "the overlay redraws without the message");
+        Assert.IsNull(session.TagProblem);
+    }
+
+    [TestMethod]
     public void A_pick_that_cannot_be_written_is_not_shown_as_tagged()
     {
         WriteChecks();
