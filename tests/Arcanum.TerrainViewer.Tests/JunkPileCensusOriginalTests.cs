@@ -12,7 +12,7 @@ public sealed class JunkPileCensusOriginalTests
 {
     private const int ContainerType = 2, ObjectFlagsSlot = 18, JunkPilePrototype = 3043;
 
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Junk_piles_the_interiors_place_are_counted()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 } found ? found : null;

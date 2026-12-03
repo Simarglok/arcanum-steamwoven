@@ -121,7 +121,9 @@ history held about 500 runs of such copies of one template).
   bounded by the clock (`SmokeWaiting`, `TerrainViewerSmokeWaits.cs`), never by a count of frames. A counted loop that
   awaits and can end early stays only where the count is what bounds it, with `// frames: <why>` on the line above;
   `tools/local_dev/test_smoke_waits.py` fails any other, whether the loop header or its body steps the counter, in a
-  `for`, `while` or `do ... while` loop (ARC-DEV-3780).
+  `for`, `while` or `do ... while` loop (ARC-DEV-3780), whatever the counter starts at, whichever way it steps and
+  wherever it is declared (ARC-DEV-3806). It is a text scan: only `++`, `--`, `+=`, `-=` and `x = x +/- y` count as
+  steps, and beside `SmokeWaiting` only an `if` that looks at a count is read, not a ternary `throw`.
 - **Smoke windows, focus and sound (ARC-DEV-403)** <a id="smoke-windows-and-focus-arc-dev-403"></a>. A smoke opens a real Godot
   window, and Godot makes itself the foreground application when it starts (it asks for it through `TransformProcessType`,
   `setActivationPolicy:`, `activateIgnoringOtherApps:` and `makeKeyAndOrderFront:`), which took the keyboard focus from the
@@ -1256,8 +1258,10 @@ calls `smoke.run` clears the queue ticket variable, the guard itself stays). The
 `./arcanum run` (`smoke` refuses a ticket variable; each smoke takes its own `quick` place and checks its own start), so it is a
 second command beside the batch. Added time per PR: about 90 s for the tests and about 15 s for the self-test (plus the viewer
 build when the checkout has none). A new `tools/local_dev` test that waits for fixed seconds must be made fast (hold and release
-instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks and does not yet include
-these two (follow-up issue #2237).
+instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks
+([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)), these two included (ARC-DEV-2237; `run_tests.py` as an
+unqueued step of its own there, so the report names it); `tools.local_dev.test_daily` fails when that copy and the block in
+AGENTS.md differ.
 
 ## Root solution synthetic checks
 
@@ -1939,6 +1943,39 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Whole-core step assessment | The Area variables except the oracle, plus `ARC_AREA_EFFECTS`, `ARC_AREA_PATCH` | Data project, `FullyQualifiedName~AreaStepOriginalDataTests&TestCategory=RealData`; [API and observations](../world/area-step-assessment.md) |
 | Function oracle | `ARCANUM_EXE` (the installed `Arcanum.exe`) and the oracle's files from `./arcanum oracle` (`ARCANUM_ORACLE_DIR`, default `research-private/oracle/`) | Simulation project, `TestCategory=OriginalExe`; [function oracle](#function-oracle) |
 | Click route on the whole core | `ARC_AREA_ORIGINAL=1` and the area coordinator roles (module, resource1/2, mobile, prototypes, effects, patch) | Terrain Viewer tests, `FullyQualifiedName~AreaRouteOriginalTests&TestCategory=RealData`; [route core](../world/click-route-runtime.md) |
+
+### Terrain viewer tests with original data (ARC-DEV-2404)
+
+With `DAT_ROOT` set the whole terrain viewer test project also runs its real-data tests, many of which load every interior of the installation. Both commands run from the repository root, with `DAT_ROOT` = the installed game folder, after the project is built:
+
+```sh
+# Without the tests that walk the whole installation: about 2 minutes.
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build \
+  --filter "TestCategory!=WholeInstall" --logger "console;verbosity=minimal"
+# Everything: about 11 minutes (the queue's default timeout for this kind is 45).
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build \
+  --logger "console;verbosity=minimal"
+```
+
+Measured 2026-12-03 on the M4 Pro, Debug build, retail installation, other sessions' runs sharing the machine: 2 min 8 s and 11 min 16 s (3,386 tests; peak resident memory of the whole run about 5 GB). Before ARC-DEV-2404 the full run took 30 min 49 s.
+
+| Slowest tests of the full run | Before | After |
+| --- | --- | --- |
+| `Every_interior_the_strict_plan_reads_completely_loads_in_the_viewer` | 162 s | 84 s |
+| `Every_interior_door_has_its_frames_and_a_closed_unlocked_door_opens_by_a_step` | 100 s | 88 s |
+| `Original_buy_lists_and_the_merchants_of_the_maps` (the first census here: it pays for the shared loads) | 121 s | 72 s |
+| `Junk_piles_the_interiors_place_are_counted` | 34 s | 47 s |
+| `Every_installed_item_whose_wield_on_script_asks_the_identified_test_is_wielded` | 61 s | 42 s |
+| The seven other censuses on the shared loads (script triggers (3), toggle state, scenery lights, destroy points, restock), each | 100-109 s | under 7 s |
+| Body armour census and `Every_guarded_use_site_and_every_tile_and_sector_script_runs_or_is_refused_by_its_set` (shared loads) | 94 s, 109 s | under 7 s |
+
+What keeps it bounded:
+
+- A test that reads every interior's objects, step evidence or transitions takes the load from [`InteriorLoads`](../../tests/Arcanum.TerrainViewer.Tests/InteriorLoads.cs), which loads each map once per test run. A test that needs the plan or the frames, or other load arguments, loads for itself.
+- The test project runs under the server GC (`ServerGarbageCollection`): with the shared loads in memory (about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
+- A test that walks the whole installation (over about 20 seconds alone) carries `TestCategory("WholeInstall")` besides `RealData`.
+
+To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results-directory artifacts/viewer-times` and read each result's `duration`.
 
 ### Real-data pins (ARC-DATA-1435)
 
