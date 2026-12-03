@@ -259,7 +259,7 @@ public partial class TerrainViewerApp
         // Hit testing (the full-screen windows): the pointer over each drawn label lights it, over the black beside the plate it lights none.
         if (art is not null)
         {
-            // ARC-UI-3858: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame between a motion and what it lights.
+            // ARC-DEV-3858: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame between a motion and what it lights.
             var buttons = art.ButtonsForSelfTest;
             require(buttons.Count > 0, $"[{tag}] the window shows labels");
             for (var slot = 0; slot < buttons.Count; slot++)
@@ -295,7 +295,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-2924: the hit tests of a two-strip screen's buttons. The pointer is put at the device point the plan gives for each button (its top left plus a few units in) and the view must light that button
-    /// (<paramref name="hovered"/> names the lit one); on the black beside the plate it lights none. ARC-UI-3858: no frame runs between a motion and what it lights.
+    /// (<paramref name="hovered"/> names the lit one); on the black beside the plate it lights none. ARC-DEV-3858: no frame runs between a motion and what it lights.
     /// </summary>
     private void CheckTwoStripHits(string tag, SteamwovenFullScreenPlan layout, IReadOnlyList<(string Name, int X, int Y)> spots, Func<string?> hovered, Action<bool, string> require)
     {
