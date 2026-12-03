@@ -274,11 +274,15 @@ the worker; the report arrived as agent mail and a later `check` found nothing.
      included, loses its coordinator the same way. A second `run-use` therefore
      moves the session: the Run it leaves is unbound.
 
-   So with several old Runs take the one with running workers and read the others
-   with `inbox`. When the next one is needed, run `check` on the held Run until
-   `No messages.` and then `run-use` the next: its waiting report is returned by
-   `check`. A worker cannot take its own or an ancestor's Run, and a session
-   never runs `run-use` on a Run whose coordinator it is not replacing.
+   So with several old Runs take the one with running workers and read the
+   others with `inbox`. Leave a Run only when `worker-list --run RUN` shows no
+   unsettled worker: after the switch its workers' reports wake nobody, and Orca
+   may answer their questions itself (step 3). With running workers in two old
+   Runs, the one not held is read with `inbox --run RUN` until it can be taken.
+   Before the next `run-use`, run `check` on the held Run until `No messages.`;
+   a report that waited in the next Run is returned by `check`. A worker cannot
+   take its own or an ancestor's Run, and a session never runs `run-use` on a
+   Run whose coordinator it is not replacing.
 3. **Unhandled reports and questions.** `orca orchestration check` now returns
    them and marks them handled; repeat until `No messages.` A report that waited
    may also arrive in the chat as agent mail after `check` returned it
