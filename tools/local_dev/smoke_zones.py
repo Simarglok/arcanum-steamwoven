@@ -18,6 +18,7 @@ packaging tools) selects nothing, and a diff of such files runs no smoke and say
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from pathlib import Path
 from fnmatch import fnmatchcase
 import re
@@ -247,7 +248,8 @@ def select_zones(paths: Iterable[str], lines: Callable[[str], Sequence[str]] | N
 
 
 def git_output(*args: str) -> str:
-    done = subprocess.run(("git", "-C", str(ROOT), *args), capture_output=True, text=True, check=False)
+    done = subprocess.run(("git", "-C", str(ROOT), *args), capture_output=True, text=True, check=False,
+                          env={**os.environ, "GIT_WORK_TREE": str(ROOT)})  # ARC-DEV-3831: never a shared core.worktree
     if done.returncode != 0:
         raise ValueError(f"git {' '.join(args)} failed: {done.stderr.strip() or done.stdout.strip()}")
     return done.stdout
