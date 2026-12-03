@@ -171,16 +171,15 @@ public partial class TerrainViewerApp
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             }
         }
+        // ARC-UI-3858: no press is left held across a frame, where the engine's hover drop can take it away.
         async Task Click(Vector2 at)
         {
             foreach (var pressed in new[] { true, false })
-            {
                 GetViewport().PushInput(new InputEventMouseButton
                 {
                     ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                 });
-                await Frames(1);
-            }
+            await Frames(1);
         }
         var panel = _mainMenuPanel!;
         var editor = _editorPanel!;
