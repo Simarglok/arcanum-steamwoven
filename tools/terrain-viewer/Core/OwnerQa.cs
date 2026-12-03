@@ -88,7 +88,7 @@ public static class OwnerQaFiles
     }
 
     /// <summary><see cref="ReadChecks"/>, whether the list was read and refused for its date (not a read problem that may pass), and the
-    /// date of a list that gave its steps (null without a clock or without steps).</summary>
+    /// date of a list that gave its steps (null without a clock or when no list was taken).</summary>
     internal static (IReadOnlyList<OwnerQaStep> Steps, string Commit, string? Problem, bool Refused, DateTime? Dated) ReadList(string folder, DateTime? nowUtc)
     {
         var path = Path.Combine(folder, ChecksFile);
