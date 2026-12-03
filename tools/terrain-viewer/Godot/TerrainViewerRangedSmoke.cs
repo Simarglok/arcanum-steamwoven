@@ -198,8 +198,15 @@ public partial class TerrainViewerApp
             session = _areaSession!;
             var pairs = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await ExpertShots() : "NONE (a critical miss took the bow)";
             var throws = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await Throws() : "NONE (a critical miss took the bow)";
-            var boomerangs = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await Boomerangs()
-                : "NONE (a critical miss took the lent weapon)";
+            // ARC-COMBAT-3666: the response to a returned boomerang is the AI host's, which a smoke runs only when asked.
+            object boomerangs;
+            _aiForSmoke = true;
+            try
+            {
+                boomerangs = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await Boomerangs()
+                    : "NONE (a critical miss took the lent weapon)";
+            }
+            finally { _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; }
             var cursorThrows = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await CursorThrows()
                 : "NONE (a critical miss took the lent weapon)";
             ToggleCombatMode();

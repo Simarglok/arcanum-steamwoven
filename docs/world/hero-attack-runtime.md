@@ -333,7 +333,8 @@ native-smoke boomerang PASS` (the lent kit weapon with a boomerang's values and 
 attack is refused while it flies, it turns at its first end, flies back to the hero's tile and ends there, the mark clears and the
 auto re-attack starts).
 
-Not ready: the return's hit script and item event (BR5, as PS5), NPC boomerangs (#3848), a dead or broken target or a wall (not attacked again), the struck object's alert, and a boomerang across a save (the
+Not ready: the return's hit script and item event (BR5, as PS5), the response in an automated run without the AI host (the
+ranged smoke turns it on), NPC boomerangs (#3848), a dead or broken target or a wall (not attacked again), the struck object's alert, and a boomerang across a save (the
 session keeps neither the shot nor the mark: a restored hero has it in the hand).
 
 ## Inventory throw (ARC-COMBAT-023)

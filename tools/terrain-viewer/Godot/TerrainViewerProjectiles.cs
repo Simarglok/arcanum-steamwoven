@@ -482,12 +482,15 @@ public partial class TerrainViewerApp
     {
         var owner = projectile.Owner;
         if (!ReferenceEquals(owner, _areaSession) || projectile.Map != CurrentAreaMap || owner.QueryHeroLife() is not { Status.IsActive: true }
-            || _combatHost is null || _aiHost is not { } ai || !ReferenceEquals(ai.Session, owner)) return;
+            || _combatHost is null || AreaAiHostNow() is not { } ai || !ReferenceEquals(ai.Session, owner)) return;
         var key = projectile.Target.Key;
         var critter = goalEnd ? null : IsAreaCompanion(key) ? AreaTargetOf(key) : _combatHost.Target(owner, key);
         var thing = goalEnd || critter is not null || projectile.Object is null ? null : ObjectTargets()?.Target(owner, key, AreaTrapped) is { Refusal: null } found ? found : null;
         AttackGoal? goal = critter is { Build.Combat: { } combat } ? new(critter, combat, null) : thing is not null ? new(thing, null) : null;
+        var inRound = owner.QueryCombatRound() is not null;
         var attacks = ai.HeroBoomerangBack(goal?.Entity) && goal is not null && critter?.Dead != true;
+        // The round the response's combat-mode entry started stops the hero's walk and approaches, as the toggle's does.
+        if (!inRound && owner.QueryCombatRound() is not null) InterruptForRound();
         GD.Print($"ARC-COMBAT-019 boomerang-back shot={projectile.Shot.Id} target={goal?.Entity ?? "none"} reattack={(attacks ? goal!.Entity : "none")}");
         if (attacks) HeroStartsAttackBack(goal!);
     }
