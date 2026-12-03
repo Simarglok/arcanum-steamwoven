@@ -186,6 +186,54 @@ public sealed class AreaAiHeroTurnTests
         Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(f.A).Length, "the round's start interrupts the walk");
     }
 
+    // ARC-COMBAT-3850: the round an attacked hero's entry starts stops the hero's walk and approaches with no call of the viewer's own: the AI host follows the round (0x4B71E0's sweep, 0x424310) and hands
+    // each ended hero run to the hero runs host, whose end node stops the route (the viewer wires HeroEnds so). Original follows it inside the entry (the head's subturn), Steamwoven at the next observation.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, GoalType.MoveToTile)]
+    [DataRow(RuleMode.Original, GoalType.MoveToTile)]
+    [DataRow(RuleMode.Steamwoven, GoalType.Talk)]
+    [DataRow(RuleMode.Original, GoalType.Talk)]
+    [DataRow(RuleMode.Steamwoven, GoalType.UseObject)]
+    [DataRow(RuleMode.Original, GoalType.UseObject)]
+    [DataRow(RuleMode.Steamwoven, GoalType.PickupItem)]
+    [DataRow(RuleMode.Original, GoalType.PickupItem)]
+    public void The_round_an_attacked_hero_s_entry_starts_stops_its_walk_and_approaches(RuleMode mode, GoalType goal)
+    {
+        var (f, host, _) = Open();
+        using var fixture = f;
+        f.Session.SelectRules(mode);
+        var feet = new AreaHeroRunsHostTests.Feet { Tile = AreaAiHostRebindTests.HeroCell };
+        var far = new CellCoord(feet.Tile.X + 20, feet.Tile.Y);
+        feet.Npc = far;
+        var hero = new AreaHeroRunsHost(f.Session, feet);
+        host.HeroEnds = end => hero.EndNodes(end);
+        Assert.IsTrue(goal switch
+        {
+            GoalType.Talk => hero.Talk("npc:1", run: false),
+            GoalType.UseObject => hero.Use("obj:1:2:3", container: false, run: false),
+            GoalType.PickupItem => hero.Pickup("obj:1:2:3", run: false),
+            _ => hero.Walk(far, false) == HeroWalkRunResult.Started,
+        });
+        var step = new FrameStep(f.Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => hero) };
+        step.AdvanceHost(20);
+        step.AdvanceHost(20);
+        var run = f.Session.QueryGoals().RunsOf(AreaHeroRunsHost.Hero).Single();
+        var walking = run.Frames.First(frame => frame.Goal == GoalType.MoveToTile).Tile ?? throw new AssertFailedException("setup: the run has a walk");
+        Assert.AreEqual(1, feet.Steps.Count, "setup: a step is under way");
+        feet.Following = walking; // the viewer's route follows the table's walk
+        Assert.IsNull(f.Session.QueryCombatRound(), "setup: no round before the attack");
+
+        host.SpellAttacked(f.A, AreaHeroRunsHost.Hero);
+        if (mode == RuleMode.Steamwoven) host.ObserveRound(); // the host's frame and every goal step observe the round
+
+        Assert.IsNotNull(f.Session.QueryCombatRound());
+        Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(AreaHeroRunsHost.Hero).Length);
+        Assert.IsNull(feet.Following, "the route stopped");
+        Assert.AreEqual(walking, feet.Stops.Single().Destination);
+        step.AdvanceHost(500);
+        Assert.AreEqual(1, feet.Steps.Count, "no further step");
+    }
+
     private sealed class Ports : IGoalStartPorts
     {
         public bool GatePasses(GoalStartRequest request) => true;
