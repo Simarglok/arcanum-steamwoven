@@ -100,7 +100,7 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   failed plan stops with the plan's reason; a step the runtime denies stops with
   `ROUTE_STEP_DENIED`, and the next advance clears the intent (possibly in the next
   `Drive` call), unless the host asked for `replanOnDenial` (the viewer's click route, ARC-WORLD-073, below): then
-  the next plan avoids the refused cell. A new click after a stop starts cleanly.
+  the next plan avoids the refused cell, unless `refusedStepEndsWalk` answers yes (Original, ARC-WORLD-3694). A new click after a stop starts cleanly.
 - While a goal is followed it owns movement and stops the actor on the goal even if
   another source set the same direction; otherwise the follower clears only an intent
   it issued itself, so a host may keep driving it while another input source moves the
@@ -129,6 +129,17 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   round, or stops with a typed reason. A diagonal step refused for a critter on its shoulder avoids the step's destination, not
   the shoulder (bounded by the same limit). Critters the session killed are dead for these checks. A leg of Steamwoven's
   corridor asks the whole budget (200), since the corridor exists to pass the walk's budget.
+- ARC-WORLD-3694, a refused step is a rule-mode switch (`NavigationRuleProfile.RefusedStepEndsWalk`, ledger LR4, LR5, EX20;
+  [rule modes](rule-modes.md#registry)): the original ends the walk there and plans nothing again. The viewer's click route
+  passes it as the follower's `refusedStepEndsWalk`, read at each refused step: under Original neither the re-plan around the
+  refused cell (ARC-WORLD-073) nor the companion retry (ARC-WORLD-016, `RouteFollower.RetryDeniedGoal`) runs and the walk
+  stops with `ROUTE_STEP_DENIED`; under Steamwoven both stay. A step the goal table's walk gave the follower is never planned
+  around by the follower: its refusal ends the walk (an attack's approach plans another one, AP5), and under Original the
+  companion retry no longer revives it. The switch is the walk's only: while the hero has an approach run (use, pickup,
+  talk or attack, `AreaHeroRunsHost.IsHeroApproach`) the host leaves the retry on in both modes, since the original's
+  approach walk (goal 61) pops to its parent, which plans again (LR11, AP5); the table's own end of a use, pickup or talk
+  approach at a refused step is unchanged ([#3899](https://github.com/Simarglok/arcanum-steamwoven/issues/3899)). A closed door on the way is not such a refusal: the viewer's admitted step opens a
+  crossed closed portal, as the original opens it before the step, and a locked one refuses (LR5). Test: `RouteWalkTests.A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven`.
 - `Drive` runs `Next`/`Observe` through the host's advance up to the frame target,
   at most 1,024 sub-advances per call, and returns every `MovementResult` in order for
   presentation.
@@ -333,6 +344,7 @@ DC2–DC8 and the freed cells FC1–FC3). Each part of this runtime against it:
 | Straight attempt and search reach (`RoutePlanner`) | straight up to 32 tiles (larger axis; skipped with flag 0x200, LR9), search under 32 on either axis in a 64 × 64 window; no partial route (LR1, DC3, DC4) | the shared request (ARC-WORLD-073) | Follows (flag 0x200 not modelled) |
 | Search bound and costs | the budget `min(4 × distance + 5, 200)` on every plan (a pop clears it between plans, LR2 as corrected), drops long detours; 10 a step, 1 a turn, 50 a window, 90 a spotted trap, 80 fire with flag 0x400, light with flag 0x200 (LR2, LR9, DC4) | the shared request with the walk's budget; 10, 1 and 50 | Follows (traps, fire and light not yet in the step source) |
 | Critters | ignored by the plan outside combat mode, checked only before a segment's last step; a hit ends the run, no re-route (LR2, LR5, LRA1); in combat mode they block | owner decision 2026-10-21 12:09: outside combat mode the plan passes living critters in both modes (`AreaRouteSource` `crittersPass`), a living critter on the goal still refuses it (DC2, `GoalHoldsCritter`); in combat mode they block; the segment-end stop is the switch `SegmentEndCritterEndsWalk` (Original stops with `ROUTE_SEGMENT_END_CRITTER`, Steamwoven walks on) | Follows: since ARC-WORLD-074 the PC's steps pass them too outside combat mode (`AreaGridSession.CrittersPass`, `AreaOccupancyRules.ApplyPassingCritters`); a companion's own walk does since ARC-WORLD-075 (`AreaCompanion.PassesCritters`; under Original its goal plans again after the stop, LR11) |
+| A refused step | the run ends, no timer and no re-plan (LR4, LR5, EX20) | the walk plans the goal again around it, and again after a companion's refusal | Switch (ARC-WORLD-3694): Steamwoven plans again, Original ends the walk (`NavigationRuleProfile.RefusedStepEndsWalk`) |
 | No route | a PC tries once more in a straight line with every step accepted, tested as it walks, and keeps planning straight lines for the rest of the walk (LR4 as extended) | `StraightRetry` for the click route's follower, kept for the goal | Follows |
 | A goal beyond 32 tiles (the corridor, ARC-WORLD-042) | refused: the PC does not move (LR4, LR7); at the original's fixed view such a click does not occur | followed along a corridor over the shown window, rebuilt once around an occupant | Switch (owner decision 2026-10-21, ARC-WORLD-072): Steamwoven walks the corridor, Original does not move (`NavigationRuleProfile.FarClickDoesNotMove`); since ARC-WORLD-073 Original builds no corridor for a near goal either |
 | Sector borders, the main map's windows | tiles locked on demand through the 16-sector cache, no border (LR6) | a window of 3 × 3 core sectors, moved as the actor walks; the far-goal hand-off carries a goal across a move | Host limit (no rule) |
@@ -360,7 +372,7 @@ approach walk asks for the same flag 0x10 (LR10), and its step check before a se
 companion planning again instead of ending (LR11; [companion follow](companion-follow-runtime.md)). The attack's approach walks to its cell with the
 click route's rules (its plan passes critters outside combat mode, and it has the straight-line retry), while the original's
 approach keeps critters blocking and has no retry; a step refused on
-the way is planned around as for any click walk (the original re-plans in goal 79, AP5, F1); a target that moves while the PC walks is
+the way ends the approach's walk and the attack goal plans another approach (the original re-plans in goal 79, AP5, F1); a target that moves while the PC walks is
 re-approached only when the walk ends. Traps, fire and light costs are not in the step source yet. On the main map a click is a goal inside the shown window; a goal outside it arises only when a
 walk bends out of the window, and is approached greedily (above); a farther goal is walked only from a host's plan (the
 walk smoke's window route). The corridor and the window route are this project's searches (shortest by their costs),

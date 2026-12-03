@@ -132,6 +132,21 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
                 Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 818 (ARC-SCRIPT-3526): get stat 0 (strength) of the PC into a counter (admission and query only). 819: sets the flag, then prints line 1. 820: sets the flag, then queues slide 1. 821: adds effect 5 to the PC with cause 5 (item).
+            Write("scr/00818stat.scr", Program(
+                Do(new(ScrCatalogue.Action.GetStat, N(0), (Triggerer, 0), (2, 0))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            Write("scr/00819print.scr", Program(
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
+                Do(new(ScrCatalogue.Action.PrintLine, N(1), N(0))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            Write("scr/00820slide.scr", Program(
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
+                Do(new(ScrCatalogue.Action.QueueSlide, N(1))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            Write("scr/00821effect.scr", Program(
+                Do(new(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(5), N(5))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             // 803: the ending's shape: a movie through fade (103), the end of the game (132), skip default.
             Write("scr/00803ending.scr", Program(
                 Do(new(ScrCatalogue.Action.Fade, N(5), N(0), N(3), N(2))),
@@ -160,14 +175,17 @@ public sealed class AreaTalkStateTests
         public bool Flag => Host.GlobalFlag(AreaFlag);
     }
 
-    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, bool hero = false, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null, int type = 16)
+    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, bool hero = false, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null, int type = 16, Func<int, Arcanum.Data.Characters.EffectRule?>? effects = null)
     {
         var session = hero ? ConversationSessionFixture.CreateWithHero(Map) : ConversationSessionFixture.Create(Map);
         var row = Row(1, dialog, destroyScript, spellFlags, type);
         var speaker = new AreaSpeaker(0, row, dialog, row.WorldX!.Value, row.WorldY!.Value);
         var map = new SessionMapId(Map);
         var state = new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], 50);
-        var use = new AreaUseScriptHost(session, Map, [row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => drops ? new TalkOpenMap() : null, Critter: critter, CritterMade: made, Vitals: vitals, ScriptAttack: attack, CarryVitals: carry, NpcFacing: facing));
+        var use = new AreaUseScriptHost(session, Map, [row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => drops ? new TalkOpenMap() : null, Critter: critter, CritterMade: made, Vitals: vitals, ScriptAttack: attack, CarryVitals: carry, NpcFacing: facing))
+        {
+            ItemScripts = effects is null ? null : new AreaItemScriptHost(session, [], content, effects),
+        };
         var host = new AreaScriptHost(session, map, [speaker], state, content) { QueryHost = useHost ? () => use : null };
         return new(session, speaker, host) { Use = use };
     }
@@ -185,6 +203,64 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(5000, talk.Host.Slot(attachee, ScrPoint.Use)!.Value.Script);
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             Assert.AreEqual(4001, talk.Host.Slot(attachee, ScrPoint.Use)!.Value.Script, "the use slot's script is the written one");
+        });
+    }
+
+    // ARC-SCRIPT-3526 (slice 3 of epic #3523): the talk set is the interpreter's whole set, and the host answers get stat through the world service.
+    [TestMethod]
+    public void A_talk_run_reads_a_stat_of_the_pc_through_the_world_service()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 818, hero: true);
+            var run = talk.Run();
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual(talk.Use.EffectiveStat(talk.Host.Pc, 0), talk.Host.EffectiveStat(talk.Host.Pc, 0));
+            Assert.IsNotNull(talk.Host.EffectiveStat(talk.Host.Pc, 0));
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+        });
+    }
+
+    // ARC-SCRIPT-3526: print line and queue slide are admitted with the whole set and no installed talk reaches them: the run is left unapplied whole.
+    [TestMethod]
+    [DataRow(819, "print line")]
+    [DataRow(820, "queued slide")]
+    public void A_talk_run_that_prints_a_line_or_queues_a_slide_is_left_unapplied(int dialog, string why)
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, dialog);
+            var run = talk.Run();
+            Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, run.Refusal?.ToString());
+            Assert.IsFalse(talk.Host.Apply(run.Effects));
+            StringAssert.Contains(talk.Host.LastRejection, why);
+            Assert.IsFalse(talk.Flag, "nothing of the run applied");
+        });
+    }
+
+    // ARC-SCRIPT-3526: a talk's add effect is planned by the use host; one it has no rule for leaves the run unapplied whole.
+    [TestMethod]
+    public void A_talk_run_that_adds_an_effect_without_a_rule_is_refused_before_anything_applies()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 821, hero: true);
+            var run = talk.Run();
+            Assert.AreEqual(1, run.Effects.EffectChanges.Count, run.Refusal?.ToString());
+            Assert.IsFalse(talk.Host.Apply(run.Effects));
+            Assert.AreEqual(0, talk.Session.QueryHeroEffects()!.Effects.Count(e => e.Number == 5));
+        });
+    }
+
+    [TestMethod]
+    public void A_talk_run_adds_an_effect_to_the_pc_through_the_shared_applier()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 821, hero: true, effects: number => new Arcanum.Data.Characters.EffectRule(number, true, [new(Arcanum.Data.Characters.EffectAttributeKind.Stat, 0, Arcanum.Data.Characters.EffectChangeOperator.Add, 1)]));
+            var run = talk.Run();
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+            Assert.AreEqual(1, talk.Session.QueryHeroEffects()!.Effects.Count(e => e.Number == 5));
         });
     }
 

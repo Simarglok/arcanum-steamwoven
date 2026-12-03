@@ -1012,6 +1012,20 @@ public sealed class AreaHeroRunsHostTests
         Assert.AreEqual(0, f.Feet.Dialogs.Count);
     }
 
+    // ARC-WORLD-3694: the approaches the original plans again after a refused step, the walk to a clicked tile not among them.
+    [TestMethod]
+    public void AUsePickupTalkOrAttackRunIsAnApproachAndAWalkIsNot()
+    {
+        foreach (var goal in new[] { GoalType.UseObject, GoalType.UseContainer, GoalType.OpenDoor, GoalType.PickupItem, GoalType.Talk, GoalType.Attack, GoalType.AttemptAttack })
+            Assert.IsTrue(AreaHeroRunsHost.IsHeroApproach(new GoalRun("pc", default, new GoalFrame(goal, "obj:1"))), $"{goal}");
+        Assert.IsFalse(AreaHeroRunsHost.IsHeroApproach(new GoalRun("pc", default, new GoalFrame(GoalType.MoveToTile, tile: Goal))));
+        Assert.IsFalse(AreaHeroRunsHost.IsHeroApproach(new GoalRun("npc:a", default, new GoalFrame(GoalType.Attack, "pc"))));
+        using var f = new Fixture();
+        Assert.IsFalse(f.Host.Approaching);
+        f.Host.Use("obj:1", container: false, run: true);
+        Assert.IsTrue(f.Host.Approaching);
+    }
+
     // ARC-DEV-174 (MIG13 S11b): the hero's use as a run of the table.
 
     [TestMethod]
