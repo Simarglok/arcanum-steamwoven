@@ -402,13 +402,21 @@ public partial class TerrainViewerApp
                 Steer();
                 Require(WorldRoute(session)?.Status == RouteFollowStatus.Following, "ROUTE_NOT_SET");
                 var frames = 0;
-                // frames: the synthetic smoke clock steps once per counted iteration (the first window load is not counted, a later one takes 0.1 s of wall time per step)
+                long firstMove = 0;
+                // frames: the synthetic smoke clock steps once per counted iteration (the first window load is not counted, SmokeWaiting bounds it; a later one takes 0.1 s of wall time per step)
                 while (frames < 8000)
                 {
                     // During the first window move no frame advances, so the swap meets the actor walking with its goal ahead
                     // (deterministically); during later moves one smoke frame (about 0.1 s of walk) per 0.1 s of wall time, so the
                     // actor walks at its own speed while the window loads, as in play.
-                    if (MapStreamInFlight && _mapStreamLog.Count == 0) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); continue; }
+                    if (MapStreamInFlight && _mapStreamLog.Count == 0)
+                    {
+                        // ARC-DEV-3781: a load that never ends fails the stage here with its own message (a hold that never ends keeps it unpublished too).
+                        Require(SmokeWaiting(ref firstMove, 180_000), $"FIRST_MOVE_STUCK held={StreamHeld} status={_mapStreamStatus}");
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); continue;
+                    }
+                    // The bound is one load's: a first move given up starts the next one's bound afresh.
+                    firstMove = 0;
                     AreaSmokeFrame(); Steer(); frames++;
                     if (MapStreamInFlight) await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
                     else if (frames % 2 == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
