@@ -453,6 +453,31 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, [], Version);
     }
 
+    /// <summary>
+    /// ARC-COMBAT-3665: the source's whose-turn set (0x4B6E70; docs/research/ledger/npc-ai.md ATB7) as the player victim's response asks it for the attacker. The turn goes to
+    /// <paramref name="combatant"/>: one missing from the round is added and the order re-sorted with the hero's party last (as <see cref="AddCombatant"/>), only the cursor moves otherwise, so
+    /// the participants between are skipped and those behind it act again. It starts a subturn with fresh action points even for the current actor; the previous holder gets no subturn end
+    /// (no end script, no clock) and loses its points, and neither the life of the combatant nor whether it may act is tested. NoChange without a round. The previous holder's interrupt and
+    /// the new holder's hook are the host's, from the subturn started (<see cref="QueryCombatSubturnStarts"/>).
+    /// </summary>
+    [OriginalFunction(0x4B6E70, OriginalFunctionScope.Partial)]
+    public SessionCombatResult SetCombatTurn(GameSessionVersion expected, SessionCombatant combatant, ISessionCombatWorld world)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(world);
+        if (!ValidCombatant(combatant)) return RejectCombat(GameSessionFailure.InvalidCombatant);
+        if (!IsCurrent(expected)) return RejectCombat(GameSessionFailure.StaleVersion);
+        if (_combat.Round is not { } current) return NoCombatChange();
+        if (!current.Participants.Contains(combatant) && current.Participants.Count >= SessionCombatLimits.MaxParticipants) return RejectCombat(GameSessionFailure.BudgetExceeded);
+        return RunCombat(expected, world, plan =>
+        {
+            var round = plan.Round!;
+            if (!round.Participants.Contains(combatant)) round.Participants = [.. TurnBasedRules.Order([.. round.Participants, combatant], InPcParty)];
+            round.Current = round.Participants.IndexOf(combatant);
+            StartSubturn(plan);
+        });
+    }
+
     // ---- planning: every world answer is read and every step decided on a copy, then one commit ----
 
     private sealed class CombatPlan(ISessionCombatWorld world, CombatRound? round, TurnBasedStall<SessionCombatant> stall,

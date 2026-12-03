@@ -154,9 +154,32 @@ class LogFolderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": temp}), \
                 patch.object(run_log, "KEEP_LOGS", 3):
             for seq in range(1, 6):
-                run_log.open_log(seq, "dotnet").write_text("x")
+                run_log.open_log(seq, "dotnet", ()).write_text("x")
             names = sorted(path.name for path in run_log.folder().iterdir())
             self.assertEqual(names, [f"run-{seq:012d}-dotnet.log" for seq in (3, 4, 5)])
+
+    def test_a_live_ticket_keeps_its_log_and_an_ended_one_goes_by_its_last_write(self) -> None:  # ARC-DEV-3818
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": temp}), \
+                patch.object(run_log, "KEEP_LOGS", 3):
+            fd, ticket_path, ticket = run_queue._enqueue("dotnet", "long", ["true"], run_queue.NORMAL, 0, 0)
+            try:
+                running = run_queue.open_log(ticket["seq"], "dotnet")
+                running.write_text("")
+                os.utime(running, (1, 1))  # silent for longer than every newer run
+                for seq in range(100, 110):
+                    run_queue.open_log(seq, "dotnet").write_text("x")
+                self.assertTrue(running.exists())
+                self.assertEqual(len(list(run_log.folder().iterdir())), 4)  # the live one and the newest three
+                run_log.touch_log(running)  # it ends
+            finally:
+                ticket_path.unlink()
+                os.close(fd)
+            run_queue.open_log(110, "dotnet").write_text("x")
+            run_queue.open_log(111, "dotnet").write_text("x")
+            self.assertTrue(running.exists())  # lowest ticket number, but ended after the others
+            os.utime(running, (1, 1))
+            run_queue.open_log(112, "dotnet")
+            self.assertFalse(running.exists())  # no ticket protects it and it is the longest ended
 
 
 class WrapperTests(unittest.TestCase):
@@ -175,6 +198,22 @@ class WrapperTests(unittest.TestCase):
         return subprocess.run([sys.executable, "-B", str(ARCANUM), "run", "--kind", "headless", "--start-within", "0",
                                *extra, "--",
                                sys.executable, "-c", code], capture_output=True, text=True, env=self.env, timeout=60)
+
+    def test_a_running_run_keeps_its_log_while_newer_runs_start(self) -> None:  # ARC-DEV-3818
+        code = (f"import sys; sys.path.insert(0, {str(REPO)!r})\n"
+                "from tools.local_dev import run_log, run_queue\n"
+                "run_log.KEEP_LOGS = 3\n"
+                "print('before the newer runs')\n"
+                "for seq in range(1000, 1010): run_queue.open_log(seq, 'headless').write_text('x')\n")
+        result = self.run_wrapper(code)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(" lines=1 ", result.stdout)
+        with patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": self.env["ARCANUM_LOCAL_HOME"]}), \
+                patch.object(run_log, "KEEP_LOGS", 3):
+            run_queue.open_log(1010, "headless")  # the next run after it ended: the long run's log is the latest ended
+            names = [path.name for path in run_log.folder().iterdir()]
+        self.assertEqual(len(names), 2, names)
+        self.assertIn("run-000000000001-headless.log", names)
 
     def test_quiet_by_default_the_output_goes_to_the_log(self) -> None:
         code = ("import sys\nfor n in range(500): print('noise', n)\nsys.stdout.flush()\n"

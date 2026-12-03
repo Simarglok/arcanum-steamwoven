@@ -319,7 +319,7 @@ history held about 500 runs of such copies of one template).
   the queue wait), `ranSeconds`, `outsideStagesSeconds` (the process start, the map load and the exit, which no stage clock covers),
   the exit code, and for a failed step `failure` (ARC-DEV-3170): at most 3 lines of at most 200 characters saying why (from the log's
   first `FAIL` line, else its first error line, else its last lines; for a run that exited 0, the stages without a PASS line; a timeout or a failed start is named on
-  the first of them), with the home folder written as `~`; it stays when the log itself is removed (only the newest 200 logs are kept). The summary of `./arcanum smoke` prints the same as `SMOKE times`; `python3 -B -m tools.local_dev.smoke_history [N]`
+  the first of them), with the home folder written as `~`; it stays when the log itself is removed ([old logs are pruned](#quiet-output-arc-dev-037)). The summary of `./arcanum smoke` prints the same as `SMOKE times`; `python3 -B -m tools.local_dev.smoke_history [N]`
   prints the last N recorded steps. The queue itself (`run_queue.py`) and its `history.jsonl` are unchanged (its labels stay
   `smoke STEP-NAME`; the stage list lives in this file), and a failure to write the record is a note, never a failed smoke. The
   file keeps the newest 5,000 lines once it passes 2 MB. `stages` lists the requested stages (for a battery run the PASS names the step requires), `stageMs` the parts the viewer timed, so
@@ -829,6 +829,9 @@ library only). It lists the steps of [the owner re-check list](owner-checks.md) 
   player's, is unchanged. The game appends its results to the same `results.jsonl` in the same format plus `build` (the build's
   commit) and `src: game`; the running page creates the issue of a new `differs` every 20 s (a failed attempt waits for `qa sync`),
   and `qa sync` does it on demand, once per step either way. See the [viewer](../rendering/terrain-viewer.md#owner-checks-overlay-arc-dev-2190).
+- **Picked checks only (ARC-DEV-3245).** The viewer writes `active-check.txt` only for a step the owner picked (a row of the
+  overlay, Next open, Reopen, a mark; the page's opened step is followed). The step the overlay chooses itself at its start or after a
+  report is shown, not written; see the [viewer](../rendering/terrain-viewer.md#owner-checks-overlay-arc-dev-2190).
 - **Answered checks (ARC-DEV-2768).** A step is answered when its status is not `open` (a mark, or the list's own), or a report folder is
   recorded in its result (the overlay's Send, or a Ctrl+B report tagged with the step, which the game records in `results.jsonl` with the
   status the step shows), or a report whose `Check:` line names it is in the reports folder (a report sent while no QA folder was found).
@@ -1186,7 +1189,9 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   `~/Library/Application Support/Arcanum Steamwoven/run-logs/run-<ticket>-<kind>.log` (or `$ARCANUM_LOCAL_HOME/run-logs`);
   its stdin is closed. The wrapper prints `ARCANUM_QUEUE log ticket=N PATH` on stderr before it waits, so the log can
   be checked while the run goes; the log fills as the command prints (ARC-DEV-041,
-  [command environment](#command-environment-arc-dev-041)). The newest 200 logs are kept; older ones are removed when a run is queued.
+  [command environment](#command-environment-arc-dev-041)). When a run is queued, the logs of queued and running
+  runs are never removed (ARC-DEV-3818); of the rest the 199 written last (a run's log is stamped when it ends) are
+  kept. A checkout older than that rule still prunes by ticket number alone.
 - **Summary.** The `ARCANUM_QUEUE` lines stay on stderr as [above](#launch-queue-arc-dev-033). When the command ends,
   stdout gets `PASS exit=0 ran=Ss lines=L log=PATH`, or `FAIL exit=E ran=Ss lines=L log=PATH` and the first error
   line with at most 40 lines around it (3 before, each cut to 300 characters), and the last error line when it lies
