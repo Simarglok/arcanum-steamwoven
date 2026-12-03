@@ -24,7 +24,7 @@ read is a failure of `python3 -B tools/docs_check.py`, so a malformed row never 
 
 ## Ctrl+B tag (ARC-DEV-2189)
 
-The page writes the step the owner has open to `local/qa/active-check.txt`; the viewer's Ctrl+B report then carries the line
+The page writes the step the owner picked to `local/qa/active-check.txt` (not the one it selects itself after a mark, ARC-DEV-3841); the viewer's Ctrl+B report then carries the line
 `Check: ARC-TYPE-NNN#k` (before its first heading), which the page reads to list a step's reports. The format of the id is the
 one above; see [the toolchain](toolchain.md#owner-qa-page-arc-dev-2187) and [the viewer](../rendering/terrain-viewer.md).
 

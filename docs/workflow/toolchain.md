@@ -809,10 +809,14 @@ library only). It lists the steps of [the owner re-check list](owner-checks.md) 
   is preselected. A result stores the folder name only. A report whose `report.md` head has the line `Check: ARC-TYPE-NNN#k`
   (ARC-DEV-2189, below) is listed under that step first, marked `★`, and the newest one is preselected for the step, whatever
   its time; a report tagged for another step is never preselected by time.
-- **Active check (ARC-DEV-2189).** Opening a step on the page (click, `j`/`k`) writes its id as one line into
+- **Active check (ARC-DEV-2189).** A step the owner picks on the page (click, `j`/`k`, a Tab focus, the `s` `d` `c` `n` keys on the
+  highlighted step, Reopen) has its id written as one line into
   `local/qa/active-check.txt` of the main checkout (git-ignored; the viewer's Ctrl+B reads it and tags its report, see the
   [bug report](../rendering/terrain-viewer.md)). The file is removed when the page starts and when it stops (Ctrl-C), and the viewer
   ignores one older than 12 hours. `POST /api/active {"step": ID or null}` writes or clears it (only a step of the list).
+  ARC-DEV-3841: the step the page selects itself after a mark moved the marked one to the answered group is highlighted only and the
+  file is cleared, so a report is not tagged with it until it is picked; the focus the page sets itself and the focus a window
+  coming back restores do not pick (`PageActiveTests` in `test_qa.py` runs the page's script under macOS JavaScriptCore or node).
 - **Results.** `local/qa/results.jsonl` of the main checkout (git-ignored with the rest of `local/`): one JSON event per line,
   appended under a file lock, the latest event of a step wins, an unreadable line is skipped and counted. A result can be changed
   later; the page and `qa sync` read the same file, so a restart loses nothing.
