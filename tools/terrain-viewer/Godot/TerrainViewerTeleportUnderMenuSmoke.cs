@@ -143,6 +143,7 @@ public partial class TerrainViewerApp
     private async Task OpenSaveWindowFromMenuAsync(Action<bool, string> require)
     {
         MainMenuCommand(() => _mainMenu!.Activate(0));
+        // frames: the save list opens after one drawn frame
         for (var i = 0; i < 60 && !SaveListOpen; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(SaveListOpen && _saveList is { Mode: AreaSaveListMode.Save }, "the save window opened from the menu: " + _saveListStatus);
     }
@@ -163,7 +164,7 @@ public partial class TerrainViewerApp
     private async Task RequireQueuedTeleportAppliesAsync(Action<bool, string> require)
     {
         var arrival = _mapTransfers!.Pending!.Arrival;
-        for (var i = 0; i < 600 && (_mapTransfers.Pending is not null || AreaTransferPending); i++) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        for (long until = 0; (_mapTransfers.Pending is not null || AreaTransferPending) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         var grid = (AreaGridSession)_worldActor.Session!;
         require(_mapTransfers.Pending is null && grid.Chart.ToWorld(grid.State.CommittedCell) == arrival, $"the waiting teleport applied: {_areaUseStatus}");
     }
@@ -172,6 +173,7 @@ public partial class TerrainViewerApp
 
     private async Task SettleAfterTeleportAsync()
     {
+        // frames: each iteration steps the transition screen by 50 ms
         for (var i = 0; i < 600 && (_transitionScreen.Covering || i < 20); i++) { AreaSmokeFrame(); TickTransitionScreen(50); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     }
 

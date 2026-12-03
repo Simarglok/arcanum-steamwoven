@@ -74,6 +74,7 @@ public partial class TerrainViewerApp
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.InPlay && _mainMenu.Shown.Select(button => button.Message).SequenceEqual([30, 31, 32, 33, 34]),
                 "Escape opened the in-play window");
             Choose(30);
+            // frames: the save list opens after one drawn frame
             for (var frame = 0; frame < 30 && !SaveListOpen; frame++) await Frames(1);
             Require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Save, "Save Game opened the save window");
             await SaveListArtForSmoke(Require);

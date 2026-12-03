@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            for (var wait = 0; wait < 600 && (SpellCasterNow() is null || SpellRecordsNow() is null); wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (SpellCasterNow() is null || SpellRecordsNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(SpellCasterNow() is not null && SpellRecordsNow() is not null, "the map's cast host and the spell records are built (spell data " + _spellData?.Status + ")");
             // A placement restarts the smoke clock in tenths of a second; the frames here are twentieths.
             scaled = true; _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
@@ -97,6 +97,7 @@ public partial class TerrainViewerApp
                 Require(attempt.Outcome == SpellCastAttemptOutcome.Started && attempt.RunId is not null, $"the script cast of Illuminate on {label} started: {attempt.Outcome} {attempt.Run?.Disposition} {attempt.Run?.Failure}");
                 var run = attempt.RunId!.Value;
                 runs.Add(run);
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 400 && (ShownEyeCandyHost?.Lights().Count() ?? 0) <= lightsBefore; i += 5) await Frames(5);
                 host = ShownEyeCandyHost;
                 var lights = host?.Lights().Where(l => l.Owner == target).ToArray() ?? [];
@@ -110,6 +111,7 @@ public partial class TerrainViewerApp
                 // The glow goes with the spell: the forced END interrupts the eye candy run at level 6, its end node writes the slot back.
                 Require(_areaSession?.QuerySpellRuns()[run] is not null, "the maintained spell is still running");
                 Caster().Act(new(SessionSpellRunActionKind.ForceEnd, run));
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 60 && (ShownEyeCandyHost?.Lights().Count(l => l.Owner == target) ?? 0) > 0; i += 5) await Frames(5);
                 await Frames(3);
                 Require(!(ShownEyeCandyHost?.Lights().Any(l => l.Owner == target) ?? false), $"the END took the light off {label}");
@@ -154,6 +156,7 @@ public partial class TerrainViewerApp
                     Require(attempt.Outcome == SpellCastAttemptOutcome.Started && attempt.RunId is not null, $"the script cast of Illuminate on {target} started before the save: {attempt.Outcome}");
                     casts.Add((target, attempt.RunId!.Value)); runs.Add(attempt.RunId.Value);
                 }
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 400 && (ShownEyeCandyHost?.Lights().Count() ?? 0) < targets.Length; i += 5) await Frames(5);
                 await Frames(3);
                 (string Owner, int Art, (byte, byte, byte) Color)[] Lit() => [.. (ShownEyeCandyHost?.Lights() ?? []).Select(l => (l.Owner, l.ArtNumber, l.Color)).OrderBy(l => l.Owner, StringComparer.Ordinal)];
@@ -172,10 +175,11 @@ public partial class TerrainViewerApp
                 QuickKey(Key.F8);
                 Require(_mapHandoff is not null || _quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
                 if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-                for (var i = 0; i < 36000 && _mapHandoff is not null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null, "the load published a new session: " + _quickSaveStatus);
                 foreach (var (target, run) in casts)
                     Require(_areaSession!.QuerySpellRuns()[run] is not null && _areaSession.QueryGoals().Runs.Any(r => !r.Done && r.Owner == target && AiExecutorRules.IsEyeCandyGoal(r.Bottom.Goal)), $"after the load the maintained run {run} and the eye candy run of {target} are the saved ones");
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 400 && (ShownEyeCandyHost?.Lights().Count() ?? 0) < targets.Length; i += 5) await Frames(5);
                 await Frames(5);
                 var litAfter = Lit();
@@ -184,6 +188,7 @@ public partial class TerrainViewerApp
                 var levelLoaded = AreaCellLightLevel(heroCell.X, heroCell.Y);
                 // The glow goes with the spell after the load too: the forced END finds the restored run by its tag.
                 foreach (var (_, run) in casts) Caster().Act(new(SessionSpellRunActionKind.ForceEnd, run));
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 60 && (ShownEyeCandyHost?.Lights().Any() ?? false); i += 5) await Frames(5);
                 await Frames(3);
                 Require(!(ShownEyeCandyHost?.Lights().Any() ?? false), "the END after the load took the restored light off");

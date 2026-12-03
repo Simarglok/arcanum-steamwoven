@@ -81,7 +81,7 @@ Additional binds documented in the main text or found only at the addresses (F0)
 | Z / Home / arrows in the map UI | Z up toggles the map level; Home centers the map; arrows scroll. | F0. The Home/arrows filter handles them without a pressed guard; separate held polling also exists. This is a different context than the world camera. U1 (0x5618B0) |
 | F6 | By the address K2, the sixth broadcast index, caption from mes ID 505. | F0; M/Q document F1–F5, the meaning of F6 is not established. Do not invent a sixth command. K2 (0x54DE50) |
 | F9 | In the researched functions and M A-10/Q no binding was found. | The negative result is limited to these sources; the original runtime and OS delivery are not checked. A candidate diagnostic prefix, not a provably free key. |
-| F10 | Compact/interface toggle on key-up, with a fullscreen condition in the called helper. | F0, absent from Quick Keys; must not be declared an ordinary fullscreen hotkey or a new game binding without choosing a baseline. K1 (0x401560), K9 (0x5578E0) |
+| F10 | Interface bar toggle on key-up; the original's helper does nothing without the `-fullscreen` start option ([IB1, IB2](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)). | Chosen baseline (#3623): the viewer toggles in every run, in both rule modes, as if started with `-fullscreen` (IB8). K1 (0x401560), K9 (0x5578E0) |
 | Tab | In text edit, an optional on_tab callback. | F0; a global gameplay Tab mapping was not found. Do not declare it absent in all original contexts. U2 (0x566F00) |
 
 ## KM-03 — The mouse sets a route target, not a direction for every frame

@@ -39,7 +39,7 @@ public partial class TerrainViewerApp
         {
             _worldFocused = true;
             if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await Frame(); }
-            for (var i = 0; i < 1200 && _worldMapData is null; i++) { await Frame(); AdoptWorldMapData(); }
+            for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await Frame(); AdoptWorldMapData(); }
             Require(_mapWindowCentre is not null || _readyMapName is not null, "a map window is shown");
 
             bool Shown(Key key) => key switch

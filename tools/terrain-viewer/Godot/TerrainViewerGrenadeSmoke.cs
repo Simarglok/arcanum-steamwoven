@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
             GD.Print("ARC-DEV-249 grenade smoke FAIL: " + why);
             throw new InvalidOperationException("AREA_GRENADE_SMOKE_FAILED");
         }
-        for (var i = 0; i < 600 && SpellRecordsNow() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; SpellRecordsNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var records = SpellRecordsNow();
         Require(records is not null, "spell data " + _spellData?.Status + " " + _spellData?.Detail);
         var runtime = CurrentAreaMap;

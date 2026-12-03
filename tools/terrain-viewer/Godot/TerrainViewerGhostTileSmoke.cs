@@ -65,7 +65,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-338 (B53): the cast of spell 216 has no caster, so its run has no casting goal and begins by its magic-tech event (2 ms later, 0x455C30: the clock ticks and the frame step fires it). Its Begin
             // components must reach the screen: the spoken-with-dead flag on the ghost and the two eye candies (entries 6 x 216 + 2 and + 3), which are the ghost's picture; drawn as moving bodies.
             var ghostSpell = 216;
-            for (var wait = 0; wait < 600 && SpellRecordsNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellRecordsNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // The host the script's cast went through (the cast built it; asking SpellCasterNow() here could rebuild it, which gives up the run).
             SessionSpellCaster Caster() => _spellCaster ?? throw new InvalidOperationException("AREA_TILE_GHOST_NO_CAST_HOST");
             Require(_spellCaster is not null && ReferenceEquals(_spellCaster.Owner, session), "the cast host of the cave exists");

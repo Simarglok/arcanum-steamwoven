@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
         var commands = area.Plan.Commands.Where(c => c.Identity is not null).GroupBy(c => c.Identity!.Value).ToDictionary(g => g.Key, g => g.First());
         // The prototype of the installed throwing dagger (6072): its combat fields are what the NPC's wielded weapon is lent; it must be the "default throws" weapon with a projectile art.
         const int DaggerPrototype = 6072;
-        for (var i = 0; i < 600 && CombatPrototype(DaggerPrototype) is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; CombatPrototype(DaggerPrototype) is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (CombatPrototype(DaggerPrototype) is not { Item: not null, Weapon: { } daggerWeapon } daggerFields || !daggerWeapon.Flags.HasFlag(CombatWeaponFlags.DefaultThrows) || daggerWeapon.MissileArt == CombatWeaponFields.NoMissileArt)
         { GD.Print($"ARC-DEV-1762 native-smoke npc-throw NONE map={_readyMapName} (prototype {DaggerPrototype} is not loaded as a throwing weapon with a projectile art)"); return; }
         // The wielders: free, living NPCs of the map with a row on the screen's plan whose worn weapon is a seed item (no item the session added to the NPC, which the AI host does not throw) with no no-drop flag and no

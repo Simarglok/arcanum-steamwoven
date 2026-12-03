@@ -66,12 +66,13 @@ public partial class TerrainViewerApp
     // Waits until no switch is pending and no visible frame is still decoding.
     private async Task SettleVisualAsync()
     {
-        for (var wait = 0; ; wait++)
+        await NextFrameAsync();
+        for (long until = 0; SmokeWaiting(ref until);)
         {
             await NextFrameAsync();
-            if (wait >= 1 && _canvas!.PendingVisualProfile is null && (_canvas.HdSource?.PendingCount ?? 0) == 0 && _canvas.AreaHdStats[HdFallbackReason.Pending] == 0) return;
-            if (wait > 1200) throw new InvalidOperationException("ARC-UI-006 scenario: the view never settled: " + _canvas!.HdStatusText());
+            if (_canvas!.PendingVisualProfile is null && (_canvas.HdSource?.PendingCount ?? 0) == 0 && _canvas.AreaHdStats[HdFallbackReason.Pending] == 0) return;
         }
+        throw new InvalidOperationException("ARC-UI-006 scenario: the view never settled: " + _canvas!.HdStatusText());
     }
 
     private long _hdWalkHostMs;

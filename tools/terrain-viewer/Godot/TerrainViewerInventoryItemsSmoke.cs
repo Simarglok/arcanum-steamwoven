@@ -121,6 +121,7 @@ public partial class TerrainViewerApp
             {
                 await Button(CellAt(note!), MouseButton.Right, true);
                 await Button(CellAt(note!), MouseButton.Right, false);
+                // frames: an input event reaches the app within a few frames
                 for (var frame = 0; frame < 20 && !ReadingOpen; frame++) await Frames(1);
                 Require(ReadingOpen && !InventoryOpen, $"a right release on the note {note!.Entity} opened the reading window: {LastItemUseForSelfTest?.Gate} {LastItemUseForSelfTest?.Message} {_readingStatus}");
                 CloseReadingByPlayer();

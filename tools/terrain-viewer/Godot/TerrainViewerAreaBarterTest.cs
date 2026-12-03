@@ -1035,7 +1035,7 @@ public partial class TerrainViewerApp
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-050 barter smoke: " + why); }
         if (_areaSession is not { } session || _conversationHost is not { } talk) { GD.Print("ARC-UI-050 native-smoke barter SKIP (no area session or dialog host)"); return; }
         if (!AreaBarter.HeroCanTrade(session)) { GD.Print("ARC-UI-050 native-smoke barter SKIP (no living hero: start with --hero)"); return; }
-        for (var i = 0; i < 1200 && _barterData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptBarterData(); }
+        for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptBarterData(); }
         Require(_barterData is { Status: AreaBarterDataStatus.Ready, Data: not null }, "data " + _barterData?.Status + " " + _barterData?.Detail);
         var data = _barterData!.Value.Data!;
         var candidates = talk.Speakers.Select((speaker, index) => (Entity: AreaConversationState.EntityId(speaker.Row), Index: index, Fields: CombatFieldReader.Read(speaker.Row).Fields))
@@ -1059,8 +1059,8 @@ public partial class TerrainViewerApp
             // ARC-DEV-2042: an earlier stage (knockdown) leaves a test clock set, and in a native smoke ProcessWorld then returns before
             // ProcessAreaSceneryAnimation, so the shown session's host (replaced by that stage) is never rebuilt and its start never retried. The stage
             // drives that per-frame step itself, as the scenery smokes do.
-            for (var i = 0; i < 1200 && (ShownSceneryHost is not { StartPending: false }); i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); ProcessAreaSceneryAnimation(); }
-            Require(ShownSceneryHost is { StartPending: false }, "the scenery loops started within 1200 frames (the first frame with a hero cell)");
+            for (long until = 0; (ShownSceneryHost is not { StartPending: false }) && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); ProcessAreaSceneryAnimation(); }
+            Require(ShownSceneryHost is { StartPending: false }, "the scenery loops started within 60 s (the first frame with a hero cell)");
             var revision = session.Version.Revision;
             QueueDialogBarter(talk, (chosen.Entity, chosen.Index));
             TakeDialogBarter();
@@ -1199,6 +1199,7 @@ public partial class TerrainViewerApp
         {
             var flag = _arrangeLayout;
             area.PressAt(centre); area.ReleaseAt(centre);
+            // frames: an input event reaches the app within a few frames
             for (var frame = 0; frame < 6 && _arrangeLayout == flag; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_arrangeLayout != flag, "the release reaches the app (the layout flag flips once per press)");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

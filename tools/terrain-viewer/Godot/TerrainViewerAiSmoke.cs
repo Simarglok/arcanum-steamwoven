@@ -571,7 +571,7 @@ public partial class TerrainViewerApp
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
             // The spell data loads in the background: the cast host is built once it is there.
-            for (var wait = 0; wait < 600 && SpellCasterNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var caster = SpellCasterNow();
             Require(caster is not null, "the map's cast host is built (spell data " + _spellData?.Status + ")");
             var known = Enumerable.Range(0, Arcanum.Simulation.Magic.SpellBookRules.Spells).Where(spell => caster!.AiKnows(entity, spell)).ToArray();
@@ -752,7 +752,7 @@ public partial class TerrainViewerApp
             // ARC-WORLD-108: the NPC, given an installed healing potion (food whose slot-0 spell is on the light-healing list) and hurt
             // to a quarter of its hit points, lists it at its heal step (0x4A8940), which the pass runs first, and perform's item-use goal
             // 39 drinks it: the slot-0 record fires on Item_Used at the NPC, which heals, and the potion leaves its list.
-            for (var wait = 0; wait < 600 && _barterData is null; wait++) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             var barter = _barterData?.Data;
             Require(barter is not null, "the item prototypes loaded (" + _barterData?.Status + ")");
             var light = caster!.AiLists[AiActionList.HealingLight];
@@ -961,7 +961,7 @@ public partial class TerrainViewerApp
             _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             var hostMs = 29_000_000L;
             TickAreaClock(hostMs);
-            for (var wait = 0; wait < 600 && _barterData is null; wait++) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             var barter = _barterData?.Data;
             Require(barter is not null, "the item prototypes loaded (" + _barterData?.Status + ")");
             var kitNumber = Enumerable.Range(6049, 15213 - 6049 + 1).FirstOrDefault(n => barter!.Prototype(n) is { } p

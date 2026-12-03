@@ -1,0 +1,112 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.World.Tests;
+
+/// <summary>ARC-UI-3623 (ledger IB1-IB5): F10 and the window modes that bring a hidden interface bar back, driven by the real mode
+/// stack. Synthetic.</summary>
+[TestClass]
+public sealed class InterfaceBarVisibilityTests
+{
+    private sealed class Rig : IInterfaceModeObserver
+    {
+        public readonly InterfaceBarVisibility Bar = new();
+        public readonly InterfaceModeStack Stack;
+        public Rig() => Stack = new InterfaceModeStack(this);
+        public void Step(InterfaceModeStep step) => Bar.Step(step);
+    }
+
+    [TestMethod]
+    public void F10_toggles_and_a_shown_bar_is_never_touched_by_windows()
+    {
+        var rig = new Rig();
+        for (var mode = 1; mode < InterfaceModes.Count; mode++)
+        {
+            rig.Stack.Push((InterfaceMode)mode);
+            Assert.IsFalse(rig.Bar.Hidden, $"enter {mode}");
+            rig.Stack.Reset(); rig.Stack.Push((InterfaceMode)mode); rig.Stack.Pop();
+            Assert.IsFalse(rig.Bar.Hidden, $"leave {mode}");
+        }
+        rig.Bar.Toggle();
+        Assert.IsTrue(rig.Bar.Hidden);
+        rig.Bar.Toggle();
+        Assert.IsFalse(rig.Bar.Hidden);
+    }
+
+    [TestMethod]
+    public void The_listed_window_modes_bring_a_hidden_bar_back_while_they_are_open()
+    {
+        var restoring = new[] { 4, 5, 7, 8, 9, 10, 11, 14, 15, 19, 20 };
+        for (var mode = 1; mode < InterfaceModes.Count; mode++)
+        {
+            var rig = new Rig();
+            rig.Bar.Toggle();
+            rig.Stack.Push((InterfaceMode)mode);
+            Assert.AreEqual(!restoring.Contains(mode), rig.Bar.Hidden, $"enter {mode}");
+            rig.Stack.Pop();
+            Assert.IsTrue(rig.Bar.Hidden, $"leave {mode}");
+        }
+    }
+
+    [TestMethod]
+    public void The_quantity_picker_keeps_the_bar_over_barter_inventory_loot_and_steal_only()
+    {
+        foreach (var mode in new[] { InterfaceMode.Barter, InterfaceMode.Inventory, InterfaceMode.Loot, InterfaceMode.Steal,
+            InterfaceMode.InventoryKind5, InterfaceMode.InventoryKind6 })
+        {
+            var rig = new Rig();
+            rig.Bar.Toggle();
+            rig.Stack.Push(mode);
+            rig.Stack.Push(InterfaceMode.QuantityPicker);
+            Assert.AreEqual(mode is InterfaceMode.InventoryKind5 or InterfaceMode.InventoryKind6, rig.Bar.Hidden, $"picker over {mode}");
+            rig.Stack.Pop();
+            Assert.IsFalse(rig.Bar.Hidden, $"back in {mode}");
+            rig.Stack.Pop();
+            Assert.IsTrue(rig.Bar.Hidden, $"closed {mode}");
+        }
+    }
+
+    [TestMethod]
+    public void A_target_over_the_inventory_hides_the_bar_and_a_window_switch_keeps_it()
+    {
+        var rig = new Rig();
+        rig.Bar.Toggle();
+        rig.Stack.OpenWindow(InterfaceMode.Inventory);
+        rig.Stack.OpenWindow(InterfaceMode.Character);
+        Assert.IsFalse(rig.Bar.Hidden, "inventory to sheet");
+        rig.Stack.OpenWindow(InterfaceMode.Character);
+        Assert.IsTrue(rig.Bar.Hidden, "sheet closed");
+        rig.Stack.OpenWindow(InterfaceMode.Inventory);
+        rig.Stack.OpenTarget(InterfaceMode.ItemTarget, overInventory: true);
+        Assert.IsTrue(rig.Bar.Hidden, "item target over the inventory");
+        rig.Stack.Pop();
+        Assert.IsFalse(rig.Bar.Hidden, "back in the inventory");
+    }
+
+    [TestMethod]
+    public void F10_inside_a_window_leaves_no_stale_memory_behind()
+    {
+        var rig = new Rig();
+        rig.Bar.Toggle();
+        rig.Stack.OpenWindow(InterfaceMode.Inventory);
+        rig.Bar.Toggle();
+        rig.Stack.OpenWindow(InterfaceMode.Inventory);
+        Assert.IsTrue(rig.Bar.Hidden, "hidden inside the window stays hidden");
+        rig.Bar.Toggle();
+        rig.Stack.OpenWindow(InterfaceMode.Logbook);
+        rig.Stack.OpenWindow(InterfaceMode.Logbook);
+        Assert.IsFalse(rig.Bar.Hidden, "a later window does not hide a bar the player showed (technical fix)");
+    }
+
+    [TestMethod]
+    public void F10_twice_inside_a_window_still_ends_hidden_as_in_the_original()
+    {
+        var rig = new Rig();
+        rig.Bar.Toggle();
+        rig.Stack.OpenWindow(InterfaceMode.Inventory);
+        rig.Bar.Toggle();
+        rig.Bar.Toggle();
+        Assert.IsFalse(rig.Bar.Hidden);
+        rig.Stack.OpenWindow(InterfaceMode.Inventory);
+        Assert.IsTrue(rig.Bar.Hidden, "the remembered word is still set when the window is left with the bar shown");
+    }
+}

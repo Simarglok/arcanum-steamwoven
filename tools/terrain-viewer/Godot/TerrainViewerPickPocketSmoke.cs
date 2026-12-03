@@ -133,6 +133,7 @@ public partial class TerrainViewerApp
             async Task Attempted()
             {
                 // ARC-DEV-184/186: the attempt is goal 86's node on the table (after the walk of goal 33 with the window open), asked for at the frame's safe point: the frames tick the area clock until it ran.
+                // frames: each iteration steps the synthetic world clock
                 for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                 attemptDistance = HeroDistance() ?? int.MaxValue;
             }
@@ -299,6 +300,7 @@ public partial class TerrainViewerApp
             require(!InventoryOpen && _pickPocketVictim is null && !AnyWindowOpen && StackText() == "Game", "F7 closed the steal window (stack " + StackText() + ")");
             require(Stealing(session) && _lastPickPocket is null, "closing the window ended no goal: the theft still walks");
             require(session.Capture().Goals.Runs.Any(r => r.Owner == AreaHeroRunsHost.Hero && r.Bottom.Goal == Arcanum.Simulation.Goals.GoalType.UseSkill && r.Bottom.Item == item), "the save holds the theft with its item");
+            // frames: each iteration steps the synthetic world clock
             for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); if (frame % 50 == 49) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             require(_lastPickPocket is { } liveAttempt && liveAttempt.Result.Disposition == GameSessionDisposition.Changed, "the live attempt ran without the closed window: " + _inventoryStatus);
             require(!InventoryOpen, "the attempt opened no window");
@@ -311,6 +313,7 @@ public partial class TerrainViewerApp
             session = _areaSession!;
             require(!ReferenceEquals(running, session) && Stealing(session) && !InventoryOpen, "the loaded session holds the theft and shows no window: " + _quickSaveStatus);
             _lastPickPocket = null;
+            // frames: each iteration steps the synthetic world clock
             for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); if (frame % 50 == 49) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             require(_lastPickPocket is not null, "the restored theft made its attempt without the window: " + _inventoryStatus);
             var loaded = _lastPickPocket!.Value.Result;

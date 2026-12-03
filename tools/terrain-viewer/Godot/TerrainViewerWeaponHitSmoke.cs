@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private async Task RunAreaWeaponHitStageAsync(TerrainLoadResult? mapMode = null)
     {
-        for (var wait = 0; wait < 1800 && (ExtraArt() is null || !InventoryActive); wait++)
+        for (long until = 0; _areaSession?.QueryHero() is not null && (ExtraArt() is null || !InventoryActive) && SmokeWaiting(ref until);)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || _worldActor.Session is not AreaGridSession || !InventoryActive)
         { GD.Print($"{WeaponHitCode} native-smoke weapon-hit SKIP (needs --hero, an area session and the inventory)"); return; }
@@ -55,7 +55,7 @@ public partial class TerrainViewerApp
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            for (var wait = 0; wait < 600 && SpellCasterNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var caster = SpellCasterNow();
             Require(caster is not null, "the map's cast host is built (spell data " + _spellData?.Status + ")");
             if (_spellData?.WeaponEyeCandy is not { } table) { GD.Print($"{WeaponHitCode} native-smoke weapon-hit NONE (the weapon list is not read: {_spellData?.WeaponEyeCandyDetail})"); return; }
@@ -82,6 +82,7 @@ public partial class TerrainViewerApp
             var from = GoreFrom();
             caster.AttackEnd(SessionSpellCaster.Hero, hit, false, null);
             Require(caster.Log.Skip(from).Any(e => e.Kind == SpellCastEventKind.HitGore), "a hit with no weapon asks the blood of the hit");
+            // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 40 && !BloodShows(); i += 2) await Frames(2);
             Require(BloodShows() && !AnyWeaponShows(), "the blood plays and no weapon effect does");
             await Shot("blood");
@@ -104,12 +105,14 @@ public partial class TerrainViewerApp
                 from = GoreFrom();
                 var ended = caster.AttackEnd(SessionSpellCaster.Hero, hit, false, prototype);
                 Require(!ended && !caster.Log.Skip(from).Any(e => e.Kind == SpellCastEventKind.HitGore), $"{name}: the blood of the hit is not asked");
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 40 && !WeaponShows(prototype); i += 2) await Frames(2);
                 var shown = ShownEyeCandyHost?.Shown().FirstOrDefault(o => o.Owner == SessionSpellCaster.Hero && o.Eye.Entry == Entry(prototype));
                 Require(shown is not null, $"{name}: the weapon list's hit entry shows on the hero");
                 Require(shown!.Eye.Art == entry.Art, $"{name}: the run holds the list entry's art");
                 Require(!BloodShows(), $"{name}: no blood plays");
                 var first = shown.Eye.Frame;
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 100 && (ShownEyeCandyHost?.Shown().FirstOrDefault(o => o.Handle.Equals(shown.Handle))?.Eye.Frame ?? first) == first; i += 2) await Frames(2);
                 Require(_eyeCandyDrawnForSelfTest.Contains(Entry(prototype)), $"{name}: the draw placed the entry's parts");
                 await Shot(name);
@@ -134,12 +137,14 @@ public partial class TerrainViewerApp
                 var soundsBefore = _weaponEyeCandySoundsForSelfTest.Count;
                 var octant = 5;
                 Require(caster.WeaponAttackEffect(SessionSpellCaster.Hero, WeaponHitEffectRules.Swing, swingPrototype, octant), $"the swing entry {swingEntry} of prototype {swingPrototype} plays on the hero: {swingShape}");
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 40 && !SwingShows(); i += 2) await Frames(2);
                 var swing = ShownEyeCandyHost?.Shown().FirstOrDefault(o => o.Owner == SessionSpellCaster.Hero && o.Eye.Entry == swingEntry);
                 Require(swing is not null, "the swing entry shows on the attacker");
                 Require(EyeCandyArt.Rotation(swing!.Eye.Art) == octant && EyeCandyArt.Number(swing.Eye.Art) == EyeCandyArt.Number(swingShape.Art!.Value), $"its art is the entry's turned to the facing {octant}: 0x{swing.Eye.Art:X8}");
                 Require(swingShape.Sound < 0 || _weaponEyeCandySoundsForSelfTest.Count == soundsBefore + 1, "the entry's sound was played with the add");
                 Require(!BloodShows(), "a swing asks no blood");
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 100 && !_eyeCandyDrawnForSelfTest.Contains(swingEntry); i += 2) await Frames(2);
                 Require(_eyeCandyDrawnForSelfTest.Contains(swingEntry), "the draw placed the swing entry's parts");
                 for (var k = 0; k < 6; k++) { await Shot($"swing-{k}"); await Frames(1); }

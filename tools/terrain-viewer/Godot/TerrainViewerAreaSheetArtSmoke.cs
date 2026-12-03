@@ -255,6 +255,7 @@ public partial class TerrainViewerApp
             var npcName = "none (no speaker with a sheet)";
             if (_conversationHost is { } talk)
             {
+                // frames: counts speakers
                 for (var i = 0; i < talk.Speakers.Count && _sheetNpc is null; i++)
                 {
                     QueueDialogNpcSheet(talk, (AreaConversationState.EntityId(talk.Speakers[i].Row), i));
