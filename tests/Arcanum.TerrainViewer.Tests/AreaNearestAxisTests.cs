@@ -143,10 +143,7 @@ public sealed class AreaNearestAxisTests
                 sum += axis.SourceIndex(1300 + i) + axis.RowKey(1200).SourceIndex(100);
             }
         }
-        Run();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        Run();
-        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before, $"sum {sum}");
+        Assert.AreEqual(0L, AllocationProbe.BytesAllocatedBy(Run), $"sum {sum}");
     }
 
     [TestMethod]

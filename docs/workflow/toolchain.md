@@ -575,9 +575,13 @@ before it. It replaces the earlier
 - **Limits.** A run that exceeds its limit has its whole process group stopped (SIGTERM, then SIGKILL after 10 s) and
   exits 124 with `ARCANUM_QUEUE timeout`. `--timeout MIN` changes the limit, `--timeout 0` removes it. Stopping the
   wrapper (Ctrl-C, SIGTERM, SIGHUP, a stopped background task) stops its command and gives up its place; the wrapper
-  exits with the command's exit code, or 128+N when stopped by signal N. A wrapper killed with SIGKILL cannot stop its
-  command: a Godot command then keeps the place until it ends or its limit plus 10 s passes, when the next waiter
-  (or `./arcanum queue`) stops its process group; a `dotnet` command keeps running outside the queue.
+  exits with 128+N when stopped by signal N, also when the signal arrives while the run is already ending. A stopped
+  or timed-out run gives up its place only when its whole process group has ended: a member that outlives the command
+  or ignores SIGTERM gets SIGKILL after the 10 s (ARC-DEV-3767); a process that must outlive its run starts a session
+  of its own, as the launcher's detached viewer does. A wrapper killed with SIGKILL cannot stop its command: a Godot
+  command then keeps the place until it ends or its limit passes, when the next waiter (or `./arcanum queue`) stops
+  its process group the same way (a group that survives SIGKILL for 30 s, or one first looked at an hour late, is
+  dropped); a `dotnet` command keeps running outside the queue.
 - **Crashes.** Each place is a ticket file in `~/Library/Application Support/Arcanum Steamwoven/run-queue/` (or
   `$ARCANUM_LOCAL_HOME/run-queue`) whose lock the wrapper holds; for Godot kinds the command holds it too, so a run
   whose wrapper was killed keeps its place until its command ends or runs out of time. The kernel drops the lock of a dead process, and a
@@ -1895,6 +1899,7 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Art number census (ARC-SCRIPT-1780) | `DAT_ROOT` = the installed game folder | World project, `FullyQualifiedName~ObjectArtCensusRealData&TestCategory=RealData` (about 1 min); the art classes of the NPC prototypes and placed rows (787 placed unique NPCs) and the object each use of change art number names (none an NPC); [ledger AN16–AN17](../research/ledger/scripts.md#change-art-number-arc-script-1735-e5-a-tail) |
 | Hero sight and dialog scripts (ARC-SCRIPT-1863) | `DAT_ROOT` = the installed game folder | Scripting project, `FullyQualifiedName~ScrHeroSightCensusRealData&TestCategory=RealData` (the installed clauses of conditions 26, 28, 29); terrain viewer tests, `FullyQualifiedName~AreaHeroSightScriptRealData&TestCategory=RealData` (scripts 2602 and 1130 run under the use host; under a second each); [ledger CS17](../research/ledger/scripts.md) |
 | Bed census (ARC-WORLD-1162) | `DAT_ROOT` = the installed game folder | World project, `FullyQualifiedName~BedCensusRealData&TestCategory=RealData` (about 1 min); the placed beds of the 80 whole maps with their use scripts, pinned (191, 19 scripted), and the main map's, read sector by sector (ARC-WORLD-1262: 275 beds, 32 scripted, 1556 NPC rows with a route, 150 on a bed); [sleep window](../world/sleep-window-runtime.md#the-bed-arc-world-1162-ledger-swb1-swb3-swb5-swb14swb16) |
+| Whole-map plans (ARC-DATA-1435) | `DAT_ROOT` = the installed game folder; `ARC_PINS_WRITE=1` rewrites the pins file | Data project, `FullyQualifiedName~AreaMapPlansRealDataTests&TestCategory=RealData` (under a minute); every interior publishes a complete snapshot with the [pinned counts](#real-data-pins-arc-data-1435) |
 | DAT R1 | `DAT_ROOT`, eight documented candidates | Data project, `FullyQualifiedName~DatArchiveTests&TestCategory=RealData`; [DAT API/evidence](../project/components/Arcanum.Data.md) |
 | Resource precedence | `DAT_ROOT` = the installed game folder (with `modules/` and `data/`) | Data project, `FullyQualifiedName~ContentStackRealData&TestCategory=RealData`; probe `tools/research/Arcanum.ContentProbe` (`--self-test`, `--game-root`); [research/API](../research/content-precedence.md) |
 | GOG installer unpack (ARC-DEV-074) | `ARC_GOG_INSTALLER` = the GOG offline installer; `innoextract` installed (`PATH` or a Homebrew folder); unpacks into a temporary folder, about 1.2 GB | Session project, `FullyQualifiedName~GogInstallerUnpackerTests&TestCategory=RealData`; [research](packaging.md) |
@@ -1913,6 +1918,10 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Whole-core step assessment | The Area variables except the oracle, plus `ARC_AREA_EFFECTS`, `ARC_AREA_PATCH` | Data project, `FullyQualifiedName~AreaStepOriginalDataTests&TestCategory=RealData`; [API and observations](../world/area-step-assessment.md) |
 | Function oracle | `ARCANUM_EXE` (the installed `Arcanum.exe`) and the oracle's files from `./arcanum oracle` (`ARCANUM_ORACLE_DIR`, default `research-private/oracle/`) | Simulation project, `TestCategory=OriginalExe`; [function oracle](#function-oracle) |
 | Click route on the whole core | `ARC_AREA_ORIGINAL=1` and the area coordinator roles (module, resource1/2, mobile, prototypes, effects, patch) | Terrain Viewer tests, `FullyQualifiedName~AreaRouteOriginalTests&TestCategory=RealData`; [route core](../world/click-route-runtime.md) |
+
+### Real-data pins (ARC-DATA-1435)
+
+Epic [#3540](https://github.com/Simarglok/arcanum-steamwoven/issues/3540): a real-data pin is not typed by hand. A test that pins counts builds one `key|counts` line per key and hands them to `RealDataPins.Verify` ([`tests/Shared/RealDataPins.cs`](../../tests/Shared/RealDataPins.cs), linked into the test project) with the repository path of its pins file and the comment lines that say what is counted, how and from which build. A run reports every differing line at once. With `ARC_PINS_WRITE=1` the run writes the file from the installation and ends inconclusive (skipped, not a pass): find why each changed line changed, fix or file a regression, review the diff, then run again without the variable. Set it only together with a filter that selects the tests meant to be rewritten. A pins file holds counts only, never game content.
 
 Example, with `DAT_ROOT` already set locally:
 
