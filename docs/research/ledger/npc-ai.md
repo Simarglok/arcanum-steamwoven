@@ -1099,14 +1099,23 @@ ARC-COMBAT-3667 (one reading, F1, 2026-12-03, the executable exports) read the s
 | ATB12 | level-3 interrupt (0x424070) for a PC | Refused when a run that is not an overlay has a current goal of priority 4 or 5 (the casting attempts, unconceal, dying and the like); a priority-1 fidget is ended. | Original |
 | ATB13 | the timed random fidget (0x4300D0, test 0x4303D0) | The only fidget with a non-zero animation: under spell run 0xAC the event writes animation 23 before it starts goal 2. A PC attacked during it enters combat mode without the fidget ending, the idle test sees animation 23 and the response is refused, and the combat-mode loop keeps that art. Which spell 0xAC is and whether the event picks the PC are not read. | Candidate gameplay oddity, not classified, not built ([#3861](https://github.com/Simarglok/arcanum-steamwoven/issues/3861)) |
 | ATB14 | the combat-mode fidget far from the PC (0x42CDF0) | Node 3 answers false more than 30 tiles from the local PC, which ends the run and the stepper's hook starts a new one: apparently a restart at every admitted ping (the new run's first frame is only 5 animation-clock units ahead; pings are at least 5 real ms apart). Not seen by the player; needs a run-time check. | Candidate technical issue, not classified; no fidget run here |
+| ATB15 | busy test (0x44E8C0), the tile-sharer callers (0x434B00, 0x4346A0, 0x4AC380, 0x435E60, 0x436040) | The busy test reads only the bottom goal's carry flag; goal 2 has none and no special case, so a live fidget makes its holder busy. The attack starter asks the finder before its level-3 interrupt: an attacker that holds its fidget finds nobody and attacks. A refusal before the interrupt (Body of Air, the build, the duplicate) steps apart with the fidget held, so the attacker is not counted; a refusal behind it (critter flags 2 bit 0x4, the run start) steps apart with the fidget ended. The follow starter's in-range branch keeps the follower's fidget; the leaderless routine leaves combat mode first and restarts a fidget only for critter flags 2 bit 0x2; the wander starters refuse a holder for its main run before the finder. | Original (F1, one reader, ARC-AI-3860) |
+| ATB16 | who holds the combat-mode fidget (0x435BD0 and its callers 0x4B4320, 0x4B3F80, 0x435CE0, 0x45EE90; 0x4AD200, 0x4AD800) | Neither 0x4B4320 nor 0x435BD0 tests the turn-based option: a done run restarts the fidget outside a round whatever it says (only the entry's is gated, ATB10). It is lost without a restart to the heartbeat's far path (more than 30 tiles from the PC, a level-4 interrupt), the talk check's level-2 interrupt, the round start (TH6), a teleport (no carry flag, GS10) and any other stop from outside (GS24); a map insert restarts one only for critter flags 2 bit 0x2. A near AI pass with danger state 0 leaves combat mode. Not read: 0x4B7330 and 0x4B7740, the saving of the combat bit, the danger states 1 and 2 paths 0x4AC910, 0x4AABE0, 0x434980. | Original (F1, one reader); gap lengths need a run-time check |
 
 Built (ARC-COMBAT-3667): `HeroAttackBackRules.Start` (ATB9, ATB11, ATB12) over the AI host's tiles (`AreaAiHost.HeroStartsAttack`),
 asked by the viewer's attack-back with the movement gate, the hero's Body of Air, the equal attack goal queued
 (`AreaHeroRunsHost.StartContext`) and the run start. The entry's and the idle fidgets are recorded as without effect on the idle
-test (ATB10); their other effect, a busy hero, is stood in for in `AreaAiHost.TileCritters`: the hero in combat mode outside a
-round with the turn-based option off counts as busy, so the attack-back's finder names nobody there, and an NPC's step apart
-leaves the hero out. Limits: the fidgets are not goal-2 runs here, so the hero counts busy also where the original holds none
-(lost to a stop from outside, GS24; never started because of animation 5 or a main run at the entry; replaced by carried goals) and
-the finder stays silent then too; NPC fidgets are notices and an idle NPC in combat mode is not counted busy ([#3860](https://github.com/Simarglok/arcanum-steamwoven/issues/3860)); critter flags 2 bit 0x4
+test (ATB10); their other effect, a busy critter, is stood in for since ARC-AI-3860 (`AreaAiHost.TileCritters` and the move
+order's `AskToMove`): a PC or NPC in combat mode, outside a round, that passes the start gate with cost 0 counts as busy (the
+hero not with the turn-based option on; an NPC whatever it says, ATB16), so the finder with it as source names nobody, it is
+neither named nor asked to move, and the step apart leaves it out, except the attacker whose own interrupt has ended the fidget
+(ATB15). Accepted differences: the fidgets are not goal-2 runs here, so a critter counts busy also where the original holds
+none, from the loss until its next done run or its leaving combat mode: after a stop from outside that gives no new fidget (the
+far path, the talk check, a round's end, a teleport or a load, GS24, ATB16; for the hero too, also after the step apart of its
+own refused start), after an entry that started none (animation 5, a main run, or an NPC with the turn-based option on) and
+with only carried goals. Reach: only critters in combat mode outside a round that share a tile; there the tile is left shared
+(nobody is asked to move, a follower refuses the move order) where the original may ask. The auto-animating critters' fidget
+outside combat mode is not stood in for ([#3976](https://github.com/Simarglok/arcanum-steamwoven/issues/3976)); critter flags 2
+bit 0x4
 is not modelled. A "default
 throws" weapon is not thrown while the game cursor holds another item.

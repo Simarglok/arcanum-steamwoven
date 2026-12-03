@@ -1,5 +1,6 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -211,10 +212,9 @@ public sealed class AreaAiHeroAttackBackTests
     }
 
     [TestMethod]
-    [DataRow(true, false, 0, DisplayName = "Body of Air")]
-    [DataRow(false, true, 0, DisplayName = "an equal attack queued")]
-    [DataRow(false, false, 1, DisplayName = "the interrupt or the run start refused")]
-    public void A_refused_attack_start_steps_the_critters_on_the_tile_apart(bool bodyOfAir, bool equal, int asksTheRun)
+    [DataRow(true, false, DisplayName = "Body of Air")]
+    [DataRow(false, true, DisplayName = "an equal attack queued")]
+    public void A_start_refused_before_the_run_steps_the_others_apart_and_leaves_the_fidgeting_hero_out(bool bodyOfAir, bool equal)
     {
         var (f, host) = Stacked(both: true, heroInCombat: true);
         using var _ = f;
@@ -222,10 +222,54 @@ public sealed class AreaAiHeroAttackBackTests
 
         Assert.AreEqual(HeroAttackStart.Refused, host.HeroStartsAttack(true, bodyOfAir, equal, () => { asked++; return false; }));
 
-        Assert.AreEqual(asksTheRun, asked);
+        Assert.AreEqual(0, asked);
         Assert.IsNull(Goal(host, f.A), "the smaller handle stays");
         Assert.AreEqual(GoalType.PleaseMove, Goal(host, f.B));
         Assert.AreEqual(f.A, host.RunOf(f.B)!.Bottom.Target);
+    }
+
+    [TestMethod]
+    public void A_refused_run_start_has_ended_the_heros_fidget_so_the_others_step_away_from_it()
+    {
+        var (f, host) = Stacked(both: true, heroInCombat: true);
+        using var _ = f;
+
+        Assert.AreEqual(HeroAttackStart.Refused, host.HeroStartsAttack(true, false, false, () => false));
+
+        Assert.AreEqual(AiSchedulerRules.Pc, host.RunOf(f.A)!.Bottom.Target);
+        Assert.AreEqual(AiSchedulerRules.Pc, host.RunOf(f.B)!.Bottom.Target);
+    }
+
+    private static void EntersCombat(AreaAiHostRebindTests.Fixture f, string npc) => Assert.AreEqual(GameSessionDisposition.Changed,
+        f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Critter(npc), true, new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } }).Disposition);
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "turn-based option off")]
+    [DataRow(true, DisplayName = "turn-based option on: a done run starts the NPC's fidget all the same")]
+    public void An_idle_npc_in_combat_mode_is_busy_for_the_tile_sharer_rules(bool turnBased)
+    {
+        var (f, host) = Stacked(both: true, heroInCombat: false, turnBased);
+        using var _ = f;
+        EntersCombat(f, f.A);
+
+        CollectionAssert.AreEqual(new[] { f.A }, host.TileCritters(f.B).Where(c => c.Busy).Select(c => c.Id).ToArray());
+        Assert.IsFalse(AiTileSharerRules.AskBlocker(host, f.A), "as the source it finds nobody");
+        Assert.AreEqual(1, AiTileSharerRules.StepApart(host, f.B), "the step apart does not count it: only B is asked to leave the hero");
+        Assert.IsNull(Goal(host, f.A));
+        Assert.AreEqual(GoalType.PleaseMove, Goal(host, f.B));
+    }
+
+    [TestMethod]
+    public void An_idle_npc_in_combat_mode_is_neither_named_as_blocker_nor_asked_to_move()
+    {
+        var (f, host) = Stacked(both: false, heroInCombat: false);
+        using var _ = f;
+        EntersCombat(f, f.A);
+        var tile = host.TileCritters(f.A);
+
+        Assert.IsFalse(AiTileSharerRules.AskBlocker(host, AiSchedulerRules.Pc));
+        Assert.IsFalse(AiTileSharerRules.PleaseMove(host, tile.Single(c => c.Pc), tile.Single(c => c.Id == f.A)));
+        Assert.IsNull(Goal(host, f.A));
     }
 
     [TestMethod]
