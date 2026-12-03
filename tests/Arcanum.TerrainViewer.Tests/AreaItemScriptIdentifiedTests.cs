@@ -9,6 +9,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
