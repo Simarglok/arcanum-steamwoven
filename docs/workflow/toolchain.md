@@ -671,7 +671,8 @@ left and `./arcanum queue` then starts with a `PLAYING` line; the switch takes e
   waiting for a Godot place, so the runs queued behind it are not held by it.
 - **`daily` and `main-smoke`** do not wait for hours: they print `SKIP owner is playing`, exit 0 and **record nothing** (no package, no
   green or red, `--force` does not override it), so the commit is picked up by the next run after the mode ended and no skipped run
-  can be read as a green one.
+  can be read as a green one. `daily` reads the mode again before its export gates, which the queue does not hold
+  (`RESULT SKIP`, [daily steps](packaging.md#daily-package-build-arc-dev-062), ARC-DEV-3648).
 - **Limit.** The manual mode expires after 4 h (`--for` sets it, `0`/`off` removes it): the holder process ends by itself at the
   deadline, nothing has to enforce it, and a crash of the holder or a reboot ends the mode too. `--playing` again renews the limit.
 - **Old wrappers.** The mode is one valid ticket `t-playing.json` (seq 0, kind `window`, lane `single`, already started, flag
