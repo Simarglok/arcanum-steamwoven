@@ -113,8 +113,8 @@ area_probe() {
     "WORLD_DIAGNOSTIC_SETTINGS_TEST_PATH=$preferences/input.json" "WORLD_DIAGNOSTIC_ZOOM_TEST_PATH=$preferences/zoom.json" \
     "$@" -- --self-test
 }
-# ARC-DEV-3648: the graphical synthetic self-test of the whole viewer takes about a minute (57-60 s on 2026-12-02, past
-# the validator's default of 60 s a day later), so the four synthetic gates get the validator's largest limit.
+# ARC-DEV-3648: the synthetic self-test of the whole viewer once grew past the validator's default of 60 s, so the four
+# synthetic gates get the validator's largest limit (graphical: under 30 s since ARC-DEV-3803).
 synthetic_seconds=180
 run_log locked-restore.log "$DOTNET" restore "$project_root/Arcanum.TerrainViewer.sln" --locked-mode
 run_log locked-build.log "$DOTNET" build "$project_root/Arcanum.TerrainViewer.sln" --no-restore

@@ -1052,10 +1052,11 @@ before another `dotnet` on `PATH`, a missing pinned SDK, the export's step lines
 A windowed WORLD validation step of an export once timed out (exit 124 after 60 s) where reruns took 10–11 s, and its
 evidence log held only the validator's closed summary, so the stage it waited in was unknown.
 
-- **Stage lines.** The viewer `--self-test` prints `ARC-DEV-043 self-test stage NAME begin t=MSms can-draw=B focused=B forced-draws=N`
+- **Stage lines.** The viewer `--self-test` prints `ARC-DEV-043 self-test stage NAME begin t=MSms can-draw=B focused=B forced-draws=N frames=N`
   before each frame-bound stage (the area probes too), with the time since the self-test began and whether the window
-  can draw and has focus and how many frames it drew itself because the window could not
-  ([ARC-DEV-045](#minimized-window-draw-arc-dev-045)), and flushes stdout at once (a release export does not flush each print). The last such line
+  can draw and has focus, how many frames it drew itself because the window could not
+  ([ARC-DEV-045](#minimized-window-draw-arc-dev-045)) or because the run does not present
+  ([ARC-DEV-3803](#self-test-without-presentation-arc-dev-3803)) and the engine's process frame count, and flushes stdout at once (a release export does not flush each print). The last such line
   in a stopped run names the stage it waited in.
 - **Raw Godot output.** `world_validate.py --raw-log FILE` (only `--kind synthetic` and `--kind persistence`, which read
   no original data; refused for the original kinds, whose output never leaves memory) writes each child's whole output
@@ -1110,6 +1111,31 @@ stage line is the case this node covers; a window that reads true still draws by
 
 Not covered: Windows and Linux were not run; another OS window of the process that can draw while the main one cannot
 would get a second draw in that frame (the viewer opens none).
+
+### Self-test without presentation (ARC-DEV-3803)
+
+The full synthetic `--self-test` with a window turns the engine's render loop off after its opt-in probes and draws every
+frame through the `HiddenWindowDrawKeeper` without a buffer swap (the path of a minimized window above), and prints
+`ARC-DEV-3803 self-test window presentation off`. The viewports render and every pixel readback and assertion stays;
+the window keeps its last picture. The probes, the native smokes and the player's viewer present as before.
+
+What the full run therefore no longer exercises: presentation of its frames to the window (it never read the screen),
+and the engine's own draw order. With the keeper drawing, C# continuations posted earlier in a frame run before that
+frame's draw, so their changes show one frame earlier than in a presented run (the order described above for a
+minimized window). `ARC_SELF_TEST_PRESENT=1` presents every frame again, in the engine's order
+(`./arcanum smoke self-test --env ARC_SELF_TEST_PRESENT=1`); no gate sets it.
+
+Why: the graphical self-test took about 10 s on the exports of 2026-10-27/28 and about a minute on those of
+2026-12-02. Stages were added in between and are not separated here; most of the time was in frame-bound stages that
+had become slow per frame. On the same build (2026-12-03) they ran a frame every 8.3-8.8 ms on the macOS Metal renderer
+of ARC-DEV-3145 (`Engine.get_frames_per_second` 120 on a 180 Hz display, with vsync reported disabled and with
+`--disable-vsync`; the composition stage the same with the `forward_plus` method and a separate render thread). Under
+the OpenGL compatibility renderer the composition stage took about 0.7 ms per awaited frame (timed per await; only that
+stage was compared), and a headless run draws nothing. The time was frames awaited times the presented frame:
+`SyntheticWorldApp` awaits 2851 frames (2390 of them in its zoom matrix) and `AreaCompositionMatrix` 1592 (796 settles
+of two process frames and a `frame_post_draw`, for its 255 views). The window was never focused in these runs. The
+focused game is not shown to be limited so: the walk and scroll runs of #3427 on the same renderer measured
+168-179 fps.
 
 ### System pointer in automated runs (ARC-DEV-060)
 
