@@ -13,6 +13,8 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     internal const string ScriptEyeCandyCode = "ARC-SCRIPT-1592";
+    // ARC-SCRIPT-3901: the number the installed scripts 1169, 2296, 2341 and 2962 play (spell 4, place 2).
+    private const int SmokeSpellEyeCandy = 42;
 
     // The installed exit tile script of the void maps: its first action plays script eye candy on the triggerer, the second teleports (docs/research/ledger/scripts.md VT8).
     private const int VoidExitScript = 2549;
@@ -142,6 +144,28 @@ public partial class TerrainViewerApp
                 await Shot("object");
             }
             GD.Print("ARC-SCRIPT-1829 script-eye-candy object-without-critter " + stillNote);
+            // ARC-SCRIPT-3901 (WE11, WE14): play spell eye candy (104) plays the spell table's entry on the hero, unturned, with its sound, and the draw places its parts.
+            _eyeCandyHost?.LoseAll();
+            await Frames(2);
+            // the pictures of the spell play leave the diagnostic panel out
+            var hudShown = _hud!.Visible; _hud.Visible = false;
+            await Shot("spell-before");
+            var spellRef = EyeCandyEntryRef.Make(EyeCandyList.Spell, AreaEyeCandyHost.SpellEntryOf(SmokeSpellEyeCandy))!.Value;
+            _scriptSpellEyeCandyPlayedForSelfTest.Clear(); _eyeCandyDrawnForSelfTest.Clear();
+            var spellSounds = _scriptEyeCandySounds;
+            QueueScriptEyeCandies([new ScrEyeCandy(SmokeSpellEyeCandy, heroRef, ScrEyeCandyKind.PlaySpell)]);
+            await Frames(1);
+            Require(_scriptSpellEyeCandyPlayedForSelfTest.SequenceEqual([(SessionSpellCaster.Hero, SmokeSpellEyeCandy)]), $"the spell play request played on the hero: {string.Join(";", _scriptSpellEyeCandyPlayedForSelfTest)}");
+            // frames: each iteration steps the synthetic world clock
+            for (var i = 0; i < 200 && !(ShownEyeCandyHost?.Shown().Any(o => o.Eye.Entry == spellRef) ?? false); i += 2) await Frames(2);
+            Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == SessionSpellCaster.Hero && o.Eye.Entry == spellRef) ?? false, "the spell table's eye candy shows on the hero");
+            Require(_scriptEyeCandySounds > spellSounds, "the spell entry's sound was asked for");
+            // frames: each iteration steps the synthetic world clock; a few animation frames in, so the picture holds a grown effect
+            await Frames(8);
+            Require(_eyeCandyDrawnForSelfTest.Contains(spellRef), "the draw placed the spell entry's parts");
+            await Shot("spell");
+            _hud.Visible = hudShown;
+            GD.Print($"ARC-SCRIPT-3901 script-eye-candy spell PASS number={SmokeSpellEyeCandy} entry={EyeCandyEntryRef.IndexOf(spellRef)}");
             // ARC-SCRIPT-2020: a map item's script eye candy is anchored on the item: at its row cell while it lies there, none once the hero carries it, at the placed cell after a drop.
             var itemNote = "NONE (the map has no ground item with a row, or no inventory host)";
             var lying = _inventoryHost is null || _spellCastMap is null ? null
