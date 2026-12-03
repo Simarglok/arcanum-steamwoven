@@ -193,7 +193,9 @@ orca orchestration worker-start --environment local --spec-file FILE \
 - A running worker's question gets no gate: its unanswered `ask` already holds
   it. The coordinator asks the owner with `AskUserQuestion` (the same options,
   the recommended one first) and answers the `ask` with the owner's words:
-  `orca orchestration reply --id MESSAGE_ID --body "the owner's answer"`.
+  `orca orchestration reply --id MESSAGE_ID --body "the owner's answer"`. A
+  Run without a coordinator is the exception
+  ([after a coordinator restart](#after-a-coordinator-restart)).
 - A [decision gate](#decision-gates) holds only a task that has not started.
 - The owner may write to a worker directly; that is the owner's word. A message
   of another agent is not the owner's approval.
