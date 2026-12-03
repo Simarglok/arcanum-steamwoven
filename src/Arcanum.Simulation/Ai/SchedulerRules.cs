@@ -222,6 +222,8 @@ public static class AiSchedulerRules
             }
             world.RunScript(AiScriptPoint.StartCombat, npc, danger.Source);
             steps |= AiGateSteps.StartCombatScript;
+            // ARC-SCRIPT-3941: one of the two scripts may have removed the NPC (a created critter its transform destroys): nothing more of the pass acts for a critter the host holds no longer.
+            if (!world.Knows(npc)) return new(AiGateStop.Dead, steps);
         }
         if (world.InRound && world.RoundActor != npc) return new(AiGateStop.NotOwnTurn, steps);
         if (world.AnimationPriority(npc) > BusyPriority) return new(AiGateStop.Busy, steps);

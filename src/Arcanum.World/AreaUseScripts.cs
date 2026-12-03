@@ -242,9 +242,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         (session ?? throw new ArgumentNullException(nameof(session))).QueryObjectFlags(entity).Object(unchecked((int)dataFlags)) is var flags && (flags & OffObjectFlag) != 0 || SwitchedOff(session, map, entity);
 
     /// <summary>ARC-SCRIPT-052: whether a script destroyed the NPC <paramref name="entity"/> of map <paramref name="map"/>
-    /// (<see cref="DestroyedProperty"/>).</summary>
+    /// (<see cref="DestroyedProperty"/>). ARC-SCRIPT-3941: a created critter is destroyed by the session's removal of it (its number is never given again), so one the session no longer holds reads as destroyed.</summary>
     public static bool Destroyed(GameSessionOwner session, int map, string entity) =>
-        (session ?? throw new ArgumentNullException(nameof(session))).QueryMapChange(new SessionMapId(map), MapChangeKey.ForEntity(entity, DestroyedProperty)) == 1;
+        (session ?? throw new ArgumentNullException(nameof(session))).QueryMapChange(new SessionMapId(map), MapChangeKey.ForEntity(entity, DestroyedProperty)) == 1
+        || SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && session.QueryCreatedObject(entity) is null;
 
     /// <summary>ARC-SCRIPT-049: the faction of the NPC <paramref name="row"/> now: the one a script's set faction gave it
     /// (<see cref="FactionProperty"/>), else <paramref name="loaded"/>, its map data's.</summary>
@@ -2296,6 +2297,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     /// <summary>
+    /// ARC-SCRIPT-3941 (ledger TZ51; 0x4B4390): whether the damage step the taking-damage run <paramref name="ran"/> of <paramref name="victim"/> was asked for is lost: the script skipped the default (<see cref="TakingDamageVetoes"/>), or it destroyed the
+    /// victim (a transform), after which the damage apply returns on the destroyed flag, whatever the script returned.
+    /// </summary>
+    public bool TakingDamageStops(AreaScriptedUse ran, string victim) => TakingDamageVetoes(ran) || ran.Run is not null && Destroyed(_session, _shownMap, victim);
+
+    /// <summary>
     /// ARC-DEV-326 (B18, ledger HK22, OH1): the examine script (attachment point 0) of <paramref name="row"/>, which the original runs
     /// whenever it describes an object (0x57CD60, the call at 0x57CD93, reached from the world's hover 0x553A70, the hotkey bar's hover
     /// 0x550150, the inventory's still pointer 0x573C74 and the barter and dialog windows; the viewer runs it from the first three) through the script dispatcher (0x441980) with the
@@ -2815,7 +2822,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-3565 (E3): a trap object whose script became 0 is destroyed in place of its writeback (TrapDestroyRefusal checked it).
         if (effects.DestroyTrapObject is { } trap) return ScrEffectApplier.ApplyTrapDestroy(trap, DestroyScenery);
         // ARC-SCRIPT-3915 (TZ1, TZ9): after a transform the run's write-back goes to the old object: a destroyed one's is read by nothing (none is stored), one its destroy script kept takes it.
-        if (_transforming?.Made is not null && effects.Writeback is { Attachee: { } old } && AlreadyDestroyed(old)) return true;
+        if (effects.Writeback is { Attachee: { } old } && (_transforming?.Made is not null && AlreadyDestroyed(old)
+            // ARC-SCRIPT-3941: a removed created critter keeps no slot.
+            || SessionCreatedObject.KindOf(old.Code) == SessionCreatedKind.Critter && _session.QueryCreatedObject(old.Code) is null)) return true;
         // ARC-SCRIPT-1481: the item in use that the run destroyed keeps no slot (a counter raised after the destroy would be an orphan map change).
         if (_itemUse is { } gone && _session.IsItemDestroyed(gone.Code)) return true;
         return effects.Writeback is not { } writeback || writeSlot(writeback);
@@ -2860,6 +2869,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             }
             // TD2: an NPC already destroyed is left as it is.
             if (AlreadyDestroyed(request.Object)) return true;
+            // ARC-SCRIPT-3941: a created critter goes by the session's removal of it (installed: the first heartbeat 1525 of the critter 1528 makes, the heartbeat 1338).
+            if (CreatedCritter(request.Object)) return RemoveCreatedCritter(request.Object, Place(request.Object));
             // ARC-WORLD-2493 (0x43CCA0 → 0x4639E0): the NPC's invulnerable items are dropped on its cell with the destroy; an NPC with no cell of its own is destroyed with its list.
             var destroyed = Place(request.Object) is { } cell
                 ? NotedRemoval(_session.DestroyMapNpc(_session.Version, new SessionMapId(request.Object.Map), request.Object.Code, cell, scripts: ItemScripts))
@@ -3485,9 +3496,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 // TD2: one destroyed in its map data, or by an earlier run, is left as it is.
                 if (AlreadyDestroyed(request.Object)) continue;
                 // ARC-WORLD-2493: the destroy drops the NPC's invulnerable items (0x4639E0), which the session's budgets may refuse; checked before any effect applies.
-                if (Place(request.Object) is { } dropCell && _session.DestroyMapNpcRefusal(new SessionMapId(request.Object.Map), request.Object.Code, dropCell, ItemScripts) is { } dropWhy)
+                if (!CreatedCritter(request.Object) && Place(request.Object) is { } dropCell && _session.DestroyMapNpcRefusal(new SessionMapId(request.Object.Map), request.Object.Code, dropCell, ItemScripts) is { } dropWhy)
                     return $"destroy of {request.Object.Code} is refused by the session ({dropWhy})";
                 if (FollowsPc(request.Object)) return $"destroy of {request.Object.Code}, a follower of the PC, is not modelled";
+                // ARC-SCRIPT-3941: the session's removal of a created critter drops and unlinks it itself, so below only its destroy script is asked.
+                if (CreatedCritter(request.Object))
+                {
+                    if (Place(request.Object) is { } createdCell && _session.DestroyCreatedObjectRefusal(request.Object.Code, createdCell, ItemScripts) is { } createdWhy)
+                        return $"destroy of {request.Object.Code} is refused by the session ({createdWhy})";
+                    if (LoadedSlot(npc, ScrPoint.Destroy) is { Script: not 0 } ownDestroy) return $"destroy of {request.Object.Code} runs its destroy script {ownDestroy.Script}, which is not modelled";
+                    continue;
+                }
                 // ARC-SCRIPT-1842: the map change does not reach the session's destroy (which unlinks, 0x45E180), so a leader or follower of an NPC is left as it is.
                 if (_session.QueryLeader(request.Object.Code) is not null || _session.QueryFollowers(request.Object.Code).Count > 0)
                     return $"destroy of {request.Object.Code}, which leads or follows an NPC, is not modelled";
@@ -3737,7 +3756,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-2440, ARC-SCRIPT-2506 (ledger TI5, TI5b, exe read 2026-11-17, F1–F12): why a transform (40) of <paramref name="request"/>'s object into critter prototype <see cref="ScrObjectStateRequest.Value"/> cannot be applied here, or null.
-    /// Modelled: a placed NPC of the shown map (no created critter, not already destroyed) becomes a created critter of the prototype's file (the script's number + 20, F1) on its tile in the session; it starts from its prototype alone (F2; its inventory
+    /// Modelled: an NPC of the shown map, placed or (ARC-SCRIPT-3941) created, not already destroyed, becomes a created critter of the prototype's file (the script's number + 20, F1) on its tile in the session; it starts from its prototype alone (F2; its inventory
     /// is the host's restock of a created critter, F4) and carries the old NPC's hit-point and fatigue percentages (F2, F3: <see cref="TransformDamage"/>, through <see cref="AreaScriptWorld.CarryVitals"/> when either is below 100); the old NPC's destroy
     /// script (point 2) runs first and a refusal of it keeps the old NPC while the made critter stands (F6); then the old NPC is destroyed as a script destroy does (the map change, its invulnerable items dropped on its tile, F4), a follower of the PC
     /// leaves the party and an NPC's leader and followers are unlinked (F5). The old art's rotation goes to the made critter as its recorded place (ARC-SCRIPT-2519, <see cref="AreaScriptWorld.NpcFacing"/>). The AI focus, enemy list, combat entries and items left in the destroyed holder need no code (ledger TI5c: the original leaves the handle in place and its readers refuse a destroyed object, as ours do).
@@ -3750,7 +3769,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-3915: the old object's destroy script runs inside its transform; a transform of it there would create critters and run that script again without end.
         if (_inTransform.Contains(obj)) return Not("it is being transformed already: its destroy script transforms it again");
         if (IsPc(obj) || obj.Map != _shownMap || Row(obj) is not { Type: NpcType }) return Not("only an NPC of the shown map");
-        if (_session.QueryCreatedObject(obj.Code) is not null) return Not("a created critter");
         if (AlreadyDestroyed(obj)) return Not("the NPC is destroyed already");
         if (DestroyPointRefusal(obj) is { } scriptWhy) return Not(scriptWhy);
         if (_world?.Critter is not { } critter || !critter(request.Value)) return Not("no critter prototype the session can create");
@@ -3758,10 +3776,28 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (_world.Vitals?.Invoke(obj.Code) is not { } vitals) return Not("its hit points and fatigue are unknown: the shares cannot be carried");
         if (vitals.MaxHitPoints <= 0 || vitals.MaxFatigue <= 0) return Not("a maximum of 0: the original divides by it without a guard (0x4AB400)");
         if (TransformPercents(vitals) is not (100, 100) && _world.CarryVitals is null) return Not("its hit points or fatigue are below full and the viewer's life cannot carry the shares");
-        if (_session.DestroyMapNpcRefusal(new SessionMapId(_shownMap), obj.Code, cell, ItemScripts) is { } dropWhy) return Not($"the session would refuse the destroy's drops ({dropWhy})");
+        if (TransformDestroyRefusal(obj, cell) is { } dropWhy) return Not($"the session would refuse the destroy's drops ({dropWhy})");
         if (_session.QueryCreateObjectRefusal(SessionCreatedKind.Critter, request.Value + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), cell) is { } why) return Not($"the session would refuse it ({why})");
         return null;
     }
+
+    // ARC-SCRIPT-3941: whether the object is a critter the session created and still holds.
+    private bool CreatedCritter(ScrObjectRef obj) => _session.QueryCreatedObject(obj.Code) is { Kind: SessionCreatedKind.Critter };
+
+    // ARC-SCRIPT-3941: the destroy of a created critter (0x43CCA0): the session removes it, dropping its invulnerable items on its cell and unlinking it; the hosts then end its goal and spell runs (0x423FF0, 0x459740). False: refused, nothing done.
+    private bool RemoveCreatedCritter(ScrObjectRef critter, CellCoord? cell)
+    {
+        var removed = _session.DestroyCreatedObject(_session.Version, critter.Code, cell, ItemScripts);
+        if (removed.Disposition == GameSessionDisposition.Rejected) return false;
+        _removalMessages.AddRange(removed.Messages);
+        _world?.ObjectDestroyed?.Invoke(critter);
+        return true;
+    }
+
+    // ARC-SCRIPT-3941: why the session would refuse the destroy of the old object of a transform: a map NPC is destroyed by a map change, a created critter by its removal.
+    private GameSessionFailure? TransformDestroyRefusal(ScrObjectRef old, CellCoord cell) => _session.QueryCreatedObject(old.Code) is not null
+        ? _session.DestroyCreatedObjectRefusal(old.Code, cell, ItemScripts)
+        : _session.DestroyMapNpcRefusal(new SessionMapId(old.Map), old.Code, cell, ItemScripts);
 
     // ARC-SCRIPT-2506 (F2): the hit-point and fatigue percentages of the old NPC, current × 100 / maximum truncated (0x4AB400, 0x4AB430), each capped at 100 (a higher one carries no damage).
     private static (int HitPoints, int Fatigue) TransformPercents(AreaScriptVitals vitals) =>
@@ -3807,7 +3843,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             return null;
         }
         // The earlier requests and the creation may have used the session's budgets since the plan: asked again before anything else applies.
-        if (_session.DestroyMapNpcRefusal(new SessionMapId(old.Map), old.Code, cell, ItemScripts) is not null) return Undo();
+        if (TransformDestroyRefusal(old, cell) is not null) return Undo();
         if (percents is not (100, 100) && _world.CarryVitals?.Invoke(critter.Entity, percents.HitPoints, percents.Fatigue) != true) return Undo();
         // F6: the old object's destroy script runs first; a return of 0 keeps it (the creation stands either way), a run that could not apply leaves everything as it was.
         if (Slot(old, ScrPoint.Destroy) is { Script: > 0 })
@@ -3827,9 +3863,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         }
         // ARC-SCRIPT-2880: the lines the removal scripts of the dropped items print join a run of this host (ARC-SCRIPT-3915); the talk host has no run to join them to (it shows none of a transform's).
         var removalMark = _removalMessages.Count;
-        var destroyed = NotedRemoval(_session.DestroyMapNpc(_session.Version, new SessionMapId(old.Map), old.Code, cell, leaveLeaders: true, scripts: ItemScripts));
+        var refusedDestroy = CreatedCritter(old) ? !RemoveCreatedCritter(old, cell)
+            : NotedRemoval(_session.DestroyMapNpc(_session.Version, new SessionMapId(old.Map), old.Code, cell, leaveLeaders: true, scripts: ItemScripts)).Disposition == GameSessionDisposition.Rejected;
         if (!keepRemovalLines) _removalMessages.RemoveRange(removalMark, _removalMessages.Count - removalMark);
-        if (destroyed.Disposition == GameSessionDisposition.Rejected) return Undo();
+        if (refusedDestroy) return Undo();
         CarryFacing();
         return new ScrObjectRef(_shownMap, critter.Entity);
     }

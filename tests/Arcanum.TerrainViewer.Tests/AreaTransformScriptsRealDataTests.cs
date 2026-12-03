@@ -1,5 +1,7 @@
+using Arcanum.Data.Objects;
 using Arcanum.Data.Area;
 using Arcanum.Scripting.Scr;
+using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -17,6 +19,64 @@ public sealed class AreaTransformScriptsRealDataTests
         var key = new AreaObjectKey(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
         var fields = new List<AreaFieldValue> { new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(point, [0, 0, script])], null) };
         return new(key, 0, 16, 0, "p", "p", "r", "s", AreaScope.Core, null, 10 + index, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], fields, true, true, true);
+    }
+
+    // ARC-SCRIPT-3941: the installed scripts that transform a critter that is itself created (a Kerghan form, the blue bunny of random encounter 55400): the attachee is a critter the session created.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(2796, ScrPoint.Heartbeat, 800, 800, 27388)]
+    [DataRow(2796, ScrPoint.Heartbeat, 40, 800, 0)]
+    [DataRow(2867, ScrPoint.ExitCombat, 40, 40, 27387)]
+    [DataRow(3087, ScrPoint.TakingDamage, 40, 800, 27389)]
+    [DataRow(3087, ScrPoint.TakingDamage, 800, 800, 0)]
+    [DataRow(2908, ScrPoint.EnterCombat, 40, 40, 27395)]
+    [DataRow(2909, ScrPoint.Dying, 0, 40, 27395)]
+    public void An_installed_script_on_a_created_critter_runs_whole(int script, int point, int hitPoints, int maxHitPoints, int becomes)
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        using var content = ConversationSessionFixture.Scripts(root);
+        using var session = ConversationSessionFixture.CreateWithHero();
+        var critter = session.CreateObject(session.Version, SessionCreatedKind.Critter, 27408, new(1), new(14, 20)).Object!;
+        var row = Npc(1, point, script) with { Key = new("created", 1, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(critter.Entity), 0) };
+        var asked = new List<string>();
+        var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Critter: _ => true, CreatedRow: entity => entity == critter.Entity ? row : Npc(2, point, 0),
+            Vitals: _ => new AreaScriptVitals(hitPoints, maxHitPoints, 20, 20, 0), CarryVitals: (_, _, _) => true, CanKill: _ => true, Kill: _ => { asked.Add("kill"); return true; },
+            HealFatigue: (_, _) => { asked.Add("heal fatigue"); return true; }, ScriptHeal: (_, amount) => { asked.Add("heal " + amount); return "healed"; }, ScriptProne: _ => { asked.Add("prone"); return "lying"; },
+            ScriptAttack: (_, _) => { asked.Add("attack"); return "attacked"; }, ScriptCast: (caster, _, spell, _, _) => { asked.Add("cast " + spell + " by " + caster); return "cast"; });
+        var host = new AreaUseScriptHost(session, 1, [], [], content, world);
+        var rules = session.Rules.Scripts;
+        var ran = point switch
+        {
+            ScrPoint.Heartbeat => host.RunHeartbeat(row, point, rules),
+            ScrPoint.Dying => host.RunDying(critter.Entity, host.Pc, rules),
+            ScrPoint.TakingDamage => host.RunTakingDamage(critter.Entity, host.Pc, rules),
+            _ => host.RunDangerPoint(point, critter.Entity, host.Pc, rules),
+        };
+        var made = host.LastTransformed?.Prototype;
+        Console.WriteLine($"script {script} hp {hitPoints}: outcome {ran.Outcome}, run {ran.Run?.Outcome}/{ran.Run?.Stop}, made {made}, asked {string.Join(",", asked)}, detail {ran.Detail}");
+        Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+        Assert.AreEqual(becomes, made ?? 0);
+        Assert.AreEqual(becomes != 0, AreaUseScriptHost.Destroyed(session, 1, critter.Entity));
+        Assert.IsFalse(ran.Detail.Contains("left out", StringComparison.Ordinal), ran.Detail);
+    }
+
+    // ARC-SCRIPT-3941: the installed first heartbeat 1525 of the critter the dying script 1528 makes calls its own line 3 later, which destroys the critter (the deferred-call half is the synthetic test of AreaTalkStateTests).
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_first_heartbeat_of_a_made_critter_queues_its_own_destroy()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        using var content = ConversationSessionFixture.Scripts(root);
+        using var session = ConversationSessionFixture.CreateWithHero();
+        var critter = session.CreateObject(session.Version, SessionCreatedKind.Critter, 27408, new(1), new(14, 20)).Object!;
+        var row = Npc(1, ScrPoint.FirstHeartbeat, 1525) with { Key = new("created", 1, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(critter.Entity), 0) };
+        var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, CreatedRow: entity => entity == critter.Entity ? row : null);
+        var host = new AreaUseScriptHost(session, 1, [], [], content, world);
+        var ran = host.RunHeartbeat(row, ScrPoint.FirstHeartbeat, session.Rules.Scripts);
+        Console.WriteLine($"script 1525: outcome {ran.Outcome}, run {ran.Run?.Outcome}/{ran.Run?.Stop}, detail {ran.Detail}");
+        Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+        var call = session.QueryScriptCalls().Single().Call;
+        Assert.AreEqual((1525, 3, critter.Entity), (call.Script, call.Line, call.Attachee?.Entity));
     }
 
     [TestMethod, TestCategory("RealData")]
