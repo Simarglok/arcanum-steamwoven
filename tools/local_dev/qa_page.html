@@ -178,7 +178,7 @@ function stepNode(step) {
     title: s === "open" ? "Reopen: clear the answer and the report mark (o)" : null, on: { click: () => s === "open" ? reopen(step) : save(step, s) } }, s === "open" && step.answered ? "reopen" : STATUS_LABEL[s]));
   const issue = step.issue ? h("span", { class: "issue" }, "issue ", h("a", { href: step.issueUrl || "#", target: "_blank", rel: "noopener" }, "#" + step.issue))
     : (step.status === "differs" && step.issueError ? h("span", { class: "issue err" }, "issue not created: " + step.issueError + " ", h("button", { on: { click: () => save(step, "differs") } }, "Retry")) : null);
-  return h("div", { class: "step" + (selected === step.id ? " sel" : ""), dataset: { id: step.id }, tabindex: "0", on: { focus: () => { if (tabbing) choose(step.id); }, click: () => choose(step.id) } },
+  return h("div", { class: "step" + (selected === step.id ? " sel" : ""), dataset: { id: step.id }, tabindex: "0", on: { focusin: () => { if (tabbing) choose(step.id); }, click: () => choose(step.id) } },
     h("div", { class: "head" }, h("span", { class: "id" }, step.id), step.isNew ? h("span", { class: "tag new" }, "new") : null,
       step.answered ? h("span", { class: "tag" }, "answered" + (step.answeredBy === "report" ? " by report" : "") + (step.answeredAt ? " " + step.answeredAt : "")) : null,
       step.recorded ? null : (step.listStatus !== "open" ? h("span", { class: "tag" }, "from the list: " + step.listStatus + (step.listNote ? " " + step.listNote : "")) : null)),

@@ -1,5 +1,5 @@
 // ARC-DEV-3841: the least DOM that tools/local_dev/qa_page.html needs, with a fake QA server behind fetch, so test_qa.py can run
-// the page's own script under JavaScriptCore (macOS) or node. A focus event does not bubble; a click does.
+// the page's own script under JavaScriptCore (macOS) or node. A focus event does not bubble; focusin and a click do.
 const server = {
   active: null, posts: [],
   steps: [1, 2, 3].map(n => ({ id: "ARC-T-1#" + n, step: "step", expected: "ok", status: "open", listStatus: "open", note: "", report: null, answered: false })),
@@ -19,9 +19,10 @@ class Element {
   all() { return this.children.flatMap(c => c.tagName ? [c, ...c.all()] : []); }
   scrollIntoView() {}
   fire(name, event) { for (const f of this.listeners[name] || []) f(event); }
-  focus() { if (document.activeElement === this) return; const old = document.activeElement; document.activeElement = this; old.fire("blur", { target: old }); this.fire("focus", { target: this }); }
+  focus() { if (document.activeElement === this) return; const old = document.activeElement; document.activeElement = this; old.fire("blur", { target: old }); this.fire("focus", { target: this }); this.bubble("focusin"); }
+  bubble(name) { for (let n = this; n; n = n.parent) n.fire(name, { target: this }); }
   blur() { if (document.activeElement !== this) return; document.activeElement = document.body; this.fire("blur", { target: this }); }
-  click() { for (let n = this; n; n = n.parent) n.fire("click", { target: this }); }
+  click() { this.bubble("click"); }
 }
 const body = new Element("body");
 const byId = {};
@@ -77,7 +78,7 @@ async function tabTo(element) { key("keydown", "Tab"); element.focus(); key("key
 async function windowComesBack() {        // the browser refocuses the focused element when the owner returns from the game
   const at = document.activeElement;
   for (const f of windowListeners.blur || []) f();
-  at.fire("blur", { target: at }); at.fire("focus", { target: at });
+  at.fire("blur", { target: at }); at.fire("focus", { target: at }); at.bubble("focusin");
   await settle();
 }
 const seen = () => ({ active: server.active, highlighted: highlighted() });

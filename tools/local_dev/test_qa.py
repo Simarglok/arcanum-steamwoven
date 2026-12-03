@@ -448,7 +448,8 @@ class PageActiveTests(unittest.TestCase):
     def test_a_step_the_owner_picks_after_the_auto_selection_is_written(self) -> None:
         marked = """await click(node(1)); await press("s");\n"""
         for pick, expected in (("await click(node(2));", 2), ("await press('j');", 3), ("await press('k');", 2),
-                               ("await tabTo(node(3)); await tabTo(node(2));", 2), ("await press('n');", 2)):
+                               ("await tabTo(node(3)); await tabTo(node(2));", 2), ("await press('n');", 2),
+                               ("await tabTo(button(2, 'same'));", 2)):
             with self.subTest(pick=pick):
                 log = self.run_page(marked + "log.push(seen());\n" + pick + "\nlog.push(seen());")
                 self.assertEqual([self.seen(None, 2), self.seen(expected, expected)], log)
