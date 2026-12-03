@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaExtraArtOriginalTests
 {
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_destroyed_ART_and_held_items_ground_ART_of_the_interiors_reads()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 } found ? found : null;
@@ -48,7 +48,7 @@ public sealed class AreaExtraArtOriginalTests
     }
     /// <summary>ARC-SCRIPT-2670 (opt-in, DAT_ROOT = the game folder): the busted arts of the non-respawning sceneries (type flag 0x20 clear, field 24 set) by their frame count, which decides the restart the break's art write runs
     /// (0x43EB30 -> 0x43F710: several frames start the loop again, one frame kills the object's runs), and how many of those sceneries animate before the break (scenery flag 0x1 clear, the T0 art of several frames).</summary>
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Busted_arts_of_the_non_respawning_sceneries_by_frame_count()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 } found ? found : null;

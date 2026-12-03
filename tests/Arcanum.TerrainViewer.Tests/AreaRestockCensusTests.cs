@@ -28,7 +28,7 @@ public sealed class AreaRestockCensusTests
     /// restock flags (0x200 generated once, 0x400 regenerates alone), the persistent items (item flag 0x2000) and the merchants' substitute
     /// containers. First observation 2026-10-28. The per-map counts are pinned in <see cref="PinsFile"/>, which the test writes itself
     /// (ARC-DEV-2339, <see cref="RealDataPins"/>).</summary>
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Original_restock_census()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
@@ -63,16 +63,14 @@ public sealed class AreaRestockCensusTests
         var total = new Counts();
         foreach (var map in WorldCatalog.Open(stack).Maps.Where(m => m.Name != "arcanum1-024-fixed").OrderBy(m => m.Name, StringComparer.Ordinal))
         {
-            TerrainLoadResult result;
+            Arcanum.Data.Area.AreaSnapshot snapshot;
             try
             {
-                result = AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module,
-                    "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"),
-                    "--game-root", root, "--area-map", map.Name]), default);
+                snapshot = InteriorLoads.Load(root, map.Name)!.Snapshot;
             }
             catch (Exception error) when (error is InvalidOperationException or Arcanum.Data.Area.AreaException)
             { pins.Add($"{map.Name}|not built: {error.GetType().Name}"); continue; }
-            var read = Arcanum.Data.Inventory.AreaInventoryReader.Read(result.Area!.Snapshot);
+            var read = Arcanum.Data.Inventory.AreaInventoryReader.Read(snapshot);
             if (read.Inventory is not { } inventory) { pins.Add($"{map.Name}|no inventory view: {read.Failure}"); continue; }
             var here = new Counts();
             foreach (var item in inventory.Items) { here.Items++; if (Arcanum.Simulation.Items.RestockRules.Keeps(item.ItemFlags)) here.Persistent++; }

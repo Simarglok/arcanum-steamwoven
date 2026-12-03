@@ -17,7 +17,7 @@ public sealed class AreaDialogVoiceOriginalTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void The_lines_of_the_interiors_conversations_find_their_voices()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");

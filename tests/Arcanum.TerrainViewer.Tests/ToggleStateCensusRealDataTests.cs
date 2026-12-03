@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class ToggleStateCensusRealDataTests
 {
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Installed_toggle_state_scripts_by_focus_kind_and_the_attachments_that_run_them()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
@@ -40,15 +40,14 @@ public sealed class ToggleStateCensusRealDataTests
         foreach (var (script, lines) in toggling.OrderBy(t => t.Key))
             report.Add($"script {script}: " + string.Join(", ", lines.Select(l => $"line {l.Line} kind {(ScrFocusKind)l.Kind}")));
         // Placed half: the attachment rows of the 79 maps whose script toggles.
-        var first = AreaLoadOperation.Execute(1, Arguments(root, "crematorium-lev 1"), default);
+        var first = InteriorLoads.Load(root, "crematorium-lev 1")!;
         var rows = new Dictionary<(int Point, int Type, int Script), int>();
         var maps = 0; var dataOff = new Dictionary<int, int>();
-        foreach (var destination in first.MapDestinations!.Values)
+        foreach (var destination in first.Destinations!.Values)
         {
-            var result = AreaLoadOperation.Execute(1, Arguments(root, destination.Name), default);
-            if (result.Area is null) continue;
+            if (InteriorLoads.Load(root, destination.Name) is not { } load) continue;
             maps++;
-            foreach (var row in result.Area.Snapshot.Objects.GroupBy(AreaUseScriptHost.EntityId).Select(g => g.First()))
+            foreach (var row in load.Snapshot.Objects.GroupBy(AreaUseScriptHost.EntityId).Select(g => g.First()))
             {
                 if (row.Type is 1 or 2 or 3 && row.EffectiveFields.FirstOrDefault(f => f.Slot == 18) is { Presence: Arcanum.Data.Area.AreaPresence.Value, Number: { } flags } && (flags & 0x2) != 0)
                     dataOff[row.Type] = dataOff.GetValueOrDefault(row.Type) + 1;
@@ -74,8 +73,4 @@ public sealed class ToggleStateCensusRealDataTests
     }
 
     private static string Show(ScrClause clause) => $"{clause.Type}(" + string.Join(",", Enumerable.Range(0, 4).Select(i => $"{clause.Kind(i)}:{clause.Value(i)}")) + ")";
-
-    private static TerrainViewerArguments Arguments(string root, string map) => TerrainViewerArguments.Parse(["--mode", "crash-site-area",
-        "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
-        "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", map]);
 }

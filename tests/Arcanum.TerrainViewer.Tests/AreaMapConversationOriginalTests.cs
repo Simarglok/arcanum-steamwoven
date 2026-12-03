@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaMapConversationOriginalTests
 {
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_dialog_npc_of_every_interior_starts_through_the_host()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
@@ -93,7 +93,7 @@ public sealed class AreaMapConversationOriginalTests
     /// or, with an action field this host cannot prepare, leaves the talk unapplied. The counts move only when the installation, the readers, the talk
     /// set or the dialog runtime changes; they are pinned in <c>AreaMapConversationOriginalTests.pins.txt</c>, which this test writes
     /// (<see cref="RealDataPins"/>, ARC-DEV-3209).</summary>
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_dialog_npc_of_every_interior_starts_with_the_talk_queries()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");

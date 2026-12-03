@@ -14,12 +14,11 @@ namespace Arcanum.TerrainViewer.Tests;
 public sealed class AreaBodyArmorArtCensusTests
 {
     /// <summary>Opt-in (DAT_ROOT = the game folder): on every whole map, the NPC rows by the armour part of their stored art (0 or more) and by whether their data lists a body armour; counts only.</summary>
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Installed_npc_art_armour_part_against_the_body_armour_their_data_lists()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
-        var module = Path.Combine(root, "modules", "Arcanum.dat");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         int maps = 0, npcs = 0, partWithArmour = 0, partWithout = 0, bareWithArmour = 0, bareWithout = 0, withoutInventory = 0;
         foreach (var map in WorldCatalog.Open(stack).Maps.Where(m => m.Name != "arcanum1-024-fixed"))
@@ -27,9 +26,7 @@ public sealed class AreaBodyArmorArtCensusTests
             Arcanum.Data.Area.AreaSnapshot snapshot;
             try
             {
-                snapshot = AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module,
-                    "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"),
-                    "--game-root", root, "--area-map", map.Name]), default).Area!.Snapshot;
+                snapshot = InteriorLoads.Load(root, map.Name)!.Snapshot;
             }
             catch (Exception error) when (error is InvalidOperationException or Arcanum.Data.Area.AreaException) { continue; }
             maps++;
