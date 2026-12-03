@@ -179,8 +179,8 @@ original, and no switch is needed (owner decision 2026-10-20).
 `RemoveHeroBlessing(expected, kind, number)` with `SessionBlessingKind` `Blessing` or `Curse`. Add: the hero, the version,
 NoChange when held (the effect is not looked at), at most 64 entries per list (`SessionEffectLimits.MaxBlessings`, `EffectCapacityExceeded`), then
 `AddHeroEffect`'s checks and step with the bless or curse cause; the host passes the effect rule it read for the number
-(`BlessingRules.EffectOf`, then the number's rule as above, `SessionEffectDefinition.FromRule`) and shows the received message on a
-change. Remove: NoChange when not held; else the entry leaves the list and the first effect entry of the effect number it
+(`BlessingRules.EffectOf`, then the number's rule as above, `SessionEffectDefinition.FromRule`) and a change leaves a receipt
+(`TakeBlessingReceipts`, ARC-UI-3873) that the host shows in the message window (BC7). Remove: NoChange when not held; else the entry leaves the list and the first effect entry of the effect number it
 added is removed (none may be left). Each change is one revision; the entry keeps the effect number it added, which is what
 the source reads again at removal. Both modes behave as the original, the unreachable placeholder curses included (BC6).
 
@@ -195,8 +195,12 @@ whatever its cause, a blessing whose effect is already gone, refusals, the canon
 (`DAT_ROOT`): `BlessingRealDataTests` (the tables, their effect numbers and the literal SCR numbers) and
 `EffectRealDataTests.Installed_blessings_and_curses_are_received_and_taken_back` (all 35 given and taken back).
 
-**Not ready.** No SCR action or condition runs them, no logbook page, no "received" message in the viewer; fate points and
-the deferred blessings of FR-CHAR-024 are not part of this.
+**Received message (ARC-UI-3873, BC7).** Every add of a script host (use, dialog and the other hosts through the shared applier,
+and the item runs of the session) leaves a `SessionBlessingReceipt`; the viewer takes them each frame and posts
+`AreaBlessingMessages.Entry`: line 1000 of the blessing or curse table, the number's line 2, the type's icon (441, 440) and
+sound (3002, 3003). The receipts are not saved. Native check: a step of the message-log smoke.
+
+**Not ready.** The deferred blessings of FR-CHAR-024 are not part of this.
 
 ## Not ready
 

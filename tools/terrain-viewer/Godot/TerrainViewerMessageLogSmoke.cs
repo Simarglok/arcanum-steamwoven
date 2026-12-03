@@ -1,3 +1,4 @@
+using Arcanum.Session;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
@@ -141,7 +142,40 @@ public partial class TerrainViewerApp
         var stored = _messageLog.Count;
         ClearLevelMessages();
         Require(view.ShownTextForSelfTest == "", "the smoke's entries are cleared");
+        var received = await ReceivedBlessingSmokeAsync(view, Require, Frames, ScriptShot);
         GD.Print("ARC-UI-023 native-smoke message-log PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-            Stored = stored, Sounds = _interfaceSoundsPlayed - played, Pane = paned, Factor = panel.Factor, Parity = "NOT_VERIFIED" }));
+            Stored = stored, Sounds = _interfaceSoundsPlayed - played, Received = received, Pane = paned, Factor = panel.Factor, Parity = "NOT_VERIFIED" }));
+    }
+
+    // ARC-UI-3873 (BC7): the hero's own session gains a blessing and a curse of the installed tables; the frame's flush posts each "received" entry with the type's icon, line 1000 and the number's body, and its sound; a held number and the removal
+    // that puts the hero back post nothing. Returns the entries posted (0 for a session without a hero's lists).
+    private async Task<int> ReceivedBlessingSmokeAsync(AreaMessageLogView view, Action<bool, string> require, Func<int, Task> frames, Action<string> shot)
+    {
+        if (_areaSession is not { } session || session.QueryHeroBlessings(SessionBlessingKind.Blessing) is null) return 0;
+        for (long until = 0; _logbookTexts is null && SmokeWaiting(ref until);) { await frames(1); AdoptLogbookTexts(); }
+        await frames(1);
+        var texts = _logbookTexts?.Texts ?? throw new InvalidOperationException("ARC-UI-023 message log smoke: no logbook texts");
+        var posted = 0;
+        foreach (var (kind, number, name) in new[] { (SessionBlessingKind.Blessing, 54, "blessing"), (SessionBlessingKind.Curse, 50, "curse") })
+        {
+            if (session.QueryHeroBlessings(kind)!.Any(held => held.Number == number)) continue;
+            var rule = BlessingEffectOf(kind, number) ?? throw new InvalidOperationException($"ARC-UI-023 message log smoke: no rule of {name} {number}");
+            var count = _messageLog.Count; var messages = _blessingMessagesPosted; var sounds = _interfaceSoundsPlayed;
+            shot(name + "-before");
+            require(session.AddHeroBlessing(session.Version, kind, number, rule).Disposition == GameSessionDisposition.Changed, "add a " + name);
+            await frames(2);
+            var expected = AreaBlessingMessages.Entry(new(kind, number), texts);
+            require(_blessingMessagesPosted == messages + 1 && _messageLog.Count == count + 1 && _messageLog.Shown == expected && expected.Detail.Length > 0
+                && view.IconShownForSelfTest && view.DrawnTextsForSelfTest == 2 && !view.WideForSelfTest && (_audio is null || _interfaceSoundsPlayed == sounds + 1),
+                $"the received {name} entry (posted {_blessingMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest}, sounds {_interfaceSoundsPlayed - sounds})");
+            shot(name);
+            session.AddHeroBlessing(session.Version, kind, number, rule);
+            require(session.RemoveHeroBlessing(session.Version, kind, number).Disposition == GameSessionDisposition.Changed, "remove the " + name);
+            await frames(2);
+            require(_blessingMessagesPosted == messages + 1 && _messageLog.Count == count + 1, $"a held {name} and its removal post nothing");
+            posted++;
+        }
+        ClearLevelMessages();
+        return posted;
     }
 }
