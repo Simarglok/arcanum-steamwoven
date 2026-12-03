@@ -98,7 +98,8 @@ public partial class AreaMessageLogView : Control
             _labels.Add(label);
             AddChild(label);
         }
-        _paneClear = new ColorRect { Name = "PaneClear", Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        // ARC-UI-3912: in the popup its own fill lies under a pane's name too (ledger IB9).
+        _paneClear = new ColorRect { Name = "PaneClear", Color = InPopup ? Colors.Transparent : Colors.Black, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_paneClear);
         _paneName = new Label
         {

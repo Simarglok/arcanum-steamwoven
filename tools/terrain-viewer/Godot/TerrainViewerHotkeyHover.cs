@@ -88,7 +88,10 @@ public partial class TerrainViewerApp
             ?? new AreaItemDescription(null, fallback, AreaMessageColour.White);
         var shown = _messageLog.PaneMode ? _messageLog.ShowPaneName(MessagePaneMode, described.Name, item: true)
             : _messageLog.ShowItem(AreaHoverDescriptions.ItemWindow(described));
-        if (shown) _gameBarPanel?.MessageLog.Render();
+        if (!shown) return;
+        _gameBarPanel?.MessageLog.Render();
+        // ARC-UI-3912: over a bar F10 hid the description goes to the popup.
+        if (_messageLog.PaneMode) DrawMessagePopupPane(); else if (_messageLog.Shown is { } drawn) DrawMessagePopup(drawn);
     }
 
     /// <summary>ARC-UI-2766: the coins of a gold pile the item window describes: the hero's counter for the hero's pile, else the quantity of the loot or barter

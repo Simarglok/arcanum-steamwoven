@@ -787,7 +787,8 @@ left click would do there (FR-UI-005). Nothing is clicked or changed by hovering
   right of the pointer and flips inside the window; it is recomputed when the pointer, the
   camera, the map, the actor's cell or the input guards change, so it never stays on an
   old position. The area status line repeats it as `hover <name> -> <action>`. Since ARC-UI-057
-  the tooltip is shown only while the interface bars are not drawn (the diagnostic viewer): with the bars the
+  the tooltip is shown only while the viewer draws no bars at all (the diagnostic viewer): with the bars, or with the bar F10 hid
+  ([popup](#compact-message-popup-arc-ui-3740), ARC-UI-3912), the
   object is described in the message window as in the original ([below](#hovered-object-window-and-highlight-arc-ui-057)).
 - **Names.** The description tables come from the content stack of the game folder that
   holds the area's module archive (`<game>/modules/<Name>.dat`, the installed layout; the
@@ -2969,12 +2970,22 @@ places in the bar, no background art and no scroll areas. It goes after 3 s of r
 window mode brings it back, when a dialog starts, and under the main menu, the save list or the palette; a message posted during
 a dialog never shows it. It takes the pointer over its rectangle. **Technical fix, both rule modes:** the original's timer cancel
 removes nothing, so its popup goes 3 s after the oldest pending draw; here every draw restarts the 3 s (IB10).
-`AreaMessagePopup` (`Arcanum.World`) holds when it shows, `AreaMessagePopupView` draws it. Not ready: the hovered object's window
-and pane hovers in the popup ([#3912](https://github.com/Simarglok/arcanum-steamwoven/issues/3912)). Checks:
+`AreaMessagePopup` (`Arcanum.World`) holds when it shows, `AreaMessagePopupView` draws it. 
+ARC-UI-3912 ([ledger IB17, IB18](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)): the [hovered object's
+window](#hovered-object-window-and-highlight-arc-ui-057) (item, portal, container, scenery, critter with its portrait or image,
+second line, bars or combat panel) and a pane's hover text are drawn in the popup at the same places 21 px higher, a portrait
+1 px further left, the outline again over a combat panel; there is no floating tooltip while F10 hides the bar. The popup goes
+at once when the pointer leaves the object onto nothing, and 3 s after the draw although the pointer still rests on the object;
+while it shows, a pointer over it leaves the hover as it was. F10 with the pointer on an object draws nothing until the hover
+changes. As with the shown bar, moving onto an object that draws nothing drops the old window (Steamwoven ML7; the original
+keeps it). Checks:
 `AreaMessagePopupTests` and the native smoke, part of `ARC_AREA_MAP_SMOKE_ONLY=bar`: `ARC-UI-3740 native-smoke message-popup PASS`
 (production posts over a hidden bar: text, icon, sound and place, up before 3 s and gone after, a later message restarting the time,
 a repeat, F10 showing the bar and hiding it again; with `ARC_AREA_BAR_STEAMWOVEN=1` twice; `ARC_AREA_BAR_CAPTURE` saves
 `-hud-f10-popup.png` and `-hud-f10-steamwoven-popup.png`, ignored local files).
+`ARC-UI-3912 native-smoke popup-hover PASS` in the same stage hovers an item or object and a critter over the hidden bar (window,
+parts and place, no floating tooltip, the pointer on the popup, the 3 s, leaving onto nothing; captures `-hud-f10-hover-object.png`,
+`-hud-f10-hover-critter.png` and their Steamwoven twins).
 
 Checks: `InterfaceBarVisibilityTests` (the real mode stack) and the native smoke, part of `ARC_AREA_MAP_SMOKE_ONLY=bar`:
 `ARC-UI-3623 native-smoke bar-toggle PASS` (release, Ctrl+F10, a lone release, inventory, sheet and logbook over a hidden

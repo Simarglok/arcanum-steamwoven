@@ -8,12 +8,21 @@ namespace Arcanum.TerrainViewer;
 /// ARC-UI-3740 (ledger IB7, IB9): the compact message popup drawn: the 385 × 84 container at (210, 479) of the 800 × 600 screen, placed
 /// like the <see cref="AreaCompactPanel"/> (whole factor, centred, at the window's bottom, in both layouts), filled and outlined, with
 /// the message window's icon and texts in the original's fonts. It takes the pointer over its rectangle, so the world under it gets
-/// neither hover nor click, as the original's window. <see cref="AreaMessagePopup"/> holds when it shows.
+/// neither hover nor click, as the original's window. ARC-UI-3912: a hovered object's window (with a critter's portrait and bars) and a
+/// pane's hover text are drawn here too. <see cref="AreaMessagePopup"/> holds when it shows.
 /// </summary>
 public partial class AreaMessagePopupView : CanvasLayer
 {
     private Control _root = null!, _box = null!;
     private AreaMessageLogView _message = null!;
+    // ARC-UI-3912: a hovered critter's portrait and bars, and the outline drawn again over a combat panel's arts (0x554B00 → 0x568E70).
+    private TextureRect _portrait = null!;
+    private AreaWindowLifeBars _bars = null!;
+    private Control _outline = null!;
+
+    internal AreaWindowLifeBars Bars => _bars;
+    internal (Texture2D? Image, Rect2 Rect) HoverPortraitForSelfTest => (_portrait.Visible ? _portrait.Texture : null, _portrait.GetGlobalRect());
+    internal bool OutlineOverForSelfTest => _outline.Visible;
 
     internal AreaMessageLogView MessageForSelfTest => _message;
     /// <summary>The container's window rectangle.</summary>
@@ -31,8 +40,22 @@ public partial class AreaMessagePopupView : CanvasLayer
         _box.Draw += DrawBox;
         _root.AddChild(_box);
         // The view draws in the bottom strip's coordinates: this puts its screen places ContentOffsetY higher than the bar draws them.
-        _message = new AreaMessageLogView { InPopup = true, Position = new(-x, AreaGameBarLayout.BottomTop + AreaMessagePopup.ContentOffsetY - y) };
+        var strip = new Vector2(-x, AreaGameBarLayout.BottomTop + AreaMessagePopup.ContentOffsetY - y);
+        _message = new AreaMessageLogView { InPopup = true, Position = strip };
         _box.AddChild(_message);
+        var (ix, iy) = AreaGameBarLayout.HoverImage;
+        _portrait = new TextureRect
+        {
+            Name = "HoverPortrait", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Keep,
+            Position = strip + new Vector2(ix + AreaMessagePopup.PortraitOffsetX, iy - AreaGameBarLayout.BottomTop), MouseFilter = Control.MouseFilterEnum.Ignore,
+            Size = new(AreaGameBarLayout.HoverPortraitSize, AreaGameBarLayout.HoverPortraitSize), Visible = false,
+        };
+        _box.AddChild(_portrait);
+        _bars = new AreaWindowLifeBars { Position = strip };
+        _box.AddChild(_bars);
+        _outline = new Control { Name = "Outline", Size = new(width, height), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _outline.Draw += () => DrawOutline(_outline);
+        _box.AddChild(_outline);
         GetViewport().SizeChanged += Place;
         Place();
     }
@@ -43,9 +66,31 @@ public partial class AreaMessagePopupView : CanvasLayer
     {
         var (_, _, width, height) = AreaMessagePopup.Window;
         var fill = Color.Color8(AreaMessagePopup.FillLevel, AreaMessagePopup.FillLevel, AreaMessagePopup.FillLevel);
-        var outline = Color.Color8(AreaMessagePopup.OutlineLevel, AreaMessagePopup.OutlineLevel, AreaMessagePopup.OutlineLevel);
         _box.DrawRect(new Rect2(0, 0, width, height), fill);
-        _box.DrawRect(new Rect2(.5f, .5f, width - 1, height - 1), outline, filled: false, width: 1);
+        DrawOutline(_box);
+    }
+
+    private static void DrawOutline(Control on)
+    {
+        var (_, _, width, height) = AreaMessagePopup.Window;
+        var outline = Color.Color8(AreaMessagePopup.OutlineLevel, AreaMessagePopup.OutlineLevel, AreaMessagePopup.OutlineLevel);
+        on.DrawRect(new Rect2(.5f, .5f, width - 1, height - 1), outline, filled: false, width: 1);
+    }
+
+    /// <summary>ARC-UI-3912: a hovered critter's portrait in the popup (null hides it).</summary>
+    public void ShowHoverPortrait(Texture2D? portrait)
+    {
+        _portrait.Texture = portrait;
+        _portrait.Visible = portrait is not null;
+    }
+
+    /// <summary>Draws the message window's entry or pane name; the portrait and bars of an object window are given afterwards.</summary>
+    public void Redraw(AreaMessageEntry? entry)
+    {
+        ShowHoverPortrait(null);
+        _bars.Show(null);
+        _outline.Visible = entry?.CombatPanel is not null;
+        _message.Render();
     }
 
     private void Place()
