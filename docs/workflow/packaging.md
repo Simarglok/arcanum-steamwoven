@@ -187,6 +187,7 @@ not tested), and no power setting is changed. At its end it reads
 timings cannot be trusted`, or that this is unknown (the log cannot be read or does not reach back). The mark alone
 blocks nothing: a green run still packages. A red run whose checks, smoke and export gates overlapped sleep still packages nothing
 but gets no `failed commit` line, so the next day runs the same commit again.
+Runs outside `daily` are [marked by the queue](toolchain.md#sleep-during-a-queued-run-arc-dev-3777).
 
 Every step's whole output goes to `artifacts/packages/logs/daily/STEP.log` (the queue's own run logs as well), and the
 report, one line per step, for each failed step (and each failed smoke) its run log, first error with up to 8 lines
