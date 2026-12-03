@@ -151,7 +151,7 @@ public sealed record CombatAnomalyProfile
 
     /// <summary>
     /// ATB6 (ARC-COMBAT-3609; 0x4A9AD0, a gameplay bug of the original): only the attack event's no-fan-out bit stops the PC victim's response, so an idle hero with auto attack on attacks its own follower
-    /// who hit it (a stray shot, an area spell). Steamwoven never attacks back at an own follower, whatever the hit (coordinator's decision for the owner, 2026-12-02).
+    /// who hit it (a stray shot, an area spell), and again an own follower its returning boomerang was thrown at (ARC-COMBAT-3666, BR8). Steamwoven never attacks back at an own follower, whatever the hit (coordinator's decision for the owner, 2026-12-02).
     /// </summary>
     public bool HeroAttacksBackAtOwnFollowers { get; init; }
 

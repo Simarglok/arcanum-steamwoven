@@ -66,6 +66,32 @@ public sealed class AreaAiHeroTurnTests
         Assert.AreEqual(taken ? 2 : 1, Round(f).SubturnStarts);
     }
 
+    // ARC-COMBAT-3666: the returning boomerang's response (0x4A9AD0 → 0x4B6E70) hands the new round's turn to what the shot was fired at; a round refuses the attack (0x4B8230).
+    [TestMethod]
+    public void A_boomerang_back_to_a_hero_out_of_combat_mode_hands_the_turn_to_its_critter_target()
+    {
+        var (f, host, _) = Open();
+        using var fixture = f;
+
+        Assert.IsFalse(host.HeroBoomerangBack(f.A));
+
+        Assert.AreEqual(SessionCombatant.Critter(f.A), Round(f).Actor, host.TraceOf(f.A)?.Reaction);
+    }
+
+    [TestMethod]
+    [DataRow(null, DisplayName = "no target")]
+    [DataRow("sector:1:2", DisplayName = "an object that is no critter")]
+    public void A_boomerang_back_without_a_critter_target_leaves_the_turn(string? target)
+    {
+        var (f, host, _) = Open();
+        using var fixture = f;
+
+        host.HeroBoomerangBack(target);
+
+        Assert.AreEqual(SessionCombatant.Critter(f.B), Round(f).Actor);
+        Assert.AreEqual(1, Round(f).SubturnStarts);
+    }
+
     [TestMethod]
     public void A_hero_already_in_combat_mode_keeps_the_round_s_turn()
     {

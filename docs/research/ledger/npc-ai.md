@@ -1066,7 +1066,8 @@ Built (ARC-COMBAT-3609): `HeroAttackBackRules` (ATB3, ATB4, ATB6), asked by `Are
 combat mode; the viewer starts the attack (ATB5) when it applies the host's `HeroAttacksBack` notice and asks the state again
 then. ARC-COMBAT-3665 (one reading, F1, 2026-12-03) built the turn set (ATB7, ATB8): `GameSessionOwner.SetCombatTurn`, asked by `AreaAiHost.AttackEvent` when the hero
 entered combat mode and a round runs; Steamwoven leaves the turn alone for an own follower (the coordinator's answer of 2026-12-03). Not ready: the PC's own turn at the entry's round start (#3833), the fidget of the entry (ATB2) and the please-move and step apart
-of the starter (ATB5, #3667), and the same gates at the returning projectile's re-attack (BR6, #3666).
+of the starter (ATB5, #3667). ARC-COMBAT-3666 put the hero's returning boomerang through the same response
+(`AreaAiHost.HeroBoomerangBack`, [BR8–BR10](combat.md)); an NPC's boomerang is not built (#3848).
 
 The hero holds no fidget run here, neither after its done runs (TH9) nor at the combat-mode entry, so an attack the original's
 playing fidget would refuse (ATB3) is answered; the host's no-action test stands in for the art test (#3667). A "default

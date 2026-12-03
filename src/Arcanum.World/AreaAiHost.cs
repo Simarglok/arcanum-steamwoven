@@ -1104,17 +1104,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (plan.LosesConcealment is not null) _session.EndConcealmentForAttackEvent(_session.Version, Combatant(victim)!);
         // ARC-MAGIC-1142 (HS14, 0x4A9650 at 0x4A983D): the NPC victim loses the kill-on-sight override (NPC flag 0x800) before the PC victim's response, whoever it was given by (a charm, the data).
         if (plan.ClearsKosOverride) ClearKosOverride(victim);
-        // A PC victim responds (0x4A9AD0): first the dialog-end callback (0x5F848C → 0x5678D0(PC, 0), GT140: an attack on the PC ends the PC's dialog, whoever the partner is), then it enters combat mode (its call of 0x4B3F50).
-        if (plan.PcVictimResponds)
-        {
-            if (_scene.ConversationPartner?.Invoke() is { } partner) EndConversation(partner);
-            // ARC-COMBAT-3665 (ATB1, ATB7, ATB8): only a hero that was out of combat mode enters it, and in a round (the one its entry started) the turn goes to the attacker.
-            if (HeroIntoCombatMode() is { } entry) PassTurnToAttacker(attacker, entry);
-            // ARC-COMBAT-3609 (ATB3–ATB6): then, outside a round with auto attack on and a hero whose goals allow it, the hero attacks back; the viewer starts the attack once it has applied the notices before this one
-            // (the hit's own) and asks again then (HeroMayAttackBack).
-            if (!HeroAttackBackRules.LetsFollowerPass(_session.Rules.Combat, PcLeader(attacker) == Pc) && HeroMayAttackBack())
-                _notices.Add(new(AreaAiNoticeKind.HeroAttacksBack, attacker, Pc));
-        }
+        // A PC victim responds to its attacker (0x4A9AD0, PcResponds). ARC-COMBAT-3609: the viewer starts the attack once it has applied the notices before this one (the hit's own) and asks again then
+        // (HeroMayAttackBack).
+        if (plan.PcVictimResponds && PcResponds(attacker, mayTakeTurn: true)) _notices.Add(new(AreaAiNoticeKind.HeroAttacksBack, attacker, Pc));
         // ARC-WORLD-115: then the victim's followers (side victim, the attacker the other), before the noise.
         if (plan.TellsVictimFollowers) TellFollowers(victim, attacker, FollowerSide.Victim);
         if (plan.RaisesNoise) Witnesses(attacker, victim, loudness);
@@ -4765,6 +4757,26 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// combat-mode entry (ATB2), so an attack during what the original plays as a fidget is answered (#3667).</summary>
     public bool HeroMayAttackBack() =>
         HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle?.Invoke() ?? true, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
+
+    /// <summary>
+    /// ARC-COMBAT-3666 (the second end of 0x4B2690 into 0x4A9AD0 with the hero as the thrower, ledger BR3, BR6, BR8–BR10): the hero's boomerang is back, and the hero responds to what it was thrown at as an
+    /// attacked hero does to its attacker: the dialog ends, it enters combat mode (in a round its entry started the turn goes to a living critter target), and the answer says whether it now attacks the target
+    /// (<see cref="HeroMayAttackBack"/>; an own follower only in the Original setting). <paramref name="target"/> is the session entity the shot was fired at, null when the flight goal's own end passes none
+    /// (and for a target the viewer cannot name): no turn and no attack then. The original asks its attack and the turn set with that null too; Steamwoven does neither in both settings.
+    /// </summary>
+    public bool HeroBoomerangBack(string? target) => PcResponds(target, mayTakeTurn: target is not null && Life(target) is not null);
+
+    // The PC's response (0x4A9AD0) to the other object, its attacker or its returning boomerang's target: first the dialog-end callback (0x5F848C → 0x5678D0, GT140: it ends the PC's dialog, whoever the partner
+    // is), then the entry into combat mode (0x4B3F50); ARC-COMBAT-3665 (ATB1, ATB7, ATB8): only a hero that was out of combat mode enters it, and in a round (the one its entry started) the turn goes to the
+    // other. ARC-COMBAT-3609 (ATB3–ATB6): whether the hero then attacks it: outside a round with auto attack on and a hero whose goals allow it, never an own follower in Steamwoven.
+    private bool PcResponds(string? other, bool mayTakeTurn)
+    {
+        if (_scene.ConversationPartner?.Invoke() is { } partner) EndConversation(partner);
+        var entry = HeroIntoCombatMode();
+        if (other is null) return false;
+        if (mayTakeTurn && entry is not null) PassTurnToAttacker(other, entry);
+        return !HeroAttackBackRules.LetsFollowerPass(_session.Rules.Combat, PcLeader(other) == Pc) && HeroMayAttackBack();
+    }
 
     // The hero's entry into combat mode (0x4B3F50): the context it ran with, or null without a hero or for one already in the mode. A refused entry (stunned, paralysed) still answers the context on
     // purpose: the caller does not use the entry's result, as the original (ATB7); a refusal starts no round.

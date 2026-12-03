@@ -117,6 +117,45 @@ public sealed class AreaAiHeroAttackBackTests
         CollectionAssert.AreEqual(answers ? new[] { f.A } : [], AttackBacks(host));
     }
 
+    // ARC-COMBAT-3666: the second end of a returning boomerang (0x4B2690 → 0x4A9AD0) asks the same gates for the hero as the thrower.
+    [TestMethod]
+    [DataRow(true, null, true, DisplayName = "auto attack, no run")]
+    [DataRow(true, GoalType.Fidget, true, DisplayName = "an idle run")]
+    [DataRow(true, GoalType.MoveToTile, false, DisplayName = "a run that is not idle")]
+    [DataRow(false, null, false, DisplayName = "auto attack off")]
+    public void A_hero_whose_boomerang_is_back_attacks_its_target_under_the_attack_back_gates(bool autoAttack, GoalType? busy, bool attacks)
+    {
+        var (f, host) = Open(autoAttack);
+        using var _ = f;
+        if (busy is { } goal) HeroRuns(f, goal);
+
+        Assert.AreEqual(attacks, host.HeroBoomerangBack(f.A));
+        Assert.IsTrue(f.Session.QueryCombatMode(SessionCombatant.Hero));
+    }
+
+    [TestMethod]
+    public void A_boomerang_back_from_a_flight_with_no_target_only_enters_combat_mode()
+    {
+        var (f, host) = Open();
+        using var _ = f;
+
+        Assert.IsFalse(host.HeroBoomerangBack(null));
+        Assert.IsTrue(f.Session.QueryCombatMode(SessionCombatant.Hero));
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    public void A_boomerang_thrown_at_an_own_follower_repeats_only_in_the_original(RuleMode mode, bool attacks)
+    {
+        var (f, host) = Open();
+        using var _ = f;
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition, "setup: A follows the hero");
+        f.Session.SelectRules(mode);
+
+        Assert.AreEqual(attacks, host.HeroBoomerangBack(f.A));
+    }
+
     [TestMethod]
     public void A_script_attack_with_no_fan_out_gets_no_response()
     {

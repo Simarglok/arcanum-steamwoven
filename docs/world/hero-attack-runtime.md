@@ -316,21 +316,24 @@ refining RH3, RT7, PF9, PF12 and PS5). No rule-mode switch; no snapshot change (
 | Away (BR1, BR2) | A boomerang's shot in flight marks the hero (`QueryBoomerangInFlight`, the original's field 219 bit 0x4): `AttackCritter` and `AttackObject` refuse any new attack with `GameSessionFailure.WeaponInFlight` before any roll, and the viewer's real-time repeat (RT7's `UsingBoomerang`) does not repeat. `QueryShotReturns(shot)`: the shot will still turn back. |
 | Turn (BR3, BR4) | At its first end the shot turns back instead of ending: a strike (`LandShot`, `LandShotOnObject`) turns it itself; at the end of its range or the destination of a shot without a target the host calls `ReturnShot(shot)`. `ProjectileRules.TurnBack(flight, shot, thrower)` gives the new line from the tile being left to the hero's tile now, the shot `Returning` (flag 0x2000) with its outcome, range and facing kept; `ProjectileRules.TurnEndAt` (ARC-COMBAT-1971, ledger PF9) decides the hero's own tile: on the tile left the boomerang ends at once with the second end's hit script and item event, on the tile entered it ends bare, otherwise it flies back. |
 | Return (BR5) | `ProjectileRules.Cross` with a returning shot strikes nothing, meets no obstruction and has no range end; leaving its destination ends it (`DestinationEnd`). A returning shot refuses a strike (`InvalidAttack`). |
-| Back (BR3, BR6) | `EndShot` is the second end: the shot is gone and so is the mark; a flight given up (a map change, a reload) is back in the hand too, as the original's flight goal end passes no turn. |
+| Back (BR3, BR6, BR8) | `EndShot` is the second end: the shot is gone and so is the mark; a flight given up (a map change, a reload) is back in the hand too, as the original's flight goal end passes no turn. The hero's response is the AI host's (`HeroBoomerangBack`, ARC-COMBAT-3666). |
 
 Viewer (AREA): a boomerang's projectile (`projectile-launch … boomerang range=8`) turns at its first end (`ARC-COMBAT-019
 boomerang-turn shot=… from=… to=…`; the strike or range end is logged as `projectile-end … turned back` first) and flies back to
 the hero's tile at the turn; its end there is `projectile-end … strike=DestinationEnd … back in the hero's hand` (notice "the
-boomerang is back"). Then (0x4A9AD0, `boomerang-back … reattack=…`) the hero takes up combat mode if it left it and, in real time
-with the auto-attack setting and no attack goal running, starts a new attack goal on what the shot was fired at (the clicked NPC or object, or the line of fire's blocker; not a critter struck on
-the way), not aimed. A
+boomerang is back"). Then
+(0x4A9AD0, `boomerang-back … target=… reattack=…`, ARC-COMBAT-3666, ledger BR6, BR8–BR10) the hero responds to what the shot was
+fired at (the clicked NPC or object, or the line of fire's blocker; not a critter struck on the way) as an attacked hero responds
+to its attacker (`AreaAiHost.HeroBoomerangBack`): an open dialog ends, it takes up combat mode if it left it (in a round that
+entry started, the turn goes to a living critter target, not to an own follower in Steamwoven) and, under `HeroAttackBackRules`
+(real time, the auto-attack setting, no main run or an idle one; never an own follower in Steamwoven), the attack starter makes a
+new attack on it (goal 18, not aimed). A flight goal's own end passes no target: no turn and no attack. A
 click while the boomerang is away says "the boomerang is still in flight". Native smoke in the ranged stage: `ARC-COMBAT-019
 native-smoke boomerang PASS` (the lent kit weapon with a boomerang's values and the bow's projectile art: it stays wielded, a second
 attack is refused while it flies, it turns at its first end, flies back to the hero's tile and ends there, the mark clears and the
 auto re-attack starts).
 
-Not ready: the return's hit script and item event (BR5, as PS5), the turn-based round's join and the hook of BR6 and its goal-slot
-tests, the re-attack after a flight given up, NPC boomerangs (no AI), the struck object's alert, and a boomerang across a save (the
+Not ready: the return's hit script and item event (BR5, as PS5), NPC boomerangs (#3848), a dead or broken target or a wall (not attacked again), the struck object's alert, and a boomerang across a save (the
 session keeps neither the shot nor the mark: a restored hero has it in the hand).
 
 ## Inventory throw (ARC-COMBAT-023)

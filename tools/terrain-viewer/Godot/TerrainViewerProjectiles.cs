@@ -384,7 +384,7 @@ public partial class TerrainViewerApp
         var offMap = projectile.Ticks > 0;
         EndProjectile(projectile, projectile.Targetless && !offMap ? ProjectileStrikeKind.DestinationEnd : ProjectileStrikeKind.None, null,
             why, land: true);
-        if (projectile.Returns) BoomerangReturned(projectile);
+        if (projectile.Returns) BoomerangReturned(projectile, goalEnd: true);
     }
 
     /// <summary>The tile left, as 0x4B2870 handles it: what the flight did there (it flies on, it ended, or a boomerang turned back and flies its new line).</summary>
@@ -464,36 +464,32 @@ public partial class TerrainViewerApp
     /// hero's tile as a normal return does, with the weapon's hit script and the item event (<see cref="BoomerangTurnEnd.EndsWithScripts"/>); with the hero on the tile it entered the flight goal ends
     /// without context (no script, no item event, <see cref="BoomerangTurnEnd.EndsBare"/>). The boomerang is back in the hand either way.
     /// </summary>
-    private void FinishTurnedAtOnce(AreaProjectile projectile, BoomerangTurnEnd end)
+    private void FinishTurnedAtOnce(AreaProjectile projectile, BoomerangTurnEnd end, bool? goalEnd = null)
     {
         if (end is BoomerangTurnEnd.Flies or BoomerangTurnEnd.Ended) return;
         EndProjectile(projectile, ProjectileStrikeKind.DestinationEnd, null, end == BoomerangTurnEnd.EndsWithScripts ? "turned on the hero's tile: back at once, second end run" : "turned on the hero's tile: back at once",
             fireEnd: end == BoomerangTurnEnd.EndsWithScripts);
-        BoomerangReturned(projectile);
+        BoomerangReturned(projectile, goalEnd ?? end == BoomerangTurnEnd.EndsBare);
     }
 
     /// <summary>
-    /// ARC-COMBAT-019 (the second end of 0x4B2690 → 0x4A9AD0 with the hero and the goal's target object): back in the hand, the hero
-    /// takes up combat mode when it left it (0x4B3F50) and, in real time with the auto-attack setting (0x4B8230: the option, off in a turn-based
-    /// round), attacks again what the shot was fired at (the goal's target slot: the clicked target, or the line of fire's blocker,
-    /// not a critter a stray strike hit on the way) when no attack goal runs (0x434AE0 → 0x434B00, not aimed). A wall or a companion
-    /// is not attacked again; the original's goal-slot tests (0x423300, 0x423470) and the turn-based round's join (0x4B6E70) are not
-    /// modelled.
+    /// ARC-COMBAT-019, ARC-COMBAT-3666 (the second end of 0x4B2690 → 0x4A9AD0 with the hero and the goal's target object): back in the hand, the hero responds to what the shot was fired at (the goal's target
+    /// slot: the clicked target, or the line of fire's blocker, not a critter a stray strike hit on the way) through the AI host (<see cref="AreaAiHost.HeroBoomerangBack"/>: the dialog end, combat mode and
+    /// the turn, the gates of <see cref="Arcanum.Simulation.Ai.HeroAttackBackRules"/>) and the attack starter (<see cref="HeroStartsAttackBack"/>). <paramref name="goalEnd"/>: the flight goal's own end, which
+    /// passes no target. A dead or broken target and a wall are not attacked again.
     /// </summary>
-    private void BoomerangReturned(AreaProjectile projectile)
+    private void BoomerangReturned(AreaProjectile projectile, bool goalEnd = false)
     {
         var owner = projectile.Owner;
-        if (!ReferenceEquals(owner, _areaSession) || projectile.Map != CurrentAreaMap || owner.QueryHeroLife() is not { Status.IsActive: true }) return;
-        if (!HeroInCombatMode) ToggleCombatMode();
-        if (!HeroInCombatMode || owner.QueryCombatRound() is not null || !_gameSettings.AutoAttack || _attack is not null
-            || IsAreaCompanion(projectile.Target.Key)) return;
-        AttackGoal? goal = _combatHost!.Target(owner, projectile.Target.Key) is { Dead: false, Build.Combat: { } combat } npc
-            ? new(npc, combat, null)
-            : projectile.Object is not null && ObjectTargets()?.Target(owner, projectile.Target.Key, AreaTrapped) is { Refusal: null } obj ? new(obj, null) : null;
-        GD.Print($"ARC-COMBAT-019 boomerang-back shot={projectile.Shot.Id} reattack={goal?.Entity ?? "none"}");
-        if (goal is null) return;
-        _attack = goal;
-        StartAttackGoal(goal);
+        if (!ReferenceEquals(owner, _areaSession) || projectile.Map != CurrentAreaMap || owner.QueryHeroLife() is not { Status.IsActive: true }
+            || _combatHost is null || _aiHost is not { } ai || !ReferenceEquals(ai.Session, owner)) return;
+        var key = projectile.Target.Key;
+        var critter = goalEnd ? null : IsAreaCompanion(key) ? AreaTargetOf(key) : _combatHost.Target(owner, key);
+        var thing = goalEnd || critter is not null || projectile.Object is null ? null : ObjectTargets()?.Target(owner, key, AreaTrapped) is { Refusal: null } found ? found : null;
+        AttackGoal? goal = critter is { Build.Combat: { } combat } ? new(critter, combat, null) : thing is not null ? new(thing, null) : null;
+        var attacks = ai.HeroBoomerangBack(goal?.Entity) && goal is not null && critter?.Dead != true;
+        GD.Print($"ARC-COMBAT-019 boomerang-back shot={projectile.Shot.Id} target={goal?.Entity ?? "none"} reattack={(attacks ? goal!.Entity : "none")}");
+        if (attacks) HeroStartsAttackBack(goal!);
     }
 
     // The attacker as the rules compare it (the hero has no map row; nothing on a tile is this object).
@@ -675,7 +671,8 @@ public partial class TerrainViewerApp
         {
             var turn = TurnBack(projectile);
             // A strike's tile left holds the struck target, never the hero, so the second end with scripts is not reached here; kept bare so it never runs before the strike's own event and hit handling.
-            FinishTurnedAtOnce(projectile, turn == BoomerangTurnEnd.EndsWithScripts ? BoomerangTurnEnd.EndsBare : turn);
+            FinishTurnedAtOnce(projectile, turn == BoomerangTurnEnd.EndsWithScripts ? BoomerangTurnEnd.EndsBare : turn,
+                goalEnd: turn != BoomerangTurnEnd.EndsWithScripts);
             return turn == BoomerangTurnEnd.Flies ? ProjectileCrossResult.Turned : ProjectileCrossResult.Ended;
         }
         EndOnTile(projectile, hit ? Arcanum.Scripting.Scr.ScrPoint.Hit : Arcanum.Scripting.Scr.ScrPoint.Miss, target, afterStrike: true);
