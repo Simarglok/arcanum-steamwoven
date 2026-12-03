@@ -44,10 +44,11 @@ evidence for the linear law below. Normal completion restores the previous
 animation, not universally Stand; a separate path selects Stand and cleanup has a
 local ART value without writeback: neither is a universal original Idle contract.
 
-**Project policy**: WORLD-001 stays diagnostic free movement; its neutral stop,
-render-adapter floor, projected-pixel speed, screen octants and Idle 6/Walk 10 FPS
-are not this contract. Render hotspot/alpha, image size, camera and zoom never
-determine logical entry, and no raw ART FPS-to-speed equivalence is admitted. The
+**Project policy**: WORLD-001's diagnostic free movement (replaced in the viewer;
+ARC-DEV-3758 deleted its integrator) is not this contract, nor are its neutral stop,
+render-adapter floor, projected-pixel speed, screen octants and Idle 6/Walk 10 FPS.
+Render hotspot/alpha, image size, camera and zoom never determine logical entry,
+and no raw ART FPS-to-speed equivalence is admitted. The
 [actor placement](../research/actor-placement-evidence.md) and
 [visual contract](../rendering/actor-visual-contract.md) stay conditional.
 
