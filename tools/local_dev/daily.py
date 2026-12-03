@@ -569,11 +569,6 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         # A second stop while cleaning up must not leave the worktree behind (the next day removes it anyway).
         held = {number: signal.signal(number, signal.SIG_IGN) for number in STOP_SIGNALS}
         try:
-            slept = (judged or sleep_state.overlap(started, now())).line()
-            day.report.insert(1, slept)  # right under the header: it qualifies every result below
-            say(slept)
-            if assertion is not None:
-                assertion.release()
             if keep_work:
                 say(f"work kept at {work} (the next daily run removes it)")
             else:
@@ -583,6 +578,12 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                     except package.PackageError as error:
                         say(f"note: {error}")
                 shutil.rmtree(work, ignore_errors=True)
+            # ARC-DEV-3784: after the removals, as reading the power log may take a long while and a launchd stop has a limit.
+            slept = (judged or sleep_state.overlap(started, now())).line()
+            day.report.insert(1, slept)  # right under the header: it qualifies every result below
+            say(slept)
+            if assertion is not None:
+                assertion.release()
             (logs / "report.txt").write_text("\n".join(day.report) + "\n", encoding="utf-8")
             say(f"report {logs / 'report.txt'}")
         finally:
