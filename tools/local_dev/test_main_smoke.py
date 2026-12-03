@@ -446,13 +446,14 @@ time.sleep(600)
 """
 
 # git, but with the named operation held up: `fetch` hangs; `add` has, like git's own checkout, a child process that
-# still writes into the new worktree after the stop.
+# still writes into the new worktree after the stop (it waits for the test to have sent it).
 FAKE_GIT = """#!/bin/sh
 if [ "$3" = fetch ] && [ "$HANG" = fetch ]; then echo hung >> "$MARKS"; exec /bin/sleep 600; fi
 if [ "$4" = add ] && [ "$HANG" = add ]; then
   {git} "$@" || exit 1
   echo hung >> "$MARKS"
-  (/bin/sleep 1; echo late > "$7/late"; echo added >> "$MARKS") &
+  (while [ ! -e "$MARKS.stopped" ]; do /bin/sleep 0.05; done
+   /bin/sleep 0.5; echo late > "$7/late"; echo added >> "$MARKS") &
   wait
   exit 0
 fi
@@ -531,9 +532,11 @@ class LaunchdStopTests(unittest.TestCase):
         for hang, marks in (("fetch", ["hung"]), ("add", ["hung", "added"])):
             with self.subTest(hang):
                 self.marks.unlink(missing_ok=True)
+                Path(f"{self.marks}.stopped").unlink(missing_ok=True)
                 shell = self.start(HANG=hang)
                 self.wait_for_mark(shell)
                 shell.send_signal(signal.SIGTERM)
+                Path(f"{self.marks}.stopped").touch()  # the checkout writes on only now that the stop is out
                 self.assertNotEqual(shell.wait(LAUNCHD_WAIT), 0)
                 self.assertEqual(self.marked(), marks, "a started checkout ends before its folder is removed")
                 self.assert_nothing_left()
