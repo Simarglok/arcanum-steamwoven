@@ -69,6 +69,14 @@ class SmokeSummaryTests(unittest.TestCase):
         self.assertIsNone(result.failure)
         self.assertEqual(result.line(), "PASS (crash-site, main, town)")
 
+    def test_hd_readbacks_the_chain_left_out_are_kept_for_the_report(self) -> None:
+        skipped = f"{smoke.HD_SKIPPED}: no HD pack"
+        text = SMOKE_PASS.replace("SMOKE PASS 4 of 4", f"  {skipped}\nSMOKE PASS 4 of 4")
+        result = daily.parse_smoke(f"{skipped}\n{text}", 0)
+        self.assertEqual(result.skipped, [skipped])
+        self.assertIsNone(result.failure)  # a machine without a pack still packages
+        self.assertEqual(daily.parse_smoke(SMOKE_PASS, 0).skipped, [])
+
     def test_failed_smokes_block_and_keep_each_steps_run_log_and_first_error(self) -> None:
         result = daily.parse_smoke(SMOKE_FAIL, 1)
         self.assertEqual(result.failed, ["town", "ruins"])
