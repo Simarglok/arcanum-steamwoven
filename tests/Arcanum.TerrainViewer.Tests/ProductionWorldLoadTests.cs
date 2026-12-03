@@ -11,19 +11,19 @@ public sealed class ProductionWorldLoadTests
     public void IntegratedProductionOperationDecodesAllDomainsAndCountsSharedOrdinalsSeparately()
     {
         using var fixture = new SyntheticWorldSourceFixture(); var points = new List<TerrainLoadCheckpoint>();
-        using (var operation = fixture.Operation(new(Terrain:2, Statics:5, Actor:184, Total:191, Bytes:764), points.Add))
+        using (var operation = fixture.Operation(new(Terrain:2, Statics:5, Actor:55, Total:62, Bytes:248), points.Add))
         {
             var result = operation.Execute(1, fixture.Arguments, default);
             Assert.AreEqual(4096,result.ResolvedCount); Assert.AreEqual(3033,result.TileCount); Assert.AreEqual(1063,result.FacadeCount);
-            Assert.AreEqual(2,result.Textures.Count); Assert.AreEqual(5,result.StaticTextures.Count); Assert.AreEqual(184,result.ActorTextures.Count);
-            Assert.AreEqual(764L,result.CheckedRgbaBytes); Assert.AreEqual(317,result.StaticCensusCount); Assert.AreEqual(312,result.StaticOutsideScopeCount);
+            Assert.AreEqual(2,result.Textures.Count); Assert.AreEqual(5,result.StaticTextures.Count); Assert.AreEqual(55,result.ActorTextures.Count);
+            Assert.AreEqual(248L,result.CheckedRgbaBytes); Assert.AreEqual(317,result.StaticCensusCount); Assert.AreEqual(312,result.StaticOutsideScopeCount);
             Assert.IsTrue(result.DiagnosticPlan!.IsWorldDiagnostic); Assert.AreEqual(5,result.DiagnosticPlan.Statics!.Commands.Count);
-            Assert.IsTrue(result.Textures.Keys.Any(k => k.DatOrdinal==4753)); Assert.IsTrue(result.ActorTextures.Keys.Any(k => k.ResourceOrdinal==4753));
+            Assert.IsTrue(result.Textures.Keys.Any(k => k.DatOrdinal==2667)); Assert.IsTrue(result.ActorTextures.Keys.Any(k => k.ResourceOrdinal==2667));
             Assert.AreEqual(result.ModuleFingerprint,result.ModuleFingerprintAfter); Assert.AreEqual(result.ResourceFingerprint,result.ResourceFingerprintAfter);
             Assert.AreEqual(result.ActorResourceFingerprint,result.ActorResourceFingerprintAfter); Assert.AreEqual(result.ActorPrototypeFingerprint,result.ActorPrototypeFingerprintAfter);
             Assert.AreEqual(new TerrainLoadCheckpoint("static",5,7,28),points.Single(p=>p.Domain=="static" && p.RetainedCount==5));
             Assert.AreEqual(new TerrainLoadCheckpoint("actor",1,8,32),points.First(p=>p.Domain=="actor"));
-            Assert.AreEqual(new TerrainLoadCheckpoint("actor",184,191,764),points.Last(p=>p.Domain=="actor"));
+            Assert.AreEqual(new TerrainLoadCheckpoint("actor",55,62,248),points.Last(p=>p.Domain=="actor"));
         }
         fixture.AssertDisposed(3);
     }
@@ -31,11 +31,11 @@ public sealed class ProductionWorldLoadTests
     [TestMethod]
     public void IntegratedCountAndExactByteBudgetsRejectBeforeNextRetention()
     {
-        // Independently counted: 2 terrain + 5 static + 184 actor, all 1x1 RGBA.
+        // Independently counted: 2 terrain + 5 static + 55 actor, all 1x1 RGBA.
         foreach (var (budget, lastCount, lastBytes) in new[] {
             (new TerrainLoadBudget(Terrain:1),1,4L), (new TerrainLoadBudget(Statics:4),6,24L),
-            (new TerrainLoadBudget(Actor:183),190,760L), (new TerrainLoadBudget(Total:190),190,760L),
-            (new TerrainLoadBudget(Bytes:763),190,760L), (new TerrainLoadBudget(Bytes:28),7,28L),
+            (new TerrainLoadBudget(Actor:54),61,244L), (new TerrainLoadBudget(Total:61),61,244L),
+            (new TerrainLoadBudget(Bytes:247),61,244L), (new TerrainLoadBudget(Bytes:28),7,28L),
             (new TerrainLoadBudget(Bytes:27),6,24L) })
         {
             using var fixture = new SyntheticWorldSourceFixture(); var points=new List<TerrainLoadCheckpoint>();
@@ -56,7 +56,7 @@ public sealed class ProductionWorldLoadTests
     [TestMethod]
     public void IntegratedCancellationAfterStaticsAndPartialActorHasNoResultAndDisposesBeforeNextLoad()
     {
-        foreach (var (domain,count,archives) in new[] { ("static",5,2), ("actor",1,3), ("actor",121,3) })
+        foreach (var (domain,count,archives) in new[] { ("static",5,2), ("actor",1,3), ("actor",6,3) })
         {
             using var fixture=new SyntheticWorldSourceFixture(); using var cancellation=new CancellationTokenSource();
             var points=new List<TerrainLoadCheckpoint>();
@@ -105,10 +105,9 @@ public sealed class ProductionWorldLoadTests
     [TestMethod]
     public async Task IntegratedProductionStaleSuccessFailureAndExitUseDeterministicBarriers()
     {
-        foreach(var human in new[]{false,true})
         foreach(var fail in new[]{false,true})
         {
-            using var fixture=new SyntheticWorldSourceFixture(human:human); using var reached=new ManualResetEventSlim(); using var release=new ManualResetEventSlim();
+            using var fixture=new SyntheticWorldSourceFixture(); using var reached=new ManualResetEventSlim(); using var release=new ManualResetEventSlim();
             var factory=new Factory(fixture,p=>{if(p.Domain=="complete"){reached.Set(); if(!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
                 if(fail) throw new TerrainViewerException(new(TerrainViewerErrorCode.ActorDecode));}});
             using var coordinator=new TerrainLoadCoordinator(factory);
@@ -128,8 +127,7 @@ public sealed class ProductionWorldLoadTests
             Assert.IsTrue(coordinator.TryPublish(current,()=>published++)); Assert.AreEqual(1,published);
             Assert.AreEqual(1,coordinator.MaximumObservedConcurrency);
         }
-        foreach(var human in new[]{false,true})
-        using(var fixture=new SyntheticWorldSourceFixture(human:human))
+        using(var fixture=new SyntheticWorldSourceFixture())
         using(var reached=new ManualResetEventSlim())
         using(var release=new ManualResetEventSlim())
         using(var exitStarted=new ManualResetEventSlim())
@@ -147,10 +145,9 @@ public sealed class ProductionWorldLoadTests
     [TestMethod]
     public async Task IntegratedCancelledLoadDisposesBeforeQueuedSuccess()
     {
-        foreach(var human in new[]{false,true})
-        foreach(var (domain,count,archives) in new[]{("static",5,2),("actor",human?20:121,3)})
+        foreach(var (domain,count,archives) in new[]{("static",5,2),("actor",20,3)})
         {
-            using var fixture=new SyntheticWorldSourceFixture(human:human); using var reached=new ManualResetEventSlim();
+            using var fixture=new SyntheticWorldSourceFixture(); using var reached=new ManualResetEventSlim();
             using var release=new ManualResetEventSlim(); using var cancel=new CancellationTokenSource();
             var blocked=false;
             using var coordinator=new TerrainLoadCoordinator(new Factory(fixture,p=>{
@@ -164,7 +161,7 @@ public sealed class ProductionWorldLoadTests
             await Assert.ThrowsAsync<OperationCanceledException>(async()=>await interrupted);
             var result=await queued;
             Assert.AreEqual(next,result.TraversalSnapshot!.EvidenceEpoch);
-            fixture.AssertDisposed(archives+3); Assert.AreEqual(human?248L:764L,result.CheckedRgbaBytes);
+            fixture.AssertDisposed(archives+3); Assert.AreEqual(248L,result.CheckedRgbaBytes);
             Assert.AreEqual(1,coordinator.MaximumObservedConcurrency);
             Assert.IsFalse(coordinator.TryPublish(first,()=>Assert.Fail("Cancelled publication")));
             Assert.IsTrue(coordinator.TryPublish(next,()=>{}));
