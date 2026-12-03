@@ -2213,7 +2213,8 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   seconds; only a picked step is written, see Picked step below), the others by filter: Open, This section, All. A recorded status wins over the list's own. ARC-DEV-3130: a list older than 72 hours is refused (no steps, the message names its age and `./arcanum qa refresh`) and the file
   Ctrl+B reads is cleared, so a step of an old list is never made current. ARC-DEV-3246: the same holds for a list that passes the limit
   while the game runs, at the next reading (opening the overlay, a mark, Reopen, a sent report): its steps are dropped and the file is
-  cleared. A list dated more than 1 hour ahead of the clock is refused too (a read problem that may pass still keeps the list in hand).
+  cleared. ARC-DEV-3859: with the overlay closed, the game's two-second poll notices the same by the date of the list it holds, reads the
+  files again and drops the steps (or takes a list written since). A list dated more than 1 hour ahead of the clock is refused too (a read problem that may pass still keeps the list in hand).
 - **Result.** Same / Differs / Cannot test append one event to `local/qa/results.jsonl` (the page's format, plus `build` = the build's
   commit and `src: game`) with the note and the step's last report folder; the page shows it at once and `./arcanum qa sync` or the
   running page creates the issue of a `differs` exactly once. Next open moves to the next open step.
