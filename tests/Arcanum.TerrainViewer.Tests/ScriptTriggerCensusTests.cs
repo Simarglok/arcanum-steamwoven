@@ -140,7 +140,7 @@ public sealed class ScriptTriggerCensusTests
     }
 
     /// <summary>The number of refused run contexts in <c>ScriptTriggerRefusalBaseline.txt</c> (ARC-SCRIPT-3524). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
-    private const int MaxRefusedContexts = 320;
+    private const int MaxRefusedContexts = 319;
 
     /// <summary>
     /// ARC-DEV-2816 and ARC-SCRIPT-3524 (epic #3523, docs/research/script-trigger-conditions.md): the guard on the refusals of the installed scripts. Over all installed data (every prototype, every map's own sectors and mobiles,
