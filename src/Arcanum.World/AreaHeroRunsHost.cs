@@ -738,7 +738,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         // ARC-DEV-311: a town route run holds several walks, and the route follower holds the leg under way (the frame with the route-follow flag, else the top walk), not the bottom, the last waypoint.
         if (!_requesting && IsHeroWalk(end.Run) && RouteLeg(end.Run) is { } destination) _viewer.StopWalking(destination, why ?? "ROUTE_STOPPED_BY_GOAL_END");
         // A talk run that walked (goal 8 pushed the walk 3 to a cell next to the target): its walk's route stops with it.
-        else if (!_requesting && (IsHeroTalk(end.Run) || IsHeroUse(end.Run) || IsHeroPickup(end.Run) || IsHeroAttack(end.Run) || IsHeroSkill(end.Run)) && end.Run.Frames.FirstOrDefault(f => f.Goal is GoalType.MoveToTile or GoalType.RunToTile)?.Tile is { } walked)
+        else if (!_requesting && (IsHeroTalk(end.Run) || IsHeroUse(end.Run) || IsHeroItemUse(end.Run) || IsHeroPickup(end.Run) || IsHeroAttack(end.Run) || IsHeroSkill(end.Run)) && end.Run.Frames.FirstOrDefault(f => f.Goal is GoalType.MoveToTile or GoalType.RunToTile)?.Tile is { } walked)
             _viewer.StopWalking(walked, why ?? "ROUTE_STOPPED_BY_GOAL_END");
     }
 
