@@ -6,7 +6,7 @@ the owner's checkout or working tree), and from there runs the commit's own comm
 solution's restore, build and tests through the launch queue, the dat probe and oracle self-tests, the tools/local_dev
 unit tests, docs_check and the headless smoke self-test), the complete map smoke
 run (`./arcanum smoke complete`), the universal ARC-DEV-015 export gates in a second fresh worktree (ARC-DEV-3648: gates
-only, nothing registered), then `./arcanum package mac` and `win` of that same commit, each told the chain's result
+only, nothing registered; ARC-DEV-3805: a gate that fails while the owner played is not held against the commit), then `./arcanum package mac` and `win` of that same commit, each told the chain's result
 for its BUILD.txt. The profiling package is not built here: after packaging, a WARNING line says when it holds
 neither that commit nor a later one (ARC-DEV-3478). Owner decision 2026-10-29: any failure blocks the packages; a failed check, smoke or export gate ends the day
 with no package and the report names each failed step with its run log and first error, so a fix thread can start; the
@@ -36,6 +36,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from typing import IO, Callable, Iterator, Sequence
 
@@ -69,6 +70,7 @@ SUMMARY_LINE = re.compile(r"^\s+(\S+)\s+(PASS|FAIL|ORDER) exit=(\d+)$")  # ORDER
 LOCK = "arcanum-daily.lock"
 EXPORT_GATES = "export-gates"  # ARC-DEV-3648
 EXPORT_SCRIPT = "tools/terrain-viewer/Godot/tools/validate-macos.sh"
+PLAYING_POLL_SECONDS = 5.0  # ARC-DEV-3805: how often the playing mode is read while the export step waits or runs
 DAILY_RAN = re.compile(r"^map-smoke PASS\b", re.MULTILINE)  # BUILD.txt of a package that ./arcanum daily made
 CONTEXT_LINES = 8  # of a failed step's first error (or of its last lines) in the report; its headers are always kept
 HEADERS = ("FAIL exit=", "first error at line", "last error (line", "no error line found", "the command printed nothing")
@@ -376,6 +378,37 @@ def run_logged(command: Sequence[str], cwd: Path, environment: dict[str, str], l
         return run_queue.TIMEOUT_EXIT
 
 
+@contextlib.contextmanager
+def playing_watch() -> Iterator[threading.Event]:
+    """ARC-DEV-3805: the event is set when the playing mode was on at a read of this block: at its start, every
+    PLAYING_POLL_SECONDS inside it (so a game quit before the block ends still counts) and at its end."""
+    seen, done = threading.Event(), threading.Event()
+
+    def read() -> None:
+        if run_queue.playing_state() is not None:
+            seen.set()
+
+    def watch() -> None:
+        while not seen.is_set() and not done.wait(PLAYING_POLL_SECONDS):
+            read()
+
+    watcher = threading.Thread(target=watch, daemon=True)
+    try:
+        read()
+        # The thread keeps the stop signals blocked: one delivered to it would not wake the main thread's wait for the step.
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+        try:
+            watcher.start()
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+        yield seen
+    finally:
+        done.set()
+        if watcher.ident is not None:
+            watcher.join()
+        read()
+
+
 class Daily:
     """One run: its steps in order, each result into the report."""
 
@@ -513,11 +546,11 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 for detail in failure_lines(result.details.get(name, [])):
                     day.note(f"  {detail}")
         export_code = unrun = None
-        playing = False
+        playing = played = False
         if smoke_code < smoke.STOPPED:
             # ARC-DEV-3648: its own fresh checkout, as an export wants a clean tree whatever the steps above left; it runs
             # after a red check or smoke too, so one day reports everything. Two of its gates open windows and the queue
-            # does not hold an export for the playing mode, so the mode is read again here.
+            # does not hold an export for the playing mode, so the mode is read again here and watched over the step.
             export_checkout, gates, scratch = work / "export-checkout", work / "export-gates", work / "export-tmp"
             playing = run_queue.playing_state() is not None
             if playing:
@@ -534,7 +567,9 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             if unrun is None:
                 scratch.mkdir()
                 try:
-                    export_code = day.run(export_step(gates, scratch), export_checkout)[0]
+                    with playing_watch() as seen:
+                        export_code = day.run(export_step(gates, scratch), export_checkout)[0]
+                    played = seen.is_set()
                 finally:
                     try:
                         if keep_evidence(gates, logs / EXPORT_GATES):
@@ -545,14 +580,20 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 day.note(f"{EXPORT_GATES} NOT RUN {unrun}")
         export_red = export_code not in (None, 0)
         export_stopped = export_red and export_code >= smoke.STOPPED
-        if failed or (failure and smoke_code < smoke.STOPPED and result.failed) or (export_red and not export_stopped):
+        # ARC-DEV-3805: a gate that failed while the owner played beside its windows is not the commit's failure.
+        excused = export_red and not export_stopped and played
+        if excused:
+            day.note("export gates failure not recorded against the commit: the owner was playing while they waited or ran")
+        if (failed or (failure and smoke_code < smoke.STOPPED and result.failed)
+                or (export_red and not export_stopped and not excused)):
             judged = sleep_state.overlap(started, now())
             if judged.slept:  # ARC-DEV-3739: such a result is not held against the commit
                 day.note("failure not recorded against the commit: the run overlapped sleep, so the next daily runs it again")
             else:
                 day.note(f"{FAILED_COMMIT}{commit}")  # a failing commit (not a stopped or cut-off chain), once
-        if playing and not failed and not failure:
-            day.note("RESULT SKIP owner is playing: the export gates were not run, so no package; no result is recorded "
+        if (playing or excused) and not failed and not failure:
+            gated = "failed while the owner played" if excused else "were not run"
+            day.note(f"RESULT SKIP owner is playing: the export gates {gated}, so no package; no result is recorded "
                      "against the commit and the next daily builds it")
             return PASS
         if failed or failure or export_red or unrun:
