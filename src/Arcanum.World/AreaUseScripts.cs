@@ -2861,6 +2861,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (!ApplyWorldObject(request)) return false;
             return true;
         }
+        if (request.Change == ScrObjectStateChange.Kill && IsPc(request.Object)) return ScrEffectApplier.KillHero(_session);
         if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(request.Object)) return false; return true; }
         // ARC-SCRIPT-3646 (ledger TZ4, 0x43CCA0): the thrown item that destroys itself leaves the ground and is deleted at the action; the hosts end its goal and spell runs.
         if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
@@ -3697,6 +3698,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (request.Change is ScrObjectStateChange.SetWrittenStart or ScrObjectStateChange.ToggleItemInventoryDisplay)
             {
                 if (!IsPc(request.Object) && ItemTypeOf(request.Object) is null) return $"{request.Change} of {request.Object.Code} is not modelled (no loaded row)";
+                continue;
+            }
+            // ARC-SCRIPT-3929: the PC's kill (the altar tile script 2151) goes through the session's life step, which needs no combat values and no AI host.
+            if (request.Change == ScrObjectStateChange.Kill && IsPc(request.Object))
+            {
+                if (_session.QueryHero() is null) return "kill of pc needs a hero";
                 continue;
             }
             var name = request.Change == ScrObjectStateChange.Kill ? "kill" : "toggle state";
