@@ -8,9 +8,13 @@ import io
 import os
 from pathlib import Path
 import runpy
+import signal
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
+from typing import Callable
 from unittest import mock
 
 from tools.local_dev import daily, package, run_queue
@@ -422,6 +426,130 @@ class DailyTests(unittest.TestCase):
         finally:
             os.close(handle)
         os.close(daily.lock(self.repo))
+
+
+# A fake step for run_logged. `sleeper` writes its pid and sleeps; `wrapper` is a real launch-queue run of it, so the
+# sleeper has a process group of its own, as a smoke's viewer has; `leader` ends on SIGTERM while its child, a member of
+# the step's group that ignores SIGTERM, would go on.
+FAKE_STEP = """
+import os, signal, subprocess, sys, time
+mode, ready, repo = sys.argv[1:4]
+if mode == "wrapper":
+    sys.path.insert(0, repo)
+    from tools.local_dev import run_queue
+    raise SystemExit(run_queue.run("quick", [sys.executable, "-B", __file__, "sleeper", ready, repo]))
+if mode == "leader":
+    subprocess.Popen([sys.executable, "-B", __file__, "deaf", ready, repo]).wait()
+if mode == "deaf":
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+with open(ready + ".part", "w") as handle:
+    handle.write(str(os.getpid()))
+os.replace(ready + ".part", ready)
+time.sleep(600)
+"""
+
+
+class StepProcessTests(unittest.TestCase):
+    """ARC-DEV-2243: a step that ran out of time, or whose caller is stopped, leaves nothing running behind."""
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.script, self.ready, self.log = self.folder / "step.py", self.folder / "ready", self.folder / "step.log"
+        self.script.write_text(FAKE_STEP, encoding="utf-8")
+        home = mock.patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": str(self.folder / "home")})
+        home.start()
+        self.addCleanup(home.stop)
+        for name in (run_queue.TICKET_ENV, run_queue.KIND_ENV, run_queue.LANES_ENV):  # these tests may run inside the queue
+            os.environ.pop(name, None)
+        self.addCleanup(self.kill_leftover)
+
+    def kill_leftover(self) -> None:
+        if self.ready.is_file():
+            try:
+                os.kill(int(self.ready.read_text()), signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+    def command(self, mode: str) -> list[str]:
+        return [sys.executable, "-B", str(self.script), mode, str(self.ready), str(REPO)]
+
+    def wait_ready(self, child: subprocess.Popen[bytes]) -> None:
+        deadline = time.monotonic() + 120
+        while not self.ready.is_file():
+            if child.poll() is not None or time.monotonic() > deadline:
+                self.fail("the fake step did not get ready: " + self.log.read_text(errors="replace"))
+            time.sleep(0.02)
+
+    def run_until_ready(self, mode: str, then: Callable[[subprocess.Popen[bytes]], int]) -> int:
+        def wait(child: subprocess.Popen[bytes], _seconds: float | None) -> int:
+            self.wait_ready(child)
+            return then(child)
+        with mock.patch.object(daily, "wait_step", wait):
+            return daily.run_logged(self.command(mode), self.folder, dict(os.environ), self.log, 30.0)
+
+    def time_out(self, child: subprocess.Popen[bytes]) -> int:
+        raise subprocess.TimeoutExpired(child.args, 1800)
+
+    def assert_gone(self) -> None:
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(self.ready.read_text()), 0)
+
+    def test_a_timed_out_queue_run_stops_its_command_and_leaves_the_queue(self) -> None:
+        self.assertEqual(self.run_until_ready("wrapper", self.time_out), run_queue.TIMEOUT_EXIT)
+        self.assert_gone()
+        self.assertEqual(run_queue.tickets(), [])
+        text = self.log.read_text()
+        self.assertIn("ARCANUM_QUEUE end ", text)
+        self.assertIn("daily: stopped after 30 minutes", text)
+        self.assertNotIn("SIGKILL", text)
+
+    def test_a_member_that_ignores_sigterm_is_killed_although_the_leader_ended(self) -> None:
+        with mock.patch.object(daily, "STOP_GRACE_SECONDS", 0.5):
+            self.assertEqual(self.run_until_ready("leader", self.time_out), run_queue.TIMEOUT_EXIT)
+        self.assert_gone()
+        self.assertIn("its process group got SIGKILL", self.log.read_text())
+
+    def stop_handler(self) -> None:
+        def stopped(number: int, _frame: object) -> None:
+            raise package.PackageError(f"stopped by signal {number}")
+        previous = signal.signal(signal.SIGTERM, stopped)
+        self.addCleanup(signal.signal, signal.SIGTERM, previous)
+
+    def test_a_stopped_caller_stops_the_step_before_it_unwinds(self) -> None:
+        self.stop_handler()
+
+        def stop(child: subprocess.Popen[bytes]) -> int:
+            signal.raise_signal(signal.SIGTERM)
+            return child.wait(60)
+        with self.assertRaisesRegex(package.PackageError, "stopped by signal"):
+            self.run_until_ready("wrapper", stop)
+        self.assert_gone()
+        self.assertEqual(run_queue.tickets(), [])
+
+    def test_a_stop_while_the_step_starts_still_stops_it(self) -> None:
+        self.stop_handler()
+        started: list[subprocess.Popen[bytes]] = []
+        real = subprocess.Popen
+
+        def popen(*arguments: object, **options: object) -> subprocess.Popen[bytes]:
+            started.append(real(*arguments, **options))
+            self.wait_ready(started[0])
+            signal.raise_signal(signal.SIGTERM)
+            return started[0]
+        with mock.patch.object(daily.subprocess, "Popen", popen), self.assertRaisesRegex(package.PackageError, "stopped by signal"):
+            daily.run_logged(self.command("sleeper"), self.folder, dict(os.environ), self.log, None)
+        self.assert_gone()
+
+    def test_the_limit_ends_a_step_and_an_ended_step_keeps_its_exit(self) -> None:
+        sleep = [sys.executable, "-c", "import time; time.sleep(600)"]
+        self.assertEqual(daily.run_logged(sleep, self.folder, dict(os.environ), self.log, 0.002), run_queue.TIMEOUT_EXIT)
+        self.assertIn("daily: stopped after 0.002 minutes", self.log.read_text())
+        self.assertEqual(daily.run_logged([sys.executable, "-c", "raise SystemExit(3)"], self.folder, dict(os.environ),
+                                          self.log, 30.0), 3)
+        self.assertNotIn("daily:", self.log.read_text())
+        self.assertEqual(daily.run_logged([str(self.folder / "no-such-tool")], self.folder, dict(os.environ), self.log, None), 127)
 
 
 class LauncherTests(unittest.TestCase):
