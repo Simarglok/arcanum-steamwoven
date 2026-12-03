@@ -72,6 +72,9 @@ KILL_GRACE_SECONDS = 10.0
 # ARC-DEV-3767: SIGKILL ends a process at once; this only bounds the wait for one the system cannot end (an
 # uninterruptible one, or one nobody reaps), so a stop never holds the queue for ever.
 KILLED_WAIT_SECONDS = 30.0
+# A stopping run whose command ended this long past its limit is dropped without a signal: after hours or a reboot its
+# group's number may be someone else's.
+STALE_STOP_SECONDS = 3600.0
 GROUP_POLL_SECONDS = 0.05
 TIMEOUT_EXIT = 124
 LOW_MEMORY_EXIT = 121  # ARC-DEV-3681: --strict-memory refused a solo run on low memory; its command did not start
@@ -542,9 +545,10 @@ def _live(path: Path, ticket: dict[str, Any]) -> bool:
 
 def _expired(ticket: dict[str, Any], now: float) -> bool:
     """A run whose wrapper was killed has nobody to enforce its limit: once the limit has passed, a waiter stops its
-    command's process group (SIGTERM, then SIGKILL after KILL_GRACE_SECONDS). The run is dropped only when no member of
-    the group is left. Marks the ticket `stopping` when it signals, for the caller to save: the command itself may end
-    on SIGTERM while another member of its group does not (ARC-DEV-3767)."""
+    command's process group (SIGTERM, then SIGKILL after KILL_GRACE_SECONDS). The run is dropped when no member of the
+    group is left, or KILLED_WAIT_SECONDS after its first SIGKILL. Marks the ticket `stopping` when it signals and
+    `killedAt` at that SIGKILL, for the caller to save: the command itself may end on SIGTERM while another member of
+    its group does not (ARC-DEV-3767)."""
     minutes, started, child = ticket.get("timeoutMinutes"), ticket.get("startedAt"), ticket.get("childPid")
     if not started or not isinstance(minutes, (int, float)) or minutes <= 0 or not isinstance(child, int) or child <= 0:
         return False
@@ -557,12 +561,17 @@ def _expired(ticket: dict[str, Any], now: float) -> bool:
     if _alive(child, ticket.get("childStart")):
         _signal_group(child, number)
         ticket["stopping"] = True
-        return False  # signalled is not ended: a later look finds what is left
-    if ticket.get("stopping") and _left_behind(child):
+    elif ticket.get("stopping") and late < STALE_STOP_SECONDS and _left_behind(child):
         if number == signal.SIGKILL:  # SIGTERM reached the whole group while its leader lived: only SIGKILL is left
             _signal_started_group(child, number)
+    else:
+        return number == signal.SIGKILL
+    if number != signal.SIGKILL:
+        return False  # signalled is not ended: a later look finds what is left
+    if now - ticket.setdefault("killedAt", now) < KILLED_WAIT_SECONDS:
         return False
-    return number == signal.SIGKILL
+    say(f"note: dropped a run whose process group {child} is still there after SIGKILL")
+    return True
 
 
 def _signal_started_group(pid: int, number: int) -> bool:
@@ -630,9 +639,9 @@ def tickets(prune: bool = True) -> list[tuple[Path, dict[str, Any]]]:
             elif prune:
                 _unlink(path)
         else:
-            marked = ticket.get("stopping")
+            marks = (ticket.get("stopping"), ticket.get("killedAt"))
             if _live(path, ticket) and not (prune and _expired(ticket, now)):
-                if ticket.get("stopping") and not marked:
+                if (ticket.get("stopping"), ticket.get("killedAt")) != marks:
                     _write_back(path, ticket)
                 if ticket.get("solo"):  # ARC-DEV-3443: the exclusive run it is, whatever it is published as (_wait_turn)
                     ticket["kind"] = "export"

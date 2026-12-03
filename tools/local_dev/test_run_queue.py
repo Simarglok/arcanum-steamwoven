@@ -1049,6 +1049,16 @@ class ExpiryTests(unittest.TestCase):
         self.schedule(((0.25, False, True, [], False), (grace, False, True, [signal.SIGKILL], False),
                        (grace + 0.25, False, False, [], True)), stopping=True)
 
+    def test_an_orphan_that_survives_sigkill_does_not_hold_the_queue_for_ever(self) -> None:  # ARC-DEV-3767
+        grace, wait = run_queue.KILL_GRACE_SECONDS, run_queue.KILLED_WAIT_SECONDS
+        for leader in (True, False):  # the command itself, or a member it left behind
+            self.schedule(((grace, leader, not leader, [signal.SIGKILL], False),
+                           (grace + wait - 0.1, leader, not leader, [signal.SIGKILL], False),
+                           (grace + wait, leader, not leader, [signal.SIGKILL], True)), stopping=True)
+
+    def test_a_long_stale_stopping_ticket_is_dropped_without_a_signal(self) -> None:  # ARC-DEV-3767
+        self.schedule(((run_queue.STALE_STOP_SECONDS, False, True, [], True),), stopping=True)
+
 
 class StopGroupTests(unittest.TestCase):
     def test_a_member_that_ignores_sigterm_is_killed_after_its_leader_ended(self) -> None:  # ARC-DEV-3767

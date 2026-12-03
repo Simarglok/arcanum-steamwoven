@@ -580,7 +580,8 @@ before it. It replaces the earlier
   or ignores SIGTERM gets SIGKILL after the 10 s (ARC-DEV-3767); a process that must outlive its run starts a session
   of its own, as the launcher's detached viewer does. A wrapper killed with SIGKILL cannot stop its command: a Godot
   command then keeps the place until it ends or its limit passes, when the next waiter (or `./arcanum queue`) stops
-  its process group the same way; a `dotnet` command keeps running outside the queue.
+  its process group the same way (a group that survives SIGKILL for 30 s, or one first looked at an hour late, is
+  dropped); a `dotnet` command keeps running outside the queue.
 - **Crashes.** Each place is a ticket file in `~/Library/Application Support/Arcanum Steamwoven/run-queue/` (or
   `$ARCANUM_LOCAL_HOME/run-queue`) whose lock the wrapper holds; for Godot kinds the command holds it too, so a run
   whose wrapper was killed keeps its place until its command ends or runs out of time. The kernel drops the lock of a dead process, and a
