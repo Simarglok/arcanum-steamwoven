@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-1112 fate capture {name} {image.GetWidth()}x{image.GetHeight()}");
     }
 
-    private async Task RunAreaFateSmokeAsync(AreaGameBarPanel panel, Func<int, Task> frames, Func<Vector2, Task> move, Func<Vector2, Task> tap,
+    private async Task RunAreaFateSmokeAsync(AreaGameBarPanel panel, Func<int, Task> frames, Action<Vector2> move, Func<Vector2, Task> tap,
         Action<Key> key, Func<AreaBarButton, Task> click)
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-1112 fate smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-1112 fate smoke: " + why); } }
@@ -36,7 +36,7 @@ public partial class TerrainViewerApp
         var start = Points();
         Require(start >= 3, "the hero has points: " + start);
 
-        await move(Vector2.Zero);
+        move(Vector2.Zero);
         await frames(2);
         CaptureFate("before");
         await click(AreaBarButton.FatePoints);
@@ -61,11 +61,11 @@ public partial class TerrainViewerApp
         async Task Press(int kind)
         {
             var at = view.ButtonCentreForSelfTest(kind);
-            await move(at); await tap(at);
+            move(at); await tap(at);
         }
 
         var hover = view.ButtonCentreForSelfTest((int)FateKind.CriticalHit);
-        await move(hover);
+        move(hover);
         Require(view.HoveredForSelfTest == (int)FateKind.CriticalHit, "the pointer over a button lights it");
         var logBefore = FateLogForSelfTest.Count;
         var pressBefore = sounds();
@@ -79,7 +79,7 @@ public partial class TerrainViewerApp
 
         await Press((int)FateKind.Gambling);
         Require(session.HeroFateArmed(FateKind.Gambling) && Points() == start - 2, "a second kind armed");
-        await move(view.ButtonCentreForSelfTest((int)FateKind.CriticalMiss));
+        move(view.ButtonCentreForSelfTest((int)FateKind.CriticalMiss));
         await frames(2);
         CaptureFate("after");
 
@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
         await click(AreaBarButton.FatePoints);
         await frames(1);
         Require(!FateOpen, "a second press closed it");
-        await move(Vector2.Zero);
+        move(Vector2.Zero);
         GD.Print($"ARC-UI-1112 native-smoke fate PASS points={start}->{Points()} arms={FateLogForSelfTest.Count(entry => entry.Arm)} undos={FateLogForSelfTest.Count(entry => !entry.Arm)}");
     }
 }

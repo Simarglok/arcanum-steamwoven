@@ -129,8 +129,8 @@ public partial class TerrainViewerApp
                 GetViewport().GetTexture().GetImage().SavePng(capture);
             var yes = _heroDeathPanel.ButtonCentreForSelfTest(true)!.Value;
             Require(_heroDeathPanel.DialogForSelfTest.ButtonFrameForSelfTest(true) == 0, "Yes idle");
+            // ARC-UI-3902: no frame between the motion and what it lights (see BarSmokePointer).
             GetViewport().PushInput(new InputEventMouseMotion { Position = yes, GlobalPosition = yes });
-            await Frames(1);
             Require(_heroDeathPanel.DialogForSelfTest.ButtonFrameForSelfTest(true) == 2 && _heroDeathPanel.DialogForSelfTest.ButtonFrameForSelfTest(false) == 0,
                 "the pointer over Yes lights it (frame 2)");
             Click(yes);

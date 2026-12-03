@@ -31,14 +31,15 @@ public partial class TerrainViewerApp
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 }
             }
-            async Task Button(Vector2 at, bool pressed)
+            // ARC-UI-3902: the engine can take a hover, and with it a held press, away at any frame (see BarSmokePointer): no frame runs between a motion and what it
+            // writes, nor between a press and its release.
+            void Button(Vector2 at, bool pressed)
             {
                 GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
                 GetViewport().PushInput(new InputEventMouseButton
                 {
                     ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                 });
-                await Frames(1);
             }
             Require(SpellCasterNow() is not null && _spellRecords is { } loaded && loaded.Length > 0, "a cast host and the spell data");
             var open = session.QueryMaintainBarOpenSlots();
@@ -63,18 +64,16 @@ public partial class TerrainViewerApp
             // The hover describes the spell (as the hotkey bar does), from off the strip first.
             var away = new Vector2(40, 160);
             GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
-            await Frames(1);
             _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
             var described = _hotkeyDescriptionsForSelfTest;
             var centre = view!.SlotCentreForSelfTest(0);
             GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
-            await Frames(2);
             Require(_hotkeyDescriptionsForSelfTest == described + 1, "hovering slot 0 described the spell");
 
             _gameBarSoundsForSelfTest.Clear();
             var stops = _maintainStopsForSelfTest;
-            await Button(centre, true);
-            await Button(centre, false);
+            Button(centre, true);
+            Button(centre, false);
             await Frames(2);
             Require(_gameBarSoundsForSelfTest.Select(s => s.Id).SequenceEqual([AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound]),
                 "the slot played 3000 then 3001: " + string.Join(",", _gameBarSoundsForSelfTest.Select(s => s.Id)));

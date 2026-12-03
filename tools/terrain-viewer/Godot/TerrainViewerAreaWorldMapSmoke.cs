@@ -169,11 +169,10 @@ public partial class TerrainViewerApp
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 }
-                async Task LensButton(Vector2 at, bool pressed)
-                {
+                // ARC-UI-3902: the engine can take a held press away at any frame (see BarSmokePointer): no frame runs between a press and its release.
+                void LensButton(Vector2 at, bool pressed) =>
                     GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 });
-                    await LensFrames();
-                }
+                async Task LensClick(Vector2 at) { LensButton(at, true); LensButton(at, false); await LensFrames(); }
                 var (lensX, lensY, lensSide) = AreaWorldMapArtLayout.Lens;
                 await LensFrames();
                 var lensCentre = artView.WindowPointForSelfTest(lensX + lensSide / 2.0, lensY + lensSide / 2.0);
@@ -181,18 +180,19 @@ public partial class TerrainViewerApp
                 foreach (var outside in new[] { (lensX + lensSide, lensY + 40), (lensX + 40, lensY + lensSide), (lensX - 1, lensY + 40), (lensX + 40, lensY - 1) })
                 {
                     var lensAt = artView.WindowPointForSelfTest(outside.Item1 + .5, outside.Item2 + .5);
-                    await LensButton(lensAt, true); await LensButton(lensAt, false);
+                    await LensClick(lensAt);
                     Require(WorldMapOpen, $"a click just outside the lens at window {outside} left the map open");
                 }
-                await LensButton(lensCentre, true);
+                LensButton(lensCentre, true);
                 Require(WorldMapOpen, "a press in the lens does not close the map");
-                await LensButton(lensCentre, false);
+                LensButton(lensCentre, false);
+                await LensFrames();
                 Require(!WorldMapOpen && !WorldModal && !_worldMapPanel!.Visible, "a left release in the lens closed the map");
                 InventoryKey(Key.W);
                 Require(WorldMapOpen && WorldModal && _worldMap is not null, "W opened the map again: " + _worldMapStatus);
                 map = _worldMap!;
                 await LensFrames();
-                await LensButton(lensCorner, true); await LensButton(lensCorner, false);
+                await LensClick(lensCorner);
                 Require(!WorldMapOpen, "a corner of the lens square, outside the round ring, closes the map as well (the test is a square)");
                 InventoryKey(Key.W);
                 Require(WorldMapOpen && WorldModal && _worldMap is not null, "W opened the map after the corner click: " + _worldMapStatus);
