@@ -36,6 +36,10 @@ public partial class TerrainViewerApp
     /// forwards the bar's key handler, 0x569060); not under the screens that take the keys.</summary>
     private bool PaneKeysReachHiddenBar => _interfaceWindows.Bar.Hidden && !MainMenuOpen && !SaveListOpen && !PaletteOpen;
 
+    /// <summary>ARC-UI-3741 (ledger IB6): over a hidden bar the pane keys do nothing while another participant has the turn, so they
+    /// cannot bring the bar back then.</summary>
+    private bool PaneKeyRefusedOverHiddenBar => _interfaceWindows.Bar.Hidden && AnotherHasTheTurn;
+
     /// <summary>ARC-UI-3741 (ledger IB6): one M or K press of a pane: the open brings a hidden bar back before the pane is drawn in it,
     /// the same key's close hides it again after the pane is gone.</summary>
     private void PaneKey(bool opening, Action toggle)

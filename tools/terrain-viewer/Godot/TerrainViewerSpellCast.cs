@@ -261,6 +261,7 @@ public partial class TerrainViewerApp
         if (decision.Key != WorldKey.M || !SpellMapActive || _areaSession?.QueryHero() is null) return false;
         if (decision.Pressed || decision.Echo) return true;
         if (!_worldFocused || WorldModal || WorldUiFocus) { _spellNotice = "M ignored: palette, dialog, window or UI focus owns input"; RefreshAreaStatus(); return true; }
+        if (PaneKeyRefusedOverHiddenBar) { _spellNotice = "M ignored: another participant has the turn"; RefreshAreaStatus(); return true; }
         if (_spellPane?.Shown == true) PaneKey(false, () => { _spellPane.HidePane(); _spellNotice = null; });
         else PaneKey(true, ShowSpellPane);
         RefreshAreaStatus();
