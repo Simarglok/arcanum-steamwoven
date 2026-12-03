@@ -1046,6 +1046,8 @@ public partial class TerrainViewerApp
         var noise = HeroWeaponNoise(owner);
         // ARC-COMBAT-017: a weapon that "default throws" leaves the hand and flies (ledger RH2).
         var weaponBefore = HeroWeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
+        // ARC-TECHNOLOGY-3869 smoke seam: a smoke whose shot must hit sets the session's random stream at the action frame, as the held throw's (the stream's draws before it are not the smoke's to count).
+        if (_heroAttackSeedForSelfTest is { } seed) { owner.RestoreRandom(new SessionRandomState(seed, 0)); _heroAttackSeedForSelfTest = null; }
         var result = owner.AttackCritter(owner.Version, CritterAttack(struck, distance, line, inBed) with
         {
             Flight = flight is not null, Throw = flight is null ? null : HeroThrow(goal), TargetWasInBed = inBed,
@@ -1076,6 +1078,9 @@ public partial class TerrainViewerApp
         // ARC-AI-1639: the attack's end calls the taunt (0x4B6B90) only for an attack without a flight: a shot or a throw has record bit 0x200 and 0x4B3170 skips the call (a default-throw weapon has weapon type 3).
         FinishCritterHit(struck, result, selfHitReachesTaunt: result.Shot is null);
     }
+
+    /// <summary>ARC-TECHNOLOGY-3869: the seed the next hero strike on a critter starts its rolls from (null outside a smoke); the strike takes it.</summary>
+    private ulong? _heroAttackSeedForSelfTest;
 
     /// <summary>
     /// ARC-RENDER-2011 (ledger RH9): the weapon's own effect of <paramref name="kind"/> (<see cref="WeaponHitEffectRules.Begin"/> at the attack animation's start; <see cref="WeaponHitEffectRules.Swing"/> in the strike) on the hero, with
