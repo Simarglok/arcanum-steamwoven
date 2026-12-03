@@ -550,19 +550,19 @@ def _live(path: Path, ticket: dict[str, Any]) -> bool:
 def _expired(ticket: dict[str, Any], now: float) -> bool:
     """A run whose wrapper was killed has nobody to stop it: once its limit has passed, or at once when the wrapper was
     killed during a stop it had begun (`stopAt`, ARC-DEV-3783), a waiter stops its command's process group (SIGTERM,
-    then SIGKILL KILL_GRACE_SECONDS after the earlier of the two). The run is dropped when no member of the group is
+    then SIGKILL KILL_GRACE_SECONDS after the stop began, else after the limit). The run is dropped when no member of the group is
     left, or KILLED_WAIT_SECONDS after a waiter's first SIGKILL. Marks the ticket `stopping` when it signals and
     `killedAt` at that SIGKILL, for the caller to save: the command itself may end on SIGTERM while another member of
     its group does not (ARC-DEV-3767)."""
     minutes, started, child = ticket.get("timeoutMinutes"), ticket.get("startedAt"), ticket.get("childPid")
     if not started or not isinstance(child, int) or child <= 0:
         return False
-    due = [ticket["stopAt"]] if isinstance(ticket.get("stopAt"), (int, float)) else []
-    if isinstance(minutes, (int, float)) and minutes > 0:
-        due.append(started + minutes * 60)
-    if not due or _alive(ticket.get("pid"), ticket.get("pidStart")):
+    due = ticket.get("stopAt")  # a stop the wrapper began counts from there, also long past the limit (after a sleep)
+    if not isinstance(due, (int, float)):
+        due = started + minutes * 60 if isinstance(minutes, (int, float)) and minutes > 0 else None
+    if due is None or _alive(ticket.get("pid"), ticket.get("pidStart")):
         return False
-    late = now - min(due)
+    late = now - due
     if late < 0:
         return False
     number = signal.SIGKILL if late >= KILL_GRACE_SECONDS else signal.SIGTERM
@@ -1281,15 +1281,16 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         finally:
             if output is not None:
                 os.close(output)
+        if child is not None:  # still only recording signals: one raised inside the lock could leave it held for ever
+            with _QueueLock():
+                ticket["childPid"], ticket["childStart"] = child.pid, _process_start(child.pid)
+                _write(fd, ticket)
         critical[0] = False
         if stopped:
             raise KeyboardInterrupt
         if child is None:
             exit_code = LOW_MEMORY_EXIT
         else:
-            with _QueueLock():
-                ticket["childPid"], ticket["childStart"] = child.pid, _process_start(child.pid)
-                _write(fd, ticket)
             exit_code = _supervise(child, minutes, ticket["seq"], start if log is not None else None, log, reason, sleep, mark)
             over = True
         if exit_code == 0 and hold is not None:
@@ -1435,7 +1436,7 @@ def _group_ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
 def _record_stop(fd: int, ticket: dict[str, Any], child: subprocess.Popen[bytes]) -> None:
     """Say in the ticket that a stop of the command's group began, before its first signal: a wrapper killed during the
     stop leaves it to the next waiter to finish (`_expired`, ARC-DEV-3783)."""
-    if not ticket.get("childPid"):  # stopped between the command's start and its first save
+    if not ticket.get("childPid"):  # the command's first save failed
         ticket["childPid"], ticket["childStart"] = child.pid, _process_start(child.pid)
     ticket["stopping"] = True
     ticket.setdefault("stopAt", time.time())
@@ -1460,6 +1461,17 @@ def _stop_group(child: subprocess.Popen[bytes], mark: Callable[[], None] = lambd
         say(f"note: a member of process group {child.pid} is still there after SIGKILL")
 
 
+def _await_end(child: subprocess.Popen[bytes], seconds: float | None) -> int:
+    """`child.wait(seconds)` without CPython's pause after a KeyboardInterrupt (0.25 s of waiting for the child before
+    it is raised), in which a wrapper then killed had neither recorded its stop nor signalled the command (ARC-DEV-3783)."""
+    deadline = None if seconds is None else time.monotonic() + seconds
+    while child.poll() is None:
+        if deadline is not None and time.monotonic() >= deadline:
+            raise subprocess.TimeoutExpired(child.args, seconds)
+        time.sleep(GROUP_POLL_SECONDS)
+    return child.returncode
+
+
 def _supervise(child: subprocess.Popen[bytes], minutes: float, seq: int = 0, check: start_check.StartCheck | None = None,
                log: Path | None = None, reason: list[str] | None = None,
                sleep: Callable[[float], None] = time.sleep, mark: Callable[[], None] = lambda: None) -> int:
@@ -1469,9 +1481,7 @@ def _supervise(child: subprocess.Popen[bytes], minutes: float, seq: int = 0, che
         if code is not None:
             return code
     try:
-        if minutes <= 0:
-            return child.wait()
-        return child.wait(max(0.0, minutes * 60 - (time.monotonic() - began)))
+        return _await_end(child, None if minutes <= 0 else max(0.0, minutes * 60 - (time.monotonic() - began)))
     except subprocess.TimeoutExpired:
         _stop_group(child, mark)
         return TIMEOUT_EXIT

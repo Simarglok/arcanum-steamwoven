@@ -32,6 +32,12 @@ GATED_LIMIT = ("import os, runpy, sys, time; sys.path.insert(0, sys.argv.pop(1))
                "    while not os.path.exists(gate) and child.poll() is None: time.sleep(0.02)\n"
                "    return supervise(child, *args, **options)\n"
                "run_queue._supervise = gated; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
+# ARC-DEV-3783: a wrapper process in which CPython's pause of an interrupted `Popen.wait` lasts for ever, so a wrapper
+# that waited for its command that way would never get to its stop
+LONG_INTERRUPT_PAUSE = ("import runpy, subprocess, sys; sys.path.insert(0, sys.argv.pop(1)); init = subprocess.Popen.__init__\n"
+                        "def patched(self, *args, **options):\n"
+                        "    init(self, *args, **options); self._sigint_wait_secs = 600\n"
+                        "subprocess.Popen.__init__ = patched; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
 HANG_GUARD_SECONDS = 60.0  # how long a test waits for something that must happen before it fails: a guard, not a measure
 
 
@@ -1067,6 +1073,9 @@ class ExpiryTests(unittest.TestCase):
                            (-50.0 + grace, True, False, [signal.SIGKILL], False),
                            (-50.0 + grace + 0.25, False, False, [], True)), **stop)
             self.schedule(((-49.0, False, True, [], False), (-50.0 + grace, False, True, [signal.SIGKILL], False)), **stop)
+        late = 2 * run_queue.STALE_STOP_SECONDS  # a stop begun long past the limit (after a sleep) keeps its grace
+        self.schedule(((late, True, False, [signal.SIGTERM], False), (late + 1, False, True, [], False),
+                       (late + grace, False, True, [signal.SIGKILL], False)), stopping=True, stopAt=1060.0 + late)
 
 
 class StopGroupTests(unittest.TestCase):
@@ -1175,9 +1184,11 @@ class QueueRunTests(unittest.TestCase):
 
     def wrapper(self, kind: str, name: str, command: list[str], *, timeout: str | None = None,
                 environment: dict | None = None, estimate: float | None = None, cwd: Path | None = None,
-                limit_gate: Path | None = None) -> subprocess.Popen:
+                limit_gate: Path | None = None, preamble: str | None = None) -> subprocess.Popen:
         before = len(self.live())
         program = ["-c", SYNTHETIC_MEMORY, str(REPO)] if kind == "solo" else []
+        if preamble is not None:
+            program = ["-c", preamble, str(REPO)]
         if limit_gate is not None:  # the wrapper's own limit starts only once this file exists
             program = ["-c", GATED_LIMIT, str(REPO), str(limit_gate)]
         argv = [sys.executable, "-B", *program, str(ARCANUM), "run", "--kind", kind, "--label", name, "--start-within", "0",
@@ -1492,6 +1503,17 @@ class QueueRunTests(unittest.TestCase):
         self.assertTrue(self.gone(member), "the next run started beside the command being stopped")
         self.release()
         self.finish()
+
+    def test_a_stop_reaches_the_command_without_the_pause_of_an_interrupted_wait(self) -> None:  # ARC-DEV-3783
+        ready = self.root / "ready"
+        first = self.wrapper("window", "paused", ["sh", "-c", f": > '{ready}'; exec sleep 600"], preamble=LONG_INTERRUPT_PAUSE)
+        self.until(lambda: ready.exists() and any(item.get("childPid") for item in self.live()))
+        child = next(item["childPid"] for item in self.live())
+        self.addCleanup(run_queue._signal_started_group, child, signal.SIGKILL)
+        time.sleep(0.5)  # the wrapper is in its wait for the command
+        first.send_signal(signal.SIGTERM)
+        self.assertEqual(first.wait(HANG_GUARD_SECONDS), 128 + signal.SIGTERM)
+        self.assertTrue(self.gone(child))
 
     def test_a_stop_recorded_while_the_run_is_ending_is_honoured(self) -> None:  # ARC-DEV-3767
         real = signal.signal
