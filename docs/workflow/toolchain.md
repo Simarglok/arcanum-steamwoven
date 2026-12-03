@@ -147,7 +147,10 @@ history held about 500 runs of such copies of one template).
   the sounds still start and play, and the audio checks (`audible=True`, the loop and voice "is playing" checks) hold, as
   they would not under the Dummy driver. `--env ARC_SMOKE_SOUND=1` on a smoke lets it be heard.
   **Gamepads.** An automated run reads no controller connected to the machine (ARC-DEV-3487): not at start, not per frame
-  and not by its events; the smokes drive their own simulated pads.
+  and not by its events or its connection notifications; the smokes drive their own simulated pads, whose device ids no
+  connected pad can take (ARC-DEV-3675: Godot gives connected pads ids 0 to 15; a test names `SimulatedPadId` or
+  `SimulatedOtherPadId` for its simulated pads, never a literal id, and an automated run drops a joypad event whose device id
+  is below `MachinePadIdCount`).
   `--env ARC_SMOKE_MODULE=NAME` (ARC-RENDER-3107) names another module archive of the same installation (`<game>/modules/NAME.dat`, for example `Vormantown`) for the viewer's `--module`;
   the launcher reads it, the file must exist and not be a link (it is not pinned by size and hash like the configured module), and the viewer's area load still opens the Arcanum module only (the Vormantown maps do not load yet, see the town-map note).
 - **Click and walk changes** ([smoke scope](tasks.md#smoke-scope), ARC-DEV-239). A PR that changes click or walk handling
@@ -731,7 +734,8 @@ left and `./arcanum queue` then starts with a `PLAYING` line; the switch takes e
 - **`daily` and `main-smoke`** do not wait for hours: they print `SKIP owner is playing`, exit 0 and **record nothing** (no package, no
   green or red, `--force` does not override it), so the commit is picked up by the next run after the mode ended and no skipped run
   can be read as a green one. `daily` reads the mode again before its export gates, which the queue does not hold
-  (`RESULT SKIP`, [daily steps](packaging.md#daily-package-build-arc-dev-062), ARC-DEV-3648).
+  (`RESULT SKIP`, [daily steps](packaging.md#daily-package-build-arc-dev-062), ARC-DEV-3648), and a gate that fails after
+  the mode was seen on while the export waited or ran is not recorded against the commit (ARC-DEV-3805).
 - **Limit.** The manual mode expires after 4 h (`--for` sets it, `0`/`off` removes it): the holder process ends by itself at the
   deadline, nothing has to enforce it, and a crash of the holder or a reboot ends the mode too. `--playing` again renews the limit.
 - **Old wrappers.** The mode is one valid ticket `t-playing.json` (seq 0, kind `window`, lane `single`, already started, flag

@@ -44,9 +44,9 @@ public partial class TerrainViewerApp
             observed = none;
             Configure(SimulationTime.At(0), StepDuration.Of(8));
             _worldGridInput = new(); _worldTestTime = SimulationTime.At(0); _worldFocused = true;
-            _worldReducer.SetStartupDevices(pad ? new[] { 3 } : Array.Empty<int>());
+            _worldReducer.SetStartupDevices(pad ? new[] { SimulatedPadId } : Array.Empty<int>());
             QuarantineWorld(); PublishWorldSelection();
-            var pads = pad ? new[] { new RawInputFrame(3, default) } : Array.Empty<RawInputFrame>();
+            var pads = pad ? new[] { new RawInputFrame(SimulatedPadId, default) } : Array.Empty<RawInputFrame>();
             Frame(1, true, pads); Frame(2, true, pads); Frame(3, true, pads);
             Require(_worldGate.IsOpen, "complete neutral preparation"); events.Clear();
         }
@@ -77,7 +77,7 @@ public partial class TerrainViewerApp
             {
                 if (safety == "focus") _Notification((int)NotificationApplicationFocusOut);
                 else if (safety == "modal") SendPaletteChordForSelfTest();
-                else if (safety == "disconnect") WorldConnectionChanged(3, false);
+                else if (safety == "disconnect") WorldConnectionChanged(SimulatedPadId, false);
                 else Frame(release, false, pads);
             });
             if (safety == "modal") Require(WorldModal, "Ctrl+Shift+F9 opened the palette");
@@ -104,16 +104,16 @@ public partial class TerrainViewerApp
             Require(events.Count(e => e.Kind == MovementEventKind.StepStarted) == 1, safety + " held callback bypassed safety");
         }
         Prepare(true);
-        At(10, () => { _Input(new InputEventJoypadMotion { Device = 3, Axis = JoyAxis.LeftX, AxisValue = -1 });
-            _Input(new InputEventJoypadMotion { Device = 3, Axis = JoyAxis.LeftY, AxisValue = 1 }); });
+        At(10, () => { _Input(new InputEventJoypadMotion { Device = SimulatedPadId, Axis = JoyAxis.LeftX, AxisValue = -1 });
+            _Input(new InputEventJoypadMotion { Device = SimulatedPadId, Axis = JoyAxis.LeftY, AxisValue = 1 }); });
         At(11, () =>
         {
             _Input(new InputEventMouseMotion { Relative = Vector2.One });
-            _Input(new InputEventJoypadMotion { Device = 9, Axis = JoyAxis.LeftY, AxisValue = 1 });
+            _Input(new InputEventJoypadMotion { Device = SimulatedOtherPadId, Axis = JoyAxis.LeftY, AxisValue = 1 });
         });
-        At(12, () => { _Input(new InputEventJoypadMotion { Device = 3, Axis = JoyAxis.LeftX, AxisValue = 0 });
-            _Input(new InputEventJoypadMotion { Device = 3, Axis = JoyAxis.LeftY, AxisValue = 0 }); });
-        Frame(13, true, new RawInputFrame(3, default)); Frame(14, true, new RawInputFrame(3, default)); Frame(15, true, new RawInputFrame(3, default));
+        At(12, () => { _Input(new InputEventJoypadMotion { Device = SimulatedPadId, Axis = JoyAxis.LeftX, AxisValue = 0 });
+            _Input(new InputEventJoypadMotion { Device = SimulatedPadId, Axis = JoyAxis.LeftY, AxisValue = 0 }); });
+        Frame(13, true, new RawInputFrame(SimulatedPadId, default)); Frame(14, true, new RawInputFrame(SimulatedPadId, default)); Frame(15, true, new RawInputFrame(SimulatedPadId, default));
         Require(Trace() == start + cancel + arrive, "neutral mouse callback released active stick: " + Trace());
         // Restore a fresh live-duration session after isolated D8 assertions.
         Configure(_worldTestTime!.Value); _worldGridInput = new(); RetireWorldLifecycle();
