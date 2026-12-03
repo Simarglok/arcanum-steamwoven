@@ -1242,7 +1242,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             raise KeyboardInterrupt
 
     def mark() -> None:
-        _record_stop(fd, ticket, child)
+        _record_stop(fd, ticket)
 
     previous = {number: signal.signal(number, stop) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     exit_code = 1
@@ -1433,11 +1433,9 @@ def _group_ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
         time.sleep(GROUP_POLL_SECONDS)
 
 
-def _record_stop(fd: int, ticket: dict[str, Any], child: subprocess.Popen[bytes]) -> None:
+def _record_stop(fd: int, ticket: dict[str, Any]) -> None:
     """Say in the ticket that a stop of the command's group began, before its first signal: a wrapper killed during the
-    stop leaves it to the next waiter to finish (`_expired`, ARC-DEV-3783)."""
-    if not ticket.get("childPid"):  # the command's first save failed
-        ticket["childPid"], ticket["childStart"] = child.pid, _process_start(child.pid)
+    stop leaves it to the next waiter to finish (`_expired`, ARC-DEV-3783). The command's pid is already in it."""
     ticket["stopping"] = True
     ticket.setdefault("stopAt", time.time())
     try:
