@@ -14,7 +14,7 @@ public sealed class AreaRestockCensusTests
     /// <summary>Opt-in (DAT_ROOT = the game folder): on every whole map, the containers and NPCs with an inventory source, the containers'
     /// restock flags (0x200 generated once, 0x400 regenerates alone), the persistent items (item flag 0x2000) and the merchants' substitute
     /// containers. First observation 2026-10-28.</summary>
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Original_restock_census()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
@@ -48,15 +48,13 @@ public sealed class AreaRestockCensusTests
         int cont = 0, contSrc = 0, c200 = 0, c400 = 0, c200src = 0, c400src = 0, npcs = 0, npcSrc = 0, persistent = 0, items = 0;
         foreach (var map in WorldCatalog.Open(stack).Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            TerrainLoadResult result;
+            Arcanum.Data.Area.AreaSnapshot snapshot;
             try
             {
-                result = AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module,
-                    "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"),
-                    "--game-root", root, "--area-map", map.Name]), default);
+                snapshot = InteriorLoads.Load(root, map.Name)!.Snapshot;
             }
             catch (Exception error) when (error is InvalidOperationException or Arcanum.Data.Area.AreaException) { continue; }
-            if (Arcanum.Data.Inventory.AreaInventoryReader.Read(result.Area!.Snapshot).Inventory is not { } inventory) continue;
+            if (Arcanum.Data.Inventory.AreaInventoryReader.Read(snapshot).Inventory is not { } inventory) continue;
             foreach (var item in inventory.Items) { items++; if (Arcanum.Simulation.Items.RestockRules.Keeps(item.ItemFlags)) persistent++; }
             foreach (var h in inventory.Holders)
             {

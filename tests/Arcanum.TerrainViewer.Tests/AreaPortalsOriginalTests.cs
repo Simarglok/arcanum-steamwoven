@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaPortalsOriginalTests
 {
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_interior_door_has_its_frames_and_a_closed_unlocked_door_opens_by_a_step()
     {
         var root = Root();

@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <!-- ARC-DEV-2404: the opt-in real-data tests load whole interiors and keep the censuses' shared loads (about 2 GB); under the workstation
+         GC those tests ran 2-3 times longer. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <None Include="ScriptTriggerRefusalBaseline.txt" CopyToOutputDirectory="PreserveNewest" />

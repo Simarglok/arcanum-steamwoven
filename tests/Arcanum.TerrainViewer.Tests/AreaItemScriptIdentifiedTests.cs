@@ -134,7 +134,7 @@ public sealed class AreaItemScriptIdentifiedTests
         Assert.AreEqual(false, new AreaItemScriptHost(session, [Map(Row(2, 0x1, 0))], null).IsIdentified(item), "a row of no item type");
     }
 
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_installed_item_whose_wield_on_script_asks_the_identified_test_is_wielded()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in identified-wield check; this is not a synthetic pass."); return; }

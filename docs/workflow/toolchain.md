@@ -1919,6 +1919,39 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Function oracle | `ARCANUM_EXE` (the installed `Arcanum.exe`) and the oracle's files from `./arcanum oracle` (`ARCANUM_ORACLE_DIR`, default `research-private/oracle/`) | Simulation project, `TestCategory=OriginalExe`; [function oracle](#function-oracle) |
 | Click route on the whole core | `ARC_AREA_ORIGINAL=1` and the area coordinator roles (module, resource1/2, mobile, prototypes, effects, patch) | Terrain Viewer tests, `FullyQualifiedName~AreaRouteOriginalTests&TestCategory=RealData`; [route core](../world/click-route-runtime.md) |
 
+### Terrain viewer tests with original data (ARC-DEV-2404)
+
+With `DAT_ROOT` set the whole terrain viewer test project also runs its real-data tests, many of which load every interior of the installation. Both commands run from the repository root, with `DAT_ROOT` = the installed game folder, after the project is built:
+
+```sh
+# Without the tests that walk the whole installation: about 2 minutes.
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build \
+  --filter "TestCategory!=WholeInstall" --logger "console;verbosity=minimal"
+# Everything: about 11 minutes (the queue's default timeout for this kind is 45).
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build \
+  --logger "console;verbosity=minimal"
+```
+
+Measured 2026-12-03 on the M4 Pro, Debug build, retail installation, other sessions' runs sharing the machine: 2 min 8 s and 11 min 16 s (3,386 tests; peak resident memory of the whole run about 5 GB). Before ARC-DEV-2404 the full run took 30 min 49 s.
+
+| Slowest tests of the full run | Before | After |
+| --- | --- | --- |
+| `Every_interior_the_strict_plan_reads_completely_loads_in_the_viewer` | 162 s | 84 s |
+| `Every_interior_door_has_its_frames_and_a_closed_unlocked_door_opens_by_a_step` | 100 s | 88 s |
+| `Original_buy_lists_and_the_merchants_of_the_maps` (the first census here: it pays for the shared loads) | 121 s | 72 s |
+| `Junk_piles_the_interiors_place_are_counted` | 34 s | 47 s |
+| `Every_installed_item_whose_wield_on_script_asks_the_identified_test_is_wielded` | 61 s | 42 s |
+| The seven other censuses on the shared loads (script triggers (3), toggle state, scenery lights, destroy points, restock), each | 100-109 s | under 7 s |
+| Body armour census and `Every_guarded_use_site_and_every_tile_and_sector_script_runs_or_is_refused_by_its_set` (shared loads) | 94 s, 109 s | under 7 s |
+
+What keeps it bounded:
+
+- A test that reads every interior's objects, step evidence or transitions takes the load from [`InteriorLoads`](../../tests/Arcanum.TerrainViewer.Tests/InteriorLoads.cs), which loads each map once per test run. A test that needs the plan or the frames, or other load arguments, loads for itself.
+- The test project runs under the server GC (`ServerGarbageCollection`): with the shared loads in memory (about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
+- A test that walks the whole installation (over about 20 seconds alone) carries `TestCategory("WholeInstall")` besides `RealData`.
+
+To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results-directory artifacts/viewer-times` and read each result's `duration`.
+
 ### Real-data pins (ARC-DATA-1435)
 
 Epic [#3540](https://github.com/Simarglok/arcanum-steamwoven/issues/3540): a real-data pin is not typed by hand. A test that pins counts builds one `key|counts` line per key and hands them to `RealDataPins.Verify` ([`tests/Shared/RealDataPins.cs`](../../tests/Shared/RealDataPins.cs), linked into the test project) with the repository path of its pins file and the comment lines that say what is counted, how and from which build. A run reports every differing line at once. With `ARC_PINS_WRITE=1` the run writes the file from the installation and ends inconclusive (skipped, not a pass): find why each changed line changed, fix or file a regression, review the diff, then run again without the variable. Set it only together with a filter that selects the tests meant to be rewritten. A pins file holds counts only, never game content.
