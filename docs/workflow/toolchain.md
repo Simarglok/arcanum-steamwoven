@@ -114,6 +114,7 @@ history held about 500 runs of such copies of one template).
     # pr and complete also take --retry / --no-retry (default: off for pr, on for complete)
     ./arcanum smoke map NAME [--stages S,...] [--hero H] [--sector X,Y] [--main-menu] [--env NAME=VALUE] [--all]
     ./arcanum smoke crash-site [--hero H] [--env NAME=VALUE]   # the Crash Site smoke alone
+    ./arcanum smoke menu-hd                    # the HD readbacks of the menu windows alone (a step of complete)
     ./arcanum smoke self-test [--headless] [--env NAME=VALUE]  # the viewer's synthetic --self-test
     # each also takes --no-build, --keep-settings, --take-focus and --dry-run; pr and map also --no-config-check
 
@@ -332,7 +333,9 @@ history held about 500 runs of such copies of one template).
   (the stage of that name, about 2 minutes as a sample, about 10 with `--all`), `crash-site` (the Crash Site smoke, not a stage) and `census` (the stage `census`).
   `--zones core,walk` runs those; `complete` stands for all of them and runs what `./arcanum smoke complete` runs: the Crash Site
   smoke and the batteries of `full`, then every stage but `map` and `resources` (the batteries vouch for those) grouped as
-  usual, the heavy stages last. That is what `./arcanum daily` runs, so the daily run now checks every stage the viewer accepts
+  usual, the heavy stages last, then `menu-hd`, the menu stage again with the
+  [HD readbacks](../rendering/terrain-viewer.md#hd-readbacks-of-the-menu-windows-arc-dev-2293) on the installed HD pack
+  (ARC-DEV-3836; skipped with a line when no pack is installed). That is what `./arcanum daily` runs, so the daily run now checks every stage the viewer accepts
   (before, 15 of 76), and a stage that fails on main (see the known failures) blocks the day's packages as any failure does.
   `--zones` and `--stages` combine (the union); `--map`, `--hero`, `--sector`, `--main-menu` and `--env` go with `--stages` only: with zones
   chosen they apply to the `--stages` group (its own step `stages`) and the zones' stages keep their configurations (step `zones-...`);

@@ -52,6 +52,77 @@ class PlanTests(unittest.TestCase):
     def plan(self, *argv: str, imported: bool = True) -> list[smoke.Step]:
         return smoke.plan(parse(*argv), self.conf, self.prefs, ENVIRON, imported, say=self.said.append)
 
+    def installed_pack(self) -> Path:
+        pack = self.root.joinpath("home", *smoke.HD_PACK)
+        pack.mkdir(parents=True)
+        (pack / "manifest.json").write_text("{}")
+        return pack
+
+    def test_the_complete_run_reads_the_menu_windows_back_in_hd_when_a_pack_is_installed(self) -> None:
+        pack = self.installed_pack()
+        environ = {**ENVIRON, "HOME": str(self.root / "home")}
+        for argv in (("complete",), ("pr", "--zones", "complete")):
+            self.said.clear()
+            steps = smoke.plan(parse(*argv), self.conf, self.prefs, environ, True, say=self.said.append)
+            step = steps[-1]
+            self.assertEqual((step.name, step.kind, step.requires, step.proofs), (smoke.HD_STEP, "window", ("menu",), smoke.HD_PROOFS))
+            self.assertTrue(step.custom)  # not the menu stage of a PR's floor
+            self.assertIsNone(step.again)
+            self.assertIn("--main-menu", step.command)
+            for setting in (f"ARC_HD_PACK={pack}", *(f"{name}=1" for name in smoke.HD_SWITCHES), "ARC_AREA_MAP_SMOKE_ONLY=menu"):
+                self.assertIn(setting, step.command)
+            self.assertEqual([other.name for other in steps if any(part.startswith("ARC_HD_PACK=") for part in other.command)],
+                             [smoke.HD_STEP])
+            self.assertFalse(any(other.skipped for other in steps))
+            self.assertFalse(any(smoke.HD_SKIPPED in line for line in self.said))
+
+    def test_without_a_pack_the_complete_run_says_the_hd_readbacks_were_skipped(self) -> None:
+        (self.root / "home").mkdir()
+        for environ in (ENVIRON, {**ENVIRON, "HOME": str(self.root / "home")}):
+            self.said.clear()
+            steps = smoke.plan(parse("complete"), self.conf, self.prefs, environ, True, say=self.said.append)
+            self.assertNotIn(smoke.HD_STEP, [step.name for step in steps])
+            self.assertTrue(steps[0].skipped.startswith(smoke.HD_SKIPPED))
+            self.assertIn(steps[0].skipped, self.said)
+        printed: list[str] = []
+        self.assertEqual(smoke.execute([smoke.Step("build", "dotnet", ("true",), skipped=steps[0].skipped)],
+                                       runner=lambda *a, **k: 0, say=printed.append, known=()), 0)
+        self.assertIn("  " + steps[0].skipped, printed[printed.index("SMOKE summary"):])
+
+    def test_menu_hd_runs_the_complete_runs_hd_step_alone(self) -> None:
+        self.installed_pack()
+        environ = {**ENVIRON, "HOME": str(self.root / "home")}
+        alone = smoke.plan(parse("menu-hd"), self.conf, self.prefs, environ, True, say=self.said.append)
+        whole = smoke.plan(parse("complete"), self.conf, self.prefs, environ, True, say=self.said.append)
+        self.assertEqual([step.name for step in alone], ["build", smoke.HD_STEP])
+        self.assertEqual(alone[-1].command, whole[-1].command)
+        self.assertEqual(smoke.plan(parse("menu-hd"), self.conf, self.prefs, ENVIRON, True, say=self.said.append), [])
+
+    def test_a_run_of_the_hd_step_fails_without_every_hd_part_line(self) -> None:
+        log = self.root / "run.log"
+        step = smoke.Step(smoke.HD_STEP, "window", ("true",), requires=("menu",), proofs=smoke.HD_PROOFS)
+
+        def runner(*args, log_sink, **kwargs) -> int:
+            log_sink(log)
+            return 0
+
+        passed = smoke.STAGE_PASS["menu"]
+        for missing in (None, *smoke.HD_PROOFS):
+            log.write_text("\n".join([passed, *(line for line in smoke.HD_PROOFS if line != missing)]) + "\n")
+            printed: list[str] = []
+            code = smoke.execute([step], runner=runner, say=printed.append, known=())
+            self.assertEqual(code, 0 if missing is None else 1, printed)
+            if missing is not None:
+                self.assertIn(missing, printed[-1])
+
+    def test_the_hd_switches_and_lines_are_the_viewers(self) -> None:
+        """A switch or a line the viewer renamed would leave the daily step failing; this says so before it runs."""
+        source = "".join(path.read_text(encoding="utf-8") for path in (smoke.ROOT / smoke.VIEWER).glob("TerrainViewer*.cs"))
+        for name in smoke.HD_SWITCHES:
+            self.assertIn(f'"{name}"', source)
+        for line in smoke.HD_PROOFS:
+            self.assertIn(line.removesuffix(" Save").removesuffix(" Load"), source)
+
     def test_the_stage_names_come_from_the_viewer(self) -> None:
         stages = smoke.map_stages()
         for name in ("map", "stream", "cast", "life", "menu", "ai-turn-based"):
