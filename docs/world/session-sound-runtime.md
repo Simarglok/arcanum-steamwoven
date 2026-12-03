@@ -13,8 +13,9 @@ player's (ARC-UI-041). Behaviour rows SN10–SN12, SN15, SN17–SN20 of the
 `SessionSoundState` (saved): `Slot0`, `Slot1` (scheme ids, 0 = empty), `RestorePending`,
 `Restore0`/`Restore1` (the pair a finished transition song requests again), `CombatMusic`,
 `PreCombat0`/`PreCombat1` (the world pair that plays when combat music stops). `QuerySound()`
-returns it with the movie lock depth and a counter of combat-music starts; neither is saved (the
-original saves neither), so a load never replays a stinger.
+returns it with the movie lock depth, a counter of combat-music starts and whether the combat
+streams last started are still on; none of the three is saved (the original saves neither the lock
+nor the streams), so a load never replays a stinger.
 
 ## Calls (all versioned; a change takes one revision, a call that changes nothing none; a negative id is refused as `InvalidSound`)
 
@@ -49,9 +50,10 @@ under combat music requests nothing and the pre-combat pair is kept (SN40, `Soun
 Combat music started while the lock depth is above 0 sets the flag and saves the pre-combat pair as usual, but the
 combat starts do not count up, so the player starts no stinger or loop, and the unlock starts none either: the original's
 two starters (0x41C3D0, 0x41C450) refuse while locked and nothing calls them again, in both rule settings
-(ARC-WORLD-3650). Nothing reaches this in play, since the world stands still under a movie. Not covered: combat music
-that was already playing, stopped and started again under the lock between two player frames would keep playing
-([#3809](https://github.com/Simarglok/arcanum-steamwoven/issues/3809)).
+(ARC-WORLD-3650). The combat stop cuts both streams under the lock too (0x41C5A0), so combat music that was playing and
+is stopped and started again under the lock goes silent, even with no player update between the two: the session reports
+the streams off, apart from the combat flag, and the player stops them (ARC-WORLD-3809). Nothing reaches this in play,
+since the world stands still under a movie.
 
 ## Snapshot schema 18
 
