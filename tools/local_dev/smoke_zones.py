@@ -47,7 +47,8 @@ ZONES: dict[str, Zone] = {zone.name: zone for zone in (
     Zone(CRASH_SITE, "the Crash Site smoke: the pinned exterior and the cave", crash_site=True),
     Zone(CENSUS, "every map of the catalogue opened in turn", stages=("census",)),
     Zone(SOAK, "the leak soak: windows, quick save and load and map exits in a loop for ARC_SOAK_STAGE_MINUTES (6 by default), the "
-               "resource counters watched for growth (ARC-DEV-1398); only on request, never part of a PR or the complete run", stages=("soak",)),
+               "resource counters watched for growth (ARC-DEV-1398), and its window moves alone with the AI host on (ARC-DEV-3845); only on request, "
+               "never part of a PR or the complete run", stages=("soak", "soak-moves")),
 )}
 HEAVY = tuple(name for name in ZONES if name != CORE)
 CHOICES = (*ZONES, COMPLETE)

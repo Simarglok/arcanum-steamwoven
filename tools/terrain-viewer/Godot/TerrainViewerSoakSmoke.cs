@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
+using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.TerrainViewer.Core;
@@ -16,20 +17,26 @@ namespace Arcanum.TerrainViewer;
 // exit back (two whole map loads). The cycles repeat for ARC_SOAK_STAGE_MINUTES (6 by default); a full collection runs and the counters are read
 // (ViewerSoakSample, the soak's own record) at the start of every cycle. After the 120 s warm-up (ViewerSoakReport) a counter that grew past its allowance
 // (ViewerSoakLimits) fails the stage; the summary line gives each counter's first, last and maximum reading.
+// ARC-DEV-3845 (stage "soak-moves", the same needs): the window moves alone, with the map's AI host on. A cycle is one walk out and back from the same
+// start cell, no map is unloaded between the readings (the cycle's window moves must carry the session and rebind the one host built for the map, and
+// the host's goal runs must step), the game clock runs with the walk, and the counters are judged on their floors, the least reading of a minute
+// (ViewerSoakLimits.ExceededFloors, MoveAllowances): the AI's sound voices and overlays make single readings jump.
 public partial class TerrainViewerApp
 {
-    private async Task RunAreaSoakSmokeAsync()
+    private async Task RunAreaSoakSmokeAsync(bool movesOnly = false)
     {
-        static void Fail(string why)
+        var task = movesOnly ? "ARC-DEV-3845" : "ARC-DEV-1398";
+        var stage = movesOnly ? "soak-moves" : "soak";
+        void Fail(string why)
         {
-            GD.Print("ARC-DEV-1398 soak smoke FAIL: " + why);
-            throw new InvalidOperationException("AREA_SOAK_SMOKE_FAILED");
+            GD.Print($"{task} {stage} smoke FAIL: " + why);
+            throw new InvalidOperationException(movesOnly ? "AREA_SOAK_MOVES_SMOKE_FAILED" : "AREA_SOAK_SMOKE_FAILED");
         }
-        static void Require(bool value, string why) { if (!value) Fail(why); }
+        void Require(bool value, string why) { if (!value) Fail(why); }
         if (_areaSession is not { } session || session.QueryHero() is null)
-        { GD.Print($"ARC-DEV-1398 native-smoke soak NONE map={_readyMapName} (no hero)"); return; }
+        { GD.Print($"{task} native-smoke {stage} NONE map={_readyMapName} (no hero)"); return; }
         // The stage waits for drawn frames; a headless run draws none.
-        if (DisplayServer.GetName() == "headless") { GD.Print("ARC-DEV-1398 native-smoke soak NONE (headless: no frame is drawn)"); return; }
+        if (DisplayServer.GetName() == "headless") { GD.Print($"{task} native-smoke {stage} NONE (headless: no frame is drawn)"); return; }
         var minutes = ViewerSoakSettings.StageMinutes(System.Environment.GetEnvironmentVariable, out var problem);
         if (minutes is null) { Fail(problem ?? "bad length"); return; }
 
@@ -39,6 +46,7 @@ public partial class TerrainViewerApp
         _worldFocusSimulationForSelfTest = true;
         var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-1398-").FullName;
         _saveLibraryForSelfTest = new(saves);
+        var aiBefore = _aiForSmoke;
         try
         {
             _worldFocused = true;
@@ -59,38 +67,61 @@ public partial class TerrainViewerApp
             var samples = new List<ViewerSoakSample>();
             var started = System.Diagnostics.Stopwatch.StartNew();
             var cycle = 0; var sleepRefused = 0; var windowMoves = 0;
+            // ARC-DEV-3845: the moves leg's state: its start cell and the one AI host it keeps.
+            AreaAiHost? aiHost = null; AreaStepCell? startCell = null; long aiSteps = 0; var walkStalls = 0;
             // ARC-DEV-2734: one walk on the shown window to the nearest cell of a wanted sector deep enough beyond the centre sector to move the window,
             // with the stream stage's route helpers; the view follows the hero (it was put on the hero before the first walk).
             async Task Walk(Func<AreaSectorCoordinate, bool> wanted, string what)
             {
-                var walking = (AreaGridSession)_worldActor.Session!; var chart = walking.Chart; var centre = _mapWindowCentre!.Value;
-                var origin = walking.State.CommittedCell;
-                var (parents, order) = SmokeReachable(walking);
-                var goal = new[] { 40, 24, 8, 2 }.SelectMany(depth => order.Where(cell =>
-                    {
-                        var world = chart.ToWorld(cell);
-                        return Beyond(centre, world) >= StreamMargin + depth && wanted(new(world.X >> 6, world.Y >> 6));
-                    }).Take(1)).Select(cell => (CellCoord?)cell).FirstOrDefault();
-                Require(goal is not null, $"cycle {cycle}: no cell to walk {what} from {chart.ToWorld(origin)}, window ({centre.X},{centre.Y}), {order.Count} cells reached");
-                var goalWorld = chart.ToWorld(goal!.Value);
-                var path = SmokePath(chart, parents, origin, goal.Value);
-                var leg = 0; var logged = _mapStreamLog.Count; var frames = 0;
-                SmokeSteer(path, goalWorld, ref leg);
-                Require(WorldRoute(walking)?.Status == RouteFollowStatus.Following, $"cycle {cycle}: no route {what} to {goalWorld}: {_worldRouteDiagnostic}");
-                // frames: the synthetic smoke clock steps once per iteration (0.1 s of walk, 0.1 s of wall time while a window loads), so the count bounds the walk
-                while (frames < 8000)
+                var centre = _mapWindowCentre!.Value; var logged = _mapStreamLog.Count; var frames = 0;
+                var refused = new HashSet<AreaStepCell>();
+                while (true)
                 {
-                    AreaSmokeFrame(); frames++; SmokeSteer(path, goalWorld, ref leg);
-                    if (MapStreamInFlight) await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
-                    else if (frames % 4 == 0) await Frame();
-                    Require(_readyMapName is not null && _mapStreamFailedAt is null, $"cycle {cycle}: the window did not load: {_mapStreamStatus}");
-                    var now = (AreaGridSession)_worldActor.Session!;
-                    if (!MapStreamInFlight && now.State.Phase == MovementPhase.Settled && now.Chart.ToWorld(now.State.CommittedCell) == goalWorld && !WindowDue(goalWorld)) break;
+                    var walking = (AreaGridSession)_worldActor.Session!; var chart = walking.Chart; var from = _mapWindowCentre!.Value;
+                    var origin = walking.State.CommittedCell;
+                    var (parents, order) = SmokeReachable(walking);
+                    var goal = new[] { 40, 24, 8, 2 }.SelectMany(depth => order.Where(cell =>
+                        {
+                            var world = chart.ToWorld(cell);
+                            return !refused.Contains(world) && Beyond(from, world) >= StreamMargin + depth && wanted(new(world.X >> 6, world.Y >> 6));
+                        }).Take(1)).Select(cell => (CellCoord?)cell).FirstOrDefault();
+                    Require(goal is not null, $"cycle {cycle}: no cell to walk {what} from {chart.ToWorld(origin)}, window ({from.X},{from.Y}), {order.Count} cells reached");
+                    var goalWorld = chart.ToWorld(goal!.Value);
+                    var path = SmokePath(chart, parents, origin, goal.Value);
+                    var leg = 0; var stood = 0; var at = chart.ToWorld(origin); var stalled = false;
+                    SmokeSteer(path, goalWorld, ref leg);
+                    Require(WorldRoute(walking)?.Status == RouteFollowStatus.Following, $"cycle {cycle}: no route {what} to {goalWorld}: {_worldRouteDiagnostic}");
+                    // frames: the synthetic smoke clock steps once per iteration (0.1 s of walk, 0.1 s of wall time while a window loads), so the count bounds the walk
+                    while (frames < 8000)
+                    {
+                        AreaSmokeFrame(); frames++; SmokeSteer(path, goalWorld, ref leg);
+                        // ARC-DEV-3845: a smoke does not tick the area clock by itself; the AI host's goal runs step only in a ticked frame.
+                        if (movesOnly) TickAreaClock(_talkSmokeHostMs += 100);
+                        if (MapStreamInFlight) await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+                        else if (frames % 4 == 0) await Frame();
+                        Require(_readyMapName is not null && _mapStreamFailedAt is null, $"cycle {cycle}: the window did not load: {_mapStreamStatus}");
+                        var now = (AreaGridSession)_worldActor.Session!; var here = now.Chart.ToWorld(now.State.CommittedCell);
+                        if (!MapStreamInFlight && now.State.Phase == MovementPhase.Settled && here == goalWorld && !WindowDue(goalWorld)) break;
+                        // ARC-DEV-3845: with the AI on, an NPC may stand on the goal; a hero that has not left its cell for 20 s of walk takes another goal.
+                        stood = here != at || MapStreamInFlight ? 0 : stood + 1; at = here;
+                        if (movesOnly && stood >= 200) { stalled = true; break; }
+                    }
+                    var end = (AreaGridSession)_worldActor.Session!; var reached = end.Chart.ToWorld(end.State.CommittedCell);
+                    if (stalled)
+                    {
+                        walkStalls++;
+                        GD.Print($"ARC-DEV-3845 soak-moves cycle={cycle} walk {what} stalled at {reached} short of {goalWorld}: {_worldRouteDiagnostic}");
+                        // The window already stands as the walk wanted it: nothing is left to walk for.
+                        if (_mapWindowCentre != centre && wanted(_mapWindowCentre!.Value)) break;
+                        refused.Add(goalWorld);
+                        Require(refused.Count < 4, $"cycle {cycle}: the walk {what} stalled on {refused.Count} goals, last at {reached} short of {goalWorld}: {_worldRouteDiagnostic}; {_mapStreamStatus}");
+                        continue;
+                    }
+                    Require(!MapStreamInFlight && reached == goalWorld,
+                        $"cycle {cycle}: the walk {what} stopped at {reached} short of {goalWorld}: {_worldRouteDiagnostic}; {_mapStreamStatus}");
+                    break;
                 }
-                var end = (AreaGridSession)_worldActor.Session!;
-                Require(!MapStreamInFlight && end.Chart.ToWorld(end.State.CommittedCell) == goalWorld,
-                    $"cycle {cycle}: the walk {what} stopped at {end.Chart.ToWorld(end.State.CommittedCell)} short of {goalWorld}: {_worldRouteDiagnostic}; {_mapStreamStatus}");
-                Require(_mapStreamLog.Count > logged && _mapWindowCentre != centre, $"cycle {cycle}: the window did not move on the walk {what} to {goalWorld}: {_mapStreamStatus}");
+                Require(_mapStreamLog.Count > logged && _mapWindowCentre != centre, $"cycle {cycle}: the window did not move on the walk {what}: {_mapStreamStatus}");
                 await Draw();
                 Require(_canvas!.AreaVisibleCount > 0, $"cycle {cycle}: nothing is drawn after the walk {what}");
             }
@@ -107,7 +138,11 @@ public partial class TerrainViewerApp
                 try
                 {
                     var start = (AreaGridSession)_worldActor.Session!;
-                    AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, start.Snapshot, start.Chart), start.State.CommittedCell);
+                    // ARC-DEV-3845: the moves leg starts every cycle on the same cell, so its readings look at one view.
+                    var from = startCell is { } fixedCell ? start.Chart.ToChart(fixedCell) : start.State.CommittedCell;
+                    Require(start.Chart.Contains(from), $"cycle {cycle}: the start cell {startCell} is outside the window");
+                    AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, start.Snapshot, start.Chart), from);
+                    if (movesOnly) HoldAiOn();
                     _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
                     _mapStreamLog.Clear(); var givenUp = _mapStreamGivenUp; var session = _areaSession;
                     await Walk(sector => sector != home, "out");
@@ -128,6 +163,34 @@ public partial class TerrainViewerApp
                     ReleaseSimulatedPadForSelfTest(); RestoreWorldTestTime(testTime);
                 }
             }
+            // ARC-DEV-3845: the moves leg turns the map's AI host on at its first placement and keeps it. Each cycle first calms the NPCs, so no fight holds the
+            // window (the main map's residency keeps those near the walk awake).
+            void HoldAiOn()
+            {
+                if (aiHost is null)
+                {
+                    _aiForSmoke = true; _aiHostBuilds = _aiHostRebinds = 0;
+                    AreaSmokeFrame();
+                    aiHost = AreaAiHostNow();
+                    Require(aiHost is not null && _aiHostBuilds == 1, $"the AI host was not built (builds={_aiHostBuilds})");
+                }
+                CalmNpcsForSmoke(session, session.QueryMapInventory(new(CurrentAreaMap))?.Holders.Where(h => h.Kind == SessionHolderKind.Npc).Select(h => h.Entity) ?? []);
+            }
+            async Task MovesCycle()
+            {
+                if (startCell is null)
+                {
+                    var shown = (AreaGridSession)_worldActor.Session!;
+                    startCell = shown.Chart.ToWorld(shown.State.CommittedCell);
+                }
+                var moves = windowMoves; var rebinds = aiHost is null ? 0 : _aiHostRebinds; var steps = _aiStepsSeen;
+                await WindowMoves();
+                moves = windowMoves - moves; rebinds = _aiHostRebinds - rebinds; steps = _aiStepsSeen - steps; aiSteps += steps;
+                GD.Print($"ARC-DEV-3845 soak-moves cycle={cycle} moves={moves} rebinds={rebinds} aiSteps={steps} npcs={aiHost!.Scene.Npcs.Count} movers={aiHost.Movers.All.Count}");
+                Require(ReferenceEquals(_aiHost, aiHost) && _aiHostBuilds == 1, $"cycle {cycle}: the AI host was not kept across the window moves (builds={_aiHostBuilds})");
+                Require(rebinds == moves, $"cycle {cycle}: the AI host was rebound {rebinds} times for {moves} window moves");
+                Require(steps > 0, $"cycle {cycle}: the AI host took no goal step across the window moves");
+            }
             async Task<bool> Leg(Func<Arcanum.Data.Maps.MapTransitionSite, bool> wanted)
             {
                 if (await UseMapExitAsync(wanted) is null) return false;
@@ -140,7 +203,8 @@ public partial class TerrainViewerApp
                 GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
                 var sample = ReadResourceSample((int)started.Elapsed.TotalSeconds);
                 samples.Add(sample);
-                GD.Print($"ARC-DEV-1398 soak cycle={cycle} " + sample.Text()[(ViewerResourceLine.Prefix.Length + 1)..]);
+                GD.Print($"{task} {stage} cycle={cycle} " + sample.Text()[(ViewerResourceLine.Prefix.Length + 1)..]);
+                if (movesOnly) { await MovesCycle(); cycle++; continue; }
 
                 foreach (var (key, name, needed) in windows)
                 {
@@ -173,13 +237,16 @@ public partial class TerrainViewerApp
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             samples.Add(ReadResourceSample((int)started.Elapsed.TotalSeconds));
             GD.Print(ViewerSoakReport.Summary(samples));
-            var exceeded = ViewerSoakLimits.Exceeded(samples);
+            if (movesOnly) GD.Print(ViewerSoakReport.FloorSummary(samples, ViewerSoakLimits.MoveAllowances));
+            var exceeded = movesOnly ? ViewerSoakLimits.ExceededFloors(samples, ViewerSoakLimits.MoveAllowances) : ViewerSoakLimits.Exceeded(samples);
             Require(exceeded.Count == 0, "counters past their allowance after the warm-up: " + string.Join("; ", exceeded));
-            GD.Print("ARC-DEV-1398 native-smoke soak PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, SleepRefused = sleepRefused }));
+            if (movesOnly) GD.Print("ARC-DEV-3845 native-smoke soak-moves PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, AiRebinds = _aiHostRebinds, AiSteps = aiSteps, WalkStalls = walkStalls }));
+            else GD.Print("ARC-DEV-1398 native-smoke soak PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, SleepRefused = sleepRefused }));
         }
         finally
         {
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
+            if (movesOnly) { _aiForSmoke = aiBefore; RetireAiHost(); _aiHostStamp = null; }
             _saveLibraryForSelfTest = null; _quickKeys.Reset();
             try { System.IO.Directory.Delete(saves, true); } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
