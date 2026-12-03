@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Objects;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -208,6 +209,95 @@ public sealed class AreaCreatedCrittersTests
         host.SyncCreated(created.Npcs(new(Map)));
         Assert.IsNull(host.Tile(encounter.Entity));
         Assert.IsFalse(host.IsEncounterCreature(encounter.Entity));
+    }
+
+    // ARC-SCRIPT-3941: a created critter's own heartbeat script may destroy it and make another inside the session's event pass (the installed 2796's transform): the pass goes on and the host forgets the old one.
+    [TestMethod]
+    public void A_heartbeat_that_replaces_its_created_critter_inside_the_event_pass_leaves_a_working_session()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var created = new AreaCreatedCritters(f.Session, Row);
+        AreaAiHost? host = null;
+        string? old = null, made = null;
+        void Sync() { f.Inventory.Resolver.SetCreated(created.Maps(new(Map))); host!.SyncCreated(created.Npcs(new(Map))); }
+        host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with
+        {
+            Heartbeat = (_, npc) =>
+            {
+                if (npc != old || made is not null) return true;
+                made = Make(f, new(56, 14)).Entity;
+                Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, npc).Disposition);
+                Sync();
+                return true;
+            },
+        });
+        old = Make(f, new(60, 14)).Entity;
+        Sync();
+        for (var frame = 0; frame < 40; frame++)
+        {
+            Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, f.Session.JumpClocks(f.Session.QueryClockSnapshot().Token, 1000).Disposition);
+            var pass = f.Session.ProcessEvents(f.Events!);
+            Assert.AreEqual(GameSessionFailure.None, pass.Failure);
+            Sync();
+        }
+        Assert.IsNotNull(made, "the heartbeat ran");
+        Assert.IsFalse(host.Knows(old));
+        Assert.IsNull(f.Session.QueryAiTick(old), "the old critter's tick chain ends");
+        Assert.IsNotNull(f.Session.QueryAiTick(made), "the made critter's chain runs");
+        using var restored = ConversationSessionFixture.SaveAndLoad(f.Session);
+        Assert.IsNull(restored.QueryCreatedObject(old));
+    }
+
+    // ARC-SCRIPT-3941: the enter-combat script an attack raises may destroy the created critter inside the session's danger setter (the installed 2908's transform), which then goes on with the old handle: the session stays whole and saves.
+    [TestMethod]
+    public void A_created_critter_its_enter_combat_script_removes_inside_the_danger_setter_leaves_a_session_that_saves()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var created = new AreaCreatedCritters(f.Session, Row);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        var old = Make(f, new(60, 14)).Entity;
+        void Sync() { f.Inventory.Resolver.SetCreated(created.Maps(new(Map))); host.SyncCreated(created.Npcs(new(Map))); }
+        Sync();
+        var removed = 0;
+        f.Session.DangerHookScript = hook =>
+        {
+            if (hook.Attachee != old || removed++ > 0) return;
+            Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, old).Disposition);
+            Sync();
+        };
+        f.Session.SetDangerState(f.Session.Version, new() { Entity = old, State = Arcanum.Simulation.Ai.DangerState.CombatFocus, Target = SessionCombatant.Critter(f.A) });
+        Assert.AreNotEqual(0, removed, "the attack raised the enter-combat hook");
+        host.Perform(old);
+        Assert.IsFalse(host.Knows(old));
+        for (var frame = 0; frame < 20; frame++)
+        {
+            Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, f.Session.JumpClocks(f.Session.QueryClockSnapshot().Token, 1000).Disposition);
+            Assert.AreEqual(GameSessionFailure.None, f.Session.ProcessEvents(f.Events!).Failure);
+        }
+        using var restored = ConversationSessionFixture.SaveAndLoad(f.Session);
+        Assert.IsNull(restored.QueryCreatedObject(old));
+    }
+
+    // ARC-SCRIPT-3941: a created critter its dying script removes (the installed 2909's transform) gets no death processing and starts no goal under its old name.
+    [TestMethod]
+    public void A_created_critter_its_dying_script_removes_starts_no_goal()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var created = new AreaCreatedCritters(f.Session, Row);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        var old = Make(f, new(60, 14)).Entity;
+        f.Inventory.Resolver.SetCreated(created.Maps(new(Map)));
+        host.SyncCreated(created.Npcs(new(Map)));
+        var target = host.AiLifeTarget(old);
+        Assert.IsNotNull(target);
+        f.Session.DyingScript = request =>
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, old).Disposition);
+            return false;
+        };
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, f.Session.ApplyDamage(f.Session.Version, target, new LifeDamage { HitPoints = 100_000 }).Disposition);
+        Assert.IsNull(f.Session.QueryCreatedObject(old), "the dying script ran");
+        Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(old).Count());
     }
 
     private sealed class OpenDropMap : Arcanum.Simulation.Items.IDropMap

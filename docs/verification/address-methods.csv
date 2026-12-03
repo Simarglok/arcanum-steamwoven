@@ -782,6 +782,7 @@ src/Arcanum.World/AreaUseScripts.cs,RunUnlock,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,RunUseScript,pending,
 src/Arcanum.World/AreaUseScripts.cs,RunWillKos,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,SocialClassOf,exempt,host
+src/Arcanum.World/AreaUseScripts.cs,TakingDamageStops,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,TakingDamageVetoes,pending,
 src/Arcanum.World/AreaUseScripts.cs,TransformDamage,exempt,reference
 src/Arcanum.World/AreaUseScripts.cs,UseStops,exempt,host
