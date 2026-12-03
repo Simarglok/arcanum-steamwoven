@@ -6,6 +6,10 @@ wakes, in which window runs hardly advanced and the audio device took no samples
 a closed lid on battery, so it also reads macOS's power log at its end and says in its report when the run overlapped
 sleep or dark wake. Reading and holding change no power setting. The rule is
 docs/workflow/packaging.md#daily-package-build-arc-dev-062.
+
+ARC-DEV-3777: every other queued run (`./arcanum run`, each smoke step) is marked the same way. A read of the whole power
+log costs seconds, so a run is watched with cheap readings (Watch) and the log is read only when they show something.
+The rule is docs/workflow/toolchain.md#sleep-during-a-queued-run-arc-dev-3777.
 """
 from __future__ import annotations
 
@@ -13,9 +17,16 @@ from dataclasses import dataclass
 from datetime import datetime
 import re
 import subprocess
+import threading
+import time
 from typing import Any, Callable
 
 LOG_COMMAND = ("/usr/bin/pmset", "-g", "log")
+STATE_COMMAND = ("/usr/bin/pmset", "-g", "systemstate")  # instant, unlike the log
+STATE_PREFIX = "Current System Capabilities are:"
+STATE_SECONDS = 10.0
+SAMPLE_SECONDS = 30.0  # how often a watched run asks whether the Mac is fully awake
+SLEPT_SECONDS = 1.0  # the two clocks are read one after the other: anything below this is no sleep
 # caffeinate holds its assertions as long as its utility runs; `cat` ends when the pipe to it closes, which release()
 # does and which the kernel does when the holder dies, so no signal is sent and nothing outlives the run.
 HOLD_COMMAND = ("/usr/bin/caffeinate", "-i", "-s", "/bin/cat")
@@ -169,3 +180,68 @@ def hold(start: Callable[..., Any] = subprocess.Popen) -> Assertion:
     except OSError as error:
         return Assertion(None, f"WARNING power assertion NOT held: {error}")
     return Assertion(child, HELD)
+
+
+def slept_clock() -> float | None:
+    """Seconds the Mac has been asleep since it booted: the clock that counts through sleep less the one that stops.
+    None where Python has no such pair (not macOS)."""
+    try:
+        return time.clock_gettime(time.CLOCK_MONOTONIC_RAW) - time.clock_gettime(time.CLOCK_UPTIME_RAW)
+    except (AttributeError, OSError):
+        return None
+
+
+def fully_awake(call: Callable[..., Any] = subprocess.run) -> bool | None:
+    """Whether the Mac is fully awake now (a dark wake has no graphics), None when it cannot be asked. Never raises."""
+    try:
+        result = call(list(STATE_COMMAND), stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+                      timeout=STATE_SECONDS)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    for line in result.stdout.splitlines():
+        if line.startswith(STATE_PREFIX):
+            return "Graphics" in line[len(STATE_PREFIX):].split()
+    return None
+
+
+class Watch:
+    """Cheap readings over one run, from its construction to finish(): the sleep clock at both ends, and whether the Mac
+    is fully awake at both ends and every SAMPLE_SECONDS between (a dark wake the Mac never slept in)."""
+
+    def __init__(self, clock: Callable[[], float | None] | None = None,
+                 awake: Callable[[], bool | None] | None = None, interval: float = SAMPLE_SECONDS) -> None:
+        self.clock, self.awake = clock or slept_clock, awake or fully_awake
+        self.dark = False
+        self.began = self.clock()
+        self.done = threading.Event()
+        self._sample()
+        self.thread = threading.Thread(target=self._run, args=(interval,), daemon=True)
+        self.thread.start()
+
+    def _sample(self) -> None:
+        if self.awake() is False:
+            self.dark = True
+
+    def _run(self, interval: float) -> None:
+        while not self.done.wait(interval):
+            self._sample()
+
+    def finish(self, start: datetime, end: datetime, read: Callable[[], str | None] | None = None) -> str | None:
+        """The warning line of the run between `start` and `end`, None when nothing says it overlapped sleep or dark
+        wake. The power log is read only when the readings show something."""
+        self.done.set()
+        self.thread.join(STATE_SECONDS)
+        self._sample()
+        ended = self.clock()
+        slept = 0.0 if self.began is None or ended is None else ended - self.began
+        if slept < SLEPT_SECONDS and not self.dark:
+            return None
+        found = overlap(start, end, read)
+        if found.slept:
+            return found.line()
+        if slept >= SLEPT_SECONDS:
+            return (f"WARNING sleep: the Mac's clocks say it slept {slept:.0f} s during this run (the power log: "
+                    f"{found.unknown or 'shows none'}); its results and timings cannot be trusted")
+        return found.line() if found.unknown else None

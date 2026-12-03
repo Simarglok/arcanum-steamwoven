@@ -273,6 +273,25 @@ or `configure inputs`) launches the pinned modes as before, and a malformed reco
 validators (`world_validate.py`, `area_validate.py`) take the configured inputs as they are: only the pinned regression
 exports run them, on the pinned installation.
 
+### Routine check of the export (ARC-DEV-3648)
+
+The [daily package build](packaging.md#daily-package-build-arc-dev-062) (`./arcanum daily`, which runs only when `main`
+changed since the last package) runs every ARC-DEV-015 export gate on that commit, so a broken export is found within a
+day: a failing gate fails the daily run and no package is made. The gates, a full export among them, took 274 s of run
+time on 2026-12-03 (queue wait not counted). The step is the endpoint above in its gates-only form,
+run in a fresh worktree of the commit:
+
+    ./arcanum run --kind export -- /usr/bin/env ARCANUM_TERRAIN_GATES_DIR=NEW_ABSOLUTE_FOLDER TMPDIR=OWNED_TMP \
+      /bin/sh tools/terrain-viewer/Godot/tools/validate-macos.sh
+
+`ARCANUM_TERRAIN_GATES_DIR` (ARC-DEV-015 only; the folder must not exist) puts the exported app and the gate logs there
+and needs no local configuration: no root, estimate, lease, manifest or registration, so `./arcanum map` keeps the build
+it had and nothing piles up under `artifacts/world-builds`. After the gates it requires the checkout unchanged, as the
+finalize phase of a real export does. The daily removes the folder with its temporary worktrees and keeps the gate logs
+in `artifacts/packages/logs/daily/export-gates/`. The four synthetic self-test gates of the endpoint get 180 s each (the
+graphical one takes about a minute, and the validator's default of 60 s had become too small). NOT checked by this run: the export endpoint's preflight, lease,
+observation, manifest writing and registration (their synthetic tests run in `tools/local_dev/run_tests.py`).
+
 ## Bounded original grid candidate (ARC-WORLD-003)
 
 WORLD003 uses the existing terrain endpoint, logical tool and world-builds root,
