@@ -490,6 +490,7 @@ class StepProcessTests(unittest.TestCase):
             return daily.run_logged(self.command(mode), self.folder, dict(os.environ), self.log, 30.0)
 
     def time_out(self, child: subprocess.Popen[bytes]) -> int:
+        self.assertEqual(os.getpgid(child.pid), child.pid)  # the step leads the group that is signalled (ARC-DEV-2280)
         raise subprocess.TimeoutExpired(child.args, 1800)
 
     def assert_gone(self) -> None:
@@ -527,6 +528,25 @@ class StepProcessTests(unittest.TestCase):
             self.run_until_ready("wrapper", stop)
         self.assert_gone()
         self.assertEqual(run_queue.tickets(), [])
+
+    def test_a_first_stop_during_a_timed_out_steps_stop_still_stops_the_caller(self) -> None:
+        self.stop_handler()
+        real = daily.stop_step
+
+        def stop_with_signal(child: subprocess.Popen[bytes], pending: list[int]) -> bool:
+            send = daily._signal_step
+
+            def signalled(step: subprocess.Popen[bytes], number: int) -> bool:
+                if number == signal.SIGTERM:
+                    signal.raise_signal(signal.SIGTERM)  # the owner's stop arrives while the step is being stopped
+                return send(step, number)
+            with mock.patch.object(daily, "_signal_step", signalled):
+                return real(child, pending)
+        with mock.patch.object(daily, "stop_step", stop_with_signal), \
+                self.assertRaisesRegex(package.PackageError, "stopped by signal"):
+            self.run_until_ready("wrapper", self.time_out)
+        self.assert_gone()
+        self.assertIn("daily: stopped after 30 minutes", self.log.read_text())
 
     def test_a_stop_while_the_step_starts_still_stops_it(self) -> None:
         self.stop_handler()
