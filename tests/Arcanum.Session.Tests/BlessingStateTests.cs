@@ -59,6 +59,23 @@ public sealed class BlessingStateTests
     }
 
     [TestMethod]
+    public void EveryAddLeavesAReceiptOnceAndAHeldNumberOrARemovalLeavesNone()
+    {
+        using var owner = Owner();
+        owner.AddHeroBlessing(owner.Version, SessionBlessingKind.Curse, 51, Nothing);
+        owner.AddHeroBlessing(owner.Version, SessionBlessingKind.Blessing, 55, Strong);
+        owner.AddHeroBlessing(owner.Version, SessionBlessingKind.Blessing, 55, Strong);
+        owner.RemoveHeroBlessing(owner.Version, SessionBlessingKind.Curse, 51);
+        CollectionAssert.AreEqual(new SessionBlessingReceipt[] { new(SessionBlessingKind.Curse, 51), new(SessionBlessingKind.Blessing, 55) }, owner.TakeBlessingReceipts().ToArray());
+        Assert.AreEqual(0, owner.TakeBlessingReceipts().Count);
+        // The oldest goes beyond the cap.
+        for (var number = 60; number <= 60 + GameSessionOwner.MaxPendingBlessingReceipts; number++)
+            owner.AddHeroBlessing(owner.Version, SessionBlessingKind.Blessing, number, Nothing);
+        var receipts = owner.TakeBlessingReceipts();
+        Assert.AreEqual((GameSessionOwner.MaxPendingBlessingReceipts, 61), (receipts.Count, receipts[0].Number));
+    }
+
+    [TestMethod]
     public void RemovingTakesTheFirstEntryAndTheFirstEffectOfItsNumber()
     {
         using var owner = Owner();

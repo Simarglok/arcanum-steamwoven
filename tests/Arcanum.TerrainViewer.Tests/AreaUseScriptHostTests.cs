@@ -1089,6 +1089,8 @@ public sealed class AreaUseScriptHostTests
             Assert.AreEqual(SessionQuestState.Accepted, session.QueryGlobalQuest(1013));
             CollectionAssert.AreEqual(new[] { 52 }, session.QueryHeroBlessings(SessionBlessingKind.Blessing)!.Select(b => b.Number).ToArray());
             CollectionAssert.AreEqual(new[] { 53 }, session.QueryHeroBlessings(SessionBlessingKind.Curse)!.Select(b => b.Number).ToArray());
+            // ARC-UI-3873: each add leaves one receipt for the message window.
+            CollectionAssert.AreEqual(new SessionBlessingReceipt[] { new(SessionBlessingKind.Blessing, 52), new(SessionBlessingKind.Curse, 53) }, session.TakeBlessingReceipts().ToArray());
             Assert.IsTrue(host.GlobalFlag(64), "the blessing was held at once");
             Assert.IsFalse(host.GlobalFlag(65), "the curse number was 53, not 52");
             Assert.IsTrue(host.HasBlessing(host.Pc, 52, false) == true && host.HasBlessing(host.Pc, 52, true) == false);
