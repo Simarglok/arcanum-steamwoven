@@ -14,7 +14,11 @@ import unittest
 GODOT = Path(__file__).resolve().parents[2] / "tools" / "terrain-viewer" / "Godot"
 COUNTED = re.compile(r"\bfor \((?:var|int|long) (\w+) = \d+[^;\n]*; ([^;\n]*); [^\n{]*?(?:\b\1(?:\+\+| \+= )|\+\+\1\b)")
 WHILE = re.compile(r"\bwhile \(")
-EMPTY_FOR = re.compile(r"\bfor \(")
+FOR = re.compile(r"\bfor \(")
+# `do {` or an unbraced `do await`; the word in a comment or a message is followed by neither.
+DO = re.compile(r"\bdo\b(?=\s*\{|\s+await\b)")
+ELSE = re.compile(r"\s*else\b")
+INITIALISED = re.compile(r"(\w+) =(?!=)")
 # A comparison that counts as it goes: `++waited > 1800`, `frames++ < 60`, `budget-- > 0`, `n++ == 600`.
 STEPPED = re.compile(r"(?:\+\+\w+|\w+\+\+|--\w+|\w+--) ?(?:[<>]=?|==|!=)")
 # A local stepped by itself: `n++`, `--budget`, `waited += 1`, `n = n + 1`. A member (`state.Count++`) is not a loop counter.
@@ -26,16 +30,22 @@ GIVES_UP = re.compile(r"\b(?:break|return|throw)\b")
 MARK = re.compile(r"^\s*// frames: \S")
 
 
-def loop_body(rest: str) -> str:
+def split_statement(rest: str):
+    """(the inside of the block or the single statement that opens `rest`, the source after it)."""
     rest = rest.lstrip()
     if not rest.startswith("{"):
-        return rest[: rest.find(";") + 1]
+        end = rest.find(";") + 1
+        return rest[:end], rest[end:]
     depth = 0
     for index, char in enumerate(rest):
         depth += (char == "{") - (char == "}")
         if depth == 0:
-            return rest[1:index]
-    return rest
+            return rest[1:index], rest[index + 1:]
+    return rest, ""
+
+
+def loop_body(rest: str) -> str:
+    return split_statement(rest)[0]
 
 
 def after_header(source: str, start: int) -> str:
@@ -54,45 +64,101 @@ def compares(name: str, text: str) -> bool:
     return re.search(rf"{local} ?(?:[<>]=?|==|!=)|(?:(?<![=-])>|<|[<>=!]=) ?{local}", text) is not None
 
 
+def stepped(text: str) -> set:
+    return {"".join(names) for names in STEP.findall(text)}
+
+
+def while_loops(source: str):
+    """(start, header, condition, body, body span) of each `while` and `do ... while` loop."""
+    for match in WHILE.finditer(source):
+        rest = after_header(source, match.start())
+        header = source[match.start(): len(source) - len(rest)]
+        body = loop_body(rest)
+        end = len(source) - len(split_statement(rest)[1])
+        yield match.start(), header, header[header.index("(") + 1:-1].strip(), body, (match.start(), end)
+    for match in DO.finditer(source):
+        body, rest = split_statement(source[match.end():])
+        tail = WHILE.match(rest.lstrip())
+        if not tail:
+            continue
+        rest = rest.lstrip()
+        header = rest[: len(rest) - len(after_header(rest, 0))]
+        end = len(source) - len(rest) + len(header)
+        yield match.start(), header, header[header.index("(") + 1:-1].strip(), body, (match.start(), end)
+
+
 def loops_stepped_in_the_body(source: str):
-    """(start, header, condition, body) of each loop whose header steps nothing for it: a `while`, and a `for` with an empty incrementor."""
-    for pattern in (WHILE, EMPTY_FOR):
-        for match in pattern.finditer(source):
-            rest = after_header(source, match.start())
-            header = source[match.start(): len(source) - len(rest)]
-            inside = header[header.index("(") + 1:-1]
-            if pattern is EMPTY_FOR:
-                parts = inside.split(";")
-                if len(parts) != 3 or parts[2].strip():
-                    continue
-                inside = parts[1]
-            yield match.start(), header, inside.strip(), loop_body(rest)
+    """(start, header, condition, body, incrementor, own counter) of each loop that can count beside its header's own counter.
+
+    The own counter of a `for` is the first variable its initializer sets and its incrementor steps; COUNTED judges that one."""
+    for start, header, condition, body, _ in while_loops(source):
+        yield start, header, condition, body, "", set()
+    for match in FOR.finditer(source):
+        rest = after_header(source, match.start())
+        header = source[match.start(): len(source) - len(rest)]
+        parts = header[header.index("(") + 1:-1].split(";")
+        if len(parts) != 3:
+            continue
+        initializer, condition, incrementor = (part.strip() for part in parts)
+        own = set(INITIALISED.findall(initializer)[:1]) & stepped(incrementor)
+        yield match.start(), header, condition, loop_body(rest), incrementor, own
+
+
+def nested_loops(condition: str, body: str):
+    """(counters, body without the nested `while` conditions): a nested loop's own counter ends that loop, not the one around it."""
+    loops = list(while_loops(body))
+    outside = list(body)
+    for *_, (start, end) in loops:
+        outside[start:end] = " " * (end - start)
+    outside = "".join(outside)
+    counters = set(NESTED_COUNTER.findall(body))
+    for _, _, inner, inner_body, _ in loops:
+        counters |= {name for name in stepped(inner) | stepped(inner_body)
+                     if compares(name, inner) and not compares(name, condition) and name not in stepped(outside)}
+    plain = body
+    for _, header, *_ in loops:
+        plain = plain.replace(header, "while ()")
+    return counters, plain
+
+
+def branches(rest: str):
+    """The branches of an `if` whose test ends where `rest` starts, with every `else` after it."""
+    while True:
+        branch, rest = split_statement(rest)
+        yield branch
+        other = ELSE.match(rest)
+        if not other:
+            return
+        rest = rest[other.end():].lstrip()
+        if IF.match(rest):
+            rest = after_header(rest, 0)
 
 
 def gives_up_on(counters: set, body: str) -> bool:
-    """True when an `if` of the body that looks at a count leaves the loop in its own branch."""
+    """True when an `if` of the body that looks at a count leaves the loop in one of its branches."""
     for match in IF.finditer(body):
         rest = after_header(body, match.start())
         test = body[match.start(): len(body) - len(rest)]
-        if GIVES_UP.search(loop_body(rest)) and (STEPPED.search(test) or any(compares(name, test) for name in counters)):
+        if ((STEPPED.search(test) or any(compares(name, test) for name in counters))
+                and any(GIVES_UP.search(branch) for branch in branches(rest))):
             return True
     return False
 
 
-def counts_in_the_body(header: str, condition: str, body: str) -> bool:
+def counts_in_the_body(header: str, condition: str, body: str, incrementor: str, own: set) -> bool:
     if STEPPED.search(header):
         return True
-    # A nested loop's own counter ends that loop, not this one.
-    counters = {"".join(names) for names in STEP.findall(body)} - set(NESTED_COUNTER.findall(body))
+    nested, plain = nested_loops(condition, body)
+    counters = (stepped(body) | stepped(incrementor)) - nested - own
     bounds = {name for name in counters if compares(name, condition)}
     if bounds and ("&&" in condition or LEAVES.search(body)):
         return True
     # Beside a clock bound a count only matters when it ends the wait itself; a traced first frame does not.
     if "SmokeWaiting(" in condition:
-        return gives_up_on(counters - bounds, body)
-    if STEPPED.search(body) and GIVES_UP.search(body):
+        return gives_up_on(counters - bounds, plain)
+    if STEPPED.search(plain) and GIVES_UP.search(body):
         return True
-    return bool(GIVES_UP.search(body)) and any(compares(name, body) for name in counters - bounds)
+    return bool(GIVES_UP.search(body)) and any(compares(name, plain) for name in counters - bounds)
 
 
 def unmarked_counted_waits(source: str):
@@ -117,8 +183,8 @@ def unmarked_counted_waits(source: str):
                 report(match.start())
         elif re.search(rf"\b{counter} ?(?:>|>=|==) ?\w", body) and GIVES_UP.search(body):
             report(match.start())
-    for start, header, condition, body in loops_stepped_in_the_body(source):
-        if "await " in body and counts_in_the_body(header, condition, body):
+    for start, *loop in loops_stepped_in_the_body(source):
+        if "await " in loop[2] and counts_in_the_body(*loop):
             report(start)
     return sorted(set(found))
 
@@ -157,6 +223,22 @@ class SmokeWaitTests(unittest.TestCase):
             "while (n < 600 && SmokeWaiting(ref until)) { await Frame(); n++; }",
             "for (long until = 0; SmokeWaiting(ref until);) { await Frame(); if (n++ == 600) break; }",
             "while (SmokeWaiting(ref until))\n{\n    await Frame();\n    n++;\n    if (n > 600) { Note(); throw new E(); }\n}",
+            # ARC-DEV-3780: `do ... while`, and a `for` whose incrementor steps another variable.
+            "do { await Frame(); n++; } while (n < 600 && !Done());",
+            "do\n{\n    await Frame();\n}\nwhile (!Done() && frames++ < 60);",
+            "do\n{\n    await Frame();\n    if (++n > 600) throw new E();\n} while (!Done());",
+            "do await Frame(); while (!Done() && frames++ < 60);",
+            "do { await Frame(); if (n++ == 600) break; } while (SmokeWaiting(ref until));",
+            "for (var i = 0; n < 600 && !Done(); i++) { await Frame(); n++; }",
+            "for (var i = 0; !Done(); i++)\n{\n    await Frame();\n    n++;\n    if (n > 600) break;\n}",
+            "for (var i = 0; n < 600 && !Done(); i++, n++) await Frame();",
+            "for (; !Done(); n++)\n{\n    await Frame();\n    if (n > 600) throw new E();\n}",
+            "for (long until = 0; SmokeWaiting(ref until); n++) { await Frame(); if (n > 600) break; }",
+            # Every branch of the `if` that looks at a count is read.
+            "while (SmokeWaiting(ref until)) { await Frame(); n++; if (n < 600) continue; else break; }",
+            "while (SmokeWaiting(ref until))\n{\n    await Frame();\n    n++;\n    if (n < 600) { Note(); }\n    else if (Bad()) { Note(); }\n    else { throw new E(); }\n}",
+            # A counter stepped around a nested loop as well as in it is still the outer loop's.
+            "while (!Done()) { while (n < 3) { Tick(); n++; } n++; if (n > 600) break; await Frame(); }",
         ):
             self.assertEqual(1, len(unmarked_counted_waits(sample)), sample)
 
@@ -173,6 +255,15 @@ class SmokeWaitTests(unittest.TestCase):
             "for (long until = 0; SmokeWaiting(ref until, 10_000);) { await Frame(); if (seen++ < 8) Trace(); if (Done()) return; }",
             "while (n < 600 && !Done()) { Tick(); n++; }",
             "while (!Done()) { for (var i = 0; i < 3; i++) Tick(); if (Bad()) break; await Frame(); }",
+            "// frames: counts inputs\ndo { await Move(); n++; } while (n < 30 && !Done());",
+            "do { await Frame(); n++; } while (n < 3);",
+            "do { await Frame(); } while (!Done() && SmokeWaiting(ref until));",
+            "for (var i = 0; i < 3; i++) { await Frame(); seen++; }",
+            "for (var i = first; i < list.Count; i++) { await Frame(); if (Done()) break; }",
+            "while (!Done()) { var n = 0; while (n < 3) { Tick(); n++; } if (Bad()) break; await Frame(); }",
+            "while (!Done()) { var n = 0; do { n++; } while (n < 3); if (Bad()) break; await Frame(); }",
+            "while (!Done()) { while (n++ < 3) Tick(); if (Bad()) break; await Frame(); }",
+            "while (SmokeWaiting(ref until)) { await Frame(); n++; if (n < 3) Trace(); else Note(); if (Done()) break; }",
         ):
             self.assertEqual([], unmarked_counted_waits(sample), sample)
 

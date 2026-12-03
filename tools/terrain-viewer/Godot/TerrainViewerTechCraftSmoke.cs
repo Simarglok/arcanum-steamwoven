@@ -178,6 +178,7 @@ public partial class TerrainViewerApp
             TechSmokeRequire(HeroInCombatMode, "the hero is in combat mode");
 
             var hits = 0; var shots = 0; var misses = new List<string>();
+            // frames: counts shots; the frames inside run on the synthetic clock
             for (; shots < MaxShots && hits == 0; shots++)
             {
                 session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
