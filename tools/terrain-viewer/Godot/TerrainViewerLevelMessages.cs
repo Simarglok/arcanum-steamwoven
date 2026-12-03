@@ -68,6 +68,7 @@ public partial class TerrainViewerApp
     {
         FlushEncumbranceMessage(wait);
         FlushBlessingMessages();
+        FlushItemRefusalMessages(wait);
         SyncLevelMessageSession();
         if (_pendingLevelUps.Count == 0 || LevelTexts(wait) is not { } texts) return;
         // Taken off the queue first: an entry is posted at most once.
@@ -79,6 +80,23 @@ public partial class TerrainViewerApp
             _levelMessagesPosted++;
             GD.Print($"ARC-UI-046 level-up level={level.Level} points={level.Points} scheme={(level.Scheme is not { } s ? "none" : !s.HasRule ? "no-rule"
                 : $"purchases={s.Purchases.Count} completed={s.Completed}")}");
+        }
+    }
+
+    private int _itemRefusalMessagesPosted;
+
+    /// <summary>ARC-SCRIPT-3957: posts the message of each new item the hero was refused since the last call (a script's create item, a new gold pile, a trap's device, a newspaper). The receipts stay with the session until the texts are there.</summary>
+    private void FlushItemRefusalMessages(TimeSpan wait)
+    {
+        if (_areaSession is not { } session || LevelTexts(wait) is not { } texts) return;
+        var receipts = session.TakeItemRefusalReceipts();
+        if (receipts.Count == 0) return;
+        SyncLevelMessageSession();
+        foreach (var receipt in receipts)
+        {
+            PostMessage(AreaLevelMessages.ItemRefused(receipt, texts), "item refused");
+            _itemRefusalMessagesPosted++;
+            GD.Print($"ARC-SCRIPT-3957 item-refused message={receipt.Message}");
         }
     }
 

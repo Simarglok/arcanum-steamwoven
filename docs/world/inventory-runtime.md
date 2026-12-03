@@ -435,7 +435,9 @@ itself (JP8), so a hero with no pile and no free place is refused (`InsertRefuse
 The pile's kind is the NPC's seed pile's, else the neutral gold kind
 (`SessionHeroGrid.GoldKind`, names 0). A tile the ground cannot hold (`DropTileUnfit`), a full coin-record or hero item budget or no free made number refuses the call
 before any change. A hero that already holds a pile grows it by a plain add with no check, and the weight test is not modelled for gold (weight 0).
-Not covered: an insert-item script on the hero and the refusal message the original shows for the PC (0x4673F0).
+A new pile the dialog's `$$ n` leaves on the tile for room shows the original's message (`mes\item.mes` 102,
+[CIM2-CIM4](../research/ledger/scripts.md#the-message-of-a-refused-created-item-arc-script-3957)), as does any new item the hero is refused.
+Not covered: an insert-item script on the hero and the message of a take from an NPC's or container's pile (0x4673F0).
 
 ## Refused new pile or stack on the ground (ARC-SCRIPT-2911)
 

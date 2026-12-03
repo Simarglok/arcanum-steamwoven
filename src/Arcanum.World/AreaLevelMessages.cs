@@ -12,14 +12,14 @@ public enum AreaLevelTextsStatus { Ready, ModuleOutsideGameRoot, MountFailed, St
 /// The texts a level-up message reads (ARC-UI-046), from the player's installation at run time: <c>mes\intgame.mes</c> (title
 /// 21, level 11, points 12), <c>mes\level.mes</c> (scheme texts 1–4, pool names 5 and 6), and the purchase names of
 /// <c>mes\stat.mes</c>, <c>mes\skill.mes</c>, <c>mes\tech.mes</c> and <c>mes\spell.mes</c>, and (ARC-WORLD-087) the encumbrance
-/// messages of <c>mes\critter.mes</c> (lines 11..17). A file that is missing or does
+/// messages of <c>mes\critter.mes</c> (lines 11..17), and (ARC-SCRIPT-3957) the refusal lines of <c>mes\item.mes</c>. A file that is missing or does
 /// not parse is left out (its lines fall back to the project's labels); <see cref="Missing"/> names them.
 /// </summary>
 public sealed class AreaLevelTexts
 {
     public const string InterfacePath = "mes/intgame.mes", LevelPath = "mes/level.mes", StatPath = "mes/stat.mes", SkillPath = "mes/skill.mes",
-        TechPath = "mes/tech.mes", SpellPath = "mes/spell.mes", CritterPath = "mes/critter.mes";
-    private static readonly string[] Paths = [InterfacePath, LevelPath, StatPath, SkillPath, TechPath, SpellPath, CritterPath];
+        TechPath = "mes/tech.mes", SpellPath = "mes/spell.mes", CritterPath = "mes/critter.mes", ItemPath = "mes/item.mes";
+    private static readonly string[] Paths = [InterfacePath, LevelPath, StatPath, SkillPath, TechPath, SpellPath, CritterPath, ItemPath];
     private readonly IReadOnlyDictionary<string, MesFile> _files;
 
     private AreaLevelTexts(IReadOnlyDictionary<string, MesFile> files) => _files = files;
@@ -41,7 +41,7 @@ public sealed class AreaLevelTexts
         return decoded.Status == MesDecodeStatus.Decoded ? decoded.Text : null;
     }
 
-    /// <summary>Loads the seven files through the module's game folder (the rule of the description tables,
+    /// <summary>Loads the eight files through the module's game folder (the rule of the description tables,
     /// <see cref="AreaContentRoot.Discover"/>), each from the base sources of the game-start phase.</summary>
     public static (AreaLevelTextsStatus Status, AreaLevelTexts Texts, string Detail) Load(string modulePath)
     {
@@ -93,6 +93,24 @@ public static class AreaLevelMessages
     {
         ArgumentNullException.ThrowIfNull(texts);
         return AreaMessageEntry.Text(AreaMessageKind.Message, texts.Text(AreaLevelTexts.CritterPath, EncumbranceMessage + level) ?? $"Encumbrance level {level}");
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3957: the message of a new item the hero cannot take (0x461810 → 0x4673F0, ledger CIM1, CIM2): line 100 + code of <c>mes\item.mes</c>, which the original
+    /// posts to the local PC as a message entry (type 4, sound 3004); the project's label when the text is missing.
+    /// </summary>
+    [Arcanum.Simulation.OriginalFunction(0x4673B0, Arcanum.Simulation.OriginalFunctionScope.Partial)]
+    public static AreaMessageEntry ItemRefused(SessionItemRefusalReceipt receipt, AreaLevelTexts texts)
+    {
+        ArgumentNullException.ThrowIfNull(receipt);
+        ArgumentNullException.ThrowIfNull(texts);
+        return AreaMessageEntry.Text(AreaMessageKind.Message, texts.Text(AreaLevelTexts.ItemPath, receipt.Message) ?? receipt.Message switch
+        {
+            GameSessionOwner.TooHeavyMessage => "You cannot carry that much weight",
+            GameSessionOwner.NoRoomMessage => "You have no room for that",
+            GameSessionOwner.TechnophobiaMessage => "You will not carry a technological item",
+            _ => $"Item message {receipt.Message}",
+        });
     }
 
     public static AreaMessageEntry Compose(SessionLevelUp levelUp, AreaLevelTexts texts)

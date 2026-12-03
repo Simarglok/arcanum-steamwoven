@@ -81,6 +81,8 @@ public sealed partial class GameSessionOwner
             }
             runs?.Commit();
             Revise();
+            // ARC-SCRIPT-3957 (CIM2): only the insert check's refusal has a message; a declining get script never reaches the check (verdict null).
+            if (verdict is { } refused) NoteItemRefused(refused);
             return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, verdict, Version)
                 { DeclinedBy = declined ? SessionScriptPoint.Get : null, InsertScript = insertRun, Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [] };
         }

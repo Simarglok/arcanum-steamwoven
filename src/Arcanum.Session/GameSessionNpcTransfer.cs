@@ -135,6 +135,8 @@ public sealed partial class GameSessionOwner
         else _inventory.Gold += count;
         if (fresh is not null) CommitFreshHeroGold(fresh);
         Revise();
+        // ARC-SCRIPT-3957 (CIM4): a new pile with no free place has the room message; one its get script declined has none.
+        if (ground is not null && fresh is not { Declined: true }) NoteItemRefused(SessionInsertVerdict.NoRoom);
         return WithFreshHeroGold(new(GameSessionDisposition.Changed, GameSessionFailure.None, left, null, Version), fresh, insertRun);
     }
 

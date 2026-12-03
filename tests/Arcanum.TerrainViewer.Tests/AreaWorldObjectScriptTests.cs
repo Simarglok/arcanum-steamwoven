@@ -322,6 +322,10 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, refused.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             Assert.AreEqual((GameSessionDisposition.Changed, (int?)SessionScriptPoint.Get), (refused.LastCreatedItem!.Value.Disposition, refused.LastCreatedItem.Value.DeclinedBy));
             Assert.AreEqual(0, session.QueryPcInventory().Count, "the get script's skip default keeps the item out of the pack");
+            Assert.AreEqual(0, session.TakeItemRefusalReceipts().Count, "ARC-SCRIPT-3957: a declining get script has no message");
+            var overloaded = new AreaUseScriptHost(session, 1, [npc], [], content, World()) { ItemScripts = new AreaAiShotTests.PickupScripts { Point = SessionScriptPoint.Get, Program = AreaAiShotTests.PickupScripts.Make(skip: false) }, InsertCheck = _ => SessionInsertVerdict.TooHeavy };
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, overloaded.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
+            CollectionAssert.AreEqual(new[] { new SessionItemRefusalReceipt(GameSessionOwner.TooHeavyMessage) }, session.TakeItemRefusalReceipts().ToArray(), "a script's create item the hero cannot take");
             var allowing = new AreaAiShotTests.PickupScripts { Point = SessionScriptPoint.Get, Program = AreaAiShotTests.PickupScripts.Make(skip: false) };
             var taken = new AreaUseScriptHost(session, 1, [npc], [], content, World()) { ItemScripts = allowing };
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, taken.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
