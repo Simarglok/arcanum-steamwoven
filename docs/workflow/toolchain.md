@@ -266,6 +266,12 @@ history held about 500 runs of such copies of one template).
   frame shows, up to 2 s, and prints a line when that took 200 ms or more; a Down that never ends still fails. A new stage that
   expects feedback after an input waits for that state the same way; to reproduce a load-dependent failure, run the stage in a loop
   with every core busy.
+- **A smoke reads a pointer's effect before the next frame (ARC-UI-3902).** A smoke window is a real window, and its engine
+  can take a view's GUI hover, and a held press, away at any frame. No frame runs between a pushed motion and the hover or
+  hint check, nor between a press and its release; a look that outlives frames goes to the view itself or to the control's
+  own signals (`BarSmokePointer`). A frame is waited for only where the state read is not the GUI's hover (a pane's parts
+  following the message mode). To check a new smoke, add for one local run a node whose `_Process` sets the viewport's
+  `GuiDisableInput` true and then false in automated runs, run its stage, and remove the node.
 - **Every requested stage runs (ARC-DEV-063).** `PASS` means each requested stage ran: a map smoke passes only when
   its log holds the `PASS` line of every stage in its list (`STAGE_PASS` in `tools/local_dev/smoke.py`, checked against
   the viewer's sources by the tests), the whole map battery (`full`, `map` without `--stages`) that of `map` and

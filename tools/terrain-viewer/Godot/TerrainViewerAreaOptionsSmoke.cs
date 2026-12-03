@@ -262,17 +262,16 @@ public partial class TerrainViewerApp
                 Require(image.SavePng(capture) == Error.Ok, "the capture saved to " + capture);
             }
             var sound = panel.ButtonCentreForSelfTest(2) ?? throw new InvalidOperationException("ARC-UI-059 options smoke: no Sound label");
+            // ARC-UI-3902: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame runs between a motion
+            // and what it lights, nor between a press and its release.
             GetViewport().PushInput(new InputEventMouseMotion { Position = sound, GlobalPosition = sound });
-            await Frames(1);
             Require(art.HoveredForSelfTest == 2, "the pointer over Sound lights it: " + art.HoveredForSelfTest);
             foreach (var pressed in new[] { true, false })
-            {
                 GetViewport().PushInput(new InputEventMouseButton
                 {
                     ButtonIndex = MouseButton.Left, Pressed = pressed, Position = sound, GlobalPosition = sound, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                 });
-                await Frames(1);
-            }
+            await Frames(1);
             Require(_mainMenu!.Window == AreaMenuWindow.Options && _mainMenu.Page == AreaOptionsPage.Sound && panel.ArtMode
                 && Controls().SequenceEqual(["Effects: 5/10", "Voice: 5/10", "Music: 5/10"]), "a click on Sound showed the Sound page: " + string.Join("|", Controls()));
             await Frames(1);
@@ -296,11 +295,9 @@ public partial class TerrainViewerApp
             {
                 var less = art.ArrowCentreForSelfTest(2, AreaOptionsArrow.Less) ?? throw new InvalidOperationException("ARC-UI-061 options smoke: no Music arrow");
                 GetViewport().PushInput(new InputEventMouseMotion { Position = less, GlobalPosition = less });
-                await Frames(1);
                 Require(art.ArrowFrameForSelfTest(2, AreaOptionsArrow.Less) == 2 && art.ArrowFrameForSelfTest(2, AreaOptionsArrow.More) == 0 && sounds.Count == 0,
                     "the pointer over Music's left arrow lights it, silently: " + art.ArrowFrameForSelfTest(2, AreaOptionsArrow.Less) + " " + string.Join(",", sounds));
                 GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = less, GlobalPosition = less, ButtonMask = MouseButtonMask.Left });
-                await Frames(1);
                 Require(art.ArrowFrameForSelfTest(2, AreaOptionsArrow.Less) == 1 && sounds.SequenceEqual([3000]) && _audioVolumes.Music == 5,
                     "a press shows it down with 3000 and changes nothing yet: " + string.Join(",", sounds));
                 GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = less, GlobalPosition = less });
@@ -317,7 +314,6 @@ public partial class TerrainViewerApp
                 var less = art.ArrowCentreForSelfTest(2, AreaOptionsArrow.Less)!.Value;
                 var away = less + new Vector2(0, 40 * art.Scale.Y);
                 GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = less, GlobalPosition = less, ButtonMask = MouseButtonMask.Left });
-                await Frames(1);
                 GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away, ButtonMask = MouseButtonMask.Left });
                 GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = away, GlobalPosition = away });
                 await Frames(1);

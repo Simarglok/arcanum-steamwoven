@@ -164,11 +164,8 @@ public partial class TerrainViewerApp
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 }
             }
-            async Task Move(Vector2 at)
-            {
-                GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
-                await Frames(1);
-            }
+            // ARC-UI-3902: the engine can take a hover away at any frame (see BarSmokePointer): no frame runs between a motion and what it lights or writes.
+            void Move(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
             void SendButton(Vector2 at, bool pressed) => GetViewport().PushInput(new InputEventMouseButton
             {
                 ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
@@ -211,7 +208,7 @@ public partial class TerrainViewerApp
             Require(_arguments?.MainMenu == true && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Main, "the menu is open (run with --main-menu true)");
             await Frames(2);
             var single = _mainMenuPanel!.ButtonCentreForSelfTest(0) ?? throw new InvalidOperationException("ARC-UI-018 bar smoke: no menu button");
-            await Move(single);
+            Move(single);
             Require(Sounded(AreaGameBarLayout.MenuHoverSound), "the pointer over a menu button played 3026: " + Sounds());
             SendButton(single, true);
             Require(Sounded(AreaGameBarLayout.MenuPressSound), "a press on it played 3027: " + Sounds());
@@ -273,7 +270,7 @@ public partial class TerrainViewerApp
                 ClockDateOrderForSelfTest = AreaClockDateOrder.DayMonthYear;
                 _gameBarSoundsForSelfTest.Clear();
                 var clockAt = panel.ClockCentreForSelfTest;
-                await Move(clockAt);
+                Move(clockAt);
                 Require(_gameBar.Hovered == AreaBarButton.Clock && panel.HoverTextForSelfTest == "", $"the pointer over the clock writes no name: hovered {_gameBar.Hovered}, text '{panel.HoverTextForSelfTest}'");
                 var clockBefore = clockSession.QueryClockSnapshot();
                 SendButton(clockAt, true);
@@ -288,7 +285,7 @@ public partial class TerrainViewerApp
                 Require(panel.HoverTextForSelfTest == ClockLineForSelfTest, $"the message window shows it: '{panel.HoverTextForSelfTest}'");
                 Require(_gameBarSoundsForSelfTest.Count == 0, "the clock button is silent: " + Sounds());
                 GD.Print($"ARC-UI-1111 clock smoke line='{ClockLineForSelfTest}' face={clockFace} slices={string.Join(",", clockSlices.Select(slice => $"{slice.Piece}@{slice.SourceX}+{slice.Width}"))}");
-                await Move(new Vector2(clockAt.X, panel.StripRectForSelfTest(AreaBarStrip.Top).End.Y + 40));
+                Move(new Vector2(clockAt.X, panel.StripRectForSelfTest(AreaBarStrip.Top).End.Y + 40));
                 Require(_gameBar.Hovered is null && panel.HoverTextForSelfTest == "", "leaving the clock takes the entry away: '" + panel.HoverTextForSelfTest + "'");
                 ClockDateOrderForSelfTest = null;
                 // The checks after this block run an hour of game time on. An hour of game time later the Clock event is due and the window refreshes once (a missed period is not replayed).
@@ -391,19 +388,10 @@ public partial class TerrainViewerApp
             // log, drawn only 3 s after the last stored entry (the new game may have posted one).
             _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
             var character = panel.ButtonCentreForSelfTest(AreaBarButton.Character);
-            // ARC-UI-3108: the Control's mouse-enter is seen on the viewport's own timing, so the check waits for the hover state (up to 30 frames,
-            // the same motion pushed again, nudged by a pixel and back so a motion at an unchanged point is not dropped) instead of reading it at once.
-            await Move(character);
-            var hoverWaited = 0;
-            // frames: counts inputs (the same motion pushed again), a frame or so each
-            while (hoverWaited < 30 && !(panel.HoverTextForSelfTest == "Character Editor" && panel.FrameForSelfTest(AreaBarButton.Character) == 2))
-            {
-                hoverWaited++;
-                await Move(character + new Vector2(hoverWaited % 2 == 0 ? 0 : 1, 0));
-            }
-            GD.Print($"ARC-UI-3108 bar smoke Character hover seen after {hoverWaited} extra frames");
+            // ARC-UI-3902: the motion's enter runs inside the push, so the hover is read at once (the frames the ARC-UI-3108 wait ran were where the engine took it away).
+            Move(character);
             Require(panel.HoverTextForSelfTest == "Character Editor" && panel.FrameForSelfTest(AreaBarButton.Character) == 2,
-                $"hover: '{panel.HoverTextForSelfTest}' frame {panel.FrameForSelfTest(AreaBarButton.Character)} after {hoverWaited} extra frames");
+                $"hover: '{panel.HoverTextForSelfTest}' frame {panel.FrameForSelfTest(AreaBarButton.Character)}");
             using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Character))
             {
                 _gameBarSoundsForSelfTest.Clear();
@@ -454,7 +442,7 @@ public partial class TerrainViewerApp
             async Task Click(AreaBarButton button)
             {
                 var at = panel.ButtonCentreForSelfTest(button);
-                await Move(at); await Tap(at);
+                Move(at); await Tap(at);
             }
             await Click(AreaBarButton.Inventory);
             Require(!SheetOpen && InventoryOpen, "Inventory switched from the sheet to the inventory: " + _gameBarNotice);
@@ -533,7 +521,7 @@ public partial class TerrainViewerApp
             var book = _logbookPanel!.PanelRectForSelfTest;
             Require(book.Position.Y >= AreaGameBarPanel.TopInset && book.End.Y <= GetViewport().GetVisibleRect().Size.Y - AreaGameBarPanel.BottomInset,
                 $"the logbook {book} lies between the strips");
-            await Move(book.GetCenter()); await Tap(book.GetCenter());
+            Move(book.GetCenter()); await Tap(book.GetCenter());
             Require(LogbookOpen && _gameBar.Hovered is null, "a press inside the window is the window's");
             // ARC-UI-098 (LB23), through the real pointer route with the player's art: the lens shows the round view of the hero, a tab's hover writes
             // its own message of logbk_ui.mes to the message window and leaving takes it away, and a left release in the lens closes the window.
@@ -560,10 +548,10 @@ public partial class TerrainViewerApp
                 }));
             }
             var questsTab = bookView.WindowPointForSelfTest(AreaLogbookArtLayout.Tabs[1].X + 5, AreaLogbookArtLayout.Tabs[1].Y + 5);
-            await Move(questsTab);
+            Move(questsTab);
             var tabHint = _logbookPanel.ViewForSelfTest!.HintFor(AreaLogbookTab.Quests);
             Require(tabHint.Length > 0 && _messageLog.Shown is { Kind: AreaMessageKind.Hover } shownHint && shownHint.Title == tabHint, $"the quests tab's hint '{tabHint}' is in the message window");
-            await Move(bookView.WindowPointForSelfTest(300, 200));
+            Move(bookView.WindowPointForSelfTest(300, 200));
             Require(_messageLog.Shown is not { Kind: AreaMessageKind.Hover }, "leaving the tab took the hint away");
             var lensPoint = bookView.WindowPointForSelfTest(AreaLogbookArtLayout.Lens.X + 40, AreaLogbookArtLayout.Lens.Y + 40);
             // ARC-DEV-3691: the press that stays held over a frame goes to the view itself; the click through the GUI has no frame in it.
@@ -573,7 +561,7 @@ public partial class TerrainViewerApp
             });
             await Frames(1);
             Require(LogbookOpen, "a press in the lens does not close the window");
-            await Move(lensPoint); SendButton(lensPoint, true);
+            Move(lensPoint); SendButton(lensPoint, true);
             Require(LogbookOpen, "a press in the lens through the GUI does not close the window");
             SendButton(lensPoint, false);
             await Frames(1);
@@ -756,7 +744,7 @@ public partial class TerrainViewerApp
             // A press on the top strip right of every button (its clock) is the bar's, not the world's.
             var clock = topStripClock;
             var before = _worldRouteClick;
-            await Move(clock);
+            Move(clock);
             Require(panel.HoverTextForSelfTest == "", "leaving the buttons cleared the hover name");
             await Tap(clock);
             Require(ReferenceEquals(before, _worldRouteClick), "the world took no press from the strip: " + _worldRouteClick);

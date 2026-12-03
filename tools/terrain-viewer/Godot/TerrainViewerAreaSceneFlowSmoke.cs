@@ -104,14 +104,13 @@ public partial class TerrainViewerApp
                     () => _mainMenuPanel.QuitInArt);
             }
             var no = _mainMenuPanel!.QuitButtonCentreForSelfTest(false) ?? throw new InvalidOperationException("ARC-UI-012 scene flow smoke: no quit box button");
+            // ARC-UI-3902: no press is left held across a frame, where the engine's hover drop can take it away (see BarSmokePointer).
             foreach (var pressed in new[] { true, false })
-            {
                 GetViewport().PushInput(new InputEventMouseButton
                 {
                     ButtonIndex = MouseButton.Left, Pressed = pressed, Position = no, GlobalPosition = no, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                 });
-                await Frames(1);
-            }
+            await Frames(1);
             Require(MainMenuOpen && !_mainMenu!.QuitPending && !_mainMenuPanel.QuitInArt && _mainMenu.Window == AreaMenuWindow.InPlay,
                 "a release over No answered no: the dialog box closed and the in-play window stays");
             Choose(33);
