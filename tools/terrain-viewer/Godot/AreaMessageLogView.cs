@@ -37,6 +37,10 @@ public partial class AreaMessageLogView : Control
     private bool _paneShown;
     private string _paneText = "";
 
+    /// <summary>ARC-UI-3740: the window drawn into the compact interface's popup: no background art, no black text area and no scroll
+    /// areas (ledger IB9); the popup's own fill lies under the icon and the texts. Set before the view enters the tree.</summary>
+    internal bool InPopup { get; init; }
+
     /// <summary>The texts drawn now (a text with at least one line on screen), joined by line breaks ("" when nothing is drawn).</summary>
     internal string ShownTextForSelfTest => Visible && _clear.Visible ? string.Join("\n", DrawnTexts().Select(text => text.Text)) : "";
     /// <summary>How many of the drawing's texts have at least one line on screen.</summary>
@@ -72,7 +76,7 @@ public partial class AreaMessageLogView : Control
         _background = new TextureRect { Name = "Background", Position = Local(AreaMessageLayout.BackgroundX, AreaMessageLayout.BackgroundY), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_background);
         var (x, y, w, h) = AreaMessageLayout.Window;
-        _clear = new ColorRect { Name = "Clear", Color = Colors.Black, Position = Local(x, y), Size = new(w, h), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _clear = new ColorRect { Name = "Clear", Color = InPopup ? Colors.Transparent : Colors.Black, Position = Local(x, y), Size = new(w, h), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_clear);
         _icon = new TextureRect { Name = "Icon", Position = Local(AreaMessageLayout.IconX, AreaMessageLayout.IconY), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_icon);
@@ -157,8 +161,8 @@ public partial class AreaMessageLogView : Control
     public void Render()
     {
         // The scroll areas exist in the message mode only (the mode's build shows them, 0x551210).
-        _older.Visible = _newer.Visible = !_log.PaneMode;
-        _background.Visible = !_log.PaneMode;
+        _older.Visible = _newer.Visible = !_log.PaneMode && !InPopup;
+        _background.Visible = !_log.PaneMode && !InPopup;
         _background.Texture = Art(AreaMessageLayout.BackgroundArt);
         _wide = false;
         // A hover's name in a pane mode: the mode's text area cleared to black and the name centred in it (0x5509C0, flags 0x4 | 0x8).

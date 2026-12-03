@@ -102,11 +102,10 @@ public partial class TerrainViewerApp
                     var at = portraits.PortraitCentreForSelfTest(follower)!.Value;
                     // Off the portrait and on again: the entry must not hover under the dialog (the pointer rested on it when the click opened the talk).
                     var away = new Vector2(at.X + 400, at.Y + 300);
+                    // ARC-UI-3902: no frame between the motions and the facts about them, where the engine's hover drop would make them hold for nothing.
                     GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
-                    for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     var hoversEntry = PortraitHoversForSelfTest;
                     GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
-                    for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     Fact(rules + "entering the portrait runs no hover under the dialog", PortraitHoversForSelfTest == hoversEntry && PortraitHoverKeyForSelfTest is null, $"{PortraitHoversForSelfTest - hoversEntry} run(s)");
                     Fact(rules + "the pointer over the portrait is no hover under the dialog", portraits.HoveredForSelfTest is null, portraits.HoveredForSelfTest ?? "none");
                     await ClickPortraitAsync(MouseButton.Right);
@@ -122,8 +121,8 @@ public partial class TerrainViewerApp
             var rightPressOnly = false;
             {
                 var at = portraits.PortraitCentreForSelfTest(follower)!.Value;
+                // ARC-UI-3902: no press is left held across a frame, where the engine's hover drop can take it away (see BarSmokePointer).
                 GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = at, GlobalPosition = at });
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 rightPressOnly = portraits.MenuShown;
                 await ClickPortraitAsync(MouseButton.Right, press: false);
             }

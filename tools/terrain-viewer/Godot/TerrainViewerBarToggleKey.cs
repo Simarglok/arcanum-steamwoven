@@ -25,6 +25,8 @@ public partial class TerrainViewerApp
         if (!_barToggleArmed) return true;
         _barToggleArmed = false;
         _interfaceWindows.Bar.Toggle();
+        // ARC-UI-3740: showing the bar destroys the compact interface with its popup at once (0x568C90).
+        SyncMessagePopup();
         GD.Print($"ARC-UI-3623 interface bar hidden={_interfaceWindows.Bar.Hidden} (stack {StackText()})");
         return true;
     }

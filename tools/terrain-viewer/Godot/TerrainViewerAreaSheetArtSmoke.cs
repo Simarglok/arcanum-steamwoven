@@ -32,16 +32,16 @@ public partial class TerrainViewerApp
                 Require(InterfaceHd.Enabled, "HD interface switch enabled for this isolated smoke");
             }
             async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            // ARC-UI-3902: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame runs between a motion
+            // and what it lights or writes, nor between a press and its release.
             async Task Click(Vector2 at)
             {
                 foreach (var pressed in new[] { true, false })
-                {
                     GetViewport().PushInput(new InputEventMouseButton
                     {
                         ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                     });
-                    await Frame();
-                }
+                await Frame();
             }
             // ARC-UI-078: a refusal is the original's charedit.mes text (the project's words only when the game folder has none): with no points to spend 18
             // (a stat's + is 17 first when it is at its maximum).
@@ -87,7 +87,6 @@ public partial class TerrainViewerApp
             // The pointer over the first stat's + button: its text in the message window.
             var (px, py) = AreaCharacterSheetArtLayout.Plus(2);
             GetViewport().PushInput(new InputEventMouseMotion { Position = art.PointForSelfTest(px + 3, py + 3), GlobalPosition = art.PointForSelfTest(px + 3, py + 3) });
-            await Frame();
             Require(art.RegionForSelfTest == AreaCharacterSheetArtLayout.RowHint(2), "the pointer over the + button: region " + art.RegionForSelfTest);
             // The window shows a hover entry only when nothing was stored in the last 3 s (ML2), so the smoke checks that the text exists.
             Require(art.Texts.Hint(AreaCharacterSheetArtLayout.RowHint(2)) is { Length: > 20 } hint && hint.StartsWith("Strength", StringComparison.Ordinal), "the + button's text from charedit.mes");
@@ -129,7 +128,6 @@ public partial class TerrainViewerApp
             await Frame();
             var (sx, sy) = AreaCharacterSheetPagesLayout.SkillPlus(1);
             GetViewport().PushInput(new InputEventMouseMotion { Position = pages.PointForSelfTest(sx + 3, sy + 3), GlobalPosition = pages.PointForSelfTest(sx + 3, sy + 3) });
-            await Frame();
             Require(entries.Any(entry => entry is { Kind: AreaMessageKind.SkillHint, Title.Length: > 0 }), "the pointer over a skill's + writes its hint");
             if (unspent == 0)
             {
@@ -147,7 +145,6 @@ public partial class TerrainViewerApp
             entries.Clear();
             var header = AreaCharacterSheetPagesLayout.HeaderRegion;
             GetViewport().PushInput(new InputEventMouseMotion { Position = pages.PointForSelfTest(header.X + 5, header.Y + 5), GlobalPosition = pages.PointForSelfTest(header.X + 5, header.Y + 5) });
-            await Frame();
             Require(entries.Any(entry => entry is { Title.Length: > 0 }), "the pointer over the header writes its text");
             await Capture("-tech");
             await WindowArt("tech", AreaCharacterSheetArtLayout.TechPageArtNumbers);
@@ -178,13 +175,11 @@ public partial class TerrainViewerApp
             Require(spells.ViewForSelfTest!.College == 9, "a college tab shows another college: " + spells.ViewForSelfTest.College);
             entries.Clear();
             GetViewport().PushInput(new InputEventMouseMotion { Position = spells.PointForSelfTest(cx + 5, cy + 5), GlobalPosition = spells.PointForSelfTest(cx + 5, cy + 5) });
-            await Frame();
             Require(entries.Any(entry => entry is { Kind: AreaMessageKind.SpellHint, Icon: not null, Title.Length: > 0 }), "the pointer over a tab writes the college's hint");
             var rank = spells.ViewForSelfTest.Rank;
             var (ix, iy) = AreaCharacterSheetSpellsLayout.Icon(Math.Min(rank, 4));
             entries.Clear();
             GetViewport().PushInput(new InputEventMouseMotion { Position = spells.PointForSelfTest(ix + 5, iy + 5), GlobalPosition = spells.PointForSelfTest(ix + 5, iy + 5) });
-            await Frame();
             // With the game bar's texts the hint is the hotkey bar's spell hint (the college's icon); without them the page writes the name.
             Require(entries.Any(entry => entry is { Title.Length: > 0 } && (_gameBarContent is null ? entry.Kind == AreaMessageKind.Hover : entry is { Kind: AreaMessageKind.SpellHint, Icon: not null })),
                 "the pointer over a spell writes its hint");
@@ -215,7 +210,6 @@ public partial class TerrainViewerApp
             await WindowArt("schemes", AreaCharacterSheetArtLayout.SchemesPageArtNumbers);
             var (rx, ry, _, _) = AreaCharacterSheetSchemesLayout.Row(2);
             GetViewport().PushInput(new InputEventMouseMotion { Position = schemes.PointForSelfTest(rx + 5, ry + 5), GlobalPosition = schemes.PointForSelfTest(rx + 5, ry + 5) });
-            await Frame();
             Require(schemes.HoverRowForSelfTest == 2, "the pointer over a row lights it: " + schemes.HoverRowForSelfTest);
             var wheelAt = schemes.PointForSelfTest(rx + 5, ry + 5);
             // A wheel turn is a press and a release (Godot keeps the mouse grab on the pressed control until the button mask empties).
