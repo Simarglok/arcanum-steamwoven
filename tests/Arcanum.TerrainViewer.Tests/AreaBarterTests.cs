@@ -414,7 +414,7 @@ public sealed class AreaBarterTests
     /// <summary>Opt-in (DAT_ROOT = the game folder): the installed buy lists by status, and the
     /// NPCs of every whole map that are merchants (an inventory source that buys something, their own or their substitute container's), with
     /// their price multipliers. Counts only.</summary>
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Original_buy_lists_and_the_merchants_of_the_maps()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
@@ -437,17 +437,15 @@ public sealed class AreaBarterTests
         var detachedPerMap = new List<(string Map, int Count)>();
         foreach (var map in WorldCatalog.Open(stack).Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            TerrainLoadResult result;
+            Arcanum.Data.Area.AreaSnapshot snapshot;
             try
             {
-                result = AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module,
-                    "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"),
-                    "--game-root", root, "--area-map", map.Name]), default);
+                snapshot = InteriorLoads.Load(root, map.Name)!.Snapshot;
             }
             catch (Exception error) when (error is InvalidOperationException or Arcanum.Data.Area.AreaException) { continue; }
-            if (Arcanum.Data.Inventory.AreaInventoryReader.Read(result.Area!.Snapshot).Inventory is not { } inventory) continue;
+            if (Arcanum.Data.Inventory.AreaInventoryReader.Read(snapshot).Inventory is not { } inventory) continue;
             if (inventory.Detached.Count > 0) detachedPerMap.Add((map.Name, inventory.Detached.Count));
-            var speakers = AreaConversationHost.FindSpeakers(result.Area.Snapshot).Select(s => s.Row.Key).ToHashSet();
+            var speakers = AreaConversationHost.FindSpeakers(snapshot).Select(s => s.Row.Key).ToHashSet();
             bool Buys(int set) => data.BuyList(set).Status is InventorySourceBuyStatus.Listed or InventorySourceBuyStatus.Everything;
             var count = 0;
             foreach (var npc in inventory.Holders.Where(h => h.Type == Arcanum.Data.Inventory.AreaInventoryHolderType.Npc))
@@ -468,7 +466,7 @@ public sealed class AreaBarterTests
                     stockCoins += items.Where(item => item.Type == Arcanum.Data.Inventory.AreaItemType.Gold).Sum(item => item.Quantity ?? 0);
                 }
                 count++;
-                if (CombatFieldReader.Read(result.Area.Snapshot.Objects.Single(o => o.Key == npc.Key)).Fields?.Npc is { } fields)
+                if (CombatFieldReader.Read(snapshot.Objects.Single(o => o.Key == npc.Key)).Fields?.Npc is { } fields)
                     multipliers[fields.RetailPriceMultiplier] = multipliers.GetValueOrDefault(fields.RetailPriceMultiplier) + 1;
             }
             if (count > 0) perMap.Add((map.Name, count));

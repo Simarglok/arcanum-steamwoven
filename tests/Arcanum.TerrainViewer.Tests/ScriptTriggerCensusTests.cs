@@ -41,23 +41,22 @@ public sealed class ScriptTriggerCensusTests
         _ => null,
     };
 
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_object_attachment_is_counted_by_point_with_what_its_host_admits()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
-        var first = AreaLoadOperation.Execute(1, Arguments(root, "crematorium-lev 1"), default);
+        var first = InteriorLoads.Load(root, "crematorium-lev 1")!;
         // Per point: attachment rows, distinct scripts, rows whose script is missing, rows admitted by the host's set, by the old heartbeat set.
         var rows = new int[ScrPoint.Count]; var missing = new int[ScrPoint.Count]; var admitted = new int[ScrPoint.Count]; var old = new int[ScrPoint.Count];
         var scripts = Enumerable.Range(0, ScrPoint.Count).Select(_ => new HashSet<int>()).ToArray();
         var refusals = new Dictionary<(int Point, string Refusal), int>();
         var maps = 0; var opening = new List<string>(); var openingAdmitted = new List<string>();
-        foreach (var destination in first.MapDestinations!.Values)
+        foreach (var destination in first.Destinations!.Values)
         {
-            var result = AreaLoadOperation.Execute(1, Arguments(root, destination.Name), default);
-            if (result.Area is null) continue;
+            if (InteriorLoads.Load(root, destination.Name) is not { } load) continue;
             maps++;
-            foreach (var row in result.Area.Snapshot.Objects.GroupBy(AreaUseScriptHost.EntityId).Select(g => g.First()))
+            foreach (var row in load.Snapshot.Objects.GroupBy(AreaUseScriptHost.EntityId).Select(g => g.First()))
             for (var point = 0; point < ScrPoint.Count; point++)
             {
                 if (point == ScrPoint.DialogOverride || AreaUseScriptHost.LoadedSlot(row, point) is not { Script: > 0 } slot) continue;
@@ -273,7 +272,7 @@ public sealed class ScriptTriggerCensusTests
     /// the damage apply's loop runs (object type 7, <see cref="AreaUseScriptHost.RunArmourCritical"/>) are counted apart from the weapons whose points the hit step runs. Every script of an armour piece is read against the combat-point set
     /// (<see cref="AreaUseScriptHost.CombatPointAdmission"/>). Numbers and script numbers only; <c>ARC_ARMOUR_CRITICAL_CENSUS</c>, when set, receives the report. Opt-in: <c>DAT_ROOT</c>.
     /// </summary>
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void The_installed_critical_points_are_counted_by_object_type_and_the_armour_scripts_are_read_against_the_combat_point_set()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
@@ -287,7 +286,7 @@ public sealed class ScriptTriggerCensusTests
         {
             // A map the installed data does not open whole is skipped, as the other whole-map censuses do.
             Arcanum.Data.Area.AreaSnapshot? snapshot;
-            try { snapshot = AreaLoadOperation.Execute(1, Arguments(root, map.Name), default).Area?.Snapshot; }
+            try { snapshot = InteriorLoads.Load(root, map.Name)?.Snapshot; }
             catch (Exception error) when (error is InvalidOperationException or Arcanum.Data.Area.AreaException) { report.Add($"skipped {map.Name}: {error.Message}"); continue; }
             if (snapshot is null) continue;
             maps++;
@@ -337,7 +336,7 @@ public sealed class ScriptTriggerCensusTests
     /// ARC-SCRIPT-2841 (ledger TQ31; AC2): the installed weapons (object type 5) whose attachments the self-hit of a critical miss reaches: the hit (7) and critical-hit (34) points, over the placed rows of every map the data opens whole and over every item
     /// prototype, with the script numbers; the attacker's critter-hits point (26) is counted over the critters. Numbers and script numbers only; <c>ARC_SELF_HIT_CENSUS</c>, when set, receives the report. Opt-in: <c>DAT_ROOT</c>.
     /// </summary>
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void The_installed_weapons_with_hit_and_critical_hit_scripts_that_a_critical_miss_self_hit_reaches_are_counted()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
@@ -349,7 +348,7 @@ public sealed class ScriptTriggerCensusTests
         foreach (var map in WorldCatalog.Open(stack).Maps)
         {
             Arcanum.Data.Area.AreaSnapshot? snapshot;
-            try { snapshot = AreaLoadOperation.Execute(1, Arguments(root, map.Name), default).Area?.Snapshot; }
+            try { snapshot = InteriorLoads.Load(root, map.Name)?.Snapshot; }
             catch (Exception error) when (error is InvalidOperationException or Arcanum.Data.Area.AreaException) { report.Add($"skipped {map.Name}: {error.Message}"); continue; }
             if (snapshot is null) continue;
             maps++;
@@ -385,8 +384,4 @@ public sealed class ScriptTriggerCensusTests
         Assert.AreEqual((4, 9), (byPrototype[(ScrPoint.Hit, 5)].Prototypes, byPrototype[(ScrPoint.CritterHits, 16)].Prototypes));
         Assert.IsFalse(byPrototype.ContainsKey((ScrPoint.CriticalHit, 5)), "no weapon prototype carries the critical-hit point");
     }
-
-    private static TerrainViewerArguments Arguments(string root, string map) => TerrainViewerArguments.Parse(["--mode", "crash-site-area",
-        "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
-        "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", map]);
 }

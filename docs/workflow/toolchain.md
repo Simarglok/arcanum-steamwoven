@@ -592,7 +592,11 @@ before it. It replaces the earlier
   of its own, as the launcher's detached viewer does. A wrapper killed with SIGKILL cannot stop its command: a Godot
   command then keeps the place until it ends or its limit passes, when the next waiter (or `./arcanum queue`) stops
   its process group the same way (a group that survives SIGKILL for 30 s, or one first looked at an hour late, is
-  dropped); a `dotnet` command keeps running outside the queue.
+  dropped); a `dotnet` command keeps running outside the queue. A wrapper killed during a stop it had begun leaves
+  that stop in its ticket: for every kind, and also before the limit or without one, the next waiter finishes it, with
+  SIGKILL 10 s after the stop began (ARC-DEV-3783). A wrapper from a checkout without it does not record its stop, and
+  a waiter from such a checkout does not finish one: it waits for a Godot run's limit and may drop a `dotnet` ticket
+  while its command still lives.
 - **Crashes.** Each place is a ticket file in `~/Library/Application Support/Arcanum Steamwoven/run-queue/` (or
   `$ARCANUM_LOCAL_HOME/run-queue`) whose lock the wrapper holds; for Godot kinds the command holds it too, so a run
   whose wrapper was killed keeps its place until its command ends or runs out of time. The kernel drops the lock of a dead process, and a
@@ -1951,6 +1955,39 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Whole-core step assessment | The Area variables except the oracle, plus `ARC_AREA_EFFECTS`, `ARC_AREA_PATCH` | Data project, `FullyQualifiedName~AreaStepOriginalDataTests&TestCategory=RealData`; [API and observations](../world/area-step-assessment.md) |
 | Function oracle | `ARCANUM_EXE` (the installed `Arcanum.exe`) and the oracle's files from `./arcanum oracle` (`ARCANUM_ORACLE_DIR`, default `research-private/oracle/`) | Simulation project, `TestCategory=OriginalExe`; [function oracle](#function-oracle) |
 | Click route on the whole core | `ARC_AREA_ORIGINAL=1` and the area coordinator roles (module, resource1/2, mobile, prototypes, effects, patch) | Terrain Viewer tests, `FullyQualifiedName~AreaRouteOriginalTests&TestCategory=RealData`; [route core](../world/click-route-runtime.md) |
+
+### Terrain viewer tests with original data (ARC-DEV-2404)
+
+With `DAT_ROOT` set the whole terrain viewer test project also runs its real-data tests, many of which load every interior of the installation. Both commands run from the repository root, with `DAT_ROOT` = the installed game folder, after the project is built:
+
+```sh
+# Without the tests that walk the whole installation: about 2 minutes.
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build \
+  --filter "TestCategory!=WholeInstall" --logger "console;verbosity=minimal"
+# Everything: about 11 minutes (the queue's default timeout for this kind is 45).
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build \
+  --logger "console;verbosity=minimal"
+```
+
+Measured 2026-12-03 on the M4 Pro, Debug build, retail installation, other sessions' runs sharing the machine: 2 min 8 s and 11 min 16 s (3,386 tests; peak resident memory of the whole run about 5 GB). Before ARC-DEV-2404 the full run took 30 min 49 s.
+
+| Slowest tests of the full run | Before | After |
+| --- | --- | --- |
+| `Every_interior_the_strict_plan_reads_completely_loads_in_the_viewer` | 162 s | 84 s |
+| `Every_interior_door_has_its_frames_and_a_closed_unlocked_door_opens_by_a_step` | 100 s | 88 s |
+| `Original_buy_lists_and_the_merchants_of_the_maps` (the first census here: it pays for the shared loads) | 121 s | 72 s |
+| `Junk_piles_the_interiors_place_are_counted` | 34 s | 47 s |
+| `Every_installed_item_whose_wield_on_script_asks_the_identified_test_is_wielded` | 61 s | 42 s |
+| The seven other censuses on the shared loads (script triggers (3), toggle state, scenery lights, destroy points, restock), each | 100-109 s | under 7 s |
+| Body armour census and `Every_guarded_use_site_and_every_tile_and_sector_script_runs_or_is_refused_by_its_set` (shared loads) | 94 s, 109 s | under 7 s |
+
+What keeps it bounded:
+
+- A test that reads every interior's objects, step evidence or transitions takes the load from [`InteriorLoads`](../../tests/Arcanum.TerrainViewer.Tests/InteriorLoads.cs), which loads each map once per test run. A test that needs the plan or the frames, or other load arguments, loads for itself.
+- The test project runs under the server GC (`ServerGarbageCollection`): with the shared loads in memory (about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
+- A test that walks the whole installation (over about 20 seconds alone) carries `TestCategory("WholeInstall")` besides `RealData`.
+
+To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results-directory artifacts/viewer-times` and read each result's `duration`.
 
 ### Real-data pins (ARC-DATA-1435)
 
