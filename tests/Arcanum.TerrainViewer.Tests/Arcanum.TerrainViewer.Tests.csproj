@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../Shared/PrototypeDirectoryFixture.cs" Link="Shared/PrototypeDirectoryFixture.cs" />
     <Compile Include="../Shared/AreaInventoryFixture.cs" Link="Shared/AreaInventoryFixture.cs" />
+    <Compile Include="../Shared/RealDataPins.cs" Link="Shared/RealDataPins.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../tools/terrain-viewer/Core/Arcanum.TerrainViewer.Core.csproj" />
