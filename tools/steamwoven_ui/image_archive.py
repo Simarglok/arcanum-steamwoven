@@ -10,7 +10,8 @@ A pipeline file that stays where the batch pipeline wrote it (outbox, codex-work
 `location: pipeline` (`pipeline`) instead of a copy. This tool is the registry's only writer.
 `remove` and `retask` repair rows under the wrong task (ARC-DEV-3440), archive rows only; both take a row with the
 `final/` copy of its content (`superseded/` files are history and stay), and check every named file before they change the first one.
-`remove` deletes only what another task holds in an archive file of its own (a pipeline row does not count), a `final` row only if held as `final`.
+`remove` deletes only what another task holds in an archive file of its own (a pipeline row or a file reached through a link does not count), a `final` row only if held as `final`.
+A `retask` that was stopped or failed part way is completed by running the same command again (ARC-DEV-3653).
 Parallel sessions share the registry: its writers (`add`, `mark`, `scan`, `pipeline`, `remove`, `retask`) take turns
 (`registry.lock`), and a save applies only what its session added, changed or removed to the rows on disk, where
 another session's newer status stays (ARC-DEV-3439).
@@ -423,20 +424,31 @@ def _shadow(registry: Registry) -> Registry:
     return shadow
 
 
+def _through_link(registry: Registry, row: dict) -> bool:
+    """The archive row's file, or a folder on its way below the archive root, is a symbolic link."""
+    path = registry.root
+    for part in Path(row["task"], row["file"]).parts:
+        path /= part
+        if path.is_symlink():
+            return True
+    return False
+
+
 def _holder(registry: Registry, task: str, digest: str, doomed: list[dict], *, final: bool) -> dict | None:
-    """An archive row of another task (`final` when asked) whose own file, no link to a doomed one, has the bytes.
-    A pipeline row does not count: the pipeline rewrites its files."""
+    """An archive row of another task (`final` when asked) whose own file, reached through no link and not the same file
+    as a doomed one, has the bytes. A pipeline row does not count: the pipeline rewrites its files."""
     gone = [p for p in (_row_path(registry, r) for r in doomed) if p.exists()]
     for (location, t, _), r in sorted(registry.rows.items()):
         if location != "archive" or t == task or r["sha256"] != digest or (final and r["status"] != "final"):
             continue
         path = _row_path(registry, r)
-        if _holds(registry, r) and not path.is_symlink() and not any(os.path.samefile(path, p) for p in gone):
+        if _holds(registry, r) and not _through_link(registry, r) and not any(os.path.samefile(path, p) for p in gone):
             return r
     return None
 
 
-def _plan_removal(registry: Registry, task: str, rel: str) -> tuple[list[dict], dict]:
+def _plan_removal(registry: Registry, task: str, rel: str, earlier: list[dict]) -> tuple[list[dict], dict]:
+    """The rows `remove` deletes for one named file and their holder; `earlier`: the rows the batch deletes before it."""
     row = _named_row(registry, task, rel)
     digest = row["sha256"]
     doomed, others = [row], []
@@ -445,7 +457,7 @@ def _plan_removal(registry: Registry, task: str, rel: str) -> tuple[list[dict], 
         if not any(r["status"] == "final" for r in others):  # `final/` holds only what another row still accepts
             doomed += _final_copies(registry, task, digest)
     accepted = any(r["status"] == "final" for r in doomed) and not any(r["status"] == "final" for r in others)
-    holder = _holder(registry, task, digest, doomed, final=accepted)
+    holder = _holder(registry, task, digest, earlier + doomed, final=accepted)
     if holder is None:
         what = "as `final`, which this row is" if accepted else "in an archive file of its own"
         raise ValueError(f"{task}/{rel}: no other task holds this content {what}; nothing is removed")
@@ -459,9 +471,10 @@ def plan_remove(registry: Registry, task: str, rels: list[str]) -> list[tuple[li
     """Per named file, the rows `remove` would delete and the row of another task that keeps the content, each file
     planned on what the ones before it leave; changes nothing. Refuses content no other task holds in the archive (a
     `final` row: as `final`), and a file that changed since it was registered (its new bytes are held nowhere else)."""
-    shadow, plan = _shadow(registry), []
+    shadow, plan, earlier = _shadow(registry), [], []
     for rel in dict.fromkeys(rels):
-        doomed, holder = _plan_removal(shadow, task, rel)
+        doomed, holder = _plan_removal(shadow, task, rel, earlier)
+        earlier += doomed
         for row in doomed:
             shadow.drop(row)
         plan.append((doomed, holder))
@@ -493,7 +506,39 @@ def _free_rel(registry: Registry, task: str, rel: str, digest: str) -> str:
     return candidate
 
 
+def _renames(candidate: str, rel: str, digest: str) -> bool:
+    """`candidate` is a path `_free_rel` gives `rel`."""
+    path, other = Path(rel), Path(candidate)
+    extra = rf"(-{digest[:8]}(-\d+)?)?"
+    return (other.parent, other.suffix) == (path.parent, path.suffix) and re.fullmatch(re.escape(path.stem) + extra, other.stem) is not None
+
+
+def _arrived(registry: Registry, to: str, row: dict) -> str | None:
+    """The path in `to` where a stopped `retask` left the file of `row`, which is gone from its own path: a file under a
+    name the move gives it, with the row's bytes and no row of its own."""
+    folder = (registry.root / to / row["file"]).parent
+    if os.path.lexists(_row_path(registry, row)) or not folder.is_dir():
+        return None
+    found = [(Path(row["file"]).parent / p.name).as_posix() for p in folder.iterdir() if p.is_file() and not p.is_symlink()]
+    for rel in sorted(found, key=lambda f: (len(f), f), reverse=True):  # the move took the first free name: try the last first
+        if _renames(rel, row["file"], row["sha256"]) and ("archive", to, rel) not in registry.rows \
+                and sha256_file(registry.root / to / rel) == row["sha256"]:
+            return rel
+    return None
+
+
+def _moved_before(registry: Registry, task: str, rel: str, to: str) -> bool:
+    """`task` has neither a row nor a file at `rel`, and `to` holds a file an earlier `retask` moved from there."""
+    if ("archive", task, rel) in registry.rows or os.path.lexists(registry.root / task / rel):
+        return False
+    return any(location == "archive" and t == to and r["basis"].get("retask_from") == task
+               and _renames(f, rel, r["sha256"]) and _holds(registry, r)
+               for (location, t, f), r in registry.rows.items())
+
+
 def _plan_move(registry: Registry, task: str, rel: str, to: str) -> list[tuple[dict, dict]]:
+    if _moved_before(registry, task, rel, to):  # a rerun of a batch that stopped at a later file
+        return []
     row = _named_row(registry, task, rel)
     digest = row["sha256"]
     moving = [row]
@@ -506,10 +551,11 @@ def _plan_move(registry: Registry, task: str, rel: str, to: str) -> list[tuple[d
         raise ValueError(f"{to} already holds the content of {task}/{rel} as {held[0]['file']}; `remove` the row instead")
     pairs: list[tuple[dict, dict]] = []
     for r in moving:  # the original first: its copies name its new path
-        if not _holds(registry, r):
+        arrived = None if _holds(registry, r) else _arrived(registry, to, r)
+        if arrived is None and not _holds(registry, r):
             raise ValueError(f"{task}/{r['file']} is missing or changed since it was registered; nothing is moved")
         renamed = {str(_row_path(registry, old)): str(_row_path(registry, new)) for old, new in pairs}
-        new = dict(r, task=to, file=_free_rel(registry, to, r["file"], digest), sources=sorted({renamed.get(s, s) for s in r["sources"]}),
+        new = dict(r, task=to, file=arrived or _free_rel(registry, to, r["file"], digest), sources=sorted({renamed.get(s, s) for s in r["sources"]}),
                    basis={**r["basis"], "task_basis": "retask", "retask_from": task})
         registry.drop(r)
         pairs.append((r, registry.put(new)))
@@ -517,7 +563,8 @@ def _plan_move(registry: Registry, task: str, rel: str, to: str) -> list[tuple[d
 
 
 def plan_retask(registry: Registry, task: str, rels: list[str], to: str) -> list[list[tuple[dict, dict]]]:
-    """Per named file, the (old row, new row) pairs `retask` would move; changes nothing."""
+    """Per named file, the (old row, new row) pairs `retask` would move; none for a file an earlier run moved to `to`.
+    Changes nothing."""
     if check_task(to) == task:
         raise ValueError(f"{', '.join(rels)}: already a row of {task}")
     shadow = _shadow(registry)
@@ -527,18 +574,23 @@ def plan_retask(registry: Registry, task: str, rels: list[str], to: str) -> list
 def retask(registry: Registry, task: str, rels: list[str], to: str) -> list[list[tuple[dict, dict]]]:
     """Move the archive rows of `task` at `rels`, with their files and `final/` copies, to the task `to`: same path inside
     the task folder unless it is taken, same kind, status and note; `basis` records the move. All are checked first; the
-    registry is written after each named file. Call it inside `writing`."""
+    registry is written after each named file, and its rows change only once all its files are moved, so a run that
+    stopped or failed in between leaves the old rows and the same command completes it. Call it inside `writing`."""
     plan = plan_retask(registry, task, rels, to)
     for pairs in plan:
         for old, new in pairs:
             src, target = _row_path(registry, old), _row_path(registry, new)
+            if not os.path.lexists(src) and _holds(registry, new):
+                continue  # a stopped run already moved this one
             if target.exists():
                 raise ValueError(f"{to}/{new['file']} appeared since it was checked")
             target.parent.mkdir(parents=True, exist_ok=True)
             os.replace(src, target)
-            registry.drop(old)  # only after the move: a failed move keeps the row
+        for old, new in reversed(pairs):  # only after every move of the named file; its own row last, so a rerun still finds it
+            registry.drop(old)
             registry.put(new)
-            _prune(registry, src.parent)
+        for old, _ in pairs:
+            _prune(registry, _row_path(registry, old).parent)
         registry._write()
     return plan
 
@@ -769,7 +821,9 @@ def cmd_retask(args) -> int:
         with writing() as reg:
             done = retask(reg, args.task, args.files, args.to)
     word = "would move" if args.dry_run else "moved"
-    for moved in done:
+    for rel, moved in zip(dict.fromkeys(args.files), done):
+        if not moved:
+            print(f"already in {args.to}: {args.task}/{rel}")
         for old, new in moved:
             print(f"{word} {old['task']}/{old['file']} -> {new['task']}/{new['file']}")
     print(f"retask: {word} {sum(len(m) for m in done)} rows")
