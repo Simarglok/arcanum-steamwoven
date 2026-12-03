@@ -928,12 +928,13 @@ queued run is its own process.
 | `System.MissingMethodException` for a method of Roslyn itself, in a compile | [#3134](https://github.com/Simarglok/arcanum-steamwoven/issues/3134) |
 | `error AD0001`, an SDK analyzer throwing the same exception | [#3401](https://github.com/Simarglok/arcanum-steamwoven/issues/3401) (closed as a duplicate of #3134) |
 | `error MSB4242`, the workload resolver failing on an empty sequence | [#3677](https://github.com/Simarglok/arcanum-steamwoven/issues/3677) |
-| exit 138 (`SIGBUS`) or 134 (abort) with a `dotnet-*.ips` report in `~/Library/Logs/DiagnosticReports` | #3134 |
+| a restore or build dying by a signal (exit 138, `SIGBUS`, seen once) or an abort inside `libcoreclr.dylib`, with a `dotnet-*.ips` report in `~/Library/Logs/DiagnosticReports` | #3134 |
 
 **Established** from the macOS crash reports of 2026-12-02 (Apple M4 Pro, macOS 27.2, SDK 8.0.425, runtime 8.0.31):
 `dotnet` died inside `libcoreclr.dylib` three times, 0.5 to 1.3 s after its start. One was a `SIGBUS` in
 `Dictionary::PopulateEntry` (queue run 65782, exit 138); two were aborts, one after a hardware exception and one from an
-unhandled exception in `PreStubWorker`. The `PopulateEntry` stack matches
+unhandled exception in `PreStubWorker` (which queue runs they belong to is not known). The `PopulateEntry` stack matches
+one reported in the comments of
 [dotnet/runtime#119761](https://github.com/dotnet/runtime/issues/119761). The race fixed for it, a generic dictionary
 layout published without a memory barrier on arm64
 ([dotnet/runtime#129763](https://github.com/dotnet/runtime/pull/129763)), went to .NET 11 and was backported to
@@ -941,8 +942,8 @@ layout published without a memory barrier on arm64
 .NET 8 support ended in November 2026.
 
 **Not proven:** that this race, or one runtime fault at all, produces the three build errors of the table. They are
-consistent with it (each is impossible for unchanged files in a fresh process, and the SDK folder had not been changed
-since August 2026). 6508 evaluations of `Arcanum.World.csproj` and 404 compiles of it, four at once, reproduced
+consistent with it (each is impossible for unchanged files in a fresh process, and the SDK's folders for the SDK
+version and the workload manifests date from August 2026). 6508 evaluations of `Arcanum.World.csproj` and 404 compiles of it, four at once, reproduced
 nothing, so a bounded run cannot compare a mitigation.
 
 No retry and no runtime setting is added to the queue. Whether and when to upgrade to .NET 10 is the owner's decision
