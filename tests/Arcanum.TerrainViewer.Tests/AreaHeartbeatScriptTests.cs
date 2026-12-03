@@ -959,6 +959,18 @@ public sealed class AreaHeartbeatScriptTests
             Assert.IsNull(host.ProbeExamine(none, rules), "script 0");
             Assert.AreEqual(before, session.Version, "a probe changes nothing, a write or a draw included");
 
+            // ARC-DEV-3782: only a body that skips by a script already run counts as skipping; one whose real answer is not known is passed over.
+            AreaExamineChoice Choice(AreaObjectRecord row, bool scriptRun) => host.ProbeExamine(row, rules)!.Choose(scriptRun);
+            foreach (var scriptRun in new[] { false, true })
+            {
+                Assert.AreEqual(AreaExamineChoice.Hover, Choice(allows, scriptRun));
+                Assert.AreEqual(AreaExamineChoice.PassedOver, Choice(writes, scriptRun));
+                Assert.AreEqual(AreaExamineChoice.PassedOver, Choice(draws, scriptRun));
+                Assert.AreEqual(AreaExamineChoice.PassedOver, new AreaExamineProbe(817, false, false, true).Choose(scriptRun), "a draw may turn an answer that does not skip");
+            }
+            Assert.AreEqual(AreaExamineChoice.Hover, Choice(prints, false));
+            Assert.AreEqual(AreaExamineChoice.Skipping, Choice(prints, true));
+
             Assert.IsTrue(AreaUseScriptHost.ExamineSkips(host.RunExamine(skips, rules)));
             Assert.IsTrue(AreaUseScriptHost.ExamineSkips(host.RunExamine(prints, rules)));
             Assert.AreEqual(before, session.Version, "the run of a script the probe says changes nothing leaves the session as it was");

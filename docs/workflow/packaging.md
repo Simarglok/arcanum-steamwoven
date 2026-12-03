@@ -125,6 +125,7 @@ The complete smoke run (the Crash Site smoke, the map batteries and every stage)
     ./arcanum daily               # fetch origin main; skip if both packages hold it; else checks, smoke, export gates, packages
     ./arcanum daily --dry-run     # fetch, say whether it would build and print the steps; run nothing else
     ./arcanum daily --force       # build although the packages hold origin/main or the last day failed on it
+    ./arcanum daily --print-launchd   # the launchd agent (03:00), for the owner to load
 
 It is `tools/local_dev/daily.py` (tests `tools/local_dev/test_daily.py`). It is not itself a queued run: each of its
 steps takes its own place in the [launch queue](toolchain.md#launch-queue-arc-dev-033), so it refuses to run inside
@@ -176,6 +177,20 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
 6. `./arcanum package mac`, then `win`, of that same commit (`--ref COMMIT --no-fetch`), each told the chain's result as
    `--map-smoke`, which `BUILD.txt` keeps as its `map-smoke` line (`PASS (crash-site, main, town, wild, ruins, stages-main, ...)`: the steps that ran); a
    plain `./arcanum package` writes `map-smoke NOT RUN (...)`. Each platform is tried even when the other failed.
+
+**Schedule** (ARC-DEV-3784). The repository starts nothing; the owner's launchd agent runs the daily at 03:00 from its
+own fresh worktree of `origin/main` under `caffeinate`, and logs to `~/Library/Logs/arcanum-daily.log`. Print it from an
+up-to-date checkout in a plain terminal (the agent keeps that shell's `PATH`) into a temporary file, so that a failed print
+leaves the installed plist as it was, and load it:
+
+    ./arcanum daily --print-launchd > /tmp/arcanum-daily.plist && plutil -lint /tmp/arcanum-daily.plist &&
+      mv /tmp/arcanum-daily.plist ~/Library/LaunchAgents/com.arcanum.steamwoven.daily.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.arcanum.steamwoven.daily.plist
+
+An agent installed before this command (set up by hand) has no `ExitTimeOut` and a stop leaves its worktree behind:
+replace it, with `launchctl bootout gui/$(id -u)/com.arcanum.steamwoven.daily` (if loaded) before the commands above.
+A `bootout` while a daily runs stops it as the [rolling smoke's agent is stopped](toolchain.md#rolling-smoke-on-main-arc-dev-2226)
+and logs `daily agent: stopped, its worktree is removed`.
 
 **Sleep** (ARC-DEV-3739: on 2026-12-02 the smoke ran with the lid closed on battery, in dark wakes only, where window
 runs hardly advance and audio takes no samples). While it runs, `daily` holds a power assertion

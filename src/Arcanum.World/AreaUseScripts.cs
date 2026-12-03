@@ -122,7 +122,17 @@ public sealed record AreaBedScriptRun(AreaBedAnswer Answer, AreaScriptedUse Use)
 /// <summary>ARC-DEV-3728: <see cref="AreaUseScriptHost.ProbeExamine"/>'s answer: the examine script's number, whether the dispatcher's answer is "skip default", whether a run would change nothing in the game (no draw and no effect
 /// but printed lines) and whether the script drew from the generator. <paramref name="Skips"/> is what <see cref="AreaUseScriptHost.RunExamine"/> then answers only for a run that changes nothing: a draw may turn the answer, and
 /// the run of a script with effects may be rejected (the object is then described).</summary>
-public sealed record AreaExamineProbe(int Script, bool Skips, bool ChangesNothing, bool Drew);
+public sealed record AreaExamineProbe(int Script, bool Skips, bool ChangesNothing, bool Drew)
+{
+    /// <summary>ARC-DEV-3728, ARC-DEV-3782: the check's choice for the body; <paramref name="scriptRun"/> says that a hover already ran <see cref="Script"/> to a skip default.
+    /// A script that drew is passed over whatever the probe answered: the real draw may turn the answer, and it moves the generator.</summary>
+    public AreaExamineChoice Choose(bool scriptRun) => Drew || Skips && !ChangesNothing ? AreaExamineChoice.PassedOver
+        : Skips && scriptRun ? AreaExamineChoice.Skipping : AreaExamineChoice.Hover;
+}
+
+/// <summary>ARC-DEV-3782: what the hover-window check does with a probed body (<see cref="AreaExamineProbe.Choose"/>): <see cref="Hover"/> it; leave it as <see cref="Skipping"/> (it answers skip default and its script was already run once);
+/// or leave it <see cref="PassedOver"/>, its real answer not known and its script not run for it (the run would draw, or has effects besides printed lines).</summary>
+public enum AreaExamineChoice { Hover, Skipping, PassedOver }
 
 /// <summary>A scripted use: the outcome, the first teleport of the player the run asked for, the printed lines the viewer
 /// shows, the dispatcher's result and a detail (identifiers and statuses only).</summary>

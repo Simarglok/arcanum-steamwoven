@@ -1150,11 +1150,11 @@ It is `tools/local_dev/main_smoke.py` (the flag: `red_flag.py`; tests `tools.loc
   The owner starts it (human gate of the issue).
 - **Stop (ARC-DEV-3769).** A launchd stop (`bootout`) sends SIGTERM to the agent's shell alone; when that shell dies,
   launchd signals what is left in its process group, but nothing then removes the shell's own worktree. So the generated
-  script keeps the shell: it passes the stop on to the fetch or to main-smoke, waits for it to end (main-smoke ends its
-  running step and removes its worktree), removes the agent's worktree and logs
-  `main-smoke agent: stopped, its worktree is removed`. A checkout that already runs, in the script or in main-smoke, is
-  left to finish first, so that nothing still writes into a folder being removed. The plist's `ExitTimeOut`
-  (`main_smoke.EXIT_SECONDS`, 180 s) is the time launchd gives all this before SIGKILL. A plist printed before this
+  script (`daily.agent_script`, the daily's agent has the same one) keeps the shell: it passes the stop on to the fetch or
+  to the command, waits for it to end (the command ends its running step and removes its worktree), removes the agent's
+  worktree and logs `main-smoke agent: stopped, its worktree is removed`. A checkout that already runs, in the script or in
+  the command, is left to finish first, so that nothing still writes into a folder being removed. The plist's `ExitTimeOut`
+  (`daily.EXIT_SECONDS`, 180 s) is the time launchd gives all this before SIGKILL. A plist printed before this
   change keeps the old behaviour: print it again from an up-to-date checkout, then `bootout` (if loaded) and `bootstrap`
   it.
 
