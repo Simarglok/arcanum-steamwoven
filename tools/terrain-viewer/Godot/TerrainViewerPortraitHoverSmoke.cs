@@ -25,11 +25,9 @@ public partial class TerrainViewerApp
         var companion = _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == follower) ?? throw new InvalidOperationException("ARC-UI-1281 smoke: no companion");
         var at = portraits.PortraitCentreForSelfTest(follower) ?? throw new InvalidOperationException("ARC-UI-1281 smoke: no portrait");
         var away = GetViewport().GetVisibleRect().Size * .5f;
-        async Task MoveAsync(Vector2 to)
-        {
-            GetViewport().PushInput(new InputEventMouseMotion { Position = to, GlobalPosition = to });
-            for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        }
+        // ARC-UI-3902: the engine can take a hover away at any frame (see BarSmokePointer): the entry's examine and window run inside the push, so no frame runs
+        // between a motion and the facts about it.
+        void Move(Vector2 to) => GetViewport().PushInput(new InputEventMouseMotion { Position = to, GlobalPosition = to });
         void Fact(string name, bool original, string seen) => facts.Add((name, original, seen));
         // ARC_AREA_HOVER_WINDOW_CAPTURE: the before and after readbacks for the thread's composite (never committed).
         var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_HOVER_WINDOW_CAPTURE");
@@ -43,18 +41,17 @@ public partial class TerrainViewerApp
         }
         var bars = _gameBarPanel is { Visible: true };
         portraits.CloseMenu();
-        await MoveAsync(away);
+        Move(away);
         Fact("the pointer off the portraits: no hover", portraits.HoveredForSelfTest is null && PortraitHoverKeyForSelfTest is null, $"{portraits.HoveredForSelfTest}/{PortraitHoverKeyForSelfTest}");
 
         // 1. Entering the portrait runs the examine once.
         await SaveAsync("before");
         var before = PortraitHoversForSelfTest;
-        await MoveAsync(at);
-        await SaveAsync("after");
+        Move(at);
         Fact("entering the portrait hovers the follower", portraits.HoveredForSelfTest == follower && PortraitHoverKeyForSelfTest == companion.Key,
             $"{portraits.HoveredForSelfTest} key {PortraitHoverKeyForSelfTest}");
         Fact("... and runs the examine once", PortraitHoversForSelfTest == before + 1, $"{PortraitHoversForSelfTest - before} run(s)");
-        await MoveAsync(at + new Vector2(1, 1));
+        Move(at + new Vector2(1, 1));
         Fact("... the pointer moving inside the portrait runs nothing more", PortraitHoversForSelfTest == before + 1, $"{PortraitHoversForSelfTest - before} run(s)");
         if (bars)
         {
@@ -62,9 +59,10 @@ public partial class TerrainViewerApp
             Fact("... the follower's window shows in the message window", window is not null && ReferenceEquals(_messageLog.Shown, window), window is null ? "none" : "shown");
         }
         else Fact("... the bars are off: the script ran, no window", HoverWindowForSelfTest is null, "bars off");
+        if (!string.IsNullOrWhiteSpace(capture)) { Move(away); Move(at); await SaveAsync("after"); }
 
         // 2. Leaving clears.
-        await MoveAsync(away);
+        Move(away);
         Fact("leaving the portrait clears the hover", portraits.HoveredForSelfTest is null && PortraitHoverKeyForSelfTest is null && HoverWindowForSelfTest is null,
             $"{portraits.HoveredForSelfTest}/{PortraitHoverKeyForSelfTest}/{(HoverWindowForSelfTest is null ? "no window" : "window")}");
 
@@ -74,13 +72,13 @@ public partial class TerrainViewerApp
             GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = down, Position = at, GlobalPosition = at });
         for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Fact("the right release opened the order menu", portraits.MenuShown, portraits.MenuShown ? "menu" : "none");
-        await MoveAsync(away);
+        Move(away);
         before = PortraitHoversForSelfTest;
-        await MoveAsync(at);
+        Move(at);
         Fact("entering with the order menu open runs nothing (the pointer is on the portrait)", portraits.HoveredForSelfTest == follower && PortraitHoversForSelfTest == before,
             $"{portraits.HoveredForSelfTest} {PortraitHoversForSelfTest - before} run(s)");
         portraits.CloseMenu();
-        await MoveAsync(away);
+        Move(away);
 
         return facts;
     }

@@ -14,7 +14,7 @@ public partial class TerrainViewerApp
     // entering the spell's icon names it in the mode's text area; a click on it plays 3000 and 3001 and activates it (its cursor opens, or a
     // self spell is cast); the pointer above the strip gives the window back to the log (ML8) and the pane hides.
     private async Task RunSpellPaneStripSmokeAsync(GameSessionOwner session, int spell, Func<int, Task> frames, Func<Vector2, Task> click,
-        Func<Vector2, Vector2?, Task> hover)
+        Action<Vector2, Vector2?> hover)
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-053 spell-pane smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-053 spell-pane smoke: " + why); } }
         CancelSpellTargeting(null);
@@ -51,7 +51,7 @@ public partial class TerrainViewerApp
 
         // From the strip's empty part below the buttons (inside the strip, so the pane keeps the window), onto the spell's icon.
         var icon = view.SpellCentreForSelfTest(spell)!.Value;
-        await hover(icon, icon + new Vector2(0, 40));
+        hover(icon, icon + new Vector2(0, 40));
         Require(_messageLog.PaneMode && _gameBarPanel!.MessageLog.PaneNameForSelfTest == AreaSpellsPage.SpellName(_spellData?.Data, spell),
             $"entering the icon names the spell: '{_gameBarPanel!.MessageLog.PaneNameForSelfTest}'");
 
@@ -64,7 +64,8 @@ public partial class TerrainViewerApp
         Require(session.QueryHotkeys().Recent[0] == Arcanum.Simulation.Hotkeys.HotkeyEntry.ForSpell(spell), "the press became the latest recent action");
         CancelSpellTargeting(null);
 
-        await hover(new Vector2(40, 120), null);
+        hover(new Vector2(40, 120), null);
+        await frames(1); // the strip's parts follow the log's mode at the next frame; no GUI hover is read here
         Require(!_messageLog.PaneMode && !view.Visible && _spellPane.Shown, "the pointer above the strip gives the window back to the log; the pane stays open");
         _spellPane.HidePane();
         await frames(2);
