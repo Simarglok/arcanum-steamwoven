@@ -1595,6 +1595,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-WORLD-108: the chooser's use of an AI-action item at once (0x4ABF10 → 0x462CC0, <see cref="AiChooserOutcome.ItemUsedAtOnce"/>):
     /// the item use with the NPC as user and the entry's target, unchecked, before the pass goes on; the pass record keeps no choice.
+    /// The use's trace is appended to the NPC's item line, so a caller starts that line for its own path first (ARC-AI-3663).
     /// </summary>
     private void UseItemAtOnce(string npc, AiChooserResult chosen)
     {
@@ -1648,7 +1649,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             choice = chosen.Choice;
             Trace(npc).Spell = $"{chosen.Stop} chance={chosen.Chance} spell={choice?.Spell.ToString() ?? "-"} item={choice?.Item ?? chosen.ItemUse?.Entry?.Item ?? "-"} target={choice?.Target ?? "-"}";
             // ARC-WORLD-108: an AI-action item entry is used at once (0x462CC0); the setter then runs without a choice.
-            if (chosen.ItemUse is { } atOnce) UseItemAtOnce(npc, atOnce);
+            if (chosen.ItemUse is { } atOnce)
+            {
+                Trace(npc).Item = "fight item";
+                UseItemAtOnce(npc, atOnce);
+            }
         }
         var target = state == DangerState.CombatFocus ? HostilityRules.FocusTarget(plan, choice?.Target ?? plan.Target, _session.Rules.Combat) : null;
         // ARC-RENDER-1126: the danger update's setter call asks for the alerted sound (0x4A92D0 passes the pass record's bark slot); the setter gives it when it made the NPC hostile (rule 7).
@@ -1668,7 +1673,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         Trace(npc).Spell = $"flee {(result.Failure == GameSessionFailure.None ? result.Outcome : result.Failure)} spell={chosen?.Choice?.Spell.ToString() ?? "-"} item={chosen?.Choice?.Item ?? chosen?.Entry?.Item ?? "-"}";
         if (result.Failure != GameSessionFailure.None || chosen is null) return;
         // The original uses the item inside the chooser, before the bit's write; the session's step takes no call back into the owner, so the use follows it.
-        if (chosen.Outcome == AiChooserOutcome.ItemUsedAtOnce) UseItemAtOnce(npc, chosen);
+        if (chosen.Outcome == AiChooserOutcome.ItemUsedAtOnce)
+        {
+            Trace(npc).Item = "flee item";
+            UseItemAtOnce(npc, chosen);
+        }
         else if (chosen.Choice is { } choice) _passChoices[npc] = choice;
     }
 

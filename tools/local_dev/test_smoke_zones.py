@@ -46,6 +46,14 @@ class PrFloorSelectionTests(unittest.TestCase):
 
 
 class ZoneTableTests(unittest.TestCase):
+    def test_a_launcher_screen_change_selects_the_launcher_stage(self) -> None:  # ARC-DEV-3447
+        known = smoke.map_stages()
+        for path in ("tools/terrain-viewer/Godot/LauncherPanel.cs", "tools/terrain-viewer/Godot/LauncherPanelSteam.cs",
+                     "tools/terrain-viewer/Godot/TerrainViewerGameFolder.cs", "tools/terrain-viewer/Godot/TerrainViewerLauncherTest.cs",
+                     "tools/terrain-viewer/Core/LauncherScreen.cs", "src/Arcanum.Session/Launcher/LauncherSettings.cs"):
+            selection = smoke_zones.select_zones([path])
+            self.assertIn("launcher", smoke_zones.stages_of(selection.pr_zones, known), path)
+
     def test_every_stage_is_in_exactly_one_zone_and_the_heavy_ones_exist(self) -> None:
         known = smoke.map_stages()
         zoned = [stage for name in smoke_zones.ZONES for stage in smoke_zones.zone_stages(name, known)]
