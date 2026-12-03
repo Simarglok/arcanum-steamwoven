@@ -27,6 +27,8 @@ public sealed class CombatAnomalyProfileTests
         Assert.AreEqual((false, true), (steamwoven.RangedBlockerHitNotifiesAimedTarget, original.RangedBlockerHitNotifiesAimedTarget));
         // ARC-COMBAT-3609: ATB6's switch.
         Assert.AreEqual((false, true), (steamwoven.HeroAttacksBackAtOwnFollowers, original.HeroAttacksBackAtOwnFollowers));
+        // ARC-COMBAT-3665: ATB8's switch.
+        Assert.AreEqual((false, true), (steamwoven.OwnFollowerAttackTakesTurn, original.OwnFollowerAttackTakesTurn));
         CollectionAssert.AreEqual(new[] { steamwoven, original }, CombatAnomalyProfile.All.ToArray());
         Assert.AreSame(original, CombatAnomalyProfile.FromName("original"));
         Assert.AreSame(steamwoven, CombatAnomalyProfile.FromName("steamwoven"));
