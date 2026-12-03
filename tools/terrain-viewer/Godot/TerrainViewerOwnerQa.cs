@@ -26,6 +26,8 @@ public partial class TerrainViewerApp
     private readonly OwnerQaInputRouter _ownerQaRouter = new();
     private Control? _ownerQaFocus;
     private bool OwnerQaOpen => _ownerQaPanel?.IsOpen == true;
+    // ARC-DEV-3835: one line, letters of any alphabet kept as they are (the owner reads the note back from the log).
+    private static readonly System.Text.Json.JsonSerializerOptions ReadableJson = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>The QA folder when the overlay is on for this run, else null (a normal player build: always null).</summary>
     private static string? OwnerQaFolderNow()
@@ -211,7 +213,7 @@ public partial class TerrainViewerApp
                 // (ARC-DEV-3835: a bounded line; a longer one whole in the log).
                 unsent = _ownerQa.UnsentNote(before, _ownerQaPanel!.Note, _ownerQaPanel.PrefilledNote);
                 if (OwnerQaSession.NoticeText(unsent) != unsent)
-                    GD.Print($"ARC-DEV-3835 owner checks unsent note step={before ?? "none"} note={System.Text.Json.JsonSerializer.Serialize(unsent)}");
+                    GD.Print($"ARC-DEV-3835 owner checks unsent note step={before ?? "none"} note={System.Text.Json.JsonSerializer.Serialize(unsent, ReadableJson)}");
                 _ownerQaPanel.ClearNote();
             }
             _ownerQaPanel!.Refresh(_ownerQa.ReportMovedNotice(check, before, unsent, problem));

@@ -155,7 +155,7 @@ public partial class AreaOwnerQaPanel : CanvasLayer
                 + (result?.Report is { } report ? $", report {report}" : "") + (result?.Note is { Length: > 0 } note ? $"\nNote: {note}" : "")
                 + (session.CurrentPicked ? "" : "\nNot tagged on Ctrl+B yet: click its row to pick it.")
                 + (session.TagProblem is { } stuck ? "\nThe old Ctrl+B tag could not be cleared: " + stuck : "");
-            if (_note.Text.Length == 0 && result?.Note is { Length: > 0 } saved) _note.Text = PrefilledNote = saved;
+            if (_note.Text.Length == 0 && result?.Note is { Length: > 0 } saved) { _note.Text = saved; PrefilledNote = _note.Text; }
         }
         ResizePanel();
     }
