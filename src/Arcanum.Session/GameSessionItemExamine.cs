@@ -21,8 +21,8 @@ public sealed partial class GameSessionOwner
     /// original's dispatcher finds no attachment and answers run default). A script that runs past its last line ends as skip default.
     /// Refused before any run: an entity that is no valid id (<see cref="GameSessionFailure.InvalidItem"/>), a stale version, an entity
     /// that is no made item the session holds (<see cref="GameSessionFailure.ItemNotAvailable"/>: a map item's examine run is the viewer's), the
-    /// revision budget. Not modelled (the run is refused): a conversation, a story-state action, a trap object to destroy or the ammunition
-    /// units a script uses, which <see cref="SessionItemScripts.Admission"/> keeps out of an item event.
+    /// revision budget. Not modelled (the run is refused): what an item move cannot apply,
+    /// a conversation and a trap object to destroy among it (<see cref="SessionItemScripts.Admission"/> admits them, the move refuses them).
     /// </summary>
     public InventoryMutationResult RunItemExamine(GameSessionVersion expected, string entity, ISessionItemScriptHost scripts)
     {

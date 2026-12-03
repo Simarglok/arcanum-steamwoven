@@ -68,8 +68,25 @@ public sealed class WieldEventScriptTests
     private static readonly ScrProgram Refusing = Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(999), N(5))));
 
     /// <summary>A host with slots per (entity, point), the charm's rule and the identified answers; it reads the session's flags.</summary>
-    private sealed class Host(GameSessionOwner session) : ISessionItemScriptHost
+    private sealed class Host(GameSessionOwner session) : ISessionItemScriptHost, ISessionItemWorldHost
     {
+        // ARC-SCRIPT-3893: the world service, when a test gives one; the other world questions are not asked here.
+        public IScrWorldService? Service { get; init; }
+        public IScrWorldService? WorldService(int map) => Service;
+        public string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations) => "no world";
+        public IReadOnlyList<ScrObjectRef>? ContainersInVicinity(ScrObjectRef item) => null;
+        public IReadOnlyList<ScrObjectRef>? FollowersOf(ScrObjectRef leader) => null;
+        public int? NameOf(ScrObjectRef obj) => null;
+        public bool? IsMindControlled(ScrObjectRef obj) => null;
+        public bool? ItemOffInData(ScrObjectRef item) => null;
+        public int? QuestState(ScrObjectRef obj, int quest) => null;
+        public int? ObjectType(ScrObjectRef obj) => null;
+        public bool? IsDead(ScrObjectRef obj) => null;
+        public (long X, long Y)? LocationOf(ScrObjectRef obj) => null;
+        public int? SocialClassOf(ScrObjectRef obj) => null;
+        public int? OriginOf(ScrObjectRef obj) => null;
+        public SessionObjectArtPlan? ArtPlan(ScrObjectRef obj, int number) => null;
+
         public Dictionary<(string, int), int> Slots { get; } = [];
         public Dictionary<int, ScrProgram> Programs { get; } = new() { [WieldOn] = Scaled, [WieldOff] = CallOff, [Record] = Plain, [Unsupported] = Refusing };
         public Dictionary<int, SessionEffectDefinition> Effects { get; } = new() { [Charm] = CharmEffect };
@@ -703,5 +720,24 @@ public sealed class WieldEventScriptTests
         Assert.AreEqual(1, pass.ScriptCalls.Count);
         Assert.IsTrue(pass.ScriptCalls.Single().Ran, "the call is not dropped as a missing object");
         Assert.AreEqual("kit:3", world.Ran.Single().Attachee?.Entity);
+    }
+
+    // ARC-SCRIPT-3893 (ledger TZ68): the world holds the equipment of before the move, so a question the worn items change refuses it.
+    private sealed class ArmorWorld : ScrDelegatingQueries
+    {
+        protected override IScrWorldService World => throw new InvalidOperationException("not asked");
+        public override int? ArmorOf(ScrObjectRef obj) => 0;
+    }
+
+    [TestMethod]
+    public void A_question_the_worn_items_change_refuses_a_wield_move()
+    {
+        using var owner = CreateWith(HalfElf());
+        var host = new Host(owner) { Service = new ArmorWorld() };
+        host.Slots[("kit:3", SessionScriptPoint.WieldOn)] = WieldOn;
+        host.Programs[WieldOn] = Program(Do(C(ScrCatalogue.Action.GetArmor, (Triggerer, 0), (Local, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var before = owner.Version;
+        var refused = owner.Equip(before, "kit:3", EquipmentSlot.Ring1, Wearable(3, Ring(1), SessionScriptPoint.WieldOn), Drawn, Accept, host);
+        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, before), (refused.Failure, owner.Version));
     }
 }

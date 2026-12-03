@@ -32,9 +32,9 @@ public sealed class AreaWorldObjectScriptAdmissionTests
             foreach (var (name, set) in sets) if (ScrAdmission.Admit(program, set).IsAdmitted) counts[name]++;
         }
         Console.WriteLine($"installed scripts with a world-object command {withCommand}; admitted whole: " + string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}")));
-        // Ledger WO13, WO18: 117 installed scripts use one of the 13 commands; S37 admits 84 whole, the use host's one set (ARC-SCRIPT-3914) 111 (the rest hold a command of another slice).
+        // Ledger WO13, WO18: 117 installed scripts use one of the 13 commands; S37 admits 84 whole, the use host's one set (ARC-SCRIPT-3914; with transform object, ARC-SCRIPT-3915, scripts 1105 and 2909 too) 113 (the rest hold a command of another slice).
         Assert.AreEqual(0, counts["S36"], "S36 refuses every one of them by construction");
         Assert.IsTrue(withCommand >= counts["S37"]);
-        Assert.AreEqual((117, 84, 111), (withCommand, counts["S37"], counts["use host"]));
+        Assert.AreEqual((117, 84, 113), (withCommand, counts["S37"], counts["use host"]));
     }
 }

@@ -445,7 +445,7 @@ public interface ISessionItemScriptHost : IScrHost
 /// <summary>ARC-SCRIPT-013: how a transfer runs an item's insert-item script; ARC-SCRIPT-042: and an equipment move its item events.</summary>
 public static class SessionItemScripts
 {
-    /// <summary>ARC-SCRIPT-3597: the object-state actions the host applies after the commit (the shown map's use host's; ARC-SCRIPT-3587: a thrown item's run admits the same). Declared before <see cref="Admission"/>, whose initializer reads it.</summary>
+    /// <summary>ARC-SCRIPT-3597: the object-state actions the host applies after the commit (the shown map's use host's; ARC-SCRIPT-3587: a thrown item's run admits the same). Declared before <see cref="OwnAdmission"/>, whose initializer reads it.</summary>
     public static IReadOnlyList<int> HandedUpObjectActions { get; } =
     [
         ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.SetReaction, ScrCatalogue.Action.AdjustReaction, ScrCatalogue.Action.Attack,
@@ -460,7 +460,13 @@ public static class SessionItemScripts
     ];
 
     /// <summary>
-    /// The commands an item event's script may use: <see cref="ScrAdmissionSet.S6"/> without the dialog action (no
+    /// ARC-SCRIPT-3893 (#3526): the set of an item event's runs while the host has a world service (<see cref="ISessionItemWorldHost.WorldService"/>): the whole interpreter set. The session answers what it plans in the move
+    /// and the world service the rest; an effect a move cannot apply refuses the move.
+    /// </summary>
+    public static ScrAdmissionSet Admission => ScrAdmissionSet.Latest;
+
+    /// <summary>
+    /// The commands an item event's script may use without a world service: <see cref="ScrAdmissionSet.S6"/> without the dialog action (no
     /// conversation starts from a transfer), with the story-state actions (get and set story state, 42 and 43, ARC-SCRIPT-2375: the session's story-state number, raised in the move's revision), set rumor (50) and rename (92, an item of the move); ARC-MAGIC-041 (TI8) keeps the
     /// deferred calls, call script in (54) and remove script call (125), which the move schedules and removes in the session's event queue as it
     /// commits (<c>ItemScriptRuns.Commit</c>); ARC-SCRIPT-3586 adds create object (52), toggle sector blocked (106), start schematic UI (129), use ammunition units (135) and set auto level scheme (139), which the host applies after the commit
@@ -488,9 +494,10 @@ public static class SessionItemScripts
     /// ARC-SCRIPT-3786 (ledger TZ34) adds call script (7), the conditions obj has blessing and obj has curse (8, 9) and add and remove blessing and curse (25 to 28), which the runs plan on the hero's lists and effect list in the move
     /// (the altars' transfer scripts and the wield-off 30011).
     /// ARC-SCRIPT-3015 (ledger TZ29) adds get magick-tech adjustment (80), which the wield-off 30077 asks without an extra object (the interpreter answers it; a target that is there is not answered by this host and refuses the move).
+    /// ARC-SCRIPT-3893 adds the clock actions (96 to 98, 105), which the session answers from its clock (script 1309's insert-item run reads the hour).
     /// ARC-SCRIPT-3598 (ledger IV56) adds use item with skill (79), teleport (44) and fade and teleport (102): handed up beside the run's effects, checked before the commit by the world host and applied by it after the commit.
     /// </summary>
-    public static ScrAdmissionSet Admission { get; } = new("S14-item",
+    public static ScrAdmissionSet OwnAdmission { get; } = new("S14-item",
         ScrAdmissionSet.S6.Conditions.Concat([ScrCatalogue.Condition.Identified, ScrCatalogue.Condition.ItemsBeingRewielded, ScrCatalogue.Condition.IsNamed,
             ScrCatalogue.Condition.PcQuestState, ScrCatalogue.Condition.IsDead, ScrCatalogue.Condition.MonsterGenDisabled, ScrCatalogue.Condition.HasBlessing, ScrCatalogue.Condition.HasCurse]),
         ScrAdmissionSet.S6.Actions.Where(action => action is not ScrCatalogue.Action.Dialog)
@@ -503,6 +510,7 @@ public static class SessionItemScripts
                 ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits,
                 ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.GetMagickTechAdjustment,
                 ScrCatalogue.Action.UseItemWithSkill, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.FadeAndTeleport,
+                ScrCatalogue.Action.GetDaySinceStartup, ScrCatalogue.Action.GetCurrentHour, ScrCatalogue.Action.GetCurrentMinute, ScrCatalogue.Action.GetHoursSinceStartup,
                 ScrCatalogue.Action.CallScript, ScrCatalogue.Action.AddBlessing, ScrCatalogue.Action.RemoveBlessing, ScrCatalogue.Action.AddCurse, ScrCatalogue.Action.RemoveCurse])
             .Concat(HandedUpObjectActions),
         ScrAdmissionSet.S6.ValueKinds.Concat(ScrAdmissionSet.StoreValueKinds),

@@ -9,6 +9,12 @@ namespace Arcanum.Session;
 /// </summary>
 public interface ISessionItemWorldHost
 {
+    /// <summary>
+    /// ARC-SCRIPT-3893 (slice 3 of epic #3523): the world service that answers every question of the interpreter the session does not answer itself, while it can answer for <paramref name="map"/> (the shown map's use
+    /// host). With one a move's runs admit the whole interpreter set (<see cref="SessionItemScripts.Admission"/>); without one, <see cref="SessionItemScripts.OwnAdmission"/>.
+    /// </summary>
+    IScrWorldService? WorldService(int map) => null;
+
     /// <summary>ARC-SCRIPT-3597: the first of the object-state requests of an item move's runs (those still waiting first) the host cannot apply after the commit, named; null when every one can be. A host without an answer refuses them.</summary>
     string? ObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) => "the host applies no object states";
 
