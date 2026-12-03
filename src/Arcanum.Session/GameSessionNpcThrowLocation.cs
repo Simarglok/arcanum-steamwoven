@@ -49,7 +49,7 @@ public sealed partial class GameSessionOwner
         }
         catch (ArgumentException) { return Refused(GameSessionFailure.InvalidAttack); }
         // ARC-COMBAT-2699 (TW7, TW8): the weapon's own skill is not asked (0x42AB90), only that the attack is supported (melee, bow or firearms): a bow or firearm reaches the ammunition check.
-        if (values is not null && (values.Weapon.Kind != WeaponKind.Weapon || !values.Supported)) return Refused(GameSessionFailure.AttackUnsupported);
+        if (values is not null && (values.Weapon.Kind != WeaponKind.Weapon || !values.Supported || values.Skill == CombatSkill.Throwing)) return Refused(GameSessionFailure.AttackUnsupported);
         if (!status.IsActive) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         var distance = ProjectileRules.Distance(request.ThrowerCell, request.Target);
         if (distance < 0) return Refused(GameSessionFailure.InvalidAttack);

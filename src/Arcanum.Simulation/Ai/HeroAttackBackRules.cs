@@ -27,12 +27,16 @@ public static class HeroAttackBackRules
     /// <see cref="GoalRunTable.IsIdle"/>; <paramref name="artAnimationIsIdle"/>: the hero's art is in animation 0). The original also refuses while a first run attacks (goal 19 or an alias), which no
     /// hero that passed the goal test can hold, so nothing here reads it.
     /// </summary>
+    public static bool AttacksBack(GoalRunTable goals, bool artAnimationIsIdle, bool autoAttackOption, bool inRound) =>
+        CritterAttacksBack(goals, AiSchedulerRules.Pc, artAnimationIsIdle, autoAttackOption, inRound);
+
+    /// <summary>ARC-COMBAT-3848: the same tests (type-neutral, BR9) for any critter <paramref name="owner"/> whose boomerang is back.</summary>
     [OriginalFunction(0x4A9AD0, OriginalFunctionScope.Partial)]
-    public static bool AttacksBack(GoalRunTable goals, bool artAnimationIsIdle, bool autoAttackOption, bool inRound)
+    public static bool CritterAttacksBack(GoalRunTable goals, string owner, bool artAnimationIsIdle, bool autoAttackOption, bool inRound)
     {
         ArgumentNullException.ThrowIfNull(goals);
-        const string hero = AiSchedulerRules.Pc;
-        return !inRound && autoAttackOption && (goals.MainRunOf(hero) is null || goals.IsIdle(hero, artAnimationIsIdle));
+        ArgumentNullException.ThrowIfNull(owner);
+        return !inRound && autoAttackOption && (goals.MainRunOf(owner) is null || goals.IsIdle(owner, artAnimationIsIdle));
     }
 
     /// <summary>

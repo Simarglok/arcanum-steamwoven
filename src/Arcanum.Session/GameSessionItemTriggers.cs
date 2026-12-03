@@ -123,6 +123,9 @@ public sealed partial class GameSessionOwner
         // ARC-DEV-258: an NPC's thrown item attacks the location with the thrower as the event's parent.
         if (_npcShots.TryGetValue(shot, out var npc))
             return [new(ItemTriggerEvent.ParentAttacksLocation, npc.Thrower, null) { Item = npc.Thrown.Item, Tile = new((uint)tile.X, (uint)tile.Y) }];
+        // ARC-COMBAT-3848: an NPC's boomerang, as the hero's, with the thrower as the event's parent (a restored one carries no weapon).
+        if (_npcArrows.TryGetValue(shot, out var boomerang))
+            return boomerang is { Boomerang: true, WeaponItem: { } thrown } ? [new(ItemTriggerEvent.ParentAttacksLocation, boomerang.Shooter, null) { Item = thrown, Tile = new((uint)tile.X, (uint)tile.Y) }] : [];
         if (!_shots.TryGetValue(shot, out var pending) || pending.Struck || pending.WeaponItem is not { } item) return [];
         return [new(ItemTriggerEvent.ParentAttacksLocation, SessionEventKinds.PlayerEntity, null) { Item = item, Tile = new((uint)tile.X, (uint)tile.Y) }];
     }

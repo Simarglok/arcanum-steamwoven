@@ -16,6 +16,8 @@ namespace Arcanum.Session;
 public sealed record SessionNpcObjectAttack(SessionCritterCombat Attacker)
 {
     public SessionObjectTarget? Target { get; init; }
+    /// <summary>ARC-COMBAT-3848: as <see cref="SessionNpcAttack.BoomerangWeight"/>.</summary>
+    public int BoomerangWeight { get; init; }
     public bool Wall { get; init; }
     public int Distance { get; init; } = 1;
     public IReadOnlyDictionary<EquipmentSlot, SessionWearItem>? AttackerWorn { get; init; }
@@ -69,7 +71,7 @@ public sealed partial class GameSessionOwner
         var struckKey = attack.Wall ? NpcShotWallTarget : attack.Target!.Entity;
         NpcArrow? arrow = null;
         // The strike of a shot in flight: the shot is the NPC's; a missed shot does not strike the object it was decided for (a wall is no target of its own: walls share one key and take nothing).
-        if (landing is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || !arrow.Hit && arrow.Target == struckKey && !attack.Wall))
+        if (landing is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || !arrow.Hit && arrow.Target == struckKey && !attack.Wall || arrow.Returning))
             return RejectObject(GameSessionFailure.InvalidAttack);
         AttackTargetKind kind;
         Combatant defender;
@@ -120,12 +122,13 @@ public sealed partial class GameSessionOwner
             ? (Holder: new SessionAmmoHolder(attacker.Entity), Type: ammoType, Count: weapon.AmmoConsumption) : ((SessionAmmoHolder Holder, int Type, int Count)?)null;
         var unsupplied = ammunition is { } need && (need.Type is < 0 or >= SessionAmmoRecord.AmmoTypes || (NpcStackOfType(attacker.Entity!, need.Type)?.Units ?? 0) < need.Count);
 
+        var boomerang = arrow is null && IsBoomerang(values);
         var request = new AttackRequest
         {
             Attacker = values.Combatant,
             Target = defender,
             TargetKind = kind,
-            Weapon = weapon,
+            Weapon = boomerang ? ThrownBoomerang(weapon, values, attack.BoomerangWeight) : weapon,
             Skill = values.Skill,
             SkillLevel = values.SkillLevel,
             Training = values.Training,
@@ -145,8 +148,8 @@ public sealed partial class GameSessionOwner
         catch (TrialCombatRolls.ExhaustedException) { return RejectObject(GameSessionFailure.RandomExhausted); }
         catch (ArgumentException) { return RejectObject(GameSessionFailure.InvalidAttack); }
         _random = rolls.Trial;
-        // The shot ends with its strike (as an NPC's strike on a critter).
-        if (landing is { } strikeShot) _npcArrows.Remove(strikeShot);
+        // The shot ends with its strike (as an NPC's strike on a critter; ARC-COMBAT-3848: a boomerang's turns back).
+        if (landing is { } strikeShot) EndNpcStrike(strikeShot, arrow!);
         // The hero's armed "critical miss" fate turns an NPC's attack into a critical miss (FT6): cleared at once, in a revision of its own.
         if (resolution.Fate != FateUse.None && arrow is null)
         {
@@ -167,7 +170,7 @@ public sealed partial class GameSessionOwner
         if (flies && resolution.Refusal == AttackRefusal.None)
         {
             var carried = new NpcArrow(attacker.Entity!, values with { Weapon = weapon }, resolution, resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, struckKey,
-                attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.Entity);
+                attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.Entity) { Boomerang = boomerang };
             var shots = new SessionShot[projectiles];
             for (var i = 0; i < projectiles; i++)
             {
