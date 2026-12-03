@@ -408,7 +408,23 @@ public partial class TerrainViewerApp
         // Capture both bottom arrows idle, hovered and held, without releasing over a button (which would act).
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } stateCapture)
         {
-            // ARC-UI-3888: these looks outlive frames, so the engine's GUI input is off meanwhile (it drops its hover at once and routes nothing to the view) and the
+            // The window's GUI routes the pointer to both arrows: hover, press and a release off every button (which acts on nothing).
+            foreach (var button in new[] { AreaSaveListArtButton.Confirm, AreaSaveListArtButton.Back })
+            {
+                var (_, x, y) = AreaSaveListArtLayout.Button(button);
+                var point = art.ScreenPointForSelfTest(x + 30, y + 30);
+                Motion(away);
+                Motion(point);
+                require(art.FrameForSelfTest(button) == 2, "routed arrow hover: " + button);
+                foreach (var pressed in new[] { true, false })
+                {
+                    var at = pressed ? point : away;
+                    GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed,
+                        Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 });
+                    require(art.FrameForSelfTest(button) == (pressed ? 1 : 0), "routed arrow held/idle: " + button);
+                }
+            }
+            // ARC-UI-3888: the captured looks outlive frames, so the engine's GUI input is off meanwhile (it drops its hover at once and routes nothing to the view) and the
             // view takes the pointer itself, at its own coordinates.
             GetViewport().GuiDisableInput = true;
             try
