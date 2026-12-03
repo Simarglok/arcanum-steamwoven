@@ -74,7 +74,8 @@ class SourceScanTests(unittest.TestCase):
             self.assertTrue(FORBIDDEN.search(scanned(path, line)), line)
 
     def test_only_known_sites_send_a_signal_and_each_is_a_started_group_or_a_liveness_check(self) -> None:
-        # The allowed sites (Python only): the queue's _signal_group, the world validator's own child group, the HD pack's liveness
+        # The allowed sites (Python only): the queue's _signal_group and its _signal_started_group (ARC-DEV-3767: the group of a
+        # command the queue started, also after that leader ended), the world validator's own child group, the HD pack's liveness
         # check and the Steamwoven bake lock's (os.kill with signal 0 signals nothing), the queue's lock holder, a single process it started itself, and the Codex batch runner's
         # time-out (ARC-DEV-3001), which kills the group of the `codex exec` child it started with start_new_session, and the daily's
         # step stop (ARC-DEV-2243, also main-smoke), which signals the group of the step it started with start_new_session.
@@ -141,6 +142,12 @@ class SignalGroupGuardTests(unittest.TestCase):
         own = os.getpgrp()
         with patch.object(run_queue.os, "getpgid", return_value=own), patch.object(run_queue.os, "killpg") as killpg:
             run_queue._signal_group(own, signal.SIGKILL)
+            killpg.assert_not_called()
+
+    def test_a_started_groups_signal_refuses_init_bad_pids_and_the_queues_own_group(self) -> None:  # ARC-DEV-3767
+        with patch.object(run_queue.os, "killpg") as killpg:
+            for pid in (1, 0, -5, None, "7", os.getpgrp()):
+                self.assertFalse(run_queue._signal_started_group(pid, signal.SIGKILL), pid)  # type: ignore[arg-type]
             killpg.assert_not_called()
 
 

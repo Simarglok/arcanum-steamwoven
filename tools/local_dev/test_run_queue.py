@@ -1025,18 +1025,57 @@ class GameDetectionTests(unittest.TestCase):
 
 
 class ExpiryTests(unittest.TestCase):
-    def test_an_orphan_gets_sigterm_at_its_limit_and_sigkill_and_loses_its_place_after_the_grace(self) -> None:
-        # the stop's schedule on given times: a real orphan's test cannot bound it on a loaded Mac (ARC-DEV-1633)
+    def schedule(self, steps, **marked) -> None:
+        """The stop's schedule on given times: a real orphan's test cannot bound it on a loaded Mac (ARC-DEV-1633).
+        A step is (seconds after the limit, leader alive, other members left, signals sent, the run is dropped)."""
         orphan = {"startedAt": 1000.0, "timeoutMinutes": 1.0, "childPid": 4242, "childStart": "child", "pid": 4141,
-                  "pidStart": "wrapper"}
-        end = 1060.0
-        for now, signals, expired in ((end - 0.1, [], False), (end, [signal.SIGTERM], False),
-                                      (end + run_queue.KILL_GRACE_SECONDS - 0.1, [signal.SIGTERM], False),
-                                      (end + run_queue.KILL_GRACE_SECONDS, [signal.SIGKILL], True)):
+                  "pidStart": "wrapper", **marked}
+        for late, leader, left, signals, expired in steps:
             sent: list[int] = []
-            with patch.object(run_queue, "_alive", lambda pid, start: pid == 4242), \
-                    patch.object(run_queue, "_signal_group", lambda pid, number: sent.append(number)):
-                self.assertEqual((run_queue._expired(orphan, now), sent), (expired, signals), now)
+            with patch.object(run_queue, "_alive", lambda pid, start: leader and pid == 4242), \
+                    patch.object(run_queue, "_left_behind", lambda pid: not leader and left), \
+                    patch.object(run_queue, "_signal_group", lambda pid, number: sent.append(number)), \
+                    patch.object(run_queue, "_signal_started_group", lambda pid, number: sent.append(number)):
+                self.assertEqual((run_queue._expired(orphan, 1060.0 + late), sent), (expired, signals), (late, leader, left))
+
+    def test_an_orphan_gets_sigterm_at_its_limit_and_sigkill_after_the_grace_and_keeps_its_place_until_it_ends(self) -> None:
+        grace = run_queue.KILL_GRACE_SECONDS
+        self.schedule(((-0.1, True, False, [], False), (0.0, True, False, [signal.SIGTERM], False),
+                       (grace - 0.1, True, False, [signal.SIGTERM], False), (grace, True, False, [signal.SIGKILL], False),
+                       (grace + 0.25, False, False, [], True)))
+
+    def test_an_orphan_whose_leader_ended_keeps_its_place_until_the_rest_of_its_group_is_gone(self) -> None:  # ARC-DEV-3767
+        grace = run_queue.KILL_GRACE_SECONDS
+        self.schedule(((0.25, False, True, [], False), (grace, False, True, [signal.SIGKILL], False),
+                       (grace + 0.25, False, False, [], True)), stopping=True)
+
+    def test_an_orphan_that_survives_sigkill_does_not_hold_the_queue_for_ever(self) -> None:  # ARC-DEV-3767
+        grace, wait = run_queue.KILL_GRACE_SECONDS, run_queue.KILLED_WAIT_SECONDS
+        for leader in (True, False):  # the command itself, or a member it left behind
+            self.schedule(((grace, leader, not leader, [signal.SIGKILL], False),
+                           (grace + wait - 0.1, leader, not leader, [signal.SIGKILL], False),
+                           (grace + wait, leader, not leader, [signal.SIGKILL], True)), stopping=True)
+
+    def test_a_long_stale_stopping_ticket_is_dropped_without_a_signal(self) -> None:  # ARC-DEV-3767
+        self.schedule(((run_queue.STALE_STOP_SECONDS, False, True, [], True),), stopping=True)
+
+
+class StopGroupTests(unittest.TestCase):
+    def test_a_member_that_ignores_sigterm_is_killed_after_its_leader_ended(self) -> None:  # ARC-DEV-3767
+        with tempfile.TemporaryDirectory() as temp:
+            ready = Path(temp) / "ready"
+            leader = subprocess.Popen(["sh", "-c", f"(trap '' TERM; : > '{ready}'; exec sleep 600) & wait"],
+                                      start_new_session=True)
+            self.addCleanup(run_queue._signal_started_group, leader.pid, signal.SIGKILL)
+            guard = time.monotonic() + HANG_GUARD_SECONDS
+            while not ready.exists():
+                self.assertLess(time.monotonic(), guard, "the member did not start")
+                time.sleep(0.02)
+            with patch.object(run_queue, "KILL_GRACE_SECONDS", 0.5):
+                run_queue._stop_group(leader)
+            self.assertEqual(leader.returncode, -signal.SIGTERM)  # the leader did not need SIGKILL
+            with self.assertRaises(ProcessLookupError):  # and nothing of its group is left, not merely signalled
+                os.killpg(leader.pid, 0)
 
 
 class QueueRunTests(unittest.TestCase):
@@ -1369,6 +1408,56 @@ class QueueRunTests(unittest.TestCase):
         background = int(pid_file.read_text())
         self.until(lambda: self.gone(background))
         self.assertEqual(run_queue.tickets(), [])
+
+    def stubborn(self) -> tuple[list[str], Path]:
+        """A command whose leader ends on SIGTERM while a member of its group ignores it; the member's pid file."""
+        pid_file = self.root / "stubborn.pid"
+        member = f"(trap '' TERM; : > '{self.root / 'ignoring'}'; {self.shell_wait('release-member')})"
+        code = (f"{member} & echo $! > '{pid_file}.new'; while [ ! -e '{self.root / 'ignoring'}' ]; do sleep 0.05; done; "
+                f"mv '{pid_file}.new' '{pid_file}'; wait")
+        return ["sh", "-c", code], pid_file
+
+    def test_a_stopped_run_gives_up_its_place_only_when_its_whole_group_has_ended(self) -> None:  # ARC-DEV-3767
+        command, pid_file = self.stubborn()
+        first = self.wrapper("window", "stubborn", command)
+        self.until(pid_file.exists)
+        self.queued("window", "next", 0.1)
+        self.said("next", "queued ticket=")
+        first.send_signal(signal.SIGTERM)
+        self.assertEqual(first.wait(HANG_GUARD_SECONDS), 128 + signal.SIGTERM)
+        self.assertTrue(self.gone(int(pid_file.read_text())), "the wrapper ended before its command's group did")
+        self.finish()
+        self.assertIn("end next", self.events())
+
+    def test_an_orphan_out_of_time_keeps_its_place_until_its_whole_group_has_ended(self) -> None:  # ARC-DEV-3767
+        command, pid_file = self.stubborn()
+        first = self.wrapper("window", "orphan", command, timeout="0.01", limit_gate=self.root / "never")
+        self.until(lambda: pid_file.exists() and any(item.get("childPid") for item in self.live()))
+        child = next(item["childPid"] for item in self.live())
+        self.addCleanup(run_queue._signal_started_group, child, signal.SIGKILL)
+        os.kill(first.pid, signal.SIGKILL)
+        first.wait()
+        member = int(pid_file.read_text())
+        self.queued("window", "after", 0.1)
+        self.finish()  # the member would wait for ever: `after` ran because the waiter killed it
+        self.assertIn("end after", self.events())
+        self.assertTrue(self.gone(member), "the next run started beside a member of the stopped one")
+
+    def test_a_stop_recorded_while_the_run_is_ending_is_honoured(self) -> None:  # ARC-DEV-3767
+        real = signal.signal
+        landed: list[int] = []
+
+        def restoring(number: int, handler):
+            if not landed and getattr(signal.getsignal(number), "__name__", "") == "stop" \
+                    and getattr(handler, "__name__", "") != "stop":
+                landed.append(number)
+                signal.raise_signal(signal.SIGTERM)  # reaches the run's own handler: it is not restored yet
+            return real(number, handler)
+
+        with patch.object(signal, "signal", restoring):
+            code = run_queue.run("window", [sys.executable, "-c", "pass"])
+        self.assertEqual((len(landed), code), (1, 128 + signal.SIGTERM))
+        self.assertEqual(self.runs(), [])
 
     def test_a_stopped_waiter_leaves_the_queue(self) -> None:
         self.held("window", "a")

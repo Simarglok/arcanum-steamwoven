@@ -421,9 +421,9 @@ public static partial class TerrainViewerSelfTest
         hud.AddOverflowProbeForSelfTest();
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         var invariant = app.GetSelfTestSnapshot();
-        // ARC-UI-3575: 528x475 is the smallest viewport of the bound (narrower wraps the header onto more lines, lower
-        // leaves less than the 166 px of the button and the header); docs/rendering/terrain-viewer.md.
-        foreach (var size in new[] { new Vector2I(528, 475), new Vector2I(800, 500), new Vector2I(1280, 800) })
+        // ARC-UI-3575, ARC-UI-3640: 528x400 is the smallest viewport of the bound (narrower wraps the header onto more lines,
+        // lower leaves less than the 140 px of the button and the header); docs/rendering/terrain-viewer.md.
+        foreach (var size in new[] { new Vector2I(528, 400), new Vector2I(800, 500), new Vector2I(1280, 800) })
         {
             viewport.Size = size;
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -431,6 +431,9 @@ public static partial class TerrainViewerSelfTest
             if (hud.GlobalPosition.X < 16 || hud.GlobalPosition.Y < 16 || hud.Height > (size.Y * 0.35f) + 1
                 || rect.Position.X < 0 || rect.Position.Y < 0 || rect.End.X > size.X || rect.End.Y > size.Y)
                 throw new InvalidOperationException($"Diagnostic HUD escaped its 16px/35% viewport bounds at {size}.");
+            // ARC-UI-3640: the scrolled detail stays readable in a small window.
+            if (size == new Vector2I(800, 500) && hud.DetailViewHeight < 40)
+                throw new InvalidOperationException($"Diagnostic HUD left the scrolled detail {hud.DetailViewHeight} px of height at {size}, under 40.");
             var scrollBefore = hud.VerticalScrollValue;
             hud.MoveVerticalScroll();
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
