@@ -225,7 +225,7 @@ planner that fails for a non-PC also ends that critter's subturn (0x4B7C90).
 
 **Blocked step.** The walk goals (5 [ag_attempt_move], 61 [ag_attempt_move_near],
 80 [ag_attempt_move_near_combat]) test each next step: when a living critter stands
-on it near the path's end, or a newly spotted trap lies on it (0x4270B0 → 0x427110;
+on it and the step is the stored path's last, or a newly spotted trap lies on it (0x4270B0 → 0x427110;
 then a random 0..300 ms wait), or the step cannot start (0x42E9B0), their node 10
 charges 2 action points (0x433270) and then the plain walk (5) and the ranged
 approach (80) end the whole run, while the melee approach (61) pops back to its
