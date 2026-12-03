@@ -34,6 +34,8 @@ public partial class TerrainViewerApp
             Require(_worldReducer.ActiveDevice is null && _worldGate.IsOpen, "a connected pad's event kept the gate closed");
             bool Dropped(int device) => IgnoredHostPadEvent(new InputEventJoypadButton { Device = device, ButtonIndex = JoyButton.A, Pressed = true });
             Require(_hostPadsForSelfTest.All(Dropped) && !Dropped(SimulatedPadId) && !Dropped(SimulatedOtherPadId), "a simulated pad id is one a connected pad can take");
+            _hostPadsForSelfTest = [];
+            Require(Enumerable.Range(0, MachinePadIdCount).All(Dropped), "a late event of an unplugged pad reached an automated run");
             // ARC-DEV-3675: the engine's own signal, for a pad id the world is made to hold, so a notification that got through would show.
             const int machinePad = 3;
             _worldReducer.SetStartupDevices(new[] { machinePad }); QuarantineWorld(); Neutral(new RawInputFrame(machinePad, default));
