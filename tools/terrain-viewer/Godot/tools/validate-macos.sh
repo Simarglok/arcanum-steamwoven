@@ -113,15 +113,18 @@ area_probe() {
     "WORLD_DIAGNOSTIC_SETTINGS_TEST_PATH=$preferences/input.json" "WORLD_DIAGNOSTIC_ZOOM_TEST_PATH=$preferences/zoom.json" \
     "$@" -- --self-test
 }
+# ARC-DEV-3648: the graphical synthetic self-test of the whole viewer takes about a minute (57-60 s on 2026-12-02, past
+# the validator's default of 60 s a day later), so the four synthetic gates get the validator's largest limit.
+synthetic_seconds=180
 run_log locked-restore.log "$DOTNET" restore "$project_root/Arcanum.TerrainViewer.sln" --locked-mode
 run_log locked-build.log "$DOTNET" build "$project_root/Arcanum.TerrainViewer.sln" --no-restore
 # ARC-DEV-3581: the opt-in real-data tests fail without DAT_ROOT and are no export gate (the pinned gates below read
 # the configured inputs themselves).
 run_log tests.log "$DOTNET" test "$candidate_root/tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj" --no-build \
     --filter 'TestCategory!=RealData'
-run_log source-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic --headless \
+run_log source-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic --timeout "$synthetic_seconds" --headless \
     --raw-log "$build_root/evidence/source-headless.godot.log"
-run_log source-graphical.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic \
+run_log source-graphical.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --kind synthetic --timeout "$synthetic_seconds" \
     --raw-log "$build_root/evidence/source-graphical.godot.log"
 if test "$pinned" = 1; then
   run_log source-world-original.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root"
@@ -152,9 +155,9 @@ run_log export.log "$GODOT" --verbose --headless --path "$project_root" --export
 /usr/bin/grep -F '8.0.425' "$build_root/evidence/export.log" >/dev/null
 app="$build_root/ArcanumTerrainViewer.app/Contents/MacOS/Arcanum Terrain Viewer"
 test -x "$app"
-run_log exported-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind synthetic --headless \
+run_log exported-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind synthetic --timeout "$synthetic_seconds" --headless \
     --raw-log "$build_root/evidence/exported-headless.godot.log"
-run_log exported-graphical.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind synthetic \
+run_log exported-graphical.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind synthetic --timeout "$synthetic_seconds" \
     --raw-log "$build_root/evidence/exported-graphical.godot.log"
 if test "$pinned" = 1; then
   run_log exported-world-original.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app"
