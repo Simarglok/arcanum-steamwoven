@@ -50,6 +50,10 @@ SMOKE summary
 SMOKE FAIL 3 of 5 steps passed
 SMOKE settings folder kept: /tmp/arcanum-smoke-x
 """
+AWAKE_LOG = "2026-10-28 09:00:00 +0000 Wake                \tWake from Deep Idle [CDNVA] : due to lid\n"
+# The daily of 2026-10-29 04:00 UTC started while the lid was closed on battery: only dark wakes until the morning.
+DARK_LOG = ("2026-10-29 03:00:00 +0000 Sleep               \tEntering Sleep state due to 'Clamshell Sleep' Using Batt\n"
+            "2026-10-29 03:30:00 +0000 DarkWake            \tDarkWake from Deep Idle [CDNP] : due to rtc/SleepService\n")
 SMOKE_BUILD_FAIL = """SMOKE summary
   build  FAIL exit=1
   not run: import, crash-site, main
@@ -132,6 +136,15 @@ class DailyTests(unittest.TestCase):
         self.smoke_text = SMOKE_PASS
         self.texts: dict[str, str] = {}
         quiet = mock.patch.object(daily, "say"); quiet.start(); self.addCleanup(quiet.stop)
+        self.power_log: str | None = AWAKE_LOG  # ARC-DEV-3739: never the live power log or a real assertion
+        self.released = 0
+        for name, fake in (("read_log", lambda: self.power_log), ("hold", self.hold)):
+            patched = mock.patch.object(daily.sleep_state, name, fake); patched.start(); self.addCleanup(patched.stop)
+
+    def hold(self) -> object:
+        def release() -> None:
+            self.released += 1
+        return mock.Mock(line=daily.sleep_state.HELD, release=release)
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
@@ -397,6 +410,41 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertIn("RESULT FAIL git worktree add failed", self.report())
         self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_an_awake_day_holds_the_assertion_and_says_it_did_not_sleep(self) -> None:  # ARC-DEV-3739
+        self.assertEqual(self.run_daily(), daily.PASS)
+        lines = self.report().splitlines()
+        self.assertEqual(lines[1:3], ["sleep: none during this run (macOS power log)", daily.sleep_state.HELD])
+        self.assertEqual(self.released, 1)
+        self.codes["smoke"] = -1
+        self.run_daily(force=True)
+        self.assertEqual(self.released, 2, "a stopped day releases it too")
+
+    def test_a_day_that_overlapped_sleep_is_marked_and_a_green_one_still_packages(self) -> None:  # ARC-DEV-3739
+        self.power_log = DARK_LOG
+        self.assertEqual(self.run_daily(), daily.PASS)
+        lines = self.report().splitlines()
+        self.assertTrue(lines[1].startswith("WARNING sleep: this run overlapped system sleep"), lines[1])
+        self.assertTrue(lines[-1].startswith("RESULT PASS"))
+
+    def test_a_red_day_that_overlapped_sleep_is_not_held_against_the_commit(self) -> None:  # ARC-DEV-3739
+        self.power_log = DARK_LOG
+        self.smoke_text, self.codes["smoke"] = SMOKE_FAIL, 1
+        self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertIn("failure not recorded against the commit", self.report())
+        self.assertNotIn("failed commit", self.report())
+        self.assertFalse(any(name.startswith("package") for name in self.names()), "a red day still packages nothing")
+        reads = mock.Mock(side_effect=[DARK_LOG, None])
+        with mock.patch.object(daily.sleep_state, "read_log", reads):
+            self.run_daily(force=True)
+        self.assertEqual(reads.call_count, 1, "one reading decides and is shown")
+        self.assertIn("WARNING sleep: this run overlapped", self.report())
+        self.calls.clear()
+        self.power_log = None  # an unreadable log excuses nothing
+        self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertIn("smoke", self.names(), "the same commit is run again")
+        self.assertIn(f"failed commit {self.commit}", self.report())
+        self.assertIn("unknown whether this run overlapped system sleep", self.report())
 
     def test_a_kept_or_killed_days_worktree_is_removed_by_the_next_day(self) -> None:
         self.assertEqual(self.run_daily(keep_work=True), daily.PASS)

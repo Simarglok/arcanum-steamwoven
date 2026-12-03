@@ -313,7 +313,7 @@ public sealed class TerrainLoadCoordinator : IDisposable
                     // terrain resolution never consults it, and actor ordinal lookup
                     // never consults the terrain resource.
                     _actorOperation = new ActorDiagnosticSourceOperation(() => _admission.OpenArchive(arguments.ActorResourcePath!));
-                    var actor = _actorOperation.ExecuteWithBudget(_module, arguments.ActorInput!, textures.Count + staticTextures.Count, checkedBytes,
+                    var actor = _actorOperation.ExecuteWithBudget(arguments.ActorInput!, textures.Count + staticTextures.Count, checkedBytes,
                         progress, cancellationToken, _budget, count => _checkpoint?.Invoke(count),
                         actorProfile, _admission.AuthenticateOriginalActorMetadata);
                     if (actor.Textures.Count != actorProfile.DistinctKeys)

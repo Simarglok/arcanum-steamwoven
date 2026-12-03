@@ -71,7 +71,7 @@ internal static class AreaLoadOperation
         using var module = DatArchive.Open(arguments.ModulePath, new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 });
         using var actorResource = DatArchive.Open(arguments.ActorResourcePath!, new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 });
         // ARC-WORLD-020: the AREA game view also draws the human's run ART.
-        var actor = ActorDiagnosticSource.CreateWithBudget(module, actorResource, arguments.ActorInput!, 0, 0, token, TerrainLoadBudget.Default,
+        var actor = ActorDiagnosticSource.CreateWithBudget(actorResource, arguments.ActorInput!, 0, 0, token, TerrainLoadBudget.Default,
             null, ActorDiagnosticProfile.HumanFixedArea);
         if (checked(retained + actor.CheckedRgbaBytes) > TerrainCachePolicy.MaxRgbaBytes)
             throw new AreaException(new(AreaErrorCode.BudgetExceeded, AreaStage.Frame));

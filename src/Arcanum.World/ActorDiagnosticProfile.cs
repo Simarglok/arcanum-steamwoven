@@ -4,10 +4,9 @@ using Arcanum.Data;
 
 namespace Arcanum.World;
 
-public enum ActorDiagnosticProfileId { HumanFixed, MonsterRegression, HeroBody }
-public enum ActorDiagnosticClock { ArtMetadata, LegacyOverride }
+public enum ActorDiagnosticProfileId { HumanFixed, HeroBody }
 public sealed record ActorDiagnosticResource(ActorDiagnosticAction Action, uint Selector, int Ordinal, int Palette,
-    int PhysicalGroups, int FramesPerGroup, int RawFramesPerSecond, int DiagnosticFramesPerSecond)
+    int PhysicalGroups, int FramesPerGroup, int RawFramesPerSecond)
 {
     /// <summary>ARC-WORLD-020: the ART stride of a walk or run resource (research ARC-RES-047 L7); the frame offsets it
     /// restates are covered by the original metadata commitment.</summary>
@@ -18,14 +17,14 @@ public sealed record ActorDiagnosticResource(ActorDiagnosticAction Action, uint 
 public readonly record struct ActorDiagnosticFacing(int ProjectOctant, int SourceFacing, int PhysicalGroup, bool FlipX);
 
 /// <summary>
-/// Two closed, immutable, one-layer diagnostics. Numeric identities only; not
+/// Closed, immutable, one-layer actor profiles. Numeric identities only; not
 /// an appearance resolver, equipment compositor or original scheduler.
 /// Human metadata commitments cover all physical rows, not just frame zero.
 /// Archive identity is authenticated separately by the production admission.
 /// </summary>
 public sealed class ActorDiagnosticProfile
 {
-    private ActorDiagnosticProfile(ActorDiagnosticProfileId id, ActorDiagnosticClock clock,
+    private ActorDiagnosticProfile(ActorDiagnosticProfileId id,
         ActorDiagnosticResource idle, ActorDiagnosticResource walk, ActorDiagnosticResource? run, ActorDiagnosticResource? vault,
         ActorDiagnosticResource? attack, int coverage, long? rgbaBytes, ActorDiagnosticResource? fallDown = null, ActorDiagnosticResource? getUp = null,
         ActorDiagnosticResource? lowAttack = null, ActorDiagnosticResource? @throw = null, ActorDiagnosticResource? stunned = null,
@@ -33,7 +32,7 @@ public sealed class ActorDiagnosticProfile
         ActorDiagnosticResource? sneak = null)
     {
         Sneak = sneak;
-        Id = id; Clock = clock; Idle = idle; Walk = walk; Run = run; Vault = vault; Attack = attack; FallDown = fallDown; GetUp = getUp;
+        Id = id; Idle = idle; Walk = walk; Run = run; Vault = vault; Attack = attack; FallDown = fallDown; GetUp = getUp;
         LowAttack = lowAttack; Throw = @throw; Stunned = stunned;
         Decapitation = decapitation; BlownOutChunk = blownOutChunk; SeveredLeg = severedLeg;
         DistinctKeys = coverage; OriginalRgbaBytes = rgbaBytes;
@@ -55,15 +54,15 @@ public sealed class ActorDiagnosticProfile
         Actions = actions.AsReadOnly();
     }
 
-    private static readonly ActorDiagnosticResource HumanIdle = new(ActorDiagnosticAction.Idle, 0x20000000, 2667, 0, 8, 1, 6, 6);
+    private static readonly ActorDiagnosticResource HumanIdle = new(ActorDiagnosticAction.Idle, 0x20000000, 2667, 0, 8, 1, 6);
     // ARC-WORLD-020: walk and run strides from research ARC-RES-047 L7 (per-cycle frame offsets on an axis and a
     // diagonal step); the offsets they restate are part of the metadata commitment below.
-    private static readonly ActorDiagnosticResource HumanWalk = new(ActorDiagnosticAction.Walk, 0x20000040, 2668, 0, 8, 10, 17, 17) { Stride = new(10, 17, 42, 22, 60) };
-    private static readonly ActorDiagnosticResource HumanRun = new(ActorDiagnosticAction.Run, 0x20000180, 2671, 0, 8, 10, 20, 20) { Stride = new(10, 20, 119, 60, 170) };
+    private static readonly ActorDiagnosticResource HumanWalk = new(ActorDiagnosticAction.Walk, 0x20000040, 2668, 0, 8, 10, 17) { Stride = new(10, 17, 42, 22, 60) };
+    private static readonly ActorDiagnosticResource HumanRun = new(ActorDiagnosticAction.Run, 0x20000180, 2671, 0, 8, 10, 20) { Stride = new(10, 20, 119, 60, 170) };
     // ARC-WORLD-021: the window vault (animation 13), 9 frames at 8 fps, action frame 2 (research ARC-RES-047 W4/W5).
-    private static readonly ActorDiagnosticResource HumanVault = new(ActorDiagnosticAction.Vault, 0x20000340, 2677, 0, 8, 9, 8, 8);
+    private static readonly ActorDiagnosticResource HumanVault = new(ActorDiagnosticAction.Vault, 0x20000340, 2677, 0, 8, 9, 8);
     // ARC-COMBAT-005: the bare-handed attack (animation 20, weapon slot 1), 9 frames at 15 fps, action frame 6.
-    private static readonly ActorDiagnosticResource HumanAttack = new(ActorDiagnosticAction.Attack, 0x20000501, 2683, 0, 8, 9, 15, 15) { ActionFrame = 6 };
+    private static readonly ActorDiagnosticResource HumanAttack = new(ActorDiagnosticAction.Attack, 0x20000501, 2683, 0, 8, 9, 15) { ActionFrame = 6 };
     /// <summary>ARC-COMBAT-021: the fixed human's selectors of the fall-down (animation 7) and get-up (animation 8) ARTs, without a
     /// weapon; only a hero body reads them (<see cref="HeroBodyArt"/>), the fixed human's profiles have neither.</summary>
     public const uint HumanFallDownSelector = 0x200001C0, HumanGetUpSelector = 0x20000200;
@@ -90,12 +89,12 @@ public sealed class ActorDiagnosticProfile
         ActorDiagnosticAction.Sneak => HumanSneakSelector,
         _ => HumanFixedArea.Resource(action).Selector,
     };
-    public static ActorDiagnosticProfile HumanFixed { get; } = new(ActorDiagnosticProfileId.HumanFixed, ActorDiagnosticClock.ArtMetadata,
+    public static ActorDiagnosticProfile HumanFixed { get; } = new(ActorDiagnosticProfileId.HumanFixed,
         HumanIdle, HumanWalk, null, null, null, 55, 457676);
     /// <summary>ARC-WORLD-020/021: the same human with its run ART (animation 6, resource1 ordinal 2671) and window vault
     /// (animation 13, ordinal 2677), and since ARC-COMBAT-005 its bare-handed attack (animation 20, ordinal 2683), loaded by
     /// the AREA game view only. The WORLD diagnostic and its sealed human validation keep the 55-key <see cref="HumanFixed"/>.</summary>
-    public static ActorDiagnosticProfile HumanFixedArea { get; } = new(ActorDiagnosticProfileId.HumanFixed, ActorDiagnosticClock.ArtMetadata,
+    public static ActorDiagnosticProfile HumanFixedArea { get; } = new(ActorDiagnosticProfileId.HumanFixed,
         HumanIdle, HumanWalk, HumanRun, HumanVault, HumanAttack, 195, 1705144);
     /// <summary>ARC-UI-039: the AREA hero drawn with its own body (<see cref="HeroBodyArt"/>): the same five actions and facing table as
     /// <see cref="HumanFixedArea"/>, resources read from the body's ART headers, with no metadata commitment (the archive identity is
@@ -107,19 +106,13 @@ public sealed class ActorDiagnosticProfile
         ActorDiagnosticResource? lowAttack = null, ActorDiagnosticResource? @throw = null, ActorDiagnosticResource? stunned = null,
         ActorDiagnosticResource? decapitation = null, ActorDiagnosticResource? blownOutChunk = null, ActorDiagnosticResource? severedLeg = null,
         ActorDiagnosticResource? sneak = null) =>
-        new(ActorDiagnosticProfileId.HeroBody, ActorDiagnosticClock.ArtMetadata, idle, walk, run, vault, attack, keys, null,
+        new(ActorDiagnosticProfileId.HeroBody, idle, walk, run, vault, attack, keys, null,
             fallDown is not null && getUp is not null ? fallDown : null, fallDown is not null && getUp is not null ? getUp : null, lowAttack, @throw, stunned,
             decapitation, blownOutChunk, severedLeg, sneak);
-    /// <summary>Test seam (ARC-DEV-3577): no game or viewer load draws this profile; synthetic tests and the profile-less defaults use it.</summary>
-    internal static ActorDiagnosticProfile MonsterRegression { get; } = new(ActorDiagnosticProfileId.MonsterRegression, ActorDiagnosticClock.LegacyOverride,
-        new(ActorDiagnosticAction.Idle, 0xc9001810, 4753, 1, 8, 15, 8, 6),
-        new(ActorDiagnosticAction.Walk, 0xc9001850, 4754, 1, 8, 8, 15, 10), null, null, null, 184, null);
-
     public ActorDiagnosticProfileId Id { get; }
-    public ActorDiagnosticClock Clock { get; }
     public ActorDiagnosticResource Idle { get; }
     public ActorDiagnosticResource Walk { get; }
-    /// <summary>The run resource, or null when the profile has none (the monster regression).</summary>
+    /// <summary>The run resource, or null when the profile has none.</summary>
     public ActorDiagnosticResource? Run { get; }
     /// <summary>The window vault resource, or null when the profile has none.</summary>
     public ActorDiagnosticResource? Vault { get; }
@@ -156,14 +149,12 @@ public sealed class ActorDiagnosticProfile
     public IReadOnlyList<ActorDiagnosticAction> Actions { get; }
     public int DistinctKeys { get; }
     public long? OriginalRgbaBytes { get; }
-    public int? ModuleOrdinal => Id == ActorDiagnosticProfileId.MonsterRegression ? 643 : null;
     public string Provenance => Id switch
     {
         ActorDiagnosticProfileId.HumanFixed => "mapping-only type2/body0 female fixed underwear0 single-layer",
         // ARC-MAGIC-1219 (L6): a hero's monster body (class 12) names its species and palette; the human fields do not apply to it.
         ActorDiagnosticProfileId.HeroBody when (Idle.Selector >> 28) == 12 => $"hero monster body species{(Idle.Selector >> 23) & 31} palette{(Idle.Selector >> 4) & 3} single-layer",
-        ActorDiagnosticProfileId.HeroBody => $"hero body type2/body{(Idle.Selector >> 24) & 7} {(((Idle.Selector >> 27) & 1) != 0 ? "male" : "female")} armour{(Idle.Selector >> 20) & 15} palette{(Idle.Selector >> 4) & 3} single-layer",
-        _ => "direct module ordinal643 single-layer monster",
+        _ => $"hero body type2/body{(Idle.Selector >> 24) & 7} {(((Idle.Selector >> 27) & 1) != 0 ? "male" : "female")} armour{(Idle.Selector >> 20) & 15} palette{(Idle.Selector >> 4) & 3} single-layer",
     };
 
     public ActorDiagnosticResource Resource(ActorDiagnosticAction action) => action switch
@@ -200,8 +191,7 @@ public sealed class ActorDiagnosticProfile
     public ActorDiagnosticFacing Facing(ActorDiagnosticAction action, int projectOctant)
     {
         _ = Resource(action);
-        // Both action tables were independently ratified for HumanFixed. The
-        // legacy profile happens to agree numerically; this is not compass parity.
+        // Both action tables were independently ratified for HumanFixed; this is not compass parity.
         // ARC-WORLD-020/021, ARC-COMBAT-005: Run, Vault and Attack reuse the same table; their rows are not independently verified
         // (nor are ARC-COMBAT-021's FallDown and GetUp, or ARC-RENDER-039's LowAttack and Throw).
         return projectOctant switch
@@ -211,9 +201,8 @@ public sealed class ActorDiagnosticProfile
             _ => throw new TerrainViewerException(new(TerrainViewerErrorCode.ActorFacing, Stage: TerrainViewerFailureStage.ActorFacing))
         };
     }
-    internal IEnumerable<int> UsedGroups(ActorDiagnosticAction action) => Id == ActorDiagnosticProfileId.MonsterRegression
-        ? Enumerable.Range(0, Resource(action).PhysicalGroups)
-        : Enumerable.Range(0, 8).Select(slot => Facing(action, slot).PhysicalGroup).Distinct().Order();
+    internal IEnumerable<int> UsedGroups(ActorDiagnosticAction action)
+        => Enumerable.Range(0, 8).Select(slot => Facing(action, slot).PhysicalGroup).Distinct().Order();
 
     internal void ValidateFrame(ActorDiagnosticFrame frame)
     {

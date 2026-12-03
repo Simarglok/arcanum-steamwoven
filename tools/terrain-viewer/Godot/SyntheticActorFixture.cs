@@ -69,7 +69,7 @@ internal static class SyntheticActorFixture
     {
         const int palette = 0;
         var art = CreateActorArt(frameCount, fps, leftColor, rightColor, palette);
-        for (var group = 0; group < ActorDiagnosticSource.PhysicalGroups; group++)
+        for (var group = 0; group < ActorDiagnosticProfile.HumanFixed.Idle.PhysicalGroups; group++)
         {
             if (group is >= 1 and <= 3) continue;
             for (var frame = 0; frame < frameCount; frame++)
@@ -92,7 +92,7 @@ internal static class SyntheticActorFixture
         const int headerBytes = 132;
         const int paletteBytes = 1024;
         const int frameHeaderBytes = 28;
-        var frameCount = ActorDiagnosticSource.PhysicalGroups * framesPerGroup;
+        var frameCount = ActorDiagnosticProfile.HumanFixed.Idle.PhysicalGroups * framesPerGroup;
         var payloadBytes = Width * Height;
         var tableOffset = headerBytes + paletteBytes;
         var payloadOffset = tableOffset + (frameCount * frameHeaderBytes);

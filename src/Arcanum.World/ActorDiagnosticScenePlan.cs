@@ -25,7 +25,7 @@ public sealed record ActorDiagnosticDrawCommand(ActorDiagnosticTextureKey Textur
     ActorDiagnosticAction Action, int RequestedFacing, int PhysicalGroup, bool FlipX, int SourceOffsetX, int SourceOffsetY,
     int EffectiveOffsetX, int EffectiveOffsetY, int Frame, int FrameCount, int RawFramesPerSecond)
 {
-    public ActorDiagnosticProfileId ProfileId { get; init; } = ActorDiagnosticProfileId.MonsterRegression;
+    public ActorDiagnosticProfileId ProfileId { get; init; }
     public int SourceFacing { get; init; }
 }
 
@@ -63,16 +63,16 @@ public sealed class ActorDiagnosticScenePlan
     }
 
     public static ActorDiagnosticScenePlan CreateSynthetic(ActorDiagnosticPlacementInput input, IEnumerable<ActorDiagnosticFrame> frames,
-        ActorDiagnosticProfile? profile = null)
+        ActorDiagnosticProfile profile)
     {
-        profile ??= ActorDiagnosticProfile.MonsterRegression;
+        ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(frames);
         ValidateSelectionInput(input);
         var catalog = frames.ToArray();
         if (catalog.Length == 0) throw Failure(TerrainViewerErrorCode.ActorMetadata);
         var facing = profile.Facing(input.Action, input.Facing);
-        // This is a fixed two-resource profile, not a general actor catalogue.
+        // The profile is a closed resource list, not a general actor catalogue.
         // Validate each descriptor before grouping so a substituted resource,
         // selector, action, timing, or frame range never becomes a plausible
         // missing-frame result later in selection.
@@ -101,9 +101,9 @@ public sealed class ActorDiagnosticScenePlan
     }
 
     internal static ActorDiagnosticDrawCommand Place(ActorDiagnosticPlacementInput input, ActorDiagnosticFrame frame,
-        ActorDiagnosticProfile? profile = null)
+        ActorDiagnosticProfile profile)
     {
-        profile ??= ActorDiagnosticProfile.MonsterRegression;
+        ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(input);
         ValidateSelectionInput(input);
         profile.ValidateFrame(frame);
