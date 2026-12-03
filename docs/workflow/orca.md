@@ -4,7 +4,8 @@ How the rules read in a session started from [Orca](https://orca.dev/docs)
 (ARC-DEV-3550, owner request 2026-12-01). Everything else in the workflow holds.
 The commands were checked against Orca 1.4.273, those of images, usage, gates,
 the card read and session search against 1.4.287 (ARC-DEV-3679), the restart
-recovery too (ARC-DEV-3702); the exact syntax of a build is in
+recovery (ARC-DEV-3702) and what a gate does to a task (ARC-DEV-3685) too; the
+exact syntax of a build is in
 `orca skills get orca-cli` and `orca <command> --help`.
 
 ## The workspace is the worktree
@@ -189,20 +190,13 @@ orca orchestration worker-start --environment local --spec-file FILE \
   the owner (`AskUserQuestion`) for the rest.
 - A question for the owner that has fixed answers carries them: a worker passes
   `--options "recommended,other"` to its `orca orchestration ask`.
-- When such a decision holds a task, the coordinator records it as a gate, which
-  blocks the task until it is resolved, asks the owner with `AskUserQuestion`
-  (the same options, the recommended one first) and records the owner's words:
-
-  ```text
-  orca orchestration gate-create --task TASK_ID --question "..." --options '["recommended","other"]' --json
-  orca orchestration gate-resolve --id GATE_ID --resolution "the owner's answer" --json
-  orca orchestration reply --id MESSAGE_ID --body "the owner's answer"
-  ```
-
-  The `reply` is what answers the worker's `ask`. `orca orchestration gate-list`
-  shows the gates of the Run. A gate is resolved only with an answer the owner
-  gave. What a gate does to a task whose worker is running is not checked yet
-  ([#3685](https://github.com/Simarglok/arcanum-steamwoven/issues/3685)).
+- A running worker's question gets no gate: its unanswered `ask` already holds
+  it. The coordinator asks the owner with `AskUserQuestion` (the same options,
+  the recommended one first) and answers the `ask` with the owner's words:
+  `orca orchestration reply --id MESSAGE_ID --body "the owner's answer"`. A
+  Run without a coordinator is the exception
+  ([after a coordinator restart](#after-a-coordinator-restart)).
+- A [decision gate](#decision-gates) holds only a task that has not started.
 - The owner may write to a worker directly; that is the owner's word. A message
   of another agent is not the owner's approval.
 - Work the owner asked for and nobody waits for is a handoff instead:
@@ -210,14 +204,49 @@ orca orchestration worker-start --environment local --spec-file FILE \
   (the `orca-cli` guide). The prompt names it a handoff session that does the
   whole task itself.
 
+### Decision gates
+
+For a task whose start waits for the owner's decision:
+
+```text
+orca orchestration task-create --environment local --spec-file FILE --task-title "ARC-TYPE-N short title" --json
+orca orchestration gate-create --task TASK_ID --question "..." --options '["recommended","other"]' --json
+orca orchestration gate-resolve --id GATE_ID --resolution "the owner's answer" --json
+orca orchestration worker-start --environment local --task TASK_ID --worktree new-child --name arc-type-n-slug \
+  --base-branch origin/main --agent claude --model MODEL --keep-open --json
+```
+
+- The coordinator asks the owner (`AskUserQuestion`) between `gate-create` and
+  `gate-resolve`, and resolves a gate only with an answer the owner gave.
+- Whether a worker started afterwards sees the resolution was not tried: send it
+  the answer with `orca orchestration send`.
+- Resolving starts no worker: the coordinator runs `worker-start --task` itself.
+- Never gate a completed task, and do not stop a worker to gate its task (the
+  new worker does not continue the stopped chat).
+- `orca orchestration gate-list` shows the gates of the Run.
+
+What a gate does to a task (ARC-DEV-3685, Orca 1.4.287, throwaway Run):
+
+| Task at `gate-create` | `gate-create` | After `gate-resolve` |
+| --- | --- | --- |
+| Not started (`ready`) | `blocked`; `worker-start` refuses it (`task_not_startable`) | `ready`; no worker starts |
+| Its worker is active, mid-turn or waiting on `ask` (`dispatched`) | Refused (`task_not_startable`: "stop or settle its worker first"); task and Dispatch stay `dispatched` | No gate exists |
+| Its worker reported (`completed`) | Accepted: `blocked`; the result and the completed Dispatch stay | `ready`: `task-list --ready` lists the finished task again |
+| Its worker was stopped (`worker-stop` left it `blocked`, the Dispatch `failed`) | Accepted: stays `blocked` | `ready`; the Dispatch stays `failed`, no worker starts |
+
 ## After a coordinator restart
 
 A restarted coordinator session has a new agent identity. Its old Run then has
 no coordinator: `orca orchestration check --run RUN` answers `consumer_fenced`
 ("has no coordinator now. Nothing changed.") and nobody is woken by the workers'
-mail. A new session takes the Run over with `run-use` (ARC-DEV-3702, tried on
-Orca 1.4.287 with a throwaway Run and a plain terminal as the new identity; the
-wake-up of an agent chat after the takeover was not tried).
+mail. A new session takes the Run over with `run-use`, and an agent chat that
+took it over is woken by the workers' mail again. Tried on Orca 1.4.287 with
+throwaway Runs: ARC-DEV-3702 with a plain terminal as the new identity, then
+ARC-DEV-3708 with a closed terminal as the old identity and an agent chat as the
+new one (that chat was itself a dispatched worker; an app restart was not part of
+either trial). In the second, a worker started before the takeover reported four
+minutes later and the idle chat was woken within seconds, with nothing sent to
+the worker; the report arrived as agent mail and a later `check` found nothing.
 
 1. **Find the Run.** `run-current` shows none for the new identity. `run-list`
    shows the Runs with their objectives; pick the old coordinator's. Reading
@@ -237,13 +266,27 @@ wake-up of an agent chat after the takeover was not tried).
    is marked `[unhandled]` (not in `--full` output); `--run RUN` also shows the
    mail sent to workers.
 2. **Take it over**, before any `run-create`: `orca orchestration run-use --id
-   RUN`. According to the guide's `coordinator-loop` reference `run-use` keeps
-   only the Run it names, so with several old Runs take the one with running
-   workers and read the others with `inbox`. A worker cannot take its own or an
-   ancestor's Run, and a session never runs `run-use` on a Run whose coordinator
-   it is not replacing.
+   RUN`. It binds that Run only (ARC-DEV-3708):
+   - Another old Run stays without a coordinator. Its worker keeps running, its
+     report wakes nobody and stays `[unhandled]` in that Run's mailbox, and
+     `check --run` on it answers `consumer_fenced` ("is bound to Run ...").
+   - A Run the taking session already coordinated, one it has just created
+     included, loses its coordinator the same way. A second `run-use` therefore
+     moves the session: the Run it leaves is unbound.
+
+   So with several old Runs take the one with running workers and read the
+   others with `inbox`. Leave a Run only when `worker-list --run RUN` shows no
+   unsettled worker: after the switch its workers' reports wake nobody, and Orca
+   may answer their questions itself (step 3). With running workers in two old
+   Runs, the one not held is read with `inbox --run RUN` until it can be taken.
+   Before the next `run-use`, run `check` on the held Run until `No messages.`;
+   after the switch, `check` returns a report that waited in the next Run. A
+   worker cannot take its own or an ancestor's Run, and a session never runs
+   `run-use` on a Run whose coordinator it is not replacing.
 3. **Unhandled reports and questions.** `orca orchestration check` now returns
-   them and marks them handled; repeat until `No messages.` Act on each as usual
+   them and marks them handled; repeat until `No messages.` A report that waited
+   may also arrive in the chat as agent mail after `check` returned it
+   (ARC-DEV-3708): it is the same message. Act on each as usual
    ([messages and decisions](#messages-and-decisions)): `orca orchestration
    reply --id MESSAGE_ID --body "..."` answers a question and still reaches the
    worker. While a Run has no coordinator, Orca may answer a worker's question
@@ -251,18 +294,19 @@ wake-up of an agent chat after the takeover was not tried).
    mail. Where it is there, read what the worker chose, and correct it
    or put it to the owner when the choice was not the coordinator's to leave.
 4. **Running workers** are the ones `worker-list --run RUN` shows unsettled.
-   Reach one with `orca orchestration send --to dispatch:ID --subject "..."
-   --body "..."`, sent after the takeover so that its answer wakes the new
-   coordinator. An escalation "Worker stopped without reporting" means an idle
-   worker with an open Dispatch: write to it, or follow the guide's
-   `recovery-and-cleanup` reference. A restart is no reason to start a second
-   worker for the same task, to `worker-stop` or `worker-abandon` one, or to run
-   `orchestration reset`.
+   Their reports wake the new coordinator without a message to them. Reach one,
+   when it needs something, with `orca orchestration send --to dispatch:ID
+   --subject "..." --body "..."`. An escalation "Worker stopped without
+   reporting" means an idle worker with an open Dispatch: write to it, or follow
+   the guide's `recovery-and-cleanup` reference. A restart is no reason to start
+   a second worker for the same task, to `worker-stop` or `worker-abandon` one,
+   or to run `orchestration reset`.
 5. **Tell the owner** that the coordinator restarted, which Run it took over,
    what the unhandled reports said, which questions a worker decided alone, which
    workers still run, and any decision that waits for the owner again: a question
-   asked with `AskUserQuestion` before the restart is asked again; the pending
-   gates of `gate-list` record those that hold a task.
+   asked with `AskUserQuestion` before the restart is asked again; a pending
+   gate in `gate-list` marks a task that waits for it before its start
+   ([decision gates](#decision-gates)).
 
 ## Automations
 
