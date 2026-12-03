@@ -4766,7 +4766,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public bool HeroMayAttackBack() =>
         HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle?.Invoke() ?? true, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
 
-    // The hero's entry into combat mode (0x4B3F50): the context it ran with, or null without a hero or for one already in the mode.
+    // The hero's entry into combat mode (0x4B3F50): the context it ran with, or null without a hero or for one already in the mode. A refused entry (stunned, paralysed) still answers the context on
+    // purpose: the caller does not use the entry's result, as the original (ATB7); a refusal starts no round.
     private SessionCombatModeContext? HeroIntoCombatMode()
     {
         if (_session.QueryHero() is null || _session.QueryCombatMode(SessionCombatant.Hero)) return null;
