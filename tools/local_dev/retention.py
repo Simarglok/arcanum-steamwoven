@@ -460,11 +460,14 @@ def _assert_restarted_since(preflight: dict[str, Any]) -> None:
         raise ValueError(f"{missing}, and the machine has not restarted since the export started: its processes may still run")
 
 
-def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str) -> dict[str, Any]:
+def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str,
+                  owner_named: bool = False) -> dict[str, Any]:
     """ARC-DEV-3647: prove that a candidate is what a failed export leaves behind and return its payload folder name
     (None when no package was written) and the phase that failed. The proof: not registered, not protected, no manifest
     of any kind, the export endpoint's own preflight bound to this exact candidate and either its finished observation
-    or, for an interrupted export (ARC-DEV-3796), a restart of the machine since the preflight, and nothing in the folder
+    or, for an interrupted export (ARC-DEV-3796), a restart of the machine since the preflight, after a successful
+    validation also the endpoint's finalize failure record (ARC-DEV-3797) or the owner naming the candidate
+    (owner_named), and nothing in the folder
     besides the lease file, evidence/ and at most one .app of regular files and folders. Anything else raises ValueError
     with the reason. The lease and running processes are the caller's checks."""
     root_id, task, commit = candidate_id.split(":", 2)
@@ -489,19 +492,25 @@ def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: 
         raise ValueError("more than one package folder")
     if ".export-lease.lock" not in names:
         raise ValueError("no export lease file")
-    records = {}
-    for name in ("preflight", "observation"):
+    def record(name: str) -> dict[str, Any] | None:
         encoded = config.optional_authority_bytes(candidate / "evidence" / f"export-{name}.json")
         if encoded is None:
-            if name == "observation":
-                _assert_restarted_since(records["preflight"])
-                continue
-            raise ValueError(f"no export {name} record (the export did not start through the export endpoint)")
+            return None
         value = json.loads(encoded)
         if (not isinstance(value, dict) or value.get("schema") != f"arcanum-export-{name}-v1"
                 or value.get("candidateId") != candidate_id or value.get("candidateCommit") != commit
                 or value.get("tool") != tool):
             raise ValueError(f"export {name} record is not bound to this candidate")
+        return value
+
+    records = {}
+    for name in ("preflight", "observation"):
+        value = record(name)
+        if value is None:
+            if name == "observation":
+                _assert_restarted_since(records["preflight"])
+                continue
+            raise ValueError(f"no export {name} record (the export did not start through the export endpoint)")
         records[name] = value
     phase = "interrupted"
     if "observation" in records:
@@ -509,6 +518,12 @@ def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: 
         if not isinstance(validated, bool):
             raise ValueError("export observation does not say how validation ended")
         phase = "finalize" if validated else "validate"
+        if validated and record("finalize-failure") is None:
+            # A finalized build whose manifest was removed by hand looks exactly like this.
+            if not owner_named:
+                raise ValueError("validation succeeded and no finalize failure record: it may be a finalized build "
+                                 f"whose manifest was removed; if it is not needed, ./arcanum clean --finalize-failed {candidate_id}")
+            phase = "finalize, owner-named"
     payload = apps[0] if apps else None
     size = 0
     if payload is not None:
@@ -534,16 +549,16 @@ def assert_idle(candidate: Path, processes: list[str]) -> None:
 
 
 def prune_failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str,
-                        processes: Callable[[], list[str]]) -> int:
+                        processes: Callable[[], list[str]], owner_named: bool = False) -> int:
     """ARC-DEV-3647: remove the package of a failed export candidate and keep its evidence; the caller holds the registry
     lock. Everything is proved again under the candidate's export lease. A removal interrupted part-way leaves a
     candidate that still proves the same, so the next apply finishes it. Returns the removed bytes."""
-    candidate = failed_export(conf, registry, candidate_id)["path"]
+    candidate = failed_export(conf, registry, candidate_id, owner_named)["path"]
     lease = _try_exclusive(candidate / ".export-lease.lock")
     if lease is None:
         raise ValueError("candidate is leased by an exporter")
     try:
-        proof = failed_export(conf, registry, candidate_id)
+        proof = failed_export(conf, registry, candidate_id, owner_named)
         assert_idle(candidate, processes())
         if proof["payload"] is None:
             raise ValueError("candidate has no package to remove")

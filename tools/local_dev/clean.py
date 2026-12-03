@@ -15,7 +15,8 @@ import os
 from pathlib import Path
 import stat
 import subprocess
-from typing import Any, Callable
+import sys
+from typing import Any, Callable, Sequence
 
 from . import config, retention
 from .manifests import SUPPORTED_TOOLS, resolve_pointer
@@ -113,7 +114,8 @@ def _verifies(conf: dict[str, Any], registered: dict[str, Any], candidate_id: st
         return False
 
 
-def builds(conf: dict[str, Any], registry: dict[str, Any]) -> list[dict[str, Any]]:
+def builds(conf: dict[str, Any], registry: dict[str, Any],
+           owner_named: Sequence[str] = ()) -> list[dict[str, Any]]:
     """Every candidate under the configured roots with its class: protected, keep, disposable or pruned."""
     protection = retention.protection_snapshot(conf, registry)
     protected = set(protection["protected"])
@@ -183,17 +185,17 @@ def builds(conf: dict[str, Any], registry: dict[str, Any]) -> list[dict[str, Any
             item.update({"class": "keep", "reason": reason, "action": None})
             if (path is not None and state is None and entry["bytes"] is not None and reason == "unknown ownership or lifecycle"
                     and not os.path.lexists(path / "manifest.json")):
-                item.update(_failed(conf, registry, candidate_id, processes))
+                item.update(_failed(conf, registry, candidate_id, processes, candidate_id in owner_named))
         results.append(item)
     return results
 
 
 def _failed(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str,
-            processes: Callable[[], list[str]]) -> dict[str, Any]:
+            processes: Callable[[], list[str]], owner_named: bool) -> dict[str, Any]:
     """ARC-DEV-3647: the class of a candidate that is neither registered nor finalized: failed (its export is proved
     over), with the package to remove when it holds one, or keep with what could not be proved."""
     try:
-        proof = retention.failed_export(conf, registry, candidate_id)
+        proof = retention.failed_export(conf, registry, candidate_id, owner_named)
         lease = retention._try_exclusive(proof["path"] / ".export-lease.lock")
         if lease is None:
             raise ValueError("an export holds its lease")
@@ -202,6 +204,7 @@ def _failed(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str,
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         return {"class": "keep", "reason": f"unknown ownership or lifecycle; not a proved failed export: {error}"}
     failed = ("export interrupted before its end was recorded, the machine restarted since" if proof["phase"] == "interrupted"
+              else "no finalize failure record, named by the owner as failed in finalize" if proof["phase"] == "finalize, owner-named"
               else f"export failed in {proof['phase']}") + ", never registered"
     if proof["payload"] is None:
         return {"class": "failed", "reason": f"{failed}; no package, evidence kept"}
@@ -448,20 +451,21 @@ def caches(checkout: Path) -> list[dict[str, Any]]:
     return results
 
 
-def report(conf: dict[str, Any], registry: dict[str, Any], checkout: Path) -> dict[str, Any]:
-    return {"schema": "arcanum-clean-report-v1", "home": str(config.home()), "builds": builds(conf, registry),
+def report(conf: dict[str, Any], registry: dict[str, Any], checkout: Path,
+           owner_named: Sequence[str] = ()) -> dict[str, Any]:
+    return {"schema": "arcanum-clean-report-v1", "home": str(config.home()), "builds": builds(conf, registry, owner_named),
             "unmanaged": unmanaged(conf, checkout), "packages": packages(checkout), "worktrees": worktrees(checkout),
             "caches": caches(checkout)}
 
 
-def apply(checkout: Path) -> dict[str, Any]:
+def apply(checkout: Path, owner_named: Sequence[str] = ()) -> dict[str, Any]:
     """Retire superseded registered builds, prune every retired payload through one retention plan and then remove the
     packages of proved failed exports (ARC-DEV-3647), all under one registry lock. A running viewer of an affected tool
     refuses before anything changes; a failure part-way is reported with what was already retired and removed (the next
     report shows them as retired or pruned)."""
     with config.registry_lock():
         conf, registry = config.load_config(), config.load_registry()
-        acting = [item for item in builds(conf, registry) if item["action"] is not None]
+        acting = [item for item in builds(conf, registry, owner_named) if item["action"] is not None]
         for tool in sorted({retention._tool_for_task(item["task"]) for item in acting} - {None}):
             lease = retention._try_exclusive(config.home() / "locks" / f"{tool}.lock")
             if lease is None:
@@ -489,7 +493,8 @@ def apply(checkout: Path) -> dict[str, Any]:
         refused = []  # each failed export is independent: one that cannot be removed does not hold back the others
         for candidate_id in failed:
             try:
-                freed += retention.prune_failed_export(conf, registry, candidate_id, _processes)
+                freed += retention.prune_failed_export(conf, registry, candidate_id, _processes,
+                                                       candidate_id in owner_named)
                 removed.append(candidate_id)
             except (OSError, ValueError, subprocess.CalledProcessError) as error:
                 refused.append(f"{candidate_id}: {error}")
@@ -542,13 +547,25 @@ def render(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def run(checkout: Path, *, do_apply: bool, as_json: bool) -> int:
+def _unmatched(items: list[dict[str, Any]], owner_named: Sequence[str]) -> list[str]:
+    """ARC-DEV-3797: why a candidate the owner named cannot be treated as a failed export."""
+    found = {item["candidateId"]: item for item in items}
+    return [f"{value}: {found[value]['reason'] if value in found else 'no such candidate'}"
+            for value in owner_named if value not in found or found[value]["class"] != "failed"]
+
+
+def run(checkout: Path, *, do_apply: bool, as_json: bool, owner_named: Sequence[str] = ()) -> int:
     write_marker(checkout / "artifacts")
+    if owner_named:  # a mistyped or unprovable name stops the whole run before anything is removed
+        unmatched = _unmatched(builds(config.load_config(), config.load_registry(), owner_named), owner_named)
+        if unmatched:
+            print(f"Nothing was removed; --finalize-failed does not apply: {'; '.join(unmatched)}", file=sys.stderr)
+            return 2
     if do_apply:
         # Packages first: they share no lock or lease with the builds, so a running viewer does not hold them back.
         pruned = apply_packages(checkout)
         try:
-            result = {**apply(checkout), "packages": pruned}
+            result = {**apply(checkout, owner_named), "packages": pruned}
         except ValueError as error:  # a running viewer refuses the builds before anything changes
             result = {"retired": [], "removed": [], "status": f"stopped: {error}", "packages": pruned}
         print(json.dumps(result, indent=2, sort_keys=True) if as_json else
@@ -556,6 +573,6 @@ def run(checkout: Path, *, do_apply: bool, as_json: bool) -> int:
               f"freed {_size(result.get('freedBytes', 0))} ({result['status']}). Player packages: removed "
               f"{len(pruned['removed'])}, freed {_size(pruned['freedBytes'])} ({pruned['status']}).")
         return 2 if result["status"].startswith("stopped") or pruned["status"].startswith("stopped") else 0
-    result = report(config.load_config(), config.load_registry(), checkout)
+    result = report(config.load_config(), config.load_registry(), checkout, owner_named)
     print(json.dumps(result, indent=2, sort_keys=True) if as_json else render(result))
     return 0
