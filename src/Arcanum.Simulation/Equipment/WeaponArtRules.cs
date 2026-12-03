@@ -31,14 +31,16 @@ public static class WeaponArtRules
 
     private static bool HoldsWeapon(uint art) => (art >> 28) is BodyArmorArtRules.CritterArt or BodyArmorArtRules.MonsterArt or BodyArmorArtRules.UniqueNpcArt;
 
-    /// <summary>The art with its weapon part set (0x504100): bits 0..3 of a critter, monster or unique NPC art id; a part of 15 or more
-    /// (or below 0) sets 0 (the original logs it); another art type is returned unchanged.</summary>
+    /// <summary>The art with its weapon part set (0x504100): bits 0..3 of a critter, monster or unique NPC art id; another art type is
+    /// returned unchanged. The original's only range test is "above 14", signed: such a part sets 0 (it logs it). A negative part passes
+    /// that test there and is ORed into the id as it is; no original caller passes one, and this method sets 0 for it.</summary>
     [OriginalFunction(0x504100, OriginalFunctionScope.Full)]
     public static uint WithWeapon(uint art, int weapon) =>
         HoldsWeapon(art) ? (art & ~15u) | (uint)(weapon is >= 0 and < WeaponParts ? weapon : 0) : art;
 
-    /// <summary>The art with its shield bit set (0x504180): bit 19 of a critter, monster or unique NPC art id; a value of 2 or more (or
-    /// below 0) sets 0 (the original logs it); another art type is returned unchanged.</summary>
+    /// <summary>The art with its shield bit set (0x504180): bit 19 of a critter, monster or unique NPC art id; another art type is
+    /// returned unchanged. The original's only range test is "above 1", signed: such a value sets 0 (it logs it). A negative value passes
+    /// that test there and is shifted to bit 19 and ORed into the id; no original caller passes one, and this method sets 0 for it.</summary>
     [OriginalFunction(0x504180, OriginalFunctionScope.Full)]
     public static uint WithShield(uint art, int shield) =>
         HoldsWeapon(art) ? (art & ~(1u << 19)) | ((uint)(shield is 0 or 1 ? shield : 0) << 19) : art;
@@ -68,7 +70,7 @@ public static class WeaponArtRules
     /// The critter's art for its weapon and shield slots (0x465020): <paramref name="currentArt"/> with <see cref="WeaponPart"/> and
     /// <see cref="ShieldPart"/>. The combat-mode toggle sets it after changing the mode, the wield-on and wield-off hooks after a weapon
     /// or shield change. Neither it nor its callers test the object or art type (WA11): the hero, an NPC, a monster and a unique NPC
-    /// are rewritten alike. The hero's body (HeroBody.Armed) and the AI host's shown weapon of an NPC call it.
+    /// are rewritten alike. The hero's body (HeroBody.Armed) and the AI host's shown weapon and attack ART request of an NPC call it.
     /// </summary>
     [OriginalFunction(0x465020, OriginalFunctionScope.Full)]
     public static uint WieldedArt(uint currentArt, bool combatMode, uint? weaponUseArt, int? shieldItemType) =>

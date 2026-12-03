@@ -148,6 +148,11 @@ public partial class TerrainViewerApp
             // ARC-COMBAT-3482: a played stun's length follows the critter's constitution (its plays) and its ART, so the waits are bounded by both, not by a fixed count of 50-unit ticks.
             // Each play is at most one step per frame and one to restart; a frame's delay is 1000/fps ms, at 8 animation units each.
             static int StunTickLimit(int plays, int frames, int framesPerSecond) => 100 + Math.Max(plays, 1) * (frames + 1) * (8000 / (Math.Max(framesPerSecond, 1) * 50) + 1);
+            // ARC-COMBAT-3486: the fewest ticks an uninterrupted stun can take, from the original's schedule and not from the run under test. The first event waits 5 animation units (0x44D730);
+            // each play of the countdown (0x426F60) costs a start of 8 units and frames − 1 delays of 1000 / fps ms (0x42DF40, 100 with no rate here) at 8 units each (0x423C80); the plays are
+            // (20 − constitution) / 2, at least one (0x4357B0). One tick of the loop moves the animation clock by 50 units; a late event only makes a stun longer.
+            static long StunTickMinimum(int constitution, int frames, int framesPerSecond) =>
+                (5 + Math.Max((20 - constitution) / 2, 1) * (8 + 8L * (framesPerSecond > 0 ? 1000 / framesPerSecond : 100) * Math.Max(frames - 1, 0)) + 49) / 50;
             for (var i = 0; i < 4; i++) { Frame(); _areaAmbient!.AdvanceMilliseconds(50, AmbientSector()); }
             Require(_aiHost is not null, "the AI host is built for the stun's nodes");
             // ARC-COMBAT-1865: the hero's stun that plays out and the deaths of its dying goal, as local steps run for the hero's own body and again for a hero in a monster body (<paramref name="label"/> names the body in the output and the captures).
@@ -158,6 +163,7 @@ public partial class TerrainViewerApp
                 var stunFramesDrawn = new HashSet<int>(); var stunTicks = 0;
                 var stunPlays = HeroRunsHost()!.StunRun!.Bottom.Count;
                 var stunLimit = StunTickLimit(stunPlays, bodyProfile.Stunned?.FramesPerGroup ?? 0, bodyProfile.Stunned?.RawFramesPerSecond ?? 0);
+                var constitution = session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(Arcanum.Simulation.Character.CharacterStat.Constitution);
                 // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < stunLimit && HeroRunsHost()?.StunRun is not null; i++, stunTicks++)
                 {
@@ -168,14 +174,13 @@ public partial class TerrainViewerApp
                 }
                 if (bodyProfile.Stunned is { } stunArt)
                 {
-                    var cycleTicks = (int)Math.Ceiling(stunArt.FramesPerGroup * 20.0 / Math.Max(stunArt.RawFramesPerSecond, 1));
-                    Require(stunFramesDrawn.Count > 1 && stunTicks >= cycleTicks, $"the {label}stun played {stunFramesDrawn.Count} frames over {stunTicks} ticks (one cycle is {cycleTicks}; {stunPlays} plays, art {stunArt.FramesPerGroup}f@{stunArt.RawFramesPerSecond}, frames [{string.Join(",", stunFramesDrawn.Order())}])");
-                    Require(stunPlays <= 1 || stunTicks >= cycleTicks * (stunPlays - 1), $"the stun lasted its {stunPlays} plays: {stunTicks} ticks of {cycleTicks}");
+                    var minimum = StunTickMinimum(constitution, stunArt.FramesPerGroup, stunArt.RawFramesPerSecond);
+                    Require(stunFramesDrawn.Count > 1 && stunTicks >= minimum, $"the {label}stun lasted its plays: {stunTicks} ticks, at least {minimum} (constitution {constitution}, {stunPlays} plays, art {stunArt.FramesPerGroup}f@{stunArt.RawFramesPerSecond}, frames [{string.Join(",", stunFramesDrawn.Order())}])");
                 }
                 Frame();
                 Require(HeroRunsHost()?.StunRun is null && session.QueryHeroLife()!.Status.IsActive && _worldActor.DownPose is null,
                     $"the stun ended: the goal is gone, the bit is clear and the hero stands again (run {HeroRunsHost()?.StunRun is not null}, active {session.QueryHeroLife()!.Status.IsActive}, pose {_worldActor.DownPose}, ticks {stunTicks} of {stunLimit}, plays {stunPlays})");
-                GD.Print($"ARC-COMBAT-1741 hero stun lasted {label} ticks={stunTicks} frames={stunFramesDrawn.Count} plays={stunPlays} art={(bodyProfile.Stunned is null ? "none" : $"{bodyProfile.Stunned.FramesPerGroup}f@{bodyProfile.Stunned.RawFramesPerSecond}")}");
+                GD.Print($"ARC-COMBAT-1741 hero stun lasted {label} ticks={stunTicks} minimum={(bodyProfile.Stunned is { } min ? StunTickMinimum(constitution, min.FramesPerGroup, min.RawFramesPerSecond) : 0)} frames={stunFramesDrawn.Count} plays={stunPlays} art={(bodyProfile.Stunned is null ? "none" : $"{bodyProfile.Stunned.FramesPerGroup}f@{bodyProfile.Stunned.RawFramesPerSecond}")}");
             }
             await HeroStunPlays(profile, "");
             // ARC-COMBAT-1741: an NPC's stun likewise lasts its animation (23) where its art has one: the AI host shows the stunned art frame by frame, the viewer draws the pose, the stun ends and the NPC acts again; an

@@ -849,7 +849,7 @@ library only). It lists the steps of [the owner re-check list](owner-checks.md) 
   build: the overlay shows no steps and says so, clears `active-check.txt` and picks no current step (the game used to rewrite the file at
   every start with the first unanswered step of that old list, so a check of 2026-11-15 was stamped on every later report). ARC-DEV-3246:
   a list that passes the limit while the game runs is dropped the same way at the overlay's next reading of it (opening it, a mark,
-  Reopen, a sent report), and a list dated more than 1 hour ahead of the clock is refused like an old one. A Ctrl+B
+  Reopen, a sent report) or, with the overlay closed, at the game's two-second poll (ARC-DEV-3859), and a list dated more than 1 hour ahead of the clock is refused like an old one. A Ctrl+B
   report is tagged with the active step only when the folder's list is fresh and has the step and the step was not answered more than 12 hours ago (a mark or report of the last 12 hours still tags, so marking then describing with Ctrl+B works); a bare
   active file with no `checks.json` beside it (an automated run) is taken as it is. `./arcanum qa refresh` (`--dry-run` first)
   rebuilds `checks.json` from the ref without starting the page and removes an `active-check.txt` that names a step the list does not
