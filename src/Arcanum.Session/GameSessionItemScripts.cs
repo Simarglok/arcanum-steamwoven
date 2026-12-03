@@ -767,7 +767,7 @@ public sealed partial class GameSessionOwner
             return GameSessionFailure.None;
         }
 
-        // ARC-MAGIC-1644: one effect action on the NPC wearer, checked as its list admits it (0x4E9F70, 0x4EA100: a durable cause, the number in use with the same rule, the capacity; the NPC's list has no innate guard); the life rules'
+        // ARC-MAGIC-1644: one effect action on the NPC wearer, on its list (0x4E9F70, 0x4EA100), with the session's own checks (a cause <see cref="EffectDomain.DurableCause"/> admits, the number in use with the same rule, the capacity; the NPC's list has no innate guard); the life rules'
         // checks (the maxima, the budgets) are the commit's dry run (<see cref="Prepare"/>).
         private GameSessionFailure PlanNpc(ScrEffectRequest change)
         {
