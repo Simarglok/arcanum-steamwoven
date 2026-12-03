@@ -512,6 +512,12 @@ public sealed class OwnerQaSession
         return moveProblem is null ? null : "the report is recorded, but the Ctrl+B tag could not be cleared: " + moveProblem;
     }
 
+    /// <summary>The Send notice's sentence about where the session went after the report of <paramref name="sent"/> moved it off that
+    /// step. ARC-DEV-3863: a fresh list without steps leaves no <see cref="Problem"/>, so the sentence says that itself.</summary>
+    public string MovedNotice(string sent) => CurrentId is null
+        ? $" No step is listed now: {Problem ?? "the list has no steps"}."
+        : $" Now on {CurrentId}{(CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {sent}, pick it in the Answered group.";
+
     /// <summary>ARC-DEV-2797: after a report was recorded for <paramref name="reported"/> (the overlay's Send or a tagged Ctrl+B report):
     /// when it is still the current step (the one <c>active-check.txt</c> names counts), the next unanswered step becomes current but not
     /// picked (ARC-DEV-3245: the file is cleared, so the answered step and the offered one both stay off the next Ctrl+B); with none

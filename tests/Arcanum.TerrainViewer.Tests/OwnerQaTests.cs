@@ -422,6 +422,35 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void The_notice_after_a_send_is_a_whole_sentence_when_a_list_without_steps_replaced_the_list()
+    {
+        WriteChecks();
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        File.WriteAllText(Path.Combine(_folder, OwnerQaFiles.ChecksFile), JsonSerializer.Serialize(new { version = 1, commit = "def5678", steps = Array.Empty<object>() }));
+        Assert.IsNull(session.RecordReport("2026-11-15_10-00-00", "", Now));
+        Assert.IsNull(session.CurrentId);
+        Assert.IsNull(session.Problem, "the empty list was read");
+        Assert.AreEqual(" No step is listed now: the list has no steps.", session.MovedNotice("ARC-DEV-100#1"));
+    }
+
+    [TestMethod]
+    public void The_notice_after_a_send_names_why_no_step_is_listed_or_the_step_it_moved_to()
+    {
+        WriteChecks();
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        Assert.IsNull(session.RecordReport("2026-11-15_10-00-00", "", Now));
+        Assert.AreEqual(" Now on ARC-UI-200#1 (not tagged on Ctrl+B until you pick it); to mark ARC-DEV-100#1, pick it in the Answered group.", session.MovedNotice("ARC-DEV-100#1"));
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        Assert.AreEqual(" Now on ARC-UI-200#1; to mark ARC-DEV-100#1, pick it in the Answered group.", session.MovedNotice("ARC-DEV-100#1"));
+        WriteChecks("old1234", DateTime.UtcNow.AddDays(-10));
+        session.Reload();
+        Assert.AreEqual($" No step is listed now: {session.Problem}.", session.MovedNotice("ARC-UI-200#1"));
+        StringAssert.Contains(session.Problem, "days old");
+    }
+
+    [TestMethod]
     public void A_tagged_report_moves_on_only_from_the_current_step()
     {
         WriteChecks();
