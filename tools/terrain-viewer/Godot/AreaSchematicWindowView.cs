@@ -78,6 +78,8 @@ public partial class AreaSchematicWindowView : Control
 
     internal Vector2 PointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
     internal int? HoveredForSelfTest => _hovered is { } hit ? (int)hit.Kind * 100 + hit.A : null;
+    /// <summary>ARC-DEV-3749: the arts of the buttons the pointer lights and holds now (the native smoke; a slot region has no button art).</summary>
+    internal (int? Hovered, int? Held) PointerArtsForSelfTest => (_hovered is { Kind: not Kind.Slot } hit ? Place(hit).Art : null, _pressed is { } held ? Place(held).Art : null);
 
     private readonly AreaKitFaceLayer _kitFaces = new();
 
