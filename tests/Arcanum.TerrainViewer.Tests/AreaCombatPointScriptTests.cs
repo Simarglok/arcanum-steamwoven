@@ -435,7 +435,7 @@ public sealed class AreaCombatPointScriptTests
     [TestMethod]
     public void The_combat_point_set_is_the_placed_set_with_the_damage_and_cast_commands_and_the_magick_tech_adjustments()
     {
-        var set = AreaUseScriptHost.CombatPointAdmission;
+        var set = AreaUseScriptHost.EventAdmission;
         Assert.IsTrue(AreaUseScriptHost.PlacedAdmission.IsSubsetOf(set), "everything the placed set runs");
         Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), "the interpreter's largest set holds it");
         foreach (var action in new[] { ScrCatalogue.Action.Damage, ScrCatalogue.Action.DamageUnresistable, ScrCatalogue.Action.CastSpell, ScrCatalogue.Action.CastFreeSpell,
@@ -807,8 +807,8 @@ public sealed class AreaCombatPointScriptTests
     [TestMethod]
     public void The_combat_point_set_holds_obj_is_in_combat_and_adjust_stat_and_the_other_placed_sets_do_not()
     {
-        Assert.IsTrue(AreaUseScriptHost.CombatPointAdmission.Conditions.Contains(ScrCatalogue.Condition.IsInCombat));
-        Assert.IsTrue(AreaUseScriptHost.CombatPointAdmission.Actions.Contains(ScrCatalogue.Action.AdjustStat));
+        Assert.IsTrue(AreaUseScriptHost.EventAdmission.Conditions.Contains(ScrCatalogue.Condition.IsInCombat));
+        Assert.IsTrue(AreaUseScriptHost.EventAdmission.Actions.Contains(ScrCatalogue.Action.AdjustStat));
         Assert.IsFalse(AreaUseScriptHost.PlacedAdmission.Actions.Contains(ScrCatalogue.Action.AdjustStat));
         // ARC-SCRIPT-1733: obj is in combat and the critter-state conditions are in the placed set too since the set S53 (the three tail conditions since S54); adjust stat stays the combat points' alone.
         Assert.IsTrue(AreaUseScriptHost.PlacedAdmission.Conditions.Contains(ScrCatalogue.Condition.IsInCombat));

@@ -2228,9 +2228,10 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   step leaves the current one, as does a report when no unanswered step is left. To mark the sent step, pick it in the Answered group.
 - **Picked step (ARC-DEV-3245).** `active-check.txt` holds only a step the owner picked: opened on the page, chosen as a row of the
   list (also the row of the current step), Next open, Reopen or a mark. A file the page cleared ends the pick; a write that fails
-  leaves the step not picked. A file the overlay failed to clear (ARC-DEV-3904) is not followed as a pick while it stays
-  unchanged; once removed or written again it is followed as before (in the same run; a new run cannot tell it from a pick, and Ctrl+B
-  still reads it, [#3913](https://github.com/Simarglok/arcanum-steamwoven/issues/3913)). The step the session chooses itself (at its start, or the
+  leaves the step not picked. Clearing (ARC-DEV-3913, the overlay and the page) removes the file, else empties it in place. When
+  neither works, the file is a leftover that neither the overlay nor Ctrl+B reads: the rest of the run remembers it until it is
+  removed or written again, and every run ignores a file it cannot open for writing (not covered: someone makes the leftover
+  writable again without rewriting it and a new run starts within its 12 hours). The step the session chooses itself (at its start, or the
   move after a report) is current in the window and the plate only and the file is cleared; the plate adds `Not tagged on Ctrl+B:
   pick it with Ctrl+Q.` and the detail text says to click its row. Send report still tags the step shown in the window.
 - **Answered group (ARC-DEV-2768).** A step with a status other than open or with a report folder recorded is answered (a Ctrl+B report

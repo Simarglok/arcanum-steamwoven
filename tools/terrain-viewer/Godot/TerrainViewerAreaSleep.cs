@@ -236,7 +236,7 @@ public partial class TerrainViewerApp
         if (_readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
         foreach (var follower in session.QueryParty().Followers)
         {
-            var ran = Awarded(host, host.RunLeaderSleeping(follower.Entity, session.Rules.Scripts));
+            var ran = EventRun(host, host.RunLeaderSleeping(follower.Entity, session.Rules.Scripts));
             if (ran.Run is not null) GD.Print($"ARC-WORLD-1160 leader-sleeping follower={follower.Entity} outcome={ran.Outcome} run={ran.Run.Outcome} detail={ran.Detail}");
         }
     }

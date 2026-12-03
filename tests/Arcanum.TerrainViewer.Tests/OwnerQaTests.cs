@@ -631,14 +631,8 @@ public sealed class OwnerQaTests
         var active = Path.Combine(_folder, BugReportCheck.FileName);
         OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#2");   // an answered step: the session offers another one and clears the file
         File.SetLastWriteTimeUtc(active, DateTime.UtcNow.AddMinutes(-1));
-        var mode = File.GetUnixFileMode(_folder);
-        OwnerQaSession session;
-        try
-        {
-            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-            session = new OwnerQaSession(_folder, "b");
-        }
-        finally { File.SetUnixFileMode(_folder, mode); }
+        OwnerQaSession session = null!;
+        WithStuckTag(() => session = new OwnerQaSession(_folder, "b"));
         Assert.IsNotNull(session.TagProblem);
         // ARC-DEV-3904: the leftover is not followed, and the message about it stays
         Assert.IsFalse(session.FollowActive());
@@ -659,14 +653,8 @@ public sealed class OwnerQaTests
         WriteChecks();
         var active = Path.Combine(_folder, BugReportCheck.FileName);
         File.WriteAllText(active, "ARC-GONE-1#1\n");   // a step the list does not have
-        var mode = File.GetUnixFileMode(_folder);
-        OwnerQaSession session;
-        try
-        {
-            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-            session = new OwnerQaSession(_folder, "b");
-        }
-        finally { File.SetUnixFileMode(_folder, mode); }
+        OwnerQaSession session = null!;
+        WithStuckTag(() => session = new OwnerQaSession(_folder, "b"));
         Assert.IsNotNull(session.TagProblem);
         Assert.IsFalse(session.FollowActive());
 
@@ -685,14 +673,11 @@ public sealed class OwnerQaTests
         var session = new OwnerQaSession(_folder, "b");
         Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
         Assert.IsNull(OwnerQaFiles.RecordReportFor(_folder, "ARC-DEV-100#1", "report-1", "", "b", DateTime.UtcNow));
-        var mode = File.GetUnixFileMode(_folder);
-        try
+        WithStuckTag(() =>
         {
-            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
             Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#1", out var problem));
             Assert.IsNotNull(problem);
-        }
-        finally { File.SetUnixFileMode(_folder, mode); }
+        });
 
         Assert.IsFalse(session.Poll(DateTime.UtcNow));
         Assert.AreEqual("ARC-UI-200#1", session.CurrentId);
@@ -730,14 +715,8 @@ public sealed class OwnerQaTests
         WriteChecks("old1234", DateTime.UtcNow.AddDays(-10));
         var active = Path.Combine(_folder, BugReportCheck.FileName);
         File.WriteAllText(active, "ARC-DEV-100#1\n");
-        var mode = File.GetUnixFileMode(_folder);
-        OwnerQaSession session;
-        try
-        {
-            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-            session = new OwnerQaSession(_folder, "b");
-        }
-        finally { File.SetUnixFileMode(_folder, mode); }
+        OwnerQaSession session = null!;
+        WithStuckTag(() => session = new OwnerQaSession(_folder, "b"));
         Assert.IsNotNull(session.TagProblem);
 
         WriteChecks("new1234", DateTime.UtcNow);
@@ -746,6 +725,110 @@ public sealed class OwnerQaTests
         Assert.IsFalse(session.CurrentPicked);
         Assert.IsNull(session.TagProblem);
         Assert.IsFalse(File.Exists(active));
+    }
+
+    [TestMethod]
+    public void Ctrl_B_carries_no_check_from_the_leftover_of_a_failed_clear()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Inconclusive("needs a folder that refuses a delete (Unix modes)"); return; }
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        string? Tag() => OwnerQaFiles.CheckForReport(active, DateTime.UtcNow);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        // the step just reported: its answer is recent, so only the leftover rule keeps it off the next report
+        Assert.IsNull(OwnerQaFiles.RecordReportFor(_folder, "ARC-DEV-100#1", "report-1", "", "b", DateTime.UtcNow));
+        Assert.AreEqual("ARC-DEV-100#1", Tag());
+        WithStuckTag(() =>
+        {
+            Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#1", out var problem));
+            Assert.IsNotNull(problem);
+            Assert.IsNull(Tag(), "while the file cannot be written");
+        });
+        Assert.AreEqual("ARC-DEV-100#1", File.ReadAllText(active).Trim());
+        Assert.IsNull(Tag(), "the unchanged leftover, writable again");
+        Assert.IsFalse(new OwnerQaSession(_folder, "b").CurrentPicked, "another session of the same run");
+
+        // the page writes the file afterwards: tagged as before
+        Assert.IsNull(OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#1"));
+        Assert.AreEqual("ARC-DEV-100#1", Tag());
+    }
+
+    [TestMethod]
+    public void A_file_that_cannot_be_written_is_not_a_pick_for_a_new_run()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Inconclusive("needs Unix modes"); return; }
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        File.WriteAllText(active, "ARC-DEV-100#1\n");   // as an earlier run left it: this run never tried to clear it
+        var mode = File.GetUnixFileMode(active);
+        try
+        {
+            File.SetUnixFileMode(active, UnixFileMode.UserRead);
+            Assert.IsNull(OwnerQaFiles.CheckForReport(active, DateTime.UtcNow));
+        }
+        finally { File.SetUnixFileMode(active, mode); }
+        OwnerQaSession session = null!;
+        WithStuckTag(() =>
+        {
+            session = new OwnerQaSession(_folder, "b");
+            Assert.IsFalse(session.CurrentPicked);
+            Assert.IsNull(OwnerQaFiles.CheckForReport(active, DateTime.UtcNow));
+        });
+    }
+
+    [TestMethod]
+    public void A_file_the_folder_will_not_delete_is_emptied_and_tags_nothing_in_any_run()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Inconclusive("needs a folder that refuses a delete (Unix modes)"); return; }
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        Assert.IsNull(OwnerQaFiles.RecordReportFor(_folder, "ARC-DEV-100#1", "report-1", "", "b", DateTime.UtcNow));
+        var mode = File.GetUnixFileMode(_folder);
+        try
+        {
+            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#1", out var problem));
+            Assert.IsNull(problem);
+        }
+        finally { File.SetUnixFileMode(_folder, mode); }
+        Assert.IsNull(session.TagProblem);
+        Assert.AreEqual(0, new FileInfo(active).Length);
+        Assert.IsNull(OwnerQaFiles.CheckForReport(active, DateTime.UtcNow));
+        Assert.IsFalse(new OwnerQaSession(_folder, "b").CurrentPicked);
+    }
+
+    [TestMethod]
+    public void An_emptied_file_ends_the_pick()
+    {
+        WriteChecks();
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        File.WriteAllText(Path.Combine(_folder, BugReportCheck.FileName), "");
+        Assert.IsTrue(session.FollowActive());
+        Assert.IsFalse(session.CurrentPicked);
+    }
+
+    /// <summary>Runs <paramref name="act"/> while the active file can be neither removed nor written, then restores both modes.</summary>
+    private void WithStuckTag(Action act)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var folderMode = File.GetUnixFileMode(_folder);
+        var fileMode = File.GetUnixFileMode(active);
+        try
+        {
+            File.SetUnixFileMode(active, UnixFileMode.UserRead);
+            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            act();
+        }
+        finally
+        {
+            File.SetUnixFileMode(_folder, folderMode);
+            File.SetUnixFileMode(active, fileMode);
+        }
     }
 
     [TestMethod]

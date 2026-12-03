@@ -951,16 +951,15 @@ public partial class TerrainViewerApp
             Require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Load && _saveList.Entries.Count == 1, "Load Game opened the load window with the auto-save");
             await SaveListArtForSmoke(Require);
             var saveArt = _saveListPanel!.ArtForSelfTest;
+            // ARC-UI-3888: no press is left held across a frame, where the engine's hover drop can take it away.
             async Task Click(Vector2 at)
             {
                 foreach (var pressed in new[] { true, false })
-                {
                     GetViewport().PushInput(new InputEventMouseButton
                     {
                         ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                     });
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                }
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             var (rowX, rowY, _, _) = AreaSaveListArtLayout.Row(0);
             await Click(saveArt.ScreenPointForSelfTest(rowX + 10, rowY + 10));

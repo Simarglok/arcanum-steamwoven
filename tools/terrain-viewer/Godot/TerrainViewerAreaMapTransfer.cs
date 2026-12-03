@@ -201,6 +201,13 @@ public partial class TerrainViewerApp
     private (AreaSnapshot Snapshot, GameSessionOwner Session, Arcanum.Data.Scripts.ScriptContent? Content, AreaInventoryHost? Inventory, AreaUseScriptHost Host)? _useScriptHost;
 
     // ARC-SCRIPT-019: a run's completed quest levels the followers and shows the level-up messages, as a dialog's does.
+    /// <summary>ARC-SCRIPT-3892: what the viewer takes of the run of an NPC's or an object's own event whose caller shows nothing else of it: <see cref="Awarded"/> and the printed lines to the message window.</summary>
+    private AreaScriptedUse EventRun(AreaUseScriptHost host, AreaScriptedUse ran)
+    {
+        foreach (var entry in ScriptLineEntries(ran.Printed)) PostMessage(entry, "script line");
+        return Awarded(host, ran);
+    }
+
     private AreaScriptedUse Awarded(AreaUseScriptHost host, AreaScriptedUse ran)
     {
         foreach (var award in host.TakeAwards()) LevelAreaFollowers(award);

@@ -140,8 +140,8 @@ public partial class TerrainViewerApp
         else if (premadeCapture is not null) SaveSmokeReadback(premadeCapture, require);
         var (_, nx, ny) = AreaPremadeBrowserArtLayout.Button(AreaPremadeBrowserButton.Next);
         var next = art.ScreenPointForSelfTest(nx + 15, ny + 15);
+        // ARC-UI-3888: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame runs between a motion and what it lights.
         GetViewport().PushInput(new InputEventMouseMotion { Position = next, GlobalPosition = next });
-        await Frames(1);
         require(art.FrameForSelfTest(AreaPremadeBrowserButton.Next) == 2 && art.FrameForSelfTest(AreaPremadeBrowserButton.Previous) == 0,
             "the pointer over Next lights it: " + art.FrameForSelfTest(AreaPremadeBrowserButton.Next));
         await ClickPremadeForSmoke(AreaPremadeBrowserButton.Next);
@@ -163,21 +163,20 @@ public partial class TerrainViewerApp
             StoryLines = counts, ShownLines = AreaPremadeBrowserArtLayout.Description.Height / height }));
     }
 
-    /// <summary>A click (press and release) on a browser button of the art, as the pointer gives it.</summary>
+    /// <summary>A click (press and release) on a browser button of the art, as the pointer gives it. ARC-UI-3888: no press is left held across a frame, where the
+    /// engine's hover drop can take it away.</summary>
     private async Task ClickPremadeForSmoke(AreaPremadeBrowserButton button)
     {
         var art = _mainMenuPanel!.PremadeArtForSelfTest;
         var (_, x, y) = AreaPremadeBrowserArtLayout.Button(button);
         var at = art.ScreenPointForSelfTest(x + 15, y + 15);
         foreach (var pressed in new[] { true, false })
-        {
             GetViewport().PushInput(new InputEventMouseButton
             {
                 ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
             });
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        }
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
     }
 
     /// <summary>ARC-UI-068: the menu smoke's new-character part: the generic human man in the window's art (its texts from the game:
@@ -196,23 +195,21 @@ public partial class TerrainViewerApp
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             }
         }
-        async Task Move(double x, double y)
+        // ARC-UI-3888: as in the browser's part, no frame runs between a motion and what it lights, nor between a press and its release.
+        void Move(double x, double y)
         {
             var at = _mainMenuPanel!.NewCharacterArtForSelfTest.ScreenPointForSelfTest(x, y);
             GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
-            await Frames(1);
         }
         async Task Click(double x, double y)
         {
             var at = _mainMenuPanel!.NewCharacterArtForSelfTest.ScreenPointForSelfTest(x, y);
             foreach (var pressed in new[] { true, false })
-            {
                 GetViewport().PushInput(new InputEventMouseButton
                 {
                     ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                 });
-                await Frames(1);
-            }
+            await Frames(1);
         }
         var panel = _mainMenuPanel!;
         var art = panel.NewCharacterArtForSelfTest;
@@ -251,14 +248,14 @@ public partial class TerrainViewerApp
         }
         else if (newCharacterCapture is not null) SaveSmokeReadback(newCharacterCapture, require);
         var gender = AreaNewCharacterArtLayout.GenderBand;
-        await Move(gender.X + gender.Width / 2, gender.Y + gender.Height / 2);
+        Move(gender.X + gender.Width / 2, gender.Y + gender.Height / 2);
         require(art.HoverForSelfTest == AreaNewCharacterHover.Gender && art.DescriptionForSelfTest is { Title: null } shownGender && shownGender.Text == first.GenderText,
             "the pointer over the gender's band shows the gender's text: " + art.HoverForSelfTest);
         var race = AreaNewCharacterArtLayout.RaceBand;
-        await Move(race.X + race.Width / 2, race.Y + race.Height / 2);
+        Move(race.X + race.Width / 2, race.Y + race.Height / 2);
         require(art.HoverForSelfTest == AreaNewCharacterHover.Race && art.DescriptionForSelfTest?.Text == first.RaceText, "over the race's band the race's text");
         var (_, rx, ry) = AreaNewCharacterArtLayout.Button(AreaNewCharacterArtButton.RaceNext);
-        await Move(rx + 10, ry + 10);
+        Move(rx + 10, ry + 10);
         require(art.FrameForSelfTest(AreaNewCharacterArtButton.RaceNext) == 2, "the pointer over the race's right arrow lights it: " + art.FrameForSelfTest(AreaNewCharacterArtButton.RaceNext));
         await Click(rx + 10, ry + 10);
         require(creation.Race == Arcanum.Simulation.Character.CharacterRace.Dwarf && art.ViewForSelfTest?.Character.Race != character.Race,
@@ -272,7 +269,7 @@ public partial class TerrainViewerApp
         await Click(400, 20);
         require(!creation.TypingName && creation.NameText() == defaultName && art.ViewForSelfTest is { Typing: false } after && after.Character.Name == defaultName,
             "a press beside the field ended the typing with its old text: " + creation.NameText());
-        await Move(400, 20);
+        Move(400, 20);
         GD.Print("ARC-UI-068 native-smoke new character art PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             _premadeArtContent!.Detail, character.Name, character.Gender, character.Race, character.BackgroundName, character.DescriptionTitle,
             Stats = character.Stats, character.Portrait, first.GenderText, GenericDescription = creation.Generic.Definition?.BackgroundDescription }));

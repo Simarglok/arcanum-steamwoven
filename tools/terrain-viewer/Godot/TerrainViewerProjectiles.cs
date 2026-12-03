@@ -783,7 +783,7 @@ public partial class TerrainViewerApp
         if (_shotEndScriptsForSelfTest.Count > 64) _shotEndScriptsForSelfTest.RemoveAt(0);
         foreach (var point in points)
         {
-            var ran = Awarded(host, host.RunCombatPoint(point, weaponRef, attackerRef, targetRef, owner.Rules.Scripts));
+            var ran = EventRun(host, host.RunCombatPoint(point, weaponRef, attackerRef, targetRef, owner.Rules.Scripts));
             if (ran.Run is not null)
                 GD.Print($"ARC-COMBAT-1719 shot-end-script shot={projectile.Shot.Id} point={point} attacker={ends.Attacker} weapon={ends.Weapon} target={ends.Target ?? "none"} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
         }

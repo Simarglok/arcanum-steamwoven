@@ -200,7 +200,7 @@ public sealed class AreaNewSectorScriptTests
         var read = content.Script(1568);
         Assert.AreEqual(ScriptContentStatus.Read, read.Status, $"script 1568 {read.Detail}");
         Console.WriteLine("script 1568 lines (condition/true/false types): " + string.Join(" ", read.Program!.Lines.Select(l => $"{l.Number}:{l.Condition.Type}/{l.OnTrue.Type}/{l.OnFalse.Type}")));
-        var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.NewSectorAdmission);
+        var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.EventAdmission);
         Assert.IsTrue(admission.IsAdmitted, $"script 1568 is admitted whole: {admission.Refusal}");
 
         using var session = ConversationSessionFixture.CreateWithHero();

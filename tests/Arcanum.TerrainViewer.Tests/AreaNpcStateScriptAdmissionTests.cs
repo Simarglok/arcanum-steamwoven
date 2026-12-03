@@ -14,7 +14,7 @@ public sealed class AreaNpcStateScriptAdmissionTests
     [TestMethod]
     public void The_use_placed_heartbeat_and_dying_sets_hold_the_nine_applied_actions_change_art_included()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.DyingAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
         {
             foreach (var action in ScrAdmissionSet.NpcStateHostActions) Assert.IsTrue(set.Actions.Contains(action), $"{set.Id}: action {action}");
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.ChangeArtNumber), set.Id);
@@ -32,7 +32,7 @@ public sealed class AreaNpcStateScriptAdmissionTests
     {
         using var content = ScriptAdmissionPins.OpenInstalled();
         var sets = new (string Name, ScrAdmissionSet Set)[] { ("S35", ScrAdmissionSet.S35), ("S36", ScrAdmissionSet.S36), ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission),
-            ("heartbeat", AreaUseScriptHost.HeartbeatAdmission), ("dying", AreaUseScriptHost.DyingAdmission) };
+            ("heartbeat", AreaUseScriptHost.EventAdmission), ("dying", AreaUseScriptHost.EventAdmission) };
         var perAction = ScrAdmissionSet.NpcStateActions.ToDictionary(a => a, _ => 0);
         IEnumerable<int> Used(ScrProgram program) => program.Lines.SelectMany(l => new[] { l.OnTrue, l.OnFalse }).Select(c => c.Type).Where(ScrAdmissionSet.NpcStateActions.Contains).Distinct();
         // Ledger NS8: the scripts that use one of the nine actions, and per action how many use it.
