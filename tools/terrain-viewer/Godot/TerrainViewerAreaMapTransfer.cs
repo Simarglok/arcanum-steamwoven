@@ -344,7 +344,7 @@ public partial class TerrainViewerApp
                 var queued = transfers.QueueScriptTeleport(teleport);
                 GD.Print($"ARC-SCRIPT-3598 item-script-teleport hero outcome={queued.Outcome} to={queued.Site?.DestinationCatalogue} arrival={queued.Site?.Arrival} reason={queued.Reason}");
             },
-            // ARC-SCRIPT-2514 (BS3c): a script's destroy of a scenery or container ends the object's goal runs and tells its spell runs.
+            // ARC-SCRIPT-2514 (BS3c), ARC-SCRIPT-3959: a script's destroy of a scenery, container or critter ends the object's goal runs and tells its spell runs.
             ObjectDestroyed: EndDestroyedObjectRuns,
             // ARC-SCRIPT-2752 (SX3): a script's use item with skill (79) starts the NPC's goal 40 in the AI host.
             ScriptUseItemWithSkill: (npc, item, target, skill, modifier) => AreaAiHostNow()?.ScriptUseItemWithSkill(npc, item, target, skill, modifier) ?? "no AI host",

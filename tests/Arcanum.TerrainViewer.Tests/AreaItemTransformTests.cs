@@ -4,6 +4,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -17,7 +18,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaItemTransformTests
 {
-    private const int TransformScript = 821, NpcType = 16, GenericType = 14, NpcName = 6556, OldPrototype = 15087, NewPrototype = 15088, Operand = 15068;
+    private const int TransformScript = 821, DestroyScript = 822, NpcType = 16, GenericType = 14, NpcName = 6556, OldPrototype = 15087, NewPrototype = 15088, Operand = 15068;
     private const byte Attachee = (byte)ScrFocusKind.Attachee, Extra = (byte)ScrFocusKind.ExtraObject;
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
@@ -54,6 +55,7 @@ public sealed class AreaItemTransformTests
                 (ScrCatalogue.Action.ToggleState, [(Extra, -1)]),
                 (ScrCatalogue.Action.TransformObject, [((byte)ScrValueKind.Number, Operand)]),
                 (ScrCatalogue.Action.ReturnSkipDefault, [])));
+            Write("scr/00822destroy.scr", Program((ScrCatalogue.Action.Destroy, [(Attachee, 0)])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -156,6 +158,33 @@ public sealed class AreaItemTransformTests
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
             StringAssert.Contains(ran.Detail, "no critter prototype");
         });
+    }
+
+    // ARC-SCRIPT-3959 (0x43CCA0 → 0x423FF0, 0x459740): a script destroy (68) of a placed NPC leaves none of its runs and tells the hosts.
+    [TestMethod]
+    public void A_script_destroy_of_a_placed_npc_ends_its_runs_and_tells_the_hosts()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(1, NpcType, null) with { EffectiveFields = [new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(ScrPoint.Heartbeat, [0, 0, DestroyScript])], null)] };
+            var gone = new List<string>();
+            var host = new AreaUseScriptHost(session, 1, [npc], [], content, World(_ => null) with { ObjectDestroyed = obj => gone.Add(obj.Code) });
+            var entity = AreaUseScriptHost.EntityId(npc);
+            Assert.IsTrue(session.StartGoal(new(entity, GoalStarters.Walk, new GoalFrame(GoalType.MoveToTile)), new AnyStart()).Started);
+            var ran = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(session, 1, entity));
+            Assert.AreEqual(0, session.QueryGoals().RunsOf(entity).Count(), "no run of the destroyed NPC is left");
+            CollectionAssert.AreEqual(new[] { entity }, gone);
+        });
+    }
+
+    private sealed class AnyStart : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
     }
 
     // ARC-SCRIPT-3942 opt-in (DAT_ROOT): the installed use script 1198 with the installed prototype 15088, run on an invented item row and an invented target NPC named as its target is (6556).

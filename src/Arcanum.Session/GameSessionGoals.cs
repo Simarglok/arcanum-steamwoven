@@ -168,7 +168,7 @@ public sealed partial class GameSessionOwner
     /// Starts a run by the start rules (<see cref="GoalStartRules.Start"/>: gate, duplicate, interrupts, loading, destroyed, a free slot) for an owner on the active map,
     /// and queues its first step <see cref="FirstGoalStepDelayMs"/> after the animation clock (GS7). The runs the start's interrupts ended lose their steps here. Refused by
     /// the session (nothing changed): an owner that is no session entity, a pace out of range, a call while the spell-run rules hold the queue (a call inside a pass is
-    /// admitted since ARC-DEV-134: its first step is the next pass's); a start whose first step the queue does not take is
+    /// admitted since ARC-DEV-134: its first step is the next pass's). An owner a script destroyed starts nothing (<see cref="GoalStartOutcome.Destroyed"/>); a start whose first step the queue does not take is
     /// taken back (its slot freed) and refused with <see cref="SessionGoalFailure.EventBudget"/>, after its interrupts, which stay.
     /// </summary>
     public SessionGoalStartResult StartGoal(GoalStartRequest request, IGoalStartPorts ports)
@@ -179,7 +179,7 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(request.Owner) || request.PaceMs is < 1 or > (int)MaxGoalStepDelayMs || request.Plan is null || request.Frame is null)
             return new(SessionGoalFailure.InvalidRequest, null, null, []);
         if (TableBusy()) return new(SessionGoalFailure.PassInProgress, null, null, []);
-        var started = GoalStartRules.Start(_goals, request, ports);
+        var started = GoalStartRules.Start(_goals, request, new DestroyedOwnerPorts(this, ports));
         _goals = started.Table;
         SettleEnded(started.Ended);
         FreedRuns(started.Ended);
@@ -191,6 +191,14 @@ public sealed partial class GameSessionOwner
             return new(SessionGoalFailure.EventBudget, started.Outcome, null, started.Ended);
         }
         return new(SessionGoalFailure.None, started.Outcome, handle, started.Ended);
+    }
+
+    // ARC-SCRIPT-3959 (ledger TZ65, 0x44D730): nothing starts for a placed object the active map holds destroyed, whichever host asks; the session holds that state, the rest is the host's.
+    private sealed class DestroyedOwnerPorts(GameSessionOwner session, IGoalStartPorts host) : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => host.GatePasses(request);
+        public bool Loading => host.Loading;
+        public bool IsDestroyed(string owner) => session.PlacedDestroyed(owner) || host.IsDestroyed(owner);
     }
 
     /// <summary>Interrupts one run at <paramref name="level"/> (0..6) by the rule (<see cref="GoalRunTable.Interrupt"/>); an ended run loses its step.</summary>
@@ -484,9 +492,19 @@ public sealed partial class GameSessionOwner
         return GameEventHandlerOutcome.Completed;
     }
 
-    // ARC-DEV-132: an NPC that departs to another map takes no run with it (its steps are removed wherever the relocation carried them). The end nodes of
-    // the killed runs are unclaimed ends too.
-    private void KillDepartingGoals(string entity)
+    /// <summary>
+    /// ARC-SCRIPT-3959 (ledger TZ64, 0x43CCA0 → 0x423FF0 → 0x44E160): the object destroy ends every run the destroyed object owns, with no rule and no level, each with its end nodes; the run being stepped is only marked done
+    /// and its step's close ends it. Runs of other objects that name it stay. The end nodes are unclaimed ends (<see cref="DrainGoalEnds"/>): the owners' host runs them. The spell runs are the caller's host's.
+    /// </summary>
+    public void EndGoalsOfDestroyed(string entity)
+    {
+        ThrowIfDisposed();
+        if (SessionValidation.Entity(entity)) KillOwnerUnclaimed(entity);
+    }
+
+    // The kill of every run an owner holds, its steps removed wherever they are and the end nodes left unclaimed: a destroyed object (EndGoalsOfDestroyed) and, ARC-DEV-132, an NPC
+    // that departs to another map and takes no run with it.
+    private void KillOwnerUnclaimed(string entity)
     {
         if (_goals.InUseCount == 0) return;
         var killed = _goals.Kill(entity);

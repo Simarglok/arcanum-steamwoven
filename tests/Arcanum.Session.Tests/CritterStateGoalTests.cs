@@ -69,6 +69,36 @@ public sealed class CritterStateGoalTests
         CollectionAssert.AreEqual(destroyed ? [] : new[] { GoalType.AnimateStunned }, Goals(owner));
     }
 
+    // ARC-SCRIPT-3959 (0x43CCA0 → 0x423FF0, 0x44D730): the script destroy of a placed NPC ends every run it owns, leaves another owner's run, and nothing starts for it after.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheDestroyOfAPlacedNpcEndsItsRunsAndNothingStartsForItAfter(bool stepping)
+    {
+        using var owner = Session();
+        var walk = owner.StartGoal(new(Wolf, GoalStarters.Walk, new GoalFrame(GoalType.MoveToTile)), new Ports()).Handle!.Value;
+        Assert.IsTrue(owner.StartGoal(new("oid:other", GoalStarters.Walk, new GoalFrame(GoalType.MoveToTile)), new Ports()).Started);
+        if (stepping)
+        {
+            Assert.AreEqual(ClockMutationDisposition.Changed, owner.JumpClocks(owner.QueryClockSnapshot().Token, 500).Disposition);
+            owner.ProcessEvents(new NoWorld());
+            Assert.IsNotNull(owner.BeginGoalStep(walk));
+        }
+        var map = new SessionMapId(owner.QueryActor().Map.RuntimeMap);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyMapNpc(owner.Version, map, Wolf, new(101, 202)).Disposition);
+        if (stepping)
+        {
+            Assert.IsTrue(owner.DrainGoalEnds().IsEmpty, "the stepped run is only marked done: its close reports the end");
+            Assert.AreEqual(SessionGoalStepOutcome.Ended, owner.EndGoalStep(walk, SessionGoalStepAnswer.After(100, null)).Outcome);
+        }
+        Assert.AreEqual(0, Runs(owner).Length);
+        Assert.AreEqual(GoalType.MoveToTile, owner.DrainGoalEnds().Single().Run.Bottom.Goal, "its end is told to the host, which runs the end nodes");
+        Assert.AreEqual(1, Runs(owner, "oid:other").Length);
+        var again = owner.StartGoal(new(Wolf, GoalStarters.Walk, new GoalFrame(GoalType.MoveToTile)), new Ports());
+        Assert.AreEqual(GoalStartOutcome.Destroyed, again.Outcome);
+        Assert.AreEqual(0, Runs(owner).Length);
+    }
+
     [TestMethod]
     public void AKnockdownResultStartsTheKnockDownAndAnUnconsciousCritterIsNotKnockedDownAgain()
     {
