@@ -18,8 +18,9 @@ public sealed class ScrStatTests
     private static readonly ScrRunOptions Options = new() { Admission = Set };
 
     /// <summary>A recording host that also answers stats.</summary>
-    private sealed class StatHost(FakeHost inner) : IScrHost, IScrStatQueries
+    private sealed class StatHost(FakeHost inner) : IScrHost, IScrStatQueries, IScrStatAdjustQueries
     {
+        public bool CanAdjustStat(ScrObjectRef obj, int stat) => true;
         public FakeHost Inner { get; } = inner;
         public Dictionary<(ScrObjectRef, int), int> Stats { get; } = new();
         public HashSet<ScrObjectRef> Dumb { get; } = new();
@@ -101,6 +102,22 @@ public sealed class ScrStatTests
         var (run, _) = Run(Program(Do(GetStat(5, Triggerer, 0)), Do(GetStat(6, Triggerer, 1)), Do(C(ScrCatalogue.Action.ReturnSkipDefault))), h => h.Stats[(Pc, 5)] = 3);
         Assert.AreEqual(ScrStop.NotModelled, run.Stop);
         Assert.IsTrue(run.Effects.IsEmpty, "the first store is not applied either");
+    }
+
+    // ARC-SCRIPT-3974 (GS8): the damage bonus is derived from strength, so a read after the run's own adjustment of strength would be stale.
+    [TestMethod]
+    public void A_damage_bonus_read_after_an_adjust_of_strength_cannot_read_the_pending_write()
+    {
+        var set = new ScrAdmissionSet("stat-adjust", Set.Conditions, Set.Actions.Append(ScrCatalogue.Action.AdjustStat), Set.ValueKinds, Set.FocusKinds);
+        foreach (var (adjusted, stale) in new[] { (0, true), (1, false) })
+        {
+            var (run, _) = Run(Program(Do(GetStat(9, Triggerer, 0)), Do(C(ScrCatalogue.Action.ReturnRunDefault))), h => h.Stats[(Pc, 9)] = 2);
+            Assert.AreNotEqual(ScrStop.NotModelled, run.Stop, "without an adjustment the read goes on");
+            var host = new StatHost(new FakeHost());
+            host.Stats[(Pc, 9)] = 2;
+            host.Inner.Attach(Npc, Use, 2023, Program(Do(C(ScrCatalogue.Action.AdjustStat, N(adjusted), (Triggerer, 0), N(1))), Do(GetStat(9, Triggerer, 0)), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+            Assert.AreEqual(stale, ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new() { Admission = set }).Stop == ScrStop.NotModelled, $"after an adjustment of stat {adjusted}");
+        }
     }
 
     [TestMethod]

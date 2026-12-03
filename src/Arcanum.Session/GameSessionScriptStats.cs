@@ -7,30 +7,35 @@ namespace Arcanum.Session;
 public sealed partial class GameSessionOwner
 {
     /// <summary>The original's stat numbers get stat reads (CS4–CS7 of the character ledger): the eight primary stats, the level,
-    /// the alignment, the magickal-technological aptitude and, since ARC-SCRIPT-3894, the gender (0 female, 1 male) and the race.</summary>
-    public const int ScriptStatLevel = 17, ScriptStatAlignment = 19, ScriptStatAptitude = 16, ScriptStatGender = 26, ScriptStatRace = 27;
+    /// the alignment, the magickal-technological aptitude, since ARC-SCRIPT-3894 the gender (0 female, 1 male) and the race, and since ARC-SCRIPT-3974 the damage bonus.</summary>
+    public const int ScriptStatDamageBonus = 9, ScriptStatLevel = 17, ScriptStatAlignment = 19, ScriptStatAptitude = 16, ScriptStatGender = 26, ScriptStatRace = 27;
 
     /// <summary>ARC-SCRIPT-3894 (GS5): the range tables' (0x5B5194, 0x5B5204) entries for the gender and the race; neither has a race case.</summary>
     private const int MaxGender = 1, MaxRace = 11;
 
     /// <summary>
     /// The hero's stat <paramref name="stat"/> by the original's number as the stat getter (0x4B0490) gives it, or null without a hero or for a
-    /// stat the session does not hold yet (GS3: the secondary stats 8..15, experience, fate and the rest). Strength to charisma (0..7) and the
-    /// aptitude (16) are the effective values with the life's poison and crippled legs (<c>HeroEffectiveStat</c>); the level (17), the
+    /// stat the session does not hold yet (GS3: the secondary stats but the damage bonus, experience, fate and the rest). Strength to charisma (0..7), the
+    /// damage bonus (9, derived from the effective strength, GS8) and the aptitude (16) are the effective values with the life's poison and crippled legs (<c>HeroEffectiveStat</c>); the level (17), the
     /// alignment (19), the gender (26) and the race (27) are the stored values with the changes of that stat in the effect list laid over them (<see cref="HeroStoredStat"/>).
     /// </summary>
     public int? QueryHeroScriptStat(int stat)
     {
         ThrowIfDisposed();
         if (_hero is not { } hero) return null;
-        return stat switch
-        {
-            >= 0 and <= 7 => HeroEffectiveStat((CharacterStat)stat),
-            ScriptStatAptitude => HeroEffectiveStat(CharacterStat.MagickTechAptitude),
-            _ when IsStoredScriptStat(stat) => HeroStoredStat(stat, _effects.Entries, _effects.Definitions),
-            _ => null,
-        };
+        if (EffectiveScriptStat(stat) is { } effective) return HeroEffectiveStat(effective);
+        return IsStoredScriptStat(stat) ? HeroStoredStat(stat, _effects.Entries, _effects.Definitions) : null;
     }
+
+    // The stats the getter gives from the character rules' snapshot: strength to charisma (the same numbers as the character stats), the damage bonus and the aptitude
+    // (whose character stats have other numbers); null for every other script stat.
+    private static CharacterStat? EffectiveScriptStat(int stat) => stat switch
+    {
+        >= 0 and <= 7 => (CharacterStat)stat,
+        ScriptStatDamageBonus => CharacterStat.DamageBonus,
+        ScriptStatAptitude => CharacterStat.MagickTechAptitude,
+        _ => null,
+    };
 
     // The stats the getter gives as the stored value with the effect list's changes, clamped: no situational branch (GS5, AP5).
     private static bool IsStoredScriptStat(int stat) => stat is ScriptStatLevel or ScriptStatAlignment or ScriptStatGender or ScriptStatRace;

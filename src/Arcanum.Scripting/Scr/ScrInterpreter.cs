@@ -549,7 +549,9 @@ internal sealed class ScrInterpreter
                 // that cannot answer (GS3, not modelled) ends the whole dispatch with nothing applied, so the caller reports it as not ready.
                 var stat = Get(a, 0);
                 var who = Object(a, 1, line);
-                if (_shared.AdjustedStats.Contains((who, stat))) throw new CallRefusedStop(null, _number, ScrStop.NotModelled);
+                // ARC-SCRIPT-3974 (GS8): the damage bonus is derived from strength, so a pending adjustment of strength makes it stale too.
+                if (_shared.AdjustedStats.Contains((who, stat)) || (stat == DamageBonusStat && _shared.AdjustedStats.Contains((who, StrengthStat))))
+                    throw new CallRefusedStop(null, _number, ScrStop.NotModelled);
                 var value = Stats.EffectiveStat(who, stat) ?? throw new CallRefusedStop(null, _number, ScrStop.NotModelled);
                 if (stat == DumbStat && value > DumbStat && Stats.IsDumbByBackground(who)) value = 1;
                 Set(a, 2, value, line);
@@ -1575,6 +1577,7 @@ internal sealed class ScrInterpreter
 
     // GS2: the stat number of intelligence, the one stat get stat reads differently for a dumb critter.
     private const int DumbStat = 4;
+    private const int StrengthStat = 0, DamageBonusStat = 9;
 
     private IScrReactionQueries Reactions => _host as IScrReactionQueries
         ?? throw new InvalidOperationException("SCR_REACTION_QUERIES_REQUIRED: the admission set holds get reaction and the host cannot answer it.");

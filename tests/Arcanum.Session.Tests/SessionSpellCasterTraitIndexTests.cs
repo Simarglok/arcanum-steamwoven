@@ -591,7 +591,16 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         Assert.AreEqual(SessionHeroLimits.MaxLevel, Read(GameSessionOwner.ScriptStatLevel));
         Assert.AreEqual(44, Read(GameSessionOwner.ScriptStatAptitude));
         Assert.IsNull(Read(GameSessionOwner.ScriptStatGender), "not read of an NPC by any installed script");
-        Assert.IsNull(Read(9), "a derived stat is not held");
+        // ARC-SCRIPT-3974 (GS8): the damage bonus derived from the effective strength (stored 14: +4; 7: -1, the halving toward zero; 20 and more doubles), then the list's changes of stat 9, within -50..50.
+        Assert.IsNull(Read(8), "no installed script reads the carry weight");
+        foreach (var (strength, bonus) in new[] { (14, 4), (10, 0), (9, 0), (7, -1), (1, -4), (19, 9), (20, 20) })
+        {
+            stats[0] = strength;
+            Assert.AreEqual(bonus, Read(GameSessionOwner.ScriptStatDamageBonus), $"strength {strength}");
+        }
+        var stronger = new SessionEffectDefinition(136, [new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatDamageBonus, EffectChangeOperator.Add, 100)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, target, stronger, EffectCause.Spell).Disposition);
+        Assert.AreEqual(50, Read(GameSessionOwner.ScriptStatDamageBonus), "the stat's range");
         Assert.IsNull(owner.QueryNpcScriptStat(Rat, target, [1, 2, 3], GameSessionOwner.ScriptStatLevel, 0), "the 28 stored stats");
         Assert.IsNull(owner.QueryNpcScriptStat(Hero, SessionLifeTarget.Hero, stats, GameSessionOwner.ScriptStatLevel, 0), "the hero is not an NPC");
     }
