@@ -1,6 +1,7 @@
 using System.Reflection;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
@@ -38,6 +39,39 @@ public sealed class AreaAiHostCritterStateTests
             each?.Invoke();
         }
         return frames;
+    }
+
+    private sealed class OverlayPorts : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    [TestMethod]
+    public void TheBodyDecayOfAMapNpcLeavesNoGoalRunOfIt()
+    {
+        // ARC-SCRIPT-3964 (0x43CCA0 → 0x423FF0, TZ64): the decay's destroy reaches the AI host (ISessionAiWorld.Destroy), which kills every run of the NPC. The pass runs through the cast host, as the frame step's does.
+        using var f = AreaAiHostRebindTests.Open();
+        var steps = AreaAiHostRebindTests.Sector(0, 0);
+        AreaAiHost? host = null;
+        var caster = new SessionSpellCaster(f.Session, _ => null, new AreaSpellCastMap(f.Session, 1, steps, [f.RowA, f.RowB], f.Combat, () => new(0, 0), () => null),
+            new AreaEventWorld(() => f.Combat, () => null, ai: () => host));
+        host = f.Build(f.Scene(0, steps, [AreaAiHostRebindTests.NpcA(f)]) with { Spells = () => caster });
+        var target = f.Combat.Build(f.Session, f.A).Combat?.Target ?? throw new AssertFailedException("the NPC has no combat build");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.Kill(f.Session.Version, target).Disposition);
+        // The second NPC stands for another object, whose overlay stays.
+        foreach (var owner in new[] { f.A, f.B })
+            Assert.IsTrue(f.Session.StartGoal(new(owner, GoalStarters.NoInterrupt, new GoalFrame(GoalType.EyeCandy)), new OverlayPorts()).Started, owner);
+        Assert.AreEqual(f.A, caster.CastIdOf(f.A), "a map NPC's cast id is its entity: its spell runs and overlays are told under it");
+        Assert.AreEqual(ClockMutationDisposition.Changed,
+            f.Session.AdvanceGameTime(f.Session.QueryClockSnapshot().Token, BloodPoolRules.CritterDecayDelayMs, ClockAdvanceReason.OrdinaryAdvance).Disposition);
+
+        var fired = caster.ProcessEvents().BodyDecays.Single();
+
+        Assert.AreEqual((f.A, SessionBodyDecayOutcome.Removed), (fired.Entity, fired.Outcome));
+        Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(f.A).Count(r => !r.Done), "no goal run of the corpse is left");
+        Assert.AreEqual(1, f.Session.QueryGoals().RunsOf(f.B).Count(r => !r.Done), "another object's run stays");
     }
 
     [TestMethod]
