@@ -224,6 +224,11 @@ class QueuedRunTests(unittest.TestCase):
         self.assertIn("WARNING-sleep", waited[0])
         self.assertEqual(waited[1], WARNING)
 
+    def test_the_commands_log_descriptor_appends_so_a_left_over_writer_cannot_overwrite_the_warning(self) -> None:
+        code, _, path = self.run_quiet(Slept(), "import fcntl, os; print(bool(fcntl.fcntl(1, fcntl.F_GETFL) & os.O_APPEND))")
+        self.assertEqual((code, "True" in path.read_text().splitlines()), (0, True))
+        self.assertEqual(smoke.sleep_warning(path), WARNING)
+
     def test_a_clean_run_and_a_broken_watch_say_nothing(self) -> None:
         clean = mock.Mock(finish=mock.Mock(return_value=None))
         broken = mock.Mock(finish=mock.Mock(side_effect=RuntimeError("clock")))

@@ -1258,7 +1258,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         critical[0] = True
         output = None
         if log is not None:
-            output = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+            # O_APPEND: a writer the command left behind (a dotnet build server) cannot overwrite what is appended after it
+            output = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_APPEND | os.O_NOFOLLOW, 0o600)
         try:  # the child keeps its own copy of the descriptor, and writes after the lines written here
             if output is not None and notes:
                 os.write(output, "".join(f"ARCANUM_QUEUE ticket={ticket['seq']} {line}\n" for line in notes).encode())
