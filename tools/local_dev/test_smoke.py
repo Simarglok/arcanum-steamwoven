@@ -68,6 +68,8 @@ class PlanTests(unittest.TestCase):
             self.assertEqual((step.name, step.kind, step.requires, step.proofs), (smoke.HD_STEP, "window", ("menu",), smoke.HD_PROOFS))
             self.assertTrue(step.custom)  # not the menu stage of a PR's floor
             self.assertIsNone(step.again)
+            # the folder run_smoke makes for the step is the one its command's settings files are in
+            self.assertIn(f"{smoke.SETTINGS[0]}_TEST_PATH={self.prefs / step.settings / smoke.settings_file(smoke.SETTINGS[0])}", step.command)
             self.assertIn("--main-menu", step.command)
             for setting in (f"ARC_HD_PACK={pack}", *(f"{name}=1" for name in smoke.HD_SWITCHES), "ARC_AREA_MAP_SMOKE_ONLY=menu"):
                 self.assertIn(setting, step.command)
@@ -121,7 +123,10 @@ class PlanTests(unittest.TestCase):
         for name in smoke.HD_SWITCHES:
             self.assertIn(f'"{name}"', source)
         for line in smoke.HD_PROOFS:
-            self.assertIn(line.removesuffix(" Save").removesuffix(" Load"), source)
+            text, _, part = line.partition(" part=")
+            self.assertIn(text.removesuffix(" Save").removesuffix(" Load"), source)
+            if part:
+                self.assertIn(f'SaveWindowHdForSmoke("{part}"', source)
 
     def test_the_stage_names_come_from_the_viewer(self) -> None:
         stages = smoke.map_stages()

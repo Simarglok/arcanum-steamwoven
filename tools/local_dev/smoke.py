@@ -171,8 +171,9 @@ HD_STEP = "menu-hd"
 HD_PACK = ("Library", "Application Support", "Arcanum Steamwoven Game", "hd-packs", "interface-redraw-4x")  # under HOME
 HD_PACK_ENV = "ARC_HD_PACK"
 HD_SWITCHES = ("ARC_AREA_PREMADE_HD_VERIFY", "ARC_SAVE_HD_VERIFY", "ARC_AREA_NEWCHAR_HD_VERIFY")
-HD_PROOFS = ("ARC-DEV-2293 native-smoke premade browser HD PASS", "ARC-UI-115 native-smoke save/load HD PASS Save",
-             "ARC-UI-115 native-smoke save/load HD PASS Load", "ARC-UI-2865 native creation portrait HD PASS")
+HD_PROOFS = ("ARC-DEV-2293 native-smoke premade browser HD PASS", "ARC-UI-115 native-smoke save/load HD PASS Save part=art",
+             "ARC-UI-115 native-smoke save/load HD PASS Load part=art", "ARC-UI-115 native-smoke save/load HD PASS Load part=info",
+             "ARC-UI-2865 native creation portrait HD PASS")
 HD_SKIPPED = "SMOKE HD readbacks SKIPPED"  # the daily report copies the line (daily.parse_smoke)
 SKIP_LINE = re.compile(r"native-smoke .* (NONE|SKIP|NO-EXIT|NO-TARGET|SAME-MAP-ONLY)\b")
 
@@ -648,7 +649,7 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
             return
         stage_steps(HD_STEP, ("menu",), Pins(), (*extra, (HD_PACK_ENV, str(pack)), *((name, "1") for name in HD_SWITCHES)))
         # custom: another configuration than the stage's own, so it is not the menu stage of a PR's floor (smoke_verify)
-        steps[-1] = dataclasses.replace(steps[-1], name=HD_STEP, settings=HD_STEP, proofs=HD_PROOFS, custom=True, again=None)
+        steps[-1] = dataclasses.replace(steps[-1], name=HD_STEP, proofs=HD_PROOFS, custom=True, again=None)
 
     if args.target == "self-test":
         # ARC-DEV-390: the headless self-test has no window and ends in seconds: a quick run beside the Godot slot

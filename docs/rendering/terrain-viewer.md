@@ -2690,7 +2690,8 @@ part requires the switch still on (the opt-in column pass of the save window swi
 **The routine run (ARC-DEV-3836).** `./arcanum smoke complete`, and so `./arcanum daily` (and `pr --zones complete`), runs the menu
 stage once more as the step `menu-hd` with the three switches and `ARC_HD_PACK` set to the player's installed pack
 (`~/Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x`, not the iCloud copy). It passes only when
-the log holds the line each HD part prints at its end (premade browser, save window, load window, new character), so a switch the
+the log holds the line each HD part prints at its end (premade browser, save window, load window, load window info display, new
+character), so a switch the
 viewer stopped reading fails it. Without a `manifest.json` there the run adds no step and prints `SMOKE HD readbacks SKIPPED: ...`
 at the plan and in the summary, and the daily report copies the line. It is not part of a PR's zones (it never counts as the PR's
 `menu` stage either): it is a second menu-stage process that only the daily needs to pay for.
