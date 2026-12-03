@@ -344,6 +344,10 @@ public sealed class ItemWorldScriptTests
         public Dictionary<string, (long X, long Y)> Places { get; } = new() { ["case"] = (100, 50), ["other"] = (130, 20), [SessionEventKinds.PlayerEntity] = (110, 80), ["oid:tome"] = (300, 200) };
         public List<ScrObjectRef> PlaceReads { get; } = [];
 
+        // ARC-SCRIPT-3893: the world service, when a test gives one: the move's runs then admit the whole interpreter set.
+        public IScrWorldService? Service { get; init; }
+        public IScrWorldService? WorldService(int map) => Service;
+
         // ARC-SCRIPT-2469: the get script (4) of the tome when a test gives it one: the first run of a pickup, ahead of the insert-item run.
         public int? GetScript { get; init; }
 
@@ -1206,7 +1210,7 @@ public sealed class ItemWorldScriptTests
     [TestMethod]
     public void The_item_set_keeps_to_the_questions_the_session_answers()
     {
-        var set = SessionItemScripts.Admission;
+        var set = SessionItemScripts.OwnAdmission;
         foreach (var action in new[] { ScrCatalogue.Action.GetLocation, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.TransformObject })
             Assert.IsFalse(set.Actions.Contains(action), $"action {action}");
         foreach (var condition in new[] { ScrCatalogue.Condition.HasItemNamed, ScrCatalogue.Condition.WithinRange })
@@ -1415,7 +1419,7 @@ public sealed class ItemWorldScriptTests
     [TestMethod]
     public void The_story_rumor_and_rename_commands_are_in_the_item_set_and_the_dialog_stays_out()
     {
-        var set = SessionItemScripts.Admission;
+        var set = SessionItemScripts.OwnAdmission;
         foreach (var action in new[] { ScrCatalogue.Action.GetStoryState, ScrCatalogue.Action.SetStoryState, ScrCatalogue.Action.SetRumor, ScrCatalogue.Action.Rename })
             Assert.IsTrue(set.Actions.Contains(action), $"action {action}");
         Assert.IsFalse(set.Actions.Contains(ScrCatalogue.Action.Dialog));
@@ -1545,7 +1549,7 @@ public sealed class ItemWorldScriptTests
     [TestMethod]
     public void The_random_social_class_origin_and_fate_commands_are_in_the_item_set_and_the_faction_and_armor_getters_stay_out()
     {
-        var set = SessionItemScripts.Admission;
+        var set = SessionItemScripts.OwnAdmission;
         foreach (var action in new[] { ScrCatalogue.Action.Random, ScrCatalogue.Action.GetSocialClass, ScrCatalogue.Action.GetOrigin, ScrCatalogue.Action.GrantFatePoint })
             Assert.IsTrue(set.Actions.Contains(action), $"action {action}");
         Assert.IsFalse(set.Actions.Contains(ScrCatalogue.Action.GetFaction) || set.Actions.Contains(ScrCatalogue.Action.GetArmor));
@@ -1568,5 +1572,85 @@ public sealed class ItemWorldScriptTests
         public bool IsPc(ScrObjectRef critter) => inner.IsPc(critter);
         public SessionPrintedLine PrintedLine(int script, int line) => inner.PrintedLine(script, line);
         public SessionEffectDefinition? EffectDefinition(int number) => null;
+    }
+
+    // ARC-SCRIPT-3893 (ledger TZ68): a world with the one answer the tests ask; every other question throws.
+    private sealed class InvisibleWorld(bool invisible) : ScrDelegatingQueries
+    {
+        public int Asked { get; private set; }
+        protected override IScrWorldService World => throw new InvalidOperationException("not asked");
+        public override bool? IsInvisible(ScrObjectRef obj) { Asked++; return invisible; }
+    }
+
+    private static ScrProgram FlagIf(Clause condition) => Program(If(condition, C(ScrCatalogue.Action.ReturnRunDefault)), Do(C(ScrCatalogue.Action.ReturnSkipDefault)));
+
+    private static Host WorldHost(ScrProgram program, IScrWorldService? service, ScrProgram? get = null)
+    {
+        var host = new Host(HandedUp) { Service = service, GetScript = get is null ? null : HandedUp + 1, Critters = [SessionEventKinds.PlayerEntity] };
+        host.Programs[HandedUp] = program;
+        if (get is not null) host.Programs[HandedUp + 1] = get;
+        return host;
+    }
+
+    [TestMethod]
+    public void With_a_world_service_the_whole_interpreter_set_is_admitted_and_it_answers_what_the_session_does_not()
+    {
+        var program = FlagIf(C(ScrCatalogue.Condition.IsInvisible, (Triggerer, 0)));
+        using var owner = Owner();
+        var world = new InvisibleWorld(true);
+        var passed = owner.PickUpItem(owner.Version, "oid:tome", Accept, WorldHost(program, world));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 1), (passed.Disposition, passed.Failure, world.Asked));
+
+        using var without = Owner();
+        var before = without.Version;
+        var refused = without.PickUpItem(before, "oid:tome", Accept, WorldHost(program, null));
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, without.Version));
+    }
+
+    [TestMethod]
+    public void The_current_hour_is_the_sessions_own_answer_with_and_without_a_world_service()
+    {
+        var program = Program(Do(C(ScrCatalogue.Action.GetCurrentHour, (LocalVariable, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        foreach (var service in new IScrWorldService?[] { null, new InvisibleWorld(false) })
+        {
+            using var owner = Owner();
+            var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, WorldHost(program, service));
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        }
+    }
+
+    [TestMethod]
+    public void An_effect_or_a_question_a_move_cannot_serve_refuses_it_whole()
+    {
+        var refusals = new[]
+        {
+            Program(Do(C(ScrCatalogue.Action.FloatLine, N(1), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            Program(Do(C(ScrCatalogue.Action.UnfogTownMap, N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            Program(Do(C(ScrCatalogue.Action.QueueSlide, N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            Program(Do(C(ScrCatalogue.Action.TransformObject, N(5000))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            Program(Do(C(ScrCatalogue.Action.StopScriptEyeCandy, N(1), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            Program(Do(C(ScrCatalogue.Action.FloatNewspaperHeadline, N(0), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            FlagIf(C(ScrCatalogue.Condition.IsWieldingItem, (Triggerer, 0), N(1))),
+            Program(Do(C(ScrCatalogue.Action.LoopFor, ((byte)ScrFocusKind.EveryPortalInVicinity, 0))), Do(C(ScrCatalogue.Action.LoopEnd)), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            FlagIf(C(ScrCatalogue.Condition.HasItemNamed, (Triggerer, 0), N(1))),
+        };
+        foreach (var (program, index) in refusals.Select((program, index) => (program, index)))
+        {
+            using var owner = Owner();
+            var before = owner.Version;
+            var refused = owner.PickUpItem(before, "oid:tome", Accept, WorldHost(program, new InvisibleWorld(false)));
+            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version), $"program {index}");
+        }
+    }
+
+    [TestMethod]
+    public void A_world_question_after_an_earlier_runs_effects_refuses_the_move()
+    {
+        var ask = FlagIf(C(ScrCatalogue.Condition.IsInvisible, (Triggerer, 0)));
+        var effect = Program(Do(C(ScrCatalogue.Action.SetRumor, N(RumorNumber), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+        var before = owner.Version;
+        var refused = owner.PickUpItem(before, "oid:tome", Accept, WorldHost(ask, new InvisibleWorld(true), effect));
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
     }
 }

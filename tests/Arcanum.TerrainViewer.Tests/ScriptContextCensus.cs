@@ -50,6 +50,15 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
     public HashSet<(int Script, int Line, bool Branch)> Unfollowed { get; } = [];
     public HashSet<(int Script, int Line, bool Branch)> CallEx { get; } = [];
 
+    private static readonly HashSet<string> ItemPointKinds = new(new[]
+    {
+        SessionScriptPoint.Get, SessionScriptPoint.Drop, SessionScriptPoint.Throw, SessionScriptPoint.InsertItem, SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff,
+        SessionScriptPoint.RemoveItem, SessionScriptPoint.Transfer,
+    }.Select(point => "point " + point), StringComparer.Ordinal);
+
+    /// <summary>Whether a context of <paramref name="kind"/> is run by the session's item-event host.</summary>
+    public static bool IsItemKind(string kind) => ItemPointKinds.Contains(kind);
+
     /// <summary>The set of the host that runs a context of <paramref name="kind"/>.</summary>
     public static ScrAdmissionSet Set(string kind)
     {
@@ -143,8 +152,8 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
                 CallEx.Add((source.Script, number, branch));
                 return;
             case ScrCatalogue.Action.Dialog:
-                // The conversation starts only where the host admits the dialog action; elsewhere the run is refused before any resume.
-                if (Set(source.Kind).Actions.Contains(ScrCatalogue.Action.Dialog)) Add(new(DialogKind, source.Script, number + 1));
+                // The conversation starts only where the host admits the dialog action; elsewhere the run is refused before any resume. An item event's set admits it (ARC-SCRIPT-3893) but its move is refused, so none starts.
+                if (!IsItemKind(source.Kind) && Set(source.Kind).Actions.Contains(ScrCatalogue.Action.Dialog)) Add(new(DialogKind, source.Script, number + 1));
                 return;
         }
     }
@@ -153,6 +162,19 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
     public bool Reaches(ScriptContext context, params int[] actions) => Script(context.Script).Program is { } program
         && ScrAdmission.ReachableLines(program, context.Line).Any(number => program.Lines[number] is var line
             && (actions.Contains(line.OnTrue.Type) || line.Condition.Type != ScrCatalogue.Condition.True && actions.Contains(line.OnFalse.Type)));
+
+    /// <summary>Whether a line a run of <paramref name="context"/> can reach tests one of <paramref name="conditions"/>.</summary>
+    public bool Tests(ScriptContext context, params int[] conditions) => Script(context.Script).Program is { } program
+        && ScrAdmission.ReachableLines(program, context.Line).Any(number => conditions.Contains(program.Lines[number].Condition.Type));
+
+    /// <summary>Whether an object operand of a line a run of <paramref name="context"/> can reach names one of <paramref name="kinds"/>.</summary>
+    public bool Focuses(ScriptContext context, params ScrFocusKind[] kinds) => Script(context.Script).Program is { } program
+        && ScrAdmission.ReachableLines(program, context.Line).Any(number => program.Lines[number] is var line
+            && (Names(ScrClauseSide.Condition, line.Condition, kinds) || Names(ScrClauseSide.OnTrue, line.OnTrue, kinds)
+                || line.Condition.Type != ScrCatalogue.Condition.True && Names(ScrClauseSide.OnFalse, line.OnFalse, kinds)));
+
+    private static bool Names(ScrClauseSide side, ScrClause clause, ScrFocusKind[] kinds) => ScrCatalogue.Signature(side, clause.Type) is { } roles
+        && Enumerable.Range(0, roles.Count).Any(slot => roles[slot] == ScrOperandRole.Object && kinds.Contains((ScrFocusKind)clause.Kind(slot)));
 
     /// <summary>The first refusal of a context under its host's set, or null when it is admitted.</summary>
     public string? Refusal(ScriptContext context)

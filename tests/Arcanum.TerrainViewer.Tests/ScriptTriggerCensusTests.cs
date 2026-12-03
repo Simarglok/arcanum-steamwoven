@@ -139,7 +139,7 @@ public sealed class ScriptTriggerCensusTests
     }
 
     /// <summary>The number of refused run contexts in <c>ScriptTriggerRefusalBaseline.txt</c> (ARC-SCRIPT-3524). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
-    private const int MaxRefusedContexts = 46;
+    private const int MaxRefusedContexts = 45;
 
     /// <summary>
     /// ARC-DEV-2816 and ARC-SCRIPT-3524 (epic #3523, docs/research/script-trigger-conditions.md): the guard on the refusals of the installed scripts. Over all installed data (every prototype, every map's own sectors and mobiles,
@@ -159,6 +159,12 @@ public sealed class ScriptTriggerCensusTests
         // ARC-SCRIPT-3526 (ledger TZ37): the talk set admits print line and queue slide, which the dialog host cannot apply; no installed dialog or deferred-call run reaches either.
         var unapplied = contexts.Where(c => c.Kind is ScriptContextCensus.DialogKind or ScriptContextCensus.CallKind && census.Reaches(c, ScrCatalogue.Action.PrintLine, ScrCatalogue.Action.QueueSlide)).ToArray();
         Assert.AreEqual(0, unapplied.Length, "a dialog or deferred-call run reaches print line or queue slide: " + string.Join("; ", unapplied.Take(10)));
+        // ARC-SCRIPT-3893 (ledger TZ67, TZ69): the item-event set is the whole interpreter set; no installed item-event run reaches an effect a move cannot apply or a question the item host does not answer.
+        var items = contexts.Where(c => ScriptContextCensus.IsItemKind(c.Kind)).ToArray();
+        var unanswered = items.Where(c => census.Reaches(c, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.TransformObject, ScrCatalogue.Action.UnfogTownMap, ScrCatalogue.Action.QueueNewspaper,
+                ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.QueueSlide, ScrCatalogue.Action.StopScriptEyeCandy, ScrCatalogue.Action.Dialog)
+            || census.Tests(c, ScrCatalogue.Condition.HasItemNamed, ScrCatalogue.Condition.IsWieldingItem) || census.Focuses(c, ScrFocusKind.EveryPortalInVicinity, ScrFocusKind.AnyPortalInVicinity)).ToArray();
+        Assert.AreEqual(0, unanswered.Length, "an item-event run reaches what its host does not do: " + string.Join("; ", unanswered.Take(10)));
         var rows = refused.Select(r => FormattableString.Invariant($"{r.Context.Kind}\t{r.Context.Script}\t{r.Context.Line}\t{r.Refusal}")).ToArray();
         if (Environment.GetEnvironmentVariable("ARC_SCRIPT_REFUSAL_BASELINE_WRITE") is { Length: > 0 } output) File.WriteAllLines(output, rows);
         if (Environment.GetEnvironmentVariable("ARC_SCRIPT_CONTEXT_CENSUS") is { Length: > 0 } json)

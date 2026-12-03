@@ -912,6 +912,12 @@ The narrower per-point sets the sections above name (heartbeat, new sector, will
 A run the host cannot apply, or one that asks to queue a slide outside a slide run, is left unapplied with the reason
 ([ledger TZ40–TZ44](../research/ledger/scripts.md#one-set-for-the-use-hosts-event-points-arc-script-3892)).
 
+## The item-event host's set (ARC-SCRIPT-3893)
+
+While the shown map's use host can answer for the move's map, the session's item-event runs admit `ScrAdmissionSet.Latest` (`SessionItemScripts.Admission`): the session
+answers what the move plans and the use host the rest. Without it they keep `SessionItemScripts.OwnAdmission`, which the item-run sections above describe. An effect a
+move cannot apply, and a question it cannot answer in the middle of the move, refuse the move whole ([ledger TZ67–TZ69](../research/ledger/scripts.md#the-item-event-host-at-the-interpreters-whole-set-arc-script-3893)).
+
 ## Transform object in a use-host run (ARC-SCRIPT-3915)
 
 A run of the use-script host applies a transform (40) of an NPC of the shown map: the plan is the talk host's (`TransformRefusal`), a run that cannot make it (an
