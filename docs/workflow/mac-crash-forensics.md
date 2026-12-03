@@ -170,8 +170,9 @@ largest rise, a rise under one unit (1 MiB, or a count of 1) taken as one unit, 
 | threads | 43 to 47 | 4 | 8 |
 | open files | 101 to 103 | 2 | 4 |
 
-The render texture counter is not judged: on Metal it reads below zero after the first map load and keeps falling with each load (about
-357 MiB a cycle when read as signed, in a run of 2026-12-03), while video memory stays flat, so it can show no growth
+The render texture counter is not judged: on Metal it wraps below zero after the first map load and the summary shows it stuck at
+8796093022208.0 MiB (2^63 bytes). A temporary reading of it as a signed number, tried in a run of 2026-12-03 and not shipped, showed it
+still falling with each load (about 350 MiB a cycle) while video memory stayed flat, so it can show no growth
 ([#3333](https://github.com/Simarglok/arcanum-steamwoven/issues/3333)); the video memory, which holds the textures, is judged. Two shorter
 runs of the same day (4 minutes; 11 minutes, ended by a fault of the walk that this task fixed: a slow window load let the hero reach the
 goal before the move after it had begun) showed the same ranges for these counters. To retune: run the stage for 30 to 60 minutes, take

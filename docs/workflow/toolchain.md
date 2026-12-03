@@ -494,9 +494,11 @@ a budget or a regression gate. Other optimisations are shown with it: run before
   120 s, the change, the maximum and the largest rise) and fails when a counter grew past its allowance (`ViewerSoakLimits` in
   `tools/terrain-viewer/Core/ViewerSoak.cs`: live .NET heap 19 MiB, Godot static memory 2 MiB, video memory 12 MiB, working set 190 MiB, objects,
   resources, nodes and orphan nodes 2, threads 8, open files 4; derived from a measured run, [soak
-  allowances](mac-crash-forensics.md#soak-allowances-arc-dev-2734); the texture counter is not judged, #3333). The zone runs only when named: a diff
-  never selects it and `complete` (the daily build) leaves it out. A headless run prints `NONE`. The viewer's own log carries the resource line in
-  every run ([diagnosis](mac-crash-forensics.md#resource-line-in-the-log-and-the-bug-report-arc-dev-1398)).
+  allowances](mac-crash-forensics.md#soak-allowances-arc-dev-2734); the texture counter is not judged, #3333). Limits: the counters are read once a
+  cycle, after the two map loads, so what a window move retains only until the next map unload is not seen, and the AI host is off, as in every native
+  smoke, so its rebinding across window moves is not exercised (the `stream` stage's `ARC_AREA_STREAM_AI` does that). The zone runs only when named: a
+  diff never selects it and `complete` (the daily build) leaves it out. A headless run prints `NONE`. The viewer's own log carries the resource line
+  in every run ([diagnosis](mac-crash-forensics.md#resource-line-in-the-log-and-the-bug-report-arc-dev-1398)).
 - **Resident art across map loads (ARC-DEV-375).** A map load keeps decoded frames and visual records for the next one ([design](../world/area-loader.md#resident-frames-and-visuals-across-map-loads-arc-dev-375)).
   The load worker's read prints `load.worker.read.{strict,scene,copy}` spans and `ARC-DEV-375 visuals ...` / `ARC-DEV-375 frames resident-hits=H read=R ...` lines
   (hits against frames actually read, the store's size). `ARC_AREA_RESIDENT=0` in the environment (`--env ARC_AREA_RESIDENT=0` on a smoke) turns both stores off

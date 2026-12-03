@@ -123,8 +123,8 @@ public partial class TerrainViewerApp
                 }
                 finally
                 {
-                    // The log holds each move's session: kept, it would itself grow the heap the soak reads.
-                    _mapStreamLog.Clear(); _mapStreamSmokeActive = false;
+                    // The log holds each move's session: kept, it would itself grow the heap the soak reads (the swap records are the stage's own too).
+                    _mapStreamLog.Clear(); _streamSwaps.Clear(); _mapStreamSmokeActive = false;
                     ReleaseSimulatedPadForSelfTest(); RestoreWorldTestTime(testTime);
                 }
             }
