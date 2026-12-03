@@ -168,7 +168,10 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    and whose every stage passes alone in the retry (order-dependent, ARC-DEV-396) is reported but does not end the day.
 5. The universal [ARC-DEV-015 export gates](local-development.md#routine-check-of-the-export-arc-dev-3648) (ARC-DEV-3648),
    as one `--kind export` queue run in a second fresh worktree of the commit, gates only: nothing is registered. It runs
-   after a red check or smoke too (not after a stopped smoke); a failed or stopped export means no package. The gates'
+   after a red check or smoke too (not after a stopped smoke); a failed or stopped export, or one whose worktree cannot be
+   made, means no package. Two of its gates open windows, so the playing mode is read again before it: with the owner
+   playing it is not run and nothing packages (`RESULT SKIP`, exit 0, nothing recorded against the commit; a red check
+   or smoke of the same day still fails it). The gates'
    logs are copied to `artifacts/packages/logs/daily/export-gates/`.
 6. `./arcanum package mac`, then `win`, of that same commit (`--ref COMMIT --no-fetch`), each told the chain's result as
    `--map-smoke`, which `BUILD.txt` keeps as its `map-smoke` line (`PASS (crash-site, main, town, wild, ruins, stages-main, ...)`: the steps that ran); a

@@ -421,6 +421,40 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(self.run_daily(), daily.FAIL)
         self.assertNotIn(daily.EXPORT_GATES, self.names())
 
+    def test_the_owner_playing_before_the_export_gates_skips_them_and_records_nothing(self) -> None:  # ARC-DEV-3648
+        states = [None, {"since": 1.0, "until": None}]
+        with mock.patch.object(daily.run_queue, "playing_state", side_effect=lambda: states.pop(0)):
+            self.assertEqual(self.run_daily(), daily.PASS)
+        self.assertEqual(self.names()[-1], "smoke")
+        self.assertIn("export-gates NOT RUN owner is playing", self.report())
+        self.assertIn("RESULT SKIP owner is playing", self.report())
+        self.assertNotIn("failed commit", self.report())
+        self.calls.clear()
+        self.smoke_text, self.codes["smoke"] = SMOKE_FAIL, 1  # a red smoke stays a red day
+        states = [None, {"since": 1.0, "until": None}]
+        with mock.patch.object(daily.run_queue, "playing_state", side_effect=lambda: states.pop(0)):
+            self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertIn("RESULT FAIL smoke failed: town, ruins and the export gates did not run: no package", self.report())
+        self.assertEqual(self.report().count("failed commit "), 1)
+
+    def test_an_export_worktree_that_cannot_be_made_or_logs_that_cannot_be_kept_keep_the_result(self) -> None:  # ARC-DEV-3648
+        real = package.git
+
+        def refuse(root, *arguments):
+            if arguments[:2] == ("worktree", "add") and "export-checkout" in arguments[3]:
+                raise package.PackageError("git worktree add failed: disk full")
+            return real(root, *arguments)
+        with mock.patch.object(package, "git", side_effect=refuse):
+            self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertIn("export-gates NOT RUN its worktree could not be made", self.report())
+        self.assertIn("RESULT FAIL the export gates did not run; smoke passed: no package", self.report())
+        self.assertNotIn("failed commit", self.report())
+        self.codes[daily.EXPORT_GATES] = 1
+        with mock.patch.object(daily, "keep_evidence", side_effect=OSError("disk full")):
+            self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertIn("export gate logs could not be kept: disk full", self.report())
+        self.assertIn("RESULT FAIL the export gates failed; smoke passed: no package", self.report())
+
     def test_a_failed_package_is_a_failed_day_and_the_other_platform_still_runs(self) -> None:
         self.codes["package-mac"] = 1
         self.assertEqual(self.run_daily(), daily.FAIL)

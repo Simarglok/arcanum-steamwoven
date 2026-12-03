@@ -486,19 +486,36 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 day.note(f"failed smoke {name}:")
                 for detail in failure_lines(result.details.get(name, [])):
                     day.note(f"  {detail}")
-        export_code = None
+        export_code = unrun = None
+        playing = False
         if smoke_code < smoke.STOPPED:
             # ARC-DEV-3648: its own fresh checkout, as an export wants a clean tree whatever the steps above left; it runs
-            # after a red check or smoke too, so one day reports everything.
+            # after a red check or smoke too, so one day reports everything. Two of its gates open windows and the queue
+            # does not hold an export for the playing mode, so the mode is read again here.
             export_checkout, gates, scratch = work / "export-checkout", work / "export-gates", work / "export-tmp"
-            package.git(root, "worktree", "add", "--detach", str(export_checkout), commit)
-            added.append(export_checkout)
-            scratch.mkdir()
-            try:
-                export_code = day.run(export_step(gates, scratch), export_checkout)[0]
-            finally:
-                if keep_evidence(gates, logs / EXPORT_GATES):
-                    day.note(f"export gate logs {logs / EXPORT_GATES}")
+            playing = run_queue.playing_state() is not None
+            if playing:
+                unrun = "owner is playing"
+            else:
+                try:
+                    package.git(root, "worktree", "add", "--detach", str(export_checkout), commit)
+                except package.PackageError as error:
+                    if str(error).startswith("stopped by signal"):
+                        raise
+                    unrun = f"its worktree could not be made: {error}"
+            if unrun is None:
+                added.append(export_checkout)
+                scratch.mkdir()
+                try:
+                    export_code = day.run(export_step(gates, scratch), export_checkout)[0]
+                finally:
+                    try:
+                        if keep_evidence(gates, logs / EXPORT_GATES):
+                            day.note(f"export gate logs {logs / EXPORT_GATES}")
+                    except OSError as error:  # the step's own result and run log stand
+                        day.note(f"export gate logs could not be kept: {error}")
+            else:
+                day.note(f"{EXPORT_GATES} NOT RUN {unrun}")
         export_red = export_code not in (None, 0)
         export_stopped = export_red and export_code >= smoke.STOPPED
         if failed or (failure and smoke_code < smoke.STOPPED and result.failed) or (export_red and not export_stopped):
@@ -507,10 +524,16 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 day.note("failure not recorded against the commit: the run overlapped sleep, so the next daily runs it again")
             else:
                 day.note(f"{FAILED_COMMIT}{commit}")  # a failing commit (not a stopped or cut-off chain), once
-        if failed or failure or export_red:
+        if playing and not failed and not failure:
+            day.note("RESULT SKIP owner is playing: the export gates were not run, so no package; no result is recorded "
+                     "against the commit and the next daily builds it")
+            return PASS
+        if failed or failure or export_red or unrun:
             parts = ([f"root checks failed ({', '.join(failed)})"] if failed else []) + ([failure] if failure else [])
             if export_red:
                 parts.append("the export gates were stopped" if export_stopped else "the export gates failed")
+            if unrun:
+                parts.append("the export gates did not run")
             outcome = " and ".join(parts) + ("" if failure else "; smoke passed")
             day.note(f"RESULT FAIL {outcome}: no package (only green checks, smoke and export gates package; the packages "
                      "stay at their last commit)")
