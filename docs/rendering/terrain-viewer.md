@@ -279,16 +279,16 @@ header, `AUTOMATED TEST MODE` included). The run, mode and diagnostic labels
 share one wrapped line of that header. At 528–770 px wide the settings button
 and the sticky header make the panel 140 px high (114 px from 771 px wide), so
 the detail gets only what the bound leaves above that: nothing at 528x400, 61
-px at 800x500. A panel 528–770 px wide is taller than the bound below 400 px of
-height, a wider one below 326 px. Narrower windows wrap the header onto more
-lines, so the bound starts only at a greater height: 475 px at 485–527 wide (a
-166 px panel), 549 px at 421–484 (192 px), 623 px at 320–420 (218 px). A notice
-line in the header or the interface bars' top strip raises the height needed;
-the follower frames' left inset narrows the panel, so it raises the width
-needed. A responsive synthetic HUD matrix checks containment, sticky
-limitations, wrapped/scrollable detail and content at 528x400, 800x500 and
-1280x800, and at 800x500 at least 40 px of height for the scrolled detail;
-resizing does not change the actor, the cache or the zoom.
+px at 800x500. In a window 528–770 px wide the panel is taller than the bound
+below 400 px of height, in a wider window below 326 px. Narrower windows wrap
+the header onto more lines, so the bound starts only at a greater height: 475
+px at 485–527 wide (a 166 px panel), 549 px at 421–484 (192 px), 623 px at
+320–420 (218 px). A notice line in the header or the interface bars' top strip
+raises the height needed; the follower frames' left inset narrows the panel, so
+it raises the width needed. A responsive synthetic HUD matrix checks
+containment, sticky limitations, wrapped/scrollable detail and content at
+528x400, 800x500 and 1280x800, and at 800x500 at least 40 px of height for the
+scrolled detail; resizing does not change the actor, the cache or the zoom.
 
 In `area` mode, the original left click on an NPC whose effective SAP_DIALOG
 attachment names a script talks to it (ARC-SCRIPT-005): since ARC-DEV-169 the click orders the hero's goal 21 (`ag_talk`), which
@@ -3496,7 +3496,7 @@ The same self-test publishes public synthetic fixtures through the exact
 ready-publication method used by loads: the world diagnostic fixture (its
 control matrix, resize, republish and load-failure ownership, upload rollback and
 live `_ExitTree`), the diagnostic panel's hidden default and its bounds,
-scrolling and sticky limits at 528x475, 800x500 and 1280x800. The headless run executes
+scrolling and sticky limits at 528x400, 800x500 and 1280x800. The headless run executes
 the structural checks but reports pixels `NOT_VERIFIED`; it never turns a
 structural result into a pixel claim.
 
