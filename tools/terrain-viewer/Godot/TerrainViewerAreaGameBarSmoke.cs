@@ -395,6 +395,7 @@ public partial class TerrainViewerApp
             // the same motion pushed again, nudged by a pixel and back so a motion at an unchanged point is not dropped) instead of reading it at once.
             await Move(character);
             var hoverWaited = 0;
+            // frames: counts inputs (the same motion pushed again), a frame or so each
             while (hoverWaited < 30 && !(panel.HoverTextForSelfTest == "Character Editor" && panel.FrameForSelfTest(AreaBarButton.Character) == 2))
             {
                 hoverWaited++;
