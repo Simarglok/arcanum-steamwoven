@@ -12,7 +12,9 @@ package is built by the first day after the fix. ARC-DEV-2224 (owner 2026-11-15)
 failed or timed out (a red or slow check hid a day of smoke); both results are reported, the timeout of a step with its
 cause (queue wait or run time), and either one still blocks the packages. The report and each step's whole output go to
 artifacts/packages/logs/daily/ in the main checkout;
-nothing else under artifacts/packages is written here (the packages' bug reports are never touched). The rule:
+nothing else under artifacts/packages is written here (the packages' bug reports are never touched). ARC-DEV-3739: a
+run holds a power assertion against sleep, and its report says when it overlapped sleep or dark wake all the same
+(sleep_state); a red run that did is not recorded as the commit's failure, so the next day runs it again. The rule:
 docs/workflow/packaging.md#daily-package-build-arc-dev-062.
 """
 from __future__ import annotations
@@ -33,7 +35,7 @@ import tempfile
 import time
 from typing import IO, Callable, Iterator, Sequence
 
-from . import package, run_queue, smoke
+from . import package, run_queue, sleep_state, smoke
 
 DOTNET_CHECKS = ('dotnet restore Arcanum.Steamwoven.sln --locked-mode && dotnet build --no-restore && '
                  'dotnet test --no-build --filter "TestCategory!=RealData"')
@@ -420,10 +422,15 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
     work = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX, dir=temporary))
     checkout = work / "checkout"
     day = Daily(checkout, logs, environ, runner)
-    day.note(f"daily package build {now().strftime('%Y-%m-%dT%H:%M:%SZ')} commit {commit} ({date})")
+    started = now()
+    day.note(f"daily package build {started.strftime('%Y-%m-%dT%H:%M:%SZ')} commit {commit} ({date})")
     code = FAIL
     added = False
+    assertion = None
+    judged: sleep_state.Overlap | None = None  # one reading decides a red run and is the one the report shows
     try:
+        assertion = sleep_state.hold()
+        day.note(assertion.line)
         package.git(root, "worktree", "add", "--detach", str(checkout), commit)
         added = True
         day.note(f"checkout {checkout}")
@@ -450,7 +457,11 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 for detail in failure_lines(result.details.get(name, [])):
                     day.note(f"  {detail}")
         if failed or (failure and smoke_code < smoke.STOPPED and result.failed):
-            day.note(f"{FAILED_COMMIT}{commit}")  # a failing commit (not a stopped or cut-off chain), once
+            judged = sleep_state.overlap(started, now())
+            if judged.slept:  # ARC-DEV-3739: such a result is not held against the commit
+                day.note("failure not recorded against the commit: the run overlapped sleep, so the next daily runs it again")
+            else:
+                day.note(f"{FAILED_COMMIT}{commit}")  # a failing commit (not a stopped or cut-off chain), once
         if failed or failure:
             parts = ([f"root checks failed ({', '.join(failed)})"] if failed else []) + ([failure] if failure else [])
             outcome = " and ".join(parts) + ("" if failure else "; smoke passed")
@@ -476,6 +487,11 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         # A second stop while cleaning up must not leave the worktree behind (the next day removes it anyway).
         held = {number: signal.signal(number, signal.SIG_IGN) for number in STOP_SIGNALS}
         try:
+            slept = (judged or sleep_state.overlap(started, now())).line()
+            day.report.insert(1, slept)  # right under the header: it qualifies every result below
+            say(slept)
+            if assertion is not None:
+                assertion.release()
             if keep_work:
                 say(f"work kept at {work} (the next daily run removes it)")
             else:
