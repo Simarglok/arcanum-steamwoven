@@ -519,7 +519,8 @@ committed files. Do not copy the game or the full vault into each worktree.
   `docs/research/area-inventory.md` and `docs/research/dat-evidence.md`
   that `tools/local_dev/test_launcher_sync.py` checks). The root checks and the
   task checks are not run, except `python3 -B tools/docs_check.py` (Python
-  only, the link and path check of ARC-DEV-406), which every docs-only PR runs;
+  only, the link and path check of ARC-DEV-406, which also compares the root
+  check blocks with the daily's steps, ARC-DEV-3821), which every docs-only PR runs;
   the PR says "docs-only, no checks run except docs_check". The
   independent review still applies: it confirms that the diff is docs-only (no
   changed file name appears in `tests/` or `tools/`). Such a PR can run in a cloud checkout

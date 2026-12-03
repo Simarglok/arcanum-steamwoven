@@ -18,6 +18,7 @@ import unittest
 from typing import Callable
 from unittest import mock
 
+from tools import docs_check
 from tools.local_dev import daily, package, run_queue, smoke
 
 REPO = Path(__file__).resolve().parents[2]
@@ -68,6 +69,14 @@ class SmokeSummaryTests(unittest.TestCase):
         self.assertEqual((result.passed, result.failed, result.not_run), (["build", "crash-site", "main", "town"], [], []))
         self.assertIsNone(result.failure)
         self.assertEqual(result.line(), "PASS (crash-site, main, town)")
+
+    def test_hd_readbacks_the_chain_left_out_are_kept_for_the_report(self) -> None:
+        skipped = f"{smoke.HD_SKIPPED}: no HD pack"
+        text = SMOKE_PASS.replace("SMOKE PASS 4 of 4", f"  {skipped}\nSMOKE PASS 4 of 4")
+        result = daily.parse_smoke(f"{skipped}\n{text}", 0)
+        self.assertEqual(result.skipped, [skipped])
+        self.assertIsNone(result.failure)  # a machine without a pack still packages
+        self.assertEqual(daily.parse_smoke(SMOKE_PASS, 0).skipped, [])
 
     def test_failed_smokes_block_and_keep_each_steps_run_log_and_first_error(self) -> None:
         result = daily.parse_smoke(SMOKE_FAIL, 1)
@@ -325,13 +334,23 @@ class DailyTests(unittest.TestCase):
                 self.assertEqual(found, [code == 0])
 
     def test_the_daily_runs_every_root_check_of_the_agent_rules(self) -> None:  # ARC-DEV-2237: the lists drifted apart
-        rules = (Path(__file__).resolve().parents[2] / "AGENTS.md").read_text(encoding="utf-8")
-        block = re.search(r"accepted task's checks and the root checks.*?```sh\n(.*?)```", rules, re.DOTALL)
-        assert block is not None, "AGENTS.md no longer holds the root check block"
-        wanted = [line.strip() for line in block.group(1).splitlines() if line.strip()]
-        steps = daily.check_steps("python3")
-        run = [step.command[-1] if step.name == "dotnet" else " ".join(step.command) for step in steps]
-        self.assertEqual(sorted(run), sorted(wanted))
+        pages = {page: (REPO / page).read_text(encoding="utf-8") for page in docs_check.ROOT_CHECK_BLOCKS}
+        self.assertEqual(docs_check.root_check_problems(pages), [])
+
+    def test_docs_check_fails_a_root_check_block_that_drifts_from_the_daily(self) -> None:  # ARC-DEV-3821: docs-only PRs
+        pages = {page: (REPO / page).read_text(encoding="utf-8") for page in docs_check.ROOT_CHECK_BLOCKS}
+        dropped = "python3 -B tools/research/dat_probe.py --self-test\n"
+        for page, text in pages.items():
+            self.assertIn(dropped, text)
+            with tempfile.TemporaryDirectory() as tmp:
+                for name, content in {**pages, page: text.replace(dropped, "python3 -B tools/added.py\n")}.items():
+                    (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+                    (Path(tmp) / name).write_text(content, encoding="utf-8")
+                found = [line for line in docs_check.check(Path(tmp), list(pages), ()) if ": root-checks: " in line]
+            self.assertEqual(found, [f"{page}: root-checks: the daily does not run: python3 -B tools/added.py",
+                                     f"{page}: root-checks: the block lacks what the daily runs: {dropped.strip()}"])
+        self.assertEqual(docs_check.root_check_problems({}),
+                         [f"{page}: root-checks: the root check block is missing" for page in docs_check.ROOT_CHECK_BLOCKS])
 
     def test_red_checks_and_a_failed_smoke_are_both_reported_and_no_package_is_made(self) -> None:
         self.codes["dotnet"] = 1

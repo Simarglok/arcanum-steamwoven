@@ -279,11 +279,11 @@ public partial class TerrainViewerApp
     /// the selected row in view; the pointer over the confirm button lights it (frame 2, GB4). ARC_AREA_SAVE_CAPTURE saves an in-app
     /// readback of the window to the caller's ignored path (the mode's name is added before the extension).</summary>
     private Task SaveListArtForSmoke(Action<bool, string> require) =>
-        SaveWindowHdForSmoke(() => SaveListArtForSmokeCore(require), require);
+        SaveWindowHdForSmoke("art", () => SaveListArtForSmokeCore(require), require);
 
     // ARC-UI-115, ARC-DEV-2293: ARC_SAVE_HD_VERIFY=1 (with ARC_HD_PACK) runs the window's part with the HD interface switched on, never persisted, so the
     // ARC_AREA_SAVE_CAPTURE pictures are HD; restored even after a failed assertion.
-    private async Task SaveWindowHdForSmoke(Func<Task> check, Action<bool, string> require)
+    private async Task SaveWindowHdForSmoke(string part, Func<Task> check, Action<bool, string> require)
     {
         if (!HdVerifyOn("ARC_SAVE_HD_VERIFY"))
         {
@@ -300,7 +300,7 @@ public partial class TerrainViewerApp
                 require(frames.Length > 0 && frames.All(frame => frame is HdInterfaceTexture { IsHd: true }),
                     $"ARC-UI-115: save/load art {number}, {frames.Length} frames resolve HD");
             await check();
-            GD.Print("ARC-UI-115 native-smoke save/load HD PASS " + mode);
+            GD.Print($"ARC-UI-115 native-smoke save/load HD PASS {mode} part={part}");
         }, require);
     }
 
@@ -382,8 +382,12 @@ public partial class TerrainViewerApp
         if (ColumnMenuSmokeOn()) await SaveListColumnForSmoke(require, Frames);
         var (_, cx, cy) = AreaSaveListArtLayout.Button(AreaSaveListArtButton.Confirm);
         var over = art.ScreenPointForSelfTest(cx + 30, cy + 30);
-        GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over });
-        await Frames(1);
+        var away = art.ScreenPointForSelfTest(400, 20);
+        // ARC-UI-3888: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): each motion and what it lights and
+        // writes have no frame between them. The pointer comes from off the buttons, so each hover is a real entry (it posts the hint).
+        void Motion(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+        Motion(away);
+        Motion(over);
         require(art.FrameForSelfTest(AreaSaveListArtButton.Confirm) == 2 && art.FrameForSelfTest(AreaSaveListArtButton.Back) == 0,
             "the pointer over the confirm button lights it: " + art.FrameForSelfTest(AreaSaveListArtButton.Confirm));
         // ARC-UI-3503 (MW33): and posts its hint under the title; the toggle's hint too.
@@ -391,40 +395,61 @@ public partial class TerrainViewerApp
         require(panel.HintForSelfTest == hintTexts.Original(AreaMainMenuTexts.ButtonHintTitle) + "\n" + hintTexts.Original(AreaSaveListArtLayout.Hint(AreaSaveListArtButton.Confirm, list.Mode)),
             "ARC-UI-3503: the confirm button's hint: " + panel.HintForSelfTest.Replace('\n', '|'));
         var toggleAt = art.ScreenPointForSelfTest(AreaSaveListArtLayout.Toggle.X + 16, AreaSaveListArtLayout.Toggle.Y + 16);
-        GetViewport().PushInput(new InputEventMouseMotion { Position = toggleAt, GlobalPosition = toggleAt });
-        await Frames(1);
+        Motion(toggleAt);
         require(panel.HintForSelfTest.EndsWith("\n" + hintTexts.Original(AreaSaveListArtLayout.ToggleHint), StringComparison.Ordinal),
             "ARC-UI-3503: the info toggle's hint: " + panel.HintForSelfTest.Replace('\n', '|'));
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } hintCapture)
         {
+            Motion(away);
+            Motion(toggleAt);
+            await Frames(1);
             SaveSmokeReadback(System.IO.Path.ChangeExtension(hintCapture, null) + $"-{list.Mode}-hint.png", require);
         }
-        GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over });
-        await Frames(1);
         // Capture both bottom arrows idle, hovered and held, without releasing over a button (which would act).
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } stateCapture)
         {
+            // The window's GUI routes the pointer to both arrows: hover, press and a release off every button (which acts on nothing).
             foreach (var button in new[] { AreaSaveListArtButton.Confirm, AreaSaveListArtButton.Back })
             {
                 var (_, x, y) = AreaSaveListArtLayout.Button(button);
                 var point = art.ScreenPointForSelfTest(x + 30, y + 30);
-                GetViewport().PushInput(new InputEventMouseMotion { Position = point, GlobalPosition = point });
-                await Frames(1);
-                require(art.FrameForSelfTest(button) == 2, "arrow hover: " + button);
-                SaveSmokeReadback(System.IO.Path.ChangeExtension(stateCapture, null) + $"-{list.Mode}-{button}-hover.png", require);
+                Motion(away);
+                Motion(point);
+                require(art.FrameForSelfTest(button) == 2, "routed arrow hover: " + button);
                 foreach (var pressed in new[] { true, false })
                 {
-                    var at = pressed ? point : art.ScreenPointForSelfTest(400, 20);
+                    var at = pressed ? point : away;
                     GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed,
                         Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 });
-                    await Frames(1);
-                    require(art.FrameForSelfTest(button) == (pressed ? 1 : 0), "arrow held/idle: " + button);
-                    SaveSmokeReadback(System.IO.Path.ChangeExtension(stateCapture, null) + $"-{list.Mode}-{button}-{(pressed ? "down" : "idle")}.png", require);
+                    require(art.FrameForSelfTest(button) == (pressed ? 1 : 0), "routed arrow held/idle: " + button);
                 }
             }
+            // ARC-UI-3888: the captured looks outlive frames, so the engine's GUI input is off meanwhile (it drops its hover at once and routes nothing to the view) and the
+            // view takes the pointer itself, at its own coordinates.
+            GetViewport().GuiDisableInput = true;
+            try
+            {
+                foreach (var button in new[] { AreaSaveListArtButton.Confirm, AreaSaveListArtButton.Back })
+                {
+                    var (_, x, y) = AreaSaveListArtLayout.Button(button);
+                    var point = new Vector2(x + 30, y + 30);
+                    art._GuiInput(new InputEventMouseMotion { Position = point });
+                    require(art.FrameForSelfTest(button) == 2, "arrow hover: " + button);
+                    await Frames(1);
+                    SaveSmokeReadback(System.IO.Path.ChangeExtension(stateCapture, null) + $"-{list.Mode}-{button}-hover.png", require);
+                    foreach (var pressed in new[] { true, false })
+                    {
+                        art._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed,
+                            Position = pressed ? point : new Vector2(400, 20), ButtonMask = pressed ? MouseButtonMask.Left : 0 });
+                        require(art.FrameForSelfTest(button) == (pressed ? 1 : 0), "arrow held/idle: " + button);
+                        await Frames(1);
+                        SaveSmokeReadback(System.IO.Path.ChangeExtension(stateCapture, null) + $"-{list.Mode}-{button}-{(pressed ? "down" : "idle")}.png", require);
+                    }
+                }
+            }
+            finally { GetViewport().GuiDisableInput = false; }
         }
-        var away = art.ScreenPointForSelfTest(400, 20);
-        GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
+        Motion(away);
         await Frames(1);
         GD.Print("ARC-UI-062 native-smoke save window art PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             Mode = list.Mode.ToString(), _saveListArtContent!.Detail, Rows = shown, Top = art.TopForSelfTest, list.Selected }));
@@ -434,7 +459,7 @@ public partial class TerrainViewerApp
     /// its portrait; a click on the toggle hides them with the button down and the next shows them again (MW25).
     /// ARC_AREA_SAVE_CAPTURE adds "-info" before the extension.</summary>
     private Task SaveInfoForSmoke(Action<bool, string> require, Func<Vector2, Task> click) =>
-        SaveWindowHdForSmoke(() => SaveInfoForSmokeCore(require, click), require);
+        SaveWindowHdForSmoke("info", () => SaveInfoForSmokeCore(require, click), require);
 
     private async Task SaveInfoForSmokeCore(Action<bool, string> require, Func<Vector2, Task> click)
     {

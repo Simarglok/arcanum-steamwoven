@@ -114,6 +114,7 @@ history held about 500 runs of such copies of one template).
     # pr and complete also take --retry / --no-retry (default: off for pr, on for complete)
     ./arcanum smoke map NAME [--stages S,...] [--hero H] [--sector X,Y] [--main-menu] [--env NAME=VALUE] [--all]
     ./arcanum smoke crash-site [--hero H] [--env NAME=VALUE]   # the Crash Site smoke alone
+    ./arcanum smoke menu-hd                    # the HD readbacks of the menu windows alone (a step of complete)
     ./arcanum smoke self-test [--headless] [--env NAME=VALUE]  # the viewer's synthetic --self-test
     # each also takes --no-build, --keep-settings, --take-focus and --dry-run; pr and map also --no-config-check
 
@@ -265,6 +266,12 @@ history held about 500 runs of such copies of one template).
   frame shows, up to 2 s, and prints a line when that took 200 ms or more; a Down that never ends still fails. A new stage that
   expects feedback after an input waits for that state the same way; to reproduce a load-dependent failure, run the stage in a loop
   with every core busy.
+- **A smoke reads a pointer's effect before the next frame (ARC-UI-3902).** A smoke window is a real window, and its engine
+  can take a view's GUI hover, and a held press, away at any frame. No frame runs between a pushed motion and the hover or
+  hint check, nor between a press and its release; a look that outlives frames goes to the view itself or to the control's
+  own signals (`BarSmokePointer`). A frame is waited for only where the state read is not the GUI's hover (a pane's parts
+  following the message mode). To check a new smoke, add for one local run a node whose `_Process` sets the viewport's
+  `GuiDisableInput` true and then false in automated runs, run its stage, and remove the node.
 - **Every requested stage runs (ARC-DEV-063).** `PASS` means each requested stage ran: a map smoke passes only when
   its log holds the `PASS` line of every stage in its list (`STAGE_PASS` in `tools/local_dev/smoke.py`, checked against
   the viewer's sources by the tests), the whole map battery (`full`, `map` without `--stages`) that of `map` and
@@ -332,7 +339,9 @@ history held about 500 runs of such copies of one template).
   (the stage of that name, about 2 minutes as a sample, about 10 with `--all`), `crash-site` (the Crash Site smoke, not a stage) and `census` (the stage `census`).
   `--zones core,walk` runs those; `complete` stands for all of them and runs what `./arcanum smoke complete` runs: the Crash Site
   smoke and the batteries of `full`, then every stage but `map` and `resources` (the batteries vouch for those) grouped as
-  usual, the heavy stages last. That is what `./arcanum daily` runs, so the daily run now checks every stage the viewer accepts
+  usual, the heavy stages last, then `menu-hd`, the menu stage again with the
+  [HD readbacks](../rendering/terrain-viewer.md#hd-readbacks-of-the-menu-windows-arc-dev-2293) on the installed HD pack
+  (ARC-DEV-3836; skipped with a line when no pack is installed). That is what `./arcanum daily` runs, so the daily run now checks every stage the viewer accepts
   (before, 15 of 76), and a stage that fails on main (see the known failures) blocks the day's packages as any failure does.
   `--zones` and `--stages` combine (the union); `--map`, `--hero`, `--sector`, `--main-menu` and `--env` go with `--stages` only: with zones
   chosen they apply to the `--stages` group (its own step `stages`) and the zones' stages keep their configurations (step `zones-...`);
@@ -1302,8 +1311,9 @@ second command beside the batch. Added time per PR: about 90 s for the tests and
 build when the checkout has none). A new `tools/local_dev` test that waits for fixed seconds must be made fast (hold and release
 instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks
 ([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)), these two included (ARC-DEV-2237; `run_tests.py` as an
-unqueued step of its own there, so the report names it); `tools.local_dev.test_daily` fails when that copy and the block in
-AGENTS.md differ.
+unqueued step of its own there, so the report names it). `tools/docs_check.py` fails (`root-checks`, ARC-DEV-3821) when that
+copy and the block in AGENTS.md or the one under [root solution synthetic checks](#root-solution-synthetic-checks) differ,
+so a docs-only PR cannot change a block alone; `tools.local_dev.test_daily` holds the same comparison for code changes.
 
 ## Godot script ids (ARC-DEV-3837)
 

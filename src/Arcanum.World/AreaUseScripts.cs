@@ -247,6 +247,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         counterIndexWraps: true);
 
     /// <summary>
+    /// ARC-SCRIPT-3892 (ledger TZ40–TZ43): the one set of every point this host runs for an NPC or an object's own event: first heartbeat and heartbeat, leader sleeping, new sector, will-KOS, taking damage, the combat points and an NPC's own
+    /// drop, dying and the other points <see cref="RunDangerPoint"/> and its kin run, caught thief, destroy and BUST. It is <see cref="ScrAdmissionSet.Latest"/> without transform object (40), which a run of this host does not apply yet, and get
+    /// skill (47), whose questions this host does not answer; the original's script executor (0x447220) has no per-point set. A command the host cannot apply leaves its run unapplied with the reason (<see cref="AreaScriptedUse.Detail"/>).
+    /// </summary>
+    public static ScrAdmissionSet EventAdmission { get; } = new("latest-area-events", ScrAdmissionSet.Latest.Conditions,
+        ScrAdmissionSet.Latest.Actions.Where(action => action is not (ScrCatalogue.Action.TransformObject or ScrCatalogue.Action.GetSkill)),
+        ScrAdmissionSet.Latest.ValueKinds, ScrAdmissionSet.Latest.FocusKinds, ScrAdmissionSet.Latest.CounterIndexWraps);
+
+    /// <summary>
     /// ARC-SCRIPT-2789: the set an item's use script runs under (<see cref="RunItemUse"/>): <see cref="Admission"/> with the focus kinds everyone (8) and anyone (9) in the vicinity, in actions (the loop over the critters around the item, as
     /// <see cref="PlacedAdmission"/> has it), which <see cref="CrittersNearItem"/> answers around the item's own location field. Joachim's note to Virgil (use script 1567) loops over everyone near the note and calls Virgil's script 1687 on him; without the kinds the run was refused at its
     /// line 4 and the whole use was lost. A use click on a door or scenery keeps <see cref="Admission"/>.
@@ -292,68 +301,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         Admission.Actions.Concat([ScrCatalogue.Action.Dialog, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.Destroy, ScrCatalogue.Action.StopAttacking,
             ScrCatalogue.Action.WalkTo, ScrCatalogue.Action.RunTo, ScrCatalogue.Action.HealFatigue, ScrCatalogue.Action.PerformAnimation, ScrCatalogue.Action.StealCoins, ScrCatalogue.Action.BecomeProne, .. CastActions, .. StopSpellActions, .. DamageActions]),
         Admission.ValueKinds, Admission.FocusKinds.Concat([ScrFocusKind.EveryoneInVicinity, ScrFocusKind.AnyoneInVicinity]), counterIndexWraps: true);
-
-    /// <summary>
-    /// ARC-WORLD-114: the set an NPC's first-heartbeat (10) and heartbeat (19) scripts run from the AI tick (<see cref="RunHeartbeat"/>):
-    /// <see cref="ScrAdmissionSet.S2"/> (control flow, local and global flags, counters, arithmetic, story state, remove and change this
-    /// script) with the single-object focus kinds of <see cref="ScrAdmissionSet.S3"/>, plus toggle state (56) and kill (58) of
-    /// <see cref="ScrAdmissionSet.S16"/>. ARC-SCRIPT-047: plus what a heartbeat needs to open an NPC's talk with the PC once the PC is near
-    /// (1100, ledger TG3–TG6): loop for and loop end over everyone or anyone in the vicinity (<see cref="ScrAdmissionSet.S17"/>) with the
-    /// current looped object, get object type, call-ex (of the NPC's dialog point among others) and the dialog action, which in a call-ex
-    /// of the dialog point asks for the talk (<see cref="AreaScriptedUse.Dialog"/>; a heartbeat's own dialog action has the NPC as its
-    /// triggerer and starts nothing). A heartbeat runs every few seconds for every NPC near the PC, so the set stays this narrow; a
-    /// script outside it is refused and the tick goes on as without a script. ARC-SCRIPT-049 (audit slice 1): plus the world questions the
-    /// installed heartbeats ask first: the conditions following (18), is named (20), is dead (22), is switched off (27) and has a reputation
-    /// (33), and the actions call script in (54, through the session's queue), distance between (71) and set faction (134) of
-    /// <see cref="ScrAdmissionSet.S18"/>. ARC-MAGIC-030 (MT21b): plus the spell conditions (14, 35, 48, 49) and give spell mastery in college (112) of <see cref="ScrAdmissionSet.S31"/>.
-    /// ARC-SCRIPT-1359: plus get location (95) of <see cref="ScrAdmissionSet.S38"/> (the Crash Site Molochean agent's heartbeat 1717 reads where it stands before it runs to its tile).
-    /// ARC-SCRIPT-1166: plus loop break (20) of <see cref="ScrAdmissionSet.S40"/>. ARC-SCRIPT-1294: plus stop spell on object (130) of <see cref="ScrAdmissionSet.S42"/>.
-    /// ARC-SCRIPT-1734: plus the spell-state conditions (12, 13, 16) and the eye candy actions (104, 124) of <see cref="ScrAdmissionSet.S55"/>; 21 main-map heartbeats stop a script eye candy.
-    /// ARC-SCRIPT-1815: plus the focus kinds every scenery in the vicinity (15) of <see cref="ScrAdmissionSet.S15"/> and the run's own object variable (11, which assign object writes), assign object (15) of <see cref="ScrAdmissionSet.S11"/> and float line (23) of <see cref="ScrAdmissionSet.S19"/>. The main map's script 2231
-    /// (21 heartbeats of point 19) loops over the scenery around its NPC and stops a script eye candy on each; the scenery focus was the one thing the set lacked for it (the host answers it as for a use click,
-    /// <see cref="SceneryInVicinity"/>). The original's script executor (0x447220) has no per-point restriction, so a command the host can answer runs the same in a heartbeat; assign object only writes the run's own roles
-    /// and variables, and float line reaches the viewer through the same <see cref="TakeFloats"/> as for a tile script. Get reaction (29) stays out: this host has no reaction answer (<see cref="IScrReactionQueries"/>).
-    /// ARC-SCRIPT-1842 (#1322): plus make follow (21) of <see cref="ScrAdmissionSet.S33"/>, which the heartbeat and dying scripts use to make an NPC follow another NPC (<see cref="MakeFollowRefusal"/>).
-    /// </summary>
-    public static ScrAdmissionSet HeartbeatAdmission { get; } = new("S2-area-heartbeat-state-kill-talk-world",
-        ScrAdmissionSet.S2.Conditions.Concat([ScrCatalogue.Condition.FollowingPc, ScrCatalogue.Condition.IsNamed, ScrCatalogue.Condition.IsDead,
-            ScrCatalogue.Condition.IsSwitchedOff, ScrCatalogue.Condition.HasReputation, ScrCatalogue.Condition.PcQuestState, .. ScrAdmissionSet.SpellQueryConditions, .. ScrAdmissionSet.StoryConditions, .. ScrAdmissionSet.WorldObjectConditions, .. ScrAdmissionSet.CritterQueryConditions, .. ScrAdmissionSet.CritterStateConditions, .. ScrAdmissionSet.CritterTailConditions]),
-        ScrAdmissionSet.S2.Actions.Concat([ScrCatalogue.Action.UseItemWithSkill, .. SheetAndAmmoActions, ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.Kill, ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak,
-            ScrCatalogue.Action.GetObjectType, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.Dialog, ScrCatalogue.Action.CallScriptIn, ScrCatalogue.Action.CallScriptAt,
-            ScrCatalogue.Action.DistanceBetween, ScrCatalogue.Action.GetLocation, ScrCatalogue.Action.SetFaction, ScrCatalogue.Action.WalkTo, ScrCatalogue.Action.RunTo,
-            ScrCatalogue.Action.HealFatigue, ScrCatalogue.Action.PerformAnimation, ScrCatalogue.Action.StealCoins, ScrCatalogue.Action.BecomeProne, ScrCatalogue.Action.GiveSpellMastery, ScrCatalogue.Action.Attack, ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.AssignObject, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.QueueNewspaper, ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.FadeAndTeleport, .. CritterFieldWriteActions, .. ScrAdmissionSet.StoryActions, .. ScrAdmissionSet.NpcStateHostActions, .. ScrAdmissionSet.WorldObjectHostActions, .. CastActions, .. StopSpellActions, .. DamageActions, .. EyeCandyActions]),
-        ScrAdmissionSet.S2.ValueKinds.Concat(ScrAdmissionSet.StoreValueKinds),
-        ScrAdmissionSet.S3.FocusKinds.Concat([ScrFocusKind.CurrentLoopedObject, ScrFocusKind.EveryoneInVicinity, ScrFocusKind.AnyoneInVicinity, ScrFocusKind.EverySceneryInVicinity, ScrFocusKind.AnySceneryInVicinity, ScrFocusKind.LocalObject,
-            ScrFocusKind.EveryContainerInVicinity, ScrFocusKind.AnyContainerInVicinity, ScrFocusKind.EveryFollower, ScrFocusKind.AnyFollower]));
-
-    /// <summary>
-    /// ARC-SCRIPT-2822 (ledger TQ7): the set a follower's new-sector script (attachment point 27) runs under (<see cref="RunNewSector"/>): <see cref="HeartbeatAdmission"/> (which holds call script in, 54, through the session's queue, and remove this
-    /// script) plus get area (84), which Virgil's installed 1568 asks first (<see cref="AreaOf"/>). The original's executor (0x447220) has no per-point restriction; the narrow set keeps the scripts this host can apply whole.
-    /// </summary>
-    public static ScrAdmissionSet NewSectorAdmission { get; } = new("S2-area-new-sector-heartbeat-get-area",
-        HeartbeatAdmission.Conditions, HeartbeatAdmission.Actions.Append(ScrCatalogue.Action.GetArea), HeartbeatAdmission.ValueKinds, HeartbeatAdmission.FocusKinds, HeartbeatAdmission.CounterIndexWraps);
-
-    /// <summary>
-    /// ARC-SCRIPT-2338 (ledger BS1, BS2): the set a BUST script (attachment point 30) runs under (<see cref="RunBust"/>): <see cref="HeartbeatAdmission"/> plus the story actions of <see cref="ScrAdmissionSet.S13"/> (set PC quest
-    /// state 16, mark map location 49, set rumor 50, add and remove reputation 72 and 73) and play script eye candy (120). The original's script executor (0x447220) has no per-point restriction, so a bust script runs the same commands a use
-    /// script does; the heartbeat set stays narrow because it runs every few seconds for every NPC near the PC, and a break runs once. The installed bust script 1734 (main map, the scenery that stops the script eye candy
-    /// of its neighbours) sets a PC quest state and plays a script eye candy; the run applies them through the same <see cref="Apply"/> as a use click (<see cref="AreaScriptStory.Apply"/>, the eye candy requests for the viewer).
-    /// ARC-SCRIPT-2501 (ledger BS3): plus destroy (68), so the container script 2092 (points 2 and 30), which destroys the sceneries around it, is admitted; a destroy of a scenery of the shown map is applied by <see cref="DestroyScenery"/>.
-    /// </summary>
-    public static ScrAdmissionSet BustAdmission { get; } = new("S2-area-bust-heartbeat-story-eye-candy",
-        HeartbeatAdmission.Conditions,
-        HeartbeatAdmission.Actions.Union(ScrAdmissionSet.S13.Actions.Where(a => !ScrAdmissionSet.S12.Actions.Contains(a))).Append(ScrCatalogue.Action.PlayScriptEyeCandy).Append(ScrCatalogue.Action.Destroy),
-        HeartbeatAdmission.ValueKinds, HeartbeatAdmission.FocusKinds, HeartbeatAdmission.CounterIndexWraps);
-
-    /// <summary>
-    /// ARC-SCRIPT-2513 (ledger BS3d): the set a taking-damage script (attachment point 23) runs under (<see cref="RunTakingDamage"/>): <see cref="HeartbeatAdmission"/> plus play script eye candy (120) and destroy (68), which the container script
-    /// 2827 (the one installed site, on the main map) uses to destroy the sceneries around it and play their eye candy. The original's executor (0x447220) has no per-point restriction (ledger BS3, BS1); the narrow set only keeps the
-    /// scripts this host can apply whole, so a script that holds anything else is still refused at the plan. A destroy of a scenery is applied by <see cref="DestroyScenery"/>.
-    /// </summary>
-    public static ScrAdmissionSet TakingDamageAdmission { get; } = new("S2-area-taking-damage-heartbeat-eye-candy-destroy",
-        HeartbeatAdmission.Conditions,
-        HeartbeatAdmission.Actions.Append(ScrCatalogue.Action.PlayScriptEyeCandy).Append(ScrCatalogue.Action.Destroy),
-        HeartbeatAdmission.ValueKinds, HeartbeatAdmission.FocusKinds, HeartbeatAdmission.CounterIndexWraps);
 
     /// <summary>ARC-WORLD-114: whether a script switched the NPC <paramref name="entity"/> of map <paramref name="map"/> off
     /// (<see cref="OffProperty"/>).</summary>
@@ -1733,7 +1680,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>
     /// ARC-SCRIPT-2858 (TQ16, exe read 2026-11-19): the caught-thief script (point 33) of <paramref name="thief"/>, an NPC of the shown map, which a noticed failed steal or plant of an NPC thief runs through the script dispatcher (0x441980, 0x4C7160) just before the
     /// victim's catching-thief script (point 11, <see cref="RunCatchingThief"/>): the thief is the attachee, the victim (<paramref name="victim"/>: the hero or an NPC) the triggerer, no extra object here (the original passes the attempt's object), line 0, under
-    /// <see cref="CaughtThiefAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>). The original ignores the answer (the next call is made whatever it is). A thief that is not a row of the shown map, or has no script at the point, runs nothing.
+    /// <see cref="EventAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>). The original ignores the answer (the next call is made whatever it is). A thief that is not a row of the shown map, or has no script at the point, runs nothing.
     /// </summary>
     public AreaScriptedUse RunCaughtThief(string thief, ScrObjectRef victim, ScrRuleProfile rules)
     {
@@ -1747,18 +1694,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (thief, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.CaughtThief, attachee, victim, null), this, new() { Rules = Remember(rules), Admission = CaughtThiefAdmission });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.CaughtThief, attachee, victim, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a caught-thief script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _clicked = previous; }
     }
 
-    /// <summary>ARC-SCRIPT-2858: the set a caught-thief script (point 33) runs under (<see cref="RunCaughtThief"/>): the set of the other NPC point scripts (<see cref="DyingAdmission"/>).</summary>
-    public static ScrAdmissionSet CaughtThiefAdmission => DyingAdmission;
-
     /// <summary>
     /// ARC-WORLD-114: an NPC's first-heartbeat (10) or heartbeat (19) script, which the AI tick runs with the NPC as the attachee and
-    /// the triggerer (0x4AD200), under <see cref="HeartbeatAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>).
+    /// the triggerer (0x4AD200), under <see cref="EventAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>).
     /// Its toggle state switches an NPC of the shown map off and back on (<see cref="OffProperty"/>), its kill goes to the world's
     /// <see cref="AreaScriptWorld.Kill"/>; either for another object leaves the run
     /// unapplied. The caller reads the outcome: anything but "run default" stops the tick's pass.
@@ -1776,24 +1720,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var npc = new ScrObjectRef(_shownMap, entity);
-            var run = ScrDispatcher.RunObject(new(point, npc, npc, null), this, new() { Rules = Remember(rules), Admission = HeartbeatAdmission });
+            var run = ScrDispatcher.RunObject(new(point, npc, npc, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a heartbeat script is not modelled", writeback => WriteObjectSlot(writeback, npc), npc);
         }
         finally { _clicked = null; }
     }
 
     /// <summary>
-    /// ARC-AI-2821 (ledger TQ14; exe 0x4AE120): the set a will-KOS script (attachment point 22) runs under (<see cref="RunWillKos"/>): <see cref="HeartbeatAdmission"/> plus the is-wielding-item condition (21, scripts 1157 and 2833), get stat (33, script 2764) and call script (7, scripts 1157 and 2833), which the installed
-    /// verdict scripts use to read what the candidate wields and its stats and to call a shared verdict script. The test is asked on every kill-on-sight evaluation of the deciding NPC (target finding 0x4AB460, dialog start 0x412FD0 and the reply step 0x413130 all reach it), so the script runs as often as a heartbeat does
-    /// and holds the heartbeat's narrow set; a script outside it is refused and the evaluation goes on as without one.
-    /// </summary>
-    public static ScrAdmissionSet WillKosAdmission { get; } = new("S2-area-will-kos-heartbeat-wielding-stat-call",
-        HeartbeatAdmission.Conditions.Append(ScrCatalogue.Condition.IsWieldingItem), HeartbeatAdmission.Actions.Append(ScrCatalogue.Action.GetStat).Append(ScrCatalogue.Action.CallScript),
-        HeartbeatAdmission.ValueKinds, HeartbeatAdmission.FocusKinds, HeartbeatAdmission.CounterIndexWraps);
-
-    /// <summary>
     /// ARC-AI-2821 (ledger TQ14; exe 0x4AE120, the call 0x441980(candidate, npc, none, 22)): the will-KOS script (attachment point 22) of <paramref name="row"/>, the NPC that decides, run with <paramref name="candidate"/> as the triggerer, no extra object
-    /// and line 0, after the target validity test and before the rest of the kill-on-sight rule, under <see cref="WillKosAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>). The answer 0 ("skip default") vetoes the
+    /// and line 0, after the target validity test and before the rest of the kill-on-sight rule, under <see cref="EventAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>). The answer 0 ("skip default") vetoes the
     /// kill-on-sight (<see cref="WillKosVetoes"/>); anything else lets the evaluation go on. A refused or unapplied run, an NPC with no script at the point, and an NPC of another map veto nothing.
     /// </summary>
     public AreaScriptedUse RunWillKos(AreaObjectRecord row, ScrObjectRef candidate, ScrRuleProfile rules)
@@ -1809,7 +1744,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (entity, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.WillKos, attachee, candidate, null), this, new() { Rules = Remember(rules), Admission = WillKosAdmission });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.WillKos, attachee, candidate, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a will-KOS script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _clicked = previous; }
@@ -1829,7 +1764,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>
     /// ARC-DEV-254 (MIG13 S14j, GT198–GT203): the taking-damage script (attachment point 0x17, 23) of <paramref name="victim"/>, an object of the shown map (any type: the original runs it for portals, containers, scenery and items too), run by the
     /// damage apply 0x4B4390 before the destroyed, invulnerable and wall gates and before the resistance step. The triggerer is the damage's attacker (<paramref name="attacker"/>, null for a damage without one: a script's own damage,
-    /// the null handle), the extra object none, line 0, under <see cref="TakingDamageAdmission"/> (ARC-SCRIPT-2513: the heartbeat set plus play script eye candy and destroy); its slot is kept as map changes (<see cref="SlotProperty"/>). A nested damage dealt while the script runs (the guard, which brackets the script
+    /// the null handle), the extra object none, line 0, under <see cref="EventAdmission"/> (ARC-SCRIPT-2513: the heartbeat set plus play script eye candy and destroy); its slot is kept as map changes (<see cref="SlotProperty"/>). A nested damage dealt while the script runs (the guard, which brackets the script
     /// call only) skips it: no run. The caller reads <see cref="TakingDamageVetoes"/>. An object that is not a row of the shown map, or has no slot at the point, has no script (the step goes on).
     /// </summary>
     public AreaScriptedUse RunTakingDamage(string victim, ScrObjectRef? attacker, ScrRuleProfile rules)
@@ -1845,28 +1780,18 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _inTakingDamage = true;
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.TakingDamage, attachee, attacker, null), this, new() { Rules = Remember(rules), Admission = TakingDamageAdmission });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.TakingDamage, attachee, attacker, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a taking-damage script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _inTakingDamage = false; _clicked = previous; }
     }
 
     /// <summary>
-    /// ARC-SCRIPT-1483 (script trigger audit slice 5, ledger CP1–CP5): the set a combat-point script (hit 7, critter hits 26, critical hit 34) runs under: the placed set (<see cref="PlacedAdmission"/>), whose damage and cast actions deal the
-    /// installed poison weapons' damage and the college poison spell. ARC-SCRIPT-1562 (CP7): plus the commands of <see cref="ScrAdmissionSet.S51"/> the poison weapon scripts 30032, 30076 and 30199 and the hunting weapon 28007 use: the magick-tech adjustments (91, 80), play script eye candy (120) and obj is animal (37). ARC-SCRIPT-1661 (CP11, CP12): plus the commands of <see cref="ScrAdmissionSet.S52"/> the area weapon scripts 30064 and 30074 and the alignment weapon 30252 use: obj is in combat (31, <see cref="IsInCombat"/>) and adjust stat (137, the alignment of the hero or of an NPC of the shown map, <see cref="CanAdjustStat"/>; ARC-SCRIPT-1705). ARC-SCRIPT-3717 (ledger TZ24): plus what the wield-on script 30059 needs when the installed weapon hit script 30056 calls it (call script ex, point 24): identified (47, <see cref="IsIdentified"/>), items being rewielded (50, false in a hit run), add effect (77) and remove effect (78) (<see cref="EffectChangeRefusal"/>). A script outside it is refused and the hit goes on as without one.
-    /// </summary>
-    public static ScrAdmissionSet CombatPointAdmission { get; } = new("S4-area-combat-point",
-        PlacedAdmission.Conditions.Concat([ScrCatalogue.Condition.IsAnimal, ScrCatalogue.Condition.IsInCombat, ScrCatalogue.Condition.Identified, ScrCatalogue.Condition.ItemsBeingRewielded]),
-        PlacedAdmission.Actions.Concat([ScrCatalogue.Action.GetMagickTechAdjustment, ScrCatalogue.Action.MagickTechAdjustment, ScrCatalogue.Action.PlayScriptEyeCandy, ScrCatalogue.Action.AdjustStat,
-            ScrCatalogue.Action.AddEffect, ScrCatalogue.Action.RemoveEffect]),
-        PlacedAdmission.ValueKinds, PlacedAdmission.FocusKinds, counterIndexWraps: true);
-
-    /// <summary>
     /// ARC-SCRIPT-1483 (exe read 2026-11-13, ledger CP1–CP5): the combat-point script <paramref name="point"/> of <paramref name="attachee"/>, which the original's hit step runs once the hit is decided and before the damage step (0x4B3770 for a swing or an
     /// arrow's strike: the calls at 0x4B37A3, 0x4B37CD and 0x4B37FC; 0x4B2F60 for a projectile's strike: 0x4B2F90, 0x4B2FD4, 0x4B3003; both through 0x441980, whose answer these call sites ignore). The three points: the hit script (7) of the attack
     /// context's weapon (the weapon item, nothing for bare hands) with the attacker as the triggerer and the victim as the extra object; the critical-hit script (34) of the same weapon, for a critical hit, with the same objects; and the critter-hits
     /// script (26) of the attacker with the victim as the triggerer and no extra object. The attachee is a row of the shown map (an NPC, or an item an NPC holds or lies there) or, for a carried item, a row the item host reads by identity
-    /// (<see cref="OtherMapRow"/>, as <see cref="RunItemUse"/> does); an object with no slot at the point has no script (<see cref="AreaScriptedUseOutcome.NoTeleport"/> with no run). Under <see cref="CombatPointAdmission"/>; the slot is kept as map
+    /// (<see cref="OtherMapRow"/>, as <see cref="RunItemUse"/> does); an object with no slot at the point has no script (<see cref="AreaScriptedUseOutcome.NoTeleport"/> with no run). Under <see cref="EventAdmission"/>; the slot is kept as map
     /// changes. A teleport and a conversation are not modelled from a hit and leave the run unapplied; no answer cancels the hit.
     /// ARC-COMBAT-1719 (0x4B2870, ledger PF9, PS5): the same call serves the two ends of a projectile's flight, where the original runs the weapon's hit script (7, and 34 for a critical weapon) at the destination of a shot with no target
     /// and its miss script (8, and 35) at the range end, with the shooter as the triggerer and the shot's target (none for a scattered throw) as the extra object.
@@ -1887,7 +1812,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             _clicked = (attachee.Code, row);
             try
             {
-                var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, extra), this, new() { Rules = Remember(rules), Admission = CombatPointAdmission });
+                var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, extra), this, new() { Rules = Remember(rules), Admission = EventAdmission });
                 return Finish(run, _ => "a teleport from a combat-point script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
             }
             finally { _clicked = previous; }
@@ -1935,7 +1860,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-WORLD-1160 (E3-a; 0x57BAC0, 0x4411C0, ledger SWB8): the leader-sleeping script (attachment point 29) of <paramref name="follower"/>, an NPC of the shown map that leads the hero's rest: the rest's option click runs it for
-    /// every direct follower of the sleeper with the hero as the triggerer and the follower as the attachee, no extra object, line 0, under <see cref="HeartbeatAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>).
+    /// every direct follower of the sleeper with the hero as the triggerer and the follower as the attachee, no extra object, line 0, under <see cref="EventAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>).
     /// The answer decides nothing (the click goes on whatever it says). A follower that is not a row of the shown map, or has no script at the point, runs nothing.
     /// </summary>
     [OriginalFunction(0x57BAC0, OriginalFunctionScope.Partial)]
@@ -1950,7 +1875,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (follower, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderSleeping, attachee, Pc, null), this, new() { Rules = Remember(rules), Admission = HeartbeatAdmission });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderSleeping, attachee, Pc, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a leader-sleeping script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _clicked = previous; }
@@ -1958,7 +1883,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-2822 (ledger TQ7; 0x4F2330 → 0x441980 with point 0x1B): the new-sector script (attachment point 27) of <paramref name="follower"/>, a direct follower of the hero: the hero's sector entry (a crossing, and also the arrival, teleport and
-    /// placement of mode 2) runs it for every direct follower after the sector's own script (which may be none), the hero as the triggerer, the follower as the attachee, no extra object, line 0, under <see cref="NewSectorAdmission"/>; its slot is kept as map changes
+    /// placement of mode 2) runs it for every direct follower after the sector's own script (which may be none), the hero as the triggerer, the follower as the attachee, no extra object, line 0, under <see cref="EventAdmission"/>; its slot is kept as map changes
     /// (<see cref="SlotProperty"/>). The original tests only the follower's slot and the generator flag: no map, distance, waiting or alive gate, so a follower carried from another map (named by its home map) runs it as well, through its carried body row
     /// (<see cref="AreaScriptWorld.CarriedRow"/>). The answer decides nothing. A follower with no row the host reads, or no script at the point, runs nothing.
     /// </summary>
@@ -1978,7 +1903,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             _clicked = (follower.Code, row);
             try
             {
-                var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, new() { Rules = Remember(rules), Admission = NewSectorAdmission });
+                var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
                 return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower);
             }
             finally { _clicked = previous; }
@@ -1987,25 +1912,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     /// <summary>
-    /// ARC-DEV-312: the set a dying script runs under (<see cref="RunDying"/>): the union of <see cref="PlacedAdmission"/> (the quest, reputation, area, vicinity and dialog commands the installed dying scripts 1805, 2137 and 2173 use,
-    /// besides what a tile script does) and <see cref="HeartbeatAdmission"/> (kill and toggle state). A script outside it is refused and the death goes on as without one.
-    /// </summary>
-    public static ScrAdmissionSet DyingAdmission { get; } = new("S4-area-dying",
-        PlacedAdmission.Conditions.Union(HeartbeatAdmission.Conditions), PlacedAdmission.Actions.Union(HeartbeatAdmission.Actions),
-        PlacedAdmission.ValueKinds.Union(HeartbeatAdmission.ValueKinds), PlacedAdmission.FocusKinds.Union(HeartbeatAdmission.FocusKinds), counterIndexWraps: true);
-
-    /// <summary>
-    /// ARC-SCRIPT-2501 (ledger BS3): the set the destroy point (2) of a scenery runs under (<see cref="RunDestroyPoint"/>): the union of <see cref="BustAdmission"/> (the story actions and the script eye candy the installed scenery
-    /// scripts 1734, 1194 and 2403 use) and <see cref="DyingAdmission"/> (the commands of the other object point scripts). The original's executor has no per-point restriction (BS1).
-    /// </summary>
-    public static ScrAdmissionSet DestroyPointAdmission { get; } = new("S4-area-destroy-point",
-        DyingAdmission.Conditions.Union(BustAdmission.Conditions), DyingAdmission.Actions.Union(BustAdmission.Actions),
-        DyingAdmission.ValueKinds.Union(BustAdmission.ValueKinds), DyingAdmission.FocusKinds.Union(BustAdmission.FocusKinds), counterIndexWraps: true);
-
-    /// <summary>
     /// ARC-DEV-312 (exe read 2026-11-10, ledger DY1–DY3): the dying script (attachment point 12) of <paramref name="victim"/>, a creature of the shown map whose hit points the damage or kill has just written, which the kill (0x45DA20)
     /// runs through the script dispatcher (0x441980, 0x45DA57) before any death processing: the killer (<paramref name="killer"/>, null for a death with no source: a script's kill or damage, a burn) as the triggerer, the victim as the
-    /// attachee, no extra object, line 0, under <see cref="DyingAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>). The caller reads <see cref="DyingStops"/>. A victim that is not a row of the shown map,
+    /// attachee, no extra object, line 0, under <see cref="EventAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>). The caller reads <see cref="DyingStops"/>. A victim that is not a row of the shown map,
     /// or has no script at the point, runs nothing.
     /// </summary>
     public AreaScriptedUse RunDying(string victim, ScrObjectRef? killer, ScrRuleProfile rules)
@@ -2019,7 +1928,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Dying, attachee, killer, null), this, new() { Rules = Remember(rules), Admission = DyingAdmission });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Dying, attachee, killer, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a dying script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _clicked = previous; }
@@ -2028,7 +1937,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>
     /// ARC-AI-1530 (exe read 2026-11-13, ledger VB2-6): the enter-combat (13, 0x4AAE29) or exit-combat (14, 0x4AAF32) script of <paramref name="npc"/>, an NPC of the shown map, which the danger setter 0x4AABE0 runs through the script
     /// dispatcher (0x441980) when the NPC starts or stops fighting: the setter's target (<paramref name="triggerer"/>, none for an exit with no target) as the triggerer, the NPC as the attachee, no extra object, line 0, under
-    /// <see cref="DyingAdmission"/> (the set of the other NPC death and combat scripts); its slot is kept as map changes (<see cref="SlotProperty"/>). The setter ignores the answer. An NPC that is not a row of the shown map, or has
+    /// <see cref="EventAdmission"/> (the set of the other NPC death and combat scripts); its slot is kept as map changes (<see cref="SlotProperty"/>). The setter ignores the answer. An NPC that is not a row of the shown map, or has
     /// no script at the point, runs nothing.
     /// </summary>
     public AreaScriptedUse RunDangerPoint(int point, string npc, ScrObjectRef? triggerer, ScrRuleProfile rules)
@@ -2049,7 +1958,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _dangerRunDepth++;
         try
         {
-            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, new() { Rules = Remember(rules), Admission = DyingAdmission });
+            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a danger-point script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _dangerRunDepth--; _clicked = previous; }
@@ -2060,7 +1969,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>
     /// ARC-SCRIPT-2820 (TQ12, exe read 2026-11-19): the start-combat (15) or end-combat (16) script of <paramref name="npc"/>, an NPC of the shown map, through the script dispatcher (0x441980) at the two places the original calls it: the AI gate 0x4A8570 (16 in real
     /// time only, then 15, on every AI pass of an NPC in combat mode; the NPC's danger source as the triggerer, none without one) and the turn-based subturn end 0x4B7630 (16 for the outgoing non-PC actor, the actor as the triggerer too). The NPC is the attachee, no extra object,
-    /// line 0, under <see cref="DyingAdmission"/> (the set of the other NPC combat scripts); its slot is kept as map changes (<see cref="SlotProperty"/>). Both callers ignore the answer. An NPC that is not a row of the shown map, or has no script at the point, runs nothing.
+    /// line 0, under <see cref="EventAdmission"/> (the set of the other NPC combat scripts); its slot is kept as map changes (<see cref="SlotProperty"/>). Both callers ignore the answer. An NPC that is not a row of the shown map, or has no script at the point, runs nothing.
     /// The original has no guard; a script whose effects reach the same pass again runs nested, so the depth is bounded (<see cref="MaxDangerRunDepth"/>).
     /// </summary>
     public AreaScriptedUse RunCombatPassPoint(int point, string npc, ScrObjectRef? triggerer, ScrRuleProfile rules)
@@ -2077,7 +1986,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _combatPassDepth++;
         try
         {
-            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, new() { Rules = Remember(rules), Admission = DyingAdmission });
+            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a combat pass script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _combatPassDepth--; _clicked = previous; }
@@ -2086,7 +1995,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>
     /// ARC-SCRIPT-2859 (TQ25, exe read 2026-11-19, LK1-LK3): the leader-killing script (attachment point 20, 0x14) of <paramref name="follower"/>, a direct follower of the killer's PC leader, which the kill step (0x45DA20, the loop after the
     /// experience award, the alignment step and the kill log) runs through the script dispatcher (0x441980) when an NPC dies: the dead NPC (<paramref name="victim"/>) as the triggerer, the follower as the attachee, the PC leader
-    /// (<paramref name="leader"/>) as the extra object, line 0, under <see cref="DyingAdmission"/> (the set of the other NPC point scripts); its slot is kept as map changes (<see cref="SlotProperty"/>). The kill step ignores the
+    /// (<paramref name="leader"/>) as the extra object, line 0, under <see cref="EventAdmission"/> (the set of the other NPC point scripts); its slot is kept as map changes (<see cref="SlotProperty"/>). The kill step ignores the
     /// answer. A follower that is not a row of the shown map, or has no script at the point, runs nothing. The original has no guard; a script whose effects kill another NPC reaches the loop again nested, so the depth is bounded
     /// (<see cref="MaxDangerRunDepth"/>).
     /// </summary>
@@ -2103,7 +2012,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _leaderKillingDepth++;
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderKilling, attachee, new ScrObjectRef(_shownMap, victim), leader), this, new() { Rules = Remember(rules), Admission = DyingAdmission });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderKilling, attachee, new ScrObjectRef(_shownMap, victim), leader), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a leader-killing script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _leaderKillingDepth--; _clicked = previous; }
@@ -2155,7 +2064,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>
     /// ARC-MAGIC-1167 (magic audit MA-10, exe read 2026-11-13, ledger RZ1-RZ3): the raise script (attachment point 18, 0x12) of <paramref name="target"/>, a creature of the shown map that a heal with the raise bit is about to bring back:
     /// the heal applier (0x4B58C0, the call at 0x4B5A46) runs it through the script dispatcher (0x441980) after it has computed the refusal by the creature's flags and before it tests that refusal, so it runs whether the flags refuse or not. The healer
-    /// (<paramref name="healer"/>, the heal record's parent; null for a heal with none) is the triggerer, the target the attachee, line 0, under <see cref="DyingAdmission"/> (the set of the other NPC point scripts); its slot is kept as map
+    /// (<paramref name="healer"/>, the heal record's parent; null for a heal with none) is the triggerer, the target the attachee, line 0, under <see cref="EventAdmission"/> (the set of the other NPC point scripts); its slot is kept as map
     /// changes (<see cref="SlotProperty"/>). The record's source (a critter parent's wielded weapon, 0x4B23B0) is the extra object in the original; it is none here (the spell host knows no weapon identity, and MG36 passes the caster no weapon). The caller reads <see cref="RaiseRefuses"/>.
     /// A target that is not a row of the shown map, or has no script at the point, runs nothing (the raise goes on). The original has no guard; a script whose effects raise the same creature again reaches this call nested, so the depth is bounded
     /// (<see cref="MaxDangerRunDepth"/>) and a deeper call runs nothing.
@@ -2173,7 +2082,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _raiseRunDepth++;
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, attachee, healer, null), this, new() { Rules = Remember(rules), Admission = DyingAdmission });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, attachee, healer, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a raise script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _raiseRunDepth--; _clicked = previous; }
@@ -2212,7 +2121,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>
     /// ARC-DEV-260 (ledger OD4, OD15): the BUST script (attachment point 30) of <paramref name="victim"/>, an object of the shown map, which the break
     /// (0x43F1C0) runs through the script dispatcher (0x441980) with <paramref name="breaker"/> as the triggerer (null: a break with no attacker,
-    /// the null handle), the object as the attachee and no extra object, under <see cref="BustAdmission"/>. The break ignores the answer, so
+    /// the null handle), the object as the attachee and no extra object, under <see cref="EventAdmission"/>. The break ignores the answer, so
     /// the caller reads nothing from it; its slot is kept as map changes (<see cref="SlotProperty"/>). An object that is not a row of the shown
     /// map, or has no script at the point, runs nothing.
     /// </summary>
@@ -2227,7 +2136,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Bust, attachee, breaker, null), this, new() { Rules = Remember(rules), Admission = BustAdmission });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Bust, attachee, breaker, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a bust script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _clicked = previous; }
@@ -2240,7 +2149,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-2501 (ledger TD2, BS3): the destroy point (2) of <paramref name="victim"/>, a scenery of the shown map that a script's destroy (68, 0x43CCA0) is about to remove: the object is the triggerer and the attachee, no extra
-    /// object, line 0 (0x441980 at 0x43CD0E), under <see cref="DestroyPointAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>, keys scr2.*, no schema step). The caller reads <see cref="DyingStops"/> (return 0 keeps the object). An object that is not a
+    /// object, line 0 (0x441980 at 0x43CD0E), under <see cref="EventAdmission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>, keys scr2.*, no schema step). The caller reads <see cref="DyingStops"/> (return 0 keeps the object). An object that is not a
     /// row of the shown map, or has no script at the point, runs nothing.
     /// </summary>
     public AreaScriptedUse RunDestroyPoint(string victim, ScrRuleProfile rules)
@@ -2254,7 +2163,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Destroy, attachee, attachee, null), this, new() { Rules = Remember(rules), Admission = DestroyPointAdmission });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Destroy, attachee, attachee, null), this, new() { Rules = Remember(rules), Admission = EventAdmission });
             return Finish(run, _ => "a teleport from a destroy script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _clicked = previous; }
@@ -2387,7 +2296,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (Slot(obj, ScrPoint.Destroy) is not { Script: > 0 } own) return null;
         if (Script(own.Script) is not { Status: ScrScriptStatus.Found, Program: { } program }) return $"destroy of {obj.Code} runs its destroy script {own.Script}, which is unreadable";
-        return ScrAdmission.Admit(program, DestroyPointAdmission).IsAdmitted ? null : $"destroy of {obj.Code} runs its destroy script {own.Script}, which the destroy-point set does not admit";
+        return ScrAdmission.Admit(program, EventAdmission).IsAdmitted ? null : $"destroy of {obj.Code} runs its destroy script {own.Script}, which the destroy-point set does not admit";
     }
 
     /// <summary>
@@ -2607,7 +2516,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
         var run = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), this, new() { Rules = Remember(_session.Rules.Scripts), Admission = admission });
-        var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true);
+        var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, takesSlides: true);
         if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
         return finished;
     }
@@ -2717,9 +2626,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return new(outcome, null, [], null, detail);
     }
 
-    private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null)
+    private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null, bool takesSlides = false)
     {
-        var finished = FinishRun(run, teleportRefusal, write, attachee);
+        var finished = FinishRun(run, teleportRefusal, write, attachee, takesSlides);
         // ARC-SCRIPT-3555: a host rejection of a finished run's effects goes to the run-time record with the reason this host knows (a refused dispatch is already there).
         if (finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.ContentUnavailable
             || finished.Outcome == AreaScriptedUseOutcome.Refused && run.Outcome != ScrOutcome.Refused && run.Stop != ScrStop.NotModelled)
@@ -2727,7 +2636,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return finished;
     }
 
-    private AreaScriptedUse FinishRun(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null)
+    private AreaScriptedUse FinishRun(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee, bool takesSlides)
     {
         if (run.Outcome == ScrOutcome.Refused)
             return new(AreaScriptedUseOutcome.Refused, null, [], run, $"script {run.Script} SCR line {run.Refusal!.Line}: {run.Refusal.Code} type {run.Refusal.Type}");
@@ -2790,6 +2699,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-2752 (ledger SX3): likewise a use item with skill the AI host cannot start.
         if (SkillUseRefusal(effects.SkillUses) is { } refusedSkill)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedSkill}");
+        // ARC-SCRIPT-3892 (TZ42): queue slide (131), which the event set admits and no installed script reaches at its points, is applied only by a slide run (its caller takes the queue); any other run is left unapplied whole.
+        if (!takesSlides && effects.Slides.Any(request => request.Kind != ScrSlideKind.EndGame))
+            return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: queue slide is not modelled by this host");
         // ARC-SCRIPT-3565: likewise a trap object the viewer cannot destroy.
         if (TrapDestroyRefusal(effects) is { } refusedTrap)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedTrap}");

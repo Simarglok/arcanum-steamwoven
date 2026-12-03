@@ -50,7 +50,7 @@ public sealed class ScriptFadeRealDataTests
         foreach (var number in new[] { 1093, 1109 })
         {
             var program = Load(stack, number);
-            Assert.IsTrue(ScrAdmission.Admit(program, AreaUseScriptHost.Admission).IsAdmitted && ScrAdmission.Admit(program, AreaUseScriptHost.DyingAdmission).IsAdmitted, $"script {number}");
+            Assert.IsTrue(ScrAdmission.Admit(program, AreaUseScriptHost.Admission).IsAdmitted && ScrAdmission.Admit(program, AreaUseScriptHost.EventAdmission).IsAdmitted, $"script {number}");
             Assert.IsTrue(ScrAdmission.Admit(program, AreaScriptHost.TalkAdmission).IsAdmitted, $"script {number}: the dialog set admits it whole");
         }
         // ARC-SCRIPT-2198: Kerghan's dialog script 1105 is admitted whole by the dialog sets (loops, change script, disband, create item, transform, call script and call-ex, play eye candy) while a use host answers.

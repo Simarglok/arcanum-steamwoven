@@ -300,13 +300,15 @@ public static class OwnerQaFiles
         return null;
     }
 
-    /// <summary>The step the owner has open (<c>active-check.txt</c>, replaced whole), so Ctrl+B tags its report; null clears it.</summary>
+    /// <summary>The step the owner has open (<c>active-check.txt</c>, replaced whole), so Ctrl+B tags its report; null clears it.
+    /// ARC-DEV-3913: a file that cannot be removed is emptied in place; when that fails too, the reason is returned and the file is
+    /// remembered as a leftover (<see cref="BugReportCheck.RememberLeftover"/>) that tags nothing.</summary>
     public static string? WriteActive(string folder, string? step)
     {
         try
         {
             var path = Path.Combine(folder, BugReportCheck.FileName);
-            if (step is null) { if (File.Exists(path)) File.Delete(path); return null; }
+            if (step is null) return RemoveActive(path);
             if (BugReportCheck.Normalize(step) is null) return "not a step id";
             var temporary = Path.Combine(folder, $".active-{Guid.NewGuid():N}.tmp");
             File.WriteAllText(temporary, step + "\n");
@@ -316,6 +318,27 @@ public static class OwnerQaFiles
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return error.Message;
+        }
+    }
+
+    private static string? RemoveActive(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try { File.Delete(path); return null; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // A folder that refuses the delete may still let the file be written: an empty file names no step for any reader or run.
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                stream.SetLength(0);
+                return null;
+            }
+            catch (Exception second) when (second is IOException or UnauthorizedAccessException)
+            {
+                BugReportCheck.RememberLeftover(path);
+                return error.Message;
+            }
         }
     }
 }
@@ -340,7 +363,8 @@ public sealed class OwnerQaSession
     public string? CurrentId { get; private set; }
     /// <summary>ARC-DEV-3245: whether the owner picked the current step; only then is it written for Ctrl+B.</summary>
     public bool CurrentPicked { get; private set; }
-    /// <summary>ARC-DEV-3245: why the file could not be cleared for a step the session offered (an old tag may still be in it), or null.</summary>
+    /// <summary>ARC-DEV-3245: why the file could not be cleared for a step the session offered or a list it dropped (an old tag may still be
+    /// in it; it is a leftover that neither the overlay nor Ctrl+B reads, ARC-DEV-3913), or null.</summary>
     public string? TagProblem { get; private set; }
     public OwnerQaFilter Filter { get; set; } = OwnerQaFilter.Open;
     /// <summary>ARC-DEV-2768: whether the collapsed "answered" group at the end of the list is expanded.</summary>
@@ -361,10 +385,11 @@ public sealed class OwnerQaSession
         _results = OwnerQaFiles.ReadResults(Folder);
         // ARC-DEV-3130: with no list to trust (stale, missing, unreadable) no step is current and the file Ctrl+B reads is cleared, so a
         // step of an old list is not offered, written fresh at every start of the game and stamped on the next report.
-        if (_steps.Count == 0) { CurrentId = null; CurrentPicked = false; if (problem is not null) OwnerQaFiles.WriteActive(Folder, null); return; }
+        if (_steps.Count == 0) { CurrentId = null; CurrentPicked = false; if (problem is not null) ClearTag(); return; }
         if (CurrentId is null || _steps.All(step => step.Id != CurrentId))
         {
-            var active = BugReportCheck.ReadActive(Path.Combine(Folder, BugReportCheck.FileName), utcNow);
+            DropOutdatedTagProblem();
+            var active = BugReportCheck.ReadActive(ActivePath, utcNow);
             // ARC-DEV-2768: an active step that is already answered (its report was sent in an earlier run) is not offered again: the next
             // unanswered step is current, when there is one; the answered one stays reachable in the collapsed group.
             var firstOpen = _steps.FirstOrDefault(step => !IsAnswered(step))?.Id;
@@ -383,8 +408,24 @@ public sealed class OwnerQaSession
     {
         CurrentId = id;
         CurrentPicked = false;
-        return TagProblem = OwnerQaFiles.WriteActive(Folder, null);
+        return ClearTag();
     }
+
+    private string? ClearTag()
+    {
+        TagProblem = OwnerQaFiles.WriteActive(Folder, null);
+        return TagProblem;
+    }
+
+    /// <summary>ARC-DEV-3844: drops <see cref="TagProblem"/> once the file that could not be cleared is gone or written again.</summary>
+    private bool DropOutdatedTagProblem()
+    {
+        if (TagProblem is null || BugReportCheck.IsLeftover(ActivePath)) return false;
+        TagProblem = null;
+        return true;
+    }
+
+    private string ActivePath => Path.Combine(Folder, BugReportCheck.FileName);
 
     public OwnerQaStep? Current => _steps.FirstOrDefault(step => step.Id == CurrentId);
     public OwnerQaResult? ResultOf(string id) => _results.GetValueOrDefault(id);
@@ -456,19 +497,26 @@ public sealed class OwnerQaSession
     }
 
     /// <summary>Follows the page: when <c>active-check.txt</c> names a step of the list, it becomes the current, picked one; when the file
-    /// is gone (the page cleared it), the current step is no longer picked. Nothing is written. True when the current step or its pick
-    /// changed.</summary>
+    /// is gone or empty (cleared), the current step is no longer picked. Nothing is written. ARC-DEV-3844: once the file that could
+    /// not be cleared is gone or written again, <see cref="TagProblem"/> is dropped; the unchanged leftover keeps it and
+    /// (ARC-DEV-3904) is not followed. True when the current step, its pick or that message changed.</summary>
     public bool FollowActive() => FollowActive(DateTime.UtcNow);
 
     private bool FollowActive(DateTime utcNow)
     {
-        var path = Path.Combine(Folder, BugReportCheck.FileName);
-        var active = BugReportCheck.ReadActive(path, utcNow);
-        if (active is null && CurrentPicked && !File.Exists(path)) { CurrentPicked = false; return true; }
-        if (active is null || (active == CurrentId && CurrentPicked) || _steps.All(step => step.Id != active)) return false;
+        var unstuck = DropOutdatedTagProblem();
+        var active = BugReportCheck.ReadActive(ActivePath, utcNow);
+        if (active is null && CurrentPicked && IsCleared(ActivePath)) { CurrentPicked = false; return true; }
+        if (active is null || (active == CurrentId && CurrentPicked) || _steps.All(step => step.Id != active)) return unstuck;
         CurrentId = active;
         CurrentPicked = true;
         return true;
+    }
+
+    private static bool IsCleared(string path)
+    {
+        var file = new FileInfo(path);
+        return !file.Exists || file.Length == 0;
     }
 
     /// <summary>Next open (the owner's pick): the next open step after the current one becomes current; false when none is open.</summary>

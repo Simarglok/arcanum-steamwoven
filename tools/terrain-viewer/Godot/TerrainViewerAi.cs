@@ -328,7 +328,7 @@ public partial class TerrainViewerApp
         if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host
             || host.Slot(new(CurrentAreaMap, thief), AreaUseScriptHost.CaughtThiefPoint) is not { Script: > 0 }) return;
         var who = victim == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? host.Pc : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, victim);
-        var ran = Awarded(host, host.RunCaughtThief(thief, who, session.Rules.Scripts));
+        var ran = EventRun(host, host.RunCaughtThief(thief, who, session.Rules.Scripts));
         GD.Print($"ARC-SCRIPT-2858 caught-thief thief={thief} victim={victim} outcome={ran.Outcome} run={ran.Run?.Outcome} detail={ran.Detail}");
     }
 
@@ -342,7 +342,7 @@ public partial class TerrainViewerApp
             || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map) return true;
         if (host.Slot(new(CurrentAreaMap, npc), Arcanum.Scripting.Scr.ScrPoint.WillKos) is not { Script: > 0 }) return true;
         if ((map.TryGetRow(npc, out var held) ? held : CreatedCrittersRow(npc)) is not { } row) return true;
-        var ran = Awarded(host, host.RunWillKos(row, new(CurrentAreaMap, candidate), session.Rules.Scripts));
+        var ran = EventRun(host, host.RunWillKos(row, new(CurrentAreaMap, candidate), session.Rules.Scripts));
         if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
         {
             return true;   // ARC-SCRIPT-3555: the run-time record has the refusal
@@ -403,7 +403,7 @@ public partial class TerrainViewerApp
         var scrPoint = point == AiScriptPoint.Heartbeat ? Arcanum.Scripting.Scr.ScrPoint.Heartbeat : Arcanum.Scripting.Scr.ScrPoint.FirstHeartbeat;
         if (host.Slot(new(CurrentAreaMap, npc), scrPoint) is not { Script: > 0 }) return true;
         // ARC-SCRIPT-1815: a heartbeat's float lines, awards and created items are taken at once as for any other run (the heartbeat set admits float line since this task; unread they would pile up in the host until the next click).
-        var ran = Awarded(host, host.RunHeartbeat(row, scrPoint, session.Rules.Scripts));
+        var ran = EventRun(host, host.RunHeartbeat(row, scrPoint, session.Rules.Scripts));
         if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
         {
             return true;   // ARC-SCRIPT-3555: the run-time record has the refusal
@@ -450,7 +450,7 @@ public partial class TerrainViewerApp
         var scrPoint = point == AiScriptPoint.StartCombat ? Arcanum.Scripting.Scr.ScrPoint.StartCombat : Arcanum.Scripting.Scr.ScrPoint.EndCombat;
         if (host.Slot(new(CurrentAreaMap, npc), scrPoint) is not { Script: > 0 }) return;
         Arcanum.Scripting.Scr.ScrObjectRef? who = triggerer is null ? null : triggerer == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? host.Pc : new(CurrentAreaMap, triggerer);
-        var ran = Awarded(host, host.RunCombatPassPoint(scrPoint, npc, who, session.Rules.Scripts));
+        var ran = EventRun(host, host.RunCombatPassPoint(scrPoint, npc, who, session.Rules.Scripts));
         if (ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run is not null && _heartbeatRefusalsLogged.Add($"{npc}|{scrPoint}|ran|{ran.Run.Script}"))
             GD.Print($"ARC-SCRIPT-2820 combat-script npc={npc} point={scrPoint} script={ran.Run.Script} outcome={ran.Run.Outcome} stop={ran.Run.Stop}");
     }
@@ -604,7 +604,7 @@ public partial class TerrainViewerApp
     private bool TakingDamageGoesOn(string victim, string? attacker)
     {
         if (victim == SessionSpellCaster.Hero || _areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return true;
-        var ran = Awarded(host, host.RunTakingDamage(ScriptCodeOfCast(victim), attacker is null ? null : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, ScriptCodeOfCast(attacker)), owner.Rules.Scripts));
+        var ran = EventRun(host, host.RunTakingDamage(ScriptCodeOfCast(victim), attacker is null ? null : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, ScriptCodeOfCast(attacker)), owner.Rules.Scripts));
         var vetoed = AreaUseScriptHost.TakingDamageVetoes(ran);
         if (ran.Run is not null || ran.Detail.StartsWith("nested", StringComparison.Ordinal))
             GD.Print($"ARC-DEV-254 taking-damage victim={victim} attacker={attacker ?? "-"} outcome={ran.Outcome} run={ran.Run?.Outcome} stop={ran.Run?.Stop} vetoed={vetoed} detail={ran.Detail}");
@@ -620,7 +620,7 @@ public partial class TerrainViewerApp
     {
         if (request.Map != CurrentAreaMap || _areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return SessionDropScriptAnswer.NotModelled;
         var holder = request.Holder == SessionSpellCaster.Hero ? host.Pc : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, ScriptCodeOfCast(request.Holder));
-        var ran = Awarded(host, host.RunItemDrop(new(request.ItemMap, request.Item), holder, owner.Rules.Scripts));
+        var ran = EventRun(host, host.RunItemDrop(new(request.ItemMap, request.Item), holder, owner.Rules.Scripts));
         var refuses = AreaUseScriptHost.ItemDropRefuses(ran);
         if (ran.Run is not null)
             GD.Print($"ARC-SCRIPT-2853 item-drop-script item={request.Item} holder={request.Holder} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} refuses={refuses} detail={ran.Detail}");
@@ -647,7 +647,7 @@ public partial class TerrainViewerApp
         var pieces = armour.Worn.Select(entity => new Arcanum.Scripting.Scr.ScrObjectRef(carried?.FirstOrDefault(held => held.Entity == entity) is { Entity: not null } held ? held.Origin.RuntimeMap : map, entity)).ToArray();
         foreach (var one in host.RunArmourCritical(pieces, Ref(attacker), Ref(struck), owner.Rules.Scripts))
         {
-            var ran = Awarded(host, one);
+            var ran = EventRun(host, one);
             if (ran.Run is not null)
                 GD.Print($"ARC-SCRIPT-2828 armour-critical attacker={attacker} victim={struck} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
         }
@@ -661,7 +661,7 @@ public partial class TerrainViewerApp
     {
         if (target == SessionSpellCaster.Hero || _areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return true;
         Arcanum.Scripting.Scr.ScrObjectRef? triggerer = healer is null ? null : healer == SessionSpellCaster.Hero ? host.Pc : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, ScriptCodeOfCast(healer));
-        var ran = Awarded(host, host.RunRaise(ScriptCodeOfCast(target), triggerer, owner.Rules.Scripts));
+        var ran = EventRun(host, host.RunRaise(ScriptCodeOfCast(target), triggerer, owner.Rules.Scripts));
         var refused = AreaUseScriptHost.RaiseRefuses(ran);
         if (ran.Run is not null || ran.Detail.StartsWith("nested", StringComparison.Ordinal))
             GD.Print($"ARC-MAGIC-1167 raise-script target={target} healer={healer ?? "-"} outcome={ran.Outcome} run={ran.Run?.Outcome} stop={ran.Run?.Stop} refused={refused} detail={ran.Detail}");
@@ -688,7 +688,7 @@ public partial class TerrainViewerApp
         var victimRef = Ref(victim);
         void Run(int point, Arcanum.Scripting.Scr.ScrObjectRef attachee, Arcanum.Scripting.Scr.ScrObjectRef? triggerer, Arcanum.Scripting.Scr.ScrObjectRef? extra)
         {
-            var ran = Awarded(host, host.RunCombatPoint(point, attachee, triggerer, extra, owner.Rules.Scripts));
+            var ran = EventRun(host, host.RunCombatPoint(point, attachee, triggerer, extra, owner.Rules.Scripts));
             if (ran.Run is not null)
                 GD.Print($"ARC-SCRIPT-1483 combat-point point={point} attacker={attacker} victim={victim} attachee={attachee.Code} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
         }
@@ -763,7 +763,7 @@ public partial class TerrainViewerApp
     private void RunLeaderKillingScript(SessionLeaderKillingRequest request)
     {
         if (_areaSession is not { } owner || request.Map != CurrentAreaMap || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
-        var ran = Awarded(host, host.RunLeaderKilling(request.Follower, request.Victim, host.Pc, owner.Rules.Scripts));
+        var ran = EventRun(host, host.RunLeaderKilling(request.Follower, request.Victim, host.Pc, owner.Rules.Scripts));
         if (ran.Run is not null)
             GD.Print($"ARC-SCRIPT-2859 leader-killing victim={request.Victim} follower={request.Follower} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
     }
@@ -777,7 +777,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } owner || request.Map != CurrentAreaMap || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return true;
         Arcanum.Scripting.Scr.ScrObjectRef? killer = request.Killer is null ? null : new(CurrentAreaMap, ScriptCodeOfCast(request.Killer));
-        var ran = Awarded(host, host.RunDying(request.Victim, killer, owner.Rules.Scripts));
+        var ran = EventRun(host, host.RunDying(request.Victim, killer, owner.Rules.Scripts));
         // GT34 step 3: a victim the script destroyed returns before any death processing, as skip default does.
         var stops = AreaUseScriptHost.DyingStops(ran) || AreaUseScriptHost.Destroyed(owner, CurrentAreaMap, request.Victim);
         if (ran.Run is not null)
@@ -796,7 +796,7 @@ public partial class TerrainViewerApp
         var point = hook.Point == Arcanum.Simulation.Ai.DangerScriptPoint.EnterCombat ? Arcanum.Scripting.Scr.ScrPoint.EnterCombat : Arcanum.Scripting.Scr.ScrPoint.ExitCombat;
         Arcanum.Scripting.Scr.ScrObjectRef? triggerer = hook.Triggerer is not { } target ? null
             : target.IsHero ? host.Pc : new(CurrentAreaMap, target.Entity!);
-        var ran = Awarded(host, host.RunDangerPoint(point, hook.Attachee, triggerer, owner.Rules.Scripts));
+        var ran = EventRun(host, host.RunDangerPoint(point, hook.Attachee, triggerer, owner.Rules.Scripts));
         if (ran.Run is not null)
             GD.Print($"ARC-AI-1530 danger-hook npc={hook.Attachee} point={point} target={(hook.Triggerer is { } who ? (who.IsHero ? "pc" : who.Entity) : "-")} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
     }

@@ -143,6 +143,7 @@ public partial class TerrainViewerApp
         _pendingLevelUps.Clear();
         _messageLog.Clear();
         _gameBarPanel?.MessageLog.Render();
+        SyncMessagePopup();
     }
 
     private long MessageLogNow => (long)Time.GetTicksMsec() + _messageClockShiftForSelfTest;
@@ -155,6 +156,7 @@ public partial class TerrainViewerApp
         if (entry.Stored) BugReportLog.Process.Add(BugReportLineKind.Event, $"message log {entry.Kind}: {entry.Title} {entry.Line} {entry.Detail}");
         if (post.Sound is { } sound) PlayInterfaceSound(sound, what);
         _gameBarPanel?.MessageLog.Render();
+        if (post.Shown && _messageLog.Shown is { } drawn) DrawMessagePopup(drawn);
         return post;
     }
 }

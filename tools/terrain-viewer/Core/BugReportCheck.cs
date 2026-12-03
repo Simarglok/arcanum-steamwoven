@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
 namespace Arcanum.TerrainViewer.Core;
@@ -24,6 +25,9 @@ public static class BugReportCheck
     public static readonly TimeSpan MaxAge = TimeSpan.FromHours(12);
     private static readonly Regex StepId = new(@"^ARC-[A-Z]+-[0-9]+#[1-9][0-9]*$", RegexOptions.CultureInvariant);
 
+    // ARC-DEV-3913: the files this run could neither remove nor empty, each with the write time it had then.
+    private static readonly ConcurrentDictionary<string, DateTime> Leftovers = new(StringComparer.Ordinal);
+
     /// <summary>The trimmed step id when <paramref name="text"/> has the shape <c>ARC-TYPE-NNN#k</c>, else null.</summary>
     public static string? Normalize(string? text)
     {
@@ -32,21 +36,40 @@ public static class BugReportCheck
     }
 
     /// <summary>The step id the file at <paramref name="file"/> holds (its first line), or null when the file is missing, older than
-    /// <see cref="MaxAge"/> at <paramref name="nowUtc"/>, larger than a step id could be, unreadable or not a step id.</summary>
+    /// <see cref="MaxAge"/> at <paramref name="nowUtc"/>, larger than a step id could be, unreadable or not a step id. ARC-DEV-3913: null
+    /// too for the unchanged leftover of a failed clear (<see cref="RememberLeftover"/>) and for a file that cannot be opened for writing:
+    /// such a file could not be cleared (an earlier run's leftover looks the same), so it does not say that the owner picked the step.</summary>
     public static string? ReadActive(string? file, DateTime nowUtc)
     {
         if (string.IsNullOrEmpty(file)) return null;
         try
         {
             var info = new FileInfo(file);
-            if (!info.Exists || info.Length > MaxFileBytes || nowUtc - info.LastWriteTimeUtc > MaxAge) return null;
-            using var reader = new StreamReader(file);
+            if (!info.Exists || info.Length > MaxFileBytes || nowUtc - info.LastWriteTimeUtc > MaxAge || IsLeftover(file)) return null;
+            // Opened for writing too, nothing is written: the open fails for a file that could not be emptied.
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
             return Normalize(reader.ReadLine());
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return null;
         }
+    }
+
+    /// <summary>ARC-DEV-3913: notes that <paramref name="file"/> could not be cleared: until it is written again, this run reads no step
+    /// from it, also when it becomes writable later.</summary>
+    internal static void RememberLeftover(string file)
+    {
+        var info = new FileInfo(file);
+        if (info.Exists) Leftovers[info.FullName] = info.LastWriteTimeUtc;
+    }
+
+    /// <summary>Whether <paramref name="file"/> is still the file a clear failed on (there, with the write time it had then).</summary>
+    internal static bool IsLeftover(string file)
+    {
+        var info = new FileInfo(file);
+        return Leftovers.TryGetValue(info.FullName, out var written) && info.Exists && info.LastWriteTimeUtc == written;
     }
 
     /// <summary>The active-check file: the file <see cref="FileVariable"/> names when it is set, else (unless

@@ -81,11 +81,11 @@ public sealed class AreaObjectBreakHostTests
                 Do(new(ScrCatalogue.Action.SetRumor, N(1100), (Triggerer, 0))), Do(new(ScrCatalogue.Action.AddReputation, (Triggerer, 0), N(1005))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 833 (ARC-SCRIPT-2338, BS2): a script that sets flag 2301 and then destroys its own scenery.
             Write("scr/00833destroy.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(BustFlag))), Do(new(ScrCatalogue.Action.Destroy, (Attachee, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
-            // ARC-SCRIPT-2501 (BS3): destroy point scripts of a scenery: 834 sets flag 2303 and runs the default (the object goes), 835 sets flag 2304 and skips the default (the object stays), 836 holds a command no set admits (queue slide).
+            // ARC-SCRIPT-2501 (BS3): destroy point scripts of a scenery: 834 sets flag 2303 and runs the default (the object goes), 835 sets flag 2304 and skips the default (the object stays), 836 holds a command the event set does not admit (transform object).
             // 837 destroys the neighbour scenery given by the extra object (a use script), 838 destroys its own attachee at its destroy point (the guard).
             Write("scr/00834goes.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2303))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00835stays.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2304))), Do(new(skip))));
-            Write("scr/00836refused.scr", Program(0, Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00836refused.scr", Program(0, Do(new(ScrCatalogue.Action.TransformObject, (1, -1), N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00837neighbour.scr", Program(0, Do(new(ScrCatalogue.Action.Destroy, (Extra, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00838itself.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2305))), Do(new(ScrCatalogue.Action.Destroy, (Attachee, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 839: a destroy point that sets a local flag and skips the default (its slot is kept, the object stays); 840: a destroy point that teleports its scenery (a nested effect no host models: the point's own run is not applied).
@@ -176,9 +176,7 @@ public sealed class AreaObjectBreakHostTests
             Assert.IsTrue(session.HeroHasReputation(1005));
             var candies = host.TakeEyeCandies();
             Assert.AreEqual(1, candies.Count, "the play script eye candy of the run reaches the viewer's request list");
-            Assert.IsFalse(ScrAdmission.Admit(Read(content, 832), AreaUseScriptHost.HeartbeatAdmission).IsAdmitted, "the narrow heartbeat set stays without the quest commands");
-            Assert.IsTrue(ScrAdmission.Admit(Read(content, 832), AreaUseScriptHost.BustAdmission).IsAdmitted);
-            Assert.IsTrue(AreaUseScriptHost.BustAdmission.Actions.IsSupersetOf(AreaUseScriptHost.HeartbeatAdmission.Actions), "the bust set only adds");
+            Assert.IsTrue(ScrAdmission.Admit(Read(content, 832), AreaUseScriptHost.EventAdmission).IsAdmitted);
         });
         // A bust with no attacker has no PC triggerer, so the quest, rumor and reputation requests that name the triggerer ask for nobody (fresh session: nothing set before).
         WithContent(content =>
@@ -199,13 +197,12 @@ public sealed class AreaObjectBreakHostTests
     private static bool Destroyed(GameSessionOwner session, AreaObjectRecord row) =>
         session.QueryObjectCondition(new SessionMapId(1), AreaUseScriptHost.EntityId(row), Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Destroyed;
 
-    // ARC-SCRIPT-2513 (BS3d): the taking-damage point runs under a set of its own, which holds play script eye candy (120) and destroy (68) like the bust set, so the container script 2827's commands apply whole.
+    // ARC-SCRIPT-2513 (BS3d): the taking-damage point's set holds play script eye candy (120) and destroy (68), so the container script 2827's commands apply whole.
     [TestMethod]
     public void A_taking_damage_script_may_play_an_eye_candy_and_destroy_a_scenery_and_the_run_applies()
     {
-        Assert.IsTrue(AreaUseScriptHost.TakingDamageAdmission.Actions.Contains(ScrCatalogue.Action.Destroy));
-        Assert.IsTrue(AreaUseScriptHost.TakingDamageAdmission.Actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy));
-        Assert.IsFalse(AreaUseScriptHost.HeartbeatAdmission.Actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy), "the heartbeat set stays narrow");
+        Assert.IsTrue(AreaUseScriptHost.EventAdmission.Actions.Contains(ScrCatalogue.Action.Destroy));
+        Assert.IsTrue(AreaUseScriptHost.EventAdmission.Actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy));
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.Create();
@@ -425,7 +422,7 @@ public sealed class AreaObjectBreakHostTests
             Assert.IsTrue(host.GlobalFlag(2308), "a session without a hero takes neither and the run applies");
             CollectionAssert.AreEqual(new[] { new AreaSchematicScriptOpen(host.Pc, host.Pc, AreaSchematicScriptStatus.Open) }, host.TakeSchematics().ToArray());
         });
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.DyingAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.EventAdmission, AreaUseScriptHost.PlacedAdmission })
             foreach (var action in new[] { ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits, ScrCatalogue.Action.UseItemWithSkill })
                 Assert.IsTrue(set.Actions.Contains(action), $"{set.Id} {action}");
         Assert.IsTrue(AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseItemWithSkill) && AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits));
@@ -512,16 +509,6 @@ public sealed class AreaObjectBreakHostTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.Run(broken, session.Rules.Scripts).Outcome);
             Assert.IsFalse(host.GlobalFlag(2303), "TD2: left as it is, its destroy point not run");
         });
-    }
-
-    // The bust set holds destroy (68): the container script 2092 loops over the sceneries around it and destroys them.
-    [TestMethod]
-    public void The_bust_set_admits_destroy_and_the_destroy_point_set_is_the_bust_and_dying_sets_together()
-    {
-        Assert.IsTrue(AreaUseScriptHost.BustAdmission.Actions.Contains(ScrCatalogue.Action.Destroy));
-        Assert.IsFalse(AreaUseScriptHost.HeartbeatAdmission.Actions.Contains(ScrCatalogue.Action.Destroy), "the heartbeat set stays narrow");
-        Assert.IsTrue(AreaUseScriptHost.DestroyPointAdmission.Actions.IsSupersetOf(AreaUseScriptHost.BustAdmission.Actions));
-        Assert.IsTrue(AreaUseScriptHost.DestroyPointAdmission.Actions.IsSupersetOf(AreaUseScriptHost.DyingAdmission.Actions));
     }
 
     [TestMethod]

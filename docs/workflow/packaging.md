@@ -170,7 +170,9 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    (30 minutes), or, with no queue line in the log, "cause unknown" (queue wait cannot be told from run time).
 4. `./arcanum smoke complete` ([smoke runner](toolchain.md#smoke-runner-arc-dev-061), ARC-DEV-396): its viewer build
    (and the import, unless step 3's self-test left the project imported), the Crash Site smoke, the map batteries and
-   then every stage the viewer accepts (about twenty processes; about 35 minutes of slot with the two long stages). A
+   then every stage the viewer accepts (about twenty processes; about 35 minutes of slot with the two long stages), and with
+   an installed HD pack the [HD readbacks of the menu windows](../rendering/terrain-viewer.md#hd-readbacks-of-the-menu-windows-arc-dev-2293)
+   (`menu-hd`; without a pack the report says they were skipped). A
    failed, not run or stopped step means no package (it runs also after red root checks, which block the package too); a
    group of stages that fails only after other stages of its process and whose every stage passes alone in the retry
    (order-dependent, ARC-DEV-396) is reported but does not end the day.

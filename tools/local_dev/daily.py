@@ -93,6 +93,7 @@ class SmokeResult:
     failed: list[str] = field(default_factory=list)
     not_run: list[str] = field(default_factory=list)
     order_steps: list[str] = field(default_factory=list)  # the steps the summary shows as ORDER
+    skipped: list[str] = field(default_factory=list)  # ARC-DEV-3836: checks the chain says it left out (no HD pack)
     order_dependent: list[str] = field(default_factory=list)  # ARC-DEV-396: steps that failed only after other stages (each passed alone)
     details: dict[str, list[str]] = field(default_factory=dict)  # each step's own lines (its run's PASS/FAIL, first error)
 
@@ -145,6 +146,8 @@ def parse_smoke(text: str, code: int) -> SmokeResult:
                 result.order_steps.append(found.group(1))
             else:
                 (result.passed if found.group(2) == "PASS" else result.failed).append(found.group(1))
+        elif line.strip().startswith(smoke.HD_SKIPPED):
+            result.skipped.append(line.strip())
         elif line.strip().startswith("order-dependent:"):
             result.order_dependent.append(line.split(":", 1)[1].strip())
         elif line.strip().startswith("not run:"):
@@ -497,6 +500,8 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         result = parse_smoke(text, smoke_code)
         day.note("smoke summary: passed " + (", ".join(result.passed) or "none") + "; failed " + (", ".join(result.failed) or "none")
                  + (f"; not run {', '.join(result.not_run)}" if result.not_run else ""))
+        for entry in result.skipped:  # ARC-DEV-3836: said in the report, never hidden behind a PASS
+            day.note(entry)
         for entry in result.order_dependent:  # a warning for a fix thread, not a failure (owner decision 2026-11-12)
             day.note(f"smoke order-dependent (no package is blocked by it): {entry}")
         failure = result.failure

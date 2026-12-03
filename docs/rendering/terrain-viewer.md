@@ -2228,7 +2228,10 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   step leaves the current one, as does a report when no unanswered step is left. To mark the sent step, pick it in the Answered group.
 - **Picked step (ARC-DEV-3245).** `active-check.txt` holds only a step the owner picked: opened on the page, chosen as a row of the
   list (also the row of the current step), Next open, Reopen or a mark. A file the page cleared ends the pick; a write that fails
-  leaves the step not picked. The step the session chooses itself (at its start, or the
+  leaves the step not picked. Clearing (ARC-DEV-3913, the overlay and the page) removes the file, else empties it in place. When
+  neither works, the file is a leftover that neither the overlay nor Ctrl+B reads: the rest of the run remembers it until it is
+  removed or written again, and every run ignores a file it cannot open for writing (not covered: someone makes the leftover
+  writable again without rewriting it and a new run starts within its 12 hours). The step the session chooses itself (at its start, or the
   move after a report) is current in the window and the plate only and the file is cleared; the plate adds `Not tagged on Ctrl+B:
   pick it with Ctrl+Q.` and the detail text says to click its row. Send report still tags the step shown in the window.
 - **Answered group (ARC-DEV-2768).** A step with a status other than open or with a report folder recorded is answered (a Ctrl+B report
@@ -2685,8 +2688,20 @@ For each window the smoke first reads it back in Legacy and in HD and requires a
 (`ARC-DEV-2293 native-smoke HD readback PASS window=... changed=...`). This proves only that the window repainted under the switch,
 which also moves it to the Steamwoven layout; that the pack draws it is the art frame check above. Every picture saved inside the HD
 part requires the switch still on (the opt-in column pass of the save window switches HD on itself and saves its own).
-`ARC_SAVE_HD_VERIFY` acts the same in the scene stage's save window. A verify switch without a capture path runs the checks and saves nothing. The captures come from the player's data and pack:
-they stay local and are never committed. Run:
+`ARC_SAVE_HD_VERIFY` acts the same in the scene stage's save window. A verify switch without a capture path runs the checks and saves nothing.
+
+**The routine run (ARC-DEV-3836).** `./arcanum smoke complete`, and so `./arcanum daily` (and `pr --zones complete`), runs the menu
+stage once more as the step `menu-hd` with the three switches and `ARC_HD_PACK` set to the player's installed pack
+(`~/Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x`, not the iCloud copy). It passes only when
+the log holds the line each HD part prints at its end (premade browser, save window, load window, load window info display, new
+character), so a switch the
+viewer stopped reading fails it. Without a `manifest.json` there the run adds no step and prints `SMOKE HD readbacks SKIPPED: ...`
+at the plan and in the summary, and the daily report copies the line. It is not part of a PR's zones (it never counts as the PR's
+`menu` stage either): it is a second menu-stage process that only the daily needs to pay for.
+`./arcanum smoke menu-hd` runs that step alone.
+
+The captures come from the player's data and pack:
+they stay local and are never committed. Run by hand:
 `./arcanum smoke pr --stages menu --main-menu --env ARC_HD_PACK=<pack> --env ARC_AREA_PREMADE_HD_VERIFY=1 --env ARC_AREA_PREMADE_CAPTURE=<local png> --env ARC_SAVE_HD_VERIFY=1 --env ARC_AREA_SAVE_CAPTURE=<local png> --env ARC_AREA_NEWCHAR_HD_VERIFY=1 --env ARC_AREA_NEWCHAR_CAPTURE=<local png>`.
 
 ### Character editor in creation mode (ARC-UI-034)
@@ -2927,9 +2942,27 @@ needs its `-fullscreen` start option; the viewer toggles in every run, in both r
   back, so a later window hid a bar the player had shown (IB4); the viewer forgets it when that window is left.
 - The state is not saved and lasts until the program ends, across new games and loads.
 
-Not ready: the compact message popup ([#3740](https://github.com/Simarglok/arcanum-steamwoven/issues/3740)); the M and K
+Not ready: the M and K
 panes over a hidden bar and the other unread hidden-state points ([#3741](https://github.com/Simarglok/arcanum-steamwoven/issues/3741)).
 Without an `area` session F10 stays [reserved](#reserved-key-hint-arc-input-003).
+
+#### Compact message popup (ARC-UI-3740)
+
+While F10 has hidden the bar, a message the [message log](#message-log-arc-ui-023) draws (a stored entry, also a repeat, and a
+posted hint under the log's own tests) shows in the original's popup
+([ledger IB7, IB9–IB11](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)): a 385 × 84 box at (210, 479) of the
+800 × 600 screen, filled (5, 5, 5) and outlined (9, 9, 9), placed as the [compact panel](#panel-art-arc-ui-024) (whole factor,
+centred, at the window's bottom, in both layouts), with the entry's icon and texts in the original's fonts 21 px above their
+places in the bar, no background art and no scroll areas. It goes after 3 s of real time, at once when F10 shows the bar or a
+window mode brings it back, when a dialog starts, and under the main menu, the save list or the palette; a message posted during
+a dialog never shows it. It takes the pointer over its rectangle. **Technical fix, both rule modes:** the original's timer cancel
+removes nothing, so its popup goes 3 s after the oldest pending draw; here every draw restarts the 3 s (IB10).
+`AreaMessagePopup` (`Arcanum.World`) holds when it shows, `AreaMessagePopupView` draws it. Not ready: the hovered object's window
+and pane hovers in the popup ([#3912](https://github.com/Simarglok/arcanum-steamwoven/issues/3912)). Checks:
+`AreaMessagePopupTests` and the native smoke, part of `ARC_AREA_MAP_SMOKE_ONLY=bar`: `ARC-UI-3740 native-smoke message-popup PASS`
+(production posts over a hidden bar: text, icon, sound and place, up before 3 s and gone after, a later message restarting the time,
+a repeat, F10 showing the bar and hiding it again; with `ARC_AREA_BAR_STEAMWOVEN=1` twice; `ARC_AREA_BAR_CAPTURE` saves
+`-hud-f10-popup.png` and `-hud-f10-steamwoven-popup.png`, ignored local files).
 
 Checks: `InterfaceBarVisibilityTests` (the real mode stack) and the native smoke, part of `ARC_AREA_MAP_SMOKE_ONLY=bar`:
 `ARC-UI-3623 native-smoke bar-toggle PASS` (release, Ctrl+F10, a lone release, inventory, sheet and logbook over a hidden
@@ -3086,7 +3119,7 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   (a technical display bug, ML7).
 
 Not ready: entry types 1–3 and 7–13 (listed in ML5), the original's other messages, a held inventory item released over the
-scroll areas (the original drops it through 0x575770), the [compact interface's message popup](#interface-bar-toggle-arc-ui-3623) (#3740). Since ARC-UI-024 a
+scroll areas (the original drops it through 0x575770), the hovered object's windows in the [compact popup](#compact-message-popup-arc-ui-3740) (#3912). Since ARC-UI-024 a
 hovered follower's portrait and name take the window while shown ([panel art](#panel-art-arc-ui-024)): the log, its background
 included, was hidden until the hover ended. Since ARC-UI-057 the hovered object's window is the log's hover entry
 ([hovered object](#hovered-object-window-and-highlight-arc-ui-057)): an entry stored meanwhile takes the window at once (the

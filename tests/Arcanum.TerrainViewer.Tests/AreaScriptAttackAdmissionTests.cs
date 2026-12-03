@@ -13,8 +13,7 @@ public sealed class AreaScriptAttackAdmissionTests
     [TestMethod]
     public void The_use_placed_heartbeat_dying_and_talk_sets_hold_attack_and_stay_inside_the_latest_set()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.DyingAdmission,
-            AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission, AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
         {
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.Attack), set.Id);
             Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
@@ -35,7 +34,7 @@ public sealed class AreaScriptAttackAdmissionTests
         Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
         using var content = ScriptContent.Over(opened.Stack!);
         var sets = new (string Name, ScrAdmissionSet Set)[] { ("S33", ScrAdmissionSet.S33), ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission),
-            ("heartbeat", AreaUseScriptHost.HeartbeatAdmission), ("dying", AreaUseScriptHost.DyingAdmission), ("talk", AreaScriptHost.TalkAdmission), ("skill talk", AreaScriptHost.SkillTalkAdmission) };
+            ("heartbeat", AreaUseScriptHost.EventAdmission), ("dying", AreaUseScriptHost.EventAdmission), ("talk", AreaScriptHost.TalkAdmission), ("skill talk", AreaScriptHost.SkillTalkAdmission) };
         var counts = sets.ToDictionary(s => s.Name, _ => 0);
         var carriers = new List<int>();
         foreach (var number in Enumerable.Range(0, ScrCatalogue.MaxScriptNumber + 1))
@@ -52,6 +51,6 @@ public sealed class AreaScriptAttackAdmissionTests
         // ARC-SCRIPT-1815: the heartbeat set gained the scenery and object-variable focus kinds, assign object and float line (heartbeats 32, from 11; the placed and dying counts are those of the shared sets). ARC-SCRIPT-1842's make follow moved the dying count from 55 to 58.
         // Re-measured 2026-11-16 (ARC-SCRIPT-2321, set S64): the any-scenery focus kind (16) moves none of these; the counts moved with the sets merged since the line above (group and container kinds S61 and S62, toggle state, portal kind; issue #1846).
         // Re-measured 2026-12-02 (ARC-SCRIPT-3563): the talk sets hold the use host's object-state actions (46 and 47 of 79; the S33, heartbeat and dying counts had moved with earlier sets).
-        Assert.AreEqual((79, 32, 6, 45, 34, 64, 75, 76), (carriers.Count, counts["S33"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"], counts["talk"], counts["skill talk"]));
+        Assert.AreEqual((79, 32, 6, 45, 71, 71, 75, 76), (carriers.Count, counts["S33"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"], counts["talk"], counts["skill talk"]));
     }
 }

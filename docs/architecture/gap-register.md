@@ -217,7 +217,7 @@ a pointer to the row that settles it.
 | FM8 (follower research and social ledger), P3, P7 ([event queue](../research/game-event-queue.md)) | The carry runs before the payload removes AI events: the follower's tick is carried, then replaced by the fold's first tick; one tick | RL23, RL28 |
 | TL40 | 15 no-interrupt goals, eight of them eye candy; read on the current goal, ignored at level 6 | GS9, GS16 |
 | TL42 | 0x4357B0 starts the stun (goal 57); the knock-down starter is 0x435A90 (goal 62) | GS13 |
-| TL43 | The first frame of a new goal is queued at 5 ms (1 ms into the live list for a non-current owner in a round) | GS7, TL41 |
+| TL43 | The first frame of a new goal is queued at 5 animation-clock units of 1/8 ms (1 unit into the live list for a non-current owner in a round) | GS7, TL41 |
 | PS15 | A goal frame has 21 slots in memory, the save writes slot 20 as −1 | GS1, GS5 |
 | AG1, AG4, AG7 ([NPC AI ledger](../research/ledger/npc-ai.md)) | Step word bits 0x1000000 and 0x2000000; "frame flags 0x4 and 0x8" are run flags at +0xC | GS6 |
 | EX22 | The back-off run starter calls the movement gate, so it is gated in a round | GS31 |

@@ -35,7 +35,9 @@ public partial class TerrainViewerApp
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 }
             }
-            async Task Button(Vector2 at, MouseButton button, bool pressed)
+            // ARC-UI-3902: the engine can take a hover, and with it a held press, away at any frame (see BarSmokePointer): no frame runs between a motion and what it
+            // writes, nor between a press and its release.
+            void Button(Vector2 at, MouseButton button, bool pressed)
             {
                 GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
                 GetViewport().PushInput(new InputEventMouseButton
@@ -43,20 +45,18 @@ public partial class TerrainViewerApp
                     ButtonIndex = button, Pressed = pressed, Position = at, GlobalPosition = at,
                     ButtonMask = pressed ? (button == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right) : 0,
                 });
-                await Frames(1);
             }
-            async Task Drag(Vector2 from, Vector2 to) { await Button(from, MouseButton.Right, true); await Button(to, MouseButton.Right, false); }
-            async Task Click(Vector2 at) { await Button(at, MouseButton.Left, true); await Button(at, MouseButton.Left, false); }
+            async Task Drag(Vector2 from, Vector2 to) { Button(from, MouseButton.Right, true); Button(to, MouseButton.Right, false); await Frames(1); }
+            async Task Click(Vector2 at) { Button(at, MouseButton.Left, true); Button(at, MouseButton.Left, false); await Frames(1); }
             // ARC-UI-035: a pointer move onto a slot or button (its enter message: from off the bar first, as the pointer may rest on it
             // already) after the log's quiet time, and one away from the bar.
             var away = new Vector2(40, 120);
-            async Task Hover(Vector2 at, Vector2? from = null)
+            void Hover(Vector2 at, Vector2? from = null)
             {
                 var start = from ?? away;
                 GetViewport().PushInput(new InputEventMouseMotion { Position = start, GlobalPosition = start });
-                await Frames(1);
                 _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
-                if (at != away) { GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Frames(2); }
+                if (at != away) GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
             }
             var hovers = new List<string>();
             Texture2D? SpellArt(int number) => HotkeyBarRules.SpellIcon(number) is { } art ? Art(art)?[0] : null;
@@ -91,9 +91,9 @@ public partial class TerrainViewerApp
             await Frames(3);
             var paneButton = _spellBarView!.SpellCentreForSelfTest(spell);
             Require(paneButton is not null && _spellPane!.SpellButtonCentreForSelfTest(spell) is null, $"the strip, not the diagnostic pane, shows spell {spell}");
-            await Button(paneButton!.Value, MouseButton.Right, true);
+            Button(paneButton!.Value, MouseButton.Right, true);
             Require(_hotkeyDrag is { Kind: HotkeyDragSourceKind.Spell } && view.GhostShownForSelfTest, "a right press on the pane's spell starts a drag with its icon");
-            await Button(view.SlotCentreForSelfTest(2), MouseButton.Right, false);
+            Button(view.SlotCentreForSelfTest(2), MouseButton.Right, false);
             Require(_hotkeyDrag is null && session.QueryHotkeys().Entries[2] == HotkeyEntry.ForSpell(spell), "the release over slot 2 put the spell there: " + _hotkeyNotice);
             await Frames(1);
             Require(view.IconForSelfTest(2) is { } icon && icon == SpellArt(spell), "slot 2 shows the spell's icon");
@@ -101,50 +101,49 @@ public partial class TerrainViewerApp
             await Frames(2);
 
             // ARC-UI-035: entering slot 2 shows the spell's hint (college icon, name, willpower and cost lines, description); leaving takes it away.
-            await Hover(view.SlotCentreForSelfTest(2));
+            Hover(view.SlotCentreForSelfTest(2));
             Require(!_messageLog.PaneMode && log.ShownKindForSelfTest == AreaMessageKind.SpellHint && log.IconForSelfTest == Arcanum.Presentation.Hud.HotkeyBarRules.CollegeIcon(spell / 5)
                 && log.DrawnTextsForSelfTest >= 3, $"entering slot 2 shows the spell's hint: {log.ShownKindForSelfTest} texts={log.DrawnTextsForSelfTest}");
             // ARC-DEV-060: a system pointer move (one parsed as the system's, off the bar) never reaches an automated run's GUI.
             var dropped = AutomatedPointerGate.Dropped;
             Godot.Input.ParseInputEvent(new InputEventMouseMotion { Position = away, GlobalPosition = away });
-            await Frames(2);
+            Godot.Input.FlushBufferedEvents();
             Require(AutomatedPointerGate.Dropped > dropped && log.ShownKindForSelfTest == AreaMessageKind.SpellHint, "a system pointer move kept slot 2's hint");
             hovers.Add($"spell texts={log.DrawnTextsForSelfTest}");
-            await Hover(away);
+            Hover(away);
             Require(log.ShownKindForSelfTest != AreaMessageKind.SpellHint, "leaving slot 2 takes the hint away");
             // A skill-bar button's entry: its skill's hint; in the spells pane's mode only its name, in the pane's text area.
             Require(session.AssignHotkey(session.Version, 4, HotkeyEntry.ForSkill(SkillBarButton.Prowling)).Disposition == GameSessionDisposition.Changed, "prowling goes on entry 4");
             await Frames(2);
-            await Hover(view.SlotCentreForSelfTest(4));
+            Hover(view.SlotCentreForSelfTest(4));
             Require(log.ShownKindForSelfTest == AreaMessageKind.SkillHint && log.DrawnTextsForSelfTest >= 1 && log.IconForSelfTest == 444,
                 $"entering slot 4 shows the skill's hint: {log.ShownKindForSelfTest} texts={log.DrawnTextsForSelfTest}");
             hovers.Add($"skill texts={log.DrawnTextsForSelfTest}");
-            await Hover(away);
+            Hover(away);
             ShowSpellPane();
             await Frames(3);
             Require(_messageLog.PaneMode, "the spell pane holds the window");
             // From the gap between slots 4 and 5: a move above the strip would give the window back to the log (ML8).
-            await Hover(view.SlotCentreForSelfTest(4), (view.SlotCentreForSelfTest(4) + view.SlotCentreForSelfTest(5)) / 2);
+            Hover(view.SlotCentreForSelfTest(4), (view.SlotCentreForSelfTest(4) + view.SlotCentreForSelfTest(5)) / 2);
             Require(_messageLog.PaneMode, "the pane still holds the window");
             Require(log.PaneNameForSelfTest == _gameBarContent!.Texts.SkillButtonName(0) && log.ShownKindForSelfTest is null,
                 $"in the spells mode only the name is written: '{log.PaneNameForSelfTest}'");
             // Leaving to the gap (inside the strip) keeps the name (0x550720 acts in the message mode only); hiding the pane takes it.
             var gap = (view.SlotCentreForSelfTest(4) + view.SlotCentreForSelfTest(5)) / 2;
             GetViewport().PushInput(new InputEventMouseMotion { Position = gap, GlobalPosition = gap });
-            await Frames(2);
             Require(_messageLog.PaneMode && log.PaneNameForSelfTest.Length > 0, "leaving the slot in the pane mode keeps the name");
             _spellPane.HidePane();
             await Frames(3);
             Require(!_messageLog.PaneMode && log.PaneNameForSelfTest.Length == 0, "the pane's name goes with the pane");
-            await Hover(away);
+            Hover(away);
             session.ClearHotkey(session.Version, 4);
 
             // While slot 2 is dragged its key skips it (HK8, HK15); a right release on the slot itself ends the drag with no change.
             var keyed = _hotkeyActivations;
-            await Button(view.SlotCentreForSelfTest(2), MouseButton.Right, true);
+            Button(view.SlotCentreForSelfTest(2), MouseButton.Right, true);
             HotkeyKey(Key.Key3);
             Require(_hotkeyDrag is not null && _hotkeyActivations == keyed && _spellTargeting is null, "the key 3 skipped the dragged entry: " + _hotkeyNotice);
-            await Button(view.SlotCentreForSelfTest(2), MouseButton.Right, false);
+            Button(view.SlotCentreForSelfTest(2), MouseButton.Right, false);
             Require(_hotkeyDrag is null && session.QueryHotkeys().Entries[2] == HotkeyEntry.ForSpell(spell), "the drop on its own slot changed nothing");
 
             // A left click on slot 2 activates it.
@@ -304,11 +303,11 @@ public partial class TerrainViewerApp
                     $"an icon larger than a slot is a type icon: {slotIcon.GetWidth()}×{slotIcon.GetHeight()} {shown.Detail}");
                 itemIcon = shown.Detail;
                 // ARC-UI-035: entering the item's slot draws its item window (its type icon and its name).
-                await Hover(view.SlotCentreForSelfTest(3));
+                Hover(view.SlotCentreForSelfTest(3));
                 Require(log.ShownKindForSelfTest == AreaMessageKind.Item && log.IconForSelfTest is not null && log.DrawnTextsForSelfTest == ItemWindowTextsForSelfTest && ItemWindowLinesForSelfTest is { Weight.Length: > 0 },
                     $"entering slot 3 draws the item window: {log.ShownKindForSelfTest} icon={log.IconForSelfTest is not null} texts={log.DrawnTextsForSelfTest}");
                 hovers.Add($"item colour={log.FirstTextColourForSelfTest.ToHtml(false)}");
-                await Hover(away);
+                Hover(away);
                 Require(log.ShownKindForSelfTest != AreaMessageKind.Item, "leaving slot 3 takes the item window away");
                 // ARC-UI-087 (HK15, 0x573630): an item entry dragged off the bar leaves its item on the game cursor and the entry empty.
                 await Drag(view.SlotCentreForSelfTest(3), new Vector2(40, 120));
@@ -328,10 +327,10 @@ public partial class TerrainViewerApp
             await Frames(1);
             Require(view.RecentArtForSelfTest(0) == SpellArt(latest.Index), "the recent-action button shows the spell's icon");
             // ARC-UI-035: entering the recent-action button shows its spell's hint.
-            await Hover(view.RecentCentreForSelfTest(0));
+            Hover(view.RecentCentreForSelfTest(0));
             Require(log.ShownKindForSelfTest == AreaMessageKind.SpellHint, "entering the recent action shows its hint: " + log.ShownKindForSelfTest);
             hovers.Add("recent spell");
-            await Hover(away);
+            Hover(away);
             _gameBarSoundsForSelfTest.Clear();
             activations = _hotkeyActivations;
             await Click(view.RecentCentreForSelfTest(0));
@@ -340,7 +339,7 @@ public partial class TerrainViewerApp
                 "the button played 3000 then 3001: " + string.Join(",", _gameBarSoundsForSelfTest.Select(s => s.Id)));
             CancelSpellTargeting(null);
             // ARC-UI-1113: the skill pane in the bottom strip (bar mode 2) and the key K.
-            await RunSkillPaneStripSmokeAsync(session, Frames, Click, Hover, (at, which, pressed) => Button(at, which, pressed));
+            await RunSkillPaneStripSmokeAsync(session, Frames, Click, Hover, Button);
             GD.Print($"ARC-UI-027 native-smoke hotkey-bar PASS spell={spell} item={item ?? "-"} count={itemCount ?? "-"} recent={latest.Index} art={_hotkeyBarContent!.ReadyCount}");
             GD.Print($"ARC-UI-035 native-smoke hotkey-hover PASS {string.Join("; ", hovers)} described={_hotkeyDescriptionsForSelfTest}");
             GD.Print($"ARC-UI-032 native-smoke hotkey-item-icons PASS items={icons.Length} inventory-art={inventoryArts} type-icon={icons.Length - inventoryArts} slot3={itemIcon ?? "-"}");
