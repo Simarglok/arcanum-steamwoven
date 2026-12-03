@@ -83,28 +83,31 @@ public static class OwnerQaFiles
     /// than <see cref="MaxListAhead"/> ahead of <paramref name="nowUtc"/>.</summary>
     public static (IReadOnlyList<OwnerQaStep> Steps, string Commit, string? Problem) ReadChecks(string folder, DateTime? nowUtc = null)
     {
-        var (steps, commit, problem, _) = ReadList(folder, nowUtc);
+        var (steps, commit, problem, _, _) = ReadList(folder, nowUtc);
         return (steps, commit, problem);
     }
 
-    /// <summary><see cref="ReadChecks"/>, and whether the list was read and refused for its date (not a read problem that may pass).</summary>
-    internal static (IReadOnlyList<OwnerQaStep> Steps, string Commit, string? Problem, bool Refused) ReadList(string folder, DateTime? nowUtc)
+    /// <summary><see cref="ReadChecks"/>, whether the list was read and refused for its date (not a read problem that may pass), and the
+    /// date of a list that gave its steps (null without a clock or when no list was taken).</summary>
+    internal static (IReadOnlyList<OwnerQaStep> Steps, string Commit, string? Problem, bool Refused, DateTime? Dated) ReadList(string folder, DateTime? nowUtc)
     {
         var path = Path.Combine(folder, ChecksFile);
         try
         {
             var info = new FileInfo(path);
-            if (!info.Exists) return ([], "", "no checks.json: run ./arcanum qa once", false);
-            if (info.Length > MaxFileBytes) return ([], "", "checks.json is too large", false);
+            if (!info.Exists) return ([], "", "no checks.json: run ./arcanum qa once", false, null);
+            if (info.Length > MaxFileBytes) return ([], "", "checks.json is too large", false, null);
             using var document = JsonDocument.Parse(File.ReadAllBytes(path));
             var root = document.RootElement;
             var commitText = root.TryGetProperty("commit", out var listCommit) && listCommit.ValueKind == JsonValueKind.String ? listCommit.GetString() ?? "" : "";
+            DateTime? dated = null;
             if (nowUtc is { } now)
             {
                 var age = ListAge(root, info, now);
+                dated = now - age;
                 var from = commitText.Length > 0 ? commitText : "an unknown commit";
-                if (age > MaxListAge) return ([], commitText, $"the list is {(int)age.TotalDays} days old (from {from}): run ./arcanum qa refresh", true);
-                if (age < -MaxListAhead) return ([], commitText, $"the list is dated in the future (from {from}): check the clock, then run ./arcanum qa refresh", true);
+                if (age > MaxListAge) return ([], commitText, $"the list is {(int)age.TotalDays} days old (from {from}): run ./arcanum qa refresh", true, null);
+                if (age < -MaxListAhead) return ([], commitText, $"the list is dated in the future (from {from}): check the clock, then run ./arcanum qa refresh", true, null);
             }
             var steps = new List<OwnerQaStep>();
             foreach (var item in root.GetProperty("steps").EnumerateArray())
@@ -114,13 +117,17 @@ public static class OwnerQaFiles
                 if (BugReportCheck.Normalize(id) is null) continue;
                 steps.Add(new(id, Text("section"), Text("step"), Text("expected"), Text("status")));
             }
-            return (steps, commitText, null, false);
+            return (steps, commitText, null, false, dated);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            return ([], "", "checks.json cannot be read: " + error.Message, false);
+            return ([], "", "checks.json cannot be read: " + error.Message, false, null);
         }
     }
+
+    /// <summary>Whether a list of this age is refused: older than <see cref="MaxListAge"/>, or dated more than <see cref="MaxListAhead"/>
+    /// ahead of the clock.</summary>
+    internal static bool IsOutOfDate(TimeSpan age) => age > MaxListAge || age < -MaxListAhead;
 
     /// <summary>The age of the list: the time since its <c>ts</c> (the page writes it), else since the file was last written; negative when
     /// that date is ahead of the clock.</summary>
@@ -323,6 +330,7 @@ public static class OwnerQaFiles
 public sealed class OwnerQaSession
 {
     private IReadOnlyList<OwnerQaStep> _steps = [];
+    private DateTime? _listDated;   // the date of the list in hand, so the poll sees it expire without reading the file
     private Dictionary<string, OwnerQaResult> _results = new(StringComparer.Ordinal);
     public OwnerQaSession(string folder, string build) { Folder = folder; Build = build; Reload(); }
     public string Folder { get; }
@@ -340,20 +348,23 @@ public sealed class OwnerQaSession
     public IReadOnlyList<OwnerQaStep> Steps => _steps;
 
     /// <summary>Reads the list and the results again; the current step stays when it is still in the list.</summary>
-    public void Reload()
+    public void Reload() => Reload(DateTime.UtcNow);
+
+    private void Reload(DateTime utcNow)
     {
-        var (steps, commit, problem, refused) = OwnerQaFiles.ReadList(Folder, DateTime.UtcNow);
+        var (steps, commit, problem, refused, dated) = OwnerQaFiles.ReadList(Folder, utcNow);
         Problem = problem;
         // A transient read problem keeps the list in hand; ARC-DEV-3246: a list refused for its date (it aged past the limit while the
-        // game ran) does not, so its steps are dropped and the file is cleared below.
-        if (problem is null || refused || _steps.Count == 0) { _steps = steps; ListCommit = commit; }
+        // game ran) does not, so its steps are dropped and the file is cleared below. ARC-DEV-3859: neither is a list in hand that has
+        // itself passed the limit.
+        if (problem is null || refused || _steps.Count == 0 || HeldListExpired(utcNow)) { _steps = steps; ListCommit = commit; _listDated = dated; }
         _results = OwnerQaFiles.ReadResults(Folder);
         // ARC-DEV-3130: with no list to trust (stale, missing, unreadable) no step is current and the file Ctrl+B reads is cleared, so a
         // step of an old list is not offered, written fresh at every start of the game and stamped on the next report.
         if (_steps.Count == 0) { CurrentId = null; CurrentPicked = false; if (problem is not null) OwnerQaFiles.WriteActive(Folder, null); return; }
         if (CurrentId is null || _steps.All(step => step.Id != CurrentId))
         {
-            var active = BugReportCheck.ReadActive(Path.Combine(Folder, BugReportCheck.FileName), DateTime.UtcNow);
+            var active = BugReportCheck.ReadActive(Path.Combine(Folder, BugReportCheck.FileName), utcNow);
             // ARC-DEV-2768: an active step that is already answered (its report was sent in an earlier run) is not offered again: the next
             // unanswered step is current, when there is one; the answered one stays reachable in the collapsed group.
             var firstOpen = _steps.FirstOrDefault(step => !IsAnswered(step))?.Id;
@@ -431,13 +442,28 @@ public sealed class OwnerQaSession
         return problem;
     }
 
+    private bool HeldListExpired(DateTime utcNow) => _steps.Count > 0 && _listDated is { } dated && OwnerQaFiles.IsOutOfDate(utcNow - dated);
+
+    /// <summary>ARC-DEV-3859: the running game's periodic look at the folder. When the list in hand has passed the age limit, the files
+    /// are read again: a list written since is taken, else the steps are dropped and <c>active-check.txt</c> is cleared. Then follows the
+    /// page (<see cref="FollowActive()"/>). True when what the plate shows may have changed.</summary>
+    public bool Poll(DateTime utcNow)
+    {
+        if (!HeldListExpired(utcNow)) return FollowActive(utcNow);
+        Reload(utcNow);
+        FollowActive(utcNow);
+        return true;
+    }
+
     /// <summary>Follows the page: when <c>active-check.txt</c> names a step of the list, it becomes the current, picked one; when the file
     /// is gone (the page cleared it), the current step is no longer picked. Nothing is written. True when the current step or its pick
     /// changed.</summary>
-    public bool FollowActive()
+    public bool FollowActive() => FollowActive(DateTime.UtcNow);
+
+    private bool FollowActive(DateTime utcNow)
     {
         var path = Path.Combine(Folder, BugReportCheck.FileName);
-        var active = BugReportCheck.ReadActive(path, DateTime.UtcNow);
+        var active = BugReportCheck.ReadActive(path, utcNow);
         if (active is null && CurrentPicked && !File.Exists(path)) { CurrentPicked = false; return true; }
         if (active is null || (active == CurrentId && CurrentPicked) || _steps.All(step => step.Id != active)) return false;
         CurrentId = active;
