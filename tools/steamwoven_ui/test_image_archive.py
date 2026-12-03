@@ -755,8 +755,9 @@ class RepairTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no other task"):
             ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])
 
-    def stopped_retask(self, rels: list[str], at: int, error: type[BaseException]) -> None:
-        """A `retask` of `rels` whose move number `at` (from 0) does not happen: an error, or a kill that saves nothing."""
+    def stopped_retask(self, rels: list[str], at: int, error: type[BaseException], *, moved: bool = False) -> None:
+        """A `retask` of `rels` stopped at move number `at` (from 0), which happens only when `moved`: an error, or a kill
+        that saves nothing more."""
         self.reg.save()
         real, moves = ia.os.replace, []
 
@@ -764,6 +765,8 @@ class RepairTests(unittest.TestCase):
             if str(src).endswith(".png"):
                 moves.append(src)
                 if len(moves) > at:
+                    if moved:
+                        real(src, dst)
                     raise error("stop")
             real(src, dst)
 
@@ -805,6 +808,73 @@ class RepairTests(unittest.TestCase):
                           "ARC-UI-2/composite/b.png", "ARC-UI-2/final/a.png"], self.keys())
         self.assertEqual([str(self.root / "ARC-UI-2" / "composite" / f"a-{digest[:8]}.png")],
                          self.reg.rows[("archive", "ARC-UI-2", "final/a.png")]["sources"])
+
+    def scan_target(self) -> None:
+        with ia.writing(self.root) as reg:
+            ia.scan(reg, "ARC-UI-2", kind="composite")
+
+    def test_a_retask_is_completed_after_a_scan_of_the_target_registered_the_moved_files(self) -> None:
+        for at, moved in ((1, False), (1, True)):  # only the original moved; both files moved, no row re-keyed
+            with self.subTest(moved=moved):
+                self.tearDown()
+                self.setUp()
+                self.add("ARC-UI-1", status="final")
+                old = dict(self.reg.rows[("archive", "ARC-UI-1", "composite/a.png")])
+                self.stopped_retask(["composite/a.png"], at, KeyboardInterrupt, moved=moved)
+                self.scan_target()
+                self.assertIn(("archive", "ARC-UI-2", "composite/a.png"), ia.Registry(self.root).rows)
+                self.check_completed(["composite/a.png"])
+                self.assertEqual(["ARC-UI-2/composite/a.png", "ARC-UI-2/final/a.png"], self.keys())
+                new = self.reg.rows[("archive", "ARC-UI-2", "composite/a.png")]
+                self.assertEqual([old[f] for f in ("status", "note", "kind", "sources")], [new[f] for f in ("status", "note", "kind", "sources")])
+                self.assertEqual("ARC-UI-1", new["basis"]["retask_from"])
+                self.assertNotIn(ia.MOVING, new["basis"])
+
+    def test_a_rerun_after_a_scan_leaves_the_content_the_target_held_independently(self) -> None:
+        self.add("ARC-UI-1", status="final")
+        hand = self.root / "ARC-UI-2" / "composite" / "a.png"  # copied by hand before the move
+        hand.parent.mkdir(parents=True)
+        hand.write_bytes((self.root / "ARC-UI-1" / "composite" / "a.png").read_bytes())
+        self.stopped_retask(["composite/a.png"], 1, KeyboardInterrupt)
+        self.scan_target()
+        independent = dict(ia.Registry(self.root).rows[("archive", "ARC-UI-2", "composite/a.png")])
+        self.reg = ia.Registry(self.root)
+        digest = independent["sha256"]
+        with ia.writing(self.root) as reg:
+            ia.retask(reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        self.reg = ia.Registry(self.root)
+        self.assertEqual(independent, self.reg.rows[("archive", "ARC-UI-2", "composite/a.png")])
+        self.assertEqual("ARC-UI-1", self.reg.rows[("archive", "ARC-UI-2", f"composite/a-{digest[:8]}.png")]["basis"]["retask_from"])
+        self.assertEqual(self.keys(), self.files())
+
+    def test_a_rerun_refuses_a_scanned_row_that_was_marked_or_content_added_since(self) -> None:
+        for change in ("mark", "add"):
+            with self.subTest(change=change):
+                self.tearDown()
+                self.setUp()
+                self.add("ARC-UI-1", status="final")
+                self.stopped_retask(["composite/a.png"], 1, KeyboardInterrupt)
+                self.scan_target()
+                with ia.writing(self.root) as reg:
+                    if change == "mark":
+                        ia.mark(reg, "ARC-UI-2", "composite/a.png", "rejected")
+                    else:
+                        ia.add_file(reg, "ARC-UI-2", self.image("a.png"), kind="composite")
+                reg = ia.Registry(self.root)
+                before = (dict(reg.rows), self.files())
+                with self.assertRaisesRegex(ValueError, "already holds"):
+                    ia.retask(reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+                self.assertEqual(before, (dict(ia.Registry(self.root).rows), self.files()))
+
+    def test_a_scanned_row_of_the_target_is_not_merged_when_no_move_was_started(self) -> None:
+        self.add("ARC-UI-1")
+        hand = self.root / "ARC-UI-2" / "composite" / "a.png"
+        hand.parent.mkdir(parents=True)
+        hand.write_bytes((self.root / "ARC-UI-1" / "composite" / "a.png").read_bytes())
+        ia.scan(self.reg, "ARC-UI-2")
+        (self.root / "ARC-UI-1" / "composite" / "a.png").unlink()  # lost by other means
+        with self.assertRaisesRegex(ValueError, "already holds"):
+            ia.retask(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
 
     def test_a_retask_stopped_after_its_moves_saves_every_row_of_the_file(self) -> None:
         self.add("ARC-UI-1", status="final")

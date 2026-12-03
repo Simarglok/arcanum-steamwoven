@@ -60,6 +60,8 @@ TASK_RE = re.compile(r"(ARC-[A-Z]+-\d+(?:-[A-Za-z0-9]+)?|_unsorted/(?!\.+$)[A-Za
 FINAL_DIR = "final"
 SUPERSEDED_DIR = "superseded"
 REGISTRY_NAME = "registry.jsonl"
+SCAN_NOTE = "found in the folder by scan"
+MOVING = "retask_moving"  # basis key of a row whose move started: the task and path `retask` is taking its file to
 PIPELINE_FOLDERS = ("masters", "outbox", "codex-work")  # under local/steamwoven-ui: images registered where they are
 ORCA_TIMEOUT_S = 30
 RETRY_RE = re.compile(r"-(attempt\d+|prewood|v\d+)$")  # an outbox batch folder of a set-aside attempt
@@ -527,6 +529,29 @@ def _arrived(registry: Registry, to: str, row: dict) -> str | None:
     return None
 
 
+def _scan_status(rel: str) -> str:
+    """The status `scan` gives a file at `rel`."""
+    return {FINAL_DIR: "final", SUPERSEDED_DIR: "intermediate"}.get(rel.split("/", 1)[0], "unknown")
+
+
+def _as_scanned(registry: Registry, row: dict) -> bool:
+    """The row is as `scan` registered it: nobody added a source, a status or a note since."""
+    return (row["note"], row["status"], row["sources"]) == (SCAN_NOTE, _scan_status(row["file"]), [str(_row_path(registry, row))])
+
+
+def _noted_arrival(registry: Registry, to: str, row: dict) -> str | None:
+    """The path in `to` that a stopped `retask` noted on `row` and took its file to, gone from its own path; the path may
+    have a row only as a later `scan` left it."""
+    noted = row["basis"].get(MOVING)
+    if not noted or noted["task"] != to or os.path.lexists(_row_path(registry, row)):
+        return None
+    path = registry.root / to / noted["file"]
+    there = registry.rows.get(("archive", to, noted["file"]))
+    if path.is_symlink() or not path.is_file() or sha256_file(path) != row["sha256"]:
+        return None
+    return noted["file"] if there is None or _as_scanned(registry, there) else None
+
+
 def _moved_before(registry: Registry, task: str, rel: str, to: str) -> bool:
     """`task` has neither a row nor a file at `rel`, and `to` holds a file an earlier `retask` moved from there."""
     if ("archive", task, rel) in registry.rows or os.path.lexists(registry.root / task / rel):
@@ -547,16 +572,18 @@ def _plan_move(registry: Registry, task: str, rel: str, to: str) -> list[tuple[d
             raise ValueError(f"{task} has another row with the content of {rel}; `remove` or move that one first")
         moving += _final_copies(registry, task, digest)
     held = _originals(registry, to, digest)
+    if _noted_arrival(registry, to, row):  # a `scan` since the stop registered files, among them the moved one
+        held = [r for r in held if not _as_scanned(registry, r)]
     if held and not is_copy(rel):
         raise ValueError(f"{to} already holds the content of {task}/{rel} as {held[0]['file']}; `remove` the row instead")
     pairs: list[tuple[dict, dict]] = []
     for r in moving:  # the original first: its copies name its new path
-        arrived = None if _holds(registry, r) else _arrived(registry, to, r)
+        arrived = None if _holds(registry, r) else _noted_arrival(registry, to, r) or _arrived(registry, to, r)
         if arrived is None and not _holds(registry, r):
             raise ValueError(f"{task}/{r['file']} is missing or changed since it was registered; nothing is moved")
         renamed = {str(_row_path(registry, old)): str(_row_path(registry, new)) for old, new in pairs}
         new = dict(r, task=to, file=arrived or _free_rel(registry, to, r["file"], digest), sources=sorted({renamed.get(s, s) for s in r["sources"]}),
-                   basis={**r["basis"], "task_basis": "retask", "retask_from": task})
+                   basis={**{k: v for k, v in r["basis"].items() if k != MOVING}, "task_basis": "retask", "retask_from": task})
         registry.drop(r)
         pairs.append((r, registry.put(new)))
     return pairs
@@ -573,11 +600,16 @@ def plan_retask(registry: Registry, task: str, rels: list[str], to: str) -> list
 
 def retask(registry: Registry, task: str, rels: list[str], to: str) -> list[list[tuple[dict, dict]]]:
     """Move the archive rows of `task` at `rels`, with their files and `final/` copies, to the task `to`: same path inside
-    the task folder unless it is taken, same kind, status and note; `basis` records the move. All are checked first; the
-    registry is written after each named file, and its rows change only once all its files are moved, so a run that
-    stopped or failed in between leaves the old rows and the same command completes it. Call it inside `writing`."""
+    the task folder unless it is taken, same kind, status and note; `basis` records the move. All are checked first.
+    Before the files of a named file move, its rows are written with the paths they go to, and they are re-keyed only
+    once all have moved, so the same command completes a run that stopped or failed in between, also after a `scan` of
+    `to` registered the moved files. The registry is written after each named file. Call it inside `writing`."""
     plan = plan_retask(registry, task, rels, to)
     for pairs in plan:
+        for old, new in pairs:
+            registry.put(dict(old, basis={**old["basis"], MOVING: {"task": to, "file": new["file"]}}))
+        if pairs:
+            registry._write()
         for old, new in pairs:
             src, target = _row_path(registry, old), _row_path(registry, new)
             if not os.path.lexists(src) and _holds(registry, new):
@@ -662,8 +694,8 @@ def scan(registry: Registry, task: str | None = None, *, kind: str | None = None
                     skipped.append(f"{rel_task}/{rel}")
                 continue
             st = path.stat()
-            registry.put(_row(rel_task, rel, found, {FINAL_DIR: "final", SUPERSEDED_DIR: "intermediate"}.get(first, "unknown"), [str(path)], sha256_file(path),
-                              st.st_size, image_size(path), st.st_mtime, "found in the folder by scan", {"kind_basis": basis}))
+            registry.put(_row(rel_task, rel, found, _scan_status(rel), [str(path)], sha256_file(path),
+                              st.st_size, image_size(path), st.st_mtime, SCAN_NOTE, {"kind_basis": basis}))
             new += 1
     return new
 
