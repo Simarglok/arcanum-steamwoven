@@ -29,7 +29,7 @@ public partial class TerrainViewerApp
         }
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || _inventoryHost is null || _worldActor.Session is not AreaGridSession grid)
         { GD.Print($"ARC-DEV-247 native-smoke route-barrel NONE map={_readyMapName} (needs a hero, an inventory host and a grid session)"); return; }
-        for (var i = 0; i < 1200 && (_hoverNames is null || _inventoryHost?.Map(CurrentAreaMap) is null); i++)
+        for (long until = 0; (_hoverNames is null || _inventoryHost?.Map(CurrentAreaMap) is null) && SmokeWaiting(ref until);)
         { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
         Require(_hoverNames?.Status == AreaNamesStatus.Ready, "the object names loaded: " + _hoverNames?.Status);
         if (InventoryOpen) EndInventory();

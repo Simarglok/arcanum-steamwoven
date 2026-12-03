@@ -81,6 +81,7 @@ public partial class TerrainViewerApp
         var legs = 0; var windowMoved = false;
         try
         {
+            // frames: counts rounds
             for (var round = 1; round <= 2; round++)
             {
                 if (await UseMapExitAsync(site => site.DestinationRuntime != homeRuntime) is not { } there)
@@ -97,7 +98,7 @@ public partial class TerrainViewerApp
             if (!DebugMode) GD.Print($"{TakeReturnCode} take-return window move skipped (needs --debug-mode)");
             else
             {
-                for (var i = 0; i < 1200 && _worldMapData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
+                for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
                 Require(_worldMapData is { Status: AreaWorldMapDataStatus.Ready, Data: not null }, "world map data " + _worldMapData?.Status + " " + _worldMapData?.Detail);
                 var data = _worldMapData!.Data!;
                 void Settle()
@@ -113,7 +114,7 @@ public partial class TerrainViewerApp
                     var carried = _areaSession!;
                     _worldMapPanel!.TeleportForSelfTest(area);
                     Require(!WorldMapOpen && _mapHandoff is not null, $"Teleport {what} started the load: {_worldMapPanel.MessageForSelfTest}");
-                    for (var i = 0; i < 36000 && (_mapHandoff is not null || !ReferenceEquals(_areaSession, carried)); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, carried)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     Require(_mapHandoff is null && ReferenceEquals(_areaSession, carried), $"the area loaded {what} with the session carried");
                     Settle();
                 }

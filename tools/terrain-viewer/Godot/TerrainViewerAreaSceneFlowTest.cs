@@ -115,6 +115,7 @@ public partial class TerrainViewerApp
 
             // Save Game: the save window opens once the game is drawn without the menu; a save ends both (SF4).
             InventoryKey(Key.Escape); Letter('s');
+            // frames: the save list opens after one drawn frame
             for (var frame = 0; frame < 10 && !SaveListOpen; frame++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(SaveListOpen && !MainMenuOpen && _mainMenu is not null && _saveList!.Mode == AreaSaveListMode.Save, "Save Game opened the save window");
             InventoryKey(Key.Enter);

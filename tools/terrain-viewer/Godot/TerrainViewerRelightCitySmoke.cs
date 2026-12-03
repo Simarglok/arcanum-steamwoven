@@ -219,6 +219,7 @@ public partial class TerrainViewerApp
                 long probeMs = 31_000_000L; TickAreaClock(probeMs);
                 var origin = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
                 HeroRequests.Apply(new WalkRequest(new CellCoord(origin.X + dx, origin.Y + dy), Ctrl: false));
+                // frames: each iteration steps the synthetic world clock
                 for (var f = 0; f < 80 && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == origin && HeroRunsHost()?.WalkRun is not null; f++) { TickAreaClock(probeMs += 100); AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                 var moved = HeroRunsHost()?.WalkRun is not null && ((AreaGridSession)_worldActor.Session!).State.CommittedCell != origin;
                 HeroRunsHost()?.Interrupt(GoalInterruptRules.OrdinaryActions, "SMOKE_NEXT_TARGET"); StopWorldRoute("SMOKE_NEXT_TARGET");

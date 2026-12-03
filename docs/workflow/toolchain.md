@@ -117,6 +117,10 @@ history held about 500 runs of such copies of one template).
     ./arcanum smoke self-test [--headless] [--env NAME=VALUE]  # the viewer's synthetic --self-test
     # each also takes --no-build, --keep-settings, --take-focus and --dry-run; pr and map also --no-config-check
 
+- **Waits in smoke code (ARC-DEV-3671)**. Native smokes run uncapped, so a wait on real time or a background read is
+  bounded by the clock (`SmokeWaiting`, `TerrainViewerSmokeWaits.cs`), never by a count of frames. A counted loop that
+  awaits and can end early stays only where the count is what bounds it, with `// frames: <why>` on the line above;
+  `tools/local_dev/test_smoke_waits.py` fails any other.
 - **Smoke windows, focus and sound (ARC-DEV-403)** <a id="smoke-windows-and-focus-arc-dev-403"></a>. A smoke opens a real Godot
   window, and Godot makes itself the foreground application when it starts (it asks for it through `TransformProcessType`,
   `setActivationPolicy:`, `activateIgnoringOtherApps:` and `makeKeyAndOrderFront:`), which took the keyboard focus from the
@@ -1051,7 +1055,9 @@ It is `tools/local_dev/main_smoke.py` (the flag: `red_flag.py`; tests `tools.loc
   minutes for the whole command: the `core` zone (every cheap stage, [smoke zones](#smoke-runner-arc-dev-061)) and the
   Crash Site smoke; the heavy zones (`walk`, `container-click`, `census`) and the complete run stay with the daily.
   `--retry` runs the stages of a failed process alone, so the log knows which fail alone too. The run skips (exit 0)
-  when the last run of this command on that commit was green or red; an inconclusive one is tried again.
+  when the last run of this command on that commit was green or red; an inconclusive one is tried again. A run past the
+  limit, or a stopped one, ends the smoke's whole process group, its queue run and viewer with it, before the worktree
+  goes ([daily steps](packaging.md#daily-package-build-arc-dev-062), ARC-DEV-2243).
 - **Low priority.** `--low-priority` of `./arcanum smoke` gives every step of the run `run_queue.LOW`, behind every
   ordinary run and the owner's launches ([queue order](#queue-order-arc-dev-390)); each step is its own ticket, so a
   PR run waits for at most the step that is running. A queue busy all day delays the rolling run, nothing else.

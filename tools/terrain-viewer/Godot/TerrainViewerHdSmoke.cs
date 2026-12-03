@@ -152,7 +152,7 @@ public partial class TerrainViewerApp
                         canvas.SetVisualProfile(shotProfile, previous, budget ?? ceiling);
                         SyncRelitLook(); PushAreaAmbient();
                         await NextFrameAsync();
-                        for (var wait = 0; (previous.PendingCount > 0 || stats()[HdFallbackReason.Pending] > 0) && wait < 3600; wait++) await NextFrameAsync();
+                        for (long until = 0; (previous.PendingCount > 0 || stats()[HdFallbackReason.Pending] > 0) && SmokeWaiting(ref until);) await NextFrameAsync();
                         await NextFrameAsync(); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                         using var image = GetViewport().GetTexture().GetImage();
                         image.SavePng(System.IO.Path.Combine(captureDir, file));

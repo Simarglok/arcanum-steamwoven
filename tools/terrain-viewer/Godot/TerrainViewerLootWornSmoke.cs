@@ -82,6 +82,7 @@ public partial class TerrainViewerApp
             grid.PressAt(from);
             Require(grid.Held is { Partner: true } held && held.Entity == wornSlot.Entity, "a press on the worn slot lifts its item");
             grid.ReleaseAt(AreaInventoryGridArea.CellCentre(free!.Value));
+            // frames: an input event reaches the app within a few frames
             for (var frame = 0; frame < 4 && !session.QueryPcInventory().Any(item => item.Entity == wornSlot.Entity); frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(session.QueryPcInventory().Any(item => item.Entity == wornSlot.Entity), "the drag from the doll took the worn item to the hero");
             Require(session.QueryMapInventory(mapId)!.Holders.Single(h => h.Entity == body.Entity).Items.All(item => item.Entity != wornSlot.Entity), "the body lost it");

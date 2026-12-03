@@ -61,9 +61,9 @@ public partial class TerrainViewerApp
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
-            for (var i = 0; i < 1200 && RestockHostNow() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; RestockHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(RestockHostNow() is not null, "the restock host is ready (barter data loaded)");
-            for (var i = 0; i < 600 && _hoverNames is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
+            for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
             Require(_hoverNames?.Status == AreaNamesStatus.Ready, "names " + _hoverNames?.Status);
             if (InventoryOpen) EndInventory();
             var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);

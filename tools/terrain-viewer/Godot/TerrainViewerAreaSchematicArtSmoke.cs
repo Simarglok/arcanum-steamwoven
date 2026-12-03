@@ -15,7 +15,7 @@ public partial class TerrainViewerApp
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-142 schematic window smoke: " + why); }
         async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        for (var i = 0; i < 1800 && AdoptSchematicArt() is null; i++) await Frame();
+        for (long until = 0; AdoptSchematicArt() is null && SmokeWaiting(ref until);) await Frame();
         var content = AdoptSchematicArt();
         Require(content is { Ready: true }, "the window's art read: " + content?.Detail);
         // ARC_AREA_SCHEMATIC_HD_VERIFY=1 (with ARC_HD_PACK naming a pack that holds the window's arts): the HD interface is switched on for this look, every window art
