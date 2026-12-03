@@ -291,6 +291,8 @@ public partial class TerrainViewerApp
             ScriptCritterPrototype, entity => CreatedCrittersRow(entity),
             // ARC-DEV-386 (E1-c4): the creation's finish generates the new critter's inventory (queued for the frame, see TakeCreatedInventories).
             CritterMade: entity => QueueCreatedInventory(entity),
+            // ARC-SCRIPT-3915: the critter a use run's transform made is run by the AI host before the run's later actions on it.
+            TransformMade: _ => { if (AreaAiHostNow() is { } ai) SyncCreatedCritters(owner, ai); },
             // ARC-SCRIPT-1163 (E5-a): a script's set and adjust reaction go through the AI host's reaction change of an NPC toward the hero.
             ScriptReaction: (npc, value, set) => AreaAiHostNow()?.ScriptReaction(npc, value, set) ?? "no AI host",
             // ARC-SCRIPT-1164 (E5-b): a script's set lock state, toggle open or closed and obj is open read the shown map's portals and containers.

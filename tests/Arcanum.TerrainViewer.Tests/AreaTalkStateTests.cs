@@ -108,6 +108,10 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
                 Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 825 (ARC-SCRIPT-3915): a destroy script that transforms its own attachee.
+            Write("scr/00825destroytransform.scr", Program(
+                Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 802: create item 8278 in the PC (the installed 1105 line 68's shape), skip default; the invented world holds no item prototype.
             Write("scr/00802create.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
@@ -836,6 +840,36 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(made, talk.Use.TakeEyeCandies().Single().Object.Code, "the eye candy is on the made critter");
             Assert.AreEqual(made, talk.Session.QueryScriptCalls().Single().Call.Attachee?.Entity, "the call in names the made critter");
             Assert.IsFalse(ran.Detail.Contains("left out", StringComparison.Ordinal), ran.Detail);
+        });
+    }
+
+    [TestMethod]
+    public void An_npc_its_destroy_script_keeps_takes_the_run_s_write_back_and_the_host_is_told_the_made_critter()
+    {
+        WithContent(content =>
+        {
+            var told = new List<string>();
+            using var talk = Create(content, 800, critter: prototype => true, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), destroyScript: 4004, at: (ScrPoint.Dying, 822),
+                tune: world => world with { CreatedRow = _ => Row(2, 800), HealFatigue = (_, _) => true, ScriptHeal = (_, _) => "healed", TransformMade = told.Add });
+            var ran = talk.Use.RunDying(Entity(talk), null, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, Map, Entity(talk)), "the destroy script returned 0: the old NPC stays (F6)");
+            CollectionAssert.AreEqual(new[] { talk.Use.LastTransformed!.Entity }, told);
+            Assert.AreEqual(0, talk.Use.Slot(talk.Host.Object(talk.Speaker), ScrPoint.Dying)?.Script ?? 0, "remove this script is stored on the old NPC, which still stands (TZ1)");
+        });
+    }
+
+    [TestMethod]
+    public void A_destroy_script_that_transforms_its_own_object_does_not_recurse()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 800, critter: prototype => true, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), destroyScript: 825, at: (ScrPoint.EnterCombat, 801));
+            var ran = talk.Use.RunDangerPoint(ScrPoint.EnterCombat, Entity(talk), talk.Use.Pc, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            Assert.IsNull(talk.Use.LastTransformed);
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, Map, Entity(talk)));
+            Assert.AreEqual(0, talk.Session.QueryCreatedObjects(new SessionMapId(Map)).Count, "every made critter went again");
         });
     }
 
