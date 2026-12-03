@@ -2928,7 +2928,7 @@ and the hovered portrait since [ARC-UI-024](#panel-art-arc-ui-024); the skill pa
 ### Interface bar toggle (ARC-UI-3623)
 
 F10 hides and shows the interface bars of an `area` session, as the original's toggle does
-([ledger IB1–IB8](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)): on the release of the key, never with
+([ledger IB1–IB16](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)): on the release of the key, never with
 Ctrl, Alt or Command, over any window, dialog or round, not in the main menu, the save list or the palette. The original
 needs its `-fullscreen` start option; the viewer toggles in every run, in both rule modes (baseline choice of #3623).
 
@@ -2938,12 +2938,19 @@ needs its `-fullscreen` start option; the viewer toggles in every run, in both r
   reading, identify and repair) bring a hidden bar back while they are open; the quantity picker over barter, inventory,
   loot or steal keeps it, and a spell, skill or item target over the inventory hides it while targeting. Dialog and sleep do
   not bring it back. `InterfaceBarVisibility` (`Arcanum.World`) follows the mode stack's steps.
+- M and K work over a hidden bar (ARC-UI-3741, IB6): the key that opens a pane brings the bar back, the same key's close
+  hides it again; a pane closed another way (its button, a window) leaves the bar shown. F10 over an open pane hides it with
+  the bar (nothing of it is drawn), and the key then closes it unseen.
+- The compact panel stays under any window or dialog while the bar is hidden (IB16), also one F10 hid the bar in; not under
+  the main menu, the save list, the palette, a death or movie cover or the report box.
 - **Technical fix, both rule modes.** The original keeps its remembered word set when F10 hid a bar a window had brought
   back, so a later window hid a bar the player had shown (IB4); the viewer forgets it when that window is left.
 - The state is not saved and lasts until the program ends, across new games and loads.
 
-Not ready: the M and K
-panes over a hidden bar and the other unread hidden-state points ([#3741](https://github.com/Simarglok/arcanum-steamwoven/issues/3741)).
+Not ready: the original's
+compact action-point gauge (the viewer keeps its lamp panel in a round) and the hotkey slots over a hidden bar, whose place
+also takes the right press there; its compact panel's drawn pixels block the world, the viewer's let the pointer through
+([#3928](https://github.com/Simarglok/arcanum-steamwoven/issues/3928)).
 Without an `area` session F10 stays [reserved](#reserved-key-hint-arc-input-003).
 
 #### Compact message popup (ARC-UI-3740)
