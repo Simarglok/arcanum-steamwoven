@@ -423,8 +423,9 @@ history held about 500 runs of such copies of one template).
   the exit is 0 only when every step passed. `--dry-run` prints each step's command and start line and runs nothing
   (it still checks the stage names and the configured inputs). Run `./arcanum smoke` on its own, never inside
   `./arcanum run` (it refuses: each smoke takes its own place and checks its own start).
-- **Godot** is `/Applications/Godot_mono.app/Contents/MacOS/Godot`, or `$GODOT`. The import writes the viewer's
-  untracked `*.cs.uid` files into the checkout; never commit them (stage files by name).
+- **Godot** is `/Applications/Godot_mono.app/Contents/MacOS/Godot`, or `$GODOT`. The import writes a
+  `NAME.cs.uid` beside every viewer script that lacks one; every script's file is tracked
+  ([Godot script ids](#godot-script-ids-arc-dev-3837)), so an import of a clean checkout leaves `git status` clean.
 
 Measured speed of the smoke runner, the queue and each stage, and the options for faster runs and per-task zones: the smoke speed diagnosis (ARC-DEV-384, deleted); its results are the sections above.
 
@@ -1289,6 +1290,14 @@ instead of sleeping) or the PR says why it is slow. The daily build runs its own
 ([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)), these two included (ARC-DEV-2237; `run_tests.py` as an
 unqueued step of its own there, so the report names it); `tools.local_dev.test_daily` fails when that copy and the block in
 AGENTS.md differ.
+
+## Godot script ids (ARC-DEV-3837)
+
+Godot gives every C# script of a project an id in `NAME.cs.uid` beside it and writes a new random one when the file is missing.
+It is part of the script: a new, renamed or removed script of a Godot project takes its `.uid` with it in the same commit
+(a new one appears after an import, which every viewer smoke runs; `git add` it by name). `tools.local_dev.test_godot_uids`, a
+root check in `run_tests.py`, fails for a tracked script without its tracked `.uid`, for a `.uid` without its script and for a
+malformed or repeated id. `experiments/gamepad-lab` ignores its `.uid` files and is left out.
 
 ## Root solution synthetic checks
 

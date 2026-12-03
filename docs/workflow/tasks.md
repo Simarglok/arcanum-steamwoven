@@ -585,8 +585,8 @@ committed files. Do not copy the game or the full vault into each worktree.
   cannot run is a failed check, never a silent skip: for example an oracle
   self-test that cannot install Unicorn. A failure that also happens on a clean
   `origin/main` is named in the PR and has its issue (file one if none).
-- Stage files by name; never `git add -A` (a viewer build or import leaves
-  untracked `.cs.uid` files). Never force-push; after the first push take new
+- Stage files by name; never `git add -A`. A new Godot script is staged with its
+  [`.cs.uid`](toolchain.md#godot-script-ids-arc-dev-3837). Never force-push; after the first push take new
   work from `main` by merging `origin/main`, not by rebasing.
 - Before the merge, merge a fresh `origin/main` into the branch and check that
   `git diff origin/main...HEAD --stat` lists only the task's files. After a clean
