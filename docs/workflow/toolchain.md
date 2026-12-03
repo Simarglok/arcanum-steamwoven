@@ -1256,8 +1256,10 @@ calls `smoke.run` clears the queue ticket variable, the guard itself stays). The
 `./arcanum run` (`smoke` refuses a ticket variable; each smoke takes its own `quick` place and checks its own start), so it is a
 second command beside the batch. Added time per PR: about 90 s for the tests and about 15 s for the self-test (plus the viewer
 build when the checkout has none). A new `tools/local_dev` test that waits for fixed seconds must be made fast (hold and release
-instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks and does not yet include
-these two (follow-up issue #2237).
+instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks
+([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)), these two included (ARC-DEV-2237; `run_tests.py` as an
+unqueued step of its own there, so the report names it); `tools.local_dev.test_daily` fails when that copy and the block in
+AGENTS.md differ.
 
 ## Root solution synthetic checks
 
