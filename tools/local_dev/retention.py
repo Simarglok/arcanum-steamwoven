@@ -233,6 +233,15 @@ def _matching_receipt(receipt: dict[str, Any], item: dict[str, Any], accepted_id
             and bool(receipt["prunedAt"]))
 
 
+def _pointer_records(registry: dict[str, Any], field: str) -> Any:
+    """The accepted or rollback records. ARC-DEV-3773: a null rollback (a first acceptance used to store one) is an
+    absent record; any other non-string value stays as it is, for the caller to treat as malformed."""
+    values = registry.get(field, {})
+    if field != "rollback" or not isinstance(values, dict):
+        return values
+    return {tool: value for tool, value in values.items() if value is not None}
+
+
 def protection_snapshot(conf: dict[str, Any], registry: dict[str, Any]) -> dict[str, Any]:
     """Bind every pointer, including absence, without resolving ambiguity away."""
     protected: set[str] = set()
@@ -268,7 +277,7 @@ def protection_snapshot(conf: dict[str, Any], registry: dict[str, Any]) -> dict[
                         bindings.setdefault(key, "unsafe-pointer")
                         blocked.add((root_id, tool))
     for field in ("accepted", "rollback"):
-        values = registry.get(field, {})
+        values = _pointer_records(registry, field)
         if not isinstance(values, dict) or any(not isinstance(value, str) for value in values.values()):
             blocked.update((root_id, tool) for root_id in roots for tool in SUPPORTED_TOOLS)
         else:
@@ -721,7 +730,11 @@ def accept(registry: dict[str, Any], *, conf: dict[str, Any], tool: str, candida
     if existing.get("lifecycle") not in {"exported", "open-review", "unmerged"}:
         raise ValueError("acceptance candidate is not in an acceptable lifecycle")
     prior = registry.setdefault("accepted", {}).get(tool)
-    registry.setdefault("rollback", {})[tool] = prior if prior else registry.setdefault("rollback", {}).get(tool)
+    rollback = registry.setdefault("rollback", {})
+    if prior:
+        rollback[tool] = prior
+    elif rollback.get(tool) is None:
+        rollback.pop(tool, None)  # ARC-DEV-3773: nothing to roll back to is no record, not a null one
     registry["accepted"][tool] = candidate_id
     registry.setdefault("builds", {})[candidate_id] = {**existing, "lifecycle": "accepted", "manifestSha256": digest,
         "authority": authority, "review": review}
@@ -962,7 +975,7 @@ def repair_registry(registry: dict[str, Any], conf: dict[str, Any], *, apply: bo
                               "droppedMeasurements": {}, "clearedLaunchSelection": {}, "unregisteredTaskRecords": [], "unjudged": [],
                               "danglingPointers": [], "unreadablePointers": []}
     for field, key in (("accepted", "droppedAccepted"), ("rollback", "droppedRollback")):
-        values = registry.get(field, {})
+        values = _pointer_records(registry, field)
         if isinstance(values, dict):
             report[key] = {tool: value for tool, value in sorted(values.items()) if dead(field, tool, value)}
     measurements = registry.get("measurements", {})
