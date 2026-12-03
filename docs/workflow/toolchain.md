@@ -1263,6 +1263,9 @@ about 90 s (the slowest module, `test_run_queue`, is the limit). The per-module 
 The `test_run_queue` tests that need a run to hold its place while others queue (ARC-DEV-2254, issue #2254: under load the
 fixed-length runs ended before the waiters registered) holds that run with `held()` until `release()` instead of timing it, so a
 loaded Mac cannot fail them; a new test of that kind does the same.
+A caller's `GIT_DIR`, `GIT_WORK_TREE` and the other variables that name a repository win over `git -C` (ARC-DEV-3829: a test's
+temporary repository became the real one), so importing `tools.local_dev` drops them from the process, in the tests and in the
+launcher alike; a test module outside `tools/local_dev` that makes a repository imports `tools.local_dev` too.
 
 **Root checks (owner decision 2026-11-15, ARC-DEV-2225, measure 3 of the [smoke-stability package](smoke-stability.md)):**
 `run_tests.py` and `./arcanum smoke self-test --headless` are part of the root checks of CLAUDE.md section 2, because bugs of the
@@ -1993,7 +1996,7 @@ To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results
 
 ### Real-data pins (ARC-DATA-1435)
 
-Epic [#3540](https://github.com/Simarglok/arcanum-steamwoven/issues/3540): a real-data pin is not typed by hand. A test that pins counts builds one `key|counts` line per key and hands them to `RealDataPins.Verify` ([`tests/Shared/RealDataPins.cs`](../../tests/Shared/RealDataPins.cs), linked into the test project) with the repository path of its pins file and the comment lines that say what is counted, how and from which build. A run reports every differing line at once. With `ARC_PINS_WRITE=1` the run writes the file from the installation and ends inconclusive (skipped, not a pass): find why each changed line changed, fix or file a regression, review the diff, then run again without the variable. Set it only together with a filter that selects the tests meant to be rewritten. A pins file holds counts only, never game content.
+Epic [#3540](https://github.com/Simarglok/arcanum-steamwoven/issues/3540): a real-data pin is not typed by hand. A test that pins counts builds one `key|counts` line per key and hands them to `RealDataPins.Verify` ([`tests/Shared/RealDataPins.cs`](../../tests/Shared/RealDataPins.cs), linked into the test project) with the repository path of its pins file and the comment lines that say what is counted, how and from which build. A run reports every differing line at once. With `ARC_PINS_WRITE=1` the run writes the file from the installation and ends inconclusive (skipped, not a pass): find why each changed line changed, fix or file a regression, review the diff, then run again without the variable. Set it only together with a filter that selects the tests meant to be rewritten. A pins file holds counts only, never game content. A count of how many installed scripts each admission set runs whole goes through [`ScriptAdmissionPins`](../../tests/Arcanum.TerrainViewer.Tests/ScriptAdmissionPins.cs) in the viewer tests (ARC-DEV-3808): the test gives the predicate that selects its scripts and the named sets.
 
 Example, with `DAT_ROOT` already set locally:
 
