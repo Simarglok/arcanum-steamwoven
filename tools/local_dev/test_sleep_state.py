@@ -2,11 +2,17 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import io
+import os
+from pathlib import Path
 import subprocess
+import sys
+import tempfile
+import threading
 import unittest
 from unittest import mock
 
-from tools.local_dev import sleep_state
+from tools.local_dev import daily, run_queue, smoke, sleep_state
 
 ZONE = timezone(timedelta(hours=4))
 
@@ -109,6 +115,143 @@ class HoldTests(unittest.TestCase):
         held = sleep_state.hold(mock.Mock(side_effect=FileNotFoundError("caffeinate")))
         self.assertIn("WARNING power assertion NOT held", held.line)
         held.release()
+
+
+def state(capabilities: str, code: int = 0) -> mock.Mock:
+    text = f"Current System Capabilities are: {capabilities} \nCurrent Power State: 4\n"
+    return mock.Mock(return_value=subprocess.CompletedProcess([], code, stdout=text))
+
+
+class ReadingTests(unittest.TestCase):
+    def test_a_dark_wake_has_no_graphics_and_an_unreadable_state_is_unknown(self) -> None:
+        self.assertIs(sleep_state.fully_awake(state("CPU Graphics Audio Network")), True)
+        self.assertIs(sleep_state.fully_awake(state("CPU Disk Network")), False)
+        self.assertIsNone(sleep_state.fully_awake(state("CPU Graphics", code=1)))
+        self.assertIsNone(sleep_state.fully_awake(mock.Mock(side_effect=FileNotFoundError("pmset"))))
+        self.assertIsNone(sleep_state.fully_awake(mock.Mock(return_value=subprocess.CompletedProcess([], 0, stdout="x"))))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS clocks")
+    def test_the_sleep_clock_stands_while_the_mac_is_awake(self) -> None:
+        first, second = sleep_state.slept_clock(), sleep_state.slept_clock()
+        assert first is not None and second is not None
+        self.assertLess(abs(second - first), sleep_state.SLEPT_SECONDS)
+
+
+class WatchTests(unittest.TestCase):
+    def watch(self, clocks: tuple[float | None, float | None], awake: bool | None, text: str | None,
+              run: tuple[str, str] = ("03:50:00", "04:40:00")) -> tuple[str | None, int]:
+        readings = iter(clocks)
+        read = mock.Mock(return_value=text)
+        watch = sleep_state.Watch(clock=lambda: next(readings), awake=lambda: awake, interval=3600)
+        return watch.finish(at(run[0]), at(run[1]), read), read.call_count
+
+    def test_a_run_with_no_sleep_clock_and_awake_samples_never_reads_the_log(self) -> None:
+        self.assertEqual(self.watch((100.0, 100.01), True, log(EARLIER, *NIGHT)), (None, 0))
+        self.assertEqual(self.watch((None, None), None, log(EARLIER, *NIGHT)), (None, 0))
+
+    def test_a_clock_that_slept_gives_the_logs_verdict(self) -> None:
+        line_, reads = self.watch((100.0, 1800.0), True, log(EARLIER, *NIGHT))
+        self.assertEqual(reads, 1)
+        self.assertIn("WARNING sleep: this run overlapped system sleep from 2026-12-02 04:00:00 +0400", line_ or "")
+
+    def test_a_clock_that_slept_warns_even_when_the_log_cannot_say(self) -> None:
+        for text, why in ((None, "could not be read"), (log(EARLIER), "shows none")):
+            line_, _ = self.watch((100.0, 160.0), True, text)
+            self.assertIn("WARNING sleep: the Mac's clocks say it slept 60 s", line_ or "")
+            self.assertIn(why, line_ or "")
+
+    def test_a_dark_sample_alone_trusts_a_clean_log_and_says_unknown(self) -> None:
+        self.assertIn("in dark wake 60 s", self.watch((5.0, 5.0), False, log(EARLIER, *NIGHT[:2]),
+                                                      ("04:11:00", "04:12:00"))[0] or "")
+        self.assertEqual(self.watch((5.0, 5.0), False, log(EARLIER)), (None, 1))
+        self.assertIn("unknown whether", self.watch((5.0, 5.0), False, None)[0] or "")
+
+    def test_a_dark_wake_between_the_ends_is_seen_by_a_sample(self) -> None:
+        seen = threading.Event()
+        answers = iter((True, False))
+
+        def awake() -> bool:
+            answer = next(answers, True)
+            if not answer:
+                seen.set()
+            return answer
+
+        watch = sleep_state.Watch(clock=lambda: 0.0, awake=awake, interval=0.01)
+        self.assertTrue(seen.wait(30))
+        self.assertIsNotNone(watch.finish(at("04:00:00"), at("05:00:00"), lambda: None))
+
+
+WARNING = "WARNING sleep: this run overlapped system sleep from 2026-12-02 04:00:00 +0400: its results cannot be trusted"
+
+
+class Slept:
+    def finish(self, start: datetime, end: datetime) -> str:
+        return WARNING
+
+
+class QueuedRunTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        env = mock.patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": str(Path(self.temporary.name) / "home")})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop(run_queue.TICKET_ENV, None)
+        for target, name in ((run_queue.menubar, "ensure_running"), (run_queue, "say")):
+            patched = mock.patch.object(target, name)
+            patched.start()
+            self.addCleanup(patched.stop)
+
+    def run_quiet(self, watch: object, code: str = "pass") -> tuple[int, str, Path]:
+        logs: list[Path] = []
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            result = run_queue.run("quick", [sys.executable, "-c", code], quiet=True, log_sink=logs.append,
+                                   watch_sleep=lambda: watch)
+        return result, out.getvalue(), logs[0]
+
+    def test_a_slept_run_is_marked_in_its_result_log_history_and_wait(self) -> None:
+        code, out, path = self.run_quiet(Slept(), "raise SystemExit(3)")
+        self.assertEqual(code, 3)  # the mark changes no exit code
+        first, second = out.splitlines()[:2]
+        self.assertIn("FAIL exit=3", first)
+        self.assertTrue(first.endswith(" WARNING-sleep"), first)
+        self.assertEqual(second, WARNING)
+        self.assertEqual(smoke.sleep_warning(path), WARNING)
+        entry = run_queue.history_entry(1)
+        assert entry is not None
+        self.assertEqual(entry["sleep"], WARNING)
+        waited = run_queue._wait_lines(1, entry)
+        self.assertIn("WARNING-sleep", waited[0])
+        self.assertEqual(waited[1], WARNING)
+
+    def test_a_clean_run_and_a_broken_watch_say_nothing(self) -> None:
+        clean = mock.Mock(finish=mock.Mock(return_value=None))
+        broken = mock.Mock(finish=mock.Mock(side_effect=RuntimeError("clock")))
+        for watch in (clean, broken):
+            code, out, path = self.run_quiet(watch)
+            self.assertEqual((code, "sleep" in out, smoke.sleep_warning(path)), (0, False, None))
+
+
+class SmokeChainTests(unittest.TestCase):
+    def test_the_summary_and_the_last_line_name_the_slept_steps_and_daily_still_reads_it(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        slept, clean = Path(temporary.name) / "slept.log", Path(temporary.name) / "clean.log"
+        slept.write_text(f"x\nARCANUM_QUEUE ticket=4 {WARNING}\n")
+        clean.write_text("x\n")
+
+        def runner(kind, command, *, log_sink, **rest) -> int:
+            log_sink(slept if command[0] == "a" else clean)
+            return 0
+
+        lines: list[str] = []
+        with mock.patch.object(smoke.smoke_history, "append"), mock.patch.object(smoke.smoke_history, "work_tree"):
+            smoke.execute([smoke.Step("one", "quick", ("a",)), smoke.Step("two", "quick", ("b",))], runner, lines.append, [])
+        self.assertIn(f"  sleep: one: {WARNING}", lines)
+        self.assertEqual(sum("sleep: two" in item for item in lines), 0)
+        self.assertTrue(lines[-1].startswith("SMOKE PASS 2 of 2"), lines[-1])
+        self.assertIn("(WARNING sleep: 1 step run(s)", lines[-1])
+        self.assertEqual(daily.parse_smoke("\n".join(lines), 0).passed, ["one", "two"])
 
 
 if __name__ == "__main__":

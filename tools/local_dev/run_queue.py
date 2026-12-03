@@ -17,6 +17,7 @@ or was killed; a waiter checks the queue every POLL_SECONDS, so the next run sta
 from __future__ import annotations
 
 import ctypes
+from datetime import datetime
 import errno
 import fcntl
 import json
@@ -30,7 +31,7 @@ import sys
 import time
 from typing import Any, Callable, Sequence
 
-from . import config, memory_state, menubar, run_log, start_check
+from . import config, memory_state, menubar, run_log, sleep_state, start_check
 
 SCHEMA = "arcanum-run-queue-v1"
 KINDS = ("window", "headless", "export", "dotnet", "quick", "solo")
@@ -1168,7 +1169,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         hold: Callable[[], None] | None = None, sleep: Callable[[float], None] = time.sleep, quiet: bool = False,
         start: start_check.StartCheck | None = None, log_sink: Callable[[Path], None] | None = None,
         estimate: float | None = None, strict_memory: bool = False,
-        read_memory: Callable[[], memory_state.MemoryState] = memory_state.read) -> int:
+        read_memory: Callable[[], memory_state.MemoryState] = memory_state.read,
+        watch_sleep: Callable[[], sleep_state.Watch] | None = None) -> int:
     """Wait for this run's turn, run the command, give the place to the next run. Returns the command's exit code,
     TIMEOUT_EXIT when it ran out of time, or 128+N when this wrapper was stopped by signal N. `hold`, called after the
     command succeeded, keeps the place while something the command left running is still open (the detached viewer).
@@ -1179,7 +1181,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     reads its stages' PASS lines there). `estimate` (ARC-DEV-390) is the seconds the command is expected to take, for the
     queue order (the kind's default when None): a short run is not queued behind a long one that arrived a little
     before it. A `solo` run (ARC-DEV-3681) says the memory state when it starts, in its log and on its PASS/FAIL line,
-    and warns when it is low; `strict_memory` then refuses it (LOW_MEMORY_EXIT)."""
+    and warns when it is low; `strict_memory` then refuses it (LOW_MEMORY_EXIT). A run that overlapped system sleep or
+    dark wake says so (ARC-DEV-3777, sleep_state.Watch): on its own line, on the PASS/FAIL line, in a quiet run's log
+    and in the history; its exit code is unchanged."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}")
     if not command:
@@ -1236,6 +1240,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     environment: dict[str, str] = {}
     memory: memory_state.MemoryState | None = None
     refused = False
+    watch: sleep_state.Watch | None = None
+    slept: str | None = None
     try:
         _wait_turn(fd, ticket, sleep)
         waited = ticket["startedAt"] - ticket["enqueuedAt"]
@@ -1257,6 +1263,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             if output is not None and notes:
                 os.write(output, "".join(f"ARCANUM_QUEUE ticket={ticket['seq']} {line}\n" for line in notes).encode())
             if not refused:
+                watch = _start_watch(watch_sleep or sleep_state.Watch, ticket["seq"])
                 streams: dict[str, Any] = {} if output is None else {
                     "stdin": subprocess.DEVNULL, "stdout": output, "stderr": subprocess.STDOUT}
                 child = subprocess.Popen(list(command), env=environment, start_new_session=True,
@@ -1287,6 +1294,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         exit_code = 128 + (stopped[0] if stopped else signal.SIGINT)
     finally:
         critical[0] = True
+        if watch is not None:  # while a stop is still only recorded: a slept run reads the power log, which takes seconds
+            slept = _judge_sleep(watch, ticket, log)
         for number, handler in previous.items():
             signal.signal(number, handler)
         if stopped:  # ARC-DEV-3767: also one that was only recorded while this run was ending: the caller's chain stops
@@ -1305,6 +1314,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
                           "peersEnd": _peers_now(ticket["seq"]), "loadStart": ticket.get("loadStart"), "loadEnd": _load()})
         if memory is not None:
             entry["memory"] = memory.describe()
+        if slept is not None:
+            entry["sleep"] = slept
         _history(entry)
         try:
             path.unlink()
@@ -1317,6 +1328,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             lines[0] += f" {memory.describe()}"
         if reason:  # ARC-DEV-059: why the start check failed the run, right under the FAIL line
             lines.insert(1, f"start check: {reason[0]}")
+        _mark_slept(lines, slept)
         print("\n".join(lines), flush=True)
     if kind == "dotnet" and ticket.get("startedAt"):
         # ARC-DEV-300: after the result is printed, so a slow shutdown delays nothing the caller reads; whatever goes
@@ -1332,6 +1344,40 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         if note:
             say(f"note: {note}")
     return exit_code
+
+
+def _start_watch(watch: Callable[[], sleep_state.Watch], seq: int) -> sleep_state.Watch | None:
+    try:
+        return watch()
+    except Exception as error:  # noqa: BLE001 - watching for sleep must never stop a run
+        say(f"note: ticket={seq} is not watched for sleep: {error}")
+        return None
+
+
+def _judge_sleep(watch: sleep_state.Watch, ticket: dict[str, Any], log: Path | None) -> str | None:
+    """ARC-DEV-3777: the sleep warning of a run that just ended, said at once and appended to a quiet run's log (where the
+    smoke runner reads it), else None. Never raises and never changes the run's exit code."""
+    try:
+        line = watch.finish(datetime.fromtimestamp(ticket["startedAt"]).astimezone(), datetime.now().astimezone())
+        if line is None:
+            return None
+        marked = f"ARCANUM_QUEUE ticket={ticket['seq']} {line}"
+        say(f"ticket={ticket['seq']} {line}")
+        if log is not None:
+            with open(log, "a", encoding="utf-8") as handle:
+                handle.write(f"\n{marked}\n")
+        return line
+    except Exception as error:  # noqa: BLE001
+        say(f"note: ticket={ticket['seq']} whether it overlapped sleep is not known: {error}")
+        return None
+
+
+def _mark_slept(lines: list[str], slept: object) -> None:
+    """The result lines of a run that overlapped sleep: a word on the PASS/FAIL line (a filtered output keeps it) and the
+    warning under it."""
+    if isinstance(slept, str):
+        lines[0] += " WARNING-sleep"
+        lines.insert(1, slept)
 
 
 def wait_unlocked(path: Path) -> None:
@@ -1553,6 +1599,7 @@ def _wait_lines(seq: int, entry: dict[str, Any]) -> list[str]:
     if isinstance(entry.get("memory"), str):  # ARC-DEV-3681: a solo run's PASS/FAIL line keeps its memory state
         lines[0] += f" {entry['memory']}"
     lines[0] += f" ticket={seq} kind={entry.get('kind')} label=\"{entry.get('label', '')}\""
+    _mark_slept(lines, entry.get("sleep"))
     return lines
 
 
