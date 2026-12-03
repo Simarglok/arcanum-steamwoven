@@ -166,4 +166,77 @@ public sealed class AreaAiHeroAttackBackTests
 
         Assert.AreEqual(0, AttackBacks(host).Length);
     }
+
+    // ARC-COMBAT-3667: the attack starter behind the response (0x434B00) over NPCs standing on the hero's tile.
+    private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host) Stacked(bool both, bool heroInCombat, bool turnBased = false)
+    {
+        var f = AreaAiHostRebindTests.Open();
+        var hero = AreaAiHostRebindTests.HeroCell;
+        AreaAiNpc[] npcs = both ? [new(f.A, f.RowA, hero), new(f.B, f.RowB, hero)] : [new(f.A, f.RowA, hero)];
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), npcs) with { HeroTurnBased = () => turnBased });
+        if (heroInCombat) f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        return (f, host);
+    }
+
+    private static GoalType? Goal(AreaAiHost host, string npc) => host.RunOf(npc)?.Bottom.Goal;
+
+    [TestMethod]
+    [DataRow(false, false, DisplayName = "out of combat mode")]
+    [DataRow(true, true, DisplayName = "in combat mode with the turn-based option on and no round")]
+    public void A_hero_with_no_fidget_asks_its_tile_sharer_to_move_and_does_not_attack(bool inCombat, bool turnBased)
+    {
+        var (f, host) = Stacked(both: false, heroInCombat: inCombat, turnBased);
+        using var _ = f;
+        var started = 0;
+
+        Assert.AreEqual(HeroAttackStart.TileSharer, host.HeroStartsAttack(true, false, false, () => ++started > 0));
+
+        Assert.AreEqual(0, started);
+        Assert.AreEqual(GoalType.PleaseMove, Goal(host, f.A));
+        Assert.AreEqual(AiSchedulerRules.Pc, host.RunOf(f.A)!.Bottom.Target, "it moves away from the hero");
+    }
+
+    [TestMethod]
+    public void A_hero_holding_its_combat_mode_fidget_attacks_from_a_shared_tile()
+    {
+        var (f, host) = Stacked(both: true, heroInCombat: true);
+        using var _ = f;
+        var started = 0;
+
+        Assert.AreEqual(HeroAttackStart.Started, host.HeroStartsAttack(true, false, false, () => ++started > 0));
+
+        Assert.AreEqual(1, started);
+        Assert.IsNull(Goal(host, f.A));
+        Assert.IsNull(Goal(host, f.B));
+    }
+
+    [TestMethod]
+    [DataRow(true, false, 0, DisplayName = "Body of Air")]
+    [DataRow(false, true, 0, DisplayName = "an equal attack queued")]
+    [DataRow(false, false, 1, DisplayName = "the interrupt or the run start refused")]
+    public void A_refused_attack_start_steps_the_critters_on_the_tile_apart(bool bodyOfAir, bool equal, int asksTheRun)
+    {
+        var (f, host) = Stacked(both: true, heroInCombat: true);
+        using var _ = f;
+        var asked = 0;
+
+        Assert.AreEqual(HeroAttackStart.Refused, host.HeroStartsAttack(true, bodyOfAir, equal, () => { asked++; return false; }));
+
+        Assert.AreEqual(asksTheRun, asked);
+        Assert.IsNull(Goal(host, f.A), "the smaller handle stays");
+        Assert.AreEqual(GoalType.PleaseMove, Goal(host, f.B));
+        Assert.AreEqual(f.A, host.RunOf(f.B)!.Bottom.Target);
+    }
+
+    [TestMethod]
+    public void A_refused_start_gate_asks_nobody()
+    {
+        var (f, host) = Stacked(both: true, heroInCombat: false);
+        using var _ = f;
+
+        Assert.AreEqual(HeroAttackStart.GateRefused, host.HeroStartsAttack(false, true, true, () => true));
+
+        Assert.IsNull(Goal(host, f.A));
+        Assert.IsNull(Goal(host, f.B));
+    }
 }
