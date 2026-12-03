@@ -113,8 +113,10 @@ public partial class TerrainViewerApp
             if (!first.Hit) Require(!_npcShotStrikesForSelfTest.Any(s => s.Shot == first.Shot && s.Struck == AiSchedulerRules.Pc && s.Damage is > 0), "a missed shot did not hurt the hero it was aimed at");
             // ARC-COMBAT-1140: the second leg, an arrow of the same archer through an object of the map.
             var objectLeg = NpcShotObjectLeg(session, runtime, entity, Frame);
+            // ARC-COMBAT-3848: the third leg, the same archer with a real boomerang's fields lent to its weapon: it flies out, turns and returns.
+            var boomerangLeg = await NpcBoomerangLegAsync(session, runtime, entity, map, start.Value, shooter.Target, Frame);
             GD.Print("ARC-DEV-282 native-smoke npc-shot PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                RuntimeMap = runtime, Archer = shooter.Row.PrototypeNumber, Shots = _npcShotLaunchesForSelfTest.Count, Hit = first.Hit, Strike = end.Strike.ToString(), Struck = end.Struck ?? "none", HeroLost = lost, ObjectLeg = objectLeg,
+                RuntimeMap = runtime, Archer = shooter.Row.PrototypeNumber, Shots = _npcShotLaunchesForSelfTest.Count, Hit = first.Hit, Strike = end.Strike.ToString(), Struck = end.Struck ?? "none", HeroLost = lost, BoomerangLeg = boomerangLeg, ObjectLeg = objectLeg,
                 Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally
@@ -125,6 +127,100 @@ public partial class TerrainViewerApp
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
             _worldFocused = focused; RestoreWorldTestTime(testTime);
             PublishWorldSelection();
+        }
+    }
+
+    // ARC-COMBAT-3848 (ledger BR1-BR10, NB rows): the archer's weapon takes the fields of an installed boomerang (prototypes 6184-6191), and the AI host's own attack throws it: the projectile flies out, turns at its first end
+    // and flies back to the archer; while it is away the archer throws no other; back, the thrower responds (combat mode, the "auto attack" option). ARC_NPC_BOOMERANG_CAPTURE=FOLDER saves the view before the throw,
+    // while it flies out and while it flies back. NONE (printed, not a failure) without an installed boomerang or after a critical miss took it.
+    private async Task<string> NpcBoomerangLegAsync(GameSessionOwner session, int runtime, string archer, AreaMapRuntime map, CellCoord start, AreaCombatTarget target, Action frame)
+    {
+        static void Require(bool value, string why)
+        {
+            if (value) return;
+            GD.Print("ARC-COMBAT-3848 npc-boomerang leg FAIL: " + why);
+            throw new InvalidOperationException("AREA_NPC_BOOMERANG_LEG_FAILED");
+        }
+        var captureDir = System.Environment.GetEnvironmentVariable("ARC_NPC_BOOMERANG_CAPTURE");
+        async Task Capture(string name)
+        {
+            if (string.IsNullOrEmpty(captureDir)) return;
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            // The view sits above the hero, so the diagnostic palette covers no actor.
+            _camera!.ResetWorld(WorldAnchor + new GamepadLab.Core.Vec2(0, -80), WorldViewport, 2);
+            PublishWorldSelection();
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            System.IO.Directory.CreateDirectory(captureDir);
+            using var image = GetViewport().GetTexture().GetImage();
+            image.SavePng(System.IO.Path.Combine(captureDir, name + ".png"));
+        }
+        var boomerang = Enumerable.Range(6184, 8).Select(number => PrototypeItems()?.Fields(number))
+            .FirstOrDefault(fields => fields?.Weapon is { } w && w.Flags.HasFlag(Arcanum.Data.Combat.CombatWeaponFlags.Boomerangs) && w.Range >= 12);
+        if (boomerang is null || _combatHost!.Worn(session, runtime, archer)?.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is not { Entity: { } weapon } held)
+            return "NONE (no installed boomerang prototype or no wielded weapon)";
+        _combatHost.LendItemFieldsForSmoke(weapon, held.Fields with { Weapon = boomerang.Weapon, Item = boomerang.Item });
+        try
+        {
+            RetireAiHost(); _aiHostStamp = null;
+            foreach (var leftover in session.QueryShotsInFlight()) session.EndShot(leftover);
+            var life = target.Build.Combat!.Target;
+            session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+            AreaSmokePlace(map, start);
+            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            if (!HeroInCombatMode) ToggleCombatMode();
+            if (!string.IsNullOrEmpty(captureDir))
+            {
+                // The view before the throw: the AI is off while the capture waits for drawn frames; the view sits above the hero so the diagnostic palette covers no actor.
+                _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; ClearAreaProjectiles("the capture");
+                PublishWorldSelection();
+                await Capture("npc-boomerang-before");
+                _aiForSmoke = true; RetireAiHost(); _aiHostStamp = null;
+            }
+            PublishWorldSelection();
+            var host = AreaAiHostNow();
+            Require(host is not null, "the AI host is built");
+            _projectileEndsForSelfTest.Clear(); _boomerangTurnsForSelfTest.Clear(); _npcBoomerangBacksForSelfTest.Clear(); _npcShotStrikesForSelfTest.Clear();
+            host!.HeroAttacked(archer);
+            AreaProjectile? flying = null;
+            for (var f = 0; f < 6000 && flying is null; f++)
+            {
+                frame();
+                flying = _projectiles.FirstOrDefault(p => p.Returns && p.Shooter is not null);
+            }
+            if (flying is null) return $"NONE (the archer threw no boomerang: {host.TraceOf(archer)?.Perform} {host.TraceOf(archer)?.Hit})";
+            var shot = flying.Shot;
+            Require(session.QueryNpcBoomerangInFlight(archer) && session.QueryShotReturns(shot), "the boomerang flies and marks the thrower");
+            Require(_combatHost.Worn(session, runtime, archer)?.Any(item => item.Slot == EquipmentSlot.Weapon && item.Entity == weapon) == true, "it stays in the hand");
+            var outbound = false; var back = false;
+            if (host!.Tile(archer) is { } at && Math.Max(Math.Abs(flying.Flight.Tile.X - at.X), Math.Abs(flying.Flight.Tile.Y - at.Y)) >= 2) { outbound = true; await Capture("npc-boomerang-out"); }
+            for (var f = 0; f < 3000 && _projectiles.Any(p => p.Shot == shot); f++)
+            {
+                frame();
+                if (_projectiles.FirstOrDefault(p => p.Shot == shot) is not { } now) break;
+                // The captures: out once it left the thrower's side, back once it is near the thrower again (both within the window).
+                var apart = host.Tile(archer) is { } home ? Math.Max(Math.Abs(now.Flight.Tile.X - home.X), Math.Abs(now.Flight.Tile.Y - home.Y)) : 0;
+                if (!now.State.Returning && !outbound && apart >= 2) { outbound = true; await Capture("npc-boomerang-out"); }
+                if (now.State.Returning && !back && apart is >= 3 and <= 5) { back = true; await Capture("npc-boomerang-back"); }
+                if (_projectiles.Any(p => p.Shot == shot))
+                    Require(session.QueryNpcBoomerangInFlight(archer) && _projectiles.Count(p => p.Shooter is not null) == 1,
+                        $"the archer throws no other while it is away (mark {session.QueryNpcBoomerangInFlight(archer)}, flying {_projectiles.Count(p => p.Shooter is not null)})");
+            }
+            Require(!_projectiles.Any(p => p.Shot == shot) && !session.QueryShotsInFlight().Contains(shot), "the boomerang's flight ended and the session holds no shot");
+            Require(_boomerangTurnsForSelfTest.Count(t => t.Shot == shot) == 1, $"it turned once ({_boomerangTurnsForSelfTest.Count})");
+            var turn = _boomerangTurnsForSelfTest.First(t => t.Shot == shot);
+            Require(host.Tile(archer) is { } tile && turn.To == tile, $"it turned toward the thrower's tile ({turn.From}->{turn.To})");
+            var response = _npcBoomerangBacksForSelfTest.FirstOrDefault(b => b.Shot == shot.Id);
+            Require(response.Thrower == archer, "the thrower answered the return");
+            var result = $"turned {turn.From.X},{turn.From.Y}->{turn.To.X},{turn.To.Y} response target={response.Target ?? "none"} reattack={response.Attacks}"
+                + $" ends={string.Join(",", _projectileEndsForSelfTest.Where(e => e.Shot.Id == shot.Id).Select(e => e.Strike))}";
+            GD.Print("ARC-COMBAT-3848 native-smoke npc-boomerang PASS " + result);
+            return result;
+        }
+        finally
+        {
+            ClearAreaProjectiles("the boomerang leg ended");
+            _combatHost.LendItemFieldsForSmoke(weapon, null);
         }
     }
 

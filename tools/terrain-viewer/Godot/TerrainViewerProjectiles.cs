@@ -31,6 +31,8 @@ public partial class TerrainViewerApp
     private readonly List<(string Item, CellCoord Tile, GameSessionDisposition Disposition)> _thrownLandingsForSelfTest = [];
     // ARC-COMBAT-019: the boomerangs' turns so far, for the smoke: the shot, the tile it turned on and the tile it flies back to.
     private readonly List<(SessionShot Shot, CellCoord From, CellCoord To)> _boomerangTurnsForSelfTest = [];
+    // ARC-COMBAT-3848: the NPC boomerang returns, for the smoke: the shot, the thrower, the target of the response and whether it attacks again.
+    private readonly List<(long Shot, string Thrower, string? Target, bool Attacks)> _npcBoomerangBacksForSelfTest = [];
     // ARC-DEV-140: the shots whose flight goal ended before its first tick (a throw at the thrower's own tile, a refused line), for the smoke: the goal's own end fires no item event (GT53).
     private int _projectilesUnlaunchedForSelfTest;
     // ARC-DEV-140 (B14): the item events a shot's end fired so far, for the smoke: the shot, the item, the tile, the item spells the executor fired (spell numbers) and how many of them started.
@@ -250,7 +252,8 @@ public partial class TerrainViewerApp
         var projectile = new AreaProjectile
         {
             Shot = shot, Owner = owner, Map = CurrentAreaMap, Target = targetRow, Object = obj, Shooter = shooterRow, Destination = destination, Art = faced,
-            Flight = new(from, from, [(0, 0)], 1, from, 0, 0, 0), State = new(facts.Hit, false, facts.Range),
+            // ARC-COMBAT-3848: an NPC's boomerang turns back at its first end, as the hero's.
+            Flight = new(from, from, [(0, 0)], 1, from, 0, 0, 0), State = new(facts.Hit, false, facts.Range), Returns = owner.QueryShotReturns(shot),
             // ARC-RENDER-2035 (PF4): the shot's pace is the launcher's projectile-speed entry of the weapon list.
             StepsPerTick = WeaponFlightSteps(_aiHost?.LaunchingWeapon is { } launching && launching.Shooter == shooter ? launching.Weapon : NpcWieldedWeaponPrototype(owner, shooter)),
             Launched = new(atObject && obj is null ? null : target, false, obj is not null, shooter, null),
@@ -266,7 +269,7 @@ public partial class TerrainViewerApp
         }
         _npcShotLaunchesForSelfTest.Add((shot.Id, facts.Hit, shooter));
         GD.Print($"ARC-DEV-282 npc-shot-launch shot={shot.Id} entity={projectile.Entity} shooter={shooter} target={target} hit={facts.Hit} range={facts.Range} from={from.X},{from.Y}"
-            + $" to={destination.X},{destination.Y} direction={direction} art={(faced is { } a ? $"0x{a:X8}" : "none")}");
+            + $" to={destination.X},{destination.Y} direction={direction} art={(faced is { } a ? $"0x{a:X8}" : "none")}" + (projectile.Returns ? " boomerang" : ""));
         RecordForSelfTest(ProjectileStepsForSelfTest, projectile.StepsPerTick);
         SyncAreaProjectileBodies();
         return true;
@@ -441,7 +444,18 @@ public partial class TerrainViewerApp
         var owner = projectile.Owner;
         owner.ReturnShot(projectile.Shot);
         if (_worldActor.Session is not AreaGridSession session) { EndProjectile(projectile, ProjectileStrikeKind.None, null, "no actor to return to"); return BoomerangTurnEnd.Ended; }
-        var hero = HeroCellNow(session);
+        // ARC-COMBAT-3848 (BR4, type-neutral): an NPC's boomerang flies back to the tile its thrower stands on at the turn.
+        CellCoord hero;
+        if (projectile.Shooter is { } shooter)
+        {
+            if (AreaAiHostNow()?.Tile(AreaConversationState.EntityId(shooter)) is not { } there)
+            {
+                EndProjectile(projectile, ProjectileStrikeKind.None, null, "no thrower to return to");
+                return BoomerangTurnEnd.Ended;
+            }
+            hero = there;
+        }
+        else hero = HeroCellNow(session);
         var from = projectile.Flight.Tile;
         var (flight, shot) = ProjectileRules.TurnBack(projectile.Flight, projectile.State, hero);
         projectile.State = shot;
@@ -489,8 +503,22 @@ public partial class TerrainViewerApp
     // ARC-COMBAT-3666 (the ranged smoke): the AI host is built for a returned boomerang's response and retired after it.
     private bool _aiLentForReturnSelfTest;
 
+    // ARC-COMBAT-3848: the second end of an NPC's boomerang: its thrower responds to what the shot was fired at (the goal's target slot; none for the flight goal's own end or a wall) through the AI host
+    // (<see cref="AreaAiHost.NpcBoomerangBack"/>).
+    private void RespondToNpcReturn(AreaProjectile projectile, AreaObjectRecord shooter, bool goalEnd)
+    {
+        var owner = projectile.Owner;
+        if (!ReferenceEquals(owner, _areaSession) || projectile.Map != CurrentAreaMap || AreaAiHostNow() is not { } ai || !ReferenceEquals(ai.Session, owner)) return;
+        var thrower = AreaConversationState.EntityId(shooter);
+        var target = goalEnd ? null : projectile.Launched?.Target;
+        var attacks = ai.NpcBoomerangBack(thrower, target);
+        _npcBoomerangBacksForSelfTest.Add((projectile.Shot.Id, thrower, target, attacks));
+        GD.Print($"ARC-COMBAT-3848 npc-boomerang-back shot={projectile.Shot.Id} thrower={thrower} target={target ?? "none"} reattack={attacks}");
+    }
+
     private void RespondToReturn(AreaProjectile projectile, bool goalEnd)
     {
+        if (projectile.Shooter is { } shooter) { RespondToNpcReturn(projectile, shooter, goalEnd); return; }
         var owner = projectile.Owner;
         if (!ReferenceEquals(owner, _areaSession) || projectile.Map != CurrentAreaMap || owner.QueryHeroLife() is not { Status.IsActive: true }
             || _combatHost is null || AreaAiHostNow() is not { } ai || !ReferenceEquals(ai.Session, owner)) return;
@@ -542,10 +570,21 @@ public partial class TerrainViewerApp
             var struckCritter = struckHero || struck.Type is 15 or 16;
             var struckId = struckHero ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : AreaConversationState.EntityId(struck);
             var shooterId = AreaConversationState.EntityId(shooter);
-            _projectileHost?.Finish(projectile);
+            // ARC-COMBAT-3848 (0x4B2690): an NPC's boomerang turns back after its strike instead of ending, with its own item event.
+            var turns = projectile.Returns && !projectile.State.Returning;
+            var ai = AreaAiHostNow();
+            if (!turns || ai is null) _projectileHost?.Finish(projectile);
             // ARC-COMBAT-1717 (PF8, PF10): a thrown weapon lands on the tile left after its strike (the shot stays in the session for the landing) and its item event goes off there.
             var thrownWeapon = projectile.Thrown is not null;
-            if (AreaAiHostNow() is not { } ai)
+            ProjectileCrossResult AfterStrike(ProjectileCrossResult ended)
+            {
+                if (thrownWeapon) { EndOnTile(projectile); FireShotEnd(projectile, events); }
+                if (!turns) return ended;
+                var turned = StruckEnd(projectile);
+                FireShotEnd(projectile, events);
+                return turned;
+            }
+            if (ai is null)
             {
                 if (!thrownWeapon) owner.EndShot(projectile.Shot);
                 Ended(projectile, kind, null, $"an NPC's shot met {(struckCritter ? "a critter" : $"an object of type {struck.Type}")} without the AI host: no strike");
@@ -553,17 +592,11 @@ public partial class TerrainViewerApp
                 return ProjectileCrossResult.Ended;
             }
             // ARC-COMBAT-1140 (PF8, RH5): an object or a wall the arrow meets takes it as a forced hit (the damage step of an object, its break and the trap and BUST script of it).
-            if (!struckCritter)
-            {
-                var onObject = NpcShotOnObject(projectile, kind, struck, ai, shooterId);
-                if (thrownWeapon) { EndOnTile(projectile); FireShotEnd(projectile, events); }
-                return onObject;
-            }
+            if (!struckCritter) return AfterStrike(NpcShotOnObject(projectile, kind, struck, ai, shooterId, turns));
             var landed = ai.LandShot(shooterId, projectile.Shot, struckId);
             _npcShotStrikesForSelfTest.Add((projectile.Shot.Id, struckId, landed?.Disposition ?? GameSessionDisposition.Rejected, landed?.Life?.HitPointDamage));
             Ended(projectile, kind, struckId, $"an NPC's shot: disposition={landed?.Disposition} failure={landed?.Failure} outcome={landed?.Resolution?.Outcome} damage={landed?.Life?.HitPointDamage}");
-            if (thrownWeapon) { EndOnTile(projectile); FireShotEnd(projectile, events); }
-            return ProjectileCrossResult.Ended;
+            return AfterStrike(ProjectileCrossResult.Ended);
         }
         ProjectileCrossResult end;
         // ARC-COMBAT-2568 (RH6, 0x4B2F60): a companion the shot meets is struck like any critter (its identity, its live cell).
@@ -628,7 +661,7 @@ public partial class TerrainViewerApp
     /// nothing, as the hero's strike; then the floaters, the status line and the object's trap and BUST script (the shooter is no triggerer or breaker here, as for a hit with no attacker: not modelled), the inventory a spill changed.
     /// An item on the ground, a companion's row or an object with no target ends the shot with no strike (as before).
     /// </summary>
-    private ProjectileCrossResult NpcShotOnObject(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck, AreaAiHost ai, string shooterId)
+    private ProjectileCrossResult NpcShotOnObject(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck, AreaAiHost ai, string shooterId, bool turns)
     {
         var owner = projectile.Owner;
         if (struck.Type == 0)
@@ -642,7 +675,7 @@ public partial class TerrainViewerApp
         if (IsAreaCompanion(struck.Key) || ObjectTargets()?.Target(owner, struck.Key, AreaTrapped) is not { Refusal: null, Object: { } objectTarget } target || target.Kind is DamageableObjectKind.Item)
         {
             // ARC-COMBAT-1717: a thrown weapon's shot stays for its landing (the caller's).
-            if (projectile.Thrown is null) owner.EndShot(projectile.Shot);
+            if (projectile.Thrown is null && !turns) owner.EndShot(projectile.Shot);
             Ended(projectile, kind, null, $"an NPC's shot met an object of type {struck.Type} it cannot strike: no strike");
             return ProjectileCrossResult.Ended;
         }
@@ -744,7 +777,7 @@ public partial class TerrainViewerApp
         RunShotEndScripts(projectile, scripts, kind == ProjectileStrikeKind.DestinationEnd);
         Ended(projectile, kind, struck, why);
         if (kind == ProjectileStrikeKind.RangeEnd) { _attackNotice = "the shot flew past"; RefreshAreaStatus(); }
-        else if (kind == ProjectileStrikeKind.DestinationEnd && projectile.Returns) { _attackNotice = "the boomerang is back"; RefreshAreaStatus(); }
+        else if (kind == ProjectileStrikeKind.DestinationEnd && projectile.Returns) { if (projectile.Shooter is null) { _attackNotice = "the boomerang is back"; RefreshAreaStatus(); } }
         else if (kind == ProjectileStrikeKind.DestinationEnd) { _attackNotice = "the throw missed and fell aside"; RefreshAreaStatus(); }
         FireShotEnd(projectile, events);
     }

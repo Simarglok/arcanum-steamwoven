@@ -171,6 +171,12 @@ public sealed record CombatAnomalyProfile
     public bool CombatEntryRunsHeadSubturn { get; init; }
 
     /// <summary>
+    /// NB (ARC-COMBAT-3848; 0x4A9AD0 → 0x5F848C → 0x5678D0, a gameplay bug of the original): the dialog-end hook of a returned boomerang's response ignores the thrower and answers the local player, so an NPC's
+    /// returning boomerang ends whatever dialog the player has open. Steamwoven leaves the dialog (an attacked or boomerang-throwing hero's own dialog still ends in both settings).
+    /// </summary>
+    public bool NpcBoomerangEndsDialog { get; init; }
+
+    /// <summary>
     /// WG5 (ARC-AI-1313; ledger VA19, SWB21; classed a gameplay bug of the original, proposed to the owner under the rule of 2026-10-28): the standpoint step's wander start tests the sleeping bit it read at entry, so a wanderer that the
     /// step has just put to bed (NPC flag 0x200 clear, a bed on the standpoint tile) still starts its wander goal in the same step and walks off its bed while marked asleep. Steamwoven starts no wander for an NPC that is asleep after the bed look-up.
     /// </summary>
@@ -267,6 +273,7 @@ public sealed record CombatAnomalyProfile
         HeroAttacksBackAtOwnFollowers = true,
         OwnFollowerAttackTakesTurn = true,
         CombatEntryRunsHeadSubturn = true,
+        NpcBoomerangEndsDialog = true,
     };
 
     /// <summary>Both settings, default first.</summary>

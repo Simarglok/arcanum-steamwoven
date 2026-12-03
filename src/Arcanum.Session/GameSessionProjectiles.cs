@@ -122,7 +122,15 @@ public sealed partial class GameSessionOwner
     public bool QueryShotReturns(SessionShot shot)
     {
         ThrowIfDisposed();
-        return _shots.TryGetValue(shot, out var pending) && pending.Boomerang && !pending.Returning;
+        return _shots.TryGetValue(shot, out var pending) ? pending.Boomerang && !pending.Returning
+            : _npcArrows.TryGetValue(shot, out var arrow) && arrow.Boomerang && !arrow.Returning;
+    }
+
+    /// <summary>ARC-COMBAT-3848: whether <paramref name="shot"/> is a boomerang's in flight, out or back, the hero's or an NPC's.</summary>
+    public bool QueryBoomerangShot(SessionShot shot)
+    {
+        ThrowIfDisposed();
+        return _shots.TryGetValue(shot, out var pending) ? pending.Boomerang : _npcArrows.TryGetValue(shot, out var arrow) && arrow.Boomerang;
     }
 
     private bool HeroBoomerangAway() => _shots.Values.Any(pending => pending.Boomerang);
@@ -132,11 +140,18 @@ public sealed partial class GameSessionOwner
     /// or leaving the destination of a shot without a target) turns back to the hero instead (0x435A00) and strikes nothing more; a
     /// strike turns it back itself (<see cref="LandShot"/>, <see cref="LandShotOnObject"/>). The host flies it back
     /// (<see cref="Arcanum.Simulation.Combat.ProjectileRules.TurnBack"/>) and ends it where it arrives (<see cref="EndShot"/>). Nothing
-    /// saved changes. False when the shot is not in flight, not a boomerang's, or returning already.
+    /// saved changes. ARC-COMBAT-3848: an NPC's boomerang too. False when the shot is not in flight, not a boomerang's, or returning already.
     /// </summary>
     public bool ReturnShot(SessionShot shot)
     {
         ThrowIfDisposed();
+        // ARC-COMBAT-3848: an NPC's boomerang turns back the same way.
+        if (_npcArrows.TryGetValue(shot, out var arrow))
+        {
+            if (!arrow.Boomerang || arrow.Returning) return false;
+            _npcArrows[shot] = arrow with { Returning = true };
+            return true;
+        }
         if (!_shots.TryGetValue(shot, out var pending) || !pending.Boomerang || pending.Returning) return false;
         _shots[shot] = pending with { Returning = true };
         return true;

@@ -23,7 +23,7 @@ public static partial class GameSessionSnapshotCodec
     private static readonly string[] HeroShotFields =
         ["shot", "weapon", "skill", "skillLevel", "training", "reach", "check", "hit", "entity", "object", "thrown", "weaponItem", "struck", "boomerang", "returning"];
     private static readonly string[] NpcThrowFields = ["shot", "thrower", "thrown"];
-    private static readonly string[] NpcArrowFields = ["shot", "shooter", "values", "check", "hit", "target"];
+    private static readonly string[] NpcArrowFields = ["shot", "shooter", "values", "check", "hit", "target", "boomerang", "returning"];
     private static readonly string[] ThrownShotFields = ["item", "range"];
     private static readonly string[] CarriedCheckFields = ["refusal", "outcome", "missCause", "hitLocation", "aimed", "weaponMagicCancelled", "fate", "criticalSelfHit"];
     private static readonly string[] NpcAttackValuesFields = ["combatant", "weapon", "skill", "skillLevel", "training", "weaponSpeed", "attackCost", "speed", "range", "supported"];
@@ -146,6 +146,8 @@ public static partial class GameSessionSnapshotCodec
             WriteCarriedCheck(w, shot.Check);
             w.WriteBoolean("hit", shot.Hit);
             w.WriteString("target", shot.Target);
+            w.WriteBoolean("boomerang", shot.Boomerang);
+            w.WriteBoolean("returning", shot.Returning);
             w.WriteEndObject();
         }
         w.WriteEndArray();
@@ -373,7 +375,10 @@ public static partial class GameSessionSnapshotCodec
                 Int(v["speed"], vp + ".speed", int.MinValue, int.MaxValue), Int(v["range"], vp + ".range", int.MinValue, int.MaxValue), Bool(v["supported"], vp + ".supported"));
             var target = String(r["target"], at + ".target");
             arrows[i] = new SessionSavedNpcArrow(shot, Entity(r["shooter"], at + ".shooter"), values, CarriedCheckOf(r["check"], at + ".check"), Bool(r["hit"], at + ".hit"),
-                target is SessionNpcShotFacts.HeroTarget or SessionNpcShotFacts.LocationTarget ? target : Entity(r["target"], at + ".target"));
+                target is SessionNpcShotFacts.HeroTarget or SessionNpcShotFacts.LocationTarget ? target : Entity(r["target"], at + ".target"))
+            {
+                Boomerang = Bool(r["boomerang"], at + ".boomerang"), Returning = Bool(r["returning"], at + ".returning"),
+            };
         }
         var lastMissile = Int(f["lastMissile"], p + ".lastMissile", 0, int.MaxValue);
         var missileRows = Array(f["missiles"], p + ".missiles", SessionMissile.MaxMissiles);

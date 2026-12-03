@@ -67,7 +67,12 @@ public sealed record SessionSavedNpcThrow(SessionShot Shot, string Thrower, Sess
 
 /// <summary>ARC-DEV-288: an NPC's arrow or bullet in flight as a save keeps it: the shooter, its attack values at the shot (the strike's attacker), the carried check, whether it hit and
 /// its target (an NPC's entity, or <see cref="SessionNpcShotFacts.HeroTarget"/>).</summary>
-public sealed record SessionSavedNpcArrow(SessionShot Shot, string Shooter, SessionNpcAttackValues Values, SessionCarriedCheck Check, bool Hit, string Target);
+public sealed record SessionSavedNpcArrow(SessionShot Shot, string Shooter, SessionNpcAttackValues Values, SessionCarriedCheck Check, bool Hit, string Target)
+{
+    /// <summary>ARC-COMBAT-3848 (schema 108): an NPC's boomerang shot, and whether it turned back.</summary>
+    public bool Boomerang { get; init; }
+    public bool Returning { get; init; }
+}
 
 /// <summary>ARC-TECHNOLOGY-1635 (schema 100): a native trap's shot (script 30002) in flight as a save keeps it: the shooter object's entity (the cast map's id), the victim it was shot at and the amount the strike deals
 /// (the original's projectile field 0x4F).</summary>
@@ -120,7 +125,10 @@ public sealed partial class GameSessionOwner
         }).ToArray();
         var throws = _npcShots.Where(pair => carried.Contains(pair.Key)).OrderBy(pair => pair.Key.Id).Select(pair => new SessionSavedNpcThrow(pair.Key, pair.Value.Thrower, pair.Value.Thrown)).ToArray();
         var arrows = _npcArrows.Where(pair => carried.Contains(pair.Key)).OrderBy(pair => pair.Key.Id)
-            .Select(pair => new SessionSavedNpcArrow(pair.Key, pair.Value.Shooter, pair.Value.Values, SessionCarriedCheck.Of(pair.Value.Check), pair.Value.Hit, pair.Value.Target)).ToArray();
+            .Select(pair => new SessionSavedNpcArrow(pair.Key, pair.Value.Shooter, pair.Value.Values, SessionCarriedCheck.Of(pair.Value.Check), pair.Value.Hit, pair.Value.Target)
+            {
+                Boomerang = pair.Value.Boomerang, Returning = pair.Value.Returning,
+            }).ToArray();
         var trapShots = _trapShots.Where(pair => carried.Contains(pair.Key)).OrderBy(pair => pair.Key.Id)
             .Select(pair => new SessionSavedTrapShot(pair.Key, pair.Value.Shooter, pair.Value.Victim, pair.Value.Amount)).ToArray();
         return new(_lastProjectileNumber, projectiles, _nextShot, hero, throws, arrows)
@@ -163,7 +171,7 @@ public sealed partial class GameSessionOwner
             if (!SessionValidation.Entity(shot.Thrower) || !SessionValidation.Entity(shot.Thrown.Item) || shot.Thrown.Range < 0) return GameSessionFailure.InvalidSnapshot;
         foreach (var shot in saved.NpcArrows)
             if (!SessionValidation.Entity(shot.Shooter) || shot.Target is not (SessionNpcShotFacts.HeroTarget or SessionNpcShotFacts.LocationTarget) && !SessionValidation.Entity(shot.Target) || shot.Values.SkillLevel < 0
-                || !CarriedCheckFits(shot.Check, shot.Hit)) return GameSessionFailure.InvalidSnapshot;
+                || shot.Returning && !shot.Boomerang || !CarriedCheckFits(shot.Check, shot.Hit)) return GameSessionFailure.InvalidSnapshot;
         foreach (var shot in saved.TrapShots)
             if (!SessionValidation.Entity(shot.Shooter) || !SessionValidation.Entity(shot.Victim) || shot.Amount < 0) return GameSessionFailure.InvalidSnapshot;
         var carried = new HashSet<long>();
@@ -223,7 +231,10 @@ public sealed partial class GameSessionOwner
         // ARC-COMBAT-1717: the arrow of a thrown weapon (its shot is also an NPC throw) strikes with the thrown item as the strike's weapon.
         foreach (var shot in saved.NpcArrows)
             _npcArrows.Add(shot.Shot, new NpcArrow(shot.Shooter, shot.Values, shot.Check.Resolution(), shot.Hit, shot.Target,
-                saved.NpcThrows.FirstOrDefault(t => t.Shot == shot.Shot)?.Thrown.Item));
+                saved.NpcThrows.FirstOrDefault(t => t.Shot == shot.Shot)?.Thrown.Item)
+            {
+                Boomerang = shot.Boomerang, Returning = shot.Returning,
+            });
         foreach (var shot in saved.TrapShots) _trapShots.Add(shot.Shot, new(shot.Shooter, shot.Victim, shot.Amount));
         // ARC-DEV-289: the spell missiles and their counter.
         foreach (var missile in saved.Missiles) _missileObjects.Add(missile.Entity, missile);
