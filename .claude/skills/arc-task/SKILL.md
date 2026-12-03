@@ -33,7 +33,8 @@ Input: `$ARGUMENTS` (an issue number or the owner's description). Rules:
    is that worktree, only the branch is switched
    ([Orca](../../../docs/workflow/orca.md)). A slice of a
    [stack](../../../docs/workflow/tasks.md#stacked-prs) branches from the lower
-   slice's pushed branch instead. Check `pwd`. A worktree without
+   slice's pushed branch instead (`git fetch origin` first). Check `pwd`. A
+   worktree without
    `.claude/settings.json` gets a copy of the main checkout's.
 5. **Status**: set the label `status:in-progress`; in Orca also the
    [workspace card](../../../docs/workflow/orca.md#the-workspace-card).
