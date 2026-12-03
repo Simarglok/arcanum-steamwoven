@@ -20,8 +20,9 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaAiHostRebindTests
 {
-    private const int Map = 1;
-    private static readonly CellCoord HeroCell = new(58, 12), CellA = new(62, 10), CellB = new(130, 10);
+    internal const int Map = 1;
+    internal static readonly CellCoord HeroCell = new(58, 12);
+    private static readonly CellCoord CellA = new(62, 10), CellB = new(130, 10);
     private const string Profile = "arc-data-019-whole-map-original-rules-v1";
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), Map, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
