@@ -52,6 +52,8 @@ public partial class TerrainViewerApp
         SyncBarLights();
         // ARC-UI-1111: the clock's chain runs under the session whether the bars show or not (the original's interface stays made).
         SyncGameClock();
+        // ARC-UI-3741: a spell pane left open when F10 hid the bar is not drawn (the original draws it into the hidden strip).
+        if (_spellPane is not null) _spellPane.Concealed = _interfaceWindows.Bar.Hidden;
         if (!GameBarActive)
         {
             if (_gameBarPanel is { Visible: true } hidden)

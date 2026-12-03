@@ -1,3 +1,4 @@
+using System;
 using Arcanum.World;
 using Godot;
 
@@ -29,5 +30,29 @@ public partial class TerrainViewerApp
         SyncMessagePopup();
         GD.Print($"ARC-UI-3623 interface bar hidden={_interfaceWindows.Bar.Hidden} (stack {StackText()})");
         return true;
+    }
+
+    /// <summary>ARC-UI-3741 (ledger IB6): M and K reach their panes while F10 has hidden the bar (the original's compact interface
+    /// forwards the bar's key handler, 0x569060); not under the screens that take the keys.</summary>
+    private bool PaneKeysReachHiddenBar => _interfaceWindows.Bar.Hidden && !MainMenuOpen && !SaveListOpen && !PaletteOpen;
+
+    /// <summary>ARC-UI-3741: one M or K press of a pane (0x54DBF0): the open brings a hidden bar back before the pane is drawn in it,
+    /// the same key's close hides it again after the pane is gone.</summary>
+    private void PaneKey(bool opening, Action toggle)
+    {
+        if (opening) StepBarForPaneKey(true);
+        toggle();
+        if (!opening) StepBarForPaneKey(false);
+    }
+
+    private void StepBarForPaneKey(bool opened)
+    {
+        var hidden = _interfaceWindows.Bar.Hidden;
+        _interfaceWindows.Bar.PaneKey(opened);
+        if (hidden == _interfaceWindows.Bar.Hidden) return;
+        // Showing destroys the compact interface with its popup (0x568C90); the strips follow at once, not a frame later.
+        SyncMessagePopup();
+        SyncGameBar();
+        GD.Print($"ARC-UI-3741 interface bar hidden={_interfaceWindows.Bar.Hidden} (pane key, opened={opened})");
     }
 }

@@ -98,8 +98,8 @@ public partial class TerrainViewerApp
         if (decision.Pressed || decision.Echo) return true;
         // The original refuses only the main menu (0x541680, no bars then); like the button, the key works over the windows the bars stay over.
         if (!_worldFocused || WorldUiFocus) _gameBarNotice = "K ignored: palette, dialog or UI focus owns input";
-        else if (_gameBarPanel is not { Visible: true }) _gameBarNotice = "K: the interface bars are not shown";
-        else ToggleSkillsPane();
+        else if (_gameBarPanel is not { Visible: true } && !PaneKeysReachHiddenBar) _gameBarNotice = "K: the interface bars are not shown";
+        else PaneKey(!_gameBar.IsOn(AreaBarButton.Skills), ToggleSkillsPane);
         RefreshAreaStatus();
         return true;
     }

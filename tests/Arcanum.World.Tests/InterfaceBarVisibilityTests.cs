@@ -2,7 +2,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-UI-3623 (ledger IB1-IB5): F10 and the window modes that bring a hidden interface bar back, driven by the real mode
+/// <summary>ARC-UI-3623, ARC-UI-3741 (ledger IB1-IB6): F10, the pane keys and the window modes that bring a hidden interface bar back, driven by the real mode
 /// stack. Synthetic.</summary>
 [TestClass]
 public sealed class InterfaceBarVisibilityTests
@@ -95,6 +95,49 @@ public sealed class InterfaceBarVisibilityTests
         rig.Stack.OpenWindow(InterfaceMode.Logbook);
         rig.Stack.OpenWindow(InterfaceMode.Logbook);
         Assert.IsFalse(rig.Bar.Hidden, "a later window does not hide a bar the player showed (technical fix)");
+    }
+
+    [TestMethod]
+    public void A_pane_key_brings_a_hidden_bar_back_and_the_same_keys_close_hides_it()
+    {
+        var bar = new InterfaceBarVisibility();
+        bar.PaneKey(opened: true);
+        bar.PaneKey(opened: false);
+        Assert.IsFalse(bar.Hidden, "a shown bar stays shown");
+        bar.Toggle();
+        bar.PaneKey(opened: true);
+        Assert.IsFalse(bar.Hidden, "the open brings the bar back");
+        bar.PaneKey(opened: true);
+        Assert.IsFalse(bar.Hidden, "the other pane's key opens over a shown bar");
+        bar.PaneKey(opened: false);
+        Assert.IsTrue(bar.Hidden, "the close hides it again");
+    }
+
+    [TestMethod]
+    public void F10_over_an_open_pane_leaves_the_close_with_nothing_to_hide_and_no_stale_memory()
+    {
+        var bar = new InterfaceBarVisibility();
+        bar.Toggle();
+        bar.PaneKey(opened: true);
+        bar.Toggle();
+        bar.PaneKey(opened: false);
+        Assert.IsTrue(bar.Hidden);
+        bar.Toggle();
+        bar.PaneKey(opened: true);
+        bar.PaneKey(opened: false);
+        Assert.IsFalse(bar.Hidden, "a later pane does not hide a bar the player showed (technical fix)");
+    }
+
+    [TestMethod]
+    public void A_pane_closed_another_way_leaves_the_bar_shown_and_the_word_for_the_next_leave()
+    {
+        var rig = new Rig();
+        rig.Bar.Toggle();
+        rig.Bar.PaneKey(opened: true);
+        rig.Stack.OpenWindow(InterfaceMode.Inventory);
+        Assert.IsFalse(rig.Bar.Hidden);
+        rig.Stack.OpenWindow(InterfaceMode.Inventory);
+        Assert.IsTrue(rig.Bar.Hidden, "one remembered word: the window's leave hides the bar the pane's key brought back");
     }
 
     [TestMethod]
