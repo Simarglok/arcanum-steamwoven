@@ -602,7 +602,9 @@ before it. It replaces the earlier
   that stop in its ticket: for every kind, and also before the limit or without one, the next waiter finishes it, with
   SIGKILL 10 s after the stop began (ARC-DEV-3783). A wrapper from a checkout without it does not record its stop, and
   a waiter from such a checkout does not finish one: it waits for a Godot run's limit and may drop a `dotnet` ticket
-  while its command still lives.
+  while its command still lives. A signal that raises while the wrapper takes
+  or gives up the short lock of the queue itself (`queue.lock`) leaves no lock the wrapper would wait for: the lock is
+  released at once, or at the latest when the same process takes it again (ARC-DEV-3824).
 - **Crashes.** Each place is a ticket file in `~/Library/Application Support/Arcanum Steamwoven/run-queue/` (or
   `$ARCANUM_LOCAL_HOME/run-queue`) whose lock the wrapper holds; for Godot kinds the command holds it too, so a run
   whose wrapper was killed keeps its place until its command ends or runs out of time. The kernel drops the lock of a dead process, and a
@@ -810,10 +812,14 @@ library only). It lists the steps of [the owner re-check list](owner-checks.md) 
   is preselected. A result stores the folder name only. A report whose `report.md` head has the line `Check: ARC-TYPE-NNN#k`
   (ARC-DEV-2189, below) is listed under that step first, marked `★`, and the newest one is preselected for the step, whatever
   its time; a report tagged for another step is never preselected by time.
-- **Active check (ARC-DEV-2189).** Opening a step on the page (click, `j`/`k`) writes its id as one line into
+- **Active check (ARC-DEV-2189).** A step the owner picks on the page (click, `j`/`k`, a Tab focus, the `s` `d` `c` `n` keys on the
+  highlighted step, Reopen) has its id written as one line into
   `local/qa/active-check.txt` of the main checkout (git-ignored; the viewer's Ctrl+B reads it and tags its report, see the
   [bug report](../rendering/terrain-viewer.md)). The file is removed when the page starts and when it stops (Ctrl-C), and the viewer
   ignores one older than 12 hours. `POST /api/active {"step": ID or null}` writes or clears it (only a step of the list).
+  ARC-DEV-3841: the step the page selects itself after a mark moved the marked one to the answered group is highlighted only and the
+  file is cleared, so a report is not tagged with it until it is picked; the focus the page sets itself and the focus a window
+  coming back restores do not pick (`PageActiveTests` in `test_qa.py` runs the page's script under macOS JavaScriptCore or node).
 - **Results.** `local/qa/results.jsonl` of the main checkout (git-ignored with the rest of `local/`): one JSON event per line,
   appended under a file lock, the latest event of a step wins, an unreadable line is skipped and counted. A result can be changed
   later; the page and `qa sync` read the same file, so a restart loses nothing.

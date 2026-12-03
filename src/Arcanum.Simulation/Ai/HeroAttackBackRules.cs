@@ -3,9 +3,22 @@ using Arcanum.Simulation.Goals;
 
 namespace Arcanum.Simulation.Ai;
 
+/// <summary>How the attack starter ended for the hero (<see cref="HeroAttackBackRules.Start"/>).</summary>
+public enum HeroAttackStart
+{
+    /// <summary>The start gate (0x4348E0) refused: nothing happened.</summary>
+    GateRefused,
+    /// <summary>Refused behind the gate: the critters on the hero's tile were asked to step apart.</summary>
+    Refused,
+    /// <summary>A critter sharing the hero's tile was asked to step aside: no attack.</summary>
+    TileSharer,
+    /// <summary>The attack run started.</summary>
+    Started,
+}
+
 /// <summary>
 /// ARC-COMBAT-3609 (the PC victim's response 0x4A9AD0, ledger ATB1–ATB6): whether an attacked hero attacks back, once the dialog has ended and the hero is in combat mode. The attack itself (goal 18, not
-/// aimed, the start gate of 0x434B00) is the host's.
+/// aimed) goes through <see cref="Start"/>, the order of the attack starter 0x434B00.
 /// </summary>
 public static class HeroAttackBackRules
 {
@@ -20,6 +33,27 @@ public static class HeroAttackBackRules
         ArgumentNullException.ThrowIfNull(goals);
         const string hero = AiSchedulerRules.Pc;
         return !inRound && autoAttackOption && (goals.MainRunOf(hero) is null || goals.IsIdle(hero, artAnimationIsIdle));
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-3667 (0x434B00 with the hero as the attacker, ledger ATB9, ATB11, ATB12): the part of the attack starter behind its default-throw branch. A refused start gate
+    /// (<paramref name="gate"/> false) returns with nothing else. A hero in Body of Air (<paramref name="bodyOfAir"/>) or with an equal attack goal queued
+    /// (<paramref name="equalQueued"/>) is refused and the critters on its tile step apart (0x4364D0). Then the tile-sharer finder (0x436720) with the hero as the source: a
+    /// blocker it names is asked to step aside (0x4363E0), no attack starts and no step apart follows; a busy hero, one that holds its combat-mode fidget (ATB10), finds none.
+    /// Then <paramref name="startRun"/>, the level-3 interrupt and the run start: a refusal steps apart.
+    /// </summary>
+    public static HeroAttackStart Start(IAiPerformWorld world, bool gate, bool bodyOfAir, bool equalQueued, Func<bool> startRun)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(startRun);
+        if (!gate) return HeroAttackStart.GateRefused;
+        if (!bodyOfAir && !equalQueued)
+        {
+            if (AiTileSharerRules.AskBlocker(world, AiSchedulerRules.Pc)) return HeroAttackStart.TileSharer;
+            if (startRun()) return HeroAttackStart.Started;
+        }
+        AiTileSharerRules.StepApart(world, AiSchedulerRules.Pc);
+        return HeroAttackStart.Refused;
     }
 
     /// <summary>
