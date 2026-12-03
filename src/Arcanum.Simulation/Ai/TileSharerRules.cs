@@ -8,8 +8,10 @@ namespace Arcanum.Simulation.Ai;
 /// opposite (0x45D8D0), <paramref name="Busy"/> the busy-run test (0x44E8C0: a run whose bottom goal is not carried), <paramref name="Order"/> the stand-in for the
 /// original's object handle: the original compares handle values (signed, high word first), which are run-time pool handles that differ from run to run and are
 /// never saved (OM1), so the world gives a stable order instead and "the larger handle" is the larger <paramref name="Order"/>.
+/// <paramref name="FidgetOnly"/> (ARC-AI-3860): the critter is busy only through its combat-mode fidget (goal 2, ledger ATB10), which the attack starter's own interrupt
+/// ends before the step apart that follows it.
 /// </summary>
-public readonly record struct AiTileCritter(string Id, bool Pc, bool Living, bool Busy, long Order);
+public readonly record struct AiTileCritter(string Id, bool Pc, bool Living, bool Busy, long Order, bool FidgetOnly = false);
 
 /// <summary>The finder's answer: the two critters in the order the please-move starter (0x4363E0) takes them (the finder's second and first out parameters).</summary>
 public readonly record struct AiTileSharerPair(AiTileCritter First, AiTileCritter Second);
@@ -86,14 +88,16 @@ public static class AiTileSharerRules
     /// <summary>
     /// The step apart (0x4364D0) of the critters on <paramref name="id"/>'s tile: with fewer than two living, not busy critters nothing happens; otherwise one stays (the
     /// player character with the smallest handle, else the NPC with the smallest) and every other NPC is asked to move away from it (<see cref="PleaseMove"/>), the
-    /// last listed first. Returns how many asked.
+    /// last listed first. Returns how many asked. <paramref name="ownFidgetEnded"/> (ARC-AI-3860, ATB15): the caller's level-3 interrupt already ended
+    /// <paramref name="id"/>'s fidget, so a critter busy only through it counts as free (a refusal before the interrupt leaves it busy).
     /// </summary>
     [OriginalFunction(0x4364D0, OriginalFunctionScope.Partial)]
-    public static int StepApart(IAiPerformWorld world, string id)
+    public static int StepApart(IAiPerformWorld world, string id, bool ownFidgetEnded = false)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(id);
-        var free = world.TileCritters(id).Where(c => c.Living && !c.Busy).ToList();
+        var free = world.TileCritters(id).Select(c => ownFidgetEnded && c.FidgetOnly && c.Id == id ? c with { Busy = false } : c)
+            .Where(c => c.Living && !c.Busy).ToList();
         if (free.Count < 2) return 0;
         var npcs = free.Where(c => !c.Pc).ToList();
         var players = free.Where(c => c.Pc).ToList();

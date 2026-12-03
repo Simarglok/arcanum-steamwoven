@@ -1065,6 +1065,23 @@ public sealed class ExecutorRulesTests
     }
 
     [TestMethod]
+    public void AnAttackerBusyOnlyThroughItsFidgetFindsNoSharerAndIsFreeAfterItsInterrupt()
+    {
+        var world = Arena(1);
+        var attacker = new AiTileCritter(Npc, false, true, true, 1, FidgetOnly: true);
+        world.Sharers.AddRange([attacker, Critter("oid:a", 2), Critter("oid:b", 3)]);
+        Assert.IsNull(AiTileSharerRules.Find(Npc, world.Sharers));
+        // A refusal behind the interrupt (the boomerang): the fidget has ended, so the attacker is counted and, with the smallest handle, stays.
+        world.Boomerang = true;
+        Assert.AreEqual(AiStartRefusal.BoomerangInFlight, AiExecutorRules.StartAttack(world, Npc, Foe, null, null).Refusal);
+        CollectionAssert.AreEqual(new[] { "please move oid:b from " + Npc, "please move oid:a from " + Npc }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
+        // Without the interrupt (a refusal before it) the attacker still holds the fidget: it is left out.
+        world.Calls.Clear();
+        Assert.AreEqual(1, AiTileSharerRules.StepApart(world, Npc));
+        CollectionAssert.AreEqual(new[] { "please move oid:b from oid:a" }, world.Calls);
+    }
+
+    [TestMethod]
     public void TheStepApartNeedsTwoLivingIdleCrittersAndAsksNobodyOtherwise()
     {
         var world = Arena(1);

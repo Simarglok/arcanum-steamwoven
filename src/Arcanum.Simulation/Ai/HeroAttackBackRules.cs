@@ -44,7 +44,7 @@ public static class HeroAttackBackRules
     /// (<paramref name="gate"/> false) returns with nothing else. A hero in Body of Air (<paramref name="bodyOfAir"/>) or with an equal attack goal queued
     /// (<paramref name="equalQueued"/>) is refused and the critters on its tile step apart (0x4364D0). Then the tile-sharer finder (0x436720) with the hero as the source: a
     /// blocker it names is asked to step aside (0x4363E0), no attack starts and no step apart follows; a busy hero, one that holds its combat-mode fidget (ATB10), finds none.
-    /// Then <paramref name="startRun"/>, the level-3 interrupt and the run start: a refusal steps apart.
+    /// Then <paramref name="startRun"/>, the level-3 interrupt and the run start: a refusal steps apart, with the hero's fidget ended (ARC-AI-3860).
     /// </summary>
     public static HeroAttackStart Start(IAiPerformWorld world, bool gate, bool bodyOfAir, bool equalQueued, Func<bool> startRun)
     {
@@ -56,7 +56,8 @@ public static class HeroAttackBackRules
             if (AiTileSharerRules.AskBlocker(world, AiSchedulerRules.Pc)) return HeroAttackStart.TileSharer;
             if (startRun()) return HeroAttackStart.Started;
         }
-        AiTileSharerRules.StepApart(world, AiSchedulerRules.Pc);
+        // The run start was asked (its interrupt ends the fidget) exactly when neither test before it refused.
+        AiTileSharerRules.StepApart(world, AiSchedulerRules.Pc, ownFidgetEnded: !bodyOfAir && !equalQueued);
         return HeroAttackStart.Refused;
     }
 
