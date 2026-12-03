@@ -333,68 +333,36 @@ public sealed class AreaScriptSpellTests
     [TestMethod, TestCategory("RealData")]
     public void The_installed_scripts_with_the_spell_commands_are_admitted_by_the_hosts_sets()
     {
-        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
-        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in spell-command check; this is not a synthetic pass.");
-        var discovery = ContentMountPlan.Discover(root);
-        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
-        var opened = ContentStack.Open(discovery.Plan!);
-        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
-        using var content = ScriptContent.Over(opened.Stack!);
+        using var content = ScriptAdmissionPins.OpenInstalled();
         var sets = new (string Name, ScrAdmissionSet Set)[] { ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission), ("heartbeat", AreaUseScriptHost.HeartbeatAdmission),
             ("talk", AreaScriptHost.SkillTalkAdmission) };
-        var counts = sets.ToDictionary(s => s.Name, _ => 0);
-        var withSpell = 0;
         var blockers = new SortedDictionary<string, int>(StringComparer.Ordinal);
-        for (var number = 0; number <= ScrCatalogue.MaxScriptNumber; number++)
-        {
-            if (content.Script(number) is not { Status: ScriptContentStatus.Read, Program: { } program }) continue;
-            var uses = program.Lines.Any(l => OriginalSpellConditions.Contains(l.Condition.Type) || l.OnTrue.Type == ScrCatalogue.Action.GiveSpellMastery || l.OnFalse.Type == ScrCatalogue.Action.GiveSpellMastery);
-            if (!uses) continue;
-            withSpell++;
-            foreach (var (name, set) in sets) if (ScrAdmission.Admit(program, set).IsAdmitted) counts[name]++;
-            // The first command of the broadest set's refusal: what still keeps a script with a spell command from running.
-            if (ScrAdmission.Admit(program, AreaScriptHost.SkillTalkAdmission).Refusal is { } refusal)
+        // Ledger SC9: the scripts that use one of the five commands; the sets admit few of them whole.
+        ScriptAdmissionPins.Verify("tests/Arcanum.TerrainViewer.Tests/AreaScriptSpellTests.commands.pins.txt", "a spell condition (14, 35, 48, 52) or give spell mastery (112)", content,
+            program => program.Lines.Any(l => OriginalSpellConditions.Contains(l.Condition.Type) || l.OnTrue.Type == ScrCatalogue.Action.GiveSpellMastery || l.OnFalse.Type == ScrCatalogue.Action.GiveSpellMastery),
+            sets,
+            // The first command of the talk set's refusal: what still keeps a script with a spell command from running.
+            program =>
             {
+                if (ScrAdmission.Admit(program, AreaScriptHost.SkillTalkAdmission).Refusal is not { } refusal) return;
                 var key = $"{refusal.Code} {refusal.Type}";
                 blockers[key] = blockers.GetValueOrDefault(key) + 1;
-            }
-        }
-        Console.WriteLine($"installed scripts with a spell command {withSpell}; admitted whole: " + string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}")));
+            });
         Console.WriteLine("first refusal under the talk set: " + string.Join(", ", blockers.Select(b => $"{b.Key} x{b.Value}")));
-        // Ledger SC9: 46 installed scripts use one of the five commands; the sets admit few of them whole. ARC-SCRIPT-1481: the placed set admits one more (the use set gained the heal, destroy and vitals commands).
-        // Re-measured 2026-11-16 (ARC-SCRIPT-2321, set S64) on main with the group focus kinds (S61), toggle state in the use set and the portal kind: the moves since the numbers above are those of the sets merged since (issue #1846); the any-scenery focus kind (16) is one of them and was not measured apart.
-        Assert.AreEqual((46, 1, 4, 2, 3), (withSpell, counts["use"], counts["placed"], counts["heartbeat"], counts["talk"]));
     }
 
     [TestMethod, TestCategory("RealData")]
     public void The_installed_scripts_with_the_spell_state_commands_are_admitted_by_the_hosts_sets()
     {
         // ARC-SCRIPT-1734: obj is polymorphed (12), obj is shrunk (13), obj has mirror image (16), play spell eye candy (104) and stop script eye candy (124).
-        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
-        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in spell-state check; this is not a synthetic pass.");
-        var discovery = ContentMountPlan.Discover(root);
-        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
-        var opened = ContentStack.Open(discovery.Plan!);
-        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
-        using var content = ScriptContent.Over(opened.Stack!);
+        using var content = ScriptAdmissionPins.OpenInstalled();
         int[] conditions = [ScrCatalogue.Condition.IsPolymorphed, ScrCatalogue.Condition.IsShrunk, ScrCatalogue.Condition.HasMirrorImage];
         int[] actions = [ScrCatalogue.Action.PlaySpellEyeCandy, ScrCatalogue.Action.StopScriptEyeCandy];
         var sets = new (string Name, ScrAdmissionSet Set)[] { ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission), ("heartbeat", AreaUseScriptHost.HeartbeatAdmission),
             ("dying", AreaUseScriptHost.DyingAdmission), ("talk", AreaScriptHost.SkillTalkAdmission), ("combat", AreaUseScriptHost.CombatPointAdmission) };
-        var counts = sets.ToDictionary(s => s.Name, _ => 0);
-        var withState = 0;
-        for (var number = 0; number <= ScrCatalogue.MaxScriptNumber; number++)
-        {
-            if (content.Script(number) is not { Status: ScriptContentStatus.Read, Program: { } program }) continue;
-            if (!program.Lines.Any(l => conditions.Contains(l.Condition.Type) || actions.Contains(l.OnTrue.Type) || actions.Contains(l.OnFalse.Type))) continue;
-            withState++;
-            foreach (var (name, set) in sets) if (ScrAdmission.Admit(program, set).IsAdmitted) counts[name]++;
-        }
-        Console.WriteLine($"installed scripts with a spell-state command {withState}; admitted whole: " + string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}")));
-        // 60 installed scripts use one of the five commands. ARC-SCRIPT-1815: the heartbeat set admits 7 whole (1 before the scenery and object-variable focus kinds, assign object and float line); script 2231, which the main map's 21 heartbeats of point 19 carry,
-        // loops over the scenery around its NPC and stops a script eye candy, and its one missing command was the scenery focus. The scripts 2210 to 2230 (play script eye candy 120, play sound 82, conditions 21) and the get reaction scripts (dialogs) are no heartbeats.
-        // Re-measured 2026-11-16 (ARC-SCRIPT-2321, set S64) on main with the group focus kinds (S61), toggle state in the use set and the portal kind: the moves since the numbers above are those of the sets merged since (issue #1846); the any-scenery focus kind (16) is one of them and was not measured apart.
-        Assert.AreEqual((60, 28, 36, 10, 38, 1, 36), (withState, counts["use"], counts["placed"], counts["heartbeat"], counts["dying"], counts["talk"], counts["combat"]));
+        ScriptAdmissionPins.Verify("tests/Arcanum.TerrainViewer.Tests/AreaScriptSpellTests.state.pins.txt", "a spell-state condition (12, 13, 16) or action (104, 124)", content,
+            program => program.Lines.Any(l => conditions.Contains(l.Condition.Type) || actions.Contains(l.OnTrue.Type) || actions.Contains(l.OnFalse.Type)), sets);
+        // ARC-SCRIPT-1815: script 2231, which the main map's 21 heartbeats of point 19 carry, loops over the scenery around its NPC and stops a script eye candy; the scenery focus was its one missing command.
         Assert.IsTrue(content.Script(2231) is { Status: ScriptContentStatus.Read, Program: { } script2231 } && ScrAdmission.Admit(script2231, AreaUseScriptHost.HeartbeatAdmission).IsAdmitted, "the main map's heartbeat 2231 (21 sites) is admitted whole");
     }
 }

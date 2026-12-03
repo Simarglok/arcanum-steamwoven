@@ -1,0 +1,8 @@
+# Written by the viewer test project with ARC_PINS_WRITE=1 from the installed retail game 1.0.7.4 (DAT_ROOT); do not edit by hand.
+# scripts: the installed scripts the script reader reads that use a spell condition (14, 35, 48, 52) or give spell mastery (112).
+# admitted whole by NAME: how many of them ScrAdmission admits under that set (the hosts' sets by their host, S35 and S36 by their id).
+scripts|46
+admitted whole by use|1
+admitted whole by placed|4
+admitted whole by heartbeat|2
+admitted whole by talk|7
