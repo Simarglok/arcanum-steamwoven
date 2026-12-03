@@ -63,7 +63,7 @@ E1-b, E1-c and E1-d (Summon of scenery, created critters, NPC effect list).
 | **E4-a2** shielded hit eye candy and don't-draw draw (**done**, ARC-MAGIC-045, [ledger HE1–HE4, OD1–OD6](ledger/spell-runs.md#object-draw-flags-and-the-hit-eye-candy-arc-magic-045)) | The hit effect 0x459A30 plays the run's hit eye candy for shielded (and magnetic inversion) at a hit on a PC or NPC (the entangled branch is built); drunk has none. Plus the viewer's draw of hidden, shrunk and translucent critters and of don't-draw objects | 172, 181, 209, 178, 183, 200, 217 | M | none | spell-cast and viewer |
 | **MA-8** polymorph remainder (E4-f) | Trait: the ObjFlag part of the permanent polymorph; drop what the new art cannot wield, restore | 222 (and the Body spells of the magic queue) | M | none | render and equipment |
 | **E1-e** creature Summon with AIRedirect (**done**, ARC-MAGIC-053; AIRedirect with E1-f) | Prototype or list pick, summoned flags, faction; AIRedirect (E4-b remainder) | 183 and 11 summon spells | L | none | Summon file |
-| **E1-f** AI summoning (**summon half done**, ARC-MAGIC-1169) | Magic queue's last slice; touches no technology record | n/a | M | E1-e | AI host |
+| **E1-f** AI summoning (**summon half done**, ARC-MAGIC-1169) | Magic queue's last slice; of the technology records only the AIRedirect of 183 | 183 | M | E1-e | AI host |
 | **T-s** smoke extension | Section 5 gaps in `tech-craft` or `tech-products` | n/a | M | none | smoke |
 
 Rows run one writer at a time in the spell-cast lane (E4-a2, E1-e, E1-f); MA-8 and T-s touch other files. The census row of 184 flipped to RUNS in ARC-MAGIC-061.
