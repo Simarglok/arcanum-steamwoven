@@ -153,8 +153,12 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    step that passes its limit, or a day that is stopped, gets SIGTERM for the whole group, on which a queue run in it
    stops its command and gives up its place, and SIGKILL after 30 s for whatever is left; the step has ended before the
    worktree is removed.
-3. The root checks (CLAUDE.md §2): the solution's locked restore, build and tests (`./arcanum run --kind dotnet`), then
-   the `dat_probe.py` and `oracle.py` self-tests (30 minutes each at most). They run without the owner's opt-in
+3. The root checks ([AGENTS.md](../../AGENTS.md#implementation-and-evidence)): the solution's locked restore, build and
+   tests (`./arcanum run --kind dotnet`), then the `dat_probe.py` and `oracle.py` self-tests, the `tools/local_dev` unit
+   tests (`tools/local_dev/run_tests.py`), `docs_check.py` (30 minutes at most each of these four) and
+   `./arcanum smoke self-test --headless` (ARC-DEV-2237: step 4 does not run it; the command takes its own places in the
+   launch queue for the viewer build, the project import and the self-test, under the queue's limits, so step 4 finds the
+   project imported). They run without the owner's opt-in
    variables (`DAT_ROOT`, `ARC_*`, `ARCANUM_*` but the launcher's home), so no real-data test turns on. The oracle
    self-test uses the main checkout's `local/original-oracle/venv` (or `ARCANUM_ORACLE_VENV`), its cache of the locked
    Unicorn, rather than installing it into the fresh worktree each day; one that cannot load Unicorn is a failed check.

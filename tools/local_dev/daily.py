@@ -2,8 +2,9 @@
 
 Fetches origin main and stops at once (SKIP) when both player packages were already made by it from that commit (their
 BUILD.txt), unless --force. Otherwise it checks the commit out into a fresh detached worktree in a temporary folder (never
-the owner's checkout or working tree), and from there runs the commit's own commands: the root checks (CLAUDE.md §2: the
-solution's restore, build and tests through the launch queue, the dat probe and oracle self-tests), the complete map smoke
+the owner's checkout or working tree), and from there runs the commit's own commands: the root checks (AGENTS.md: the
+solution's restore, build and tests through the launch queue, the dat probe and oracle self-tests, the tools/local_dev
+unit tests, docs_check and the headless smoke self-test), the complete map smoke
 run (`./arcanum smoke complete`), the universal ARC-DEV-015 export gates in a second fresh worktree (ARC-DEV-3648: gates
 only, nothing registered), then `./arcanum package mac` and `win` of that same commit, each told the chain's result
 for its BUILD.txt. The profiling package is not built here: after packaging, a WARNING line says when it holds
@@ -223,13 +224,18 @@ def timeout_reason(text: str) -> str:
 
 
 def check_steps(python: str) -> list[Step]:
-    """The root checks (CLAUDE.md §2), run in the fresh checkout; dotnet through the launch queue."""
+    """The root checks (AGENTS.md, Implementation and evidence), run in the fresh checkout; dotnet through the launch
+    queue. The headless self-test comes after them (ARC-DEV-2237): the smoke command takes its own places in the queue
+    (the viewer build, the import and the self-test), so it cannot be part of the dotnet run, and the smoke chain after it
+    does not run the self-test."""
     return [
         Step("dotnet", ("./arcanum", "run", "--kind", "dotnet", "--label", "daily root checks", "--", "sh", "-c", DOTNET_CHECKS),
              "checks"),
         Step("dat-probe", (python, "-B", "tools/research/dat_probe.py", "--self-test"), "checks", CHECK_MINUTES),
         Step("oracle", (python, "-B", "tools/original-oracle/oracle.py", "--self-test"), "checks", CHECK_MINUTES),
+        Step("local-dev", (python, "-B", "tools/local_dev/run_tests.py"), "checks", CHECK_MINUTES),
         Step("docs-check", (python, "-B", "tools/docs_check.py"), "checks", CHECK_MINUTES),
+        Step("self-test", ("./arcanum", "smoke", "self-test", "--headless"), "checks"),
     ]
 
 

@@ -6,6 +6,7 @@ from contextlib import redirect_stdout
 from datetime import datetime, timezone
 import io
 import os
+import re
 from pathlib import Path
 import runpy
 import signal
@@ -193,21 +194,21 @@ class DailyTests(unittest.TestCase):
             self.assertFalse((self.output / "logs" / "daily").exists())  # no report: a skip is not a result
             self.assertEqual(self.run_daily(dry_run=True), daily.PASS)  # a dry run only lists the steps
         self.assertEqual(self.run_daily(), daily.PASS)  # the mode over: the day runs
-        self.assertEqual(len(self.names()), 8)
+        self.assertEqual(len(self.names()), 10)
 
     def test_one_platform_behind_a_package_made_by_hand_or_force_builds_again(self) -> None:
         self.write_build("macos", self.commit)
         self.write_build("windows", "0" * 40)
         self.assertEqual(self.run_daily(), daily.PASS)
-        self.assertEqual(len(self.names()), 8)
+        self.assertEqual(len(self.names()), 10)
         self.calls.clear()
         self.write_build("windows", self.commit, package.MAP_SMOKE_NOT_RUN)
         self.assertEqual(self.run_daily(), daily.PASS)
-        self.assertEqual(len(self.names()), 8)
+        self.assertEqual(len(self.names()), 10)
         self.calls.clear()
         self.write_build("windows", self.commit)
         self.assertEqual(self.run_daily(force=True), daily.PASS)
-        self.assertEqual(len(self.names()), 8)
+        self.assertEqual(len(self.names()), 10)
 
     def test_an_order_dependent_group_is_parsed_and_does_not_fail_the_chain(self) -> None:
         text = ("SMOKE summary\n  main          PASS exit=0\n  stages-main   ORDER exit=1\n"
@@ -221,7 +222,7 @@ class DailyTests(unittest.TestCase):
 
     def test_a_passing_day_checks_smokes_and_packages_the_same_commit_in_a_removed_worktree(self) -> None:
         self.assertEqual(self.run_daily(), daily.PASS)
-        self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "docs-check", "smoke", "export-gates",
+        self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "smoke", "export-gates",
                                         "package-mac", "package-win"])
         commands = {name: command for name, command, *_ in self.calls}
         self.assertEqual(commands["dotnet"][:4], ("./arcanum", "run", "--kind", "dotnet"))
@@ -231,8 +232,12 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(commands["package-mac"], ("./arcanum", "package", "mac", "--ref", self.commit, "--no-fetch",
                                                    "--map-smoke", "PASS (crash-site, main, town)"))
         self.assertEqual(commands["package-win"][2], "win")
+        self.assertEqual(commands["local-dev"][1:], ("-B", "tools/local_dev/run_tests.py"))
+        self.assertEqual(commands["self-test"], ("./arcanum", "smoke", "self-test", "--headless"))
         minutes = {name: limit for name, *_, limit in self.calls}
         self.assertEqual((minutes["dat-probe"], minutes["oracle"], minutes["smoke"]), (daily.CHECK_MINUTES, daily.CHECK_MINUTES, None))
+        self.assertEqual((minutes["local-dev"], minutes["self-test"]), (daily.CHECK_MINUTES, None),
+                         "the self-test takes its own places in the queue, whose limits hold")
         checkouts = {name: cwd for name, _, cwd, _, _ in self.calls}
         export = checkouts.pop("export-gates")  # ARC-DEV-3648: a second fresh worktree, clean whatever the steps left
         checkout = set(checkouts.values())
@@ -262,7 +267,7 @@ class DailyTests(unittest.TestCase):
     def test_the_root_checks_run_without_the_owners_opt_in_variables_and_with_the_oracle_venv(self) -> None:
         self.run_daily()
         environments = {name: environment for name, _, _, environment, _ in self.calls}
-        for name in ("dotnet", "dat-probe", "oracle", "docs-check"):
+        for name in ("dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test"):
             self.assertNotIn("DAT_ROOT", environments[name])
             self.assertNotIn("ARC_HD_PACK", environments[name])
             self.assertNotIn("ARCANUM_EXE", environments[name])
@@ -276,7 +281,7 @@ class DailyTests(unittest.TestCase):
                                 "first error at line 70 of 80 (1 error line(s)):\n  error CS1002: ; expected\n")
         self.texts["oracle"] = "oracle: installing the locked Unicorn failed (network or an unsupported platform)\n"
         self.assertEqual(self.run_daily(), daily.FAIL)
-        self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "docs-check", "smoke", "export-gates"])
+        self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "smoke", "export-gates"])
         report = self.report()
         self.assertIn("RESULT FAIL root checks failed (dotnet, oracle); smoke passed: no package", report)
         self.assertIn("smoke PASS exit=0", report)
@@ -288,11 +293,33 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(report.count(f"failed commit {self.commit}"), 1)
         self.assertEqual(self.worktrees(), 1)
 
+    def test_red_launcher_tests_or_self_test_alone_make_no_package(self) -> None:  # ARC-DEV-2237
+        for name, text in (("local-dev", "LOCAL_DEV TESTS FAIL: 1/2 modules in 1s; failed: tools.local_dev.test_x\n"),
+                           ("self-test", "FAIL exit=1 ran=9s lines=40 log=/q/run-7-quick.log\n")):
+            with self.subTest(name):
+                self.calls.clear()
+                self.codes, self.texts = {name: 1}, {name: text}
+                self.assertEqual(self.run_daily(force=True), daily.FAIL)
+                self.assertIn("smoke", self.names())
+                self.assertNotIn("package-mac", self.names())
+                report = self.report()
+                self.assertIn(f"RESULT FAIL root checks failed ({name}); smoke passed: no package", report)
+                self.assertIn(f"  {text}", report)
+
+    def test_the_daily_runs_every_root_check_of_the_agent_rules(self) -> None:  # ARC-DEV-2237: the lists drifted apart
+        rules = (Path(__file__).resolve().parents[2] / "AGENTS.md").read_text(encoding="utf-8")
+        block = re.search(r"accepted task's checks and the root checks.*?```sh\n(.*?)```", rules, re.DOTALL)
+        assert block is not None, "AGENTS.md no longer holds the root check block"
+        wanted = [line.strip() for line in block.group(1).splitlines() if line.strip()]
+        steps = daily.check_steps("python3")
+        run = [step.command[-1] if step.name == "dotnet" else " ".join(step.command) for step in steps]
+        self.assertEqual(sorted(run), sorted(wanted))
+
     def test_red_checks_and_a_failed_smoke_are_both_reported_and_no_package_is_made(self) -> None:
         self.codes["dotnet"] = 1
         self.smoke_text, self.codes["smoke"] = SMOKE_FAIL, 1
         self.assertEqual(self.run_daily(), daily.FAIL)
-        self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "docs-check", "smoke", "export-gates"])
+        self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "smoke", "export-gates"])
         report = self.report()
         self.assertIn("failed smoke town:", report)
         self.assertIn("RESULT FAIL root checks failed (dotnet) and smoke failed: town, ruins: no package", report)
@@ -342,7 +369,7 @@ class DailyTests(unittest.TestCase):
     def test_a_stopped_check_ends_the_day_without_a_smoke(self) -> None:
         self.codes["dotnet"] = 143
         self.assertEqual(self.run_daily(), daily.FAIL)
-        self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "docs-check"])
+        self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test"])
         report = self.report()
         self.assertIn("a check was stopped, so no smoke and no package", report)
         self.assertNotIn("failed commit", report)
@@ -352,7 +379,7 @@ class DailyTests(unittest.TestCase):
         with redirect_stdout(printed):
             self.run_daily(dry_run=True)
         lines = [line.split()[0] for line in printed.getvalue().splitlines() if "environment]" in line]
-        self.assertEqual(lines, ["dotnet", "dat-probe", "oracle", "docs-check", "smoke", "export-gates", "package-mac",
+        self.assertEqual(lines, ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "smoke", "export-gates", "package-mac",
                                  "package-win"])
 
     def test_failed_smokes_make_no_package_and_the_report_names_each_with_its_log(self) -> None:
@@ -499,7 +526,7 @@ class DailyTests(unittest.TestCase):
         previous = signal.signal(signal.SIGTERM, stopped)
         self.addCleanup(signal.signal, signal.SIGTERM, previous)
         real = package.git
-        for held, steps in (("checkout", []), ("export-checkout", ["dotnet", "dat-probe", "oracle", "docs-check", "smoke"])):
+        for held, steps in (("checkout", []), ("export-checkout", ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "smoke"])):
             with self.subTest(held):
                 finished: list[bool] = []
                 self.calls.clear()
