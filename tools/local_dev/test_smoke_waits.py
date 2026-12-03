@@ -17,8 +17,10 @@ WHILE = re.compile(r"\bwhile \(")
 EMPTY_FOR = re.compile(r"\bfor \(")
 # A comparison that counts as it goes: `++waited > 1800`, `frames++ < 60`, `budget-- > 0`, `n++ == 600`.
 STEPPED = re.compile(r"(?:\+\+\w+|\w+\+\+|--\w+|\w+--) ?(?:[<>]=?|==|!=)")
-# A local stepped by itself: `n++`, `--budget`, `waited += 1`. A member (`state.Count++`) is not a loop counter.
-STEP = re.compile(r"(?<![\w.])(\w+) ?(?:\+\+|--|[+-]= )|(?:\+\+|--)(\w+)\b(?![.\[(])")
+# A local stepped by itself: `n++`, `--budget`, `waited += 1`, `n = n + 1`. A member (`state.Count++`) is not a loop counter.
+STEP = re.compile(r"(?<![\w.])(\w+) ?(?:\+\+|--|[+-]= )|(?:\+\+|--)(\w+)\b(?![.\[(])|(?<![\w.])(\w+) = \3 [+-] ")
+IF = re.compile(r"\bif \(")
+NESTED_COUNTER = re.compile(r"\bfor \((?:var|int|long) (\w+)")
 LEAVES = re.compile(r"\b(?:break|return)\b")
 GIVES_UP = re.compile(r"\b(?:break|return|throw)\b")
 MARK = re.compile(r"^\s*// frames: \S")
@@ -64,20 +66,33 @@ def loops_stepped_in_the_body(source: str):
                 if len(parts) != 3 or parts[2].strip():
                     continue
                 inside = parts[1]
-            if "SmokeWaiting(" not in inside:  # clock-bounded: what the body counts does not end the wait
-                yield match.start(), header, inside.strip(), loop_body(rest)
+            yield match.start(), header, inside.strip(), loop_body(rest)
+
+
+def gives_up_on(counters: set, body: str) -> bool:
+    """True when an `if` of the body that looks at a count leaves the loop in its own branch."""
+    for match in IF.finditer(body):
+        rest = after_header(body, match.start())
+        test = body[match.start(): len(body) - len(rest)]
+        if GIVES_UP.search(loop_body(rest)) and (STEPPED.search(test) or any(compares(name, test) for name in counters)):
+            return True
+    return False
 
 
 def counts_in_the_body(header: str, condition: str, body: str) -> bool:
-    if STEPPED.search(header) or (STEPPED.search(body) and GIVES_UP.search(body)):
+    if STEPPED.search(header):
         return True
-    for counter in {first or second for first, second in STEP.findall(body)}:
-        if compares(counter, condition):
-            if "&&" in condition or LEAVES.search(body):
-                return True
-        elif compares(counter, body) and GIVES_UP.search(body):
-            return True
-    return False
+    # A nested loop's own counter ends that loop, not this one.
+    counters = {"".join(names) for names in STEP.findall(body)} - set(NESTED_COUNTER.findall(body))
+    bounds = {name for name in counters if compares(name, condition)}
+    if bounds and ("&&" in condition or LEAVES.search(body)):
+        return True
+    # Beside a clock bound a count only matters when it ends the wait itself; a traced first frame does not.
+    if "SmokeWaiting(" in condition:
+        return gives_up_on(counters - bounds, body)
+    if STEPPED.search(body) and GIVES_UP.search(body):
+        return True
+    return bool(GIVES_UP.search(body)) and any(compares(name, body) for name in counters - bounds)
 
 
 def unmarked_counted_waits(source: str):
@@ -136,6 +151,12 @@ class SmokeWaitTests(unittest.TestCase):
             "for (var n = 0; n < 600 && !Done();) { await Frame(); n++; }",
             "for (var n = 0; !Done(); )\n{\n    await Frame();\n    if (++n == 600) return;\n}",
             "for (; !Done();)\n{\n    await Frame();\n    n++;\n    if (n >= 600) break;\n}",
+            "while (!Done() && n < 600) { await Frame(); n = n + 1; }",
+            # A clock bound beside a count does not hide the count.
+            "while (frames++ < 60 && SmokeWaiting(ref until)) await Frame();",
+            "while (n < 600 && SmokeWaiting(ref until)) { await Frame(); n++; }",
+            "for (long until = 0; SmokeWaiting(ref until);) { await Frame(); if (n++ == 600) break; }",
+            "while (SmokeWaiting(ref until))\n{\n    await Frame();\n    n++;\n    if (n > 600) { Note(); throw new E(); }\n}",
         ):
             self.assertEqual(1, len(unmarked_counted_waits(sample)), sample)
 
@@ -151,6 +172,7 @@ class SmokeWaitTests(unittest.TestCase):
             "for (long until = 0; !Done() && SmokeWaiting(ref until);) { await Frame(); seen++; }",
             "for (long until = 0; SmokeWaiting(ref until, 10_000);) { await Frame(); if (seen++ < 8) Trace(); if (Done()) return; }",
             "while (n < 600 && !Done()) { Tick(); n++; }",
+            "while (!Done()) { for (var i = 0; i < 3; i++) Tick(); if (Bad()) break; await Frame(); }",
         ):
             self.assertEqual([], unmarked_counted_waits(sample), sample)
 
