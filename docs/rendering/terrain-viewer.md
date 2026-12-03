@@ -2638,7 +2638,7 @@ until ARC-UI-068 (the original look, below).
   panel. The menu stage checks it after opening the window (`ARC-UI-068 native-smoke new character art PASS`: the art read, the
   generic human man's texts and portrait, the gender's and race's bands, a click on the race's right and left arrows, the name
   field's click and a press beside it); `ARC_AREA_NEWCHAR_CAPTURE=PATH` saves the window's picture to an ignored path (HD with `ARC_AREA_NEWCHAR_HD_VERIFY=1` and `ARC_HD_PACK`,
-[HD readbacks](#hd-readbacks-of-the-menu-windows-arc-dev-2293)).
+  [HD readbacks](#hd-readbacks-of-the-menu-windows-arc-dev-2293)).
 
 Since ARC-UI-034 Accept opens the [character editor](#character-editor-in-creation-mode-arc-ui-034) instead of starting the
 game, and since ARC-UI-036 the editor's Accept opens the [opening shop](#opening-shop-arc-ui-036), whose kit (the background's
@@ -2661,13 +2661,15 @@ pixels:
 
 | Window | Switch | Capture | HD checks |
 | --- | --- | --- | --- |
-| Premade browser | `ARC_AREA_PREMADE_HD_VERIFY=1` | `ARC_AREA_PREMADE_CAPTURE` | every art frame of the window and the hero's portrait draw HD |
+| Premade browser | `ARC_AREA_PREMADE_HD_VERIFY=1` | `ARC_AREA_PREMADE_CAPTURE` | every art frame of the window draws HD; the hero's portrait too when the pack holds it |
 | Save and load windows | `ARC_SAVE_HD_VERIFY=1` | `ARC_AREA_SAVE_CAPTURE` (all its pictures) | every art frame of the window draws HD; the window's own checks run in HD |
-| New character | `ARC_AREA_NEWCHAR_HD_VERIFY=1` | `ARC_AREA_NEWCHAR_CAPTURE` | the portrait draws HD |
+| New character | `ARC_AREA_NEWCHAR_HD_VERIFY=1` | `ARC_AREA_NEWCHAR_CAPTURE` | every art frame of the window draws HD; the portrait too when the pack holds it |
 
 For each window the smoke first reads it back in Legacy and in HD and requires at least 1 % of the window's pixels to differ
-(`ARC-DEV-2293 native-smoke HD readback PASS window=... changed=...`), and every picture saved inside the HD part requires the switch
-still on. A verify switch without a capture path runs the checks and saves nothing. The captures come from the player's data and pack:
+(`ARC-DEV-2293 native-smoke HD readback PASS window=... changed=...`). This proves only that the window repainted under the switch,
+which also moves it to the Steamwoven layout; that the pack draws it is the art frame check above. Every picture saved inside the HD
+part requires the switch still on (the opt-in column pass of the save window switches HD on itself and saves its own).
+`ARC_SAVE_HD_VERIFY` acts the same in the scene stage's save window. A verify switch without a capture path runs the checks and saves nothing. The captures come from the player's data and pack:
 they stay local and are never committed. Run:
 `./arcanum smoke pr --stages menu --main-menu --env ARC_HD_PACK=<pack> --env ARC_AREA_PREMADE_HD_VERIFY=1 --env ARC_AREA_PREMADE_CAPTURE=<local png> --env ARC_SAVE_HD_VERIFY=1 --env ARC_AREA_SAVE_CAPTURE=<local png> --env ARC_AREA_NEWCHAR_HD_VERIFY=1 --env ARC_AREA_NEWCHAR_CAPTURE=<local png>`.
 

@@ -4,9 +4,9 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // ARC-DEV-2293: the HD readbacks of the menu smoke's windows (the premade browser, the save and load windows, the new-character window). The HD interface is
-// switched on only around the HD part and the previous state restored, because the rest of the menu smoke compares Legacy pixels. A capture taken with the switch
-// on is only accepted when the window's pixels differ from the Legacy readback of the same window, so a window that did not repaint, or a pack that draws none of it,
-// fails instead of saving a Legacy picture under an HD name.
+// switched on only around the HD part and the previous state restored, because the rest of the menu smoke compares Legacy pixels. The HD part starts only when the
+// window's pixels differ from its Legacy readback, so a switch that did not reach the screen fails instead of saving a Legacy picture under an HD name. That gate
+// does not say what the pack draws (the switch also moves the window to the Steamwoven layout): each window's own part requires its art frames to resolve HD.
 public partial class TerrainViewerApp
 {
     /// <summary>The least share of a window's pixels that the HD interface must change against the Legacy readback of the same window.</summary>

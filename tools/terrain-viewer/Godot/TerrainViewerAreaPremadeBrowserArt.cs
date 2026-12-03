@@ -237,6 +237,10 @@ public partial class TerrainViewerApp
             {
                 // ARC-UI-2865: the window's large portrait keeps its 128 x 128 size and, when the pack holds portraits, draws the pack's redraw (the premade browser
                 // reads the same large file through the same texture call).
+                require(art.TexturesForSelfTest.Count > 0, "the creation window holds its art");
+                foreach (var (number, frames) in art.TexturesForSelfTest)
+                    require(frames.Length > 0 && frames.All(frame => frame is HdInterfaceTexture { IsHd: true }),
+                        $"ARC-DEV-2293: new-character art {number}, {frames.Length} frames resolve HD");
                 var packPortraits = pack.Entries.Count(e => e.Kind == Arcanum.Data.Hd.HdEntryKind.Portrait);
                 var (portraitOk, portraitDetail) = PortraitHd.Check(art.PortraitTextureForSelfTest, pack, 128);
                 require(portraitOk, "the creation window's portrait at 128 x 128: " + portraitDetail);
