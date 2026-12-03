@@ -39,7 +39,9 @@ public sealed class HeroTalkGoalsTests
 
         public AiStepBlock Block = AiStepBlock.Clear;
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Block;
-        public int BeginStep(CellCoord from, CellCoord next, bool running) { Log.Add("step " + next.X + "," + next.Y); At = next; if (DiesAfterSteps > 0 && ++_steps == DiesAfterSteps) Dead = true; return 100; }
+        public bool Refuses, Unpaid;
+        bool IAiHeroWalkWorld.StepUnpaid => Unpaid;
+        public int BeginStep(CellCoord from, CellCoord next, bool running) { Log.Add("step " + next.X + "," + next.Y); if (Refuses) return 100; At = next; if (DiesAfterSteps > 0 && ++_steps == DiesAfterSteps) Dead = true; return 100; }
         public bool StepPending(CellCoord from, CellCoord to) => false;
         public int Untested;
         public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested++; return BeginStep(from, next, running); }
@@ -178,6 +180,21 @@ public sealed class HeroTalkGoalsTests
             Assert.AreEqual((AiRunEnd.EndStep, AiExecutorRules.HeroApproachReplanMax + 1), (last.End, refusals), $"{parent}");
             Assert.AreEqual(0, w.Log.Count, $"{parent}: no step, no act");
         }
+    }
+
+    [TestMethod]
+    public void AnUnpaidStepEndsTheApproachAtOnceAndSoDoesASavedCountOutOfRange()
+    {
+        var unpaid = new World { Npc = new(20, 10), Refuses = true, Unpaid = true };
+        var (last, _) = Drive(Approaching(GoalType.Talk), unpaid);
+        Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.StepBlocked), (last.End, last.Reason));
+        Assert.AreEqual(1, unpaid.Log.Count, "one step asked, no second plan");
+
+        var w = new World { Npc = new(20, 10), Block = AiStepBlock.Occupied };
+        var run = AiExecutorRules.StepHeroWalk(Approaching(GoalType.Talk), w).Run!;
+        while (run.Frames.Length < 2 || run.Frames[1].Count == 0) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+        run = run.WithFrames([.. run.Frames.Select(f => f.Goal == GoalType.MoveNear ? f with { Count = -1 } : f)]);
+        Assert.AreEqual(AiRunEnd.EndStep, Drive(run, w).Last.End);
     }
 
     [TestMethod]

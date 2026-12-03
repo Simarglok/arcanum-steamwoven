@@ -139,7 +139,7 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   talk or attack, `AreaHeroRunsHost.IsHeroApproach`) the host leaves the retry on in both modes, since the original's
   approach walk (goal 61) pops to its parent, which plans again (LR11, AP5). Since ARC-WORLD-3899 the table's own approach does
   the same in both modes (ledger LR13): a refused step of a use, loot, pickup, talk or item-use approach (goal 8's walk) runs
-  goal 8 again after 150 ms, at most 8 times with no step entered between (`AiExecutorRules.HeroApproachReplanMax`); the skill and
+  goal 8 again after 150 ms, at most 8 times with no step of the table's walk entered between (`AiExecutorRules.HeroApproachReplanMax`); a step a round's action points do not pay ends the run; the skill and
   tile-use walks end, as goals 33 and 41 do. A closed door on the way is not such a refusal: the viewer's admitted step opens a
   crossed closed portal, as the original opens it before the step, and a locked one refuses (LR5). Test: `RouteWalkTests.A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven`.
 - ARC-WORLD-3897, a critter on a middle step in combat is a rule-mode switch (`NavigationRuleProfile.MiddleStepPassesCritters`,

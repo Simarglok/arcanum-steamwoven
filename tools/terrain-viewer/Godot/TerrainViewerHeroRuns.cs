@@ -175,6 +175,7 @@ public partial class TerrainViewerApp
             if (feet.Route is { Status: RouteFollowStatus.Following, Given: false }) return 0;
             var chartFrom = Chart(feet.Grid, from);
             var chartNext = Chart(feet.Grid, next);
+            app._heroStepUnpaid = false;
             if (!feet.Route.GiveStep(chartFrom, chartNext, app.WorldTime, passesCritters)) return 0;
             app._heroStepsGiven++;
             var duration = app._worldActor.AreaGaitTiming?.For(app.StepGait(), RoutePlanner.Toward(chartFrom, chartNext)) ?? DiagnosticGridSession.LiveDuration;
@@ -190,6 +191,8 @@ public partial class TerrainViewerApp
             // ARC-DEV-181: the follower replanned the given step around a companion standing in it (ARC-WORLD-016): it now follows a route of its own to the very cell, which is the step still on its way, not a refusal.
             return feet.Route is { Status: RouteFollowStatus.Following, Target: { } target } && target == cell;
         }
+
+        public bool StepUnpaid => app._heroStepUnpaid;
 
         // A far goal beyond the planner's reach: the route follower (its corridor) walks the whole goal, as before the table walked the hero.
         public bool FollowRoute(CellCoord destination)

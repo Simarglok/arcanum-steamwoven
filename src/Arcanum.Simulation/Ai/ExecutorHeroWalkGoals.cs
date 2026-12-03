@@ -51,6 +51,8 @@ public interface IAiHeroWalkWorld
     /// when it stands), and the table's call can come before that (in a frame the table ticks first and the body advances after, so the body is up to a frame behind the table's due time). False once the body took it, refused it or lost it.
     /// </summary>
     bool StepPending(CellCoord from, CellCoord to);
+    /// <summary>ARC-WORLD-3899 (ledger LR13): the last step given was refused because the round's action points did not pay it: the original ends the whole run then, so an approach does not plan again.</summary>
+    bool StepUnpaid => false;
     /// <summary>Hands the walk to <paramref name="destination"/> to the host's route follower (a far goal): false when it refuses it.</summary>
     bool FollowRoute(CellCoord destination);
     /// <summary>The route follower still follows <paramref name="destination"/> (or the far goal handed on across a window move).</summary>
@@ -213,7 +215,7 @@ public static partial class AiExecutorRules
                     break;
                 case Move.Refused:
                     // ARC-WORLD-3899 (ledger LR13): goal 61 pops to goal 8, which runs again from its first node and plans from where the hero is; the bound ends the run.
-                    if (near < 0 || frames[near].Count >= HeroApproachReplanMax) return new(null, 0, AiRunEnd.EndStep, nodes, reason);
+                    if (near < 0 || (uint)frames[near].Count >= HeroApproachReplanMax) return new(null, 0, AiRunEnd.EndStep, nodes, reason);
                     frames[near] = frames[near] with { Node = 1, Count = frames[near].Count + 1 };
                     frames.RemoveRange(near + 1, frames.Count - near - 1);
                     break;
@@ -372,7 +374,7 @@ public static partial class AiExecutorRules
         // The last step must have entered its cell (its refusal leaves the hero behind: a refused step ends the walk of a PC, nothing re-routes it).
         // A step the body only queued (it begins at the end of the step under way) is no refusal: the goal looks again in a frame (ARC-DEV-163).
         if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at)
-            return world.StepPending(at, goal.Path[index - 1]) ? new(Move.Restart, Delay: HeroRoutePollMs) : BlockedWalk(goal, state);
+            return world.StepPending(at, goal.Path[index - 1]) ? new(Move.Restart, Delay: HeroRoutePollMs) : BlockedWalk(goal, state, world.StepUnpaid);
         // The segment's end: back to goal 3, which plans again.
         if (index >= goal.Path.Length) return new(Move.Pop);
         // ARC-DEV-181: an attack's walk ends at the first cell it commits to from which the reach test passes (the step under way has ended: the hero stands on the cell).
@@ -397,7 +399,7 @@ public static partial class AiExecutorRules
 
     // A walk that cannot go on: a goal 8 approach plans again (ARC-WORLD-3899), any other run ends (a walk's refused step re-routes nothing); an attack's walk (its frame names the target) ends alone, so the
     // attack goal plans another approach, which its cap bounds (ARC-DEV-181).
-    private static Transition BlockedWalk(GoalFrame goal, HeroWalkState state) =>
-        state.GoalEightWalk ? new(Move.Refused, Delay: HeroApproachReplanWaitMs, Reason: AiExecutorReason.StepBlocked)
+    private static Transition BlockedWalk(GoalFrame goal, HeroWalkState state, bool unpaid = false) =>
+        state.GoalEightWalk && !unpaid ? new(Move.Refused, Delay: HeroApproachReplanWaitMs, Reason: AiExecutorReason.StepBlocked)
         : goal.Target is null ? End(AiExecutorReason.StepBlocked) : new(Move.PopTwo, Reason: AiExecutorReason.StepBlocked);
 }

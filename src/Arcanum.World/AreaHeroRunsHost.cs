@@ -50,6 +50,8 @@ public interface IAreaHeroRunsViewer
     AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment);
     /// <summary>ARC-DEV-149: the walk's step on the hero's body (the route follower issues it at the exact step end): the milliseconds it takes, or 0 when it cannot be taken.</summary>
     int BeginStep(CellCoord from, CellCoord next, bool running);
+    /// <summary>ARC-WORLD-3899: the last step given was refused by the round's action points (<see cref="IAiHeroWalkWorld.StepUnpaid"/>).</summary>
+    bool StepUnpaid => false;
     /// <summary>ARC-WORLD-3897: <see cref="BeginStep"/> for a step the original's check tests no living critter on (<see cref="IAiHeroWalkWorld.BeginCritterUntestedStep"/>); the Original rule switch gives it to pass them.</summary>
     int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
     /// <summary>ARC-DEV-163: the step <paramref name="from"/> → <paramref name="to"/> the walk gave is queued on the hero's body and has not begun (the route follower issues it at the exact end of the step under way); false once taken, refused or lost.</summary>
@@ -859,6 +861,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public bool InRound => host._viewer.InRound;
         public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight) => host._viewer.PlanWalk(destination, running, straight);
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => host._viewer.StepBlocked(from, next, lastOfSegment);
+        public bool StepUnpaid => host._viewer.StepUnpaid;
 
         public int BeginStep(CellCoord from, CellCoord next, bool running)
         {
