@@ -535,27 +535,34 @@ def _locked(path: Path) -> bool:
 
 def _live(path: Path, ticket: dict[str, Any]) -> bool:
     """A ticket is live while its flock is held by its wrapper or its command. A lock held only by some descendant
-    that outlived both (a build server that inherited the descriptor) does not keep a place. The exception is a run a
-    waiter is stopping (`_expired`): it keeps its place while any member of its command's group is left (ARC-DEV-3767)."""
-    if ticket.get("stopping") and _left_behind(ticket.get("childPid")):
-        return True
+    that outlived both (a build server that inherited the descriptor) does not keep a place. The exception is a run
+    being stopped, by its wrapper (`_record_stop`) or a waiter (`_expired`): it keeps its place, lock or no lock, while
+    its command or any member of the command's group is left (ARC-DEV-3767, ARC-DEV-3783)."""
+    if ticket.get("stopping"):
+        start = ticket.get("childStart")  # without a start time a reused pid would pass for the command
+        if _left_behind(ticket.get("childPid")) or (start not in (None, UNKNOWN) and _alive(ticket.get("childPid"), start)):
+            return True
     if not _locked(path):
         return False
     return _alive(ticket.get("pid"), ticket.get("pidStart")) or _alive(ticket.get("childPid"), ticket.get("childStart"))
 
 
 def _expired(ticket: dict[str, Any], now: float) -> bool:
-    """A run whose wrapper was killed has nobody to enforce its limit: once the limit has passed, a waiter stops its
-    command's process group (SIGTERM, then SIGKILL after KILL_GRACE_SECONDS). The run is dropped when no member of the
-    group is left, or KILLED_WAIT_SECONDS after its first SIGKILL. Marks the ticket `stopping` when it signals and
+    """A run whose wrapper was killed has nobody to stop it: once its limit has passed, or at once when the wrapper was
+    killed during a stop it had begun (`stopAt`, ARC-DEV-3783), a waiter stops its command's process group (SIGTERM,
+    then SIGKILL KILL_GRACE_SECONDS after the stop began, else after the limit). The run is dropped when no member of the group is
+    left, or KILLED_WAIT_SECONDS after a waiter's first SIGKILL. Marks the ticket `stopping` when it signals and
     `killedAt` at that SIGKILL, for the caller to save: the command itself may end on SIGTERM while another member of
     its group does not (ARC-DEV-3767)."""
     minutes, started, child = ticket.get("timeoutMinutes"), ticket.get("startedAt"), ticket.get("childPid")
-    if not started or not isinstance(minutes, (int, float)) or minutes <= 0 or not isinstance(child, int) or child <= 0:
+    if not started or not isinstance(child, int) or child <= 0:
         return False
-    if _alive(ticket.get("pid"), ticket.get("pidStart")):
+    due = ticket.get("stopAt")  # a stop the wrapper began counts from there, also long past the limit (after a sleep)
+    if not isinstance(due, (int, float)):
+        due = started + minutes * 60 if isinstance(minutes, (int, float)) and minutes > 0 else None
+    if due is None or _alive(ticket.get("pid"), ticket.get("pidStart")):
         return False
-    late = now - (started + minutes * 60)
+    late = now - due
     if late < 0:
         return False
     number = signal.SIGKILL if late >= KILL_GRACE_SECONDS else signal.SIGTERM
@@ -1229,11 +1236,13 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     critical = [False]  # while starting or stopping the command a signal is only recorded, never raised
 
     def stop(number: int, _frame: object) -> None:
-        stopped.append(number)
-        if child is not None and child.poll() is None:
-            _signal_group(child.pid, signal.SIGTERM)
+        stopped.append(number)  # the command is signalled by _stop_group only, after the stop is in the ticket
         if not critical[0]:
+            critical[0] = True  # a second signal must not interrupt the way to that stop
             raise KeyboardInterrupt
+
+    def mark() -> None:
+        _record_stop(fd, ticket)
 
     previous = {number: signal.signal(number, stop) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     exit_code = 1
@@ -1272,16 +1281,17 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         finally:
             if output is not None:
                 os.close(output)
+        if child is not None:  # still only recording signals: one raised inside the lock could leave it held for ever
+            with _QueueLock():
+                ticket["childPid"], ticket["childStart"] = child.pid, _process_start(child.pid)
+                _write(fd, ticket)
         critical[0] = False
         if stopped:
             raise KeyboardInterrupt
         if child is None:
             exit_code = LOW_MEMORY_EXIT
         else:
-            with _QueueLock():
-                ticket["childPid"], ticket["childStart"] = child.pid, _process_start(child.pid)
-                _write(fd, ticket)
-            exit_code = _supervise(child, minutes, ticket["seq"], start if log is not None else None, log, reason, sleep)
+            exit_code = _supervise(child, minutes, ticket["seq"], start if log is not None else None, log, reason, sleep, mark)
             over = True
         if exit_code == 0 and hold is not None:
             hold()
@@ -1291,7 +1301,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         critical[0] = True
         reason.clear()  # a stopped wrapper's exit is the signal's, not a start check's
         if child is not None and not over:  # whether or not the command itself has ended on the signal already
-            _stop_group(child)
+            _stop_group(child, mark)
         exit_code = 128 + (stopped[0] if stopped else signal.SIGINT)
     finally:
         critical[0] = True
@@ -1423,10 +1433,23 @@ def _group_ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
         time.sleep(GROUP_POLL_SECONDS)
 
 
-def _stop_group(child: subprocess.Popen[bytes]) -> None:
+def _record_stop(fd: int, ticket: dict[str, Any]) -> None:
+    """Say in the ticket that a stop of the command's group began, before its first signal: a wrapper killed during the
+    stop leaves it to the next waiter to finish (`_expired`, ARC-DEV-3783). The command's pid is already in it."""
+    ticket["stopping"] = True
+    ticket.setdefault("stopAt", time.time())
+    try:
+        with _QueueLock():
+            _write(fd, ticket)
+    except OSError as error:  # the stop goes on
+        say(f"note: the stop was not saved in the ticket: {error}")
+
+
+def _stop_group(child: subprocess.Popen[bytes], mark: Callable[[], None] = lambda: None) -> None:
     """End the command's whole process group before its place is given up: SIGTERM, then SIGKILL for whatever is left
     after the grace, also when the command itself ended on SIGTERM (ARC-DEV-3767). A process that must outlive its run
-    starts in a session of its own, as the launcher's detached viewer does."""
+    starts in a session of its own, as the launcher's detached viewer does. `mark` saves that the stop began."""
+    mark()
     _signal_started_group(child.pid, signal.SIGTERM)
     if _group_ended(child, KILL_GRACE_SECONDS):
         return
@@ -1436,25 +1459,35 @@ def _stop_group(child: subprocess.Popen[bytes]) -> None:
         say(f"note: a member of process group {child.pid} is still there after SIGKILL")
 
 
+def _await_end(child: subprocess.Popen[bytes], seconds: float | None) -> int:
+    """`child.wait(seconds)` without CPython's pause after a KeyboardInterrupt (0.25 s of waiting for the child before
+    it is raised), in which a wrapper then killed had neither recorded its stop nor signalled the command (ARC-DEV-3783)."""
+    deadline = None if seconds is None else time.monotonic() + seconds
+    while child.poll() is None:
+        if deadline is not None and time.monotonic() >= deadline:
+            raise subprocess.TimeoutExpired(child.args, seconds)
+        time.sleep(GROUP_POLL_SECONDS)
+    return child.returncode
+
+
 def _supervise(child: subprocess.Popen[bytes], minutes: float, seq: int = 0, check: start_check.StartCheck | None = None,
                log: Path | None = None, reason: list[str] | None = None,
-               sleep: Callable[[float], None] = time.sleep) -> int:
+               sleep: Callable[[float], None] = time.sleep, mark: Callable[[], None] = lambda: None) -> int:
     began = time.monotonic()
     if check is not None and log is not None:
-        code = _watch_start(child, minutes, seq, check, log, began, reason if reason is not None else [], sleep)
+        code = _watch_start(child, minutes, seq, check, log, began, reason if reason is not None else [], sleep, mark)
         if code is not None:
             return code
     try:
-        if minutes <= 0:
-            return child.wait()
-        return child.wait(max(0.0, minutes * 60 - (time.monotonic() - began)))
+        return _await_end(child, None if minutes <= 0 else max(0.0, minutes * 60 - (time.monotonic() - began)))
     except subprocess.TimeoutExpired:
-        _stop_group(child)
+        _stop_group(child, mark)
         return TIMEOUT_EXIT
 
 
 def _watch_start(child: subprocess.Popen[bytes], minutes: float, seq: int, check: start_check.StartCheck, log: Path,
-                 began: float, reason: list[str], sleep: Callable[[float], None]) -> int | None:
+                 began: float, reason: list[str], sleep: Callable[[float], None],
+                 mark: Callable[[], None] = lambda: None) -> int | None:
     """ARC-DEV-059: read the log as it fills until the start line. None once the command started or ended with 0
     (the caller collects its end); otherwise the exit code: the command's own when it ended non-zero before its start
     line, FAILED_START_EXIT when it was stopped, TIMEOUT_EXIT when its limit came first. A start line within the grace
@@ -1493,16 +1526,16 @@ def _watch_start(child: subprocess.Popen[bytes], minutes: float, seq: int, check
             say(f"start-failed ticket={seq} {reason[0]}")
             return code if code != 0 else start_check.FAILED_START_EXIT
         if limit is not None and now - began >= limit:
-            _stop_group(child)
+            _stop_group(child, mark)
             return TIMEOUT_EXIT
         if failed_at is not None and now - failed_at >= start_check.GRACE_SECONDS:
             say(f"start-failed ticket={seq} stopped its process group")
-            _stop_group(child)
+            _stop_group(child, mark)
             reason.append(f"the command did not start: {failure}; stopped it")
             return start_check.FAILED_START_EXIT
         if failed_at is None and now - began >= check.seconds:
             say(f"start-failed ticket={seq} no start line within {check.seconds:g}s; stopped its process group")
-            _stop_group(child)
+            _stop_group(child, mark)
             reason.append(f"no start line within {check.seconds:g}s ({check.describe()}); stopped it; "
                           f"{start_check.REMEDY}")
             return start_check.FAILED_START_EXIT

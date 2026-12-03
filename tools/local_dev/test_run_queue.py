@@ -32,6 +32,12 @@ GATED_LIMIT = ("import os, runpy, sys, time; sys.path.insert(0, sys.argv.pop(1))
                "    while not os.path.exists(gate) and child.poll() is None: time.sleep(0.02)\n"
                "    return supervise(child, *args, **options)\n"
                "run_queue._supervise = gated; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
+# ARC-DEV-3783: a wrapper process in which CPython's pause of an interrupted `Popen.wait` lasts for ever, so a wrapper
+# that waited for its command that way would never get to its stop
+LONG_INTERRUPT_PAUSE = ("import runpy, subprocess, sys; sys.path.insert(0, sys.argv.pop(1)); init = subprocess.Popen.__init__\n"
+                        "def patched(self, *args, **options):\n"
+                        "    init(self, *args, **options); self._sigint_wait_secs = 600\n"
+                        "subprocess.Popen.__init__ = patched; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
 HANG_GUARD_SECONDS = 60.0  # how long a test waits for something that must happen before it fails: a guard, not a measure
 
 
@@ -1059,6 +1065,18 @@ class ExpiryTests(unittest.TestCase):
     def test_a_long_stale_stopping_ticket_is_dropped_without_a_signal(self) -> None:  # ARC-DEV-3767
         self.schedule(((run_queue.STALE_STOP_SECONDS, False, True, [], True),), stopping=True)
 
+    def test_a_stop_its_wrapper_began_is_finished_before_the_limit_or_without_one(self) -> None:  # ARC-DEV-3783
+        grace = run_queue.KILL_GRACE_SECONDS
+        for minutes in (30.0, 0):  # the stop began 50 s before the schedule's zero, the limit of 1 min above
+            stop = {"stopping": True, "stopAt": 1010.0, "timeoutMinutes": minutes}
+            self.schedule(((-50.0, True, False, [signal.SIGTERM], False),
+                           (-50.0 + grace, True, False, [signal.SIGKILL], False),
+                           (-50.0 + grace + 0.25, False, False, [], True)), **stop)
+            self.schedule(((-49.0, False, True, [], False), (-50.0 + grace, False, True, [signal.SIGKILL], False)), **stop)
+        late = 2 * run_queue.STALE_STOP_SECONDS  # a stop begun long past the limit (after a sleep) keeps its grace
+        self.schedule(((late, True, False, [signal.SIGTERM], False), (late + 1, False, True, [], False),
+                       (late + grace, False, True, [signal.SIGKILL], False)), stopping=True, stopAt=1060.0 + late)
+
 
 class StopGroupTests(unittest.TestCase):
     def test_a_member_that_ignores_sigterm_is_killed_after_its_leader_ended(self) -> None:  # ARC-DEV-3767
@@ -1166,9 +1184,11 @@ class QueueRunTests(unittest.TestCase):
 
     def wrapper(self, kind: str, name: str, command: list[str], *, timeout: str | None = None,
                 environment: dict | None = None, estimate: float | None = None, cwd: Path | None = None,
-                limit_gate: Path | None = None) -> subprocess.Popen:
+                limit_gate: Path | None = None, preamble: str | None = None) -> subprocess.Popen:
         before = len(self.live())
         program = ["-c", SYNTHETIC_MEMORY, str(REPO)] if kind == "solo" else []
+        if preamble is not None:
+            program = ["-c", preamble, str(REPO)]
         if limit_gate is not None:  # the wrapper's own limit starts only once this file exists
             program = ["-c", GATED_LIMIT, str(REPO), str(limit_gate)]
         argv = [sys.executable, "-B", *program, str(ARCANUM), "run", "--kind", kind, "--label", name, "--start-within", "0",
@@ -1442,6 +1462,58 @@ class QueueRunTests(unittest.TestCase):
         self.finish()  # the member would wait for ever: `after` ran because the waiter killed it
         self.assertIn("end after", self.events())
         self.assertTrue(self.gone(member), "the next run started beside a member of the stopped one")
+
+    def kill_during_grace(self, kind: str, command: list[str], member_file: Path) -> None:
+        """Stop a wrapper, kill it while it waits for its group, and let the next run's waiter finish the stop."""
+        first = self.wrapper(kind, "stopped", command)  # its limit is the kind's default: far past the guard
+        self.until(lambda: member_file.exists() and any(item.get("childPid") for item in self.live()))
+        child, member = next(item["childPid"] for item in self.live()), int(member_file.read_text())
+        self.addCleanup(run_queue._signal_started_group, child, signal.SIGKILL)
+        first.send_signal(signal.SIGTERM)
+        self.until(lambda: any(item.get("stopping") for item in self.live()))
+        first.kill()
+        self.assertEqual(first.wait(HANG_GUARD_SECONDS), -signal.SIGKILL)  # killed in the grace, not after it
+        self.assertFalse(self.gone(member), "the member ended before the wrapper was killed")
+        self.queued(kind, "after", 0.1)
+        self.finish()  # the member would wait for ever
+        self.assertTrue(self.gone(member), "the next run started beside a member of the stopped one")
+
+    def test_a_wrapper_killed_during_its_stop_leaves_the_stop_to_the_next_waiter(self) -> None:  # ARC-DEV-3783
+        command, pid_file = self.stubborn()
+        self.kill_during_grace("window", command, pid_file)
+        self.assertEqual(run_queue.tickets(), [])
+
+    def test_a_dotnet_wrapper_killed_during_its_stop_leaves_a_command_that_ignores_sigterm_to_a_waiter(self) -> None:
+        # ARC-DEV-3783: a dotnet command does not hold the ticket's lock, and here it is the command itself that stays
+        pid_file = self.root / "deaf.pid"
+        code = f"trap '' TERM; echo $$ > '{pid_file}.new'; mv '{pid_file}.new' '{pid_file}'; {self.shell_wait('release')}"
+        self.held("dotnet", "other")  # the other of the two dotnet places: `after` can only take the stopped run's
+        self.assertEqual(run_queue.DOTNET_SLOTS, 2)
+        self.started("other")
+        first = self.wrapper("dotnet", "stopped", ["sh", "-c", code])
+        self.until(lambda: pid_file.exists() and sum(1 for item in self.live() if item.get("childPid")) == 2)
+        member = int(pid_file.read_text())
+        self.addCleanup(run_queue._signal_started_group, member, signal.SIGKILL)
+        first.send_signal(signal.SIGTERM)
+        self.until(lambda: any(item.get("stopping") for item in self.live()))
+        first.kill()
+        self.assertEqual(first.wait(HANG_GUARD_SECONDS), -signal.SIGKILL)
+        self.queued("dotnet", "after", 0.1)
+        self.until(lambda: self.log.read_text().count("end after ") == 1)  # `other` still holds its place
+        self.assertTrue(self.gone(member), "the next run started beside the command being stopped")
+        self.release()
+        self.finish()
+
+    def test_a_stop_reaches_the_command_without_the_pause_of_an_interrupted_wait(self) -> None:  # ARC-DEV-3783
+        ready = self.root / "ready"
+        first = self.wrapper("window", "paused", ["sh", "-c", f": > '{ready}'; exec sleep 600"], preamble=LONG_INTERRUPT_PAUSE)
+        self.until(lambda: ready.exists() and any(item.get("childPid") for item in self.live()))
+        child = next(item["childPid"] for item in self.live())
+        self.addCleanup(run_queue._signal_started_group, child, signal.SIGKILL)
+        time.sleep(0.5)  # the wrapper is in its wait for the command
+        first.send_signal(signal.SIGTERM)
+        self.assertEqual(first.wait(HANG_GUARD_SECONDS), 128 + signal.SIGTERM)
+        self.assertTrue(self.gone(child))
 
     def test_a_stop_recorded_while_the_run_is_ending_is_honoured(self) -> None:  # ARC-DEV-3767
         real = signal.signal
