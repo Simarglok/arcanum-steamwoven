@@ -519,7 +519,7 @@ public partial class TerrainViewerApp
     /// <summary>
     /// The response's attack (0x4A9AD0 → 0x434AE0 → 0x434B00), of an attacked hero and, ARC-COMBAT-3666, of a hero whose boomerang is back (a critter or an object): the attack starter, not the click's start
     /// branch: goal 18, never aimed, running by the always-run rule (0x4304C0), nothing in Body of Air; a "default throws" weapon throws at the target's tile. The state is asked again here, after the notices
-    /// before this one (the hit's stun, a first attacker's attack back), and the actions the viewer holds outside the goal table (a followed route, a turn, a held walk, a spell) count as the original's main runs. ARC-COMBAT-3667: behind the throw the
+    /// before this one (the hit's stun, a first attacker's attack back), and the actions the viewer holds outside the goal table (a followed route, a turn, a held walk, a spell) count as the original's main runs. ARC-COMBAT-3667: behind the throw branch the
     /// start goes through <see cref="Arcanum.Simulation.Ai.HeroAttackBackRules.Start"/>: a refused start asks the critters on the hero's tile to step apart (0x4364D0), a tile sharer the finder
     /// names is asked to step aside (0x4363E0; the hero's combat-mode fidget normally keeps the finder from naming one). NOT READY: the default throw while the cursor holds another item.
     /// </summary>
@@ -530,13 +530,18 @@ public partial class TerrainViewerApp
         if (_spellGoal is not null || _stickHeld || HeroTurning || _worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following }) return;
         var bodyOfAir = HeroClickSpells().BodyOfAir;
         void CancelApproaches() { CancelTalkApproach("an attack replaced it"); CancelAreaUseApproach("an attack replaced it"); CancelInventoryApproach("an attack replaced it"); }
-        // The starter's default-throw branch comes before its gate (ATB5). A "default throws" weapon throws through the game cursor here: while the cursor holds another item nothing is started (NOT
-        // READY: the original takes the weapon from its slot whatever the cursor holds); nothing in Body of Air either.
-        if (HeroDefaultThrowWeight() is not null)
+        // The starter's default-throw branch comes before its gate (ATB5), and once taken the starter never goes on to the attack (ARC-COMBAT-3862): whatever stops the viewer's throw, nothing else starts.
+        // A "default throws" weapon throws through the game cursor here: while the cursor holds another item nothing is started (NOT READY: the original takes the weapon from its slot whatever the cursor
+        // holds); nothing in Body of Air either. A weapon the remove check refuses does not take the branch.
+        var wielded = owner.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.Item;
+        if (Arcanum.Simulation.Ai.HeroAttackBackRules.TakesDefaultThrow(HeroDefaultThrowWeight() is not null, wielded))
         {
             if (bodyOfAir || (_gameCursorItem is { } held && held.Item != _defaultThrowCursorItem)) return;
             CancelApproaches();
-            if (goal.Target is { } critter ? TryDefaultThrowClick(critter) : TryDefaultThrowObjectClick(goal.Row, goal.Entity)) return; // its own line says whether the throw started
+            // A started or refused throw says so on its own line; a throw with no item to query says it here.
+            if (!(goal.Target is { } critter ? TryDefaultThrowClick(critter) : TryDefaultThrowObjectClick(goal.Row, goal.Entity)))
+                GD.Print($"ARC-COMBAT-3862 attack-back target={goal.Entity} default-throw not started, no attack");
+            return;
         }
         var run = Arcanum.Simulation.Goals.HeroInputRules.AlwaysRun(_alwaysRunOption, Godot.Input.IsKeyPressed(Key.Ctrl), _numLockRun);
         var equal = runs.StartContext(Arcanum.Simulation.Goals.HeroClickGoal.Attack, AttackTargetOf(goal)).EqualGoalQueued;

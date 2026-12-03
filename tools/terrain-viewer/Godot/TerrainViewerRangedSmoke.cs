@@ -454,7 +454,25 @@ public partial class TerrainViewerApp
             };
             Require(Wear(dagger), "the kit weapon takes the lent throwing dagger's values");
             _lentMissileArtForSelfTest = LentMissileArt;
+            // ARC-COMBAT-3862 (ATB5): the attacked hero's response with a "default throws" weapon whose throw does not start (here: a weight past the throw's limit, so no item answers the query) starts no
+            // attack. The same response with the installed weight starts the throw goal, which shows the call reaches the starter.
+            Heal();
+            AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
+            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            PublishWorldSelection();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            CancelAreaAttack(null);
+            _lentThrowWeightForSelfTest = Arcanum.Simulation.Combat.ThrowRules.MaxWeight + 1;
+            AttackBackWithAi();
+            Require(_attack is null && HeroRunsHost() is { ThrowRun: null, AttackRun: null } && _gameCursorItem is null,
+                $"a default throw that does not start leads to no attack ({_attackNotice} {_heldThrowNotice})");
             _lentThrowWeightForSelfTest = 15;
+            AttackBackWithAi();
+            Require(_attack is null && HeroRunsHost()?.ThrowRun is not null, $"the response with the dagger starts the throw goal ({_attackNotice} {_heldThrowNotice})");
+            HeroRunsHost()?.LoseAll("SMOKE_ATTACK_BACK_CUT");
+            PutBackGameCursorItem("the attack-back check ended");
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            GD.Print($"ARC-COMBAT-3862 native-smoke default-throw-attack-back PASS map={_readyMapName} target={pick.Target.Entity}");
             var landings = new List<string>();
             var hit = false; var hiddenChecked = false; var scatters = new List<string>();
             // ARC-DEV-140 (B14, PF10, GT63): the lent dagger carries an item spell with the attacks-a-location trigger (0x800000, the grenade's), taken from the installed spell
@@ -572,6 +590,19 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-COMBAT-017 native-smoke throw PASS map={_readyMapName} target={pick.Target.Entity} hit={hit} landings={string.Join(",", landings)}");
             if (scatters.Count > 0) GD.Print($"ARC-COMBAT-018 native-smoke scatter PASS map={_readyMapName} misses={string.Join(",", scatters)}");
             return new { Throws = landings.Count, Hit = hit, Landings = landings, Scatters = scatters };
+        }
+
+        // ARC-COMBAT-3862: the hero's response to the target's attack, with the AI host lent for it alone (as for a returned boomerang).
+        void AttackBackWithAi()
+        {
+            var lentAi = !_aiForSmoke;
+            if (lentAi) _aiForSmoke = true;
+            try
+            {
+                Require(AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, session) && ai.HeroMayAttackBack(), "the AI host lets the hero answer");
+                HeroAttacksBack(pick.Target.Entity);
+            }
+            finally { if (lentAi) { _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; } }
         }
 
         // ARC-COMBAT-019: the lent weapon becomes a boomerang (the throwing skill, range 10, the bow's projectile art) and stays wielded.

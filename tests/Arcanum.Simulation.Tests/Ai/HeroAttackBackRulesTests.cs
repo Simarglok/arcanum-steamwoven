@@ -1,5 +1,6 @@
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Goals;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -25,6 +26,16 @@ public sealed class HeroAttackBackRulesTests
         Assert.IsFalse(HeroAttackBackRules.AttacksBack(Run(GoalType.Fidget), false, true, false), "the art is animating");
         Assert.IsFalse(HeroAttackBackRules.AttacksBack(Run(GoalType.MoveToTile), true, true, false));
         Assert.IsFalse(HeroAttackBackRules.AttacksBack(Run(GoalType.Attack), true, true, false));
+    }
+
+    [TestMethod]
+    public void The_default_throw_branch_is_taken_by_a_default_throws_weapon_the_remove_check_lets_go()
+    {
+        var weapon = new EquipmentItem { Kind = EquipmentItemKind.Weapon };
+        Assert.IsTrue(HeroAttackBackRules.TakesDefaultThrow(true, weapon), "the starter ends on the throw branch");
+        Assert.IsFalse(HeroAttackBackRules.TakesDefaultThrow(true, weapon with { NoDrop = true }), "a refused remove check goes on to the attack");
+        Assert.IsFalse(HeroAttackBackRules.TakesDefaultThrow(false, weapon));
+        Assert.IsFalse(HeroAttackBackRules.TakesDefaultThrow(true, null));
     }
 
     [TestMethod]
