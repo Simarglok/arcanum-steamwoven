@@ -238,9 +238,11 @@ public sealed class OwnerQaTests
         var session = new OwnerQaSession(_folder, "abc1234567");
         Assert.IsNull(session.RecordReport("2026-11-15_10-00-00", "note", Now));
         Assert.AreEqual("open", session.ResultOf("ARC-DEV-100#1")!.Status);
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));   // picked again: Send moved on (ARC-DEV-2797)
         Assert.IsNull(session.Mark("differs", "no flash", Now));
         var result = session.ResultOf("ARC-DEV-100#1")!;
         Assert.AreEqual(new OwnerQaResult("differs", "no flash", "2026-11-15_10-00-00", NowTs), result);
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
         Assert.IsNull(session.RecordReport("2026-11-15_10-05-00", "", Now));
         Assert.AreEqual(new OwnerQaResult("differs", "no flash", "2026-11-15_10-05-00", NowTs), session.ResultOf("ARC-DEV-100#1"));
         Assert.IsNotNull(session.Mark("open", "", Now));
@@ -279,6 +281,63 @@ public sealed class OwnerQaTests
         Assert.IsNull(next.Reopen(Now));
         Assert.IsFalse(next.IsAnswered(next.Steps[1]), "reopening clears an answer taken from the list");
         Assert.AreEqual("open", next.EffectiveStatus(next.Steps[1]));
+    }
+
+    [TestMethod]
+    public void After_a_send_the_next_unanswered_step_is_current_and_written_for_Ctrl_B()
+    {
+        WriteChecks();
+        var session = new OwnerQaSession(_folder, "b");
+        string? Active() => BugReportCheck.ReadActive(Path.Combine(_folder, BugReportCheck.FileName), DateTime.UtcNow);
+        Assert.AreEqual("ARC-DEV-100#1", Active());
+        Assert.IsNull(session.RecordReport("2026-11-15_10-00-00", "works", Now));
+        Assert.AreEqual("ARC-UI-200#1", session.CurrentId, "ARC-DEV-100#2 is `same` in the list");
+        Assert.AreEqual("ARC-UI-200#1", Active());
+        Assert.AreEqual("ARC-UI-200#1", session.Rows()[0].Id);
+        // the answered step can be picked again
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        Assert.AreEqual("ARC-DEV-100#1", Active());
+        // nothing unanswered is left after the last send: that step stays
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        Assert.IsNull(session.RecordReport("2026-11-15_10-05-00", "", Now));
+        Assert.AreEqual("ARC-UI-200#1", session.CurrentId);
+        Assert.AreEqual("ARC-UI-200#1", Active());
+    }
+
+    [TestMethod]
+    public void A_tagged_report_moves_on_only_from_the_current_step()
+    {
+        WriteChecks();
+        var session = new OwnerQaSession(_folder, "b");
+        string? Active() => BugReportCheck.ReadActive(Path.Combine(_folder, BugReportCheck.FileName), DateTime.UtcNow);
+        void Report(string step) => Assert.IsNull(OwnerQaFiles.RecordReportFor(_folder, step, "2026-11-18_22-02-38", "", "b", Now));
+        // a report typed for another step leaves the current one
+        Report("ARC-UI-200#1");
+        Assert.IsFalse(session.MoveOnAfterReport("ARC-UI-200#1", out var problem));
+        Assert.IsNull(problem);
+        Assert.AreEqual("ARC-DEV-100#1", session.CurrentId);
+        Assert.IsNull(session.Reopen(Now));
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        Assert.IsNull(session.Reopen(Now));
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        // the current step: on to the next unanswered one
+        Report("ARC-DEV-100#1");
+        Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#1", out problem));
+        Assert.IsNull(problem);
+        Assert.AreEqual("ARC-UI-200#1", session.CurrentId);
+        Assert.AreEqual("ARC-UI-200#1", Active());
+        // the page opened a step the session has not polled yet: a report tagged with it moves on from it
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        Assert.IsNull(session.Reopen(Now));
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#2");
+        Report("ARC-DEV-100#2");
+        Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#2", out _));
+        Assert.AreEqual("ARC-UI-200#1", Active(), "the next unanswered step after the reported one");
+        // the page chose another step after the report was tagged: it stays
+        OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#2");
+        Assert.IsFalse(session.MoveOnAfterReport("ARC-DEV-100#1", out _));
+        Assert.AreEqual("ARC-DEV-100#2", session.CurrentId);
     }
 
     [TestMethod]
@@ -322,6 +381,7 @@ public sealed class OwnerQaTests
         Assert.IsNull(session.SetCurrent("ARC-DEV-100#2"));              // `same` in the list, never marked
         Assert.IsNull(session.RecordReport("2026-11-15_10-00-00", "", Now));
         Assert.AreEqual("same", session.ResultOf("ARC-DEV-100#2")!.Status);
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#2"));
         // the page changes the note and the report of the step while the window is open: the game's mark keeps them
         OwnerQaFiles.AppendResult(_folder, "ARC-DEV-100#2", "same", "page note", "2026-11-15_11-00-00", "page", Now);
         Assert.IsNull(session.Mark("differs", "game note", Now));

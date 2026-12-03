@@ -421,14 +421,28 @@ public sealed class OwnerQaSession
         return problem;
     }
 
-    /// <summary>Records the folder name of a report sent for the current step, keeping the status the step shows (recorded, else the list's, else open).</summary>
+    /// <summary>Records the folder name of a report sent for the current step, keeping the status the step shows (recorded, else the list's,
+    /// else open), and moves on (<see cref="MoveOnAfterReport"/>). Null when both are written, else the reason.</summary>
     public string? RecordReport(string folderName, string note, DateTime utcNow)
     {
         if (Current is not { } step) return "no current step";
         _results = OwnerQaFiles.ReadResults(Folder);
         var problem = OwnerQaFiles.RecordReportFor(Folder, step.Id, folderName, note, Build, utcNow);
-        if (problem is null) Reload();
-        return problem;
+        if (problem is not null) return problem;
+        MoveOnAfterReport(step.Id, out var moveProblem);
+        return moveProblem is null ? null : "the report is recorded, but the next step could not be written for Ctrl+B: " + moveProblem;
+    }
+
+    /// <summary>ARC-DEV-2797: after a report was recorded for <paramref name="reported"/> (the overlay's Send or a tagged Ctrl+B report):
+    /// when it is still the current step (the one <c>active-check.txt</c> names counts), the next unanswered step becomes current and is
+    /// written for Ctrl+B; with none left, or when the owner or the page already chose another step, that one stays. True when it moved
+    /// on from the reported step; <paramref name="problem"/> says why the new step could not be written.</summary>
+    public bool MoveOnAfterReport(string reported, out string? problem)
+    {
+        problem = null;
+        Reload();
+        FollowActive();
+        return CurrentId == reported && AdvanceToNextOpen(out problem);
     }
 }
 
