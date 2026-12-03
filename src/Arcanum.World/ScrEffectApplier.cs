@@ -258,6 +258,31 @@ internal static class ScrEffectApplier
         return ApplyObjectStates(effects.ObjectStates, apply, skip);
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TI5, TZ2): the object-state requests of a run with a transform (40), in action order: the requests before it through <paramref name="apply"/>, the transform through <paramref name="transform"/>
+    /// (which answers the made object, or null when it could not be made: the later steps stop, the earlier stay), and every later request that names the made object (the interpreter's placeholder, <see cref="ScrTransformedObject"/>), rebound to it,
+    /// through <paramref name="applyMade"/>, which can plan it only now that the object exists. The other requests go through <paramref name="apply"/>.
+    /// </summary>
+    public static bool ApplyTransformingStates(IReadOnlyList<ScrObjectStateRequest> states, Func<ScrObjectStateRequest, bool> apply, Func<ScrObjectStateRequest, ScrObjectRef?> transform, Func<ScrObjectStateRequest, bool> applyMade)
+    {
+        ArgumentNullException.ThrowIfNull(states); ArgumentNullException.ThrowIfNull(apply); ArgumentNullException.ThrowIfNull(transform); ArgumentNullException.ThrowIfNull(applyMade);
+        (ScrObjectRef Placeholder, ScrObjectRef Made)? bound = null;
+        foreach (var request in states)
+        {
+            if (request.Change == ScrObjectStateChange.Transform && bound is null)
+            {
+                if (transform(request) is not { } made) return false;
+                bound = (ScrTransformedObject.Placeholder(request.Object.Map, 1), made);
+            }
+            else if (bound is { } to && (request.Object == to.Placeholder || request.Other == to.Placeholder))
+            {
+                if (!applyMade(request with { Object = request.Object == to.Placeholder ? to.Made : request.Object, Other = request.Other == to.Placeholder ? to.Made : request.Other })) return false;
+            }
+            else if (!apply(request)) return false;
+        }
+        return true;
+    }
+
     /// <summary>ARC-SCRIPT-3597: the same over a list of requests (those a committed item run handed up).</summary>
     public static bool ApplyObjectStates(IReadOnlyList<ScrObjectStateRequest> states, Func<ScrObjectStateRequest, bool> apply, int skip = 0)
     {

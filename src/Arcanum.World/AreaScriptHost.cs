@@ -521,7 +521,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             for (; statesDone < transformAt; statesDone++)
                 if (!ApplyObjectState(effects.ObjectStates[statesDone])) return Reject("an object-state change failed");
             var transform = effects.ObjectStates[transformAt];
-            if (stateHost!.ApplyTalkTransform(transform) is not { } made) return Reject("a transform the use host could not make");
+            if (stateHost!.ApplyTransform(transform) is not { } made) return Reject("a transform the use host could not make");
             statesDone = transformAt + 1;
             var placeholder = ScrTransformedObject.Placeholder(transform.Object.Map, 1);
             effects = effects.Rebind(placeholder, made);

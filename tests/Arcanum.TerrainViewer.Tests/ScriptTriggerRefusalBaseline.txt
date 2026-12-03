@@ -2,27 +2,18 @@
 # (ScriptContextCensus) reads every attachment, dialog return line, resume line and call target; slices of #3523 and #2835 remove rows, never add them. MaxRefusedContexts in ScriptTriggerCensusTests is the count.
 call	1370	1	ComputedGoto
 call	1378	0	ComputedGoto
-item use	1198	0	action 40
 item use	29019	0	focus 22
 point 1	1990	0	ComputedGoto
 point 1	2429	0	ComputedGoto
 point 1	2452	0	ComputedGoto
-point 12	1528	0	action 40
-point 12	2339	0	action 40
-point 12	2909	0	action 40
-point 13	2794	0	action 40
-point 13	2908	0	action 40
-point 14	2867	0	action 40
 point 19	1338	0	action 90
 point 19	1378	0	ComputedGoto
-point 19	2796	0	action 40
 point 19	2938	0	action 90
 point 19	2954	0	action 90
 point 19	2998	0	action 90
 point 19	3066	0	action 90
 point 19	3072	0	action 90
 point 21	1309	0	action 97
-point 23	3087	0	action 40
 point 26	3080	0	action 70
 point 32	2146	0	action 111
 point 9	1000	75	condition 2
