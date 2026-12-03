@@ -66,6 +66,11 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         catch (ArgumentException) { return null; }
     }
 
+    /// <summary>ARC-SCRIPT-3786: the effect rule of a blessing or curse number (the use host's <see cref="AreaUseScriptHost.BlessingEffects"/>); null: none, and the session refuses a script that adds one.</summary>
+    public Func<SessionBlessingKind, int, SessionEffectDefinition?>? BlessingEffects { get; init; }
+
+    public SessionEffectDefinition? BlessingEffect(SessionBlessingKind kind, int number) => BlessingEffects?.Invoke(kind, number);
+
     /// <summary>The attachment a seed object's row loaded for the point: flags, counters and script of its effective
     /// script element, or null when it has none (a well-formed element has three words).</summary>
     public ScrSlot? Slot(ScrObjectRef attachee, int point)
@@ -88,8 +93,8 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     /// <summary>ARC-SCRIPT-2376 (IV25, PG3): the scenery around the item's own tile, from the shown map's rows.</summary>
     public IReadOnlyList<ScrObjectRef>? SceneryInVicinity(ScrObjectRef item) => _shown?.Invoke()?.SceneryNearItem(item);
 
-    /// <summary>ARC-SCRIPT-2376 (IV25, TG4): the PCs and NPCs around the item's own tile, from the shown map's rows and the live cells.</summary>
-    public IReadOnlyList<ScrObjectRef>? CrittersInVicinity(ScrObjectRef item) => _shown?.Invoke()?.CrittersNearItem(item);
+    /// <summary>ARC-SCRIPT-2376 (IV25, TG4): the PCs and NPCs around the item's own tile, from the shown map's rows and the live cells; ARC-SCRIPT-3786: or around the container whose transfer script runs.</summary>
+    public IReadOnlyList<ScrObjectRef>? CrittersInVicinity(ScrObjectRef item) => _shown?.Invoke() is { } shown ? shown.CrittersNearItem(item) ?? shown.CrittersNearContainer(item) : null;
 
     /// <summary>ARC-SCRIPT-2336 (FK8): the triggerer's direct followers from the shown map's use host (the hero's party followers; an NPC leader's session followers, the NPC being on the shown map). A leader the shown map has no row for makes the run unanswerable (null), as the name test does.</summary>
     public IReadOnlyList<ScrObjectRef>? FollowersOf(ScrObjectRef leader) => _shown?.Invoke() is { } host && Known(host, leader) ? host.FollowersOf(leader) : null;
