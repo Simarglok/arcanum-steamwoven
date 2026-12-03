@@ -42,6 +42,10 @@ public interface IAiHeroWalkWorld
     AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment);
     /// <summary>Starts the step <paramref name="from"/> → <paramref name="next"/> on the hero's body: the game milliseconds it takes (at least 1), or 0 when the body cannot take it (the step ends the run).</summary>
     int BeginStep(CellCoord from, CellCoord next, bool running);
+
+    /// <summary>ARC-WORLD-3897 (ledger LR12): <see cref="BeginStep(CellCoord, CellCoord, bool)"/> for a step of the hero's own walk goal on which the original's step check tests no living critter:
+    /// not the segment's last and not of a straight-line run (flag 0x400). Whether the movement then passes one is the host's rule switch; by default the step is given as any other.</summary>
+    int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
     /// <summary>
     /// ARC-DEV-163: the step <paramref name="from"/> → <paramref name="to"/> that <see cref="BeginStep"/> gave is queued on the hero's body and has not begun: the body takes it at the exact end of the step under way (or at its next advance
     /// when it stands), and the table's call can come before that (in a frame the table ticks first and the body advances after, so the body is up to a frame behind the table's due time). False once the body took it, refused it or lost it.
@@ -346,7 +350,10 @@ public static partial class AiExecutorRules
         if (block != AiStepBlock.Clear) return BlockedWalk(goal);
         // ARC-COMBAT-2561 (GT148, GT213): the step start 0x42E9B0 answers false at once while run flag 0x100 (no-walk, a Shift click) is set, and a refusal ends the whole run (a click that added the flag to a walk run in a round stops it at its next step).
         if ((state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
-        var ms = world.BeginStep(from, next, HeroRunning(state, world));
+        // ARC-WORLD-3897: the walk goals 3 and 4 only; an approach and an attack's walk keep the ordinary admission.
+        var untested = !state.Approach && goal.Target is null && index < goal.Path.Length - 1 && (state.Flags & GoalRunFlags.Flight) == 0;
+        var running = HeroRunning(state, world);
+        var ms = untested ? world.BeginCritterUntestedStep(from, next, running) : world.BeginStep(from, next, running);
         if (ms <= 0) return BlockedWalk(goal);
         return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
     }

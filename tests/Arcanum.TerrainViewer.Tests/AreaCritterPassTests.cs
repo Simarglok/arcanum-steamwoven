@@ -126,4 +126,51 @@ public sealed class AreaCritterPassTests
         var (steamwoven, atSteamwoven) = Walk(steps, new(10, 30), new(25, 30), pass: true, segmentEndStop: false);
         Assert.AreEqual((RouteFollowStatus.Arrived, new CellCoord(25, 30)), (steamwoven.Status, atSteamwoven.State.CommittedCell));
     }
+
+    [TestMethod]
+    public void In_combat_a_given_step_that_passes_critters_may_leave_the_PC_on_a_critters_tile()
+    {
+        // ARC-WORLD-3897 (ledger LR12): combat mode (pass: false); the companion's live cell (12,20) and the NPC record (12,10).
+        foreach (var (from, onto) in new[] { (new CellCoord(11, 20), Companion), (new CellCoord(11, 10), new CellCoord(12, 10)) })
+        {
+            foreach (var passes in new[] { false, true })
+            {
+                var steps = Steps();
+                var occupancy = new AreaOccupancy([], [Companion]);
+                var session = new AreaGridSession(steps, SimulationTime.At(0), Step, chart: Chart, start: from) { Occupancy = () => occupancy, CrittersPass = () => false };
+                var route = new RouteFollower(new AreaRouteSource(steps, Chart, () => occupancy));
+                session.StepPassesCritters = route.GivenStepPassesCritters;
+                var time = 0;
+                void Give(CellCoord next)
+                {
+                    Assert.IsTrue(route.GiveStep(session.State.CommittedCell, next, session.State.Time, passes));
+                    for (var i = 0; i < 4 && route.Status == RouteFollowStatus.Following; i++)
+                        route.Drive(session.State, SimulationTime.At(++time), (until, batches) => session.Advance(until, batches.ToArray()).Movement);
+                }
+                Give(onto);
+                // The walk stops here (the one step given): with the pass the PC shares the critter's tile.
+                Assert.AreEqual(passes ? (RouteFollowStatus.Arrived, onto) : (RouteFollowStatus.Stopped, from), (route.Status, session.State.CommittedCell), $"{onto}, passes {passes}");
+                if (!passes) continue;
+                Give(new(onto.X + 1, onto.Y));
+                Assert.AreEqual((RouteFollowStatus.Arrived, new CellCoord(onto.X + 1, onto.Y)), (route.Status, session.State.CommittedCell), "and walks off it again");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void The_pass_of_a_given_step_opens_no_object_and_ends_with_the_step()
+    {
+        var steps = Steps();
+        var route = new RouteFollower(new AreaRouteSource(steps, Chart));
+        var session = new AreaGridSession(steps, SimulationTime.At(0), Step, chart: Chart, start: new(11, 14)) { StepPassesCritters = route.GivenStepPassesCritters };
+        Assert.IsTrue(route.GiveStep(new(11, 14), new(12, 14), session.State.Time, passesCritters: true));
+        Assert.IsTrue(route.GivenStepPassesCritters(new(11, 14), new(12, 14)));
+        Assert.IsFalse(route.GivenStepPassesCritters(new(11, 10), new(12, 10)), "only the step given");
+        for (var t = 1; t <= 4 && route.Status == RouteFollowStatus.Following; t++)
+            route.Drive(session.State, SimulationTime.At(t), (until, batches) => session.Advance(until, batches.ToArray()).Movement);
+        Assert.AreEqual((RouteFollowStatus.Stopped, new CellCoord(11, 14)), (route.Status, session.State.CommittedCell), "a chest still blocks");
+        Assert.IsFalse(route.GivenStepPassesCritters(new(11, 14), new(12, 14)));
+        route.SetTarget(new(14, 10), session.State.Time);
+        Assert.IsFalse(route.GivenStepPassesCritters(new(11, 14), new(12, 14)), "a goal of the follower's own passes nothing");
+    }
 }

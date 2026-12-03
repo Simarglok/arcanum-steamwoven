@@ -143,7 +143,8 @@ public sealed class RouteFollower
     /// the step's refusal ends the goal (<c>ROUTE_STEP_DENIED</c>, no replan around it: the original's walk does not re-route a refused step of a PC), and reaching <paramref name="to"/> arrives. The critter test before a
     /// segment's last step (ledger LR5) is the table's, not asked here. False for cells that are not neighbours.
     /// </summary>
-    public bool GiveStep(CellCoord from, CellCoord to, SimulationTime observedAt)
+    /// <remarks>With <paramref name="passesCritters"/> (ARC-WORLD-3897) the host admits this one step past living critters (<see cref="GivenStepPassesCritters"/>).</remarks>
+    public bool GiveStep(CellCoord from, CellCoord to, SimulationTime observedAt, bool passesCritters = false)
     {
         if (!observedAt.IsValid) throw new ArgumentException("ROUTE_TIME_INVALID", nameof(observedAt));
         if (from == to || Math.Max(Math.Abs((long)to.X - from.X), Math.Abs((long)to.Y - from.Y)) != 1) return false;
@@ -152,7 +153,7 @@ public sealed class RouteFollower
         Target = to; Range = 0; Status = RouteFollowStatus.Following; StopReason = null; LastPlan = null; PlannedSegments = 0;
         _requestedAt = observedAt; Corridor = null; _waypointNext = 0; _corridorRebuilt = false;
         _farCorridorForGoal = false; _retried = false; _avoid.Clear();
-        _segment = [direction]; _segmentNext = 0; _segmentCell = from; Given = true;
+        _segment = [direction]; _segmentNext = 0; _segmentCell = from; Given = true; _givenPassesCritters = passesCritters;
         return true;
     }
 
@@ -163,6 +164,11 @@ public sealed class RouteFollower
     /// </summary>
     public bool GivenStepPending(CellCoord from, CellCoord to) =>
         Given && Status == RouteFollowStatus.Following && Target == to && _segmentCell == from && _segmentNext < _segment.Length;
+
+    /// <summary>ARC-WORLD-3897: whether the step <paramref name="from"/> → <paramref name="to"/> is the given step still pending and was given to pass living critters: the movement
+    /// asks it when it admits the step.</summary>
+    public bool GivenStepPassesCritters(CellCoord from, CellCoord to) => _givenPassesCritters && GivenStepPending(from, to);
+    private bool _givenPassesCritters;
 
     /// <summary>ARC-WORLD-016: sets the goal of a walk that a refused step stopped (<c>ROUTE_STEP_DENIED</c>) again, so it is planned from where
     /// the actor stands. False for any other state, and when a refused step ends the walk (<c>refusedStepEndsWalk</c>, ARC-WORLD-3694).</summary>
