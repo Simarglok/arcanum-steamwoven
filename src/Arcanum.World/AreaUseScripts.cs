@@ -119,6 +119,11 @@ public enum AreaBedAnswer { RunDefault, SkipDefault, NotModelled }
 /// <summary>A bed's use run: the answer and the run it came from (its printed lines, dialog and detail).</summary>
 public sealed record AreaBedScriptRun(AreaBedAnswer Answer, AreaScriptedUse Use);
 
+/// <summary>ARC-DEV-3728: <see cref="AreaUseScriptHost.ProbeExamine"/>'s answer: the examine script's number, whether the dispatcher's answer is "skip default", whether a run would change nothing in the game (no draw and no effect
+/// but printed lines) and whether the script drew from the generator. <paramref name="Skips"/> is what <see cref="AreaUseScriptHost.RunExamine"/> then answers only for a run that changes nothing: a draw may turn the answer, and
+/// the run of a script with effects may be rejected (the object is then described).</summary>
+public sealed record AreaExamineProbe(int Script, bool Skips, bool ChangesNothing, bool Drew);
+
 /// <summary>A scripted use: the outcome, the first teleport of the player the run asked for, the printed lines the viewer
 /// shows, the dispatcher's result and a detail (identifiers and statuses only).</summary>
 public sealed record AreaScriptedUse(AreaScriptedUseOutcome Outcome, ScrTeleport? Teleport, IReadOnlyList<string> Lines, ScrRunResult? Run, string Detail)
@@ -1174,9 +1179,13 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     /// <summary>ARC-DEV-157 (GS2): the PC's dumb background (55, 74, 75); false for any other object.</summary>
     public bool IsDumbByBackground(ScrObjectRef obj) => IsPc(obj) && _session.QueryHeroDumbBackground();
 
+    // ARC-DEV-3728: null outside ProbeExamine; inside it, whether the dispatch asked for a draw.
+    private bool? _probeDrew;
+
     /// <summary>ARC-WORLD-081 (PG5): a draw from the session's generator, labelled <see cref="RandomLabel"/>.</summary>
     public int Random(int low, int high)
     {
+        if (_probeDrew is not null) { _probeDrew = true; return low; }
         var roll = _session.Roll(RandomLabel, low, high);
         return roll.Roll?.Value ?? throw new InvalidOperationException($"AREA_USE_SCRIPT_RANDOM_REFUSED {roll.Failure}");
     }
@@ -2455,6 +2464,29 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
             return Finish(run, _ => "a teleport from an examine script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _clicked = previous; }
+    }
+
+    /// <summary>
+    /// ARC-DEV-3728: the examine dispatch of <see cref="RunExamine"/> for <paramref name="row"/> with nothing applied (no effect, no slot write, no refusal record entry;
+    /// a draw from the session's generator is not made, the lowest value is read and the run counts as changing something). Null where <see cref="RunExamine"/> would not dispatch (no script at the
+    /// point, content unavailable). A check's own question: the original has no such step.
+    /// </summary>
+    public AreaExamineProbe? ProbeExamine(AreaObjectRecord row, ScrRuleProfile rules)
+    {
+        ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
+        var entity = EntityId(row);
+        var attachee = new ScrObjectRef(row.Key.RuntimeMap, entity);
+        var previous = _clicked; var probing = _probeDrew;
+        _clicked = (entity, row);
+        try
+        {
+            if (Slot(attachee, ScrPoint.Examine) is not { Script: > 0 } slot || _content is null || !_content.VerifySeen()) return null;
+            _probeDrew = false;
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Examine, attachee, Pc, null), this, new() { Rules = Remember(rules), Admission = Admission, Record = new() });
+            var skips = run.Outcome == ScrOutcome.SkipDefault && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth or ScrStop.NotModelled);
+            return new(slot.Script, skips, run.Effects.IsEmptyBesidesLines && _probeDrew == false, _probeDrew == true);
+        }
+        finally { _clicked = previous; _probeDrew = probing; }
     }
 
     /// <summary>
