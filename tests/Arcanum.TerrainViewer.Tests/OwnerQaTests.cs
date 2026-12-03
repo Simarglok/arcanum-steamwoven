@@ -107,6 +107,60 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void The_poll_drops_a_list_that_passes_the_limit_and_clears_the_file_without_a_reload()
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var written = DateTime.UtcNow;
+        WriteChecks("abc1234", written);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        Assert.IsFalse(session.Poll(written + OwnerQaFiles.MaxListAge - TimeSpan.FromMinutes(1)), "inside the limit nothing changes");
+        Assert.AreEqual("ARC-UI-200#1", session.CurrentId);
+        Assert.IsTrue(File.Exists(active));
+        var late = written + OwnerQaFiles.MaxListAge + TimeSpan.FromMinutes(1);
+        Assert.IsTrue(session.Poll(late));
+        StringAssert.Contains(session.Problem, "3 days old");
+        Assert.AreEqual(0, session.Steps.Count);
+        Assert.IsNull(session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked);
+        Assert.IsFalse(File.Exists(active));
+        Assert.IsFalse(session.Poll(late.AddSeconds(2)), "a dropped list is not dropped again");
+    }
+
+    [TestMethod]
+    public void The_poll_takes_a_list_written_since_when_the_one_in_hand_expired()
+    {
+        var written = DateTime.UtcNow;
+        WriteChecks("abc1234", written);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        var late = written + OwnerQaFiles.MaxListAge + TimeSpan.FromMinutes(1);
+        WriteChecks("new5678", late);
+        Assert.IsTrue(session.Poll(late));
+        Assert.IsNull(session.Problem);
+        Assert.AreEqual("new5678", session.ListCommit);
+        Assert.AreEqual("ARC-UI-200#1", session.CurrentId);
+    }
+
+    [TestMethod]
+    public void The_poll_drops_an_expired_list_even_when_the_file_cannot_be_read()
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var written = DateTime.UtcNow;
+        WriteChecks("abc1234", written);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        File.WriteAllText(Path.Combine(_folder, OwnerQaFiles.ChecksFile), "{ half");
+        Assert.IsFalse(session.Poll(written.AddHours(1)), "the poll does not read an unexpired list again");
+        Assert.AreEqual(3, session.Steps.Count);
+        Assert.IsTrue(session.Poll(written + OwnerQaFiles.MaxListAge + TimeSpan.FromMinutes(1)));
+        StringAssert.Contains(session.Problem, "cannot be read");
+        Assert.AreEqual(0, session.Steps.Count);
+        Assert.IsNull(session.CurrentId);
+        Assert.IsFalse(File.Exists(active));
+    }
+
+    [TestMethod]
     public void A_list_that_turns_stale_during_a_send_records_the_report_and_leaves_no_step()
     {
         WriteChecks("abc1234", DateTime.UtcNow);
