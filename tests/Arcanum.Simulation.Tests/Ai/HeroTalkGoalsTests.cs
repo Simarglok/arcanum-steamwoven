@@ -39,7 +39,9 @@ public sealed class HeroTalkGoalsTests
 
         public AiStepBlock Block = AiStepBlock.Clear;
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Block;
-        public int BeginStep(CellCoord from, CellCoord next, bool running) { Log.Add("step " + next.X + "," + next.Y); At = next; if (DiesAfterSteps > 0 && ++_steps == DiesAfterSteps) Dead = true; return 100; }
+        public bool Refuses, Unpaid;
+        bool IAiHeroWalkWorld.StepUnpaid => Unpaid;
+        public int BeginStep(CellCoord from, CellCoord next, bool running) { Log.Add("step " + next.X + "," + next.Y); if (Refuses) return 100; At = next; if (DiesAfterSteps > 0 && ++_steps == DiesAfterSteps) Dead = true; return 100; }
         public bool StepPending(CellCoord from, CellCoord to) => false;
         public int Untested;
         public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested++; return BeginStep(from, next, running); }
@@ -116,12 +118,92 @@ public sealed class HeroTalkGoalsTests
     }
 
     [TestMethod]
-    public void TheApproachWalkAnotherGoalPushesGivesNoStepAsCritterUntested()
+    public void TheTalksApproachGivesItsMiddleStepsAsCritterUntested()
     {
-        // ARC-WORLD-3897: the talk's approach pushes goal 3 with no target; only the hero's own walk run passes critters.
+        // ARC-WORLD-3899 (ledger LR12, LR13): goal 61 holds goal 5's nodes, so only the segment's last step is tested.
         var w = new World { Npc = new(15, 10) };
         Drive(Run(), w);
-        Assert.AreEqual((new CellCoord(14, 10), 0), (w.At, w.Untested));
+        Assert.AreEqual((new CellCoord(14, 10), 3), (w.At, w.Untested));
+    }
+
+    // ---- ARC-WORLD-3899 (ledger LR13): a refused step of goal 8's approach plans again ----
+
+    private static readonly GoalType[] ReplanningParents = [GoalType.UseObject, GoalType.UseContainer, GoalType.PickupItem, GoalType.Talk, GoalType.UseItem];
+
+    private static GoalRun Approaching(GoalType parent) => new("pc", default, parent == GoalType.UseItem
+        ? new GoalFrame(parent, Npc) { Item = "item:1" } : new GoalFrame(parent, Npc));
+
+    [TestMethod]
+    public void ARefusedStepPlansTheApproachAgainAndTheRunGoesOnWhenTheWayClears()
+    {
+        foreach (var parent in ReplanningParents)
+            foreach (var refusal in new[] { AiStepBlock.Occupied, AiStepBlock.CannotStart })
+            {
+                var w = new World { Npc = new(20, 10), Block = refusal };
+                var run = Approaching(parent);
+                var replans = 0;
+                for (var i = 0; i < 20 && replans < 2; i++)
+                {
+                    var step = AiExecutorRules.StepHeroWalk(run, w);
+                    Assert.IsFalse(step.Ended, $"{parent} {refusal}");
+                    run = step.Run!;
+                    if (step.Reason != AiExecutorReason.StepBlocked) continue;
+                    replans++;
+                    Assert.AreEqual((GoalType.MoveNear, 1, replans, AiExecutorRules.HeroApproachReplanWaitMs), (run.Top.Goal, run.Top.Node, run.Top.Count, step.DelayMs), $"{parent}");
+                }
+                Assert.AreEqual(2, replans, $"{parent} {refusal}");
+                w.Block = AiStepBlock.Clear;
+                var taken = w.Log.Count;
+                for (var i = 0; i < 3 && w.Log.Count == taken; i++) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+                Assert.AreEqual("step 11,10", w.Log[^1], $"{parent}");
+                run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+                Assert.AreEqual(0, run.Frames.Single(f => f.Goal == GoalType.MoveNear).Count, $"{parent}: an entered step starts the count over");
+            }
+    }
+
+    [TestMethod]
+    public void ARefusalThatStaysEndsTheApproachAfterItsBound()
+    {
+        foreach (var parent in ReplanningParents)
+        {
+            var w = new World { Npc = new(20, 10), Block = AiStepBlock.Occupied };
+            var run = Approaching(parent);
+            var refusals = 0;
+            AiGoalStepResult last;
+            do
+            {
+                last = AiExecutorRules.StepHeroWalk(run, w);
+                if (last.Reason == AiExecutorReason.StepBlocked) refusals++;
+                run = last.Run!;
+            }
+            while (!last.Ended && refusals < 100);
+            Assert.AreEqual((AiRunEnd.EndStep, AiExecutorRules.HeroApproachReplanMax + 1), (last.End, refusals), $"{parent}");
+            Assert.AreEqual(0, w.Log.Count, $"{parent}: no step, no act");
+        }
+    }
+
+    [TestMethod]
+    public void AnUnpaidStepEndsTheApproachAtOnceAndSoDoesASavedCountOutOfRange()
+    {
+        var unpaid = new World { Npc = new(20, 10), Refuses = true, Unpaid = true };
+        var (last, _) = Drive(Approaching(GoalType.Talk), unpaid);
+        Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.StepBlocked), (last.End, last.Reason));
+        Assert.AreEqual(1, unpaid.Log.Count, "one step asked, no second plan");
+
+        var w = new World { Npc = new(20, 10), Block = AiStepBlock.Occupied };
+        var run = AiExecutorRules.StepHeroWalk(Approaching(GoalType.Talk), w).Run!;
+        while (run.Frames.Length < 2 || run.Frames[1].Count == 0) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+        run = run.WithFrames([.. run.Frames.Select(f => f.Goal == GoalType.MoveNear ? f with { Count = -1 } : f)]);
+        Assert.AreEqual(AiRunEnd.EndStep, Drive(run, w).Last.End);
+    }
+
+    [TestMethod]
+    public void ARefusedStepOfTheSkillsApproachEndsTheRunAsGoalThirtyThreePushesTheOrdinaryWalk()
+    {
+        var w = new World { Npc = new(20, 10), Block = AiStepBlock.Occupied };
+        var run = new GoalRun("pc", default, new GoalFrame(GoalType.UseSkill, Npc) { Item = "item:1", Skill = AiExecutorRules.PickpocketSkill });
+        var (last, _) = Drive(run, w);
+        Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.StepBlocked), (last.End, last.Reason));
     }
 
     [TestMethod]

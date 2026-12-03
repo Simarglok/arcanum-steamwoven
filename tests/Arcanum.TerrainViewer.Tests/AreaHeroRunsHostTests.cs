@@ -1026,6 +1026,30 @@ public sealed class AreaHeroRunsHostTests
         Assert.IsTrue(f.Host.Approaching);
     }
 
+    // ARC-WORLD-3899 (ledger LR13): goal 8 plans again after a refused step, in a run of the session's table.
+    [TestMethod]
+    public void AUsesRefusedStepPlansTheApproachAgainAndAStayingRefusalEndsItAtTheBound()
+    {
+        using var f = new Fixture();
+        f.Host.Use("obj:1", container: false, run: false);
+        f.Run(30);
+        var first = f.Feet.Steps.Count;
+        f.Feet.Tile = f.Feet.Steps[^1].From; // the grid refused the step: the body stayed
+        f.Run(600);
+        Assert.IsNotNull(f.Host.UseRun, "the use keeps its run");
+        Assert.IsTrue(f.Feet.Steps.Count > first && f.Feet.Plans.Count > 1, "a new plan and a new step");
+        f.Run(20_000);
+        CollectionAssert.AreEqual(new[] { "obj:1" }, f.Feet.Uses);
+
+        using var g = new Fixture();
+        g.Feet.Refuse = true;
+        g.Host.Use("obj:1", container: false, run: false);
+        g.Run(10_000);
+        Assert.IsNull(g.Host.UseRun);
+        Assert.AreEqual(AiExecutorRules.HeroApproachReplanMax + 1, g.Feet.Plans.Count);
+        Assert.AreEqual(0, g.Feet.Uses.Count);
+    }
+
     // ARC-DEV-174 (MIG13 S11b): the hero's use as a run of the table.
 
     [TestMethod]

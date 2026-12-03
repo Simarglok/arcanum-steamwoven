@@ -181,6 +181,9 @@ public partial class TerrainViewerApp
     private bool HeroIdleForRound() => _worldActor.Session is AreaGridSession grid && grid.State.Phase == MovementPhase.Settled
         && _attack is null && _spellGoal is null && !_stickHeld && !HeroTurning && !HeroWalking;
 
+    // ARC-WORLD-3899: the last step the hero's walk gave was refused by the round's action points (cleared when the next step is given).
+    private bool _heroStepUnpaid;
+
     /// <summary>
     /// The PC's step charge (<see cref="AreaGridSession.StepCharge"/>): free outside a round; in one, the step's action points (walk 2,
     /// run 1) through the session; a refused charge, another participant's subturn or an inactive hero refuses the step.
@@ -201,6 +204,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-COMBAT-020 step-charge cost={cost} charge={charge} ap={session.QueryCombatRound()?.ActionPoints} {key.From.X},{key.From.Y}->{key.To.X},{key.To.Y}");
         if (AreaTurnBased.Proceeds(charge)) { RefreshAreaStatus(); return null; }
         _turnBasedNotice = "step refused: " + AreaTurnBased.Refusal(charge);
+        _heroStepUnpaid = true; // ARC-WORLD-3899: an unpaid step ends the hero's run; its approach does not plan again
         // The walk ends (the original fails the move goal); a route must not plan around the cell and walk on in a later turn.
         StopWorldRoute("ROUTE_STOPPED_BY_TURN_BASED");
         RefreshAreaStatus();

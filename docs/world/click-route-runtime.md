@@ -137,15 +137,18 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   around by the follower: its refusal ends the walk (an attack's approach plans another one, AP5), and under Original the
   companion retry no longer revives it. The switch is the walk's only: while the hero has an approach run (use, pickup,
   talk or attack, `AreaHeroRunsHost.IsHeroApproach`) the host leaves the retry on in both modes, since the original's
-  approach walk (goal 61) pops to its parent, which plans again (LR11, AP5); the table's own end of a use, pickup or talk
-  approach at a refused step is unchanged ([#3899](https://github.com/Simarglok/arcanum-steamwoven/issues/3899)). A closed door on the way is not such a refusal: the viewer's admitted step opens a
+  approach walk (goal 61) pops to its parent, which plans again (LR11, AP5). Since ARC-WORLD-3899 the table's own approach does
+  the same in both modes (ledger LR13): a refused step of a use, loot, pickup, talk or item-use approach (goal 8's walk) runs
+  goal 8 again after 150 ms, at most 8 times with no step of the table's walk entered between (`AiExecutorRules.HeroApproachReplanMax`); a step a round's action points do not pay ends the run; the skill and
+  tile-use walks end, as goals 33 and 41 do. A closed door on the way is not such a refusal: the viewer's admitted step opens a
   crossed closed portal, as the original opens it before the step, and a locked one refuses (LR5). Test: `RouteWalkTests.A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven`.
 - ARC-WORLD-3897, a critter on a middle step in combat is a rule-mode switch (`NavigationRuleProfile.MiddleStepPassesCritters`,
   ledger LR12; [rule modes](rule-modes.md#registry)): the hero's walk goal marks each step before a segment's last, outside the
   straight-line retry, as one the original tests no critter on (`BeginCritterUntestedStep`), and under Original the viewer gives it
   to the follower as a step that passes living critters (`GiveStep`, `AreaGridSession.StepPassesCritters`); walls, objects and the
   step's action points apply as before. The PC may then share a critter's tile, and stays on it when the walk stops there.
-  Approaches and attack walks (goal 61 in the original, whose step check is the same) keep the ordinary admission, as do NPC walks
+  Since ARC-WORLD-3899 goal 8's approaches (use, loot, pickup, talk, item use; goal 61 holds goal 5's nodes, LR13) give their
+  middle steps the same way; the skill, attack, cast and tile-use walks keep the ordinary admission, as do NPC walks
   ([#3908](https://github.com/Simarglok/arcanum-steamwoven/issues/3908)). Tests:
   `HeroWalkGoalsTests.OnlyTheStepsBeforeASegmentsLastOneAreGivenAsCritterUntestedAndAStraightRunGivesNone`,
   `AreaCritterPassTests.In_combat_a_given_step_that_passes_critters_may_leave_the_PC_on_a_critters_tile`.
