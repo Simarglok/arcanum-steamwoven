@@ -493,6 +493,32 @@ class DailyTests(unittest.TestCase):
         self.assertIn("RESULT FAIL git worktree add failed", self.report())
         self.assertEqual(list(self.tmp.iterdir()), [])
 
+    def test_a_stop_during_either_checkout_waits_for_it(self) -> None:  # ARC-DEV-3784
+        def stopped(number, _frame):
+            raise package.PackageError(f"stopped by signal {number}")
+        previous = signal.signal(signal.SIGTERM, stopped)
+        self.addCleanup(signal.signal, signal.SIGTERM, previous)
+        real = package.git
+        for held, steps in (("checkout", []), ("export-checkout", ["dotnet", "dat-probe", "oracle", "docs-check", "smoke"])):
+            with self.subTest(held):
+                finished: list[bool] = []
+                self.calls.clear()
+
+                def git(root, *arguments):
+                    if arguments[:2] != ("worktree", "add") or Path(arguments[3]).name != held:
+                        return real(root, *arguments)
+                    signal.raise_signal(signal.SIGTERM)
+                    result = real(root, *arguments)
+                    finished.append(True)
+                    return result
+                with mock.patch.object(package, "git", git):
+                    self.assertEqual(self.run_daily(force=True), daily.FAIL)
+                self.assertEqual(finished, [True], "the checkout was not cut off")
+                self.assertEqual(self.names(), steps, "no step starts after a stop")
+                self.assertIn("RESULT STOPPED stopped by signal 15", self.report())
+                self.assertEqual(self.worktrees(), 1)
+                self.assertEqual(list(self.tmp.iterdir()), [], "the temporary folder is removed")
+
     def test_an_awake_day_holds_the_assertion_and_says_it_did_not_sleep(self) -> None:  # ARC-DEV-3739
         self.assertEqual(self.run_daily(), daily.PASS)
         lines = self.report().splitlines()
