@@ -62,6 +62,7 @@ public partial class TerrainViewerApp
             Require(session.SelectRules(RuleMode.Steamwoven) != GameSessionDisposition.Rejected, "Steamwoven selected");
             route.SetTarget(target, WorldTime);
             var frames = 0;
+            // frames: the synthetic smoke clock steps once per iteration, so the count bounds the walk's own time
             while (frames < FarClickFrames && route.Status == RouteFollowStatus.Following)
             {
                 AreaSmokeFrame(); frames++;

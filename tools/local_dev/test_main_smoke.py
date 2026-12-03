@@ -3,13 +3,19 @@ one issue and writes the red-on-main flag on red, clears it on green, and `smoke
 synthetic git repo."""
 from __future__ import annotations
 
+import contextlib
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import plistlib
+import shlex
+import shutil
+import signal
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -382,6 +388,27 @@ class RunTests(unittest.TestCase):
         self.assertEqual(len(list(self.tmp.iterdir())), 0, "the temporary folder is removed")
 
 
+    def test_a_stop_during_the_checkout_waits_for_it(self) -> None:
+        def stopped(number, _frame):
+            raise package.PackageError(f"stopped by signal {number}")
+        previous = signal.signal(signal.SIGTERM, stopped)
+        self.addCleanup(signal.signal, signal.SIGTERM, previous)
+        real, finished = package.git, []
+
+        def git(root, *arguments):
+            if arguments[:2] != ("worktree", "add"):
+                return real(root, *arguments)
+            signal.raise_signal(signal.SIGTERM)
+            result = real(root, *arguments)
+            finished.append(True)
+            return result
+        self.runner = lambda *_arguments: self.fail("no step starts after a stop")  # type: ignore[method-assign]
+        with mock.patch.object(package, "git", git):
+            self.assertEqual(self.run_it(), main_smoke.INCONCLUSIVE)
+        self.assertEqual(finished, [True], "the checkout was not cut off")
+        self.assertEqual(len(list(self.tmp.iterdir())), 0, "the temporary folder is removed")
+
+
 class LaunchdTests(unittest.TestCase):
     def test_the_agent_runs_every_two_hours_from_a_fresh_worktree(self) -> None:
         data = plistlib.loads(main_smoke.launchd_plist(Path("/repo with space"), {"PATH": "/usr/bin"}))
@@ -393,6 +420,126 @@ class LaunchdTests(unittest.TestCase):
         self.assertIn("./arcanum main-smoke", script)
         self.assertIn("worktree add --detach", script)
         self.assertEqual(data["EnvironmentVariables"]["PATH"], "/usr/bin")
+
+    def test_the_agent_gives_a_stopped_run_the_time_to_end_its_step(self) -> None:
+        data = plistlib.loads(main_smoke.launchd_plist(Path("/repo"), {}))
+        self.assertGreater(data["ExitTimeOut"], daily.STOP_GRACE_SECONDS + daily.KILLED_WAIT_SECONDS)
+
+
+# A stand-in for ./arcanum main-smoke in the scratch repository: it records its start, and on SIGTERM takes a moment to
+# stop, as the real command does while it ends its step.
+FAKE_COMMAND = """#!{python}
+import os, signal, sys, time
+def say(line):
+    with open(os.environ["MARKS"], "a") as marks:
+        marks.write(line + "\\n")
+def stop(number, frame):
+    signal.signal(number, signal.SIG_IGN)
+    time.sleep(1)
+    say("stopped")
+    sys.exit(7)
+signal.signal(signal.SIGTERM, stop)
+say("started sigint-ignored=%s" % (signal.getsignal(signal.SIGINT) == signal.SIG_IGN))
+if os.environ.get("QUICK"):
+    sys.exit(int(os.environ["QUICK"]))
+time.sleep(600)
+"""
+
+# git, but with the named operation held up: `fetch` hangs; `add` has, like git's own checkout, a child process that
+# still writes into the new worktree after the stop (it waits for the test to have sent it).
+FAKE_GIT = """#!/bin/sh
+if [ "$3" = fetch ] && [ "$HANG" = fetch ]; then echo hung >> "$MARKS"; exec /bin/sleep 600; fi
+if [ "$4" = add ] && [ "$HANG" = add ]; then
+  {git} "$@" || exit 1
+  echo hung >> "$MARKS"
+  (while [ ! -e "$MARKS.stopped" ]; do /bin/sleep 0.05; done
+   /bin/sleep 0.5; echo late > "$7/late"; echo added >> "$MARKS") &
+  wait
+  exit 0
+fi
+exec {git} "$@"
+"""
+LAUNCHD_WAIT = 60.0  # only for a failing test; a passing one waits for the marks and the shell's end
+
+
+@unittest.skipUnless(Path("/bin/zsh").exists() and Path("/usr/bin/caffeinate").exists(), "the launchd agent is macOS only")
+class LaunchdStopTests(unittest.TestCase):
+    """ARC-DEV-3769: the generated agent's own program, stopped as launchd stops it: SIGTERM to the shell alone."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        base = Path(temporary.name).resolve()
+        origin, self.repo, self.tmp, tools = base / "origin", base / "repo with space", base / "tmp", base / "bin"
+        for folder in (origin, self.tmp, tools):
+            folder.mkdir()
+        self.marks = base / "marks"
+        git = shutil.which("git")
+        assert git is not None
+        for path, text in ((origin / "arcanum", FAKE_COMMAND.format(python=sys.executable)),
+                           (tools / "git", FAKE_GIT.format(git=shlex.quote(git)))):
+            path.write_text(text, encoding="utf-8")
+            path.chmod(0o755)
+        for arguments in (("init", "-q", "-b", "main"), ("add", "arcanum"),
+                          ("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fake")):
+            subprocess.run([git, "-C", str(origin), *arguments], check=True, capture_output=True)
+        subprocess.run([git, "clone", "-q", str(origin), str(self.repo)], check=True, capture_output=True)
+        self.git = git
+        self.data = plistlib.loads(main_smoke.launchd_plist(self.repo, {"PATH": f"{tools}:{os.environ['PATH']}"}))
+
+    def start(self, **extra: str) -> subprocess.Popen[bytes]:
+        environment = {**self.data["EnvironmentVariables"], "TMPDIR": str(self.tmp), "MARKS": str(self.marks), **extra}
+        shell = subprocess.Popen(self.data["ProgramArguments"], env=environment, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+        def end() -> None:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(shell.pid, signal.SIGKILL)
+            shell.wait(LAUNCHD_WAIT)
+        self.addCleanup(end)
+        return shell
+
+    def marked(self) -> list[str]:
+        return self.marks.read_text(encoding="utf-8").splitlines() if self.marks.exists() else []
+
+    def wait_for_mark(self, shell: subprocess.Popen[bytes]) -> None:
+        deadline = time.monotonic() + LAUNCHD_WAIT
+        while not self.marked():
+            self.assertIsNone(shell.poll(), "the shell ended before the step started")
+            self.assertLess(time.monotonic(), deadline, "the step did not start")
+            time.sleep(0.02)
+
+    def assert_nothing_left(self) -> None:
+        self.assertEqual(list(self.tmp.iterdir()), [], "the agent's folder is removed")
+        listed = subprocess.run([self.git, "-C", str(self.repo), "worktree", "list", "--porcelain"], check=True,
+                                capture_output=True, text=True).stdout
+        self.assertEqual(listed.count("worktree "), 1, listed)
+
+    def test_a_run_that_ends_by_itself_keeps_its_exit_code(self) -> None:
+        self.assertEqual(self.start(QUICK="3").wait(LAUNCHD_WAIT), 3)
+        self.assertEqual(self.marked(), ["started sigint-ignored=False"])
+        self.assert_nothing_left()
+
+    def test_a_stop_reaches_the_command_and_waits_for_it_before_the_worktree_goes(self) -> None:
+        shell = self.start()
+        self.wait_for_mark(shell)
+        shell.send_signal(signal.SIGTERM)
+        self.assertEqual(shell.wait(LAUNCHD_WAIT), 7, "the exit code of the stopped command")
+        self.assertEqual(self.marked(), ["started sigint-ignored=False", "stopped"], "the shell ended after the command")
+        self.assert_nothing_left()
+
+    def test_a_stop_during_the_fetch_or_the_checkout_starts_no_command(self) -> None:
+        for hang, marks in (("fetch", ["hung"]), ("add", ["hung", "added"])):
+            with self.subTest(hang):
+                self.marks.unlink(missing_ok=True)
+                Path(f"{self.marks}.stopped").unlink(missing_ok=True)
+                shell = self.start(HANG=hang)
+                self.wait_for_mark(shell)
+                shell.send_signal(signal.SIGTERM)
+                Path(f"{self.marks}.stopped").touch()  # the checkout writes on only now that the stop is out
+                self.assertNotEqual(shell.wait(LAUNCHD_WAIT), 0)
+                self.assertEqual(self.marked(), marks, "a started checkout ends before its folder is removed")
+                self.assert_nothing_left()
 
 
 if __name__ == "__main__":

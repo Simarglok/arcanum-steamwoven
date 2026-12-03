@@ -15,7 +15,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from tools.local_dev import run_queue
+from tools.local_dev import main_smoke, run_queue
 
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = REPO / "tools"
@@ -27,6 +27,16 @@ FORBIDDEN = re.compile(r"\b(pkill|killall|taskkill)\b|\bkill\s+-\w|\[\s*[\"']kil
                        r"|os\.system\(|pthread_kill|Process\.Kill|Process\.GetProcess")
 SIGNAL_CALL = re.compile(r"os\.(killpg|kill)\(|\.send_signal\(|\.terminate\(\)|\.kill\(\)")
 THIS = Path(__file__).resolve()
+# ARC-DEV-3769: the main-smoke launchd agent's zsh script passes a stop on to the one child it started: `$child` is only ever
+# that child's `$!`. Exactly these commands, with nothing between them and their `2>/dev/null` and the end of the command,
+# are taken out of a line before the scan; any other kill, or another argument of one of these, is still found.
+OWN_CHILD_SHELL = {"tools/local_dev/main_smoke.py": ('kill -TERM "$child"', "kill -TERM $child", "kill -0 $child")}
+
+
+def scanned(path: Path, line: str) -> str:
+    for command in OWN_CHILD_SHELL.get(path.relative_to(REPO).as_posix(), ()):
+        line = re.sub(re.escape(command) + r"(?= 2>/dev/null[;\\])", "", line)
+    return line
 
 
 def has_shebang(path: Path) -> bool:
@@ -49,8 +59,19 @@ class SourceScanTests(unittest.TestCase):
     def test_no_tool_kills_by_name_or_quits_an_app(self) -> None:
         hits = [f"{path.relative_to(REPO)}:{number}: {line.strip()}" for path in sources()
                 for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1)
-                if FORBIDDEN.search(line) and not line.lstrip().startswith("#")]
+                if FORBIDDEN.search(scanned(path, line)) and not line.lstrip().startswith("#")]
         self.assertEqual([], hits)
+
+    def test_the_agent_shell_signals_only_the_child_it_started(self) -> None:
+        script = main_smoke.launchd_script(Path("/repo"))
+        self.assertEqual(["", "$!", ""], re.findall(r"\bchild=([^;]*)", script))
+        path = REPO / "tools/local_dev/main_smoke.py"
+        self.assertFalse(FORBIDDEN.search(scanned(path, "kill -TERM $child 2>/dev/null; ")))
+        for line in ('kill -TERM "$child" 2>/dev/null; kill -9 1', "kill -TERM $childish 2>/dev/null;",
+                     "kill -TERM $child -1 2>/dev/null;", 'kill -TERM "$child" 1 2>/dev/null;',
+                     "kill -0 $child $PPID 2>/dev/null;", "kill -TERM $child$x 2>/dev/null;",
+                     "kill -TERM $child 2>/dev/null 1;"):
+            self.assertTrue(FORBIDDEN.search(scanned(path, line)), line)
 
     def test_only_known_sites_send_a_signal_and_each_is_a_started_group_or_a_liveness_check(self) -> None:
         # The allowed sites (Python only): the queue's _signal_group, the world validator's own child group, the HD pack's liveness
