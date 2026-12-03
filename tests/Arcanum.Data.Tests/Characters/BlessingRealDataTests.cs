@@ -72,7 +72,6 @@ public sealed class BlessingRealDataTests
             var numbers = BlessingRules.Numbers(table);
             var read = numbers.Select(n => (Number: n, Effect: BlessingRules.EffectOf(table, n))).ToArray();
             var rules = read.Select(r => EffectTablesFixture.ReadAny(effects, module, r.Effect.Effect!.Value)).ToArray();
-            // ARC-UI-3873 (BC7): every number the table holds has the body of its received message.
             // ARC-UI-3873 (BC7): every number the installed scripts give has the body of its received message; only blessing 50, which none gives, has none.
             CollectionAssert.AreEqual(path.EndsWith("gamebless.mes", StringComparison.Ordinal) ? new[] { 50 } : Array.Empty<int>(),
                 numbers.Where(n => table.Find(n * BlessingRules.Bank + BlessingRules.DescriptionField) is null).ToArray(), path);
