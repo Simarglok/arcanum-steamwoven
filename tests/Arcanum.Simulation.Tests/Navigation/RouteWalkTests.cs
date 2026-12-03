@@ -138,6 +138,48 @@ public sealed class RouteCritterTests
     }
 
     [TestMethod]
+    public void A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven()
+    {
+        foreach (var profile in NavigationRuleProfile.All)
+        {
+            var source = GridSource.Open(20, 3);
+            source.Critters.Add(new(5, 1));
+            var host = new RouteHost(new Admission(source), new(0, 1), Step);
+            var follower = new RouteFollower(source, replanOnDenial: true, refusedStepEndsWalk: () => profile.RefusedStepEndsWalk);
+            follower.SetTarget(new(10, 1), host.State.Time);
+            host.Frames(follower, 4 * 40);
+            var at = (follower.Status, follower.StopReason, host.State.CommittedCell, follower.PlannedSegments);
+            if (profile.RefusedStepEndsWalk)
+            {
+                Assert.AreEqual((RouteFollowStatus.Stopped, (string?)"ROUTE_STEP_DENIED", new CellCoord(4, 1), 1), at, $"{at}");
+                // The companion retry (ARC-WORLD-016) plans nothing either.
+                Assert.IsFalse(follower.RetryDeniedGoal(host.State.Time));
+                Assert.AreEqual(RouteFollowStatus.Stopped, follower.Status);
+            }
+            else Assert.AreEqual((RouteFollowStatus.Arrived, new CellCoord(10, 1)), (at.Status, at.CommittedCell), $"{at}");
+        }
+    }
+
+    [TestMethod]
+    public void The_rule_is_read_at_the_refusal_and_a_stopped_goal_is_retried_only_where_it_may_be()
+    {
+        var source = GridSource.Open(20, 3);
+        source.Critters.Add(new(5, 1));
+        var original = false;
+        var host = new RouteHost(new Admission(source), new(0, 1), Step);
+        var follower = new RouteFollower(source, refusedStepEndsWalk: () => original);
+        follower.SetTarget(new(10, 1), host.State.Time);
+        Assert.IsFalse(follower.RetryDeniedGoal(host.State.Time), "a walk under way is not retried");
+        host.Frames(follower, 4 * 30);
+        Assert.AreEqual((RouteFollowStatus.Stopped, "ROUTE_STEP_DENIED"), (follower.Status, follower.StopReason));
+        original = true;
+        Assert.IsFalse(follower.RetryDeniedGoal(host.State.Time));
+        original = false;
+        Assert.IsTrue(follower.RetryDeniedGoal(host.State.Time));
+        Assert.AreEqual((RouteFollowStatus.Following, (CellCoord?)new CellCoord(10, 1)), (follower.Status, follower.Target));
+    }
+
+    [TestMethod]
     public void A_walk_enclosed_by_refused_steps_ends_after_its_replans()
     {
         // Critters fill the column x = 5: every way round is refused in turn; the walk ends with a typed reason.

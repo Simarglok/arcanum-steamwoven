@@ -757,7 +757,7 @@ public partial class TerrainViewerApp
     }
     /// <summary>ARC-WORLD-016: the planner sees a companion where it stood when the route was planned; when it then steps
     /// into the route, the denied goal is planned again around it (at most <see cref="ActorDenialRetries"/> times per goal).
-    /// Since ARC-WORLD-074 a companion refuses the PC's step only in combat mode.
+    /// Since ARC-WORLD-074 a companion refuses the PC's step only in combat mode. Under Original the walk ends instead (ARC-WORLD-3694).
     /// <paramref name="route"/> is null unless this frame's advance was driven by a following route, so a stick bump into
     /// a companion never revives an earlier, finished route.</summary>
     private void RetryActorDenial(RouteFollower? route, SimulationTime frontier)
@@ -765,9 +765,8 @@ public partial class TerrainViewerApp
         var denied = _worldActorDenied; _worldActorDenied = false;
         if (!denied || route is not { Status: RouteFollowStatus.Stopped, StopReason: "ROUTE_STEP_DENIED", Target: { } goal }) return;
         var count = _worldActorRetries.Goal == goal ? _worldActorRetries.Count : 0;
-        if (count >= ActorDenialRetries) return;
+        if (count >= ActorDenialRetries || !route.RetryDeniedGoal(frontier)) return;
         _worldActorRetries = (goal, count + 1);
-        route.SetTarget(goal, frontier, route.Range);
         GD.Print($"ARC-WORLD-016 route replanned around a companion target={goal} retry={count + 1}");
     }
     private Action<GridAdvance>? _worldAdvanceObserverForSelfTest;
@@ -820,10 +819,12 @@ public partial class TerrainViewerApp
             // ARC-WORLD-073: the original's walk (its request, budget, segments and the PC's straight-line retry); outside combat mode its
             // plan passes living critters in both rule modes (the owner's decision 2026-10-21), and under Original the walk ends before
             // a segment's last step onto one (LR5). The PC's steps pass them too outside combat mode (ARC-WORLD-074); a step refused
-            // for another reason (in combat, a door that closed) plans around its cell.
+            // for another reason (in combat, a door that closed) plans around its cell under Steamwoven and ends the walk under Original
+            // (ARC-WORLD-3694).
             _worldRoute = new RouteFollower(RouteSourceFor(area),
                 corridorLimits: new RouteCorridorLimits(), corridorAllowed: () => _areaSession?.Rules.Navigation.FarClickDoesNotMove != true, straightRetry: true,
-                segmentEndCritterEndsWalk: () => _areaSession?.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true)
+                segmentEndCritterEndsWalk: () => _areaSession?.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true,
+                refusedStepEndsWalk: () => _areaSession?.Rules.Navigation.RefusedStepEndsWalk == true)
             {
                 // ARC-DEV-302 (GT148, D8): a held hero's route (a far goal the follower walks itself) asks for no step while the hold lasts.
                 Held = HeroStepsHeld,

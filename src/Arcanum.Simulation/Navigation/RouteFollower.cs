@@ -31,7 +31,8 @@ public sealed record RouteDrive(MovementState State, IReadOnlyList<MovementResul
 /// the walk, <c>ROUTE_STEP_DENIED</c>). With <c>segmentEndCritterEndsWalk</c> answering yes (the Original rule mode, ledger LR5) the
 /// walk ends before a segment's last step into a cell holding a living critter (<c>ROUTE_SEGMENT_END_CRITTER</c>). A host that asks
 /// for it (<c>replanOnDenial</c>, the viewer's click route until ARC-WORLD-074 lets the walker step through critters) gets, for a
-/// refused step of a normal plan, a new plan that avoids the refused cell, at most <see cref="DenialReplanMaximum"/> times a goal.
+/// refused step of a normal plan, a new plan that avoids the refused cell, at most <see cref="DenialReplanMaximum"/> times a goal,
+/// unless <c>refusedStepEndsWalk</c> answers yes at the refusal (the Original rule mode, ARC-WORLD-3694: the walk ends there).
 /// ARC-WORLD-042: with corridor limits given (a host opts in; the player's click route does, a companion follow does not),
 /// a goal of the source the local planner cannot reach (beyond its 32-cell reach, or behind its window's edge or expansion
 /// limit) is followed along a <see cref="RouteCorridor"/> over the whole source, from waypoint to waypoint with the local
@@ -57,8 +58,9 @@ public sealed class RouteFollower
     public const int DenialReplanMaximum = 8;
 
     public RouteFollower(IRouteStepSource source, RouteLimits? limits = null, RouteCorridorLimits? corridorLimits = null, Func<bool>? corridorAllowed = null,
-        bool straightRetry = false, Func<bool>? segmentEndCritterEndsWalk = null, bool replanOnDenial = false)
+        bool straightRetry = false, Func<bool>? segmentEndCritterEndsWalk = null, bool replanOnDenial = false, Func<bool>? refusedStepEndsWalk = null)
     {
+        _refusedStepEndsWalk = refusedStepEndsWalk;
         _segmentEndCritter = segmentEndCritterEndsWalk;
         _replanOnDenial = replanOnDenial;
         _source = source ?? throw new ArgumentNullException(nameof(source));
@@ -80,6 +82,7 @@ public sealed class RouteFollower
     private bool _retried;
     private readonly Func<bool>? _segmentEndCritter;
     private readonly bool _replanOnDenial;
+    private readonly Func<bool>? _refusedStepEndsWalk;
     // Cells where a step of this goal's walk was refused, which its later plans avoid.
     private readonly HashSet<CellCoord> _avoid = [];
     private int _waypointNext;
@@ -161,6 +164,12 @@ public sealed class RouteFollower
     public bool GivenStepPending(CellCoord from, CellCoord to) =>
         Given && Status == RouteFollowStatus.Following && Target == to && _segmentCell == from && _segmentNext < _segment.Length;
 
+    /// <summary>ARC-WORLD-016: sets the goal of a walk that a refused step stopped (<c>ROUTE_STEP_DENIED</c>) again, so it is planned from where
+    /// the actor stands. False for any other state, and when a refused step ends the walk (<c>refusedStepEndsWalk</c>, ARC-WORLD-3694).</summary>
+    public bool RetryDeniedGoal(SimulationTime observedAt) =>
+        this is { Status: RouteFollowStatus.Stopped, StopReason: "ROUTE_STEP_DENIED", Target: { } goal }
+        && _refusedStepEndsWalk?.Invoke() != true && SetTarget(goal, observedAt, Range);
+
     /// <summary>Drops the goal; a started step still finishes at its cell centre.</summary>
     public void Stop(SimulationTime observedAt, string reason = "ROUTE_STOPPED_BY_HOST")
     {
@@ -225,7 +234,7 @@ public sealed class RouteFollower
             {
                 // Until the walker steps through critters (ARC-WORLD-074) a refused step of a normal plan plans again around its cell.
                 var refused = RoutePlanner.Neighbor(e.Key.From, e.Key.Direction);
-                if (_replanOnDenial && !_retried && Target is { } goal && refused != goal && _avoid.Count < DenialReplanMaximum && _avoid.Add(refused)) ResetSegment();
+                if (_replanOnDenial && _refusedStepEndsWalk?.Invoke() != true && !_retried && Target is { } goal && refused != goal && _avoid.Count < DenialReplanMaximum && _avoid.Add(refused)) ResetSegment();
                 else Finish(RouteFollowStatus.Stopped, "ROUTE_STEP_DENIED");
             }
         }

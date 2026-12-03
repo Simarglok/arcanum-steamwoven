@@ -24,9 +24,15 @@ public sealed record NavigationRuleProfile
     /// point of entangling otherwise"). The paralysed and stoned PC is held in both.</summary>
     public bool EntangledPcKeepsMoving { get; init; }
 
+    /// <summary>ARC-WORLD-3694 (ledger LR4, LR5, EX20): the original ends the PC's walk at a refused step and plans nothing again (a
+    /// door that closed, a companion that stepped into the way in combat). Steamwoven plans the goal again around it
+    /// (<see cref="RouteFollower.DenialReplanMaximum"/>, ARC-WORLD-073; the companion retry of ARC-WORLD-016); Original ends the walk.
+    /// Read at each refused step. The attack's approach plans another approach in both (ledger AP5: goal 79).</summary>
+    public bool RefusedStepEndsWalk { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 
