@@ -38,6 +38,7 @@ namespace Arcanum.World;
 /// session can create (a prototype file that reads as an NPC's), so a create object of it makes a critter (<see cref="GameSessionOwner.CreateCritterNear"/>) and not a ground item; without it a critter prototype is
 /// refused as before. <see cref="CreatedRow"/> answers a created critter's base record by its entity (the run's NPC rows are the shown map's and the loaded maps'; a critter created at run time has none of them).
 /// ARC-DEV-386 (E1-c4): <see cref="CritterMade"/> is told the entity of each critter the run created, right after it exists, so the host generates its inventory (the original's create finish runs the restock body 0x463C60, OM16, RK14);
+/// ARC-SCRIPT-3915: <see cref="TransformMade"/> is told the critter a use run's transform made, before the run's later actions on it, so the host runs it (the AI host and its combat values) by then.
 /// without it a created critter's list stays empty. ARC-SCRIPT-1163 (E5-a, NS2): <see cref="ScriptReaction"/> changes an NPC of the shown map's reaction toward the PC (set reaction 30 when its flag is true, adjust reaction 31) in the AI host and answers what happened;
 /// ARC-SCRIPT-1481 (VT1–VT3): <see cref="Vitals"/> answers an NPC's vitals (the hero's are the session's) for get hit points, get fatigue points and get stat 24, and <see cref="ScriptHealLife"/> (victim, fatigue amount, poison amount) takes fatigue damage and poison level off the hero or an NPC of the shown map through the session's life step; without it a run with a hero's heal fatigue or a heal poison is left unapplied.
 /// without it a run with a reaction action is left unapplied. ARC-SCRIPT-1164 (E5-b, WO3, WO4): <see cref="Openable"/> answers a portal's or container's lock identity, T0 baseline and ART facts on the shown map
@@ -78,7 +79,7 @@ public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRec
     Func<string, NeighborDirection?>? NpcFacing = null, Action<ScrObjectRef>? ObjectDestroyed = null,
     Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill = null, Func<ScrObjectRef, AreaObjectRecord?>? CarriedRow = null,
     Func<ScrTeleport, string?>? HeroTeleportRefusal = null, Action<ScrTeleport>? RequestHeroTeleport = null,
-    Func<string, SessionLifeTarget?>? NpcEffectTarget = null);
+    Func<string, SessionLifeTarget?>? NpcEffectTarget = null, Action<string>? TransformMade = null);
 
 /// <summary>ARC-SCRIPT-2342 (AR2): the use art (item field 0x5F) of the item an NPC wears in the body-armour slot (1006), or null when it wears none (<see cref="AreaScriptWorld.NpcBodyArmor"/>).</summary>
 public sealed record AreaScriptWornArmor(uint? UseArt);
@@ -218,12 +219,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>
     /// ARC-SCRIPT-3892, ARC-SCRIPT-3914 (ledger TZ40–TZ49): the one set of every point this host runs: use, examine, unlock, catching thief, item use, tile and sector, first heartbeat and heartbeat, leader sleeping, new sector,
     /// will-KOS, taking damage, the combat points and an NPC's own drop, dying and the other points <see cref="RunDangerPoint"/> and its kin run, caught thief, destroy and BUST. It is <see cref="ScrAdmissionSet.Latest"/>
-    /// without transform object (40), which a run of this host does not apply yet; the original's script executor (0x447220) has no per-point set. A command the host cannot apply leaves its run unapplied with the reason
+    /// whole (ARC-SCRIPT-3915: transform object, 40, which a run applies to a placed NPC only, <see cref="TransformRefusal"/>); the original's script executor (0x447220) has no per-point set. A command the host cannot apply leaves its run unapplied with the reason
     /// (<see cref="AreaScriptedUse.Detail"/>); a conversation asked for by a run of examine, unlock, catching thief, item use, a trap script or a bed is left unapplied (no installed script reaches it there).
     /// </summary>
     public static ScrAdmissionSet Admission { get; } = new("latest-area-uses", ScrAdmissionSet.Latest.Conditions,
-        ScrAdmissionSet.Latest.Actions.Where(action => action is not ScrCatalogue.Action.TransformObject),
-        ScrAdmissionSet.Latest.ValueKinds, ScrAdmissionSet.Latest.FocusKinds, ScrAdmissionSet.Latest.CounterIndexWraps);
+        ScrAdmissionSet.Latest.Actions, ScrAdmissionSet.Latest.ValueKinds, ScrAdmissionSet.Latest.FocusKinds, ScrAdmissionSet.Latest.CounterIndexWraps);
+
+    /// <summary>ARC-SCRIPT-3915 (ledger TI5, F11): the later actions of a run that transforms its attachee name the made critter (<see cref="FinishTransforming"/>).</summary>
+    public bool RebindsTransformedAttachee => true;
 
     /// <summary>ARC-WORLD-114: whether a script switched the NPC <paramref name="entity"/> of map <paramref name="map"/> off
     /// (<see cref="OffProperty"/>).</summary>
@@ -2558,13 +2561,82 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null, bool takesSlides = false, bool takesDialog = true)
     {
-        var finished = FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);
+        // ARC-SCRIPT-3915: a run nested in another's apply (a destroy point, a kill's dying script) is no part of the outer run's transform.
+        var outer = _transforming;
+        _transforming = null;
+        AreaScriptedUse finished;
+        try
+        {
+            finished = _thrown is null && run.Outcome != ScrOutcome.Refused && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth or ScrStop.NotModelled)
+                && run.Effects.ObjectStates.Any(request => request.Change == ScrObjectStateChange.Transform)
+                    ? FinishTransforming(run, teleportRefusal, write, attachee, takesSlides, takesDialog)
+                    : FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);
+        }
+        finally { _transforming = outer; }
         // ARC-SCRIPT-3555: a host rejection of a finished run's effects goes to the run-time record with the reason this host knows (a refused dispatch is already there).
         if (finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.ContentUnavailable
             || finished.Outcome == AreaScriptedUseOutcome.Refused && run.Outcome != ScrOutcome.Refused && run.Stop != ScrStop.NotModelled)
             ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, finished.Detail);
         return finished;
     }
+
+    // ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TZ50-TZ53): a run of this host with a transform (40) of its attachee. The transform is planned before anything applies (TransformRefusal; a second one or a dialog action beside it is refused too), so
+    // a run that cannot make it is left unapplied whole with the reason. The requests that name the made critter cannot be checked before it exists: its object states are planned and applied in action order after the transform, one the host cannot
+    // apply is left out and noted; the other families that name it (calls, lines, float lines, eye candies, ...) are checked and applied together after the run's own, as a thrown item's are (TZ10). The attachee's own write-back goes to the destroyed old object
+    // in the original (TZ1), so none is stored.
+    private AreaScriptedUse FinishTransforming(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee, bool takesSlides, bool takesDialog)
+    {
+        var asked = run.Effects.ObjectStates.Where(request => request.Change == ScrObjectStateChange.Transform).ToArray();
+        var refusal = asked.Length > 1 ? "a second transform in one run is not modelled"
+            : run.Effects.Dialog is not null ? "a dialog action together with a transform is not modelled" : TransformRefusal(asked[0]);
+        if (refusal is not null) return new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {refusal}");
+        var transforming = new TransformingRun(ScrTransformedObject.Placeholder(asked[0].Object.Map, 1));
+        var (others, named) = run.Effects.SplitByName(transforming.Placeholder);
+        _transforming = transforming;
+        var own = FinishRun(run.WithEffects(others), teleportRefusal, write, attachee, takesSlides, takesDialog);
+        _transforming = null;
+        if (transforming.Made is not { } made) return own;
+        if (!named.IsEmpty && own.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)
+        {
+            var tail = FinishRun(run.WithEffects(named.Rebind(transforming.Placeholder, made)), teleportRefusal, _ => true, made, takesSlides, takesDialog);
+            if (tail.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)
+                own = own with { Lines = [.. own.Lines, .. tail.Lines], Printed = [.. own.Printed, .. tail.Printed], NpcTeleports = [.. own.NpcTeleports, .. tail.NpcTeleports] };
+            else transforming.LeftOut.Add(tail.Detail);
+        }
+        // A run already rejected is recorded once, by Finish.
+        if (transforming.LeftOut.Count == 0 || own.Outcome is not (AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)) return own;
+        var left = $"left out on the made critter: {string.Join("; ", transforming.LeftOut)}";
+        ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, left);
+        return own with { Detail = $"{own.Detail}; {left}" };
+    }
+
+    private sealed class TransformingRun(ScrObjectRef placeholder)
+    {
+        public ScrObjectRef Placeholder { get; } = placeholder;
+        public ScrObjectRef? Made { get; set; }
+        public List<string> LeftOut { get; } = [];
+        /// <summary>Whether the run's plan before anything applies leaves the request to the transform's own plan and steps.</summary>
+        public bool Owns(ScrObjectStateRequest request) => request.Change == ScrObjectStateChange.Transform || request.Object == Placeholder || request.Other == Placeholder;
+    }
+
+    private TransformingRun? _transforming;
+    // The objects whose destroy script runs inside their own transform now (ApplyTransform).
+    private readonly HashSet<ScrObjectRef> _inTransform = [];
+
+    private bool ApplyStatesOfRun(ScrEffects effects) => _transforming is not { } transforming
+        ? ScrEffectApplier.ApplyObjectStates(effects, ApplyObjectState)
+        : ScrEffectApplier.ApplyTransformingStates(effects.ObjectStates, ApplyObjectState,
+            request =>
+            {
+                if ((transforming.Made = ApplyTransform(request, keepRemovalLines: true)) is { } made) _world!.TransformMade?.Invoke(made.Code);
+                return transforming.Made;
+            },
+            request =>
+            {
+                var (ok, why) = ApplyMadeRequest(request);
+                if (why is not null) transforming.LeftOut.Add(why);
+                return ok;
+            });
 
     private AreaScriptedUse FinishRun(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee, bool takesSlides, bool takesDialog)
     {
@@ -2731,8 +2803,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (!fadesApplied) return false;
         // ARC-WORLD-081, ARC-SCRIPT-3562: creations and the sector and generator toggles go through the shared applier (Creatable and ObjectStateRefusal checked them).
         if (!ApplyCreationsAndWorldChanges(effects)) return false;
-        // ARC-WORLD-114: toggle state and kill in action order (ObjectStateRefusal checked them); ARC-SCRIPT-052: destroy and stop attacking.
-        if (!ScrEffectApplier.ApplyObjectStates(effects, ApplyObjectState)) return false;
+        // ARC-WORLD-114: toggle state and kill in action order (ObjectStateRefusal checked them); ARC-SCRIPT-052: destroy and stop attacking; ARC-SCRIPT-3915: the transform and the requests on the made critter.
+        if (!ApplyStatesOfRun(effects)) return false;
         // ARC-SCRIPT-046: the slots a called script's dialog action stored (an object's use slot), and (ARC-SCRIPT-047) the slots call-ex
         // runs changed, as map changes.
         foreach (var stored in effects.SlotWrites)
@@ -2742,6 +2814,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         ScrEffectApplier.ApplySkillUses(effects, use => StartSkillUse(use));
         // ARC-SCRIPT-3565 (E3): a trap object whose script became 0 is destroyed in place of its writeback (TrapDestroyRefusal checked it).
         if (effects.DestroyTrapObject is { } trap) return ScrEffectApplier.ApplyTrapDestroy(trap, DestroyScenery);
+        // ARC-SCRIPT-3915 (TZ1, TZ9): after a transform the run's write-back goes to the old object: a destroyed one's is read by nothing (none is stored), one its destroy script kept takes it.
+        if (_transforming?.Made is not null && effects.Writeback is { Attachee: { } old } && AlreadyDestroyed(old)) return true;
         // ARC-SCRIPT-1481: the item in use that the run destroyed keeps no slot (a counter raised after the destroy would be an orphan map change).
         if (_itemUse is { } gone && _session.IsItemDestroyed(gone.Code)) return true;
         return effects.Writeback is not { } writeback || writeSlot(writeback);
@@ -3372,6 +3446,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             // ARC-SCRIPT-3587: the thrown-item host planned this one itself.
             if (_thrown?.Owns(request) == true) continue;
+            // ARC-SCRIPT-3915: the transform is planned by TransformRefusal, a request on the made critter after it exists.
+            if (_transforming?.Owns(request) == true) continue;
             if (request.Change == ScrObjectStateChange.StopAttacking)
             {
                 if (!IsPc(request.Object) && (request.Object.Map != _shownMap || Row(request.Object) is not { Type: NpcType }))
@@ -3671,6 +3747,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var obj = request.Object;
         string Not(string why) => $"transform of {obj.Code} into prototype {request.Value} is not modelled ({why})";
         if (ScrTransformedObject.Is(obj)) return Not("the object a transform made");
+        // ARC-SCRIPT-3915: the old object's destroy script runs inside its transform; a transform of it there would create critters and run that script again without end.
+        if (_inTransform.Contains(obj)) return Not("it is being transformed already: its destroy script transforms it again");
         if (IsPc(obj) || obj.Map != _shownMap || Row(obj) is not { Type: NpcType }) return Not("only an NPC of the shown map");
         if (_session.QueryCreatedObject(obj.Code) is not null) return Not("a created critter");
         if (AlreadyDestroyed(obj)) return Not("the NPC is destroyed already");
@@ -3697,7 +3775,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         ((int)Math.Clamp((100L - hitPointPercent) * maxHitPoints / 100, 0, Math.Max(0, maxHitPoints - 1)),
          (int)Math.Clamp((100L - fatiguePercent) * maxFatigue / 100, 0, Arcanum.Simulation.Combat.LifeLimits.MaxAmount));
 
-    /// <summary>ARC-SCRIPT-2440 (ledger TI5): the critter the last <see cref="ApplyTalkTransform"/> made (test and smoke seam; null before any).</summary>
+    /// <summary>ARC-SCRIPT-2440 (ledger TI5): the critter the last <see cref="ApplyTransform"/> made (test and smoke seam; null before any).</summary>
     public SessionCreatedObject? LastTransformed { get; private set; }
 
     /// <summary>
@@ -3705,7 +3783,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// else happens) and told to the host (<see cref="AreaScriptWorld.CritterMade"/>), it takes the old NPC's percentages, the old NPC's destroy script runs (a refusal keeps the old NPC and the made critter stands, F6), then the old NPC is destroyed (its leader
     /// links and, for a follower of the PC, its place in the party go; the invulnerable items drop on its tile). Returns the made object, or null when something refused: the made critter then goes again, so a refusal never leaves two of them.
     /// </summary>
-    internal ScrObjectRef? ApplyTalkTransform(ScrObjectStateRequest request)
+    internal ScrObjectRef? ApplyTransform(ScrObjectStateRequest request, bool keepRemovalLines = false)
     {
         LastTransformed = null;
         var old = request.Object;
@@ -3734,7 +3812,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // F6: the old object's destroy script runs first; a return of 0 keeps it (the creation stands either way), a run that could not apply leaves everything as it was.
         if (Slot(old, ScrPoint.Destroy) is { Script: > 0 })
         {
-            var ran = RunDestroyPoint(old.Code, _lastRules ?? _session.Rules.Scripts);
+            AreaScriptedUse ran;
+            _inTransform.Add(old);
+            try { ran = RunDestroyPoint(old.Code, _lastRules ?? _session.Rules.Scripts); }
+            finally { _inTransform.Remove(old); }
             if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport) return Undo();
             if (DyingStops(ran)) { CarryFacing(); return new ScrObjectRef(_shownMap, critter.Entity); }
         }
@@ -3744,10 +3825,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             var left = _session.LeaveParty(_session.Version, old.Code, new PartyLeave(Force: true));
             if (left.Disposition == GameSessionDisposition.Rejected && left.Failure != GameSessionFailure.InvalidCompanion) return Undo();
         }
-        // ARC-SCRIPT-2880: the lines the removal scripts of the dropped items print have no run to join here (the talk host shows none of a transform's), so they are not kept.
+        // ARC-SCRIPT-2880: the lines the removal scripts of the dropped items print join a run of this host (ARC-SCRIPT-3915); the talk host has no run to join them to (it shows none of a transform's).
         var removalMark = _removalMessages.Count;
         var destroyed = NotedRemoval(_session.DestroyMapNpc(_session.Version, new SessionMapId(old.Map), old.Code, cell, leaveLeaders: true, scripts: ItemScripts));
-        _removalMessages.RemoveRange(removalMark, _removalMessages.Count - removalMark);
+        if (!keepRemovalLines) _removalMessages.RemoveRange(removalMark, _removalMessages.Count - removalMark);
         if (destroyed.Disposition == GameSessionDisposition.Rejected) return Undo();
         CarryFacing();
         return new ScrObjectRef(_shownMap, critter.Entity);
