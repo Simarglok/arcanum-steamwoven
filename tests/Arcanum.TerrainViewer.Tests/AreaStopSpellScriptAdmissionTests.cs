@@ -13,7 +13,7 @@ public sealed class AreaStopSpellScriptAdmissionTests
     [TestMethod]
     public void The_placed_heartbeat_and_dying_sets_hold_the_spell_stop_and_stay_inside_the_latest_set()
     {
-        foreach (var set in new[] { AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.DyingAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
         {
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject), set.Id);
             Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
@@ -37,7 +37,7 @@ public sealed class AreaStopSpellScriptAdmissionTests
         Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
         using var content = ScriptContent.Over(opened.Stack!);
         var sets = new (string Name, ScrAdmissionSet Set)[] { ("S40", ScrAdmissionSet.S40), ("S42", ScrAdmissionSet.S42), ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission),
-            ("heartbeat", AreaUseScriptHost.HeartbeatAdmission), ("dying", AreaUseScriptHost.DyingAdmission) };
+            ("heartbeat", AreaUseScriptHost.EventAdmission), ("dying", AreaUseScriptHost.EventAdmission) };
         var counts = sets.ToDictionary(s => s.Name, _ => 0);
         var carriers = new List<int>();
         foreach (var number in Enumerable.Range(0, ScrCatalogue.MaxScriptNumber + 1))
@@ -52,6 +52,6 @@ public sealed class AreaStopSpellScriptAdmissionTests
         // Four installed scripts carry the action (1054, 2789, 2792, 3022; the census reaches one of them by a live run); S42 admits 3 whole (the fourth holds a command of another slice), the placed set 2 and the dying set 4 (the shared sets widened in ARC-SCRIPT-1481 and again in S53 to S56), the heartbeat set none and the use set none.
         CollectionAssert.AreEqual(new[] { 1054, 2789, 2792, 3022 }, carriers);
         // ARC-SCRIPT-1815: the heartbeat set gained the scenery and object-variable focus kinds, assign object and float line (heartbeats 3, from 0: all three S42 admits).
-        Assert.AreEqual((0, 3, 0, 2, 3, 4), (counts["S40"], counts["S42"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"]));
+        Assert.AreEqual((0, 3, 0, 2, 4, 4), (counts["S40"], counts["S42"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"]));
     }
 }

@@ -560,10 +560,10 @@ setter, so its lights are left as they are (ledger [PM2](../research/ledger/scri
 is a death with no killer (0x45D900, PM3). The run goes on after either. The installed users that matter now are the Crash Site
 pre-made heroes' heartbeat scripts 1781..1792 ([character creation evidence](../research/character-creation-evidence.md#unchosen-pre-made-heroes-arc-world-114)).
 
-- **Hosts.** The viewer's heartbeat set "S2-area-heartbeat-state-kill" (`AreaUseScriptHost.HeartbeatAdmission`, S2 with the
-  single-object focus kinds plus 56 and 58) runs an NPC's first-heartbeat and heartbeat scripts from the AI host
+- **Hosts.** The viewer's heartbeat set (at the time of this slice S2 with the single-object focus kinds plus 56 and 58;
+  since ARC-SCRIPT-3892 [the event set](#the-use-hosts-event-set-arc-script-3892)) runs an NPC's first-heartbeat and heartbeat scripts from the AI host
   ([heartbeat scripts](../world/ai-host.md#heartbeat-scripts-arc-world-114)); its host applies a kill through the world's
-  `AreaScriptWorld.Kill` and an NPC's toggle as the map change `obj.off`. No other host's set holds them.
+  `AreaScriptWorld.Kill` and an NPC's toggle as the map change `obj.off`.
 - **Rewritten will-KOS slot** (ARC-SCRIPT-3716, ledger TZ22, TZ23): a slot a run writes at an NPC's will-KOS point (22) is kept as
   map changes like the other kept points, and the will-KOS run reads it. A write at the heartbeat point of an NPC that loads no
   element there makes the element from zeros (scripts 2707 and 2706); a missing element anywhere else still leaves the run unapplied.
@@ -714,7 +714,7 @@ write them (ledger [GV1–GV4](../research/ledger/scripts.md#script-stores-arc-d
   store's is no change), ascending by index; `IsEmpty` counts them.
 - **Application.** `GameSessionOwner.ApplyScriptStores(effects)` applies them in that order as versioned writes; a session without a hero ignores
   the PC's (SA14), and any other refusal stops the later ones and the host reports the run unapplied. The viewer's dialog host
-  (`AreaScriptHost.Admission` and the sets built on it) and use host (`AreaUseScriptHost.Admission`, `PlacedAdmission`, `HeartbeatAdmission`)
+  (`AreaScriptHost.Admission` and the sets built on it) and use host (`AreaUseScriptHost.Admission`, `PlacedAdmission`, `EventAdmission`)
   admit the three kinds, answer them from the session and apply them with the other effects; with them Dernholm castle's opening heartbeat
   1015, the one installed heartbeat whose first refusal was a global variable operand, is admitted.
 - **Item events (ARC-DEV-152).** `SessionItemScripts.Admission` admits the three kinds too: the session's run host answers them, a
@@ -863,7 +863,7 @@ toggle open or closed 88, set written start 94, toggle sector blocked 106, toggl
 
 `ScrAdmissionSet.S38` is S37 plus get location (95), which writes the first object's tile x and y into number operands 1 and 2 (32 bits each) through `IScrWorldQueries.Location`; an absent object or one without a place stops the run as distance
 between (71) does, and a literal in operand 1 or 2 is refused. The interpreter runs at most S42 (S38 plus loop break and stop spell, see below). Ledger [GL1–GL2](../research/ledger/scripts.md#get-location-and-the-crash-site-molochean-agent-arc-script-1359). The
-heartbeat set (`AreaUseScriptHost.HeartbeatAdmission`, and the dying set built on it) holds it: with global flag 2323 set, the Crash Site agent's heartbeat 1717 sets the day and night standpoints, reads where it stands and runs to its tile (run to 74 is in the set since
+event set (`AreaUseScriptHost.EventAdmission`) holds it: with global flag 2323 set, the Crash Site agent's heartbeat 1717 sets the day and night standpoints, reads where it stands and runs to its tile (run to 74 is in the set since
 ARC-DEV-231) through the AI host's goal start, so it is admitted whole. Tests: `ScrHeartbeatWorldTests` (the action and the set), `AreaHeartbeatScriptTests` (a 1717-shaped script over the host and, with `DAT_ROOT`, the installed agent).
 Not built: the use, tile, sector and talk sets (tile script 2080 also uses 95).
 
@@ -896,10 +896,18 @@ Float newspaper headline takes its object from operand slot **1** (census anomal
 (`OptionalObject`, a group's first), and nothing for an absent object. The host reads the head issue's headline (`WrittenTexts.Headline`, 0x56CCA0), punctuates it as the vendor's headline line does (`WrittenTexts.PunctuatedHeadline`: a stop unless it ends in `.`, `?` or `!`, then a space)
 and floats it through its float list (`TakeFloats`, with the float line's `AreaScriptFloat`); an empty headline (no newspaper file, an issue with no message) floats nothing.
 
-Hosts: the dialog host (`AreaScriptHost.Admission` and the three sets built on it) and the use host (`AreaUseScriptHost.Admission`, with the placed, dying and combat-point sets built on it, and `HeartbeatAdmission`) apply both through `AreaScriptNewspaper` (a queue request the session refuses for a limit stops the
+Hosts: the dialog host (`AreaScriptHost.Admission` and the three sets built on it) and the use host (`AreaUseScriptHost.Admission`, the placed set built on it, and `EventAdmission`) apply both through `AreaScriptNewspaper` (a queue request the session refuses for a limit stops the
 later steps of the apply, like the other session requests). The item script host and the slide scripts stay outside (their sets are their own and no installed script of them holds a newspaper action; the thrown-item host's set does not hold the two actions either). Tests: `ScrNewspaperTests` (the interpreter and the admission, including the slot-1 reading),
 `AreaScriptNewspaperTests` (the dialog host over a session and a content stack with a newspaper file) and `AreaUseScriptHostTests` (a tile script queues and floats). Ledger [NP9–NP12](../research/ledger/scripts.md#script-actions-queue-newspaper-and-float-newspaper-headline-arc-script-1764); census numbers in
 [the refusal census](../research/script-refusal-census.md).
+
+## The use host's event set (ARC-SCRIPT-3892)
+
+Every NPC and object event point of the use-script host (heartbeats, new sector, will-KOS, taking damage, the combat points and an NPC's own drop, dying and the other
+danger points, caught thief, destroy, BUST) runs under `AreaUseScriptHost.EventAdmission`: `ScrAdmissionSet.Latest` without transform object (40) and get skill (47).
+The narrower per-point sets the sections above name (heartbeat, new sector, will-KOS, taking damage, combat point, caught thief, dying, destroy point, BUST) are history.
+A run the host cannot apply, or one that asks to queue a slide outside a slide run, is left unapplied with the reason
+([ledger TZ40–TZ44](../research/ledger/scripts.md#one-set-for-the-use-hosts-event-points-arc-script-3892)).
 
 ## Checks
 

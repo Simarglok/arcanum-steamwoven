@@ -90,7 +90,7 @@ public sealed class AreaHeroSightScriptRealDataTests
             Assert.AreEqual("0:c0T", TraceOf(beat.Run!.Trace), "the heartbeat stops at line 0");
             // The conversation is opened with another NPC: the PC's slot word the condition reads is the session's open slot, whoever holds it.
             var run = ScrDispatcher.RunCall(new ScrCallEvent(1130, 19, host.Pc, new ScrObjectRef(1, AreaUseScriptHost.EntityId(row))), host,
-                new() { Rules = session.Rules.Scripts, Admission = AreaUseScriptHost.HeartbeatAdmission });
+                new() { Rules = session.Rules.Scripts, Admission = AreaUseScriptHost.EventAdmission });
             var path = TraceOf(run.Trace);
             Console.WriteLine($"HERO-SIGHT-RUN|1130|dialog open {open}|{run.Outcome}|{path}");
             Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.Refusal?.Code.ToString());

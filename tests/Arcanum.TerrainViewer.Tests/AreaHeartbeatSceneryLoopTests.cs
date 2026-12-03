@@ -20,7 +20,7 @@ namespace Arcanum.TerrainViewer.Tests;
 public sealed class AreaHeartbeatSceneryLoopTests
 {
     private const byte Attachee = 1, Number = 3, Looped = 10, LocalObject = 11, EveryScenery = 15, EveryPortal = 19;
-    private const int LoopScript = 830, AssignScript = 831, ReactionScript = 832, ToggleScript = 835, PortalToggleScript = 836, MixedToggleScript = 837, SceneryToggleScript = 838, TwiceScript = 839, LoopFlag = 2360, AssignFlag = 2361;
+    private const int LoopScript = 830, AssignScript = 831, ToggleScript = 835, PortalToggleScript = 836, MixedToggleScript = 837, SceneryToggleScript = 838, TwiceScript = 839, LoopFlag = 2360, AssignFlag = 2361;
 
     private readonly record struct Clause(int Type, params (byte Kind, int Value)[] Operands);
     private static (byte, int) N(int value) => (Number, value);
@@ -68,10 +68,6 @@ public sealed class AreaHeartbeatSceneryLoopTests
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AssignFlag))),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("dlg/00831assign.dlg", Encoding.Latin1.GetBytes("{1}{Mind the gears.}{}{}{}{}{}"));
-            // 832: get reaction, which the heartbeat host cannot answer.
-            Write("scr/00832reaction.scr", Program(
-                Do(new(ScrCatalogue.Action.GetReaction, (Attachee, -1), (Attachee, -1), (4, 0))),
-                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // ARC-SCRIPT-2248: 835 toggles its attachee (a use click's object); 836 has the shape of the ground rune tile script 2221 at line 15 to 20: for every portal in the vicinity, toggle the looped portal.
             Write("scr/00835toggle.scr", Program(Do(new(ScrCatalogue.Action.ToggleState, (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00836portals.scr", Program(
@@ -114,15 +110,13 @@ public sealed class AreaHeartbeatSceneryLoopTests
         new(session, 1, shown, [], content, new AreaScriptWorld(() => new CellCoord(12, 21), gone, _ => null, () => null));
 
     [TestMethod]
-    public void The_heartbeat_set_admits_the_scenery_focus_assign_object_and_float_line_but_not_get_reaction()
+    public void The_event_set_admits_the_scenery_focus_assign_object_and_float_line()
     {
-        var set = AreaUseScriptHost.HeartbeatAdmission;
+        var set = AreaUseScriptHost.EventAdmission;
         Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EverySceneryInVicinity) && set.FocusKinds.Contains(ScrFocusKind.LocalObject));
         Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.AssignObject) && set.Actions.Contains(ScrCatalogue.Action.FloatLine));
-        Assert.IsFalse(set.Actions.Contains(ScrCatalogue.Action.GetReaction), "the host has no reaction answer");
         Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest));
-        // The dying set is built on it and the placed set already held all three; the use click's set gained float line for script 2862 (ARC-RENDER-2197).
-        Assert.IsTrue(AreaUseScriptHost.DyingAdmission.FocusKinds.Contains(ScrFocusKind.EverySceneryInVicinity));
+        // The placed set already held all three; the use click's set gained float line for script 2862 (ARC-RENDER-2197).
         Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.FloatLine));
     }
 
@@ -173,25 +167,11 @@ public sealed class AreaHeartbeatSceneryLoopTests
         });
     }
 
-    [TestMethod]
-    public void A_heartbeat_with_get_reaction_is_still_refused_and_the_tick_goes_on_as_without_a_script()
-    {
-        WithContent(content =>
-        {
-            using var session = ConversationSessionFixture.Create();
-            var npc = Npc(ReactionScript);
-            var host = Host(session, content, _ => false, npc);
-            Assert.AreEqual(ScrRefusalCode.ActionNotAdmitted, ScrAdmission.Admit(host.Script(ReactionScript).Program!, AreaUseScriptHost.HeartbeatAdmission).Refusal!.Code);
-            var ran = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.Refused, ran.Outcome, ran.Detail);
-        });
-    }
-
     // ARC-SCRIPT-2321 (AS3): the focus kind any scenery in the vicinity (16), the list of kind 15 read as "one is enough", for the tile script 2561 and the bust script 1734.
     [TestMethod]
     public void Every_script_host_set_that_admits_the_scenery_focus_admits_the_any_scenery_focus_too()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.DyingAdmission, AreaUseScriptHost.CombatPointAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
         {
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EverySceneryInVicinity), set.Id);
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.AnySceneryInVicinity), set.Id);
@@ -201,15 +181,15 @@ public sealed class AreaHeartbeatSceneryLoopTests
 
     // ARC-SCRIPT-2041 (PV1–PV4): the focus kind every portal in the vicinity (19) of the four ground rune tile scripts.
     [TestMethod]
-    public void The_use_placed_dying_and_combat_point_sets_admit_the_portal_focus_and_the_heartbeat_set_does_not()
+    public void The_use_placed_and_event_sets_admit_the_portal_focus()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.DyingAdmission, AreaUseScriptHost.CombatPointAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission })
         {
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EveryPortalInVicinity), set.Id);
             Assert.IsFalse(set.FocusKinds.Contains(ScrFocusKind.AnyPortalInVicinity), set.Id);
             Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
         }
-        Assert.IsFalse(AreaUseScriptHost.HeartbeatAdmission.FocusKinds.Contains(ScrFocusKind.EveryPortalInVicinity));
+        Assert.IsTrue(AreaUseScriptHost.EventAdmission.FocusKinds.Contains(ScrFocusKind.EveryPortalInVicinity));
     }
 
     [TestMethod]
@@ -235,7 +215,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
     [TestMethod]
     public void Every_set_that_runs_a_script_on_an_object_admits_the_container_focus_kinds()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.DyingAdmission, AreaUseScriptHost.CombatPointAdmission, AreaUseScriptHost.HeartbeatAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
         {
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EveryContainerInVicinity), set.Id);
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.AnyContainerInVicinity), set.Id);
@@ -390,9 +370,9 @@ public sealed class AreaHeartbeatSceneryLoopTests
     [TestMethod]
     public void Every_set_that_runs_a_script_on_an_object_admits_toggle_state()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.DyingAdmission, AreaUseScriptHost.CombatPointAdmission, AreaUseScriptHost.HeartbeatAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.ToggleState), set.Id);
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.CombatPointAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
             Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
         Assert.IsFalse(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.Kill), "kill stays with the heartbeat and dying sets");
         Assert.IsTrue(ScrAdmission.Admit(ProgramOf(ToggleScript), AreaUseScriptHost.Admission).IsAdmitted);
