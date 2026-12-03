@@ -1159,14 +1159,18 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
     public bool? IsIdentified(ScrObjectRef obj)
     {
         if (IsPc(obj)) return false;
-        if (Row(obj) is { } row)
-        {
-            if (row.Type is < FirstItemType or > LastItemType) return false;
-            return Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields?.Item is { } stored
-                ? ItemServiceRules.IsIdentified(row.Type, stored.MagickTechComplexity, (stored.Flags & IdentifiedItemFlag) != 0 || _session.QueryItemIdentified(obj.Code))
-                : null;
-        }
+        if (Row(obj) is { } row) return IdentifiedRow(_session, row, obj.Code);
         return PrototypeItemComplexity(obj) is { } complexity && (complexity < 1 || _session.QueryItemIdentified(obj.Code)) ? true : null;
+    }
+
+    /// <summary>The identified test over an object row (WE5, 0x464370): a row of no item type is not identified; an item row by its complexity, its stored flag 0x1 and the session's mark. Null when the row's item fields
+    /// do not read. The item script host asks it too (ARC-SCRIPT-3748).</summary>
+    internal static bool? IdentifiedRow(GameSessionOwner session, AreaObjectRecord row, string entity)
+    {
+        if (row.Type is < FirstItemType or > LastItemType) return false;
+        return Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields?.Item is { } stored
+            ? ItemServiceRules.IsIdentified(row.Type, stored.MagickTechComplexity, (stored.Flags & IdentifiedItemFlag) != 0 || session.QueryItemIdentified(entity))
+            : null;
     }
 
     /// <summary>The use host runs no rewield.</summary>

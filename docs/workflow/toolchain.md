@@ -1055,7 +1055,9 @@ It is `tools/local_dev/main_smoke.py` (the flag: `red_flag.py`; tests `tools.loc
   minutes for the whole command: the `core` zone (every cheap stage, [smoke zones](#smoke-runner-arc-dev-061)) and the
   Crash Site smoke; the heavy zones (`walk`, `container-click`, `census`) and the complete run stay with the daily.
   `--retry` runs the stages of a failed process alone, so the log knows which fail alone too. The run skips (exit 0)
-  when the last run of this command on that commit was green or red; an inconclusive one is tried again.
+  when the last run of this command on that commit was green or red; an inconclusive one is tried again. A run past the
+  limit, or a stopped one, ends the smoke's whole process group, its queue run and viewer with it, before the worktree
+  goes ([daily steps](packaging.md#daily-package-build-arc-dev-062), ARC-DEV-2243).
 - **Low priority.** `--low-priority` of `./arcanum smoke` gives every step of the run `run_queue.LOW`, behind every
   ordinary run and the owner's launches ([queue order](#queue-order-arc-dev-390)); each step is its own ticket, so a
   PR run waits for at most the step that is running. A queue busy all day delays the rolling run, nothing else.

@@ -158,6 +158,15 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     /// <summary>ARC-SCRIPT-2335 (IV5): the use host's plan of a change art number.</summary>
     public SessionObjectArtPlan? ArtPlan(ScrObjectRef obj, int number) => _shown?.Invoke()?.PlanObjectArt(obj, number);
 
+    /// <summary>ARC-SCRIPT-3748 (ledger WE5, TZ26, TZ28; 0x464370): the identified test of an item script's question: the PC is not identified; an object a loaded map holds a row of is read as the use host reads it
+    /// (<see cref="AreaUseScriptHost.IdentifiedRow"/>). Null (the session refuses the move) for any other object, a made item among them: no installed prototype carries a script that asks it.</summary>
+    public bool? IsIdentified(ScrObjectRef obj)
+    {
+        if (IsPc(obj)) return false;
+        var map = _maps.FirstOrDefault(candidate => candidate.RuntimeMap == obj.Map);
+        return map is not null && map.TryGetRow(obj.Code, out var row) ? AreaUseScriptHost.IdentifiedRow(_session, row, obj.Code) : null;
+    }
+
     /// <summary>ARC-MAGIC-042: whether the host has the game's scripts (without them every script is missing).</summary>
     public bool HasContent => Content is not null;
 

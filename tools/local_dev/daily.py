@@ -18,6 +18,7 @@ docs/workflow/packaging.md#daily-package-build-arc-dev-062.
 from __future__ import annotations
 
 import argparse
+import contextlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import fcntl
@@ -29,7 +30,8 @@ import signal
 import subprocess
 import sys
 import tempfile
-from typing import Callable, Sequence
+import time
+from typing import IO, Callable, Iterator, Sequence
 
 from . import package, run_queue, smoke
 
@@ -42,6 +44,11 @@ CHECKS_KEPT = frozenset({"ARCANUM_LOCAL_HOME", "ARCANUM_ORACLE_VENV"})
 # the run reuses the main checkout's venv (a cache of the lock's wheels) instead of installing from the network each day.
 ORACLE_VENV = Path("local/original-oracle/venv")
 CHECK_MINUTES = 30.0  # the unqueued self-tests; the queued steps have the queue's limits
+# ARC-DEV-2243: from SIGTERM to SIGKILL of a stopped step; longer than a queue wrapper's own grace for its command.
+STOP_GRACE_SECONDS = run_queue.KILL_GRACE_SECONDS + 20.0
+KILLED_WAIT_SECONDS = 30.0  # for the members of a SIGKILLed group to be reaped
+STOP_POLL_SECONDS = 0.05
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
 TEMP_PREFIX = "arcanum-daily-"
 # The smoke steps that are not smokes: the chain's viewer build and project import. Their failure means the commit does
 # not build as a viewer, so no package is made from it.
@@ -222,18 +229,103 @@ def package_step(platform: str, commit: str, map_smoke: str) -> Step:
     return Step(f"package-{platform}", ("./arcanum", "package", platform, "--ref", commit, "--no-fetch", "--map-smoke", map_smoke))
 
 
+def _signal_step(child: subprocess.Popen[bytes], number: int) -> bool:
+    """Signal (0: only look) the process group that `child` leads, started here with `start_new_session`; its id stays
+    taken while any member lives, so it names nothing else (ARC-DEV-2280). False when the group is gone."""
+    try:
+        os.killpg(child.pid, number)
+    except ProcessLookupError:
+        return False
+    except PermissionError:  # macOS: the members left are not reaped yet
+        pass
+    return True
+
+
+def _group_ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
+    """Wait up to `seconds` for the step and every other member of its process group to end."""
+    deadline = time.monotonic() + seconds
+    while True:
+        if child.poll() is not None and not _signal_step(child, 0):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(STOP_POLL_SECONDS)
+
+
+@contextlib.contextmanager
+def _signals_held(handler: Callable[[int, object], None] | signal.Handlers) -> Iterator[None]:
+    previous = {number: signal.signal(number, handler) for number in STOP_SIGNALS}
+    try:
+        yield
+    finally:
+        for number, old in previous.items():
+            signal.signal(number, old)
+
+
+def stop_step(child: subprocess.Popen[bytes], pending: list[int]) -> bool:
+    """ARC-DEV-2243: end a step's whole process group: SIGTERM, on which a launch-queue wrapper in it stops its own
+    command (a group of its own, which a signal to this one does not reach) and gives up its place; what is left after the
+    grace gets SIGKILL. A stop signal that arrives meanwhile does not cut this short; it is only added to `pending`.
+    True when SIGKILL was needed."""
+    with _signals_held(lambda number, _frame: pending.append(number)):
+        _signal_step(child, signal.SIGTERM)
+        if _group_ended(child, STOP_GRACE_SECONDS):
+            return False
+        _signal_step(child, signal.SIGKILL)
+        _group_ended(child, KILLED_WAIT_SECONDS)
+        return True
+
+
+def wait_step(child: subprocess.Popen[bytes], seconds: float | None) -> int:
+    return child.wait(seconds)
+
+
+def start_step(command: Sequence[str], cwd: Path, environment: dict[str, str], handle: IO[bytes],
+               started: list[subprocess.Popen[bytes]]) -> None:
+    """Start the step as the leader of its own process group, into `started`. A stop signal that arrives while it starts
+    is raised only once the step is there to be stopped."""
+    pending: list[int] = []
+    try:
+        with _signals_held(lambda number, _frame: pending.append(number)):
+            started.append(subprocess.Popen(list(command), cwd=cwd, env=environment, stdin=subprocess.DEVNULL,
+                                            stdout=handle, stderr=subprocess.STDOUT, start_new_session=True))
+    finally:
+        for number in pending:
+            signal.raise_signal(number)
+
+
 def run_logged(command: Sequence[str], cwd: Path, environment: dict[str, str], log: Path, minutes: float | None) -> int:
-    """The step's whole output into its log (the steps' own quiet lines stay there too); its exit code."""
+    """The step's whole output into its log (the steps' own quiet lines stay there too); its exit code. A step that ran
+    out of time, or whose caller is being stopped, is gone with its process group before this returns or raises, so
+    nothing of it still runs when the worktree is removed (ARC-DEV-2243)."""
     with log.open("wb") as handle:
+        started: list[subprocess.Popen[bytes]] = []
+        ended = killed = timed_out = False
+        pending: list[int] = []
         try:
-            return subprocess.run(list(command), cwd=cwd, env=environment, stdin=subprocess.DEVNULL, stdout=handle,
-                                  stderr=subprocess.STDOUT, timeout=None if minutes is None else minutes * 60).returncode
-        except subprocess.TimeoutExpired:
-            handle.write(f"\ndaily: stopped after {minutes:g} minutes\n".encode())
-            return run_queue.TIMEOUT_EXIT
-        except OSError as error:
-            handle.write(f"daily: could not start {command[0]}: {error}\n".encode())
-            return 127
+            try:
+                start_step(command, cwd, environment, handle, started)
+                wait = None if minutes is None else minutes * 60
+                code = wait_step(started[0], wait)
+                ended = True
+                return code
+            except subprocess.TimeoutExpired:
+                timed_out = True
+            except OSError as error:
+                if started:
+                    raise
+                handle.write(f"daily: could not start {command[0]}: {error}\n".encode())
+                return 127
+        finally:
+            if started and not ended:
+                killed = stop_step(started[0], pending)
+        handle.write(f"\ndaily: stopped after {minutes:g} minutes\n".encode())
+        if killed:
+            handle.write(b"daily: the step did not end on SIGTERM; its process group got SIGKILL\n")
+        if timed_out:  # the first stop of the run came during a timed-out step's stop: it still stops the run; on the
+            for number in pending:  # other path a stop is already unwinding and a repeat is dropped
+                signal.raise_signal(number)
+        return run_queue.TIMEOUT_EXIT
 
 
 class Daily:
@@ -382,7 +474,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         return FAIL
     finally:
         # A second stop while cleaning up must not leave the worktree behind (the next day removes it anyway).
-        held = {number: signal.signal(number, signal.SIG_IGN) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+        held = {number: signal.signal(number, signal.SIG_IGN) for number in STOP_SIGNALS}
         try:
             if keep_work:
                 say(f"work kept at {work} (the next daily run removes it)")
@@ -423,11 +515,12 @@ def configure(command: argparse.ArgumentParser) -> None:
 
 def run(args: argparse.Namespace) -> int:
     def stopped(number: int, _frame: object) -> None:
-        for other in (signal.SIGTERM, signal.SIGHUP):  # once: a second stop must not cut the cleanup short
+        for other in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):  # once: a second stop must not cut the cleanup short
             signal.signal(other, signal.SIG_IGN)
         raise package.PackageError(f"stopped by signal {number}")
-    # A stop (SIGTERM, SIGHUP) unwinds like an error, so the temporary worktree is removed.
-    for number in (signal.SIGTERM, signal.SIGHUP):
+    # A stop (SIGTERM, SIGHUP, SIGQUIT) unwinds like an error, so the step and the temporary worktree go (ARC-DEV-2243:
+    # a step is outside the terminal's process group, so it ends only because this command stops it).
+    for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
         signal.signal(number, stopped)
     try:
         root = package.main_checkout()
