@@ -402,6 +402,7 @@ public partial class TerrainViewerApp
                 Steer();
                 Require(WorldRoute(session)?.Status == RouteFollowStatus.Following, "ROUTE_NOT_SET");
                 var frames = 0;
+                // frames: the synthetic smoke clock steps once per counted iteration (the first window load is not counted, a later one takes 0.1 s of wall time per step)
                 while (frames < 8000)
                 {
                     // During the first window move no frame advances, so the swap meets the actor walking with its goal ahead

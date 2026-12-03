@@ -14,8 +14,11 @@ import unittest
 GODOT = Path(__file__).resolve().parents[2] / "tools" / "terrain-viewer" / "Godot"
 COUNTED = re.compile(r"\bfor \((?:var|int|long) (\w+) = \d+[^;\n]*; ([^;\n]*); [^\n{]*?(?:\b\1(?:\+\+| \+= )|\+\+\1\b)")
 WHILE = re.compile(r"\bwhile \(")
-# A comparison that counts as it goes: `++waited > 1800`, `frames++ < 60`, `budget-- > 0`.
-STEPPED = re.compile(r"(?:\+\+\w+|\w+\+\+|--\w+|\w+--) ?[<>]=?")
+EMPTY_FOR = re.compile(r"\bfor \(")
+# A comparison that counts as it goes: `++waited > 1800`, `frames++ < 60`, `budget-- > 0`, `n++ == 600`.
+STEPPED = re.compile(r"(?:\+\+\w+|\w+\+\+|--\w+|\w+--) ?(?:[<>]=?|==|!=)")
+# A local stepped by itself: `n++`, `--budget`, `waited += 1`. A member (`state.Count++`) is not a loop counter.
+STEP = re.compile(r"(?<![\w.])(\w+) ?(?:\+\+|--|[+-]= )|(?:\+\+|--)(\w+)\b(?![.\[(])")
 LEAVES = re.compile(r"\b(?:break|return)\b")
 GIVES_UP = re.compile(r"\b(?:break|return|throw)\b")
 MARK = re.compile(r"^\s*// frames: \S")
@@ -43,6 +46,40 @@ def after_header(source: str, start: int) -> str:
     return ""
 
 
+def compares(name: str, text: str) -> bool:
+    """True when the text compares the local `name` with something."""
+    local = rf"(?<![\w.]){name}(?![\w.(\[])"
+    return re.search(rf"{local} ?(?:[<>]=?|==|!=)|(?:(?<![=-])>|<|[<>=!]=) ?{local}", text) is not None
+
+
+def loops_stepped_in_the_body(source: str):
+    """(start, header, condition, body) of each loop whose header steps nothing for it: a `while`, and a `for` with an empty incrementor."""
+    for pattern in (WHILE, EMPTY_FOR):
+        for match in pattern.finditer(source):
+            rest = after_header(source, match.start())
+            header = source[match.start(): len(source) - len(rest)]
+            inside = header[header.index("(") + 1:-1]
+            if pattern is EMPTY_FOR:
+                parts = inside.split(";")
+                if len(parts) != 3 or parts[2].strip():
+                    continue
+                inside = parts[1]
+            if "SmokeWaiting(" not in inside:  # clock-bounded: what the body counts does not end the wait
+                yield match.start(), header, inside.strip(), loop_body(rest)
+
+
+def counts_in_the_body(header: str, condition: str, body: str) -> bool:
+    if STEPPED.search(header) or (STEPPED.search(body) and GIVES_UP.search(body)):
+        return True
+    for counter in {first or second for first, second in STEP.findall(body)}:
+        if compares(counter, condition):
+            if "&&" in condition or LEAVES.search(body):
+                return True
+        elif compares(counter, body) and GIVES_UP.search(body):
+            return True
+    return False
+
+
 def unmarked_counted_waits(source: str):
     """The (line number, line) of each counted wait of the source that has no `// frames:` comment above it."""
     found = []
@@ -65,13 +102,10 @@ def unmarked_counted_waits(source: str):
                 report(match.start())
         elif re.search(rf"\b{counter} ?(?:>|>=|==) ?\w", body) and GIVES_UP.search(body):
             report(match.start())
-    for match in WHILE.finditer(source):
-        rest = after_header(source, match.start())
-        header = source[match.start(): len(source) - len(rest)]
-        body = loop_body(rest)
-        if "await " in body and (STEPPED.search(header) or (STEPPED.search(body) and GIVES_UP.search(body))):
-            report(match.start())
-    return sorted(found)
+    for start, header, condition, body in loops_stepped_in_the_body(source):
+        if "await " in body and counts_in_the_body(header, condition, body):
+            report(start)
+    return sorted(set(found))
 
 
 class SmokeWaitTests(unittest.TestCase):
@@ -92,6 +126,16 @@ class SmokeWaitTests(unittest.TestCase):
             "while (!Done() && frames++ < 60) await Frame();",
             "while (!Done())\n{\n    if (++waited > 1800) throw new E();\n    await Frame();\n}",
             "for (var wait = 0; !Done(); wait++)\n{\n    if (wait > 600) throw new E();\n    await Frame();\n}",
+            # ARC-DEV-3730: the counter stepped in the loop body.
+            "while (!Done() && n < 600) { await Frame(); n++; }",
+            "while (600 > n && !Done())\n{\n    await Frame();\n    n += 1;\n}",
+            "while (budget > 0 && !Done()) { await Frame(); --budget; }",
+            "while (n < 600)\n{\n    await Frame();\n    if (Done()) break;\n    n++;\n}",
+            "while (!Done())\n{\n    if (n++ == 600) break;\n    await Frame();\n}",
+            "while (!Done())\n{\n    n++;\n    if (n > 600) throw new E();\n    await Frame();\n}",
+            "for (var n = 0; n < 600 && !Done();) { await Frame(); n++; }",
+            "for (var n = 0; !Done(); )\n{\n    await Frame();\n    if (++n == 600) return;\n}",
+            "for (; !Done();)\n{\n    await Frame();\n    n++;\n    if (n >= 600) break;\n}",
         ):
             self.assertEqual(1, len(unmarked_counted_waits(sample)), sample)
 
@@ -101,6 +145,12 @@ class SmokeWaitTests(unittest.TestCase):
             "for (long until = 0; Records() is null && SmokeWaiting(ref until);) await Frame();",
             "for (var i = 0; i < 3; i++) await Frame();",
             "for (var i = 0; i < 50 && !Done(); i++) Tick();",
+            "// frames: counts inputs\nwhile (n < 30 && !Done()) { await Move(); n++; }",
+            "while (n < 3) { await Frame(); n++; }",
+            "while (!Done() && state.Turn < 32) { await Frame(); turns++; }",
+            "for (long until = 0; !Done() && SmokeWaiting(ref until);) { await Frame(); seen++; }",
+            "for (long until = 0; SmokeWaiting(ref until, 10_000);) { await Frame(); if (seen++ < 8) Trace(); if (Done()) return; }",
+            "while (n < 600 && !Done()) { Tick(); n++; }",
         ):
             self.assertEqual([], unmarked_counted_waits(sample), sample)
 
