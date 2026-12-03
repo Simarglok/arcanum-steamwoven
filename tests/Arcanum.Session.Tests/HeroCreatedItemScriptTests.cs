@@ -256,6 +256,7 @@ public sealed class HeroCreatedItemScriptTests
         var given = owner.GiveGoldToHero(owner.Version, 25, host);
         Assert.AreEqual((GameSessionDisposition.Changed, (int?)SessionScriptPoint.Get, 0), (given.Disposition, given.DeclinedBy, owner.QueryGold()));
         Assert.AreEqual(SessionObjectPlace.Ground, owner.QueryObject(given.Item!)!.Place);
+        Assert.AreEqual(0, owner.TakeItemRefusalReceipts().Count, "ARC-SCRIPT-3957 (CIM2): a declining get script has no message");
     }
 
     [TestMethod]

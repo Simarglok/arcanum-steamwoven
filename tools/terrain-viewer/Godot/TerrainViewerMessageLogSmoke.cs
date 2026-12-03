@@ -184,7 +184,9 @@ public partial class TerrainViewerApp
     // the installed item.mes line of the code with the message sound, and the item lies on the hero's tile. Returns the entries posted (0 for a session without a hero).
     private async Task<int> RefusedItemSmokeAsync(AreaMessageLogView view, Action<bool, string> require, Func<int, Task> frames, Action<string> shot)
     {
-        if (_areaSession is not { } session || session.QueryHero() is null || _readyArea?.Snapshot is not { } snapshot || UseScriptHost(snapshot) is not { } host) return 0;
+        if (_areaSession is not { } session || session.QueryHero() is null) return 0;
+        var host = _readyArea?.Snapshot is { } snapshot ? UseScriptHost(snapshot) : null;
+        require(host is not null, "a hero's map has a use-script host");
         var texts = LevelTexts(TimeSpan.FromSeconds(30)) ?? throw new InvalidOperationException("ARC-UI-023 message log smoke: no level texts");
         var posted = 0;
         foreach (var (verdict, message, name) in new[] { (SessionInsertVerdict.NoRoom, GameSessionOwner.NoRoomMessage, "no-room"), (SessionInsertVerdict.TooHeavy, GameSessionOwner.TooHeavyMessage, "too-heavy") })
@@ -194,7 +196,7 @@ public partial class TerrainViewerApp
             await frames(2);
             var count = _messageLog.Count; var messages = _itemRefusalMessagesPosted; var sounds = _interfaceSoundsPlayed;
             shot(name + "-before");
-            var made = host.GiveHeroPrototypeItem(AreaConversationHost.NewspaperPrototype, _ => verdict);
+            var made = host!.GiveHeroPrototypeItem(AreaConversationHost.NewspaperPrototype, _ => verdict);
             require(made is { Disposition: GameSessionDisposition.Changed, Item: { } item } && session.QueryObject(item)?.Place == SessionObjectPlace.Ground, $"the {name} item lies on the ground");
             await frames(2);
             var expected = AreaLevelMessages.ItemRefused(new(message), texts);
