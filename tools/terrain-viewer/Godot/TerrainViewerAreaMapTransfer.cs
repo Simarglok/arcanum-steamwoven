@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
     private bool AreaTransferPending => _areaTransitions?.Pending is not null || _mapTransfers?.Pending is not null || _mapHandoff is { Kind: not MapHandoffKind.Stream } || TransitionFadePending;
 
     private bool IsAreaTrigger(AreaObjectKey key) =>
-        _mapTransfers?.Site(key) is not null || _mapTransfers?.ScriptedSite(key) is not null || _mapTransfers?.IsBed(key) == true || _areaTransitions?.Triggers().Any(t => t.Trigger.Key == key) == true;
+        _mapTransfers?.Site(key) is not null || _mapTransfers?.ScriptedSite(key) is not null || _mapTransfers?.IsBed(key) == true || _mapTransfers?.ScriptScenery(key) > 0 || _areaTransitions?.Triggers().Any(t => t.Trigger.Key == key) == true;
 
     /// <summary>The session the arriving map adopts: the carried one of a transfer to this map, else null.</summary>
     private GameSessionOwner? AdoptHandoffSession(TerrainViewerArguments arguments)
@@ -138,6 +138,8 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-015: a guarded use site runs its use script on the session; the hosts are read at the click.
         _mapTransfers.ScriptRunner = (_, row, refusal) => UseScriptHost(area.Snapshot) is { } host
             ? Trapped(Awarded(host, host.Run(row, _areaSession!.Rules.Scripts, refusal))) : new(AreaScriptedUseOutcome.Refused, null, [], null, "no game session");
+        // ARC-SCRIPT-3930: a scenery's click is a use while its slot 1 holds a script (read at the hover and the click).
+        _mapTransfers.UseScript = row => UseScriptHost(area.Snapshot)?.UseScriptOf(row) ?? 0;
         // ARC-SCRIPT-017: every tile and sector script the player enters runs on the session the same way.
         _mapTransfers.PlacedRunner = (placed, refusal) => UseScriptHost(area.Snapshot) is { } host
             ? Awarded(host, host.RunPlaced(placed, _areaSession!.Rules.Scripts, refusal)) : new(AreaScriptedUseOutcome.Refused, null, [], null, "no game session");
@@ -169,7 +171,7 @@ public partial class TerrainViewerApp
     private bool TryAreaMapUse(Vector2 screen, bool shift = false)
     {
         if (_mapTransfers is null || _worldActor.Session is not AreaGridSession || AreaObjectAtScreen(screen) is not { } hit
-            || (_mapTransfers.Site(hit) is null && _mapTransfers.ScriptedSite(hit) is null && !_mapTransfers.IsBed(hit))) return false;
+            || !IsAreaTrigger(hit)) return false;
         CancelTalkApproach("a use click replaced it"); CancelInventoryApproach("a use click replaced it");
         // An exit map mode cannot take is refused at once, without walking there (a scripted use's script names its exit).
         if (!_mapTransfers.IsBed(hit) && _mapTransfers.Site(hit) is { } site && _mapTransfers.Refusal(site) is { } refusal)
