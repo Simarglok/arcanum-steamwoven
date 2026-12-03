@@ -1,4 +1,5 @@
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Goals;
 
 namespace Arcanum.Simulation.Ai;
@@ -52,6 +53,14 @@ public static class HeroAttackBackRules
         ArgumentNullException.ThrowIfNull(owner);
         return !inRound && autoAttackOption && (goals.MainRunOf(owner) is null || goals.IsIdle(owner, artAnimationIsIdle));
     }
+
+    /// <summary>
+    /// ARC-COMBAT-3862 (0x434B00, ledger ATB5, TA2, EQ3): whether the attack starter takes its default-throw branch: the weapon "default throws" (<paramref name="weaponDefaultThrows"/>) and the remove
+    /// check (0x466DA0) lets the wielded item go. The branch answers what the throw starter answers, so a throw that does not start leaves no attack behind; only a starter that does not take the branch goes
+    /// on to the attack goal (<see cref="Start"/>).
+    /// </summary>
+    public static bool TakesDefaultThrow(bool weaponDefaultThrows, EquipmentItem? wielded) =>
+        weaponDefaultThrows && wielded is not null && EquipmentRules.CheckRemove(wielded) == EquipmentRefusal.None;
 
     /// <summary>
     /// ARC-COMBAT-3667 (0x434B00 with the hero as the attacker, ledger ATB9, ATB11, ATB12): the part of the attack starter behind its default-throw branch. A refused start gate

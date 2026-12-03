@@ -1118,6 +1118,14 @@ with only carried goals. Reach: only critters in combat mode outside a round tha
 outside combat mode is not stood in for ([#3976](https://github.com/Simarglok/arcanum-steamwoven/issues/3976)). A "default
 throws" weapon is not thrown while the game cursor holds another item.
 
+ARC-COMBAT-3862 (one reading, F1, 2026-12-03: 0x434B00, 0x434F80, 0x466DA0 and the block of the click 0x54ED30) confirms ATB5 and TA2: once the starter takes the
+default-throw branch it answers what the throw starter answers and never reaches the attack goal, and only a remove check that refuses (or a weapon without the
+flag) goes on to the attack. The attack-back follows it (`HeroAttackBackRules.TakesDefaultThrow`): a throw the viewer cannot start (no item to query, the cursor
+throw refused, the cursor holding another item, Body of Air) leaves no attack behind and the weapon in the hand; the original's refused throw loses the weapon
+(TA1, a technical bug, not reproduced). The click's block returns the same way; the viewer's click still goes on to melee
+([#3981](https://github.com/Simarglok/arcanum-steamwoven/issues/3981)). The attack-back's throw picks a spare as the click does, not the wielded item
+([#3982](https://github.com/Simarglok/arcanum-steamwoven/issues/3982)).
+
 ARC-COMBAT-3861 (one reading, F1, 2026-12-03, the executable exports and the installed data; nothing run) read the timed random fidget:
 
 | ID | Function (address) | Original 1.0.7.4 | Verdict |
