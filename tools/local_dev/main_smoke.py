@@ -343,7 +343,7 @@ def main_smoke(*, root: Path, folder: Path, fetch: bool, force: bool, keep_work:
         write_state(folder, state)
         return INCONCLUSIVE
     finally:
-        held = {number: signal.signal(number, signal.SIG_IGN) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+        held = {number: signal.signal(number, signal.SIG_IGN) for number in daily.STOP_SIGNALS}
         try:
             if keep_work:
                 say(f"work kept at {work} (the next run removes it)")
@@ -474,10 +474,10 @@ def run(args: argparse.Namespace) -> int:
         return PASS
 
     def stopped(number: int, _frame: object) -> None:
-        for other in (signal.SIGTERM, signal.SIGHUP):
+        for other in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
             signal.signal(other, signal.SIG_IGN)
         raise package.PackageError(f"stopped by signal {number}")
-    for number in (signal.SIGTERM, signal.SIGHUP):
+    for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
         signal.signal(number, stopped)
     try:
         root = package.main_checkout()
