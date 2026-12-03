@@ -214,7 +214,15 @@ open and inspect without an exception and all 80 publish a complete snapshot,
 pinned by the test: 54 until ARC-DATA-023, 79 (all but K'na Tha) until ARC-DATA-024.
 None of them draws bad art. The Crash Site
 cave under the generic plan reaches the pinned profile's counts (4,096 terrain
-cells, 138 statics, 39 mobiles, 194 visuals) without its per-object exceptions.
+cells, 138 statics, 39 mobiles, 194 bodies) without its per-object exceptions;
+the other visuals are the frames of 4 animated scenery and of one bed.
+
+The counts of every interior (map numbers, terrain, objects, visuals by layer,
+animated scenery, beds, frame requests, roof blocks) are pinned in
+[`AreaMapPlansRealDataTests.pins.txt`](../../tests/Arcanum.Data.Tests/Area/AreaMapPlansRealDataTests.pins.txt),
+which the test writes itself ([real-data pins](../workflow/toolchain.md#real-data-pins-arc-data-1435)).
+On the installation of 2026-12-03: 1,063 looping scenery on 60 interiors, 165
+beds with their other frames, 63 interiors with either.
 
 What stopped the other 26 is measured map by map in the
 [whole-map art gaps study](../research/whole-map-art-gaps.md) (ARC-RES-050): 132
