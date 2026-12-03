@@ -617,6 +617,11 @@ class OverlayTests(unittest.TestCase):
             old = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
             (Path(tmp) / qa.CHECKS_FILE).write_text(json.dumps({"version": 1, "commit": "x", "ts": old, "steps": []}), encoding="utf-8")
             self.assertGreater(store.checks_age_hours(), qa.LIST_MAX_AGE_HOURS)
+            # ARC-DEV-3246: a date ahead of the clock beyond the skew is no age at all; within it the list is fresh
+            for ahead, trusted in ((datetime.timedelta(minutes=10), True), (datetime.timedelta(days=2), False)):
+                later = (datetime.datetime.now(datetime.timezone.utc) + ahead).strftime("%Y-%m-%dT%H:%M:%SZ")
+                (Path(tmp) / qa.CHECKS_FILE).write_text(json.dumps({"version": 1, "commit": "x", "ts": later, "steps": []}), encoding="utf-8")
+                self.assertEqual(trusted, store.checks_age_hours() <= qa.LIST_MAX_AGE_HOURS, ahead)
             (Path(tmp) / qa.CHECKS_FILE).write_text('{"version":1,"steps":[]}', encoding="utf-8")        # no ts: the file is fresh
             self.assertLess(store.checks_age_hours(), 1)
             (Path(tmp) / qa.CHECKS_FILE).write_text("not json", encoding="utf-8")
@@ -626,6 +631,7 @@ class OverlayTests(unittest.TestCase):
         source = (REPO / "tools" / "terrain-viewer" / "Core" / "OwnerQa.cs").read_text(encoding="utf-8")
         self.assertIn(f"MaxListAge = TimeSpan.FromDays({qa.LIST_MAX_AGE_HOURS // 24})", source)
         self.assertEqual(0, qa.LIST_MAX_AGE_HOURS % 24)
+        self.assertIn(f"MaxListAhead = TimeSpan.FromHours({qa.LIST_MAX_AHEAD_HOURS})", source)
 
     def test_refresh_rebuilds_the_snapshot_and_drops_a_stray_active_check(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

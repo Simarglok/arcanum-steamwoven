@@ -107,6 +107,7 @@ public partial class TerrainViewerApp
         // and the companion record wait for Send (ARC-DEV-2236): an overlay opened for a step and closed again changes nothing in the game.
         var moment = CaptureBugReportMoment(withSave: false);
         _ownerQaMoment = moment;
+        UpdateOwnerQaPlate();   // ARC-DEV-3246: the reload may have dropped the list the plate shows
         if (_ownerQaPanel is null)
         {
             _ownerQaPanel = new AreaOwnerQaPanel(); AddChild(_ownerQaPanel);
@@ -188,7 +189,8 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-DEV-2797 owner checks sent step={id} current={_ownerQa.CurrentId ?? "none"} problem={problem ?? "none"}");
         _ownerQaPanel.Refresh((result.Saved ? "Report saved in " : "Report INCOMPLETE in ") + result.Folder
             + (problem is null ? ", its folder name recorded for " + id + "." : ". Not fully written: " + problem)
-            + (moved && problem is null ? $" Now on {_ownerQa.CurrentId}{(_ownerQa.CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {id}, pick it in the Answered group." : "")
+            + (moved && problem is null ? _ownerQa.CurrentId is null ? $" No step is listed now: {_ownerQa.Problem}."
+                : $" Now on {_ownerQa.CurrentId}{(_ownerQa.CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {id}, pick it in the Answered group." : "")
             + (result.Failed.Count == 0 ? "" : " Not written: " + string.Join("; ", result.Failed)));
     }
 
@@ -208,7 +210,7 @@ public partial class TerrainViewerApp
                 // The note typed in this window was not sent with the report: it is not carried to the next step, but it is shown.
                 var unsent = _ownerQaPanel!.Note.Trim();
                 _ownerQaPanel.ClearNote();
-                notice ??= $"A report was recorded for {check}; now on {_ownerQa.CurrentId}." + (unsent.Length == 0 ? "" : $" Unsent note of {before}: {unsent}");
+                notice ??= $"A report was recorded for {check}; {(_ownerQa.CurrentId is { } next ? "now on " + next : "no step is listed now")}." + (unsent.Length == 0 ? "" : $" Unsent note of {before}: {unsent}");
             }
             _ownerQaPanel!.Refresh(notice);
         }
