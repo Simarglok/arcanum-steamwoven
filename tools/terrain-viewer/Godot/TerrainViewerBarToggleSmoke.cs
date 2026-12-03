@@ -8,8 +8,9 @@ public partial class TerrainViewerApp
 {
     // ARC-UI-3623 (ledger IB1-IB5), part of ARC_AREA_MAP_SMOKE_ONLY=bar: F10 hides both strips and the compact panel takes the
     // gauges; Ctrl+F10 and a release without its press do nothing; the inventory, sheet and logbook bring the hidden bar back and
-    // hide it again on leave; F10 inside such a window hides it without a stale memory; F10 shows it again. ARC_AREA_BAR_CAPTURE=PREFIX
-    // saves PREFIX-hud-f10-shown.png, -f10-hidden.png and -f10-restored.png (ignored local files, original-derived, never committed).
+    // hide it again on leave; F10 inside such a window hides it without a stale memory; F10 shows it again. ARC-UI-3741: the M and K
+    // panes over the hidden bar. ARC_AREA_BAR_CAPTURE=PREFIX saves PREFIX-hud-f10-shown.png, -f10-hidden.png, -f10-m-open.png,
+    // -f10-over-pane.png, -f10-window-gauges.png and -f10-restored.png (ignored local files, original-derived, never committed).
     private async Task RunAreaBarToggleSmokeAsync(Func<int, Task> frames, bool steamwoven)
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-3623 bar toggle smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-3623 bar toggle smoke: " + why); } }
@@ -44,6 +45,36 @@ public partial class TerrainViewerApp
         Send(Key.F10, true); Send(Key.F10, false, ctrl: true); Send(Key.F10, false); await frames(2);
         Bars(false, "a press whose release came with Ctrl, then a lone release");
 
+        // ARC-UI-3741 (ledger IB6): M and K over the hidden bar bring it back with their pane and the same key hides it again; F10 over
+        // an open pane hides it with the bar, and the key's close then changes nothing.
+        await Tap(Key.M, unicode: 'm');
+        await CaptureHudAsync("f10-m-open", frames);
+        Require(_spellPane is { Shown: true }, "M opened the spell pane over a hidden bar: " + _spellNotice);
+        Bars(true, "M over a hidden bar");
+        Require(_gameBar.IsOn(AreaBarButton.Spells), "M over a hidden bar: Spells is down");
+        await Tap(Key.M, unicode: 'm');
+        Require(_spellPane is { Shown: false }, "M closed the pane");
+        Bars(false, "M again");
+        await Tap(Key.K, unicode: 'k');
+        Bars(true, "K over a hidden bar");
+        Require(_gameBar.IsOn(AreaBarButton.Skills), "K over a hidden bar: Skills is down " + _gameBarNotice);
+        await Tap(Key.M, unicode: 'm');
+        Bars(true, "M over the skills pane");
+        Require(_spellPane is { Shown: true } && !_gameBar.IsOn(AreaBarButton.Skills), "M took the pane from Skills");
+        await Tap(Key.F10);
+        await CaptureHudAsync("f10-over-pane", frames);
+        Bars(false, "F10 over the open spell pane");
+        Require(_spellPane is { Shown: true, DrawnForSelfTest: false }, "the spell pane stays open and is not drawn under F10");
+        await Tap(Key.M, unicode: 'm');
+        Require(_spellPane is { Shown: false }, "M closed the unseen pane");
+        Bars(false, "M closed the unseen pane");
+        await Tap(Key.F10);
+        await Tap(Key.K, unicode: 'k');
+        await Tap(Key.K, unicode: 'k');
+        Bars(true, "K twice over a bar the player showed");
+        await Tap(Key.F10);
+        Bars(false, "F10 after the panes");
+
         await Tap(Key.I, unicode: 'i');
         Require(InventoryOpen, "I opened the inventory with the bar hidden");
         Bars(true, "the inventory over a hidden bar");
@@ -65,6 +96,8 @@ public partial class TerrainViewerApp
         await Tap(Key.I, unicode: 'i');
         await Tap(Key.F10);
         Require(InventoryOpen && _interfaceWindows.Bar.Hidden && !_gameBarPanel!.Visible, "F10 hid the restored bar inside the inventory");
+        Require(_heroGauges is { ShownForSelfTest: true } compact && !compact.PlacementForSelfTest.InBars, "the compact gauges stay over a window F10 hid the bar in");
+        await CaptureHudAsync("f10-window-gauges", frames);
         await Tap(Key.I, unicode: 'i');
         Bars(false, "after the inventory the player hid the bar in");
         await Tap(Key.F10);
