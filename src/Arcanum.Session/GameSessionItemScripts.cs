@@ -1147,12 +1147,12 @@ public sealed partial class GameSessionOwner
     {
         if (_hero is null) return null;
         if (IsStoredScriptStat(stat)) return HeroStoredStat(stat, entries, definitions);
-        if (stat is not (>= 0 and <= 7 or ScriptStatAptitude) || QueryHeroLife() is not { } life) return null;
+        if (EffectiveScriptStat(stat) is not { } effective || QueryHeroLife() is not { } life) return null;
         var trial = TrialHero(stored);
         foreach (var entry in entries) ApplyStats(trial.Stats, entry, definitions);
         var state = life.Record.State;
         var read = trial.Stats.Query(new(0, Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel), state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth)));
-        return read.Snapshot?.GetEffective(stat == ScriptStatAptitude ? CharacterStat.MagickTechAptitude : (CharacterStat)stat);
+        return read.Snapshot?.GetEffective(effective);
     }
 
     /// <summary>

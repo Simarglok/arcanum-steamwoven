@@ -39,7 +39,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-SCRIPT-3894 (GS5, GS6): the stat <paramref name="stat"/> of an NPC as get stat reads it (the original's stat getter, ledger GS5), from its stored stats (<paramref name="stored"/>, a follower's record laid over them) and its effect list
-    /// (the session's, else the loaded one): the primary stats (0..7), the aptitude (16, with <paramref name="sectorAptitude"/>, the adjustment of the sector the NPC stands in), the level (17), the alignment (19) and the race (27).
+    /// (the session's, else the loaded one): the primary stats (0..7), the damage bonus (9, ARC-SCRIPT-3974, GS8), the aptitude (16, with <paramref name="sectorAptitude"/>, the adjustment of the sector the NPC stands in), the level (17), the alignment (19) and the race (27).
     /// Null for another stat, a target that is no mobile NPC, and stored values or a list the character rules refuse.
     /// </summary>
     public int? QueryNpcScriptStat(string entity, SessionLifeTarget target, IReadOnlyList<int> stored, int stat, int sectorAptitude)
@@ -53,7 +53,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-MAGIC-1644 (GS1, WE2): the stat <paramref name="stat"/> of an NPC as get stat reads it (the stat getter, ledger GS1), by the original's number: the primary stats (0..7) and the aptitude (16) are the effective values under the
+    /// ARC-MAGIC-1644 (GS1, WE2): the stat <paramref name="stat"/> of an NPC as get stat reads it (the stat getter, ledger GS1), by the original's number: the primary stats (0..7), the damage bonus (9) and the aptitude (16) are the effective values under the
     /// given effect list with the NPC's poison and crippled legs (the aptitude with <paramref name="sectorAptitude"/>; an item event gives none), the level (17), the alignment (19) and the race (27) the stored values with the list's changes of that stat,
     /// clamped; null for any other stat (GS3) and for stored values or a list the character rules refuse.
     /// </summary>
@@ -61,8 +61,8 @@ public sealed partial class GameSessionOwner
     {
         if (stat is ScriptStatLevel or ScriptStatAlignment or ScriptStatRace)
             return npc.Stored.Count == SessionCritterIndexedWrites.StatCount ? ClampStoredScriptStat(stat, npc.Stored[stat], EffectDomain.StatChanges(entries, definitions, stat)) : null;
-        if (stat is not (>= 0 and <= 7 or ScriptStatAptitude)) return null;
-        return NpcScriptSnapshot(npc, entries, definitions, sectorAptitude)?.GetEffective(stat == ScriptStatAptitude ? CharacterStat.MagickTechAptitude : (CharacterStat)stat);
+        if (EffectiveScriptStat(stat) is not { } effective) return null;
+        return NpcScriptSnapshot(npc, entries, definitions, sectorAptitude)?.GetEffective(effective);
     }
 
     // The NPC wearer's effective stats under the given effect list, with its poison and crippled legs; null for stored values or a list the character rules refuse.

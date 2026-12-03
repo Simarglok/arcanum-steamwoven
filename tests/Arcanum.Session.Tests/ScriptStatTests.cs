@@ -75,6 +75,26 @@ public sealed class ScriptStatTests
         Assert.AreEqual(CharacterRace.HalfElf, owner.QueryHero()!.Race, "the stored race stays");
     }
 
+    // ARC-SCRIPT-3974 (GS8): the damage bonus (9) is derived from the effective strength, doubled from 20, then the effect list's changes of stat 9, clamped to -50..50.
+    [TestMethod]
+    public void The_damage_bonus_follows_the_effective_strength_and_the_effect_lists_changes()
+    {
+        using var owner = CreateWith(HalfElf());
+        // The half-elf's strength 8: (8 - 10) / 2.
+        Assert.AreEqual(-1, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatDamageBonus));
+        var strong = new SessionEffectDefinition(136, [Change(0, 12)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroEffect(owner.Version, strong, EffectCause.Spell).Disposition);
+        Assert.AreEqual(20, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatDamageBonus), "strength 20 doubles the 10");
+        var more = new SessionEffectDefinition(137, [Change(GameSessionOwner.ScriptStatDamageBonus, 3)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroEffect(owner.Version, more, EffectCause.Spell).Disposition);
+        Assert.AreEqual(23, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatDamageBonus));
+        var low = new SessionEffectDefinition(138, [Change(GameSessionOwner.ScriptStatDamageBonus, -500)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroEffect(owner.Version, low, EffectCause.Spell).Disposition);
+        Assert.AreEqual(-50, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatDamageBonus));
+        using var none = Create();
+        Assert.IsNull(none.QueryHeroScriptStat(GameSessionOwner.ScriptStatDamageBonus));
+    }
+
     [TestMethod]
     public void A_stat_the_session_does_not_hold_and_a_session_without_a_hero_answer_nothing()
     {
