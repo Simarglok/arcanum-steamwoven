@@ -722,6 +722,122 @@ class RepairTests(unittest.TestCase):
             ia.retask(self.reg, "ARC-UI-1", ["composite/a.png", "composite/b.png"], "ARC-UI-2")
         self.assertEqual([["composite/a.png"]], calls)
 
+    def link_folder(self, task: str, target: Path) -> None:
+        """`composite/` of `task` is a link to `target`, with a row for each image there (`scan` follows no link, so the
+        rows are registered on a real folder that the link then replaces)."""
+        folder = self.root / task / "composite"
+        shutil.copytree(target, folder)
+        ia.scan(self.reg, task)
+        shutil.rmtree(folder)
+        folder.symlink_to(target, target_is_directory=True)
+
+    def test_a_holder_reached_through_a_linked_folder_holds_nothing(self) -> None:
+        self.add("ARC-UI-2")
+        real = self.root / "ARC-UI-2" / "composite"
+        (real / "b.png").write_bytes((real / "a.png").read_bytes())  # the same content twice
+        ia.scan(self.reg, "ARC-UI-2")
+        self.link_folder("ARC-UI-1", real)
+        before = (self.keys(), self.files())
+        for rels in (["composite/a.png"], ["composite/b.png"], ["composite/a.png", "composite/b.png"]):
+            for task in ("ARC-UI-1", "ARC-UI-2"):
+                if task == "ARC-UI-1" and len(rels) == 1:
+                    continue  # the other real file of ARC-UI-2 keeps the content
+                with self.assertRaisesRegex(ValueError, "no other task"):
+                    ia.remove(self.reg, task, rels)
+        self.assertEqual(before, (self.keys(), self.files()))
+
+    def test_a_linked_folder_outside_the_archive_holds_nothing(self) -> None:
+        self.add("ARC-UI-2")
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        (outside / "a.png").write_bytes((self.root / "ARC-UI-2" / "composite" / "a.png").read_bytes())
+        self.link_folder("ARC-UI-1", outside)
+        with self.assertRaisesRegex(ValueError, "no other task"):
+            ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])
+
+    def stopped_retask(self, rels: list[str], at: int, error: type[BaseException]) -> None:
+        """A `retask` of `rels` whose move number `at` (from 0) does not happen: an error, or a kill that saves nothing."""
+        self.reg.save()
+        real, moves = ia.os.replace, []
+
+        def replace(src, dst):
+            if str(src).endswith(".png"):
+                moves.append(src)
+                if len(moves) > at:
+                    raise error("stop")
+            real(src, dst)
+
+        with mock.patch.object(ia.os, "replace", replace), self.assertRaises(error):
+            if error is OSError:
+                with ia.writing(self.root) as reg:
+                    ia.retask(reg, "ARC-UI-1", rels, "ARC-UI-2")
+            else:  # outside `writing`: nothing is saved after the stop
+                ia.retask(ia.Registry(self.root), "ARC-UI-1", rels, "ARC-UI-2")
+
+    def check_completed(self, rels: list[str]) -> None:
+        with mock.patch.object(ia, "archive_root", lambda *_: self.root), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, ia.main(["retask", "ARC-UI-1", *rels, "--to", "ARC-UI-2"]), out.getvalue())
+            self.assertEqual(0, ia.main(["verify"]), out.getvalue())
+        self.reg = ia.Registry(self.root)
+        self.assertEqual(self.keys(), self.files())
+        self.assertFalse((self.root / "ARC-UI-1").exists())
+
+    def test_a_retask_stopped_between_the_moves_of_a_file_is_completed_by_the_same_command(self) -> None:
+        for error in (OSError, KeyboardInterrupt):
+            for at in (0, 1):
+                with self.subTest(error=error.__name__, at=at):
+                    self.tearDown()
+                    self.setUp()
+                    self.add("ARC-UI-1", status="final")
+                    self.stopped_retask(["composite/a.png"], at, error)
+                    self.check_completed(["composite/a.png"])
+                    self.assertEqual(["ARC-UI-2/composite/a.png", "ARC-UI-2/final/a.png"], self.keys())
+
+    def test_a_rerun_finds_a_file_moved_under_a_hash_name_and_skips_the_files_already_done(self) -> None:
+        self.add("ARC-UI-2", tag=9)  # takes composite/a.png of the target
+        self.add("ARC-UI-1", "b.png", 2)
+        self.add("ARC-UI-1", status="final")
+        rels = ["composite/b.png", "composite/a.png"]
+        self.stopped_retask(rels, 2, KeyboardInterrupt)  # b moved and saved, of a only the original
+        self.check_completed(rels)
+        digest = ia.sha256_file(self.root / "ARC-UI-2" / "final" / "a.png")
+        self.assertEqual(["ARC-UI-2/composite/a-%s.png" % digest[:8], "ARC-UI-2/composite/a.png",
+                          "ARC-UI-2/composite/b.png", "ARC-UI-2/final/a.png"], self.keys())
+        self.assertEqual([str(self.root / "ARC-UI-2" / "composite" / f"a-{digest[:8]}.png")],
+                         self.reg.rows[("archive", "ARC-UI-2", "final/a.png")]["sources"])
+
+    def test_a_retask_stopped_after_its_moves_saves_every_row_of_the_file(self) -> None:
+        self.add("ARC-UI-1", status="final")
+        self.reg.save()
+        with mock.patch.object(ia, "_prune", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            with ia.writing(self.root) as reg:
+                ia.retask(reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        self.reg = ia.Registry(self.root)
+        self.assertEqual(["ARC-UI-2/composite/a.png", "ARC-UI-2/final/a.png"], self.keys())
+        self.assertEqual(self.keys(), self.files())
+
+    def test_a_rerun_takes_the_hash_name_over_a_same_content_file_that_was_there_before(self) -> None:
+        self.add("ARC-UI-1", status="final")
+        hand = self.root / "ARC-UI-2" / "composite" / "a.png"  # copied by hand, not registered
+        hand.parent.mkdir(parents=True)
+        hand.write_bytes((self.root / "ARC-UI-1" / "composite" / "a.png").read_bytes())
+        self.stopped_retask(["composite/a.png"], 1, KeyboardInterrupt)
+        self.reg = ia.Registry(self.root)
+        digest = self.reg.rows[("archive", "ARC-UI-1", "composite/a.png")]["sha256"]
+        ia.retask(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        self.assertIn(("archive", "ARC-UI-2", f"composite/a-{digest[:8]}.png"), self.reg.rows)
+        self.assertEqual([f"ARC-UI-2/composite/a-{digest[:8]}.png", "ARC-UI-2/composite/a.png", "ARC-UI-2/final/a.png"], self.files())
+
+    def test_a_rerun_takes_no_other_bytes_for_a_missing_file(self) -> None:
+        self.add("ARC-UI-1")
+        self.add("ARC-UI-2", tag=9)
+        (self.root / "ARC-UI-1" / "composite" / "a.png").unlink()
+        (self.root / "ARC-UI-2" / "composite" / "a-hand.png").write_bytes(fake_png(40, 30))
+        with self.assertRaisesRegex(ValueError, "missing"):
+            ia.retask(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        with self.assertRaisesRegex(KeyError, "not in the registry"):
+            ia.retask(self.reg, "ARC-UI-1", ["composite/zzz.png"], "ARC-UI-2")
+
     def test_a_pipeline_row_of_another_task_does_not_hold_the_content(self) -> None:
         self.add("ARC-UI-2")
         master = self.tmp / "masters" / "m.png"
