@@ -1,0 +1,19 @@
+# Written by the viewer test project with ARC_PINS_WRITE=1 from the installed retail game 1.0.7.4 (DAT_ROOT); do not edit by hand.
+# scripts: the installed scripts the script reader reads that use one of the nine NPC state actions (using action N: those with that one).
+# admitted whole by NAME: how many of them ScrAdmission admits under that set (the hosts' sets by their host, S35 and S36 by their id).
+scripts|270
+admitted whole by S35|0
+admitted whole by S36|208
+admitted whole by use|103
+admitted whole by placed|188
+admitted whole by heartbeat|183
+admitted whole by dying|236
+using action 22|34
+using action 30|11
+using action 31|13
+using action 45|73
+using action 46|62
+using action 59|51
+using action 99|109
+using action 140|1
+using action 141|1
