@@ -148,7 +148,10 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
 2. A fresh detached `git worktree` of that commit in an `arcanum-daily-*` folder of the system temporary folder: the
    steps run the commit's own commands there, never the owner's checkout or working tree. The worktree is removed at
    the end, also when the run is stopped; one kept by `--keep-work` or left by a killed run is removed by the next
-   `daily` (under its lock, so never a running one's).
+   `daily` (under its lock, so never a running one's). Each step runs in a process group of its own (ARC-DEV-2243): a
+   step that passes its limit, or a day that is stopped, gets SIGTERM for the whole group, on which a queue run in it
+   stops its command and gives up its place, and SIGKILL after 30 s for whatever is left; the step has ended before the
+   worktree is removed.
 3. The root checks (CLAUDE.md §2): the solution's locked restore, build and tests (`./arcanum run --kind dotnet`), then
    the `dat_probe.py` and `oracle.py` self-tests (30 minutes each at most). They run without the owner's opt-in
    variables (`DAT_ROOT`, `ARC_*`, `ARCANUM_*` but the launcher's home), so no real-data test turns on. The oracle
