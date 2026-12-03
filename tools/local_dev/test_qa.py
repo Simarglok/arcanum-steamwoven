@@ -6,6 +6,8 @@ import datetime
 import io
 import json
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -400,6 +402,77 @@ class StateTests(unittest.TestCase):
             self.assertEqual(before, after)
             self.assertEqual([], app.parsed.problems)
             self.assertGreater(len(app.parsed.steps), 100)
+
+
+JSC = Path("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc")
+
+
+def javascript() -> str | None:
+    return str(JSC) if JSC.exists() else shutil.which("node")
+
+
+@unittest.skipIf(javascript() is None and sys.platform != "darwin", "no JavaScript engine (macOS has one built in; elsewhere node)")
+class PageActiveTests(unittest.TestCase):
+    """ARC-DEV-3841: the page's own script, run on a small DOM and a fake server: active-check.txt holds only a step the owner picked."""
+
+    def run_page(self, scenario: str) -> list[dict]:
+        page = (REPO / "tools/local_dev/qa_page.html").read_text(encoding="utf-8")
+        script = re.search(r"<script>\n(.*)</script>", page, re.S).group(1)
+        stub = (REPO / "tools/local_dev/qa_page_dom.js").read_text(encoding="utf-8")
+        main = ("(async () => { const log = []; await settle();\n" + scenario + "\nreturn log; })()"
+                ".then(log => JSON.stringify(log), e => 'failed: ' + e + ' ' + e.stack)"
+                ".then(text => (typeof print === 'function' ? print : console.log)(text));\n")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "page.js"
+            path.write_text(stub + script + main, encoding="utf-8")
+            engine = javascript()
+            self.assertIsNotNone(engine, "macOS without jsc or node")
+            done = subprocess.run([engine, str(path)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertTrue(done.stdout.startswith("["), done.stdout + done.stderr)
+        return json.loads(done.stdout)
+
+    @staticmethod
+    def seen(active: int | None, highlighted: int) -> dict:
+        return {"active": None if active is None else f"ARC-T-1#{active}", "highlighted": [f"ARC-T-1#{highlighted}"]}
+
+    def test_the_step_selected_after_a_mark_is_only_highlighted(self) -> None:
+        log = self.run_page("""
+            await click(node(1)); log.push(seen());
+            await click(button(1, "same")); log.push(seen());
+            await windowComesBack(); log.push(seen());
+            await press("s"); log.push(seen());                     // the key marks the highlighted step and moves on
+            """)
+        self.assertEqual([self.seen(1, 1), self.seen(None, 2), self.seen(None, 2), self.seen(None, 3)], log)
+
+    def test_a_step_the_owner_picks_after_the_auto_selection_is_written(self) -> None:
+        marked = """await click(node(1)); await press("s");\n"""
+        for pick, expected in (("await click(node(2));", 2), ("await press('j');", 3), ("await press('k');", 2),
+                               ("await tabTo(node(3)); await tabTo(node(2));", 2), ("await press('n');", 2)):
+            with self.subTest(pick=pick):
+                log = self.run_page(marked + "log.push(seen());\n" + pick + "\nlog.push(seen());")
+                self.assertEqual([self.seen(None, 2), self.seen(expected, expected)], log)
+
+    def test_reopen_picks_the_step(self) -> None:
+        log = self.run_page("""
+            await click(node(1)); await press("s");
+            byId.list.all().find(n => n.tagName === "DETAILS").open = true;
+            await click(button(1, "open")); log.push(seen());       // the Reopen button
+            await click(node(3)); await press("s"); log.push(seen());      // the last open step: the auto selection is the answered one
+            await press("o"); log.push(seen());
+            """)
+        self.assertEqual(self.seen(1, 1), log[0])
+        self.assertIsNone(log[1]["active"])
+        self.assertEqual(log[1]["highlighted"], [log[2]["active"]])
+        self.assertEqual(log[1]["highlighted"], log[2]["highlighted"])
+
+    def test_saving_an_answered_step_again_keeps_the_pick(self) -> None:
+        log = self.run_page("""
+            await click(node(1)); await press("s");
+            byId.list.all().find(n => n.tagName === "DETAILS").open = true;
+            await click(node(1)); await press("d"); log.push(seen());
+            """)
+        self.assertEqual([self.seen(1, 1)], log)
 
 
 class ServerTests(unittest.TestCase):
