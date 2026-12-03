@@ -43,6 +43,32 @@ public sealed class AreaUseScriptsOriginalTests
         Assert.AreEqual(0, transfers.LastScripted!.Lines.Count);
     }
 
+    // ARC-SCRIPT-3930: seven placed sceneries of the start map have use scripts 1583-1589 that lead to no transition; each looks for an NPC in the vicinity and calls its talk script (eight below), which asks for node 1.
+    [TestMethod, TestCategory("RealData")]
+    public void A_use_of_a_start_map_scenery_without_a_transition_asks_for_its_npcs_conversation()
+    {
+        var root = Root();
+        using var content = ConversationSessionFixture.Scripts(root);
+        // Each script with the sector its scenery stands in (the window is centred on it).
+        foreach (var (script, sector) in new[] { (1583, "971,1025"), (1584, "970,1024"), (1585, "968,1024"), (1586, "968,1027"), (1587, "969,1026"), (1588, "970,1026"), (1589, "969,1025") })
+        {
+            var result = AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", Path.Combine(root, "modules", "Arcanum.dat"),
+                "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"),
+                "--game-root", root, "--area-map", "Arcanum1-024-fixed", "--area-map-sector", sector]), default);
+            var map = new AreaMapRuntime(result.Area!.Snapshot, result.AreaStepSnapshot!, result.Area.Plan.Chart);
+            using var session = ConversationSessionFixture.Create(map.RuntimeMap);
+            var host = new AreaUseScriptHost(session, map.RuntimeMap, map.Snapshot.Objects, [], content);
+            var row = map.Snapshot.Objects.Single(o => o.Type == AreaMapTransfers.SceneryObjectType && o.WorldX is not null && host.UseScriptOf(o) == script);
+            var transfers = new AreaMapTransfers(map, result.MapTransitions!, result.MapDestinations!) { UseScript = host.UseScriptOf };
+            transfers.ScriptRunner = (_, used, refusal) => host.Run(used, session.Rules.Scripts, refusal);
+            Assert.AreEqual(script, transfers.ScriptScenery(row.Key));
+            var use = transfers.RequestUse(row.Key, new(row.WorldX!.Value, row.WorldY!.Value));
+            Assert.AreEqual(AreaUseOutcome.ScriptEnded, use.Outcome, $"{script}: {use.Reason}");
+            StringAssert.Contains(use.Reason, $"conversation of script {script - 8} node 1");
+            Assert.IsNotNull(transfers.LastScripted!.Dialog, $"{script}");
+        }
+    }
+
     // ARC-SCRIPT-046: at the plane wreck tile script 1695 waits for Virgil (name 6409) to step onto its tile; then it calls 1696, whose
     // dialog asks for node 1 of its own DLG with the player and Virgil. The player stepping on it, or the flag 2304 its DLG sets, end it
     // with nothing.
