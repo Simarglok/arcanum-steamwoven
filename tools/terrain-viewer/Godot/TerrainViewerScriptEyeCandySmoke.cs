@@ -156,6 +156,7 @@ public partial class TerrainViewerApp
             QueueScriptEyeCandies([new ScrEyeCandy(SmokeSpellEyeCandy, heroRef, ScrEyeCandyKind.PlaySpell)]);
             await Frames(1);
             Require(_scriptSpellEyeCandyPlayedForSelfTest.SequenceEqual([(SessionSpellCaster.Hero, SmokeSpellEyeCandy)]), $"the spell play request played on the hero: {string.Join(";", _scriptSpellEyeCandyPlayedForSelfTest)}");
+            // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 200 && !(ShownEyeCandyHost?.Shown().Any(o => o.Eye.Entry == spellRef) ?? false); i += 2) await Frames(2);
             Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == SessionSpellCaster.Hero && o.Eye.Entry == spellRef) ?? false, "the spell table's eye candy shows on the hero");
             Require(_scriptEyeCandySounds > spellSounds, "the spell entry's sound was asked for");

@@ -208,7 +208,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
 
     /// <summary>
     /// ARC-SCRIPT-1829: a script's play as <see cref="PlayScript"/> and what the original's add does with the entry's sound (ledger WE4, WE14): an entry that starts a run sounds at the run's begin (looping, <see cref="ScriptEyeCandyPlay.Loops"/>,
-    /// for an <c>anim_forever</c> entry, held until the run ends); an entry that starts none (a static or part-less entry) sounds once at once. A number past the list, an entry without art, or (ARC-SCRIPT-3901) an animating entry
+    /// for an <c>anim_forever</c> entry, held until the run ends); an entry that starts none (a static or part-less entry) sounds once at once. A number past the list, an entry without art, or (ARC-SCRIPT-3901) any entry
     /// the owner has no free place or light slot for (the add returns before the sound) sounds nothing here.
     /// </summary>
     public ScriptEyeCandyPlay PlayScriptSounded(string owner, int number, int artModifier = 0) => PlaySounded(owner, EyeCandyEntryRef.Make(EyeCandyList.Script, number), artModifier);
@@ -227,8 +227,8 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     private ScriptEyeCandyPlay PlaySounded(string owner, int? reference, int artModifier)
     {
         if (reference is not { } index || _entry(index) is not { Art: not null } entry) return new(false, null, -1, false);
-        if (PartsOf(index) is { } parts && SpellEyeCandyRules.Plays((entry.Flags & SpellEyeCandyFlags.Animates) != 0, parts)
-            && (!PlacesFree(owner, parts) || entry.Light is not null && !LightSlotFree(owner))) { Skipped++; return new(false, null, -1, false); }
+        // The add's list and light checks come before it asks whether the entry animates, so they hold for every entry with art.
+        if (PartsOf(index) is { } parts && !PlacesFree(owner, parts) || entry.Light is not null && !LightSlotFree(owner)) { Skipped++; return new(false, null, -1, false); }
         var started = Play(owner, index, 0, -1, artModifier: artModifier);
         var run = started ? _last : null;
         return new(started, run, entry.Sound, started && (entry.Flags & SpellEyeCandyFlags.Forever) != 0);

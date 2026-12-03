@@ -42,13 +42,14 @@ public sealed class AreaEyeCandyHostTests
         public void Dispose() => Session.Dispose();
     }
 
-    // ARC-SCRIPT-3901 (WE14): the add returns before the sound when a list the parts go to is full; an entry that starts no run still sounds.
+    // ARC-SCRIPT-3901 (WE14): the add returns before the sound when a list the parts go to is full, whether the entry animates or not; an entry that starts no run and finds its places free still sounds.
     [TestMethod]
     public void A_script_play_the_owner_has_no_free_place_for_sounds_nothing()
     {
         using var f = new Fixture();
         f.Entries[1] = new(0x2100, Fore, 207, null, (0, 0, 0), 0);
         f.Entries[2] = new(0x2200, SpellEyeCandyFlags.Foreground, 55, null, (0, 0, 0), 0);
+        f.Entries[3] = new(0x2300, SpellEyeCandyFlags.Underlay, 56, null, (0, 0, 0), 0);
         for (var i = 0; i < AreaEyeCandyHost.ForegroundPlaces; i++)
         {
             Assert.IsTrue(f.Host.PlaySpellSounded(Hero, 1).Started, $"place {i}");
@@ -56,7 +57,8 @@ public sealed class AreaEyeCandyHostTests
         }
         var full = f.Host.PlaySpellSounded(Hero, 1);
         Assert.AreEqual((false, -1), (full.Started, full.Sound));
-        Assert.AreEqual(55, f.Host.PlaySpellSounded(Hero, 2).Sound, "a static entry installs nothing and sounds once");
+        Assert.AreEqual(-1, f.Host.PlaySpellSounded(Hero, 2).Sound, "a static entry of the full list sounds nothing too");
+        Assert.AreEqual(56, f.Host.PlaySpellSounded(Hero, 3).Sound, "a static entry with a free place installs nothing and sounds once");
     }
 
     [TestMethod]
