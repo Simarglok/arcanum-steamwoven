@@ -156,6 +156,13 @@ public sealed record CombatAnomalyProfile
     public bool HeroAttacksBackAtOwnFollowers { get; init; }
 
     /// <summary>
+    /// ATB8 (ARC-COMBAT-3665; 0x4A9AD0 → 0x4B6E70, a gameplay bug of the original): a hero hit out of combat mode hands the turn of the round its entry starts to the attacker even when that is its own
+    /// follower, which lies behind the hero in the order, so the hero gets no turn in that round. Steamwoven leaves the turn where the round's start put it for an own follower; a foreign
+    /// attacker gets it in both settings (coordinator's decision for the owner, 2026-12-03).
+    /// </summary>
+    public bool OwnFollowerAttackTakesTurn { get; init; }
+
+    /// <summary>
     /// WG5 (ARC-AI-1313; ledger VA19, SWB21; classed a gameplay bug of the original, proposed to the owner under the rule of 2026-10-28): the standpoint step's wander start tests the sleeping bit it read at entry, so a wanderer that the
     /// step has just put to bed (NPC flag 0x200 clear, a bed on the standpoint tile) still starts its wander goal in the same step and walks off its bed while marked asleep. Steamwoven starts no wander for an NPC that is asleep after the bed look-up.
     /// </summary>
@@ -250,6 +257,7 @@ public sealed record CombatAnomalyProfile
         RoundRebuiltOnLoad = true,
         RangedBlockerHitNotifiesAimedTarget = true,
         HeroAttacksBackAtOwnFollowers = true,
+        OwnFollowerAttackTakesTurn = true,
     };
 
     /// <summary>Both settings, default first.</summary>

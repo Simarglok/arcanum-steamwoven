@@ -113,6 +113,48 @@ public sealed class CombatRoundTests
     }
 
     [TestMethod]
+    public void The_turn_set_moves_the_cursor_and_starts_a_fresh_subturn_without_ending_the_last_one()
+    {
+        // ARC-COMBAT-3665 (0x4B6E70, ATB7). The order of the fight is wolf, bandit, hero.
+        using var owner = Owner();
+        var world = Fight();
+        Ok(owner.StartCombatRound(owner.Version, world), owner);
+        var clock = owner.QueryClockSnapshot();
+
+        var ahead = Ok(owner.SetCombatTurn(owner.Version, Bandit, world), owner);
+        CollectionAssert.AreEqual(new[] { Started(Bandit, 8) }, ahead.Events.ToArray());
+        var back = Ok(owner.SetCombatTurn(owner.Version, Wolf, world), owner);
+        CollectionAssert.AreEqual(new[] { Started(Wolf, 7) }, back.Events.ToArray());
+        var again = Ok(owner.SetCombatTurn(owner.Version, Wolf, world), owner);
+        CollectionAssert.AreEqual(new[] { Started(Wolf, 7) }, again.Events.ToArray());
+
+        var round = owner.QueryCombatRound()!;
+        CollectionAssert.AreEqual(new[] { Wolf, Bandit, Hero }, round.Participants.ToArray(), "only the cursor moves");
+        Assert.AreEqual((1, 4L), (round.Turn, round.SubturnStarts));
+        Assert.AreEqual(clock.GameTimestampMs, owner.QueryClockSnapshot().GameTimestampMs);
+    }
+
+    [TestMethod]
+    public void The_turn_set_adds_a_missing_combatant_before_the_hero_s_party_and_needs_a_round()
+    {
+        using var owner = Owner();
+        var world = Fight();
+        world.Facts[Dog.Entity!] = Npc(3);
+        var revision = owner.Version.Revision;
+        var idle = owner.SetCombatTurn(owner.Version, Wolf, world);
+        Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionFailure.None), (idle.Disposition, idle.Failure));
+        Assert.AreEqual(revision, owner.Version.Revision);
+        Ok(owner.StartCombatRound(owner.Version, world), owner);
+
+        var added = Ok(owner.SetCombatTurn(owner.Version, Dog, world), owner);
+
+        CollectionAssert.AreEqual(new[] { Started(Dog, 5) }, added.Events.ToArray(), "at least 5 action points");
+        CollectionAssert.AreEqual(new[] { Wolf, Bandit, Dog, Hero }, owner.QueryCombatRound()!.Participants.ToArray());
+        Assert.AreEqual(Dog, owner.QueryCombatRound()!.Actor);
+        Refused(owner.SetCombatTurn(new(owner.Identity, revision), Wolf, world), owner, GameSessionFailure.StaleVersion, owner.Version.Revision);
+    }
+
+    [TestMethod]
     public void ARoundTakesTheSquareAroundTheHeroWithItsPartyLast()
     {
         using var owner = Owner();

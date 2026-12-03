@@ -1108,7 +1108,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (plan.PcVictimResponds)
         {
             if (_scene.ConversationPartner?.Invoke() is { } partner) EndConversation(partner);
-            HeroIntoCombatMode();
+            // ARC-COMBAT-3665 (ATB1, ATB7, ATB8): only a hero that was out of combat mode enters it, and in a round (the one its entry started) the turn goes to the attacker.
+            if (HeroIntoCombatMode() is { } entry) PassTurnToAttacker(attacker, entry);
             // ARC-COMBAT-3609 (ATB3–ATB6): then, outside a round with auto attack on and a hero whose goals allow it, the hero attacks back; the viewer starts the attack once it has applied the notices before this one
             // (the hit's own) and asks again then (HeroMayAttackBack).
             if (!HeroAttackBackRules.LetsFollowerPass(_session.Rules.Combat, PcLeader(attacker) == Pc) && HeroMayAttackBack())
@@ -4765,10 +4766,23 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public bool HeroMayAttackBack() =>
         HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle?.Invoke() ?? true, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
 
-    private void HeroIntoCombatMode()
+    // The hero's entry into combat mode (0x4B3F50): the context it ran with, or null without a hero or for one already in the mode.
+    private SessionCombatModeContext? HeroIntoCombatMode()
     {
-        if (_session.QueryHero() is null || _session.QueryCombatMode(SessionCombatant.Hero)) return;
-        _session.SetCombatMode(_session.Version, SessionCombatant.Hero, true, _scene.HeroCombatMode?.Invoke() ?? SessionCombatModeContext.RealTime);
+        if (_session.QueryHero() is null || _session.QueryCombatMode(SessionCombatant.Hero)) return null;
+        var context = _scene.HeroCombatMode?.Invoke() ?? SessionCombatModeContext.RealTime;
+        _session.SetCombatMode(_session.Version, SessionCombatant.Hero, true, context);
+        return context;
+    }
+
+    // The PC victim's turn set (0x4A9AD0 → 0x4B6E70, ATB7): with a round running the attacker holds the turn; the Original setting also hands it to the hero's own follower (ATB8).
+    // The entry's result is not used, as in the original; the round flag is read after it.
+    private void PassTurnToAttacker(string attacker, SessionCombatModeContext entry)
+    {
+        if (entry.World is not { } world || _session.QueryCombatRound() is null) return;
+        if (PcLeader(attacker) == Pc && !_session.Rules.Combat.OwnFollowerAttackTakesTurn) return;
+        var passed = _session.SetCombatTurn(_session.Version, Combatant(attacker)!, world);
+        Trace(attacker).Reaction += passed.Disposition == GameSessionDisposition.Changed ? " takes the turn" : $" turn not taken: {passed.Failure}";
     }
 
     private CellCoord? CompanionCell(string id)
