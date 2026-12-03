@@ -2,6 +2,7 @@ using Arcanum.Data.Objects;
 using Arcanum.Data.Area;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Goals;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -91,11 +92,14 @@ public sealed class AreaTransformScriptsRealDataTests
         using var session = ConversationSessionFixture.CreateWithHero();
         var npc = Npc(1, point, script);
         var asked = new List<string>();
-        var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Critter: _ => true, CreatedRow: _ => Npc(2, point, 0),
+        var gone = new List<string>();
+        var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, ObjectDestroyed: obj => gone.Add(obj.Code), Critter: _ => true, CreatedRow: _ => Npc(2, point, 0),
             Vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), CanKill: _ => true, Kill: _ => { asked.Add("kill"); return true; },
             HealFatigue: (_, _) => { asked.Add("heal fatigue"); return true; }, ScriptHeal: (_, amount) => { asked.Add("heal " + amount); return "healed"; }, ScriptProne: _ => { asked.Add("prone"); return "lying"; });
         var host = new AreaUseScriptHost(session, 1, [npc], [], content, world);
         var entity = AreaUseScriptHost.EntityId(npc);
+        // ARC-SCRIPT-3959: a run the old NPC held before the transform.
+        Assert.IsTrue(session.StartGoal(new(entity, GoalStarters.Walk, new GoalFrame(GoalType.MoveToTile)), new AnyStart()).Started);
         var ran = point == ScrPoint.Dying ? host.RunDying(entity, host.Pc, session.Rules.Scripts) : host.RunDangerPoint(point, entity, host.Pc, session.Rules.Scripts);
         Console.WriteLine($"script {script}: outcome {ran.Outcome}, run {ran.Run?.Outcome}/{ran.Run?.Stop}, asked {string.Join(",", asked)}, detail {ran.Detail}");
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
@@ -103,5 +107,14 @@ public sealed class AreaTransformScriptsRealDataTests
         Assert.IsTrue(AreaUseScriptHost.Destroyed(session, 1, entity));
         Assert.AreEqual(madeActions, string.Join(",", asked));
         Assert.IsFalse(ran.Detail.Contains("left out", StringComparison.Ordinal), ran.Detail);
+        Assert.AreEqual(0, session.QueryGoals().RunsOf(entity).Count(), "no run of the old NPC is left");
+        CollectionAssert.AreEqual(new[] { entity }, gone, "the hosts are told once (spell runs, overlays)");
+    }
+
+    private sealed class AnyStart : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
     }
 }

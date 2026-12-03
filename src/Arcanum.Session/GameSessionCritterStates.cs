@@ -51,7 +51,9 @@ public sealed partial class GameSessionOwner
     // A created critter's destroy is its removal; a placed NPC of the active map holds the destroy as a map change.
     private bool ScriptDestroyed(string entity) =>
         SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && _inventory.Objects.CreatedObject(entity) is null
-        || _maps.Get(new SessionMapId(_actor.Map.RuntimeMap), MapChangeKey.ForEntity(entity, ObjectDestroyedProperty)) == 1;
+        || PlacedDestroyed(entity);
+
+    private bool PlacedDestroyed(string entity) => _maps.Get(new SessionMapId(_actor.Map.RuntimeMap), MapChangeKey.ForEntity(entity, ObjectDestroyedProperty)) == 1;
 
     private readonly List<(SessionLifeTarget Target, LifeOutcome Outcome, LifeFacts Facts, int Map)> _pendingCritterStarts = [];
     private const int MaxPendingCritterStarts = 256;
