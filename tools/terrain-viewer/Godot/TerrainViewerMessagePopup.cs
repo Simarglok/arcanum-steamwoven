@@ -15,7 +15,7 @@ public partial class TerrainViewerApp
     private bool MessagePopupBarHidden => _areaSession is not null && _readyMode == TerrainViewerMode.Area && _interfaceWindows.Bar.Hidden
         && !MainMenuOpen && !SaveListOpen && !PaletteOpen && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
 
-    /// <summary>An entry the log has just drawn (0x5529C0 and the text draw 0x550A10 test the hidden bar and draw into the popup).</summary>
+    /// <summary>An entry the log has just drawn: over a hidden bar it goes to the popup.</summary>
     private void DrawMessagePopup(AreaMessageEntry entry)
     {
         _messagePopup.Draw(entry, MessageLogNow, MessagePopupBarHidden, ConversationOpen);
