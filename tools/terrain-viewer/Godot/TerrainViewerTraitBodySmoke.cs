@@ -29,7 +29,7 @@ public partial class TerrainViewerApp
 
     private async Task RunAreaTraitBodyStageAsync()
     {
-        for (var wait = 0; wait < 1800 && (ExtraArt() is null || _createdPrototypeRead is null || !InventoryActive); wait++)
+        for (long until = 0; _areaSession?.QueryHero() is not null && (ExtraArt() is null || _createdPrototypeRead is null || !InventoryActive) && SmokeWaiting(ref until);)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || !InventoryActive || ExtraArt() is not { } extra || _createdPrototypeRead is not { } read)
         { GD.Print("ARC-MAGIC-046 native-smoke trait-body SKIP (needs --hero, an area session, the inventory and the module's content)"); return; }
@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
         var runs = new List<int>();
         try
         {
-            for (var wait = 0; wait < 600 && (AreaAiHostNow() is null || SpellCasterNow() is null); wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (AreaAiHostNow() is null || SpellCasterNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaAiHostNow() is { } && SpellCasterNow() is not null, "the AI host and the cast host are built");
             var host = AreaAiHostNow()!;
             // Polymorph's own target mask decides which critter a cast may take (no animals, say): the one chosen is a critter the BEGIN area accepts.
@@ -127,6 +127,7 @@ public partial class TerrainViewerApp
             }
             async Task Until(Func<bool> done, string why)
             {
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 120 && !done(); i++) await Settle(1);
                 Require(done(), why);
             }

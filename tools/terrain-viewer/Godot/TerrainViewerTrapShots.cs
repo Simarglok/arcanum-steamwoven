@@ -182,6 +182,7 @@ public partial class TerrainViewerApp
             _saveLibraryForSelfTest = new(saves);
             HealHero();
             hp = HeroHp();
+            // frames: counts shots
             for (var tries = 0; ; tries++)
             {
                 fired = Fire();

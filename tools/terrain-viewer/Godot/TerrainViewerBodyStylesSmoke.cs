@@ -18,7 +18,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private async Task RunAreaBodyStylesStageAsync()
     {
-        for (var wait = 0; wait < 1800 && (ExtraArt() is null || !InventoryActive); wait++)
+        for (long until = 0; _areaSession?.QueryHero() is not null && (ExtraArt() is null || !InventoryActive) && SmokeWaiting(ref until);)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || !InventoryActive)
         { GD.Print("ARC-MAGIC-045 native-smoke body-styles SKIP (needs --hero, an area session and the inventory)"); return; }
@@ -63,7 +63,7 @@ public partial class TerrainViewerApp
         }
         try
         {
-            for (var wait = 0; wait < 600 && (AreaAiHostNow() is null || SpellCasterNow() is null); wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (AreaAiHostNow() is null || SpellCasterNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaAiHostNow() is { } && SpellCasterNow() is not null, "the AI host and the cast host are built");
             var host = AreaAiHostNow()!;
             var candidates = host.Scene.Npcs.Where(n => n.Row.WorldX is not null && !session.QueryNpcDead(n.Entity)).Take(16).ToArray();
@@ -142,6 +142,7 @@ public partial class TerrainViewerApp
             Require(attempt.Outcome == SpellCastAttemptOutcome.Started && attempt.RunId is not null, $"the script cast of spell {ShieldOfProtectionSpell} started: {attempt.Outcome}");
             runs.Add(attempt.RunId!.Value);
             bool Shielded() => (session.QueryObjectFlags(entity!).Spell(0) & SessionSpellCaster.ShieldedSpellFlag) != 0;
+            // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 120 && !Shielded(); i++) await Settle(1);
             Require(Shielded(), "the BEGIN of Shield of Protection set the shielded spell flag on the critter");
             var from = caster.Log.Count;

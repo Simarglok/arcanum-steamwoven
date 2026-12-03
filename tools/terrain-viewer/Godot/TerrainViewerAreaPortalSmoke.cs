@@ -287,6 +287,7 @@ public partial class TerrainViewerApp
         var row = _readyArea!.Plan.Commands.Single(c => c.Identity == portal.Key);
         PublishWorldSelection();
         _camera!.ResetWorld(new GamepadLab.Core.Vec2(row.Destination.X + row.Destination.Width / 2d, row.Destination.Y + row.Destination.Height / 2d), WorldViewport, 1);
+        // frames: the canvas draws within a few frames
         for (var i = 0; i < 4; i++)
         {
             AreaSmokeFrame(); PublishWorldSelection();

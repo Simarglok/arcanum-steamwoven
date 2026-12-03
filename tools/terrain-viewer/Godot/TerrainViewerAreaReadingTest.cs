@@ -234,7 +234,7 @@ public partial class TerrainViewerApp
     {
         static void Require(bool value, string why) { if (value) return; GD.Print("ARC-UI-049 native-smoke reading FAIL " + why); throw new InvalidOperationException("ARC-UI-049 reading smoke: " + why); }
         if (_areaSession is not { } session || _inventoryHost is not { } inventory) { GD.Print("ARC-UI-049 native-smoke reading SKIP (no area session or inventory)"); return; }
-        for (var i = 0; i < 600 && _readingData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptReadingData(); }
+        for (long until = 0; _readingData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptReadingData(); }
         Require(_readingData is { Status: AreaReadingDataStatus.Ready, Data: not null }, "data " + _readingData?.Status + " " + _readingData?.Detail);
         var data = _readingData!.Data!;
         Require(data.Texts.Refusals.Count == 0, "text files refused: " + string.Join(",", data.Texts.Refusals.Select(r => $"{r.Path}:{r.Status}")));
@@ -249,7 +249,7 @@ public partial class TerrainViewerApp
             Require(readable.Length > 0 && views == readable.Length, $"readable {readable.Length}, views {views}");
             // ARC-UI-1877: the window's art and fonts read, and every readable prototype's document composes in the original's look: its text lines stay inside the window and the book's
             // pages inside the bound (counts only, no text of the original data).
-            for (var i = 0; i < 1800 && AdoptReadingArt() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; AdoptReadingArt() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var artContent = AdoptReadingArt();
             Require(artContent is { Ready: true }, "the window's art and fonts read: " + artContent?.Detail);
             var composition = ReadingCompositionCheck(session, data, readable.Select(p => p.Value).ToArray(), artContent!);

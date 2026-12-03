@@ -69,6 +69,7 @@ public partial class TerrainViewerApp
         {
             firedBefore = _encountersFired;
             JumpToDeadline(leadMs);
+            // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 60 && _encountersFired == firedBefore; i++) await Pass();
             Require(_encountersFired == firedBefore + 1 && _lastEncounterNotice is { Outcome: SessionEncounterOutcome.Fired } fired, $"{label}: a forced roll fired (outcome {_lastEncounterNotice?.Outcome} roll {_lastEncounterNotice?.Roll})");
             return _lastEncounterNotice!;

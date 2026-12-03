@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
             GD.Print("ARC-MAGIC-015 cast smoke FAIL: " + why);
             throw new InvalidOperationException("AREA_CAST_SMOKE_FAILED");
         }
-        for (var i = 0; i < 600 && SpellRecordsNow() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; SpellRecordsNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(_spellRecords is not null, "spell data " + _spellData?.Status + " " + _spellData?.Detail);
         var records = _spellRecords!;
         var map = mapMode is { Area: { } loaded, AreaStepSnapshot: { } mapSteps }

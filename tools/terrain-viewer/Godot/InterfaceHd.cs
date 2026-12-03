@@ -107,13 +107,13 @@ public static class InterfaceHd
     private static long _directRequests;
 
     /// <summary>ARC-DEV-3698: waits until the drawn direct frames are those of the scales claimed now: no resample pends, and a window of two frames starts no new one. One
-    /// read of <see cref="DirectPending"/> is not enough: a draw after it may ask for a new scale, whose earlier copy keeps drawing meanwhile. Gives up after about 1800
-    /// frames (main thread; the native smoke and a self-test).</summary>
+    /// read of <see cref="DirectPending"/> is not enough: a draw after it may ask for a new scale, whose earlier copy keeps drawing meanwhile. The resample runs on a
+    /// worker, so the wait gives up by the clock (<c>SmokeWaiting</c>, #3671; main thread; the native smoke and a self-test).</summary>
     internal static async Task WaitDirectDrawnAsync(Func<int, Task> frames)
     {
-        for (var wait = 0; wait < 1800; wait += 2)
+        for (long until = 0; TerrainViewerApp.SmokeWaiting(ref until);)
         {
-            for (; wait < 1800 && DirectPending > 0; wait++) await frames(1);
+            while (DirectPending > 0 && TerrainViewerApp.SmokeWaiting(ref until)) await frames(1);
             var asked = Interlocked.Read(ref _directRequests);
             await frames(2);
             if (DirectPending == 0 && Interlocked.Read(ref _directRequests) == asked) return;

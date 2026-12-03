@@ -38,9 +38,9 @@ public partial class TerrainViewerApp
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
-            for (var i = 0; i < 1800 && (AreaTrapsNow() is null || SpellCasterNow() is null); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (AreaTrapsNow() is null || SpellCasterNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaTrapsNow() is not null && SpellCasterNow() is not null, "the trap host and the cast host of the map");
-            for (var i = 0; i < 600 && AreaAiHostNow() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaAiHostNow() is not null, "the AI host is up");
             if (InventoryOpen) EndInventory();
             var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
@@ -162,7 +162,7 @@ public partial class TerrainViewerApp
         var settings = _gameSettings;
         try
         {
-            for (var i = 0; i < 900 && !(AreaAiHostNow()?.FollowerSkillUsers().Any(u => u.Loaded.Entity == follower) ?? false); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; !(AreaAiHostNow()?.FollowerSkillUsers().Any(u => u.Loaded.Entity == follower) ?? false) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaAiHostNow()?.FollowerSkillUsers().Any(u => u.Loaded.Entity == follower) == true, "the AI host runs the follower and lists it as a skill user");
             // The gate: on and no Ctrl allows the chooser; Ctrl and the option off do not.
             _gameSettings = settings with { FollowerSkills = true }; FollowerSkillsCtrlForSelfTest = false;

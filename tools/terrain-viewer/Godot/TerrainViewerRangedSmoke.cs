@@ -244,6 +244,7 @@ public partial class TerrainViewerApp
             var life = pick.Target.Build.Combat!.Target;
             int Hp() => session.QueryLife(life).View!.Status.HitPoints;
             var hits = 0; var misses = new List<string>(); var drawn = 0; var maxSteps = 0L; var bowLost = false;
+            // frames: counts shots
             for (var shots = 0; shots < MaxProjectileShots && (hits == 0 || misses.Count == 0); shots++)
             {
                 if (session.QueryHeroAttack() is not { Skill: CombatSkill.Bow }) { bowLost = true; break; }
@@ -314,6 +315,7 @@ public partial class TerrainViewerApp
             try
             {
                 // ARC-DEV-317: a shot whose flight ends within three frames (a miss scattered next to the hero, as the random stream decides) is shot again, up to five times.
+                // frames: counts shots
                 for (var tries = 0; ; tries++)
                 {
                     _projectileEndsForSelfTest.Clear();
@@ -380,6 +382,7 @@ public partial class TerrainViewerApp
             var restored = false;
             try
             {
+                // frames: counts shots
                 for (var shots = 0; shots < 12 && !hit && session.QueryHeroAttack() is { Training: >= SkillTraining.Expert }; shots++)
                 {
                     Heal();
@@ -453,7 +456,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-140 (B14, PF10, GT63): the lent dagger carries an item spell with the attacks-a-location trigger (0x800000, the grenade's), taken from the installed spell
             // records; the end of each throw that ends on a crossing (a strike, the range, the destination) must fire it at the tile it ended on. The thrown dagger lies on the map
             // when the event fires, so the cast host finds its lent spell facts and the executor starts the run; this checks the viewer's chain from the projectile's end to a started spell.
-            for (var waits = 0; waits < 600 && SpellRecordsNow() is null; waits++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellRecordsNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             int? lentSpell = null;
             if (SpellRecordsNow() is { } spellRecords)
                 for (var n = 0; n < spellRecords.Length && lentSpell is null; n++)
@@ -461,6 +464,7 @@ public partial class TerrainViewerApp
             if (lentSpell is { } lentNumber)
                 _lentItemSpellsForSelfTest = new(wielded.Entity, SessionSpellCaster.Hero, 14, [lentNumber, 10000, 10000, 10000, 10000], -1, 0);
             var shotEndEvents = 0;
+            // frames: counts throws
             for (var throws = 0; throws < 12 && !hit; throws++)
             {
                 Heal();
@@ -586,6 +590,7 @@ public partial class TerrainViewerApp
             var distance = Math.Max(Math.Abs(at.X - pick.Hero.X), Math.Abs(at.Y - pick.Hero.Y));
             var flights = new List<string>();
             var hit = false; var refused = false; var reattacks = 0;
+            // frames: counts throws
             for (var throws = 0; throws < 6 && !hit; throws++)
             {
                 Heal();
