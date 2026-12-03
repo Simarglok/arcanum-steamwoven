@@ -352,7 +352,7 @@ public static partial class AiExecutorRules
 
     // ---- the goal machine ----
 
-    private enum Move { Next, Push, Pop, PopTwo, Replace, Restart, Wait, End, Kill }
+    private enum Move { Next, Push, Pop, PopTwo, Replace, Restart, Wait, End, Kill, Refused }
 
     // The walk goals' blocked-step exit (the original's node 10).
     private const int BlockedNode = 10;
