@@ -146,6 +146,13 @@ public static partial class AiExecutorRules
     /// <summary>The wait of a goal that follows the host's route (a far goal) or that waits for the body to begin a step it was given (<see cref="IAiHeroWalkWorld.StepPending"/>), in game milliseconds: a frame.</summary>
     public const int HeroRoutePollMs = 16;
 
+    /// <summary>ARC-WORLD-3899 (ledger LR13): how often a goal 8 approach of a use, loot, pickup, talk or item use plans again after refused steps with no step entered between; the next refusal ends the run. The original has
+    /// no counter (a refusal that stays ends its run at the stepper's node guard, a critter's refusal waits for ever): this is the stated bound.</summary>
+    public const int HeroApproachReplanMax = 8;
+
+    /// <summary>ARC-WORLD-3899: the game milliseconds before such an approach plans again, the middle of the original's random 0..300 ms wait after a critter's refusal (EX20); no draw is made.</summary>
+    public const int HeroApproachReplanWaitMs = 150;
+
     /// <summary>The goals the hero's walk stepper interprets: the walk to a tile (3), the run to a tile (4), the walk step goal (5), the pause (6) and the rotate (53) the walk pushes, and (ARC-DEV-169) the talk (21) and the approach to an object (8).</summary>
     public static bool IsHeroWalkGoal(GoalType goal) => goal is GoalType.MoveToTile or GoalType.RunToTile or GoalType.AttemptMove or GoalType.MoveToPause or GoalType.Rotate or GoalType.Talk or GoalType.MoveNear or GoalType.Attack or GoalType.AttemptAttack or GoalType.ThrowItem or GoalType.CastSpell or GoalType.AttemptSpell or GoalType.UseSkill or GoalType.AttemptPickpocket or GoalType.AttemptPickLocks or GoalType.UseItem or GoalType.UseItemOnTile or GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem or GoalType.AttemptPickup or GoalType.OpenDoor or GoalType.AttemptOpenDoor or GoalType.CloseDoor or GoalType.AttemptCloseDoor;
 
@@ -173,6 +180,10 @@ public static partial class AiExecutorRules
         {
             if (nodes > MaxNodes) return new(null, 0, AiRunEnd.NodeLimit, nodes - 1, reason);
             var top = frames[^1];
+            var near = ReplanningApproach(frames);
+            state.GoalEightWalk = near >= 0;
+            // ARC-WORLD-3899: a step the approach has entered starts the count of refusals over.
+            if (near >= 0 && frames[near].Count > 0 && EnteredStep(top, world)) frames[near] = frames[near] with { Count = 0 };
             var t = HeroWalkNode(top, state, world);
             if (t.Reason != AiExecutorReason.None) reason = t.Reason;
             if (t.Top is { } changed) frames[^1] = top = changed;
@@ -199,6 +210,12 @@ public static partial class AiExecutorRules
                     if (frames.Count > 0) frames.RemoveAt(frames.Count - 1);
                     if (frames.Count == 0) return new(null, 0, AiRunEnd.Finished, nodes, reason);
                     frames[^1] = frames[^1] with { Node = 1 };
+                    break;
+                case Move.Refused:
+                    // ARC-WORLD-3899 (ledger LR13): goal 61 pops to goal 8, which runs again from its first node and plans from where the hero is; the bound ends the run.
+                    if (near < 0 || frames[near].Count >= HeroApproachReplanMax) return new(null, 0, AiRunEnd.EndStep, nodes, reason);
+                    frames[near] = frames[near] with { Node = 1, Count = frames[near].Count + 1 };
+                    frames.RemoveRange(near + 1, frames.Count - near - 1);
                     break;
                 case Move.Replace:
                     // ARC-DEV-176 (the original's step word 0x70000000 + N): the goal is replaced in its frame (goal 38 becomes 11 or 49, goal 11 becomes 12).
@@ -228,7 +245,21 @@ public static partial class AiExecutorRules
         public bool Approach;
         /// <summary>ARC-WORLD-3897: the run is the hero's own walk (goal 3 or 4 at its bottom), not a walk another goal pushed.</summary>
         public bool OwnWalk;
+        /// <summary>ARC-WORLD-3899: the current goal is the walk step of a goal 8 approach (<see cref="ReplanningApproach"/>).</summary>
+        public bool GoalEightWalk;
     }
+
+    // ARC-WORLD-3899 (ledger LR13): the frame of the goal 8 under which the walk step on top runs, for the parents whose original pushes goal 8 (38, 81, 15, 21, 39), whose walk is goal 61; -1 otherwise
+    // (goals 33 and 41 push the ordinary walk goals, where a refused step ends the run; attack and cast approaches have their own handling). Steamwoven's goal 8 holds goal 3 and its goal 5.
+    private static int ReplanningApproach(IReadOnlyList<GoalFrame> frames)
+    {
+        var near = frames.Count - 3;
+        return near >= 1 && frames[^1].Goal == GoalType.AttemptMove && frames[near].Goal == GoalType.MoveNear
+            && frames[near - 1].Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem or GoalType.Talk or GoalType.UseItem ? near : -1;
+    }
+
+    private static bool EnteredStep(GoalFrame step, IAiHeroWalkWorld world) =>
+        step.PathIndex > 0 && step.PathIndex <= step.Path.Length && step.Path[step.PathIndex - 1] == world.Tile();
 
     private static Transition HeroWalkNode(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world) => goal.Goal switch
     {
@@ -341,7 +372,7 @@ public static partial class AiExecutorRules
         // The last step must have entered its cell (its refusal leaves the hero behind: a refused step ends the walk of a PC, nothing re-routes it).
         // A step the body only queued (it begins at the end of the step under way) is no refusal: the goal looks again in a frame (ARC-DEV-163).
         if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at)
-            return world.StepPending(at, goal.Path[index - 1]) ? new(Move.Restart, Delay: HeroRoutePollMs) : BlockedWalk(goal);
+            return world.StepPending(at, goal.Path[index - 1]) ? new(Move.Restart, Delay: HeroRoutePollMs) : BlockedWalk(goal, state);
         // The segment's end: back to goal 3, which plans again.
         if (index >= goal.Path.Length) return new(Move.Pop);
         // ARC-DEV-181: an attack's walk ends at the first cell it commits to from which the reach test passes (the step under way has ended: the hero stands on the cell).
@@ -353,17 +384,20 @@ public static partial class AiExecutorRules
         var block = world.StepBlocked(from, next, lastOfSegment: index == goal.Path.Length - 1);
         // ARC-DEV-302 (GT148, D8): a held hero takes no step; the walk asks again in a frame and goes on to its destination when the hold ends.
         if (block == AiStepBlock.Held) return new(Move.Restart, Delay: HeroRoutePollMs, Reason: AiExecutorReason.StepHeld);
-        if (block != AiStepBlock.Clear) return BlockedWalk(goal);
+        if (block != AiStepBlock.Clear) return BlockedWalk(goal, state);
         // ARC-COMBAT-2561 (GT148, GT213): the step start 0x42E9B0 answers false at once while run flag 0x100 (no-walk, a Shift click) is set, and a refusal ends the whole run (a click that added the flag to a walk run in a round stops it at its next step).
         if ((state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
-        // ARC-WORLD-3897: the hero's own walk goals 3 and 4 only; the walks other goals push (use, talk, skill, item, attack, cast) keep the ordinary admission.
-        var untested = state.OwnWalk && index < goal.Path.Length - 1 && (state.Flags & GoalRunFlags.Flight) == 0;
+        // ARC-WORLD-3897, ARC-WORLD-3899: the hero's own walk goals 3 and 4 and goal 8's approaches (goal 61 holds goal 5's nodes, LR13); the other walks (skill, attack, cast, tile use) keep the ordinary admission.
+        var untested = (state.OwnWalk || state.GoalEightWalk) && index < goal.Path.Length - 1 && (state.Flags & GoalRunFlags.Flight) == 0;
         var running = HeroRunning(state, world);
         var ms = untested ? world.BeginCritterUntestedStep(from, next, running) : world.BeginStep(from, next, running);
-        if (ms <= 0) return BlockedWalk(goal);
+        if (ms <= 0) return BlockedWalk(goal, state);
         return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
     }
 
-    // A walk that cannot go on: the run ends (a PC's refused step re-routes nothing); an attack's walk (its frame names the target) ends alone, so the attack goal plans another approach, which its cap bounds (ARC-DEV-181).
-    private static Transition BlockedWalk(GoalFrame goal) => goal.Target is null ? End(AiExecutorReason.StepBlocked) : new(Move.PopTwo, Reason: AiExecutorReason.StepBlocked);
+    // A walk that cannot go on: a goal 8 approach plans again (ARC-WORLD-3899), any other run ends (a walk's refused step re-routes nothing); an attack's walk (its frame names the target) ends alone, so the
+    // attack goal plans another approach, which its cap bounds (ARC-DEV-181).
+    private static Transition BlockedWalk(GoalFrame goal, HeroWalkState state) =>
+        state.GoalEightWalk ? new(Move.Refused, Delay: HeroApproachReplanWaitMs, Reason: AiExecutorReason.StepBlocked)
+        : goal.Target is null ? End(AiExecutorReason.StepBlocked) : new(Move.PopTwo, Reason: AiExecutorReason.StepBlocked);
 }

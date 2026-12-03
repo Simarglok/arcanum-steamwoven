@@ -116,12 +116,77 @@ public sealed class HeroTalkGoalsTests
     }
 
     [TestMethod]
-    public void TheApproachWalkAnotherGoalPushesGivesNoStepAsCritterUntested()
+    public void TheTalksApproachGivesItsMiddleStepsAsCritterUntested()
     {
-        // ARC-WORLD-3897: the talk's approach pushes goal 3 with no target; only the hero's own walk run passes critters.
+        // ARC-WORLD-3899 (ledger LR12, LR13): goal 61 holds goal 5's nodes, so only the segment's last step is tested.
         var w = new World { Npc = new(15, 10) };
         Drive(Run(), w);
-        Assert.AreEqual((new CellCoord(14, 10), 0), (w.At, w.Untested));
+        Assert.AreEqual((new CellCoord(14, 10), 3), (w.At, w.Untested));
+    }
+
+    // ---- ARC-WORLD-3899 (ledger LR13): a refused step of goal 8's approach plans again ----
+
+    private static readonly GoalType[] ReplanningParents = [GoalType.UseObject, GoalType.UseContainer, GoalType.PickupItem, GoalType.Talk, GoalType.UseItem];
+
+    private static GoalRun Approaching(GoalType parent) => new("pc", default, parent == GoalType.UseItem
+        ? new GoalFrame(parent, Npc) { Item = "item:1" } : new GoalFrame(parent, Npc));
+
+    [TestMethod]
+    public void ARefusedStepPlansTheApproachAgainAndTheRunGoesOnWhenTheWayClears()
+    {
+        foreach (var parent in ReplanningParents)
+            foreach (var refusal in new[] { AiStepBlock.Occupied, AiStepBlock.CannotStart })
+            {
+                var w = new World { Npc = new(20, 10), Block = refusal };
+                var run = Approaching(parent);
+                var replans = 0;
+                for (var i = 0; i < 20 && replans < 2; i++)
+                {
+                    var step = AiExecutorRules.StepHeroWalk(run, w);
+                    Assert.IsFalse(step.Ended, $"{parent} {refusal}");
+                    run = step.Run!;
+                    if (step.Reason != AiExecutorReason.StepBlocked) continue;
+                    replans++;
+                    Assert.AreEqual((GoalType.MoveNear, 1, replans, AiExecutorRules.HeroApproachReplanWaitMs), (run.Top.Goal, run.Top.Node, run.Top.Count, step.DelayMs), $"{parent}");
+                }
+                Assert.AreEqual(2, replans, $"{parent} {refusal}");
+                w.Block = AiStepBlock.Clear;
+                var taken = w.Log.Count;
+                for (var i = 0; i < 3 && w.Log.Count == taken; i++) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+                Assert.AreEqual("step 11,10", w.Log[^1], $"{parent}");
+                run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+                Assert.AreEqual(0, run.Frames.Single(f => f.Goal == GoalType.MoveNear).Count, $"{parent}: an entered step starts the count over");
+            }
+    }
+
+    [TestMethod]
+    public void ARefusalThatStaysEndsTheApproachAfterItsBound()
+    {
+        foreach (var parent in ReplanningParents)
+        {
+            var w = new World { Npc = new(20, 10), Block = AiStepBlock.Occupied };
+            var run = Approaching(parent);
+            var refusals = 0;
+            AiGoalStepResult last;
+            do
+            {
+                last = AiExecutorRules.StepHeroWalk(run, w);
+                if (last.Reason == AiExecutorReason.StepBlocked) refusals++;
+                run = last.Run!;
+            }
+            while (!last.Ended && refusals < 100);
+            Assert.AreEqual((AiRunEnd.EndStep, AiExecutorRules.HeroApproachReplanMax + 1), (last.End, refusals), $"{parent}");
+            Assert.AreEqual(0, w.Log.Count, $"{parent}: no step, no act");
+        }
+    }
+
+    [TestMethod]
+    public void ARefusedStepOfTheSkillsApproachEndsTheRunAsGoalThirtyThreePushesTheOrdinaryWalk()
+    {
+        var w = new World { Npc = new(20, 10), Block = AiStepBlock.Occupied };
+        var run = new GoalRun("pc", default, new GoalFrame(GoalType.UseSkill, Npc) { Item = "item:1", Skill = AiExecutorRules.PickpocketSkill });
+        var (last, _) = Drive(run, w);
+        Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.StepBlocked), (last.End, last.Reason));
     }
 
     [TestMethod]
