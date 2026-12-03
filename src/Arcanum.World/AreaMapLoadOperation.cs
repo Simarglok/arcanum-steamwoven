@@ -92,7 +92,7 @@ internal static class AreaMapLoadOperation
         using var module = DatArchive.Open(arguments.ModulePath, ViewerArchiveOptions);
         using var actorResource = DatArchive.Open(arguments.ActorResourcePath!, ViewerArchiveOptions);
         // ARC-WORLD-020: the AREA game view also draws the human's run ART, on maps as on the exterior.
-        var actor = ActorDiagnosticSource.CreateWithBudget(module, actorResource, arguments.ActorInput!, 0, 0, token, TerrainLoadBudget.Default,
+        var actor = ActorDiagnosticSource.CreateWithBudget(actorResource, arguments.ActorInput!, 0, 0, token, TerrainLoadBudget.Default,
             null, ActorDiagnosticProfile.HumanFixedArea);
         if (checked(area.CpuRgbaBytes + actor.CheckedRgbaBytes) > TerrainCachePolicy.MaxRgbaBytes)
             throw new AreaException(new(AreaErrorCode.BudgetExceeded, AreaStage.Frame));

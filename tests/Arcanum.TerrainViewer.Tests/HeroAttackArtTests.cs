@@ -27,7 +27,7 @@ public sealed class HeroAttackArtTests
 
     private static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
 
-    private static ActorDiagnosticResource Res(ActorDiagnosticAction action, uint selector, int frames, int fps) => new(action, selector, 1, 0, 8, frames, fps, fps);
+    private static ActorDiagnosticResource Res(ActorDiagnosticAction action, uint selector, int frames, int fps) => new(action, selector, 1, 0, 8, frames, fps);
 
     private static ActorDiagnosticProfile Profile(bool low, bool thrown, uint attackSelector = 0x20000501)
     {

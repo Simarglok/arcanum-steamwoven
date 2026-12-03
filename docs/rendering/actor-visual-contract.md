@@ -123,7 +123,7 @@ WORLD selects one complete fixed human layer, not a reusable character engine.
 The mapping-only source is type2/body0 female fixed underwear/armor0, shield0,
 weapon0, layer0/order0, requested=effective palette0. It has no proven human
 NPC/module association and exposes no race, appearance, equipment or compositing
-selection. The historical standalone preview profile, MonsterRegression, is an internal test seam (ARC-DEV-3577).
+selection. The historical standalone monster preview profile was retired (ARC-DEV-3634).
 
 | Dimension | Bounded evidence / production contract | Not established |
 |---|---|---|
@@ -139,9 +139,9 @@ selection. The historical standalone preview profile, MonsterRegression, is an i
 The profile is closed and immutable in Core. Source admission authenticates
 original archive identity plus all physical numeric metadata before retaining
 the reachable catalogue. Checked unique-key accounting precedes RGBA retention;
-human coverage cannot inherit the legacy184-key ceiling as a result invariant.
+the key ceiling is the loaded profile's own count.
 WORLD's aggregate remains256 MiB, at most4096 terrain keys and five statics;
-its selected union ceiling is4156, whereas MonsterRegression retains4285.
+its selected union ceiling is4156.
 An ordinary app holds uploaded textures and immutable metadata, not decoded
 RGBA arrays. Cancellation, stale generations, upload rollback, reload and exit
 must preserve single ownership; byte sums alone do not prove that lifecycle.

@@ -75,7 +75,7 @@ public sealed class AreaHeroKnockdownTests
         Assert.Throws<ArgumentOutOfRangeException>(() => knockdown.Tick(double.NaN, false, true, Yes, null, null));
     }
 
-    private static ActorDiagnosticResource Res(ActorDiagnosticAction action, uint selector, int frames) => new(action, selector, 1, 0, 8, frames, 10, 10);
+    private static ActorDiagnosticResource Res(ActorDiagnosticAction action, uint selector, int frames) => new(action, selector, 1, 0, 8, frames, 10);
 
     private static ActorDiagnosticProfile Profile(bool fall, bool getUp)
     {

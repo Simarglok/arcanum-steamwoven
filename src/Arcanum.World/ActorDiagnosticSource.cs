@@ -5,25 +5,12 @@ namespace Arcanum.World;
 /// <summary>Closed numeric actor catalogues; no names, appearance discovery or general actor records.</summary>
 public static class ActorDiagnosticSource
 {
-    // The MonsterRegression profile's numbers, read by the viewer's self-test and the synthetic test archives.
-    internal const int ModuleOrdinal = 643;
-    public const uint IdleSelector = 0xc9001810;
-    public const uint WalkSelector = 0xc9001850;
-    public const int IdleResourceOrdinal = 4753;
-    public const int WalkResourceOrdinal = 4754;
-    public const int PhysicalGroups = 8;
-    public const int IdleFrames = 15;
-    internal const int WalkFrames = 8;
-    public const int IdleFps = 8;
-    internal const int WalkFps = 15;
-
-    internal static ActorDiagnosticLoad CreateWithBudget(DatArchive module, DatArchive resource, ActorDiagnosticPlacementInput input,
+    internal static ActorDiagnosticLoad CreateWithBudget(DatArchive resource, ActorDiagnosticPlacementInput input,
         int alreadyRetainedCount, long alreadyCheckedRgbaBytes, CancellationToken cancellationToken, TerrainLoadBudget budget,
         Action<TerrainLoadCheckpoint>? retainedFrameCheckpoint,
-        ActorDiagnosticProfile? profile = null, bool authenticateOriginalMetadata = true)
+        ActorDiagnosticProfile profile, bool authenticateOriginalMetadata = true)
     {
-        profile ??= ActorDiagnosticProfile.MonsterRegression;
-        ArgumentNullException.ThrowIfNull(module);
+        ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(resource);
         if (input is null || input.MapX is null || input.MapY is null || input.CameraOriginX is null || input.CameraOriginY is null
             || input.InstanceOffsetX is null || input.InstanceOffsetY is null || input.Shrunk is null)
@@ -33,8 +20,6 @@ public static class ActorDiagnosticSource
         if (!Enum.IsDefined(input.Action)) throw Failure(TerrainViewerErrorCode.ActorInput, TerrainViewerFailureStage.ActorInput);
         var facing = profile.Facing(input.Action, input.Facing);
         cancellationToken.ThrowIfCancellationRequested();
-        if (profile.ModuleOrdinal is int moduleOrdinal && module.Entries.Count(entry => entry.Ordinal == moduleOrdinal) != 1)
-            throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
         var catalog = new List<ActorDiagnosticFrame>(profile.DistinctKeys);
         var textures = new Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture>();
         var checkedRgbaBytes = alreadyCheckedRgbaBytes;
@@ -128,18 +113,17 @@ internal sealed class ActorDiagnosticSourceOperation : IDisposable
     public ActorDiagnosticSourceOperation(Func<DatArchive> openArchive)
         => _openArchive = openArchive ?? throw new ArgumentNullException(nameof(openArchive));
 
-    internal ActorDiagnosticLoad ExecuteWithBudget(DatArchive module, ActorDiagnosticPlacementInput input, int alreadyRetainedCount,
+    internal ActorDiagnosticLoad ExecuteWithBudget(ActorDiagnosticPlacementInput input, int alreadyRetainedCount,
         long alreadyCheckedRgbaBytes, TerrainViewerProgress progress, CancellationToken cancellationToken, TerrainLoadBudget budget,
         Action<TerrainLoadCheckpoint>? retainedFrameCheckpoint,
-        ActorDiagnosticProfile? profile = null, bool authenticateOriginalMetadata = true)
+        ActorDiagnosticProfile profile, bool authenticateOriginalMetadata = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try { _archive ??= _openArchive(); }
         catch (DatException) { throw OpenFailure(progress); }
         catch (IOException) { throw OpenFailure(progress); }
         catch (UnauthorizedAccessException) { throw OpenFailure(progress); }
-        ArgumentNullException.ThrowIfNull(module);
-        return ActorDiagnosticSource.CreateWithBudget(module, _archive, input, alreadyRetainedCount, alreadyCheckedRgbaBytes,
+        return ActorDiagnosticSource.CreateWithBudget(_archive, input, alreadyRetainedCount, alreadyCheckedRgbaBytes,
             cancellationToken, budget, retainedFrameCheckpoint, profile, authenticateOriginalMetadata);
     }
 

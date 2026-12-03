@@ -301,9 +301,12 @@ public static partial class TerrainViewerSelfTest
         return new Dictionary<StaticSceneryTextureKey, DecodedStaticTexture> { [key] = new(key, frame.Width, frame.Height, frame.Rgba.ToArray()) };
     }
 
+    private static ActorDiagnosticTextureKey ActorKey(ActorDiagnosticResource resource, int group)
+        => new(resource.Ordinal, resource.Selector, group, 0, resource.Palette);
+
     private static Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture> CreateActorTextures(ArtFrame frame)
     {
-        var key = new ActorDiagnosticTextureKey(ActorDiagnosticSource.IdleResourceOrdinal, ActorDiagnosticSource.IdleSelector, 7, 0, 1);
+        var key = ActorKey(ActorDiagnosticProfile.HumanFixed.Idle, 7);
         return new Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture> { [key] = new(key, frame.Width, frame.Height, frame.Rgba.ToArray()) };
     }
 
@@ -554,10 +557,11 @@ public static partial class TerrainViewerSelfTest
 
     private static void AssertActorPlan()
     {
-        var frame = new ActorDiagnosticFrame(new ActorDiagnosticTextureKey(ActorDiagnosticSource.IdleResourceOrdinal, ActorDiagnosticSource.IdleSelector, 7, 0, 1),
-            3, 2, 0, 0, 8, -1, ActorDiagnosticSource.IdleFrames, ActorDiagnosticSource.IdleFps);
+        var idle = ActorDiagnosticProfile.HumanFixed.Idle;
+        var frame = new ActorDiagnosticFrame(ActorKey(idle, 7), 3, 2, 0, 0, 8, -1, idle.FramesPerGroup, idle.RawFramesPerSecond);
         var plan = ActorDiagnosticScenePlan.CreateSynthetic(new ActorDiagnosticPlacementInput(0, 0, 10, 20, 0, 0,
-            ActorDiagnosticRenderBranch.NormalUncached, 100, false, ActorDiagnosticAction.Idle, 1, 0, 3, 2, 0, 0, 8, -1), [frame]);
+            ActorDiagnosticRenderBranch.NormalUncached, 100, false, ActorDiagnosticAction.Idle, 1, 0, 3, 2, 0, 0, 8, -1), [frame],
+            ActorDiagnosticProfile.HumanFixed);
         if (!plan.Current.FlipX || plan.Current.Destination != new TerrainRect(8, 40, 3, 2) || plan.Current.EffectiveOffsetX != -8)
             throw new InvalidOperationException("Actor mirror geometry differs from literal structural oracle.");
     }
@@ -704,8 +708,8 @@ public static partial class TerrainViewerSelfTest
 
     private static void AssertActorUploadOwnership(ArtFrame frame)
     {
-        var first = new ActorDiagnosticTextureKey(ActorDiagnosticSource.IdleResourceOrdinal, ActorDiagnosticSource.IdleSelector, 0, 0, 1);
-        var second = new ActorDiagnosticTextureKey(ActorDiagnosticSource.WalkResourceOrdinal, ActorDiagnosticSource.WalkSelector, 0, 0, 1);
+        var first = ActorKey(ActorDiagnosticProfile.HumanFixed.Idle, 0);
+        var second = ActorKey(ActorDiagnosticProfile.HumanFixed.Walk, 0);
         var attempts = 0;
         var disposals = 0;
         using var cache = new TerrainTextureCache(image =>
@@ -756,7 +760,7 @@ public static partial class TerrainViewerSelfTest
         {
             [staticKey] = new(staticKey, frame.Width, frame.Height, frame.Rgba.ToArray())
         };
-        var actorKey = new ActorDiagnosticTextureKey(ActorDiagnosticSource.IdleResourceOrdinal, ActorDiagnosticSource.IdleSelector, 0, 0, 1);
+        var actorKey = ActorKey(ActorDiagnosticProfile.HumanFixed.Idle, 0);
         var actorTextures = new Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture>
         {
             [actorKey] = new(actorKey, frame.Width, frame.Height, frame.Rgba.ToArray())

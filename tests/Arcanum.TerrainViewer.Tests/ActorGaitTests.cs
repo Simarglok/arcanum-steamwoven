@@ -114,7 +114,7 @@ public sealed class ActorGaitTests
             run.Attack.ActionFrame));
         Assert.AreEqual(ActorDiagnosticAction.Attack, run.ActionFor(0x20000501));
         Assert.IsNull(ActorDiagnosticProfile.HumanFixed.Attack);
-        Assert.Throws<TerrainViewerException>(() => ActorDiagnosticProfile.MonsterRegression.Resource(ActorDiagnosticAction.Run));
+        Assert.Throws<TerrainViewerException>(() => ActorDiagnosticProfile.HumanFixed.Resource(ActorDiagnosticAction.Run));
     }
 
     [TestMethod]
@@ -142,7 +142,7 @@ public sealed class ActorGaitTests
         Assert.AreEqual(step, started.Movement.Events.Single(e => e.Kind == MovementEventKind.StepStarted).Assessment!.Duration);
         Assert.AreEqual((ActorDiagnosticAction.Walk, 2), (actor.State.Action, actor.CurrentFrame));
         // A profile without the AREA actions is refused, and the actor keeps its own.
-        Assert.Throws<ArgumentException>(() => actor.UseProfile(ActorDiagnosticProfile.MonsterRegression, fast));
+        Assert.Throws<ArgumentException>(() => actor.UseProfile(ActorDiagnosticProfile.HumanFixed, fast));
         Assert.AreSame(body, actor.Profile);
     }
 
@@ -200,7 +200,7 @@ public sealed class ActorGaitTests
         Assert.AreEqual(4, actor.CurrentFrame);
         // A profile with the stealth ART draws Sneak.
         var human = ActorDiagnosticProfile.HumanFixedArea;
-        var sneakResource = new ActorDiagnosticResource(ActorDiagnosticAction.Sneak, ActorDiagnosticProfile.HumanSneakSelector, 2669, 0, 8, 10, 10, 10) { Stride = new(10, 10, 20, 10, 30) };
+        var sneakResource = new ActorDiagnosticResource(ActorDiagnosticAction.Sneak, ActorDiagnosticProfile.HumanSneakSelector, 2669, 0, 8, 10, 10) { Stride = new(10, 10, 20, 10, 30) };
         var body = ActorDiagnosticProfile.ForHeroBody(human.Idle, human.Walk, human.Run!, human.Vault!, human.Attack!, human.DistinctKeys, sneak: sneakResource);
         actor.UseProfile(body, GaitTiming.HumanFixed);
         Assert.AreSame(sneakResource, body.Resource(ActorDiagnosticAction.Sneak));
