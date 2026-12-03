@@ -28,6 +28,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 from typing import Any, Callable, Sequence
 
@@ -396,17 +397,40 @@ def _open_folder() -> Path:
     return path
 
 
+# ARC-DEV-3824: the descriptor of the queue lock each thread has open. A signal handler's exception can land after the
+# lock was taken in `__enter__`, or before `__exit__` released it, where no `with` or `finally` gets to it.
+_HELD = threading.local()
+
+
+def _release_queue_lock() -> None:
+    """Give up the queue lock this thread has open, if any. Safe to interrupt at any point and to call again: the
+    descriptor is forgotten before it is closed, so a remembered one is never another file's."""
+    fd = getattr(_HELD, "fd", None)
+    if fd is None:
+        return
+    fcntl.flock(fd, fcntl.LOCK_UN)
+    _HELD.fd = None
+    os.close(fd)
+
+
 class _QueueLock:
-    """The short lock under which tickets are numbered, admitted and pruned."""
+    """The short lock under which tickets are numbered, admitted and pruned. Never nested: one this thread still has
+    open when it takes the lock again was left by an interrupted holder and is released first, instead of this process
+    waiting for itself for ever with the whole queue behind it (ARC-DEV-3824)."""
 
     def __enter__(self) -> "_QueueLock":
-        self.fd = os.open(_open_folder() / "queue.lock", os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
-        fcntl.flock(self.fd, fcntl.LOCK_EX)
+        _release_queue_lock()
+        fd = os.open(_open_folder() / "queue.lock", os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
+        try:
+            _HELD.fd = fd  # remembered before it is locked: there is no moment with a lock nobody can find
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except BaseException:
+            _release_queue_lock()
+            raise
         return self
 
     def __exit__(self, *_: object) -> None:
-        fcntl.flock(self.fd, fcntl.LOCK_UN)
-        os.close(self.fd)
+        _release_queue_lock()
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
@@ -1360,6 +1384,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         except Exception as error:  # noqa: BLE001 - a cleanup step must not mask the run's result
             note = f"build servers not shut down: {error}"
         except KeyboardInterrupt:
+            _release_queue_lock()  # ARC-DEV-3824: this run takes the lock no more, and its caller may live on
             note = "build server shutdown interrupted"
         if note:
             say(f"note: {note}")

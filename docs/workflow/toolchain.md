@@ -601,7 +601,9 @@ before it. It replaces the earlier
   that stop in its ticket: for every kind, and also before the limit or without one, the next waiter finishes it, with
   SIGKILL 10 s after the stop began (ARC-DEV-3783). A wrapper from a checkout without it does not record its stop, and
   a waiter from such a checkout does not finish one: it waits for a Godot run's limit and may drop a `dotnet` ticket
-  while its command still lives.
+  while its command still lives. A signal that raises while the wrapper takes
+  or gives up the short lock of the queue itself (`queue.lock`) leaves no lock the wrapper would wait for: the lock is
+  released at once, or at the latest when the same process takes it again (ARC-DEV-3824).
 - **Crashes.** Each place is a ticket file in `~/Library/Application Support/Arcanum Steamwoven/run-queue/` (or
   `$ARCANUM_LOCAL_HOME/run-queue`) whose lock the wrapper holds; for Godot kinds the command holds it too, so a run
   whose wrapper was killed keeps its place until its command ends or runs out of time. The kernel drops the lock of a dead process, and a
