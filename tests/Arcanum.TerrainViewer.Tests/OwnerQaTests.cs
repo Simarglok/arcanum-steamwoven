@@ -435,6 +435,20 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void The_notice_after_a_send_says_so_when_a_fresh_list_holds_only_answered_steps()
+    {
+        WriteChecks();
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        var steps = new[] { new { id = "ARC-DEV-300#1", section = "s", step = "x", expected = "x", status = "same" } };
+        File.WriteAllText(Path.Combine(_folder, OwnerQaFiles.ChecksFile), JsonSerializer.Serialize(new { version = 1, commit = "def5678", steps }));
+        Assert.IsNull(session.RecordReport("2026-11-15_10-00-00", "", Now));
+        Assert.IsNull(session.CurrentId);
+        Assert.AreEqual(1, session.Steps.Count);
+        Assert.AreEqual(" No step is listed now: every step of the list is answered.", session.MovedNotice("ARC-DEV-100#1"));
+    }
+
+    [TestMethod]
     public void The_notice_after_a_send_names_why_no_step_is_listed_or_the_step_it_moved_to()
     {
         WriteChecks();
