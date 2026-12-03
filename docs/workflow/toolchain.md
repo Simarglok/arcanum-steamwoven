@@ -120,7 +120,8 @@ history held about 500 runs of such copies of one template).
 - **Waits in smoke code (ARC-DEV-3671)**. Native smokes run uncapped, so a wait on real time or a background read is
   bounded by the clock (`SmokeWaiting`, `TerrainViewerSmokeWaits.cs`), never by a count of frames. A counted loop that
   awaits and can end early stays only where the count is what bounds it, with `// frames: <why>` on the line above;
-  `tools/local_dev/test_smoke_waits.py` fails any other, whether the loop header or its body steps the counter.
+  `tools/local_dev/test_smoke_waits.py` fails any other, whether the loop header or its body steps the counter, in a
+  `for`, `while` or `do ... while` loop (ARC-DEV-3780).
 - **Smoke windows, focus and sound (ARC-DEV-403)** <a id="smoke-windows-and-focus-arc-dev-403"></a>. A smoke opens a real Godot
   window, and Godot makes itself the foreground application when it starts (it asks for it through `TransformProcessType`,
   `setActivationPolicy:`, `activateIgnoringOtherApps:` and `makeKeyAndOrderFront:`), which took the keyboard focus from the
@@ -601,6 +602,25 @@ before it. It replaces the earlier
 Tests: `python3 -B -m unittest tools.local_dev.test_run_queue` (arrival and length order, lanes and their accounting, quick runs, gaps, export
 quiet, crashed and killed runs, limits, nesting, locales); they use their own `ARCANUM_LOCAL_HOME`.
 
+### Sleep during a queued run (ARC-DEV-3777)
+
+Every `./arcanum run`, and so every smoke step, says when it overlapped system sleep or dark wake
+(`tools/local_dev/sleep_state.py`; the daily's own mark and assertion are
+[in packaging](packaging.md#daily-package-build-arc-dev-062)). A read of `pmset -g log` costs seconds, so the log is read
+only when cheap readings show something: the clock that counts through sleep ran ahead of the one that stops, or
+`pmset -g systemstate` showed no graphics (a dark wake) when the command started, when it ended or at a sample every 30 s.
+
+- **A marked run** prints `ARCANUM_QUEUE ticket=N WARNING sleep: ...` on stderr and appends it to its quiet log; the
+  PASS/FAIL line (`./arcanum queue --wait` too) ends in `WARNING-sleep` with the warning under it, and the history entry
+  keeps it as `sleep`. When the clocks show sleep and the log cannot confirm it, the warning says so.
+- **A smoke chain** lists each such step as `  sleep: STEP: WARNING sleep: ...` in its summary, ends its last
+  `SMOKE PASS`/`FAIL` line with `(WARNING sleep: N step run(s) ...)` and records it in the step's history entry. Sleep
+  while a step only waited for its place marks nothing.
+- **The mark only**: exit codes, retries and `smoke verify-pr` are unchanged, no power assertion is held for these runs
+  and no power setting is changed. A marked result or timing is not evidence: run it again. A nested run is covered by
+  its parent's mark; a `--verbose` run has the stderr line and the history entry. A dark wake shorter than 30 s that
+  begins and ends inside a run without any sleep is not seen.
+
 ### Solo runs (ARC-DEV-3443)
 
 A frame-time measurement is spoiled by anything else that runs on the machine (#3417: a `dotnet` run of another checkout
@@ -671,7 +691,8 @@ left and `./arcanum queue` then starts with a `PLAYING` line; the switch takes e
   waiting for a Godot place, so the runs queued behind it are not held by it.
 - **`daily` and `main-smoke`** do not wait for hours: they print `SKIP owner is playing`, exit 0 and **record nothing** (no package, no
   green or red, `--force` does not override it), so the commit is picked up by the next run after the mode ended and no skipped run
-  can be read as a green one.
+  can be read as a green one. `daily` reads the mode again before its export gates, which the queue does not hold
+  (`RESULT SKIP`, [daily steps](packaging.md#daily-package-build-arc-dev-062), ARC-DEV-3648).
 - **Limit.** The manual mode expires after 4 h (`--for` sets it, `0`/`off` removes it): the holder process ends by itself at the
   deadline, nothing has to enforce it, and a crash of the holder or a reboot ends the mode too. `--playing` again renews the limit.
 - **Old wrappers.** The mode is one valid ticket `t-playing.json` (seq 0, kind `window`, lane `single`, already started, flag
@@ -1129,11 +1150,11 @@ It is `tools/local_dev/main_smoke.py` (the flag: `red_flag.py`; tests `tools.loc
   The owner starts it (human gate of the issue).
 - **Stop (ARC-DEV-3769).** A launchd stop (`bootout`) sends SIGTERM to the agent's shell alone; when that shell dies,
   launchd signals what is left in its process group, but nothing then removes the shell's own worktree. So the generated
-  script keeps the shell: it passes the stop on to the fetch or to main-smoke, waits for it to end (main-smoke ends its
-  running step and removes its worktree), removes the agent's worktree and logs
-  `main-smoke agent: stopped, its worktree is removed`. A checkout that already runs, in the script or in main-smoke, is
-  left to finish first, so that nothing still writes into a folder being removed. The plist's `ExitTimeOut`
-  (`main_smoke.EXIT_SECONDS`, 180 s) is the time launchd gives all this before SIGKILL. A plist printed before this
+  script (`daily.agent_script`, the daily's agent has the same one) keeps the shell: it passes the stop on to the fetch or
+  to the command, waits for it to end (the command ends its running step and removes its worktree), removes the agent's
+  worktree and logs `main-smoke agent: stopped, its worktree is removed`. A checkout that already runs, in the script or in
+  the command, is left to finish first, so that nothing still writes into a folder being removed. The plist's `ExitTimeOut`
+  (`daily.EXIT_SECONDS`, 180 s) is the time launchd gives all this before SIGKILL. A plist printed before this
   change keeps the old behaviour: print it again from an up-to-date checkout, then `bootout` (if loaded) and `bootstrap`
   it.
 
@@ -1682,7 +1703,7 @@ Tests: `python3 -B -m unittest tools.steamwoven_ui.test_school_kit` (in the batc
 
 Viewer (ARC-UI-3320): the kit smoke (`./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440`) writes the 28 plates, their two overlays and the empty glyphs flat into its synthetic kit, reads back the idle and pressed face on the three pages' round buttons and the circle cut, and repeats the pages with a set that has no round plate (the art's own frames through the layer). A look capture adds `--env ARC_AREA_BAR_CAPTURE=<prefix> --env ARC_STEAMWOVEN_KIT_LOOK=<folder with plate.<name>[_hover|_pressed].png masters>` (the colour reads are skipped); the pages' captures are `<prefix>-hud-steamwoven-kit-2560x1440-sheet-<page>.png` (kit parts), `...-roundless.png` (kit sheet, the art's own buttons) and `...-own.png` (no kit sheet).
 
-Viewer (ARC-UI-3341): the same smoke writes the idle, pressed and hover faces of the schematics tab and the schematic window's two page arrows flat into the synthetic kit, rests, hovers and presses each control (the window is given a middle page of three so both arrows show), reads the face and its colour back, and repeats with a set without those parts (the arts' own frames). With the capture arguments it writes `<prefix>-hud-steamwoven-kit-2560x1440-faces-<tab|previous|next>-<idle|hover|pressed>-<kit|own>.png`. Real fixtures come from the look folder or from `ARC_STEAMWOVEN_KIT_FIXTURES=<baked root>` (which wins for a part both hold).
+Viewer (ARC-UI-3341): the same smoke writes the idle, pressed and hover faces of the schematics tab and the schematic window's two page arrows flat into the synthetic kit, rests, hovers and presses each control (the window is given a middle page of three so both arrows show), reads the face and its colour back, and repeats with a set without those parts (the arts' own frames). The window's GUI routes a motion, a press and a release to each control with no frame between them; the hover and the held press that outlive frames are the view's own input, with the engine's pointer parked off the view and a focus-out and hover drop probed during each (ARC-DEV-3749, see `BarSmokePointer`). With the capture arguments it writes `<prefix>-hud-steamwoven-kit-2560x1440-faces-<tab|previous|next>-<idle|hover|pressed>-<kit|own>.png`. Real fixtures come from the look folder or from `ARC_STEAMWOVEN_KIT_FIXTURES=<baked root>` (which wins for a part both hold).
 
 ## Steamwoven map markers and empty-slot covers, batch B-BUTTONS slice 7 (ARC-UI-3207)
 

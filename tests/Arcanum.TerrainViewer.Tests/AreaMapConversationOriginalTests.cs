@@ -3,6 +3,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Scripting.Dialog;
 using Arcanum.TerrainViewer.Core;
+using Arcanum.Tests.Shared;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -77,9 +78,21 @@ public sealed class AreaMapConversationOriginalTests
         CollectionAssert.AreEqual(new[] { "scienticians underground lev 2" }, unlisted);
     }
 
-    /// <summary>ARC-SCRIPT-050: the same walk with the shown map's use host answering the talks' queries (<see cref="AreaScriptHost.QueryHost"/>),
-    /// as map mode wires it: the PC on the speaker's cell, the map list's area. The talk set admits float line, get area, random and the guard
-    /// conditions, so more entries run; a floated line is shown or, with an action field the viewer does not run, leaves the talk unapplied.</summary>
+    private static readonly string[] TalkQuerySource =
+    [
+        "Written by AreaMapConversationOriginalTests with ARC_PINS_WRITE=1 from the installed retail game 1.0.7.4 (DAT_ROOT); do not edit by hand.",
+        "One Begin from the loaded map data for every dialog NPC of every interior of the map catalogue that the map list numbers, in a fresh session per map,",
+        "with the map's use host answering the queries: the dialog NPCs; their start statuses; the refused entries by refusal code and operation type; the",
+        "runs whose effects were left unapplied by script, the run's object requests and the host's reason; the floated lines, in total and by map and script.",
+        "The test's use host wires no critter prototypes, vitals, reaction or attack port (map mode wires all four), so a run that transforms an NPC,",
+        "sets a reaction or orders an attack is left unapplied here (#3209: with stand-ins for the four ports no run was left unapplied).",
+    ];
+
+    /// <summary>ARC-SCRIPT-050: the same walk with the shown map's use host answering the talks' queries (<see cref="AreaScriptHost.QueryHost"/>):
+    /// the PC on the speaker's cell, the map list's area. The talk set admits more than the walk above, so more entries run; a floated line is shown
+    /// or, with an action field this host cannot prepare, leaves the talk unapplied. The counts move only when the installation, the readers, the talk
+    /// set or the dialog runtime changes; they are pinned in <c>AreaMapConversationOriginalTests.pins.txt</c>, which this test writes
+    /// (<see cref="RealDataPins"/>, ARC-DEV-3209).</summary>
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_dialog_npc_of_every_interior_starts_with_the_talk_queries()
     {
@@ -112,22 +125,16 @@ public sealed class AreaMapConversationOriginalTests
                 var start = host.Begin(speaker);
                 Count(statuses, start.Status.ToString());
                 if (start.Status is AreaConversationStartStatus.EntryNotAdmitted or AreaConversationStartStatus.ScriptEffectsRejected)
-                    Count(stops, start.Status == AreaConversationStartStatus.ScriptEffectsRejected ? "effects " + host.LastRun!.Script
-                        : start.Detail[(start.Detail.IndexOf(": ", StringComparison.Ordinal) + 2)..]);
+                    Count(stops, start.Status == AreaConversationStartStatus.ScriptEffectsRejected ? $"unapplied script {host.LastRun!.Script} ({string.Join("+", host.LastRun.Effects.ObjectStates.Select(r => r.Change.ToString()))}): {host.Scripts.LastRejection}"
+                        : "refused entry " + start.Detail[(start.Detail.IndexOf(": ", StringComparison.Ordinal) + 2)..]);
                 floated.AddRange(host.Scripts.TakeFloats().Select(f => $"{map.Name}:{host.LastRun!.Script}"));
             }
         }
-        Console.WriteLine($"speakers {speakers} statuses {string.Join(", ", statuses.Select(s => $"{s.Key}={s.Value}"))}");
-        Console.WriteLine("stops " + string.Join("; ", stops.Select(d => $"{d.Key}={d.Value}")));
-        Console.WriteLine($"floated {floated.Count}: " + string.Join(", ", floated));
-        Assert.AreEqual(182, speakers);
-        // 44 more talks start and 13 more end in their script (57 fewer entries refused; obj is dead of ARC-SCRIPT-049 included); 12 of them
-        // float a line, and none reaches a floated line with an action field. The counts move only when the talk set or the dialog runtime grows
-        // (ARC-SCRIPT-1165: one entry more is admitted and falls to the generic greeting).
-        // Since the later condition and action sets (S53 to S56, measured on 2026-11-14 on main after ARC-SCRIPT-1772, commit 77723e2ea) 8 more entries are admitted: Started 99, ScriptEnded 16, one ends in effects the host rejects (script 1092, see the check below) and the generic greeting stays 1.
-        Assert.AreEqual("EntryNotAdmitted=65, GenericGreeting=1, ScriptEffectsRejected=1, ScriptEnded=16, Started=99", string.Join(", ", statuses.Select(s => $"{s.Key}={s.Value}")));
-        Assert.AreEqual(13, floated.Count); // one more since ARC-SCRIPT-1165: the entry now admitted floats a line
-        // The one run whose effects the session refuses is script 1092 (caladon-panarrii temple): it asks the NPC to attack, which only a world with the AI host can apply (ARC-SCRIPT-1620, TI6), and this test world has none.
-        CollectionAssert.AreEqual(new[] { "effects 1092" }, stops.Keys.Where(k => k.StartsWith("effects ", StringComparison.Ordinal)).ToArray(), string.Join("; ", stops.Keys));
+        var pins = new List<string> { $"dialog NPCs|{speakers}" };
+        pins.AddRange(statuses.Select(s => $"status {s.Key}|{s.Value}"));
+        pins.AddRange(stops.Select(s => $"{s.Key}|{s.Value}"));
+        pins.Add($"floated lines|{floated.Count}");
+        pins.AddRange(floated.GroupBy(f => f, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"floated {g.Key}|{g.Count()}"));
+        RealDataPins.Verify("tests/Arcanum.TerrainViewer.Tests/AreaMapConversationOriginalTests.pins.txt", TalkQuerySource, pins);
     }
 }

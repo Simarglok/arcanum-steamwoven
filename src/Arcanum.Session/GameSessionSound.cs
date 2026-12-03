@@ -184,7 +184,7 @@ internal sealed class SoundDomain
     }
 
     /// <summary>An NPC entered combat mode: unless combat music already plays, the slots are saved as the restore target
-    /// and stopped, and combat music starts.</summary>
+    /// and stopped, the combat flag is set and combat music starts. Under the movie lock the flag is set all the same.</summary>
     [OriginalFunction(0x41C4D0, OriginalFunctionScope.Partial)]
     internal void StartCombatMusic()
     {
@@ -192,7 +192,16 @@ internal sealed class SoundDomain
         (_preCombat[0], _preCombat[1]) = (_slots[0], _slots[1]);
         Stop(0); Stop(1);
         _combat = true;
-        CombatStarts++;
+        StartCombatStreams();
+    }
+
+    /// <summary>The stinger (0x41C3D0) and the loop (0x41C450) of the combat music: both starters refuse while locked and
+    /// nothing starts them later (ledger SN16, SN40). The player starts them when the count moves.</summary>
+    [OriginalFunction(0x41C3D0, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x41C450, OriginalFunctionScope.Partial)]
+    private void StartCombatStreams()
+    {
+        if (LockDepth == 0) CombatStarts++;
     }
 
     /// <summary>The local PC left combat mode: combat music stops and the latest requested world pair plays.</summary>

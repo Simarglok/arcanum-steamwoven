@@ -316,6 +316,7 @@ public partial class TerrainViewerApp
             var grenadeAim = aimedAt; var grenadeHurt = Array.Empty<string>(); var grenades = 0; var grenade = "";
             // ARC-WORLD-1149: the cave is dark, so a throw at the NPC would meet the darkness penalty and miss; this stage judges the grenade's run, not the hit chance.
             _cellLightForSelfTest = Arcanum.Simulation.Combat.AttackRules.MaxLightLevel;
+            // frames: counts grenade throws; the frames inside run on the synthetic clock
             for (; grenades < 3 && grenadeHurt.Length == 0; grenades++)
             {
                 session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
@@ -427,6 +428,7 @@ public partial class TerrainViewerApp
             // just lies there. The darkness penalty (ARC-WORLD-1149) makes the throws miss. The leg runs after the cell weapon's swings, which read the session's random sequence.
             _cellLightForSelfTest = 0;
             int missedFlown = 0, missedLying = 0, missedThrows = 0;
+            // frames: counts throws until one misses and flies; the frames inside run on the synthetic clock
             for (; missedThrows < 12 && missedFlown == 0; missedThrows++)
             {
                 session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });

@@ -2,6 +2,7 @@ using Arcanum.Data.Characters;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.TerrainViewer.Core;
+using Arcanum.Tests.Shared;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -11,9 +12,22 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaRestockCensusTests
 {
+    private const string PinsFile = "tests/Arcanum.TerrainViewer.Tests/AreaRestockCensusTests.pins.txt";
+
+    private static readonly string[] PinsSource =
+    [
+        "Written by AreaRestockCensusTests with ARC_PINS_WRITE=1 from the installed retail game 1.0.7.4 (DAT_ROOT); do not edit by hand.",
+        "One line per map of the catalogue (arcanum1-024-fixed left out), from a whole-map build in the crash-site-area mode, read by",
+        "AreaInventoryReader: containers, those with an inventory source, with flag 0x200 (generated once) and of those with a source,",
+        "with flag 0x400 (regenerates alone) and of those with a source; NPCs, those with a source of their own; item records, the",
+        "persistent ones (item flag 0x2000); NPC gold handles that name no gold item of the NPC's own list (staleGold).",
+        "A map whose view is refused or whose build fails says so and adds nothing to the total.",
+    ];
+
     /// <summary>Opt-in (DAT_ROOT = the game folder): on every whole map, the containers and NPCs with an inventory source, the containers'
     /// restock flags (0x200 generated once, 0x400 regenerates alone), the persistent items (item flag 0x2000) and the merchants' substitute
-    /// containers. First observation 2026-10-28.</summary>
+    /// containers. First observation 2026-10-28. The per-map counts are pinned in <see cref="PinsFile"/>, which the test writes itself
+    /// (ARC-DEV-2339, <see cref="RealDataPins"/>).</summary>
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Original_restock_census()
     {
@@ -45,41 +59,47 @@ public sealed class AreaRestockCensusTests
         var merchants = new List<string>();
         // ARC-WORLD-103: the maps whose NPCs regenerate on their own (a source of their own), for the redress observation.
         var npcSources = new SortedDictionary<string, int>(StringComparer.Ordinal);
-        int cont = 0, contSrc = 0, c200 = 0, c400 = 0, c200src = 0, c400src = 0, npcs = 0, npcSrc = 0, persistent = 0, items = 0;
-        foreach (var map in WorldCatalog.Open(stack).Maps.Where(m => m.Name != "arcanum1-024-fixed"))
+        var pins = new List<string>();
+        var total = new Counts();
+        foreach (var map in WorldCatalog.Open(stack).Maps.Where(m => m.Name != "arcanum1-024-fixed").OrderBy(m => m.Name, StringComparer.Ordinal))
         {
             Arcanum.Data.Area.AreaSnapshot snapshot;
             try
             {
                 snapshot = InteriorLoads.Load(root, map.Name)!.Snapshot;
             }
-            catch (Exception error) when (error is InvalidOperationException or Arcanum.Data.Area.AreaException) { continue; }
-            if (Arcanum.Data.Inventory.AreaInventoryReader.Read(snapshot).Inventory is not { } inventory) continue;
-            foreach (var item in inventory.Items) { items++; if (Arcanum.Simulation.Items.RestockRules.Keeps(item.ItemFlags)) persistent++; }
+            catch (Exception error) when (error is InvalidOperationException or Arcanum.Data.Area.AreaException)
+            { pins.Add($"{map.Name}|not built: {error.GetType().Name}"); continue; }
+            var read = Arcanum.Data.Inventory.AreaInventoryReader.Read(snapshot);
+            if (read.Inventory is not { } inventory) { pins.Add($"{map.Name}|no inventory view: {read.Failure}"); continue; }
+            var here = new Counts();
+            foreach (var item in inventory.Items) { here.Items++; if (Arcanum.Simulation.Items.RestockRules.Keeps(item.ItemFlags)) here.Persistent++; }
             foreach (var h in inventory.Holders)
             {
                 if (h.Type == Arcanum.Data.Inventory.AreaInventoryHolderType.Npc)
                 {
-                    npcs++;
-                    if (h.InventorySource != 0) { npcSrc++; npcSources[map.Name] = npcSources.GetValueOrDefault(map.Name) + 1; }
+                    here.Npcs++;
+                    if (h.StaleGoldHandle is not null) here.StaleGold++;
+                    if (h.InventorySource != 0) { here.NpcSource++; npcSources[map.Name] = npcSources.GetValueOrDefault(map.Name) + 1; }
                     var container = h.SubstituteInventory?.SourceIndex is { } index && inventory.TryGetHolder(index, out var found) ? found : null;
                     if (container is not null && data.BuyList(container.InventorySource).Status is InventorySourceBuyStatus.Listed or InventorySourceBuyStatus.Everything)
                         merchants.Add($"{map.Name}: own source {h.InventorySource}, container source {container.InventorySource} flags 0x{container.ContainerFlags:X}");
                 }
                 else if (h.ContainerFlags is { } f)
                 {
-                    cont++;
-                    if (h.InventorySource != 0) contSrc++;
-                    if ((f & Arcanum.Simulation.Items.RestockRules.GeneratedOnceFlag) != 0) { c200++; if (h.InventorySource != 0) c200src++; }
-                    if ((f & Arcanum.Simulation.Items.RestockRules.RegeneratesAloneFlag) != 0) { c400++; if (h.InventorySource != 0) c400src++; }
+                    here.Containers++;
+                    if (h.InventorySource != 0) here.ContainerSource++;
+                    if ((f & Arcanum.Simulation.Items.RestockRules.GeneratedOnceFlag) != 0) { here.Once++; if (h.InventorySource != 0) here.OnceSource++; }
+                    if ((f & Arcanum.Simulation.Items.RestockRules.RegeneratesAloneFlag) != 0) { here.Alone++; if (h.InventorySource != 0) here.AloneSource++; }
                 }
             }
+            pins.Add($"{map.Name}|{here}");
+            total.Add(here);
         }
-        Console.WriteLine($"containers {cont} with source {contSrc}; 0x200 {c200} ({c200src} with source); 0x400 {c400} ({c400src} with source); npcs {npcs} with source {npcSrc}; items {items} persistent {persistent}");
+        pins.Add($"total|{total}");
+        Console.WriteLine(pins[^1]);
         Console.WriteLine("merchants: " + string.Join("; ", merchants));
         Console.WriteLine("npcs with a source by map: " + string.Join("; ", npcSources.Select(p => $"{p.Key} {p.Value}")));
-        Assert.AreEqual((434, 139, 116, 116, 0, 0), (cont, contSrc, c200, c200src, c400, c400src), "the census changed: update the restock contract");
-        Assert.AreEqual((2120, 238, 2362, 42), (npcs, npcSrc, items, persistent), "the census changed: update the restock contract");
         // The eight merchants (wheel clan 3, shopmap 1, qintarra 4: those maps load now) have no source of their own and containers without either restock flag.
         CollectionAssert.AreEquivalent(new[]
         {
@@ -88,5 +108,22 @@ public sealed class AreaRestockCensusTests
             "qintarra: own source 0, container source 109 flags 0x9", "qintarra: own source 0, container source 109 flags 0x9",
             "wheel clan: own source 0, container source 105 flags 0x1", "wheel clan: own source 0, container source 7 flags 0x1",
         }, merchants, "the census changed: update the restock contract");
+        RealDataPins.Verify(PinsFile, PinsSource, pins);
+    }
+
+    private sealed class Counts
+    {
+        public int Containers, ContainerSource, Once, OnceSource, Alone, AloneSource, Npcs, NpcSource, Items, Persistent, StaleGold;
+
+        public void Add(Counts other)
+        {
+            Containers += other.Containers; ContainerSource += other.ContainerSource; Once += other.Once; OnceSource += other.OnceSource;
+            Alone += other.Alone; AloneSource += other.AloneSource; Npcs += other.Npcs; NpcSource += other.NpcSource;
+            Items += other.Items; Persistent += other.Persistent; StaleGold += other.StaleGold;
+        }
+
+        public override string ToString() =>
+            $"containers={Containers} source={ContainerSource} once={Once} onceSource={OnceSource} alone={Alone} aloneSource={AloneSource} " +
+            $"npcs={Npcs} npcSource={NpcSource} items={Items} persistent={Persistent} staleGold={StaleGold}";
     }
 }

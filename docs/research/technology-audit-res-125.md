@@ -14,12 +14,11 @@ Requirements (reference only, no coverage row changes): [FR-ITEM-011](../require
 1. **The hero's chain is complete on the player's data.** Buy a degree on the sheet, open the schematic window (`T`, dialog `su`, script 129), assemble (118 recipes gate-checked), use the product, wear or fire it:
    covered by the smoke stages `tech-craft` (degrees 1 and 2, assembly, two foods, a firearm) and `tech-products`, and by unit tests. Degrees, expertise, the component gate, charge cells, item durability and repair,
    technology failure and magick cancel rolls, aptitude and its resistance rule are built. No hidden mechanic of the original is missing (the aptitude and expertise readers were checked in ARC-RES-114).
-2. **Technology records: 81 of 83 run** on the hero and on an NPC. The census table in `TechCensusRealDataTests` (ARC-DEV-363, kept current by each slice that makes a component ready) holds two rows that are not RUNS:
-   183 (PART: creature Summon with AIRedirect, E1-e) and 222 (PART: ObjFlag, the permanent polymorph). Record 184 (its Use component runs in the use-script host, ARC-MAGIC-048) is RUNS since ARC-MAGIC-061: the census wires the Use seam the viewer wires, with a stub that answers that a script ran, like its social and teleport hosts (the real host answers false for the hero and for an object with no use script; the answer is only logged, so readiness does not depend on it).
-   Over the 65 records an installed item carries: **64 RUNS, 1 PART, 0 INERT**.
+2. **Technology records: 82 of 83 run** on the hero and on an NPC. The census table in `TechCensusRealDataTests` (ARC-DEV-363, kept current by each slice that makes a component ready) holds one row that is not RUNS:
+   222 (PART: ObjFlag, the permanent polymorph). Record 183 is RUNS since E1-e (ARC-MAGIC-053, the list summon of critters) and E1-f (ARC-MAGIC-1169, AIRedirect); the census row was brought up to date by ARC-TECHNOLOGY-2418. Record 184 (its Use component runs in the use-script host, ARC-MAGIC-048) is RUNS since ARC-MAGIC-061: the census wires the Use seam the viewer wires, with a stub that answers that a script ran, like its social and teleport hosts (the real host answers false for the hero and for an object with no use script; the answer is only logged, so readiness does not depend on it).
+   Over the 65 records an installed item carries: **65 RUNS, 0 PART, 0 INERT**.
 3. **RUNS is a host verdict, not a behaviour check.** The census says every component of a record is taken; it does not say the flag it writes has a reader (section 4).
-4. **What is left is short:** creature Summon with AIRedirect (E1-e) and the AI's summoning (E1-f),
-   the rest of the Trait polymorph (MA-8), and the smoke gaps of section 5. E1-e, E1-f and MA-8 are shared with the magic queue ([magic audit](magic-audit-res-103.md)); they are listed once, here.
+4. **What is left is short:** the rest of the Trait polymorph (MA-8) and the smoke gaps of section 5. MA-8 is shared with the magic queue ([magic audit](magic-audit-res-103.md)); they are listed once, here.
 
 ## 4. Readers of the flags the technology records write
 
@@ -63,8 +62,8 @@ E1-b, E1-c and E1-d (Summon of scenery, created critters, NPC effect list).
 | --- | --- | --- | --- | --- | --- |
 | **E4-a2** shielded hit eye candy and don't-draw draw (**done**, ARC-MAGIC-045, [ledger HE1–HE4, OD1–OD6](ledger/spell-runs.md#object-draw-flags-and-the-hit-eye-candy-arc-magic-045)) | The hit effect 0x459A30 plays the run's hit eye candy for shielded (and magnetic inversion) at a hit on a PC or NPC (the entangled branch is built); drunk has none. Plus the viewer's draw of hidden, shrunk and translucent critters and of don't-draw objects | 172, 181, 209, 178, 183, 200, 217 | M | none | spell-cast and viewer |
 | **MA-8** polymorph remainder (E4-f) | Trait: the ObjFlag part of the permanent polymorph; drop what the new art cannot wield, restore | 222 (and the Body spells of the magic queue) | M | none | render and equipment |
-| **E1-e** creature Summon with AIRedirect | Prototype or list pick, summoned flags, faction; AIRedirect (E4-b remainder) | 183 and 11 summon spells | L | none | Summon file |
-| **E1-f** AI summoning | Magic queue's last slice; touches no technology record | n/a | M | E1-e | AI host |
+| **E1-e** creature Summon with AIRedirect (**done**, ARC-MAGIC-053; AIRedirect with E1-f) | Prototype or list pick, summoned flags, faction; AIRedirect (E4-b remainder) | 183 and 11 summon spells | L | none | Summon file |
+| **E1-f** AI summoning (**summon half done**, ARC-MAGIC-1169) | Magic queue's last slice; of the technology records only the AIRedirect of 183 | 183 | M | E1-e | AI host |
 | **T-s** smoke extension | Section 5 gaps in `tech-craft` or `tech-products` | n/a | M | none | smoke |
 
 Rows run one writer at a time in the spell-cast lane (E4-a2, E1-e, E1-f); MA-8 and T-s touch other files. The census row of 184 flipped to RUNS in ARC-MAGIC-061.

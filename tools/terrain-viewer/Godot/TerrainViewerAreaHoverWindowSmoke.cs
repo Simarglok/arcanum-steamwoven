@@ -51,6 +51,7 @@ public partial class TerrainViewerApp
             Require(_gameBarPanel is { Visible: true } && !_messageLog.PaneMode, "the bars show in the message mode: " + _gameBarNotice);
             var index = HoverIndex()!;
             var seen = new List<string>();
+            var anyKindHovered = false;
             // The body framed, then the pixels (every other one, outside the HUD and the bars' strips) where it is the pick.
             async Task<List<Vector2>> PickPoints(AreaDrawCommand body)
             {
@@ -80,17 +81,21 @@ public partial class TerrainViewerApp
             {
                 // ARC-DEV-2097: a body whose examine script answers skip default is never described (OH1), so it cannot show the window.
                 // ARC-DEV-3728: of those, one body per script is hovered, and only when its run changes nothing in the game (its printed lines are
-                // taken out of the message window again), to check that it shows none; the others are passed over by the probe, unframed and unrun.
+                // taken out of the message window again), to check that it shows none; the others are left by the probe, unframed and unrun.
+                // ARC-DEV-3782: the result line counts the bodies that skip (run, or of a script already run) apart from those passed over
+                // (their real answer not known); the counts cover the bodies the search reached.
                 var skipping = new HashSet<AreaObjectKey>();
+                var passedOver = new HashSet<AreaObjectKey>();
                 var hovered = 0;
-                string Skipped() => skipping.Count == 0 ? "" : $"[examine-skips:{skipping.Count},run:{hovered}]";
+                var offered = false;
+                string Counts() => skipping.Count + passedOver.Count == 0 ? "" : $"[examine-skips:{skipping.Count},run:{hovered},passed-over:{passedOver.Count}]";
                 bool Candidate(AreaDrawCommand c)
                 {
                     var id = c.Identity!.Value;
-                    if (skipping.Contains(id)) return false;
-                    // A script that draws is passed over whatever the probe answered: the real draw may turn the answer, and it moves the generator.
-                    if (Probe(id) is not { } probe || !probe.Drew && (!probe.Skips || probe.ChangesNothing && !examined.Contains(probe.Script))) return true;
-                    skipping.Add(id);
+                    if (skipping.Contains(id) || passedOver.Contains(id)) return false;
+                    var choice = Probe(id) is { } probe ? probe.Choose(examined.Contains(probe.Script)) : AreaExamineChoice.Hover;
+                    if (choice == AreaExamineChoice.Hover) return offered = true;
+                    (choice == AreaExamineChoice.Skipping ? skipping : passedOver).Add(id);
                     return false;
                 }
                 while (true)
@@ -111,8 +116,8 @@ public partial class TerrainViewerApp
                         if (last) { body = candidate; points = found; }
                         if (points.Count >= MinPoints) break;
                     }
-                    // The skipped count tells a kind whose every candidate skips from a kind with no body.
-                    if (body is null) { seen.Add($"{kind}{Skipped()}=none"); break; }
+                    // The counts tell a kind whose candidates skip, or were all passed over, from a kind with no body.
+                    if (body is null) { seen.Add($"{kind}{Counts()}={(!offered && skipping.Count == 0 && passedOver.Count > 0 ? "passed-over" : "none")}"); break; }
                     // The camera is on the last candidate framed: frame the chosen one again when it is not that one.
                     if (!last) points = await PickPoints(body);
                     Require(points.Count > 0, $"{kind}: the chosen body is picked again after framing it");
@@ -188,7 +193,8 @@ public partial class TerrainViewerApp
                     HoverAtForSelfTest(null);
                     Require(canvas.AreaHighlight is null && HoverWindowForSelfTest is null && log.ShownKindForSelfTest is not (AreaMessageKind.Item or AreaMessageKind.Object),
                         $"{kind}: leaving takes the highlight and the window away");
-                    seen.Add($"{kind}{Skipped()}={row.PrototypeNumber}:{brighter}/{pairs.Length}");
+                    seen.Add($"{kind}{Counts()}={row.PrototypeNumber}:{brighter}/{pairs.Length}");
+                    anyKindHovered = true;
                     break;
                 }
             }
@@ -288,10 +294,10 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-UI-3136 native-smoke hover-art-tip {await ArtTipStageAsync(Require)}");
             _messageLog.ClearHover();
             // A window with no hoverable body of any kind (the generated wilderness has none) has nothing to observe: NONE, not a failure.
-            if (seen.All(s => s.EndsWith("=none", StringComparison.Ordinal)) && !index.Bodies.Any(c => c.Identity is { } id && AreaHoverWindow.Highlighted(index.Row(id))
+            if (!anyKindHovered && !index.Bodies.Any(c => c.Identity is { } id && AreaHoverWindow.Highlighted(index.Row(id))
                 && !string.IsNullOrEmpty(index.Name(id)) && !AreaTakenByPc(c) && !canvas.AreaHiddenOf(c)))
             { GD.Print($"ARC-UI-057 native-smoke hover-window NONE map={_readyMapName} (no hoverable object body in the window)"); return; }
-            Require(seen.Any(s => !s.EndsWith("=none", StringComparison.Ordinal)), "at least one kind of object is hovered: " + string.Join(" ", seen));
+            Require(anyKindHovered, "at least one kind of object is hovered: " + string.Join(" ", seen));
             // A click-through body (OF_CLICK_THROUGH) is never the pick, so it is neither highlighted nor described (OH1).
             var through = area.Plan.Commands.FirstOrDefault(c => c.Identity is { } id && index.Contains(id) && AreaHoverIndex.ClickThrough(index.Row(id)));
             Require(through is null || index.Bodies.All(c => c.Identity != through.Identity), "click-through bodies are not pickable");

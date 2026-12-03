@@ -4,7 +4,7 @@ Status: **Audit and plan**, work item ARC-RES-104 (2026-11-11), trimmed to what 
 throwaway program outside the repository. It is the technology counterpart of the [magic audit](magic-audit-res-103.md) (ARC-RES-103: it leaves the technology records 140..222 to this document)
 and a companion of the [missing-systems plan](../project/missing-systems-plan.md) (ARC-RES-099). The status refresh and the open queue are in the [technology re-audit](technology-audit-res-125.md)
 (ARC-RES-125); the live per-record states are the census test `TechCensusRealDataTests` (ARC-DEV-363), whose table is the source for any count. This note keeps the matrix and the readings of the original.
-The tables of section 5 carry the states as of the audit; slices since then made every record RUN but 183, 184 and 222 (section 6).
+The tables of section 5 carry the states as of the audit; slices since then made every record RUN but 222 (section 6; 184 since ARC-MAGIC-061, 183 since ARC-MAGIC-1169).
 
 Requirements (reference only, no coverage row changes): [FR-ITEM-011](../requirements/items-economy.md#fr-item-011), [FR-ITEM-016](../requirements/items-economy.md#fr-item-016),
 [FR-ITEM-017](../requirements/items-economy.md#fr-item-017), [FR-ITEM-018](../requirements/items-economy.md#fr-item-018), [FR-MAGIC-007](../requirements/combat-magic-tech.md#fr-magic-007),
@@ -212,10 +212,10 @@ When the audit was written, four component groups and two product areas held the
 
 | Gap | Records | Closed by |
 | --- | --- | --- |
-| Summon (flash 4050 x15, smoke 4033, fire wall 4031, gas 4029, one list) with Destroy of the summoned and the don't-draw callback | 166, 175, 176, 179, 180, 185, 198, 199, 201, 202, 205, 219, 220 and, with another group, 148, 177, 178, 200, 217 | E1-b for scenery (ARC-DEV-352); the creature list of 183 is E1-e, open |
-| ObjFlag bits other than entangle, paralysis, spoken-with-dead | fatigue limit 153, 195, 210; blind 177, 186; flee 148, 165; mind control 142, 194; drunk 172, 181; magnetic inversion 182, 187; enshroud 167; undead 194; shielded 209; don't-draw 178, 183, 200, 217; permanent polymorph 222 | E4-a, E4-b (ARC-MAGIC-034 to -040, -047, -052; flag readers: [re-audit section 4](technology-audit-res-125.md#4-readers-of-the-flags-the-technology-records-write)); 222 open; the viewer draw of don't-draw, hidden, shrunk and translucent objects (178, 183, 200, 217) is E4-a2, open |
+| Summon (flash 4050 x15, smoke 4033, fire wall 4031, gas 4029, one list) with Destroy of the summoned and the don't-draw callback | 166, 175, 176, 179, 180, 185, 198, 199, 201, 202, 205, 219, 220 and, with another group, 148, 177, 178, 200, 217 | E1-b for scenery (ARC-DEV-352); the creature list of 183: E1-e (ARC-MAGIC-053) |
+| ObjFlag bits other than entangle, paralysis, spoken-with-dead | fatigue limit 153, 195, 210; blind 177, 186; flee 148, 165; mind control 142, 194; drunk 172, 181; magnetic inversion 182, 187; enshroud 167; undead 194; shielded 209; don't-draw 178, 183, 200, 217; permanent polymorph 222 | E4-a, E4-b (ARC-MAGIC-034 to -040, -047, -052; flag readers: [re-audit section 4](technology-audit-res-125.md#4-readers-of-the-flags-the-technology-records-write)); 222 open; the viewer draw of don't-draw, hidden, shrunk and translucent objects (178, 183, 200, 217): E4-a2 (ARC-MAGIC-045) |
 | Effect on any critter | 22 records (the old HERO group plus 172, 181, 195) | E1-d (ARC-MAGIC-027) |
-| Control components: ChargeNBranch, TestNBranch, Terminate, Use, Cast, Movement, Trait, AIRedirect, NoOp | 147, 168, 184, 203, 218, 183, 187, 222 | E4-c (ARC-MAGIC-044, -048), E4-e (ARC-MAGIC-049); AIRedirect 183 (E1-e) open |
+| Control components: ChargeNBranch, TestNBranch, Terminate, Use, Cast, Movement, Trait, AIRedirect, NoOp | 147, 168, 184, 203, 218, 183, 187, 222 | E4-c (ARC-MAGIC-044, -048), E4-e (ARC-MAGIC-049); AIRedirect of 183: E1-f (ARC-MAGIC-1169) |
 | Item aiming and use on a critter, object or tile | every aggressive carried record used as an item, and trap devices | T-g (ARC-DEV-365; [ledger IA1–IA16](ledger/items.md#item-aiming-and-use-with-a-target-arc-res-113)) |
 | Trap devices | Mechanical degree 1 and 5, Explosives degree 7 (176 and 220, the timed bombs 15154 and 15193) | E6-b (ARC-WORLD-124: marker, delayed run at the tile after 88 000 ms (TP3), refusals of IA13) |
 | NPC use of grenades and devices | the AI's grenade pick | T-h (ARC-DEV-364; no installed AI item entry is a trap device or a written item, IA15) |
@@ -232,7 +232,7 @@ When the audit was written, four component groups and two product areas held the
 - **Technology census `TechCensusRealDataTests`** (ARC-DEV-363, slice T-b; opt-in: `DAT_ROOT` = the game folder, category `RealData`, a few seconds): applies every component of every action of the 83 records 140..222 to the hero and to an NPC on a fresh session each (the harness of the magic census,
   [MA-0](magic-audit-res-103.md#spell-census-ma-0)), and gives each record a state word: **RUNS** (the host takes every component on both targets), **HERO** (on the hero alone), **PART** (a component is not taken, another that is not eye candy is), **INERT** (only the eye-candy line is). The test holds one row per
   record that is not RUNS and fails with the changed rows to paste when a slice moves one; it also counts the records carried by an installed item prototype (65) by state. Two readings are made by rule: a **Destroy** acts on a created object or a lying item, so it is left out of the lists (the records that hold one are pinned);
-  a **Summon** on an object entry summons nothing (TA9), so it is ready only when the record names a basic prototype whose file (+20) reads as a scenery, as `SessionSpellCaster.SummonComponent` asks, and not for a list pick or a critter (183). Limits: the census checks the host's component dispatch, not a cast
+  a **Summon** on an object entry summons nothing (TA9), so each Summon is also applied on a tile entry and is ready only when the host makes the object from its prototype, or from every entry of its list (the file prototype + 20; a scenery or a critter). Limits: the census checks the host's component dispatch, not a cast
   (no area, save, run or smoke), and not the item side (the Begin Destroy of a pack item, 184).
 
 ## 8. The reads this audit needs (Mac, docs-only; each ends in ledger rows)
