@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
@@ -1023,6 +1024,21 @@ class GameDetectionTests(unittest.TestCase):
             self.assertIsNone(run_queue.game_running_since())
 
 
+class ExpiryTests(unittest.TestCase):
+    def test_an_orphan_gets_sigterm_at_its_limit_and_sigkill_and_loses_its_place_after_the_grace(self) -> None:
+        # the stop's schedule on given times: a real orphan's test cannot bound it on a loaded Mac (ARC-DEV-1633)
+        orphan = {"startedAt": 1000.0, "timeoutMinutes": 1.0, "childPid": 4242, "childStart": "child", "pid": 4141,
+                  "pidStart": "wrapper"}
+        end = 1060.0
+        for now, signals, expired in ((end - 0.1, [], False), (end, [signal.SIGTERM], False),
+                                      (end + run_queue.KILL_GRACE_SECONDS - 0.1, [signal.SIGTERM], False),
+                                      (end + run_queue.KILL_GRACE_SECONDS, [signal.SIGKILL], True)):
+            sent: list[int] = []
+            with patch.object(run_queue, "_alive", lambda pid, start: pid == 4242), \
+                    patch.object(run_queue, "_signal_group", lambda pid, number: sent.append(number)):
+                self.assertEqual((run_queue._expired(orphan, now), sent), (expired, signals), now)
+
+
 class QueueRunTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
@@ -1330,11 +1346,14 @@ class QueueRunTests(unittest.TestCase):
         code = (f"({self.shell_wait('release-descendant')}) & echo $! > '{pid_file}.new'; mv '{pid_file}.new' '{pid_file}'; "
                 f"{self.shell_wait('release')}")
         first = self.wrapper("window", "crash", ["sh", "-c", code])
-        self.until(pid_file.exists)
+        # the wrapper must have recorded its command: killed before that, nothing keeps its ticket live
+        self.until(lambda: pid_file.exists() and any(item.get("childPid") for item in self.live()))
         os.kill(first.pid, signal.SIGKILL)
         first.wait()
         self.queued("window", "next", 0.1)
         self.said("next", "queued ticket=")  # behind the command the killed wrapper left running
+        time.sleep(1.0)  # several polls: it stays out while that command runs
+        self.assertNotIn("start next ", self.log.read_text() if self.log.exists() else "")
         self.release()
         self.finish()
         self.assertIn("end next", self.events())
@@ -1358,7 +1377,7 @@ class QueueRunTests(unittest.TestCase):
         self.queued("window", "b", 0.1)
         self.said("gone", "queued ticket=")  # a signal right after the ticket appears would still kill it outright
         waiter.send_signal(signal.SIGTERM)
-        self.assertEqual(waiter.wait(30), 128 + signal.SIGTERM)
+        self.assertEqual(waiter.wait(HANG_GUARD_SECONDS), 128 + signal.SIGTERM)
         self.release()
         self.finish()  # b would wait for ever behind a ticket the stopped waiter left
         found = self.events()
@@ -1368,13 +1387,13 @@ class QueueRunTests(unittest.TestCase):
     def test_a_nested_run_uses_its_parents_place(self) -> None:
         inner = f"{sys.executable} -B {ARCANUM} run --kind window -- {sys.executable} -c pass"
         process = self.wrapper("window", "outer", ["sh", "-c", inner])
-        self.assertEqual(process.wait(30), 0)
+        self.assertEqual(process.wait(HANG_GUARD_SECONDS), 0)
 
     def test_a_nested_kind_the_parent_does_not_cover_is_refused(self) -> None:
         for outer, inner_kind in (("dotnet", "window"), ("window", "export")):
             inner = f"{sys.executable} -B {ARCANUM} run --kind {inner_kind} -- {sys.executable} -c pass"
             process = self.wrapper(outer, f"{outer}-{inner_kind}", ["sh", "-c", inner])
-            self.assertEqual(process.wait(30), 2, (outer, inner_kind))  # the inner ./arcanum refuses with exit 2
+            self.assertEqual(process.wait(HANG_GUARD_SECONDS), 2, (outer, inner_kind))  # the inner ./arcanum refuses with exit 2
 
     def test_lanes_with_another_locale_and_time_zone_see_the_same_holder(self) -> None:
         self.held("window", "ru", environment={"LC_ALL": "ru_RU.UTF-8", "LANG": "ru_RU.UTF-8", "TZ": "Asia/Tokyo"})
@@ -1547,7 +1566,7 @@ class QueueRunTests(unittest.TestCase):
         run_queue.set_paused(True, "test")
         self.release()
         try:
-            self.assertEqual(process.wait(30), 0)  # a run holding a place keeps working: its nested run is not queued
+            self.assertEqual(process.wait(HANG_GUARD_SECONDS), 0)  # a run holding a place keeps working: its nested run is not queued
         finally:
             run_queue.set_paused(False)
 
@@ -1589,9 +1608,11 @@ class QueueRunTests(unittest.TestCase):
         self.assertIn("end w", self.events())
 
     def test_the_mode_ends_by_itself_at_its_limit(self) -> None:
-        run_queue.set_playing(True, 0.04, "test")  # 2.4 s
-        state = json.loads(run_queue.playing_file().read_text())  # as written: the limit may pass before it is read
+        run_queue.set_playing(True, 60.0, "test")
         process = self.queued("window", "w", 0.1)
+        self.said("w", "waiting-for=owner playing")  # held first, so a slow start cannot miss the short limit below
+        run_queue.set_playing(True, 0.04, "test")  # renewed: 2.4 s
+        state = json.loads(run_queue.playing_file().read_text())  # as written: the limit may pass before it is read
         self.finish()  # starts once the limit has passed, nobody ended the mode
         self.assertEqual(process.returncode, 0)
         self.assertIn("end w", self.events())
@@ -1604,7 +1625,7 @@ class QueueRunTests(unittest.TestCase):
         run_queue.set_playing(True, 60.0, "test")
         try:
             self.release()
-            self.assertEqual(running.wait(30), 0)
+            self.assertEqual(running.wait(HANG_GUARD_SECONDS), 0)
         finally:
             run_queue.set_playing(False)
 
@@ -1665,10 +1686,13 @@ class QueueRunTests(unittest.TestCase):
             return subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", *args], capture_output=True, text=True,
                                   cwd=REPO, timeout=60)
         try:
+            asked = time.time()
             on = run("--playing", "--for", "30m")
+            took = time.time() - asked
             self.assertEqual(on.returncode, 0, on.stderr)
             self.assertIn("no window run starts", on.stdout)
-            self.assertRegex(on.stdout, r"ends in (30m00|29m5\d)s")
+            minutes, seconds = map(int, re.search(r"ends in (\d+)m(\d\d)s", on.stdout).groups())
+            self.assertTrue(1800 - took - 1 <= minutes * 60 + seconds <= 1800, (minutes, seconds, took))
             self.assertIn("PLAYING", on.stdout)  # the queue listing follows
             state = run_queue.playing_state()
             self.assertAlmostEqual(state["until"] - state["since"], 1800, delta=2)
@@ -1712,14 +1736,14 @@ class QueueRunTests(unittest.TestCase):
         time.sleep(1.5)
         self.assertIsNone(waiting.poll(), "the waiter returned while the run was still going")
         self.release()
-        out, err = waiting.communicate(timeout=30)
+        out, err = waiting.communicate(timeout=HANG_GUARD_SECONDS)
         self.assertEqual(waiting.returncode, 3, out + err)
         self.assertIn("FAIL exit=3", out)
         self.assertIn(f"ticket={seq}", out)
         self.assertIn("log=", out)
         again = self.waiter("--wait", str(seq))  # a finished run answers from the history at once
         self.processes.append(again)
-        out, _ = again.communicate(timeout=30)
+        out, _ = again.communicate(timeout=HANG_GUARD_SECONDS)
         self.assertEqual(again.returncode, 3, out)
 
     def test_wait_for_a_passing_run_prints_pass_and_exits_zero(self) -> None:
@@ -1728,7 +1752,7 @@ class QueueRunTests(unittest.TestCase):
         threading.Timer(1.0, self.release).start()
         done = subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", "--wait", str(seq)], capture_output=True, text=True,
                               cwd=REPO, timeout=60)
-        run.wait(30)
+        run.wait(HANG_GUARD_SECONDS)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertTrue(done.stdout.startswith("PASS exit=0"), done.stdout)
 
@@ -1740,7 +1764,7 @@ class QueueRunTests(unittest.TestCase):
         time.sleep(1.5)
         self.assertIsNone(waiting.poll())
         self.release()
-        out, err = waiting.communicate(timeout=30)
+        out, err = waiting.communicate(timeout=HANG_GUARD_SECONDS)
         self.assertEqual(waiting.returncode, 0, out + err)
         self.assertIn("queue empty", out)
         self.assertEqual(self.runs(), [])
@@ -1768,7 +1792,7 @@ class QueueRunTests(unittest.TestCase):
         self.assertIsNone(run.poll())  # the run is not stopped
         self.assertEqual([item["seq"] for item in self.runs()], [seq])
         self.release()
-        self.assertEqual(run.wait(30), 0)
+        self.assertEqual(run.wait(HANG_GUARD_SECONDS), 0)
 
     def test_wait_for_an_unknown_run_and_bad_arguments(self) -> None:
         def run(*args: str) -> subprocess.CompletedProcess:
