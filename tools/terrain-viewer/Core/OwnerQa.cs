@@ -374,9 +374,11 @@ public sealed class OwnerQaSession
     /// <summary>Reads the list and the results again; the current step stays when it is still in the list.</summary>
     public void Reload() => Reload(DateTime.UtcNow);
 
-    private void Reload(DateTime utcNow)
+    private void Reload(DateTime utcNow) => Take(OwnerQaFiles.ReadList(Folder, utcNow), utcNow);
+
+    private void Take((IReadOnlyList<OwnerQaStep> Steps, string Commit, string? Problem, bool Refused, DateTime? Dated) list, DateTime utcNow)
     {
-        var (steps, commit, problem, refused, dated) = OwnerQaFiles.ReadList(Folder, utcNow);
+        var (steps, commit, problem, refused, dated) = list;
         Problem = problem;
         // A transient read problem keeps the list in hand; ARC-DEV-3246: a list refused for its date (it aged past the limit while the
         // game ran) does not, so its steps are dropped and the file is cleared below. ARC-DEV-3859: neither is a list in hand that has
@@ -486,12 +488,16 @@ public sealed class OwnerQaSession
     private bool HeldListExpired(DateTime utcNow) => _steps.Count > 0 && _listDated is { } dated && OwnerQaFiles.IsOutOfDate(utcNow - dated);
 
     /// <summary>ARC-DEV-3859: the running game's periodic look at the folder. When the list in hand has passed the age limit, the files
-    /// are read again: a list written since is taken, else the steps are dropped and <c>active-check.txt</c> is cleared. Then follows the
-    /// page (<see cref="FollowActive()"/>). True when what the plate shows may have changed.</summary>
+    /// are read again: a list written since is taken, else the steps are dropped and <c>active-check.txt</c> is cleared. ARC-DEV-3885:
+    /// with no steps in hand (dropped, or refused or unreadable before) the list is read at every look and taken once it gives steps;
+    /// until then no file is written. Then follows the page (<see cref="FollowActive()"/>). True when what the plate shows may have
+    /// changed.</summary>
     public bool Poll(DateTime utcNow)
     {
-        if (!HeldListExpired(utcNow)) return FollowActive(utcNow);
-        Reload(utcNow);
+        if (_steps.Count > 0 && !HeldListExpired(utcNow)) return FollowActive(utcNow);
+        var list = OwnerQaFiles.ReadList(Folder, utcNow);
+        if (_steps.Count == 0 && list.Steps.Count == 0) return FollowActive(utcNow);
+        Take(list, utcNow);
         FollowActive(utcNow);
         return true;
     }

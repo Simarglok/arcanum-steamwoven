@@ -143,6 +143,55 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void The_poll_takes_a_list_written_after_it_dropped_the_expired_one()
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var written = DateTime.UtcNow;
+        WriteChecks("abc1234", written);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        var late = written + OwnerQaFiles.MaxListAge + TimeSpan.FromMinutes(1);
+        Assert.IsTrue(session.Poll(late));
+        Assert.AreEqual(0, session.Steps.Count);
+        WriteChecks("new5678", late);
+        Assert.IsTrue(session.Poll(late.AddSeconds(2)));
+        Assert.IsNull(session.Problem);
+        Assert.AreEqual("new5678", session.ListCommit);
+        Assert.AreEqual("ARC-DEV-100#1", session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked, "the owner picked nothing");
+        Assert.IsFalse(File.Exists(active));
+        Assert.IsFalse(session.Poll(late.AddSeconds(4)), "the taken list is not taken again");
+        Assert.IsTrue(session.Poll(late + OwnerQaFiles.MaxListAge + TimeSpan.FromMinutes(1)), "and it expires like any list");
+        Assert.AreEqual(0, session.Steps.Count);
+    }
+
+    [TestMethod]
+    [DataRow("stale")]
+    [DataRow("missing")]
+    [DataRow("unreadable")]
+    public void The_poll_takes_a_fresh_list_after_a_start_without_one_and_writes_nothing_until_then(string start)
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var checks = Path.Combine(_folder, OwnerQaFiles.ChecksFile);
+        var now = DateTime.UtcNow;
+        if (start == "stale") WriteChecks("old1234", now.AddDays(-10));
+        if (start == "unreadable") File.WriteAllText(checks, "{ half");
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.AreEqual(0, session.Steps.Count);
+        // a pick made on the page while the game still has no list is not erased by the looks that find none
+        File.WriteAllText(active, "ARC-UI-200#1\n");
+        Assert.IsFalse(session.Poll(now));
+        Assert.IsTrue(File.Exists(active));
+        WriteChecks("new5678", now);
+        Assert.IsTrue(session.Poll(now.AddSeconds(2)));
+        Assert.IsNull(session.Problem);
+        Assert.AreEqual("new5678", session.ListCommit);
+        Assert.AreEqual("ARC-UI-200#1", session.CurrentId);
+        Assert.IsTrue(session.CurrentPicked, "the page's pick is followed");
+        Assert.AreEqual("ARC-UI-200#1\n", File.ReadAllText(active));
+    }
+
+    [TestMethod]
     public void The_poll_drops_an_expired_list_even_when_the_file_cannot_be_read()
     {
         var active = Path.Combine(_folder, BugReportCheck.FileName);
