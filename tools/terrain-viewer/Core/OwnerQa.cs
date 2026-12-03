@@ -576,7 +576,8 @@ public sealed class OwnerQaSession
         ? $" No step is listed now: {Problem?.TrimEnd('.') ?? (_steps.Count == 0 ? "the list has no steps" : "every step of the list is answered")}."
         : $" Now on {CurrentId}{(CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {sent}, pick it in the Answered group.";
 
-    /// <summary>ARC-DEV-3835: the longest piece of free text (a note, a write problem) the window's notice carries.</summary>
+    /// <summary>ARC-DEV-3835: the longest piece of free text (a note, a write problem) the window's notice, and its detail text for
+    /// the saved note (ARC-DEV-3925), carry.</summary>
     public const int MaxNoticeText = 200;
 
     /// <summary>ARC-DEV-3835: <paramref name="text"/> as one line of at most <see cref="MaxNoticeText"/> characters, a cut one ending in

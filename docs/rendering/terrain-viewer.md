@@ -2223,6 +2223,9 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   record are taken at Send, not at opening (ARC-DEV-2236: an overlay opened and closed leaves the session alone). Send writes the same
   report folder (the same writer and places) tagged with the step (`Check:` line, ARC-DEV-2189); the folder name is recorded in the
   step's result (status kept, `open` when none). One send per opening; the note is the player's text.
+- **Saved note (ARC-DEV-3925).** The detail text shows the step's saved note as one line of at most 200 characters, a cut one ending in
+  `...` (as the move notice does, ARC-DEV-3835), so a long note with many line breaks does not push the window off the screen; the note
+  box is filled with the whole note and scrolls (when it holds a note already, it keeps that one).
 - **Move on (ARC-DEV-2797).** After Send, and after a Ctrl+B report tagged with the current step, the next unanswered step (list order,
   wrapping) is current in the same run in the window and the plate, but not picked (ARC-DEV-3245): `active-check.txt` is cleared, so
   neither the sent step nor the offered one tags the next report; the sent note is cleared. A report tagged with another
@@ -2250,7 +2253,8 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   report above it and Escape closes only that, Send takes the save, closing gives the keyboard back, and the flag removed and set again
   hides and shows the plate. ARC-DEV-3245: the step the session chose is not in the file and Ctrl+B offers no check for it until its row
   is chosen (the typed note kept). ARC-DEV-2797: after Send, and after a tagged Ctrl+B report, the window and the plate name the next
-  unanswered step, the file is cleared and the next Ctrl+B carries no check. `ARC_OWNER_QA_CAPTURE` (via `--env`) saves pictures of the window.
+  unanswered step, the file is cleared and the next Ctrl+B carries no check. ARC-DEV-3925: with a saved note of the longest length and
+  many line breaks the detail shows it bounded, the box holds it whole and the window fits the screen. `ARC_OWNER_QA_CAPTURE` (via `--env`) saves pictures of the window.
 - **Tests.** `OwnerQaTests` (files, model, filters, flag rules, and the key routing of `OwnerQaInputRouter`: the chords, the open overlay owning
   every event, the swallowed release of the closing key); `tools/local_dev/test_qa.py` (snapshot, game results, auto sync, marker).
 
