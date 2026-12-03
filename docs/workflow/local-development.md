@@ -289,7 +289,8 @@ and needs no local configuration: no root, estimate, lease, manifest or registra
 it had and nothing piles up under `artifacts/world-builds`. After the gates it requires the checkout unchanged, as the
 finalize phase of a real export does. The daily removes the folder with its temporary worktrees and keeps the gate logs
 in `artifacts/packages/logs/daily/export-gates/`. The four synthetic self-test gates of the endpoint get 180 s each (the
-graphical one takes about a minute, and the validator's default of 60 s had become too small). NOT checked by this run: the export endpoint's preflight, lease,
+graphical one once outgrew the validator's default of 60 s; since
+[ARC-DEV-3803](toolchain.md#self-test-without-presentation-arc-dev-3803) it takes under 30 s). NOT checked by this run: the export endpoint's preflight, lease,
 observation, manifest writing and registration (their synthetic tests run in `tools/local_dev/run_tests.py`).
 
 ## Bounded original grid candidate (ARC-WORLD-003)

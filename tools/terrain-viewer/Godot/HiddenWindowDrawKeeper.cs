@@ -10,18 +10,29 @@ namespace Arcanum.TerrainViewer;
 /// drawn). Two engine and system throttles of such a window are lifted too: the engine sleeps after every frame while no
 /// window can draw, and App Nap cut such an app from about 100 to 18 frames per second after about 30 s. It is added
 /// only by the process hosting an automated run (a self-test, a native smoke, the WORLD settings validation) and never
-/// in a headless run or an interactive viewer.</summary>
+/// in a headless run or an interactive viewer.
+/// ARC-DEV-3803: the full synthetic self-test also takes this path with its window able to draw
+/// (<see cref="StopPresenting"/>): on the Metal renderer every presented frame of that window took about 8.3 ms.</summary>
 internal sealed partial class HiddenWindowDrawKeeper : Node
 {
-    /// <summary>Frames this process drew while its window could not draw (the self-test stage lines print it).</summary>
+    /// <summary>Frames this process drew itself, because its window could not draw or the run does not present (the
+    /// self-test stage lines print it).</summary>
     internal static long ForcedDraws { get; private set; }
+
+    /// <summary>ARC-DEV-3803: set to <c>1</c>, the full synthetic self-test presents every frame to its window again
+    /// (to look at the run, or to compare its time).</summary>
+    internal const string PresentVariable = "ARC_SELF_TEST_PRESENT";
+
+    private bool _unpresented;
+
+    internal const string NodeName = "HiddenWindowDrawKeeper";
 
     private IntPtr _activity;
     private System.Threading.SynchronizationContext? _context;
 
     public HiddenWindowDrawKeeper()
     {
-        Name = "HiddenWindowDrawKeeper";
+        Name = NodeName;
         // After every other process callback, and also while the tree is paused.
         ProcessPriority = int.MaxValue;
         ProcessMode = ProcessModeEnum.Always;
@@ -51,9 +62,20 @@ internal sealed partial class HiddenWindowDrawKeeper : Node
         _activity = IntPtr.Zero;
     }
 
+    /// <summary>ARC-DEV-3803: from now on the engine draws nothing itself and this node draws every frame without a
+    /// buffer swap. The viewports render and read back as before; the window keeps its last picture.</summary>
+    internal void StopPresenting()
+    {
+        _unpresented = true;
+        RenderingServer.RenderLoopEnabled = false;
+        GD.Print("ARC-DEV-3803 self-test window presentation off: frames are drawn without a buffer swap");
+    }
+
+    private bool EngineDraws => !_unpresented && DisplayServer.WindowCanDraw();
+
     public override void _Process(double delta)
     {
-        if (DisplayServer.WindowCanDraw()) return;
+        if (EngineDraws) return;
         // The engine draws after the frame's process callbacks, deferred calls, timers and tweens, right before the
         // frame's posted C# continuations run; a draw from here would miss the deferred redraws of this frame. The
         // continuations posted earlier in the frame run before this draw, so their changes show one frame early.
@@ -61,10 +83,10 @@ internal sealed partial class HiddenWindowDrawKeeper : Node
         else _context.Post(_ => Draw(delta), null);
     }
 
-    private static void Draw(double delta)
+    private void Draw(double delta)
     {
         // The engine drew this frame itself if the window could draw again by the time it reached its draw.
-        if (DisplayServer.WindowCanDraw()) return;
+        if (EngineDraws) return;
         // No buffer swap: nothing is shown, but the viewports render and frame_post_draw fires.
         RenderingServer.ForceDraw(swapBuffers: false, frameStep: delta);
         ForcedDraws++;
