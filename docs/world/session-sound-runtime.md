@@ -46,6 +46,13 @@ saved pre-combat pair with them, so leaving combat restores silence; in the **St
 under combat music requests nothing and the pre-combat pair is kept (SN40, `SoundRuleProfile.CombatMovieLosesSchemes`,
 [rule modes](rule-modes.md#registry)).
 
+Combat music started while the lock depth is above 0 sets the flag and saves the pre-combat pair as usual, but the
+combat starts do not count up, so the player starts no stinger or loop, and the unlock starts none either: the original's
+two starters (0x41C3D0, 0x41C450) refuse while locked and nothing calls them again, in both rule settings
+(ARC-WORLD-3650). Nothing reaches this in play, since the world stands still under a movie. Not covered: combat music
+that was already playing, stopped and started again under the lock between two player frames would keep playing
+([#3809](https://github.com/Simarglok/arcanum-steamwoven/issues/3809)).
+
 ## Snapshot schema 18
 
 `sound`: `{"slots":[s0,s1],"restorePending":b,"restore":[r0,r1],"combatMusic":b,"preCombat":[p0,p1]}`,

@@ -157,6 +157,21 @@ public sealed class SoundStateTests
     }
 
     [TestMethod]
+    public void Combat_music_started_under_the_movie_lock_sets_the_flag_and_starts_no_stinger_or_loop()
+    {
+        using var owner = Owner(hero: true);
+        owner.PlaySoundScheme(owner.Version, 1, 40);
+        owner.LockSound(owner.Version);
+        owner.SetCombatMode(owner.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, Wolf, true, new() { Facts = new() { Speed = 7, Life = new() } }).Disposition);
+        Assert.AreEqual((true, 0L), (State(owner).CombatMusic, owner.QuerySound().CombatStarts));
+        owner.UnlockSound(owner.Version);
+        Assert.AreEqual((true, 1, 40, 0L), (State(owner).CombatMusic, State(owner).PreCombat0, State(owner).PreCombat1, owner.QuerySound().CombatStarts), "the unlock starts nothing either");
+        owner.SetCombatMode(owner.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
+        Assert.AreEqual((false, 1, 40), (State(owner).CombatMusic, State(owner).Slot0, State(owner).Slot1));
+    }
+
+    [TestMethod]
     public void A_save_round_trips_and_a_combat_save_follows_the_rule_setting()
     {
         using var owner = Owner(hero: true);
