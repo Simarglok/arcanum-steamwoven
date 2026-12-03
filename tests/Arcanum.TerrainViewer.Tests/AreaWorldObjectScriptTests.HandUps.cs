@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer.Tests;
 /// </summary>
 public sealed partial class AreaWorldObjectScriptTests
 {
-    private const int NpcTeleportScript = 870, NpcSkillScript = 871, NpcBothScript = 872, HeroTeleportScript = 873;
+    private const int NpcTeleportScript = 870, NpcSkillScript = 871, NpcBothScript = 872, HeroTeleportScript = 873, KillPcScript = 874;
 
     // What the stand-in world was asked to start, and what it answers at the time of the ask.
     private sealed class HandUpWorld
@@ -63,6 +63,27 @@ public sealed partial class AreaWorldObjectScriptTests
         .Where(entry => entry.Kind == ScrRecordKind.EffectsRejected && entry.Host == "session-item" && entry.Reason.Contains("handed-up effects", StringComparison.Ordinal) &&
             entry.Reason.Contains(reason, StringComparison.Ordinal))
         .Sum(entry => entry.Count);
+
+    // ARC-SCRIPT-3929: a kill of the PC in an item run is handed up and applied by the shown map's use host.
+    [TestMethod]
+    public void A_handed_up_kill_of_the_pc_is_applied_by_the_shown_maps_use_host()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var row = Row(6, GenericType, SessionScriptPoint.Get, KillPcScript);
+            var item = AreaUseScriptHost.EntityId(row);
+            var map = new AreaInventoryMap(1, new([], [new SessionSeedItem(item, ItemFacts(SessionItemType.Food, 7006, scriptPoints: [SessionScriptPoint.Get]), new CellCoord(16, 20))]),
+                new Dictionary<string, AreaObjectRecord> { [item] = row });
+            Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(1), map.Seed).Failure);
+            var shown = new AreaUseScriptHost(session, 1, [], [map], content, new HandUpWorld().World());
+            var picked = session.PickUpItem(session.Version, item, _ => SessionInsertVerdict.Accepted, new AreaItemScriptHost(session, [map], content, shownScripts: () => shown));
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+            Assert.IsFalse(session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead, "the hand-up waits");
+            shown.ApplyItemScriptHandUps();
+            Assert.IsTrue(session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead);
+        });
+    }
 
     [TestMethod]
     public void An_npc_pickups_handed_up_teleport_and_skill_use_are_started_by_the_shown_maps_use_host()

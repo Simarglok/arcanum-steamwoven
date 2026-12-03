@@ -58,7 +58,8 @@ public partial class TerrainViewerApp
             scaled = true; _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             async Task Frames(int count)
             {
-                for (var i = 0; i < count; i++) { TechSmokeFrame(); FlushSpellLog(null); }
+                // A native smoke run does not tick the death watcher (SyncHeroDeath), so each world frame moves it on by its own twentieth of a second.
+                for (var i = 0; i < count; i++) { TechSmokeFrame(); FlushSpellLog(null); TickHeroDeath(50); }
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             bool HeroDead() => session.QueryLife(SessionLifeTarget.Hero).View?.Status.IsDead == true;
@@ -74,6 +75,8 @@ public partial class TerrainViewerApp
             GD.Print($"{ScriptKillPcCode} script-kill-pc run outcome={ran.Outcome} detail={ran.Detail}");
             Require(ran.Outcome == AreaScriptedUseOutcome.NoTeleport, $"the altar script {AltarKillScript} applies: {ran.Outcome} {ran.Detail}");
             Require(HeroDead(), "the script's kill left the hero dead");
+            await Frames(1);
+            Require(_heroDeathHost is { HeroDying: true } || _heroDeath.Stage == AreaDeathStage.Waiting, $"the death watcher sees the death ({_heroDeath.Stage})");
             var calls = session.QueryScriptCalls().Count;
             Require(calls >= 1, "the script scheduled its call");
             var frames = 0;
@@ -81,6 +84,7 @@ public partial class TerrainViewerApp
             for (; frames < 400 && HeroDead(); frames++)
             {
                 await Frames(1);
+                Require(!HeroDeathCovering, $"the raise comes before the death cover (stage {_heroDeath.Stage} after {frames} frames)");
                 if (frames == 20) await Shot("dead");
             }
             Require(!HeroDead(), $"the scheduled call raised the hero (calls waiting {session.QueryScriptCalls().Count}, {_areaEventWorld?.LastCallRefusal})");
@@ -88,9 +92,10 @@ public partial class TerrainViewerApp
             for (var i = 0; i < 60; i++) await Frames(1);
             await Shot("risen");
             Require(Blessed(), "the called script added its blessing");
+            // A death event already waiting asks for the hero again and finds it alive (PD3).
             TickHeroDeath(AreaHeroDeath.DeathDelay + 1000);
             Require(_heroDeath.Stage == AreaDeathStage.Watching && !HeroDeathCovering, $"no death cover came ({_heroDeath.Stage})");
-            GD.Print($"{ScriptKillPcCode} native-smoke script-kill-pc PASS raised after {frames / 20.0:0.0} s of the world clock, life {session.QueryLife(SessionLifeTarget.Hero).View?.Status}");
+            GD.Print($"ARC-SCRIPT-3929 native-smoke script-kill-pc PASS raised after {frames / 20.0:0.0} s of the world clock, life {session.QueryLife(SessionLifeTarget.Hero).View?.Status}");
         }
         finally
         {
