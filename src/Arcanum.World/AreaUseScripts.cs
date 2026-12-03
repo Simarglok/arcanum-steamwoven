@@ -79,7 +79,11 @@ public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRec
     Func<string, NeighborDirection?>? NpcFacing = null, Action<ScrObjectRef>? ObjectDestroyed = null,
     Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill = null, Func<ScrObjectRef, AreaObjectRecord?>? CarriedRow = null,
     Func<ScrTeleport, string?>? HeroTeleportRefusal = null, Action<ScrTeleport>? RequestHeroTeleport = null,
-    Func<string, SessionLifeTarget?>? NpcEffectTarget = null, Action<string>? TransformMade = null);
+    Func<string, SessionLifeTarget?>? NpcEffectTarget = null, Action<string>? TransformMade = null,
+    Func<string, AreaScriptNpcStats?>? NpcStats = null, Func<CellCoord, int>? SectorAptitude = null);
+
+/// <summary>ARC-SCRIPT-3894: what get stat reads of an NPC: its life target (its effect list and life) and its stored stats (the 28 of the field, what a spell wrote laid over them).</summary>
+public sealed record AreaScriptNpcStats(SessionLifeTarget Target, IReadOnlyList<int> Stats);
 
 /// <summary>ARC-SCRIPT-2342 (AR2): the use art (item field 0x5F) of the item an NPC wears in the body-armour slot (1006), or null when it wears none (<see cref="AreaScriptWorld.NpcBodyArmor"/>).</summary>
 public sealed record AreaScriptWornArmor(uint? UseArt);
@@ -720,12 +724,25 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         : !map.StartMap ? 0
         : Place(obj) is { } cell ? _world.StartMapAreaAt?.Invoke(cell) : null;
 
-    /// <summary>ARC-DEV-157 (GS1, GS3): the PC's stat by the original's number from the session hero (<see cref="GameSessionOwner.QueryHeroScriptStat"/>);
-    /// null (the dispatch ends as not modelled) for an NPC or any other object, whose stats this host does not read, and for a stat the session does
-    /// not hold.</summary>
+    /// <summary>ARC-DEV-157 (GS1, GS3): the PC's stat by the original's number from the session hero (<see cref="GameSessionOwner.QueryHeroScriptStat"/>), an NPC's of the shown map as <see cref="NpcStat"/>;
+    /// null (the dispatch ends as not modelled) for any other object and for a stat that is not held.</summary>
     public int? EffectiveStat(ScrObjectRef obj, int stat) =>
         stat == PoisonStat ? Vitals(obj)?.Poison is { } poison ? Math.Clamp(poison, 0, Arcanum.Simulation.Combat.LifeLimits.MaxPoisonLevel) : null
-        : IsPc(obj) ? _session.QueryHeroScriptStat(stat) : null;
+        : IsPc(obj) ? _session.QueryHeroScriptStat(stat) : NpcStat(obj, stat);
+
+    // ARC-SCRIPT-3894 (GS5, GS6): the stat of an NPC of the shown map (a follower of the party among them) from the world's stored stats and the session's effect list
+    // (GameSessionOwner.QueryNpcScriptStat). The aptitude adds the adjustment of the sector the NPC stands in, so an NPC without a place has none.
+    private int? NpcStat(ScrObjectRef obj, int stat)
+    {
+        if (obj.Map != _shownMap || _world?.NpcStats?.Invoke(obj.Code) is not { } npc) return null;
+        var sector = 0;
+        if (stat == Arcanum.Session.GameSessionOwner.ScriptStatAptitude)
+        {
+            if (Place(obj) is not { } cell || _world.SectorAptitude is not { } adjustment) return null;
+            sector = adjustment(cell);
+        }
+        return _session.QueryNpcScriptStat(obj.Code, npc.Target, npc.Stats, stat, sector);
+    }
 
     /// <summary>ARC-SCRIPT-1481 (VT5): the stat number of the poison level (24). The getter (0x4B0490) adds the object's effects to the base level and clamps to 0..1000 (the range tables 0x5B5194 and 0x5B5204); no installed effect changes it (ledger PZ6).</summary>
     public const int PoisonStat = 24;
