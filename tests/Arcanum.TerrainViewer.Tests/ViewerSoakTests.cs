@@ -108,10 +108,22 @@ public sealed class ViewerSoakTests
     {
         // ARC-DEV-2734: on Metal the texture counter falls with every map load (#3333), so only the video memory, which holds the textures, is judged.
         var mib = 1024L * 1024;
-        Assert.AreEqual(0, ViewerSoakLimits.Exceeded([Sample(130, 1), Sample(300, 900 * mib)]).Count);
-        var problems = ViewerSoakLimits.Exceeded([Sample(130, 1, video: 1 * mib), Sample(300, 1, video: 900 * mib)]);
+        Assert.AreEqual(0, ViewerSoakLimits.Exceeded([Sample(130, 1, objects: 5000), Sample(300, 900 * mib, objects: 5000)]).Count);
+        var problems = ViewerSoakLimits.Exceeded([Sample(130, 1, video: 1 * mib, objects: 5000), Sample(300, 1, video: 900 * mib, objects: 5000)]);
         Assert.AreEqual(1, problems.Count, string.Join("; ", problems));
         StringAssert.Contains(problems[0], "video grew by");
+    }
+
+    [TestMethod]
+    public void TheAllowancesAreTwiceTheMeasuredRiseRoundedUp()
+    {
+        // ARC-DEV-2734: the rule of docs/workflow/mac-crash-forensics.md, "Soak allowances", and its results for the measured run.
+        Assert.AreEqual(2, ViewerSoakLimits.FromRise(0, 1));
+        Assert.AreEqual(2, ViewerSoakLimits.FromRise(0.3, 1));
+        Assert.AreEqual(19, ViewerSoakLimits.FromRise(9.1, 1));
+        const long mib = 1024 * 1024;
+        CollectionAssert.AreEqual(new[] { "gcLive=19", "godotStatic=2", "video=12", "workingSet=190", "objects=2", "resources=2", "nodes=2", "orphanNodes=2", "threads=8", "openFiles=4" },
+            ViewerSoakLimits.Allowances.Select(a => $"{a.Name}={(a.Allowed >= mib ? a.Allowed / mib : a.Allowed)}").ToArray());
     }
 
     [TestMethod]
@@ -141,7 +153,8 @@ public sealed class ViewerSoakTests
     public void ASteadyRunPassesTheLimits()
     {
         var mib = 1024L * 1024;
-        var samples = new[] { Sample(0, 5 * mib, live: 10 * mib), Sample(130, 30 * mib, live: 100 * mib, files: 60, threads: 40), Sample(400, 31 * mib, live: 101 * mib, files: 61, threads: 41), Sample(700, 30 * mib, live: 130 * mib, files: 60, threads: 40) };
+        var samples = new[] { Sample(0, 5 * mib, live: 10 * mib, objects: 100), Sample(130, 30 * mib, live: 100 * mib, files: 60, threads: 40, objects: 5000),
+            Sample(400, 31 * mib, live: 101 * mib, files: 61, threads: 41, objects: 5001), Sample(700, 30 * mib, live: 119 * mib, files: 64, threads: 48, objects: 5002) };
         Assert.AreEqual(0, ViewerSoakLimits.Exceeded(samples).Count, string.Join("; ", ViewerSoakLimits.Exceeded(samples)));
     }
 
@@ -149,14 +162,14 @@ public sealed class ViewerSoakTests
     public void ACounterThatClimbsPastItsAllowanceFailsAfterTheWarmupOnly()
     {
         var mib = 1024L * 1024;
-        // The early rise (before 120 s) is the warm-up; the climb after it is the leak: live heap +60 MiB (allowed 48), descriptors +20 (allowed 16).
-        var samples = new[] { Sample(0, 1, live: 1 * mib, files: 10), Sample(130, 1, live: 100 * mib, files: 40), Sample(700, 1, live: 160 * mib, files: 60) };
+        // The early rise (before 120 s) is the warm-up; the climb after it is the leak: live heap +20 MiB (allowed 19), descriptors +5 (allowed 4).
+        var samples = new[] { Sample(0, 1, live: 1 * mib, files: 10, objects: 5000), Sample(130, 1, live: 100 * mib, files: 40, objects: 5000), Sample(700, 1, live: 120 * mib, files: 45, objects: 5000) };
         var problems = ViewerSoakLimits.Exceeded(samples);
         Assert.AreEqual(2, problems.Count, string.Join("; ", problems));
-        StringAssert.Contains(problems[0], "gcLive grew by 62914560");
-        StringAssert.Contains(problems[1], "openFiles grew by 20");
-        // Objects grown past 2000 fail too, and the unreadable descriptor count is not a failure.
-        Assert.AreEqual(1, ViewerSoakLimits.Exceeded([Sample(130, 1, objects: 5000, files: -1), Sample(300, 1, objects: 7001, files: -1)]).Count);
+        StringAssert.Contains(problems[0], "gcLive grew by 20971520 (allowed 19922944)");
+        StringAssert.Contains(problems[1], "openFiles grew by 5 (allowed 4)");
+        // Objects grown past 2 fail too, and the unreadable descriptor count is not a failure.
+        Assert.AreEqual(1, ViewerSoakLimits.Exceeded([Sample(130, 1, objects: 5000, files: -1), Sample(300, 1, objects: 5003, files: -1)]).Count);
     }
 
     [TestMethod]

@@ -205,20 +205,27 @@ public static class ViewerSoakReport
 
 /// <summary>
 /// ARC-DEV-1398: the verdict of a scripted soak (the <c>soak</c> smoke stage). A counter that grows by more than its allowance between
-/// the first and the last reading after the warm-up fails the run; the allowances are loose (a cache that fills while the player's
-/// route is walked for the first time is no leak) and are the things to tune when a real run shows a counter that is flat by nature.
+/// the first and the last reading after the warm-up fails the run. ARC-DEV-2734: every allowance is derived by <see cref="FromRise"/> from the
+/// largest rise of the counter in a measured 45-minute run on the Mac (205 cycles, 1,020 window moves; the table and the way to measure again
+/// are in docs/workflow/mac-crash-forensics.md, "Soak allowances"). The render texture counter is not judged: on Metal it is no growth signal
+/// (#3333), and the video memory, which holds the textures, is judged.
 /// </summary>
 public static class ViewerSoakLimits
 {
     private const long Mib = 1024 * 1024;
 
-    /// <summary>The counters and their allowed growth (in the unit of the counter: bytes, or a count).</summary>
+    /// <summary>ARC-DEV-2734: the allowance of a counter from the largest rise measured for it, in <paramref name="unit"/>s (bytes of a MiB, or 1 for
+    /// a count): twice the rise, a rise under one unit taken as one unit, rounded up to a whole unit.</summary>
+    public static long FromRise(double measuredRise, long unit) => (long)Math.Ceiling(2 * Math.Max(measuredRise, 1)) * unit;
+
+    /// <summary>The counters, their allowed growth (in the unit of the counter: bytes, or a count) and how to read them. The number given to
+    /// <see cref="FromRise"/> is the measured rise (MiB for the memory counters).</summary>
     public static IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> Allowances { get; } =
     [
-        ("gcLive", 48 * Mib, x => x.GcLiveBytes), ("godotStatic", 48 * Mib, x => x.GodotStaticBytes),
-        ("video", 64 * Mib, x => x.VideoBytes), ("workingSet", 256 * Mib, x => x.WorkingSetBytes),
-        ("objects", 2000, x => x.Objects), ("resources", 400, x => x.Resources), ("nodes", 400, x => x.Nodes), ("orphanNodes", 20, x => x.OrphanNodes),
-        ("threads", 6, x => x.Threads), ("openFiles", 16, x => x.OpenFiles),
+        ("gcLive", FromRise(9.1, Mib), x => x.GcLiveBytes), ("godotStatic", FromRise(0.3, Mib), x => x.GodotStaticBytes),
+        ("video", FromRise(5.8, Mib), x => x.VideoBytes), ("workingSet", FromRise(94.6, Mib), x => x.WorkingSetBytes),
+        ("objects", FromRise(1, 1), x => x.Objects), ("resources", FromRise(0, 1), x => x.Resources), ("nodes", FromRise(0, 1), x => x.Nodes),
+        ("orphanNodes", FromRise(0, 1), x => x.OrphanNodes), ("threads", FromRise(4, 1), x => x.Threads), ("openFiles", FromRise(2, 1), x => x.OpenFiles),
     ];
 
     /// <summary>The counters that grew past their allowance between the first and last reading at or after the warm-up; the single entry

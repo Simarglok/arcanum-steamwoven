@@ -148,6 +148,36 @@ one; it did not repeat in 20 minutes). A run longer than 30 minutes, the New Cha
 not covered. The viewer's exit prints three Godot `Texture with GL ID ...: leaked` lines at shutdown, as in the 1-minute trial: not a
 runtime counter, and the soak does not look into them.
 
+### Soak allowances (ARC-DEV-2734)
+
+**2026-12-03, 45 minutes, the `soak` smoke stage with the main map's window moves** (`./arcanum smoke pr --stages soak --env
+ARC_SOAK_STAGE_MINUTES=45`, Debug viewer from the checkout, Godot 4.7.2 .NET, Mobile renderer on Metal, other workers' runs in the queue):
+205 cycles, 1,020 window moves and 410 map loads, 2,700 s, PASS (judged then by the older, looser allowances). The *largest rise* is the most
+any later reading stood above an earlier one after the 120 s warm-up (`ViewerSoakReport.LargestRise`, in the summary line as `rise`), so it
+bounds what a first-to-last comparison over any shorter span of that run could have seen. The rule (`ViewerSoakLimits.FromRise`): twice the
+largest rise, a rise under one unit (1 MiB, or a count of 1) taken as one unit, rounded up to a whole unit.
+
+| Counter | Range after warm-up | Largest rise | Allowance |
+| --- | --- | --- | --- |
+| live .NET heap (`gcLive`) | 548.0 to 557.1 MiB | 9.1 MiB | 19 MiB |
+| Godot static memory | 62.4 to 62.7 MiB | 0.3 MiB | 2 MiB |
+| video memory | 129.7 to 135.5 MiB | 5.8 MiB | 12 MiB |
+| working set | 812 to 945 MiB | 94.6 MiB | 190 MiB |
+| objects | 5,387 to 5,388 | 1 | 2 |
+| resources | 38 | 0 | 2 |
+| nodes | 518 | 0 | 2 |
+| orphan nodes | 0 | 0 | 2 |
+| threads | 43 to 47 | 4 | 8 |
+| open files | 101 to 103 | 2 | 4 |
+
+The render texture counter is not judged: on Metal it reads below zero after the first map load and keeps falling with each load (about
+357 MiB a cycle when read as signed, in a run of 2026-12-03), while video memory stays flat, so it can show no growth
+([#3333](https://github.com/Simarglok/arcanum-steamwoven/issues/3333)); the video memory, which holds the textures, is judged. Two shorter
+runs of the same day (4 minutes; 11 minutes, ended by a fault of the walk that this task fixed: a slow window load let the hero reach the
+goal before the move after it had begun) showed the same ranges for these counters. To retune: run the stage for 30 to 60 minutes, take
+each counter's `rise` from the `ARC-DEV-2279 soak summary` line, put it into `ViewerSoakLimits.Allowances` (the number `FromRise` is given)
+and replace this table; `ViewerSoakTests` pins the results.
+
 ## A game that vanished without a crash report (ARC-DEV-2280)
 
 In the 2274 idle run the game (pid 8604, opened with `open -g -n` at 18:14:44, outside every queue
