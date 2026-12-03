@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
         Bars(false, "F10 released");
         await CaptureHudAsync("f10-hidden", frames);
         await RunAreaMessagePopupSmokeAsync(frames, key => Tap(key), "f10-popup");
-        await RunAreaPopupHoverSmokeAsync(frames, "f10-hover");
+        await RunAreaPopupHoverSmokeAsync(frames, key => Tap(key), "f10-hover");
         await Tap(Key.F10, ctrl: true);
         Bars(false, "Ctrl+F10");
         Require(_hud?.StickyText.Contains("Reserved:", StringComparison.Ordinal) != true, "Ctrl+F10 was named a reserved key: " + _hud?.StickyText);
@@ -116,7 +116,7 @@ public partial class TerrainViewerApp
             Require(_interfaceWindows.Bar.Hidden && !_gameBarPanel!.Visible, "F10 hid the Steamwoven bars");
             await CaptureHudAsync("f10-steamwoven-hidden", frames);
             await RunAreaMessagePopupSmokeAsync(frames, key => Tap(key), "f10-steamwoven-popup");
-            await RunAreaPopupHoverSmokeAsync(frames, "f10-steamwoven-hover");
+            await RunAreaPopupHoverSmokeAsync(frames, key => Tap(key), "f10-steamwoven-hover");
             await Tap(Key.I, unicode: 'i');
             Require(InventoryOpen && _gameBarPanel!.Visible, "the inventory brought the Steamwoven bars back");
             await frames(5);

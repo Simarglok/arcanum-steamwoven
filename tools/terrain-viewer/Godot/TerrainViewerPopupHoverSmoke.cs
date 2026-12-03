@@ -10,9 +10,9 @@ public partial class TerrainViewerApp
 {
     /// <summary>ARC-UI-3912, a part of the bar toggle smoke (the bar hidden by F10): hovering an object (item, container, portal or scenery)
     /// and a critter draws its window in the compact popup with no floating tooltip; the pointer on the popup changes nothing; it goes 3 s
-    /// after the draw with the pointer still on the object and at once when the pointer leaves onto nothing. The camera is restored.
+    /// after the draw with the pointer still on the object and at once when the pointer leaves onto nothing; F10 with the pointer on the popup leaves no object window in the bar. The camera is restored.
     /// <paramref name="capture"/> prefixes the readbacks. No game text is printed.</summary>
-    private async Task RunAreaPopupHoverSmokeAsync(Func<int, Task> frames, string capture)
+    private async Task RunAreaPopupHoverSmokeAsync(Func<int, Task> frames, Func<Key, Task> toggle, string capture)
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-3912 popup hover smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-3912 popup hover smoke: " + why); } }
         Require(_interfaceWindows.Bar.Hidden && _canvas is not null && _readyArea is not null, "a hidden bar over an area");
@@ -113,6 +113,15 @@ public partial class TerrainViewerApp
                 Require(Up(), $"{label}: hovering again draws it again");
                 HoverAtForSelfTest(nothing);
                 Require(!Up() && HoverKeyForSelfTest is null, $"{label}: leaving onto nothing hides the popup at once");
+                // F10 with the pointer where the bar comes back (it was on the popup): the shown bar keeps no object window.
+                HoverAtForSelfTest(at);
+                HoverAtForSelfTest(PopupRect().GetCenter(), overGui: true);
+                await toggle(Key.F10);
+                Require(!_interfaceWindows.Bar.Hidden && HoverWindowForSelfTest is null && _messageLog.Shown is not { Kind: AreaMessageKind.Item or AreaMessageKind.Object },
+                    $"{label}: the bar shown again over the pointer holds no object window: {_messageLog.Shown?.Kind}");
+                HoverAtForSelfTest(nothing);
+                await toggle(Key.F10);
+                Require(_interfaceWindows.Bar.Hidden && !Up(), $"{label}: the bar hidden again");
                 seen.Add($"{label}={index.Row(key).PrototypeNumber}:bars={bars is not null},portrait={portrait.Image is not null}");
             }
             Require(seen.Any(entry => !entry.EndsWith("=none", StringComparison.Ordinal)), "at least one body hovered: " + string.Join(" ", seen));

@@ -109,8 +109,9 @@ public partial class TerrainViewerApp
             if (pane) _messageLog.EnterPane(); else _messageLog.EnterMessages();
             _gameBarPanel.MessageLog.Render();
         }
-        // ARC-UI-3912: bars that come back describe the hovered object again.
-        if (!_gameBarPanel.Visible) ResetHoverWindow();
+        // ARC-UI-3912: bars that come back drop the popup's object window (the pointer may now be on the bar) and describe the hovered
+        // object again.
+        if (!_gameBarPanel.Visible) { LeaveHoverWindow(); ResetHoverWindow(); }
         _gameBarPanel.Visible = true;
         // ARC-UI-2452, ARC-UI-2576: the Steamwoven layout lays the menu layer (the dim of the world beside the column) and the kit background of the family of the window on top of the interface mode stack over the middle band while a menu window is open
         // (SteamwovenBackdrops; the dialog and sleep views keep the world in view, so they have none; nothing otherwise).
