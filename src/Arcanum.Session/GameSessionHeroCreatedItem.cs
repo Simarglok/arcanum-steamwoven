@@ -86,4 +86,58 @@ public sealed partial class GameSessionOwner
         }
         finally { _pendingMade = null; }
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-3942 (ledger TZ59; 0x447220 case 0x28 → 0x43CCA0): why the script transform of the item <paramref name="entity"/> the hero holds into a new made item of
+    /// <paramref name="kind"/> would be refused, or null when <see cref="DestroyTransformedItem"/> and then <see cref="CreateItemForHero"/> can both go through; changes nothing.
+    /// Modelled for a generic item into a generic item: refused for no hero or a new item of another type (<see cref="GameSessionFailure.ItemTypeUnsupported"/>), an item the hero
+    /// does not hold or wears (<see cref="GameSessionFailure.ItemNotAvailable"/>) or of another type (<see cref="GameSessionFailure.InventoryMismatch"/>), an item with a destroy script
+    /// (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), one that is the source of a running spell (<see cref="GameSessionFailure.ItemEffectUnsupported"/>), a remove-item
+    /// script the session cannot apply, the durability or made-number budget, a hero's tile that could not hold the new item if it were refused (<see cref="GameSessionFailure.DropTileUnfit"/>)
+    /// and an exhausted revision counter.
+    /// </summary>
+    public GameSessionFailure? ItemTransformRefusal(string entity, SessionItemKind kind, ISessionItemScriptHost? scripts = null)
+    {
+        ThrowIfDisposed();
+        if (TransformedItemRefusalCore(entity) is { } refusal) return refusal;
+        if (_hero is null || kind.Type != SessionItemType.Generic) return GameSessionFailure.ItemTypeUnsupported;
+        if (NextObjectEntity(SessionObjectOrigin.Made) is null) return GameSessionFailure.BudgetExceeded;
+        if (!DropCellFits(_actor.Cell)) return GameSessionFailure.DropTileUnfit;
+        if (_revision >= long.MaxValue - 1) return GameSessionFailure.RevisionExhausted;
+        if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return GameSessionFailure.ItemScriptUnsupported;
+        if (scripts is not null && RunRemovalScript(entity, null, HeroItemPoints(entity), scripts).Done is { } dry) return dry.Failure;
+        return null;
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3942 (ledger TZ58, TZ59): the destroy step of a script transform of the generic item the hero holds (0x43CCA0 on an item in an inventory: out of the list
+    /// through 0x467860 with its remove-item script, then destroyed). The new item is created by <see cref="CreateItemForHero"/> afterwards, so the old one's grid place is free
+    /// when the new one is placed. Refused as <see cref="ItemTransformRefusal"/> refuses the old item, and for a stale version. One revision; the removal's lines are in the result.
+    /// </summary>
+    public InventoryMutationResult DestroyTransformedItem(GameSessionVersion expected, string entity, ISessionItemScriptHost? scripts = null)
+    {
+        ThrowIfDisposed();
+        if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
+        if (TransformedItemRefusalCore(entity) is { } refusal) return RejectItem(refusal);
+        if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        var removal = scripts is null ? new RemovalScripted(null, null) : RunRemovalScript(entity, null, HeroItemPoints(entity), scripts);
+        if (removal.Done is { } refused) return refused;
+        removal.Runs?.Commit();
+        DestroyObject(entity);
+        Revise();
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version) { Scripts = removal.Runs?.Runs ?? [], Messages = removal.Runs?.Messages ?? [] };
+    }
+
+    // The refusals of the old item that no script run decides.
+    private GameSessionFailure? TransformedItemRefusalCore(string entity)
+    {
+        if (!SessionValidation.Entity(entity)) return GameSessionFailure.InvalidItem;
+        if (IsItemDestroyed(entity) || HeldKind(entity) is not { } kind || _equipment.SlotOf(entity) is not null) return GameSessionFailure.ItemNotAvailable;
+        if (kind.Type != SessionItemType.Generic) return GameSessionFailure.InventoryMismatch;
+        if (HeroItemPoints(entity).Contains(ScrPoint.Destroy)) return GameSessionFailure.ItemScriptUnsupported;
+        if (HasItemRuns(entity)) return GameSessionFailure.ItemEffectUnsupported;
+        if (NewDurabilityRecord(entity, destroyed: true) && _durability.Count >= _limits.MaxDurabilityRecords) return GameSessionFailure.BudgetExceeded;
+        return null;
+    }
 }
