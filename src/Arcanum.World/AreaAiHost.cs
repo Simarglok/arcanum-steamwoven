@@ -228,8 +228,8 @@ public interface IAreaAiFollowers
     /// <summary>The companions standing on the map: their session entity, T0 row and home map data's world cell.</summary>
     IReadOnlyList<AreaAiNpc> Npcs { get; }
     /// <summary>Walks the companion one step onto the world cell <paramref name="next"/> (a neighbour of its cell); false when its walk
-    /// refuses it.</summary>
-    bool Step(string entity, CellCoord next, bool running, bool sneaking = false);
+    /// refuses it. With <paramref name="passesCritters"/> (ARC-AI-3908) that one step is admitted past living critters.</summary>
+    bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false);
     /// <summary>Turns the companion toward the world cell <paramref name="toward"/>.</summary>
     void Face(string entity, CellCoord toward);
     /// <summary>ARC-DEV-105 (MIG9 S5): moves the companion onto the world cell <paramref name="cell"/> at once (the follower catch-up, 0x4AD4D0);
@@ -2146,16 +2146,23 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return null;
     }
 
-    public AiStepBlock StepBlocked(string id, CellCoord next, bool flight)
+    public AiStepBlock StepBlocked(string id, CellCoord next, bool flight) => StepBlocked(id, next, flight, lastOfPath: true);
+
+    /// <summary>ARC-AI-3908 (ledger EX20, LR12): the step check of a walk step by its place in the stored path. A living critter on <paramref name="next"/> refuses it, except where the
+    /// original's check tests none (a step that is not the path's last, no flight) and the switch <see cref="NavigationRuleProfile.MiddleStepPassesCritters"/> keeps that (Original):
+    /// then neither the live critters nor a critter of the map data on the tile holds the step.</summary>
+    [OriginalFunction(0x427110, OriginalFunctionScope.Partial)]
+    public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath)
     {
         if (Tile(id) is not { } from) return AiStepBlock.CannotStart;
         // ARC-DEV-302 (GT148): the step start refuses a paralysed or stoned mover; the walk waits in place and goes on when the hold ends.
         if (Paralysed(id) || Stoned(id)) return AiStepBlock.Held;
-        if (LivingCritterOn(next, id)) return AiStepBlock.Occupied;
+        var untested = !flight && !lastOfPath && PassesMiddleCritters;
+        if (!untested && LivingCritterOn(next, id)) return AiStepBlock.Occupied;
         var chart = ToChart(from);
         if (AiExecutorRules.Distance(from, next) != 1) return AiStepBlock.CannotStart;
         var direction = RoutePlanner.Toward(chart, ToChart(next));
-        var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id)).Assess(chart, direction) == RouteStepVerdict.Open;
+        var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => untested).Assess(chart, direction) == RouteStepVerdict.Open;
         // ARC-MAGIC-1189 (TT10): on a step that can start, a trap the walker spots on the next tile blocks it, which ends the walk as a step that cannot start does (EX20);
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
         if (open && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
@@ -2336,7 +2343,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// round's action points, so a step off its turn is a defect; the ai-turn-based smoke requires none).</summary>
     public int OffTurnSteps { get; private set; }
 
-    public int BeginStep(string id, CellCoord next, bool running)
+    private bool PassesMiddleCritters => _session.Rules.Navigation.MiddleStepPassesCritters;
+
+    public int BeginStep(string id, CellCoord next, bool running) => BeginStep(id, next, running, passesCritters: false);
+
+    /// <inheritdoc />
+    public int BeginCritterUntestedStep(string id, CellCoord next, bool running) => BeginStep(id, next, running, PassesMiddleCritters);
+
+    private int BeginStep(string id, CellCoord next, bool running, bool passesCritters)
     {
         _startedStep = null;
         if (!TryNpc(id, out var npc) || Tile(id) is not { } from) return 1;
@@ -2348,7 +2362,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var direction = AreaCombatHost.Facing(from, next) ?? NeighborDirection.XPlus;
         var duration = _scene.Timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
-        if (_followers.ContainsKey(id)) { if (_scene.Followers!.Step(id, next, running, sneaking)) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
+        if (_followers.ContainsKey(id)) { if (_scene.Followers!.Step(id, next, running, sneaking, passesCritters)) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
         else { Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;

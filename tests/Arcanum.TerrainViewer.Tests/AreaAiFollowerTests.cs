@@ -76,7 +76,7 @@ public sealed class AreaAiFollowerTests
         public int Steps, Turns, Jumps;
         public IReadOnlyList<AreaAiNpc> Npcs { get; } = [companion];
 
-        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false)
+        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false)
         {
             Steps++;
             Cells[entity] = next;

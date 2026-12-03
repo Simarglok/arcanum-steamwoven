@@ -386,6 +386,10 @@ public interface IAiGoalWorld : IItemUseWorld
     /// a newly spotted trap or, with <paramref name="flight"/>, any blocking tile (<see cref="AiStepBlock.Occupied"/>), or because the
     /// step cannot start (<see cref="AiStepBlock.CannotStart"/>).</summary>
     AiStepBlock StepBlocked(string id, CellCoord next, bool flight);
+    /// <summary>ARC-AI-3908 (ledger EX20, LR12): <see cref="StepBlocked(string, CellCoord, bool)"/> for a walk step that knows its place in the stored path:
+    /// <paramref name="lastOfPath"/> is the step onto the path's last cell, the only one whose tile the original tests for a living critter without run flag 0x400.
+    /// By default the place makes no difference.</summary>
+    AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath) => StepBlocked(id, next, flight);
     /// <summary>The blocked-step test of the please-move goal's tile choice (0x425760, ARC-AI-1315): the step from the object's tile to the neighbouring <paramref name="next"/>
     /// is clear when the mover's flags, the tile test and the object traversal (a living critter on it blocks) let it through; no trap check and no random wait. The
     /// default asks <see cref="StepBlocked"/> without flight.</summary>
@@ -400,6 +404,9 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <summary>Starts the step to <paramref name="next"/> (doors, windows and the gait are the walker's): the game milliseconds it
     /// takes, at least 1. The object stands on <paramref name="next"/> when the next step of the run comes.</summary>
     int BeginStep(string id, CellCoord next, bool running);
+    /// <summary>ARC-AI-3908 (ledger LR12): <see cref="BeginStep"/> for a walk step on which the original's step check tests no living critter: not the stored path's last and not of a flight
+    /// (run flag 0x400). Whether the movement then passes one is the host's rule switch; by default the step is given as any other.</summary>
+    int BeginCritterUntestedStep(string id, CellCoord next, bool running) => BeginStep(id, next, running);
     /// <summary>
     /// ARC-WORLD-1469 (ledger TT9, 0x4305D0 → 0x441980): the walker's step onto <paramref name="next"/> meets the first trap object there with the walker as the triggerer; true when the trap
     /// was spotted or went off, which ends the walk on that tile (the path index becomes the path's length, as the original's step function does). Asked right after <see cref="BeginStep"/> for the
