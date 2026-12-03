@@ -201,7 +201,8 @@ def _failed(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str,
         retention.assert_idle(proof["path"], processes())
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         return {"class": "keep", "reason": f"unknown ownership or lifecycle; not a proved failed export: {error}"}
-    failed = f"export failed in {proof['phase']}, never registered"
+    failed = ("export interrupted before its end was recorded, the machine restarted since" if proof["phase"] == "interrupted"
+              else f"export failed in {proof['phase']}") + ", never registered"
     if proof["payload"] is None:
         return {"class": "failed", "reason": f"{failed}; no package, evidence kept"}
     return {"class": "failed", "reason": f"{failed}; --apply removes {proof['payload']}, evidence kept",
