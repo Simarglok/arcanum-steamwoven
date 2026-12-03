@@ -28,6 +28,15 @@ measurement or the diagnosis of a failed run. The rules themselves are in
   never the newest file.
 - Do not edit viewer sources while a smoke runs in the background (every run
   rebuilds); rerun the smokes queued before an edit.
+- A `dotnet` run that fails with `MissingMethodException` inside Roslyn or an
+  analyzer, `MSB4242` on an empty sequence, or exit 138 or 134 is likely a
+  [fault of the .NET 8 runtime](toolchain.md#runtime-faults-of-the-net-8-toolchain-arc-dev-3134),
+  not of the diff, and `dotnet build-server shutdown` is no cure. It is still a
+  failed check: put the error lines, the run ticket and the name of any new
+  `dotnet-*.ips` report in a comment on
+  [#3134](https://github.com/Simarglok/arcanum-steamwoven/issues/3134) (without
+  personal paths) at once, because run logs are rotated; then run the whole check
+  again and report both runs.
 - Never `pkill` or `killall` smoke or `dotnet` processes: the machine is shared.
   Stop only the process you started.
 - A viewer smoke sets, reads and restores its size with
