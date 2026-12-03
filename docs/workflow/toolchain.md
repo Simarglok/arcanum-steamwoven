@@ -1122,6 +1122,13 @@ It is `tools/local_dev/main_smoke.py` (the flag: `red_flag.py`; tests `tools.loc
   ~/Library/LaunchAgents/com.arcanum.steamwoven.main-smoke.plist` (stop it with `launchctl bootout gui/$(id -u)/com.arcanum.steamwoven.main-smoke`).
   It runs every 2 hours (`StartInterval` 7200), from a fresh worktree of `origin/main` under `caffeinate` as the daily's
   does, logs to `~/Library/Logs/arcanum-main-smoke.log`, and a run that finds the lock taken or main unchanged ends at once.
+- **Stop (ARC-DEV-3769).** A launchd stop (`bootout`) sends SIGTERM to the agent's shell alone; when that shell dies,
+  launchd signals what is left in its process group, but nothing then removes the shell's own worktree. So the generated
+  script keeps the shell: it runs fetch, checkout and main-smoke as children, passes the stop on, waits for the child to
+  end (main-smoke ends its running step and removes its worktree), removes the agent's worktree and logs
+  `main-smoke agent: stopped, its worktree is removed`. The plist's `ExitTimeOut` (`main_smoke.EXIT_SECONDS`, 180 s)
+  is the time launchd gives this before SIGKILL. A plist printed before this change keeps the old behaviour: print it
+  again from an up-to-date checkout, then `bootout` (if loaded) and `bootstrap` it.
   The owner starts it (human gate of the issue).
 
 ### Quiet output (ARC-DEV-037)
