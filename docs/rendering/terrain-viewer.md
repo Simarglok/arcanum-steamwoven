@@ -2215,6 +2215,9 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   record are taken at Send, not at opening (ARC-DEV-2236: an overlay opened and closed leaves the session alone). Send writes the same
   report folder (the same writer and places) tagged with the step (`Check:` line, ARC-DEV-2189); the folder name is recorded in the
   step's result (status kept, `open` when none). One send per opening; the note is the player's text.
+- **Move on (ARC-DEV-2797).** After Send, and after a Ctrl+B report tagged with the current step, the next unanswered step (list order,
+  wrapping) is current in the same run: the window, the plate and `active-check.txt`; the sent note is cleared. A report tagged with another
+  step leaves the current one, as does a report when no unanswered step is left. To mark the sent step, pick it in the Answered group.
 - **Answered group (ARC-DEV-2768).** A step with a status other than open or with a report folder recorded is answered (a Ctrl+B report
   tagged with the step is recorded in `results.jsonl` too, status kept). Answered steps leave the list and sit in a collapsed group at its
   end (button `Answered (n)` expands it; rows show `[same 2026-11-18]`, `[answered ...]` for a report only). A new overlay starts on the
@@ -2228,7 +2231,8 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   and records its folder name; Differs and Same append lines with the build; Escape closes, the plate hides and shows on Ctrl+Shift+Q;
   Ctrl+Q over the logbook closes only the overlay. ARC-DEV-2236: opening changes nothing in the session, Ctrl+B over the overlay opens the
   report above it and Escape closes only that, Send takes the save, closing gives the keyboard back, and the flag removed and set again
-  hides and shows the plate. `ARC_OWNER_QA_CAPTURE` (via `--env`) saves pictures of the window.
+  hides and shows the plate. ARC-DEV-2797: after Send, and after a tagged Ctrl+B report, the window, the plate and the file name the next
+  unanswered step. `ARC_OWNER_QA_CAPTURE` (via `--env`) saves pictures of the window.
 - **Tests.** `OwnerQaTests` (files, model, filters, flag rules, and the key routing of `OwnerQaInputRouter`: the chords, the open overlay owning
   every event, the swallowed release of the closing key); `tools/local_dev/test_qa.py` (snapshot, game results, auto sync, marker).
 
