@@ -7,10 +7,12 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
-from tools.local_dev import clean, config, retention, test_local_dev
+from tools.local_dev import clean, config, export_endpoint, retention, test_local_dev
 
 TASK = "ARC-GPAD-003"
 APP = "GamepadLab.app"
+BOOT = "11111111-2222-3333-4444-555555555555"
+LATER_BOOT = "66666666-7777-8888-9999-AAAAAAAAAAAA"
 
 
 class FailedExportCleanTests(unittest.TestCase):
@@ -34,6 +36,18 @@ class FailedExportCleanTests(unittest.TestCase):
             (candidate / APP / "Contents/MacOS/GamepadLab").write_bytes(b"x" * 100)
         config.save_config(self.conf()); config.save_registry(config.load_registry())
         return candidate_id, candidate
+
+    def interrupted(self, letter: str, *, boot: object = BOOT, app: bool = True) -> tuple[str, Path]:
+        """ARC-DEV-3796: what a killed export endpoint leaves: lease, preflight, maybe a package, no observation."""
+        candidate_id, candidate = self.failed(letter, app=app)
+        (candidate / "evidence/export-observation.json").unlink()
+        preflight = candidate / "evidence/export-preflight.json"
+        if boot is not None:
+            preflight.write_text(json.dumps({**json.loads(preflight.read_text()), "bootSession": boot}))
+        return candidate_id, candidate
+
+    def booted(self, value: str | None):
+        return mock.patch.object(retention, "boot_session", return_value=value)
 
     def found(self, candidate_id: str, processes: tuple[str, ...] = ()) -> dict:
         with mock.patch.object(clean, "_processes", return_value=list(processes)):
@@ -149,6 +163,71 @@ class FailedExportCleanTests(unittest.TestCase):
         (candidate.parent / "current.json").write_text("{")
         self.assertEqual(self.found(candidate_id)["class"], "keep")
         self.assertEqual(self.apply()["removed"], []); self.assertTrue((candidate / APP).exists())
+
+    def test_an_interrupted_export_is_failed_once_the_machine_restarted(self) -> None:
+        candidate_id, candidate = self.interrupted("a")
+        bare, bare_path = self.interrupted("c", app=False)
+        evidence = (candidate / "evidence/export-preflight.json").read_bytes()
+        with self.booted(LATER_BOOT):
+            item = self.found(candidate_id)
+            self.assertEqual((item["class"], item["action"], item["payloadBytes"]), ("failed", "prune-failed", 100))
+            self.assertIn("interrupted", item["reason"]); self.assertIn("restarted", item["reason"])
+            self.assertEqual((self.found(bare)["class"], self.found(bare)["action"]), ("failed", None))
+            self.assertEqual(self.apply()["removed"], [candidate_id])
+            self.assertEqual(self.found(candidate_id)["class"], "pruned")
+        self.assertFalse((candidate / APP).exists()); self.assertTrue((bare_path / "evidence").is_dir())
+        self.assertEqual((candidate / "evidence/export-preflight.json").read_bytes(), evidence)
+        self.assertEqual(json.loads((candidate / "payload-pruned-v1.json").read_text())["reason"], "failed export (interrupted)")
+
+    def test_an_interrupted_export_that_cannot_be_proved_over_is_kept(self) -> None:
+        candidate_id, candidate = self.interrupted("a")
+        with self.booted(BOOT):
+            self.assert_kept(candidate_id, candidate, "has not restarted")
+        with self.booted(BOOT.lower()):
+            self.assert_kept(candidate_id, candidate, "has not restarted")
+        with self.booted(None):
+            self.assert_kept(candidate_id, candidate, "boot session cannot be read")
+        preflight = candidate / "evidence/export-preflight.json"
+        recorded = json.loads(preflight.read_text())
+        for value in (None, "", "yesterday", 7):
+            preflight.write_text(json.dumps({**recorded, "bootSession": value}))
+            with self.booted(LATER_BOOT):
+                self.assert_kept(candidate_id, candidate, "records no boot session")
+        preflight.write_text(json.dumps({**recorded, "candidateId": f"test:{TASK}:{'b' * 40}"}))
+        with self.booted(LATER_BOOT):
+            self.assert_kept(candidate_id, candidate, "preflight record is not bound")
+        preflight.unlink()
+        with self.booted(LATER_BOOT):
+            self.assert_kept(candidate_id, candidate, "no export preflight record")
+
+    def test_a_restart_does_not_override_a_lease_or_a_process(self) -> None:
+        candidate_id, candidate = self.interrupted("a")
+        with self.booted(LATER_BOOT):
+            lease = retention._try_exclusive(candidate / ".export-lease.lock")
+            try:
+                self.assert_kept(candidate_id, candidate, "holds its lease")
+            finally:
+                retention._release(lease)
+            self.assert_kept(candidate_id, candidate, "running process", (f"godot --export-debug macOS {candidate}/{APP}",))
+
+    def test_the_export_endpoint_records_the_boot_session_in_its_preflight(self) -> None:
+        (self.root / "artifacts").mkdir()
+        config.save_config(self.conf())
+        for letter, boot in (("a", BOOT), ("b", None)):
+            candidate = self.root / "artifacts" / TASK / (letter * 40)
+            args = type("Args", (), {"tool": "gamepad", "root_id": "test", "task": TASK, "candidate": letter * 40,
+                                     "manifest": str(candidate / "manifest.json"), "temporary_root": str(self.root.resolve()),
+                                     "output_bytes": 7, "temporary_bytes": None, "command": ["/usr/bin/false"]})()
+            with self.booted(boot), mock.patch.object(retention, "export_preflight", return_value={}), \
+                    mock.patch.object(export_endpoint.subprocess, "run", return_value=mock.Mock(returncode=1)):
+                self.assertEqual(export_endpoint.run_export(args), 1)
+            preflight = json.loads((candidate / "evidence/export-preflight.json").read_text())
+            self.assertEqual(preflight.get("bootSession"), boot)
+
+    @unittest.skipUnless(os.path.exists("/usr/sbin/sysctl") and os.uname().sysname == "Darwin", "macOS boot session")
+    def test_the_boot_session_of_this_machine_is_readable_and_stable(self) -> None:
+        first = retention.boot_session()
+        self.assertIsNotNone(first); self.assertEqual(retention.boot_session(), first)
 
 
 if __name__ == "__main__":

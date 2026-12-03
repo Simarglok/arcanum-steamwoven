@@ -217,6 +217,9 @@ def run_export(args: argparse.Namespace) -> int:
                         first_export=getattr(args, "first_export", False))
         preflight = {"schema": "arcanum-export-preflight-v1", **preflight,
                      "candidateId": candidate_id, "candidateCommit": args.candidate}
+        boot = retention.boot_session()
+        if boot is not None:  # ARC-DEV-3796: lets ./arcanum clean prove that an interrupted export is over
+            preflight["bootSession"] = boot
         evidence = candidate / "evidence" / "export-preflight.json"
         config.write_atomic(evidence, preflight)
         isolated = Path(tempfile.mkdtemp(prefix="arcanum-export-", dir=temporary_root))
