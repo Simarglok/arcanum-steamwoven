@@ -143,8 +143,9 @@ public partial class TerrainViewerApp
         ClearLevelMessages();
         Require(view.ShownTextForSelfTest == "", "the smoke's entries are cleared");
         var received = await ReceivedBlessingSmokeAsync(view, Require, Frames, ScriptShot);
+        var refused = await RefusedItemSmokeAsync(view, Require, Frames, ScriptShot);
         GD.Print("ARC-UI-023 native-smoke message-log PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-            Stored = stored, Sounds = _interfaceSoundsPlayed - played, Received = received, Pane = paned, Factor = panel.Factor, Parity = "NOT_VERIFIED" }));
+            Stored = stored, Sounds = _interfaceSoundsPlayed - played, Received = received, Refused = refused, Pane = paned, Factor = panel.Factor, Parity = "NOT_VERIFIED" }));
     }
 
     // ARC-UI-3873 (BC7): the hero's own session gains a blessing and a curse of the installed tables; the frame's flush posts each "received" entry with the type's icon, line 1000 and the number's body, and its sound; a held number and the removal
@@ -173,6 +174,34 @@ public partial class TerrainViewerApp
             require(session.RemoveHeroBlessing(session.Version, kind, number).Disposition == GameSessionDisposition.Changed, "remove the " + name);
             await frames(2);
             require(_blessingMessagesPosted == messages + 1 && _messageLog.Count == count + 1, $"a held {name} and its removal post nothing");
+            posted++;
+        }
+        ClearLevelMessages();
+        return posted;
+    }
+
+    // ARC-SCRIPT-3957 (CIM1, CIM2): a newspaper item (a created generic item) is made for the hero with a refusing insert check, as a script's create item is; the frame's flush posts
+    // the installed item.mes line of the code with the message sound, and the item lies on the hero's tile. Returns the entries posted (0 for a session without a hero).
+    private async Task<int> RefusedItemSmokeAsync(AreaMessageLogView view, Action<bool, string> require, Func<int, Task> frames, Action<string> shot)
+    {
+        if (_areaSession is not { } session || session.QueryHero() is null || _readyArea?.Snapshot is not { } snapshot || UseScriptHost(snapshot) is not { } host) return 0;
+        var texts = LevelTexts(TimeSpan.FromSeconds(30)) ?? throw new InvalidOperationException("ARC-UI-023 message log smoke: no level texts");
+        var posted = 0;
+        foreach (var (verdict, message, name) in new[] { (SessionInsertVerdict.NoRoom, GameSessionOwner.NoRoomMessage, "no-room"), (SessionInsertVerdict.TooHeavy, GameSessionOwner.TooHeavyMessage, "too-heavy") })
+        {
+            ClearLevelMessages();
+            _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
+            await frames(2);
+            var count = _messageLog.Count; var messages = _itemRefusalMessagesPosted; var sounds = _interfaceSoundsPlayed;
+            shot(name + "-before");
+            var made = host.GiveHeroPrototypeItem(AreaConversationHost.NewspaperPrototype, _ => verdict);
+            require(made is { Disposition: GameSessionDisposition.Changed, Item: { } item } && session.QueryObject(item)?.Place == SessionObjectPlace.Ground, $"the {name} item lies on the ground");
+            await frames(2);
+            var expected = AreaLevelMessages.ItemRefused(new(message), texts);
+            require(texts.Text(AreaLevelTexts.ItemPath, message) is not null && _itemRefusalMessagesPosted == messages + 1 && _messageLog.Count == count + 1 && _messageLog.Shown == expected
+                && view.DrawnTextsForSelfTest >= 1 && (_audio is null || _interfaceSoundsPlayed == sounds + 1),
+                $"the {name} refusal message (posted {_itemRefusalMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest}, sounds {_interfaceSoundsPlayed - sounds})");
+            shot(name);
             posted++;
         }
         ClearLevelMessages();

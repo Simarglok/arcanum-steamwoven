@@ -139,6 +139,45 @@ public sealed class HeroCreatedItemScriptTests
         Assert.AreEqual(SessionObjectPlace.Ground, owner.QueryObject("made:1")!.Place);
     }
 
+    // ARC-SCRIPT-3957 (ledger CIM1, CIM2): the message is item message 100 + the insert check's code; one receipt per refused item, taken once.
+    [TestMethod]
+    [DataRow(SessionInsertVerdict.TooHeavy, 101)]
+    [DataRow(SessionInsertVerdict.NoRoom, 102)]
+    [DataRow(SessionInsertVerdict.TechnologyRefused, 115)]
+    public void A_refused_created_item_leaves_one_receipt_with_the_codes_message(SessionInsertVerdict verdict, int message)
+    {
+        using var owner = Hero();
+        var made = owner.CreateItemForHero(owner.Version, Trinket, _ => verdict, new Host(owner));
+        Assert.AreEqual((GameSessionDisposition.Changed, (SessionInsertVerdict?)verdict), (made.Disposition, made.Verdict));
+        CollectionAssert.AreEqual(new[] { new SessionItemRefusalReceipt(message) }, owner.TakeItemRefusalReceipts().ToArray());
+        Assert.AreEqual(0, owner.TakeItemRefusalReceipts().Count, "taken once");
+    }
+
+    // ARC-SCRIPT-3957 (CIM2): the original shows nothing for a taken item or one its get script declined before the insert check.
+    [TestMethod]
+    public void A_taken_or_a_script_declined_created_item_leaves_no_receipt()
+    {
+        using var owner = Hero();
+        var host = new Host(owner);
+        owner.CreateItemForHero(owner.Version, Trinket, Accept, host);
+        host.Programs[GetScript] = Program(C(ScrCatalogue.Action.ReturnSkipDefault));
+        var declined = owner.CreateItemForHero(owner.Version, Trinket, _ => SessionInsertVerdict.TooHeavy, host);
+        Assert.AreEqual((int?)SessionScriptPoint.Get, declined.DeclinedBy);
+        Assert.AreEqual(0, owner.TakeItemRefusalReceipts().Count);
+    }
+
+    // ARC-SCRIPT-3957: the receipts wait for the host, the oldest going past the cap.
+    [TestMethod]
+    public void The_refusal_receipts_are_capped()
+    {
+        using var owner = Hero(attach: false);
+        owner.CreateItemForHero(owner.Version, Trinket, _ => SessionInsertVerdict.TooHeavy);
+        for (var i = 0; i < GameSessionOwner.MaxPendingItemRefusalReceipts; i++) owner.CreateItemForHero(owner.Version, Trinket, _ => SessionInsertVerdict.NoRoom);
+        var receipts = owner.TakeItemRefusalReceipts();
+        Assert.AreEqual(GameSessionOwner.MaxPendingItemRefusalReceipts, receipts.Count);
+        Assert.IsTrue(receipts.All(receipt => receipt.Message == GameSessionOwner.NoRoomMessage));
+    }
+
     [TestMethod]
     public void A_created_item_whose_prototype_has_scripts_is_refused_without_a_host_and_one_without_a_source_runs_none()
     {

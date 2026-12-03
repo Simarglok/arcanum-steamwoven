@@ -38,6 +38,7 @@ public sealed class HeroFirstGoldPileStateTests
             (given.Disposition, given.Failure, given.Item, owner.Version.Revision), "one revision, the ground pile named");
         Assert.AreEqual(0, owner.QueryGold(), "the coins never reached the hero");
         Assert.IsFalse(HasPile(owner));
+        CollectionAssert.AreEqual(new[] { new SessionItemRefusalReceipt(GameSessionOwner.NoRoomMessage) }, owner.TakeItemRefusalReceipts().ToArray(), "ARC-SCRIPT-3957 (CIM4)");
         var placed = owner.QueryPlacedItems().Single();
         Assert.AreEqual(("made:1", SessionPlacedSource.Made, Exterior, Start.Cell, SessionHeroGrid.GoldKind), (placed.Entity, placed.Source, placed.Map, placed.Cell, placed.Kind));
         Assert.AreEqual(40, owner.QueryMapInventory(Exterior)!.Ground.Single(ground => ground.Item.Entity == "made:1").Item.Facts.Quantity);
