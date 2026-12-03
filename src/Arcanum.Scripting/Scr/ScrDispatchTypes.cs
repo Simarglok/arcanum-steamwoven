@@ -1109,8 +1109,11 @@ public sealed class ScrEffects
     public IReadOnlyList<ScrSlideRequest> Slides { get; }
     /// <summary>ARC-SCRIPT-1764: the queue newspaper (85) and float newspaper headline (86) requests, in action order (ledger NP9, NP10).</summary>
     public IReadOnlyList<ScrNewspaperRequest> Newspapers { get; }
-    public bool IsEmpty => Writeback is null && DestroyTrapObject is null && GlobalFlags.Count == 0 && StoryState is null && Dialog is null && Calls.Count == 0
-        && Lines.Count == 0 && Sounds.Count == 0 && Teleports.Count == 0 && Schemes.Count == 0 && Schematics.Count == 0 && Readings.Count == 0 && SkillUses.Count == 0 && States.Count == 0
+    public bool IsEmpty => IsEmptyBesidesLines && Lines.Count == 0;
+
+    /// <summary>ARC-DEV-3728: nothing to apply but, at most, printed lines (which change no state of the game).</summary>
+    public bool IsEmptyBesidesLines => Writeback is null && DestroyTrapObject is null && GlobalFlags.Count == 0 && StoryState is null && Dialog is null && Calls.Count == 0
+        && Sounds.Count == 0 && Teleports.Count == 0 && Schemes.Count == 0 && Schematics.Count == 0 && Readings.Count == 0 && SkillUses.Count == 0 && States.Count == 0
         && EffectChanges.Count == 0 && EyeCandies.Count == 0 && SlotWrites.Count == 0 && Creations.Count == 0 && ObjectStates.Count == 0
         && Floats.Count == 0 && GlobalVariables.Count == 0 && PcVariables.Count == 0 && PcFlags.Count == 0
         && TownMaps.Count == 0 && AmmoUses.Count == 0 && Fades.Count == 0 && WorldChanges.Count == 0 && Slides.Count == 0 && Newspapers.Count == 0;

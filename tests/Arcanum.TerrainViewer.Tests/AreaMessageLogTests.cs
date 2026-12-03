@@ -33,6 +33,23 @@ public sealed class AreaMessageLogTests
     }
 
     [TestMethod]
+    public void A_kept_log_is_put_back_as_it_was()
+    {
+        // ARC-DEV-3728: a check that causes a posted line leaves no trace of it: ring, scroll position, drawn entry and quiet time.
+        var log = new AreaMessageLog();
+        for (var i = 0; i < AreaMessageLog.Capacity; i++) log.Post(Message($"m{i}"), i);
+        log.Older();
+        var (history, viewed, shown) = (log.History.ToArray(), log.Viewed, log.Shown);
+        var kept = log.Keep();
+        log.Post(Message("extra"), 100_000);
+        kept();
+        CollectionAssert.AreEqual(history, log.History.ToArray());
+        Assert.AreEqual(viewed, log.Viewed);
+        Assert.AreEqual(shown, log.Shown);
+        Assert.IsTrue(log.Post(Hover("h"), AreaMessageLog.Capacity + AreaMessageLog.QuietMilliseconds).Shown, "the quiet time is the kept one, not the undone line's");
+    }
+
+    [TestMethod]
     public void A_repeated_text_is_not_stored_again_but_drawn_with_its_sound()
     {
         var log = new AreaMessageLog();
