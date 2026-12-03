@@ -277,7 +277,8 @@ Plan slice S8 of the [dispatcher research](../research/scr-event-dispatcher.md#1
   changes of the move's earlier runs) or another item of the move (not a critter: 100); items are never being rewielded (no rewield
   yet, WE6).
 - **Refusals.** A run outside the set, an effect on any object but the PC, an add whose rule the host lacks, a cause outside 0..9 or
-  one the session does not own (race, gender, injury), an innate effect number, a full or unbounded effect list, a slot change of an
+  one the session does not own (gender, injury, and race for a rule with a stat change; a race-cause rule without one applies
+  since ARC-SCRIPT-3760, ledger [TZ33](../research/ledger/scripts.md#the-race-cause-of-an-items-add-effect-arc-script-3760)), an innate effect number, a full or unbounded effect list, a slot change of an
   object that is not an item of the move, an object the host or session does not know, a ratio read after an effect change of the
   same run that changed the hero's aptitude (with a call-ex in the run, any ratio read with such a change), and a trap destruction refuse the whole move: nothing is
   applied and the result lists the runs made (`Scripts`); later runs are not made.

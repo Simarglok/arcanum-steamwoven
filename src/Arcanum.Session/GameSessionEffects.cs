@@ -276,6 +276,14 @@ internal sealed class EffectDomain
     /// <summary>Causes the effect domain owns: not the race and gender setters' (innate), not the life domain's scars (injury).</summary>
     internal static bool OwnCause(EffectCause cause) =>
         Enum.IsDefined(cause) && cause is not (EffectCause.Race or EffectCause.Gender or EffectCause.Injury);
+
+    /// <summary>
+    /// ARC-SCRIPT-3760 (ledger TZ31, TZ32): the causes a durable entry of an item script's add effect, and of a saved list, may hold: the
+    /// domain's own, and the race cause for a rule without stat changes (installed script 30155; the character owner admits no stat effect
+    /// of an innate cause, and no installed script adds one). The innate race entry stays the setter's own, ahead of the durable list.
+    /// </summary>
+    internal static bool DurableCause(EffectCause cause, SessionEffectDefinition definition) =>
+        OwnCause(cause) || cause == EffectCause.Race && Stats(definition) is null;
 }
 
 /// <summary>ARC-MAGIC-1658, ARC-MAGIC-1723: a hero state a trial passes through before its steps and the rules of the innate entries the hero holds at that state (the removal stage lacks the removed cause's).</summary>
@@ -607,7 +615,7 @@ public sealed partial class GameSessionOwner
     private SessionEffectResult RejectEffect(GameSessionFailure failure) =>
         new(GameSessionDisposition.Rejected, failure, 0, null, new(_identity, _revision));
 
-    // Saved effects: only with a hero; every entry of an own cause with a rule of its number, every rule admitted and in use,
+    // Saved effects: only with a hero; every entry of a durable cause (DurableCause) with a rule of its number, every rule admitted and in use,
     // by ascending number; the entries applied in order to the restored hero, whose life facts must stay valid.
     private static GameSessionFailure ImportEffects(SessionEffectState saved, HeroDomain? hero, LifeDomain life, long clockMs, out EffectDomain effects)
     {
@@ -638,7 +646,7 @@ public sealed partial class GameSessionOwner
         }
         foreach (var entry in saved.Hero)
         {
-            if (!EffectDomain.OwnCause(entry.Cause) || !effects.Definitions.ContainsKey(entry.Number) ||
+            if (!effects.Definitions.TryGetValue(entry.Number, out var rule) || !EffectDomain.DurableCause(entry.Cause, rule) ||
                 EffectDomain.IsInnate(hero.State, entry.Number)) return GameSessionFailure.InvalidEffect;
             effects.Entries.Add(entry);
             try { effects.Applied.Add(ApplyStats(hero.Stats, entry, effects.Definitions)); }
