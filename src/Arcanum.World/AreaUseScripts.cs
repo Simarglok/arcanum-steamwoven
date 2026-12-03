@@ -2635,7 +2635,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         : ScrEffectApplier.ApplyTransformingStates(effects.ObjectStates, ApplyObjectState,
             request =>
             {
-                if ((transforming.Made = ApplyTransform(request, keepRemovalLines: true)) is { } made) _world!.TransformMade?.Invoke(made.Code);
+                if ((transforming.Made = ApplyTransform(request, keepRemovalLines: true)) is { } made && !TransformsItemInUse(request.Object)) _world!.TransformMade?.Invoke(made.Code);
                 return transforming.Made;
             },
             request =>
@@ -3768,6 +3768,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (ScrTransformedObject.Is(obj)) return Not("the object a transform made");
         // ARC-SCRIPT-3915: the old object's destroy script runs inside its transform; a transform of it there would create critters and run that script again without end.
         if (_inTransform.Contains(obj)) return Not("it is being transformed already: its destroy script transforms it again");
+        // ARC-SCRIPT-3942: the item whose use script runs transforms into an item (installed: 1198).
+        if (TransformsItemInUse(obj)) return ItemTransformRefusal(request) is { } itemWhy ? Not(itemWhy) : null;
         if (IsPc(obj) || obj.Map != _shownMap || Row(obj) is not { Type: NpcType }) return Not("only an NPC of the shown map");
         if (AlreadyDestroyed(obj)) return Not("the NPC is destroyed already");
         if (DestroyPointRefusal(obj) is { } scriptWhy) return Not(scriptWhy);
@@ -3779,6 +3781,37 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (TransformDestroyRefusal(obj, cell) is { } dropWhy) return Not($"the session would refuse the destroy's drops ({dropWhy})");
         if (_session.QueryCreateObjectRefusal(SessionCreatedKind.Critter, request.Value + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), cell) is { } why) return Not($"the session would refuse it ({why})");
         return null;
+    }
+
+    // ARC-SCRIPT-3942: whether the object is the item whose use script runs now.
+    private bool TransformsItemInUse(ScrObjectRef obj) => _itemUse is { } used && used.Equals(obj);
+
+    // ARC-SCRIPT-3942 (ledger TZ58-TZ60; 0x447220 case 0x28, 0x43CCA0, 0x4617F0): why the item in use cannot become an item of the prototype, or null. Modelled: the hero's own
+    // undamaged generic item into a generic item prototype with no get or insert-item script (installed: 1198, 15087 into 15088).
+    private string? ItemTransformRefusal(ScrObjectStateRequest request)
+    {
+        var obj = request.Object;
+        if (_itemUser is not null) return "only an item the hero uses";
+        if (_world?.Item(request.Value) is not { } made) return "no item prototype the session can create";
+        if (made.Scripts.Any(script => script.Point is SessionScriptPoint.Get or SessionScriptPoint.InsertItem)) return "the new item has a get or insert-item script";
+        // The original gives the new item the old one's hit-point percentage (0x4AB400); the share of a damaged item is not carried here.
+        if (Row(obj) is { } row && Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields is { } fields && SessionItemConditions.FromCombatFields(fields) is { } baseline
+            && _session.QueryItemCondition(obj.Code, baseline) is { Damage: > 0 })
+            return "the item is damaged: its hit-point share is not carried to the new item";
+        return _session.ItemTransformRefusal(obj.Code, made.Kind, ItemScripts) is { } why ? $"the session would refuse it ({why})" : null;
+    }
+
+    // ARC-SCRIPT-3942 (ledger TZ58, TZ59): the old item leaves the hero's list and is destroyed (its remove-item script runs), then the new item is inserted as any created one
+    // (0x4617F0: get and insert-item scripts, weight, the first free grid place; refused, it lies on the hero's tile). ItemTransformRefusal planned it. Returns the made item.
+    private ScrObjectRef? ApplyItemTransform(ScrObjectStateRequest request)
+    {
+        var removed = _session.DestroyTransformedItem(_session.Version, request.Object.Code, ItemScripts);
+        if (removed.Disposition == GameSessionDisposition.Rejected) return null;
+        _removalMessages.AddRange(removed.Messages);
+        if (GiveHeroPrototypeItem(request.Value, InsertCheck ?? AreaInventoryHost.DiagnosticInsertCheck) is not { Disposition: not GameSessionDisposition.Rejected, Item: { } item } made) return null;
+        LastCreatedItem = made;
+        _removalMessages.AddRange(made.Messages);
+        return new ScrObjectRef(_shownMap, item);
     }
 
     // ARC-SCRIPT-3941: whether the object is a critter the session created and still holds.
@@ -3823,6 +3856,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         LastTransformed = null;
         var old = request.Object;
+        if (TransformsItemInUse(old)) return ApplyItemTransform(request);
         var cell = Place(old)!.Value;
         // The plan's vitals may have moved since (an earlier request of the run): read again, refuse on any that cannot carry.
         if (_world?.Vitals?.Invoke(old.Code) is not { MaxHitPoints: > 0, MaxFatigue: > 0 } oldVitals) return null;

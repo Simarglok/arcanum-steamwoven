@@ -1,0 +1,168 @@
+using System.Buffers.Binary;
+using Arcanum.Data.Area;
+using Arcanum.Data.Content;
+using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.TerrainViewer.Tests;
+
+/// <summary>
+/// ARC-SCRIPT-3942 (ledger TZ58-TZ61): a use run of the use-script host transforms the item in use. Synthetic rows and a synthetic script of the shape of the installed 1198
+/// (toggle state of the target, transform the item, skip default); the installed script itself runs in the opt-in real-data test.
+/// </summary>
+[TestClass]
+public sealed class AreaItemTransformTests
+{
+    private const int TransformScript = 821, NpcType = 16, GenericType = 14, NpcName = 6556, OldPrototype = 15087, NewPrototype = 15088, Operand = 15068;
+    private const byte Attachee = (byte)ScrFocusKind.Attachee, Extra = (byte)ScrFocusKind.ExtraObject;
+
+    private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
+    private static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
+
+    private static AreaObjectRecord Row(int index, int type, int? script)
+    {
+        var fields = new List<AreaFieldValue> { new(18, AreaPresence.Value, AreaValueOrigin.Instance, 0u, [], null), new(21, AreaPresence.Value, AreaValueOrigin.Instance, NpcName, [], null) };
+        if (script is { } use) fields.Add(new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(ScrPoint.Use, [0, 0, use])], null));
+        return new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, 10 + index, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], fields, true, true, true);
+    }
+
+    private static AreaInventoryMap Item(int script, SessionItemType type) => new(1, new([], [new SessionSeedItem(Entity(6), new(new(type, OldPrototype, 5609, 15067), 10, 0, 0, null, []), new CellCoord(16, 20))]),
+        new Dictionary<string, AreaObjectRecord> { [Entity(6)] = Row(6, GenericType, script) });
+
+    private static AreaPrototypeItem Made(params SessionPrototypeScript[] scripts) => new(new(SessionItemType.Generic, NewPrototype, 5610, 15068), 0x1234, new(50)) { Scripts = scripts };
+
+    private static AreaScriptWorld World(Func<int, AreaPrototypeItem?> items) => new(() => new(12, 20), _ => false, items, () => null);
+
+    private static void WithContent(Action<ScriptContent> test)
+    {
+        var root = Directory.CreateTempSubdirectory("arc-script-3942-");
+        try
+        {
+            void Write(string relative, byte[] bytes)
+            {
+                var path = Path.Combine(root.FullName, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, bytes);
+            }
+            Write("tig.dat", AreaOwnerFixture.Dat());
+            Write("modules/Syn.dat", AreaOwnerFixture.Dat());
+            Write("scr/00821transform.scr", Program(
+                (ScrCatalogue.Action.ToggleState, [(Extra, -1)]),
+                (ScrCatalogue.Action.TransformObject, [((byte)ScrValueKind.Number, Operand)]),
+                (ScrCatalogue.Action.ReturnSkipDefault, [])));
+            using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
+            test(content);
+        }
+        finally { root.Delete(true); }
+    }
+
+    private static byte[] Program(params (int Action, (byte Kind, int Value)[] Operands)[] lines)
+    {
+        var bytes = new byte[64 + lines.Length * 132];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(52), lines.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(56), lines.Length);
+        for (var line = 0; line < lines.Length; line++)
+        {
+            var slot = bytes.AsSpan(64 + line * 132 + 44, 44);
+            BinaryPrimitives.WriteInt32LittleEndian(slot, lines[line].Action);
+            for (var i = 0; i < lines[line].Operands.Length; i++) { slot[4 + i] = lines[line].Operands[i].Kind; BinaryPrimitives.WriteInt32LittleEndian(slot[(12 + 4 * i)..], lines[line].Operands[i].Value); }
+        }
+        return bytes;
+    }
+
+    // The hero holds the item beside an NPC of the shown map, which is the use's target.
+    private static (AreaUseScriptHost Host, AreaObjectRecord Npc) Setup(GameSessionOwner session, ScriptContent content, SessionItemType type, Func<int, AreaPrototypeItem?> items, SessionInsertCheck? insert = null)
+    {
+        var map = Item(TransformScript, type);
+        var inventory = new AreaInventoryHost([map]);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(6)).Disposition);
+        var npc = Row(1, NpcType, null);
+        return (new AreaUseScriptHost(session, 1, [npc], [map], content, World(items)) { InsertCheck = insert }, npc);
+    }
+
+    [TestMethod]
+    public void The_target_toggles_and_the_item_in_use_becomes_the_new_item_in_the_heros_list()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var (host, npc) = Setup(session, content, SessionItemType.Generic, number => number == Operand ? Made() : null);
+            var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, AreaUseScriptHost.EntityId(npc));
+            Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
+            Assert.IsFalse(ran.Detail.Contains("left out", StringComparison.Ordinal), ran.Detail);
+            Assert.IsTrue(AreaUseScriptHost.NpcOff(session, 1, AreaUseScriptHost.EntityId(npc), 0), "the target is switched off");
+            Assert.IsTrue(session.IsItemDestroyed(Entity(6)), "the old item is destroyed");
+            var made = host.LastCreatedItem!.Value;
+            Assert.AreEqual((GameSessionDisposition.Changed, SessionInsertVerdict.Accepted), (made.Disposition, made.Verdict), made.Failure.ToString());
+            Assert.AreEqual(NewPrototype, session.QueryPrototypeItemKind(made.Item!)!.Value.Prototype);
+            Assert.AreEqual(made.Item, session.QueryNamedItem(null, 5610)?.Entity, "the hero holds it");
+            Assert.IsNull(session.QueryNamedItem(null, 5609), "the old one is gone");
+            using var loaded = ConversationSessionFixture.SaveAndLoad(session);
+            Assert.IsTrue(loaded.IsItemDestroyed(Entity(6)), "saved");
+            Assert.AreEqual(NewPrototype, loaded.QueryPrototypeItemKind(made.Item!)!.Value.Prototype);
+        });
+    }
+
+    [TestMethod]
+    public void A_new_item_the_hero_cannot_take_lies_on_the_ground_and_the_old_one_is_gone()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var (host, npc) = Setup(session, content, SessionItemType.Generic, _ => Made(), _ => SessionInsertVerdict.NoRoom);
+            var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, AreaUseScriptHost.EntityId(npc));
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(session.IsItemDestroyed(Entity(6)));
+            var made = host.LastCreatedItem!.Value;
+            Assert.AreEqual(SessionInsertVerdict.NoRoom, made.Verdict);
+            Assert.IsTrue(session.QueryPlacedItems().Any(placed => placed.Entity == made.Item), "on the hero's tile");
+        });
+    }
+
+    [TestMethod]
+    [DataRow(SessionItemType.Food, false, false, DisplayName = "an item in use that is no generic item")]
+    [DataRow(SessionItemType.Generic, true, false, DisplayName = "a new prototype with a get script")]
+    [DataRow(SessionItemType.Generic, false, true, DisplayName = "no item prototype")]
+    public void A_transform_the_host_cannot_make_leaves_the_run_unapplied_whole(SessionItemType type, bool getScript, bool unknown)
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var (host, npc) = Setup(session, content, type, _ => unknown ? null : getScript ? Made(new SessionPrototypeScript(SessionScriptPoint.Get, 1, 0, 0)) : Made());
+            var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, AreaUseScriptHost.EntityId(npc));
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, "transform of");
+            Assert.IsFalse(session.IsItemDestroyed(Entity(6)));
+            Assert.IsFalse(AreaUseScriptHost.NpcOff(session, 1, AreaUseScriptHost.EntityId(npc), 0), "the toggle before it was not applied");
+        });
+    }
+
+    // ARC-SCRIPT-3942 opt-in (DAT_ROOT): the installed use script 1198 with the installed prototype 15088, run on an invented item row and an invented target NPC named as its target is (6556).
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_item_use_script_1198_toggles_its_target_and_transforms_the_item()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        using var content = ConversationSessionFixture.Scripts(root);
+        using var prototypes = new AreaPrototypeItems(ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!);
+        using var session = ConversationSessionFixture.CreateWithHero();
+        var map = Item(1198, SessionItemType.Generic);
+        var inventory = new AreaInventoryHost([map]);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(6)).Disposition);
+        var npc = Row(1, NpcType, null);
+        var host = new AreaUseScriptHost(session, 1, [npc], [map], content, World(prototypes.ScriptItem));
+        var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, AreaUseScriptHost.EntityId(npc));
+        Console.WriteLine($"script 1198: outcome {ran.Outcome}, run {ran.Run?.Outcome}/{ran.Run?.Stop}, made {host.LastCreatedItem?.Item} {host.LastCreatedItem?.Verdict}, detail {ran.Detail}");
+        Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
+        Assert.IsFalse(ran.Detail.Contains("left out", StringComparison.Ordinal), ran.Detail);
+        Assert.IsTrue(AreaUseScriptHost.NpcOff(session, 1, AreaUseScriptHost.EntityId(npc), 0));
+        Assert.IsTrue(session.IsItemDestroyed(Entity(6)));
+        Assert.AreEqual(NewPrototype, session.QueryPrototypeItemKind(host.LastCreatedItem!.Value.Item!)!.Value.Prototype);
+    }
+}
