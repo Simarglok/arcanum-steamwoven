@@ -50,10 +50,10 @@ public sealed class AreaRelightSelectorTests
     {
         var selector = new RelightSelector(32);
         var candidates = Random(7, 120, false);
-        selector.Select(candidates, true, 600, 400, 800, 500);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var frame = 0; frame < 500; frame++) selector.Select(candidates, frame % 2 == 0, 600 + frame % 5, 400, 800, 500);
-        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.AreEqual(0L, AllocationProbe.BytesAllocatedBy(() =>
+        {
+            for (var frame = 0; frame < 500; frame++) selector.Select(candidates, frame % 2 == 0, 600 + frame % 5, 400, 800, 500);
+        }));
     }
 
     [TestMethod]
