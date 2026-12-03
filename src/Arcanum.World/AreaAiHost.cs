@@ -609,10 +609,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (_session.QueryCombatRound() is not { } round) { _roundSeen = false; return; }
         if (!_roundSeen)
         {
-            _roundSeen = true;
             using (_session.SuppressRoundCallback())
             {
-                EndNodes(_session.SweepGoalsForRoundStart().Steps);
+                // ARC-COMBAT-3833: an entry made from inside a spell run (its attack notice) finds the table busy: the round's start is followed at the next observation.
+                var swept = _session.SweepGoalsForRoundStart();
+                if (swept.Failure == SessionGoalFailure.PassInProgress) return;
+                _roundSeen = true;
+                EndNodes(swept.Steps);
                 foreach (var participant in round.Participants)
                     if (Id(participant) is { } who && who != Pc) InterruptRuns(who, GoalInterruptRules.OrdinaryActions);
             }

@@ -1085,7 +1085,9 @@ Built (ARC-COMBAT-3833): a hero entering turn-based combat mode holds the turn o
 cuts the head's runs at once. Steamwoven begins the round with the hero's subturn; the skips of those before the first able
 participant, with their stun countdowns, stay. Limits: the host's cut runs the same level-3 table interrupt and cast goals behave as at
 any other interrupt (ATB17's item loss and leaked run are not separately checked in the viewer); a turn the pass itself gives away
-inside the hook (ATB18) is played by the next round frame, not nested; the 0 answer of ATB15 is not modelled.
+inside the hook (ATB18) is played by the next round frame, not nested; the 0 answer of ATB15 and its turn set for a round already running are not
+modelled (a round needs the hero already in combat mode); an entry made from inside a spell run finds the goal table busy, so the head's
+pass starts no run there and the round start's interrupts come at the host's next observation.
 
 ARC-COMBAT-3667 (one reading, F1, 2026-12-03, the executable exports) read the starter's tails:
 

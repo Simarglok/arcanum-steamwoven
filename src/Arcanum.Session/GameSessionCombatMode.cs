@@ -286,7 +286,7 @@ public sealed partial class GameSessionOwner
         context.Entry?.PlayHeadSubturn();
         var taken = SetCombatTurn(new(_identity, _revision), SessionCombatant.Hero, context.World!);
         if (taken.Disposition == GameSessionDisposition.Changed) context.Entry?.CutHeadSubturn();
-        return started with { Failure = taken.Failure, Events = [.. started.Events, .. taken.Events] };
+        return started with { Failure = taken.Failure, Events = [.. started.Events, .. taken.Events], Version = new(_identity, _revision) };
     }
 
     // Whether a surrender's combat-mode exit (0x4B3F20) acts for an NPC in combat mode: the toggle's refusals for leaving.
