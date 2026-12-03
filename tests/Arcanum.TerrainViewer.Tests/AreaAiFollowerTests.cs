@@ -2076,6 +2076,21 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
+    public void A_followers_pick_locks_use_with_an_item_starts_a_fresh_item_line()
+    {
+        // ARC-AI-3822: the use appends to the item line, so it starts its own. The healing kit stands in for lockpicks: its skill use appends to the line.
+        var (_, host, _, _, companion) = Open(healer: true);
+        host.ReWield(companion, allSlots: true);
+        StringAssert.StartsWith(host.TraceOf(companion)?.Item, "rewield ");
+        for (var use = 0; use < 2; use++) host.StartPickLocks(companion, "door:1", Entity(2));
+        var line = host.TraceOf(companion)!.Item!;
+        StringAssert.StartsWith(line, "pick-locks item " + Entity(2));
+        Assert.IsFalse(line.Contains("rewield", StringComparison.Ordinal), line);
+        Assert.AreEqual(line.IndexOf(" with ", StringComparison.Ordinal), line.LastIndexOf(" with ", StringComparison.Ordinal), line);
+        StringAssert.Contains(line, " with " + Entity(2));
+    }
+
+    [TestMethod]
     public void The_chooser_lists_the_followers_of_a_follower_after_the_direct_ones()
     {
         // ARC-COMBAT-1878 (0x441260): the all-followers list recurses into each follower's own array: an NPC under the companion is a candidate too, after the companion.

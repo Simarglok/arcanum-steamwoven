@@ -457,6 +457,7 @@ public static partial class AiExecutorRules
                     : new(Move.Push, Frame: Child(GoalType.MoveNear, goal), Reason: AiExecutorReason.ActionApproach);
             default:
                 if (goal.Item is not { } item || world.ItemHolder(item) != owner) return End(AiExecutorReason.ItemNotHeld);
+                world.ItemUseGoalUses(owner, item);
                 UseItemNow(world, owner, item, target);
                 return End(AiExecutorReason.ItemUsed);
         }

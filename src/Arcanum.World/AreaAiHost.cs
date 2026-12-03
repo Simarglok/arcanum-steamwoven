@@ -1837,7 +1837,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ArgumentNullException.ThrowIfNull(target);
         if (!RunsFollower(follower)) return false;
         if (item is null) StartSkillWithItem(follower, null, target, AiExecutorRules.PickLocksSkill);
-        else AiExecutorRules.UseItemNow(this, follower, item, target);
+        else
+        {
+            Trace(follower).Item = $"pick-locks item {item}";
+            AiExecutorRules.UseItemNow(this, follower, item, target);
+        }
         return RunOf(follower) is { Bottom: { Goal: GoalType.UseItemWithSkill, Skill: AiExecutorRules.PickLocksSkill } bottom } && bottom.Target == target;
     }
 
@@ -3663,6 +3667,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public string? ItemHolder(string item) => _scene.Combat.NpcHolder(_session, item);
 
     // ---- ARC-WORLD-108: an NPC's item use (0x462CC0: goal 39's last node and the chooser's use at once) ----
+
+    // ARC-AI-3822: the use appends to the item line, so goal 39's use starts that line (as UseItemAtOnce's callers and StartPickLocks do).
+    public void ItemUseGoalUses(string owner, string item) => Trace(owner).Item = $"goal item {item}";
 
     /// <summary>The item use's facts of an NPC's item: its fields' type and flags (<see cref="AreaItemUseFacts"/>), its spell charges and
     /// magical flag as the cast host's item lookup gives them, and the scroll test (a scroll and the user's intelligence below 5,
