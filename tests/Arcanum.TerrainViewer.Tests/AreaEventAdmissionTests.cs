@@ -64,13 +64,12 @@ public sealed class AreaEventAdmissionTests
         new(session, 1, [npc], [], content, new AreaScriptWorld(() => new CellCoord(12, 21), _ => false, _ => null, () => null));
 
     [TestMethod]
-    public void The_use_hosts_set_is_the_interpreters_set_without_transform()
+    public void The_use_hosts_set_is_the_interpreters_whole_set()
     {
         var set = AreaUseScriptHost.Admission;
         var latest = ScrAdmissionSet.Latest;
-        CollectionAssert.AreEquivalent(new[] { ScrCatalogue.Action.TransformObject }, latest.Actions.Except(set.Actions).ToArray());
-        Assert.IsTrue(set.Actions.IsSubsetOf(latest.Actions));
-        Assert.IsTrue(set.Conditions.SetEquals(latest.Conditions) && set.FocusKinds.SetEquals(latest.FocusKinds) && set.ValueKinds.SetEquals(latest.ValueKinds));
+        // ARC-SCRIPT-3915: transform object (40), the last action left out, is in the set too.
+        Assert.IsTrue(set.Actions.SetEquals(latest.Actions) && set.Conditions.SetEquals(latest.Conditions) && set.FocusKinds.SetEquals(latest.FocusKinds) && set.ValueKinds.SetEquals(latest.ValueKinds));
         Assert.AreEqual(latest.CounterIndexWraps, set.CounterIndexWraps);
     }
 
