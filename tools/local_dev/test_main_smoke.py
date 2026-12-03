@@ -388,6 +388,27 @@ class RunTests(unittest.TestCase):
         self.assertEqual(len(list(self.tmp.iterdir())), 0, "the temporary folder is removed")
 
 
+    def test_a_stop_during_the_checkout_waits_for_it(self) -> None:
+        def stopped(number, _frame):
+            raise package.PackageError(f"stopped by signal {number}")
+        previous = signal.signal(signal.SIGTERM, stopped)
+        self.addCleanup(signal.signal, signal.SIGTERM, previous)
+        real, finished = package.git, []
+
+        def git(root, *arguments):
+            if arguments[:2] != ("worktree", "add"):
+                return real(root, *arguments)
+            signal.raise_signal(signal.SIGTERM)
+            result = real(root, *arguments)
+            finished.append(True)
+            return result
+        self.runner = lambda *_arguments: self.fail("no step starts after a stop")  # type: ignore[method-assign]
+        with mock.patch.object(package, "git", git):
+            self.assertEqual(self.run_it(), main_smoke.INCONCLUSIVE)
+        self.assertEqual(finished, [True], "the checkout was not cut off")
+        self.assertEqual(len(list(self.tmp.iterdir())), 0, "the temporary folder is removed")
+
+
 class LaunchdTests(unittest.TestCase):
     def test_the_agent_runs_every_two_hours_from_a_fresh_worktree(self) -> None:
         data = plistlib.loads(main_smoke.launchd_plist(Path("/repo with space"), {"PATH": "/usr/bin"}))
@@ -424,10 +445,17 @@ if os.environ.get("QUICK"):
 time.sleep(600)
 """
 
-# git, but the named operation then hangs: `fetch` before it did anything, `add` after it made the worktree.
+# git, but with the named operation held up: `fetch` hangs; `add` has, like git's own checkout, a child process that
+# still writes into the new worktree after the stop.
 FAKE_GIT = """#!/bin/sh
 if [ "$3" = fetch ] && [ "$HANG" = fetch ]; then echo hung >> "$MARKS"; exec /bin/sleep 600; fi
-if [ "$4" = add ] && [ "$HANG" = add ]; then {git} "$@" || exit 1; echo hung >> "$MARKS"; exec /bin/sleep 600; fi
+if [ "$4" = add ] && [ "$HANG" = add ]; then
+  {git} "$@" || exit 1
+  echo hung >> "$MARKS"
+  (/bin/sleep 1; echo late > "$7/late"; echo added >> "$MARKS") &
+  wait
+  exit 0
+fi
 exec {git} "$@"
 """
 LAUNCHD_WAIT = 60.0  # only for a failing test; a passing one waits for the marks and the shell's end
@@ -500,14 +528,14 @@ class LaunchdStopTests(unittest.TestCase):
         self.assert_nothing_left()
 
     def test_a_stop_during_the_fetch_or_the_checkout_starts_no_command(self) -> None:
-        for hang in ("fetch", "add"):
+        for hang, marks in (("fetch", ["hung"]), ("add", ["hung", "added"])):
             with self.subTest(hang):
                 self.marks.unlink(missing_ok=True)
                 shell = self.start(HANG=hang)
                 self.wait_for_mark(shell)
                 shell.send_signal(signal.SIGTERM)
                 self.assertNotEqual(shell.wait(LAUNCHD_WAIT), 0)
-                self.assertEqual(self.marked(), ["hung"])
+                self.assertEqual(self.marked(), marks, "a started checkout ends before its folder is removed")
                 self.assert_nothing_left()
 
 

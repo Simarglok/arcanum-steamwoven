@@ -321,8 +321,10 @@ def main_smoke(*, root: Path, folder: Path, fetch: bool, force: bool, keep_work:
     outcome = INCONCLUSIVE
     added = False
     try:
-        package.git(root, "worktree", "add", "--detach", str(checkout), sha)
-        added = True
+        # a stop waits for the checkout: cut off, `git worktree add` leaves the git that writes the files running
+        with daily.stops_deferred():
+            package.git(root, "worktree", "add", "--detach", str(checkout), sha)
+            added = True
         started = stamp(now())
         note(f"rolling smoke {started} commit {sha} ({date}) zones {zones}")
         log = logs / "smoke.log"
@@ -441,8 +443,10 @@ def lock(root: Path) -> int:
 
 
 def launchd_script(root: Path) -> str:
-    """The agent's zsh script. launchd's stop signals only this shell (ARC-DEV-3769), so every long step runs as a
-    background child the shell passes the stop on to and waits for; the shell then removes its own worktree."""
+    """The agent's zsh script. launchd's stop signals only this shell (ARC-DEV-3769), so the fetch and main-smoke run as
+    background children the shell passes the stop on to and waits for; the shell then removes its own worktree. The
+    checkout stays in the foreground, so a stop waits for it: a signal to `git worktree add` alone would leave the git
+    that writes the files running while the folder is removed."""
     return (
         'stop=0; child=; W=; code=0; '
         'trap \'stop=1; [ -n "$child" ] && kill -TERM "$child" 2>/dev/null\' TERM HUP INT QUIT; '
@@ -451,12 +455,14 @@ def launchd_script(root: Path) -> str:
         'step() { [ $stop = 0 ] || return 143; (trap - INT QUIT; exec "$@") & child=$!; '
         '[ $stop = 0 ] || kill -TERM $child 2>/dev/null; '
         'wait $child; code=$?; while kill -0 $child 2>/dev/null; do wait $child; code=$?; done; child=; return $code; }; '
-        f'REPO={shlex.quote(str(root))}; step git -C "$REPO" fetch origin main -q || exit 1; '
+        f'REPO={shlex.quote(str(root))}; step git -C "$REPO" fetch origin main -q || '
+        '{ [ $stop = 0 ] || echo "main-smoke agent: stopped during the fetch"; exit 1; }; '
         'W=$(mktemp -d "${TMPDIR:-/tmp}/arcanum-launch.XXXXXX") || exit 1; '
-        'if step git -C "$REPO" worktree add --detach -q "$W/wt" origin/main; then '
+        'if git -C "$REPO" worktree add --detach -q "$W/wt" origin/main; then '
         'cd "$W/wt" && step /usr/bin/caffeinate -i ./arcanum main-smoke; code=$?; else code=1; fi; '
         'cd /; [ -e "$W/wt" ] && git -C "$REPO" worktree remove --force "$W/wt"; rm -rf "$W"; '
-        '[ $stop = 0 ] || echo "main-smoke agent: stopped, its worktree is removed"; exit $code')
+        'if [ $stop = 1 ]; then if [ -e "$W" ]; then echo "main-smoke agent: stopped, could not remove $W"; '
+        'else echo "main-smoke agent: stopped, its worktree is removed"; fi; fi; exit $code')
 
 
 def launchd_plist(root: Path, environ: dict[str, str]) -> bytes:

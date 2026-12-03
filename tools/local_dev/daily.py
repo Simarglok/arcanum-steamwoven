@@ -264,6 +264,18 @@ def _signals_held(handler: Callable[[int, object], None] | signal.Handlers) -> I
             signal.signal(number, old)
 
 
+@contextlib.contextmanager
+def stops_deferred() -> Iterator[None]:
+    """A stop signal that arrives inside the block is raised only when the block has ended."""
+    pending: list[int] = []
+    try:
+        with _signals_held(lambda number, _frame: pending.append(number)):
+            yield
+    finally:
+        for number in pending:
+            signal.raise_signal(number)
+
+
 def stop_step(child: subprocess.Popen[bytes], pending: list[int]) -> bool:
     """ARC-DEV-2243: end a step's whole process group: SIGTERM, on which a launch-queue wrapper in it stops its own
     command (a group of its own, which a signal to this one does not reach) and gives up its place; what is left after the
@@ -286,14 +298,9 @@ def start_step(command: Sequence[str], cwd: Path, environment: dict[str, str], h
                started: list[subprocess.Popen[bytes]]) -> None:
     """Start the step as the leader of its own process group, into `started`. A stop signal that arrives while it starts
     is raised only once the step is there to be stopped."""
-    pending: list[int] = []
-    try:
-        with _signals_held(lambda number, _frame: pending.append(number)):
-            started.append(subprocess.Popen(list(command), cwd=cwd, env=environment, stdin=subprocess.DEVNULL,
-                                            stdout=handle, stderr=subprocess.STDOUT, start_new_session=True))
-    finally:
-        for number in pending:
-            signal.raise_signal(number)
+    with stops_deferred():
+        started.append(subprocess.Popen(list(command), cwd=cwd, env=environment, stdin=subprocess.DEVNULL,
+                                        stdout=handle, stderr=subprocess.STDOUT, start_new_session=True))
 
 
 def run_logged(command: Sequence[str], cwd: Path, environment: dict[str, str], log: Path, minutes: float | None) -> int:
