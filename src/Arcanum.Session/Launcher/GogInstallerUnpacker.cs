@@ -31,7 +31,8 @@ public sealed record GogInstallResult(GogInstallStatus Status, string? Detail = 
 public sealed record GogToolOutcome(int ExitCode, IReadOnlyList<string> Lines, bool Started = true);
 
 /// <summary>Runs <paramref name="tool"/> with <paramref name="arguments"/> (never through a shell), reports each output line as it comes
-/// and stops the tool when <paramref name="cancel"/> is cancelled. Tests pass a synthetic one.</summary>
+/// (one <paramref name="onLine"/> call at a time, though not always on the same thread) and stops the tool when
+/// <paramref name="cancel"/> is cancelled. Tests pass a synthetic one.</summary>
 public delegate Task<GogToolOutcome> GogToolRunner(string tool, IReadOnlyList<string> arguments, Action<string> onLine, CancellationToken cancel);
 
 /// <summary>The unpack's limits and stand-ins. The defaults are the retail 1.0.7.4 executable and this machine's disk.</summary>
@@ -260,7 +261,9 @@ public sealed class GogInstallerUnpacker
     private static bool Admissible(string path) => !string.IsNullOrWhiteSpace(path) && path.Length <= GameFolderLocator.MaxPathLength && !path.Any(char.IsControl);
 
     /// <summary>The default runner: starts the tool without a shell (arguments as a list), no console window, no input, and reads both
-    /// output streams line by line. Cancelling kills the tool and its children.</summary>
+    /// output streams line by line. The two streams are read on their own threads, so <paramref name="onLine"/> is called under one lock
+    /// (ARC-DEV-1432): never twice at once, the kept lines in the order of <see cref="GogToolOutcome.Lines"/>. It must not wait for another line.
+    /// Cancelling kills the tool and its children.</summary>
     public static async Task<GogToolOutcome> RunProcessAsync(string tool, IReadOnlyList<string> arguments, Action<string> onLine, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(arguments);
@@ -275,8 +278,11 @@ public sealed class GogInstallerUnpacker
         {
             if (data is null) return;
             var line = data.Length <= MaxLineLength ? data : data[..MaxLineLength];
-            lock (lines) { if (lines.Count < MaxToolLines) lines.Add(line); }
-            onLine(line);
+            lock (lines)
+            {
+                if (lines.Count < MaxToolLines) lines.Add(line);
+                onLine(line);
+            }
         }
         using var process = new Process { StartInfo = info };
         process.OutputDataReceived += (_, e) => Add(e.Data);

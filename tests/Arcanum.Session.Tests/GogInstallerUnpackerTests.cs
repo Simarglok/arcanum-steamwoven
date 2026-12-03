@@ -305,17 +305,38 @@ public sealed class GogInstallerUnpackerTests
         Assert.IsTrue(outcome.Started);
         Assert.AreEqual(3, outcome.ExitCode);
         CollectionAssert.AreEquivalent(new[] { "out1", "err1", "[]" }, outcome.Lines.ToArray(), "standard input is closed, so a prompt cannot wait");
-        CollectionAssert.AreEquivalent(outcome.Lines.ToArray(), seen);
+        CollectionAssert.AreEqual(outcome.Lines.ToArray(), seen, "every line is reported, in the kept order");
 
         var missing = await GogInstallerUnpacker.RunProcessAsync(Path.Combine(_root, "no-such-tool"), [], _ => { }, CancellationToken.None);
         Assert.IsFalse(missing.Started);
         Assert.AreEqual(-1, missing.ExitCode);
 
-        using var source = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var killed = await GogInstallerUnpacker.RunProcessAsync("/bin/sh", ["-c", "sleep 60"], _ => { }, source.Token);
+        // The cancel comes when the tool has said it runs, however long its start took.
+        using var source = new CancellationTokenSource();
+        var watch = new System.Diagnostics.Stopwatch();
+        var killed = await GogInstallerUnpacker.RunProcessAsync("/bin/sh", ["-c", "echo started; sleep 60"], _ => { watch.Start(); source.Cancel(); }, source.Token);
+        Assert.IsTrue(source.IsCancellationRequested, "the tool started");
         Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(20), "the tool was stopped");
         Assert.AreNotEqual(0, killed.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task The_process_runner_reports_one_line_at_a_time()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Inconclusive("the runner is exercised with /bin/sh"); return; }
+        // The first report is held open for a while: a runner that let the other stream's reader in would enter it a second time.
+        using var overlap = new ManualResetEventSlim();
+        var inside = 0;
+        var calls = 0;
+        var outcome = await GogInstallerUnpacker.RunProcessAsync("/bin/sh", ["-c", "echo out1; echo err1 1>&2"], _ =>
+        {
+            if (Interlocked.Increment(ref inside) > 1) overlap.Set();
+            if (Interlocked.Increment(ref calls) == 1) overlap.Wait(TimeSpan.FromSeconds(3));
+            Interlocked.Decrement(ref inside);
+        }, CancellationToken.None);
+        Assert.AreEqual(2, outcome.Lines.Count);
+        Assert.AreEqual(2, calls);
+        Assert.IsFalse(overlap.IsSet, "two reports ran at once");
     }
 
     /// <summary>Opt-in (<c>ARC_GOG_INSTALLER</c> = the GOG offline installer, <c>innoextract</c> installed): the real tool unpacks the
