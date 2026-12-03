@@ -38,7 +38,7 @@ measurement or the diagnosis of a failed run. The rules themselves are in
   [#3134](https://github.com/Simarglok/arcanum-steamwoven/issues/3134) (without
   personal paths) at once, because run logs are rotated; then run the whole check
   again and report both runs. A failure that repeats, or a crash in tests or in
-  the project's own program without that evidence, is the diff's to explain.
+  the project's own program, is the diff's to explain.
 - Never `pkill` or `killall` smoke or `dotnet` processes: the machine is shared.
   Stop only the process you started.
 - A viewer smoke sets, reads and restores its size with
