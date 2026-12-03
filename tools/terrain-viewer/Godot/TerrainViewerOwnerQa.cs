@@ -49,7 +49,7 @@ public partial class TerrainViewerApp
         var folder = OwnerQaFolderNow();
         if (folder is null)
         {
-            if (_ownerQa is not null && !OwnerQaOpen) { _ownerQa = null; _ownerQaPlate?.Set(null, false); }
+            if (_ownerQa is not null && !OwnerQaOpen) { _ownerQa = null; _ownerQaPlate?.Set(null, false, false); }
             return false;
         }
         if (_ownerQa is null || _ownerQa.Folder != folder)
@@ -62,7 +62,7 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private void UpdateOwnerQaPlate() => _ownerQaPlate?.Set(_ownerQa?.Current, _ownerQaPlateOn);
+    private void UpdateOwnerQaPlate() => _ownerQaPlate?.Set(_ownerQa?.Current, _ownerQaPlateOn, _ownerQa?.CurrentPicked ?? false);
 
     /// <summary>Per frame in a game: every two seconds the flag, the marker and the folder are read again (a marker added or removed while
     /// the game runs shows or hides the plate), and the plate follows the step of the QA page.</summary>
@@ -123,8 +123,9 @@ public partial class TerrainViewerApp
                 var problem = _ownerQa.Reopen(DateTime.UtcNow);
                 GD.Print($"ARC-DEV-2768 owner checks reopen step={id ?? "none"} problem={problem ?? "none"}");
                 _ownerQaPanel!.Refresh(problem is null ? $"{id}: reopened (answer and report mark cleared)" : "Not written: " + problem);
+                UpdateOwnerQaPlate();
             };
-            _ownerQaPanel.StepChosen += id => { if (id != _ownerQa!.CurrentId) AfterOwnerQaStepChange(_ownerQa.SetCurrent(id)); };
+            _ownerQaPanel.StepChosen += PickOwnerQaStep;
             _ownerQaPanel.FilterChanged += () => _ownerQaPanel!.Refresh(null);
             _ownerQaPanel.SendRequested += SendOwnerQaReport;
             _ownerQaPanel.CloseRequested += EndOwnerQa;
@@ -135,6 +136,19 @@ public partial class TerrainViewerApp
         _ownerQaPanel.Open(_ownerQa, moment.ScreenshotMissing is null ? "" : "No screenshot: " + moment.ScreenshotMissing + ".");
         GD.Print($"ARC-DEV-2190 owner checks open steps={_ownerQa.Steps.Count} current={_ownerQa.CurrentId ?? "none"} problem={_ownerQa.Problem ?? "none"}");
         RefreshReadyStatus();
+    }
+
+    /// <summary>ARC-DEV-3245: a row of the list was chosen: the owner's pick. Choosing the row of an offered current step picks it and
+    /// keeps the typed note.</summary>
+    private void PickOwnerQaStep(string id)
+    {
+        if (id != _ownerQa!.CurrentId) AfterOwnerQaStepChange(_ownerQa.SetCurrent(id));
+        else if (!_ownerQa.CurrentPicked)
+        {
+            var problem = _ownerQa.SetCurrent(id);
+            _ownerQaPanel!.Refresh(problem is null ? "" : "The current step could not be written for Ctrl+B: " + problem, rebuild: false);
+            UpdateOwnerQaPlate();
+        }
     }
 
     private void AfterOwnerQaStepChange(string? problem)
@@ -151,6 +165,7 @@ public partial class TerrainViewerApp
         var problem = _ownerQa!.Mark(status, _ownerQaPanel!.Note, DateTime.UtcNow);
         GD.Print($"ARC-DEV-2190 owner checks mark step={id ?? "none"} status={status} problem={problem ?? "none"}");
         _ownerQaPanel.Refresh(problem is null ? $"{id}: {status} (written to local/qa/results.jsonl; ./arcanum qa sync creates the issue of a difference)" : "Not written: " + problem);
+        UpdateOwnerQaPlate();
     }
 
     private void SendOwnerQaReport()
@@ -173,7 +188,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-DEV-2797 owner checks sent step={id} current={_ownerQa.CurrentId ?? "none"} problem={problem ?? "none"}");
         _ownerQaPanel.Refresh((result.Saved ? "Report saved in " : "Report INCOMPLETE in ") + result.Folder
             + (problem is null ? ", its folder name recorded for " + id + "." : ". Not fully written: " + problem)
-            + (moved && problem is null ? $" Now on {_ownerQa.CurrentId}; to mark {id}, pick it in the Answered group." : "")
+            + (moved && problem is null ? $" Now on {_ownerQa.CurrentId}{(_ownerQa.CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {id}, pick it in the Answered group." : "")
             + (result.Failed.Count == 0 ? "" : " Not written: " + string.Join("; ", result.Failed)));
     }
 
@@ -187,7 +202,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-DEV-2797 owner checks tagged report step={check} current={_ownerQa.CurrentId ?? "none"} problem={problem ?? "none"}");
         if (OwnerQaOpen)
         {
-            string? notice = problem is null ? null : "The next step could not be written for Ctrl+B: " + problem;
+            string? notice = problem is null ? null : "The Ctrl+B tag could not be cleared: " + problem;
             if (_ownerQa.CurrentId != before)
             {
                 // The note typed in this window was not sent with the report: it is not carried to the next step, but it is shown.
@@ -215,7 +230,8 @@ public partial class TerrainViewerApp
     // isolated storage) Ctrl+Q opens the modal overlay with the first open step current; picking a step writes active-check.txt and moves
     // the plate; Send report writes a report whose report.md carries `Check:` and records its folder name; Same / Differs append results
     // with the build; the plate takes no click and hides on Ctrl+Shift+Q; Escape closes; with the flag off Ctrl+Q does nothing. ARC-DEV-2797:
-    // after Send and after a tagged Ctrl+B report the next unanswered step is current.
+    // after Send and after a tagged Ctrl+B report the next unanswered step is current. ARC-DEV-3245: a step the session chose itself is
+    // not in active-check.txt and Ctrl+B offers no check for it until the owner picks it.
     private async Task RunAreaOwnerQaSmokeAsync()
     {
         static void Require(bool value, string why) { if (value) return; GD.Print("ARC-DEV-2190 owner checks smoke FAIL: " + why); throw new InvalidOperationException("ARC-DEV-2190 owner checks smoke: " + why); }
@@ -288,12 +304,32 @@ public partial class TerrainViewerApp
             Require(_areaSession.Version.Revision == revisionBefore && _ownerQaMoment is { Save: null, SaveMissing: null }, $"opening the overlay left the session alone: {revisionBefore} -> {_areaSession.Version.Revision}");
             // Ctrl+B over the open overlay opens the bug report above it (it comes first in the route); Escape closes only the report, the
             // overlay stays open and takes the next Escape.
+            // ARC-DEV-3245: the first open step is the session's own choice: nothing is written and the report offers no check.
+            var activePath = System.IO.Path.Combine(folder, BugReportCheck.FileName);
+            System.Environment.SetEnvironmentVariable(BugReportCheck.FileVariable, activePath);
+            Require(!_ownerQa.CurrentPicked && !System.IO.File.Exists(activePath) && panel.DetailForSelfTest.Contains("Not tagged on Ctrl+B", StringComparison.Ordinal),
+                $"the step the session chose is not written for Ctrl+B: picked={_ownerQa.CurrentPicked} file={System.IO.File.Exists(activePath)}");
             Press(Key.B, ctrl: true);
             await Frames(1);
             Require(OwnerQaOpen && BugReportOpen, "Ctrl+B over the overlay opened the bug report above it");
+            Require(!_bugReportPanel!.CheckRowVisibleForSelfTest && _bugReportPanel.CheckText.Length == 0, "Ctrl+B offers no check for a step the owner did not pick: " + _bugReportPanel.CheckText);
             Press(Key.Escape);
             await Frames(1);
             Require(OwnerQaOpen && !BugReportOpen, "Escape closed the bug report and kept the overlay");
+            Require(_ownerQaPlate!.TextForSelfTest.Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal), "the plate says the step is not tagged: " + _ownerQaPlate.TextForSelfTest);
+            await Shot("overlay-offered");
+            // Choosing the row of that step picks it: written for Ctrl+B, the typed note kept.
+            panel.SetNoteForSelfTest("typed before the pick");
+            panel.ChooseRowForSelfTest(0);
+            Require(_ownerQa.CurrentPicked && System.IO.File.ReadAllText(activePath).Trim() == "ARC-DEV-9001#1" && panel.Note == "typed before the pick"
+                && !_ownerQaPlate.TextForSelfTest.Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal), $"choosing the row picked the step: {_ownerQa.CurrentPicked} note={panel.Note}");
+            panel.SetNoteForSelfTest("");
+            Press(Key.B, ctrl: true);
+            await Frames(1);
+            Require(BugReportOpen && _bugReportPanel!.CheckText == "ARC-DEV-9001#1", "Ctrl+B offers the picked step: " + (BugReportOpen ? _bugReportPanel!.CheckText : "closed"));
+            Press(Key.Escape);
+            await Frames(1);
+            System.Environment.SetEnvironmentVariable(BugReportCheck.FileVariable, null);
             Require(_ownerQaPlate!.IsShown && _ownerQaPlate.TextForSelfTest.Contains("ARC-DEV-9001#1", StringComparison.Ordinal), "the plate shows the current step");
             Require(_ownerQaPlate.MouseFilterForSelfTest == Control.MouseFilterEnum.Ignore, "the plate takes no click");
             await Shot("overlay");
@@ -320,11 +356,11 @@ public partial class TerrainViewerApp
             var recorded = ResultLines().LastOrDefault() ?? "";
             Require(recorded.Contains("\"step\":\"ARC-DEV-9001#2\"", StringComparison.Ordinal) && recorded.Contains("\"report\":\"" + System.IO.Path.GetFileName(sent) + "\"", StringComparison.Ordinal)
                 && recorded.Contains("\"status\":\"open\"", StringComparison.Ordinal), "the report folder name is recorded in the step's result: " + recorded);
-            // ARC-DEV-2797: after Send the next unanswered step is current in the same run: the window, the plate and active-check.txt.
-            string ActiveFileText() => System.IO.File.ReadAllText(System.IO.Path.Combine(folder, BugReportCheck.FileName)).Trim();
-            Require(_ownerQa.CurrentId == "ARC-DEV-9001#1" && ActiveFileText() == "ARC-DEV-9001#1" && _ownerQaPlate.TextForSelfTest.Contains("ARC-DEV-9001#1", StringComparison.Ordinal)
-                && panel.RowTextForSelfTest(0).StartsWith("> ARC-DEV-9001#1", StringComparison.Ordinal) && panel.RowCountForSelfTest == 1,
-                $"Send moved on to the next unanswered step: {_ownerQa.CurrentId} file={ActiveFileText()} rows={panel.RowCountForSelfTest} plate={_ownerQaPlate.TextForSelfTest}");
+            // ARC-DEV-2797: after Send the next unanswered step is current in the same run: the window and the plate; ARC-DEV-3245: not
+            // picked, so active-check.txt is cleared.
+            Require(_ownerQa.CurrentId == "ARC-DEV-9001#1" && !_ownerQa.CurrentPicked && !System.IO.File.Exists(activePath) && _ownerQaPlate.TextForSelfTest.Contains("ARC-DEV-9001#1", StringComparison.Ordinal)
+                && _ownerQaPlate.TextForSelfTest.Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal) && panel.RowTextForSelfTest(0).StartsWith("> ARC-DEV-9001#1", StringComparison.Ordinal) && panel.RowCountForSelfTest == 1,
+                $"Send moved on to the next unanswered step: {_ownerQa.CurrentId} file={System.IO.File.Exists(activePath)} rows={panel.RowCountForSelfTest} plate={_ownerQaPlate.TextForSelfTest}");
             Require(panel.Note.Length == 0, "the sent note does not stay on the next step: " + panel.Note);
             // The answered step is picked again from the Answered group. Differs keeps the report; Same writes its own line; both carry the build.
             AfterOwnerQaStepChange(_ownerQa.SetCurrent("ARC-DEV-9001#2"));
@@ -402,11 +438,18 @@ public partial class TerrainViewerApp
             _bugReportPanel!.SetTextForSelfTest("Smoke: tagged report");
             _bugReportPanel.PressSendForSelfTest();
             await Frames(1);
-            Require(_ownerQa.CurrentId == "ARC-DEV-9001#2" && ActiveFileText() == "ARC-DEV-9001#2" && _ownerQaPlate.TextForSelfTest.Contains("ARC-DEV-9001#2", StringComparison.Ordinal),
-                $"a tagged Ctrl+B report moved on to the next unanswered step: {_ownerQa.CurrentId} file={ActiveFileText()} plate={_ownerQaPlate.TextForSelfTest}");
+            Require(_ownerQa.CurrentId == "ARC-DEV-9001#2" && !_ownerQa.CurrentPicked && !System.IO.File.Exists(activePath) && _ownerQaPlate.TextForSelfTest.Contains("ARC-DEV-9001#2", StringComparison.Ordinal)
+                && _ownerQaPlate.TextForSelfTest.Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal),
+                $"a tagged Ctrl+B report moved on to the next unanswered step: {_ownerQa.CurrentId} file={System.IO.File.Exists(activePath)} plate={_ownerQaPlate.TextForSelfTest}");
             Press(Key.Escape);
             await Frames(1);
             Require(!BugReportOpen && !WorldModal, "Escape closed the sent report");
+            await Shot("plate-offered");
+            Press(Key.B, ctrl: true);
+            await Frames(1);
+            Require(BugReportOpen && _bugReportPanel!.CheckText.Length == 0, "the next Ctrl+B carries no check: " + (BugReportOpen ? _bugReportPanel!.CheckText : "closed"));
+            Press(Key.Escape);
+            await Frames(1);
             Require(System.IO.Directory.GetDirectories(reports).Length == before + 2, "one report folder for the one Send and one for the tagged Ctrl+B");
             GD.Print("ARC-DEV-2190 native-smoke owner-qa PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = CurrentAreaMap, Results = all.Length }));
         }
@@ -417,7 +460,7 @@ public partial class TerrainViewerApp
             System.Environment.SetEnvironmentVariable(OwnerQaFiles.FolderVariable, null);
             if (BugReportOpen) EndBugReport("closed by the smoke");
             System.Environment.SetEnvironmentVariable(BugReportCheck.FileVariable, null);
-            _ownerQa = null; _ownerQaPlate?.Set(null, false);
+            _ownerQa = null; _ownerQaPlate?.Set(null, false, false);
             try { if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, recursive: true); } catch (System.IO.IOException) { }
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
         }
