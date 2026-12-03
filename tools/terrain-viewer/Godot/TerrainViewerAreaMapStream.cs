@@ -255,6 +255,47 @@ public partial class TerrainViewerApp
         return parts.Length == 2 && long.TryParse(parts[0], out var x) && long.TryParse(parts[1], out var y) ? new AreaStepCell(x, y) : null;
     }
 
+    /// <summary>Every cell the actor can walk to within the shown window, in breadth-first order (nearest first), and each cell's predecessor
+    /// (the start is its own).</summary>
+    private static (Dictionary<CellCoord, CellCoord> Parents, List<CellCoord> Order) SmokeReachable(AreaGridSession session)
+    {
+        var routes = new AreaRouteSource(session.Snapshot, session.Chart);
+        var origin = session.State.CommittedCell;
+        var seen = new Dictionary<CellCoord, CellCoord> { [origin] = origin }; var order = new List<CellCoord> { origin };
+        for (var at = 0; at < order.Count; at++)
+            foreach (var direction in Enum.GetValues<NeighborDirection>())
+            {
+                var next = RoutePlanner.Neighbor(order[at], direction);
+                if (seen.ContainsKey(next) || !routes.Contains(next) || routes.Assess(order[at], direction) != RouteStepVerdict.Open) continue;
+                seen.Add(next, order[at]); order.Add(next);
+            }
+        return (seen, order);
+    }
+
+    /// <summary>The path to the goal from <see cref="SmokeReachable"/>'s predecessors, in world cells (it stays valid across window moves).</summary>
+    private static List<AreaStepCell> SmokePath(AreaChart chart, Dictionary<CellCoord, CellCoord> parents, CellCoord origin, CellCoord goal)
+    {
+        var path = new List<AreaStepCell>();
+        for (var cell = goal; ; cell = parents[cell]) { path.Add(chart.ToWorld(cell)); if (cell == origin) break; }
+        path.Reverse();
+        return path;
+    }
+
+    /// <summary>One smoke frame's steering along a path: the route follower reaches 32 cells per axis, so once it has stopped short of the
+    /// goal it is given the farthest path cell within that reach, on whichever window is shown.</summary>
+    private void SmokeSteer(List<AreaStepCell> path, AreaStepCell goal, ref int leg)
+    {
+        if (_worldActor.Session is not AreaGridSession walking || WorldRoute(walking) is not { } follower) return;
+        var here = walking.Chart.ToWorld(walking.State.CommittedCell);
+        if (here == goal || follower.Status == RouteFollowStatus.Following) return;
+        var index = path.IndexOf(here); if (index < 0) index = leg;
+        var next = index;
+        while (next + 1 < path.Count && Math.Abs(path[next + 1].X - here.X) <= 28 && Math.Abs(path[next + 1].Y - here.Y) <= 28) next++;
+        if (next == index) return;
+        leg = next;
+        follower.SetTarget(walking.Chart.ToChart(path[next]), WorldTime);
+    }
+
     private const int StreamSmokeMoves = 3;
     // Every window publication of this run (smoke report): the centres, the actor's cell, the walk and the session.
     private readonly List<(AreaSectorCoordinate From, AreaSectorCoordinate To, AreaStepCell Actor, bool Walking, GameSessionOwner? Session, long LoadMs)> _mapStreamLog = [];
@@ -353,26 +394,19 @@ public partial class TerrainViewerApp
             for (var walk = 0; walk < 6 && _mapStreamLog.Count < StreamSmokeMoves; walk++)
             {
                 var session = (AreaGridSession)_worldActor.Session!; var chart = session.Chart; var centre = _mapWindowCentre!.Value;
-                var routes = new AreaRouteSource(session.Snapshot, chart);
                 // The nearest reachable cell deep in another core sector, preferably one the actor has not stood in (the
                 // ground around the Crash Site is enclosed), as deep as the window allows (40, else 24, else 8 cells past the
                 // margin), so the walk goes on while the window loads where it can.
                 var origin = session.State.CommittedCell;
-                var seen = new Dictionary<CellCoord, CellCoord> { [origin] = origin }; var queue = new Queue<CellCoord>([origin]);
+                var (seen, reached) = SmokeReachable(session);
                 var best = new Dictionary<(bool Visited, int Depth), CellCoord>();
-                while (queue.TryDequeue(out var cell))
+                foreach (var cell in reached)
                 {
                     var world = chart.ToWorld(cell);
                     var sector = new AreaSectorCoordinate(world.X >> 6, world.Y >> 6);
-                    if (sector != centre)
-                        foreach (var depth in new[] { 40, 24, 8 })
-                            if (Beyond(centre, world) >= StreamMargin + depth) best.TryAdd((visited.Contains(sector), depth), cell);
-                    foreach (var direction in Enum.GetValues<NeighborDirection>())
-                    {
-                        var next = RoutePlanner.Neighbor(cell, direction);
-                        if (seen.ContainsKey(next) || !routes.Contains(next) || routes.Assess(cell, direction) != RouteStepVerdict.Open) continue;
-                        seen.Add(next, cell); queue.Enqueue(next);
-                    }
+                    if (sector == centre) continue;
+                    foreach (var depth in new[] { 40, 24, 8 })
+                        if (Beyond(centre, world) >= StreamMargin + depth) best.TryAdd((visited.Contains(sector), depth), cell);
                 }
                 // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_GOAL=x,y): the first walk goes to that world cell when the window reaches it.
                 CellCoord? goal = walk == 0 && EnvCell("ARC_AREA_STREAM_GOAL") is { } named && chart.Contains(chart.ToChart(named)) && seen.ContainsKey(chart.ToChart(named))
@@ -380,24 +414,10 @@ public partial class TerrainViewerApp
                     .Where(best.ContainsKey).Select(k => (CellCoord?)best[k]).FirstOrDefault();
                 Require(goal is not null, $"NO_NEW_SECTOR from {chart.ToWorld(origin)} reached {seen.Count}");
                 var goalWorld = chart.ToWorld(goal!.Value);
-                // The path in world cells; the route follower reaches 32 cells per axis, so the walk goes in legs along it.
-                var path = new List<AreaStepCell>();
-                for (var cell = goal.Value; ; cell = seen[cell]) { path.Add(chart.ToWorld(cell)); if (cell == origin) break; }
-                path.Reverse();
+                var path = SmokePath(chart, seen, origin, goal.Value);
                 var leg = 0;
                 // Each frame: a new leg once the follower stopped short of the goal (on whichever window is shown).
-                void Steer()
-                {
-                    if (_worldActor.Session is not AreaGridSession walking || WorldRoute(walking) is not { } follower) return;
-                    var here = walking.Chart.ToWorld(walking.State.CommittedCell);
-                    if (here == goalWorld || follower.Status == RouteFollowStatus.Following) return;
-                    var index = path.IndexOf(here); if (index < 0) index = leg;
-                    var next = index;
-                    while (next + 1 < path.Count && Math.Abs(path[next + 1].X - here.X) <= 28 && Math.Abs(path[next + 1].Y - here.Y) <= 28) next++;
-                    if (next == index) return;
-                    leg = next;
-                    follower.SetTarget(walking.Chart.ToChart(path[next]), WorldTime);
-                }
+                void Steer() => SmokeSteer(path, goalWorld, ref leg);
                 var logged = _mapStreamLog.Count;
                 Steer();
                 Require(WorldRoute(session)?.Status == RouteFollowStatus.Following, "ROUTE_NOT_SET");

@@ -1,17 +1,20 @@
+using Arcanum.Data.Area;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-DEV-1398 native observation (stage "soak", only when named, map mode with --hero, a sector with a map exit: the Crash Site window has none,
-// the stage pins that sector by itself: `./arcanum smoke pr --stages soak`; the zone `soak`, not part of the per-PR scope or of the daily complete run): a long, scripted, play-like loop that
-// watches the resource counters for a leak. One cycle opens and closes each window key (I C L T W M and S, the sleep window, which may refuse
-// where resting is not allowed), takes a quick save (F7) and loads it back (F8), then leaves the map by an exit and
-// returns by the exit back (two whole map loads). The cycles repeat for ARC_SOAK_STAGE_MINUTES (6 by default); a full collection runs and the
-// counters are read (ViewerSoakSample, the soak's own record) at the start of every cycle. After the 120 s warm-up (ViewerSoakReport) a counter
-// that grew past its allowance (ViewerSoakLimits) fails the stage; the summary line gives each counter's first, last and maximum reading.
-// The window moves of the main map are not in the loop (the walk stage walks them; a walk that leaves a sector is no menu-free scripted step).
+// ARC-DEV-1398 native observation (stage "soak", only when named, map mode with --hero, a sector of the main map with a map exit: the Crash Site window has
+// none, the stage pins that sector by itself: `./arcanum smoke pr --stages soak`; the zone `soak`, not part of the per-PR scope or of the daily complete run):
+// a long, scripted, play-like loop that watches the resource counters for a leak. One cycle opens and closes each window key (I C L T W M and S, the sleep
+// window, which may refuse where resting is not allowed), takes a quick save (F7) and loads it back (F8), walks out of the window's centre sector until the
+// main map's window moves and back until it moves back (ARC-DEV-2734, the stream stage's route helpers), then leaves the map by an exit and returns by the
+// exit back (two whole map loads). The cycles repeat for ARC_SOAK_STAGE_MINUTES (6 by default); a full collection runs and the counters are read
+// (ViewerSoakSample, the soak's own record) at the start of every cycle. After the 120 s warm-up (ViewerSoakReport) a counter that grew past its allowance
+// (ViewerSoakLimits) fails the stage; the summary line gives each counter's first, last and maximum reading.
 public partial class TerrainViewerApp
 {
     private async Task RunAreaSoakSmokeAsync()
@@ -40,7 +43,7 @@ public partial class TerrainViewerApp
             _worldFocused = true;
             if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await Frame(); }
             for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await Frame(); AdoptWorldMapData(); }
-            Require(_mapWindowCentre is not null || _readyMapName is not null, "a map window is shown");
+            Require(_mapWindowCentre is not null, $"map {_readyMapName} is not shown as a window (the window moves need the main map)");
 
             bool Shown(Key key) => key switch
             {
@@ -54,7 +57,73 @@ public partial class TerrainViewerApp
             };
             var samples = new List<ViewerSoakSample>();
             var started = System.Diagnostics.Stopwatch.StartNew();
-            var cycle = 0; var sleepRefused = 0;
+            var cycle = 0; var sleepRefused = 0; var windowMoves = 0;
+            // ARC-DEV-2734: one walk on the shown window to the nearest cell of a wanted sector deep enough beyond the centre sector to move the window,
+            // with the stream stage's route helpers; the view follows the hero (it was put on the hero before the first walk).
+            async Task Walk(Func<AreaSectorCoordinate, bool> wanted, string what)
+            {
+                var walking = (AreaGridSession)_worldActor.Session!; var chart = walking.Chart; var centre = _mapWindowCentre!.Value;
+                var origin = walking.State.CommittedCell;
+                var (parents, order) = SmokeReachable(walking);
+                var goal = new[] { 40, 24, 8, 2 }.SelectMany(depth => order.Where(cell =>
+                    {
+                        var world = chart.ToWorld(cell);
+                        return Beyond(centre, world) >= StreamMargin + depth && wanted(new(world.X >> 6, world.Y >> 6));
+                    }).Take(1)).Select(cell => (CellCoord?)cell).FirstOrDefault();
+                Require(goal is not null, $"cycle {cycle}: no cell to walk {what} from {chart.ToWorld(origin)}, window ({centre.X},{centre.Y}), {order.Count} cells reached");
+                var goalWorld = chart.ToWorld(goal!.Value);
+                var path = SmokePath(chart, parents, origin, goal.Value);
+                var leg = 0; var logged = _mapStreamLog.Count; var frames = 0;
+                SmokeSteer(path, goalWorld, ref leg);
+                Require(WorldRoute(walking)?.Status == RouteFollowStatus.Following, $"cycle {cycle}: no route {what} to {goalWorld}: {_worldRouteDiagnostic}");
+                // frames: the synthetic smoke clock steps once per iteration (0.1 s of walk, 0.1 s of wall time while a window loads), so the count bounds the walk
+                while (frames < 8000)
+                {
+                    AreaSmokeFrame(); frames++; SmokeSteer(path, goalWorld, ref leg);
+                    if (MapStreamInFlight) await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+                    else if (frames % 4 == 0) await Frame();
+                    Require(_readyMapName is not null && _mapStreamFailedAt is null, $"cycle {cycle}: the window did not load: {_mapStreamStatus}");
+                    var now = (AreaGridSession)_worldActor.Session!;
+                    if (!MapStreamInFlight && now.State.Phase == MovementPhase.Settled && now.Chart.ToWorld(now.State.CommittedCell) == goalWorld) break;
+                }
+                var end = (AreaGridSession)_worldActor.Session!;
+                Require(!MapStreamInFlight && end.Chart.ToWorld(end.State.CommittedCell) == goalWorld,
+                    $"cycle {cycle}: the walk {what} stopped at {end.Chart.ToWorld(end.State.CommittedCell)} short of {goalWorld}: {_worldRouteDiagnostic}; {_mapStreamStatus}");
+                Require(_mapStreamLog.Count > logged && _mapWindowCentre != centre, $"cycle {cycle}: the window did not move on the walk {what} to {goalWorld}: {_mapStreamStatus}");
+                await Draw();
+                Require(_canvas!.AreaVisibleCount > 0, $"cycle {cycle}: nothing is drawn after the walk {what}");
+            }
+            // ARC-DEV-2734: out until the main map's window moves, then back until it stands around the sector it began on.
+            async Task WindowMoves()
+            {
+                var testTime = _worldTestTime;
+                Require(_mapWindowCentre is not null, $"cycle {cycle}: map {_readyMapName} is not shown as a window");
+                var home = _mapWindowCentre!.Value;
+                SelectSimulatedPadForSelfTest(); _mapStreamSmokeActive = true;
+                try
+                {
+                    var start = (AreaGridSession)_worldActor.Session!;
+                    AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, start.Snapshot, start.Chart), start.State.CommittedCell);
+                    _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
+                    _mapStreamLog.Clear(); var givenUp = _mapStreamGivenUp; var session = _areaSession;
+                    await Walk(sector => sector != home, "out");
+                    // A walk back along a diagonal may move the window to a corner sector first.
+                    for (var walks = 0; _mapWindowCentre != home; walks++)
+                    {
+                        Require(walks < 3, $"cycle {cycle}: the window did not come back to ({home.X},{home.Y}): {_mapStreamStatus}");
+                        await Walk(sector => sector == home, "back");
+                    }
+                    Require(_mapStreamGivenUp == givenUp, $"cycle {cycle}: a window move was given up: {_mapStreamStatus}");
+                    Require(ReferenceEquals(_areaSession, session), $"cycle {cycle}: a window move did not carry the session");
+                    windowMoves += _mapStreamLog.Count;
+                }
+                finally
+                {
+                    // The log holds each move's session: kept, it would itself grow the heap the soak reads.
+                    _mapStreamLog.Clear(); _mapStreamSmokeActive = false;
+                    ReleaseSimulatedPadForSelfTest(); RestoreWorldTestTime(testTime);
+                }
+            }
             async Task<bool> Leg(Func<Arcanum.Data.Maps.MapTransitionSite, bool> wanted)
             {
                 if (await UseMapExitAsync(wanted) is null) return false;
@@ -88,6 +157,9 @@ public partial class TerrainViewerApp
                 Require(_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, $"cycle {cycle}: F8 did not load: {_quickSaveStatus}");
                 await Draw();
 
+                // Across the main map's window moves, out and back.
+                await WindowMoves();
+
                 // Out through an exit to another map and back: two whole map loads.
                 var homeRuntime = CurrentAreaMap;
                 Require(await Leg(site => site.DestinationRuntime != homeRuntime), $"cycle {cycle}: map {_readyMapName} has no usable exit to another map in this window (pass --sector with one that has)");
@@ -99,7 +171,7 @@ public partial class TerrainViewerApp
             GD.Print(ViewerSoakReport.Summary(samples));
             var exceeded = ViewerSoakLimits.Exceeded(samples);
             Require(exceeded.Count == 0, "counters past their allowance after the warm-up: " + string.Join("; ", exceeded));
-            GD.Print("ARC-DEV-1398 native-smoke soak PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, SleepRefused = sleepRefused }));
+            GD.Print("ARC-DEV-1398 native-smoke soak PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, SleepRefused = sleepRefused }));
         }
         finally
         {

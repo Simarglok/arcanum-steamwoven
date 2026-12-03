@@ -85,9 +85,10 @@ public partial class TerrainViewerApp
     private ViewerSoakSample ReadResourceSample(int elapsed)
     {
         long Monitor(Performance.Monitor monitor) => (long)Performance.GetMonitor(monitor);
+        long Memory(Performance.Monitor monitor) => ViewerResourceLine.SignedCounter(Performance.GetMonitor(monitor));
         using var process = Process.GetCurrentProcess();
         return new(elapsed, _mainMenu?.Window.ToString() ?? "none", Performance.GetMonitor(Performance.Monitor.TimeFps),
-            Monitor(Performance.Monitor.RenderTextureMemUsed), Monitor(Performance.Monitor.RenderVideoMemUsed), Monitor(Performance.Monitor.RenderBufferMemUsed),
+            Memory(Performance.Monitor.RenderTextureMemUsed), Memory(Performance.Monitor.RenderVideoMemUsed), Memory(Performance.Monitor.RenderBufferMemUsed),
             Monitor(Performance.Monitor.ObjectCount), Monitor(Performance.Monitor.ObjectResourceCount), Monitor(Performance.Monitor.ObjectNodeCount),
             Monitor(Performance.Monitor.ObjectOrphanNodeCount), Monitor(Performance.Monitor.MemoryStatic), GC.GetTotalMemory(false), GcLiveBytes(),
             GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), process.WorkingSet64, process.Threads.Count, ViewerResourceLine.OpenFileDescriptors(), _frameWindow.Read());

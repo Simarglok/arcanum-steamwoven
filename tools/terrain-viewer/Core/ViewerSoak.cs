@@ -131,6 +131,15 @@ public static class ViewerResourceLine
     /// <summary>The period of the resource line when no soak interval is set.</summary>
     public const int DefaultIntervalSeconds = 30;
 
+    /// <summary>ARC-DEV-2734: a Godot memory monitor as a signed count. Godot's counters are unsigned 64-bit sums, and after a map load of the main
+    /// map the render texture sum can stand below zero (seen as 2^64 minus a little, which a plain cast turns into <see cref="long.MaxValue"/> for
+    /// good, so no growth could ever show). Read as signed, the differences between readings stay right.</summary>
+    public static long SignedCounter(double monitor)
+    {
+        const double Half = 9223372036854775808.0, Full = 18446744073709551616.0;
+        return monitor >= Half && monitor <= Full ? (long)(monitor - Full) : (long)monitor;
+    }
+
     /// <summary>How many file descriptors the process has open (the listing of <c>/dev/fd</c>, which holds the descriptor of the listing
     /// itself: a constant one more), or -1 where the system has no such folder (Windows) or it cannot be read.</summary>
     public static int OpenFileDescriptors()
@@ -152,6 +161,22 @@ public static class ViewerSoakReport
     /// <summary>Seconds at the start that count as warm-up (caches fill; the 2274 idle run was flat after two minutes).</summary>
     public const int WarmupSeconds = 120;
 
+    /// <summary>ARC-DEV-2734: the largest amount a later reading stood above an earlier one (0 for a counter that only fell): the most a first-to-last
+    /// comparison over any span of these readings could have seen, which the allowances are derived from.</summary>
+    public static long LargestRise(IReadOnlyList<ViewerSoakSample> samples, Func<ViewerSoakSample, long> read)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        ArgumentNullException.ThrowIfNull(read);
+        long lowest = long.MaxValue, rise = 0;
+        foreach (var sample in samples)
+        {
+            var value = read(sample);
+            lowest = Math.Min(lowest, value);
+            rise = Math.Max(rise, value - lowest);
+        }
+        return rise;
+    }
+
     /// <summary>The one-line summary; the readings before <see cref="WarmupSeconds"/> are left out (all of them when the run was shorter,
     /// with the note).</summary>
     public static string Summary(IReadOnlyList<ViewerSoakSample> samples)
@@ -168,7 +193,7 @@ public static class ViewerSoakReport
         {
             var c = CultureInfo.InvariantCulture;
             long from = read(first), to = read(last), max = steady.Max(read);
-            text.Append(c, $" | {name} {(from / scale).ToString("0.0", c)}{unit} -> {(to / scale).ToString("0.0", c)}{unit} ({((to - from) / scale).ToString("+0.0;-0.0;0.0", c)}{unit}) max {(max / scale).ToString("0.0", c)}{unit}");
+            text.Append(c, $" | {name} {(from / scale).ToString("0.0", c)}{unit} -> {(to / scale).ToString("0.0", c)}{unit} ({((to - from) / scale).ToString("+0.0;-0.0;0.0", c)}{unit}) max {(max / scale).ToString("0.0", c)}{unit} rise {(LargestRise(steady, read) / scale).ToString("0.0", c)}{unit}");
         }
         const double Mib = 1024 * 1024;
         Counter("texture", x => x.TextureBytes, Mib, "MiB");
@@ -195,6 +220,7 @@ public static class ViewerSoakReport
 public static class ViewerSoakLimits
 {
     private const long Mib = 1024 * 1024;
+    private const string OpenFilesCounter = "openFiles";
 
     /// <summary>The counters and their allowed growth (in the unit of the counter: bytes, or a count).</summary>
     public static IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> Allowances { get; } =
@@ -202,12 +228,13 @@ public static class ViewerSoakLimits
         ("gcLive", 48 * Mib, x => x.GcLiveBytes), ("godotStatic", 48 * Mib, x => x.GodotStaticBytes),
         ("texture", 64 * Mib, x => x.TextureBytes), ("video", 64 * Mib, x => x.VideoBytes), ("workingSet", 256 * Mib, x => x.WorkingSetBytes),
         ("objects", 2000, x => x.Objects), ("resources", 400, x => x.Resources), ("nodes", 400, x => x.Nodes), ("orphanNodes", 20, x => x.OrphanNodes),
-        ("threads", 6, x => x.Threads), ("openFiles", 16, x => x.OpenFiles),
+        ("threads", 6, x => x.Threads), (OpenFilesCounter, 16, x => x.OpenFiles),
     ];
 
     /// <summary>The counters that grew past their allowance between the first and last reading at or after the warm-up; the single entry
     /// "too few readings after the warm-up" when fewer than two readings are left (a run that short proves nothing). Empty: the soak holds.
-    /// A counter the system cannot read (open files -1) is left out.</summary>
+    /// The open files are left out where the system cannot read them (-1); a memory counter below zero is a reading like any other
+    /// (<see cref="ViewerResourceLine.SignedCounter"/>).</summary>
     public static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples, int warmupSeconds = ViewerSoakReport.WarmupSeconds)
     {
         ArgumentNullException.ThrowIfNull(samples);
@@ -217,7 +244,7 @@ public static class ViewerSoakLimits
         foreach (var (name, allowed, read) in Allowances)
         {
             long from = read(steady[0]), to = read(steady[^1]);
-            if (from < 0 || to < 0) continue;
+            if (name == OpenFilesCounter && (from < 0 || to < 0)) continue;
             if (to - from > allowed) problems.Add($"{name} grew by {(to - from).ToString(CultureInfo.InvariantCulture)} (allowed {allowed.ToString(CultureInfo.InvariantCulture)}): {from.ToString(CultureInfo.InvariantCulture)} -> {to.ToString(CultureInfo.InvariantCulture)}");
         }
         return problems;

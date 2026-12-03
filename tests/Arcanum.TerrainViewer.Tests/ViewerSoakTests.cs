@@ -93,6 +93,29 @@ public sealed class ViewerSoakTests
     }
 
     [TestMethod]
+    public void TheLargestRiseIsTheMostAnyLaterReadingStoodAboveAnEarlierOne()
+    {
+        // ARC-DEV-2734: the statistic the allowances are derived from; a fall before the climb counts from the low point, a climb that fell again still counts.
+        Assert.AreEqual(9, ViewerSoakReport.LargestRise([Sample(0, 10), Sample(1, 3), Sample(2, 12), Sample(3, 4)], x => x.TextureBytes));
+        Assert.AreEqual(0, ViewerSoakReport.LargestRise([Sample(0, 10), Sample(1, 7), Sample(2, 7)], x => x.TextureBytes));
+        Assert.AreEqual(0, ViewerSoakReport.LargestRise([], x => x.TextureBytes));
+        var mib = 1024L * 1024;
+        StringAssert.Contains(ViewerSoakReport.Summary([Sample(120, 10 * mib), Sample(300, 15 * mib), Sample(600, 12 * mib)]), "texture 10.0MiB -> 12.0MiB (+2.0MiB) max 15.0MiB rise 5.0MiB");
+    }
+
+    [TestMethod]
+    public void AGodotCounterBelowZeroIsReadSignedAndItsGrowthStillFails()
+    {
+        // ARC-DEV-2734: the texture sum wraps below zero after a map load; a plain cast pinned it to long.MaxValue and no growth could show.
+        var mib = 1024L * 1024;
+        Assert.AreEqual(123L, ViewerResourceLine.SignedCounter(123));
+        Assert.AreEqual(-40 * mib, ViewerResourceLine.SignedCounter(18446744073709551616.0 - 40.0 * mib));
+        var problems = ViewerSoakLimits.Exceeded([Sample(130, -300 * mib), Sample(300, -100 * mib)]);
+        Assert.AreEqual(1, problems.Count, string.Join("; ", problems));
+        StringAssert.Contains(problems[0], "texture grew by 209715200");
+    }
+
+    [TestMethod]
     public void ResourceLineHasEveryCounterAndTheDescriptorCount()
     {
         var mib = 1024L * 1024;
