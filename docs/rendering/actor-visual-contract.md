@@ -19,7 +19,8 @@ readiness or authorize a generalized `Arcanum.Data` actor interface.
 
 ARC-RENDER-006's WORLD consumer uses the distinct closed HumanFixed profile
 below and the same checked normal placement. Its screen-octant
-facing numbers remain **project diagnostic policies**, not source compass/scheduler/speed or original movement/collision claims.
+facing numbers remain **project diagnostic policies**,
+not source compass/scheduler/speed or original movement/collision claims.
 See [WORLD policy](terrain-viewer.md#integrated-world-diagnostic-policy).
 The historical original-runtime `NOT READY` conclusion above is unchanged.
 
