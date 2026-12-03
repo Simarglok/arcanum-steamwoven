@@ -287,8 +287,8 @@ history held about 500 runs of such copies of one template).
   configured inputs: with no game there the stage fails) and the focus guard applies as for every window run. Its start
   line is `ARC-UI-014 launcher open reason=Requested`. The step asks the viewer for `launcher,menu` and passes only with
   both `ARC-UI-014 native-smoke launcher PASS` and `ARC-UI-011 native-smoke main menu PASS`, so Play really started the
-  game. It is a process of its own, takes no `--map` or `--sector` of another place, and is in the `core` zone, so
-  `smoke pr --auto` runs it for any launcher screen change.
+  game. It is a process of its own, takes no `--map` or `--sector` of another place and no `ARC_SMOKE_MODULE`, and is in the
+  `core` zone, so `smoke pr --auto` runs it for any launcher screen change.
 - **Stage configurations and grouping (ARC-DEV-391).** A viewer process fixes its map, start sector, hero, main menu and
   debug mode at launch, so only stages with the same configuration share a process. `STAGE_NEEDS` in
   `tools/local_dev/smoke.py` is the one table that says which configuration each of the viewer's stages runs in (default

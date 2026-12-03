@@ -481,6 +481,8 @@ def refused(wanted: Sequence[str], pins: Pins, *, battery: bool = False, checked
         if others and checked:
             problems.append(f"stage {', '.join(others)} needs a session, and --main-menu starts without one: run it in a "
                             "smoke of its own")
+    if LAUNCHER in wanted and not checked and (pins.map or pins.sector):  # ARC-DEV-3447: never dropped without a word
+        problems.append(f"stage {LAUNCHER} takes no map or --sector: the viewer gets no input arguments")
     if not checked:
         return problems
     for stage in wanted:
@@ -635,6 +637,8 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
         return steps
     known = map_stages()
     stages = parse_stages(getattr(args, "stages", None), known)
+    if LAUNCHER in stages and dict(extra).get(MODULE_ENV):
+        raise ValueError(f"stage {LAUNCHER} takes no {MODULE_ENV}: the viewer gets no input arguments")
 
     def complete_chain() -> None:
         steps.append(crash_site_step(inputs, conf, prefs_root, environ, godot, CRASH_SITE_HERO))

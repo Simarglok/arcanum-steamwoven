@@ -340,7 +340,11 @@ class PlanTests(unittest.TestCase):
             log.write_text(line + " {}\n", encoding="utf-8")
             self.assertEqual(smoke.stages_not_run(log, ("launcher",))[0], ["launcher"], line)
 
-    def test_the_launcher_stage_refuses_a_hero_less_pin_it_cannot_take(self) -> None:  # ARC-DEV-3447
+    def test_the_launcher_stage_refuses_an_input_it_would_drop(self) -> None:  # ARC-DEV-3447
+        with self.assertRaisesRegex(ValueError, "stage launcher takes no ARC_SMOKE_MODULE"):
+            self.plan("pr", "--stages", "launcher", "--env", "ARC_SMOKE_MODULE=Vormantown")
+        with self.assertRaisesRegex(ValueError, "stage launcher takes no map or --sector"):
+            self.plan("pr", "--stages", "launcher", "--map", smoke.RUINS, "--no-config-check")
         with self.assertRaisesRegex(ValueError, "stage launcher does not run at --sector"):
             self.plan("pr", "--stages", "launcher", "--sector", smoke.TOWN)
         with self.assertRaisesRegex(ValueError, "stage launcher does not run on map"):
