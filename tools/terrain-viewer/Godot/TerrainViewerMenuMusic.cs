@@ -52,7 +52,7 @@ public partial class TerrainViewerApp
         if (_menuMusic is not { } state) return;
         if (_audio is null || AreaSoundCatalog() is not { } catalog || _mainMenu is null) { StopMenuMusic(); return; }
         foreach (var (voice, handle) in state.Voices.ToArray()) if (_audio.Volume(handle) is null) state.Voices.Remove(voice);
-        var input = new SchemeInput(state.Slot0, state.Slot1, RestorePending: false, CombatMusic: false, CombatStarts: 0);
+        var input = new SchemeInput(state.Slot0, state.Slot1, RestorePending: false, CombatStreams: false, CombatStarts: 0);
         var commands = state.Player.Update(input, (long)Time.GetTicksMsec(), MenuMusicHour,
             voice => state.Voices.TryGetValue(voice, out var handle) && _audio.IsPlaying(handle), _audioRandom);
         foreach (var command in commands) Execute(command, catalog, state.Voices, MenuMusicHour, session: null);

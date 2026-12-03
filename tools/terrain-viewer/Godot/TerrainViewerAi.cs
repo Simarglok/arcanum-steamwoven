@@ -599,13 +599,14 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-DEV-254 (MIG13 S14j, GT198–GT203): the victim's taking-damage script (point 0x17) asked by a damage the cast host applies: true when the damage goes on (no script, a script that ran default, or one the viewer cannot
-    /// apply), false when the script skipped the default and cancelled it. The PC has no script here (no attachment data), so its damage always goes on.
+    /// apply), false when the script skipped the default and cancelled it or destroyed the victim. The PC has no script here (no attachment data), so its damage always goes on.
     /// </summary>
     private bool TakingDamageGoesOn(string victim, string? attacker)
     {
         if (victim == SessionSpellCaster.Hero || _areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return true;
         var ran = EventRun(host, host.RunTakingDamage(ScriptCodeOfCast(victim), attacker is null ? null : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, ScriptCodeOfCast(attacker)), owner.Rules.Scripts));
-        var vetoed = AreaUseScriptHost.TakingDamageVetoes(ran);
+        // ARC-SCRIPT-3941 (TZ51): a victim its script destroyed (a transform) takes none of the pending damage either.
+        var vetoed = host.TakingDamageStops(ran, ScriptCodeOfCast(victim));
         if (ran.Run is not null || ran.Detail.StartsWith("nested", StringComparison.Ordinal))
             GD.Print($"ARC-DEV-254 taking-damage victim={victim} attacker={attacker ?? "-"} outcome={ran.Outcome} run={ran.Run?.Outcome} stop={ran.Run?.Stop} vetoed={vetoed} detail={ran.Detail}");
         return !vetoed;

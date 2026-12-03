@@ -914,12 +914,15 @@ A run the host cannot apply, or one that asks to queue a slide outside a slide r
 
 ## Transform object in a use-host run (ARC-SCRIPT-3915)
 
-A run of the use-script host applies a transform (40) of a placed NPC of the shown map: the plan is the talk host's (`TransformRefusal`), a run that cannot make it (a
-created critter, an item, a second transform, a dialog action beside it) is left unapplied whole with the reason, and the later actions name the made critter. Its
+A run of the use-script host applies a transform (40) of an NPC of the shown map: the plan is the talk host's (`TransformRefusal`), a run that cannot make it (an
+item, a second transform, a dialog action beside it) is left unapplied whole with the reason, and the later actions name the made critter. Its
 object states are planned and applied in action order once it exists (`ScrEffectApplier.ApplyTransformingStates`), the other families that name it are applied after
-the run's own, and the attachee's write-back is not kept. A created critter ([#3941](https://github.com/Simarglok/arcanum-steamwoven/issues/3941)) and the item in use
-([#3942](https://github.com/Simarglok/arcanum-steamwoven/issues/3942)) are not built
+the run's own, and the attachee's write-back is not kept. The item in use ([#3942](https://github.com/Simarglok/arcanum-steamwoven/issues/3942)) is not built
 ([ledger TZ50–TZ53](../research/ledger/scripts.md#a-transform-in-a-use-host-run-arc-script-3915)).
+
+Since ARC-SCRIPT-3941 a created critter is transformed too, and a script's destroy (68) of one removes it from the session (`DestroyCreatedObject`) instead of writing a
+map change. A created critter the session no longer holds reads as destroyed, and a taking-damage run that destroyed its victim cancels the damage step
+(`TakingDamageStops`) ([ledger TZ54–TZ57](../research/ledger/scripts.md#a-transform-or-destroy-of-a-created-critter-arc-script-3941)).
 
 ## Checks
 

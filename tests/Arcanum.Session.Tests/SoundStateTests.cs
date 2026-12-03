@@ -1,3 +1,4 @@
+using Arcanum.Presentation.Audio;
 using Arcanum.Simulation.Combat;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.HeroStateTests;
@@ -169,6 +170,42 @@ public sealed class SoundStateTests
         Assert.AreEqual((true, 1, 40, 0L), (State(owner).CombatMusic, State(owner).PreCombat0, State(owner).PreCombat1, owner.QuerySound().CombatStarts), "the unlock starts nothing either");
         owner.SetCombatMode(owner.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
         Assert.AreEqual((false, 1, 40), (State(owner).CombatMusic, State(owner).Slot0, State(owner).Slot1));
+    }
+
+    [TestMethod]
+    public void Combat_music_stopped_and_started_under_the_movie_lock_between_two_updates_stops_and_stays_silent()
+    {
+        using var owner = Owner(hero: true);
+        var player = new SchemePlayer(false);
+        IReadOnlyList<SchemeCommandKind> Frame()
+        {
+            var view = owner.QuerySound();
+            return [.. player.Update(new(null, null, false, view.CombatStreams, view.CombatStarts), 0, 12, _ => true, new SystemAudioRandom(new Random(1)))
+                .Select(command => command.Kind)];
+        }
+        void Fight(bool on)
+        {
+            owner.SetCombatMode(owner.Version, SessionCombatant.Hero, on, SessionCombatModeContext.RealTime);
+            if (on) owner.SetCombatMode(owner.Version, Wolf, true, new() { Facts = new() { Speed = 7, Life = new() } });
+            else owner.SetCombatMode(owner.Version, Wolf, false, new() { Facts = new() { Speed = 7, Life = new() } });
+            Assert.AreEqual(on, State(owner).CombatMusic);
+        }
+        Fight(true);
+        CollectionAssert.AreEqual(new[] { SchemeCommandKind.StartCombat }, Frame().ToArray());
+        owner.LockSound(owner.Version);
+        CollectionAssert.AreEqual(Array.Empty<SchemeCommandKind>(), Frame().ToArray(), "the lock leaves combat music playing");
+        Fight(false);
+        Fight(true);
+        CollectionAssert.AreEqual(new[] { SchemeCommandKind.StopCombat }, Frame().ToArray());
+        owner.UnlockSound(owner.Version);
+        CollectionAssert.AreEqual(Array.Empty<SchemeCommandKind>(), Frame().ToArray());
+        // Started and then cut and restarted under the lock with no update in between: nothing is ever played.
+        Fight(false);
+        Fight(true);
+        owner.LockSound(owner.Version);
+        Fight(false);
+        Fight(true);
+        CollectionAssert.AreEqual(Array.Empty<SchemeCommandKind>(), Frame().ToArray());
     }
 
     [TestMethod]

@@ -1,3 +1,4 @@
+using Arcanum.Data.Objects;
 using System.Buffers.Binary;
 using System.Text;
 using Arcanum.Data.Area;
@@ -108,6 +109,10 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
                 Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 826 (ARC-SCRIPT-3941): the transform, run default (a taking-damage script that does not skip the default).
+            Write("scr/00826transform.scr", Program(Do(new(ScrCatalogue.Action.TransformObject, N(27368))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 827 (ARC-SCRIPT-3941): the attachee destroys itself (the installed 1525's shape), run default.
+            Write("scr/00827destroyself.scr", Program(Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 825 (ARC-SCRIPT-3915): a destroy script that transforms its own attachee.
             Write("scr/00825destroytransform.scr", Program(
                 Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
@@ -824,6 +829,105 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.AreEqual(1, proned.Count);
             StringAssert.Contains(ran.Detail, "left out on the made critter: kill of");
+        });
+    }
+
+    // ARC-SCRIPT-3941 (slice 3e of epic #3523, ledger TZ51): a created critter (oid:critter:n) is transformed as a placed NPC is; its destroy is the session's removal of it.
+    private static (Talk Talk, string Entity, AreaObjectRecord Row) CreatedCritter(ScriptContent content, (int Point, int Script) at, Func<AreaScriptWorld, AreaScriptWorld>? tune = null)
+    {
+        var rows = new Dictionary<string, AreaObjectRecord>(StringComparer.Ordinal);
+        var talk = Create(content, 800, critter: prototype => true, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0),
+            tune: world => { var made = world with { CreatedRow = entity => rows.GetValueOrDefault(entity) ?? Row(2, 800), CritterCell = obj => rows.ContainsKey(obj.Code) ? new(14, 20) : null }; return tune?.Invoke(made) ?? made; });
+        var critter = talk.Session.CreateObject(talk.Session.Version, SessionCreatedKind.Critter, 27408, new(Map), new(14, 20)).Object!;
+        rows[critter.Entity] = Row(3, 800, at: at) with { Key = new("created", Map, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(critter.Entity), 0) };
+        Assert.AreEqual(critter.Entity, AreaUseScriptHost.EntityId(rows[critter.Entity]));
+        return (talk, critter.Entity, rows[critter.Entity]);
+    }
+
+    [TestMethod]
+    [DataRow(ScrPoint.Dying)]
+    [DataRow(ScrPoint.EnterCombat)]
+    [DataRow(ScrPoint.ExitCombat)]
+    [DataRow(ScrPoint.TakingDamage)]
+    [DataRow(ScrPoint.Heartbeat)]
+    public void A_use_host_run_transforms_a_created_critter(int point)
+    {
+        WithContent(content =>
+        {
+            var ended = new List<string>();
+            var (talk, entity, row) = CreatedCritter(content, (point, 826), world => world with { ObjectDestroyed = obj => ended.Add(obj.Code) });
+            using var owned = talk;
+            var rules = talk.Session.Rules.Scripts;
+            var ran = point switch
+            {
+                ScrPoint.Dying => talk.Use.RunDying(entity, talk.Use.Pc, rules),
+                ScrPoint.TakingDamage => talk.Use.RunTakingDamage(entity, talk.Use.Pc, rules),
+                ScrPoint.Heartbeat => talk.Use.RunHeartbeat(row, point, rules),
+                _ => talk.Use.RunDangerPoint(point, entity, talk.Use.Pc, rules),
+            };
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            var made = talk.Use.LastTransformed!.Entity;
+            Assert.AreNotEqual(entity, made);
+            Assert.IsNull(talk.Session.QueryCreatedObject(entity), "the old critter is removed");
+            Assert.AreEqual(27388, talk.Session.QueryCreatedObject(made)!.Prototype);
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, Map, entity));
+            CollectionAssert.AreEqual(new[] { entity }, ended, "its goal and spell runs are ended");
+            if (point == ScrPoint.TakingDamage)
+            {
+                Assert.IsFalse(AreaUseScriptHost.TakingDamageVetoes(ran), "the script runs the default");
+                Assert.IsTrue(talk.Use.TakingDamageStops(ran, entity), "the victim takes none of the pending damage");
+            }
+            using var restored = ConversationSessionFixture.SaveAndLoad(talk.Session);
+            Assert.IsNull(restored.QueryCreatedObject(entity));
+            Assert.IsNotNull(restored.QueryCreatedObject(made));
+        });
+    }
+
+    // ARC-SCRIPT-3941: a script destroy (68) of a created critter removes it from the session, not only a map change (installed: 1525, 1338).
+    [TestMethod]
+    public void A_created_critter_that_destroys_itself_is_removed_from_the_session()
+    {
+        WithContent(content =>
+        {
+            var ended = new List<string>();
+            var (talk, entity, row) = CreatedCritter(content, (ScrPoint.FirstHeartbeat, 827), world => world with { ObjectDestroyed = obj => ended.Add(obj.Code) });
+            using var owned = talk;
+            var ran = talk.Use.RunHeartbeat(row, ScrPoint.FirstHeartbeat, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsNull(talk.Session.QueryCreatedObject(entity));
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, Map, entity));
+            CollectionAssert.AreEqual(new[] { entity }, ended);
+            using var restored = ConversationSessionFixture.SaveAndLoad(talk.Session);
+            Assert.IsNull(restored.QueryCreatedObject(entity));
+        });
+    }
+
+    // ARC-SCRIPT-3941: the destroy a deferred call makes (installed: 1525's first heartbeat calls its line 3 later) goes through the talk host's apply.
+    [TestMethod]
+    public void A_deferred_call_that_destroys_a_created_critter_removes_it()
+    {
+        WithContent(content =>
+        {
+            var (talk, entity, _) = CreatedCritter(content, (ScrPoint.Heartbeat, 827));
+            using var owned = talk;
+            var run = ScrDispatcher.RunCall(new(827, 0, talk.Host.Pc, new ScrObjectRef(Map, entity)), talk.Host,
+                new() { Rules = talk.Session.Rules.Scripts, Admission = talk.Host.CallAdmissionFor(new ScrObjectRef(Map, entity)) });
+            Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+            Assert.IsNull(talk.Session.QueryCreatedObject(entity));
+        });
+    }
+
+    [TestMethod]
+    public void A_placed_npc_its_taking_damage_script_transforms_takes_none_of_the_damage()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 800, critter: prototype => true, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), at: (ScrPoint.TakingDamage, 826),
+                tune: world => world with { CreatedRow = _ => Row(2, 800) });
+            var ran = talk.Use.RunTakingDamage(Entity(talk), null, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(talk.Use.TakingDamageStops(ran, Entity(talk)));
         });
     }
 

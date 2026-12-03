@@ -12,8 +12,8 @@ public sealed record SchemeSound(int ListNumber, SchemeSoundKind Kind, string? F
 public sealed record SchemeSounds(int Id, IReadOnlyList<SchemeSound> Sounds);
 
 /// <summary>What the player hands the host: the session's slots (null = empty), whether a transition still restores,
-/// and the combat music flag with its start counter.</summary>
-public sealed record SchemeInput(SchemeSounds? Slot0, SchemeSounds? Slot1, bool RestorePending, bool CombatMusic, long CombatStarts);
+/// and whether the combat music streams are on, with their start counter.</summary>
+public sealed record SchemeInput(SchemeSounds? Slot0, SchemeSounds? Slot1, bool RestorePending, bool CombatStreams, long CombatStarts);
 
 public enum SchemeCommandKind
 {
@@ -57,7 +57,7 @@ public sealed class SystemAudioRandom(Random random) : IAudioRandom
 /// next tick; a loop song starts inside its window and fades outside it; a transition song that ended reports the restore.
 /// Hour windows are inclusive; a reversed one never plays unless <see cref="WrapReversedWindows"/> (the Steamwoven
 /// setting) lets it run past midnight. Combat music starts its stinger and loop together when the session's start counter
-/// moves and stops at once when the flag clears. Engine-free; time comes from the host.
+/// moves and stops at once when the session's streams are off. Engine-free; time comes from the host.
 /// </summary>
 public sealed class SchemePlayer
 {
@@ -123,7 +123,7 @@ public sealed class SchemePlayer
         if (input.CombatStarts != _combatStarts)
         {
             _combatStarts = input.CombatStarts;
-            if (input.CombatMusic)
+            if (input.CombatStreams)
             {
                 // A stop and a new start between two frames: the old combat music is cut before the new one starts.
                 if (_combatPlaying) commands.Add(new(SchemeCommandKind.StopCombat));
@@ -131,7 +131,7 @@ public sealed class SchemePlayer
                 _combatPlaying = true;
             }
         }
-        if (!input.CombatMusic && _combatPlaying) { commands.Add(new(SchemeCommandKind.StopCombat)); _combatPlaying = false; }
+        if (!input.CombatStreams && _combatPlaying) { commands.Add(new(SchemeCommandKind.StopCombat)); _combatPlaying = false; }
 
         if (_lastTick is null || nowMs - _lastTick.Value > TickMs)
         {
