@@ -4849,12 +4849,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (!_session.QueryCombatMode(SessionCombatant.Critter(thrower)))
         {
             EnterCombatMode(thrower);
-            if (target is not null && Life(target) is not null && Combatant(target) is { } other && _session.QueryCombatRound() is not null
+            // The hero is a critter too (Life names none for it).
+            if (target is not null && (target == Pc ? Status(Pc) is { IsDead: false } : Life(target) is not null) && Combatant(target) is { } other && _session.QueryCombatRound() is not null
                 && _scene.HeroCombatMode?.Invoke().World is { } world)
                 _session.SetCombatTurn(_session.Version, other, world);
         }
         if (target is null || Status(target) is { IsDead: true }
-            || !HeroAttackBackRules.CritterAttacksBack(_session.QueryGoals(), thrower, true, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null)) return false;
+            || !HeroAttackBackRules.CritterAttacksBack(_session.QueryGoals(), thrower, AttackPose(thrower, _nowMs) is null, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null)) return false;
         var current = RunOf(thrower);
         var started = Started(thrower, current, AiExecutorRules.StartAttack(this, thrower, target, null, current));
         Trace(thrower).Reaction += started ? $" boomerang back: attacks {target}" : " boomerang back: no attack";

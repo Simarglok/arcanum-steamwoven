@@ -94,6 +94,21 @@ public sealed class AreaAiHeroTurnTests
         Assert.AreEqual(1, Round(f).SubturnStarts);
     }
 
+    // ARC-COMBAT-3848 (NB6): an NPC whose boomerang is back and that was out of combat mode hands the running round's turn to its target, the hero too.
+    [TestMethod]
+    public void An_npcs_boomerang_back_from_the_hero_hands_the_round_s_turn_to_the_hero()
+    {
+        var (f, host, world) = Open();
+        using var fixture = f;
+        Assert.AreEqual(GameSessionDisposition.Changed,
+            f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, true, new SessionCombatModeContext { TurnBased = true, World = world }).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.SetCombatTurn(f.Session.Version, SessionCombatant.Critter(f.B), world).Disposition, "setup: B holds the turn");
+
+        Assert.IsFalse(host.NpcBoomerangBack(f.A, AiSchedulerRules.Pc), "no attack in a round");
+
+        Assert.AreEqual(SessionCombatant.Hero, Round(f).Actor, host.TraceOf(f.A)?.Reaction);
+    }
+
     [TestMethod]
     public void A_hero_already_in_combat_mode_keeps_the_round_s_turn()
     {

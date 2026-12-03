@@ -171,7 +171,9 @@ public sealed partial class GameSessionOwner
             if (!SessionValidation.Entity(shot.Thrower) || !SessionValidation.Entity(shot.Thrown.Item) || shot.Thrown.Range < 0) return GameSessionFailure.InvalidSnapshot;
         foreach (var shot in saved.NpcArrows)
             if (!SessionValidation.Entity(shot.Shooter) || shot.Target is not (SessionNpcShotFacts.HeroTarget or SessionNpcShotFacts.LocationTarget) && !SessionValidation.Entity(shot.Target) || shot.Values.SkillLevel < 0
-                || shot.Returning && !shot.Boomerang || !CarriedCheckFits(shot.Check, shot.Hit)) return GameSessionFailure.InvalidSnapshot;
+                || shot.Returning && !shot.Boomerang || !CarriedCheckFits(shot.Check, shot.Hit)
+                // ARC-COMBAT-3848: a boomerang's shot is a wielded throwing-skill weapon's and no thrown item's.
+                || shot.Boomerang && (shot.Values.Skill != CombatSkill.Throwing || shot.Values.Weapon.Kind != WeaponKind.Weapon || saved.NpcThrows.Any(t => t.Shot == shot.Shot))) return GameSessionFailure.InvalidSnapshot;
         foreach (var shot in saved.TrapShots)
             if (!SessionValidation.Entity(shot.Shooter) || !SessionValidation.Entity(shot.Victim) || shot.Amount < 0) return GameSessionFailure.InvalidSnapshot;
         var carried = new HashSet<long>();
