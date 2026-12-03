@@ -2685,8 +2685,20 @@ For each window the smoke first reads it back in Legacy and in HD and requires a
 (`ARC-DEV-2293 native-smoke HD readback PASS window=... changed=...`). This proves only that the window repainted under the switch,
 which also moves it to the Steamwoven layout; that the pack draws it is the art frame check above. Every picture saved inside the HD
 part requires the switch still on (the opt-in column pass of the save window switches HD on itself and saves its own).
-`ARC_SAVE_HD_VERIFY` acts the same in the scene stage's save window. A verify switch without a capture path runs the checks and saves nothing. The captures come from the player's data and pack:
-they stay local and are never committed. Run:
+`ARC_SAVE_HD_VERIFY` acts the same in the scene stage's save window. A verify switch without a capture path runs the checks and saves nothing.
+
+**The routine run (ARC-DEV-3836).** `./arcanum smoke complete`, and so `./arcanum daily` (and `pr --zones complete`), runs the menu
+stage once more as the step `menu-hd` with the three switches and `ARC_HD_PACK` set to the player's installed pack
+(`~/Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x`, not the iCloud copy). It passes only when
+the log holds the line each HD part prints at its end (premade browser, save window, load window, load window info display, new
+character), so a switch the
+viewer stopped reading fails it. Without a `manifest.json` there the run adds no step and prints `SMOKE HD readbacks SKIPPED: ...`
+at the plan and in the summary, and the daily report copies the line. It is not part of a PR's zones (it never counts as the PR's
+`menu` stage either): it is a second menu-stage process that only the daily needs to pay for.
+`./arcanum smoke menu-hd` runs that step alone.
+
+The captures come from the player's data and pack:
+they stay local and are never committed. Run by hand:
 `./arcanum smoke pr --stages menu --main-menu --env ARC_HD_PACK=<pack> --env ARC_AREA_PREMADE_HD_VERIFY=1 --env ARC_AREA_PREMADE_CAPTURE=<local png> --env ARC_SAVE_HD_VERIFY=1 --env ARC_AREA_SAVE_CAPTURE=<local png> --env ARC_AREA_NEWCHAR_HD_VERIFY=1 --env ARC_AREA_NEWCHAR_CAPTURE=<local png>`.
 
 ### Character editor in creation mode (ARC-UI-034)

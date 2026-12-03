@@ -163,6 +163,18 @@ LAUNCHER_START = "^ARC-UI-014 launcher open reason=Requested "
 ALONE_STAGES = frozenset({"barter", "menu", "scene", "options", "plants", "bar", "life", "floaters", "death", "slides", "ai",
                           "ai-turn-based", "ai-cast", "ai-follower", "premade", "opening", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "wreck", "altar", "inv-ui", "npc-resident", "saved-runs", "npc-door", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "fire-order", "indoor-fade", "critter-fall", "save-resume", "cast-multi", "companion-click", "ai-react", "placement-census", "spell-end", "ai-cast-pass", "hold-hero", "spell-effects", "movement", "spirit-talk", "healer-talk", "kerghan-talk", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "script-triggers", "weapon-hit", "encounters", "relight", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "perf-menu", "soak"})
 BATTERY_ALSO = frozenset({"cast", "turn-based", "knockdown", "ranged", "container", "junk", "hover", "report", "door-close"})
+# ARC-DEV-3836: the HD readbacks of the menu windows (ARC-DEV-2293) are opt-in switches of the menu stage, so no ordinary run sets
+# them. The complete run (the daily) runs the menu stage once more with them when the player's installed HD pack is on this
+# machine, and the step passes only when the log holds the line each HD part prints at its end, so a switch the viewer stopped
+# reading cannot pass as a Legacy menu smoke.
+HD_STEP = "menu-hd"
+HD_PACK = ("Library", "Application Support", "Arcanum Steamwoven Game", "hd-packs", "interface-redraw-4x")  # under HOME
+HD_PACK_ENV = "ARC_HD_PACK"
+HD_SWITCHES = ("ARC_AREA_PREMADE_HD_VERIFY", "ARC_SAVE_HD_VERIFY", "ARC_AREA_NEWCHAR_HD_VERIFY")
+HD_PROOFS = ("ARC-DEV-2293 native-smoke premade browser HD PASS", "ARC-UI-115 native-smoke save/load HD PASS Save part=art",
+             "ARC-UI-115 native-smoke save/load HD PASS Load part=art", "ARC-UI-115 native-smoke save/load HD PASS Load part=info",
+             "ARC-UI-2865 native creation portrait HD PASS")
+HD_SKIPPED = "SMOKE HD readbacks SKIPPED"  # the daily report copies the line (daily.parse_smoke)
 SKIP_LINE = re.compile(r"native-smoke .* (NONE|SKIP|NO-EXIT|NO-TARGET|SAME-MAP-ONLY)\b")
 
 # ARC-DEV-391: the configuration each stage runs in. A viewer process fixes its map, start sector, hero, main menu and debug
@@ -310,6 +322,8 @@ class Step:
     again: Callable[[str], "Step"] | None = None  # ARC-DEV-396: one stage of this step as a step of its own (--retry)
     estimate: float | None = None  # ARC-DEV-390: the seconds the step is expected to take (None: its kind's default)
     custom: bool = False  # ARC-DEV-2223: the run was pinned (--map, --hero, --sector, --main-menu, --env, --no-config-check): it does not count for the PR floor
+    proofs: tuple[str, ...] = ()  # ARC-DEV-3836: more lines the log of a run that exited 0 must hold
+    skipped: str | None = None  # ARC-DEV-3836: set on the plan's first step: a check the run leaves out, said again after the summary
 
 
 def map_stages() -> tuple[str, ...]:
@@ -598,6 +612,11 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
     wants_all = getattr(args, "all", False)
     steps = build_steps(environ, godot, build=not args.no_build, imported=imported)
 
+    skipped: str | None = None
+
+    def marked() -> list[Step]:
+        return [dataclasses.replace(steps[0], skipped=skipped), *steps[1:]] if skipped else steps
+
     asked = getattr(args, "retry", None)
 
     def retry() -> bool:  # the nightly run (and the complete zone) retries, a PR run does not unless asked
@@ -620,6 +639,18 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
             steps.append(dataclasses.replace(step, again=lambda stage, run=run: alone(run, stage))
                          if retry() and len(run.stages) > 1 else step)
 
+    def hd_readbacks() -> None:
+        nonlocal skipped
+        home = environ.get("HOME")
+        pack = Path(home, *HD_PACK) if home else None
+        if pack is None or not (pack / "manifest.json").is_file():
+            skipped = f"{HD_SKIPPED}: no HD pack (no manifest.json in ~/{'/'.join(HD_PACK)})"
+            say(skipped)
+            return
+        stage_steps(HD_STEP, ("menu",), Pins(), (*extra, (HD_PACK_ENV, str(pack)), *((name, "1") for name in HD_SWITCHES)))
+        # custom: another configuration than the stage's own, so it is not the menu stage of a PR's floor (smoke_verify)
+        steps[-1] = dataclasses.replace(steps[-1], name=HD_STEP, proofs=HD_PROOFS, custom=True, again=None)
+
     if args.target == "self-test":
         # ARC-DEV-390: the headless self-test has no window and ends in seconds: a quick run beside the Godot slot
         kind = "quick" if args.headless else "window"
@@ -627,6 +658,9 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
                           godot_command(godot, prefs_root / "self-test", ["--self-test"], environ, extra=extra,
                                         headless=args.headless), settings="self-test", estimate=SELF_TEST_SECONDS[kind]))
         return steps
+    if args.target == HD_STEP:
+        hd_readbacks()
+        return [] if skipped else steps
     if args.target == "full":
         steps.append(crash_site_step(inputs, conf, prefs_root, environ, godot, CRASH_SITE_HERO))
         steps.extend(map_step(name, inputs, prefs_root, environ, godot, map_name, hero=hero, sector=sector)
@@ -646,10 +680,11 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
                      for name, map_name, hero, sector in FULL_CHAIN)
         # ARC-DEV-395: the complete run is the one that vouches for everything, so its sampled stages run in full.
         stage_steps("stages", smoke_zones.complete_stages(known), Pins(), (*extra, (ALL_ENV, "1")))
+        hd_readbacks()
 
     if args.target == "complete":
         complete_chain()
-        return steps
+        return marked()
     if args.target == "pr":
         prepared = len(steps)
         zones = smoke_zones.parse_zones(getattr(args, "zones", None))
@@ -673,7 +708,7 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
         args.zones_chosen = zones
         if smoke_zones.COMPLETE in zones:
             complete_chain()
-            return steps
+            return marked()
         if args.crash_site or smoke_zones.CRASH_SITE in zones:
             steps.append(crash_site_step(inputs, conf, prefs_root, environ, godot, CRASH_SITE_HERO))
         zoned = smoke_zones.stages_of(zones, known)
@@ -731,6 +766,15 @@ def failure_reason(code: int, log: Path | None, missing: Sequence[str] = (), ski
     found = run_log.failure_excerpt(text.splitlines()) or ["no log to read"]
     ended = {run_queue.TIMEOUT_EXIT: "the step timed out", start_check.FAILED_START_EXIT: "the run did not start"}.get(code)
     return found if ended is None else [f"{ended} (exit {code})", *found][:run_log.EXCERPT_LINES]
+
+
+def lines_not_printed(log: Path | None, lines: Sequence[str]) -> list[str]:
+    """The lines the log lacks (all of them without a readable log)."""
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace") if log is not None else ""
+    except OSError:
+        text = ""
+    return [line for line in lines if line not in text]
 
 
 def stages_not_run(log: Path | None, stages: Sequence[str]) -> tuple[list[str], list[str]]:
@@ -852,7 +896,15 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
                 for reason in reasons:
                     say(f"  viewer: {reason}")
                 code = STAGE_NOT_RUN
+        absent: list[str] = []
+        if code == 0 and step.proofs:
+            absent = lines_not_printed(logs[-1] if logs else None, step.proofs)
+            if absent:
+                say(f"  FAIL exit={STAGE_NOT_RUN} not proven: no line {', '.join(map(repr, absent))} in {logs[-1] if logs else 'the log'}")
+                code = STAGE_NOT_RUN
         why = failure_reason(code, logs[-1] if logs else None, *unproven) if code != 0 else []
+        if absent and not unproven[0]:
+            why = [run_log.excerpt_line(f"lines not printed: {', '.join(absent)}")]
         if why:
             reasons_by_step[step.name] = why
         else:
@@ -940,6 +992,9 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             + ("PASS" if again_code == 0 else f"FAIL exit={again_code}"))
     for name, warning in slept:  # ARC-DEV-3777: said in the summary, it qualifies the step's result and times
         say(f"  sleep: {name}: {warning}")
+    for step in steps:  # ARC-DEV-3836: what this run left out, so a PASS is not read as covering it
+        if step.skipped:
+            say(f"  {step.skipped}")
     for name, stages in order_dependent.items():  # a warning, not a failure: every stage passed alone (owner decision 2026-11-12)
         say(f"  order-dependent: {name} (fails only after other stages of its process; each of {', '.join(stages)} passes alone)")
     skipped = [step.name for step in steps[done:]]
@@ -1018,6 +1073,8 @@ def run_smoke(args: argparse.Namespace) -> int:
         target = focus_guard_target(args, prefs_root)
         conf, imported = config.load_config(), (ROOT / VIEWER / ".godot").is_dir()
         steps = plan(args, conf, prefs_root, environ, imported=imported, focus_lib=target)
+        if not steps and args.target == HD_STEP:
+            return 0  # the plan said why: no HD pack (HD_SKIPPED)
         if not steps:
             print("SMOKE PASS nothing to run: no smoke zone covers this diff", flush=True)
             return 0
@@ -1103,6 +1160,9 @@ def configure(command: argparse.ArgumentParser) -> None:
     complete.add_argument("--retry", action=retry, default=None, help="retry the unfinished stages of a failed process one to a "
                           "process (default on)")
     common(complete)
+    hd = targets.add_parser(HD_STEP, help="the complete run's HD step alone (ARC-DEV-3836): the menu stage with the three HD verify "
+                            "switches on the installed HD pack; without a pack it says the HD readbacks were skipped")
+    common(hd)
     one = targets.add_parser("map", help="one map's smoke: every default stage, or --stages")
     one.add_argument("name", help='the map folder name, e.g. "crash site cave" or Arcanum1-024-fixed')
     one.add_argument("--stages", help=stages)
