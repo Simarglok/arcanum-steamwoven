@@ -159,6 +159,11 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
         }
     }
 
+    /// <summary>Whether a line a run of <paramref name="context"/> can reach holds one of <paramref name="actions"/>.</summary>
+    public bool Reaches(ScriptContext context, params int[] actions) => Script(context.Script).Program is { } program
+        && ScrAdmission.ReachableLines(program, context.Line).Any(number => program.Lines[number] is var line
+            && (actions.Contains(line.OnTrue.Type) || line.Condition.Type != ScrCatalogue.Condition.True && actions.Contains(line.OnFalse.Type)));
+
     /// <summary>The first refusal of a context under its host's set, or null when it is admitted.</summary>
     public string? Refusal(ScriptContext context)
     {

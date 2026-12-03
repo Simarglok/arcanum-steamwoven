@@ -174,7 +174,7 @@ public readonly record struct AreaPrintedLine(int Type, string Text);
 /// The PC's reputations are the session's (ARC-WORLD-044); no other object has one. Everything else the viewer does not model
 /// answers "no", as for the dialog and item hosts.
 /// </summary>
-public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrObjectQueries, IScrGroupQueries, IScrWorldQueries, IScrObjectStateQueries, IScrContainerQueries, IScrAreaQueries, IScrStoreQueries, IScrStatQueries, IScrSpellQueries, IScrStoryQueries, IScrVitalQueries, IScrItemQueries, IScrMagickTechQueries, IScrCritterQueries, IScrCritterStateQueries, IScrCritterFieldQueries, IScrStatAdjustQueries, IScrPortalQueries
+public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObjectQueries, IScrReactionQueries, IScrObjectQueries, IScrGroupQueries, IScrWorldQueries, IScrObjectStateQueries, IScrContainerQueries, IScrAreaQueries, IScrStoreQueries, IScrStatQueries, IScrSpellQueries, IScrStoryQueries, IScrVitalQueries, IScrItemQueries, IScrMagickTechQueries, IScrCritterQueries, IScrCritterStateQueries, IScrCritterFieldQueries, IScrStatAdjustQueries, IScrPortalQueries
 {
     /// <summary>Map-change keys of an object's use slot.</summary>
     public const string LocalFlagsProperty = "use.lf", CountersProperty = "use.counters", ScriptProperty = "use.script";
@@ -2842,6 +2842,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
 
     private InventoryMutationResult NotedRemoval(InventoryMutationResult result) { NoteRemovalLines(result.Messages); return result; }
 
+    /// <summary>ARC-SCRIPT-3526: a talk run's add effect and remove effect requests through the shared applier (<see cref="TalkStateRefusal"/> planned them).</summary>
+    internal bool ApplyEffectChangesOfRun(ScrEffects effects) => ScrEffectApplier.ApplyEffectChanges(_session, effects, IsPc, EffectDefinition, NpcEffectTarget) is null;
+
     private SessionEffectDefinition? EffectDefinition(int number) => ItemScripts?.EffectDefinition(number);
 
     private SessionLifeTarget? NpcEffectTarget(ScrObjectRef obj) => ShownNpc(obj) ? _world?.NpcEffectTarget?.Invoke(obj.Code) : null;
@@ -3800,6 +3803,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldObjectQueries, IScrOb
         if (TrapDestroyRefusal(effects) is { } refusedTrap) return refusedTrap;
         // ARC-SCRIPT-3565: use item with skill of a talk run is planned as a use run's is.
         if (SkillUseRefusal(effects.SkillUses) is { } refusedSkill) return refusedSkill;
+        // ARC-SCRIPT-3526: add effect and remove effect of a talk run are planned as a use run's are.
+        if (EffectChangeRefusal(effects.EffectChanges) is { } refusedEffect) return refusedEffect;
         foreach (var write in effects.SlotWrites)
             if (!CanWriteObjectSlot(write)) return $"the slot of point {write.Point} of {write.Attachee?.Code} cannot be stored (no loaded element on the shown map)";
         // ARC-SCRIPT-3562: create object and the sector toggle of a talk run are planned as a use run's are.
