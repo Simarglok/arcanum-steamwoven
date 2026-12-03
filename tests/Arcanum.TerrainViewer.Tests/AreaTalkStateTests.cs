@@ -23,10 +23,11 @@ public sealed class AreaTalkStateTests
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
 
-    private static AreaObjectRecord Row(int index, int dialog, int destroy = 0, long spellFlags = 0, int type = 16)
+    private static AreaObjectRecord Row(int index, int dialog, int destroy = 0, long spellFlags = 0, int type = 16, (int Point, int Script)? at = null)
     {
         var scripts = new List<AreaSparseElement> { new(ScrPoint.Dialog, [0, 0, dialog]), new(ScrPoint.Use, [0, 0, 5000]) };
         if (destroy != 0) scripts.Add(new(ScrPoint.Destroy, [0, 0, destroy]));
+        if (at is { } extra) scripts.Add(new(extra.Point, [0, 0, extra.Script]));
         var fields = new List<AreaFieldValue> { new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, scripts, null) };
         if (spellFlags != 0) fields.Add(new(19, AreaPresence.Value, AreaValueOrigin.Instance, spellFlags, [], null));
         return new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, 10 + index, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], fields, true, true, true);
@@ -88,6 +89,25 @@ public sealed class AreaTalkStateTests
             Write("scr/00808dialog.scr", Program(
                 Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
                 Do(new(ScrCatalogue.Action.Dialog, N(1), N(1)))));
+            // 822 (ARC-SCRIPT-3915, the installed dying script 1528's shape): the transform, heal fatigue and heal hit points of the attachee, the flag, remove this script, run default. 823 (2339's shape): the transform, become prone, kill, run default.
+            Write("scr/00822dyingheal.scr", Program(
+                Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
+                Do(new(ScrCatalogue.Action.HealFatigue, (Attachee, -1), N(100))),
+                Do(new(ScrCatalogue.Action.HealHitPoints, (Attachee, -1), N(124))),
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
+                Do(new(ScrCatalogue.Action.RemoveThisScript)),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00823dyingkill.scr", Program(
+                Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
+                Do(new(ScrCatalogue.Action.BecomeProne, (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 824: two transforms in one run.
+            Write("scr/00824twice.scr", Program(
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
+                Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
+                Do(new(ScrCatalogue.Action.TransformObject, N(27368))),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 802: create item 8278 in the PC (the installed 1105 line 68's shape), skip default; the invented world holds no item prototype.
             Write("scr/00802create.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
@@ -175,14 +195,15 @@ public sealed class AreaTalkStateTests
         public bool Flag => Host.GlobalFlag(AreaFlag);
     }
 
-    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, bool hero = false, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null, int type = 16, Func<int, Arcanum.Data.Characters.EffectRule?>? effects = null)
+    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, bool hero = false, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null, int type = 16, Func<int, Arcanum.Data.Characters.EffectRule?>? effects = null, (int Point, int Script)? at = null, Func<AreaScriptWorld, AreaScriptWorld>? tune = null)
     {
         var session = hero ? ConversationSessionFixture.CreateWithHero(Map) : ConversationSessionFixture.Create(Map);
-        var row = Row(1, dialog, destroyScript, spellFlags, type);
+        var row = Row(1, dialog, destroyScript, spellFlags, type, at);
         var speaker = new AreaSpeaker(0, row, dialog, row.WorldX!.Value, row.WorldY!.Value);
         var map = new SessionMapId(Map);
         var state = new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], 50);
-        var use = new AreaUseScriptHost(session, Map, [row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => drops ? new TalkOpenMap() : null, Critter: critter, CritterMade: made, Vitals: vitals, ScriptAttack: attack, CarryVitals: carry, NpcFacing: facing))
+        var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => drops ? new TalkOpenMap() : null, Critter: critter, CritterMade: made, Vitals: vitals, ScriptAttack: attack, CarryVitals: carry, NpcFacing: facing);
+        var use = new AreaUseScriptHost(session, Map, [row], [], content, tune?.Invoke(world) ?? world)
         {
             ItemScripts = effects is null ? null : new AreaItemScriptHost(session, [], content, effects),
         };
@@ -755,6 +776,88 @@ public sealed class AreaTalkStateTests
             using var talk = Create(content, 800, useHost: false);
             Assert.AreSame(AreaScriptHost.Admission, talk.Host.RunAdmission);
             Assert.AreEqual(ScrCatalogue.Action.ChangeScript, talk.Run().Refusal?.Type);
+        });
+    }
+
+    // ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TZ50-TZ53): the use host's own runs apply a transform of a placed NPC.
+    private static string Entity(Talk talk) => AreaConversationState.EntityId(talk.Speaker.Row);
+
+    [TestMethod]
+    public void A_dying_run_transforms_the_npc_and_the_later_actions_name_the_made_critter()
+    {
+        WithContent(content =>
+        {
+            var healed = new List<(string, int)>();
+            using var talk = Create(content, 800, critter: prototype => prototype == 27368, vitals: _ => new AreaScriptVitals(0, 40, 10, 20, 0), carry: (_, _, _) => true, at: (ScrPoint.Dying, 822),
+                tune: world => world with { CreatedRow = _ => Row(2, 800), HealFatigue = (obj, amount) => { healed.Add((obj.Code, amount)); return true; }, ScriptHeal = (victim, amount) => { healed.Add((victim, amount)); return "healed"; } });
+            var ran = talk.Use.RunDying(Entity(talk), talk.Use.Pc, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsFalse(AreaUseScriptHost.DyingStops(ran), "the script returns run default");
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, Map, Entity(talk)), "the old NPC is destroyed, so the death processing stops");
+            var made = talk.Use.LastTransformed!.Entity;
+            CollectionAssert.AreEqual(new[] { (made, 100), (made, 124) }, healed);
+            Assert.IsTrue(talk.Flag);
+            Assert.AreEqual(822, talk.Use.Slot(talk.Host.Object(talk.Speaker), ScrPoint.Dying)!.Value.Script, "the write-back to the destroyed old object is not kept");
+            Assert.IsFalse(ran.Detail.Contains("left out", StringComparison.Ordinal), ran.Detail);
+        });
+        WithContent(content =>
+        {
+            var acted = new List<string>();
+            using var talk = Create(content, 800, critter: prototype => true, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), at: (ScrPoint.Dying, 823),
+                tune: world => world with { CreatedRow = _ => Row(2, 800), ScriptProne = npc => { acted.Add("prone " + npc); return "lying"; }, CanKill = _ => true, Kill = obj => { acted.Add("kill " + obj.Code); return true; } });
+            var ran = talk.Use.RunDying(Entity(talk), null, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            var made = talk.Use.LastTransformed!.Entity;
+            CollectionAssert.AreEqual(new[] { "prone " + made, "kill " + made }, acted);
+        });
+        WithContent(content =>
+        {
+            // A request on the made critter that cannot be planned once it exists is left out and noted; the transform stays.
+            var proned = new List<string>();
+            using var talk = Create(content, 800, critter: prototype => true, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), at: (ScrPoint.Dying, 823),
+                tune: world => world with { CreatedRow = _ => Row(2, 800), ScriptProne = npc => { proned.Add(npc); return "lying"; } });
+            var ran = talk.Use.RunDying(Entity(talk), null, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(1, proned.Count);
+            StringAssert.Contains(ran.Detail, "left out on the made critter: kill of");
+        });
+    }
+
+    [TestMethod]
+    public void A_combat_run_applies_the_transform_then_the_requests_that_name_the_made_critter()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 800, critter: prototype => true, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), at: (ScrPoint.EnterCombat, 805));
+            var ran = talk.Use.RunDangerPoint(ScrPoint.EnterCombat, Entity(talk), talk.Use.Pc, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            var made = talk.Use.LastTransformed!.Entity;
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, Map, Entity(talk)));
+            Assert.AreEqual(made, talk.Use.TakeEyeCandies().Single().Object.Code, "the eye candy is on the made critter");
+            Assert.AreEqual(made, talk.Session.QueryScriptCalls().Single().Call.Attachee?.Entity, "the call in names the made critter");
+            Assert.IsFalse(ran.Detail.Contains("left out", StringComparison.Ordinal), ran.Detail);
+        });
+    }
+
+    [TestMethod]
+    public void A_transform_the_use_host_cannot_make_leaves_the_run_unapplied_whole()
+    {
+        void Refused(ScriptContent content, int script, string reason, int type = 16, Func<int, bool>? critter = null)
+        {
+            using var talk = Create(content, 800, critter: critter, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), type: type, at: (ScrPoint.EnterCombat, script));
+            var ran = talk.Use.RunDangerPoint(ScrPoint.EnterCombat, Entity(talk), talk.Use.Pc, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, reason);
+            Assert.IsFalse(talk.Flag, "nothing applied");
+            Assert.IsNull(talk.Use.LastTransformed);
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, Map, Entity(talk)));
+        }
+        WithContent(content =>
+        {
+            Refused(content, 801, "no critter prototype");
+            Refused(content, 801, "only an NPC of the shown map", type: 14, critter: _ => true);
+            Refused(content, 824, "a second transform", critter: _ => true);
+            Refused(content, 808, "a dialog action together with a transform", critter: _ => true);
         });
     }
 
