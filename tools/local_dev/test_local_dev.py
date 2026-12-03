@@ -958,6 +958,46 @@ class LocalDevTests(unittest.TestCase):
         self.assertEqual(report["unjudged"], sorted([malformed, offline, wrong_tool]))
         self.assertEqual(len(registry["builds"]), 3)
 
+    def test_repair_registry_forgets_records_of_unregistered_tasks(self) -> None:
+        # ARC-DEV-3636: such a record blocks pruning of its tool; dropping it deletes no file, payload present or not.
+        kept_files = self.root / "artifacts" / "ARC-RENDER-005" / ("a" * 40)
+        kept_files.mkdir(parents=True); (kept_files / "manifest.json").write_text("{}")
+        present = "test:ARC-RENDER-005:" + "a" * 40
+        unconfigured = "elsewhere:ARC-DEV-001:" + "b" * 40
+        selected = "test:ARC-RENDER-003:" + "c" * 40
+        registry = config.default_registry()
+        registry["builds"][present] = {"tool": "terrain"}
+        registry["accepted"] = {"terrain": present}; registry["rollback"] = {"terrain": unconfigured}
+        conf = self.conf(); conf["launchSelection"] = {"terrain": selected}
+        self.assertIn(["test", "terrain"], retention.protection_snapshot(conf, registry)["blockedDomains"])
+        before = (json.dumps(registry, sort_keys=True), json.dumps(conf, sort_keys=True))
+        report = retention.repair_registry(registry, conf)
+        self.assertEqual((json.dumps(registry, sort_keys=True), json.dumps(conf, sort_keys=True)), before)
+        self.assertEqual((report["droppedAccepted"], report["droppedRollback"], report["clearedLaunchSelection"]),
+                         ({"terrain": present}, {"terrain": unconfigured}, {"terrain": selected}))
+        self.assertEqual(report["unregisteredTaskRecords"], ["accepted:terrain", "launchSelection:terrain", "rollback:terrain"])
+        self.assertEqual(report["unjudged"], [present])  # the plain build entry stays
+        retention.repair_registry(registry, conf, apply=True)
+        self.assertEqual((registry["accepted"], registry["rollback"], conf["launchSelection"]), ({}, {}, {}))
+        self.assertIn(present, registry["builds"])
+        self.assertEqual(retention.protection_snapshot(conf, registry)["blockedDomains"], [])
+        self.assertTrue((kept_files / "manifest.json").is_file())
+
+    def test_repair_registry_keeps_records_that_are_not_clearly_unregistered(self) -> None:
+        (self.root / "artifacts").mkdir()
+        malformed = "test:ARC-RENDER-005:../../x"
+        free_text = "test:not-a-task:" + "a" * 40
+        other_tool = "test:ARC-UI-001:" + "a" * 40
+        unknown_tool = "test:ARC-RENDER-005:" + "a" * 40
+        registry = config.default_registry()
+        registry["accepted"] = {"terrain": malformed, "gamepad": free_text}
+        registry["rollback"] = {"terrain": other_tool, "removed": unknown_tool}
+        before = json.dumps(registry, sort_keys=True)
+        report = retention.repair_registry(registry, self.conf(), apply=True)
+        self.assertEqual(report["unregisteredTaskRecords"], [])
+        self.assertEqual(report["unjudged"], sorted([malformed, free_text, other_tool, unknown_tool]))
+        self.assertEqual(json.dumps(registry, sort_keys=True), before)
+
     def test_repair_registry_separates_unreadable_and_legacy_pointers(self) -> None:
         folder = self.root / "artifacts" / "ARC-UI-001"; folder.mkdir(parents=True)
         (folder / "current.json").write_text(json.dumps({"schemaVersion": 1, "manifest": "/nowhere/manifest.json"}))
