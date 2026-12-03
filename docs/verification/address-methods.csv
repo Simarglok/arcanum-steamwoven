@@ -113,6 +113,8 @@ src/Arcanum.Session/GameSessionGoals.cs,RetargetGoal,pending,
 src/Arcanum.Session/GameSessionGoals.cs,SweepGoalsForRoundStart,pending,
 src/Arcanum.Session/GameSessionHandoverFallback.cs,SettleRefusedHandover,pending,
 src/Arcanum.Session/GameSessionHeal.cs,HealByNpc,pending,
+src/Arcanum.Session/GameSessionHeroCreatedItem.cs,DestroyTransformedItem,exempt,reference
+src/Arcanum.Session/GameSessionHeroCreatedItem.cs,ItemTransformRefusal,exempt,reference
 src/Arcanum.Session/GameSessionHeroDoll.cs,QueryHeroDollRatings,exempt,host
 src/Arcanum.Session/GameSessionHeroGrid.cs,ArrangeHeroGrid,pending,
 src/Arcanum.Session/GameSessionHeroGrid.cs,AttachItemArtSizes,pending,
