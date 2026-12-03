@@ -197,6 +197,7 @@ class QueuedRunTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop(run_queue.TICKET_ENV, None)
+        os.environ.pop(run_queue.SLEEP_WATCH_ENV, None)
         for target, name in ((run_queue.menubar, "ensure_running"), (run_queue, "say")):
             patched = mock.patch.object(target, name)
             patched.start()
@@ -235,6 +236,17 @@ class QueuedRunTests(unittest.TestCase):
         for watch in (clean, broken):
             code, out, path = self.run_quiet(watch)
             self.assertEqual((code, "sleep" in out, smoke.sleep_warning(path)), (0, False, None))
+
+    def test_a_run_is_watched_unless_a_test_turns_the_watch_off(self) -> None:  # ARC-DEV-3945
+        slept = mock.Mock(return_value=Slept())  # never the real Watch: this Mac's power state is not read
+        with mock.patch.object(run_queue.sleep_state, "Watch", slept), mock.patch("sys.stdout", new_callable=io.StringIO):
+            for value, watched in ((None, 1), ("1", 1), ("0", 0)):
+                slept.reset_mock()
+                with mock.patch.dict(os.environ, {} if value is None else {run_queue.SLEEP_WATCH_ENV: value}):
+                    run_queue.run("quick", [sys.executable, "-c", "pass"], quiet=True)
+                self.assertEqual(slept.call_count, watched, value)
+        with mock.patch.dict(os.environ, {run_queue.SLEEP_WATCH_ENV: "0"}):  # an injected watch is still asked
+            self.assertIn("WARNING-sleep", self.run_quiet(Slept())[1])
 
 
 class SmokeChainTests(unittest.TestCase):

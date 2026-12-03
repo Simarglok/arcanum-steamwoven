@@ -186,7 +186,8 @@ class WrapperTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.env = {**os.environ, "ARCANUM_LOCAL_HOME": str(Path(self.temp.name) / "home"),
-                    "ARCANUM_QUEUE_BUILD_SERVER_SHUTDOWN": "0"}
+                    "ARCANUM_QUEUE_BUILD_SERVER_SHUTDOWN": "0",
+                    run_queue.SLEEP_WATCH_ENV: "0"}  # ARC-DEV-3945: not this Mac's power state
         self.env.pop("ARCANUM_QUEUE_TICKET", None)
         self.env.pop("PYTHONUNBUFFERED", None)  # a suite run inside the queue must still test that the queue sets it
 

@@ -92,7 +92,8 @@ class SoloRunTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name).resolve()
-        self.env = patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": str(self.root / "home"), run_queue.SHUTDOWN_ENV: "0"})
+        self.env = patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": str(self.root / "home"), run_queue.SHUTDOWN_ENV: "0",
+                                           run_queue.SLEEP_WATCH_ENV: "0"})  # ARC-DEV-3945: not this Mac's power state
         self.env.start()
         os.environ.pop(run_queue.TICKET_ENV, None)
         self.menubar = patch.object(run_queue.menubar, "ensure_running")
