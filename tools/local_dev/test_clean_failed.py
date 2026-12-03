@@ -20,7 +20,8 @@ class FailedExportCleanTests(unittest.TestCase):
     tearDown = test_local_dev.LocalDevTests.tearDown
     conf = test_local_dev.LocalDevTests.conf
 
-    def failed(self, letter: str, *, validated: bool = False, app: bool = True) -> tuple[str, Path]:
+    def failed(self, letter: str, *, validated: bool = False, app: bool = True,
+               recorded: bool = True) -> tuple[str, Path]:
         """What the export endpoint leaves when validate or finalize fails: lease, evidence and maybe a package."""
         commit = letter * 40
         candidate_id = f"test:{TASK}:{commit}"
@@ -31,6 +32,10 @@ class FailedExportCleanTests(unittest.TestCase):
             (candidate / f"evidence/export-{name}.json").write_text(json.dumps({
                 "schema": f"arcanum-export-{name}-v1", "candidateId": candidate_id, "candidateCommit": commit,
                 "tool": "gamepad", **extra}), encoding="utf-8")
+        if validated and recorded:
+            (candidate / "evidence/export-finalize-failure.json").write_text(json.dumps({
+                "schema": "arcanum-export-finalize-failure-v1", "candidateId": candidate_id, "candidateCommit": commit,
+                "tool": "gamepad", "exitCode": 9}), encoding="utf-8")
         if app:
             (candidate / APP / "Contents/MacOS").mkdir(parents=True)
             (candidate / APP / "Contents/MacOS/GamepadLab").write_bytes(b"x" * 100)
@@ -76,6 +81,74 @@ class FailedExportCleanTests(unittest.TestCase):
         with mock.patch.object(clean, "_processes", return_value=[]):
             text = clean.render(clean.report(config.load_config(), config.load_registry(), self.root))
         self.assertIn("FAILED", text); self.assertIn("200 B of FAILED export packages", text)
+
+    def test_a_validated_candidate_without_a_finalize_failure_record_is_kept(self) -> None:
+        # ARC-DEV-3797: a finalized build whose manifest was removed by hand, or a failure from before the record.
+        candidate_id, candidate = self.failed("a", validated=True, recorded=False)
+        self.assert_kept(candidate_id, candidate, f"--finalize-failed {candidate_id}")
+        foreign, foreign_path = self.failed("b", validated=True)
+        record = foreign_path / "evidence/export-finalize-failure.json"
+        record.write_text(json.dumps({**json.loads(record.read_text()), "candidateId": candidate_id}))
+        self.assert_kept(foreign, foreign_path, "finalize-failure record is not bound")
+
+    def test_the_owner_can_name_an_unrecorded_candidate_as_failed_in_finalize(self) -> None:
+        candidate_id, candidate = self.failed("a", validated=True, recorded=False)
+        other, other_path = self.failed("b", validated=True, recorded=False)
+        with mock.patch.object(clean, "_processes", return_value=[]), mock.patch("sys.stdout") as output:
+            self.assertEqual(clean.run(self.root, do_apply=False, as_json=False, owner_named=[candidate_id]), 0)
+            self.assertIn("named by the owner", "".join(str(call.args[0]) for call in output.write.call_args_list))
+        self.assertTrue((candidate / APP).exists())
+        with mock.patch.object(clean, "_processes", return_value=[]), mock.patch("sys.stdout"):
+            self.assertEqual(clean.run(self.root, do_apply=True, as_json=False, owner_named=[candidate_id]), 0)
+        self.assertFalse((candidate / APP).exists()); self.assertTrue((other_path / APP).exists())
+        self.assertEqual(json.loads((candidate / "payload-pruned-v1.json").read_text())["reason"],
+                         "failed export (finalize, owner-named)")
+
+    def test_a_named_candidate_that_cannot_be_proved_stops_before_anything_is_removed(self) -> None:
+        proved, proved_path = self.failed("a")
+        held, held_path = self.failed("b", validated=True, recorded=False)
+        (held_path / "manifest.json").write_text("{", encoding="utf-8")
+        for named in (held, f"test:{TASK}:{'f' * 40}"):
+            with mock.patch.object(clean, "_processes", return_value=[]), mock.patch("sys.stderr"):
+                self.assertEqual(clean.run(self.root, do_apply=True, as_json=False, owner_named=[named]), 2)
+        self.assertTrue((proved_path / APP).exists()); self.assertTrue((held_path / APP).exists())
+        busy, busy_path = self.failed("c", validated=True, recorded=False)
+        with mock.patch.object(clean, "_processes", return_value=[f"x {busy_path}/{APP}"]), mock.patch("sys.stderr"):
+            self.assertEqual(clean.run(self.root, do_apply=True, as_json=False, owner_named=[busy]), 2)
+        self.assertTrue((busy_path / APP).exists())
+
+    def test_the_export_endpoint_records_a_finalize_that_did_not_succeed(self) -> None:
+        # AC1: finalize succeeding leaves no record; finalize exiting non-zero, or never starting, leaves one.
+        (self.root / "artifacts").mkdir()
+        config.save_config(self.conf())
+        outcomes = (("a", [0, 9], None, None), ("b", [0, 0], ValueError, None), ("c", [0], ValueError, "moved"))
+        for letter, codes, error, moved in outcomes:
+            candidate = self.root / "artifacts" / TASK / (letter * 40)
+            args = type("Args", (), {"tool": "gamepad", "root_id": "test", "task": TASK, "candidate": letter * 40,
+                                     "manifest": str(candidate / "manifest.json"), "temporary_root": str(self.root.resolve()),
+                                     "output_bytes": 7, "temporary_bytes": None, "command": ["/usr/bin/true"]})()
+            runs = mock.patch.object(export_endpoint.subprocess, "run",
+                                     side_effect=[mock.Mock(returncode=code) for code in codes])
+            registered = mock.patch.object(retention, "register_export", side_effect=ValueError("no manifest"))
+            checked = mock.patch.object(retention, "verify_destinations",
+                                        side_effect=[None, ValueError("destination moved")] if moved else None)
+            with self.booted(BOOT), mock.patch.object(retention, "export_preflight", return_value={"tool": "gamepad"}), \
+                    mock.patch.object(export_endpoint, "ObservationSampler") as sampler, runs, registered, checked:
+                sampler.return_value.finish.return_value = {
+                    "schema": "arcanum-export-observation-v1", "candidateId": f"test:{TASK}:{letter * 40}",
+                    "candidateCommit": letter * 40, "tool": "gamepad", "successfulValidation": True}
+                if error:
+                    with self.assertRaises(error):
+                        export_endpoint.run_export(args)
+                else:
+                    self.assertEqual(export_endpoint.run_export(args), 9)
+            record = candidate / "evidence/export-finalize-failure.json"
+            found = self.found(f"test:{TASK}:{letter * 40}")
+            if letter == "b":  # finalize succeeded; the manifest is gone, as if removed by hand
+                self.assertFalse(record.exists()); self.assertEqual(found["class"], "keep", found["reason"])
+            else:
+                self.assertEqual(json.loads(record.read_text())["exitCode"], None if moved else 9)
+                self.assertEqual(found["class"], "failed", found["reason"])
 
     def test_apply_removes_the_package_and_keeps_the_evidence(self) -> None:
         candidate_id, candidate = self.failed("a")
