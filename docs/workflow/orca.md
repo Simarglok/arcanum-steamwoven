@@ -239,9 +239,14 @@ What a gate does to a task (ARC-DEV-3685, Orca 1.4.287, throwaway Run):
 A restarted coordinator session has a new agent identity. Its old Run then has
 no coordinator: `orca orchestration check --run RUN` answers `consumer_fenced`
 ("has no coordinator now. Nothing changed.") and nobody is woken by the workers'
-mail. A new session takes the Run over with `run-use` (ARC-DEV-3702, tried on
-Orca 1.4.287 with a throwaway Run and a plain terminal as the new identity; the
-wake-up of an agent chat after the takeover was not tried).
+mail. A new session takes the Run over with `run-use`, and an agent chat that
+took it over is woken by the workers' mail again. Tried on Orca 1.4.287 with
+throwaway Runs: ARC-DEV-3702 with a plain terminal as the new identity, then
+ARC-DEV-3708 with a closed terminal as the old identity and an agent chat as the
+new one (that chat was itself a dispatched worker; an app restart was not part of
+either trial). In the second, a worker started before the takeover reported four
+minutes later and the idle chat was woken within seconds, with nothing sent to
+the worker; the report arrived as agent mail and a later `check` found nothing.
 
 1. **Find the Run.** `run-current` shows none for the new identity. `run-list`
    shows the Runs with their objectives; pick the old coordinator's. Reading
@@ -261,13 +266,27 @@ wake-up of an agent chat after the takeover was not tried).
    is marked `[unhandled]` (not in `--full` output); `--run RUN` also shows the
    mail sent to workers.
 2. **Take it over**, before any `run-create`: `orca orchestration run-use --id
-   RUN`. According to the guide's `coordinator-loop` reference `run-use` keeps
-   only the Run it names, so with several old Runs take the one with running
-   workers and read the others with `inbox`. A worker cannot take its own or an
-   ancestor's Run, and a session never runs `run-use` on a Run whose coordinator
-   it is not replacing.
+   RUN`. It binds that Run only (ARC-DEV-3708):
+   - Another old Run stays without a coordinator. Its worker keeps running, its
+     report wakes nobody and stays `[unhandled]` in that Run's mailbox, and
+     `check --run` on it answers `consumer_fenced` ("is bound to Run ...").
+   - A Run the taking session already coordinated, one it has just created
+     included, loses its coordinator the same way. A second `run-use` therefore
+     moves the session: the Run it leaves is unbound.
+
+   So with several old Runs take the one with running workers and read the
+   others with `inbox`. Leave a Run only when `worker-list --run RUN` shows no
+   unsettled worker: after the switch its workers' reports wake nobody, and Orca
+   may answer their questions itself (step 3). With running workers in two old
+   Runs, the one not held is read with `inbox --run RUN` until it can be taken.
+   Before the next `run-use`, run `check` on the held Run until `No messages.`;
+   after the switch, `check` returns a report that waited in the next Run. A
+   worker cannot take its own or an ancestor's Run, and a session never runs
+   `run-use` on a Run whose coordinator it is not replacing.
 3. **Unhandled reports and questions.** `orca orchestration check` now returns
-   them and marks them handled; repeat until `No messages.` Act on each as usual
+   them and marks them handled; repeat until `No messages.` A report that waited
+   may also arrive in the chat as agent mail after `check` returned it
+   (ARC-DEV-3708): it is the same message. Act on each as usual
    ([messages and decisions](#messages-and-decisions)): `orca orchestration
    reply --id MESSAGE_ID --body "..."` answers a question and still reaches the
    worker. While a Run has no coordinator, Orca may answer a worker's question
@@ -275,13 +294,13 @@ wake-up of an agent chat after the takeover was not tried).
    mail. Where it is there, read what the worker chose, and correct it
    or put it to the owner when the choice was not the coordinator's to leave.
 4. **Running workers** are the ones `worker-list --run RUN` shows unsettled.
-   Reach one with `orca orchestration send --to dispatch:ID --subject "..."
-   --body "..."`, sent after the takeover so that its answer wakes the new
-   coordinator. An escalation "Worker stopped without reporting" means an idle
-   worker with an open Dispatch: write to it, or follow the guide's
-   `recovery-and-cleanup` reference. A restart is no reason to start a second
-   worker for the same task, to `worker-stop` or `worker-abandon` one, or to run
-   `orchestration reset`.
+   Their reports wake the new coordinator without a message to them. Reach one,
+   when it needs something, with `orca orchestration send --to dispatch:ID
+   --subject "..." --body "..."`. An escalation "Worker stopped without
+   reporting" means an idle worker with an open Dispatch: write to it, or follow
+   the guide's `recovery-and-cleanup` reference. A restart is no reason to start
+   a second worker for the same task, to `worker-stop` or `worker-abandon` one,
+   or to run `orchestration reset`.
 5. **Tell the owner** that the coordinator restarted, which Run it took over,
    what the unhandled reports said, which questions a worker decided alone, which
    workers still run, and any decision that waits for the owner again: a question
