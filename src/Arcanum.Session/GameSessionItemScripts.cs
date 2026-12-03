@@ -1043,7 +1043,7 @@ public sealed partial class GameSessionOwner
     /// from the host; the identified test is the host's, the power ratio the session's, and the items are being rewielded only
     /// in the runs of an NPC's rewield (ARC-MAGIC-1644).
     /// </summary>
-    private sealed class SessionFlagReads(GameSessionOwner session, ISessionItemScriptHost host, ItemScriptRuns runs) : IScrHost, IScrItemQueries, IScrStoreQueries, IScrStatQueries, IScrWorldQueries, IScrContainerQueries, IScrGroupQueries, IScrObjectQueries, IScrObjectStateQueries, IScrWorldObjectQueries, IScrQuestWrites, IScrCritterFieldQueries, IScrTimeQueries
+    private sealed class SessionFlagReads(GameSessionOwner session, ISessionItemScriptHost host, ItemScriptRuns runs) : IScrHost, IScrItemQueries, IScrMagickTechQueries, IScrStoreQueries, IScrStatQueries, IScrWorldQueries, IScrContainerQueries, IScrGroupQueries, IScrObjectQueries, IScrObjectStateQueries, IScrWorldObjectQueries, IScrQuestWrites, IScrCritterFieldQueries, IScrTimeQueries
     {
         // ARC-SCRIPT-2335 (IV1–IV4): the world questions of the loop for, the container vicinity kinds, the follower kinds (ARC-SCRIPT-2336) and the name condition go to the host's world part. A host without it, an object or a centre it does not know makes the run unanswerable
         // (UnknownObject: the session refuses the move). The set admits no held-item, wielded-item or reputation question and asks a location for distance between only (ARC-SCRIPT-2426); random (ARC-SCRIPT-2377) draws from the move's copy of the session's generator, so no other is asked (ARC-SCRIPT-2347 added the quest state and object type answers).
@@ -1265,6 +1265,13 @@ public sealed partial class GameSessionOwner
         }
 
         public bool ItemsBeingRewielded() => runs.Rewielding;
+
+        // TZ29: no installed item-event script asks get magick-tech adjustment (80) with a target (30077's is the absent extra object, which the interpreter answers itself), so a target that is there is not answered: the run stops and the move is refused.
+        public int? MagickCancelPercent(ScrObjectRef item, ScrObjectRef attacker, ScrObjectRef target)
+        {
+            UnknownObject = true;
+            return null;
+        }
 
         /// <summary>The stats (number, value as the host answered) the current run read through get stat, in order.</summary>
         internal List<(int Stat, int? Value)> StatReads { get; } = [];

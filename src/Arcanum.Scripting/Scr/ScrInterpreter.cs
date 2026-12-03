@@ -629,8 +629,10 @@ internal sealed class ScrInterpreter
                 // CP7 (0x44933F): the value, the item, the attacker and the target, then (100 − the cancel chance 0x461620) × value / 100 into operand 4, with the original's 32-bit wrap of the product and its division, which truncates toward
                 // zero. An absent object or one the host does not know stops the run (the original reads a null handle's fields).
                 var value = Get(a, 0);
-                var item = Object(a, 1, line); var attacker = Object(a, 2, line); var target = Object(a, 3, line);
-                var percent = MagickTech.MagickCancelPercent(item, attacker, target) ?? throw new MissingObjectStop(line);
+                var item = Object(a, 1, line); var attacker = Object(a, 2, line);
+                // TZ29: a run without an extra object (the wield-off 30077, point 25) passes the null handle on, and 0x461620 reads pool slot 0's type as the target's, with no null test (a technical bug): a target that is not there is no critter here, in both modes, and no chance is asked.
+                var percent = (ScrFocusKind)a.Kind(3) == ScrFocusKind.ExtraObject && _roles.Extra is null
+                    ? 0 : MagickTech.MagickCancelPercent(item, attacker, Object(a, 3, line)) ?? throw new MissingObjectStop(line);
                 Set(a, 4, unchecked((100 - percent) * value) / 100, line);
                 return (Step.Next, 0);
             }
