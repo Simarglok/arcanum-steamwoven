@@ -669,6 +669,7 @@ src/Arcanum.World/AreaInventoryHost.cs,HolderPortrait,exempt,host
 src/Arcanum.World/AreaInventoryHost.cs,Name,pending,
 src/Arcanum.World/AreaInventoryHost.cs,SubstituteContainer,pending,
 src/Arcanum.World/AreaItemAiming.cs,ApplyOnTile,pending,
+src/Arcanum.World/AreaItemScriptHost.cs,IsIdentified,exempt,host
 src/Arcanum.World/AreaItemUse.cs,Gate,pending,
 src/Arcanum.World/AreaKnockbackHost.cs,IdleRestart,pending,
 src/Arcanum.World/AreaLevelMessages.cs,Encumbrance,pending,
@@ -740,6 +741,7 @@ src/Arcanum.World/AreaUseScripts.cs,ExamineSkips,pending,
 src/Arcanum.World/AreaUseScripts.cs,FactionOf,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,GiveNpcPrototypeItem,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,HasBadAssociates,exempt,host
+src/Arcanum.World/AreaUseScripts.cs,IdentifiedRow,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsAnimal,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsIdentified,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsInDialog,exempt,host
