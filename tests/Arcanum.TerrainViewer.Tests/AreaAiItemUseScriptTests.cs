@@ -3,6 +3,8 @@ using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Goals;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
@@ -89,6 +91,24 @@ public sealed class AreaAiItemUseScriptTests
         CollectionAssert.AreEqual(new[] { (npc, food, (string?)AiSchedulerRules.Pc) }, calls);
         StringAssert.Contains(host.TraceOf(npc)?.Item, "use-script");
         StringAssert.Contains(host.TraceOf(npc)?.Item, "skipped");
+    }
+
+    [TestMethod]
+    public void The_item_use_goals_use_starts_a_fresh_item_line()
+    {
+        // ARC-AI-3822: goal 39's last node (0x428CD0) uses the item; its line holds nothing of the earlier use.
+        var calls = 0;
+        var (host, npc, food) = Open((_, _, _) => { calls++; return false; });
+        AiExecutorRules.UseItemNow(host, npc, food, npc);
+        host.PerformChoice(npc, new AiPassChoice(AiPassAction.UseItem, -1, -1, food, npc));
+        var run = host.RunOf(npc);
+        Assert.AreEqual(GoalType.UseItem, run?.Bottom.Goal, host.TraceOf(npc)?.Perform);
+        for (var frame = 1; frame <= 20 && host.RunOf(npc) is { } now; frame++)
+            if (host.StepGoal(now, new FrameClocks(frame * 1000, frame * 1000, frame * 1000, frame * 1000 * FrameClockKeeper.WorldUnitsPerMillisecond)) == SessionGoalStepAnswer.End) break;
+        Assert.AreEqual(2, calls, host.TraceOf(npc)?.Step);
+        var line = host.TraceOf(npc)!.Item!;
+        StringAssert.StartsWith(line, "goal item " + food);
+        Assert.AreEqual(line.IndexOf("use-script", StringComparison.Ordinal), line.LastIndexOf("use-script", StringComparison.Ordinal), line);
     }
 
     [TestMethod]
