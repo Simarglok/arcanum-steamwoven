@@ -782,6 +782,20 @@ def known_on_main(known: Sequence[KnownFailure], step: Step, log: Path | None) -
     return hits, [] if battery and hits else [stage for stage in failing if stage not in {entry.stage for entry in hits}]
 
 
+def sleep_warning(log: Path | None) -> str | None:
+    """ARC-DEV-3777: the sleep warning the queue appended to a step's log (run_queue), else None."""
+    if log is None:
+        return None
+    try:
+        lines = log.read_text(errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        if line.startswith("ARCANUM_QUEUE ") and " WARNING sleep:" in line:
+            return line[line.index("WARNING sleep:"):]
+    return None
+
+
 def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             say: Callable[[str], None] = lambda line: print(line, flush=True),
             known: Sequence[KnownFailure] | None = None) -> int:
@@ -793,6 +807,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     only_known: list[str] = []
     reasons_by_step: dict[str, list[str]] = {}  # ARC-DEV-3170: why each failed step failed, for the last line
     timed: list[dict] = []  # ARC-DEV-399: the stage and queue times of each step that ran, for the summary
+    slept: list[tuple[str, str]] = []  # ARC-DEV-3777: (step, warning) of each step run that overlapped sleep or dark wake
 
     def run_step(step: Step) -> tuple[int, Path | None]:
         say(f"SMOKE step {step.name} kind={step.kind}")
@@ -806,6 +821,9 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         logs: list[Path] = []
         code = runner(step.kind, list(step.command), label=f"smoke {step.name}", timeout=step.timeout, quiet=True,
                       start=check, log_sink=logs.append, estimate=step.estimate)
+        warning = sleep_warning(logs[-1] if logs else None)
+        if warning is not None:
+            slept.append((step.name, warning))
         unproven: tuple[list[str], list[str]] = ([], [])
         if code == 0 and step.requires:
             missing, reasons = stages_not_run(logs[-1] if logs else None, step.requires)
@@ -838,6 +856,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if record is not None:
                 record["custom"] = step.custom  # ARC-DEV-2223: what smoke_verify needs to tell the default run from a pinned one
                 record["knownOnly"] = known_only
+                if warning is not None:  # ARC-DEV-3777
+                    record["sleep"] = warning
                 if why:  # ARC-DEV-3170: the log is removed after 200 newer runs, this line stays
                     record["failure"] = why
                 if code != 0 and step.requires:  # the stages a failed process still passed before it stopped (smoke_verify credits them)
@@ -900,6 +920,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     for name, first, again_code in engine_retried:  # ARC-DEV-2412: said in the summary, never hidden
         say(f"  engine crash: {name} died in Godot's finalizer thread (exit={first}, ARC-DEV-2412) and ran once more: "
             + ("PASS" if again_code == 0 else f"FAIL exit={again_code}"))
+    for name, warning in slept:  # ARC-DEV-3777: said in the summary, it qualifies the step's result and times
+        say(f"  sleep: {name}: {warning}")
     for name, stages in order_dependent.items():  # a warning, not a failure: every stage passed alone (owner decision 2026-11-12)
         say(f"  order-dependent: {name} (fails only after other stages of its process; each of {', '.join(stages)} passes alone)")
     skipped = [step.name for step in steps[done:]]
@@ -918,6 +940,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     say(f"SMOKE {'PASS' if not failed and not skipped else 'FAIL'} {len(results) - len(failed)} of {len(results) + len(skipped)} steps passed"
         + (f" ({len(order_dependent)} order-dependent, each stage passes alone)" if order_dependent else "")
         + (f" ({len(only_known)} of the {len(failed)} failed with only known failures on main)" if only_known else "")
+        + (f" (WARNING sleep: {len(slept)} step run(s) overlapped sleep or dark wake, see the sleep lines)" if slept else "")
         + (f" - {blamed}: {' | '.join(reasons_by_step[blamed])}" if blamed in reasons_by_step else ""))
     stopped = [code for _, code in results if code >= STOPPED]
     return stopped[0] if stopped else (1 if failed or skipped else 0)
