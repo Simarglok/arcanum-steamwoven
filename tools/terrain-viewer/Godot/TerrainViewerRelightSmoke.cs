@@ -373,6 +373,10 @@ public partial class TerrainViewerApp
                 for (var i = 0; i < 20; i++) AreaRelight.Extra.Add(new AreaRelight.Light(anchor.X + i * 13f - 120f, anchor.Y + (i % 5) * 9f, 110f, new Color(1f, .75f, .45f)));
                 PushAreaAmbient(); await Frames(3);
                 for (var i = 0; i < 20; i++) AreaRelight.Upload();
+                // ARC-DEV-3790: the exact zero needs AllocationProbe's blocking collection: a background one ending inside the interval can
+                // raise the thread's counter by up to about 8 KB with nothing allocated (dotnet/runtime#134724). Nothing that allocates may
+                // go between it and the second reading.
+                GC.Collect();
                 var before = GC.GetAllocatedBytesForCurrentThread();
                 for (var i = 0; i < 200; i++) AreaRelight.Upload();
                 uploadBytes = GC.GetAllocatedBytesForCurrentThread() - before;
