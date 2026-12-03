@@ -116,6 +116,28 @@ public sealed class AreaCompanionTests
         CollectionAssert.AreEquivalent(new[] { removedKey }, empty.OccupancyForPc().Moved.ToArray());
     }
 
+    // ARC-AI-3908 (LR12): the AI host's middle step of a companion in combat mode, onto the PC's tile: given as it is it is walked, an ordinary one is refused.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheAiHostsStepPassesTheCritterOnTheTileOnlyWhenGivenSo(bool passes)
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create(Templates(f), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var companion = group.Companions.Single();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetCombatMode(session.Version, SessionCombatant.Critter(companion.Entity), true,
+            new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } }).Disposition);
+        group.HeldByAi = _ => true;
+        var pc = new AreaGridSession(f.Steps, SimulationTime.At(0), Step) { Occupancy = group.OccupancyForPc };
+        Assert.AreEqual(new CellCoord(6, 1), pc.State.CommittedCell);
+        group.Drive(session, pc.State, SimulationTime.At(1, 4));
+        Assert.IsFalse(companion.PassesCritters, "in combat mode");
+        Assert.IsTrue(group.StepTo(companion.Entity, new(6, 1), false, passesCritters: passes));
+        for (var t = 2; t <= 12; t++) group.Drive(session, pc.State, SimulationTime.At(t, 4));
+        Assert.AreEqual(new CellCoord(passes ? 6 : 5, 1), companion.Grid.State.CommittedCell);
+    }
+
     // ARC-DEV-105 (MIG9 S5): the AI host's catch-up move of a companion.
     [TestMethod]
     public void TheAiHostsJumpStandsTheCompanionOnTheCellAndEndsItsOrderedGoal()

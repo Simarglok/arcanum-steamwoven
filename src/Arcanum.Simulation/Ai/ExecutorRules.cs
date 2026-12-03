@@ -631,7 +631,9 @@ public static partial class AiExecutorRules
         if (goal.PathIndex >= goal.Path.Length) return new(Move.Pop);
         var next = goal.Path[goal.PathIndex];
         var flight = (flags & GoalRunFlags.Flight) != 0;
-        switch (world.StepBlocked(owner, next, flight))
+        // ARC-AI-3908 (ledger EX20, LR12): the original tests the tile of a living critter only on the stored path's last step (0x427110), unless run flag 0x400 (flight) is set.
+        var lastOfPath = goal.PathIndex == goal.Path.Length - 1;
+        switch (world.StepBlocked(owner, next, flight, lastOfPath))
         {
             case AiStepBlock.Occupied:
                 // The step's wait, which ends the step even when it draws 0 (the run goes on in the next frame). A critter on the step is tested before the door (0x4270B0, GT49 nodes 4 to 6 precede node 7).
@@ -657,7 +659,7 @@ public static partial class AiExecutorRules
         var cost = TurnBasedRules.StepCost(running, mover.Fatigue);
         if (!Check(world, owner, cost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
         Consume(world, owner, cost);
-        var ms = world.BeginStep(owner, next, running);
+        var ms = lastOfPath || flight ? world.BeginStep(owner, next, running) : world.BeginCritterUntestedStep(owner, next, running);
         // ARC-WORLD-1469 (TT9): a trap object on the tile the step started onto is met at once; a spotted or fired trap ends the walk on that tile (the original's path index := its length).
         var trapped = world.StepMeetsTrap(owner, next);
         return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = trapped ? goal.Path.Length : goal.PathIndex + 1 });

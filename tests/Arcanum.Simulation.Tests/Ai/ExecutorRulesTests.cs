@@ -99,6 +99,20 @@ public sealed class ExecutorRulesTests
         public AiStepBlock StepBlocked(string id, CellCoord next, bool flight) =>
             Held ? AiStepBlock.Held : Blocked.Contains(next) ? AiStepBlock.Occupied : Stuck.Contains(next) ? AiStepBlock.CannotStart : AiStepBlock.Clear;
 
+        // ARC-AI-3908: the steps the executor said are not the stored path's last (and no flight): checked as middle steps and given untested.
+        public readonly List<CellCoord> MiddleChecks = [], LastChecks = [], Untested = [];
+        public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath)
+        {
+            (lastOfPath ? LastChecks : MiddleChecks).Add(next);
+            return StepBlocked(id, next, flight);
+        }
+
+        public int BeginCritterUntestedStep(string id, CellCoord next, bool running)
+        {
+            Untested.Add(next);
+            return BeginStep(id, next, running);
+        }
+
         public int BeginStep(string id, CellCoord next, bool running)
         {
             Calls.Add($"step {next.X},{next.Y}{(running ? " run" : "")}");
@@ -469,6 +483,17 @@ public sealed class ExecutorRulesTests
         world.Blocked.Add(new(12, 10));
         steps = Drive(AttackRun(), world, Steamwoven);
         Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.StepBlocked), (steps[^1].End, steps[^1].Reason));
+    }
+
+    [TestMethod]
+    public void AWalkTellsItsMiddleStepsFromTheLastOne()
+    {
+        // ARC-AI-3908 (EX20, LR12): only the stored path's last step is checked as the last; the others are given untested.
+        var world = Arena(4);
+        Drive(AttackRun(), world, Steamwoven);
+        CollectionAssert.AreEqual(new CellCoord[] { new(11, 10), new(12, 10) }, world.Untested);
+        CollectionAssert.AreEqual(new CellCoord[] { new(11, 10), new(12, 10) }, world.MiddleChecks);
+        CollectionAssert.AreEqual(new CellCoord[] { new(13, 10) }, world.LastChecks);
     }
 
     // ---- action points ----

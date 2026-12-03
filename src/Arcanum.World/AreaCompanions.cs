@@ -314,6 +314,7 @@ public sealed class AreaCompanionGroup
             var entityId = companion.Entity;
             // A companion the AI host holds takes the host's steps, whose own walk check (AreaAiHost.StepBlocked) already rolled for this step.
             grid.StepCharge = (key, _) => group!.HeldByAi?.Invoke(entityId) != true && group.StepTrap?.Invoke(entityId, WorldCell(chart, key.To)) == true ? TrapSpottedReason : null;
+            grid.StepPassesCritters = (from, to) => companion.Follow.Route.GivenStepPassesCritters(from, to);
             list.Add(companion);
         }
         group = new(steps, chart, map, list.ToArray(), absent, away.AsReadOnly()) { Skipped = skipped.AsReadOnly() };
@@ -359,15 +360,23 @@ public sealed class AreaCompanionGroup
     /// <summary>
     /// ARC-WORLD-115: the AI host's step of the companion <paramref name="entity"/> onto the neighbouring chart cell
     /// <paramref name="next"/>: its walk's ordered goal to that cell (<see cref="CompanionFollower.WalkTo"/>, observed at its grid's
-    /// time), driven by <see cref="Drive"/>. False for a companion not here or a cell outside the step evidence.
+    /// time), driven by <see cref="Drive"/>. False for a companion not here or a cell outside the step evidence. With <paramref name="passesCritters"/>
+    /// (ARC-AI-3908) the neighbouring step is admitted past living critters.
     /// </summary>
-    public bool StepTo(string entity, CellCoord next, bool running, bool sneaking = false)
+    public bool StepTo(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false)
     {
         if (_companions.FirstOrDefault(c => c.Entity == entity) is not { } companion) return false;
         companion.AiRunning = running;
         companion.AiSneaking = sneaking && !running;
         companion.RunRefused = false;
-        return companion.Follow.WalkTo(next, companion.Grid.State.Time);
+        var state = companion.Grid.State;
+        if (passesCritters)
+        {
+            // ARC-AI-3908 (ledger LR12): the step is given as it is (the AI host planned the path), since a goal planned onto a living critter is refused.
+            var from = state.Phase == MovementPhase.Settled || state.Segment is not { } segment ? state.CommittedCell : state.Phase == MovementPhase.Returning ? segment.From : segment.To;
+            if (companion.Follow.GiveStep(from, next, state.Time)) return true;
+        }
+        return companion.Follow.WalkTo(next, state.Time);
     }
 
     /// <summary>ARC-WORLD-1582 (ledger TT17): the companion's own walk ends on the tile of a trap object it just stepped onto: its goal stops (a started step still ends at its cell centre)
@@ -387,7 +396,7 @@ public sealed class AreaCompanionGroup
         if (facing == state.Facing) return;
         companion.Grid = new AreaGridSession(_steps, state.Time, chart: _chart, start: state.CommittedCell, facing: facing,
             actorId: state.Binding.ActorId, capabilities: Capabilities)
-            { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
+            { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
     }
 
     /// <summary>ARC-DEV-105 (MIG9 S5, the follower catch-up 0x4AD4D0, which ends in the move 0x43E770): the AI host's move of the companion
@@ -400,7 +409,7 @@ public sealed class AreaCompanionGroup
         companion.Follow.Interrupt(grid.State.Time);
         companion.Grid = new AreaGridSession(_steps, grid.State.Time, chart: _chart, start: cell, facing: grid.State.Facing,
             actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
-            { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
+            { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
         companion.Jumps++;
         return true;
     }
@@ -535,7 +544,7 @@ public sealed class AreaCompanionGroup
                 if (!Admitted(_steps, _chart, jump)) continue;
                 companion.Grid = new AreaGridSession(_steps, frontier, chart: _chart, start: jump, facing: grid.State.Facing,
                     actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
-                    { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
+                    { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
                 companion.Jumps++;
                 continue;
             }
