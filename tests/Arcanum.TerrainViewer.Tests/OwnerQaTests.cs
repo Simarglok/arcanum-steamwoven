@@ -502,6 +502,42 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void The_notice_of_a_move_shows_only_a_note_no_result_holds_bounded()
+    {
+        WriteChecks();
+        Assert.IsNull(OwnerQaFiles.AppendResult(_folder, "ARC-DEV-100#1", "open", "saved before", null, "b", Now));
+        var session = new OwnerQaSession(_folder, "b");
+        // the box prefilled with the saved note is not unsent, also when the file's note changed under the open window
+        Assert.AreEqual("", session.UnsentNote("ARC-DEV-100#1", "saved before\n", "saved before"));
+        Assert.AreEqual("", session.UnsentNote("ARC-DEV-100#1", "older prefill", "older prefill"));
+        // a note typed and then recorded by a mark is not unsent either
+        Assert.AreEqual("", session.UnsentNote("ARC-DEV-100#1", " saved before ", ""));
+        Assert.AreEqual("saved before, and more", session.UnsentNote("ARC-DEV-100#1", "saved before, and more", "saved before"));
+        Assert.IsNull(OwnerQaFiles.RecordReportFor(_folder, "ARC-DEV-100#1", "report-1", "", "b", Now));
+        Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#1", out _));
+        var now = session.CurrentId;
+        Assert.AreEqual($"A report was recorded for ARC-DEV-100#1; now on {now}.", session.ReportMovedNotice("ARC-DEV-100#1", "ARC-DEV-100#1", "", null));
+        Assert.AreEqual($"A report was recorded for ARC-DEV-100#1; now on {now}. Unsent note of ARC-DEV-100#1: short one",
+            session.ReportMovedNotice("ARC-DEV-100#1", "ARC-DEV-100#1", "short one", null));
+        // the tag could not be cleared after the step moved: the problem and the note are both there
+        Assert.AreEqual($"A report was recorded for ARC-DEV-100#1; now on {now}. The Ctrl+B tag could not be cleared: denied. Unsent note of ARC-DEV-100#1: short one",
+            session.ReportMovedNotice("ARC-DEV-100#1", "ARC-DEV-100#1", "short one", "denied."));
+        // nothing moved: only a problem is worth saying
+        Assert.IsNull(session.ReportMovedNotice("ARC-DEV-100#1", now, "", null));
+        Assert.AreEqual("The Ctrl+B tag could not be cleared: denied", session.ReportMovedNotice("ARC-DEV-100#1", now, "", "denied"));
+        // free text is one bounded line
+        var longNote = string.Concat(Enumerable.Repeat("line\n", 800));
+        var notice = session.ReportMovedNotice("ARC-DEV-100#1", "ARC-DEV-100#1", longNote, new string('p', 5000))!;
+        Assert.IsFalse(notice.Contains('\n'));
+        Assert.IsTrue(notice.Length < 2 * OwnerQaSession.MaxNoticeText + 250, notice.Length.ToString());
+        StringAssert.Contains(notice, "Unsent note of ARC-DEV-100#1: line line");
+        StringAssert.EndsWith(notice, "... (the whole note is in the log)");
+        Assert.AreEqual(OwnerQaSession.MaxNoticeText, OwnerQaSession.NoticeText(longNote).Length);
+        var pairs = OwnerQaSession.NoticeText(string.Concat(Enumerable.Repeat("\U0001F600", 300)));
+        Assert.IsFalse(char.IsHighSurrogate(pairs[^4]), "a surrogate pair is not cut");
+    }
+
+    [TestMethod]
     public void A_tagged_report_is_recorded_with_the_status_the_step_shows()
     {
         WriteChecks();

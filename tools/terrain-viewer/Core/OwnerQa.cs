@@ -567,6 +567,43 @@ public sealed class OwnerQaSession
         ? $" No step is listed now: {Problem ?? (_steps.Count == 0 ? "the list has no steps" : "every step of the list is answered")}."
         : $" Now on {CurrentId}{(CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {sent}, pick it in the Answered group.";
 
+    /// <summary>ARC-DEV-3835: the longest piece of free text (a note, a write problem) the window's notice carries.</summary>
+    public const int MaxNoticeText = 200;
+
+    /// <summary>ARC-DEV-3835: <paramref name="text"/> as one line of at most <see cref="MaxNoticeText"/> characters, a cut one ending in
+    /// <c>...</c>.</summary>
+    public static string NoticeText(string text)
+    {
+        var line = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (line.Length <= MaxNoticeText) return line;
+        var cut = MaxNoticeText - 3;
+        if (char.IsHighSurrogate(line[cut - 1])) cut--;
+        return line[..cut] + "...";
+    }
+
+    /// <summary>ARC-DEV-3835: the note typed into the window for step <paramref name="id"/> that no result holds, trimmed, or "". The box
+    /// is prefilled with the step's saved note (<paramref name="prefilled"/>), which is not unsent, and neither is a note a mark or a
+    /// report has recorded since.</summary>
+    public string UnsentNote(string? id, string typed, string prefilled)
+    {
+        var note = typed.Trim();
+        return note == prefilled.Trim() || (id is not null && note == ResultOf(id)?.Note.Trim()) ? "" : note;
+    }
+
+    /// <summary>ARC-DEV-3835: the notice of the open window after a tagged Ctrl+B report of <paramref name="reported"/>, or null when
+    /// there is nothing to say (the current step stayed <paramref name="before"/> and <paramref name="problem"/> is null).
+    /// <paramref name="unsent"/> is the note the move took out of the box (<see cref="UnsentNote"/>); it is shown also when the tag could
+    /// not be cleared, and both free texts are bounded (<see cref="NoticeText"/>).</summary>
+    public string? ReportMovedNotice(string reported, string? before, string unsent, string? problem)
+    {
+        var failed = problem is null ? null : "The Ctrl+B tag could not be cleared: " + NoticeText(problem);
+        if (CurrentId == before) return failed;
+        var moved = $"A report was recorded for {reported}; {(CurrentId is { } next ? "now on " + next : "no step is listed now")}.";
+        var shown = NoticeText(unsent);
+        var lost = unsent.Length == 0 ? "" : $" Unsent note{(before is null ? "" : " of " + before)}: {shown}{(shown == unsent ? "" : " (the whole note is in the log)")}";
+        return moved + (failed is null ? "" : " " + failed.TrimEnd('.') + ".") + lost;
+    }
+
     /// <summary>ARC-DEV-2797: after a report was recorded for <paramref name="reported"/> (the overlay's Send or a tagged Ctrl+B report):
     /// when it is still the current step (the one <c>active-check.txt</c> names counts), the next unanswered step becomes current but not
     /// picked (ARC-DEV-3245: the file is cleared, so the answered step and the offered one both stay off the next Ctrl+B); with none

@@ -31,6 +31,8 @@ public partial class AreaOwnerQaPanel : CanvasLayer
     public event Action? FilterChanged;
     public bool IsOpen => Visible;
     public string Note => _note.Text;
+    /// <summary>ARC-DEV-3835: the saved note the box was last prefilled with, "" when it was not.</summary>
+    public string PrefilledNote { get; private set; } = "";
     internal int RowCountForSelfTest => _list.ItemCount;
     internal string RowTextForSelfTest(int index) => _list.GetItemText(index);
     internal string NoticeForSelfTest => _notice.Text;
@@ -114,7 +116,7 @@ public partial class AreaOwnerQaPanel : CanvasLayer
     public void Open(OwnerQaSession session, string notice)
     {
         _session = session; _notice.Text = notice;
-        _note.Text = "";
+        ClearNote();
         Show(); Refresh(null); ResizePanel();
     }
 
@@ -153,12 +155,12 @@ public partial class AreaOwnerQaPanel : CanvasLayer
                 + (result?.Report is { } report ? $", report {report}" : "") + (result?.Note is { Length: > 0 } note ? $"\nNote: {note}" : "")
                 + (session.CurrentPicked ? "" : "\nNot tagged on Ctrl+B yet: click its row to pick it.")
                 + (session.TagProblem is { } stuck ? "\nThe old Ctrl+B tag could not be cleared: " + stuck : "");
-            if (_note.Text.Length == 0 && result?.Note is { Length: > 0 } saved) _note.Text = saved;
+            if (_note.Text.Length == 0 && result?.Note is { Length: > 0 } saved) _note.Text = PrefilledNote = saved;
         }
         ResizePanel();
     }
 
-    public void ClearNote() => _note.Text = "";
+    public void ClearNote() => _note.Text = PrefilledNote = "";
 
     public void ShowNotice(string notice) { _notice.Text = notice; ResizePanel(); }
 

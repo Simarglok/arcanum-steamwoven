@@ -204,15 +204,17 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-DEV-2797 owner checks tagged report step={check} current={_ownerQa.CurrentId ?? "none"} problem={problem ?? "none"}");
         if (OwnerQaOpen)
         {
-            string? notice = problem is null ? null : "The Ctrl+B tag could not be cleared: " + problem;
+            var unsent = "";
             if (_ownerQa.CurrentId != before)
             {
-                // The note typed in this window was not sent with the report: it is not carried to the next step, but it is shown.
-                var unsent = _ownerQaPanel!.Note.Trim();
+                // The note typed in this window was not sent with the report: it is not carried to the next step, but it is shown
+                // (ARC-DEV-3835: a bounded line; a longer one whole in the log).
+                unsent = _ownerQa.UnsentNote(before, _ownerQaPanel!.Note, _ownerQaPanel.PrefilledNote);
+                if (OwnerQaSession.NoticeText(unsent) != unsent)
+                    GD.Print($"ARC-DEV-3835 owner checks unsent note step={before ?? "none"} note={System.Text.Json.JsonSerializer.Serialize(unsent)}");
                 _ownerQaPanel.ClearNote();
-                notice ??= $"A report was recorded for {check}; {(_ownerQa.CurrentId is { } next ? "now on " + next : "no step is listed now")}." + (unsent.Length == 0 ? "" : $" Unsent note of {before}: {unsent}");
             }
-            _ownerQaPanel!.Refresh(notice);
+            _ownerQaPanel!.Refresh(_ownerQa.ReportMovedNotice(check, before, unsent, problem));
         }
         UpdateOwnerQaPlate();
     }
@@ -475,6 +477,35 @@ public partial class TerrainViewerApp
             Press(Key.Q, ctrl: true);
             await Frames(1);
             Require(OwnerQaOpen && _ownerQa!.CurrentId is not null, "the overlay opens once more with a current step");
+            // ARC-DEV-3835: a tagged Ctrl+B report moves the open window on: a long unsent note is shown bounded, a saved one is not unsent.
+            async Task<string> TaggedReportUnderTheWindow(string step)
+            {
+                Press(Key.B, ctrl: true);
+                await Frames(1);
+                Require(BugReportOpen && _bugReportPanel!.CheckText == step, "Ctrl+B over the window offers " + step);
+                _bugReportPanel!.SetTextForSelfTest("Smoke: tagged report under the window");
+                _bugReportPanel.PressSendForSelfTest();
+                await Frames(1);
+                Press(Key.Escape);
+                await Frames(1);
+                Require(OwnerQaOpen && !BugReportOpen && _ownerQa!.CurrentId != step, "the open window moved on from " + step);
+                return _ownerQaPanel!.NoticeForSelfTest;
+            }
+            OwnerQaFiles.AppendResult(folder, "ARC-DEV-9001#1", "open", "", null, "smoke", DateTime.UtcNow);
+            OwnerQaFiles.AppendResult(folder, "ARC-DEV-9001#2", "open", "Smoke: saved before", null, "smoke", DateTime.UtcNow);
+            OwnerQaFiles.AppendResult(folder, "ARC-DEV-9002#1", "open", "", null, "smoke", DateTime.UtcNow);
+            _ownerQa!.Reload();
+            AfterOwnerQaStepChange(_ownerQa.SetCurrent("ARC-DEV-9001#1"));
+            _ownerQaPanel!.SetNoteForSelfTest(string.Concat(Enumerable.Repeat("typed and not sent\n", 100)));
+            var movedNotice = await TaggedReportUnderTheWindow("ARC-DEV-9001#1");
+            Require(movedNotice.Contains("Unsent note of ARC-DEV-9001#1: typed and not sent typed", StringComparison.Ordinal) && movedNotice.Length < 600 && !movedNotice.Contains('\n'),
+                "the long unsent note is shown bounded: " + movedNotice);
+            Require(GetViewport().GetVisibleRect().Encloses(_ownerQaPanel.PanelRectForSelfTest), $"the window with the notice fits the screen: {_ownerQaPanel.PanelRectForSelfTest}");
+            AfterOwnerQaStepChange(_ownerQa.SetCurrent("ARC-DEV-9001#2"));
+            Require(_ownerQaPanel.Note == "Smoke: saved before", "the box is prefilled with the saved note: " + _ownerQaPanel.Note);
+            movedNotice = await TaggedReportUnderTheWindow("ARC-DEV-9001#2");
+            Require(movedNotice.StartsWith("A report was recorded for ARC-DEV-9001#2", StringComparison.Ordinal) && !movedNotice.Contains("Unsent", StringComparison.Ordinal),
+                "the saved note is not called unsent: " + movedNotice);
             System.IO.File.WriteAllText(checksPath, "{\"version\":1,\"commit\":\"empty123\",\"steps\":[]}");
             _ownerQaPanel!.PressForSelfTest("send");
             Require(_ownerQa!.CurrentId is null && _ownerQaPanel.NoticeForSelfTest.Contains("No step is listed now: the list has no steps.", StringComparison.Ordinal),
