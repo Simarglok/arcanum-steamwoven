@@ -153,6 +153,18 @@ def _reject_existing(candidate: Path, candidate_id: str, tool: str, conf: dict, 
         config.validate_lock_file(lease_path)
 
 
+def _record_finalize_failure(candidate: Path, candidate_id: str, commit: str, tool: str, exit_code: int | None) -> None:
+    """ARC-DEV-3797: the positive proof that finalize did not succeed; a manifest removed by hand leaves none. A
+    record that cannot be written (a full disk) leaves the candidate KEEP in ./arcanum clean, and the export's own
+    failure is still what is reported."""
+    try:
+        config.write_atomic(candidate / "evidence/export-finalize-failure.json",
+                            {"schema": "arcanum-export-finalize-failure-v1", "candidateId": candidate_id,
+                             "candidateCommit": commit, "tool": tool, "exitCode": exit_code})
+    except (OSError, ValueError) as error:
+        print(f"export-endpoint: the finalize failure could not be recorded: {error}", flush=True)
+
+
 def _write_current(candidate: Path, manifest: Path) -> None:
     pointer = candidate.parent / "current.json"
     config.write_atomic(pointer, {"schema": "arcanum-build-current-v2",
@@ -240,10 +252,15 @@ def run_export(args: argparse.Namespace) -> int:
         if completed.returncode:
             print(f"export-endpoint: validate FAILED exit={completed.returncode}", flush=True)
             return completed.returncode
-        retention.verify_destinations(paths, proofs)
-        print("export-endpoint: finalize", flush=True)
-        finalized = subprocess.run(args.command, check=False, env={**environment, "ARCANUM_EXPORT_PHASE": "finalize"})
+        try:
+            retention.verify_destinations(paths, proofs)
+            print("export-endpoint: finalize", flush=True)
+            finalized = subprocess.run(args.command, check=False, env={**environment, "ARCANUM_EXPORT_PHASE": "finalize"})
+        except (OSError, ValueError):  # finalize never ran; an interrupt records nothing, its processes may still run
+            _record_finalize_failure(candidate, candidate_id, args.candidate, args.tool, None)
+            raise
         if finalized.returncode:
+            _record_finalize_failure(candidate, candidate_id, args.candidate, args.tool, finalized.returncode)
             print(f"export-endpoint: finalize FAILED exit={finalized.returncode}", flush=True)
             return finalized.returncode
         with config.registry_lock():
