@@ -51,7 +51,7 @@ public static class AreaSlideScripts
     /// and <see cref="ScrEffectApplier.HostEffectActions"/>. A conversation is not among them: the run has no NPC.
     /// </summary>
     public static ScrAdmissionSet Admission { get; } = Union("S58-slides-use-host",
-        [ScrAdmissionSet.SlideScripts, AreaUseScriptHost.ItemUseAdmission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission],
+        [ScrAdmissionSet.SlideScripts, AreaUseScriptHost.Admission],
         ScrEffectApplier.HostEffectActions);
 
     private static ScrAdmissionSet Union(string name, IReadOnlyList<ScrAdmissionSet> sets, IEnumerable<int> actions) => new(name,

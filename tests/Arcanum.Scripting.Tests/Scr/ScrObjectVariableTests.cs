@@ -41,7 +41,7 @@ public sealed class ScrObjectVariableTests
         public int? WieldedItemName(ScrObjectRef obj, int location) => null;
         public bool HasReputation(ScrObjectRef obj, int reputation) => false;
         public int? ObjectType(ScrObjectRef obj) => Types.TryGetValue(obj, out var type) ? type : null;
-        public int SkillLevel(ScrObjectRef obj, int skill) => 0;
+        public int? SkillLevel(ScrObjectRef obj, int skill) => 0;
     }
 
     private static TypeHost With(ScrProgram program)

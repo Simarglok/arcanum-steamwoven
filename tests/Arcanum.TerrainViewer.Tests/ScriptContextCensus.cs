@@ -53,11 +53,9 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
     /// <summary>The set of the host that runs a context of <paramref name="kind"/>.</summary>
     public static ScrAdmissionSet Set(string kind)
     {
-        if (kind == TileKind || kind == SectorKind) return AreaUseScriptHost.PlacedAdmission;
+        if (kind == TileKind || kind == SectorKind || kind == ItemUseKind || kind == NpcDropKind) return AreaUseScriptHost.Admission;
         if (kind == SlideKind) return AreaSlideScripts.Admission;
         if (kind == CallKind) return AreaScriptHost.CallSet(AreaScriptHost.SkillTalkAdmission);
-        if (kind == ItemUseKind) return AreaUseScriptHost.ItemUseAdmission;
-        if (kind == NpcDropKind) return AreaUseScriptHost.EventAdmission;
         if (kind.StartsWith(ThrownPrefix, StringComparison.Ordinal)) return AreaThrownItemScripts.Admission;
         var point = int.Parse(kind.AsSpan("point ".Length), System.Globalization.CultureInfo.InvariantCulture);
         return PointSet(point) ?? throw new InvalidOperationException("No host runs " + kind);
@@ -66,12 +64,10 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
     // The host that runs a point of an object's slot (tools/terrain-viewer and src/Arcanum.World dispatch sites); null when none does.
     private static ScrAdmissionSet? PointSet(int point) => point switch
     {
-        ScrPoint.Examine or ScrPoint.Use or AreaUseScriptHost.CatchingThiefPoint => AreaUseScriptHost.Admission,
         ScrPoint.Dialog => AreaScriptHost.SkillTalkAdmission,
-        ScrPoint.Unlock => AreaUseScriptHost.UnlockAdmission,
-        ScrPoint.FirstHeartbeat or ScrPoint.Heartbeat or ScrPoint.LeaderSleeping or ScrPoint.NewSector or ScrPoint.WillKos or ScrPoint.TakingDamage or ScrPoint.Hit or ScrPoint.Miss or ScrPoint.CritterHits
+        ScrPoint.Examine or ScrPoint.Use or ScrPoint.Unlock or AreaUseScriptHost.CatchingThiefPoint or ScrPoint.FirstHeartbeat or ScrPoint.Heartbeat or ScrPoint.LeaderSleeping or ScrPoint.NewSector or ScrPoint.WillKos or ScrPoint.TakingDamage or ScrPoint.Hit or ScrPoint.Miss or ScrPoint.CritterHits
             or ScrPoint.CriticalHit or ScrPoint.CriticalMiss or ScrPoint.Dying or ScrPoint.EnterCombat or ScrPoint.ExitCombat or ScrPoint.StartCombat or ScrPoint.EndCombat or ScrPoint.Raise
-            or ScrPoint.LeaderKilling or ScrPoint.CaughtThief or ScrPoint.Destroy or ScrPoint.Bust => AreaUseScriptHost.EventAdmission,
+            or ScrPoint.LeaderKilling or ScrPoint.CaughtThief or ScrPoint.Destroy or ScrPoint.Bust => AreaUseScriptHost.Admission,
         // The item events of the session (an item's own moves, its drop among them).
         SessionScriptPoint.Get or SessionScriptPoint.Drop or SessionScriptPoint.Throw or SessionScriptPoint.InsertItem or SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff
             or SessionScriptPoint.RemoveItem or SessionScriptPoint.Transfer => SessionItemScripts.Admission,

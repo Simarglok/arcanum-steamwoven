@@ -61,16 +61,16 @@ from line 0, static.
 | 7 | hit | 0x4B2B7F, 0x4B2F90, 0x4B37A3 | the weapon's hit script before the damage of every resolved hit, hero and NPC (`AreaUseScriptHost.RunCombatPoint`, ARC-SCRIPT-1483; the hero's thrown item's is ARC-MAGIC-042's) | 26 (11) | 26 under the combat-point set (ARC-SCRIPT-1562: the placed set plus 91, 80, 120 and condition 37, 24 rows; ARC-SCRIPT-1661: plus condition 31 and action 137, all 26) |
 | 8 | miss | 0x4B2F06, 0x4B311F, 0x4B3972 | **none** | 0 | — |
 | 9 | dialog | 0x57CC90, 0x5684AA | talk with a hero, heartbeat call-ex | 180 (122) | 124, 1 missing (ARC-SCRIPT-1733: 118 before; the critter-state conditions) |
-| 10 | first heartbeat | 0x4AD2B2 | AI tick, shown map (`EventAdmission`) | 23 (6) | 23 (was 21) |
+| 10 | first heartbeat | 0x4AD2B2 | AI tick, shown map (`Admission`) | 23 (6) | 23 (was 21) |
 | 11 | catching thief | 0x4AEFCD, 0x4C76E5, 0x4C7900 | pick pocket (use set) | 0 | — |
-| 12 | dying | 0x45DA57 | the session's life step asks the shown map's use-script host (`AreaUseScriptHost.RunDying`, `EventAdmission`, ARC-DEV-312; every kill path) | 167 (61) | the installed 1805, 2137, 2173 whole; the others not counted yet |
-| 13 | enter combat | 0x4AAE29 | the session's danger setter asks the host (`GameSessionOwner.DangerHookScript`, `AreaUseScriptHost.RunDangerPoint`, `EventAdmission`, ARC-AI-1530) | 9 (8) | not counted yet |
+| 12 | dying | 0x45DA57 | the session's life step asks the shown map's use-script host (`AreaUseScriptHost.RunDying`, `Admission`, ARC-DEV-312; every kill path) | 167 (61) | the installed 1805, 2137, 2173 whole; the others not counted yet |
+| 13 | enter combat | 0x4AAE29 | the session's danger setter asks the host (`GameSessionOwner.DangerHookScript`, `AreaUseScriptHost.RunDangerPoint`, `Admission`, ARC-AI-1530) | 9 (8) | not counted yet |
 | 14 | exit combat | 0x4AAF32 | as 13 (ARC-AI-1530) | 0 | — |
 | 15 | start combat | 0x4A86A7 | **none** | 2 (2) | — |
 | 16 | end combat | 0x4A8688, 0x4B7681 | **none** | 0 | — |
 | 17 | buy object | 0x4621D7, 0x578446 | **none** | 0 | — |
 | 18 | resurrect | 0x4B5A46 | **none** | 8 (8) | — |
-| 19 | heartbeat | 0x4AD2E1, 0x4B704A | AI tick, shown map (`EventAdmission`) | 141 (84) | 98 (was 32; ARC-SCRIPT-1733: 95 before; ARC-SCRIPT-1771: 96 before; ARC-SCRIPT-1815: 97 before, the opt-in census reads the shown windows of the maps, so the 21 main-map sites of script 2231 beyond the Crash Site window are not in this count) |
+| 19 | heartbeat | 0x4AD2E1, 0x4B704A | AI tick, shown map (`Admission`) | 141 (84) | 98 (was 32; ARC-SCRIPT-1733: 95 before; ARC-SCRIPT-1771: 96 before; ARC-SCRIPT-1815: 97 before, the opt-in census reads the shown windows of the maps, so the 21 main-map sites of script 2231 beyond the Crash Site window are not in this count) |
 | 20 | leader killing | 0x45DB95 | kill step, shown map (`RunLeaderKilling`, dying set; ARC-SCRIPT-2859) | 0 shown (1 on the main map) | — |
 | 21 | insert item | 0x4648C2, 0x465977, 0x46687A, 0x46697F | hero's item moves | 28 (12) | 3 |
 | 22 | will KOS | 0x4AE179 | **none** | 60 (7) | — |
@@ -118,8 +118,8 @@ guard's crime notice 0x4AEFCD is not hosted), 12 dying, 23 taking damage and 0 e
 The interpreter dispatches conditions 0..52 through the table at 0x44714C and actions 1..141 by type − 1 through 0x44ADBC (type 0
 and anything above 141 fall to the default: next line). Every action type has its own case except call in and call at (54, 55),
 which share one (TG7). Each Steamwoven host admits a subset: talk with a hero (`AreaScriptHost.SkillAdmission` and
-`SkillTalkAdmission`), use click, item use and catching thief (`AreaUseScriptHost.Admission`), tile and sector
-(`PlacedAdmission`), heartbeat (`EventAdmission`) and the hero's item scripts (`SessionItemScripts.Admission`). The sets
+`SkillTalkAdmission`), every point of the use-script host (`AreaUseScriptHost.Admission`, one set since ARC-SCRIPT-3914) and
+the hero's item scripts (`SessionItemScripts.Admission`). The sets
 live in `ScrAdmission` and the host classes; the
 [dispatcher contract](../scripting/scr-dispatcher-runtime.md) says what each set holds. Counts of what the installed attachments
 reach first come from the census (section 5), not from a table here.

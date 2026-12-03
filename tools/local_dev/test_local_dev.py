@@ -844,6 +844,32 @@ class LocalDevTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "rollback"):
             retention.retire(registry, old_id, conf=self.conf())
 
+    def test_first_accept_stores_no_null_rollback_and_blocks_nothing(self) -> None:
+        manifest, digest = self.v2_manifest(name="b" * 40)
+        candidate_id = "test:ARC-GPAD-003:" + "b" * 40
+        build = {"lifecycle": "exported", "tool": "gamepad", "rootId": "test", "task": "ARC-GPAD-003", "commit": "b" * 40, "manifestSha256": digest}
+        for stored in ({}, {"gamepad": None}):
+            with self.subTest(stored=stored):
+                registry = config.default_registry(); registry["builds"] = {candidate_id: dict(build)}
+                registry["rollback"] = dict(stored)
+                retention.accept(registry, conf=self.conf(), tool="gamepad", candidate_id=candidate_id, manifest=manifest, authority="owner", review="review-1")
+                self.assertEqual(registry["rollback"], {})
+                snapshot = retention.protection_snapshot(self.conf(), registry)
+                self.assertEqual((snapshot["blockedDomains"], snapshot["protected"]), ([], [candidate_id]))
+
+    def test_stored_null_rollback_blocks_nothing_and_a_null_accepted_still_blocks(self) -> None:
+        (self.root / "artifacts").mkdir()
+        registry = config.default_registry(); registry["rollback"] = {"terrain": None}
+        snapshot = retention.protection_snapshot(self.conf(), registry)
+        self.assertEqual((snapshot["blockedDomains"], snapshot["protected"]), ([], []))
+        report = retention.repair_registry(registry, self.conf(), apply=True)
+        self.assertEqual((report["unjudged"], report["droppedRollback"]), ([], {}))
+        self.assertEqual(registry["rollback"], {"terrain": None})
+        for field, value in (("accepted", None), ("rollback", 7)):
+            with self.subTest(field=field):
+                malformed = config.default_registry(); malformed[field] = {"terrain": value}
+                self.assertIn(["test", "terrain"], retention.protection_snapshot(self.conf(), malformed)["blockedDomains"])
+
     def test_preflight_requires_measurement_and_reserves_two_gib(self) -> None:
         manifest, _ = self.v2_manifest()
         destinations = {"export": manifest.parent, "temporary": self.root}

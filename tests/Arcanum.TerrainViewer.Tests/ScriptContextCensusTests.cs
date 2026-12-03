@@ -1,5 +1,6 @@
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
+using Arcanum.Session;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
@@ -68,12 +69,12 @@ public sealed class ScriptContextCensusTests
     public void A_dialog_action_in_a_host_that_does_not_admit_it_starts_no_resume()
     {
         var census = Census(new() { [1] = Program(Line.Do(ScrCatalogue.Action.Dialog, 10), Line.Do(ScrCatalogue.Action.ReturnSkipDefault)) });
-        census.Attachment(ScrPoint.Use, 1, null, 1);
-        CollectionAssert.AreEqual(new[] { new ScriptContext("point 1", 1, 0) }, census.Walk().ToArray());
+        census.Attachment(SessionScriptPoint.Get, 14, null, 1);
+        CollectionAssert.AreEqual(new[] { new ScriptContext("point " + SessionScriptPoint.Get, 1, 0) }, census.Walk().ToArray());
     }
 
     [TestMethod]
-    public void Change_script_names_the_point_it_sits_on_an_item_use_has_its_own_set_and_absent_and_trap_scripts_are_kept_apart()
+    public void Change_script_names_the_point_it_sits_on_an_item_use_has_its_own_kind_and_absent_and_trap_scripts_are_kept_apart()
     {
         var census = Census(new()
         {
@@ -88,7 +89,6 @@ public sealed class ScriptContextCensusTests
         CollectionAssert.Contains(contexts.ToArray(), new ScriptContext("point 1", 1, 0));
         CollectionAssert.Contains(contexts.ToArray(), new ScriptContext("point 12", 4, 0));
         CollectionAssert.AreEqual(new[] { 99 }, census.Absent.ToArray());
-        Assert.AreNotSame(ScriptContextCensus.Set("item use"), ScriptContextCensus.Set("point 1"));
     }
 
     [TestMethod]

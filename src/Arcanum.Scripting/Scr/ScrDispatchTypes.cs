@@ -227,8 +227,8 @@ public interface IScrSkillQueries
     /// <summary>The object's effective skill level, as the original's level functions give it (0x4C5EB0 for a basic skill 0..11,
     /// 0x4C65E0 for a tech skill 12..15 as tech index <paramref name="skill"/> − 12): the base level from the points (a monstrous
     /// critter's melee 20) plus the effects' changes, clamped to 0..20 and capped by the key stat; never the points or the training.
-    /// 0 for an object that is not a PC or an NPC.</summary>
-    int SkillLevel(ScrObjectRef obj, int skill);
+    /// 0 for an object that is not a PC or an NPC; null when the host cannot answer (the dispatch ends as not modelled).</summary>
+    int? SkillLevel(ScrObjectRef obj, int skill);
 }
 
 /// <summary>
