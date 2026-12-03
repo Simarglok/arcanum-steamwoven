@@ -194,6 +194,7 @@ public partial class TerrainViewerApp
             Require(_combatHost.Worn(session, runtime, archer)?.Any(item => item.Slot == EquipmentSlot.Weapon && item.Entity == weapon) == true, "it stays in the hand");
             var outbound = false; var back = false;
             if (host!.Tile(archer) is { } at && Math.Max(Math.Abs(flying.Flight.Tile.X - at.X), Math.Abs(flying.Flight.Tile.Y - at.Y)) >= 2) { outbound = true; await Capture("npc-boomerang-out"); }
+            // frames: each step flies the simulation clock; the flight is bounded by its own steps.
             for (var f = 0; f < 3000 && _projectiles.Any(p => p.Shot == shot); f++)
             {
                 frame();

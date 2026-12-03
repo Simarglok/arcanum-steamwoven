@@ -4841,7 +4841,6 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// round, the turn is set to a living critter target. Then, outside a round with the player's "auto attack" option on and with goals that allow it (0x423300, 0x423470), it attacks the target again
     /// through the attack starter 0x434B00 (a "default throws" weapon throws; fatigue above 8 runs). A dead target is not attacked (the original's run ends at its first test). True when an attack started.
     /// </summary>
-    [OriginalFunction(0x4A9AD0, OriginalFunctionScope.Partial)]
     public bool NpcBoomerangBack(string thrower, string? target)
     {
         ArgumentNullException.ThrowIfNull(thrower);

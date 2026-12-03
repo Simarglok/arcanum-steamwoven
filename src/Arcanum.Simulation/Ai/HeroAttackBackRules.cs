@@ -27,7 +27,6 @@ public static class HeroAttackBackRules
     /// <see cref="GoalRunTable.IsIdle"/>; <paramref name="artAnimationIsIdle"/>: the hero's art is in animation 0). The original also refuses while a first run attacks (goal 19 or an alias), which no
     /// hero that passed the goal test can hold, so nothing here reads it.
     /// </summary>
-    [OriginalFunction(0x4A9AD0, OriginalFunctionScope.Partial)]
     public static bool AttacksBack(GoalRunTable goals, bool artAnimationIsIdle, bool autoAttackOption, bool inRound) =>
         CritterAttacksBack(goals, AiSchedulerRules.Pc, artAnimationIsIdle, autoAttackOption, inRound);
 

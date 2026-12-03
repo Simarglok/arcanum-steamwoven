@@ -358,7 +358,7 @@ public sealed partial class GameSessionOwner
         else _npcArrows.Remove(shot);
     }
 
-    /// <summary>ARC-COMBAT-3848: whether a boomerang of <paramref name="npc"/> is away (the NPC's field 219 bit 0x4, as <see cref="QueryBoomerangInFlight"/> for the hero): it starts no attack (0x434B00, BR2).</summary>
+    /// <summary>ARC-COMBAT-3848: whether a boomerang of <paramref name="npc"/> is away (the NPC's field 219 bit 0x4, as <see cref="QueryBoomerangInFlight"/> for the hero): it starts no attack (ledger BR2, NB1).</summary>
     public bool QueryNpcBoomerangInFlight(string npc)
     {
         ThrowIfDisposed();
