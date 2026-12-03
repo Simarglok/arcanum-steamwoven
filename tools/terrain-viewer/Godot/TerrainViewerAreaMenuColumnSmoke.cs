@@ -102,7 +102,7 @@ public partial class TerrainViewerApp
                         await CheckColumnCaseAsync(tag, layout, screen.Sides(), screen.Plate() ?? throw new InvalidOperationException($"[{tag}] the {screen.Name} view is not drawn"),
                             screen.Name is "main" or "options" ? art : null, frames, require);
                         // ARC-UI-2924: the two-strip screens' buttons are hit where the plan draws them.
-                        if (screen.Hovered is { } hovered) await CheckTwoStripHitsAsync(tag, layout, screen.Spots, hovered, frames, require);
+                        if (screen.Hovered is { } hovered) CheckTwoStripHits(tag, layout, screen.Spots, hovered, require);
                         // ARC-UI-2461: with the synthetic kit the full-screen menus draw its plates.
                         if (syntheticKit is not null && screen.Name is "main" or "options")
                         {
@@ -259,6 +259,7 @@ public partial class TerrainViewerApp
         // Hit testing (the full-screen windows): the pointer over each drawn label lights it, over the black beside the plate it lights none.
         if (art is not null)
         {
+            // ARC-UI-3858: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame between a motion and what it lights.
             var buttons = art.ButtonsForSelfTest;
             require(buttons.Count > 0, $"[{tag}] the window shows labels");
             for (var slot = 0; slot < buttons.Count; slot++)
@@ -268,13 +269,12 @@ public partial class TerrainViewerApp
                 var centre = art.ButtonCentreForSelfTest(slot) ?? throw new InvalidOperationException($"[{tag}] no centre for label {slot}");
                 require(Math.Abs(centre.X - cx) < 0.5 && Math.Abs(centre.Y - cy) < 0.5, $"[{tag}] label {slot} stands at ({cx:F1}, {cy:F1}), got {centre}");
                 GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre }, true);
-                await frames(1);
                 require(art.HoveredForSelfTest == slot, $"[{tag}] the pointer over label {slot} lights it, got {art.HoveredForSelfTest}");
             }
             var side = new Vector2(Math.Max(1, layout.Zone.X / 2), layout.Zone.Y + layout.Zone.Height / 2);
             GetViewport().PushInput(new InputEventMouseMotion { Position = side, GlobalPosition = side }, true);
-            await frames(1);
             require(art.HoveredForSelfTest == -1, $"[{tag}] the pointer on the black lights no label");
+            await frames(1); // the pixels below are read from a drawn frame
         }
         // Pixels: the black beside the plate is black, and the plate's own pixels are not.
         using var image = GetViewport().GetTexture().GetImage();
@@ -295,9 +295,9 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-2924: the hit tests of a two-strip screen's buttons. The pointer is put at the device point the plan gives for each button (its top left plus a few units in) and the view must light that button
-    /// (<paramref name="hovered"/> names the lit one); on the black beside the plate it lights none.
+    /// (<paramref name="hovered"/> names the lit one); on the black beside the plate it lights none. ARC-UI-3858: no frame runs between a motion and what it lights.
     /// </summary>
-    private async Task CheckTwoStripHitsAsync(string tag, SteamwovenFullScreenPlan layout, IReadOnlyList<(string Name, int X, int Y)> spots, Func<string?> hovered, Func<int, Task> frames, Action<bool, string> require)
+    private void CheckTwoStripHits(string tag, SteamwovenFullScreenPlan layout, IReadOnlyList<(string Name, int X, int Y)> spots, Func<string?> hovered, Action<bool, string> require)
     {
         require(spots.Count > 0, $"[{tag}] the screen has buttons to hit");
         foreach (var (name, x, y) in spots)
@@ -305,12 +305,10 @@ public partial class TerrainViewerApp
             var (dx, dy) = layout.ToDevice(x + 4, y + 4);
             var at = new Vector2((float)dx, (float)dy);
             GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
-            await frames(1);
             require(hovered() == name, $"[{tag}] the pointer at {at} lights {name}, got {hovered() ?? "none"}");
         }
         var side = new Vector2(Math.Max(1, layout.Zone.X / 2), layout.Zone.Y + layout.Zone.Height / 2);
         GetViewport().PushInput(new InputEventMouseMotion { Position = side, GlobalPosition = side }, true);
-        await frames(1);
         require(hovered() is null, $"[{tag}] the pointer on the black lights no button, got {hovered()}");
     }
 
@@ -361,7 +359,7 @@ public partial class TerrainViewerApp
                 // The 800 × 400 body (the editor's sheet, the shop's barter window) starts at the screen's (0, 41), on the plate.
                 var (bx, by) = layout.ToDevice(0, AreaShopArtLayout.Window.Y);
                 require(Math.Abs(body().X - bx) <= 1.01 && Math.Abs(body().Y - by) <= 1.01, $"[{tag}] the body stands at ({bx:F1}, {by:F1}), got {body()}");
-                await CheckTwoStripHitsAsync(tag, layout, spots, hovered, frames, require);
+                CheckTwoStripHits(tag, layout, spots, hovered, require);
                 // ARC-UI-3041: with the synthetic kit the editor and the shop draw their two strips and their window's kit background.
                 if (syntheticKit is not null && kitView is not null) { await CheckKitWindowScreenAsync(tag, layout, kitView(), kitCases == 0, syntheticKit, frames, require); kitCases++; }
                 if (capture is not null)

@@ -228,38 +228,50 @@ public partial class TerrainViewerApp
         }
         // ARC-UI-3120: a hover is dropped for 3 s after the refusal (0x552770); then the pointer on the alignment gauge (region 102) writes its charedit.mes text (type 6, icon 444), on Accept the
         // button's hint (MainMenu.mes 6999, a new line, 7003), and leaving the buttons or the gauge shows the scroll position's entry again (ML7); the type-12 stat text carries no cost.
-        var hoverAt = art.PointForSelfTest(40, 160);
-        GetViewport().PushInput(new InputEventMouseMotion { Position = hoverAt, GlobalPosition = hoverAt });
-        await Frames(2);
+        // ARC-UI-3858: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer), so each motion and what it lights and
+        // writes have no frame between them; a capture's frames come after the checks, with the pointer brought on again.
+        void Motion(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+        Motion(art.PointForSelfTest(40, 160));
         require(messageLog.Shown is { Kind: AreaMessageKind.Message }, $"a hover within 3 s of a refusal is dropped: {messageLog.Shown?.Kind}");
         _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
         var hoverMove = art.PointForSelfTest(41, 161);
-        GetViewport().PushInput(new InputEventMouseMotion { Position = hoverMove, GlobalPosition = hoverMove });
-        await Frames(2);
+        Motion(hoverMove);
         var alignmentText = art.Texts.Hint(102);
         require(alignmentText is { Length: > 0 } && messageLog.Shown is { Kind: AreaMessageKind.Hover } hovered && hovered.Title == alignmentText && messageView.IconForSelfTest == AreaMessageLayout.Icon(AreaMessageKind.Hover)
             && messageView.ShownTextForSelfTest.Length > 0, $"the alignment gauge's hover is written to the bottom message window: '{messageLog.Shown?.Title}' / '{messageView.ShownTextForSelfTest}'");
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } hoverCapture)
         {
+            Motion(hoverMove);
+            await Frames(2);
             using var hoverImage = GetViewport().GetTexture().GetImage();
             require(hoverImage.SavePng(System.IO.Path.ChangeExtension(hoverCapture, null) + "-hover.png") == Error.Ok, "the hover capture saved");
         }
         var (_, acceptX, acceptY) = AreaShopArtLayout.Button(AreaShopArtButton.Accept);
         var acceptAt = panel.ShopArtForSelfTest.ScreenPointForSelfTest(acceptX + 15, acceptY + 15);
-        GetViewport().PushInput(new InputEventMouseMotion { Position = acceptAt, GlobalPosition = acceptAt });
-        await Frames(2);
+        // The pointer comes onto Accept from the strip beside the buttons, so Accept is a real hover entry (it posts the hint).
+        var beside = panel.ShopArtForSelfTest.ScreenPointForSelfTest(AreaPremadeBrowserArtLayout.ScreenWidth / 2, 5);
+        void EnterAccept()
+        {
+            Motion(beside);
+            require(panel.ShopArtForSelfTest.HoveredForSelfTest is null, $"the strip beside the buttons lights none: {panel.ShopArtForSelfTest.HoveredForSelfTest}");
+            Motion(acceptAt);
+            require(panel.ShopArtForSelfTest.HoveredForSelfTest == AreaShopArtButton.Accept, $"the pointer over Accept lights it: {panel.ShopArtForSelfTest.HoveredForSelfTest} at={acceptAt}");
+        }
+        EnterAccept();
         var (hintTitle, hintBody) = (_mainMenu.Texts.Original(AreaMainMenuTexts.ButtonHintTitle), _mainMenu.Texts.Original(AreaShopArtLayout.AcceptHint));
         require(hintTitle is not null && hintBody is not null ? messageLog.Shown is { Kind: AreaMessageKind.Hover } hint && hint.Title == hintTitle + "\n" + hintBody : messageLog.Shown is { Kind: AreaMessageKind.Message },
-            $"the pointer on Accept writes its hint: '{messageLog.Shown?.Title}' (expected '{hintTitle}' + '{hintBody}')"); 
+            $"the pointer on Accept writes its hint: '{messageLog.Shown?.Title}' (expected '{hintTitle}' + '{hintBody}')");
+        var leaveAt = art.PointForSelfTest(400, 5);
+        Motion(leaveAt);
+        require(messageLog.Shown is { Kind: AreaMessageKind.Message }, $"leaving the button shows the stored entry again: {messageLog.Shown?.Kind}");
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } hintCapture)
         {
+            EnterAccept();
+            await Frames(2);
             using var hintImage = GetViewport().GetTexture().GetImage();
             require(hintImage.SavePng(System.IO.Path.ChangeExtension(hintCapture, null) + "-hint.png") == Error.Ok, "the hint capture saved");
+            Motion(leaveAt);
         }
-        var leaveAt = art.PointForSelfTest(400, 5);
-        GetViewport().PushInput(new InputEventMouseMotion { Position = leaveAt, GlobalPosition = leaveAt });
-        await Frames(2);
-        require(messageLog.Shown is { Kind: AreaMessageKind.Message }, $"leaving the button shows the stored entry again: {messageLog.Shown?.Kind}");
         // A release in the close rectangle does not close the editor (the close rectangle is the interface modes 1 and 2's).
         var close = AreaCharacterSheetArtView.CloseRectangle;
         await Click(art.PointForSelfTest(close.X + 20, close.Y + 20));
