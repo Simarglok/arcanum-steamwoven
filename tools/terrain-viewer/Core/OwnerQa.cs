@@ -428,8 +428,9 @@ public sealed class OwnerQaSession
         if (Current is not { } step) return "no current step";
         _results = OwnerQaFiles.ReadResults(Folder);
         var problem = OwnerQaFiles.RecordReportFor(Folder, step.Id, folderName, note, Build, utcNow);
-        if (problem is null) MoveOnAfterReport(step.Id, out problem);
-        return problem;
+        if (problem is not null) return problem;
+        MoveOnAfterReport(step.Id, out var moveProblem);
+        return moveProblem is null ? null : "the report is recorded, but the next step could not be written for Ctrl+B: " + moveProblem;
     }
 
     /// <summary>ARC-DEV-2797: after a report was recorded for <paramref name="reported"/> (the overlay's Send or a tagged Ctrl+B report):

@@ -172,8 +172,8 @@ public partial class TerrainViewerApp
         if (moved) { _ownerQaPanel.ClearNote(); UpdateOwnerQaPlate(); }
         GD.Print($"ARC-DEV-2797 owner checks sent step={id} current={_ownerQa.CurrentId ?? "none"} problem={problem ?? "none"}");
         _ownerQaPanel.Refresh((result.Saved ? "Report saved in " : "Report INCOMPLETE in ") + result.Folder
-            + (problem is null ? ", its folder name recorded for " + id + "." : ". The result could not be written: " + problem)
-            + (moved ? $" Now on {_ownerQa.CurrentId}; to mark {id}, pick it in the Answered group." : "")
+            + (problem is null ? ", its folder name recorded for " + id + "." : ". Not fully written: " + problem)
+            + (moved && problem is null ? $" Now on {_ownerQa.CurrentId}; to mark {id}, pick it in the Answered group." : "")
             + (result.Failed.Count == 0 ? "" : " Not written: " + string.Join("; ", result.Failed)));
     }
 
@@ -187,8 +187,15 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-DEV-2797 owner checks tagged report step={check} current={_ownerQa.CurrentId ?? "none"} problem={problem ?? "none"}");
         if (OwnerQaOpen)
         {
-            if (_ownerQa.CurrentId != before) _ownerQaPanel!.ClearNote();
-            _ownerQaPanel!.Refresh(null);
+            string? notice = problem is null ? null : "The next step could not be written for Ctrl+B: " + problem;
+            if (_ownerQa.CurrentId != before)
+            {
+                // The note typed in this window was not sent with the report: it is not carried to the next step, but it is shown.
+                var unsent = _ownerQaPanel!.Note.Trim();
+                _ownerQaPanel.ClearNote();
+                notice ??= $"A report was recorded for {check}; now on {_ownerQa.CurrentId}." + (unsent.Length == 0 ? "" : $" Unsent note of {before}: {unsent}");
+            }
+            _ownerQaPanel!.Refresh(notice);
         }
         UpdateOwnerQaPlate();
     }

@@ -333,7 +333,7 @@ public sealed class OwnerQaTests
         OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#2");
         Report("ARC-DEV-100#2");
         Assert.IsTrue(session.MoveOnAfterReport("ARC-DEV-100#2", out _));
-        Assert.AreEqual("ARC-DEV-100#1", Active());
+        Assert.AreEqual("ARC-UI-200#1", Active(), "the next unanswered step after the reported one");
         // the page chose another step after the report was tagged: it stays
         OwnerQaFiles.WriteActive(_folder, "ARC-DEV-100#2");
         Assert.IsFalse(session.MoveOnAfterReport("ARC-DEV-100#1", out _));
