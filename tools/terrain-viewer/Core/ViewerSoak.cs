@@ -168,6 +168,49 @@ public static class ViewerSoakReport
         return rise;
     }
 
+    /// <summary>ARC-DEV-3845: the span a floor is taken over: half of what the shortest soak stage keeps after the warm-up, so such a run still compares
+    /// its first minute with its last.</summary>
+    public const int FloorSeconds = (ViewerSoakSettings.MinStageMinutes * 60 - WarmupSeconds) / 2;
+
+    /// <summary>ARC-DEV-3845: a counter's floors, the least reading of each <see cref="FloorSeconds"/>: of the span that starts at each reading and lies
+    /// wholly inside the run, then of the span that ends at the last reading. A value that comes and goes (a sound voice) does not raise a floor, one
+    /// that stays does. Empty when the readings span less than <see cref="FloorSeconds"/>.</summary>
+    public static IReadOnlyList<long> Floors(IReadOnlyList<ViewerSoakSample> samples, Func<ViewerSoakSample, long> read)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        ArgumentNullException.ThrowIfNull(read);
+        if (samples.Count < 2 || samples[^1].ElapsedSeconds - samples[0].ElapsedSeconds < FloorSeconds) return [];
+        var floors = new List<long>();
+        long Floor(int from, int to) => samples.Where(s => s.ElapsedSeconds >= from && s.ElapsedSeconds <= to).Min(read);
+        foreach (var sample in samples)
+            if (sample.ElapsedSeconds + FloorSeconds <= samples[^1].ElapsedSeconds) floors.Add(Floor(sample.ElapsedSeconds, sample.ElapsedSeconds + FloorSeconds));
+        floors.Add(Floor(samples[^1].ElapsedSeconds - FloorSeconds, samples[^1].ElapsedSeconds));
+        return floors;
+    }
+
+    /// <summary>ARC-DEV-3845: the floors of the counters a table of allowances judges, after the warm-up: first, last and the largest rise of a later
+    /// floor over an earlier one (the number a floor allowance is derived from), memory in MiB.</summary>
+    public static string FloorSummary(IReadOnlyList<ViewerSoakSample> samples, IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> allowances)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        ArgumentNullException.ThrowIfNull(allowances);
+        var steady = samples.Where(sample => sample.ElapsedSeconds >= WarmupSeconds).ToList();
+        var text = new StringBuilder("ARC-DEV-3845 soak floors: ");
+        text.Append(CultureInfo.InvariantCulture, $"readings={steady.Count} floor={FloorSeconds}s");
+        foreach (var (name, allowed, read) in allowances)
+        {
+            var floors = Floors(steady, read);
+            if (floors.Count == 0 || floors[0] < 0) continue;
+            var memory = steady.Max(read) >= 1024 * 1024;
+            double scale = memory ? 1024 * 1024 : 1; var unit = memory ? "MiB" : "";
+            long rise = 0, lowest = long.MaxValue;
+            foreach (var floor in floors) { lowest = Math.Min(lowest, floor); rise = Math.Max(rise, floor - lowest); }
+            string N(long value) => (value / scale).ToString("0.0", CultureInfo.InvariantCulture) + unit;
+            text.Append(CultureInfo.InvariantCulture, $" | {name} {N(floors[0])} -> {N(floors[^1])} rise {N(rise)} allowed {N(allowed)}");
+        }
+        return text.ToString();
+    }
+
     /// <summary>The one-line summary; the readings before <see cref="WarmupSeconds"/> are left out (all of them when the run was shorter,
     /// with the note).</summary>
     public static string Summary(IReadOnlyList<ViewerSoakSample> samples)
@@ -228,16 +271,51 @@ public static class ViewerSoakLimits
         ("orphanNodes", FromRise(0, 1), x => x.OrphanNodes), ("threads", FromRise(4, 1), x => x.Threads), ("openFiles", FromRise(2, 1), x => x.OpenFiles),
     ];
 
+    /// <summary>ARC-DEV-3845: the floor allowances (<see cref="ExceededFloors"/>) of the <c>soak-moves</c> stage, by the same rule from the largest rise of
+    /// each counter's floor in its own measured 45-minute run (495 cycles, 990 window moves with the AI host on; the table is in
+    /// docs/workflow/mac-crash-forensics.md, "Soak of window moves").</summary>
+    public static IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> MoveAllowances { get; } =
+    [
+        ("gcLive", FromRise(1.5, Mib), x => x.GcLiveBytes), ("godotStatic", FromRise(2.4, Mib), x => x.GodotStaticBytes),
+        ("video", FromRise(8.5, Mib), x => x.VideoBytes), ("workingSet", FromRise(198.3, Mib), x => x.WorkingSetBytes),
+        ("objects", FromRise(90, 1), x => x.Objects), ("resources", FromRise(0, 1), x => x.Resources), ("nodes", FromRise(10, 1), x => x.Nodes),
+        ("orphanNodes", FromRise(0, 1), x => x.OrphanNodes), ("threads", FromRise(3, 1), x => x.Threads), ("openFiles", FromRise(2, 1), x => x.OpenFiles),
+    ];
+
     /// <summary>The counters that grew past their allowance between the first and last reading at or after the warm-up; the single entry
     /// "too few readings after the warm-up" when fewer than two readings are left (a run that short proves nothing). Empty: the soak holds.
     /// A counter the system cannot read (open files -1) is left out.</summary>
-    public static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples, int warmupSeconds = ViewerSoakReport.WarmupSeconds)
+    public static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples, int warmupSeconds = ViewerSoakReport.WarmupSeconds) =>
+        Exceeded(samples, Allowances, warmupSeconds);
+
+    /// <summary>ARC-DEV-3845: the verdict on floors: a counter whose last floor (<see cref="ViewerSoakReport.Floors"/>) after the warm-up stands more than
+    /// its allowance above the first fails. The single entry "too few readings ..." when the readings after the warm-up do not span one floor.</summary>
+    public static IReadOnlyList<string> ExceededFloors(IReadOnlyList<ViewerSoakSample> samples,
+        IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> allowances, int warmupSeconds = ViewerSoakReport.WarmupSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        ArgumentNullException.ThrowIfNull(allowances);
+        var steady = samples.Where(sample => sample.ElapsedSeconds >= warmupSeconds).ToList();
+        if (steady.Count < 2 || steady[^1].ElapsedSeconds - steady[0].ElapsedSeconds < ViewerSoakReport.FloorSeconds)
+            return ["too few readings after the " + warmupSeconds.ToString(CultureInfo.InvariantCulture) + "s warm-up (" + steady.Count.ToString(CultureInfo.InvariantCulture) + ")"];
+        var problems = new List<string>();
+        foreach (var (name, allowed, read) in allowances)
+        {
+            var floors = ViewerSoakReport.Floors(steady, read);
+            if (floors[0] < 0 || floors[^1] < 0) continue;
+            if (floors[^1] - floors[0] > allowed) problems.Add($"{name} floor grew by {(floors[^1] - floors[0]).ToString(CultureInfo.InvariantCulture)} (allowed {allowed.ToString(CultureInfo.InvariantCulture)}): {floors[0].ToString(CultureInfo.InvariantCulture)} -> {floors[^1].ToString(CultureInfo.InvariantCulture)}");
+        }
+        return problems;
+    }
+
+    private static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples,
+        IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> allowances, int warmupSeconds)
     {
         ArgumentNullException.ThrowIfNull(samples);
         var steady = samples.Where(sample => sample.ElapsedSeconds >= warmupSeconds).ToList();
         if (steady.Count < 2) return ["too few readings after the " + warmupSeconds.ToString(CultureInfo.InvariantCulture) + "s warm-up (" + steady.Count.ToString(CultureInfo.InvariantCulture) + ")"];
         var problems = new List<string>();
-        foreach (var (name, allowed, read) in Allowances)
+        foreach (var (name, allowed, read) in allowances)
         {
             long from = read(steady[0]), to = read(steady[^1]);
             if (from < 0 || to < 0) continue;
