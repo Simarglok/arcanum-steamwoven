@@ -1,0 +1,87 @@
+# Written by AreaRestockCensusTests with ARC_PINS_WRITE=1 from the installed retail game 1.0.7.4 (DAT_ROOT); do not edit by hand.
+# One line per map of the catalogue (arcanum1-024-fixed left out), from a whole-map build in the crash-site-area mode, read by
+# AreaInventoryReader: containers, those with an inventory source, with flag 0x200 (generated once) and of those with a source,
+# with flag 0x400 (regenerates alone) and of those with a source; NPCs, those with a source of their own; item records, the
+# persistent ones (item flag 0x2000); NPC gold handles that name no gold item of the NPC's own list (staleGold).
+# A map whose view is refused or whose build fails says so and adds nothing to the total.
+ashbury haunted castle|containers=14 source=2 once=2 onceSource=2 alone=0 aloneSource=0 npcs=117 npcSource=20 items=94 persistent=2 staleGold=0
+ashbury-scienticians underground|containers=1 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=1 npcSource=0 items=2 persistent=0 staleGold=0
+bates mansion lev 1|containers=5 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=8 npcSource=0 items=26 persistent=0 staleGold=0
+bates mansion lev 2|containers=15 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=6 npcSource=0 items=32 persistent=1 staleGold=0
+bates tunnel-fixed|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=0 npcSource=0 items=0 persistent=0 staleGold=0
+bessietoonesmine-fixed|containers=8 source=3 once=3 onceSource=3 alone=0 aloneSource=0 npcs=16 npcSource=0 items=13 persistent=0 staleGold=0
+bmc|containers=54 source=25 once=21 onceSource=21 alone=0 aloneSource=0 npcs=162 npcSource=91 items=375 persistent=3 staleGold=0
+caladon guardhouse basement|containers=5 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=3 npcSource=0 items=30 persistent=0 staleGold=0
+caladon high security prison|containers=11 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=14 npcSource=0 items=86 persistent=0 staleGold=0
+caladon sanders basement|containers=4 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=0 npcSource=0 items=21 persistent=0 staleGold=0
+caladon trap disarm dungeon|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=0 npcSource=0 items=0 persistent=0 staleGold=0
+caladon-castle main floor|containers=24 source=6 once=3 onceSource=3 alone=0 aloneSource=0 npcs=56 npcSource=0 items=127 persistent=0 staleGold=0
+caladon-mafia underground|containers=4 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=7 npcSource=0 items=8 persistent=0 staleGold=0
+caladon-panarrii temple|containers=6 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=15 npcSource=0 items=45 persistent=1 staleGold=0
+caladon-panarrii temple-basement|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=20 npcSource=20 items=23 persistent=0 staleGold=0
+caladons sewers|containers=13 source=13 once=13 onceSource=13 alone=0 aloneSource=0 npcs=159 npcSource=19 items=37 persistent=2 staleGold=0
+castle s'nel n'fa|no inventory view: GroundItemParented
+cave of the bangellian scourge|containers=6 source=5 once=3 onceSource=3 alone=0 aloneSource=0 npcs=31 npcSource=0 items=53 persistent=7 staleGold=0
+crash site cave|containers=4 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=7 npcSource=0 items=28 persistent=0 staleGold=0
+crematorium-lev 1|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=8 npcSource=0 items=0 persistent=0 staleGold=0
+crematorium-lev 2|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=29 npcSource=0 items=0 persistent=0 staleGold=0
+crematorium-lev 3|containers=1 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=9 npcSource=0 items=3 persistent=1 staleGold=0
+dernholm pits|containers=3 source=1 once=1 onceSource=1 alone=0 aloneSource=0 npcs=28 npcSource=0 items=27 persistent=1 staleGold=0
+dernholm-castle|containers=8 source=2 once=0 onceSource=0 alone=0 aloneSource=0 npcs=11 npcSource=0 items=29 persistent=0 staleGold=0
+drogs cave|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=2 npcSource=0 items=14 persistent=0 staleGold=0
+dungeon of the dragon pool|containers=4 source=3 once=3 onceSource=3 alone=0 aloneSource=0 npcs=26 npcSource=0 items=8 persistent=2 staleGold=0
+elven ruins|containers=4 source=1 once=1 onceSource=1 alone=0 aloneSource=0 npcs=17 npcSource=0 items=13 persistent=0 staleGold=0
+fal'kins maze|containers=2 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=0 npcSource=0 items=7 persistent=0 staleGold=0
+iron clan - music box|containers=1 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=5 npcSource=0 items=0 persistent=0 staleGold=0
+iron clan hq|containers=3 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=4 npcSource=0 items=3 persistent=0 staleGold=0
+k'na tha|containers=7 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=49 npcSource=18 items=115 persistent=0 staleGold=0
+mannox's hole|containers=1 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=0 npcSource=0 items=2 persistent=0 staleGold=0
+pit of fires|containers=4 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=21 npcSource=0 items=12 persistent=1 staleGold=0
+pschuylers lev 1-fixed|containers=5 source=2 once=1 onceSource=1 alone=0 aloneSource=0 npcs=8 npcSource=0 items=4 persistent=0 staleGold=0
+pschuylers lev 2-fixed|containers=3 source=3 once=1 onceSource=1 alone=0 aloneSource=0 npcs=16 npcSource=0 items=8 persistent=0 staleGold=0
+pschuylers lev 3-fixed|containers=9 source=4 once=3 onceSource=3 alone=0 aloneSource=0 npcs=10 npcSource=0 items=11 persistent=1 staleGold=0
+qintarra|containers=5 source=3 once=0 onceSource=0 alone=0 aloneSource=0 npcs=18 npcSource=0 items=142 persistent=2 staleGold=0
+qintarra-queens chambers|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=1 npcSource=0 items=0 persistent=0 staleGold=0
+roseborough inn2|containers=17 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=15 npcSource=0 items=145 persistent=0 staleGold=0
+ruins of szabo|containers=4 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=21 npcSource=19 items=68 persistent=0 staleGold=14
+scienticians underground lev 1|containers=4 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=4 npcSource=0 items=0 persistent=0 staleGold=0
+scienticians underground lev 2|no inventory view: GroundItemParented
+shopmap|containers=1 source=1 once=0 onceSource=0 alone=0 aloneSource=0 npcs=1 npcSource=0 items=39 persistent=0 staleGold=0
+shrouded hills-panarii temple lev 1|containers=3 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=9 npcSource=0 items=10 persistent=0 staleGold=0
+stillwater giants cave|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=1 npcSource=0 items=0 persistent=0 staleGold=0
+stonecutter clan|containers=7 source=1 once=1 onceSource=1 alone=0 aloneSource=0 npcs=36 npcSource=0 items=25 persistent=6 staleGold=0
+t'sen-ang|containers=1 source=1 once=0 onceSource=0 alone=0 aloneSource=0 npcs=21 npcSource=0 items=55 persistent=2 staleGold=0
+tarant sewers-01|containers=10 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=25 npcSource=0 items=17 persistent=1 staleGold=0
+tarant sewers-02|containers=21 source=14 once=14 onceSource=14 alone=0 aloneSource=0 npcs=232 npcSource=0 items=16 persistent=1 staleGold=0
+tarant-city hall downstairs|containers=5 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=5 npcSource=0 items=9 persistent=0 staleGold=0
+temple of the derian ka|no inventory view: GroundItemParented
+the lair of bellerogrim|containers=8 source=4 once=4 onceSource=4 alone=0 aloneSource=0 npcs=49 npcSource=0 items=29 persistent=1 staleGold=0
+the pit-fixed|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=7 npcSource=0 items=6 persistent=0 staleGold=0
+thieves cave|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=4 npcSource=0 items=9 persistent=0 staleGold=0
+tulla interior|no inventory view: GroundItemParented
+tulla interior - battle - air|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=11 npcSource=11 items=36 persistent=0 staleGold=0
+tulla interior - battle - conveyance|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=4 npcSource=0 items=0 persistent=0 staleGold=0
+tulla interior - battle - divination|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=6 npcSource=0 items=0 persistent=0 staleGold=0
+tulla interior - battle - earth|containers=9 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=25 npcSource=12 items=37 persistent=0 staleGold=0
+tulla interior - battle - fire|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=6 npcSource=0 items=0 persistent=0 staleGold=0
+tulla interior - battle - force|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=33 npcSource=0 items=0 persistent=0 staleGold=0
+tulla interior - battle - mental|containers=9 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=7 npcSource=0 items=9 persistent=0 staleGold=0
+tulla interior - battle - meta|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=4 npcSource=0 items=4 persistent=0 staleGold=0
+tulla interior - battle - morph|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=3 npcSource=0 items=1 persistent=0 staleGold=0
+tulla interior - battle - nature|containers=1 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=45 npcSource=0 items=1 persistent=0 staleGold=0
+tulla interior - battle - necro evil|containers=1 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=23 npcSource=0 items=56 persistent=0 staleGold=0
+tulla interior - battle - necro good|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=42 npcSource=0 items=0 persistent=0 staleGold=0
+tulla interior - battle - phantasm|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=11 npcSource=0 items=0 persistent=0 staleGold=0
+tulla interior - battle - summoning|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=24 npcSource=0 items=44 persistent=0 staleGold=0
+tulla interior - battle - temporal|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=19 npcSource=0 items=0 persistent=0 staleGold=0
+tulla interior - battle - water|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=80 npcSource=38 items=62 persistent=0 staleGold=0
+uncharted cave|containers=1 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=1 npcSource=0 items=3 persistent=0 staleGold=0
+vendigroth underground|containers=35 source=1 once=1 onceSource=1 alone=0 aloneSource=0 npcs=77 npcSource=9 items=90 persistent=1 staleGold=0
+void|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=102 npcSource=0 items=3 persistent=0 staleGold=0
+void - arronax's interior|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=4 npcSource=0 items=2 persistent=0 staleGold=0
+void - cave of kriggyrd's falchion|containers=1 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=25 npcSource=0 items=1 persistent=0 staleGold=0
+void-kerghans castle|containers=7 source=7 once=7 onceSource=7 alone=0 aloneSource=0 npcs=76 npcSource=0 items=0 persistent=0 staleGold=0
+vollingers basement|containers=2 source=2 once=2 onceSource=2 alone=0 aloneSource=0 npcs=3 npcSource=0 items=9 persistent=0 staleGold=0
+wheel clan|containers=51 source=33 once=30 onceSource=30 alone=0 aloneSource=0 npcs=178 npcSource=0 items=227 persistent=6 staleGold=0
+wolf-cave|containers=6 source=2 once=2 onceSource=2 alone=0 aloneSource=0 npcs=18 npcSource=0 items=19 persistent=0 staleGold=0
+total|containers=438 source=139 once=116 onceSource=116 alone=0 aloneSource=0 npcs=2141 npcSource=257 items=2430 persistent=42 staleGold=14

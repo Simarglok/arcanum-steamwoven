@@ -252,10 +252,16 @@ BT10 (medium confidence before) and agrees with it; NI6's "destroyed unless pers
 | RK8 | other callers of 0x463E20 and 0x463C60 | The window open's partner setup (0x572779) regenerates a container with flag 0x200 when it is opened; an object placement path (0x44239C) runs the body 0x463C60; further callers at 0x40DDE7, 0x463685..0x463A4C, 0x4EFC15 and 0x545F1D were not read. | Original; read by ARC-WORLD-098 (RK12–RK14) |
 | RK9 | window 0x5727B0 (barter branch 0x573014..0x573071), merchant search 0x463D2F..0x463D72, area 0x440FC0 → 0x440FF0 | ARC-WORLD-096: in the barter mode (mode 1, global 0x683464) the window sets the shown object 0x6813A8 to the partner's substitute container (0x45F650) and, when there is none, back to the partner (the merchant), before the restock schedule at 0x5733A9; so a barter open schedules the container, and the merchant only without one. The merchant search asks 0x440FC0 for the objects of type mask 0x10000 (NPCs) around the container: 0x440FF0 takes the game window's size (0x51CEB0 on window 0x5E2F24), centres a rectangle of that size on the container's location's screen point (0x4B8730), and lists the objects of the tile rectangle 0x4B9130 makes of it (corner screen points to locations, 0x4B98B0; 0x440B40); the loop stops at the first NPC whose substitute is the container (a dead one or one with a PC leader then gives nothing) and goes on past the others. The corner-to-tile reading of 0x4B9130 was not followed into 0x4B98B0. | Original (one reading, F1) |
 
-Census of the installed data (`AreaRestockCensusTests`, opt-in, 2026-10-28): 423 containers on the whole maps, 136 with a source,
-116 with flag 0x200 (all with a source), none with 0x400; 238 of 1985 NPCs have a source; 39 of 2172 items are persistent. The four
-merchants (wheel clan 3, shopmap 1) have no source of their own; their containers (sources 5, 7, 105, 19) have neither 0x200 nor 0x400,
-so in the original they regenerate only off screen through their living merchant (RK3), and every one of their sets reads.
+Census of the installed data (`AreaRestockCensusTests`, opt-in `DAT_ROOT`, retail 1.0.7.4): the per-map counts are in
+[`AreaRestockCensusTests.pins.txt`](../../../tests/Arcanum.TerrainViewer.Tests/AreaRestockCensusTests.pins.txt), which the test
+writes itself ([real-data pins](../../workflow/toolchain.md#real-data-pins-arc-data-1435), ARC-DEV-2339). On 2026-12-03 the whole
+maps with an inventory view hold 438 containers, 139 with a source, 116 with flag 0x200 (all with a source), none with 0x400;
+257 of 2141 NPCs have a source; 42 of 2430 items are persistent. The pin of 2026-11-06 (434 containers, 2120 NPCs, 2362 items)
+left out `ruins of szabo` (4, 21 and 68), whose view was then refused for an NPC gold handle outside its holder's list
+(`GoldHandleMismatch`) and reads since ARC-WORLD-2036 ([stale gold handles](../../world/area-inventory-view.md#stale-gold-handles-and-held-items-outside-a-window-arc-world-2036)).
+Four maps still have no view (`GroundItemParented`, [#3761](https://github.com/Simarglok/arcanum-steamwoven/issues/3761)) and are
+not in the totals. The eight merchants (wheel clan 3, shopmap 1, qintarra 4) have no source of their own; their containers have
+neither 0x200 nor 0x400, so in the original they regenerate only off screen through their living merchant (RK3).
 
 ARC-WORLD-096 schedules and hosts the event in the AREA viewer ([barter runtime](../../world/barter-runtime.md#restock-in-the-viewer-arc-world-096)) after the RK9 reading.
 
