@@ -281,31 +281,27 @@ public partial class TerrainViewerApp
     private Task SaveListArtForSmoke(Action<bool, string> require) =>
         SaveWindowHdForSmoke(() => SaveListArtForSmokeCore(require), require);
 
-    // Opt-in verification uses the supplied pack, never persisted player settings; restore even after a failed assertion.
+    // ARC-UI-115, ARC-DEV-2293: ARC_SAVE_HD_VERIFY=1 (with ARC_HD_PACK) runs the window's part with the HD interface switched on, never persisted, so the
+    // ARC_AREA_SAVE_CAPTURE pictures are HD; restored even after a failed assertion.
     private async Task SaveWindowHdForSmoke(Func<Task> check, Action<bool, string> require)
     {
-        var pack = InterfaceHd.Pack;
-        var enabled = InterfaceHd.Enabled;
-        var verify = System.Environment.GetEnvironmentVariable("ARC_SAVE_HD_VERIFY") == "1";
-        try
+        if (!HdVerifyOn("ARC_SAVE_HD_VERIFY"))
         {
-            if (verify)
-            {
-                require(pack is not null, "ARC-UI-115: HD verification requires a supplied pack");
-                InterfaceHd.Configure(pack, true);
-                _saveListPanel!.ArtForSelfTest.QueueRedraw();
-                foreach (var (number, frames) in _saveListPanel.ArtForSelfTest.TexturesForSelfTest)
-                    require(frames.Length > 0 && frames.All(frame => frame is HdInterfaceTexture { IsHd: true }),
-                        $"ARC-UI-115: save/load art {number}, {frames.Length} frames resolve HD");
-            }
             await check();
-            if (verify) GD.Print("ARC-UI-115 native-smoke save/load HD PASS " + _saveList!.Mode);
+            return;
         }
-        finally
+        var art = _saveListPanel!.ArtForSelfTest;
+        var mode = _saveList!.Mode;
+        await HdSmokeFrames(2);
+        await HdInterfaceForSmoke("save list " + mode, () => (art.ScreenPointForSelfTest(0, 0), art.ScreenPointForSelfTest(800, 600)), async _ =>
         {
-            InterfaceHd.Configure(pack, enabled);
-            _saveListPanel!.ArtForSelfTest.QueueRedraw();
-        }
+            require(art.TexturesForSelfTest.Count > 0, "the window holds its art");
+            foreach (var (number, frames) in art.TexturesForSelfTest)
+                require(frames.Length > 0 && frames.All(frame => frame is HdInterfaceTexture { IsHd: true }),
+                    $"ARC-UI-115: save/load art {number}, {frames.Length} frames resolve HD");
+            await check();
+            GD.Print("ARC-UI-115 native-smoke save/load HD PASS " + mode);
+        }, require);
     }
 
     /// <summary>ARC-UI-2968: the notice and the question of an open save or load window are the original's text font and dialog box, not Godot's
@@ -328,8 +324,7 @@ public partial class TerrainViewerApp
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } capture)
             {
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                using var image = GetViewport().GetTexture().GetImage();
-                require(image.SavePng(System.IO.Path.ChangeExtension(capture, null) + "-" + list.Mode.ToString().ToLowerInvariant() + "-notice.png") == Error.Ok, "the notice capture saved to " + capture);
+                SaveSmokeReadback(System.IO.Path.ChangeExtension(capture, null) + "-" + list.Mode.ToString().ToLowerInvariant() + "-notice.png", require);
             }
         }
         // A question to ask: an overwrite of a listed save in the save window, a delete of a listed save that is not the auto-save in the load window.
@@ -381,9 +376,7 @@ public partial class TerrainViewerApp
         await Frames(2);
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } capture)
         {
-            using var image = GetViewport().GetTexture().GetImage();
-            var path = System.IO.Path.ChangeExtension(capture, null) + "-" + list.Mode.ToString().ToLowerInvariant() + System.IO.Path.GetExtension(capture);
-            require(image.SavePng(path) == Error.Ok, "the capture saved to " + path);
+            SaveSmokeReadback(System.IO.Path.ChangeExtension(capture, null) + "-" + list.Mode.ToString().ToLowerInvariant() + System.IO.Path.GetExtension(capture), require);
         }
         // ARC-UI-2891: the same window in the column mode of the Steamwoven layout (opt-in, ARC_AREA_MENU_COLUMN).
         if (ColumnMenuSmokeOn()) await SaveListColumnForSmoke(require, Frames);
@@ -404,8 +397,7 @@ public partial class TerrainViewerApp
             "ARC-UI-3503: the info toggle's hint: " + panel.HintForSelfTest.Replace('\n', '|'));
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } hintCapture)
         {
-            using var image = GetViewport().GetTexture().GetImage();
-            require(image.SavePng(System.IO.Path.ChangeExtension(hintCapture, null) + $"-{list.Mode}-hint.png") == Error.Ok, "the hint capture saved");
+            SaveSmokeReadback(System.IO.Path.ChangeExtension(hintCapture, null) + $"-{list.Mode}-hint.png", require);
         }
         GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over });
         await Frames(1);
@@ -419,9 +411,7 @@ public partial class TerrainViewerApp
                 GetViewport().PushInput(new InputEventMouseMotion { Position = point, GlobalPosition = point });
                 await Frames(1);
                 require(art.FrameForSelfTest(button) == 2, "arrow hover: " + button);
-                using (var hover = GetViewport().GetTexture().GetImage())
-                    require(hover.SavePng(System.IO.Path.ChangeExtension(stateCapture, null) + $"-{list.Mode}-{button}-hover.png") == Error.Ok,
-                        "arrow hover capture saved");
+                SaveSmokeReadback(System.IO.Path.ChangeExtension(stateCapture, null) + $"-{list.Mode}-{button}-hover.png", require);
                 foreach (var pressed in new[] { true, false })
                 {
                     var at = pressed ? point : art.ScreenPointForSelfTest(400, 20);
@@ -429,9 +419,7 @@ public partial class TerrainViewerApp
                         Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 });
                     await Frames(1);
                     require(art.FrameForSelfTest(button) == (pressed ? 1 : 0), "arrow held/idle: " + button);
-                    using var image = GetViewport().GetTexture().GetImage();
-                    var path = System.IO.Path.ChangeExtension(stateCapture, null) + $"-{list.Mode}-{button}-{(pressed ? "down" : "idle")}.png";
-                    require(image.SavePng(path) == Error.Ok, "arrow capture saved");
+                    SaveSmokeReadback(System.IO.Path.ChangeExtension(stateCapture, null) + $"-{list.Mode}-{button}-{(pressed ? "down" : "idle")}.png", require);
                 }
             }
         }
@@ -467,9 +455,7 @@ public partial class TerrainViewerApp
         }
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } capture)
         {
-            using var image = GetViewport().GetTexture().GetImage();
-            var path = System.IO.Path.ChangeExtension(capture, null) + "-info" + System.IO.Path.GetExtension(capture);
-            require(image.SavePng(path) == Error.Ok, "the capture saved to " + path);
+            SaveSmokeReadback(System.IO.Path.ChangeExtension(capture, null) + "-info" + System.IO.Path.GetExtension(capture), require);
         }
         var toggle = art.ScreenPointForSelfTest(AreaSaveListArtLayout.Toggle.X + 16, AreaSaveListArtLayout.Toggle.Y + 16);
         await click(toggle);
