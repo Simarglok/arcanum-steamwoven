@@ -198,8 +198,12 @@ public partial class TerrainViewerApp
             session = _areaSession!;
             var pairs = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await ExpertShots() : "NONE (a critical miss took the bow)";
             var throws = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await Throws() : "NONE (a critical miss took the bow)";
+            // ARC-COMBAT-3666: the response to a returned boomerang is the AI host's, which a smoke runs only when asked: it is lent for the response alone (a running host's NPC heartbeats would remake this
+            // stage's targets).
+            _aiLentForReturnSelfTest = true;
             var boomerangs = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await Boomerangs()
                 : "NONE (a critical miss took the lent weapon)";
+            _aiLentForReturnSelfTest = false;
             var cursorThrows = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await CursorThrows()
                 : "NONE (a critical miss took the lent weapon)";
             ToggleCombatMode();
