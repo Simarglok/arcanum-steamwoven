@@ -316,6 +316,8 @@ public sealed class OwnerQaSession
     public string? CurrentId { get; private set; }
     /// <summary>ARC-DEV-3245: whether the owner picked the current step; only then is it written for Ctrl+B.</summary>
     public bool CurrentPicked { get; private set; }
+    /// <summary>ARC-DEV-3245: why the file could not be cleared for a step the session offered (an old tag may still be in it), or null.</summary>
+    public string? TagProblem { get; private set; }
     public OwnerQaFilter Filter { get; set; } = OwnerQaFilter.Open;
     /// <summary>ARC-DEV-2768: whether the collapsed "answered" group at the end of the list is expanded.</summary>
     public bool AnsweredShown { get; set; }
@@ -352,7 +354,7 @@ public sealed class OwnerQaSession
     {
         CurrentId = id;
         CurrentPicked = false;
-        return OwnerQaFiles.WriteActive(Folder, null);
+        return TagProblem = OwnerQaFiles.WriteActive(Folder, null);
     }
 
     public OwnerQaStep? Current => _steps.FirstOrDefault(step => step.Id == CurrentId);
@@ -405,15 +407,20 @@ public sealed class OwnerQaSession
     {
         if (_steps.All(step => step.Id != id)) return "unknown step";
         CurrentId = id;
-        CurrentPicked = true;
-        return OwnerQaFiles.WriteActive(Folder, id);
+        var problem = OwnerQaFiles.WriteActive(Folder, id);
+        CurrentPicked = problem is null;   // not written is not tagged: choosing the row again retries
+        if (problem is null) TagProblem = null;
+        return problem;
     }
 
-    /// <summary>Follows the page: when <c>active-check.txt</c> names a step of the list, it becomes the current, picked one (nothing is
-    /// written). True when the current step or its pick changed.</summary>
+    /// <summary>Follows the page: when <c>active-check.txt</c> names a step of the list, it becomes the current, picked one; when the file
+    /// is gone (the page cleared it), the current step is no longer picked. Nothing is written. True when the current step or its pick
+    /// changed.</summary>
     public bool FollowActive()
     {
-        var active = BugReportCheck.ReadActive(Path.Combine(Folder, BugReportCheck.FileName), DateTime.UtcNow);
+        var path = Path.Combine(Folder, BugReportCheck.FileName);
+        var active = BugReportCheck.ReadActive(path, DateTime.UtcNow);
+        if (active is null && CurrentPicked && !File.Exists(path)) { CurrentPicked = false; return true; }
         if (active is null || (active == CurrentId && CurrentPicked) || _steps.All(step => step.Id != active)) return false;
         CurrentId = active;
         CurrentPicked = true;

@@ -449,6 +449,35 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void A_file_the_page_cleared_ends_the_pick()
+    {
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        File.Delete(active);
+        Assert.IsTrue(session.FollowActive());
+        Assert.IsFalse(session.CurrentPicked);
+        session.TouchActive();
+        Assert.IsFalse(File.Exists(active));
+        Assert.IsFalse(session.FollowActive());
+    }
+
+    [TestMethod]
+    public void A_pick_that_cannot_be_written_is_not_shown_as_tagged()
+    {
+        WriteChecks();
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var session = new OwnerQaSession(_folder, "b");
+        Directory.CreateDirectory(active);   // a folder where the file goes: the write fails
+        Assert.IsNotNull(session.SetCurrent("ARC-DEV-100#1"));
+        Assert.IsFalse(session.CurrentPicked);
+        Directory.Delete(active);
+        Assert.IsNull(session.SetCurrent("ARC-DEV-100#1"));
+        Assert.IsTrue(session.CurrentPicked);
+    }
+
+    [TestMethod]
     public void An_answered_step_left_in_the_file_is_cleared_when_the_session_offers_another()
     {
         WriteChecks();

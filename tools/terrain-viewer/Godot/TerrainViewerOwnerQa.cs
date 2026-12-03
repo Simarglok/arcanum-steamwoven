@@ -188,7 +188,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-DEV-2797 owner checks sent step={id} current={_ownerQa.CurrentId ?? "none"} problem={problem ?? "none"}");
         _ownerQaPanel.Refresh((result.Saved ? "Report saved in " : "Report INCOMPLETE in ") + result.Folder
             + (problem is null ? ", its folder name recorded for " + id + "." : ". Not fully written: " + problem)
-            + (moved && problem is null ? $" Now on {_ownerQa.CurrentId} (not tagged on Ctrl+B until you pick it); to mark {id}, pick it in the Answered group." : "")
+            + (moved && problem is null ? $" Now on {_ownerQa.CurrentId}{(_ownerQa.CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {id}, pick it in the Answered group." : "")
             + (result.Failed.Count == 0 ? "" : " Not written: " + string.Join("; ", result.Failed)));
     }
 

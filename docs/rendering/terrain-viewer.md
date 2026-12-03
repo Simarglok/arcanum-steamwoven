@@ -2224,7 +2224,8 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   neither the sent step nor the offered one tags the next report; the sent note is cleared. A report tagged with another
   step leaves the current one, as does a report when no unanswered step is left. To mark the sent step, pick it in the Answered group.
 - **Picked step (ARC-DEV-3245).** `active-check.txt` holds only a step the owner picked: opened on the page, chosen as a row of the
-  list (also the row of the current step), Next open, Reopen or a mark. The step the session chooses itself (at its start, or the
+  list (also the row of the current step), Next open, Reopen or a mark. A file the page cleared ends the pick; a write that fails
+  leaves the step not picked. The step the session chooses itself (at its start, or the
   move after a report) is current in the window and the plate only and the file is cleared; the plate adds `Not tagged on Ctrl+B:
   pick it with Ctrl+Q.` and the detail text says to click its row. Send report still tags the step shown in the window.
 - **Answered group (ARC-DEV-2768).** A step with a status other than open or with a report folder recorded is answered (a Ctrl+B report
@@ -2240,8 +2241,9 @@ A PROJECT window (the original has no such window; no original art; all text Eng
   and records its folder name; Differs and Same append lines with the build; Escape closes, the plate hides and shows on Ctrl+Shift+Q;
   Ctrl+Q over the logbook closes only the overlay. ARC-DEV-2236: opening changes nothing in the session, Ctrl+B over the overlay opens the
   report above it and Escape closes only that, Send takes the save, closing gives the keyboard back, and the flag removed and set again
-  hides and shows the plate. ARC-DEV-2797: after Send, and after a tagged Ctrl+B report, the window, the plate and the file name the next
-  unanswered step. `ARC_OWNER_QA_CAPTURE` (via `--env`) saves pictures of the window.
+  hides and shows the plate. ARC-DEV-3245: the step the session chose is not in the file and Ctrl+B offers no check for it until its row
+  is chosen (the typed note kept). ARC-DEV-2797: after Send, and after a tagged Ctrl+B report, the window and the plate name the next
+  unanswered step, the file is cleared and the next Ctrl+B carries no check. `ARC_OWNER_QA_CAPTURE` (via `--env`) saves pictures of the window.
 - **Tests.** `OwnerQaTests` (files, model, filters, flag rules, and the key routing of `OwnerQaInputRouter`: the chords, the open overlay owning
   every event, the swallowed release of the closing key); `tools/local_dev/test_qa.py` (snapshot, game results, auto sync, marker).
 
