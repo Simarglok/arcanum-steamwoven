@@ -4,7 +4,8 @@ How the rules read in a session started from [Orca](https://orca.dev/docs)
 (ARC-DEV-3550, owner request 2026-12-01). Everything else in the workflow holds.
 The commands were checked against Orca 1.4.273, those of images, usage, gates,
 the card read and session search against 1.4.287 (ARC-DEV-3679), the restart
-recovery too (ARC-DEV-3702); the exact syntax of a build is in
+recovery (ARC-DEV-3702) and what a gate does to a task (ARC-DEV-3685) too; the
+exact syntax of a build is in
 `orca skills get orca-cli` and `orca <command> --help`.
 
 ## The workspace is the worktree
@@ -189,26 +190,47 @@ orca orchestration worker-start --environment local --spec-file FILE \
   the owner (`AskUserQuestion`) for the rest.
 - A question for the owner that has fixed answers carries them: a worker passes
   `--options "recommended,other"` to its `orca orchestration ask`.
-- When such a decision holds a task, the coordinator records it as a gate, which
-  blocks the task until it is resolved, asks the owner with `AskUserQuestion`
-  (the same options, the recommended one first) and records the owner's words:
-
-  ```text
-  orca orchestration gate-create --task TASK_ID --question "..." --options '["recommended","other"]' --json
-  orca orchestration gate-resolve --id GATE_ID --resolution "the owner's answer" --json
-  orca orchestration reply --id MESSAGE_ID --body "the owner's answer"
-  ```
-
-  The `reply` is what answers the worker's `ask`. `orca orchestration gate-list`
-  shows the gates of the Run. A gate is resolved only with an answer the owner
-  gave. What a gate does to a task whose worker is running is not checked yet
-  ([#3685](https://github.com/Simarglok/arcanum-steamwoven/issues/3685)).
+- A running worker's question gets no gate: its unanswered `ask` already holds
+  it. The coordinator asks the owner with `AskUserQuestion` (the same options,
+  the recommended one first) and answers the `ask` with the owner's words:
+  `orca orchestration reply --id MESSAGE_ID --body "the owner's answer"`.
+- A [decision gate](#decision-gates) holds only a task that has not started.
 - The owner may write to a worker directly; that is the owner's word. A message
   of another agent is not the owner's approval.
 - Work the owner asked for and nobody waits for is a handoff instead:
   `orca worktree create --name NAME --no-parent --agent claude --prompt "..."`
   (the `orca-cli` guide). The prompt names it a handoff session that does the
   whole task itself.
+
+### Decision gates
+
+For a task whose start waits for the owner's decision:
+
+```text
+orca orchestration task-create --environment local --spec-file FILE --task-title "ARC-TYPE-N short title" --json
+orca orchestration gate-create --task TASK_ID --question "..." --options '["recommended","other"]' --json
+orca orchestration gate-resolve --id GATE_ID --resolution "the owner's answer" --json
+orca orchestration worker-start --environment local --task TASK_ID --worktree new-child --name arc-type-n-slug \
+  --base-branch origin/main --agent claude --model MODEL --keep-open --json
+```
+
+- The coordinator asks the owner (`AskUserQuestion`) between `gate-create` and
+  `gate-resolve`, and resolves a gate only with an answer the owner gave.
+- Whether a worker started afterwards sees the resolution was not tried: send it
+  the answer with `orca orchestration send`.
+- Resolving starts no worker: the coordinator runs `worker-start --task` itself.
+- Never gate a completed task, and do not stop a worker to gate its task (the
+  new worker does not continue the stopped chat).
+- `orca orchestration gate-list` shows the gates of the Run.
+
+What a gate does to a task (ARC-DEV-3685, Orca 1.4.287, throwaway Run):
+
+| Task at `gate-create` | `gate-create` | After `gate-resolve` |
+| --- | --- | --- |
+| Not started (`ready`) | `blocked`; `worker-start` refuses it (`task_not_startable`) | `ready`; no worker starts |
+| Its worker is active, mid-turn or waiting on `ask` (`dispatched`) | Refused (`task_not_startable`: "stop or settle its worker first"); task and Dispatch stay `dispatched` | No gate exists |
+| Its worker reported (`completed`) | Accepted: `blocked`; the result and the completed Dispatch stay | `ready`: `task-list --ready` lists the finished task again |
+| Its worker was stopped (`worker-stop` left it `blocked`, the Dispatch `failed`) | Accepted: stays `blocked` | `ready`; the Dispatch stays `failed`, no worker starts |
 
 ## After a coordinator restart
 
@@ -261,8 +283,9 @@ wake-up of an agent chat after the takeover was not tried).
 5. **Tell the owner** that the coordinator restarted, which Run it took over,
    what the unhandled reports said, which questions a worker decided alone, which
    workers still run, and any decision that waits for the owner again: a question
-   asked with `AskUserQuestion` before the restart is asked again; the pending
-   gates of `gate-list` record those that hold a task.
+   asked with `AskUserQuestion` before the restart is asked again; a pending
+   gate in `gate-list` marks a task that waits for it before its start
+   ([decision gates](#decision-gates)).
 
 ## Automations
 
