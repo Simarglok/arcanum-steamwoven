@@ -25,7 +25,7 @@ public partial class AreaSpellPane : CanvasLayer
     private HFlowContainer _buttons = null!;
     private IReadOnlyList<AreaSpellChoice> _shown = [];
     private AreaWeaponSpellPane? _weaponShown;
-    private bool _open, _listInStrip;
+    private bool _open, _listInStrip, _concealed;
 
     /// <summary>A spell button was pressed (the spell's number).</summary>
     public event Action<int>? Activated;
@@ -52,6 +52,18 @@ public partial class AreaSpellPane : CanvasLayer
         {
             if (_listInStrip == value) return;
             _listInStrip = value;
+            if (_open) Rebuild();
+        }
+    }
+
+    /// <summary>ARC-UI-3741: F10 has hidden the bar the pane belongs to: the pane stays open and nothing of it is drawn.</summary>
+    public bool Concealed
+    {
+        get => _concealed;
+        set
+        {
+            if (_concealed == value) return;
+            _concealed = value;
             if (_open) Rebuild();
         }
     }
@@ -109,7 +121,7 @@ public partial class AreaSpellPane : CanvasLayer
         else if (!_listInStrip) ShowSpells(_shown);
         else _title.Visible = false;
         _buttons.Visible = weapon is { Open: true } || !_listInStrip;
-        _panel.Visible = _open && (!_listInStrip || _weapon.Visible);
+        _panel.Visible = _open && !_concealed && (!_listInStrip || _weapon.Visible);
         Place();
     }
 
