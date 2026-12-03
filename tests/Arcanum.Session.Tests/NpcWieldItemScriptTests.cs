@@ -153,6 +153,27 @@ public sealed class NpcWieldItemScriptTests
         Assert.AreEqual("helm", result.Steps.Single().Wielded);
     }
 
+    // ARC-SCRIPT-3760 (ledger TZ32): the cause 0 (race) of an add effect over an NPC wearer, added and removed by number.
+    [TestMethod]
+    public void AScriptedHelmetAddsARaceCauseEffectToTheNpcAndItsWieldOffRemovesIt()
+    {
+        const int Ward = 52;
+        using var owner = Open(("helm", 3800, 0), ("crown", 3801, 0));
+        var world = new World();
+        world.Wearable("helm", 3800, ArmorCoverage.Helmet, 5, SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff);
+        world.Scripts.Effects[Ward] = new(Ward, [new(EffectAttributeKind.Resistance, 3, EffectChangeOperator.Percent, -5)]);
+        world.Scripts.Programs[AddCharm] = Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Ward), N(0))));
+        world.Scripts.Programs[RemoveCharm] = Program(Do(C(ScrCatalogue.Action.RemoveEffect, (Triggerer, 0), N(Ward))));
+        world.Scripts.Slots[("helm", SessionScriptPoint.WieldOn)] = AddCharm;
+        world.Scripts.Slots[("helm", SessionScriptPoint.WieldOff)] = RemoveCharm;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RewieldNpc(owner.Version, Guard, allSlots: true, world).Disposition);
+        Assert.AreEqual(EffectCause.Race, owner.QueryNpcEffects(world.Target)!.Entries.Single(e => e.Number == Ward).Cause);
+
+        world.Wearable("crown", 3801, ArmorCoverage.Helmet, 9);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RewieldNpc(owner.Version, Guard, allSlots: true, world).Disposition);
+        Assert.IsFalse(owner.QueryNpcEffects(world.Target)!.Entries.Any(e => e.Number == Ward));
+    }
+
     [TestMethod]
     public void WithoutAScriptContextTheScriptedHelmetIsLeftInThePackAsBefore()
     {

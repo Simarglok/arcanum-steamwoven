@@ -124,7 +124,8 @@ direction, so a pinned corpse still reads as dead.
 (The synthetic test's values.) An END event has no entities and the values `[scheduledAt, durationMs, number, count]`; the
 kind joins registry version 1 without a new version, as the deferred SCR call did. The codec checks shapes, names, ranges
 and definitions by strictly ascending number; `Restore` refuses effects without a hero (`InvalidSnapshot`), an entry of a
-cause the domain does not own, without its rule or of an innate number, a rule no entry uses or one the session does not
+cause the domain does not own (since ARC-SCRIPT-3760 an item script's race-cause entry of a rule without stat changes is
+admitted, ledger [TZ33](../research/ledger/scripts.md#the-race-cause-of-an-items-add-effect-arc-script-3760)), without its rule or of an innate number, a rule no entry uses or one the session does not
 admit, and maxima the life rules refuse (`InvalidEffect`), and an END without a hero, of an innate number or whose deadline
 is not its duration after its start (`InvalidEvents`). **Migration decision: none.** Schema 12 and older are refused; a
 quick save of schema 12 loads as "written by an incompatible version" and the next F7 overwrites it (the viewer adds no

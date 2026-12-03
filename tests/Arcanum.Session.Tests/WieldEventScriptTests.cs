@@ -146,6 +146,35 @@ public sealed class WieldEventScriptTests
         Assert.AreEqual((0, 0), (Charms(restored), restored.QueryEquipment().Worn.Count));
     }
 
+    // ARC-SCRIPT-3760 (ledger TZ31, TZ32): an add effect with cause 0 (race) of a rule without stat changes is a durable entry like any
+    // other, after the innate ones; it is saved, and the removal by number takes it whatever its cause.
+    [TestMethod]
+    public void A_race_cause_effect_without_stat_changes_is_added_saved_and_removed_by_number()
+    {
+        const int Ward = 51;
+        var (owner, host) = Owner();
+        using var _ = owner;
+        host.Effects[Ward] = new(Ward, [new(EffectAttributeKind.Resistance, 3, EffectChangeOperator.Percent, -5)]);
+        host.Programs[WieldOn] = Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Ward), N(0))));
+        host.Programs[WieldOff] = Program(Do(C(ScrCatalogue.Action.RemoveEffect, (Triggerer, 0), N(Ward))));
+        var innate = owner.QueryHeroEffects()!.Innate.ToArray();
+        var ring = Wearable(3, Ring(1), SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff);
+
+        var worn = owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, ring, Drawn, Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (worn.Disposition, worn.Failure));
+        CollectionAssert.AreEqual(new[] { new SessionEffect(Ward, EffectCause.Race) }, owner.QueryHeroEffects()!.Effects.ToArray());
+        CollectionAssert.AreEqual(innate, owner.QueryHeroEffects()!.Innate.ToArray());
+
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        using var restored = Restore(Decode(text));
+        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
+        var off = restored.Unequip(restored.Version, EquipmentSlot.Ring1, Accept,
+            new Host(restored) { Slots = { [("kit:3", 25)] = WieldOff }, Programs = { [WieldOff] = host.Programs[WieldOff] } });
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (off.Disposition, off.Failure));
+        Assert.AreEqual(0, restored.QueryHeroEffects()!.Effects.Count);
+        CollectionAssert.AreEqual(innate, restored.QueryHeroEffects()!.Innate.ToArray());
+    }
+
     [TestMethod]
     public void The_magick_tech_adjustment_reads_the_hero_s_power_ratio()
     {
@@ -211,7 +240,7 @@ public sealed class WieldEventScriptTests
             Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(51), N(5)))),
             Program(Do(C(ScrCatalogue.Action.AddEffect, (Attachee, 0), N(Charm), N(5)))),
             Program(If(C(ScrCatalogue.Condition.Identified, (Attachee, 0)), C(ScrCatalogue.Action.ReturnRunDefault))),
-            // A cause outside the original's numbers, and the race cause the session's setters own.
+            // A cause outside the original's numbers, and the race cause on a rule with a stat change (ARC-SCRIPT-3760: not held).
             Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Charm), N(10)))),
             Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Charm), N(0)))),
         })

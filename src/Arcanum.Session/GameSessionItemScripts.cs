@@ -754,7 +754,7 @@ public sealed partial class GameSessionOwner
                 _steps.Add(new(null, index));
                 return GameSessionFailure.None;
             }
-            if (!EffectDomain.IsValid(definition) || definition.Number != number || SessionItemScripts.Cause(change.Cause) is not { } cause || !EffectDomain.OwnCause(cause))
+            if (!EffectDomain.IsValid(definition) || definition.Number != number || SessionItemScripts.Cause(change.Cause) is not { } cause || !EffectDomain.DurableCause(cause, definition))
                 return GameSessionFailure.InvalidEffect;
             if (EffectDomain.IsInnate(hero.State, number)) return GameSessionFailure.InnateEffect;
             if (_definitions.TryGetValue(number, out var known) && !known.SameAs(definition)) return GameSessionFailure.EffectMismatch;
@@ -767,7 +767,7 @@ public sealed partial class GameSessionOwner
             return GameSessionFailure.None;
         }
 
-        // ARC-MAGIC-1644: one effect action on the NPC wearer, checked as its list admits it (0x4E9F70, 0x4EA100: the item cause, the number in use with the same rule, the capacity; the NPC's list has no innate guard); the life rules'
+        // ARC-MAGIC-1644: one effect action on the NPC wearer, checked as its list admits it (0x4E9F70, 0x4EA100: a durable cause, the number in use with the same rule, the capacity; the NPC's list has no innate guard); the life rules'
         // checks (the maxima, the budgets) are the commit's dry run (<see cref="Prepare"/>).
         private GameSessionFailure PlanNpc(ScrEffectRequest change)
         {
@@ -784,7 +784,7 @@ public sealed partial class GameSessionOwner
             var definition = _host.EffectDefinition(number);
             _owner.ThrowIfDisposed();
             if (definition is null) return GameSessionFailure.ItemScriptUnsupported;
-            if (!EffectDomain.IsValid(definition) || definition.Number != number || SessionItemScripts.Cause(change.Cause) is not { } cause || !EffectDomain.OwnCause(cause))
+            if (!EffectDomain.IsValid(definition) || definition.Number != number || SessionItemScripts.Cause(change.Cause) is not { } cause || !EffectDomain.DurableCause(cause, definition))
                 return GameSessionFailure.InvalidEffect;
             if (_definitions.TryGetValue(number, out var known) && !known.Changes.IsEmpty && !known.SameAs(definition)) return GameSessionFailure.EffectMismatch;
             if (_entries.Count >= SessionNpcEffectLimits.MaxEntries) return GameSessionFailure.EffectCapacityExceeded;
