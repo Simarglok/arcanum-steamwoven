@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from typing import Callable
@@ -500,6 +501,72 @@ class DailyTests(unittest.TestCase):
             self.assertEqual(self.run_daily(), daily.FAIL)
         self.assertIn("RESULT FAIL smoke failed: town, ruins and the export gates did not run: no package", self.report())
         self.assertEqual(self.report().count("failed commit "), 1)
+
+    def run_with_a_game_during_the_export(self, *, quits: bool, force: bool = False) -> int:  # ARC-DEV-3805
+        game: list[dict] = []
+        read_while_on = threading.Event()
+
+        def state():
+            if not game:
+                return None
+            if threading.current_thread() is not threading.main_thread():
+                read_while_on.set()
+            return game[0]
+
+        def exporting(command, cwd, environment, log, minutes) -> int:
+            if log.stem == daily.EXPORT_GATES:
+                game.append({"since": 1.0, "until": None})
+                if quits:  # on and off again inside the step: only a read during it can see this game
+                    self.assertTrue(read_while_on.wait(30), "the mode is read while the step runs")
+                    game.clear()
+            return self.runner(command, cwd, environment, log, minutes)
+        with mock.patch.object(daily.run_queue, "playing_state", side_effect=state), \
+                mock.patch.object(daily, "PLAYING_POLL_SECONDS", 0.01 if quits else 3600.0):
+            return daily.daily(root=self.repo, output=self.output, runner=exporting, environ=self.environ, fetch=False,
+                               force=force, keep_work=False, dry_run=False,
+                               now=lambda: datetime(2026, 10, 29, 4, 0, tzinfo=timezone.utc))
+
+    def test_an_export_that_fails_after_the_owner_started_playing_is_not_recorded(self) -> None:  # ARC-DEV-3805
+        for quits in (True, False):  # quit before the step ended; still playing when it ended
+            with self.subTest(quits=quits):
+                self.calls.clear()
+                self.codes[daily.EXPORT_GATES] = 1
+                self.assertEqual(self.run_with_a_game_during_the_export(quits=quits), daily.PASS)
+                self.assertEqual(self.names()[-1], daily.EXPORT_GATES, "no package")
+                report = self.report()
+                self.assertIn("export-gates FAIL exit=1", report)
+                self.assertIn("export gates failure not recorded against the commit", report)
+                self.assertIn("RESULT SKIP owner is playing: the export gates failed while the owner played", report)
+                self.assertNotIn("failed commit ", report)
+
+    def test_a_game_during_the_export_excuses_only_the_gates(self) -> None:  # ARC-DEV-3805
+        self.smoke_text, self.codes["smoke"], self.codes[daily.EXPORT_GATES] = SMOKE_FAIL, 1, 1
+        self.assertEqual(self.run_with_a_game_during_the_export(quits=False), daily.FAIL)
+        self.assertIn("RESULT FAIL smoke failed: town, ruins and the export gates failed: no package", self.report())
+        self.assertEqual(self.report().count("failed commit "), 1, "the red smoke is still the commit's")
+        self.calls.clear()
+        self.smoke_text, self.codes = SMOKE_PASS, {}
+        self.assertEqual(self.run_with_a_game_during_the_export(quits=False, force=True), daily.PASS)
+        self.assertIn("package-mac", self.names(), "green gates package even so")
+        self.assertIn("RESULT PASS packaged", self.report())
+
+    def test_the_playing_watcher_leaves_the_stop_signals_to_the_main_thread(self) -> None:  # ARC-DEV-3805
+        masks: list[set] = []
+        read = threading.Event()
+
+        def state():
+            if threading.current_thread() is not threading.main_thread():
+                masks.append(signal.pthread_sigmask(signal.SIG_BLOCK, []))
+                read.set()
+            return None
+        before = signal.pthread_sigmask(signal.SIG_BLOCK, [])
+        with mock.patch.object(daily.run_queue, "playing_state", side_effect=state), \
+                mock.patch.object(daily, "PLAYING_POLL_SECONDS", 0.01):
+            with daily.playing_watch() as seen:
+                self.assertTrue(read.wait(30))
+        self.assertFalse(seen.is_set())
+        self.assertLessEqual(set(daily.STOP_SIGNALS), masks[0])
+        self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, []), before)
 
     def test_an_export_worktree_that_cannot_be_made_or_logs_that_cannot_be_kept_keep_the_result(self) -> None:  # ARC-DEV-3648
         real = package.git
