@@ -11,7 +11,7 @@ import secrets
 import shutil
 import re
 import stat
-from typing import Any
+from typing import Any, Callable
 
 from . import config
 from . import launch
@@ -419,6 +419,100 @@ def inventory(conf: dict[str, Any], registry: dict[str, Any], *, show_paths: boo
                     entry["path"] = str(candidate_dir)
                 results.append(entry)
     return results
+
+
+def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str) -> dict[str, Any]:
+    """ARC-DEV-3647: prove that a candidate is what a failed export leaves behind and return its payload folder name
+    (None when no package was written) and the phase that failed. The proof: not registered, not protected, no manifest
+    of any kind, the export endpoint's own preflight and finished observation bound to this exact candidate, and nothing
+    in the folder besides the lease file, evidence/ and at most one .app of regular files and folders. Anything else
+    raises ValueError with the reason. The lease and running processes are the caller's checks."""
+    root_id, task, commit = candidate_id.split(":", 2)
+    tool = _tool_for_task(task)
+    if tool is None or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("not an export candidate id of a known task")
+    builds = registry.get("builds")
+    if not isinstance(builds, dict) or candidate_id in builds:
+        raise ValueError("registered, or the registered builds are unreadable")
+    _assert_unprotected(protection_snapshot(conf, registry), tool, candidate_id)
+    candidate = config.candidate_path(conf, tool, candidate_id)
+    if config._has_symlink_component(candidate.absolute()) or not candidate.is_dir():
+        raise ValueError("candidate directory is unsafe")
+    if os.path.lexists(candidate / "manifest.json"):
+        raise ValueError("it has a manifest")
+    names = {entry.name for entry in candidate.iterdir()} - {".DS_Store"}
+    apps = sorted(name for name in names if name.endswith(".app"))
+    unknown = sorted(names - {".export-lease.lock", "evidence", *apps})
+    if unknown:
+        raise ValueError(f"unknown entries: {', '.join(unknown[:3])}")
+    if len(apps) > 1:
+        raise ValueError("more than one package folder")
+    if ".export-lease.lock" not in names:
+        raise ValueError("no export lease file")
+    records = {}
+    for name in ("preflight", "observation"):
+        encoded = config.optional_authority_bytes(candidate / "evidence" / f"export-{name}.json")
+        if encoded is None:
+            raise ValueError(f"no export {name} record (the export did not end through the export endpoint)")
+        value = json.loads(encoded)
+        if (not isinstance(value, dict) or value.get("schema") != f"arcanum-export-{name}-v1"
+                or value.get("candidateId") != candidate_id or value.get("candidateCommit") != commit
+                or value.get("tool") != tool):
+            raise ValueError(f"export {name} record is not bound to this candidate")
+        records[name] = value
+    validated = records["observation"].get("successfulValidation")
+    if not isinstance(validated, bool):
+        raise ValueError("export observation does not say how validation ended")
+    payload = apps[0] if apps else None
+    size = 0
+    if payload is not None:
+        def unreadable(error: OSError) -> None:
+            raise error
+        app = candidate / payload
+        if app.is_symlink() or not app.is_dir():
+            raise ValueError("package is not a plain folder")
+        for directory, directories, files in os.walk(app, followlinks=False, onerror=unreadable):
+            for name in directories + files:
+                node = os.lstat(os.path.join(directory, name))
+                if stat.S_ISREG(node.st_mode):
+                    size += node.st_size
+                elif not stat.S_ISDIR(node.st_mode):
+                    raise ValueError("package holds a link or a special file")
+    return {"tool": tool, "path": candidate, "payload": payload, "payloadBytes": size,
+            "phase": "finalize" if validated else "validate"}
+
+
+def assert_idle(candidate: Path, processes: list[str]) -> None:
+    """ARC-DEV-3647: refuse a candidate that a running process names in its command line."""
+    if any(str(candidate) in line for line in processes):
+        raise ValueError("a running process names this candidate")
+
+
+def prune_failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str,
+                        processes: Callable[[], list[str]]) -> int:
+    """ARC-DEV-3647: remove the package of a failed export candidate and keep its evidence; the caller holds the registry
+    lock. Everything is proved again under the candidate's export lease. A removal interrupted part-way leaves a
+    candidate that still proves the same, so the next apply finishes it. Returns the removed bytes."""
+    candidate = failed_export(conf, registry, candidate_id)["path"]
+    lease = _try_exclusive(candidate / ".export-lease.lock")
+    if lease is None:
+        raise ValueError("candidate is leased by an exporter")
+    try:
+        proof = failed_export(conf, registry, candidate_id)
+        assert_idle(candidate, processes())
+        if proof["payload"] is None:
+            raise ValueError("candidate has no package to remove")
+        receipt = candidate / "payload-pruned-v1.json"
+        if os.path.lexists(receipt):
+            raise ValueError("candidate already has a prune receipt")
+        shutil.rmtree(candidate / proof["payload"])
+        config.write_atomic(receipt, {"schema": "payload-pruned-v1", "candidateId": candidate_id,
+                                      "relativePayload": proof["payload"], "bytes": proof["payloadBytes"],
+                                      "reason": f"failed export ({proof['phase']})",
+                                      "prunedAt": datetime.now(timezone.utc).isoformat()})
+        return proof["payloadBytes"]
+    finally:
+        _release(lease)
 
 
 def create_plan(conf: dict[str, Any], registry: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str, Any]:
