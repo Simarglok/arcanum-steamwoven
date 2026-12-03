@@ -1023,6 +1023,13 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
     return fd, path, ticket
 
 
+def open_log(seq: int, kind: str) -> Path:
+    """run_log.open_log told which tickets are queued or running (ARC-DEV-3818); under the queue lock, so a run cannot
+    appear between that reading and the removals."""
+    with _QueueLock():
+        return run_log.open_log(seq, kind, [item["seq"] for _, item in tickets(prune=False)])
+
+
 def _peers(live: Sequence[dict[str, Any]], own_seq: int) -> int:
     """The other runs of Godot (any lane, quick runs too) that are running now."""
     return sum(1 for item in live if item["seq"] != own_seq and item.get("startedAt") and item["kind"] in HOLD_KINDS
@@ -1222,7 +1229,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     reason: list[str] = []
     if quiet:
         try:
-            log = run_log.open_log(ticket["seq"], kind)
+            log = open_log(ticket["seq"], kind)
         except BaseException:
             path.unlink(missing_ok=True)
             os.close(fd)
@@ -1328,6 +1335,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         if slept is not None:
             entry["sleep"] = slept
         _history(entry)
+        if log is not None:
+            run_log.touch_log(log)  # while the ticket still protects it (ARC-DEV-3818)
         try:
             path.unlink()
         except FileNotFoundError:
