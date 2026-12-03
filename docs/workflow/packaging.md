@@ -143,8 +143,8 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    `map-smoke PASS` line, the mark of a package `daily` made: a package made by hand (`map-smoke NOT RUN`) does not
    count, so the chain still runs for it. `SKIP` with exit 1 when the last `daily` run found that same commit failing
    its root checks or smoke (its report's `failed commit` line): a failing `main` is not run again every day; the fix's
-   commit runs, or `--force`. A stopped run, a cut-off smoke chain or a failed package is not the commit's failure and
-   is tried again.
+   commit runs, or `--force`. A stopped run, a cut-off smoke chain, a failed package or a red run that overlapped sleep
+   (below) is not the commit's failure and is tried again.
 2. A fresh detached `git worktree` of that commit in an `arcanum-daily-*` folder of the system temporary folder: the
    steps run the commit's own commands there, never the owner's checkout or working tree. The worktree is removed at
    the end, also when the run is stopped; one kept by `--keep-work` or left by a killed run is removed by the next
@@ -169,6 +169,16 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
 5. `./arcanum package mac`, then `win`, of that same commit (`--ref COMMIT --no-fetch`), each told the chain's result as
    `--map-smoke`, which `BUILD.txt` keeps as its `map-smoke` line (`PASS (crash-site, main, town, wild, ruins, stages-main, ...)`: the steps that ran); a
    plain `./arcanum package` writes `map-smoke NOT RUN (...)`. Each platform is tried even when the other failed.
+
+**Sleep** (ARC-DEV-3739: on 2026-12-02 the smoke ran with the lid closed on battery, in dark wakes only, where window
+runs hardly advance and audio takes no samples). While it runs, `daily` holds a power assertion
+(`caffeinate -i -s`, `tools/local_dev/sleep_state.py`): the Mac does not idle-sleep, and on AC power does not sleep;
+nothing stops the sleep of a closed lid on battery, and no power setting is changed. At its end it reads
+`pmset -g log` for the time from its start: the report's second line says either `sleep: none during this run`, or
+`WARNING sleep: this run overlapped system sleep from ...: asleep N s, in dark wake M s of T s; its results and
+timings cannot be trusted`, or that this is unknown (the log cannot be read or does not reach back). The mark alone
+blocks nothing: a green run still packages. A red run whose checks and smoke overlapped sleep still packages nothing
+but gets no `failed commit` line, so the next day runs the same commit again.
 
 Every step's whole output goes to `artifacts/packages/logs/daily/STEP.log` (the queue's own run logs as well), and the
 report, one line per step, for each failed step (and each failed smoke) its run log, first error with up to 8 lines
