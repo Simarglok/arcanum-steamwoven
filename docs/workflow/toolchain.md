@@ -281,6 +281,14 @@ history held about 500 runs of such copies of one template).
   `life`, `floaters`, `death`, `ai`, `ai-turn-based`, `ai-cast`, `ai-follower`, `premade`, `opening`, `script-triggers`, `pickpocket`, `loot-worn`, `inv-arrange`, `loot-room`, `wreck`, `altar`, `npc-resident`, `saved-runs`, `npc-door`, `npc-roof`, `npc-tile`, `npc-wander`, `tile-ghost`, `container-click`, `fire-order`, `indoor-fade`, `npc-shot`, `npc-object`, `npc-throw`, `critter-fall`, `save-resume`, `cast-multi`, `companion-click`, `ai-react`, `please-move`, `placement-census`, `spell-end`, `ai-cast-pass`, `hold-hero`, `spell-effects`, `movement`, `spirit-talk`, `healer-talk`, `kerghan-talk`, `sleep`, `bed`, `bed-blow`, `created-scenery`, `object-art`, `worn-light`, `critter-light`, `eye-light`, `summon-flash`, `summon-wall`, `summon-undead`, `tech-craft`, `tech-products`, `item-aim`, `disarm`, `perf`, `perf-menu`) get a run of their
   own (step `stages-alone`, or `map-alone`) when `map` is in the list too. `healer-talk` (ARC-SCRIPT-1790; the Crash Site, `--hero`) talks to the start window's installed healer (Virgil) through the AREA conversation host: the DLG is opened at his h: hub node as a script's dialog action opens it, the healer menu, spell 60 and its paid quote follow, the cast starts through the AI host with the free flag (no PC leads him) and the hero's hit points rise while the talk is still open. A second pass (ARC-SCRIPT-1996) joins Virgil to the hero and opens the same node again: the h: reply is offered for a companion, the pick of the spell casts at once with no price screen, no gold paid and no free flag, and the hit points rise. `kerghan-talk` (ARC-SCRIPT-2504; own process on Kerghan's castle map around his sector, `./arcanum smoke pr --stages kerghan-talk --hero human-male` runs `void-kerghans castle --sector 1,10`) talks to the installed Kerghan (dialog script 1105) through the AREA conversation host: the story talk opens at his greeting and seven replies, taken by response id, end on script line 100; the window closes at once in the Original setting (the diagnostic chrome keeps Close, ARC-SCRIPT-2761) and the script resumes there, the game clock moves by 10,800 s and movie 6 plays through the real decoder when ffmpeg is installed (a key ends it) or is passed over, said so, when it is not; the talk after the task is opened at DLG node 618 (the stage sets global flag 2674 as node 612's reply 614 does; that reply needs an item named 5616) and its four replies end on script line 80: the close runs the change of shape (Kerghan destroyed, a created critter of prototype 27368 on his tile held by the AI host, the deferred call of line 86 waiting and naming it), the clock moves to the call's due time and the call asks for movie 3 (checked when the decoder plays it) and for the end of the game (the stage ends there; the ending is `slides`' business). `tech-craft` (ARC-DEV-362, technology audit slice T-a) needs the bullets the map's bodies hold, so it runs on the cave: `./arcanum smoke map "crash site cave" --stages tech-craft` (on a map with no bullets of the crafted gun's type it fails with that message; its steps are the helpers of `TerrainViewerTechCraftHarness.cs`). `bed` (ARC-WORLD-1162) runs on the cave (`./arcanum smoke map "crash site cave" --stages bed --hero human-male`): the cave's beds counted by script, a bed with no script refuses (message 8), an occupied one (10), the scripted bed seats the hero and a one-hour rest in it heals twice the ground's, the close empties the bed. `bed-blow` (ARC-COMBAT-2167, `./arcanum smoke map "crash site cave" --stages bed-blow --hero human-male`) seats the cave's living non-companion NPC with the most hit points in a drawn, pickable, attackable cave bed (the occupancy seat and the sleeping flags, as the host's standpoint seat writes them), has the hero in combat mode Alt-click the bed from a neighbouring cell, and checks the hero's first blow takes the sleeper out of the bed (the occupied frame goes) and strikes it through the combat path with the check modifier -30, then that the next blow goes the object path on the empty bed (no second critter strike, the goal goes on; the bed's damage changes unless the data makes it invulnerable, as the cave's is, where the object path itself is all that is observed); NONE without a reachable bed or a living NPC with combat values. `tech-products` (ARC-MAGIC-051, technology audit slice T-s) is `tech-craft`'s sibling on the same cave (`./arcanum smoke map "crash site cave" --stages tech-products`): it buys Therapeutics degrees 1 and 2 and Chemistry degree 1, assembles their first records, eats the two stat potions (the hero's effect list grows, record 158 adds +2 strength), uses the poison on a living NPC through the item cursor, reads the module's found schematic documents of those two disciplines through the inventory's Read button (each registers and is destroyed, a second copy of a known one is kept) and assembles the first found record the hero's expertise reaches from the window's Found tab, buys intelligence and Electric degrees up to 6, assembles the power cells (Chemistry degree 2), the powered shield (Electric degree 3: worn, its 15 s deferred call takes one cell and schedules the next) and the maintained armour (degree 6, record 168: a cell a tick), has the cave NPC assemble a learned record from its own list into its own list through the window queued the way the dialog's `su` queues it (the stage gives that NPC a Herbology degree and intelligence 8: the cave's NPCs have no degree, so this shows the window and session path for a crafter, not a real crafter), throws an assembled Explosives degree-1 grenade (record 219) at the cave NPC (a flight that lands off the tile is aimed again, up to three grenades; the item event starts the run and a cave NPC is damaged or resists), and F7/F8 keep effects, items, worn items, cells and the NPC's list (same harness helpers; it needs a living NPC in the cave). `take-return` (ARC-WORLD-3122; the Crash Site, `--hero` and `--debug-mode`, own process) takes ground items and loots body items, gives one to a living NPC, goes through a map exit and back twice and moves the window away and back through the world map; the taken items must stay hidden, unpickable and off the session's ground. `item-aim` (ARC-DEV-365, technology audit slice T-g) opens the item cursor with a script trap device from the use icon and presses a tile (goal 41) and an NPC (goal 39); it needs a hero and a map with a living NPC. `disarm` (ARC-SKILLS-1156, E6-a second half) arms the hotkey bar's Disarm traps entry (skill cursor, interface mode 2), presses a container the stage makes trapped (the native script 30001 written as a map change) with the trap unknown (nothing rolled) and known (a fated press removes it); it needs a hero and a map with a container drawn in its window (NONE without one, or when the content's script 30001 is no trap script). A run whose stages include `debug-travel`, `follower-far` or `inv-carry`
   starts the viewer with `--debug-mode` (the stage needs the debug mode, ARC-DEV-050; ARC-WORLD-120).
+- **The `launcher` stage (ARC-DEV-3447)** runs the launcher screen's native smoke from source: the viewer gets no input
+  arguments, only `--native-smoke --launcher`, and the step's own `LAUNCHER_SETTINGS_TEST_PATH` file does not exist yet,
+  so it detects the game folder as a player's first start does (at `GameFolderLocator`'s fixed candidates, not the
+  configured inputs: with no game there the stage fails) and the focus guard applies as for every window run. Its start
+  line is `ARC-UI-014 launcher open reason=Requested`. The step asks the viewer for `launcher,menu` and passes only with
+  both `ARC-UI-014 native-smoke launcher PASS` and `ARC-UI-011 native-smoke main menu PASS`, so Play really started the
+  game. It is a process of its own, takes no `--map` or `--sector` of another place and no `ARC_SMOKE_MODULE`, and is in the
+  `core` zone, so `smoke pr --auto` runs it for any launcher screen change.
 - **Stage configurations and grouping (ARC-DEV-391).** A viewer process fixes its map, start sector, hero, main menu and
   debug mode at launch, so only stages with the same configuration share a process. `STAGE_NEEDS` in
   `tools/local_dev/smoke.py` is the one table that says which configuration each of the viewer's stages runs in (default
@@ -584,7 +592,11 @@ before it. It replaces the earlier
   of its own, as the launcher's detached viewer does. A wrapper killed with SIGKILL cannot stop its command: a Godot
   command then keeps the place until it ends or its limit passes, when the next waiter (or `./arcanum queue`) stops
   its process group the same way (a group that survives SIGKILL for 30 s, or one first looked at an hour late, is
-  dropped); a `dotnet` command keeps running outside the queue.
+  dropped); a `dotnet` command keeps running outside the queue. A wrapper killed during a stop it had begun leaves
+  that stop in its ticket: for every kind, and also before the limit or without one, the next waiter finishes it, with
+  SIGKILL 10 s after the stop began (ARC-DEV-3783). A wrapper from a checkout without it does not record its stop, and
+  a waiter from such a checkout does not finish one: it waits for a Godot run's limit and may drop a `dotnet` ticket
+  while its command still lives.
 - **Crashes.** Each place is a ticket file in `~/Library/Application Support/Arcanum Steamwoven/run-queue/` (or
   `$ARCANUM_LOCAL_HOME/run-queue`) whose lock the wrapper holds; for Godot kinds the command holds it too, so a run
   whose wrapper was killed keeps its place until its command ends or runs out of time. The kernel drops the lock of a dead process, and a
@@ -1943,6 +1955,39 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Whole-core step assessment | The Area variables except the oracle, plus `ARC_AREA_EFFECTS`, `ARC_AREA_PATCH` | Data project, `FullyQualifiedName~AreaStepOriginalDataTests&TestCategory=RealData`; [API and observations](../world/area-step-assessment.md) |
 | Function oracle | `ARCANUM_EXE` (the installed `Arcanum.exe`) and the oracle's files from `./arcanum oracle` (`ARCANUM_ORACLE_DIR`, default `research-private/oracle/`) | Simulation project, `TestCategory=OriginalExe`; [function oracle](#function-oracle) |
 | Click route on the whole core | `ARC_AREA_ORIGINAL=1` and the area coordinator roles (module, resource1/2, mobile, prototypes, effects, patch) | Terrain Viewer tests, `FullyQualifiedName~AreaRouteOriginalTests&TestCategory=RealData`; [route core](../world/click-route-runtime.md) |
+
+### Terrain viewer tests with original data (ARC-DEV-2404)
+
+With `DAT_ROOT` set the whole terrain viewer test project also runs its real-data tests, many of which load every interior of the installation. Both commands run from the repository root, with `DAT_ROOT` = the installed game folder, after the project is built:
+
+```sh
+# Without the tests that walk the whole installation: about 2 minutes.
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build \
+  --filter "TestCategory!=WholeInstall" --logger "console;verbosity=minimal"
+# Everything: about 11 minutes (the queue's default timeout for this kind is 45).
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build \
+  --logger "console;verbosity=minimal"
+```
+
+Measured 2026-12-03 on the M4 Pro, Debug build, retail installation, other sessions' runs sharing the machine: 2 min 8 s and 11 min 16 s (3,386 tests; peak resident memory of the whole run about 5 GB). Before ARC-DEV-2404 the full run took 30 min 49 s.
+
+| Slowest tests of the full run | Before | After |
+| --- | --- | --- |
+| `Every_interior_the_strict_plan_reads_completely_loads_in_the_viewer` | 162 s | 84 s |
+| `Every_interior_door_has_its_frames_and_a_closed_unlocked_door_opens_by_a_step` | 100 s | 88 s |
+| `Original_buy_lists_and_the_merchants_of_the_maps` (the first census here: it pays for the shared loads) | 121 s | 72 s |
+| `Junk_piles_the_interiors_place_are_counted` | 34 s | 47 s |
+| `Every_installed_item_whose_wield_on_script_asks_the_identified_test_is_wielded` | 61 s | 42 s |
+| The seven other censuses on the shared loads (script triggers (3), toggle state, scenery lights, destroy points, restock), each | 100-109 s | under 7 s |
+| Body armour census and `Every_guarded_use_site_and_every_tile_and_sector_script_runs_or_is_refused_by_its_set` (shared loads) | 94 s, 109 s | under 7 s |
+
+What keeps it bounded:
+
+- A test that reads every interior's objects, step evidence or transitions takes the load from [`InteriorLoads`](../../tests/Arcanum.TerrainViewer.Tests/InteriorLoads.cs), which loads each map once per test run. A test that needs the plan or the frames, or other load arguments, loads for itself.
+- The test project runs under the server GC (`ServerGarbageCollection`): with the shared loads in memory (about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
+- A test that walks the whole installation (over about 20 seconds alone) carries `TestCategory("WholeInstall")` besides `RealData`.
+
+To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results-directory artifacts/viewer-times` and read each result's `duration`.
 
 ### Real-data pins (ARC-DATA-1435)
 

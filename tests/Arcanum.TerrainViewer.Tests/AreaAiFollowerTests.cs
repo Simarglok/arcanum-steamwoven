@@ -59,13 +59,13 @@ public sealed class AreaAiFollowerTests
     private static long[] SpellBook() => [.. Enumerable.Range(0, 25).Select(i => i == AreaHealerCastTests.Spell / 5 ? 1L : i == 16 ? 0xFFFFFFFFL : 0L)];
 
     // A generic item (type 14) with the healing flag (generic flags 0x08), usage bonus 10 and three uses, in the pack (location 0).
-    private static AreaObjectRecord Item(int index, uint flags = 0x1) => new(Key(index), 0, 14, HealingPrototype, "p", "p", "r", "s",
+    private static AreaObjectRecord Item(int index, uint flags = 0x1, int aiAction = 0) => new(Key(index), 0, 14, HealingPrototype, "p", "p", "r", "s",
         AreaScope.Core, null, null, null, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 10), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
             Field(36, flags), Field(38, 1), Field(39, 0), Field(40, 1), Field(41, 0), Field(42, 0x60000000), Field(43, 0), Field(44, 0x60000000), Field(45, 0),
-            Field(46, 0), Field(49, 10000), Field(50, 10000), Field(51, 10000), Field(52, 10000), Field(53, 10000), Field(54, 0), Field(55, 0),
+            Field(46, 0), Field(49, 10000), Field(50, 10000), Field(51, 10000), Field(52, 10000), Field(53, 10000), Field(54, 0), Field(55, aiAction),
             Field(59, 0x08), Field(60, 10), Field(61, Uses),
         ], true, true, true);
 
@@ -121,7 +121,7 @@ public sealed class AreaAiFollowerTests
         CellCoord? companionHome = null, bool healer = false, uint enemyFlags = 0, bool free = false, bool visitor = false, bool onDemand = false, bool homeless = false, string? dialogPartner = null, Action<string>? dialogEnded = null, Func<string, int?>? alertedSound = null,
         PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20,
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
-        bool fleeItem = false)
+        bool fleeItem = false, bool fightItem = false)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -137,12 +137,15 @@ public sealed class AreaAiFollowerTests
             : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma) };
         // ARC-AI-3608: the enemy's item with the valid-AI-action flag (0x200000) and the AI action 0, the flee list.
         if (fleeItem) rows = [.. rows, Item(3, 0x200001)];
+        // ARC-AI-3663: the same item with the AI action 3, the offensive list.
+        if (fightItem) rows = [.. rows, Item(3, 0x200001, (int)AiActionList.Offensive)];
+        var enemyItem = fleeItem || fightItem;
         SessionSeedHolder[] holders = visitor ? [new(Entity(0), SessionHolderKind.Npc, false, false, [], [])]
-            : [new(Entity(0), SessionHolderKind.Npc, false, false, [], fleeItem ? [Entity(3)] : []), new(Entity(1), SessionHolderKind.Npc, false, false, [], healer ? [Entity(2)] : [])];
+            : [new(Entity(0), SessionHolderKind.Npc, false, false, [], enemyItem ? [Entity(3)] : []), new(Entity(1), SessionHolderKind.Npc, false, false, [], healer ? [Entity(2)] : [])];
         var map = new AreaInventoryMap(1,
             new(holders,
                 healer ? [new SessionSeedItem(Entity(2), new(Healing, 1, 0, 0, null, []), null)]
-                    : fleeItem ? [new SessionSeedItem(Entity(3), new(Healing, 1, 0, 0, null, []), null)] : []),
+                    : enemyItem ? [new SessionSeedItem(Entity(3), new(Healing, 1, 0, 0, null, []), null)] : []),
             rows.ToDictionary(row => Entity(row.Key.SourceIndex)));
         var home = new AreaInventoryMap(2, new([new SessionSeedHolder(Entity(1), SessionHolderKind.Npc, false, false, [], [])], []),
             new Dictionary<string, AreaObjectRecord> { [Entity(1)] = Npc(1, new(3, 4)) });
@@ -1325,11 +1328,38 @@ public sealed class AreaAiFollowerTests
         // ARC-AI-3608 (0x4ABF10 item entry → 0x462CC0): the item is used inside the step, the bit is set and the pass record stays empty, so perform flees.
         var scene = Open(fleeItem: true);
         Assert.IsTrue(scene.Host.SpellFlee(scene.Enemy, Pc), "the enemy flees from the hero");
+        // ARC-AI-3663: the use starts a fresh item line, without the re-wield's of before.
+        scene.Host.ReWield(scene.Enemy, allSlots: true);
+        StringAssert.StartsWith(scene.Host.TraceOf(scene.Enemy)?.Item, "rewield ");
         scene.Host.UpdateDanger(scene.Enemy);
         Assert.IsTrue(scene.Session.QueryDanger(scene.Enemy).Flags.HasFlag(DangerFlags.SpellFlee), scene.Host.TraceOf(scene.Enemy)?.Spell);
-        StringAssert.Contains(scene.Host.TraceOf(scene.Enemy)?.Item, "used at once");
+        var line = scene.Host.TraceOf(scene.Enemy)?.Item;
+        StringAssert.StartsWith(line, "flee item");
+        StringAssert.Contains(line, "used at once");
+        Assert.IsFalse(line!.Contains("rewield"), line);
         scene.Host.Perform(scene.Enemy);
         Assert.AreEqual(DangerState.Surrender, scene.Session.QueryDanger(scene.Enemy).State, "perform fleeing: " + scene.Host.TraceOf(scene.Enemy)?.Perform);
+    }
+
+    [TestMethod]
+    public void A_fighting_npcs_item_used_at_once_starts_a_fresh_item_line()
+    {
+        // ARC-AI-3663: the FIGHT path's offensive-list item (0x4ABC20 → 0x4ABF10): its item line holds nothing of an earlier pass.
+        var scene = Open(fightItem: true);
+        scene.Host.SetNoFlee(scene.Enemy);
+        scene.Host.HeroAttacked(scene.Enemy);
+        Assert.AreEqual(DangerState.CombatFocus, scene.Session.QueryDanger(scene.Enemy).State, scene.Host.TraceOf(scene.Enemy)?.Event);
+        string? line = null;
+        // The spell chance is a roll, so passes run until one reaches the list.
+        for (var pass = 0; pass < 100 && line?.Contains("used at once") != true; pass++)
+        {
+            scene.Host.ReWield(scene.Enemy, allSlots: true);
+            scene.Host.UpdateDanger(scene.Enemy);
+            line = scene.Host.TraceOf(scene.Enemy)?.Item;
+        }
+        StringAssert.StartsWith(line, "fight item", scene.Host.TraceOf(scene.Enemy)?.Spell);
+        StringAssert.Contains(line, "used at once");
+        Assert.IsFalse(line!.Contains("rewield"), line);
     }
 
     [TestMethod]

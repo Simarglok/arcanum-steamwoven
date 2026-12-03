@@ -19,7 +19,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class NpcGridCensusRealDataTests
 {
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void The_installed_npc_lists_leave_room_for_the_items_they_pick_up()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");

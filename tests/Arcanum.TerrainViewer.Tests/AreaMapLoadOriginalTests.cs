@@ -33,7 +33,7 @@ public sealed class AreaMapLoadOriginalTests
         if (map == "crash site cave") Assert.AreEqual(new Arcanum.Data.Traversal.AreaStepCell(2087, 2018), spawn);
     }
 
-    [TestMethod, TestCategory("RealData")]
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_interior_the_strict_plan_reads_completely_loads_in_the_viewer()
     {
         var root = Root();
