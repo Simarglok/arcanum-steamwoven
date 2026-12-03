@@ -363,6 +363,7 @@ public sealed partial class GameSessionOwner
         private bool IsHandedUp(ScrObjectStateRequest state) => state.Change switch
         {
             ScrObjectStateChange.ChangeArtNumber => false,
+            // The move's own destroy is no hand-up (read at the commit, over every run's effects; the planning loop takes it before it asks).
             ScrObjectStateChange.Destroy when InsertedDestroyed && DestroysInserted(state) => false,
             ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Rename => state.Object.Map != _map || !_items.ContainsKey(state.Object.Code),
             _ => true,
@@ -414,6 +415,8 @@ public sealed partial class GameSessionOwner
         internal string? Destroyable { get; set; }
         internal bool InsertedDestroyed { get; private set; }
         private bool _inserting;
+        // A request handed up by an earlier run of the move (or earlier in the destroying run) that names the item: the host would apply it to the gone item.
+        internal bool HandsUpFor(string item) => _states.Any(state => state.Object.Code == item || state.Other?.Code == item);
 
         private bool DestroysInserted(ScrObjectStateRequest state) => state.Change == ScrObjectStateChange.Destroy && state.Object.Map == _map && state.Object.Code == Destroyable;
 

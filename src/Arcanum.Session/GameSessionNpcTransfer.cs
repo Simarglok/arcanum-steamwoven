@@ -446,7 +446,7 @@ public sealed partial class GameSessionOwner
             // ARC-SCRIPT-2593 (IV47): the destroy takes the item out of the NPC's list, whose remove-item script (28) runs with the NPC as the triggerer. The original nests it in the destroying run; it is made after that run.
             if (runs.Failure == GameSessionFailure.None && runs.InsertedDestroyed)
             {
-                if (DestroyRefusal(item, held.Kind, Has(SessionScriptPoint.Destroy)) is { } refused)
+                if (DestroyRefusal(item, held.Kind, Has(SessionScriptPoint.Destroy), runs.HandsUpFor(item)) is { } refused)
                     return RejectItem(refused.Failure == GameSessionFailure.ItemScriptUnsupported ? ItemScriptUnsupported(insertRun!, refused.Reason) : refused.Failure, verdict) with { InsertScript = insertRun, Scripts = runs.Runs };
                 if (removeOwn) runs.Run(SessionScriptPoint.RemoveItem, item, npc, null);
             }
@@ -494,9 +494,10 @@ public sealed partial class GameSessionOwner
     }
 
     // ARC-SCRIPT-2593: what the move cannot apply of a destroy of the item the NPC just got: a destroy-point script (no installed insert-item destroyer carries one), a key (the original's ring keeps its number, IV47), the item's own spell
-    // runs (the destroy ends them) and a full durability budget (the deletion's record).
-    private (GameSessionFailure Failure, string Reason)? DestroyRefusal(string item, SessionItemKind kind, bool destroyScript) =>
-        destroyScript ? (GameSessionFailure.ItemScriptUnsupported, "a destroy of the inserted item with a destroy script is not modelled")
+    // runs (the destroy ends them), a request on the item already handed to the host and a full durability budget (the deletion's record).
+    private (GameSessionFailure Failure, string Reason)? DestroyRefusal(string item, SessionItemKind kind, bool destroyScript, bool handedUp) =>
+        handedUp ? (GameSessionFailure.ItemScriptUnsupported, "an object-state change of the item its insert-item run destroyed")
+        : destroyScript ? (GameSessionFailure.ItemScriptUnsupported, "a destroy of the inserted item with a destroy script is not modelled")
         : kind.Type == SessionItemType.Key ? (GameSessionFailure.ItemScriptUnsupported, "a destroy of an inserted key is not modelled")
         : HasItemRuns(item) ? (GameSessionFailure.ItemScriptUnsupported, "a destroy of an inserted item with spell runs is not modelled")
         : NewDurabilityRecord(item, destroyed: true) && _durability.Count >= _limits.MaxDurabilityRecords ? (GameSessionFailure.BudgetExceeded, "the durability budget is full")
