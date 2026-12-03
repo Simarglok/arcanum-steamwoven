@@ -219,11 +219,11 @@ public partial class TerrainViewerApp
             // ARC-UI-1737 (OH1): the Brightness slider is the Video page's first line; the pixels are checked below, on the Sound page (the Video page redraws its own slider).
             Require(Controls()[0] == "Brightness: 0/9", "the Brightness slider starts at 0: " + Controls()[0]);
             Require(PromptStripForSelfTest.Length == 0 && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options, "the mouse shows no strip and no window was reset");
-            // A pad in hand (device 7, a DualSense: never device 0): after the hysteresis the strip names it with its family, over the open window.
+            // A pad in hand (the second simulated one, a DualSense: never device 0): after the hysteresis the strip names it with its family, over the open window.
             var clock = 1000.0;
             _controllerClockForSelfTest = () => clock;
             _padIdentityForSelfTest = _ => new Arcanum.Input.PadIdentity("DualSense Wireless Controller", "030000004c050000e60c000000000000");
-            ObserveControllerInput(new InputEventJoypadButton { Device = 7, ButtonIndex = JoyButton.A, Pressed = true });
+            ObserveControllerInput(new InputEventJoypadButton { Device = SimulatedOtherPadId, ButtonIndex = JoyButton.A, Pressed = true });
             clock += .3; await Frames(2);
             Require(PromptStripForSelfTest == "PlayStation pad - A Direct" && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options,
                 "a pad in hand shows its family over the open window: " + PromptStripForSelfTest);

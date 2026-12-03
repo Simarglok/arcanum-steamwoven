@@ -6,7 +6,12 @@ namespace Arcanum.TerrainViewer;
 
 public partial class TerrainViewerApp
 {
-    internal const int SimulatedPadId = 3;
+    /// <summary>ARC-DEV-3675: a connected pad gets a device id below this (Godot's <c>Input::JOYPADS_MAX</c>, 16: the ids end where the keyboard's
+    /// starts; the mouse's is 32), so no connected pad ever takes a simulated id.</summary>
+    internal const int MachinePadIdCount = (int)InputEvent.DeviceIdKeyboard;
+    internal const int SimulatedPadId = 64;
+    /// <summary>A second simulated pad, for the tests that need another one.</summary>
+    internal const int SimulatedOtherPadId = 65;
     // ARC-INPUT-001: the WORLD keyboard never moves the actor. Synthetic movement
     // scripts that used to hold W/A/S/D now drive the same screen sectors through
     // the selected controller's left stick: W/S set LeftY -1/+1 and A/D set LeftX

@@ -18,11 +18,12 @@ public partial class TerrainViewerApp
         var held = none with { KeyboardCamera = new(1,0), KeyboardCameraHeld = true };
         void Frame(RawInputFrame keys, params RawInputFrame[] pads) => WorldFrameForSelfTest(keys, pads, .1);
         void Neutral(params RawInputFrame[] pads) { Frame(none,pads); Frame(none,pads); Frame(none,pads); }
-        var padNeutral = new RawInputFrame(3,default);
-        var padHeld = new RawInputFrame(3,new(-1,1),new(1,0));
+        var padNeutral = new RawInputFrame(SimulatedPadId,default);
+        var padHeld = new RawInputFrame(SimulatedPadId,new(-1,1),new(1,0));
         // ARC-DEV-3487: with a pad connected to the machine, an automated run selects none at start, takes no event of it and opens the gate
         // on frames that carry the simulated sticks only.
-        _hostPadsForSelfTest = [0];
+        // ARC-DEV-3675: as many pads as the engine can hold, so every id a connected pad can take is taken.
+        _hostPadsForSelfTest = Enumerable.Range(0, MachinePadIdCount).ToArray();
         try
         {
             _worldAdapter.Clear(); SelectStartupPads(); QuarantineWorld();
@@ -31,6 +32,13 @@ public partial class TerrainViewerApp
             _Input(new InputEventJoypadMotion { Device = 0, Axis = JoyAxis.LeftX, AxisValue = 1 });
             Neutral(padNeutral);
             Require(_worldReducer.ActiveDevice is null && _worldGate.IsOpen, "a connected pad's event kept the gate closed");
+            bool Dropped(int device) => IgnoredHostPadEvent(new InputEventJoypadButton { Device = device, ButtonIndex = JoyButton.A, Pressed = true });
+            Require(_hostPadsForSelfTest.All(Dropped) && !Dropped(SimulatedPadId) && !Dropped(SimulatedOtherPadId), "a simulated pad id is one a connected pad can take");
+            // ARC-DEV-3675: the engine's own signal, for a pad id the world is made to hold, so a notification that got through would show.
+            const int machinePad = 3;
+            _worldReducer.SetStartupDevices(new[] { machinePad }); QuarantineWorld(); Neutral(new RawInputFrame(machinePad, default));
+            global::Godot.Input.Singleton.EmitSignal(global::Godot.Input.SignalName.JoyConnectionChanged, (long)machinePad, false);
+            Require(_worldReducer.ActiveDevice == machinePad && _worldGate.IsOpen, "a connected pad's connection notification reached an automated run");
         }
         finally { _hostPadsForSelfTest = null; }
         SelectSimulatedPadForSelfTest(); ResetWorldScene(); Neutral(padNeutral); _camera!.ZoomWorld(8, WorldAnchor, WorldViewport);
@@ -38,20 +46,20 @@ public partial class TerrainViewerApp
         Frame(none with { KeyboardCameraHeld = true }, padNeutral);
         Require(_camera.FollowState.Mode == CameraMode.Manual && !_camera.FollowState.RecenterArmed, "opposing held pan armed return");
         WorldSettleForSelfTest(padNeutral); anchor = _worldActor.State.Position; center = _camera.State;
-        _worldReducer.SetStartupDevices(new[] { 3 }); QuarantineWorld();
+        _worldReducer.SetStartupDevices(new[] { SimulatedPadId }); QuarantineWorld();
         Frame(held,padHeld); Frame(none,padHeld);
         Require(_worldActor.State.Position == anchor && _camera.State == center, "acquisition held moved");
         Neutral(padNeutral); Frame(none,padHeld); Frame(none,padHeld); Frame(none,padHeld);
         Require(_worldActor.State.Position != anchor && _camera.FollowState.Mode == CameraMode.Manual, "active simultaneous independent intents");
         var beforeInactive = (_worldActor.State, _camera.State, _camera.FollowState);
-        WorldConnectionChanged(9,false);
+        WorldConnectionChanged(SimulatedOtherPadId,false);
         Require((_worldActor.State, _camera.State, _camera.FollowState) == beforeInactive, "inactive disconnect changed scene");
-        WorldConnectionChanged(3,false); center = _camera.State;
+        WorldConnectionChanged(SimulatedPadId,false); center = _camera.State;
         Require(!_worldGate.IsOpen, "active disconnect did not quarantine");
         WorldSettleForSelfTest();
         Require(!_worldActor.IsPlaying && _camera.State == center, "active disconnect accepted motion did not settle independently");
         ResetWorldScene(); WorldSettleForSelfTest(); anchor = _worldActor.State.Position; center = _camera.State;
-        WorldConnectionChanged(3,true); Frame(none,padHeld); Frame(none,padHeld);
+        WorldConnectionChanged(SimulatedPadId,true); Frame(none,padHeld); Frame(none,padHeld);
         Require(_worldActor.State.Position == anchor && _camera.State == center, "reconnect held moved");
         Frame(none,padNeutral); Frame(none with { KeyboardCameraHeld = true },padNeutral); Frame(none,padNeutral); Frame(none,padHeld);
         Require(_worldActor.State.Position == anchor, "opposing arrows or one neutral sample opened reconnect");
@@ -124,15 +132,15 @@ public partial class TerrainViewerApp
         Require(!InputStateReducer.HasAnyLevel(world.SampleKeyboard(true),new()), "palette took original keys");
         foreach (var button in new[] { JoyButton.A,JoyButton.B,JoyButton.X,JoyButton.Y,JoyButton.LeftShoulder,JoyButton.RightShoulder,JoyButton.Start,JoyButton.DpadUp,JoyButton.DpadDown })
         {
-            Require(adapter.RefreshControllerLevels(3,_ => 0,b => b == button) && InputStateReducer.HasAnyLevel(adapter.SampleController(3,true)!,new()), "mapped button omitted");
+            Require(adapter.RefreshControllerLevels(SimulatedPadId,_ => 0,b => b == button) && InputStateReducer.HasAnyLevel(adapter.SampleController(SimulatedPadId,true)!,new()), "mapped button omitted");
         }
         foreach (var axis in new[] { JoyAxis.LeftX,JoyAxis.LeftY,JoyAxis.RightX,JoyAxis.RightY })
         {
-            Require(adapter.RefreshControllerLevels(3,a => a == axis ? 1 : 0,_ => false) && InputStateReducer.HasAnyLevel(adapter.SampleController(3,true)!,new()), "mapped axis omitted");
+            Require(adapter.RefreshControllerLevels(SimulatedPadId,a => a == axis ? 1 : 0,_ => false) && InputStateReducer.HasAnyLevel(adapter.SampleController(SimulatedPadId,true)!,new()), "mapped axis omitted");
         }
-        var beforeInvalid = adapter.SampleController(3,true);
-        Require(!adapter.RefreshControllerLevels(3,_ => float.NaN,_ => false) && adapter.SampleController(3,true) == beforeInvalid, "invalid level observation committed");
-        Require(adapter.RefreshControllerLevels(3,_ => 0,_ => false) && !InputStateReducer.HasAnyLevel(adapter.SampleController(3,true)!,new()), "full neutral observation");
+        var beforeInvalid = adapter.SampleController(SimulatedPadId,true);
+        Require(!adapter.RefreshControllerLevels(SimulatedPadId,_ => float.NaN,_ => false) && adapter.SampleController(SimulatedPadId,true) == beforeInvalid, "invalid level observation committed");
+        Require(adapter.RefreshControllerLevels(SimulatedPadId,_ => 0,_ => false) && !InputStateReducer.HasAnyLevel(adapter.SampleController(SimulatedPadId,true)!,new()), "full neutral observation");
         WorldIncompleteObservationMatrixForSelfTest();
         ResetWorldScene(); Neutral();
         GD.Print("ARC-WORLD-001 lifecycle matrix PASS SIMULATION active/inactive disconnect/reconnect/opposing-levels/drag/HUD/zoom/Fit/reset/complete adapter levels/incomplete quarantine; physical NOT_READY");
@@ -142,12 +150,12 @@ public partial class TerrainViewerApp
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("WORLD incomplete observation: " + why); }
         var none = new RawInputFrame(-1, default);
-        var pad = new RawInputFrame(3, default);
+        var pad = new RawInputFrame(SimulatedPadId, default);
         var moving = pad with { LeftStick = new(-1,1) };
         foreach (var manual in new[] { false, true })
         foreach (var failure in new[] { "incomplete", "missing-active", "invalid-pad", "invalid-keyboard", "unfocused", "invalid-delta" })
         {
-            _worldReducer.SetStartupDevices(new[] { 3 }); ResetWorldScene();
+            _worldReducer.SetStartupDevices(new[] { SimulatedPadId }); ResetWorldScene();
             WorldSettleForSelfTest(pad);
             for (var i = 0; i < 3; i++) WorldFrameForSelfTest(none, new[] { pad }, .1);
             _camera!.ZoomWorld(8, WorldAnchor, WorldViewport);
@@ -271,13 +279,13 @@ public partial class TerrainViewerApp
             TraceWorldInput($"Keyboard:settled changes={changes}");
             Require(_worldSettings.InvertCameraX && !_worldSettings.InvertCameraY && changes == 1,
                 $"keyboard/native activation duplicated actual={_worldSettings.InvertCameraX}/{_worldSettings.InvertCameraY}/{_worldSettings.InvertActorX}/{_worldSettings.InvertActorY} changes={changes}");
-            _worldReducer.SetStartupDevices(new[] { 3 }); QuarantineWorld(); toggles[1].GrabFocus();
-            var pad = new RawInputFrame(3, default);
+            _worldReducer.SetStartupDevices(new[] { SimulatedPadId }); QuarantineWorld(); toggles[1].GrabFocus();
+            var pad = new RawInputFrame(SimulatedPadId, default);
             for (var i = 0; i < 3; i++) WorldFrameForSelfTest(none, new[] { pad }, .1);
             changes = 0;
-            GetViewport().PushInput(new InputEventJoypadButton { Device = 3, ButtonIndex = JoyButton.A, Pressed = true });
+            GetViewport().PushInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = JoyButton.A, Pressed = true });
             WorldFrameForSelfTest(none, new[] { pad with { Confirm = true } }, 2);
-            GetViewport().PushInput(new InputEventJoypadButton { Device = 3, ButtonIndex = JoyButton.A, Pressed = false });
+            GetViewport().PushInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = JoyButton.A, Pressed = false });
             await NextFrameAsync();
             Require(_worldSettings.InvertCameraX && _worldSettings.InvertCameraY && changes == 1, "controller/native activation duplicated");
             _worldReducer.SetStartupDevices(Array.Empty<int>()); QuarantineWorld();
@@ -447,8 +455,8 @@ public partial class TerrainViewerApp
             Require(_worldActor.State.Position == position && _camera.State == center && !_worldActor.IsPlaying && !_worldGate.IsOpen
                 && !_camera.FollowState.RecenterArmed, "UI ownership moved world or armed Follow");
             // Controller digital navigation uses the SAME aggregation/pulse seam.
-            _worldPanel.Open(_worldSettings); _worldReducer.SetStartupDevices(new[] { 3 }); QuarantineWorld();
-            var pad = new RawInputFrame(3,default);
+            _worldPanel.Open(_worldSettings); _worldReducer.SetStartupDevices(new[] { SimulatedPadId }); QuarantineWorld();
+            var pad = new RawInputFrame(SimulatedPadId,default);
             Frame(none,.1,pad); Frame(none,.1,pad); Frame(none,.1,pad);
             Frame(none,.1,pad with { MenuDown = true });
             Require(GetViewport().GuiGetFocusOwner() == spins[1].GetLineEdit(), "D-pad press");

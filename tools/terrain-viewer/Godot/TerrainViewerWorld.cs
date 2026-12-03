@@ -233,7 +233,7 @@ public partial class TerrainViewerApp
         _worldPanel.VolumeChanged += PaletteVolumeChanged;
         _worldPanel.OverlayToggled += SetPassabilityOverlay; _overlayPanelState = null;
         _hud!.SettingsRequested += ToggleWorldSettings;
-        Input.JoyConnectionChanged += WorldConnectionChanged;
+        Input.JoyConnectionChanged += MachinePadConnectionChanged;
         _worldFocusWindow = GetWindow();
         _worldFocusWindow.FocusEntered += WorldWindowFocusEntered;
         _worldFocusWindow.FocusExited += WorldWindowFocusExited;
@@ -1394,7 +1394,7 @@ public partial class TerrainViewerApp
         {
             _worldActor.DisposeSession(); _worldRoute = null; _worldRouteSession = null;
             RetireWorldLifecycle(); _worldGridInput = new();
-            Input.JoyConnectionChanged -= WorldConnectionChanged;
+            Input.JoyConnectionChanged -= MachinePadConnectionChanged;
             if (_worldFocusWindow is { } window)
             {
                 _worldFocusWindow = null;

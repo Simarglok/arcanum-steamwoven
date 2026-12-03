@@ -69,10 +69,17 @@ public partial class TerrainViewerApp
     /// safety gate never opens.</summary>
     private IEnumerable<int> LivePads() => AutomatedVisualRun ? [] : HostPads();
 
-    /// <summary>ARC-DEV-3487: an event of a pad connected to the machine, in an automated run. A test's events carry the simulated ids, which a
-    /// connected pad takes only from the fourth pad on (ids count from 0).</summary>
+    /// <summary>ARC-DEV-3487: an event of a pad of the machine, in an automated run. ARC-DEV-3675: told by the id's range, not by the pads
+    /// connected now, so a late event of an unplugged pad is dropped too; a test's events carry the simulated ids above the range.</summary>
     private bool IgnoredHostPadEvent(InputEvent input)
-        => AutomatedVisualRun && input is InputEventJoypadButton or InputEventJoypadMotion && HostPads().Contains(input.Device);
+        => AutomatedVisualRun && input is InputEventJoypadButton or InputEventJoypadMotion && input.Device < MachinePadIdCount;
+
+    /// <summary>ARC-DEV-3675: the engine's notification that a pad of the machine came or went; an automated run reads none of them. A test
+    /// tells the world of its simulated pads through <c>WorldConnectionChanged</c> itself.</summary>
+    private void MachinePadConnectionChanged(long id, bool connected)
+    {
+        if (!AutomatedVisualRun) WorldConnectionChanged(id, connected);
+    }
 
     private PadIdentity PadIdentityOf(int device)
         => _padIdentityForSelfTest?.Invoke(device) ?? new PadIdentity(global::Godot.Input.GetJoyName(device), global::Godot.Input.GetJoyGuid(device));

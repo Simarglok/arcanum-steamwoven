@@ -134,8 +134,8 @@ public partial class TerrainViewerApp
                 Interior();
                 _worldSettings=_worldSettings with{InvertActorX=(flags&1)!=0,InvertActorY=(flags&2)!=0};
                 _worldTestTime=SimulationTime.At(2);
-                _Input(new InputEventJoypadMotion{Device=3,Axis=JoyAxis.LeftX,AxisValue=(float)vectors[sector].X});
-                _Input(new InputEventJoypadMotion{Device=3,Axis=JoyAxis.LeftY,AxisValue=(float)vectors[sector].Y});
+                _Input(new InputEventJoypadMotion{Device=SimulatedPadId,Axis=JoyAxis.LeftX,AxisValue=(float)vectors[sector].X});
+                _Input(new InputEventJoypadMotion{Device=SimulatedPadId,Axis=JoyAxis.LeftY,AxisValue=(float)vectors[sector].Y});
                 Frame(33); Frame(34);
                 var wanted=inversions[flags][sector]; var started=events.Single(e=>e.Kind==MovementEventKind.StepStarted);
                 Require(started.Key.From==new CellCoord(7,2)&&started.Key.To==new CellCoord(7+mx[wanted],2+my[wanted])
@@ -144,8 +144,8 @@ public partial class TerrainViewerApp
                 Require(Math.Sign(delta[0])==Math.Sign(vectors[wanted].X)&&Math.Sign(delta[1])==Math.Sign(vectors[wanted].Y),"independent projected signs all8 including NE/NW");
                 await Render("Walk",sector==0&&flags==0);
                 _worldTestTime=SimulationTime.At(9,4);
-                _Input(new InputEventJoypadMotion{Device=3,Axis=JoyAxis.LeftX,AxisValue=0});
-                _Input(new InputEventJoypadMotion{Device=3,Axis=JoyAxis.LeftY,AxisValue=0});
+                _Input(new InputEventJoypadMotion{Device=SimulatedPadId,Axis=JoyAxis.LeftX,AxisValue=0});
+                _Input(new InputEventJoypadMotion{Device=SimulatedPadId,Axis=JoyAxis.LeftY,AxisValue=0});
                 Frame(41); Frame(42); await Render("Idle");
                 var admitted=evidence.Single(); var assessment=admitted.Assessment;
                 Require(_worldActor.Session!.State.Phase==MovementPhase.Settled&&_worldActor.Session.State.CommittedCell==started.Key.To
