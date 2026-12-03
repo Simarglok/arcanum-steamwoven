@@ -165,7 +165,7 @@ public partial class TerrainViewerApp
         foreach (var (voice, handle) in _schemeVoices.ToArray()) if (_audio.Volume(handle) is null) _schemeVoices.Remove(voice);
         var view = session.QuerySound();
         var state = view.State;
-        var input = new SchemeInput(SchemeContent(state.Slot0), SchemeContent(state.Slot1), state.RestorePending, state.CombatMusic, view.CombatStarts);
+        var input = new SchemeInput(SchemeContent(state.Slot0), SchemeContent(state.Slot1), state.RestorePending, view.CombatStreams, view.CombatStarts);
         var commands = _schemePlayer.Update(input, (long)Time.GetTicksMsec(), session.QueryClockSnapshot().Hour,
             voice => _schemeVoices.TryGetValue(voice, out var handle) && _audio.IsPlaying(handle), _audioRandom);
         foreach (var command in commands) Execute(command, catalog, _schemeVoices, session.QueryClockSnapshot().Hour, session);

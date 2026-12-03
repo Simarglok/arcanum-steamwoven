@@ -16,7 +16,7 @@ public sealed record SessionSoundState(int Slot0, int Slot1, bool RestorePending
 
 /// <summary>The live sound view: the saved state, the movie lock depth and a counter of combat-music starts (neither is
 /// saved, as in the original; a player starts the combat stinger when the counter moves, so a load never replays it).</summary>
-public sealed record SessionSoundView(SessionSoundState State, int LockDepth, long CombatStarts);
+public sealed record SessionSoundView(SessionSoundState State, int LockDepth, long CombatStarts, bool CombatStreams);
 
 /// <summary>What the session needs to know of a scheme id from the module's catalogue: whether loading it fills its slot
 /// (an id without a list base, such as "No Sound", leaves the slot empty) and whether it starts a transition song.</summary>
@@ -93,15 +93,19 @@ internal sealed class SoundDomain
 
     internal int LockDepth { get; private set; }
     internal long CombatStarts { get; private set; }
+    /// <summary>Whether the combat stinger and loop started last have not been stopped since; the flag alone does not say
+    /// so, because a start under the movie lock sets it and starts nothing. Not saved.</summary>
+    internal bool CombatStreams { get; private set; }
 
     internal SoundDomain Clone()
     {
-        var copy = new SoundDomain { _restorePending = _restorePending, _combat = _combat, LockDepth = LockDepth, CombatStarts = CombatStarts };
+        var copy = new SoundDomain { _restorePending = _restorePending, _combat = _combat, LockDepth = LockDepth, CombatStarts = CombatStarts, CombatStreams = CombatStreams };
         _slots.CopyTo(copy._slots, 0); _restore.CopyTo(copy._restore, 0); _preCombat.CopyTo(copy._preCombat, 0); _preLock.CopyTo(copy._preLock, 0);
         return copy;
     }
 
     internal bool SameAs(SoundDomain other) => Capture() == other.Capture() && LockDepth == other.LockDepth && CombatStarts == other.CombatStarts
+        && CombatStreams == other.CombatStreams
         && _preLock.SequenceEqual(other._preLock);
 
     [OriginalFunction(0x41B1D0, OriginalFunctionScope.Partial)]
@@ -179,7 +183,7 @@ internal sealed class SoundDomain
     internal void EnterMap(SessionMapSound? mapDefault, ISessionSoundSchemes? schemes)
     {
         StopAll();
-        _combat = false; LockDepth = 0;
+        _combat = CombatStreams = false; LockDepth = 0;
         if (mapDefault is { } pair) Play(pair.Music, pair.Ambient, schemes);
     }
 
@@ -196,12 +200,15 @@ internal sealed class SoundDomain
     }
 
     /// <summary>The stinger (0x41C3D0) and the loop (0x41C450) of the combat music: both starters refuse while locked and
-    /// nothing starts them later (ledger SN16, SN40). The player starts them when the count moves.</summary>
+    /// nothing starts them later (ledger SN16, SN40). The player starts them when the count moves and cuts them when
+    /// <see cref="CombatStreams"/> clears.</summary>
     [OriginalFunction(0x41C3D0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x41C450, OriginalFunctionScope.Partial)]
     private void StartCombatStreams()
     {
-        if (LockDepth == 0) CombatStarts++;
+        if (LockDepth > 0) return;
+        CombatStarts++;
+        CombatStreams = true;
     }
 
     /// <summary>The local PC left combat mode: combat music stops and the latest requested world pair plays.</summary>
@@ -209,7 +216,7 @@ internal sealed class SoundDomain
     internal void StopCombatMusic(ISessionSoundSchemes? schemes)
     {
         if (!_combat) return;
-        _combat = false;
+        _combat = CombatStreams = false; // the stop cuts both streams, locked or not
         Play(_preCombat[0], _preCombat[1], schemes);
     }
 
@@ -253,7 +260,7 @@ public sealed partial class GameSessionOwner
     /// Without them every non-zero id fills its slot and none starts a transition.</summary>
     public void AttachSoundSchemes(ISessionSoundSchemes? schemes) { ThrowIfDisposed(); _soundSchemes = schemes; }
 
-    public SessionSoundView QuerySound() { ThrowIfDisposed(); return new(_sound.Capture(), _sound.LockDepth, _sound.CombatStarts); }
+    public SessionSoundView QuerySound() { ThrowIfDisposed(); return new(_sound.Capture(), _sound.LockDepth, _sound.CombatStarts, _sound.CombatStreams); }
 
     /// <summary>A map opened in play (a transition or a reload of the area, not a game load: <see cref="Restore"/> takes the
     /// loaded map's default through <see cref="GameSessionRestoreOptions.SoundMapDefault"/>): every sound stops and the map's
