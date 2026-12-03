@@ -155,6 +155,7 @@ public partial class TerrainViewerApp
         var heroWorn = session.QueryEquipment().Worn.Select(entry => entry.Slot).ToHashSet();
         var slots = _inventoryHost!.Wearable(session, item, _areaKitWear) is { } wearable ? AreaInventoryHost.WearSlots(wearable) : [];
         if (slots.Cast<EquipmentSlot?>().FirstOrDefault(candidate => !heroWorn.Contains(candidate!.Value)) is not { } slot) return $"not driven ({item} fits no empty slot of the hero)";
+        // frames: an input event reaches the app within a few frames
         async Task Frames(Func<bool> done) { for (var frame = 0; frame < 8 && !done(); frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         bool Wears() => session.QueryEquipment().Worn.Any(entry => entry.Slot == slot && entry.Entity == item);
         bool BodyHolds() => session.QueryMapInventory(mapId)!.Holders.Single(h => h.Entity == body).Items.Any(entry => entry.Entity == item);
@@ -300,11 +301,13 @@ public partial class TerrainViewerApp
         area.PressAt(CentreOf(AreaBarterArtLayout.ItemRect(pick.Ware, area.LootScroll)!.Value));
         Require(area.Held is { Partner: true } held && held.Entity == item, "a press on the ware holds it");
         area.ReleaseAt(slotPoint);
+        // frames: an input event reaches the app within a few frames
         for (var frame = 0; frame < 8 && !session.QueryEquipment().Worn.Any(entry => entry.Slot == target); frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(session.QueryEquipment().Worn.Any(entry => entry.Slot == target && entry.Entity == item) && session.QueryGold() == gold - pick.Price,
             $"the ware released on the empty {target} slot was bought for {pick.Price} and worn: {_barterMessage}");
         // Sell it back: a right release on the worn item.
         area.RightReleaseAt(slotPoint);
+        // frames: an input event reaches the app within a few frames
         for (var frame = 0; frame < 8 && session.QueryEquipment().Worn.Any(entry => entry.Entity == item); frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var sold = session.QueryEquipment().Worn.All(entry => entry.Entity != item);
         area.SetHeroDoll(false);

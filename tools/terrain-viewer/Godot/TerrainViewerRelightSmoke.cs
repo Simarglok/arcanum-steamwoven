@@ -250,6 +250,7 @@ public partial class TerrainViewerApp
                 AreaSmokePlace(map, start); hostMs = 31_000_000L; TickAreaClock(hostMs);
                 var origin = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
                 HeroRequests.Apply(new WalkRequest(new CellCoord(origin.X + dx, origin.Y + dy), Ctrl: false));
+                // frames: each iteration steps the synthetic world clock
                 for (var f = 0; f < 80 && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == origin && HeroRunsHost()?.WalkRun is not null; f++) { TickAreaClock(hostMs += 100); AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                 if (HeroRunsHost()?.WalkRun is not null && ((AreaGridSession)_worldActor.Session!).State.CommittedCell != origin) { direction = (dx, dy); GD.Print($"ARC-RES-1978 relight walk probe {dx},{dy} moved from {origin} to {((AreaGridSession)_worldActor.Session!).State.CommittedCell}"); break; }
                 HeroRunsHost()?.Interrupt(GoalInterruptRules.OrdinaryActions, "SMOKE_NEXT_TARGET"); StopWorldRoute("SMOKE_NEXT_TARGET");

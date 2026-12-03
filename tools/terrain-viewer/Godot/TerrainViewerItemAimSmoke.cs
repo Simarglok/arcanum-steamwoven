@@ -35,7 +35,7 @@ public partial class TerrainViewerApp
             || _worldActor.Session is not AreaGridSession grid)
         { GD.Print($"{ItemAimCode} native-smoke item-aim NONE map={_readyMapName} (needs --hero and an area session with its inventory)"); return; }
         var data = await TechSmokeDataAsync();
-        for (var i = 0; i < 1800 && SpellRecordsNow() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; SpellRecordsNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var caster = SpellCasterNow();
         Require(SpellRecordsNow() is not null && caster is not null && ItemTileUseNow() is not null, "the spell data and the cast host of the map");
         var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
@@ -177,7 +177,7 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-WORLD-125 script-trap first={armed.Outcome} second={LastScriptTrapUse!.Outcome} tile={cellTwo.X},{cellTwo.Y}");
             // 6. ARC-UI-1127 (E8-g, ledger IA14, HL1): a healing kit with OIF_NEEDS_TARGET aimed at the NPC of step 3 (the cursor is the kit's use: the heal skill on another critter): goal 39 walks the hero next to the NPC and the
             //    session's heal runs on it (a hurt NPC heals by the check's amount; the kit loses a use or is destroyed). The kit is the first installed healing item with the flag and no use or destroy script.
-            for (var wait = 0; wait < 600 && _barterData is null; wait++) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             var barter = _barterData?.Data;
             Require(barter is not null, "the item prototypes loaded (" + _barterData?.Status + ")");
             var kitNumber = Enumerable.Range(6049, 15213 - 6049 + 1).FirstOrDefault(n => barter!.Prototype(n) is { } p && AreaItemUseFacts.From("kit", p) is { HealingKit: true, NeedsTarget: true, UseScript: false }

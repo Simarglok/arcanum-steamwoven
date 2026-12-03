@@ -84,6 +84,7 @@ public partial class TerrainViewerApp
         await Frames(4);
         fact("Escape opens the menu, which closes the line and drops its text", typed == "abc" && !_orderLine.IsOpen && MainMenuOpen && _orderLine.Text.Length == 0,
             $"typed '{typed}' open {_orderLine.IsOpen} menu {MainMenuOpen}");
+        // frames: counts key presses
         for (var close = 0; close < 3 && MainMenuOpen; close++) { await Press(Key.Escape); await Frames(3); }
         fact("the menu closes again", !MainMenuOpen, $"menu {MainMenuOpen}");
     }

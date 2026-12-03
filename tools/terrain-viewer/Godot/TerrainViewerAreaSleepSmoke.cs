@@ -62,7 +62,7 @@ public partial class TerrainViewerApp
         Tick(host);
         Require(!SleepOpenForSelfTest, "no sleep window before the key");
         // ARC-UI-1363: the window's art reads in the background; the window is drawn in the original's look once it has.
-        for (var i = 0; i < 1200 && !SleepArtReadyForSelfTest; i++) await Frames(1);
+        for (long until = 0; !SleepArtReadyForSelfTest && SmokeWaiting(ref until);) await Frames(1);
         Require(SleepArtReadyForSelfTest, "the window's art (565, 293, font 229) read from the game folder");
         await Shot("before");
         var heroBefore = session.QueryHeroLife()!.Record.State;
@@ -199,7 +199,7 @@ public partial class TerrainViewerApp
             Require(session.QuerySpellRuns()[heroSpell.Run] is not null && session.QueryMaintainBar().SlotOf(heroSpell.Run) is not null, "the maintained spell still runs while the window is open (only the press ends it)");
             SleepPressedForSelfTest(0);
             // The ending is queued by the press and told by the next frame pass of the cast host (as the world-map start's); the frame's pass here is the viewer's own, run before the first 50 ms step is due.
-            for (var i = 0; i < 20 && session.QuerySpellRuns()[heroSpell.Run] is not null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); TickAreaClock((long)Time.GetTicksMsec()); }
+            for (long until = 0; session.QuerySpellRuns()[heroSpell.Run] is not null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); TickAreaClock((long)Time.GetTicksMsec()); }
             Require(RestLogForSelfTest.Count == 0 && RestForSelfTest is { Pressed: true }, "no rest step ran yet: the ending is the press's, not the hour jump's");
             Require(session.QuerySpellRuns()[heroSpell.Run] is null && session.QueryMaintainBar().SlotOf(heroSpell.Run) is null,
                 $"the press ended the sleeper's maintained spell {heroSpell.Spell.Data.Number} (run {heroSpell.Run}: {session.QuerySpellRuns()[heroSpell.Run]?.Action.ToString() ?? "gone"})");

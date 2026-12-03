@@ -90,6 +90,7 @@ public partial class TerrainViewerApp
             foreach (var key in keys) SimulatedSectorKey(key, true);
             for (var i = 0; i < 9; i++) { Frame(); await Sample(); }
             foreach (var key in keys) SimulatedSectorKey(key, false);
+            // frames: each iteration steps one movement frame
             for (var i = 0; i < 60 && !(((AreaGridSession)_worldActor.Session!).State.Phase == MovementPhase.Settled && events.Any(e => e.Kind == MovementEventKind.CenterArrived)); i++)
             { Frame(); await Sample(); }
             var permit = events.FirstOrDefault(e => e.Kind == MovementEventKind.StepStarted)?.Assessment;

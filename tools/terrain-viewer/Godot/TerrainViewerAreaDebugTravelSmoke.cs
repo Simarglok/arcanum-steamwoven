@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
         }
         Require(DebugMode, "the stage needs --debug-mode");
         if (_areaSession is null) { GD.Print("ARC-DEV-050 native-smoke debug-travel SKIP (no area session)"); return; }
-        for (var i = 0; i < 1200 && _worldMapData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
+        for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
         Require(_worldMapData is { Status: AreaWorldMapDataStatus.Ready, Data: not null }, "data " + _worldMapData?.Status + " " + _worldMapData?.Detail);
         var data = _worldMapData!.Data!;
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
@@ -58,7 +58,7 @@ public partial class TerrainViewerApp
             var before = session.QueryClockSnapshot().GameTimestampMs;
             _worldMapPanel.TeleportForSelfTest(target);
             Require(!WorldMapOpen && _mapHandoff is not null, "Teleport closed the panel and started the load: " + _worldMapPanel.MessageForSelfTest);
-            for (var i = 0; i < 36000 && (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)); i++)
+            for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 180_000);)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && ReferenceEquals(_areaSession, session), "the start map loaded with the session carried");
             var landing = data.TravelAreas[target].Location;
@@ -80,7 +80,7 @@ public partial class TerrainViewerApp
                 Require(_mapWindowCentre is not null && !AreaQuickSave.InShownSectors(window, cell), $"the saved cell {cell} lies beyond the window around {_mapWindowCentre}");
                 Require(LoadGame(SaveLibrary.Slot(saved), "smoke F8 "), "the far save's load began: " + _quickSaveStatus);
                 Require(_mapHandoff is not null, "the load moves the window: " + _quickSaveStatus);
-                for (var i = 0; i < 36000 && _mapHandoff is not null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var loaded = _areaSession!;
                 var at = ((AreaGridSession)_worldActor.Session!).Chart.ToWorld(((AreaGridSession)_worldActor.Session!).State.CommittedCell);
                 Require(_mapHandoff is null && !ReferenceEquals(loaded, session) && _readyArea!.Snapshot.RuntimeMap == data.StartRuntime

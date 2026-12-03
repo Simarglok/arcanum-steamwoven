@@ -45,6 +45,7 @@ public partial class TerrainViewerApp
             async Task Run(long gameSeconds, int cap)
             {
                 var until = Seconds() + gameSeconds;
+                // frames: each iteration steps the synthetic world clock
                 for (var frame = 0; frame < cap && Seconds() < until; frame++)
                 {
                     _areaSmokeTime++;

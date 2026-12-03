@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
             || _worldActor.Session is not AreaGridSession grid || AreaLineOfFireNow() is not { } lineMap)
         { GD.Print($"{TechCraftCode} native-smoke tech-craft NONE map={_readyMapName} (needs --hero, an area session, its inventory and attack map)"); return; }
         var data = await TechSmokeDataAsync();
-        for (var i = 0; i < 1800 && SpellRecordsNow() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; SpellRecordsNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         TechSmokeRequire(SpellRecordsNow() is not null && ItemTriggersNow() is SessionItemTriggers, "the spell data and the item-trigger host of the map");
         var runtime = CurrentAreaMap;
         var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
@@ -246,7 +246,7 @@ public partial class TerrainViewerApp
             QuickKey(Key.F8);
             TechSmokeRequire(_mapHandoff is not null || _quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
             if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-            for (var i = 0; i < 36000 && _mapHandoff is not null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             TechSmokeRequire(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null, "the load published a new session: " + _quickSaveStatus);
             var loaded = State(_areaSession!);
             TechSmokeRequire(loaded.SequenceEqual(saved), $"the load restored the degrees, items, gun and bullets: lost {string.Join(", ", saved.Except(loaded))}; new {string.Join(", ", loaded.Except(saved))}");

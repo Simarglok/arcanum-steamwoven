@@ -1071,7 +1071,7 @@ public partial class TerrainViewerApp
             // the chest's regenerated coins are the merchant's; the cheapest ware she can pay is bought.
             async Task<AreaShopSession> ShopBarterAsync()
             {
-                for (var i = 0; i < 3600 && _mainMenu is { Window: AreaMenuWindow.Shop, ShopNote: AreaMainMenu.ShopLoading }; i++)
+                for (long until = 0; _mainMenu is { Window: AreaMenuWindow.Shop, ShopNote: AreaMainMenu.ShopLoading } && SmokeWaiting(ref until);)
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var opened = _mainMenu?.Creation?.Shop ?? throw new InvalidOperationException("ARC-UI-038 shop barter smoke: no shop session (" + _mainMenu?.ShopNote + ")");
                 Require(BarterOpen && _barterInShop && ReferenceEquals(_barterSession, opened.Owner) && opened.Owner!.QueryActor().Map.RuntimeMap == opened.Map.RuntimeMap

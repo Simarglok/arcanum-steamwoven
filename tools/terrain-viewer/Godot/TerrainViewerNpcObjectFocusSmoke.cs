@@ -65,6 +65,7 @@ public partial class TerrainViewerApp
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
             var skipped = 0; var found = -1;
+            // frames: counts candidate pairs
             for (var i = 0; i < pairs.Length && found < 0; i++)
             {
                 if (await AreaSmokeFightableStartAsync(map, commands[pairs[i].Npc.Row.Key], pairs[i].Npc.Cell, 6, 4, false) is null) skipped++;
