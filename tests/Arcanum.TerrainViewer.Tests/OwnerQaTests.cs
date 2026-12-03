@@ -143,6 +143,85 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void The_poll_takes_a_list_written_after_it_dropped_the_expired_one()
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var written = DateTime.UtcNow;
+        WriteChecks("abc1234", written);
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.SetCurrent("ARC-UI-200#1"));
+        var late = written + OwnerQaFiles.MaxListAge + TimeSpan.FromMinutes(1);
+        Assert.IsTrue(session.Poll(late));
+        Assert.AreEqual(0, session.Steps.Count);
+        WriteChecks("new5678", late);
+        Assert.IsTrue(session.Poll(late.AddSeconds(2)));
+        Assert.IsNull(session.Problem);
+        Assert.AreEqual("new5678", session.ListCommit);
+        Assert.AreEqual("ARC-DEV-100#1", session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked, "the owner picked nothing");
+        Assert.IsFalse(File.Exists(active));
+        Assert.IsFalse(session.Poll(late.AddSeconds(4)), "the taken list is not taken again");
+        Assert.IsTrue(session.Poll(late + OwnerQaFiles.MaxListAge + TimeSpan.FromMinutes(1)), "and it expires like any list");
+        Assert.AreEqual(0, session.Steps.Count);
+    }
+
+    [TestMethod]
+    [DataRow("stale")]
+    [DataRow("missing")]
+    [DataRow("unreadable")]
+    public void The_poll_takes_a_fresh_list_after_a_start_without_one_and_writes_nothing_until_then(string start)
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var checks = Path.Combine(_folder, OwnerQaFiles.ChecksFile);
+        var now = DateTime.UtcNow;
+        if (start == "stale") WriteChecks("old1234", now.AddDays(-10));
+        if (start == "unreadable") File.WriteAllText(checks, "{ half");
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.AreEqual(0, session.Steps.Count);
+        // a pick made on the page while the game still has no list is not erased by the looks that find none
+        File.WriteAllText(active, "ARC-UI-200#1\n");
+        Assert.IsFalse(session.Poll(now));
+        Assert.IsTrue(File.Exists(active));
+        WriteChecks("new5678", now);
+        Assert.IsTrue(session.Poll(now.AddSeconds(2)));
+        Assert.IsNull(session.Problem);
+        Assert.AreEqual("new5678", session.ListCommit);
+        Assert.AreEqual("ARC-UI-200#1", session.CurrentId);
+        Assert.IsTrue(session.CurrentPicked, "the page's pick is followed");
+        Assert.AreEqual("ARC-UI-200#1\n", File.ReadAllText(active));
+    }
+
+    [TestMethod]
+    public void The_poll_that_takes_a_list_keeps_the_page_pick_of_an_answered_step()
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var now = DateTime.UtcNow;
+        var session = new OwnerQaSession(_folder, "b");
+        WriteChecks("new5678", now);
+        File.WriteAllText(active, "ARC-DEV-100#2\n");
+        Assert.IsTrue(session.Poll(now));
+        Assert.AreEqual("ARC-DEV-100#2", session.CurrentId);
+        Assert.IsTrue(session.CurrentPicked);
+        Assert.AreEqual("ARC-DEV-100#2\n", File.ReadAllText(active));
+    }
+
+    [TestMethod]
+    public void The_poll_after_an_empty_list_does_not_take_an_answered_step_the_file_was_left_with_as_a_new_pick()
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var now = DateTime.UtcNow;
+        File.WriteAllText(Path.Combine(_folder, OwnerQaFiles.ChecksFile), JsonSerializer.Serialize(new { version = 1, commit = "none000", steps = Array.Empty<object>() }));
+        File.WriteAllText(active, "ARC-DEV-100#2\n");
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.Problem);
+        WriteChecks("new5678", now);
+        Assert.IsTrue(session.Poll(now));
+        Assert.AreEqual("ARC-DEV-100#1", session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked);
+        Assert.IsFalse(File.Exists(active));
+    }
+
+    [TestMethod]
     public void The_poll_drops_an_expired_list_even_when_the_file_cannot_be_read()
     {
         var active = Path.Combine(_folder, BugReportCheck.FileName);
@@ -462,6 +541,24 @@ public sealed class OwnerQaTests
         session.Reload();
         Assert.AreEqual($" No step is listed now: {session.Problem}.", session.MovedNotice("ARC-UI-200#1"));
         StringAssert.Contains(session.Problem, "days old");
+    }
+
+    [TestMethod]
+    [DataRow("{ half", true, DisplayName = "the read error ends in a period")]
+    [DataRow(null, false, DisplayName = "the read problem has no period")]
+    public void The_notice_after_a_send_ends_in_one_period_after_a_read_problem(string? broken, bool problemHasPeriod)
+    {
+        var written = DateTime.UtcNow;
+        WriteChecks("abc1234", written);
+        var session = new OwnerQaSession(_folder, "b");
+        var list = Path.Combine(_folder, OwnerQaFiles.ChecksFile);
+        if (broken is null) File.Delete(list);
+        else File.WriteAllText(list, broken);
+        Assert.IsTrue(session.Poll(written + OwnerQaFiles.MaxListAge + TimeSpan.FromMinutes(1)));
+        Assert.IsNull(session.CurrentId);
+        var problem = session.Problem!;
+        Assert.AreEqual(problemHasPeriod, problem.EndsWith('.'), problem);
+        Assert.AreEqual($" No step is listed now: {problem}{(problemHasPeriod ? "" : ".")}", session.MovedNotice("ARC-DEV-100#1"));
     }
 
     [TestMethod]

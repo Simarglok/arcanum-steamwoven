@@ -374,9 +374,11 @@ public sealed class OwnerQaSession
     /// <summary>Reads the list and the results again; the current step stays when it is still in the list.</summary>
     public void Reload() => Reload(DateTime.UtcNow);
 
-    private void Reload(DateTime utcNow)
+    private void Reload(DateTime utcNow) => Take(OwnerQaFiles.ReadList(Folder, utcNow), utcNow);
+
+    private void Take((IReadOnlyList<OwnerQaStep> Steps, string Commit, string? Problem, bool Refused, DateTime? Dated) list, DateTime utcNow, bool pickedSince = false)
     {
-        var (steps, commit, problem, refused, dated) = OwnerQaFiles.ReadList(Folder, utcNow);
+        var (steps, commit, problem, refused, dated) = list;
         Problem = problem;
         // A transient read problem keeps the list in hand; ARC-DEV-3246: a list refused for its date (it aged past the limit while the
         // game ran) does not, so its steps are dropped and the file is cleared below. ARC-DEV-3859: neither is a list in hand that has
@@ -394,7 +396,7 @@ public sealed class OwnerQaSession
             // unanswered step is current, when there is one; the answered one stays reachable in the collapsed group.
             var firstOpen = _steps.FirstOrDefault(step => !IsAnswered(step))?.Id;
             var activeStep = active is not null ? _steps.FirstOrDefault(step => step.Id == active) : null;
-            if (activeStep is not null && (!IsAnswered(activeStep) || firstOpen is null)) { CurrentId = active; CurrentPicked = true; }
+            if (activeStep is not null && (pickedSince || !IsAnswered(activeStep) || firstOpen is null)) { CurrentId = active; CurrentPicked = true; }
             else Offer(firstOpen);
         }
     }
@@ -486,12 +488,18 @@ public sealed class OwnerQaSession
     private bool HeldListExpired(DateTime utcNow) => _steps.Count > 0 && _listDated is { } dated && OwnerQaFiles.IsOutOfDate(utcNow - dated);
 
     /// <summary>ARC-DEV-3859: the running game's periodic look at the folder. When the list in hand has passed the age limit, the files
-    /// are read again: a list written since is taken, else the steps are dropped and <c>active-check.txt</c> is cleared. Then follows the
-    /// page (<see cref="FollowActive()"/>). True when what the plate shows may have changed.</summary>
+    /// are read again: a list written since is taken, else the steps are dropped and <c>active-check.txt</c> is cleared. ARC-DEV-3885:
+    /// with no steps in hand (dropped, or refused or unreadable before) the list is read at every look and taken once it gives steps;
+    /// until then no file is written. When that list was refused or unreadable, the session cleared the file then, so a step it names
+    /// when the new list is taken was picked since and is followed even when answered. Then follows the page (<see cref="FollowActive()"/>). True when what the plate shows may have
+    /// changed.</summary>
     public bool Poll(DateTime utcNow)
     {
-        if (!HeldListExpired(utcNow)) return FollowActive(utcNow);
-        Reload(utcNow);
+        if (_steps.Count > 0 && !HeldListExpired(utcNow)) return FollowActive(utcNow);
+        var list = OwnerQaFiles.ReadList(Folder, utcNow);
+        var heldNone = _steps.Count == 0;
+        if (heldNone && list.Steps.Count == 0) return FollowActive(utcNow);
+        Take(list, utcNow, pickedSince: heldNone && Problem is not null);
         FollowActive(utcNow);
         return true;
     }
@@ -562,9 +570,10 @@ public sealed class OwnerQaSession
 
     /// <summary>The Send notice's sentence about where the session went after the report of <paramref name="sent"/> moved it off that
     /// step. ARC-DEV-3863: a fresh list without steps, or one with only answered steps and not the sent one, leaves no current step and
-    /// no <see cref="Problem"/>, so the sentence says that itself.</summary>
+    /// no <see cref="Problem"/>, so the sentence says that itself. ARC-DEV-3900: a read problem ends with the exception's own text, so
+    /// its closing period is dropped before the sentence's.</summary>
     public string MovedNotice(string sent) => CurrentId is null
-        ? $" No step is listed now: {Problem ?? (_steps.Count == 0 ? "the list has no steps" : "every step of the list is answered")}."
+        ? $" No step is listed now: {Problem?.TrimEnd('.') ?? (_steps.Count == 0 ? "the list has no steps" : "every step of the list is answered")}."
         : $" Now on {CurrentId}{(CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {sent}, pick it in the Answered group.";
 
     /// <summary>ARC-DEV-3835: the longest piece of free text (a note, a write problem) the window's notice carries.</summary>
