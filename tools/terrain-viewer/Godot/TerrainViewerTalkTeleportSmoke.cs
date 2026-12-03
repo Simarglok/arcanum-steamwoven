@@ -97,7 +97,7 @@ public partial class TerrainViewerApp
         foreach (var window in new[] { "inventory", "barter", "loot" })
         {
             var session = _areaSession!;
-            for (var i = 0; i < 1200 && (!InventoryActive || window == "barter" && _barterData?.Data is null); i++) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            for (long until = 0; (!InventoryActive || window == "barter" && _barterData?.Data is null) && SmokeWaiting(ref until);) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             // The same map: the window stays open and its held item goes back.
             Open(window, require);
             var stack = StackText();
@@ -162,7 +162,7 @@ public partial class TerrainViewerApp
         var queued = _mapTransfers!.QueueScriptTeleport(teleport);
         require(_mapTransfers.Pending is { ByTalkScript: true }, $"a same-map script teleport queued: {queued.Outcome} {queued.Reason}");
         var arrival = _mapTransfers.Pending!.Arrival;
-        for (var i = 0; i < 600 && (_mapTransfers.Pending is not null || AreaTransferPending); i++) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        for (long until = 0; (_mapTransfers.Pending is not null || AreaTransferPending) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         var grid = (AreaGridSession)_worldActor.Session!;
         require(_mapTransfers.Pending is null && grid.Chart.ToWorld(grid.State.CommittedCell) == arrival, $"the hero stands on {arrival}: {grid.Chart.ToWorld(grid.State.CommittedCell)} {_areaUseStatus}");
     }

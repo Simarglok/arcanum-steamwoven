@@ -178,7 +178,7 @@ public partial class TerrainViewerApp
         // reload below is the stage's own (its own first step is the same clear, so the baseline's loaded map is retired either way). A run without a hero (this stage alone, no --hero) builds no host and the probe says so.
         {
             var aiBefore = _aiForSmoke; _aiForSmoke = true;
-            for (var wait = 0; wait < 60 && AreaAiHostNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; _areaSession?.QueryHero() is not null && AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (_aiHost is not null)
             {
                 ClearPublishedScene();

@@ -78,7 +78,7 @@ public partial class TerrainViewerApp
             AreaSmokePlace(map, start!.Value);
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
-            for (var wait = 0; wait < 600 && SpellCasterNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var caster = SpellCasterNow();
             Require(caster is not null, "the map's cast host is built (spell data " + _spellData?.Status + ")");
             caster!.RefusalDiagnostics = true;

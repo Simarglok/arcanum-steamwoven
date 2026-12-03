@@ -53,7 +53,7 @@ public partial class TerrainViewerApp
         // ARC_STEAMWOVEN_FIT_WINDOW=0 keeps the window as it is (the old captures, for a comparison of the two woods).
         if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_FIT_WINDOW") == "0") return;
         window.Size = size;
-        for (var wait = 0; wait < 120 && window.Size.X != size.X; wait++) await frames(1);
+        for (long until = 0; window.Size.X != size.X && SmokeWaiting(ref until);) await frames(1);
         require(window.Size.X == size.X, $"the window took the render target's width {size.X}, got {window.Size}");
         await frames(3);
         // A new stretch moves no viewport size, so nothing else tells the bars to paint at it.
@@ -101,7 +101,7 @@ public partial class TerrainViewerApp
                 {
                     window.ContentScaleSize = size;
                     await FitWindowToRenderTargetAsync(panel, window, size, frames, Require);
-                    for (var wait = 0; wait < 120 && (Vector2I)window.GetVisibleRect().Size != size; wait++) await frames(1);
+                    for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
                     Require((Vector2I)window.GetVisibleRect().Size == size, $"the viewport is {size}, got {window.GetVisibleRect().Size}");
                     await frames(2);
                     var tag = $"{variant}-{size.X}x{size.Y}";
@@ -175,7 +175,7 @@ public partial class TerrainViewerApp
                 var (width, height) = composition ? OriginalComposition.VirtualSize(size.X, size.Y) : (size.X, size.Y);
                 if (!composition) { window.ContentScaleMode = Window.ContentScaleModeEnum.Viewport; window.ContentScaleAspect = Window.ContentScaleAspectEnum.Ignore; window.ContentScaleFactor = 1; window.ContentScaleSize = size; }
                 else SyncOriginalComposition();
-                for (var wait = 0; wait < 240 && (Vector2I)window.GetVisibleRect().Size != new Vector2I(width, height); wait++) { SyncOriginalComposition(); await frames(1); }
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != new Vector2I(width, height) && SmokeWaiting(ref until);) { SyncOriginalComposition(); await frames(1); }
                 require((Vector2I)window.GetVisibleRect().Size == new Vector2I(width, height), $"[legacy {size.X}x{size.Y}] the viewport is {width}x{height}, got {window.GetVisibleRect().Size}");
                 panel.Relayout();
                 await WaitSettledAsync();
@@ -533,7 +533,7 @@ public partial class TerrainViewerApp
     }
     private async Task VerifySteamwovenWindowsAsync(string tag, SteamwovenHudPlan? plan, AreaGameBarPanel panel, Func<int, Task> frames, Func<Task> waitPainted, Action<bool, string> require)
     {
-        for (var wait = 0; wait < 1800 && (_barterData is null || _readingData is null); wait++) { AdoptBarterData(); AdoptReadingData(); await frames(1); }
+        for (long until = 0; (_barterData is null || _readingData is null) && SmokeWaiting(ref until);) { AdoptBarterData(); AdoptReadingData(); await frames(1); }
         // ARC-UI-2765: ARC_AREA_READING_NOTE_LINES=A,B captures the notes with those start lines as reading-note-N.
         var noteLines = (System.Environment.GetEnvironmentVariable("ARC_AREA_READING_NOTE_LINES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(part => int.TryParse(part, out var n) ? n : -1).Where(n => n >= 0).ToArray();
         SteamwovenWindowProbe[] windows =
@@ -580,7 +580,7 @@ public partial class TerrainViewerApp
                 continue;
             }
             await waitPainted();
-            for (var wait = 0; wait < 600 && window.View() is null; wait++) await frames(1);
+            for (long until = 0; window.View() is null && SmokeWaiting(ref until);) await frames(1);
             await frames(2);
             if (plan is not null)
             {
@@ -657,7 +657,7 @@ public partial class TerrainViewerApp
             {
                 // A touch in hand names itself (after the tracker's hysteresis): the line lies inside the message window, unseen while a quantity is asked there.
                 ObserveControllerInput(new InputEventScreenTouch { Pressed = true, Position = GetViewport().GetVisibleRect().Size / 2 });
-                for (var wait = 0; wait < 120 && _promptPanel is not { Visible: true }; wait++) await frames(1);
+                for (long until = 0; _promptPanel is not { Visible: true } && SmokeWaiting(ref until);) await frames(1);
                 await frames(2);
                 require(_promptPanel is { Visible: true } && MessageWindow().Encloses(_promptPanel.GetGlobalRect()) && _promptPanel.Modulate.A == (asks ? 0 : 1),
                     $"[{tag}] the controller line lies inside the message window {MessageWindow()}, {(asks ? "unseen under the question" : "shown")}: {_promptPanel?.GetGlobalRect()} (\"{PromptStripForSelfTest}\")");

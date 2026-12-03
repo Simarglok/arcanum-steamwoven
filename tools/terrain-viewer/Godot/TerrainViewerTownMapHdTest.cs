@@ -75,7 +75,7 @@ public static partial class TerrainViewerSelfTest
             var scaled = (HdInterfaceTexture)TownMapHd.Texture(Path, tileBytes)!;
             scaled.ScaleSource = () => device;
             Require(!scaled.IsHd || scaled.IsAreaResampled, "a copy pending: the Legacy pixels draw, no mip chain is built on the main thread (a copy already there is the only HD that may draw)");
-            for (var wait = 0; wait < 900 && !(scaled.IsAreaResampled && InterfaceHd.DirectPending == 0); wait++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; !(scaled.IsAreaResampled && InterfaceHd.DirectPending == 0) && TerrainViewerApp.SmokeWaiting(ref until);) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             var (width, height) = InterfaceResample.PixelSize(64, 32, 1.8);
             Require(scaled.IsHd && scaled.IsAreaResampled && scaled.AreaPixelSize == new Vector2I(width, height) && scaled.GetSize() == new Vector2(64, 32),
                 $"the tile draws from the area copy of {width}x{height} device pixels and keeps 64 x 32 ({scaled.AreaPixelSize})");
@@ -86,7 +86,7 @@ public static partial class TerrainViewerSelfTest
             foreach (var (whole, copyW, copyH) in new[] { (2f, 128, 64), (4f, 256, 128) })
             {
                 device = whole;
-                for (var wait = 0; wait < 900 && !(scaled.IsAreaResampled && scaled.AreaPixelSize == new Vector2I(copyW, copyH) && InterfaceHd.DirectPending == 0); wait++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; !(scaled.IsAreaResampled && scaled.AreaPixelSize == new Vector2I(copyW, copyH) && InterfaceHd.DirectPending == 0) && TerrainViewerApp.SmokeWaiting(ref until);) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(scaled.IsHd && scaled.IsAreaResampled && scaled.AreaPixelSize == new Vector2I(copyW, copyH), $"device scale {whole}: the copy of {copyW}x{copyH} draws ({scaled.AreaPixelSize})");
             }
             // ARC-DEV-3698: while a new scale pends the 4x copy keeps drawing, and the smoke's check does not take it for the window's.
@@ -95,7 +95,7 @@ public static partial class TerrainViewerSelfTest
                 device = 3f;
                 Require(scaled.IsAreaResampled && InterfaceHd.DirectPending == 1 && !TownMapHd.Check(scaled, pack).Ok, "while scale 3 pends, the 4x copy does not pass the check: " + TownMapHd.Check(scaled, pack));
             }
-            for (var wait = 0; wait < 900 && !(TownMapHd.Check(scaled, pack).Ok && InterfaceHd.DirectPending == 0); wait++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; !(TownMapHd.Check(scaled, pack).Ok && InterfaceHd.DirectPending == 0) && TerrainViewerApp.SmokeWaiting(ref until);) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(TownMapHd.Check(scaled, pack) is (true, "HD") && scaled.AreaPixelSize == new Vector2I(192, 96), $"the copy of scale 3 passes the check ({scaled.AreaPixelSize})");
             Require(InterfaceHd.DirectScaleFirst(4.8, 4) == 4 && InterfaceHd.DirectScaleFirst(1.8, 4) == 1.8 && InterfaceHd.DirectScaleFirst(0, 4) is null && InterfaceHd.DirectScaleFirst(2, 1) is null, "the copy's scale is the device scale, at most the pack's");
 

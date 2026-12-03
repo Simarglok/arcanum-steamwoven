@@ -47,7 +47,7 @@ public partial class TerrainViewerApp
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
-            for (var wait = 0; wait < 600 && SpellCasterNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(SpellCasterNow() is not null, "the map's cast host is built (spell data " + _spellData?.Status + ")");
             var ai = AreaAiHostNow();
             if (ai is null) { GD.Print("ARC-SCRIPT-1790 native-smoke healer-talk NONE (no AI host)"); return; }

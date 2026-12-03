@@ -60,6 +60,7 @@ public partial class TerrainViewerApp
             await StatFrames(2);
             Require(LastStatLinesForSelfTest is null, "a release away from the spot shows nothing");
             grid.PressAt(weaponSpot); grid.ReleaseAt(weaponSpot);
+            // frames: an input event reaches the app within a few frames
             for (var frame = 0; frame < 6 && LastStatLinesForSelfTest is null; frame++) await StatFrames(1);
             Require(LastStatLinesForSelfTest is { Request: { Target: AreaStatTarget.HeroWeapon, Release: true }, Entry.Kind: AreaMessageKind.StatLines } released
                 && ReferenceEquals(_messageLog.Shown, released.Entry), "a release over the weapon number shows the weapon stat lines (last " + LastStatLinesForSelfTest?.Request.Target + " release "

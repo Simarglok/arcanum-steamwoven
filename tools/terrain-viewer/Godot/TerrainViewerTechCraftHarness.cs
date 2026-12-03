@@ -33,7 +33,7 @@ public partial class TerrainViewerApp
     /// <summary>The schematic data of the module (catalogue, texts, the prototypes' facts and kinds), loaded in the background at the area's start.</summary>
     internal async Task<AreaSchematicData> TechSmokeDataAsync()
     {
-        for (var i = 0; i < 1800 && _schematicData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptSchematicData(); }
+        for (long until = 0; _schematicData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptSchematicData(); }
         TechSmokeRequire(_schematicData is { Status: AreaSchematicDataStatus.Ready, Data: not null }, $"schematic data {_schematicData?.Status} {_schematicData?.Detail}");
         return _schematicData!.Data!;
     }

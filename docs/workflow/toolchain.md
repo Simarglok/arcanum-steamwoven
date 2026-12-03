@@ -117,6 +117,10 @@ history held about 500 runs of such copies of one template).
     ./arcanum smoke self-test [--headless] [--env NAME=VALUE]  # the viewer's synthetic --self-test
     # each also takes --no-build, --keep-settings, --take-focus and --dry-run; pr and map also --no-config-check
 
+- **Waits in smoke code (ARC-DEV-3671)**. Native smokes run uncapped, so a wait on real time or a background read is
+  bounded by the clock (`SmokeWaiting`, `TerrainViewerSmokeWaits.cs`), never by a count of frames. A counted loop that
+  awaits and can end early stays only where the count is what bounds it, with `// frames: <why>` on the line above;
+  `tools/local_dev/test_smoke_waits.py` fails any other.
 - **Smoke windows, focus and sound (ARC-DEV-403)** <a id="smoke-windows-and-focus-arc-dev-403"></a>. A smoke opens a real Godot
   window, and Godot makes itself the foreground application when it starts (it asks for it through `TransformProcessType`,
   `setActivationPolicy:`, `activateIgnoringOtherApps:` and `makeKeyAndOrderFront:`), which took the keyboard focus from the

@@ -28,11 +28,12 @@ public partial class TerrainViewerApp
         _worldPanel.InputTraceForSelfTest = TraceWorldInput;
         async Task<bool> ObserveFocus(bool focused)
         {
-            // Native frame opportunities, not elapsed sleeps or forced flags.
-            for (var frame = 0; frame < 8; frame++)
+            // Native frames, not elapsed sleeps or forced flags; the window system answers in real time, so the wait is bounded by the clock and the first frames are traced.
+            var frame = 0;
+            for (long until = 0; TerrainViewerApp.SmokeWaiting(ref until, 10_000);)
             {
                 await NextFrameAsync();
-                TraceWorldInput($"MainProbe:focus-required={focused}");
+                if (frame++ < 8) TraceWorldInput($"MainProbe:focus-required={focused}");
                 if (window.HasFocus() == focused && _worldFocused == focused) return true;
             }
             return false;

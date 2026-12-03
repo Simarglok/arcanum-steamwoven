@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     private async Task RunAreaSummonUndeadSmokeAsync()
     {
         const string stage = "summon-undead";
-        for (var wait = 0; wait < 1800 && (ExtraArt() is null || _createdPrototypeRead is null || !InventoryActive || SpellRecordsNow() is null); wait++)
+        for (long until = 0; _areaSession?.QueryHero() is not null && (ExtraArt() is null || _createdPrototypeRead is null || !InventoryActive || SpellRecordsNow() is null) && SmokeWaiting(ref until);)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || !InventoryActive || ExtraArt() is null || _createdPrototypeRead is null)
         {
@@ -54,7 +54,7 @@ public partial class TerrainViewerApp
         try
         {
             PortalSmokeClockStart();
-            for (var wait = 0; wait < 600 && (SpellCasterNow() is null || AreaAiHostNow() is null); wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (SpellCasterNow() is null || AreaAiHostNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(SpellCasterNow() is not null && AreaAiHostNow() is not null, "the cast host and the AI host");
             var caster = SpellCasterNow()!;
             var record = SpellRecordsNow()![SummonUndeadSpell]!;

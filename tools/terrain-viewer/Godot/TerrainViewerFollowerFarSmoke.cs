@@ -31,7 +31,7 @@ public partial class TerrainViewerApp
         if (_smokeCompanion is null) await RunAreaMapCompanionSmokeAsync();
         if (_smokeCompanion is not { } entity || _areaCompanions?.Companions.Any(c => c.Entity == entity) != true)
         { GD.Print(tag.Replace(" ", " native-smoke ") + " NONE (no companion joined on this map)"); return; }
-        for (var i = 0; i < 1200 && _worldMapData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
+        for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
         Require(_worldMapData is { Status: AreaWorldMapDataStatus.Ready, Data: not null }, "world map data " + _worldMapData?.Status + " " + _worldMapData?.Detail);
         var data = _worldMapData!.Data!;
         var session = _areaSession;
@@ -109,7 +109,7 @@ public partial class TerrainViewerApp
                 Require(_teleportsForSelfTest.Any(e => e.StartsWith($"area {target} landing", StringComparison.Ordinal)), "the pick landed on the target area: " + string.Join(";", _teleportsForSelfTest));
                 Require(caster.CurrentFatigue(hero) <= fatigue, "the spell's fatigue is taken at the pick, never given back");
             }
-            for (var i = 0; i < 36000 && (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && ReferenceEquals(_areaSession, session), "the far area loaded with the session carried");
             Require(session.QueryActor().Map.RuntimeMap == data.StartRuntime, "the hero is on the main map");
             var there = await FollowerNearHeroAsync(entity, "after the window moved");
@@ -134,7 +134,7 @@ public partial class TerrainViewerApp
                 QuickKey(Key.F8);
                 Require(_mapHandoff is not null || _quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
                 if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-                for (var i = 0; i < 36000 && _mapHandoff is not null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null, "the load published a new session: " + _quickSaveStatus);
                 Require(((AreaGridSession)_worldActor.Session!).State.CommittedCell == savedCell && _areaSession!.QueryActor().Map.RuntimeMap == data.StartRuntime, "the hero stands on the saved cell");
                 var back = await FollowerNearHeroAsync(entity, "after the quick load");

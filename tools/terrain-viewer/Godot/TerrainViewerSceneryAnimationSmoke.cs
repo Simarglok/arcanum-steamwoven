@@ -63,6 +63,7 @@ public partial class TerrainViewerApp
                     ProcessAreaSceneryAnimation();
                 }
                 AreaDrawCommand? visible = null;
+                // frames: the canvas draws within a few frames
                 for (var i = 0; i < 4 && visible is null; i++)
                 {
                     _canvas!.SetAreaMovingBodies(AreaMovingCommands()); PublishWorldSelection();

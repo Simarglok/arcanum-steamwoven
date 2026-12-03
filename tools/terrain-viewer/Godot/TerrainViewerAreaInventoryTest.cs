@@ -343,7 +343,7 @@ public partial class TerrainViewerApp
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
             Require(InventoryActive, _inventoryStatus);
-            for (var i = 0; i < 600 && _hoverNames is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
+            for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
             Require(_hoverNames?.Status == AreaNamesStatus.Ready, "names " + _hoverNames?.Status);
             var map = _areaTransitions!.Current;
             var start = _areaSession!.QueryPcInventory().Count;
