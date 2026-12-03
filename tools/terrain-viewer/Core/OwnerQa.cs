@@ -342,6 +342,7 @@ public sealed class OwnerQaSession
     public bool CurrentPicked { get; private set; }
     /// <summary>ARC-DEV-3245: why the file could not be cleared for a step the session offered (an old tag may still be in it), or null.</summary>
     public string? TagProblem { get; private set; }
+    private DateTime? _stuckWritten;   // ARC-DEV-3844: the write time of the file that could not be cleared
     public OwnerQaFilter Filter { get; set; } = OwnerQaFilter.Open;
     /// <summary>ARC-DEV-2768: whether the collapsed "answered" group at the end of the list is expanded.</summary>
     public bool AnsweredShown { get; set; }
@@ -383,7 +384,15 @@ public sealed class OwnerQaSession
     {
         CurrentId = id;
         CurrentPicked = false;
-        return TagProblem = OwnerQaFiles.WriteActive(Folder, null);
+        TagProblem = OwnerQaFiles.WriteActive(Folder, null);
+        _stuckWritten = ActiveWritten();
+        return TagProblem;
+    }
+
+    private DateTime? ActiveWritten()
+    {
+        var file = new FileInfo(Path.Combine(Folder, BugReportCheck.FileName));
+        return file.Exists ? file.LastWriteTimeUtc : null;
     }
 
     public OwnerQaStep? Current => _steps.FirstOrDefault(step => step.Id == CurrentId);
@@ -456,16 +465,19 @@ public sealed class OwnerQaSession
     }
 
     /// <summary>Follows the page: when <c>active-check.txt</c> names a step of the list, it becomes the current, picked one; when the file
-    /// is gone (the page cleared it), the current step is no longer picked. Nothing is written. True when the current step or its pick
-    /// changed.</summary>
+    /// is gone (the page cleared it), the current step is no longer picked. Nothing is written. ARC-DEV-3844: once the file that could
+    /// not be cleared is gone or written again, <see cref="TagProblem"/> is dropped; the unchanged leftover keeps it. True when the
+    /// current step, its pick or that message changed.</summary>
     public bool FollowActive() => FollowActive(DateTime.UtcNow);
 
     private bool FollowActive(DateTime utcNow)
     {
+        var unstuck = TagProblem is not null && ActiveWritten() != _stuckWritten;
+        if (unstuck) TagProblem = null;
         var path = Path.Combine(Folder, BugReportCheck.FileName);
         var active = BugReportCheck.ReadActive(path, utcNow);
         if (active is null && CurrentPicked && !File.Exists(path)) { CurrentPicked = false; return true; }
-        if (active is null || (active == CurrentId && CurrentPicked) || _steps.All(step => step.Id != active)) return false;
+        if (active is null || (active == CurrentId && CurrentPicked) || _steps.All(step => step.Id != active)) return unstuck;
         CurrentId = active;
         CurrentPicked = true;
         return true;
