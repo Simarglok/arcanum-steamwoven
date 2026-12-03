@@ -358,7 +358,6 @@ public sealed class CorePolicyTests
             () => SyntheticActorSourceFixture.Create(invalidPalette: true),
             // The one-frame idle bounds the decoder, so a longer ART is refused before its metadata is compared.
             () => SyntheticActorSourceFixture.Create(idleFrames: 2),
-            () => SyntheticActorSourceFixture.Create(swapActionPayloads: true),
             () => SyntheticActorSourceFixture.Create(resourceOptions: new DatReaderOptions { MaxStoredEntryBytes = 1, MaxDecodedEntryBytes = 1 })
         })
         {

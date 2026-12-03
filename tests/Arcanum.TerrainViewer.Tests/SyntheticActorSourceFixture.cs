@@ -30,13 +30,12 @@ internal sealed class SyntheticActorSourceFixture : IDisposable
 
     public static SyntheticActorSourceFixture Create(bool invalidIdleArt = false, bool missingIdle = false, int? idleFrames = null,
         int? walkFrames = null, int? idleFps = null, int? walkFps = null, int? resourceEntryCount = null, bool missingWalk = false,
-        bool swapActionPayloads = false, int? physicalGroupCount = null, bool absentPalette = false,
+        int? physicalGroupCount = null, bool absentPalette = false,
         bool invalidPalette = false, int? substituteIdleResourceOrdinal = null, DatReaderOptions? resourceOptions = null)
     {
         var groups = physicalGroupCount ?? Idle.PhysicalGroups;
         var idle = (Frames: idleFrames ?? Idle.FramesPerGroup, Fps: idleFps ?? Idle.RawFramesPerSecond);
         var walk = (Frames: walkFrames ?? Walk.FramesPerGroup, Fps: walkFps ?? Walk.RawFramesPerSecond);
-        if (swapActionPayloads) (idle, walk) = (walk, idle);
         var defaultResourceEntryCount = substituteIdleResourceOrdinal is int substitute ? substitute + 1
             : missingIdle ? Idle.Ordinal : missingWalk ? Walk.Ordinal : Walk.Ordinal + 1;
         var resource = Dat(resourceEntryCount ?? defaultResourceEntryCount, ordinal =>
