@@ -218,10 +218,14 @@ public partial class TerrainViewerApp
         var over = art.ScreenPointForSelfTest(bx + 15, by + 15);
         // ARC-UI-3120: the editor's refusal is still the newest stored entry (the ring goes on across the two windows), so a hover is shown only 3 s after it (ML2).
         _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
-        GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over });
-        await Frames(1);
+        // ARC-UI-3156: a smoke window is a real window, and its engine can take the view's hover away at any frame (see BarSmokePointer). So the pointer comes onto Back from the
+        // strip beside the buttons, and its motion, what it lights and writes, and the click's press and release have no frame between them.
+        void Motion(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+        Motion(art.ScreenPointForSelfTest(AreaPremadeBrowserArtLayout.ScreenWidth / 2, 5));
+        require(art.HoveredForSelfTest is null, $"the strip beside the buttons lights none: {art.HoveredForSelfTest}");
+        Motion(over);
         require(art.HoveredForSelfTest == AreaShopArtButton.Back && art.FrameForSelfTest(AreaShopArtButton.Accept) == 0,
-            $"the pointer over Back lights it (and darkens the focus): back={art.FrameForSelfTest(AreaShopArtButton.Back)} accept={art.FrameForSelfTest(AreaShopArtButton.Accept)}");
+            $"the pointer over Back lights it (and darkens the focus): hovered={art.HoveredForSelfTest} back={art.FrameForSelfTest(AreaShopArtButton.Back)} accept={art.FrameForSelfTest(AreaShopArtButton.Accept)} at={over}");
         // ARC-UI-3120: entering Back writes its hint (MainMenu.mes 6999, a new line, 7002) to the bottom message window; the shop's window is the editor's.
         var (shopTitle, shopBody) = (_mainMenu!.Texts.Original(AreaMainMenuTexts.ButtonHintTitle), _mainMenu.Texts.Original(AreaShopArtLayout.BackHint));
         require(panel.MessageWindowShownForSelfTest && (shopTitle is null || shopBody is null || panel.MessageLog.Shown is { Kind: AreaMessageKind.Hover } shopHint && shopHint.Title == shopTitle + "\n" + shopBody
@@ -229,13 +233,11 @@ public partial class TerrainViewerApp
             $"the pointer on Back writes its hint to the bottom message window: '{panel.MessageLog.Shown?.Title}' (expected '{shopTitle}' + '{shopBody}')");
         if (back)
             foreach (var pressed in new[] { true, false })
-            {
                 GetViewport().PushInput(new InputEventMouseButton
                 {
                     ButtonIndex = MouseButton.Left, Pressed = pressed, Position = over, GlobalPosition = over, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                 });
-                await Frames(1);
-            }
+        await Frames(1);
         GD.Print("ARC-UI-069 native-smoke shop art PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             Corner = $"{corner.X},{corner.Y}", Wares = wares, Hero = hero, Bet = bet, Gate = gate, Back = back }));
     }
