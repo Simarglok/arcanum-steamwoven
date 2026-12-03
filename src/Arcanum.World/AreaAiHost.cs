@@ -3941,13 +3941,16 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// ARC-AI-1315 (VA4, VAG4): the critters on the object's tile for the tile-sharer finder and the step apart (0x436720, 0x4364D0): the hero, the shown map's NPCs and the
     /// companions on it, dead ones included (<see cref="CrittersOn"/>), each with its life, its busy-run test (<see cref="GoalRunTable.BusyRun"/>) and a stand-in for the handle
     /// order: the original compares run-time pool handles (OM1), so the order of this list (the hero, the map's NPCs in the scene's order, then the companions) stands for it.
+    /// ARC-COMBAT-3667 (ATB10): the hero in combat mode outside a round counts as busy, standing in for the fidget run it holds there in the original, which this table does not
+    /// hold. NOT READY: a fidget the original lost to a stop from outside (GS24) is not tracked.
     /// </summary>
     public IReadOnlyList<AiTileCritter> TileCritters(string id)
     {
         if (Tile(id) is not { } cell) return [];
         var goals = _session.QueryGoals();
         var order = 0L;
-        return CrittersOn(cell).Select(c => new AiTileCritter(c, c == Pc, !DeadCritter(c), goals.BusyRun(c) is not null, order++)).ToList();
+        var heroFidget = _session.QueryCombatMode(SessionCombatant.Hero) && _session.QueryCombatRound() is null;
+        return CrittersOn(cell).Select(c => new AiTileCritter(c, c == Pc, !DeadCritter(c), goals.BusyRun(c) is not null || (c == Pc && heroFidget), order++)).ToList();
     }
 
     /// <summary>
@@ -4753,10 +4756,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     /// <summary>ARC-COMBAT-3609 (0x4A9AD0): whether the hero's state now lets it attack back (<see cref="HeroAttackBackRules.AttacksBack"/> over the hero's goals, the auto attack option and the round).
-    /// The art test is stood in for by the scene's <see cref="AreaAiScene.HeroIdle"/> (the hero runs no action). NOT READY: the hero holds no fidget run here, neither after its done runs (TH9) nor at the
-    /// combat-mode entry (ATB2), so an attack during what the original plays as a fidget is answered (#3667).</summary>
+    /// The art test is stood in for by the scene's <see cref="AreaAiScene.HeroIdle"/> (the hero runs no action). ARC-COMBAT-3667 (ATB10): the fidgets of the combat-mode entry and of the done runs (TH9)
+    /// keep the art's animation 0 and so never refuse; the hero holds no fidget run here. NOT READY: the timed random fidget's animation 23 under spell 0xAC (ATB13).</summary>
     public bool HeroMayAttackBack() =>
         HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle?.Invoke() ?? true, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
+
+    /// <summary>ARC-COMBAT-3667: the attack starter for the hero's response (<see cref="HeroAttackBackRules.Start"/> over this host's tiles and please-move runs).</summary>
+    public HeroAttackStart HeroStartsAttack(bool gate, bool bodyOfAir, bool equalQueued, Func<bool> startRun) => HeroAttackBackRules.Start(this, gate, bodyOfAir, equalQueued, startRun);
 
     /// <summary>
     /// ARC-COMBAT-3666 (the second end of 0x4B2690 into 0x4A9AD0 with the hero as the thrower, ledger BR3, BR6, BR8–BR10): the hero's boomerang is back, and the hero responds to what it was thrown at as an
