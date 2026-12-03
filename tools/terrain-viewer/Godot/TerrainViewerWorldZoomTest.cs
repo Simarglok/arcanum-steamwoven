@@ -14,10 +14,10 @@ public partial class TerrainViewerApp
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("WORLD zoom: " + why); }
         static bool Near(double a,double b) => Math.Abs(a-b)<1e-10;
         WorldZoomExtremeFrameMatrixForSelfTest();
-        var none = new RawInputFrame(-1,default); var pad = new RawInputFrame(3,default);
+        var none = new RawInputFrame(-1,default); var pad = new RawInputFrame(SimulatedPadId,default);
         void Frame(RawInputFrame raw,double dt=.1,bool complete=true) => WorldFrameForSelfTest(none,new[]{raw},dt,complete);
         void Rearm() { Frame(pad); Frame(pad); Frame(pad); }
-        _worldReducer.SetStartupDevices(new[]{3}); ResetWorldScene(); Rearm();
+        _worldReducer.SetStartupDevices(new[]{SimulatedPadId}); ResetWorldScene(); Rearm();
         var bounds = _readyDiagnosticPlan!.WorldBounds; var count = _cache.Count; var created = _cache.CreatedCount;
         SetPreferredWorldZoom(2); _camera!.ResetWorld(WorldAnchor,WorldViewport,2);
         foreach (var parts in new[]{new[]{1d},new[]{.04,.06,.17,.23,.5}})
@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
         Frame(pad with {LeftTrigger=1,RightTrigger=1},1); Require(_camera.State.Zoom==1,"opposites cancel");
         Frame(pad with {RightTrigger=.1},1); Require(_camera.State.Zoom==1,"deadzone");
         var beforeEvent = _camera.State;
-        for(var i=0;i<10;i++) GetViewport().PushInput(new InputEventJoypadMotion {Device=3,Axis=JoyAxis.TriggerRight,AxisValue=1});
+        for(var i=0;i<10;i++) GetViewport().PushInput(new InputEventJoypadMotion {Device=SimulatedPadId,Axis=JoyAxis.TriggerRight,AxisValue=1});
         Require(_camera.State==beforeEvent,"event-rate displacement");
         Frame(pad with {RightTrigger=1},1); Require(_camera.State.Zoom==2,"one observed frame after event pulses");
         foreach(var cause in new[]{"focus","incomplete","disconnect","invalid","missing","delta"})
@@ -38,7 +38,7 @@ public partial class TerrainViewerApp
             SetPreferredWorldZoom(2); ResetWorldScene(); Rearm(); Frame(pad with {RightTrigger=1},.1);
             var zoom=_camera.State.Zoom;
             if(cause=="focus") WorldFocusForSelfTest(false);
-            else if(cause=="disconnect") { WorldConnectionChanged(3,false); WorldConnectionChanged(3,true); }
+            else if(cause=="disconnect") { WorldConnectionChanged(SimulatedPadId,false); WorldConnectionChanged(SimulatedPadId,true); }
             else if(cause=="missing") WorldFrameForSelfTest(none,Array.Empty<RawInputFrame>(),.1);
             else Frame(cause=="invalid" ? pad with {RightTrigger=double.NaN} : pad,.1,cause!="incomplete");
             if(cause=="delta") Frame(pad,double.NaN);
@@ -50,12 +50,12 @@ public partial class TerrainViewerApp
         }
         // Actual linked native bridge replacement is complete/transactional.
         var adapter = new GodotInputAdapter();
-        var mapped=adapter.Map(new InputEventJoypadMotion{Device=3,Axis=JoyAxis.TriggerLeft,AxisValue=.55f},true);
+        var mapped=adapter.Map(new InputEventJoypadMotion{Device=SimulatedPadId,Axis=JoyAxis.TriggerLeft,AxisValue=.55f},true);
         Require(Near(mapped.LeftTrigger,.55f),"native LT transport");
-        Require(adapter.RefreshControllerLevels(3,a=>a==JoyAxis.TriggerRight?1:0,_=>false,true)
-            && adapter.SampleController(3,true)!.RightTrigger==1 && adapter.SampleController(3,true)!.LeftTrigger==0,"native full replacement");
-        var prior=adapter.SampleController(3,true);
-        Require(!adapter.RefreshControllerLevels(3,a=>a==JoyAxis.TriggerRight?1.1f:0,_=>false,true)&&adapter.SampleController(3,true)==prior,"invalid native trigger transaction");
+        Require(adapter.RefreshControllerLevels(SimulatedPadId,a=>a==JoyAxis.TriggerRight?1:0,_=>false,true)
+            && adapter.SampleController(SimulatedPadId,true)!.RightTrigger==1 && adapter.SampleController(SimulatedPadId,true)!.LeftTrigger==0,"native full replacement");
+        var prior=adapter.SampleController(SimulatedPadId,true);
+        Require(!adapter.RefreshControllerLevels(SimulatedPadId,a=>a==JoyAxis.TriggerRight?1.1f:0,_=>false,true)&&adapter.SampleController(SimulatedPadId,true)==prior,"invalid native trigger transaction");
         // Same authoritative inputs/time with and without camera zoom.
         string RunActor(bool zoom)
         {
@@ -142,9 +142,9 @@ public partial class TerrainViewerApp
             zoomControl.GetLineEdit().GrabFocus(); Frame(pad); Frame(pad with {Next=true});
             Require(Near(_camera.State.Zoom,1.75),"controller shoulder numeric adjust");
             Frame(pad); var preset=buttons.Single(b=>b.Text=="200% (2.00)"); preset.GrabFocus();
-            GetViewport().PushInput(new InputEventJoypadButton{Device=3,ButtonIndex=JoyButton.A,Pressed=true});
+            GetViewport().PushInput(new InputEventJoypadButton{Device=SimulatedPadId,ButtonIndex=JoyButton.A,Pressed=true});
             Frame(pad with {Confirm=true},1);
-            GetViewport().PushInput(new InputEventJoypadButton{Device=3,ButtonIndex=JoyButton.A,Pressed=false});
+            GetViewport().PushInput(new InputEventJoypadButton{Device=SimulatedPadId,ButtonIndex=JoyButton.A,Pressed=false});
             Require(_camera.State.Zoom==2,"controller preset");
             Require(_worldActor.State.Position==actorPosition&&_worldSettings==settings&&!_worldActor.IsPlaying,"modal zoom changed actor/input settings");
         }

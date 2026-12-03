@@ -12,12 +12,12 @@ public partial class TerrainViewerApp
     {
         if (!SelfTestBootstrap && !_nativeSmoke) throw new InvalidOperationException("Explicit test launch required.");
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("WORLD extreme frame: " + why); }
-        var none = new RawInputFrame(-1, default); var pad = new RawInputFrame(3, default);
+        var none = new RawInputFrame(-1, default); var pad = new RawInputFrame(SimulatedPadId, default);
         void Prepare(bool controller = true)
         {
             if (WorldModal) ToggleWorldSettings();
             GetViewport().GuiReleaseFocus(); _worldAdapter.Clear();
-            _worldReducer.SetStartupDevices(controller ? new[] { 3 } : Array.Empty<int>());
+            _worldReducer.SetStartupDevices(controller ? new[] { SimulatedPadId } : Array.Empty<int>());
             WorldFocusForSelfTest(true); SetPreferredWorldZoom(2); ResetWorldScene();
             for (var i = 0; i < 3; i++) WorldFrameForSelfTest(none, controller ? new[] { pad } : Array.Empty<RawInputFrame>(), .1);
             Require(_worldGate.IsOpen, "rearm");
@@ -29,7 +29,7 @@ public partial class TerrainViewerApp
             var position = _worldActor.State.Position; var before = GetSelfTestSnapshot();
             var raw = pad with { LeftTrigger = lt, RightTrigger = rt };
             var context = WorldContext(dt, true);
-            var reducer = new InputStateReducer(); reducer.SetStartupDevices(new[] { 3 });
+            var reducer = new InputStateReducer(); reducer.SetStartupDevices(new[] { SimulatedPadId });
             var intent = reducer.Reduce(raw, context);
             Require(intent.CameraPan == default(Vec2) && !intent.ActorActive && !intent.CameraActive, "neutral domains");
             WorldFrameForSelfTest(none, new[] { raw }, dt);
@@ -100,11 +100,11 @@ public partial class TerrainViewerApp
         var controls = scroll.GetChild(0).GetChildren().OfType<Control>().Where(c => c is SpinBox or BaseButton).ToArray();
         Require(controls.Length == 30, "all camera/actor/zoom/palette controls retained");
         var last = controls.Length - 1;
-        var none = new RawInputFrame(-1, default); var pad = new RawInputFrame(3, default);
+        var none = new RawInputFrame(-1, default); var pad = new RawInputFrame(SimulatedPadId, default);
         var viewport = GetViewport(); var original = viewport.GetVisibleRect().Size;
         // Complete simulated levels own timing; actual GUI/layout still runs.
         // Godot enables overridden _Process on tree entry, even if disabled
-        // before Ready. Do not mix live controller levels with device 3 here.
+        // before Ready. Do not mix live controller levels with the simulated pad here.
         var processing = IsProcessing(); SetProcess(false);
         // Application-wide OS notifications also reach nested test viewports.
         // Keep SIMULATION focus explicit while testing native control dispatch;
@@ -141,7 +141,7 @@ public partial class TerrainViewerApp
                 foreach (var mode in new[] { "Dpad", "analog", "keyboard", "Tab" })
                 {
                     WorldFocusForSelfTest(true);
-                    _worldAdapter.Clear(); _worldReducer.SetStartupDevices(new[] { 3 }); _worldReducer.Quarantine();
+                    _worldAdapter.Clear(); _worldReducer.SetStartupDevices(new[] { SimulatedPadId }); _worldReducer.Quarantine();
                     scroll.ScrollVertical = 0; panel.Open(_worldSettings);
                     for (var i = 0; i < 3; i++) WorldFrameForSelfTest(none, new[] { pad }, .1);
                     await Visible(0, mode + " open/reopen");
@@ -152,19 +152,19 @@ public partial class TerrainViewerApp
                         if (mode == "Dpad")
                         {
                             var button = direction == 1 ? JoyButton.DpadDown : JoyButton.DpadUp;
-                            viewport.PushInput(new InputEventJoypadButton { Device = 3, ButtonIndex = button, Pressed = true });
+                            viewport.PushInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button, Pressed = true });
                             WorldFrameForSelfTest(none, new[] { pad with { MenuDown = direction == 1, MenuUp = direction == -1 } }, .1);
-                            viewport.PushInput(new InputEventJoypadButton { Device = 3, ButtonIndex = button, Pressed = false });
+                            viewport.PushInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button, Pressed = false });
                         }
                         else if (mode == "analog")
                         {
-                            viewport.PushInput(new InputEventJoypadMotion { Device = 3, Axis = JoyAxis.LeftY, AxisValue = direction });
+                            viewport.PushInput(new InputEventJoypadMotion { Device = SimulatedPadId, Axis = JoyAxis.LeftY, AxisValue = direction });
                             WorldFrameForSelfTest(none, new[] { pad with { LeftStick = new(0, direction) } }, .1);
                             // Neither the event pulse plus first full frame nor
                             // additional held frames/neutral keyboard may repeat.
                             WorldFrameForSelfTest(none, new[] { pad with { LeftStick = new(0, direction) } }, 2);
                             await Visible(index, mode + " held");
-                            viewport.PushInput(new InputEventJoypadMotion { Device = 3, Axis = JoyAxis.LeftY, AxisValue = 0 });
+                            viewport.PushInput(new InputEventJoypadMotion { Device = SimulatedPadId, Axis = JoyAxis.LeftY, AxisValue = 0 });
                         }
                         else
                         {

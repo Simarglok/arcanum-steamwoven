@@ -74,8 +74,8 @@ public partial class TerrainViewerApp
             // Levels below are simulated; do not depend on which sequential
             // validation host currently owns OS focus.
             WorldFocusForSelfTest(true);
-            var pad = new RawInputFrame(3,default); var none = new RawInputFrame(-1,default);
-            _worldReducer.SetStartupDevices(new[]{3}); ResetWorldScene();
+            var pad = new RawInputFrame(SimulatedPadId,default); var none = new RawInputFrame(-1,default);
+            _worldReducer.SetStartupDevices(new[]{SimulatedPadId}); ResetWorldScene();
             for(var i=0;i<3;i++) WorldFrameForSelfTest(none,new[]{pad},.1);
             WorldFrameForSelfTest(none,new[]{pad with {RightTrigger=1}},1);
             passed = _camera!.State.Zoom == 4 && _worldZoomPending && _worldZoomStore.Load() == 2;
