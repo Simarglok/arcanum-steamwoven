@@ -163,7 +163,11 @@ public static partial class AiExecutorRules
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(world);
         var frames = run.Frames.ToBuilder();
-        var state = new HeroWalkState(run.Flags, run.PathFlags) { Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem };
+        var state = new HeroWalkState(run.Flags, run.PathFlags)
+        {
+            Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem,
+            OwnWalk = run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile,
+        };
         var reason = AiExecutorReason.None;
         for (var nodes = 1; ; nodes++)
         {
@@ -222,6 +226,8 @@ public static partial class AiExecutorRules
         public GoalPathFlags PathFlags = pathFlags;
         /// <summary>ARC-COMBAT-2736: the walk is the approach of a use (38), loot (81) or pickup (15) run (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
         public bool Approach;
+        /// <summary>ARC-WORLD-3897: the run is the hero's own walk (goal 3 or 4 at its bottom), not a walk another goal pushed.</summary>
+        public bool OwnWalk;
     }
 
     private static Transition HeroWalkNode(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world) => goal.Goal switch
@@ -350,8 +356,8 @@ public static partial class AiExecutorRules
         if (block != AiStepBlock.Clear) return BlockedWalk(goal);
         // ARC-COMBAT-2561 (GT148, GT213): the step start 0x42E9B0 answers false at once while run flag 0x100 (no-walk, a Shift click) is set, and a refusal ends the whole run (a click that added the flag to a walk run in a round stops it at its next step).
         if ((state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
-        // ARC-WORLD-3897: the walk goals 3 and 4 only; an approach and an attack's walk keep the ordinary admission.
-        var untested = !state.Approach && goal.Target is null && index < goal.Path.Length - 1 && (state.Flags & GoalRunFlags.Flight) == 0;
+        // ARC-WORLD-3897: the hero's own walk goals 3 and 4 only; the walks other goals push (use, talk, skill, item, attack, cast) keep the ordinary admission.
+        var untested = state.OwnWalk && index < goal.Path.Length - 1 && (state.Flags & GoalRunFlags.Flight) == 0;
         var running = HeroRunning(state, world);
         var ms = untested ? world.BeginCritterUntestedStep(from, next, running) : world.BeginStep(from, next, running);
         if (ms <= 0) return BlockedWalk(goal);

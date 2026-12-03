@@ -41,6 +41,8 @@ public sealed class HeroTalkGoalsTests
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Block;
         public int BeginStep(CellCoord from, CellCoord next, bool running) { Log.Add("step " + next.X + "," + next.Y); At = next; if (DiesAfterSteps > 0 && ++_steps == DiesAfterSteps) Dead = true; return 100; }
         public bool StepPending(CellCoord from, CellCoord to) => false;
+        public int Untested;
+        public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested++; return BeginStep(from, next, running); }
         public bool FollowRoute(CellCoord destination) { FollowRoutes++; return true; }
         public bool RouteFollowing(CellCoord destination) => false;
         public bool NeedsTurn(int rotation) => TurnNeeded;
@@ -111,6 +113,15 @@ public sealed class HeroTalkGoalsTests
         CollectionAssert.AreEqual(new[] { "step 11,10", "step 12,10", "step 13,10", "step 14,10", "dialog " + Npc }, w.Log);
         Assert.AreEqual(new CellCoord(14, 10), w.At, "the approach ends adjacent to the NPC (goal 8's range 1)");
         Assert.AreEqual(AiRunEnd.EndStep, last.End);
+    }
+
+    [TestMethod]
+    public void TheApproachWalkAnotherGoalPushesGivesNoStepAsCritterUntested()
+    {
+        // ARC-WORLD-3897: the talk's approach pushes goal 3 with no target; only the hero's own walk run passes critters.
+        var w = new World { Npc = new(15, 10) };
+        Drive(Run(), w);
+        Assert.AreEqual((new CellCoord(14, 10), 0), (w.At, w.Untested));
     }
 
     [TestMethod]

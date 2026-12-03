@@ -141,9 +141,9 @@ public sealed class AreaCritterPassTests
                 var route = new RouteFollower(new AreaRouteSource(steps, Chart, () => occupancy));
                 session.StepPassesCritters = route.GivenStepPassesCritters;
                 var time = 0;
-                void Give(CellCoord next)
+                void Give(CellCoord next, bool? pass = null)
                 {
-                    Assert.IsTrue(route.GiveStep(session.State.CommittedCell, next, session.State.Time, passes));
+                    Assert.IsTrue(route.GiveStep(session.State.CommittedCell, next, session.State.Time, pass ?? passes));
                     for (var i = 0; i < 4 && route.Status == RouteFollowStatus.Following; i++)
                         route.Drive(session.State, SimulationTime.At(++time), (until, batches) => session.Advance(until, batches.ToArray()).Movement);
                 }
@@ -151,8 +151,8 @@ public sealed class AreaCritterPassTests
                 // The walk stops here (the one step given): with the pass the PC shares the critter's tile.
                 Assert.AreEqual(passes ? (RouteFollowStatus.Arrived, onto) : (RouteFollowStatus.Stopped, from), (route.Status, session.State.CommittedCell), $"{onto}, passes {passes}");
                 if (!passes) continue;
-                Give(new(onto.X + 1, onto.Y));
-                Assert.AreEqual((RouteFollowStatus.Arrived, new CellCoord(onto.X + 1, onto.Y)), (route.Status, session.State.CommittedCell), "and walks off it again");
+                Give(new(onto.X + 1, onto.Y), pass: false);
+                Assert.AreEqual((RouteFollowStatus.Arrived, new CellCoord(onto.X + 1, onto.Y)), (route.Status, session.State.CommittedCell), "and walks off it again with an ordinary step");
             }
         }
     }
