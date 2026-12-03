@@ -217,6 +217,19 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, held, new(_identity, _revision)) { Messages = removal.Runs?.Messages ?? [] };
     }
 
+    /// <summary>ARC-SCRIPT-3941: why <see cref="DestroyCreatedObject"/> would refuse the created object (the drops of a critter's invulnerable items and their remove-item scripts, as <see cref="DestroyMapNpcRefusal"/> asks them of a map NPC), or null when it would
+    /// destroy it (also for an entity the session holds no object under); changes nothing. A script run checks it before it applies any effect.</summary>
+    public GameSessionFailure? DestroyCreatedObjectRefusal(string entity, CellCoord? cell = null, ISessionItemScriptHost? scripts = null)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(entity) || SessionCreatedObject.KindOf(entity) is null) return GameSessionFailure.InvalidCreatedObject;
+        if (_inventory.Objects.CreatedObject(entity) is not { } held) return null;
+        if (_revision >= long.MaxValue - 2) return GameSessionFailure.RevisionExhausted;
+        var drops = PlanCreatedCritterDrops([held], cell);
+        if (drops.Refusal != GameSessionFailure.None) return drops.Refusal;
+        return RunCreatedDestroyRemovals(drops, scripts).Done is { } dry ? dry.Failure : null;
+    }
+
     /// <summary>
     /// ARC-DEV-347 (ARC-RES-101 hand-off): destroys the created objects <paramref name="entities"/> names in one step, one revision (a caller that removes a list at once; the spell's Destroy component, ARC-DEV-352,
     /// destroys one object per list entry, as the original's component does, so a wall's five pieces go in one action with five revisions). An entity that is no object the session holds is skipped (a piece already gone, the original's skip of destroyed objects).
