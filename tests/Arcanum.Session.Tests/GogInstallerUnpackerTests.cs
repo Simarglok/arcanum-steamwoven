@@ -331,7 +331,7 @@ public sealed class GogInstallerUnpackerTests
         var outcome = await GogInstallerUnpacker.RunProcessAsync("/bin/sh", ["-c", "echo out1; echo err1 1>&2"], _ =>
         {
             if (Interlocked.Increment(ref inside) > 1) overlap.Set();
-            if (Interlocked.Increment(ref calls) == 1) overlap.Wait(TimeSpan.FromSeconds(1));
+            if (Interlocked.Increment(ref calls) == 1) overlap.Wait(TimeSpan.FromSeconds(3));
             Interlocked.Decrement(ref inside);
         }, CancellationToken.None);
         Assert.AreEqual(2, outcome.Lines.Count);

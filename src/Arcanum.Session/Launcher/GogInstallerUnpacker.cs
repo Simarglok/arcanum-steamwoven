@@ -262,7 +262,7 @@ public sealed class GogInstallerUnpacker
 
     /// <summary>The default runner: starts the tool without a shell (arguments as a list), no console window, no input, and reads both
     /// output streams line by line. The two streams are read on their own threads, so <paramref name="onLine"/> is called under one lock
-    /// (ARC-DEV-1432): never twice at once, and in the order of <see cref="GogToolOutcome.Lines"/>. It must not wait for another line.
+    /// (ARC-DEV-1432): never twice at once, the kept lines in the order of <see cref="GogToolOutcome.Lines"/>. It must not wait for another line.
     /// Cancelling kills the tool and its children.</summary>
     public static async Task<GogToolOutcome> RunProcessAsync(string tool, IReadOnlyList<string> arguments, Action<string> onLine, CancellationToken cancel)
     {
