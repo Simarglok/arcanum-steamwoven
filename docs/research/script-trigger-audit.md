@@ -61,16 +61,16 @@ from line 0, static.
 | 7 | hit | 0x4B2B7F, 0x4B2F90, 0x4B37A3 | the weapon's hit script before the damage of every resolved hit, hero and NPC (`AreaUseScriptHost.RunCombatPoint`, ARC-SCRIPT-1483; the hero's thrown item's is ARC-MAGIC-042's) | 26 (11) | 26 under the combat-point set (ARC-SCRIPT-1562: the placed set plus 91, 80, 120 and condition 37, 24 rows; ARC-SCRIPT-1661: plus condition 31 and action 137, all 26) |
 | 8 | miss | 0x4B2F06, 0x4B311F, 0x4B3972 | **none** | 0 | — |
 | 9 | dialog | 0x57CC90, 0x5684AA | talk with a hero, heartbeat call-ex | 180 (122) | 124, 1 missing (ARC-SCRIPT-1733: 118 before; the critter-state conditions) |
-| 10 | first heartbeat | 0x4AD2B2 | AI tick, shown map (`HeartbeatAdmission`) | 23 (6) | 23 (was 21) |
+| 10 | first heartbeat | 0x4AD2B2 | AI tick, shown map (`EventAdmission`) | 23 (6) | 23 (was 21) |
 | 11 | catching thief | 0x4AEFCD, 0x4C76E5, 0x4C7900 | pick pocket (use set) | 0 | — |
-| 12 | dying | 0x45DA57 | the session's life step asks the shown map's use-script host (`AreaUseScriptHost.RunDying`, `DyingAdmission`, ARC-DEV-312; every kill path) | 167 (61) | the installed 1805, 2137, 2173 whole; the others not counted yet |
-| 13 | enter combat | 0x4AAE29 | the session's danger setter asks the host (`GameSessionOwner.DangerHookScript`, `AreaUseScriptHost.RunDangerPoint`, `DyingAdmission`, ARC-AI-1530) | 9 (8) | not counted yet |
+| 12 | dying | 0x45DA57 | the session's life step asks the shown map's use-script host (`AreaUseScriptHost.RunDying`, `EventAdmission`, ARC-DEV-312; every kill path) | 167 (61) | the installed 1805, 2137, 2173 whole; the others not counted yet |
+| 13 | enter combat | 0x4AAE29 | the session's danger setter asks the host (`GameSessionOwner.DangerHookScript`, `AreaUseScriptHost.RunDangerPoint`, `EventAdmission`, ARC-AI-1530) | 9 (8) | not counted yet |
 | 14 | exit combat | 0x4AAF32 | as 13 (ARC-AI-1530) | 0 | — |
 | 15 | start combat | 0x4A86A7 | **none** | 2 (2) | — |
 | 16 | end combat | 0x4A8688, 0x4B7681 | **none** | 0 | — |
 | 17 | buy object | 0x4621D7, 0x578446 | **none** | 0 | — |
 | 18 | resurrect | 0x4B5A46 | **none** | 8 (8) | — |
-| 19 | heartbeat | 0x4AD2E1, 0x4B704A | AI tick, shown map (`HeartbeatAdmission`) | 141 (84) | 98 (was 32; ARC-SCRIPT-1733: 95 before; ARC-SCRIPT-1771: 96 before; ARC-SCRIPT-1815: 97 before, the opt-in census reads the shown windows of the maps, so the 21 main-map sites of script 2231 beyond the Crash Site window are not in this count) |
+| 19 | heartbeat | 0x4AD2E1, 0x4B704A | AI tick, shown map (`EventAdmission`) | 141 (84) | 98 (was 32; ARC-SCRIPT-1733: 95 before; ARC-SCRIPT-1771: 96 before; ARC-SCRIPT-1815: 97 before, the opt-in census reads the shown windows of the maps, so the 21 main-map sites of script 2231 beyond the Crash Site window are not in this count) |
 | 20 | leader killing | 0x45DB95 | kill step, shown map (`RunLeaderKilling`, dying set; ARC-SCRIPT-2859) | 0 shown (1 on the main map) | — |
 | 21 | insert item | 0x4648C2, 0x465977, 0x46687A, 0x46697F | hero's item moves | 28 (12) | 3 |
 | 22 | will KOS | 0x4AE179 | **none** | 60 (7) | — |
@@ -87,6 +87,8 @@ from line 0, static.
 | 33 | caught thief | 0x4C76CE, 0x4C78E9 | NPC thief's pick pocket: `AreaAiHost.PickPocketAttempt` → `AreaUseScriptHost.RunCaughtThief` (ARC-SCRIPT-2858); the hero thief has no script | 10 | — |
 | 34 | critical hit | 0x4B2BAE, 0x4B2FD4, 0x4B37CD (and 0x4B47F8) | the weapon's script for a critical hit, after the hit script (`RunCombatPoint`, ARC-SCRIPT-1483); the worn armour pieces' (0x4B47F8, `AreaUseScriptHost.RunArmourCritical`, ARC-SCRIPT-2828: 2 of the 4 rows are armour, scripts 30219 and 30237, admitted whole; 35 never runs on armour); the self-hit of a critical miss runs 7/34/26 for an attack resolved at once (ARC-SCRIPT-2841, TQ31); on the projectile path (0x4B2F60) a generic parent item (an NPC's thrown grenade) runs none (ARC-SCRIPT-2724: `SessionHitScriptEvent.Generic`) | 4 (4) | 4 under the combat-point set (ARC-SCRIPT-1562, 3 rows; ARC-SCRIPT-1661: plus condition 31, all 4) |
 | 35 | critical miss | 0x4B2F35, 0x4B3163, 0x4B399C (and 0x4B47F8) | **none** | 2 (2) | — |
+
+Since ARC-SCRIPT-3892 every NPC and object event point of the use-script host runs under one set, `AreaUseScriptHost.EventAdmission` ([ledger TZ40–TZ44](ledger/scripts.md#one-set-for-the-use-hosts-event-points-arc-script-3892)); the admitted counts in this table are the older readings of their slices.
 
 
 Points the original fires for which Steamwoven has **no host**: 2 destroy, 3 unlock, 6 throw, 8 miss,
@@ -117,7 +119,7 @@ The interpreter dispatches conditions 0..52 through the table at 0x44714C and ac
 and anything above 141 fall to the default: next line). Every action type has its own case except call in and call at (54, 55),
 which share one (TG7). Each Steamwoven host admits a subset: talk with a hero (`AreaScriptHost.SkillAdmission` and
 `SkillTalkAdmission`), use click, item use and catching thief (`AreaUseScriptHost.Admission`), tile and sector
-(`PlacedAdmission`), heartbeat (`HeartbeatAdmission`) and the hero's item scripts (`SessionItemScripts.Admission`). The sets
+(`PlacedAdmission`), heartbeat (`EventAdmission`) and the hero's item scripts (`SessionItemScripts.Admission`). The sets
 live in `ScrAdmission` and the host classes; the
 [dispatcher contract](../scripting/scr-dispatcher-runtime.md) says what each set holds. Counts of what the installed attachments
 reach first come from the census (section 5), not from a table here.

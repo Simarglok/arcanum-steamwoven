@@ -29,13 +29,13 @@ public sealed class ScriptTriggerCensusTests
     {
         ScrPoint.Use or AreaUseScriptHost.CatchingThiefPoint => AreaUseScriptHost.Admission,
         ScrPoint.Dialog => AreaScriptHost.SkillTalkAdmission,
-        ScrPoint.FirstHeartbeat or ScrPoint.Heartbeat => AreaUseScriptHost.HeartbeatAdmission,
+        ScrPoint.FirstHeartbeat or ScrPoint.Heartbeat => AreaUseScriptHost.EventAdmission,
         // ARC-SCRIPT-2859 (TQ25): the leader-killing point (20) runs under the dying set (RunLeaderKilling).
-        ScrPoint.LeaderKilling => AreaUseScriptHost.DyingAdmission,
+        ScrPoint.LeaderKilling => AreaUseScriptHost.EventAdmission,
         // ARC-AI-2821 (TQ14): the will-KOS point (22) runs under the will-KOS set.
-        ScrPoint.WillKos => AreaUseScriptHost.WillKosAdmission,
+        ScrPoint.WillKos => AreaUseScriptHost.EventAdmission,
         // ARC-SCRIPT-1483: the hit step's points (hit, critter hits, critical hit) run under the placed set.
-        ScrPoint.Hit or ScrPoint.CritterHits or ScrPoint.CriticalHit => AreaUseScriptHost.CombatPointAdmission,
+        ScrPoint.Hit or ScrPoint.CritterHits or ScrPoint.CriticalHit => AreaUseScriptHost.EventAdmission,
         SessionScriptPoint.Get or SessionScriptPoint.Drop or SessionScriptPoint.InsertItem or SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff
             or SessionScriptPoint.RemoveItem or SessionScriptPoint.Transfer => SessionItemScripts.Admission,
         _ => null,
@@ -85,7 +85,7 @@ public sealed class ScriptTriggerCensusTests
                 if (point == ScrPoint.Heartbeat && program.Lines.Any(l => l.OnTrue.Type == ScrCatalogue.Action.CallScriptEx && l.OnTrue.Value(1) == ScrPoint.Dialog))
                 {
                     opening.Add($"{destination.Name}:{slot.Script}");
-                    if (ScrAdmission.AdmitFrom(program, AreaUseScriptHost.HeartbeatAdmission, 0).IsAdmitted) openingAdmitted.Add(slot.Script.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    if (ScrAdmission.AdmitFrom(program, AreaUseScriptHost.EventAdmission, 0).IsAdmitted) openingAdmitted.Add(slot.Script.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 }
             }
         }
@@ -139,7 +139,7 @@ public sealed class ScriptTriggerCensusTests
     }
 
     /// <summary>The number of refused run contexts in <c>ScriptTriggerRefusalBaseline.txt</c> (ARC-SCRIPT-3524). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
-    private const int MaxRefusedContexts = 173;
+    private const int MaxRefusedContexts = 99;
 
     /// <summary>
     /// ARC-DEV-2816 and ARC-SCRIPT-3524 (epic #3523, docs/research/script-trigger-conditions.md): the guard on the refusals of the installed scripts. Over all installed data (every prototype, every map's own sectors and mobiles,
@@ -202,7 +202,7 @@ public sealed class ScriptTriggerCensusTests
     /// <summary>
     /// ARC-SCRIPT-1483 (AC3, AC4; poison survey S9, ledger CP5): the installed scripts of the hit step's points (hit 7, critter hits 26, critical hit 34) and of the dialog point (9) that deal poison, as <c>--poison-census</c> names them (its
     /// <c>scripts_by_point</c>): 30032 at the hit point deals poison (action 60, damage type 1) and 30076 casts the college poison spell 11 there, 1345 at critter hits and 30199 at the critical hit deal poison, and 1059, the one
-    /// poison site at the dialog point. The combat-point set (<see cref="AreaUseScriptHost.CombatPointAdmission"/>) admits 1345 whole and, since ARC-SCRIPT-1562, the three magick-tech weapon scripts (30032, 30076, 30199: they scale their damage by the
+    /// poison site at the dialog point. The combat-point set (<see cref="AreaUseScriptHost.EventAdmission"/>) admits 1345 whole and, since ARC-SCRIPT-1562, the three magick-tech weapon scripts (30032, 30076, 30199: they scale their damage by the
     /// weapon's power ratio, action 91, and the chance the victim's aptitude cancels it, action 80, and play eye candy, 120) and the hunting weapon 28007 (obj is animal, condition 37). The dialog site is read against
     /// the talk set (ARC-SCRIPT-1563: admitted whole, pinned). Every answer is reported (the file named by <c>ARC_COMBAT_POINT_POISON</c>, when set, receives it); only 1345 and 1059 are pinned. Opt-in: <c>DAT_ROOT</c>.
     /// </summary>
@@ -219,13 +219,13 @@ public sealed class ScriptTriggerCensusTests
             report.Add($"point {point} script {number} set {set.Id} admitted={admission.IsAdmitted} refusal={admission.Refusal?.Code}:{admission.Refusal?.Type}");
             return admission;
         }
-        Assert.IsTrue(Read(ScrPoint.CritterHits, 1345, AreaUseScriptHost.CombatPointAdmission).IsAdmitted, "1345, the critter-hits poison script, runs");
+        Assert.IsTrue(Read(ScrPoint.CritterHits, 1345, AreaUseScriptHost.EventAdmission).IsAdmitted, "1345, the critter-hits poison script, runs");
         // ARC-SCRIPT-1562: the poison weapons' hit (30032, 30076) and critical-hit (30199) scripts run since the combat-point set holds the magick-tech adjustments (91, 80) and play script eye candy (120); the hunting weapon 28007 and the NPC script 2188 need obj is animal (37).
         foreach (var (point, number) in new[] { (ScrPoint.Hit, 30032), (ScrPoint.Hit, 30076), (ScrPoint.CriticalHit, 30199), (ScrPoint.Hit, 28007) })
-            Assert.IsTrue(Read(point, number, AreaUseScriptHost.CombatPointAdmission).IsAdmitted, $"{number}, the installed combat-point script, runs");
+            Assert.IsTrue(Read(point, number, AreaUseScriptHost.EventAdmission).IsAdmitted, $"{number}, the installed combat-point script, runs");
         // ARC-SCRIPT-1661: the area weapons 30064 and 30074 (obj is in combat, 31) and the alignment weapon 30252 (adjust stat, 137) run too; the hit and critical-hit scripts the poison census counts are all admitted.
         foreach (var number in new[] { 30064, 30074, 30252 })
-            Assert.IsTrue(Read(ScrPoint.Hit, number, AreaUseScriptHost.CombatPointAdmission).IsAdmitted, $"{number}, the installed combat-point script, runs");
+            Assert.IsTrue(Read(ScrPoint.Hit, number, AreaUseScriptHost.EventAdmission).IsAdmitted, $"{number}, the installed combat-point script, runs");
         // ARC-SCRIPT-1563: the dialog host applies a talk's damage, so the talk set admits 1059 whole (the plain dialog set, without the shown map's use host, still refuses it).
         Assert.IsTrue(Read(ScrPoint.Dialog, 1059, AreaScriptHost.SkillTalkAdmission).IsAdmitted, "1059, the dialog-point poison script, runs");
         Assert.IsFalse(Read(ScrPoint.Dialog, 1059, AreaScriptHost.Admission).IsAdmitted, "without the use host's queries the plain set refuses 1059");
@@ -253,7 +253,7 @@ public sealed class ScriptTriggerCensusTests
         // Kind 13: the combat-point set (hit 7, miss 8, critical hit 34) and the placed set (taking damage 23) run 1160, 2350, 2506, 2507 and 1749 whole; the dialog script 1160 (point 9) runs under the talk set; the use set holds 2350, 2506 and 2507.
         foreach (var number in new[] { 1160, 2350, 2506, 2507, 1749 })
         {
-            var combat = Read(number, AreaUseScriptHost.CombatPointAdmission);
+            var combat = Read(number, AreaUseScriptHost.EventAdmission);
             Assert.IsTrue(combat.IsAdmitted, $"{number} under the combat-point set: {combat.Refusal?.Code} type {combat.Refusal?.Type} line {combat.Refusal?.Line}");
             Assert.IsTrue(Read(number, AreaUseScriptHost.PlacedAdmission).IsAdmitted, $"{number} under the placed set");
         }
@@ -273,7 +273,7 @@ public sealed class ScriptTriggerCensusTests
     /// <summary>
     /// ARC-SCRIPT-2828 (ledger TQ23; AC1): the installed attachments of the critical-hit (34) and critical-miss (35) points by object type, over the placed rows of every map the data opens whole and over every item prototype, so the armour pieces
     /// the damage apply's loop runs (object type 7, <see cref="AreaUseScriptHost.RunArmourCritical"/>) are counted apart from the weapons whose points the hit step runs. Every script of an armour piece is read against the combat-point set
-    /// (<see cref="AreaUseScriptHost.CombatPointAdmission"/>). Numbers and script numbers only; <c>ARC_ARMOUR_CRITICAL_CENSUS</c>, when set, receives the report. Opt-in: <c>DAT_ROOT</c>.
+    /// (<see cref="AreaUseScriptHost.EventAdmission"/>). Numbers and script numbers only; <c>ARC_ARMOUR_CRITICAL_CENSUS</c>, when set, receives the report. Opt-in: <c>DAT_ROOT</c>.
     /// </summary>
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void The_installed_critical_points_are_counted_by_object_type_and_the_armour_scripts_are_read_against_the_combat_point_set()
@@ -321,7 +321,7 @@ public sealed class ScriptTriggerCensusTests
         foreach (var number in armourScripts)
         {
             var status = content.Script(number).Status;
-            var admission = status == ScriptContentStatus.Read ? ScrAdmission.AdmitFrom(content.Script(number).Program!, AreaUseScriptHost.CombatPointAdmission, 0) : null;
+            var admission = status == ScriptContentStatus.Read ? ScrAdmission.AdmitFrom(content.Script(number).Program!, AreaUseScriptHost.EventAdmission, 0) : null;
             report.Add($"armour script {number}: {status} admitted={admission?.IsAdmitted} refusal={admission?.Refusal?.Code}:{admission?.Refusal?.Type}");
         }
         if (Environment.GetEnvironmentVariable("ARC_ARMOUR_CRITICAL_CENSUS") is { Length: > 0 } output) File.WriteAllLines(output, report);
@@ -332,7 +332,7 @@ public sealed class ScriptTriggerCensusTests
         Assert.AreEqual((2, 2, 2), (placed[(ScrPoint.CriticalHit, 5)].Rows, placed[(ScrPoint.CriticalHit, 7)].Rows, placed[(ScrPoint.CriticalMiss, 5)].Rows));
         CollectionAssert.AreEqual(new[] { 30219, 30237 }, placed[(ScrPoint.CriticalHit, 7)].Scripts.ToArray());
         Assert.AreEqual(0, byPrototype.Count, "no item prototype carries the critical points");
-        Assert.IsTrue(armourScripts.All(number => content.Script(number).Status == ScriptContentStatus.Read && ScrAdmission.AdmitFrom(content.Script(number).Program!, AreaUseScriptHost.CombatPointAdmission, 0).IsAdmitted), "the armour scripts run whole");
+        Assert.IsTrue(armourScripts.All(number => content.Script(number).Status == ScriptContentStatus.Read && ScrAdmission.AdmitFrom(content.Script(number).Program!, AreaUseScriptHost.EventAdmission, 0).IsAdmitted), "the armour scripts run whole");
     }
 
     /// <summary>

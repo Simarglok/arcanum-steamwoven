@@ -6,8 +6,8 @@ admitted whole by S35|0
 admitted whole by S36|208
 admitted whole by use|103
 admitted whole by placed|188
-admitted whole by heartbeat|183
-admitted whole by dying|236
+admitted whole by heartbeat|255
+admitted whole by dying|255
 using action 22|34
 using action 30|11
 using action 31|13

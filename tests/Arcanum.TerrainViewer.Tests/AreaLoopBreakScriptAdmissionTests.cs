@@ -13,7 +13,7 @@ public sealed class AreaLoopBreakScriptAdmissionTests
     [TestMethod]
     public void The_use_placed_heartbeat_and_dying_sets_hold_loop_break_and_stay_inside_the_latest_set()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.DyingAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
         {
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.LoopBreak), set.Id);
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.LoopFor) && set.Actions.Contains(ScrCatalogue.Action.LoopEnd), set.Id);
@@ -37,7 +37,7 @@ public sealed class AreaLoopBreakScriptAdmissionTests
         Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
         using var content = ScriptContent.Over(opened.Stack!);
         var sets = new (string Name, ScrAdmissionSet Set)[] { ("S38", ScrAdmissionSet.S38), ("S40", ScrAdmissionSet.S40), ("use", AreaUseScriptHost.Admission), ("placed", AreaUseScriptHost.PlacedAdmission),
-            ("heartbeat", AreaUseScriptHost.HeartbeatAdmission), ("dying", AreaUseScriptHost.DyingAdmission) };
+            ("heartbeat", AreaUseScriptHost.EventAdmission), ("dying", AreaUseScriptHost.EventAdmission) };
         var counts = sets.ToDictionary(s => s.Name, _ => 0);
         var withBreak = 0;
         foreach (var number in Enumerable.Range(0, ScrCatalogue.MaxScriptNumber + 1))
@@ -52,6 +52,6 @@ public sealed class AreaLoopBreakScriptAdmissionTests
         // 22 installed scripts carry a loop break; S40 admits 12 whole (the rest hold a command of another slice), the use set none (its scripts hold other refused commands), the placed and dying sets 7 each and the heartbeat set 1.
         // ARC-SCRIPT-1815: the heartbeat set gained the scenery and object-variable focus kinds, assign object and float line (heartbeats 8, from 5).
         // Re-measured 2026-11-16 (ARC-SCRIPT-2321, set S64): the any-scenery focus kind (16) moves none of these; the counts moved with the sets merged since the line above (group and container kinds S61 and S62, toggle state, portal kind; issue #1846).
-        Assert.AreEqual((22, 12, 1, 10, 8, 20), (withBreak, counts["S40"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"]));
+        Assert.AreEqual((22, 12, 1, 10, 20, 20), (withBreak, counts["S40"], counts["use"], counts["placed"], counts["heartbeat"], counts["dying"]));
     }
 }

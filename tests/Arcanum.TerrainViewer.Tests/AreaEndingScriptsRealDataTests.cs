@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
 /// ARC-RENDER-1879 opt-in (<c>DAT_ROOT</c>, the game folder; docs/research/bink-movies.md section 7, FR-MEDIA-002): the installed dying scripts of Kerghan, 2863 and 3061 (attachment point 12), run through the
-/// use-script host's dying run (<see cref="AreaUseScriptHost.RunDying"/>) against a session: both are admitted whole by <see cref="AreaUseScriptHost.DyingAdmission"/>, play their two movies (2, then 5) and ask for the end
+/// use-script host's dying run (<see cref="AreaUseScriptHost.RunDying"/>) against a session: both are admitted whole by <see cref="AreaUseScriptHost.EventAdmission"/>, play their two movies (2, then 5) and ask for the end
 /// of the game (script action 132). The end-game script 997 then queues the slides the viewer shows (<see cref="AreaSlideScripts"/>). Numbers only; no picture, movie or text is read or printed.
 /// </summary>
 [TestClass]
@@ -38,7 +38,7 @@ public sealed class AreaEndingScriptsRealDataTests
         {
             var read = content.Script(script);
             Assert.AreEqual(Arcanum.Data.Scripts.ScriptContentStatus.Read, read.Status, $"script {script} {read.Detail}");
-            var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.DyingAdmission);
+            var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.EventAdmission);
             Assert.IsTrue(admission.IsAdmitted, $"script {script} is admitted whole by the dying set: {admission.Refusal}");
 
             using var session = ConversationSessionFixture.CreateWithHero();

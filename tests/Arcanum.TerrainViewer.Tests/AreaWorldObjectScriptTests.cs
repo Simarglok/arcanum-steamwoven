@@ -354,7 +354,7 @@ public sealed partial class AreaWorldObjectScriptTests
     [TestMethod]
     public void The_hosts_sets_hold_the_world_object_commands_they_apply()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.DyingAdmission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission })
         {
             foreach (var action in ScrAdmissionSet.WorldObjectHostActions) Assert.IsTrue(set.Actions.Contains(action), $"{set.Id}: action {action}");
             foreach (var condition in ScrAdmissionSet.WorldObjectConditions) Assert.IsTrue(set.Conditions.Contains(condition), $"{set.Id}: condition {condition}");

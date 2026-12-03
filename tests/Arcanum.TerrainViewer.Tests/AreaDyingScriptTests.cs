@@ -193,7 +193,7 @@ public sealed class AreaDyingScriptTests
     [TestMethod]
     public void The_dying_set_admits_the_commands_of_the_installed_dying_scripts()
     {
-        var set = AreaUseScriptHost.DyingAdmission;
+        var set = AreaUseScriptHost.EventAdmission;
         foreach (var action in new[] { ScrCatalogue.Action.Assign, ScrCatalogue.Action.AddReputation, ScrCatalogue.Action.SetPcQuestState, ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd,
                      ScrCatalogue.Action.GetObjectType, ScrCatalogue.Action.Kill, ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.CallScriptEx })
             Assert.IsTrue(set.Actions.Contains(action), "action " + action);
@@ -231,7 +231,7 @@ public sealed class AreaDyingScriptTests
         {
             var read = content.Script(number);
             Assert.AreEqual(ScriptContentStatus.Read, read.Status, number.ToString());
-            var admitted = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.DyingAdmission);
+            var admitted = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.EventAdmission);
             Assert.IsTrue(admitted.IsAdmitted, $"script {number}: {admitted.Refusal}");
             // Each one's first line assigns global flag 2365 (ledger PW4).
             var first = read.Program!.Lines[0].OnTrue;
