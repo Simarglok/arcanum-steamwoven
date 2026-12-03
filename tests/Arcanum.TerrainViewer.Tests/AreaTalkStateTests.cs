@@ -103,6 +103,11 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.BecomeProne, (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 828 (ARC-SCRIPT-3929, the installed altar tile script 2151's shape): kill the triggerer, the PC; the run goes on to a flag, skip default.
+            Write("scr/00828killpc.scr", Program(
+                Do(new(ScrCatalogue.Action.Kill, (Triggerer, -1))),
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             // 824: two transforms in one run.
             Write("scr/00824twice.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
@@ -248,6 +253,45 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(talk.Use.EffectiveStat(talk.Host.Pc, 0), talk.Host.EffectiveStat(talk.Host.Pc, 0));
             Assert.IsNotNull(talk.Host.EffectiveStat(talk.Host.Pc, 0));
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+        });
+    }
+
+    // ARC-SCRIPT-3929 (0x4488E8, 0x45D900): a script's kill of the PC applies through the shared applier, and the run goes on (the flag after it is set).
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_script_kill_of_the_pc_kills_the_hero_and_the_run_goes_on(bool tile)
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 828, hero: true);
+            Assert.IsFalse(talk.Session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead);
+            if (tile)
+            {
+                var ran = talk.Use.RunPlaced(new(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(0, 0), -1, new(12, 20), 0, 0, 828), talk.Session.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            }
+            else
+            {
+                var run = talk.Run();
+                Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, run.Refusal?.ToString());
+                Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+            }
+            Assert.IsTrue(talk.Session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead);
+            Assert.IsTrue(talk.Flag);
+        });
+    }
+
+    [TestMethod]
+    public void A_script_kill_of_the_pc_without_a_hero_leaves_the_run_unapplied()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 828);
+            var ran = talk.Use.RunPlaced(new(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(0, 0), -1, new(12, 20), 0, 0, 828), talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            StringAssert.Contains(ran.Detail, "kill of pc needs a hero");
+            Assert.IsFalse(talk.Flag);
         });
     }
 

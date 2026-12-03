@@ -107,6 +107,7 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00871npcskill.scr", Program(Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Player, -1), N(14), N(5))), Do(RunDefault)));
             Write("scr/00872npcboth.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Triggerer, -1), N(5000), N(5), N(6))),
                 Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Player, -1), N(14), N(5))), Do(RunDefault)));
+            Write("scr/00874killpc.scr", Program(Do(new(ScrCatalogue.Action.Kill, (Triggerer, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00873heroaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);

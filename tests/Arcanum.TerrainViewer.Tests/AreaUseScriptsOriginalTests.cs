@@ -321,7 +321,7 @@ public sealed class AreaUseScriptsOriginalTests
         // Re-measured on 2026-12-02 (ARC-SCRIPT-3622): 4 more tile scripts run without a teleport and 4 fewer are refused (1,813 and 885), the four start-map tiles of script 2023, since set auto level scheme entered the use set
         // (ARC-SCRIPT-3565, PR #3583, slice 2f of epic #3523); the teleports (136), the rejected effects (178) and the sector counts (20) did not move.
         // ARC-SCRIPT-3914 (one set at every point of the use host): the tile scripts 2061 (8) and 2080 (70) run (1,891 without a teleport), the 85 tiles of script 1628 (get skill, then a create object this harness has no world for) and the 4 of 2151
-        // (kill of the PC, not modelled) are rejected at their effects (267) and no tile is refused for a command the set lacks except the computed goto of 1779 (718 refused, the rest questions the host cannot answer).
+        // (kill of the PC; since ARC-SCRIPT-3929 applied, and refused here only because this harness session has no hero) are rejected at their effects (267) and no tile is refused for a command the set lacks except the computed goto of 1779 (718 refused, the rest questions the host cannot answer).
         var tile = Arcanum.Data.Maps.MapTransitionTrigger.TileEntry; var sector = Arcanum.Data.Maps.MapTransitionTrigger.SectorEntry;
         // Since ARC-SCRIPT-1165 (set S34: the story and time commands) the 62 exit tiles of script 2698 on the Tulla battle interiors run to their teleport too.
         static bool IsTullaExit(string t) => t.StartsWith("tulla interior - battle - ", StringComparison.Ordinal) && t.EndsWith(":2698", StringComparison.Ordinal);
