@@ -120,7 +120,7 @@ history held about 500 runs of such copies of one template).
 - **Waits in smoke code (ARC-DEV-3671)**. Native smokes run uncapped, so a wait on real time or a background read is
   bounded by the clock (`SmokeWaiting`, `TerrainViewerSmokeWaits.cs`), never by a count of frames. A counted loop that
   awaits and can end early stays only where the count is what bounds it, with `// frames: <why>` on the line above;
-  `tools/local_dev/test_smoke_waits.py` fails any other.
+  `tools/local_dev/test_smoke_waits.py` fails any other, whether the loop header or its body steps the counter.
 - **Smoke windows, focus and sound (ARC-DEV-403)** <a id="smoke-windows-and-focus-arc-dev-403"></a>. A smoke opens a real Godot
   window, and Godot makes itself the foreground application when it starts (it asks for it through `TransformProcessType`,
   `setActivationPolicy:`, `activateIgnoringOtherApps:` and `makeKeyAndOrderFront:`), which took the keyboard focus from the
@@ -916,6 +916,40 @@ after the freeze. The rules that follow keep a lane's builds from leaving proces
   how many builds run at once.
 - Tests that start the wrapper set `ARCANUM_QUEUE_BUILD_SERVER_SHUTDOWN=0`, so a test never stops the real servers.
 
+### Runtime faults of the .NET 8 toolchain (ARC-DEV-3134)
+
+Some `dotnet` runs fail on unchanged files with a result the build cannot produce by itself. The cause is **not**
+the shared compiler server or reused build nodes: queued runs turn both off
+([above](#dotnet-memory-limits-arc-dev-300)) since 2026-11-08, before the first of these reports, so each compile of a
+queued run is its own process.
+
+| Seen as | Issue |
+| --- | --- |
+| `System.MissingMethodException` for a method of Roslyn itself, in a compile | [#3134](https://github.com/Simarglok/arcanum-steamwoven/issues/3134) |
+| `error AD0001`, an SDK analyzer throwing the same exception | [#3401](https://github.com/Simarglok/arcanum-steamwoven/issues/3401) (closed as a duplicate of #3134) |
+| `error MSB4242`, the workload resolver failing on an empty sequence | [#3677](https://github.com/Simarglok/arcanum-steamwoven/issues/3677) |
+| a restore or build dying by a signal (exit 138, `SIGBUS`, seen once) or an abort inside `libcoreclr.dylib`, with a `dotnet-*.ips` report in `~/Library/Logs/DiagnosticReports` | #3134 |
+
+**Established** from the macOS crash reports of 2026-12-02 (Apple M4 Pro, macOS 27.2, SDK 8.0.425, runtime 8.0.31):
+`dotnet` died inside `libcoreclr.dylib` three times, 0.5 to 1.3 s after its start. One was a `SIGBUS` in
+`Dictionary::PopulateEntry` (queue run 65782, exit 138); two were aborts, one after a hardware exception and one from an
+unhandled exception in `PreStubWorker` (which queue runs they belong to is not known). The `PopulateEntry` stack matches
+one reported in the comments of
+[dotnet/runtime#119761](https://github.com/dotnet/runtime/issues/119761). The race fixed for it, a generic dictionary
+layout published without a memory barrier on arm64
+([dotnet/runtime#129763](https://github.com/dotnet/runtime/pull/129763)), went to .NET 11 and was backported to
+.NET 10 ([dotnet/runtime#131099](https://github.com/dotnet/runtime/pull/131099)); no .NET 8 backport was found, and
+.NET 8 support ended in November 2026.
+
+**Not proven:** that this race, or one runtime fault at all, produces the three build errors of the table. They are
+consistent with it (each is impossible for unchanged files in a fresh process, and the SDK's folders for the SDK
+version and the workload manifests date from August 2026). 6508 evaluations of `Arcanum.World.csproj` and 404 compiles of it, four at once, reproduced
+nothing, so a bounded run cannot compare a mitigation.
+
+No retry and no runtime setting is added to the queue. Whether and when to upgrade to .NET 10 is the owner's decision
+([#3775](https://github.com/Simarglok/arcanum-steamwoven/issues/3775)); until then the faults can recur
+([what to do](pitfalls.md#runs-and-their-results)).
+
 ### Command environment (ARC-DEV-041)
 
 `./arcanum run` starts its command with `ARCANUM_QUEUE_TICKET` and `ARCANUM_QUEUE_KIND` (for nested runs) and:
@@ -1089,6 +1123,15 @@ It is `tools/local_dev/main_smoke.py` (the flag: `red_flag.py`; tests `tools.loc
   It runs every 2 hours (`StartInterval` 7200), from a fresh worktree of `origin/main` under `caffeinate` as the daily's
   does, logs to `~/Library/Logs/arcanum-main-smoke.log`, and a run that finds the lock taken or main unchanged ends at once.
   The owner starts it (human gate of the issue).
+- **Stop (ARC-DEV-3769).** A launchd stop (`bootout`) sends SIGTERM to the agent's shell alone; when that shell dies,
+  launchd signals what is left in its process group, but nothing then removes the shell's own worktree. So the generated
+  script keeps the shell: it passes the stop on to the fetch or to main-smoke, waits for it to end (main-smoke ends its
+  running step and removes its worktree), removes the agent's worktree and logs
+  `main-smoke agent: stopped, its worktree is removed`. A checkout that already runs, in the script or in main-smoke, is
+  left to finish first, so that nothing still writes into a folder being removed. The plist's `ExitTimeOut`
+  (`main_smoke.EXIT_SECONDS`, 180 s) is the time launchd gives all this before SIGKILL. A plist printed before this
+  change keeps the old behaviour: print it again from an up-to-date checkout, then `bootout` (if loaded) and `bootstrap`
+  it.
 
 ### Quiet output (ARC-DEV-037)
 

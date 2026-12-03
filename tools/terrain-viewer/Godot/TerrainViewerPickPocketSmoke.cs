@@ -191,6 +191,7 @@ public partial class TerrainViewerApp
             int attempts = 0, successes = 0;
             SessionPickPocketResult? failed = null;
             AreaPickPocketCaught? caught = null;
+            // frames: counts theft attempts
             while (attempts < 10 && InventoryOpen)
             {
                 var steal = session.QueryMapInventory(mapId)!.Holders.Single(h => h.Entity == victim).Items.FirstOrDefault(Plain)?.Entity;
