@@ -141,7 +141,6 @@ point 23	3086	0	action 73
 point 23	3087	0	action 107
 point 24	30010	0	action 25
 point 25	30011	0	action 26
-point 25	30077	0	action 80
 point 26	3065	0	condition 22
 point 26	3080	0	action 70
 point 27	1679	0	action 7
