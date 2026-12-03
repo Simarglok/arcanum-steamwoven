@@ -832,14 +832,50 @@ public partial class TerrainViewerApp
     /// ARC-UI-3341: the sheet's schematics tab and the schematic window's two page arrows draw the kit's face of their state (idle, hover, pressed; the shown tab the pressed face) in the art's place while the set holds the faces
     /// (<paramref name="kitFaces"/>), and the art's own frame otherwise. The arrows show only with more than one page, so the window is given a middle page of three to draw; the pointer is moved and pressed over each control and released
     /// beside it (no page is turned). The captures are the look pictures of the task (with ARC_STEAMWOVEN_KIT_LOOK the real masters; the colour reads are then skipped).
+    /// ARC-DEV-3749: the engine can take a GUI control's hover away at any frame (see BarSmokePointer), so the window's GUI routes a motion, a press and a release to each control with no
+    /// frame between them, and the looks that outlive frames are given to the view itself, with the engine's pointer parked off the view and a hover drop probed during each.
     /// </summary>
     private async Task CheckKitWindowFacesAsync(string tag, Func<int, Task> frames, Action<bool, string> require, bool kitFaces)
     {
         var variant = kitFaces ? "-kit" : "-own";
-        async Task Pointer(Vector2 at) { GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await frames(3); }
-        async Task Press(Vector2 at, bool pressed)
+        static InputEventMouseMotion Motion(Vector2 at, MouseButtonMask held = 0) => new() { Position = at, GlobalPosition = at, ButtonMask = held };
+        static InputEventMouseButton Click(Vector2 at, bool pressed) => new() { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 };
+        // Viewport coordinates, as PointForSelfTest gives them (ARC-DEV-3746).
+        void Gui(InputEvent input) => GetViewport().PushInput(input, true);
+        // The engine's pointer in a gap beside the view, so that what the engine does to its own hover cannot reach the view.
+        void Park(Control view)
         {
-            GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 });
+            var screen = GetViewport().GetVisibleRect();
+            var rect = view.GetGlobalRect();
+            Vector2[] gaps = [new(rect.Position.X / 2, screen.GetCenter().Y), new((rect.End.X + screen.End.X) / 2, screen.GetCenter().Y),
+                new(screen.GetCenter().X, rect.Position.Y / 2), new(screen.GetCenter().X, (rect.End.Y + screen.End.Y) / 2)];
+            var free = gaps.Where(at => screen.HasPoint(at) && !rect.Grow(1).HasPoint(at)).ToList();
+            require(free.Count > 0, $"[{tag}] a point of the screen {screen} lies beside the view {rect}");
+            Gui(Motion(free[0]));
+        }
+        // The window's GUI routing, with no frame in it: its motion lights the control, its press holds it, and the release dragged off it goes to the view that took the press and acts on nothing.
+        void GuiRoutes(string what, Control view, Func<(int? Hovered, int? Held)> pointer, int art, Vector2 at, Vector2 off)
+        {
+            Park(view);
+            Gui(Motion(at));
+            require(pointer().Hovered == art, $"[{tag}] a motion through the GUI hovers {what}: {pointer()}");
+            Gui(Click(at, true));
+            require(pointer() == (art, art), $"[{tag}] a press through the GUI holds {what}: {pointer()}");
+            Gui(Motion(off, MouseButtonMask.Left));
+            require(pointer() == (null, art), $"[{tag}] the held press dragged off {what} through the GUI unlights it: {pointer()}");
+            Gui(Click(off, false));
+            require(pointer() == (null, null), $"[{tag}] the GUI gives the release beside {what} to its view: {pointer()}");
+            Park(view);
+        }
+        // A look that outlives frames is the view's own input (viewport point in, no hover or press in the window's GUI).
+        void Move(Control view, Vector2 at) => view._GuiInput(Motion(view.GetGlobalTransform().AffineInverse() * at));
+        void Button(Control view, Vector2 at, bool pressed) => view._GuiInput(Click(view.GetGlobalTransform().AffineInverse() * at, pressed));
+        // Outside events during such a look, as in BarSmokePointer.ProbeOutsideEvents: the window's focus-out notification and the engine dropping its GUI hover.
+        async Task Outlive()
+        {
+            GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
+            GetViewport().GuiDisableInput = true;
+            GetViewport().GuiDisableInput = false;
             await frames(3);
         }
         // One control in one look: the face the layer holds for the art (or none), and the pixel in the control's middle.
@@ -862,17 +898,22 @@ public partial class TerrainViewerApp
         var tab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
         var tabMiddle = sheet.GetGlobalTransform() * new Vector2(tab.X + 16, tab.Y + 16);
         var beside = sheet.GetGlobalTransform() * new Vector2(300, 200);
-        await Pointer(beside);
+        GuiRoutes("the schematics tab", sheet, () => sheet.PointerArtsForSelfTest, tab.Art, tabMiddle, beside);
+        Move(sheet, beside);
+        await Outlive();
         Check("the schematics tab at rest", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 0, tabMiddle, KitFace);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tab-idle" + variant, frames);
-        await Pointer(tabMiddle);
+        Move(sheet, tabMiddle);
+        await Outlive();
         Check("the hovered schematics tab", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 2, tabMiddle, KitFaceHover);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tab-hover" + variant, frames);
-        await Press(tabMiddle, true);
+        Button(sheet, tabMiddle, true);
+        await Outlive();
         Check("the pressed schematics tab", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 1, tabMiddle, KitFacePressed);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tab-pressed" + variant, frames);
-        await Pointer(beside);
-        await Press(beside, false);
+        Move(sheet, beside);
+        Button(sheet, beside, false);
+        require(sheet.PointerArtsForSelfTest == (null, null), $"[{tag}] the release beside the schematics tab ends its press: {sheet.PointerArtsForSelfTest}");
         _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Schemes); await frames(4);
         Check("the shown schematics tab", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 1, tabMiddle, KitFacePressed);
         EndSheet(); await frames(4);
@@ -889,20 +930,26 @@ public partial class TerrainViewerApp
         {
             // The middle of the arrow's ink: the arrows are 18 x 22 units.
             var middle = window.PointForSelfTest(place.X + 9, place.Y + 11);
-            await Pointer(away);
+            GuiRoutes($"the {name} arrow", window, () => window.PointerArtsForSelfTest, art, middle, away);
+            Move(window, away);
+            await Outlive();
             Check($"the {name} arrow at rest", window.KitFacesForSelfTest, window.OwnFaceArtsForSelfTest, art, 0, middle, KitFace);
             await CaptureHudAsync("steamwoven-" + tag + "-faces-" + name + "-idle" + variant, frames);
-            await Pointer(middle);
+            Move(window, middle);
+            await Outlive();
             Check($"the hovered {name} arrow", window.KitFacesForSelfTest, window.OwnFaceArtsForSelfTest, art, 2, middle, KitFaceHover);
             await CaptureHudAsync("steamwoven-" + tag + "-faces-" + name + "-hover" + variant, frames);
-            await Press(middle, true);
+            Button(window, middle, true);
+            await Outlive();
             Check($"the pressed {name} arrow", window.KitFacesForSelfTest, window.OwnFaceArtsForSelfTest, art, 1, middle, KitFacePressed);
             await CaptureHudAsync("steamwoven-" + tag + "-faces-" + name + "-pressed" + variant, frames);
-            await Pointer(away);
-            await Press(away, false);
+            Move(window, away);
+            Button(window, away, false);
+            require(window.PointerArtsForSelfTest == (null, null), $"[{tag}] the release beside the {name} arrow ends its press: {window.PointerArtsForSelfTest}");
         }
         CloseSchematicsByPlayer(); await frames(4);
         require(!SchematicsOpen && AreaKitSheets.FacesShownForSelfTest.Count == 0, $"[{tag}] the arrows' kit faces go with the window");
+        GD.Print($"ARC-DEV-3749 steamwoven {tag} window faces{variant} checked: GUI routing, rest, hover, pressed");
     }
 
     private async Task CaptureSteamwovenKitAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)

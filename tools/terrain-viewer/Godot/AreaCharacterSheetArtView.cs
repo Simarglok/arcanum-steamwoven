@@ -95,6 +95,8 @@ public partial class AreaCharacterSheetArtView : Control
     internal Vector2 PointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
     /// <summary>ARC-UI-2924: the button the pointer lights now (its kind and index), or null.</summary>
     internal (string Kind, int Index)? HoveredForSelfTest => _hovered is { } hit ? (hit.Kind.ToString(), hit.Index) : null;
+    /// <summary>ARC-DEV-3749: the arts of the buttons the pointer lights and holds now (the native smoke).</summary>
+    internal (int? Hovered, int? Held) PointerArtsForSelfTest => (_hovered is { } hit ? Place(hit).Art : null, _pressed is { } held ? Place(held).Art : null);
 
     public override void _Ready()
     {
