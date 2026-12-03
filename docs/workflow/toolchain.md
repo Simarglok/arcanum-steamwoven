@@ -811,10 +811,14 @@ library only). It lists the steps of [the owner re-check list](owner-checks.md) 
   is preselected. A result stores the folder name only. A report whose `report.md` head has the line `Check: ARC-TYPE-NNN#k`
   (ARC-DEV-2189, below) is listed under that step first, marked `★`, and the newest one is preselected for the step, whatever
   its time; a report tagged for another step is never preselected by time.
-- **Active check (ARC-DEV-2189).** Opening a step on the page (click, `j`/`k`) writes its id as one line into
+- **Active check (ARC-DEV-2189).** A step the owner picks on the page (click, `j`/`k`, a Tab focus, the `s` `d` `c` `n` keys on the
+  highlighted step, Reopen) has its id written as one line into
   `local/qa/active-check.txt` of the main checkout (git-ignored; the viewer's Ctrl+B reads it and tags its report, see the
   [bug report](../rendering/terrain-viewer.md)). The file is removed when the page starts and when it stops (Ctrl-C), and the viewer
   ignores one older than 12 hours. `POST /api/active {"step": ID or null}` writes or clears it (only a step of the list).
+  ARC-DEV-3841: the step the page selects itself after a mark moved the marked one to the answered group is highlighted only and the
+  file is cleared, so a report is not tagged with it until it is picked; the focus the page sets itself and the focus a window
+  coming back restores do not pick (`PageActiveTests` in `test_qa.py` runs the page's script under macOS JavaScriptCore or node).
 - **Results.** `local/qa/results.jsonl` of the main checkout (git-ignored with the rest of `local/`): one JSON event per line,
   appended under a file lock, the latest event of a step wins, an unreadable line is skipped and counted. A result can be changed
   later; the page and `qa sync` read the same file, so a restart loses nothing.
@@ -842,7 +846,9 @@ library only). It lists the steps of [the owner re-check list](owner-checks.md) 
   no report and the note kept: the step is listed again, and reports older than that event no longer answer it. `POST /api/reopen`.
 - **Stale list and stale check (ARC-DEV-3130).** A `checks.json` older than 72 hours (its `ts`, else the file time) is the list of an earlier
   build: the overlay shows no steps and says so, clears `active-check.txt` and picks no current step (the game used to rewrite the file at
-  every start with the first unanswered step of that old list, so a check of 2026-11-15 was stamped on every later report). A Ctrl+B
+  every start with the first unanswered step of that old list, so a check of 2026-11-15 was stamped on every later report). ARC-DEV-3246:
+  a list that passes the limit while the game runs is dropped the same way at the overlay's next reading of it (opening it, a mark,
+  Reopen, a sent report), and a list dated more than 1 hour ahead of the clock is refused like an old one. A Ctrl+B
   report is tagged with the active step only when the folder's list is fresh and has the step and the step was not answered more than 12 hours ago (a mark or report of the last 12 hours still tags, so marking then describing with Ctrl+B works); a bare
   active file with no `checks.json` beside it (an automated run) is taken as it is. `./arcanum qa refresh` (`--dry-run` first)
   rebuilds `checks.json` from the ref without starting the page and removes an `active-check.txt` that names a step the list does not
