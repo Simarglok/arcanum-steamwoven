@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Traversal;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.TerrainViewer.Core;
@@ -84,7 +85,7 @@ public partial class TerrainViewerApp
                     else if (frames % 4 == 0) await Frame();
                     Require(_readyMapName is not null && _mapStreamFailedAt is null, $"cycle {cycle}: the window did not load: {_mapStreamStatus}");
                     var now = (AreaGridSession)_worldActor.Session!;
-                    if (!MapStreamInFlight && now.State.Phase == MovementPhase.Settled && now.Chart.ToWorld(now.State.CommittedCell) == goalWorld) break;
+                    if (!MapStreamInFlight && now.State.Phase == MovementPhase.Settled && now.Chart.ToWorld(now.State.CommittedCell) == goalWorld && !WindowDue(goalWorld)) break;
                 }
                 var end = (AreaGridSession)_worldActor.Session!;
                 Require(!MapStreamInFlight && end.Chart.ToWorld(end.State.CommittedCell) == goalWorld,
@@ -93,6 +94,9 @@ public partial class TerrainViewerApp
                 await Draw();
                 Require(_canvas!.AreaVisibleCount > 0, $"cycle {cycle}: nothing is drawn after the walk {what}");
             }
+            // A window move the cell calls for that has not begun yet: a slow load can bring the hero to the goal before the move after it starts.
+            bool WindowDue(AreaStepCell cell) => _mapWindowCentre is { } centre && new AreaSectorCoordinate(cell.X >> 6, cell.Y >> 6) is var sector
+                && sector != centre && sector != _mapStreamFailedAt && Beyond(centre, cell) >= StreamMargin;
             // ARC-DEV-2734: out until the main map's window moves, then back until it stands around the sector it began on.
             async Task WindowMoves()
             {

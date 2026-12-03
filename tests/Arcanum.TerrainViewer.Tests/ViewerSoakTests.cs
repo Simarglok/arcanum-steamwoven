@@ -55,8 +55,8 @@ public sealed class ViewerSoakTests
         StringAssert.Contains(problem, "ARC_SOAK_LOG");
     }
 
-    private static ViewerSoakSample Sample(int seconds, long texture, long gc = 100, long workingSet = 1000, string window = "CharacterEditor", int objects = -1, int files = 40, int threads = 33, long live = 50)
-        => new(seconds, window, 59.94, texture, 7, 8, objects >= 0 ? objects : 5000 + seconds, 700, 300, 0, 9, gc, live, 3, 2, 1, workingSet, threads, files);
+    private static ViewerSoakSample Sample(int seconds, long texture, long gc = 100, long workingSet = 1000, string window = "CharacterEditor", int objects = -1, int files = 40, int threads = 33, long live = 50, long video = 7)
+        => new(seconds, window, 59.94, texture, video, 8, objects >= 0 ? objects : 5000 + seconds, 700, 300, 0, 9, gc, live, 3, 2, 1, workingSet, threads, files);
 
     [TestMethod]
     public void RowMatchesTheHeaderColumns()
@@ -104,15 +104,14 @@ public sealed class ViewerSoakTests
     }
 
     [TestMethod]
-    public void AGodotCounterBelowZeroIsReadSignedAndItsGrowthStillFails()
+    public void VideoMemoryIsJudgedAndTheTextureCounterIsNot()
     {
-        // ARC-DEV-2734: the texture sum wraps below zero after a map load; a plain cast pinned it to long.MaxValue and no growth could show.
+        // ARC-DEV-2734: on Metal the texture counter falls with every map load (#3333), so only the video memory, which holds the textures, is judged.
         var mib = 1024L * 1024;
-        Assert.AreEqual(123L, ViewerResourceLine.SignedCounter(123));
-        Assert.AreEqual(-40 * mib, ViewerResourceLine.SignedCounter(18446744073709551616.0 - 40.0 * mib));
-        var problems = ViewerSoakLimits.Exceeded([Sample(130, -300 * mib), Sample(300, -100 * mib)]);
+        Assert.AreEqual(0, ViewerSoakLimits.Exceeded([Sample(130, 1), Sample(300, 900 * mib)]).Count);
+        var problems = ViewerSoakLimits.Exceeded([Sample(130, 1, video: 1 * mib), Sample(300, 1, video: 900 * mib)]);
         Assert.AreEqual(1, problems.Count, string.Join("; ", problems));
-        StringAssert.Contains(problems[0], "texture grew by 209715200");
+        StringAssert.Contains(problems[0], "video grew by");
     }
 
     [TestMethod]
