@@ -413,6 +413,7 @@ public sealed partial class GameSessionOwner
             _reads.RatioReads = 0;
             _reads.StatReads.Clear();
             _awardsInRun = 0;
+            _reads.WearPlanned = point is SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff;
             _questRequestsInRun = 0;
             _raisedBeforeRun = _awardRaisesLevel;
             using var host = ScrRefusalRecord.ForHost("session-item");
@@ -422,7 +423,7 @@ public sealed partial class GameSessionOwner
             _runs.Add(new(point, attachee, run));
             Failure = _reads.UnknownFlag ? GameSessionOwner.ItemScriptUnsupported(run, "the script reads a global flag the session does not know")
                 : _reads.UnknownObject ? GameSessionOwner.ItemScriptUnsupported(run, "the script names an object the session does not know")
-                : _reads.MidMoveQuestion ? GameSessionOwner.ItemScriptUnsupported(run, "a held, wielded or portal question in an item script is not modelled")
+                : _reads.MidMoveQuestion ? GameSessionOwner.ItemScriptUnsupported(run, "a held, wielded, worn or portal question in an item script is not modelled")
                 : _reads.StaleQuestion ? GameSessionOwner.ItemScriptUnsupported(run, "a world question after an earlier run's effects of the move is not modelled")
                 : _owner.ItemScriptEffects(run, _host, _messages, NpcTriggerer);
             if (Failure == GameSessionFailure.None && _randomExhausted) Failure = GameSessionFailure.RandomExhausted;
@@ -1139,7 +1140,7 @@ public sealed partial class GameSessionOwner
     private sealed class SessionFlagReads(GameSessionOwner session, ISessionItemScriptHost host, ItemScriptRuns runs, IScrWorldService? service) : ScrDelegatingQueries, IScrHost, IScrQuestWrites
     {
         // ARC-SCRIPT-2335 (IV1–IV4): the world questions of the loop for, the container vicinity kinds, the follower kinds (ARC-SCRIPT-2336) and the name condition go to the host's world part. A host without it, an object or a centre it does not know makes the run unanswerable
-        // (UnknownObject: the session refuses the move). The set admits no held-item, wielded-item or reputation question and asks a location for distance between only (ARC-SCRIPT-2426); random (ARC-SCRIPT-2377) draws from the move's copy of the session's generator, so no other is asked (ARC-SCRIPT-2347 added the quest state and object type answers).
+        // (UnknownObject: the session refuses the move). Distance between (ARC-SCRIPT-2426) asks a location; random (ARC-SCRIPT-2377) draws from the move's copy of the session's generator, so no other is asked (ARC-SCRIPT-2347 added the quest state and object type answers).
         // Implementing these interfaces also switches off the dispatcher's guard that a set's commands have a host answer: a later widening of the admission (within range, the held-item, wielded-item and reputation guard conditions) must answer here first (ItemWorldScriptTests pins what the stubs below assume).
         private ISessionItemWorldHost? ItemWorld => host as ISessionItemWorldHost;
 
@@ -1160,7 +1161,18 @@ public sealed partial class GameSessionOwner
         /// <summary>A question the world service answered after the move planned effects it does not see.</summary>
         internal bool StaleQuestion { get; private set; }
 
-        /// <summary>A question about an inventory or a portal around the item: the move is changing the former, and the host places no portal search around an item.</summary>
+        /// <summary>Whether the run is a wield on or off run: the world still holds the equipment as it was before the move.</summary>
+        internal bool WearPlanned { get; set; }
+
+        // ARC-SCRIPT-3893: what the worn equipment changes (the armour part, skills, vitals, reaction) is stale in a wield run: refused as an inventory question.
+        private IScrWorldService OfTheWorn { get { MidMoveQuestion |= WearPlanned; return World; } }
+        public override int? ArmorOf(ScrObjectRef obj) => OfTheWorn.ArmorOf(obj);
+        public override int? SkillLevel(ScrObjectRef obj, int skill) => OfTheWorn.SkillLevel(obj, skill);
+        public override (int Current, int Maximum)? HitPoints(ScrObjectRef obj) => OfTheWorn.HitPoints(obj);
+        public override (int Current, int Maximum)? FatiguePoints(ScrObjectRef obj) => OfTheWorn.FatiguePoints(obj);
+        public override int? ReactionOf(ScrObjectRef npc, ScrObjectRef pc) => OfTheWorn.ReactionOf(npc, pc);
+
+        /// <summary>A question the move's own change affects (held, wielded or worn), or a portal search, which the host places around no item.</summary>
         internal bool MidMoveQuestion { get; private set; }
 
         public override IReadOnlyList<ScrObjectRef> ContainersInVicinity(ScrObjectRef centre)
@@ -1218,7 +1230,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2377 (IV44): random (37) draws from the session's generator in the move (a trial copy of the stream the commit takes over), so the runs of a move continue one sequence and a refused move spends none.
         public override int Random(int low, int high) => runs.Draw(low, high);
 
-        // ARC-SCRIPT-2377 (IV45, CQ1, CQ2): get social class and get origin go to the host's world part; an object it reads no row for stops the run as an absent one does (UnknownObject: the session refuses the move). The faction and armor getters are not admitted.
+        // ARC-SCRIPT-2377 (IV45, CQ1, CQ2): get social class and get origin go to the host's world part; an object it reads no row for stops the run as an absent one does (UnknownObject: the session refuses the move).
         public override int? SocialClassOf(ScrObjectRef obj)
         {
             var value = ItemWorld?.SocialClassOf(obj);
@@ -1241,7 +1253,7 @@ public sealed partial class GameSessionOwner
             UnknownObject |= at is null;
             return at;
         }
-        // ARC-SCRIPT-3786 (SQ6): obj has blessing and obj has curse: only the PC holds any, as the move's earlier runs left the lists. The set admits no other story condition, which throws if asked.
+        // ARC-SCRIPT-3786 (SQ6): obj has blessing and obj has curse: only the PC holds any, as the move's earlier runs left the lists.
         public override bool? HasBlessing(ScrObjectRef obj, int number, bool curse) => host.IsPc(obj) && runs.HoldsBlessing(curse ? SessionBlessingKind.Curse : SessionBlessingKind.Blessing, number);
         // ARC-SCRIPT-3893: the game-wide state as the move's quest requests leave it.
         public override int GlobalQuestState(int quest) => runs.PlannedQuest(pc: false, quest) ?? World.GlobalQuestState(quest);
@@ -1272,7 +1284,7 @@ public sealed partial class GameSessionOwner
         }
 
         // ARC-SCRIPT-2347 (IV14, IV15): obj is dead goes to the host's world part (an object it does not know refuses the move); monster generator disabled (46) reads the session's generator table as the use host does (a slot without an entry is
-        // not blocked), under the toggles the move's earlier runs planned (ARC-SCRIPT-2378). The switched-off test and the open and can-open tests are not admitted and throw if asked.
+        // not blocked), under the toggles the move's earlier runs planned (ARC-SCRIPT-2378).
         public override bool? IsDead(ScrObjectRef obj)
         {
             var dead = ItemWorld?.IsDead(obj);
@@ -1282,7 +1294,7 @@ public sealed partial class GameSessionOwner
 
         public override bool GeneratorBlocked(int slot) => runs.PlannedGenerator(slot) ?? session.QueryGeneratorSlot(slot)?.Blocked ?? false;
         public override bool? IsSwitchedOff(ScrObjectRef obj) => runs.PlannedOff(obj) ?? World.IsSwitchedOff(obj);
-        // ARC-SCRIPT-3597: toggle open or closed asks the state it leaves; the obj is open condition is not admitted.
+        // ARC-SCRIPT-3597: toggle open or closed asks the state it leaves.
         public override bool? IsOpen(ScrObjectRef obj) => Known(ItemWorld?.IsOpen(obj));
         public override bool? CanOpen(ScrObjectRef obj) => Known(ItemWorld?.CanOpen(obj));
         private bool Known(bool? answer)
@@ -1290,7 +1302,7 @@ public sealed partial class GameSessionOwner
             if (answer is null) UnknownObject = true;
             return answer ?? false;
         }
-        // ARC-SCRIPT-3586: the state a toggle sector blocked flips; the sector is blocked test is not admitted.
+        // ARC-SCRIPT-3586: the state a toggle sector blocked flips.
         public override bool SectorBlocked(int x, int y) => runs.SectorBlockedNow(x, y);
 
         internal bool UnknownFlag { get; private set; }

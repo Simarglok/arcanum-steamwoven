@@ -1627,6 +1627,11 @@ public sealed class ItemWorldScriptTests
             Program(Do(C(ScrCatalogue.Action.FloatLine, N(1), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
             Program(Do(C(ScrCatalogue.Action.UnfogTownMap, N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
             Program(Do(C(ScrCatalogue.Action.QueueSlide, N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            Program(Do(C(ScrCatalogue.Action.TransformObject, N(5000))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            Program(Do(C(ScrCatalogue.Action.StopScriptEyeCandy, N(1), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            Program(Do(C(ScrCatalogue.Action.FloatNewspaperHeadline, N(0), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            FlagIf(C(ScrCatalogue.Condition.IsWieldingItem, (Triggerer, 0), N(1))),
+            Program(Do(C(ScrCatalogue.Action.LoopFor, ((byte)ScrFocusKind.EveryPortalInVicinity, 0))), Do(C(ScrCatalogue.Action.LoopEnd)), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
             FlagIf(C(ScrCatalogue.Condition.HasItemNamed, (Triggerer, 0), N(1))),
         };
         foreach (var (program, index) in refusals.Select((program, index) => (program, index)))
