@@ -413,7 +413,6 @@ public sealed partial class GameSessionOwner
             _reads.RatioReads = 0;
             _reads.StatReads.Clear();
             _awardsInRun = 0;
-            _reads.WearPlanned = point is SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff;
             _questRequestsInRun = 0;
             _raisedBeforeRun = _awardRaisesLevel;
             using var host = ScrRefusalRecord.ForHost("session-item");
@@ -1161,16 +1160,13 @@ public sealed partial class GameSessionOwner
         /// <summary>A question the world service answered after the move planned effects it does not see.</summary>
         internal bool StaleQuestion { get; private set; }
 
-        /// <summary>Whether the run is a wield on or off run: the world still holds the equipment as it was before the move.</summary>
-        internal bool WearPlanned { get; set; }
-
-        // ARC-SCRIPT-3893: what the worn equipment changes (the armour part, skills, vitals, reaction) is stale in a wield run: refused as an inventory question.
-        private IScrWorldService OfTheWorn { get { MidMoveQuestion |= WearPlanned; return World; } }
-        public override int? ArmorOf(ScrObjectRef obj) => OfTheWorn.ArmorOf(obj);
-        public override int? SkillLevel(ScrObjectRef obj, int skill) => OfTheWorn.SkillLevel(obj, skill);
-        public override (int Current, int Maximum)? HitPoints(ScrObjectRef obj) => OfTheWorn.HitPoints(obj);
-        public override (int Current, int Maximum)? FatiguePoints(ScrObjectRef obj) => OfTheWorn.FatiguePoints(obj);
-        public override int? ReactionOf(ScrObjectRef npc, ScrObjectRef pc) => OfTheWorn.ReactionOf(npc, pc);
+        // ARC-SCRIPT-3893: what the worn equipment changes (the armour part, skills, vitals, reaction) may be stale in any run of a move that changes it (wield on and off, remove and insert item of a worn item, a swap), and the
+        // world holds the equipment of before the move: refused as an inventory question (no installed item script asks).
+        public override int? ArmorOf(ScrObjectRef obj) { MidMoveQuestion = true; return null; }
+        public override int? SkillLevel(ScrObjectRef obj, int skill) { MidMoveQuestion = true; return null; }
+        public override (int Current, int Maximum)? HitPoints(ScrObjectRef obj) { MidMoveQuestion = true; return null; }
+        public override (int Current, int Maximum)? FatiguePoints(ScrObjectRef obj) { MidMoveQuestion = true; return null; }
+        public override int? ReactionOf(ScrObjectRef npc, ScrObjectRef pc) { MidMoveQuestion = true; return null; }
 
         /// <summary>A question the move's own change affects (held, wielded or worn), or a portal search, which the host places around no item.</summary>
         internal bool MidMoveQuestion { get; private set; }

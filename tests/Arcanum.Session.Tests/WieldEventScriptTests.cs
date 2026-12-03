@@ -722,7 +722,7 @@ public sealed class WieldEventScriptTests
         Assert.AreEqual("kit:3", world.Ran.Single().Attachee?.Entity);
     }
 
-    // ARC-SCRIPT-3893 (ledger TZ68): in a wield run the world still holds the equipment of before the move, so a question the worn items change refuses the move.
+    // ARC-SCRIPT-3893 (ledger TZ68): the world holds the equipment of before the move, so a question the worn items change refuses it.
     private sealed class ArmorWorld : ScrDelegatingQueries
     {
         protected override IScrWorldService World => throw new InvalidOperationException("not asked");
