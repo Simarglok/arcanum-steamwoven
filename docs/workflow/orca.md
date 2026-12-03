@@ -280,9 +280,9 @@ the worker; the report arrived as agent mail and a later `check` found nothing.
    may answer their questions itself (step 3). With running workers in two old
    Runs, the one not held is read with `inbox --run RUN` until it can be taken.
    Before the next `run-use`, run `check` on the held Run until `No messages.`;
-   a report that waited in the next Run is returned by `check`. A worker cannot
-   take its own or an ancestor's Run, and a session never runs `run-use` on a
-   Run whose coordinator it is not replacing.
+   after the switch, `check` returns a report that waited in the next Run. A
+   worker cannot take its own or an ancestor's Run, and a session never runs
+   `run-use` on a Run whose coordinator it is not replacing.
 3. **Unhandled reports and questions.** `orca orchestration check` now returns
    them and marks them handled; repeat until `No messages.` A report that waited
    may also arrive in the chat as agent mail after `check` returned it
