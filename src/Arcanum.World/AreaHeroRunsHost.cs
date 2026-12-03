@@ -235,6 +235,13 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// <summary>ARC-DEV-175: whether <paramref name="run"/> is a pickup of the hero this host steps: the bottom goal 15 (pick up an item) of the owner <c>pc</c>.</summary>
     public static bool IsHeroPickup(GoalRun run) => run.Owner == Hero && run.Bottom.Goal == GoalType.PickupItem;
 
+    /// <summary>ARC-WORLD-3694: whether <paramref name="run"/> walks as an approach (a use, pickup, talk or attack run), whose walk the original plans again after a refused step
+    /// (goal 61 pops to its parent, ledger LR11 and AP5), unlike the walk to a clicked tile.</summary>
+    public static bool IsHeroApproach(GoalRun run) => IsHeroUse(run) || IsHeroPickup(run) || IsHeroTalk(run) || IsHeroAttack(run);
+
+    /// <summary>ARC-WORLD-3694: the hero has an approach run on the table now.</summary>
+    public bool Approaching => _session.QueryGoals().RunsOf(Hero).Any(IsHeroApproach);
+
     /// <summary>ARC-DEV-182: the hero's throw run (goal 37).</summary>
     public static bool IsHeroThrow(GoalRun run) => run.Owner == Hero && run.Bottom.Goal == GoalType.ThrowItem;
 
