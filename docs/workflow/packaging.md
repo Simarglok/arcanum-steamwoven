@@ -193,7 +193,8 @@ report, one line per step, for each failed step (and each failed smoke) its run 
 of context and last error, and a `RESULT` line, to
 `artifacts/packages/logs/daily/report.txt` (the next run replaces the folder); stdout shows the same `DAILY` lines.
 Nothing else under `artifacts/packages` is written by `daily` itself, so the bug reports beside a package
-(`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS` or `SKIP` of a packaged commit;
+(`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS`, `SKIP` of a packaged commit or a
+playing owner (at the start or before the export gates: `RESULT SKIP`);
 1 `RESULT FAIL` (a check, the smoke chain, the export gates or a package failed; the line names the failed checks, the smoke and the export result together; a package that passed is still installed and named),
 `RESULT STOPPED` (a stop signal; the worktree is still removed) or `SKIP` of a commit that already failed.
 
