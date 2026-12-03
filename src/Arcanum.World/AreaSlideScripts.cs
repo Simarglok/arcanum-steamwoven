@@ -47,11 +47,11 @@ public static class AreaSlideScripts
     public static int ScriptOf(AreaSlideKind kind) => FirstScript + (int)kind;
 
     /// <summary>
-    /// ARC-SCRIPT-3645: the set of a slide run the shown map's use host takes: <see cref="ScrAdmissionSet.SlideScripts"/>, the use host's item-use, heartbeat, placed and combat-point sets (their effects go through its one apply step)
+    /// ARC-SCRIPT-3645: the set of a slide run the shown map's use host takes: <see cref="ScrAdmissionSet.SlideScripts"/>, the use host's item-use, placed and event sets (their effects go through its one apply step)
     /// and <see cref="ScrEffectApplier.HostEffectActions"/>. A conversation is not among them: the run has no NPC.
     /// </summary>
     public static ScrAdmissionSet Admission { get; } = Union("S58-slides-use-host",
-        [ScrAdmissionSet.SlideScripts, AreaUseScriptHost.ItemUseAdmission, AreaUseScriptHost.HeartbeatAdmission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.CombatPointAdmission],
+        [ScrAdmissionSet.SlideScripts, AreaUseScriptHost.ItemUseAdmission, AreaUseScriptHost.PlacedAdmission, AreaUseScriptHost.EventAdmission],
         ScrEffectApplier.HostEffectActions);
 
     private static ScrAdmissionSet Union(string name, IReadOnlyList<ScrAdmissionSet> sets, IEnumerable<int> actions) => new(name,
