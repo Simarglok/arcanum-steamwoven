@@ -15,8 +15,10 @@ GODOT = Path(__file__).resolve().parents[2] / "tools" / "terrain-viewer" / "Godo
 COUNTED = re.compile(r"\bfor \((?:var|int|long) (\w+) = \d+[^;\n]*; ([^;\n]*); [^\n{]*?(?:\b\1(?:\+\+| \+= )|\+\+\1\b)")
 WHILE = re.compile(r"\bwhile \(")
 FOR = re.compile(r"\bfor \(")
-# `do {` or an unbraced `do await`; the word in a comment or a message is followed by neither.
-DO = re.compile(r"\bdo\b(?=\s*\{|\s+await\b)")
+# `do {`, or an unbraced `do` before an `await` or an assignment; the word in a message is followed by none of them.
+DO = re.compile(r"\bdo\b(?=\s*\{|\s+await\b|\s+[\w.\[\]]+ ?[-+*/]?=(?!=))")
+# A string or character literal (kept, so that `//` inside it is not a comment) or a comment (blanked).
+LITERAL_OR_COMMENT = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+')|//[^\n]*|/\*.*?\*/""", re.S)
 ELSE = re.compile(r"\s*else\b")
 INITIALISED = re.compile(r"(\w+) =(?!=)")
 # A comparison that counts as it goes: `++waited > 1800`, `frames++ < 60`, `budget-- > 0`, `n++ == 600`.
@@ -28,6 +30,11 @@ NESTED_COUNTER = re.compile(r"\bfor \((?:var|int|long) (\w+)")
 LEAVES = re.compile(r"\b(?:break|return)\b")
 GIVES_UP = re.compile(r"\b(?:break|return|throw)\b")
 MARK = re.compile(r"^\s*// frames: \S")
+
+
+def without_comments(source: str) -> str:
+    """The source with every comment turned into spaces, so that offsets and line numbers stay."""
+    return LITERAL_OR_COMMENT.sub(lambda match: match.group(1) or re.sub(r"[^\n]", " ", match.group()), source)
 
 
 def split_statement(rest: str):
@@ -114,7 +121,8 @@ def nested_loops(condition: str, body: str):
     counters = set(NESTED_COUNTER.findall(body))
     for _, _, inner, inner_body, _ in loops:
         counters |= {name for name in stepped(inner) | stepped(inner_body)
-                     if compares(name, inner) and not compares(name, condition) and name not in stepped(outside)}
+                     if compares(name, inner) and not any(compares(name, text) for text in (condition, outside))
+                     and name not in stepped(outside)}
     plain = body
     for _, header, *_ in loops:
         plain = plain.replace(header, "while ()")
@@ -164,10 +172,11 @@ def counts_in_the_body(header: str, condition: str, body: str, incrementor: str,
 def unmarked_counted_waits(source: str):
     """The (line number, line) of each counted wait of the source that has no `// frames:` comment above it."""
     found = []
+    lines = source.split("\n")
+    source = without_comments(source)
 
     def report(start: int):
         number = source.count("\n", 0, start) + 1
-        lines = source.split("\n")
         if number < 2 or not MARK.match(lines[number - 2]):
             found.append((number, lines[number - 1].strip()[:160]))
 
@@ -237,6 +246,11 @@ class SmokeWaitTests(unittest.TestCase):
             # Every branch of the `if` that looks at a count is read.
             "while (SmokeWaiting(ref until)) { await Frame(); n++; if (n < 600) continue; else break; }",
             "while (SmokeWaiting(ref until))\n{\n    await Frame();\n    n++;\n    if (n < 600) { Note(); }\n    else if (Bad()) { Note(); }\n    else { throw new E(); }\n}",
+            # A nested loop's counter that the outer body tests too bounds the outer loop.
+            "while (!Done()) { await Frame(); while (queue.Count > seen) { Drain(); seen++; } if (seen > 600) break; }",
+            "do // wait\n{ await Frame(); n++; } // until\nwhile (n < 600 && !Done());",
+            "do x = await Frame(); while (n++ < 600);",
+            "while (SmokeWaiting(ref until)) { await Frame(); n++; if (n < 600) { Note(); } // later\n else { break; } }",
             # A counter stepped around a nested loop as well as in it is still the outer loop's.
             "while (!Done()) { while (n < 3) { Tick(); n++; } n++; if (n > 600) break; await Frame(); }",
         ):
@@ -264,6 +278,7 @@ class SmokeWaitTests(unittest.TestCase):
             "while (!Done()) { var n = 0; do { n++; } while (n < 3); if (Bad()) break; await Frame(); }",
             "while (!Done()) { while (n++ < 3) Tick(); if (Bad()) break; await Frame(); }",
             "while (SmokeWaiting(ref until)) { await Frame(); n++; if (n < 3) Trace(); else Note(); if (Done()) break; }",
+            "// while (n++ < 600) await Frame();\nTick(\"http://x\"); /* do { n++; } while (n < 600 && !Done()); await */",
         ):
             self.assertEqual([], unmarked_counted_waits(sample), sample)
 
