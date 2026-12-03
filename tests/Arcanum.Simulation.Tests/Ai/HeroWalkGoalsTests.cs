@@ -50,6 +50,10 @@ public sealed class HeroWalkGoalsTests
             return running ? 250 : 500;
         }
 
+        // ARC-WORLD-3897: the cells given as steps the original's check tests no living critter on.
+        public readonly List<CellCoord> Untested = [];
+        public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested.Add(next); return BeginStep(from, next, running); }
+
         public bool StepPending(CellCoord from, CellCoord to) => Pending is { } p && p.From == from && p.To == to;
         public bool FollowRoute(CellCoord destination) { Log.Add("route"); Following = true; return true; }
         public bool RouteFollowing(CellCoord destination) => Following;
@@ -316,6 +320,19 @@ public sealed class HeroWalkGoalsTests
         Assert.AreEqual(AiRunEnd.EndStep, steps[^1].Step.End);
         Assert.AreEqual(2, w.Log.Count(l => l.StartsWith("walk ", StringComparison.Ordinal)));
         Assert.AreEqual(new CellCoord(12, 10), w.At);
+    }
+
+    [TestMethod]
+    public void OnlyTheStepsBeforeASegmentsLastOneAreGivenAsCritterUntestedAndAStraightRunGivesNone()
+    {
+        // ARC-WORLD-3897 (ledger LR12): a path of ten cells is a segment of eight and one of two.
+        var w = new World { Facing = 5 };
+        Drive(Run(new(20, 10)), w);
+        CollectionAssert.AreEqual(new[] { 11, 12, 13, 14, 15, 16, 17, 19 }, w.Untested.Select(c => c.X).ToArray(), "not 18 and 20, the segments' last steps");
+        var straight = new World { Facing = 5, StraightPlan = true };
+        Drive(Run(new(13, 10)), straight);
+        Assert.AreEqual(0, straight.Untested.Count, "the straight-line retry tests every step (LR4)");
+        Assert.AreEqual(new CellCoord(13, 10), straight.At);
     }
 
     [TestMethod]
