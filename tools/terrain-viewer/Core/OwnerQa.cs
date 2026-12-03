@@ -570,9 +570,10 @@ public sealed class OwnerQaSession
 
     /// <summary>The Send notice's sentence about where the session went after the report of <paramref name="sent"/> moved it off that
     /// step. ARC-DEV-3863: a fresh list without steps, or one with only answered steps and not the sent one, leaves no current step and
-    /// no <see cref="Problem"/>, so the sentence says that itself.</summary>
+    /// no <see cref="Problem"/>, so the sentence says that itself. ARC-DEV-3900: a read problem ends with the exception's own text, so
+    /// its closing period is dropped before the sentence's.</summary>
     public string MovedNotice(string sent) => CurrentId is null
-        ? $" No step is listed now: {Problem ?? (_steps.Count == 0 ? "the list has no steps" : "every step of the list is answered")}."
+        ? $" No step is listed now: {Problem?.TrimEnd('.') ?? (_steps.Count == 0 ? "the list has no steps" : "every step of the list is answered")}."
         : $" Now on {CurrentId}{(CurrentPicked ? "" : " (not tagged on Ctrl+B until you pick it)")}; to mark {sent}, pick it in the Answered group.";
 
     /// <summary>ARC-DEV-3835: the longest piece of free text (a note, a write problem) the window's notice carries.</summary>
