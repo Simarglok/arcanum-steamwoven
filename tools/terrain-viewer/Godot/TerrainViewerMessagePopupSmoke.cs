@@ -37,9 +37,12 @@ public partial class TerrainViewerApp
             var rect = _messagePopupView!.RectForSelfTest;
             Require(rect.Position.DistanceTo(at + new Vector2(x, y) * factor) < 1 && rect.Size.DistanceTo(new Vector2(width, height) * factor) < 1, $"the container's place {rect}");
             await CaptureHudAsync(capture, frames);
-            _messageClockShiftForSelfTest += AreaMessagePopup.DurationMilliseconds * 2 / 3;
+            // The capture takes real time: the checks of the 3 s start from a fresh draw, each with 1 s to spare.
+            PostMessage(AreaLevelMessages.Encumbrance(1, texts), "smoke message");
+            _messageClockShiftForSelfTest += AreaMessagePopup.DurationMilliseconds / 3;
             await frames(2);
             Require(Up(), "still up before 3 s");
+            _messageClockShiftForSelfTest += AreaMessagePopup.DurationMilliseconds / 3;
             PostMessage(AreaLevelMessages.Encumbrance(2, texts), "smoke message");
             _messageClockShiftForSelfTest += AreaMessagePopup.DurationMilliseconds * 2 / 3;
             await frames(2);
