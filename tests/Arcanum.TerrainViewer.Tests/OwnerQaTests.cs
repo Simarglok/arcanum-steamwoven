@@ -192,6 +192,20 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void The_poll_that_takes_a_list_keeps_the_page_pick_of_an_answered_step()
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var now = DateTime.UtcNow;
+        var session = new OwnerQaSession(_folder, "b");
+        WriteChecks("new5678", now);
+        File.WriteAllText(active, "ARC-DEV-100#2\n");
+        Assert.IsTrue(session.Poll(now));
+        Assert.AreEqual("ARC-DEV-100#2", session.CurrentId);
+        Assert.IsTrue(session.CurrentPicked);
+        Assert.AreEqual("ARC-DEV-100#2\n", File.ReadAllText(active));
+    }
+
+    [TestMethod]
     public void The_poll_drops_an_expired_list_even_when_the_file_cannot_be_read()
     {
         var active = Path.Combine(_folder, BugReportCheck.FileName);
