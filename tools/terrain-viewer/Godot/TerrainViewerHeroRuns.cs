@@ -162,14 +162,20 @@ public partial class TerrainViewerApp
             return app.RouteSourceFor(grid).StepEntersCritter(chartFrom, RoutePlanner.Toward(chartFrom, chartNext)) ? AiStepBlock.Occupied : AiStepBlock.Clear;
         }
 
-        public int BeginStep(CellCoord from, CellCoord next, bool running)
+        public int BeginStep(CellCoord from, CellCoord next, bool running) => GiveHeroStep(from, next, passesCritters: false);
+
+        // ARC-WORLD-3897 (ledger LR12): the Original setting admits this step past living critters (outside combat mode every step passes them already).
+        public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) =>
+            GiveHeroStep(from, next, app._areaSession?.Rules.Navigation.MiddleStepPassesCritters == true);
+
+        private int GiveHeroStep(CellCoord from, CellCoord next, bool passesCritters)
         {
             if (Feet() is not { } feet) return 0;
             // A route that follows a goal of its own (an approach to an object that replaced the walk) is not the walk's feet: no step is given over it.
             if (feet.Route is { Status: RouteFollowStatus.Following, Given: false }) return 0;
             var chartFrom = Chart(feet.Grid, from);
             var chartNext = Chart(feet.Grid, next);
-            if (!feet.Route.GiveStep(chartFrom, chartNext, app.WorldTime)) return 0;
+            if (!feet.Route.GiveStep(chartFrom, chartNext, app.WorldTime, passesCritters)) return 0;
             app._heroStepsGiven++;
             var duration = app._worldActor.AreaGaitTiming?.For(app.StepGait(), RoutePlanner.Toward(chartFrom, chartNext)) ?? DiagnosticGridSession.LiveDuration;
             return (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);

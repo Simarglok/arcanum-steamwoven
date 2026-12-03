@@ -136,6 +136,9 @@ public sealed class AreaGridSession : IGridSession
     /// so neither T0 PCs and NPCs nor the live actors of <see cref="Occupancy"/> refuse them. Read once per advance; null or false keeps
     /// the ordinary overlay.</summary>
     public Func<bool>? CrittersPass { get; set; }
+    /// <summary>ARC-WORLD-3897: asked for each step's admission; yes admits that one step past living critters, as <see cref="CrittersPass"/> does for all of them (the PC's
+    /// middle walk step in combat under the Original rule mode, ledger LR12). Null or false changes nothing.</summary>
+    public Func<CellCoord, CellCoord, bool>? StepPassesCritters { get; set; }
     /// <summary>ARC-WORLD-051: the runtime passage of the map's doors and windows (read at every assessment); null keeps
     /// their T0 rules.</summary>
     public Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? Portals { get; set; }
@@ -198,7 +201,7 @@ public sealed class AreaGridSession : IGridSession
         var (result, evidence) = GridReplay.Run(State, target, batches, key =>
         {
             var assessment = Assess(key.From, key.To, key.Direction);
-            var live = pass ? AreaOccupancyRules.ApplyPassingCritters(assessment, key.From, key.Direction, occupancy)
+            var live = pass || StepPassesCritters?.Invoke(key.From, key.To) == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, key.From, key.Direction, occupancy)
                 : AreaOccupancyRules.Apply(assessment, key.From, key.Direction, occupancy);
             var gait = Gait?.Invoke() ?? MovementGait.Walk;
             if (live.Disposition == CardinalTraversalDisposition.Open && StepCharge?.Invoke(key, gait) is { } refusal)

@@ -209,6 +209,8 @@ public partial class TerrainViewerApp
         _worldActor.AreaOccupancy = AreaPcOccupancy;
         // ARC-WORLD-074: outside combat mode the PC steps through living NPCs and companions (the owner's decision 2026-10-21).
         _worldActor.AreaCrittersPass = () => !HeroInCombatMode;
+        // ARC-WORLD-3897: the walk's step given to pass living critters (a middle step in combat under the Original rule mode).
+        _worldActor.AreaStepPassesCritters = (from, to) => _worldRoute?.GivenStepPassesCritters(from, to) == true;
         // ARC-COMBAT-020: in a turn-based round each step the PC starts charges its action points; ARC-WORLD-110: the walk's trap check
         // of the next tile comes first.
         _worldActor.AreaStepCharge = HeroStepGate;
