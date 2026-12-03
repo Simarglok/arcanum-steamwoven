@@ -95,6 +95,7 @@ public sealed partial class GameSessionOwner
         removal.Runs?.Commit();
         var written = ApplyChanges(Version, null, edits);
         if (written.Disposition != GameSessionDisposition.Changed) return written;
+        EndGoalsOfDestroyed(entity);
         // ARC-SCRIPT-2506 (0x45E180, 0x45E040): a destroy that goes through the object's own destroy (a transform's) takes the NPC out of its NPC leader's array and frees the followers it led.
         var unlinked = leaveLeaders && (_party.NpcLed.ContainsKey(entity) || _party.NpcArrays.ContainsKey(entity));
         if (unlinked) DisbandNpcLinks(entity);

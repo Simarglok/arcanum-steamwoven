@@ -75,7 +75,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// ARC-SCRIPT-2514 (ledger BS3c, 0x43CCA0 → 0x423FF0, 0x459740): a script destroyed a scenery or container of the shown map. Every goal run of the object ends (its loop, the eye-candy overlays and the hover: the scenery host does it with the loop,
+    /// ARC-SCRIPT-2514 (ledger BS3c, 0x43CCA0 → 0x423FF0, 0x459740): a script destroyed a scenery, container, created critter or (ARC-SCRIPT-3959) placed NPC of the shown map. Every goal run of the object ends (its loop, the eye-candy overlays and the hover: the scenery host does it with the loop,
     /// the session's goal table alone for an object with no loop) and the spell runs aimed at or cast from it hear of the destroy in the cast host. An object of another map has no run in the shown session's table.
     /// </summary>
     private void EndDestroyedObjectRuns(ScrObjectRef obj)

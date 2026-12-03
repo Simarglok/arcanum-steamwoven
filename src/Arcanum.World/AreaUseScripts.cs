@@ -57,7 +57,7 @@ namespace Arcanum.World;
 /// ARC-SCRIPT-2342 (AR2, AR7): <see cref="NpcBodyArmor"/> answers what an NPC the session dressed wears on its body-armour slot now (null: not read; without it get armor of such an NPC is not modelled).
 /// ARC-SCRIPT-2506 (TI5): <see cref="CarryVitals"/> (created critter entity, hit-point percentage, fatigue percentage) sets the new critter of a script's transform (40) to the old one's percentages through the session's life
 /// (<see cref="AreaUseScriptHost.TransformDamage"/> makes the damage from the new critter's own maxima) and answers whether it did; without it a transform of an NPC below full hit points or fatigue is refused whole.
-/// ARC-SCRIPT-2514 (BS3c, 0x43CCA0 → 0x423FF0, 0x459740): <see cref="ObjectDestroyed"/> is told each shown-map scenery or container a script's destroy applied, right after the session recorded it, so the viewer ends the object's goal runs (its loop, eye-candy overlays and hover) and the spell runs aimed at or cast from it; without it the runs stay as before.
+/// ARC-SCRIPT-2514 (BS3c, 0x43CCA0 → 0x423FF0, 0x459740): <see cref="ObjectDestroyed"/> is told each shown-map scenery or container, and (ARC-SCRIPT-3959) placed NPC, a script's destroy applied, right after the session recorded it, so the viewer ends the object's goal runs (its loop, eye-candy overlays and hover) and the spell runs aimed at or cast from it; without it the runs stay as before.
 /// ARC-SCRIPT-2788: <see cref="CarriedRow"/> answers the body row of a companion the party carries (named by its home map and entity) when the shown map's window and the loaded maps' rows hold none (a follower recruited from another sector of the main map), so a tile script it steps onto runs for it; without it only those rows are read.
 /// ARC-SCRIPT-2519 (TI5c, F2, 0x502880, 0x502930): <see cref="NpcFacing"/> answers the facing an NPC of the shown map stands in now (its mover's, else its map art's rotation) so the made critter of a transform takes it; without it (or for an NPC it does not know) the made critter keeps its prototype's art facing.
 /// ARC-SCRIPT-3598, ARC-SCRIPT-3602 (TT20): <see cref="HeroTeleportRefusal"/> and <see cref="RequestHeroTeleport"/> take the hero's teleport of a handed-up item run and of the host's own item use (<see cref="AreaUseScriptHost.RunItemUse"/>) as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>,
@@ -2881,6 +2881,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 : _session.ApplyChanges(_session.Version, null,
                     [new(new SessionMapId(request.Object.Map), MapChangeKey.ForEntity(request.Object.Code, DestroyedProperty), 1)]);
             if (destroyed.Disposition == GameSessionDisposition.Rejected) return false;
+            NpcDestroyed(request.Object);
             return true;
         }
         if (request.Change == ScrObjectStateChange.StopAttacking) { if (!StopAttacking(request.Object)) return false; return true; }
@@ -3831,6 +3832,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return true;
     }
 
+    // ARC-SCRIPT-3959 (ledger TZ64): what the object destroy (0x43CCA0) ends of a destroyed placed NPC: every goal run it owns (0x423FF0; the session's destroy ended them already, the map change of an NPC with no cell
+    // did not) and, through the hosts, its spell runs (0x459740) and the overlays under its cast id, as for a created critter.
+    private void NpcDestroyed(ScrObjectRef npc)
+    {
+        _session.EndGoalsOfDestroyed(npc.Code);
+        _world?.ObjectDestroyed?.Invoke(npc);
+    }
+
     // ARC-SCRIPT-3941: why the session would refuse the destroy of the old object of a transform: a map NPC is destroyed by a map change, a created critter by its removal.
     private GameSessionFailure? TransformDestroyRefusal(ScrObjectRef old, CellCoord cell) => _session.QueryCreatedObject(old.Code) is not null
         ? _session.DestroyCreatedObjectRefusal(old.Code, cell, ItemScripts)
@@ -3905,6 +3914,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             : NotedRemoval(_session.DestroyMapNpc(_session.Version, new SessionMapId(old.Map), old.Code, cell, leaveLeaders: true, scripts: ItemScripts)).Disposition == GameSessionDisposition.Rejected;
         if (!keepRemovalLines) _removalMessages.RemoveRange(removalMark, _removalMessages.Count - removalMark);
         if (refusedDestroy) return Undo();
+        // A removed created critter told the hosts itself (RemoveCreatedCritter).
+        if (SessionCreatedObject.KindOf(old.Code) != SessionCreatedKind.Critter) NpcDestroyed(old);
         CarryFacing();
         return new ScrObjectRef(_shownMap, critter.Entity);
     }

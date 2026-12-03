@@ -107,6 +107,7 @@ src/Arcanum.Session/GameSessionFollowerSkills.cs,QueryPickLockScore,exempt,host
 src/Arcanum.Session/GameSessionFollowerSkills.cs,RollNpcDisarmTrap,exempt,host
 src/Arcanum.Session/GameSessionFollowers.cs,ApplyFollowerRule,pending,
 src/Arcanum.Session/GameSessionGeneratedOnce.cs,GenerateContainerOnce,pending,
+src/Arcanum.Session/GameSessionGoals.cs,EndGoalsOfDestroyed,exempt,host
 src/Arcanum.Session/GameSessionGoals.cs,InsertGoalAtBottom,pending,
 src/Arcanum.Session/GameSessionGoals.cs,ReplaceGoalFrames,pending,
 src/Arcanum.Session/GameSessionGoals.cs,RetargetGoal,pending,
