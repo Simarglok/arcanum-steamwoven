@@ -449,7 +449,9 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   complete` by hand still runs everything); the heavy zones and the map batteries are the daily build's (the [rolling main smoke](#rolling-smoke-on-main-arc-dev-2226)
   runs `core` on `origin/main` every couple of hours). It reads `smoke-stages.jsonl` of the queue folder. Each step's line there now holds `asked` (the stages the step
   was asked for; a battery asks for none) and `tree`, the git tree hash of the checkout's working files when the step ended (HEAD plus every
-  changed and untracked file, made in a private temporary index, the real index untouched). A unit has a passing run when a step of this
+  changed and untracked file, made in a private temporary index, the real index untouched). Both that hash and the `--auto` diff name the checkout as git's working tree (ARC-DEV-3831: on 2026-12-03
+  a `core.worktree` leaked into the config the worktrees share by a test run with repository variables, fixed by ARC-DEV-3829,
+  made steps of several checkouts record one other folder's tree). A unit has a passing run when a step of this
   checkout ended with exit 0 and asked for the stage (or is the step `crash-site` or `self-test`) and its `tree` (taken when the step started)
   equals the current one, or no file that chose a zone differs between the two trees (a merge of main or an edited document or test does not
   void a run; a change to a file that selected a zone does). A step that failed only with failures of `smoke_known_failures.json`

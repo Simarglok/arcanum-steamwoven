@@ -48,12 +48,17 @@ def work_tree(root: Path = ROOT, git: Callable[..., str] = git_text) -> str | No
     """ARC-DEV-2223: the git tree hash of the checkout's working files as they are now (HEAD plus every changed, staged,
     deleted and untracked non-ignored file), made in a private temporary index so the real index and the files are not
     touched. A smoke step records it, so `./arcanum smoke verify-pr` can tell a run of these files from a run of older
-    ones. None when git cannot say (a note, never a failed smoke)."""
+    ones. None when git cannot say (a note, never a failed smoke), and when root is not the top of a checkout.
+    ARC-DEV-3831: the working tree is named as root, because a `core.worktree` written into the config the worktrees
+    share would otherwise make every checkout record another folder's files."""
+    if not (root / ".git").exists():
+        return None
+    own = {"GIT_WORK_TREE": str(root)}
     try:
-        names = [name for name in (git("diff", "--name-only", "-z", "--no-renames", "HEAD", root=root).split("\0")
-                                   + git("ls-files", "--others", "--exclude-standard", "-z", root=root).split("\0")) if name]
+        names = [name for name in (git("diff", "--name-only", "-z", "--no-renames", "HEAD", root=root, env=own).split("\0")
+                                   + git("ls-files", "--others", "--exclude-standard", "-z", root=root, env=own).split("\0")) if name]
         with tempfile.TemporaryDirectory(prefix="arcanum-smoke-index-") as folder:
-            env = {"GIT_INDEX_FILE": str(Path(folder) / "index"), "GIT_LITERAL_PATHSPECS": "1"}
+            env = {**own, "GIT_INDEX_FILE": str(Path(folder) / "index"), "GIT_LITERAL_PATHSPECS": "1"}
             git("read-tree", "HEAD", root=root, env=env)
             if names:
                 git("add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul", root=root, env=env,
