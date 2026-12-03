@@ -858,6 +858,14 @@ public partial class TerrainViewerApp
         return session.QueryLife(combat.Target).View is { } life ? session.WithNpcEffects(combat).EffectiveStat(Arcanum.Simulation.Character.CharacterStat.MagickTechAptitude, life.Record.State) : null;
     }
 
+    /// <summary>ARC-SCRIPT-3894: what get stat reads of an NPC, by identity (a follower the party brought too): its life target and stored stats from the combat host; null without combat values.</summary>
+    private AreaScriptNpcStats? ScriptNpcStats(string npc) =>
+        _combatHost?.Critter(npc)?.Target is { } target && _combatHost.StoredStats(npc) is { } stats ? new(target, stats) : null;
+
+    /// <summary>ARC-SCRIPT-3894 (AQ3): the aptitude adjustment of the sector of a world cell on the shown area (0 while no area of the session's map is shown, as for a sector the snapshot does not hold).</summary>
+    private int ScriptSectorAptitude(CellCoord cell) =>
+        _readyArea is { } area && _areaSession is { } session && area.Snapshot.RuntimeMap == session.QueryActor().Map.RuntimeMap ? AreaHeroGround.SectorAptitude(area.Snapshot, cell) : 0;
+
     /// <summary>ARC-SCRIPT-1481 (VT2, VT3): a script's heal of fatigue (the hero's; an NPC's goes through <see cref="HealFatigueByScript"/>) and of poison of the PC (the scheduler id) or an NPC of the shown map by the session's heal: the fatigue damage and the
     /// poison level fall by the amounts to 0 at most (the heal applier's poison write, 0x4B5DF4, is the stat setter's, as heal poison's 0x44A77E: the poison timer event follows the level).</summary>
     private string HealLifeByScript(string victim, int fatigue, int poison)

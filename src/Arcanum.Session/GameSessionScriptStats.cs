@@ -6,15 +6,18 @@ namespace Arcanum.Session;
 /// <summary>The hero's stats as the script command get stat (action 33, ARC-DEV-157, ledger GS1–GS4) reads them by the original's stat number.</summary>
 public sealed partial class GameSessionOwner
 {
-    /// <summary>The original's stat numbers get stat reads for the hero (CS4–CS7 of the character ledger): the eight primary stats, the level,
-    /// the alignment and the magickal-technological aptitude.</summary>
-    public const int ScriptStatLevel = 17, ScriptStatAlignment = 19, ScriptStatAptitude = 16;
+    /// <summary>The original's stat numbers get stat reads (CS4–CS7 of the character ledger): the eight primary stats, the level,
+    /// the alignment, the magickal-technological aptitude and, since ARC-SCRIPT-3894, the gender (0 female, 1 male) and the race.</summary>
+    public const int ScriptStatLevel = 17, ScriptStatAlignment = 19, ScriptStatAptitude = 16, ScriptStatGender = 26, ScriptStatRace = 27;
+
+    /// <summary>ARC-SCRIPT-3894 (GS5): the range tables' (0x5B5194, 0x5B5204) entries for the gender and the race; neither has a race case.</summary>
+    private const int MaxGender = 1, MaxRace = 11;
 
     /// <summary>
     /// The hero's stat <paramref name="stat"/> by the original's number as the stat getter (0x4B0490) gives it, or null without a hero or for a
     /// stat the session does not hold yet (GS3: the secondary stats 8..15, experience, fate and the rest). Strength to charisma (0..7) and the
-    /// aptitude (16) are the effective values with the life's poison and crippled legs (<c>HeroEffectiveStat</c>); the level (17) and the
-    /// alignment (19) are the stored values with the changes of that stat in the effect list laid over them (<see cref="HeroLevelAlignmentStat"/>).
+    /// aptitude (16) are the effective values with the life's poison and crippled legs (<c>HeroEffectiveStat</c>); the level (17), the
+    /// alignment (19), the gender (26) and the race (27) are the stored values with the changes of that stat in the effect list laid over them (<see cref="HeroStoredStat"/>).
     /// </summary>
     public int? QueryHeroScriptStat(int stat)
     {
@@ -24,24 +27,44 @@ public sealed partial class GameSessionOwner
         {
             >= 0 and <= 7 => HeroEffectiveStat((CharacterStat)stat),
             ScriptStatAptitude => HeroEffectiveStat(CharacterStat.MagickTechAptitude),
-            ScriptStatLevel or ScriptStatAlignment => HeroLevelAlignmentStat(stat, _effects.Entries, _effects.Definitions),
+            _ when IsStoredScriptStat(stat) => HeroStoredStat(stat, _effects.Entries, _effects.Definitions),
             _ => null,
         };
     }
 
+    // The stats the getter gives as the stored value with the effect list's changes, clamped: no situational branch (GS5, AP5).
+    private static bool IsStoredScriptStat(int stat) => stat is ScriptStatLevel or ScriptStatAlignment or ScriptStatGender or ScriptStatRace;
+
+    // The stored value with the changes of the stat laid over it, clamped to the stat's range.
+    private static int ClampStoredScriptStat(int stat, int stored, IReadOnlyList<EffectModifier> changes)
+    {
+        var (minimum, maximum) = stat switch
+        {
+            ScriptStatLevel => (SessionHeroLimits.MinLevel, SessionHeroLimits.MaxLevel),
+            ScriptStatAlignment => (SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment),
+            ScriptStatGender => (0, MaxGender),
+            _ => (0, MaxRace),
+        };
+        return Math.Clamp(EffectModifiers.Apply(stored, changes), minimum, maximum);
+    }
+
     /// <summary>
-    /// ARC-AI-2750 (exe read of the stat getter for stats 17 and 19, the PC included, ledger AP5): the hero's level (17) or alignment (19) as the getter gives
-    /// it: the stored value, then every change of that stat in the effect list as <see cref="EffectModifiers.Apply"/> aggregates them (the innate entries of
+    /// ARC-AI-2750 (exe read of the stat getter for stats 17 and 19, the PC included, ledger AP5), ARC-SCRIPT-3894 (26 and 27, ledger GS5): the hero's level (17), alignment (19), gender (26) or race (27) as the
+    /// getter gives it: the stored value, then every change of that stat in the effect list as <see cref="EffectModifiers.Apply"/> aggregates them (the innate entries of
     /// the race and gender stand first, then the entries of <paramref name="entries"/>), clamped to the stat's range. A number without a rule has no changes.
     /// Null without a hero or for another stat.
     /// </summary>
-    private int? HeroLevelAlignmentStat(int stat, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions)
+    private int? HeroStoredStat(int stat, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions)
     {
-        if (_hero is not { } hero || stat is not (ScriptStatLevel or ScriptStatAlignment)) return null;
-        var level = stat == ScriptStatLevel;
-        var changes = EffectDomain.StatChanges(entries, definitions, stat, HeroInnateRules());
-        return Math.Clamp(EffectModifiers.Apply(level ? hero.State.Level : hero.State.Alignment, changes),
-            level ? SessionHeroLimits.MinLevel : SessionHeroLimits.MinAlignment, level ? SessionHeroLimits.MaxLevel : SessionHeroLimits.MaxAlignment);
+        if (_hero is not { } hero || !IsStoredScriptStat(stat)) return null;
+        var stored = stat switch
+        {
+            ScriptStatLevel => hero.State.Level,
+            ScriptStatAlignment => hero.State.Alignment,
+            ScriptStatGender => (int)hero.State.Gender,
+            _ => (int)hero.State.Race,
+        };
+        return ClampStoredScriptStat(stat, stored, EffectDomain.StatChanges(entries, definitions, stat, HeroInnateRules()));
     }
 
     /// <summary>Whether the hero's background makes the dumb test (0x45FC00, ledger BG5) pass without a low intelligence: background 55, 74 or 75;

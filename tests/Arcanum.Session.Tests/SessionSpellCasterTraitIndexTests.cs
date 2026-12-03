@@ -570,6 +570,32 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         Assert.IsNull(owner.QueryNpcEffectiveStat(combat.Target, [1, 2, 3], CharacterStat.Dexterity, 3), "the 28 stored stats");
     }
 
+    // ARC-SCRIPT-3894 (GS5, GS6): get stat of an NPC: the aptitude from the magick and tech points plus the sector's adjustment, the level and the race the stored values with the list's changes, clamped.
+    [TestMethod]
+    public void An_npcs_script_stat_reads_the_aptitude_the_level_and_the_race_with_its_effect_list()
+    {
+        var (owner, _) = Session();
+        using var _o = owner;
+        var target = SessionCritterCombat.From(Rat, RatFields()).Combat!.Target;
+        var stats = RatFields().Critter!.BaseStats.ToArray();
+        (stats[17], stats[22], stats[23], stats[27]) = (12, 10, 2, 3);
+        int? Read(int stat, int sector = 0) => owner.QueryNpcScriptStat(Rat, target, stats, stat, sector);
+        Assert.AreEqual(39, Read(GameSessionOwner.ScriptStatAptitude), "(50 * 10 - 55 * 2) / 10");
+        Assert.AreEqual(59, Read(GameSessionOwner.ScriptStatAptitude, 20));
+        Assert.AreEqual(100, Read(GameSessionOwner.ScriptStatAptitude, 100), "the stat's range");
+        Assert.AreEqual(12, Read(GameSessionOwner.ScriptStatLevel));
+        Assert.AreEqual(3, Read(GameSessionOwner.ScriptStatRace));
+        var rule = new SessionEffectDefinition(135, [new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatLevel, EffectChangeOperator.Add, 100),
+            new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatAptitude, EffectChangeOperator.Add, 5)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, target, rule, EffectCause.Spell).Disposition);
+        Assert.AreEqual(SessionHeroLimits.MaxLevel, Read(GameSessionOwner.ScriptStatLevel));
+        Assert.AreEqual(44, Read(GameSessionOwner.ScriptStatAptitude));
+        Assert.IsNull(Read(GameSessionOwner.ScriptStatGender), "not read of an NPC by any installed script");
+        Assert.IsNull(Read(9), "a derived stat is not held");
+        Assert.IsNull(owner.QueryNpcScriptStat(Rat, target, [1, 2, 3], GameSessionOwner.ScriptStatLevel, 0), "the 28 stored stats");
+        Assert.IsNull(owner.QueryNpcScriptStat(Hero, SessionLifeTarget.Hero, stats, GameSessionOwner.ScriptStatLevel, 0), "the hero is not an NPC");
+    }
+
     [TestMethod]
     public void The_session_refuses_a_write_that_is_no_mobile_critter_or_has_no_such_entry()
     {
