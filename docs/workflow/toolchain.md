@@ -582,7 +582,9 @@ before it. It replaces the earlier
   of its own, as the launcher's detached viewer does. A wrapper killed with SIGKILL cannot stop its command: a Godot
   command then keeps the place until it ends or its limit passes, when the next waiter (or `./arcanum queue`) stops
   its process group the same way (a group that survives SIGKILL for 30 s, or one first looked at an hour late, is
-  dropped); a `dotnet` command keeps running outside the queue.
+  dropped); a `dotnet` command keeps running outside the queue. A wrapper killed during a stop it had begun leaves
+  that stop in its ticket: for every kind, and also before the limit or without one, the next waiter finishes it, with
+  SIGKILL 10 s after the stop began (ARC-DEV-3783; a wrapper from a checkout without it does not record it).
 - **Crashes.** Each place is a ticket file in `~/Library/Application Support/Arcanum Steamwoven/run-queue/` (or
   `$ARCANUM_LOCAL_HOME/run-queue`) whose lock the wrapper holds; for Godot kinds the command holds it too, so a run
   whose wrapper was killed keeps its place until its command ends or runs out of time. The kernel drops the lock of a dead process, and a
