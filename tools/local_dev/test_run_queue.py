@@ -2,6 +2,7 @@
 the place of a run that crashed, was killed or ran out of time."""
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,17 @@ LONG_INTERRUPT_PAUSE = ("import runpy, subprocess, sys; sys.path.insert(0, sys.a
                         "def patched(self, *args, **options):\n"
                         "    init(self, *args, **options); self._sigint_wait_secs = 600\n"
                         "subprocess.Popen.__init__ = patched; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
+# ARC-DEV-3824: a wrapper process that gets SIGTERM, once, as soon as a flock of the queue lock with its first argument
+# returns while the run's own handler is installed
+SIGNAL_IN_QUEUE_LOCK = ("import fcntl, os, runpy, signal, sys; sys.path.insert(0, sys.argv.pop(1)); real = fcntl.flock\n"
+                        "fired = []\n"
+                        "def patched(fd, operation):\n"
+                        "    real(fd, operation)\n"
+                        "    lock = os.path.join(os.environ['ARCANUM_LOCAL_HOME'], 'run-queue', 'queue.lock')\n"
+                        "    if (not fired and operation == fcntl.LOCK_EX and os.fstat(fd).st_ino == os.stat(lock).st_ino\n"
+                        "            and getattr(signal.getsignal(signal.SIGTERM), '__name__', '') == 'stop'):\n"
+                        "        fired.append(fd); signal.raise_signal(signal.SIGTERM)\n"
+                        "fcntl.flock = patched; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
 HANG_GUARD_SECONDS = 60.0  # how long a test waits for something that must happen before it fails: a guard, not a measure
 
 
@@ -1096,6 +1108,113 @@ class StopGroupTests(unittest.TestCase):
                 os.killpg(leader.pid, 0)
 
 
+class QueueLockInterruptTests(unittest.TestCase):
+    """ARC-DEV-3824: an exception a signal handler raises, at any instruction of taking, holding or giving up the queue
+    lock, leaves no lock this process would wait for. A trace function raises it, at each instruction in turn."""
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        env = patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": self.temp.name, run_queue.SHUTDOWN_ENV: "0"})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop(run_queue.TICKET_ENV, None)
+
+        def hung(*_: object) -> None:
+            raise AssertionError("the process waits for a queue lock it holds itself")
+
+        previous = signal.signal(signal.SIGALRM, hung)
+        self.addCleanup(signal.signal, signal.SIGALRM, previous)
+        self.addCleanup(signal.alarm, 0)
+        self.guard()
+
+    def guard(self) -> None:
+        """Fail, instead of hanging the suite, when what follows waits for the lock for ever."""
+        signal.alarm(int(HANG_GUARD_SECONDS))
+
+    def assert_free(self) -> None:
+        fd = os.open(run_queue.folder() / "queue.lock", os.O_RDWR)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)  # raises while anyone holds it
+        finally:
+            os.close(fd)
+
+    def interrupted_at(self, instruction: int) -> bool:
+        """Take and give up the lock, raising KeyboardInterrupt before the given instruction of that; False when there
+        are fewer instructions."""
+        def use() -> None:
+            with run_queue._QueueLock():
+                pass
+
+        codes = {use.__code__, run_queue._QueueLock.__enter__.__code__, run_queue._QueueLock.__exit__.__code__,
+                 run_queue._release_queue_lock.__code__}
+        seen = [0]
+
+        def trace(frame, event, _arg):
+            if frame.f_code not in codes:
+                return None
+            frame.f_trace_opcodes = True
+            if event == "opcode":
+                seen[0] += 1
+                if seen[0] == instruction:
+                    raise KeyboardInterrupt
+            return trace
+
+        previous = sys.gettrace()
+        sys.settrace(trace)
+        try:
+            use()
+        except KeyboardInterrupt:
+            return True
+        finally:
+            sys.settrace(previous)
+        return False
+
+    def test_the_lock_can_be_taken_again_after_an_interrupt_at_any_instruction(self) -> None:
+        run_queue._open_folder()
+        instruction = 1
+        while self.interrupted_at(instruction):
+            self.guard()
+            with run_queue._QueueLock():  # the process that was interrupted, taking it again
+                pass
+            self.assert_free()
+            instruction += 1
+        self.assertGreater(instruction, 30, "the trace did not reach the lock's instructions")
+
+    def test_an_interrupt_once_the_lock_is_taken_releases_it_at_once(self) -> None:
+        real = fcntl.flock
+
+        def interrupted(fd: int, operation: int) -> None:
+            real(fd, operation)
+            if operation == fcntl.LOCK_EX:
+                raise KeyboardInterrupt
+
+        with patch.object(fcntl, "flock", interrupted), self.assertRaises(KeyboardInterrupt):
+            with run_queue._QueueLock():
+                pass
+        self.assert_free()  # for every other user of the queue, not only for this process's next take
+
+    def test_a_dotnet_run_interrupted_after_its_end_returns_without_the_lock(self) -> None:
+        real_history, real_exit = run_queue._history, run_queue._QueueLock.__exit__
+        ended: list[bool] = []
+        landed: list[bool] = []
+
+        def history(entry: dict) -> None:
+            real_history(entry)
+            ended.append(True)
+
+        def leave(lock, *args) -> None:
+            if ended and not landed:  # the look at the queue before the build server shutdown
+                landed.append(True)
+                raise KeyboardInterrupt  # at the entry of __exit__: the lock is still held
+            real_exit(lock, *args)
+
+        with patch.object(run_queue, "_history", history), patch.object(run_queue._QueueLock, "__exit__", leave):
+            self.assertEqual(run_queue.run("dotnet", [sys.executable, "-c", "pass"]), 0)
+        self.assertEqual(landed, [True])
+        self.assert_free()
+
+
 class QueueRunTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
@@ -1529,6 +1648,18 @@ class QueueRunTests(unittest.TestCase):
         with patch.object(signal, "signal", restoring):
             code = run_queue.run("window", [sys.executable, "-c", "pass"])
         self.assertEqual((len(landed), code), (1, 128 + signal.SIGTERM))
+        self.assertEqual(self.runs(), [])
+
+    def test_a_stop_that_lands_inside_the_queue_lock_ends_the_wrapper(self) -> None:  # ARC-DEV-3824
+        # not through self.wrapper: that looks at the queue, under the lock a deadlocked wrapper holds
+        argv = [sys.executable, "-B", "-c", SIGNAL_IN_QUEUE_LOCK, str(REPO), str(ARCANUM), "run", "--kind", "window",
+                "--start-within", "0", "--", sys.executable, "-c", "pass"]
+        try:  # subprocess.run kills a wrapper that is still there at the guard
+            result = subprocess.run(argv, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
+        except subprocess.TimeoutExpired:
+            self.fail("the wrapper waits for the queue lock it holds")
+        self.assertEqual(result.returncode, 128 + signal.SIGTERM, result.stderr)
+        self.assertNotIn("start ticket=", result.stderr)  # the signal landed while it waited for its turn
         self.assertEqual(self.runs(), [])
 
     def test_a_stopped_waiter_leaves_the_queue(self) -> None:
