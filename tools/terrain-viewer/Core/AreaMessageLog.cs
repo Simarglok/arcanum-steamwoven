@@ -195,6 +195,18 @@ public sealed class AreaMessageLog
         return true;
     }
 
+    /// <summary>ARC-DEV-3728: the log as it is now; the returned action puts it back, so a check can leave no trace of the entries it caused.</summary>
+    public Action Keep()
+    {
+        var ring = (AreaMessageEntry?[])_ring.Clone();
+        var (count, head, view, stored, pane, shown, name) = (_count, _head, _view, _lastStored, PaneMode, Shown, PaneName);
+        return () =>
+        {
+            ring.CopyTo(_ring, 0);
+            (_count, _head, _view, _lastStored, PaneMode, Shown, PaneName) = (count, head, view, stored, pane, shown, name);
+        };
+    }
+
     /// <summary>Empties the log (another session).</summary>
     public void Clear()
     {
