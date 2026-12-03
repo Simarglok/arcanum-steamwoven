@@ -67,6 +67,7 @@ public partial class TerrainViewerApp
     private void FlushLevelUps(TimeSpan wait)
     {
         FlushEncumbranceMessage(wait);
+        FlushBlessingMessages();
         SyncLevelMessageSession();
         if (_pendingLevelUps.Count == 0 || LevelTexts(wait) is not { } texts) return;
         // Taken off the queue first: an entry is posted at most once.
@@ -78,6 +79,25 @@ public partial class TerrainViewerApp
             _levelMessagesPosted++;
             GD.Print($"ARC-UI-046 level-up level={level.Level} points={level.Points} scheme={(level.Scheme is not { } s ? "none" : !s.HasRule ? "no-rule"
                 : $"purchases={s.Purchases.Count} completed={s.Completed}")}");
+        }
+    }
+
+    private int _blessingMessagesPosted;
+
+    /// <summary>ARC-UI-3873: posts the "received" entry of each blessing or curse the hero got since the last call, whichever script host added it. The receipts stay with the session until the logbook texts are there.</summary>
+    private void FlushBlessingMessages()
+    {
+        if (_areaSession is not { } session) return;
+        AdoptLogbookTexts();
+        if (_logbookTexts?.Texts is not { } texts) return;
+        var receipts = session.TakeBlessingReceipts();
+        if (receipts.Count == 0) return;
+        SyncLevelMessageSession();
+        foreach (var receipt in receipts)
+        {
+            PostMessage(AreaBlessingMessages.Entry(receipt, texts), "blessing");
+            _blessingMessagesPosted++;
+            GD.Print($"ARC-UI-3873 received kind={receipt.Kind} number={receipt.Number}");
         }
     }
 

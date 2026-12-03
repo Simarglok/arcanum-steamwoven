@@ -135,11 +135,14 @@ public sealed class AreaItemScriptBlessingTests
                 Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (worn.Disposition, worn.Failure));
                 CollectionAssert.AreEqual(new[] { Blessing }, Held(session, SessionBlessingKind.Blessing));
                 CollectionAssert.AreEqual(new[] { new SessionEffect(BlessingEffect, EffectCause.Bless) }, Effects(session));
+                // ARC-UI-3873: the item run's add leaves a receipt for the message window, a removal none.
+                CollectionAssert.AreEqual(new SessionBlessingReceipt[] { new(SessionBlessingKind.Blessing, Blessing) }, session.TakeBlessingReceipts().ToArray());
                 var off = session.Unequip(session.Version, EquipmentSlot.Ring1, inventory.InsertCheck, inventory.ItemScripts(session));
                 Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (off.Disposition, off.Failure));
                 // The called script removed the blessing and, reading it gone, added no curse.
                 Assert.AreEqual(0, Held(session, SessionBlessingKind.Blessing).Length + Held(session, SessionBlessingKind.Curse).Length);
                 Assert.AreEqual(0, Effects(session).Length);
+                Assert.AreEqual(0, session.TakeBlessingReceipts().Count);
             }
             using var loaded = ConversationSessionFixture.SaveAndLoad(session);
             Assert.AreEqual(0, loaded.QueryHeroBlessings(SessionBlessingKind.Blessing)!.Count);
@@ -162,6 +165,7 @@ public sealed class AreaItemScriptBlessingTests
                 Assert.AreEqual(GameSessionDisposition.Changed, session.Unequip(session.Version, EquipmentSlot.Ring1, inventory.InsertCheck, inventory.ItemScripts(session)).Disposition);
                 CollectionAssert.AreEqual(new[] { Curse }, Held(session, SessionBlessingKind.Curse));
                 CollectionAssert.AreEqual(new[] { new SessionEffect(CurseEffect, EffectCause.Curse) }, Effects(session));
+                CollectionAssert.AreEqual(new SessionBlessingReceipt[] { new(SessionBlessingKind.Curse, Curse) }, session.TakeBlessingReceipts().ToArray());
             }
             using var loaded = ConversationSessionFixture.SaveAndLoad(session);
             CollectionAssert.AreEqual(new[] { Curse }, loaded.QueryHeroBlessings(SessionBlessingKind.Curse)!.Select(b => b.Number).ToArray());
@@ -179,6 +183,7 @@ public sealed class AreaItemScriptBlessingTests
             var worn = Wield(session, inventory);
             Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (worn.Disposition, worn.Failure));
             Assert.AreEqual(0, Held(session, SessionBlessingKind.Blessing).Length + Effects(session).Length);
+            Assert.AreEqual(0, session.TakeBlessingReceipts().Count, "a refused move leaves no message");
         });
     }
 

@@ -271,6 +271,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-3786: the hero's blessing and curse lists as the move's runs leave them (copied at the first question or change).
         private List<SessionBlessing>? _blessings, _curses;
         private bool _blessingsChanged;
+        // ARC-UI-3873: the adds the commit leaves a receipt of, in action order.
+        private readonly List<SessionBlessingReceipt> _received = [];
 
         private List<SessionBlessing> Held(SessionBlessingKind kind) => kind == SessionBlessingKind.Blessing
             ? _blessings ??= [.. _owner._effects.Blessings] : _curses ??= [.. _owner._effects.Curses];
@@ -826,6 +828,7 @@ public sealed partial class GameSessionOwner
             var failure = AddEntry(hero, definition, cause);
             if (failure != GameSessionFailure.None) return failure;
             list.Add(new(request.Number, definition.Number, _owner._clock.QueryClockSnapshot().GameTimestampMs));
+            _received.Add(new(kind, request.Number));
             _blessingsChanged = true;
             return GameSessionFailure.None;
         }
@@ -1000,6 +1003,7 @@ public sealed partial class GameSessionOwner
             if (_blessingsChanged)
                 foreach (var (planned, kept) in new[] { (_blessings, _owner._effects.Blessings), (_curses, _owner._effects.Curses) })
                     if (planned is not null) { kept.Clear(); kept.AddRange(planned); }
+            foreach (var receipt in _received) _owner.NoteBlessingReceived(receipt.Kind, receipt.Number);
             if (_npc is { } npc && _npcOps.Count > 0 && _owner.ChangeNpcOps(_owner.Version, npc.Target, _npcOps, dryRun: false, revise: false).Failure != GameSessionFailure.None)
                 throw new InvalidOperationException("ITEM_SCRIPT_NPC_EFFECTS_COMMIT");
             if (_calls.Count > 0) _owner.ApplyScriptCalls(_calls);

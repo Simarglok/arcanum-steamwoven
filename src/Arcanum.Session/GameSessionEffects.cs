@@ -96,6 +96,9 @@ public sealed class SessionEffectState
 /// <summary>A blessing or a curse (ARC-WORLD-035): the source's two PC lists, each with its own effect cause.</summary>
 public enum SessionBlessingKind { Blessing, Curse }
 
+/// <summary>ARC-UI-3873: a blessing or curse the hero has just received (<see cref="GameSessionOwner.TakeBlessingReceipts"/>).</summary>
+public sealed record SessionBlessingReceipt(SessionBlessingKind Kind, int Number);
+
 /// <summary>
 /// One entry of the hero's blessing or curse list (ARC-WORLD-035): its number, the game time it was received at (the
 /// logbook's date) and the effect number it added, which its removal removes again (the source reads the same table entry
@@ -367,8 +370,8 @@ public sealed partial class GameSessionOwner
     /// <paramref name="effect"/> is added with the bless or curse cause, as <see cref="AddHeroEffect"/> adds it (its refusals
     /// apply; nothing is written then). <paramref name="effect"/> is the rule of the number's effect entry, which the host
     /// reads with <c>BlessingRules.EffectOf</c> (a number below 50, a missing entry or a text without a number give effect 0,
-    /// the module's <c>gameeffect.mes</c> effect 0, as in the original). The host shows the "received" message (entry 1000)
-    /// and marks the logbook on a change. One revision.
+    /// the module's <c>gameeffect.mes</c> effect 0, as in the original). A change leaves a receipt for the host's "received"
+    /// message (<see cref="TakeBlessingReceipts"/>); the host marks the logbook. One revision.
     /// </summary>
     [OriginalFunction(0x4C42F0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x4C3E40, OriginalFunctionScope.Partial)]
@@ -382,7 +385,30 @@ public sealed partial class GameSessionOwner
         if (list.Any(b => b.Number == number)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, Version);
         if (list.Count >= SessionEffectLimits.MaxBlessings) return RejectEffect(GameSessionFailure.EffectCapacityExceeded);
         var cause = kind == SessionBlessingKind.Blessing ? EffectCause.Bless : EffectCause.Curse;
-        return AddEffects(expected, effect, cause, 1, now => list.Add(new(number, effect.Number, now)));
+        var added = AddEffects(expected, effect, cause, 1, now => list.Add(new(number, effect.Number, now)));
+        if (added.Disposition == GameSessionDisposition.Changed) NoteBlessingReceived(kind, number);
+        return added;
+    }
+
+    /// <summary>ARC-UI-3873: the most received blessings and curses that wait for the host; the oldest goes when a further one comes (the message log holds ten entries).</summary>
+    public const int MaxPendingBlessingReceipts = 10;
+
+    // ARC-UI-3873 (BC7): the blessings and curses added since the host last took them. Not state: never saved, as the original's message window is not.
+    private readonly List<SessionBlessingReceipt> _blessingReceipts = [];
+
+    /// <summary>ARC-UI-3873: the blessings and curses the hero received since the last call, in the order they were added, for the host's message window (0x4C42F0, 0x4C3E40 post one entry per add; a held number and a removal post none).</summary>
+    public IReadOnlyList<SessionBlessingReceipt> TakeBlessingReceipts()
+    {
+        ThrowIfDisposed();
+        var receipts = _blessingReceipts.ToArray();
+        _blessingReceipts.Clear();
+        return Array.AsReadOnly(receipts);
+    }
+
+    private void NoteBlessingReceived(SessionBlessingKind kind, int number)
+    {
+        if (_blessingReceipts.Count == MaxPendingBlessingReceipts) _blessingReceipts.RemoveAt(0);
+        _blessingReceipts.Add(new(kind, number));
     }
 
     /// <summary>
