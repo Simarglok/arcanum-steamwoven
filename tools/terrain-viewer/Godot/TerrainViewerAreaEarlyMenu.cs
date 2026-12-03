@@ -332,8 +332,21 @@ public partial class TerrainViewerApp
             // The pointer rests on the confirm button, as a press leaves it: its hint stays on the frame that stands.
             var (_, confirmX, confirmY) = AreaSaveListArtLayout.Button(AreaSaveListArtButton.Confirm);
             var over = _saveListPanel!.ArtForSelfTest.ScreenPointForSelfTest(confirmX + 30, confirmY + 30);
-            GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over });
-            await Frames();
+            // ARC-UI-3888: the engine can take the view's hover, and with it the hint, away at any frame (see BarSmokePointer), so the entry from off the buttons, the hint
+            // and the Enter key have no frame between them.
+            var away = _saveListPanel.ArtForSelfTest.ScreenPointForSelfTest(400, 20);
+            void ComeOntoConfirm()
+            {
+                GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
+                GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over });
+            }
+            // The frame that stands is the last drawn one: for its capture a frame is drawn with the hint first.
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_LOAD_SCREEN_CAPTURE") is { Length: > 0 })
+            {
+                ComeOntoConfirm();
+                await Frames();
+            }
+            ComeOntoConfirm();
             var hint = _saveListPanel.HintForSelfTest;
             require(hint.Length > 0, "ARC-UI-3503: the load button's hint shows before the load");
             InventoryKey(Key.Enter);
