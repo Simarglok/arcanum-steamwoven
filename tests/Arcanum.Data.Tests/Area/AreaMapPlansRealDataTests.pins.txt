@@ -1,0 +1,85 @@
+# Written by AreaMapPlansRealDataTests with ARC_PINS_WRITE=1 from the installed retail game 1.0.7.4 (DAT_ROOT); do not edit by hand.
+# One line per interior of the map catalogue, from a cold strict whole-map build: the catalogue and runtime map numbers; core terrain cells,
+# static and aggregate objects; visuals, split into bodies, other frames of door and window ARTs (portal) and other frames of scenery ARTs
+# (scenery); the scenery those belong to, split into the looping ones (ARC-RENDER-035) and beds (the occupied frame, ARC-WORLD-1162 SWB15);
+# frame requests (each distinct selection once, ARC-DATA-024; NPC bodies stored off included, ARC-SCRIPT-1360); roof blocks (ARC-RENDER-021).
+ashbury haunted castle|map=5039/40 terrain=86016 statics=2653 aggregate=225 visuals=4265 bodies=2971 portal=204 scenery=1090 animated=76 beds=11 requests=392 roofs=0
+ashbury-scienticians underground|map=5038/39 terrain=36864 statics=103 aggregate=4 visuals=119 bodies=119 portal=0 scenery=0 animated=0 beds=0 requests=48 roofs=0
+bates mansion lev 1|map=5011/12 terrain=36864 statics=368 aggregate=39 visuals=617 bodies=460 portal=114 scenery=43 animated=2 beds=5 requests=267 roofs=0
+bates mansion lev 2|map=5012/13 terrain=36864 statics=343 aggregate=53 visuals=633 bodies=457 portal=60 scenery=44 animated=2 beds=6 requests=279 roofs=72
+bates tunnel-fixed|map=5009/10 terrain=49152 statics=570 aggregate=0 visuals=814 bodies=538 portal=24 scenery=252 animated=18 beds=0 requests=64 roofs=0
+bessietoonesmine-fixed|map=5001/2 terrain=36864 statics=685 aggregate=37 visuals=795 bodies=757 portal=0 scenery=38 animated=2 beds=0 requests=145 roofs=0
+bmc|map=5005/6 terrain=176128 statics=5005 aggregate=591 visuals=6167 bodies=5527 portal=103 scenery=537 animated=37 beds=14 requests=768 roofs=0
+caladon guardhouse basement|map=5030/31 terrain=36864 statics=278 aggregate=38 visuals=432 bodies=333 portal=0 scenery=99 animated=7 beds=1 requests=108 roofs=0
+caladon high security prison|map=5027/28 terrain=16384 statics=1112 aggregate=111 visuals=1750 bodies=1240 portal=96 scenery=414 animated=28 beds=22 requests=186 roofs=0
+caladon sanders basement|map=5029/30 terrain=65536 statics=83 aggregate=25 visuals=122 bodies=122 portal=0 scenery=0 animated=0 beds=0 requests=68 roofs=0
+caladon trap disarm dungeon|map=5028/29 terrain=147456 statics=1968 aggregate=0 visuals=2031 bodies=1857 portal=174 scenery=0 animated=0 beds=0 requests=95 roofs=0
+caladon-castle main floor|map=5024/25 terrain=323584 statics=2983 aggregate=207 visuals=3871 bodies=3212 portal=204 scenery=455 animated=31 beds=11 requests=371 roofs=0
+caladon-mafia underground|map=5023/24 terrain=36864 statics=118 aggregate=19 visuals=189 bodies=149 portal=12 scenery=0 animated=0 beds=0 requests=98 roofs=28
+caladon-panarrii temple|map=5058/59 terrain=36864 statics=835 aggregate=68 visuals=1554 bodies=972 portal=66 scenery=516 animated=36 beds=2 requests=268 roofs=0
+caladon-panarrii temple-basement|map=5059/60 terrain=4096 statics=797 aggregate=43 visuals=1323 bodies=857 portal=6 scenery=460 animated=30 beds=0 requests=120 roofs=0
+caladons sewers|map=5008/9 terrain=147456 statics=2804 aggregate=209 visuals=3174 bodies=3034 portal=0 scenery=140 animated=10 beds=0 requests=178 roofs=0
+castle s'nel n'fa|map=5061/62 terrain=36864 statics=1915 aggregate=15 visuals=1680 bodies=1077 portal=126 scenery=477 animated=34 beds=1 requests=158 roofs=0
+cave of the bangellian scourge|map=5014/15 terrain=20480 statics=731 aggregate=90 visuals=1380 bodies=944 portal=0 scenery=436 animated=29 beds=0 requests=291 roofs=0
+crash site cave|map=5078/79 terrain=4096 statics=138 aggregate=39 visuals=251 bodies=194 portal=0 scenery=57 animated=4 beds=1 requests=95 roofs=0
+crematorium-lev 1|map=5033/34 terrain=36864 statics=70 aggregate=8 visuals=101 bodies=92 portal=0 scenery=9 animated=1 beds=0 requests=50 roofs=0
+crematorium-lev 2|map=5034/35 terrain=36864 statics=720 aggregate=29 visuals=1060 bodies=766 portal=0 scenery=294 animated=21 beds=0 requests=135 roofs=0
+crematorium-lev 3|map=5035/36 terrain=36864 statics=212 aggregate=13 visuals=256 bodies=242 portal=0 scenery=14 animated=1 beds=0 requests=106 roofs=0
+dernholm pits|map=5068/69 terrain=45056 statics=1462 aggregate=58 visuals=2081 bodies=1539 portal=108 scenery=434 animated=31 beds=0 requests=177 roofs=0
+dernholm-castle|map=5070/71 terrain=4096 statics=912 aggregate=48 visuals=1125 bodies=1053 portal=18 scenery=54 animated=3 beds=7 requests=248 roofs=0
+drogs cave|map=5037/38 terrain=16384 statics=189 aggregate=16 visuals=311 bodies=221 portal=6 scenery=84 animated=6 beds=0 requests=113 roofs=0
+dungeon of the dragon pool|map=5066/67 terrain=12288 statics=912 aggregate=38 visuals=1439 bodies=965 portal=12 scenery=462 animated=33 beds=0 requests=184 roofs=0
+elven ruins|map=5016/17 terrain=36864 statics=372 aggregate=34 visuals=765 bodies=583 portal=0 scenery=182 animated=13 beds=0 requests=270 roofs=0
+fal'kins maze|map=5069/70 terrain=163840 statics=487 aggregate=9 visuals=550 bodies=510 portal=2 scenery=38 animated=2 beds=0 requests=158 roofs=0
+iron clan - music box|map=5079/80 terrain=36864 statics=442 aggregate=6 visuals=506 bodies=470 portal=0 scenery=36 animated=4 beds=0 requests=126 roofs=0
+iron clan hq|map=5064/65 terrain=32768 statics=70 aggregate=10 visuals=850 bodies=812 portal=0 scenery=38 animated=2 beds=0 requests=782 roofs=0
+k'na tha|map=5067/68 terrain=315392 statics=43048 aggregate=171 visuals=44867 bodies=43484 portal=174 scenery=1209 animated=80 beds=0 requests=618 roofs=0
+mannox's hole|map=5080/81 terrain=36864 statics=40 aggregate=3 visuals=57 bodies=57 portal=0 scenery=0 animated=0 beds=0 requests=47 roofs=0
+pit of fires|map=5060/61 terrain=57344 statics=819 aggregate=37 visuals=1120 bodies=873 portal=0 scenery=247 animated=13 beds=0 requests=125 roofs=0
+pschuylers lev 1-fixed|map=5002/3 terrain=36864 statics=131 aggregate=17 visuals=165 bodies=165 portal=0 scenery=0 animated=0 beds=0 requests=85 roofs=0
+pschuylers lev 2-fixed|map=5003/4 terrain=36864 statics=289 aggregate=27 visuals=345 bodies=327 portal=0 scenery=18 animated=2 beds=0 requests=117 roofs=0
+pschuylers lev 3-fixed|map=5004/5 terrain=36864 statics=221 aggregate=30 visuals=347 bodies=281 portal=12 scenery=54 animated=6 beds=0 requests=126 roofs=0
+qintarra|map=5018/19 terrain=49152 statics=158 aggregate=166 visuals=2407 bodies=2407 portal=0 scenery=0 animated=0 beds=0 requests=2137 roofs=0
+qintarra-queens chambers|map=5019/20 terrain=36864 statics=7 aggregate=1 visuals=256 bodies=228 portal=0 scenery=28 animated=2 beds=0 requests=254 roofs=0
+roseborough inn2|map=5062/63 terrain=36864 statics=894 aggregate=177 visuals=1589 bodies=1205 portal=198 scenery=186 animated=9 beds=15 requests=457 roofs=0
+ruins of szabo|map=5063/64 terrain=12288 statics=538 aggregate=93 visuals=826 bodies=656 portal=24 scenery=146 animated=9 beds=0 requests=193 roofs=0
+scienticians underground lev 1|map=0/0 terrain=36864 statics=322 aggregate=8 visuals=365 bodies=347 portal=18 scenery=0 animated=0 beds=0 requests=70 roofs=0
+scienticians underground lev 2|map=0/0 terrain=36864 statics=155 aggregate=13 visuals=185 bodies=185 portal=0 scenery=0 animated=0 beds=0 requests=60 roofs=0
+shopmap|map=5013/14 terrain=4096 statics=0 aggregate=41 visuals=49 bodies=49 portal=0 scenery=0 animated=0 beds=0 requests=34 roofs=0
+shrouded hills-panarii temple lev 1|map=5017/18 terrain=4096 statics=200 aggregate=22 visuals=435 bodies=395 portal=12 scenery=28 animated=3 beds=1 requests=258 roofs=0
+stillwater giants cave|map=5036/37 terrain=4096 statics=205 aggregate=1 visuals=223 bodies=223 portal=0 scenery=0 animated=0 beds=0 requests=61 roofs=0
+stonecutter clan|map=5041/42 terrain=73728 statics=1128 aggregate=68 visuals=1358 bodies=1294 portal=60 scenery=4 animated=0 beds=4 requests=382 roofs=0
+t'sen-ang|map=5040/41 terrain=57344 statics=3810 aggregate=77 visuals=6457 bodies=6457 portal=0 scenery=0 animated=0 beds=0 requests=2625 roofs=0
+tarant sewers-01|map=5015/16 terrain=65536 statics=994 aggregate=52 visuals=1075 bodies=1064 portal=1 scenery=10 animated=1 beds=1 requests=155 roofs=0
+tarant sewers-02|map=5075/76 terrain=262144 statics=4532 aggregate=269 visuals=4827 bodies=4822 portal=1 scenery=4 animated=0 beds=4 requests=199 roofs=0
+tarant-city hall downstairs|map=5022/23 terrain=36864 statics=238 aggregate=19 visuals=352 bodies=320 portal=30 scenery=2 animated=0 beds=2 requests=164 roofs=0
+temple of the derian ka|map=5065/66 terrain=65536 statics=826 aggregate=123 visuals=1628 bodies=1003 portal=12 scenery=613 animated=42 beds=0 requests=304 roofs=0
+the lair of bellerogrim|map=5026/27 terrain=36864 statics=1029 aggregate=86 visuals=1400 bodies=1265 portal=0 scenery=135 animated=15 beds=0 requests=251 roofs=0
+the pit-fixed|map=5010/11 terrain=4096 statics=33 aggregate=13 visuals=525 bodies=525 portal=0 scenery=0 animated=0 beds=0 requests=498 roofs=0
+thieves cave|map=5077/78 terrain=4096 statics=49 aggregate=13 visuals=97 bodies=78 portal=0 scenery=19 animated=1 beds=0 requests=74 roofs=0
+tulla interior|map=5031/32 terrain=172032 statics=2171 aggregate=160 visuals=4643 bodies=3650 portal=128 scenery=350 animated=19 beds=0 requests=1731 roofs=515
+tulla interior - battle - air|map=5044/45 terrain=24576 statics=836 aggregate=47 visuals=964 bodies=512 portal=18 scenery=302 animated=21 beds=0 requests=119 roofs=132
+tulla interior - battle - conveyance|map=5042/43 terrain=4096 statics=80 aggregate=4 visuals=179 bodies=125 portal=0 scenery=54 animated=3 beds=0 requests=67 roofs=0
+tulla interior - battle - divination|map=5043/44 terrain=36864 statics=471 aggregate=6 visuals=786 bodies=642 portal=36 scenery=108 animated=6 beds=0 requests=218 roofs=0
+tulla interior - battle - earth|map=5045/46 terrain=8192 statics=653 aggregate=71 visuals=1283 bodies=749 portal=30 scenery=320 animated=22 beds=0 requests=127 roofs=184
+tulla interior - battle - fire|map=5046/47 terrain=36864 statics=559 aggregate=6 visuals=1808 bodies=582 portal=12 scenery=1214 animated=64 beds=0 requests=80 roofs=0
+tulla interior - battle - force|map=5048/49 terrain=4096 statics=523 aggregate=33 visuals=663 bodies=573 portal=36 scenery=54 animated=3 beds=0 requests=63 roofs=0
+tulla interior - battle - mental|map=5049/50 terrain=8192 statics=496 aggregate=25 visuals=620 bodies=538 portal=18 scenery=64 animated=4 beds=0 requests=88 roofs=0
+tulla interior - battle - meta|map=5050/51 terrain=4096 statics=386 aggregate=8 visuals=547 bodies=411 portal=24 scenery=112 animated=6 beds=0 requests=84 roofs=0
+tulla interior - battle - morph|map=5051/52 terrain=4096 statics=294 aggregate=4 visuals=391 bodies=315 portal=12 scenery=64 animated=4 beds=0 requests=77 roofs=0
+tulla interior - battle - nature|map=5052/53 terrain=4096 statics=378 aggregate=47 visuals=502 bodies=442 portal=24 scenery=36 animated=2 beds=0 requests=62 roofs=0
+tulla interior - battle - necro evil|map=5053/54 terrain=4096 statics=354 aggregate=80 visuals=511 bodies=451 portal=24 scenery=36 animated=2 beds=0 requests=65 roofs=0
+tulla interior - battle - necro good|map=5054/55 terrain=4096 statics=573 aggregate=42 visuals=686 bodies=632 portal=18 scenery=36 animated=2 beds=0 requests=74 roofs=0
+tulla interior - battle - phantasm|map=5055/56 terrain=4096 statics=241 aggregate=11 visuals=299 bodies=269 portal=12 scenery=18 animated=1 beds=0 requests=60 roofs=0
+tulla interior - battle - summoning|map=5056/57 terrain=12288 statics=257 aggregate=68 visuals=372 bodies=342 portal=12 scenery=18 animated=1 beds=0 requests=63 roofs=0
+tulla interior - battle - temporal|map=5057/58 terrain=4096 statics=378 aggregate=19 visuals=474 bodies=414 portal=24 scenery=36 animated=2 beds=0 requests=59 roofs=0
+tulla interior - battle - water|map=5047/48 terrain=4096 statics=406 aggregate=142 visuals=607 bodies=565 portal=6 scenery=36 animated=2 beds=0 requests=63 roofs=0
+uncharted cave|map=5076/77 terrain=4096 statics=78 aggregate=5 visuals=99 bodies=99 portal=0 scenery=0 animated=0 beds=0 requests=57 roofs=0
+vendigroth underground|map=5032/33 terrain=217088 statics=3548 aggregate=202 visuals=4817 bodies=4655 portal=162 scenery=0 animated=0 beds=0 requests=1377 roofs=0
+void|map=5007/8 terrain=221184 statics=822 aggregate=106 visuals=6787 bodies=5424 portal=0 scenery=1363 animated=47 beds=0 requests=4678 roofs=0
+void - arronax's interior|map=5071/72 terrain=36864 statics=263 aggregate=6 visuals=1047 bodies=286 portal=18 scenery=743 animated=26 beds=0 requests=175 roofs=0
+void - cave of kriggyrd's falchion|map=5074/75 terrain=81920 statics=609 aggregate=27 visuals=653 bodies=653 portal=0 scenery=0 animated=0 beds=0 requests=95 roofs=0
+void-kerghans castle|map=5072/73 terrain=122880 statics=1819 aggregate=83 visuals=6199 bodies=3015 portal=126 scenery=3058 animated=110 beds=28 requests=1383 roofs=0
+vollingers basement|map=5073/74 terrain=36864 statics=77 aggregate=14 visuals=107 bodies=107 portal=0 scenery=0 animated=0 beds=0 requests=57 roofs=0
+wheel clan|map=5006/7 terrain=98304 statics=7392 aggregate=456 visuals=10152 bodies=8908 portal=157 scenery=1087 animated=57 beds=29 requests=1771 roofs=0
+wolf-cave|map=5020/21 terrain=36864 statics=249 aggregate=43 visuals=491 bodies=309 portal=0 scenery=182 animated=13 beds=0 requests=120 roofs=0
