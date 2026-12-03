@@ -74,6 +74,8 @@ const TOKEN = "__QA_TOKEN__";
 const STATUS_LABEL = { "open": "open", "same": "same", "differs": "differs", "cannot-test": "cannot test" };
 let activeSend = Promise.resolve();
 let data = null, filter = "all", section = "", selected = null;
+let picked = false;                // ARC-DEV-3841: the owner picked the selected step; an auto selection is highlight only
+let tabbing = false;               // a Tab press is moving the focus: the only focus that is the owner's own pick
 const opened = new Map();          // step id -> epoch seconds when the step was first opened on this page
 const drafts = new Map();          // step id -> { note, report } edited, not yet saved
 const chosen = new Set();          // steps whose report the owner picked by hand (no preselect any more)
@@ -176,7 +178,7 @@ function stepNode(step) {
     title: s === "open" ? "Reopen: clear the answer and the report mark (o)" : null, on: { click: () => s === "open" ? reopen(step) : save(step, s) } }, s === "open" && step.answered ? "reopen" : STATUS_LABEL[s]));
   const issue = step.issue ? h("span", { class: "issue" }, "issue ", h("a", { href: step.issueUrl || "#", target: "_blank", rel: "noopener" }, "#" + step.issue))
     : (step.status === "differs" && step.issueError ? h("span", { class: "issue err" }, "issue not created: " + step.issueError + " ", h("button", { on: { click: () => save(step, "differs") } }, "Retry")) : null);
-  return h("div", { class: "step" + (selected === step.id ? " sel" : ""), dataset: { id: step.id }, tabindex: "0", on: { focus: () => choose(step.id, false), click: () => choose(step.id, false) } },
+  return h("div", { class: "step" + (selected === step.id ? " sel" : ""), dataset: { id: step.id }, tabindex: "0", on: { focusin: () => { if (tabbing) choose(step.id); }, click: () => choose(step.id) } },
     h("div", { class: "head" }, h("span", { class: "id" }, step.id), step.isNew ? h("span", { class: "tag new" }, "new") : null,
       step.answered ? h("span", { class: "tag" }, "answered" + (step.answeredBy === "report" ? " by report" : "") + (step.answeredAt ? " " + step.answeredAt : "")) : null,
       step.recorded ? null : (step.listStatus !== "open" ? h("span", { class: "tag" }, "from the list: " + step.listStatus + (step.listNote ? " " + step.listNote : "")) : null)),
@@ -199,17 +201,34 @@ async function refreshReports(step) {
   }
   sel.value = draftOf(step).report || "";
 }
-function choose(id, scroll) {
-  if (selected === id) return;
+function highlight(id) {
   selected = id;
   if (!opened.has(id)) { opened.set(id, Math.floor(Date.now() / 1000)); const step = find(id); if (step) refreshReports(step); }
-  activeSend = activeSend.then(() => api("/api/active", { step: id })).catch(() => {});      // one at a time, in order: the last open step wins      // ARC-DEV-2189: the viewer's Ctrl+B tags its report with the open step
   document.querySelectorAll(".step").forEach(n => n.classList.toggle("sel", n.dataset.id === id));
-  if (scroll) { const n = document.querySelector('.step[data-id="' + CSS.escape(id) + '"]'); if (n) { n.scrollIntoView({ block: "center" }); n.focus({ preventScroll: true }); } }
+}
+function sendActive(id) {          // ARC-DEV-2189: the viewer's Ctrl+B tags its report with the step in the file
+  activeSend = activeSend.then(() => api("/api/active", { step: id })).catch(() => {});      // one at a time, in order: the last one wins
+}
+function reveal(id) {
+  const n = document.querySelector('.step[data-id="' + CSS.escape(id) + '"]');
+  if (n) { n.scrollIntoView({ block: "center" }); n.focus({ preventScroll: true }); }
+}
+function choose(id) {              // the owner picked the step
+  if (selected === id && picked) return;
+  highlight(id);
+  picked = true;
+  sendActive(id);
+}
+function autoSelect(id) {          // ARC-DEV-3841: the page moved the selection itself, so no step tags a report until one is picked
+  highlight(id);
+  picked = false;
+  sendActive(null);
+  reveal(id);
 }
 async function save(step, status) {
   if (busy.has(step.id)) { flash.set(step.id, "wait: the last save is still running"); return; }
   busy.add(step.id);
+  const wasAnswered = step.answered;
   const draft = draftOf(step);
   flash.set(step.id, "saving...");
   try {
@@ -223,9 +242,9 @@ async function save(step, status) {
   const before = visibleNodes(), at = before.findIndex(n => n.dataset.id === step.id);
   render();
   const now = find(step.id);
-  if (now && now.answered && selected === step.id && at >= 0) {      // the marked step went to the answered group: the next step of the list is selected
+  if (!wasAnswered && now && now.answered && selected === step.id && at >= 0) {      // the marked step went to the answered group: the next step of the list is selected
     const nodes = visibleNodes();
-    if (nodes.length) { selected = null; choose(nodes[Math.min(at, nodes.length - 1)].dataset.id, true); }
+    if (nodes.length) autoSelect(nodes[Math.min(at, nodes.length - 1)].dataset.id);
   }
   if (selected) { const n = document.querySelector('.step[data-id="' + CSS.escape(selected) + '"]'); if (n && document.activeElement === document.body) n.focus({ preventScroll: true }); }
 }
@@ -238,6 +257,7 @@ async function reopen(step) {
     drafts.delete(step.id); chosen.add(step.id);
     data = await api("/api/state");
     flash.set(step.id, "reopened");
+    if (selected === step.id) choose(step.id);          // Reopen picks the step (also by the o key on an auto selection)
   } catch (e) { flash.set(step.id, "not reopened: " + e.message); }
   busy.delete(step.id);
   render();
@@ -252,15 +272,19 @@ function move(delta) {
   if (!nodes.length) return;
   let at = nodes.findIndex(n => n.dataset.id === selected);
   at = at < 0 ? (delta > 0 ? 0 : nodes.length - 1) : Math.min(nodes.length - 1, Math.max(0, at + delta));
-  selected = null; choose(nodes[at].dataset.id, true);
+  selected = null; choose(nodes[at].dataset.id); reveal(nodes[at].dataset.id);
 }
+document.addEventListener("keydown", e => { if (e.key === "Tab") tabbing = true; }, true);      // before the browser moves the focus
+document.addEventListener("keyup", e => { if (e.key === "Tab") tabbing = false; }, true);
+window.addEventListener("blur", () => { tabbing = false; });      // a Tab whose keyup went elsewhere; a window coming back refocuses without a pick
 document.addEventListener("keydown", e => {
   const tag = (e.target.tagName || "").toLowerCase();
   if (tag === "textarea" || tag === "select" || tag === "input" || e.ctrlKey || e.metaKey || e.altKey) { if (tag === "textarea" && e.key === "Escape") e.target.blur(); return; }
   const step = selected && find(selected);
+  const mark = status => { if (step) { choose(step.id); save(step, status); } };      // a mark or a note key on a step is the owner's pick of it
   const keys = { j: () => move(1), k: () => move(-1), r: () => document.getElementById("reload").click(),
-    s: () => step && save(step, "same"), d: () => step && save(step, "differs"), c: () => step && save(step, "cannot-test"), o: () => step && reopen(step),
-    n: () => { const t = document.querySelector('.step[data-id="' + CSS.escape(selected || "") + '"] textarea'); if (t) { t.focus(); e.preventDefault(); } } };
+    s: () => mark("same"), d: () => mark("differs"), c: () => mark("cannot-test"), o: () => step && reopen(step),
+    n: () => { const t = document.querySelector('.step[data-id="' + CSS.escape(selected || "") + '"] textarea'); if (t) { choose(selected); t.focus(); e.preventDefault(); } } };
   if (keys[e.key]) keys[e.key]();
 });
 document.querySelectorAll(".filters button[data-f]").forEach(b => b.addEventListener("click", () => {
