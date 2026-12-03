@@ -83,7 +83,7 @@ public sealed class AreaMapConversationOriginalTests
         "Written by AreaMapConversationOriginalTests with ARC_PINS_WRITE=1 from the installed retail game 1.0.7.4 (DAT_ROOT); do not edit by hand.",
         "One Begin from the loaded map data for every dialog NPC of every interior of the map catalogue that the map list numbers, in a fresh session per map,",
         "with the map's use host answering the queries: the dialog NPCs; their start statuses; the refused entries by refusal code and operation type; the",
-        "runs whose effects were left unapplied by script and the host's reason; the floated lines, in total and by map and script.",
+        "runs whose effects were left unapplied by script, the run's object requests and the host's reason; the floated lines, in total and by map and script.",
         "The test's use host wires no critter prototypes, vitals, reaction or attack port (map mode wires all four), so a run that transforms an NPC,",
         "sets a reaction or orders an attack is left unapplied here (#3209: with stand-ins for the four ports no run was left unapplied).",
     ];
@@ -125,7 +125,7 @@ public sealed class AreaMapConversationOriginalTests
                 var start = host.Begin(speaker);
                 Count(statuses, start.Status.ToString());
                 if (start.Status is AreaConversationStartStatus.EntryNotAdmitted or AreaConversationStartStatus.ScriptEffectsRejected)
-                    Count(stops, start.Status == AreaConversationStartStatus.ScriptEffectsRejected ? $"unapplied script {host.LastRun!.Script}: {host.Scripts.LastRejection}"
+                    Count(stops, start.Status == AreaConversationStartStatus.ScriptEffectsRejected ? $"unapplied script {host.LastRun!.Script} ({string.Join("+", host.LastRun.Effects.ObjectStates.Select(r => r.Change.ToString()))}): {host.Scripts.LastRejection}"
                         : "refused entry " + start.Detail[(start.Detail.IndexOf(": ", StringComparison.Ordinal) + 2)..]);
                 floated.AddRange(host.Scripts.TakeFloats().Select(f => $"{map.Name}:{host.LastRun!.Script}"));
             }

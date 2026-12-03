@@ -665,8 +665,8 @@ and set faction (134); the interpreter runs at most S18 (ledger [HW1–HW4](../r
   with generated text leaves the whole run unapplied; the shown texts go to the viewer (`TakeFloats`), which floats
   them over the speaker in the floater field. A line with an action string runs it (ARC-SCRIPT-2965, below). Over the installed interiors the opt-in walk of `AreaMapConversationOriginalTests` pins its counts in
   [`AreaMapConversationOriginalTests.pins.txt`](../../tests/Arcanum.TerrainViewer.Tests/AreaMapConversationOriginalTests.pins.txt),
-  which the test writes (ARC-DEV-3209; measured 2026-12-03: 110 of 182 talks start, 30 end in their script, 25 runs are left
-  unapplied because that test's world has no critter, vitals, reaction or attack port, which map mode wires). The census admits 115 of the 180 dialog rows from line 0 (52 before).
+  which the test writes (ARC-DEV-3209; the runs it leaves unapplied come from its world having no critter, vitals, reaction or
+  attack port, which map mode wires). The census admits 115 of the 180 dialog rows from line 0 (52 before).
 
 ## Tile-script actors (ARC-SCRIPT-052, set S20)
 
