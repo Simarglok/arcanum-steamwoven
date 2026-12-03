@@ -434,6 +434,11 @@ class DailyTests(unittest.TestCase):
         self.assertIn("failure not recorded against the commit", self.report())
         self.assertNotIn("failed commit", self.report())
         self.assertFalse(any(name.startswith("package") for name in self.names()), "a red day still packages nothing")
+        reads = mock.Mock(side_effect=[DARK_LOG, None])
+        with mock.patch.object(daily.sleep_state, "read_log", reads):
+            self.run_daily(force=True)
+        self.assertEqual(reads.call_count, 1, "one reading decides and is shown")
+        self.assertIn("WARNING sleep: this run overlapped", self.report())
         self.calls.clear()
         self.power_log = None  # an unreadable log excuses nothing
         self.assertEqual(self.run_daily(), daily.FAIL)

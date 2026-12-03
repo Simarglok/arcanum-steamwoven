@@ -427,6 +427,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
     code = FAIL
     added = False
     assertion = None
+    judged: sleep_state.Overlap | None = None  # one reading decides a red run and is the one the report shows
     try:
         assertion = sleep_state.hold()
         day.note(assertion.line)
@@ -456,7 +457,8 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 for detail in failure_lines(result.details.get(name, [])):
                     day.note(f"  {detail}")
         if failed or (failure and smoke_code < smoke.STOPPED and result.failed):
-            if sleep_state.overlap(started, now()).slept:  # ARC-DEV-3739: such a result is not held against the commit
+            judged = sleep_state.overlap(started, now())
+            if judged.slept:  # ARC-DEV-3739: such a result is not held against the commit
                 day.note("failure not recorded against the commit: the run overlapped sleep, so the next daily runs it again")
             else:
                 day.note(f"{FAILED_COMMIT}{commit}")  # a failing commit (not a stopped or cut-off chain), once
@@ -485,7 +487,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         # A second stop while cleaning up must not leave the worktree behind (the next day removes it anyway).
         held = {number: signal.signal(number, signal.SIG_IGN) for number in STOP_SIGNALS}
         try:
-            slept = sleep_state.overlap(started, now()).line()
+            slept = (judged or sleep_state.overlap(started, now())).line()
             day.report.insert(1, slept)  # right under the header: it qualifies every result below
             say(slept)
             if assertion is not None:

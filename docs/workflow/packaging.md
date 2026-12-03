@@ -173,7 +173,8 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
 **Sleep** (ARC-DEV-3739: on 2026-12-02 the smoke ran with the lid closed on battery, in dark wakes only, where window
 runs hardly advance and audio takes no samples). While it runs, `daily` holds a power assertion
 (`caffeinate -i -s`, `tools/local_dev/sleep_state.py`): the Mac does not idle-sleep, and on AC power does not sleep;
-nothing stops the sleep of a closed lid on battery, and no power setting is changed. At its end it reads
+nothing stops the sleep of a closed lid on battery (on AC a requested or closed-lid sleep may still leave a dark wake,
+not tested), and no power setting is changed. At its end it reads
 `pmset -g log` for the time from its start: the report's second line says either `sleep: none during this run`, or
 `WARNING sleep: this run overlapped system sleep from ...: asleep N s, in dark wake M s of T s; its results and
 timings cannot be trusted`, or that this is unknown (the log cannot be read or does not reach back). The mark alone
