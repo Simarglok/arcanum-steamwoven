@@ -20,6 +20,7 @@ public static class SessionScriptPoint
 {
     public const int Examine = 0;
     public const int Use = 1;
+    public const int Destroy = 2;
     public const int Get = 4;
     public const int Drop = 5;
     /// <summary>ARC-COMBAT-023: the item's throw script (0x4B3C00: point 6, whose skip default refuses the throw).</summary>

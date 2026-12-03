@@ -363,6 +363,8 @@ public sealed partial class GameSessionOwner
         private bool IsHandedUp(ScrObjectStateRequest state) => state.Change switch
         {
             ScrObjectStateChange.ChangeArtNumber => false,
+            // The move's own destroy is no hand-up (read at the commit, over every run's effects; the planning loop takes it before it asks).
+            ScrObjectStateChange.Destroy when InsertedDestroyed && DestroysInserted(state) => false,
             ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Rename => state.Object.Map != _map || !_items.ContainsKey(state.Object.Code),
             _ => true,
         };
@@ -409,9 +411,19 @@ public sealed partial class GameSessionOwner
         /// <summary>ARC-SCRIPT-2378 (IV33): the blocked state a slot has after the move's earlier runs, null when none toggled it (the session's table then answers).</summary>
         internal bool? PlannedGenerator(int slot) => _generatorBlocked.TryGetValue(slot, out var blocked) ? blocked : null;
 
+        // ARC-SCRIPT-2593 (ledger IV47, IV74): the item an NPC's insertion may be destroyed by its own insert-item run, set by a move that can apply it; whether it was.
+        internal string? Destroyable { get; set; }
+        internal bool InsertedDestroyed { get; private set; }
+        private bool _inserting;
+        // A request handed up by an earlier run of the move (or earlier in the destroying run) that names the item: the host would apply it to the gone item.
+        internal bool HandsUpFor(string item) => _states.Any(state => state.Object.Code == item || state.Other?.Code == item);
+
+        private bool DestroysInserted(ScrObjectStateRequest state) => state.Change == ScrObjectStateChange.Destroy && state.Object.Map == _map && state.Object.Code == Destroyable;
+
         internal ScrRunResult? Run(int point, string attachee, string triggerer, string? extra)
         {
             if (Failure != GameSessionFailure.None) return null;
+            _inserting = point == SessionScriptPoint.InsertItem && attachee == Destroyable;
             _reads.RatioReads = 0;
             _reads.StatReads.Clear();
             _awardsInRun = 0;
@@ -515,8 +527,17 @@ public sealed partial class GameSessionOwner
             var handed = new List<ScrObjectStateRequest>();
             foreach (var state in effects.ObjectStates)
             {
+                // ARC-SCRIPT-2593 (IV47): the destroy of the item the NPC just got is the move's own, which makes it after the item is in the list; nothing else may act on the gone item in the host.
+                if ((_inserting || InsertedDestroyed) && DestroysInserted(state))
+                {
+                    // A later run that destroys it again (the nested remove-item one) finds it destroyed (0x43CCA0 returns at once).
+                    InsertedDestroyed = true;
+                    continue;
+                }
                 if (IsHandedUp(state))
                 {
+                    if (InsertedDestroyed && (state.Object.Code == Destroyable || state.Other?.Code == Destroyable))
+                        return GameSessionOwner.ItemScriptUnsupported(run, "an object-state change of the item its insert-item run destroyed");
                     handed.Add(state);
                     continue;
                 }
