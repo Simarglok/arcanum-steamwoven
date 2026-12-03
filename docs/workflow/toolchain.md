@@ -1116,20 +1116,26 @@ would get a second draw in that frame (the viewer opens none).
 
 The full synthetic `--self-test` with a window turns the engine's render loop off after its opt-in probes and draws every
 frame through the `HiddenWindowDrawKeeper` without a buffer swap (the path of a minimized window above), and prints
-`ARC-DEV-3803 self-test window presentation off`. The viewports render and every pixel readback and assertion runs as
-before; the window keeps its last picture. `ARC_SELF_TEST_PRESENT=1` presents every frame again
-(`./arcanum smoke self-test --env ARC_SELF_TEST_PRESENT=1`). The probes, the native smokes and the player's viewer
-present as before.
+`ARC-DEV-3803 self-test window presentation off`. The viewports render and every pixel readback and assertion stays;
+the window keeps its last picture. The probes, the native smokes and the player's viewer present as before.
 
-Why: since the macOS Metal renderer (ARC-DEV-3145) the graphical self-test had grown from about 10 s to about a minute.
-Its frame-bound stages ran a frame every 8.3-8.8 ms (`Engine.get_frames_per_second` 120 on a 180 Hz display, with vsync
-reported disabled and with `--disable-vsync`; the same with the `forward_plus` method and a separate render thread),
-whereas the OpenGL compatibility renderer ran the composition stage's frames under 1 ms and a headless run draws
-nothing. The time was therefore frames awaited times the presented frame: `SyntheticWorldApp` awaits 2851 frames
-(2390 of them in its zoom matrix) and `AreaCompositionMatrix` 1592 (796 settles of two process frames and a
-`frame_post_draw`, for its 255 views). The window was never
-focused in these runs. The focused game is not shown to be limited so: the walk and scroll runs of #3427 on the same
-renderer measured 168-179 fps.
+What the full run therefore no longer exercises: presentation of its frames to the window (it never read the screen),
+and the engine's own draw order. With the keeper drawing, C# continuations posted earlier in a frame run before that
+frame's draw, so their changes show one frame earlier than in a presented run (the order described above for a
+minimized window). `ARC_SELF_TEST_PRESENT=1` presents every frame again, in the engine's order
+(`./arcanum smoke self-test --env ARC_SELF_TEST_PRESENT=1`); no gate sets it.
+
+Why: the graphical self-test took about 10 s on the exports of 2026-10-27/28 and about a minute on those of
+2026-12-02. Stages were added in between and are not separated here; most of the time was in frame-bound stages that
+had become slow per frame. On the same build (2026-12-03) they ran a frame every 8.3-8.8 ms on the macOS Metal renderer
+of ARC-DEV-3145 (`Engine.get_frames_per_second` 120 on a 180 Hz display, with vsync reported disabled and with
+`--disable-vsync`; the composition stage the same with the `forward_plus` method and a separate render thread). Under
+the OpenGL compatibility renderer the composition stage took about 0.7 ms per awaited frame (timed per await; only that
+stage was compared), and a headless run draws nothing. The time was frames awaited times the presented frame:
+`SyntheticWorldApp` awaits 2851 frames (2390 of them in its zoom matrix) and `AreaCompositionMatrix` 1592 (796 settles
+of two process frames and a `frame_post_draw`, for its 255 views). The window was never focused in these runs. The
+focused game is not shown to be limited so: the walk and scroll runs of #3427 on the same renderer measured
+168-179 fps.
 
 ### System pointer in automated runs (ARC-DEV-060)
 
