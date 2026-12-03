@@ -348,6 +348,13 @@ with an unconditional exit stays that exit.
 - **Not covered.** Immediate script calls, loops and focus groups; a teleport behind a deferred call (the call later runs under the dialog host's set, which has
   no teleport, and is refused); the PC's name number; a fade-and-teleport's fade, sound and movie.
 
+## Scripted sceneries without a transition (ARC-SCRIPT-3930)
+
+A placed scenery whose use slot holds a script and that is no exit, scripted exit or bed is a use target too, as in the original, whose click tests no scenery property
+([ledger TZ80-TZ83](../research/ledger/scripts.md#use-click-on-a-scenery-without-a-transition-arc-script-3930)): the hero's use goal walks within range, the script runs on the
+use node, a teleport it asks for is the map transfer and a conversation it asks for opens. The slot is read with the session's writes, and a click-through scenery is never
+picked. Smoke stage `scenery-use` clicks one of the installed ones on the start map.
+
 ## Tile and sector scripts (ARC-SCRIPT-017)
 
 Every tile script and sector script of the shown map runs when the player enters it, teleport or not (plan slice S4,

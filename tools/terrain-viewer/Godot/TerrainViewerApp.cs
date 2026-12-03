@@ -287,6 +287,8 @@ public partial class TerrainViewerApp : Node
                                 if (only?.Contains("script-triggers") == true) await RunAreaScriptTriggersStageAsync(result);
                                 // ARC-SCRIPT-3929: only when named, the installed altar tile script 2151 kills the hero and its scheduled call raises it again before the death event (--hero).
                                 if (only?.Contains("script-kill-pc") == true) await RunAreaScriptKillPcStageAsync(result);
+                                // ARC-SCRIPT-3930: only when named, a click on a scenery of the start map that has a use script and no transition walks the hero there, runs it and opens its conversation (--hero).
+                                if (only?.Contains("scenery-use") == true) await RunAreaSceneryUseSmokeAsync();
                                 // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
                                 if (only?.Contains("weapon-hit") == true) await RunAreaWeaponHitStageAsync(result);
                                 // ARC-DEV-353 (V7d second part): only when named, an NPC's light is carried with the NPC (AI on, a lit map with an NPC that carries a light).

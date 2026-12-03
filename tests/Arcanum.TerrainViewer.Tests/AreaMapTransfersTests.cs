@@ -219,6 +219,42 @@ public sealed class AreaMapTransfersTests
         Assert.AreEqual((1, 0), (both.Triggers.Count, both.ScriptedTriggers.Count));
         Assert.IsNull(both.ScriptedSite(row.Key));
     }
+    // ARC-SCRIPT-3930: a placed scenery with a use script that leads to no transition is used for its script.
+    [TestMethod]
+    public void A_scenery_with_a_use_script_and_no_transition_site_is_used_for_its_script()
+    {
+        var (map, row) = Load();
+        var scenery = map.Snapshot.Objects.First(o => o.Type == AreaMapTransfers.SceneryObjectType && o.WorldX is not null && !AreaBeds.IsBed(o));
+        var at = new AreaStepCell(scenery.WorldX!.Value, scenery.WorldY!.Value);
+        var transfers = new AreaMapTransfers(map, Set(map), Destinations(map));
+        Assert.AreEqual(0, transfers.ScriptScenery(scenery.Key), "without the host's reader no scenery is used");
+        Assert.AreEqual(AreaUseOutcome.NotATrigger, transfers.RequestUse(scenery.Key, at).Outcome);
+        var script = 0;
+        transfers.UseScript = _ => script;
+        Assert.AreEqual((0, AreaUseOutcome.NotATrigger), (transfers.ScriptScenery(scenery.Key), transfers.RequestUse(scenery.Key, at).Outcome), "an empty use slot");
+        script = 900;
+        Assert.AreEqual(900, transfers.ScriptScenery(scenery.Key));
+        Assert.AreEqual(scenery, transfers.Object(scenery.Key));
+        var pc = new ScrObjectRef(map.RuntimeMap, "pc");
+        var answer = new AreaScriptedUse(AreaScriptedUseOutcome.NoTeleport, null, ["A hum."], null, "no teleport");
+        var runs = 0;
+        transfers.ScriptRunner = (site, obj, _) => { runs++; Assert.AreEqual((900, MapTransitionTrigger.Use, scenery), (site.Script, site.Trigger, obj)); return answer; };
+        Assert.AreEqual(AreaUseOutcome.TooFar, transfers.RequestUse(scenery.Key, new(at.X + 5, at.Y)).Outcome);
+        Assert.AreEqual(0, runs, "the use rule comes first");
+        var ended = transfers.RequestUse(scenery.Key, at);
+        Assert.AreEqual((AreaUseOutcome.ScriptEnded, "no teleport", 1), (ended.Outcome, ended.Reason, runs));
+        Assert.AreEqual(answer, transfers.LastScripted);
+        // A teleport the script asks for is the transfer.
+        answer = answer with { Outcome = AreaScriptedUseOutcome.Teleport, Teleport = new(pc, 5076, 5, 6) };
+        Assert.AreEqual(AreaUseOutcome.Accepted, transfers.RequestUse(scenery.Key, at).Outcome);
+        Assert.AreEqual((new AreaMapDestination(77, 5076, "elsewhere"), scenery.Key), (transfers.Pending!.To, transfers.Pending.Trigger));
+        // An exit of the same object keeps its own rule, and an object that is no scenery has no use of this kind.
+        var exit = new AreaMapTransfers(map, Set(map, Use(scenery, 77, new(5, 6))), Destinations(map)) { UseScript = _ => 900 };
+        Assert.AreEqual(0, exit.ScriptScenery(scenery.Key));
+        if (map.Snapshot.Objects.FirstOrDefault(o => o.Type != AreaMapTransfers.SceneryObjectType && o.WorldX is not null) is { } other)
+            Assert.AreEqual(0, new AreaMapTransfers(map, Set(map), Destinations(map)) { UseScript = _ => 900 }.ScriptScenery(other.Key));
+    }
+
     // ARC-SCRIPT-017: tile and sector scripts run through the host's runner when the player enters them.
     [TestMethod]
     public void Entered_tile_and_sector_scripts_run_and_their_teleport_of_the_player_is_the_transfer()

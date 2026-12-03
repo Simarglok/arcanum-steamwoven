@@ -45,6 +45,8 @@ public sealed class AreaMapTransfers
     private readonly Dictionary<AreaObjectKey, (MapTransitionSite Site, AreaObjectRecord Object)> _scripted = new();
     // ARC-WORLD-1162 (SWB14): the beds of the shown map (scenery of art type 4, sub-type 0x16) by key; a click on one is a use, which the rest hook decides (AreaBeds).
     private readonly Dictionary<AreaObjectKey, AreaObjectRecord> _beds = new();
+    // ARC-SCRIPT-3930: every placed scenery of the shown map by key; one with a use script that is no exit, scripted exit or bed is used for its script alone (ScriptScenery).
+    private readonly Dictionary<AreaObjectKey, AreaObjectRecord> _sceneries = new();
     // ARC-SCRIPT-017: every tile script by its tile and every sector script by its sector, teleport or not.
     private readonly Dictionary<AreaStepCell, MapPlacedScript> _tiles = new();
     private readonly Dictionary<WorldSectorCoordinate, MapPlacedScript> _sectors = new();
@@ -94,6 +96,8 @@ public sealed class AreaMapTransfers
             if (row is null || row.Key.ObjectIdSha256 != owner.OwnIdSha256 || row.WorldX is null || row.WorldY is null || _uses.ContainsKey(row.Key)) continue;
             _scripted.TryAdd(row.Key, (site, row));
         }
+        foreach (var row in map.Snapshot.Objects)
+            if (row.Type == SceneryObjectType && row.WorldX is not null && row.WorldY is not null) _sceneries.TryAdd(row.Key, row);
         foreach (var placed in transitions.Placed.Concat(templateScripts ?? []))
             if (placed.Trigger == MapTransitionTrigger.TileEntry) _tiles.TryAdd(new(placed.Location.X, placed.Location.Y), placed);
             else if (placed.Trigger == MapTransitionTrigger.SectorEntry) _sectors.TryAdd(placed.Sector, placed);
@@ -123,6 +127,9 @@ public sealed class AreaMapTransfers
         return CritterTileRunner is { } runner && _tiles.TryGetValue(cell, out var placed) ? runner(placed, new ScrObjectRef(homeMap ?? Map.RuntimeMap, entity)) : null;
     }
 
+    /// <summary>The object type of scenery (field 0x14F = 3).</summary>
+    public const int SceneryObjectType = 3;
+
     /// <summary>The object type of a door or window (field 0x14F = 1, <see cref="MapTransitionObject.Type"/>).</summary>
     public const int PortalObjectType = 1;
 
@@ -135,7 +142,7 @@ public sealed class AreaMapTransfers
     {
         ArgumentNullException.ThrowIfNull(door); ArgumentNullException.ThrowIfNull(teleport);
         LastScripted = null;
-        var site = DoorSite(door, script);
+        var site = ObjectSite(door, script);
         // TR4: a request while the hero's change of place is pending is refused (the script's other effects stay).
         if (Pending is not null) return new(AreaUseOutcome.TransitionPending, Teleported(site, teleport), 0, "TRANSITION_PENDING");
         return Queue(Teleported(site, teleport), door.Key, 0, teleport.Fade);
@@ -145,7 +152,7 @@ public sealed class AreaMapTransfers
     public string? DoorTeleportRefusal(AreaObjectRecord door, ScrTeleport teleport)
     {
         ArgumentNullException.ThrowIfNull(door); ArgumentNullException.ThrowIfNull(teleport);
-        return Pending is not null ? null : Refusal(Teleported(DoorSite(door, 0), teleport));
+        return Pending is not null ? null : Refusal(Teleported(ObjectSite(door, 0), teleport));
     }
 
     /// <summary>
@@ -176,9 +183,10 @@ public sealed class AreaMapTransfers
         return new(MapTransitionTrigger.Use, here, null, 0, [], 0, false, false, Map.Snapshot.CatalogueMap, Map.RuntimeMap, here, MapTransitionGuard.None);
     }
 
-    private MapTransitionSite DoorSite(AreaObjectRecord door, int script)
+    // The site of a request an object's own use script makes (a door's, a scripted scenery's): no site of the map's transitions, the object's tile.
+    private MapTransitionSite ObjectSite(AreaObjectRecord row, int script)
     {
-        var here = new WorldLocation(door.WorldX ?? 0, door.WorldY ?? 0);
+        var here = new WorldLocation(row.WorldX ?? 0, row.WorldY ?? 0);
         return new(MapTransitionTrigger.Use, here, null, script, [script], 0, false, false, Map.Snapshot.CatalogueMap, Map.RuntimeMap, here, MapTransitionGuard.None);
     }
 
@@ -205,6 +213,15 @@ public sealed class AreaMapTransfers
     public IReadOnlyCollection<AreaObjectKey> ScriptedTriggers => _scripted.Keys;
     public MapTransitionSite? ScriptedSite(AreaObjectKey key) => _scripted.TryGetValue(key, out var use) ? use.Site : null;
 
+    /// <summary>ARC-SCRIPT-3930: the use script now in slot 1 of an object (<see cref="AreaUseScriptHost.UseScriptOf"/>, so the session's slot writes count), 0 for none; set by the host. Without it no scenery outside the transition sites and beds is used.</summary>
+    public Func<AreaObjectRecord, int>? UseScript { get; set; }
+
+    /// <summary>
+    /// ARC-SCRIPT-3930 (ledger TZ80, TZ81): the use script of a scenery that is no exit, scripted exit or bed, or 0. The original's click on any drawn scenery is the use goal 38 (0x54ED30 tests no scenery property),
+    /// and its act node (0x428A10) runs whatever script slot 1 holds, so a script that leads to no transition is used the same way. A scenery the pick sees through (click-through) is never clicked (<see cref="AreaHoverIndex"/>).
+    /// </summary>
+    public int ScriptScenery(AreaObjectKey key) => !_uses.ContainsKey(key) && !_scripted.ContainsKey(key) && !_beds.ContainsKey(key) && _sceneries.TryGetValue(key, out var row) && UseScript?.Invoke(row) is { } script && script > 0 ? script : 0;
+
     /// <summary>The script run of the last <see cref="RequestUse"/>, <see cref="Enter"/> or <see cref="EnterSector"/> (its
     /// printed lines and detail), or null when it ran none; for a tile with a jump point and a script, the tile's run.</summary>
     public AreaScriptedUse? LastScripted { get; private set; }
@@ -219,7 +236,9 @@ public sealed class AreaMapTransfers
     public IReadOnlyCollection<AreaStepCell> TriggerCells => _cells.Keys;
     public MapTransitionSite? Site(AreaObjectKey key) => _uses.TryGetValue(key, out var use) ? use.Site : null;
     public MapTransitionSite? CellSite(AreaStepCell cell) => _cells.GetValueOrDefault(cell);
-    public AreaObjectRecord Object(AreaObjectKey key) => _uses.TryGetValue(key, out var use) ? use.Object : _scripted.TryGetValue(key, out var scripted) ? scripted.Object : _beds[key];
+    /// <summary>The row of an exit object, a scripted exit object, a bed or a placed scenery.</summary>
+    public AreaObjectRecord Object(AreaObjectKey key) => _uses.TryGetValue(key, out var use) ? use.Object : _scripted.TryGetValue(key, out var scripted) ? scripted.Object
+        : _beds.TryGetValue(key, out var bed) ? bed : _sceneries[key];
 
     /// <summary>ARC-WORLD-1162: the beds of the shown map; a use click on one asks the rest hook (the bed's script and seat), not a transition.</summary>
     public IReadOnlyCollection<AreaObjectKey> Beds => _beds.Keys;
@@ -230,6 +249,8 @@ public sealed class AreaMapTransfers
         LastScripted = null;
         if (Pending is not null) return new(AreaUseOutcome.TransitionPending, Pending.Site, -1, "TRANSITION_PENDING");
         var scripted = !_uses.TryGetValue(trigger, out var use) && _scripted.TryGetValue(trigger, out use);
+        // ARC-SCRIPT-3930: a scripted scenery has no site of its own: its script decides, as a scripted exit's does, and a teleport it asks for is the transfer.
+        if (use.Site is null && ScriptScenery(trigger) is var own && own > 0) { use = (ObjectSite(_sceneries[trigger], own), _sceneries[trigger]); scripted = true; }
         if (use.Site is null) return new(AreaUseOutcome.NotATrigger, null, -1, "NO_TRANSITION_FOR_OBJECT");
         var objectCell = new AreaStepCell(use.Object.WorldX!.Value, use.Object.WorldY!.Value);
         var check = AreaUseRule.Check(Map, trigger, objectCell, actor);
