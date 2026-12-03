@@ -252,13 +252,20 @@ public sealed class AreaBodyMoveTests
     public void AnNpcAttackWantsItsWeaponAndAnimationAndPlaysItsFrames()
     {
         const uint dagger = (6u << 28) | (2u << 6), critter = 2u << 28;
-        Assert.AreEqual(new AreaAiAttackArtRequest(20, 1, 0), AreaAiAttackArtRules.Request(null, 0, null, 0, 0, critter), "bare hands");
-        Assert.AreEqual(new AreaAiAttackArtRequest(20, 2, 1), AreaAiAttackArtRules.Request(dagger, 0, 7, 0, 0, critter), "a dagger and a shield");
-        Assert.AreEqual(0, AreaAiAttackArtRules.Request(dagger, 0, 5, 0, 0, critter).Shield, "only an armour item shows as a shield");
-        Assert.AreEqual(14, AreaAiAttackArtRules.Request(dagger, 0x40, null, 0, 0, critter).Animation, "a returning weapon is thrown");
-        Assert.AreEqual(21, AreaAiAttackArtRules.Request(dagger, 0, null, 0, AreaAiAttackArtRules.LyingAnimation, critter).Animation, "a lying target");
-        Assert.AreEqual(21, AreaAiAttackArtRules.Request(null, 0, null, 0x80, 0, critter).Animation, "a shrunk target");
-        Assert.AreEqual(21, AreaAiAttackArtRules.Request(null, 0, null, 0, 0, 12u << 28).Animation, "a short monster (species 0)");
+        Assert.AreEqual(new AreaAiAttackArtRequest(20, 1, 0), AreaAiAttackArtRules.Request(critter, null, 0, null, 0, 0, critter), "bare hands");
+        Assert.AreEqual(new AreaAiAttackArtRequest(20, 2, 1), AreaAiAttackArtRules.Request(critter, dagger, 0, 7, 0, 0, critter), "a dagger and a shield");
+        Assert.AreEqual(0, AreaAiAttackArtRules.Request(critter, dagger, 0, 5, 0, 0, critter).Shield, "only an armour item shows as a shield");
+        Assert.AreEqual(14, AreaAiAttackArtRules.Request(critter, dagger, 0x40, null, 0, 0, critter).Animation, "a returning weapon is thrown");
+        Assert.AreEqual(21, AreaAiAttackArtRules.Request(critter, dagger, 0, null, 0, AreaAiAttackArtRules.LyingAnimation, critter).Animation, "a lying target");
+        Assert.AreEqual(21, AreaAiAttackArtRules.Request(critter, null, 0, null, 0x80, 0, critter).Animation, "a shrunk target");
+        Assert.AreEqual(21, AreaAiAttackArtRules.Request(critter, null, 0, null, 0, 0, 12u << 28).Animation, "a short monster (species 0)");
+        // ARC-RENDER-3678: the parts are those 0x465020 leaves in the attacker's art (WA2): the setters keep 0..14, and an art that holds no
+        // weapon shows none; a monster and a unique NPC art show theirs as a critter's.
+        const uint subtype15 = (6u << 28) | (15u << 6), scenery = 4u << 28;
+        Assert.AreEqual(new AreaAiAttackArtRequest(20, 0, 1), AreaAiAttackArtRules.Request(critter, subtype15, 0, 7, 0, 0, critter), "a part of 15 sets 0");
+        Assert.AreEqual(new AreaAiAttackArtRequest(14, 0, 0), AreaAiAttackArtRules.Request(scenery, dagger, 0x40, 7, 0, 0, critter), "no weapon art class");
+        foreach (var attacker in new[] { 12u << 28, 13u << 28 })
+            Assert.AreEqual(new AreaAiAttackArtRequest(20, 2, 1), AreaAiAttackArtRules.Request(attacker, dagger, 0, 7, 0, 0, critter), $"{attacker:X8}");
 
         Assert.AreEqual(10, AreaAiAttackArtRules.FramesPerSecond(new(20, 2, 0, 9, 6, 15), 20, 8), "the dagger's attack rate");
         Assert.AreEqual(13, AreaAiAttackArtRules.FramesPerSecond(new(21, 1, 0, 9, 6, 15), 21, 8), "the bare hands' low attack rate");
