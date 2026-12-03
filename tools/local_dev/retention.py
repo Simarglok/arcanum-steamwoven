@@ -11,6 +11,7 @@ import secrets
 import shutil
 import re
 import stat
+import subprocess
 from typing import Any, Callable
 
 from . import config
@@ -233,6 +234,15 @@ def _matching_receipt(receipt: dict[str, Any], item: dict[str, Any], accepted_id
             and bool(receipt["prunedAt"]))
 
 
+def _pointer_records(registry: dict[str, Any], field: str) -> Any:
+    """The accepted or rollback records. ARC-DEV-3773: a null rollback (a first acceptance used to store one) is an
+    absent record; any other non-string value stays as it is, for the caller to treat as malformed."""
+    values = registry.get(field, {})
+    if field != "rollback" or not isinstance(values, dict):
+        return values
+    return {tool: value for tool, value in values.items() if value is not None}
+
+
 def protection_snapshot(conf: dict[str, Any], registry: dict[str, Any]) -> dict[str, Any]:
     """Bind every pointer, including absence, without resolving ambiguity away."""
     protected: set[str] = set()
@@ -268,7 +278,7 @@ def protection_snapshot(conf: dict[str, Any], registry: dict[str, Any]) -> dict[
                         bindings.setdefault(key, "unsafe-pointer")
                         blocked.add((root_id, tool))
     for field in ("accepted", "rollback"):
-        values = registry.get(field, {})
+        values = _pointer_records(registry, field)
         if not isinstance(values, dict) or any(not isinstance(value, str) for value in values.values()):
             blocked.update((root_id, tool) for root_id in roots for tool in SUPPORTED_TOOLS)
         else:
@@ -421,12 +431,42 @@ def inventory(conf: dict[str, Any], registry: dict[str, Any], *, show_paths: boo
     return results
 
 
+def boot_session() -> str | None:
+    """ARC-DEV-3796: the id macOS gives the current boot, or None when it cannot be read."""
+    try:
+        value = subprocess.run(["/usr/sbin/sysctl", "-n", "kern.bootsessionuuid"], check=True, capture_output=True,
+                               text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+    return value.upper() if _boot_session_id(value) else None
+
+
+def _boot_session_id(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", value) is not None
+
+
+def _assert_restarted_since(preflight: dict[str, Any]) -> None:
+    """ARC-DEV-3796: an export without an observation record is over only when the machine restarted after it started.
+    A free lease proves only that the endpoint is gone: its validate and finalize processes do not hold the lease,
+    some run in their own session and some never name the candidate."""
+    missing = "no export observation record"
+    recorded = preflight.get("bootSession")
+    if not _boot_session_id(recorded):
+        raise ValueError(f"{missing}, and its preflight records no boot session: its end cannot be proved")
+    current = boot_session()
+    if current is None:
+        raise ValueError(f"{missing}, and the current boot session cannot be read")
+    if recorded.upper() == current.upper():
+        raise ValueError(f"{missing}, and the machine has not restarted since the export started: its processes may still run")
+
+
 def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str) -> dict[str, Any]:
     """ARC-DEV-3647: prove that a candidate is what a failed export leaves behind and return its payload folder name
     (None when no package was written) and the phase that failed. The proof: not registered, not protected, no manifest
-    of any kind, the export endpoint's own preflight and finished observation bound to this exact candidate, and nothing
-    in the folder besides the lease file, evidence/ and at most one .app of regular files and folders. Anything else
-    raises ValueError with the reason. The lease and running processes are the caller's checks."""
+    of any kind, the export endpoint's own preflight bound to this exact candidate and either its finished observation
+    or, for an interrupted export (ARC-DEV-3796), a restart of the machine since the preflight, and nothing in the folder
+    besides the lease file, evidence/ and at most one .app of regular files and folders. Anything else raises ValueError
+    with the reason. The lease and running processes are the caller's checks."""
     root_id, task, commit = candidate_id.split(":", 2)
     tool = _tool_for_task(task)
     if tool is None or not re.fullmatch(r"[0-9a-f]{40}", commit):
@@ -453,16 +493,22 @@ def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: 
     for name in ("preflight", "observation"):
         encoded = config.optional_authority_bytes(candidate / "evidence" / f"export-{name}.json")
         if encoded is None:
-            raise ValueError(f"no export {name} record (the export did not end through the export endpoint)")
+            if name == "observation":
+                _assert_restarted_since(records["preflight"])
+                continue
+            raise ValueError(f"no export {name} record (the export did not start through the export endpoint)")
         value = json.loads(encoded)
         if (not isinstance(value, dict) or value.get("schema") != f"arcanum-export-{name}-v1"
                 or value.get("candidateId") != candidate_id or value.get("candidateCommit") != commit
                 or value.get("tool") != tool):
             raise ValueError(f"export {name} record is not bound to this candidate")
         records[name] = value
-    validated = records["observation"].get("successfulValidation")
-    if not isinstance(validated, bool):
-        raise ValueError("export observation does not say how validation ended")
+    phase = "interrupted"
+    if "observation" in records:
+        validated = records["observation"].get("successfulValidation")
+        if not isinstance(validated, bool):
+            raise ValueError("export observation does not say how validation ended")
+        phase = "finalize" if validated else "validate"
     payload = apps[0] if apps else None
     size = 0
     if payload is not None:
@@ -478,8 +524,7 @@ def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: 
                     size += node.st_size
                 elif not stat.S_ISDIR(node.st_mode):
                     raise ValueError("package holds a link or a special file")
-    return {"tool": tool, "path": candidate, "payload": payload, "payloadBytes": size,
-            "phase": "finalize" if validated else "validate"}
+    return {"tool": tool, "path": candidate, "payload": payload, "payloadBytes": size, "phase": phase}
 
 
 def assert_idle(candidate: Path, processes: list[str]) -> None:
@@ -721,7 +766,11 @@ def accept(registry: dict[str, Any], *, conf: dict[str, Any], tool: str, candida
     if existing.get("lifecycle") not in {"exported", "open-review", "unmerged"}:
         raise ValueError("acceptance candidate is not in an acceptable lifecycle")
     prior = registry.setdefault("accepted", {}).get(tool)
-    registry.setdefault("rollback", {})[tool] = prior if prior else registry.setdefault("rollback", {}).get(tool)
+    rollback = registry.setdefault("rollback", {})
+    if prior:
+        rollback[tool] = prior
+    elif rollback.get(tool) is None:
+        rollback.pop(tool, None)  # ARC-DEV-3773: nothing to roll back to is no record, not a null one
     registry["accepted"][tool] = candidate_id
     registry.setdefault("builds", {})[candidate_id] = {**existing, "lifecycle": "accepted", "manifestSha256": digest,
         "authority": authority, "review": review}
@@ -962,7 +1011,7 @@ def repair_registry(registry: dict[str, Any], conf: dict[str, Any], *, apply: bo
                               "droppedMeasurements": {}, "clearedLaunchSelection": {}, "unregisteredTaskRecords": [], "unjudged": [],
                               "danglingPointers": [], "unreadablePointers": []}
     for field, key in (("accepted", "droppedAccepted"), ("rollback", "droppedRollback")):
-        values = registry.get(field, {})
+        values = _pointer_records(registry, field)
         if isinstance(values, dict):
             report[key] = {tool: value for tool, value in sorted(values.items()) if dead(field, tool, value)}
     measurements = registry.get("measurements", {})
