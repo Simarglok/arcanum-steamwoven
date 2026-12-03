@@ -129,6 +129,10 @@ public static partial class TerrainViewerSelfTest
             // ARC-UI-3143: HD On is the Steamwoven layout now (no separate generated-interface switch), so the synthetic scenes below that switch HD on
             // and measure the whole-factor geometry run with the layout suspended, as the older window smokes do (ARC-UI-2452).
             SteamwovenHud.Suspended = true;
+            // ARC-DEV-3803: the full run reads viewports, never the screen, so it draws without presenting; the opt-in
+            // probes above keep presenting.
+            if (System.Environment.GetEnvironmentVariable(HiddenWindowDrawKeeper.PresentVariable) != "1")
+                host.GetNodeOrNull<HiddenWindowDrawKeeper>(HiddenWindowDrawKeeper.NodeName)?.StopPresenting();
             AssertIndependentGeometryConstants();
             Stage("AreaRaster");
             await AssertAreaRasterAsync(host);
@@ -259,7 +263,7 @@ public static partial class TerrainViewerSelfTest
     {
         GD.Print($"ARC-DEV-043 self-test stage {name} begin t={StageClock.ElapsedMilliseconds}ms"
                  + $" can-draw={DisplayServer.WindowCanDraw()} focused={DisplayServer.WindowIsFocused()}"
-                 + $" forced-draws={HiddenWindowDrawKeeper.ForcedDraws}");
+                 + $" forced-draws={HiddenWindowDrawKeeper.ForcedDraws} frames={Engine.GetProcessFrames()}");
         if (OperatingSystem.IsWindows()) return;
         // A diagnostic line never changes the outcome: a missing libc only loses the flush.
         try { _ = FlushAllStreams(IntPtr.Zero); }
