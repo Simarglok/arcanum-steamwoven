@@ -214,6 +214,24 @@ public sealed class AreaScriptEyeCandyTests
         Assert.AreEqual(-1, f.Host.PlayScriptSounded(Hero, 9).Sound, "and no sound");
     }
 
+    // ARC-SCRIPT-3901 (WE11, WE14): play spell eye candy (104) takes the spell table's entry number % 10 + number / 10 × 6, unturned, with no tag, and sounds as a script-list play does.
+    [TestMethod]
+    public void A_spell_play_runs_the_spell_tables_entry_unturned_with_its_sound()
+    {
+        using var f = new Fixture();
+        Assert.AreEqual((26, 38, 386, 1052, 7), (AreaEyeCandyHost.SpellEntryOf(42), AreaEyeCandyHost.SpellEntryOf(58), AreaEyeCandyHost.SpellEntryOf(642), AreaEyeCandyHost.SpellEntryOf(1752), AreaEyeCandyHost.SpellEntryOf(7)));
+        var art = EyeCandyArt.Make(12, 0, 0, false, 0, 0, 4)!.Value;
+        f.Entries[26] = new(art, SpellEyeCandyFlags.Foreground | SpellEyeCandyFlags.Animates, 9053, null, (0, 0, 0), 0);
+        f.Entries[EyeCandyEntryRef.Make(EyeCandyList.Script, 26)!.Value] = Entry(0x4000);
+        var played = f.Host.PlaySpellSounded(Hero, 42);
+        Assert.AreEqual((true, 9053, false), (played.Started, played.Sound, played.Loops));
+        var run = f.Session.QueryGoals().RunsOf(Hero).Single();
+        Assert.AreEqual((art, 26, -1), (run.Top.EyeCandy!.Art, run.Top.EyeCandy.Entry, run.Top.EyeCandy.Tag), "the spell table's entry, no rotation, no run id");
+        foreach (var number in new[] { -1, -42, 99_999, int.MaxValue, int.MinValue })
+            Assert.AreEqual((false, -1), (f.Host.PlaySpellSounded(Hero, number).Started, f.Host.PlaySpellSounded(Hero, number).Sound), $"no entry for {number}");
+        Assert.AreEqual(1, f.Session.QueryGoals().InUseCount);
+    }
+
     [TestMethod]
     public void An_entry_reference_names_its_list_and_keeps_a_spell_entry_as_it_was()
     {
@@ -226,9 +244,9 @@ public sealed class AreaScriptEyeCandyTests
         Assert.IsFalse(Enum.IsDefined(EyeCandyEntryRef.ListOf(0x06000005)), "a value outside the lists is not read as the spell list");
     }
 
-    // ARC-MAGIC-1830, ARC-SCRIPT-1828: the requests the session hands over for an NPC's rewield or wield scripts are turned into script-list requests in order: the plays (120) and the stops (124); play spell names the spell list and is neither.
+    // ARC-MAGIC-1830, ARC-SCRIPT-1828, ARC-SCRIPT-3901: the requests the session hands over for an NPC's rewield or wield scripts are turned into viewer requests in order: the script-list plays (120) and stops (124) and the spell-table plays (104).
     [TestMethod]
-    public void Only_the_script_list_plays_and_stops_of_a_hosts_requests_are_kept_in_order()
+    public void The_plays_stops_and_spell_plays_of_a_hosts_requests_are_kept_in_order()
     {
         var map = 1;
         var npc = new ScrObjectRef(map, "oid:npc");
@@ -236,7 +254,7 @@ public sealed class AreaScriptEyeCandyTests
         [
             new ScrEyeCandy(7, npc), new ScrEyeCandy(23, npc, ScrEyeCandyKind.PlaySpell), new ScrEyeCandy(9, new(map, "ring")), new ScrEyeCandy(30, npc, ScrEyeCandyKind.StopScript),
         ]).ToArray();
-        CollectionAssert.AreEqual(new[] { new AreaScriptEyeCandy(npc, 7), new AreaScriptEyeCandy(new(map, "ring"), 9), new AreaScriptEyeCandy(npc, 30, Stop: true) }, requests);
+        CollectionAssert.AreEqual(new[] { new AreaScriptEyeCandy(npc, 7), new AreaScriptEyeCandy(npc, 23, Spell: true), new AreaScriptEyeCandy(new(map, "ring"), 9), new AreaScriptEyeCandy(npc, 30, Stop: true) }, requests);
         Assert.AreEqual(0, AreaScriptEyeCandy.Of(Array.Empty<ScrEyeCandy>()).Count());
     }
 
@@ -303,6 +321,37 @@ public sealed class AreaScriptEyeCandyTests
         Assert.IsTrue(f.Host.PlayScript(Hero, 3));
         Assert.AreEqual(1, f.Host.StopScript(Hero, 3));
         Assert.AreEqual(1, f.Session.QueryGoals().RunsOf(Hero).Count(r => !r.Done), "the tagged run stays");
+    }
+
+    // ARC-SCRIPT-3901 (WE14): the installed scripts that play a spell eye candy (104), every number a literal; each names an entry of the spell table with art that animates as a run, none of them autoscaled.
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_spell_eye_candy_plays_name_animating_entries_of_the_spell_table()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in spell eye-candy check; this is not a synthetic pass.");
+        var discovery = ContentMountPlan.Discover(root);
+        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
+        var opened = ContentStack.Open(discovery.Plan!);
+        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
+        using var content = ScriptContent.Over(opened.Stack!);
+        var table = SpellEyeCandyTable.Open(opened.Stack!).Table!;
+        var plays = new SortedDictionary<int, SortedSet<int>>();
+        foreach (var number in Enumerable.Range(0, ScrCatalogue.MaxScriptNumber + 1))
+        {
+            if (content.Script(number) is not { Status: ScriptContentStatus.Read, Program: { } program }) continue;
+            foreach (var clause in program.Lines.SelectMany(l => new[] { l.OnTrue, l.OnFalse }).Where(c => c.Type == ScrCatalogue.Action.PlaySpellEyeCandy))
+            {
+                Assert.AreEqual(3, clause.Kind(0), $"{number}: a literal number");
+                var entry = table.At(AreaEyeCandyHost.SpellEntryOf(clause.Value(0)));
+                Assert.IsTrue(entry.Art is not null && SpellEyeCandyRules.Plays((entry.Flags & SpellEyeCandyFlags.Animates) != 0,
+                    new((entry.Flags & SpellEyeCandyFlags.Foreground) != 0, (entry.Flags & SpellEyeCandyFlags.Background) != 0, (entry.Flags & SpellEyeCandyFlags.Underlay) != 0)), $"{number}: {clause.Value(0)} plays");
+                Assert.AreEqual(SpellEyeCandyFlags.None, entry.Flags & (SpellEyeCandyFlags.AutoScale | SpellEyeCandyFlags.Forever), $"{number}: {clause.Value(0)} has no body scale and does not loop");
+                (plays.TryGetValue(number, out var numbers) ? numbers : plays[number] = []).Add(clause.Value(0));
+            }
+        }
+        var seen = string.Join(" ", plays.Select(p => $"{p.Key}:{string.Join(",", p.Value)}"));
+        Console.WriteLine("SPELL-EYE-CANDY-PLAYS|" + seen);
+        Assert.AreEqual("1074:622 1110:642 1169:40,42 1864:236 2020:1752 2021:1752 2296:42 2341:42,1200,1201,1202 2346:1200,1201,1202 2403:1752 2630:58 2962:42 30121:350", seen);
     }
 
     // ARC-SCRIPT-1828 (WE12): the 22 installed scripts that stop a script eye candy (the ground rune tile scripts 2210 to 2230 and the heartbeat 2231 of the main map) are admitted whole where their other commands are: the use and placed sets admit 18 of them (ARC-SCRIPT-2041: 21, with the focus kind of the loop for of 2213, 2217 and 2225, every portal in the vicinity, 19; ARC-SCRIPT-2248: all 22, with toggle state, 56, of 2221 at line 18) and the dying set all 22

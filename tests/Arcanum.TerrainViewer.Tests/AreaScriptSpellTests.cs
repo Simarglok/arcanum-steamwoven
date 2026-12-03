@@ -188,8 +188,13 @@ public sealed class AreaScriptSpellTests
         {
             using var session = ConversationSessionFixture.CreateWithHero(Map);
             var row = Row(1, 16, 927);
-            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, Run(Host(session, content, row), session, row).Outcome);
+            var host = Host(session, content, row);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, Run(host, session, row).Outcome);
             Assert.IsTrue(Flag(session, EyeCandyFlag), "play spell eye candy (104) and stop script eye candy (124) do not refuse the script");
+            // ARC-SCRIPT-3901: both reach the viewer in action order, the play named as the spell table's (entry 12 % 10 + 12 / 10 × 6 = 8).
+            var attachee = new ScrObjectRef(Map, AreaUseScriptHost.EntityId(row));
+            CollectionAssert.AreEqual(new[] { new AreaScriptEyeCandy(attachee, 12, Spell: true), new AreaScriptEyeCandy(attachee, 3, Stop: true) }, host.TakeEyeCandies().ToArray());
+            Assert.AreEqual(8, AreaEyeCandyHost.SpellEntryOf(12));
         });
     }
 

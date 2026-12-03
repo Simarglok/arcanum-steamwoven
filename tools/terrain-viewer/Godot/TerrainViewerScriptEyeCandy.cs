@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-SCRIPT-1592 (ledger WE4, WE5): the script action 120 (play script eye candy) in the AREA view. The dialog host and the use host (use, tile, sector, dying and combat-point scripts, item use) collect each run's requests; every frame
+// ARC-SCRIPT-1592 (ledger WE4, WE5): the script action 120 (play script eye candy) and, since ARC-SCRIPT-3901 (WE11, WE14), 104 (play spell eye candy) in the AREA view. The dialog host and the use host (use, tile, sector, dying and combat-point scripts, item use) collect each run's requests; every frame
 // they are taken here and played on their objects as overlay runs of the script list (rules\ScriptEyeCandy.mes, AreaEyeCandyHost.PlayScript), which the eye-candy draw shows like a spell's. ARC-SCRIPT-1829: any object of the shown map
 // with a cell plays (scenery, portals, containers and ground items by their row or placed cell, created critters, summoned objects: EyeCandyCell); the entry's art is turned to the object's facing (the art modifier 0x502880 into 0x502930);
 // the entry's sound plays at the object's cell once (a looping entry's until its run ends, the end node 0x431B20). Not ready: the tinting flags of an entry without art (0x43EF10 sets the object's translucent flag; none installed), the sound's size
@@ -24,10 +24,11 @@ public partial class TerrainViewerApp
     private readonly Dictionary<Arcanum.Simulation.Goals.GoalHandle, ViewerAudioHandle> _scriptEyeCandyVoices = [];
     private readonly List<(string Owner, int Number)> _scriptEyeCandyPlayedForSelfTest = [];
     private readonly List<(string Owner, int Number)> _scriptEyeCandyStoppedForSelfTest = [];
+    private readonly List<(string Owner, int Number)> _scriptSpellEyeCandyPlayedForSelfTest = [];
     // ARC-MAGIC-1830: the requests of the item event scripts a session move ran (an NPC's rewield or wield), queued by the code that applied the move and taken with the script hosts' above.
     private readonly List<AreaScriptEyeCandy> _queuedScriptEyeCandies = [];
 
-    /// <summary>ARC-MAGIC-1830: queues the play requests among the eye candy requests of item event scripts a session move ran (<see cref="AreaScriptEyeCandy.Of(IEnumerable{ScrEyeCandy})"/>) for the next <see cref="SyncScriptEyeCandies"/>.</summary>
+    /// <summary>ARC-MAGIC-1830: queues the requests among the eye candy requests of item event scripts a session move ran (<see cref="AreaScriptEyeCandy.Of(IEnumerable{ScrEyeCandy})"/>) for the next <see cref="SyncScriptEyeCandies"/>.</summary>
     private void QueueScriptEyeCandies(IEnumerable<ScrEyeCandy> candies) => _queuedScriptEyeCandies.AddRange(AreaScriptEyeCandy.Of(candies));
 
     /// <summary>The play requests the script hosts collected, played now on the shown map (the viewer asks for them every frame, before the eye candies are drawn); a request that cannot play (no cast host, another map, an entry without a run) is logged and dropped.</summary>
@@ -55,12 +56,18 @@ public partial class TerrainViewerApp
             // An object the draw has no cell for (an item that is neither a map row nor on the ground, or an object an earlier action of the run destroyed) would hold a run nobody sees: not played (ledger VT9; ARC-SCRIPT-2020: a map item the hero carries or an NPC, a container or a pile holds has none, a moved one plays at its ground cell).
             if (_areaSession is not { } session || EyeCandyCell(session, owner) is not { } cell) { GD.Print($"ARC-SCRIPT-1592 script-eye-candy dropped number={request.Number} object={owner} (no cell to draw on)"); continue; }
             if (EyeCandyHostNow() is not { } host) continue;
-            // ARC-SCRIPT-1829: the entry's art turns to the object's facing (0x502880 into 0x502930) and its sound plays at the object's cell (0x41B930; a looping one is held until the run ends).
-            var rotation = ScriptEyeCandyRotation(owner);
-            var play = host.PlayScriptSounded(owner, request.Number, rotation);
-            if (play.Started) { _scriptEyeCandyPlayed++; _scriptEyeCandyPlayedForSelfTest.Add((owner, request.Number)); _scriptEyeCandyTurnedForSelfTest.Add((owner, request.Number, rotation, play.Sound)); }
+            // ARC-SCRIPT-1829: the entry's art turns to the object's facing (0x502880 into 0x502930) and its sound plays at the object's cell (0x41B930; a looping one is held until the run ends). ARC-SCRIPT-3901 (WE14): play spell
+            // eye candy (104) takes the spell table's entry and does not turn the art.
+            var rotation = request.Spell ? 0 : ScriptEyeCandyRotation(owner);
+            var play = request.Spell ? host.PlaySpellSounded(owner, request.Number) : host.PlayScriptSounded(owner, request.Number, rotation);
+            if (play.Started)
+            {
+                _scriptEyeCandyPlayed++;
+                if (request.Spell) _scriptSpellEyeCandyPlayedForSelfTest.Add((owner, request.Number));
+                else { _scriptEyeCandyPlayedForSelfTest.Add((owner, request.Number)); _scriptEyeCandyTurnedForSelfTest.Add((owner, request.Number, rotation, play.Sound)); }
+            }
             PlayScriptEyeCandySound(play, cell);
-            GD.Print($"ARC-SCRIPT-1592 script-eye-candy object={owner} number={request.Number} played={play.Started} rotation={rotation} sound={play.Sound}{(play.Loops ? " loop" : "")}");
+            GD.Print($"{(request.Spell ? "ARC-SCRIPT-3901 script-spell-eye-candy" : "ARC-SCRIPT-1592 script-eye-candy")} object={owner} number={request.Number} played={play.Started} rotation={rotation} sound={play.Sound}{(play.Loops ? " loop" : "")}");
         }
     }
 
