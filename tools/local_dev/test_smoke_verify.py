@@ -236,6 +236,29 @@ class WorkTreeTests(unittest.TestCase):
         self.assertEqual(smoke_verify.tree_differences(clean, self.tree() or "", self.root), {"a.txt"})
         self.assertIsNone(smoke_verify.tree_differences("0" * 40, clean, self.root))  # an object git does not have
 
+    def test_a_shared_core_worktree_never_gives_a_linked_checkout_a_foreign_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            mine, foreign = Path(folder) / "mine", Path(folder) / "foreign"
+            self.git("worktree", "add", "-q", str(mine), "-b", "mine")
+            self.git("worktree", "add", "-q", str(foreign), "-b", "foreign")
+            (mine / "a.txt").write_text("mine\n")
+            (foreign / "a.txt").write_text("foreign\n")
+            (foreign / "extra.txt").write_text("e\n")
+            own, other = smoke_history.work_tree(mine), smoke_history.work_tree(foreign)
+            self.assertIsNotNone(own)
+            self.assertNotEqual(own, other)
+            self.git("config", "extensions.worktreeConfig", "true")
+            for named in (foreign, Path(folder) / "gone"):  # ARC-DEV-3831: what a leaked repository variable once wrote
+                self.git("config", "core.worktree", str(named))
+                with self.subTest(named.name):
+                    self.assertEqual(smoke_history.work_tree(mine), own)
+                    with mock.patch.object(smoke_zones, "ROOT", mine):
+                        self.assertEqual(smoke_zones.changed_files("HEAD")[1], ("a.txt",))
+
+    def test_a_folder_inside_a_checkout_gives_none(self) -> None:
+        (self.root / "sub").mkdir()
+        self.assertIsNone(smoke_history.work_tree(self.root / "sub"))
+
     def test_a_folder_that_is_not_a_repository_gives_none(self) -> None:
         with tempfile.TemporaryDirectory() as other:
             self.assertIsNone(smoke_history.work_tree(Path(other)))
