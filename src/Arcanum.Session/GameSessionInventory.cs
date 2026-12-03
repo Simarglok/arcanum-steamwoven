@@ -434,6 +434,9 @@ public interface ISessionItemScriptHost : IScrHost
     /// the module's effect rule), or null when the host has none; the session then refuses the move.</summary>
     SessionEffectDefinition? EffectDefinition(int number) => null;
 
+    /// <summary>ARC-SCRIPT-3786 (ledger BC2, BC4): the effect rule an add blessing or add curse action of <paramref name="number"/> gives, or null when the host has none; the session then refuses the move.</summary>
+    SessionEffectDefinition? BlessingEffect(SessionBlessingKind kind, int number) => null;
+
     /// <summary>ARC-SCRIPT-042: the identified test of an object (<see cref="IScrItemQueries.IsIdentified"/>), or null when the host does
     /// not know it; the session then refuses the move.</summary>
     bool? IsIdentified(ScrObjectRef obj) => null;
@@ -482,12 +485,14 @@ public static class SessionItemScripts
     /// point, raised in the move's own revision).
     /// ARC-SCRIPT-3597 (ledger IV55) adds every other object-state action the use host applies (destroy 68, set written start 94, toggle item inventory display 127, the item actions, kill and the rest): the session hands these requests up
     /// and the host applies them after the commit through the shared applier, checked before the commit by the world host. Destroy of the item of an insert-item run (IV47, #2593) is refused by that check.
+    /// ARC-SCRIPT-3786 (ledger TZ34) adds call script (7), the conditions obj has blessing and obj has curse (8, 9) and add and remove blessing and curse (25 to 28), which the runs plan on the hero's lists and effect list in the move
+    /// (the altars' transfer scripts and the wield-off 30011).
     /// ARC-SCRIPT-3015 (ledger TZ29) adds get magick-tech adjustment (80), which the wield-off 30077 asks without an extra object (the interpreter answers it; a target that is there is not answered by this host and refuses the move).
     /// ARC-SCRIPT-3598 (ledger IV56) adds use item with skill (79), teleport (44) and fade and teleport (102): handed up beside the run's effects, checked before the commit by the world host and applied by it after the commit.
     /// </summary>
     public static ScrAdmissionSet Admission { get; } = new("S14-item",
         ScrAdmissionSet.S6.Conditions.Concat([ScrCatalogue.Condition.Identified, ScrCatalogue.Condition.ItemsBeingRewielded, ScrCatalogue.Condition.IsNamed,
-            ScrCatalogue.Condition.PcQuestState, ScrCatalogue.Condition.IsDead, ScrCatalogue.Condition.MonsterGenDisabled]),
+            ScrCatalogue.Condition.PcQuestState, ScrCatalogue.Condition.IsDead, ScrCatalogue.Condition.MonsterGenDisabled, ScrCatalogue.Condition.HasBlessing, ScrCatalogue.Condition.HasCurse]),
         ScrAdmissionSet.S6.Actions.Where(action => action is not ScrCatalogue.Action.Dialog)
             .Concat([ScrCatalogue.Action.SetRumor, ScrCatalogue.Action.Rename, ScrCatalogue.Action.AddEffect, ScrCatalogue.Action.RemoveEffect, ScrCatalogue.Action.CallScriptEx,
                 ScrCatalogue.Action.MagickTechAdjustment, ScrCatalogue.Action.PlayScriptEyeCandy, ScrCatalogue.Action.PlaySound, ScrCatalogue.Action.GetStat,
@@ -497,7 +502,8 @@ public static class SessionItemScripts
                 ScrCatalogue.Action.PlaySoundOn, ScrCatalogue.Action.PlaySoundScheme, ScrCatalogue.Action.ShowBook, ScrCatalogue.Action.ShowPicture, ScrCatalogue.Action.ShowPlaque,
                 ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits,
                 ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.GetMagickTechAdjustment,
-                ScrCatalogue.Action.UseItemWithSkill, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.FadeAndTeleport])
+                ScrCatalogue.Action.UseItemWithSkill, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.FadeAndTeleport,
+                ScrCatalogue.Action.CallScript, ScrCatalogue.Action.AddBlessing, ScrCatalogue.Action.RemoveBlessing, ScrCatalogue.Action.AddCurse, ScrCatalogue.Action.RemoveCurse])
             .Concat(HandedUpObjectActions),
         ScrAdmissionSet.S6.ValueKinds.Concat(ScrAdmissionSet.StoreValueKinds),
         ScrAdmissionSet.S6.FocusKinds.Concat([ScrFocusKind.CurrentLoopedObject, ScrFocusKind.EveryContainerInVicinity, ScrFocusKind.AnyContainerInVicinity,

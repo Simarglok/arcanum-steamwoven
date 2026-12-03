@@ -268,6 +268,26 @@ public sealed partial class GameSessionOwner
         private bool _randomExhausted;
         // ARC-SCRIPT-2377 (IV46, SQ11): the fate points the runs grant the hero (one per request for a PC), raised by the commit.
         private int _fateGrants;
+        // ARC-SCRIPT-3786: the hero's blessing and curse lists as the move's runs leave them (copied at the first question or change).
+        private List<SessionBlessing>? _blessings, _curses;
+        private bool _blessingsChanged;
+
+        private List<SessionBlessing> Held(SessionBlessingKind kind) => kind == SessionBlessingKind.Blessing
+            ? _blessings ??= [.. _owner._effects.Blessings] : _curses ??= [.. _owner._effects.Curses];
+
+        /// <summary>ARC-SCRIPT-3786 (SQ6): whether the hero holds the blessing or curse, after the changes of the move's earlier runs.</summary>
+        internal bool HoldsBlessing(SessionBlessingKind kind, int number) => _owner._hero is not null && Held(kind).Any(held => held.Number == number);
+
+        private static bool IsBlessingChange(ScrStateKind kind) => kind is ScrStateKind.AddBlessing or ScrStateKind.RemoveBlessing or ScrStateKind.AddCurse or ScrStateKind.RemoveCurse;
+
+        private static bool ChangesEffects(ScrRunResult run) => run.Effects.EffectChanges.Count > 0 || run.Effects.States.Any(state => IsBlessingChange(state.Kind));
+
+        private static bool IsEffectAction(int action) => action is Arcanum.Data.Scripts.ScrCatalogue.Action.AddEffect or Arcanum.Data.Scripts.ScrCatalogue.Action.RemoveEffect
+            or Arcanum.Data.Scripts.ScrCatalogue.Action.AddBlessing or Arcanum.Data.Scripts.ScrCatalogue.Action.RemoveBlessing
+            or Arcanum.Data.Scripts.ScrCatalogue.Action.AddCurse or Arcanum.Data.Scripts.ScrCatalogue.Action.RemoveCurse;
+
+        // A call's callee actions are not in the run's trace.
+        private static bool IsCall(int action) => action is Arcanum.Data.Scripts.ScrCatalogue.Action.CallScript or Arcanum.Data.Scripts.ScrCatalogue.Action.CallScriptEx;
 
         internal ItemScriptRuns(GameSessionOwner owner, ISessionItemScriptHost host, int map, IReadOnlyDictionary<string, int> items, NpcWearer? npc = null)
         {
@@ -330,7 +350,7 @@ public sealed partial class GameSessionOwner
         /// <summary>Whether committing changes the session: a flag write, a script store cell that differs from the session's (ARC-DEV-152),
         /// a slot or an effect change, a deferred call to schedule or one to remove that is pending (ARC-MAGIC-041).</summary>
         internal bool Changes => _writes.Count > 0 || _slots.Count > 0 || _steps.Count > 0 || _npcOps.Count > 0 || _owner.EffectiveChanges(_artEdits).Length > 0 || _owner.ScriptCallsChange(_calls) || _reads.StoreChanges || _questRecords.Count > 0 || _questShared.Count > 0 || _questGains.Count > 0 || GeneratorChanges
-            || _storyRaised is { } raised && raised > _owner._story.StoryState || _rumors.Any(rumor => !_owner._story.Rumors.ContainsKey(rumor)) || RandomDrawn || FateChanges || HandUps.Any();
+            || _storyRaised is { } raised && raised > _owner._story.StoryState || _rumors.Any(rumor => !_owner._story.Rumors.ContainsKey(rumor)) || RandomDrawn || FateChanges || _blessingsChanged || HandUps.Any();
 
         /// <summary>ARC-SCRIPT-2377 (IV44): whether the runs drew from the generator (the commit moves the session's stream on).</summary>
         // ARC-SCRIPT-3567, ARC-SCRIPT-3586: the runs with something the host applies after the commit (<see cref="HasHandUp"/>); one is enough to commit the move.
@@ -538,8 +558,12 @@ public sealed partial class GameSessionOwner
                 {
                     if (request.Object is { } pc && _host.IsPc(pc)) _fateGrants++;
                 }
-                else if (request.Kind is not (ScrStateKind.QuestState or ScrStateKind.QuestExperience)) return GameSessionFailure.ItemScriptUnsupported;
+                else if (request.Kind is not (ScrStateKind.QuestState or ScrStateKind.QuestExperience) && !IsBlessingChange(request.Kind)) return GameSessionFailure.ItemScriptUnsupported;
             }
+            // ARC-SCRIPT-3786: the blessing requests and the effect actions come in two lists, so their order within one run is not known (no installed item-event script has both).
+            var blessingRequests = effects.States.Where(state => IsBlessingChange(state.Kind)).ToArray();
+            if (blessingRequests.Length > 0 && effects.EffectChanges.Count > 0)
+                return GameSessionOwner.ItemScriptUnsupported(run, "a blessing or curse change and an effect change in one run are not modelled");
             if (effects.StoryState is { } raised && raised > StoryNow) _storyRaised = raised;
             if (AwardOrderHazard(run)) return GameSessionFailure.ItemScriptUnsupported;
             // ARC-SCRIPT-3586: the host sets the schemes after the commit, so an award of the move that raises a level would buy under the old scheme where the original had the new one already.
@@ -578,6 +602,11 @@ public sealed partial class GameSessionOwner
                 var failure = Plan(change);
                 if (failure != GameSessionFailure.None) return failure;
             }
+            foreach (var request in blessingRequests)
+            {
+                var failure = PlanBlessing(run, request);
+                if (failure != GameSessionFailure.None) return failure;
+            }
             // A ratio read after an effect change of the same run (or after a call-ex, whose order the trace does not show) would have
             // read the changed aptitude in the original; the run read the aptitude before the change. A stat read is the same.
             if (aptitude is { } before && Aptitude() != before) return GameSessionFailure.ItemScriptUnsupported;
@@ -606,15 +635,15 @@ public sealed partial class GameSessionOwner
         /// </summary>
         private bool AwardOrderHazard(ScrRunResult run)
         {
-            if (_awardsInRun == 0 || !WearsHero || run.Effects.EffectChanges.Count == 0) return false;
+            if (_awardsInRun == 0 || !WearsHero || !ChangesEffects(run)) return false;
             var trace = run.Trace;
             var lastAward = -1; var firstChange = int.MaxValue; var callEx = false;
             for (var i = 0; i < trace.Count; i++)
             {
                 var action = trace[i].Action;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.SetPcQuestState or Arcanum.Data.Scripts.ScrCatalogue.Action.GiveQuestExperience) lastAward = i;
-                if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.AddEffect or Arcanum.Data.Scripts.ScrCatalogue.Action.RemoveEffect) firstChange = Math.Min(firstChange, i);
-                callEx |= action == Arcanum.Data.Scripts.ScrCatalogue.Action.CallScriptEx;
+                if (IsEffectAction(action)) firstChange = Math.Min(firstChange, i);
+                callEx |= IsCall(action);
             }
             return callEx || firstChange < lastAward;
         }
@@ -635,7 +664,7 @@ public sealed partial class GameSessionOwner
                 var action = trace[i].Action;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.SetPcQuestState or Arcanum.Data.Scripts.ScrCatalogue.Action.GiveQuestExperience) lastAward = i;
                 if (action == Arcanum.Data.Scripts.ScrCatalogue.Action.SetAutoLevelScheme) firstScheme = Math.Min(firstScheme, i);
-                callEx |= action == Arcanum.Data.Scripts.ScrCatalogue.Action.CallScriptEx;
+                callEx |= IsCall(action);
             }
             return callEx || firstScheme < lastAward;
         }
@@ -709,7 +738,7 @@ public sealed partial class GameSessionOwner
                 var action = trace[i].Action;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.GetStat or Arcanum.Data.Scripts.ScrCatalogue.Action.MagickTechAdjustment) lastRead = i;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.SetPcQuestState or Arcanum.Data.Scripts.ScrCatalogue.Action.GiveQuestExperience) firstAward = Math.Min(firstAward, i);
-                callEx |= action == Arcanum.Data.Scripts.ScrCatalogue.Action.CallScriptEx;
+                callEx |= IsCall(action);
             }
             return callEx || firstAward < lastRead;
         }
@@ -724,10 +753,10 @@ public sealed partial class GameSessionOwner
             {
                 var action = trace[i].Action;
                 if (action == readAction) lastRead = i;
-                if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.AddEffect or Arcanum.Data.Scripts.ScrCatalogue.Action.RemoveEffect) firstChange = Math.Min(firstChange, i);
-                callEx |= action == Arcanum.Data.Scripts.ScrCatalogue.Action.CallScriptEx;
+                if (IsEffectAction(action)) firstChange = Math.Min(firstChange, i);
+                callEx |= IsCall(action);
             }
-            return run.Effects.EffectChanges.Count > 0 && reads > 0 && (callEx || firstChange < lastRead);
+            return ChangesEffects(run) && reads > 0 && (callEx || firstChange < lastRead);
         }
 
         // One effect action on the hero, checked as AddHeroEffect and RemoveHeroEffect check theirs (0x4E9F70, 0x4EA100); another object is
@@ -748,14 +777,51 @@ public sealed partial class GameSessionOwner
             if (definition is null)
             {
                 if (EffectDomain.IsInnate(hero.State, number)) return GameSessionFailure.InnateEffect;
-                var index = _entries.FindIndex(entry => entry.Number == number);
-                if (index < 0) return GameSessionFailure.None;
-                _entries.RemoveAt(index);
-                _steps.Add(new(null, index));
+                RemoveEntry(number);
                 return GameSessionFailure.None;
             }
             if (!EffectDomain.IsValid(definition) || definition.Number != number || SessionItemScripts.Cause(change.Cause) is not { } cause || !EffectDomain.DurableCause(cause, definition))
                 return GameSessionFailure.InvalidEffect;
+            return AddEntry(hero, definition, cause);
+        }
+
+        // ARC-SCRIPT-3786 (SQ8, BC4, BC5; 0x4C42F0, 0x4C3E40, 0x4C4450, 0x4C3FA0): one add or remove blessing or curse request, checked as AddHeroBlessing and RemoveHeroBlessing check theirs: only a PC (any other object's
+        // request does nothing); a held number is not added again and a number not held is not removed.
+        private GameSessionFailure PlanBlessing(ScrRunResult run, ScrStateRequest request)
+        {
+            if (request.Object is not { } who || !_host.IsPc(who) || _owner._hero is not { } hero) return GameSessionFailure.None;
+            var kind = request.Kind is ScrStateKind.AddBlessing or ScrStateKind.RemoveBlessing ? SessionBlessingKind.Blessing : SessionBlessingKind.Curse;
+            // An NPC wearer's runs plan the NPC's effect list, not the hero's (no installed item-event script names the PC there).
+            if (!WearsHero) return GameSessionOwner.ItemScriptUnsupported(run, "a blessing or curse change of the PC in an NPC wearer's run is not modelled");
+            var list = Held(kind);
+            var held = list.FindIndex(blessing => blessing.Number == request.Number);
+            if (request.Kind is ScrStateKind.RemoveBlessing or ScrStateKind.RemoveCurse)
+            {
+                if (held < 0) return GameSessionFailure.None;
+                var removed = list[held].Effect;
+                if (EffectDomain.IsInnate(hero.State, removed)) return GameSessionFailure.InnateEffect;
+                list.RemoveAt(held);
+                _blessingsChanged = true;
+                RemoveEntry(removed);
+                return GameSessionFailure.None;
+            }
+            if (held >= 0) return GameSessionFailure.None;
+            if (list.Count >= SessionEffectLimits.MaxBlessings) return GameSessionFailure.EffectCapacityExceeded;
+            var definition = _host.BlessingEffect(kind, request.Number);
+            _owner.ThrowIfDisposed();
+            if (definition is null) return GameSessionOwner.ItemScriptUnsupported(run, $"a blessing or curse {request.Number} the host has no rule of");
+            var cause = kind == SessionBlessingKind.Blessing ? EffectCause.Bless : EffectCause.Curse;
+            if (!EffectDomain.IsValid(definition) || !EffectDomain.OwnCause(cause)) return GameSessionFailure.InvalidEffect;
+            var failure = AddEntry(hero, definition, cause);
+            if (failure != GameSessionFailure.None) return failure;
+            list.Add(new(request.Number, definition.Number, _owner._clock.QueryClockSnapshot().GameTimestampMs));
+            _blessingsChanged = true;
+            return GameSessionFailure.None;
+        }
+
+        private GameSessionFailure AddEntry(HeroDomain hero, SessionEffectDefinition definition, EffectCause cause)
+        {
+            var number = definition.Number;
             if (EffectDomain.IsInnate(hero.State, number)) return GameSessionFailure.InnateEffect;
             if (_definitions.TryGetValue(number, out var known) && !known.SameAs(definition)) return GameSessionFailure.EffectMismatch;
             if (_entries.Count >= SessionEffectLimits.MaxHeroEffects) return GameSessionFailure.EffectCapacityExceeded;
@@ -765,6 +831,15 @@ public sealed partial class GameSessionOwner
             if (!EffectDomain.Bounded(_entries, _definitions, innate: _owner.HeroInnateRules())) return GameSessionFailure.InvalidEffect;
             _steps.Add(new(entry, -1));
             return GameSessionFailure.None;
+        }
+
+        // The first entry of the number, whatever caused it (0x4EA100); none left: nothing.
+        private void RemoveEntry(int number)
+        {
+            var index = _entries.FindIndex(entry => entry.Number == number);
+            if (index < 0) return;
+            _entries.RemoveAt(index);
+            _steps.Add(new(null, index));
         }
 
         // ARC-MAGIC-1644: one effect action on the NPC wearer, on its list (0x4E9F70, 0x4EA100), with the session's own checks (a cause <see cref="EffectDomain.DurableCause"/> admits, the number in use with the same rule, the capacity; the NPC's list has no innate guard); the life rules'
@@ -851,7 +926,7 @@ public sealed partial class GameSessionOwner
         {
             if (Failure != GameSessionFailure.None) return;
             if (_writes.Count > 0 && _owner._flags.Version.Revision > GlobalFlagLimits.MaxRevision - _writes.Count) { Failure = GameSessionFailure.RevisionExhausted; return; }
-            if ((_questRecords.Count > 0 || _questGains.Count > 0 || GeneratorChanges || FateChanges || RandomDrawn) && _owner._revision == long.MaxValue) { Failure = GameSessionFailure.RevisionExhausted; return; }
+            if ((_questRecords.Count > 0 || _questGains.Count > 0 || GeneratorChanges || FateChanges || RandomDrawn || _blessingsChanged) && _owner._revision == long.MaxValue) { Failure = GameSessionFailure.RevisionExhausted; return; }
             // The slots are planned once, here: the commit applies this plan and asks the host nothing more after the first flag write.
             _planned = Writes();
             if (_planned.Keys.Count(key => !_owner._inventory.ScriptSlots.ContainsKey(key)) > SessionItemScripts.MaxStoredSlots - _owner._inventory.ScriptSlots.Count)
@@ -911,6 +986,9 @@ public sealed partial class GameSessionOwner
             }
             foreach (var (slot, blocked) in _generatorBlocked) _owner._generators.SetBlocked(slot, blocked);
             if (_prepared is not null) _owner.ApplyEffects(_prepared);
+            if (_blessingsChanged)
+                foreach (var (planned, kept) in new[] { (_blessings, _owner._effects.Blessings), (_curses, _owner._effects.Curses) })
+                    if (planned is not null) { kept.Clear(); kept.AddRange(planned); }
             if (_npc is { } npc && _npcOps.Count > 0 && _owner.ChangeNpcOps(_owner.Version, npc.Target, _npcOps, dryRun: false, revise: false).Failure != GameSessionFailure.None)
                 throw new InvalidOperationException("ITEM_SCRIPT_NPC_EFFECTS_COMMIT");
             if (_calls.Count > 0) _owner.ApplyScriptCalls(_calls);
@@ -1043,7 +1121,7 @@ public sealed partial class GameSessionOwner
     /// from the host; the identified test is the host's, the power ratio the session's, and the items are being rewielded only
     /// in the runs of an NPC's rewield (ARC-MAGIC-1644).
     /// </summary>
-    private sealed class SessionFlagReads(GameSessionOwner session, ISessionItemScriptHost host, ItemScriptRuns runs) : IScrHost, IScrItemQueries, IScrMagickTechQueries, IScrStoreQueries, IScrStatQueries, IScrWorldQueries, IScrContainerQueries, IScrGroupQueries, IScrObjectQueries, IScrObjectStateQueries, IScrWorldObjectQueries, IScrQuestWrites, IScrCritterFieldQueries, IScrTimeQueries
+    private sealed class SessionFlagReads(GameSessionOwner session, ISessionItemScriptHost host, ItemScriptRuns runs) : IScrHost, IScrItemQueries, IScrMagickTechQueries, IScrStoreQueries, IScrStatQueries, IScrWorldQueries, IScrContainerQueries, IScrGroupQueries, IScrObjectQueries, IScrObjectStateQueries, IScrWorldObjectQueries, IScrQuestWrites, IScrCritterFieldQueries, IScrStoryQueries
     {
         // ARC-SCRIPT-2335 (IV1–IV4): the world questions of the loop for, the container vicinity kinds, the follower kinds (ARC-SCRIPT-2336) and the name condition go to the host's world part. A host without it, an object or a centre it does not know makes the run unanswerable
         // (UnknownObject: the session refuses the move). The set admits no held-item, wielded-item or reputation question and asks a location for distance between only (ARC-SCRIPT-2426); random (ARC-SCRIPT-2377) draws from the move's copy of the session's generator, so no other is asked (ARC-SCRIPT-2347 added the quest state and object type answers).
@@ -1130,6 +1208,12 @@ public sealed partial class GameSessionOwner
             UnknownObject |= at is null;
             return at;
         }
+        // ARC-SCRIPT-3786 (SQ6): obj has blessing and obj has curse: only the PC holds any, as the move's earlier runs left the lists. The set admits no other story condition, which throws if asked.
+        public bool? HasBlessing(ScrObjectRef obj, int number, bool curse) => host.IsPc(obj) && runs.HoldsBlessing(curse ? SessionBlessingKind.Curse : SessionBlessingKind.Blessing, number);
+        public int GlobalQuestState(int quest) => throw new InvalidOperationException("ITEM_SCRIPT_GLOBAL_QUEST_NOT_ADMITTED");
+        public bool? RumorKnown(ScrObjectRef obj, int rumor) => throw new InvalidOperationException("ITEM_SCRIPT_RUMOR_NOT_ADMITTED");
+        public bool RumorQuelled(int rumor) => throw new InvalidOperationException("ITEM_SCRIPT_QUELLED_NOT_ADMITTED");
+
         /// <summary>ARC-SCRIPT-2410: the interpreter tells each quest request as it makes it; the move's runs plan it at once.</summary>
         public void QuestRequested(ScrStateRequest request) => runs.QuestRequested(request);
 

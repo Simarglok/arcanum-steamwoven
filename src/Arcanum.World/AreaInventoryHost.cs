@@ -177,8 +177,12 @@ public sealed class AreaInventoryHost
     /// </summary>
     public Func<int, EffectRule?>? EffectRules { get; set; }
 
+    /// <summary>ARC-SCRIPT-3786: the effect rule of a blessing or curse number, which an item script's add blessing or add curse needs (the viewer sets the one its use host holds); read on each use; null: no rules.</summary>
+    public Func<SessionBlessingKind, int, SessionEffectDefinition?>? BlessingEffects { get; set; }
+
     /// <summary>The item script host over <paramref name="session"/>, or null without script content.</summary>
-    public AreaItemScriptHost? ItemScripts(GameSessionOwner session) => _scripts is null ? null : new(session, _maps.Values, _scripts, number => EffectRules?.Invoke(number), ShownScripts);
+    public AreaItemScriptHost? ItemScripts(GameSessionOwner session) => _scripts is null ? null
+        : new(session, _maps.Values, _scripts, number => EffectRules?.Invoke(number), ShownScripts) { BlessingEffects = (kind, number) => BlessingEffects?.Invoke(kind, number) };
 
     /// <summary>
     /// ARC-SCRIPT-2335: the use-script host of the shown map (the viewer sets it), which answers the world commands of an insert-item script: the containers around the item, an object's name and a change art number. Read on each use;
