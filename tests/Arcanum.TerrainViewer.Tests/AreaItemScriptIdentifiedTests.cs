@@ -9,6 +9,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
@@ -186,6 +187,15 @@ public sealed class AreaItemScriptIdentifiedTests
                 // The item spells of a wear are the trigger host's, not this script question's: they are left out here.
                 var wearable = inventory.Wearable(session, entity, null)! with { HasItemSpells = false };
                 var slot = AreaInventoryHost.WearSlots(wearable).First();
+                // The wield-off of 6050 may damage the wearer, which only the shown map's use host can check and apply, as the viewer gives it; the damage is a stand-in that records what was asked.
+                var damaged = new List<(string Victim, int Amount, int Type)>();
+                AreaUseScriptHost? shown = null;
+                if (found.Prototype == 6050)
+                {
+                    shown = new AreaUseScriptHost(session, map.RuntimeMap, [used], [map], content,
+                        new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptDamage: (victim, amount, type, _) => { damaged.Add((victim, amount, type)); return "damaged"; }));
+                    inventory.ShownScripts = () => shown;
+                }
                 var worn = session.Equip(session.Version, entity, slot, wearable, (_, _) => true, inventory.InsertCheck, inventory.ItemScripts(session));
                 string outcome;
                 if (worn.Disposition != GameSessionDisposition.Changed) outcome = $"wield {worn.Failure} {worn.Refusal}";
@@ -193,7 +203,8 @@ public sealed class AreaItemScriptIdentifiedTests
                 {
                     var off = session.Unequip(session.Version, slot, inventory.InsertCheck, inventory.ItemScripts(session));
                     outcome = off.Disposition == GameSessionDisposition.Changed ? "worn and taken off" : $"worn, take off {off.Failure}";
-                    if (off.Disposition == GameSessionDisposition.Changed) Assert.AreEqual(0, session.QueryHeroEffects()!.Effects.Count, found.ToString());
+                    if (off.Disposition == GameSessionDisposition.Changed && found.Prototype != 6050) Assert.AreEqual(0, session.QueryHeroEffects()!.Effects.Count, found.ToString());
+                    if (off.Disposition == GameSessionDisposition.Changed && shown is not null) TakeOffRepeatedly(session, inventory, shown, damaged, entity, slot, wearable);
                 }
                 wields.Add((found.Prototype, found.Script, flagged, outcome));
             }
@@ -207,10 +218,32 @@ public sealed class AreaItemScriptIdentifiedTests
             "8108 30147 False wield WearRefused WrongSize", "8108 30147 True wield WearRefused WrongSize",
             // Script 30155 adds an effect with the race cause, which the session does not own.
             "8096 30155 False wield InvalidEffect None", "8096 30155 True wield InvalidEffect None",
-            // The wield-off script 30077 of this weapon asks get magick-tech adjustment (80), outside the item set (#3015).
-            "6050 30066 False worn, take off ItemScriptUnsupported", "6050 30066 True worn, take off ItemScriptUnsupported",
         }, other, string.Join("; ", other));
         Assert.AreEqual(2, wields.Count(w => w is { Prototype: 6057, Script: 30059, Outcome: "worn and taken off" }), "the installed staff of the issue");
+    }
+
+    // ARC-SCRIPT-3015 (TZ29, TZ30): the installed item 6050 comes off again and again; its wield-off 30077 asks get magick-tech adjustment (80) without a target, and now and then plays a sound and damages the wearer,
+    // which the shown map's use host applies from the hand-up.
+    private static void TakeOffRepeatedly(GameSessionOwner session, AreaInventoryHost inventory, AreaUseScriptHost shown, List<(string Victim, int Amount, int Type)> damaged, string entity, EquipmentSlot slot,
+        SessionWearableItem wearable)
+    {
+        shown.ApplyItemScriptHandUps();
+        var rounds = 0;
+        for (; rounds < 400 && damaged.Count < 3; rounds++)
+        {
+            var worn = session.Equip(session.Version, entity, slot, wearable, (_, _) => true, inventory.InsertCheck, inventory.ItemScripts(session));
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (worn.Disposition, worn.Failure), $"wield, round {rounds}");
+            shown.ApplyItemScriptHandUps();
+            var off = session.Unequip(session.Version, slot, inventory.InsertCheck, inventory.ItemScripts(session));
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (off.Disposition, off.Failure), $"take off, round {rounds}");
+            shown.ApplyItemScriptHandUps();
+        }
+        Assert.AreEqual(3, damaged.Count, $"damage in {rounds} take-offs");
+        Assert.IsTrue(damaged.All(d => d.Victim == Arcanum.Simulation.Ai.AiSchedulerRules.Pc && d.Amount is >= 1 and <= 10 && d.Type == 0), string.Join("; ", damaged));
+        // The wield-off slot holds a script that removes nothing, and nothing else of the original's take-off removes an effect (TZ30): the wield-on's effect stays and adds up with every wear.
+        var effects = session.QueryHeroEffects()!.Effects;
+        Assert.AreEqual(2 * (rounds + 1), effects.Count, "two entries of effect 222 for each wear");
+        Assert.IsTrue(effects.All(e => e is { Number: 222, Cause: EffectCause.Item }), string.Join("; ", effects.Distinct()));
     }
 
     private static bool Asks(ScriptContent content, int script) => script > 0 && content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } program }
