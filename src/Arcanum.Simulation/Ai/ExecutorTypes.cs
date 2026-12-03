@@ -348,6 +348,9 @@ public interface IItemUseWorld
 /// </summary>
 public interface IAiGoalWorld : IItemUseWorld
 {
+    /// <summary>ARC-AI-3822: the item-use goal's last node is about to use <paramref name="item"/> (a host's diagnostics; it changes nothing).</summary>
+    void ItemUseGoalUses(string owner, string item) { }
+
     /// <summary>
     /// ARC-DEV-136 (MIG13 S5b, GT3): every live run of the object in slot order, the runs the original's equal-goal and alias tests walk (0x44E710 reads every run; 0x44E830 and 0x44E940 the first
     /// only). The default answers none, which makes the starters read the run they are handed (<c>current</c>, the object's first run), as a world without a shared table does.
