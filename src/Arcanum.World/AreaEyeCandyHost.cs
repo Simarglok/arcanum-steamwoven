@@ -11,7 +11,7 @@ namespace Arcanum.World;
 /// <summary>One eye candy a run shows now: its owner, the run's handle, the goal's entry and frames, and the parts the entry places.</summary>
 public sealed record ShownOverlay(string Owner, GoalHandle Handle, GoalEyeCandy Eye, EyeCandyParts Parts, GoalType Goal);
 
-/// <summary>ARC-SCRIPT-1829: what <see cref="AreaEyeCandyHost.PlayScriptSounded"/> did: whether a run started (and its handle), the entry's sound (−1 none) and whether that sound loops until the run ends.</summary>
+/// <summary>ARC-SCRIPT-1829: what <see cref="AreaEyeCandyHost.PlayScriptSounded"/> or <see cref="AreaEyeCandyHost.PlaySpellSounded"/> did: whether a run started (and its handle), the entry's sound (−1 none) and whether that sound loops until the run ends.</summary>
 public readonly record struct ScriptEyeCandyPlay(bool Started, GoalHandle? Run, int Sound, bool Loops);
 
 /// <summary>
@@ -207,12 +207,28 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         EyeCandyEntryRef.Make(EyeCandyList.Script, number) is { } entry && Play(owner, entry, 0, -1, artModifier: artModifier);
 
     /// <summary>
-    /// ARC-SCRIPT-1829: a script's play as <see cref="PlayScript"/> and what the original's add does with the entry's sound (ledger WE4): an entry that starts a run sounds at the run's begin (looping, <see cref="ScriptEyeCandyPlay.Loops"/>,
-    /// for an <c>anim_forever</c> entry, held until the run ends); an entry that starts none (a static or part-less entry, or no free place) sounds once at once. A number past the list, or an entry without art, sounds nothing here.
+    /// ARC-SCRIPT-1829: a script's play as <see cref="PlayScript"/> and what the original's add does with the entry's sound (ledger WE4, WE14): an entry that starts a run sounds at the run's begin (looping, <see cref="ScriptEyeCandyPlay.Loops"/>,
+    /// for an <c>anim_forever</c> entry, held until the run ends); an entry that starts none (a static or part-less entry) sounds once at once. A number past the list, an entry without art, or (ARC-SCRIPT-3901) an animating entry
+    /// the owner has no free place or light slot for (the add returns before the sound) sounds nothing here.
     /// </summary>
-    public ScriptEyeCandyPlay PlayScriptSounded(string owner, int number, int artModifier = 0)
+    public ScriptEyeCandyPlay PlayScriptSounded(string owner, int number, int artModifier = 0) => PlaySounded(owner, EyeCandyEntryRef.Make(EyeCandyList.Script, number), artModifier);
+
+    /// <summary>
+    /// ARC-SCRIPT-3901 (ledger WE11, WE14): play spell eye candy (104, 0x456E60): the entry <see cref="SpellEntryOf"/> of the spell eye-candy table on the owner, as the release's add with no run (tag −1), play flags 0, no limit
+    /// and, unlike the script list's play, no art modifier (the art is not turned to the object's facing). The sound is as <see cref="PlayScriptSounded"/>'s. A negative entry number is refused (the original compares the table
+    /// bound signed and reads before its table: a technical bug).
+    /// </summary>
+    [OriginalFunction(0x456E60, OriginalFunctionScope.Partial)]
+    public ScriptEyeCandyPlay PlaySpellSounded(string owner, int number) => PlaySounded(owner, EyeCandyEntryRef.Make(EyeCandyList.Spell, SpellEntryOf(number)), 0);
+
+    /// <summary>The spell-table entry a play spell eye candy number names: number % 10 + number / 10 × 6, signed (a last digit of 6 to 9 runs into the next spell's entries).</summary>
+    public static int SpellEntryOf(int number) => number % 10 + number / 10 * SpellEyeCandyTable.PerSpell;
+
+    private ScriptEyeCandyPlay PlaySounded(string owner, int? reference, int artModifier)
     {
-        if (EyeCandyEntryRef.Make(EyeCandyList.Script, number) is not { } index || _entry(index) is not { Art: not null } entry) return new(false, null, -1, false);
+        if (reference is not { } index || _entry(index) is not { Art: not null } entry) return new(false, null, -1, false);
+        if (PartsOf(index) is { } parts && SpellEyeCandyRules.Plays((entry.Flags & SpellEyeCandyFlags.Animates) != 0, parts)
+            && (!PlacesFree(owner, parts) || entry.Light is not null && !LightSlotFree(owner))) { Skipped++; return new(false, null, -1, false); }
         var started = Play(owner, index, 0, -1, artModifier: artModifier);
         var run = started ? _last : null;
         return new(started, run, entry.Sound, started && (entry.Flags & SpellEyeCandyFlags.Forever) != 0);
