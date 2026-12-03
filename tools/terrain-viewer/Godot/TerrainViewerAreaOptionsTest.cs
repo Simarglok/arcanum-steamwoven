@@ -63,7 +63,7 @@ public partial class TerrainViewerApp
         var before = (_gameSettings, _turnBasedSetting, _alwaysRunOption, _audioVolumes, _ruleMode);
         var clock = 100.0;
         _controllerClockForSelfTest = () => clock;
-        _padIdentityForSelfTest = id => id == 7 ? new PadIdentity("DualSense Wireless Controller", "030000004c050000e60c000000000000") : new PadIdentity("Xbox Wireless Controller", "030000005e040000130b000001050000");
+        _padIdentityForSelfTest = id => id == SimulatedOtherPadId ? new PadIdentity("DualSense Wireless Controller", "030000004c050000e60c000000000000") : new PadIdentity("Xbox Wireless Controller", "030000005e040000130b000001050000");
         void Letter(char letter)
         {
             var key = (Key)char.ToUpperInvariant(letter);
@@ -143,10 +143,10 @@ public partial class TerrainViewerApp
             // and no window is closed; the strip follows the device in hand.
             Require(Controllers is { Device: ActiveDevice.KeyboardMouse } && PromptStripForSelfTest.Length == 0, "the mouse and keyboard show no prompt line");
             void Hand(InputEvent input) { ObserveControllerInput(input); clock += .3; SyncControllerPrompts(); }
-            Hand(new InputEventJoypadButton { Device = 7, ButtonIndex = JoyButton.A, Pressed = true });
-            Require(Controllers.Device == ActiveDevice.Pad && Controllers.PadDeviceId == 7 && Controllers.Family == GlyphFamily.PlayStation
+            Hand(new InputEventJoypadButton { Device = SimulatedOtherPadId, ButtonIndex = JoyButton.A, Pressed = true });
+            Require(Controllers.Device == ActiveDevice.Pad && Controllers.PadDeviceId == SimulatedOtherPadId && Controllers.Family == GlyphFamily.PlayStation
                 && PromptStripForSelfTest.StartsWith("PlayStation pad", StringComparison.Ordinal) && PromptStripForSelfTest.Contains("original controls", StringComparison.Ordinal),
-                "pad 7 is in hand, PlayStation glyphs: " + PromptStripForSelfTest);
+                "the other pad is in hand, PlayStation glyphs: " + PromptStripForSelfTest);
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options, "a change of device resets no window");
             // ARC-UI-2968: the strip is art text in the original's text font (a synthetic face here), never a Godot Label; without the font it draws nothing.
             var cell = new AreaInterfaceFrame(5, 8, Enumerable.Repeat((byte)255, 5 * 8 * 4).ToArray(), 6);
