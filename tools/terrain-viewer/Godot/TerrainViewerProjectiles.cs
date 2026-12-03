@@ -480,6 +480,17 @@ public partial class TerrainViewerApp
     /// </summary>
     private void BoomerangReturned(AreaProjectile projectile, bool goalEnd = false)
     {
+        var lent = _aiLentForReturnSelfTest && !_aiForSmoke;
+        if (lent) _aiForSmoke = true;
+        try { RespondToReturn(projectile, goalEnd); }
+        finally { if (lent) { _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; } }
+    }
+
+    // ARC-COMBAT-3666 (the ranged smoke): the AI host is built for a returned boomerang's response and retired after it.
+    private bool _aiLentForReturnSelfTest;
+
+    private void RespondToReturn(AreaProjectile projectile, bool goalEnd)
+    {
         var owner = projectile.Owner;
         if (!ReferenceEquals(owner, _areaSession) || projectile.Map != CurrentAreaMap || owner.QueryHeroLife() is not { Status.IsActive: true }
             || _combatHost is null || AreaAiHostNow() is not { } ai || !ReferenceEquals(ai.Session, owner)) return;
