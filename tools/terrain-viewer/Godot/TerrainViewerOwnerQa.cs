@@ -508,6 +508,18 @@ public partial class TerrainViewerApp
             movedNotice = await TaggedReportUnderTheWindow("ARC-DEV-9001#2");
             Require(movedNotice.StartsWith("A report was recorded for ARC-DEV-9001#2", StringComparison.Ordinal) && !movedNotice.Contains("Unsent", StringComparison.Ordinal),
                 "the saved note is not called unsent: " + movedNotice);
+            // ARC-DEV-3925: a saved note of the longest length with many line breaks: the detail shows it bounded, the box holds it whole.
+            var longSaved = string.Concat(Enumerable.Repeat("saved line\n", OwnerQaFiles.MaxNote))[..OwnerQaFiles.MaxNote].Trim();
+            var refused = OwnerQaFiles.AppendResult(folder, "ARC-DEV-9002#1", "open", longSaved, null, "smoke", DateTime.UtcNow);
+            Require(refused is null, "the long note was saved: " + refused);
+            _ownerQa!.Reload();
+            AfterOwnerQaStepChange(_ownerQa.SetCurrent("ARC-DEV-9002#1"));
+            await Frames(2);
+            Require(GetViewport().GetVisibleRect().Encloses(_ownerQaPanel.PanelRectForSelfTest), $"the window with the long saved note fits the screen: {_ownerQaPanel.PanelRectForSelfTest}");
+            Require(_ownerQaPanel!.Note == longSaved, $"the box holds the whole saved note: {_ownerQaPanel.Note.Length} of {longSaved.Length}");
+            Require(_ownerQaPanel.DetailForSelfTest.Contains("\nNote: " + OwnerQaSession.NoticeText(longSaved), StringComparison.Ordinal) && _ownerQaPanel.DetailForSelfTest.Length < 600,
+                "the detail shows the long saved note bounded: " + _ownerQaPanel.DetailForSelfTest.Length);
+            await Shot("long-note");
             System.IO.File.WriteAllText(checksPath, "{\"version\":1,\"commit\":\"empty123\",\"steps\":[]}");
             _ownerQaPanel!.PressForSelfTest("send");
             Require(_ownerQa!.CurrentId is null && _ownerQaPanel.NoticeForSelfTest.Contains("No step is listed now: the list has no steps.", StringComparison.Ordinal),
