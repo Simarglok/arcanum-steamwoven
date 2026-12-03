@@ -824,7 +824,7 @@ public partial class TerrainViewerApp
             _worldRoute = new RouteFollower(RouteSourceFor(area),
                 corridorLimits: new RouteCorridorLimits(), corridorAllowed: () => _areaSession?.Rules.Navigation.FarClickDoesNotMove != true, straightRetry: true,
                 segmentEndCritterEndsWalk: () => _areaSession?.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true,
-                refusedStepEndsWalk: () => _areaSession?.Rules.Navigation.RefusedStepEndsWalk == true && HeroRunsHost()?.Approaching != true)
+                refusedStepEndsWalk: () => _areaSession?.Rules.Navigation.RefusedStepEndsWalk == true && ShownHeroRunsHost?.Approaching != true)
             {
                 // ARC-DEV-302 (GT148, D8): a held hero's route (a far goal the follower walks itself) asks for no step while the hold lasts.
                 Held = HeroStepsHeld,
