@@ -58,6 +58,8 @@ MAX_ESTIMATE_SECONDS = 86400.0  # a day: a longer declaration is capped, so no r
 BUILD_ENVIRONMENT = {"MSBUILDDISABLENODEREUSE": "1", "DOTNET_CLI_USE_MSBUILD_SERVER": "0", "UseSharedCompilation": "false"}
 SHUTDOWN_SECONDS = 60.0
 SHUTDOWN_ENV = "ARCANUM_QUEUE_BUILD_SERVER_SHUTDOWN"  # "0" turns the shutdown off: tests only, never touch real build servers
+# ARC-DEV-3945: "0" starts no sleep watch of its own, so a test's runs do not read the machine's power state: tests only.
+SLEEP_WATCH_ENV = "ARCANUM_QUEUE_SLEEP_WATCH"
 POLL_SECONDS = 0.25
 # ARC-DEV-400: the Godot slot as lanes. A window or headless run declared longer than HEAVY_SECONDS takes the one heavy
 # lane, a shorter one a short lane (DEFAULT_SHORT_LANES of them); an export runs alone, and a run of the rollback
@@ -1304,7 +1306,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             if output is not None and notes:
                 os.write(output, "".join(f"ARCANUM_QUEUE ticket={ticket['seq']} {line}\n" for line in notes).encode())
             if not refused:
-                watch = _start_watch(watch_sleep or sleep_state.Watch, ticket["seq"])
+                if watch_sleep is not None or os.environ.get(SLEEP_WATCH_ENV) != "0":
+                    watch = _start_watch(watch_sleep or sleep_state.Watch, ticket["seq"])
                 streams: dict[str, Any] = {} if output is None else {
                     "stdin": subprocess.DEVNULL, "stdout": output, "stderr": subprocess.STDOUT}
                 child = subprocess.Popen(list(command), env=environment, start_new_session=True,
