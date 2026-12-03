@@ -15,7 +15,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from tools.local_dev import main_smoke, run_queue
+from tools.local_dev import daily, run_queue
 
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = REPO / "tools"
@@ -27,10 +27,10 @@ FORBIDDEN = re.compile(r"\b(pkill|killall|taskkill)\b|\bkill\s+-\w|\[\s*[\"']kil
                        r"|os\.system\(|pthread_kill|Process\.Kill|Process\.GetProcess")
 SIGNAL_CALL = re.compile(r"os\.(killpg|kill)\(|\.send_signal\(|\.terminate\(\)|\.kill\(\)")
 THIS = Path(__file__).resolve()
-# ARC-DEV-3769: the main-smoke launchd agent's zsh script passes a stop on to the one child it started: `$child` is only ever
+# ARC-DEV-3769: the launchd agents' zsh script (daily and main-smoke, daily.agent_script) passes a stop on to the one child it started: `$child` is only ever
 # that child's `$!`. Exactly these commands, with nothing between them and their `2>/dev/null` and the end of the command,
 # are taken out of a line before the scan; any other kill, or another argument of one of these, is still found.
-OWN_CHILD_SHELL = {"tools/local_dev/main_smoke.py": ('kill -TERM "$child"', "kill -TERM $child", "kill -0 $child")}
+OWN_CHILD_SHELL = {"tools/local_dev/daily.py": ('kill -TERM "$child"', "kill -TERM $child", "kill -0 $child")}
 
 
 def scanned(path: Path, line: str) -> str:
@@ -63,9 +63,9 @@ class SourceScanTests(unittest.TestCase):
         self.assertEqual([], hits)
 
     def test_the_agent_shell_signals_only_the_child_it_started(self) -> None:
-        script = main_smoke.launchd_script(Path("/repo"))
+        script = daily.agent_script(Path("/repo"), "daily")
         self.assertEqual(["", "$!", ""], re.findall(r"\bchild=([^;]*)", script))
-        path = REPO / "tools/local_dev/main_smoke.py"
+        path = REPO / "tools/local_dev/daily.py"
         self.assertFalse(FORBIDDEN.search(scanned(path, "kill -TERM $child 2>/dev/null; ")))
         for line in ('kill -TERM "$child" 2>/dev/null; kill -9 1', "kill -TERM $childish 2>/dev/null;",
                      "kill -TERM $child -1 2>/dev/null;", 'kill -TERM "$child" 1 2>/dev/null;',
