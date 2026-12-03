@@ -18,7 +18,7 @@ public sealed class AreaHeroRunsHostTests
 {
     private static readonly CellCoord Goal = new(110, 100), Other = new(120, 90);
 
-    private sealed class Feet : IAreaHeroRunsViewer
+    internal sealed class Feet : IAreaHeroRunsViewer
     {
         public bool May = true;
         public CellCoord? Following;
