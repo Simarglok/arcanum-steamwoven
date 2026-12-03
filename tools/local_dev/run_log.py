@@ -8,14 +8,15 @@ docs/workflow/toolchain.md#quiet-output-arc-dev-037.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import re
 import signal
-from typing import Sequence
+from typing import Collection, Sequence
 
 from . import config
 
-KEEP_LOGS = 200  # the newest logs kept; older ones are removed when a new run starts
+KEEP_LOGS = 200  # the logs kept besides those of live runs; the longest ended ones are removed when a new run starts
 CONTEXT_BEFORE, CONTEXT_LINES = 3, 40  # at most 40 lines shown around the first error: 3 before it, the rest after
 MAX_WIDTH = 300
 # Godot (ERROR:, SCRIPT ERROR:, USER ERROR:), dotnet (error CS0103:, MSB, NU, NETSDK; a failed test; a non-zero error
@@ -34,19 +35,38 @@ def folder() -> Path:
     return config.home() / "run-logs"
 
 
-def open_log(seq: int, kind: str) -> Path:
-    """A new log path for ticket seq; removes all but the newest KEEP_LOGS - 1 older logs first."""
+def open_log(seq: int, kind: str, live: Collection[int]) -> Path:
+    """A new log path for ticket seq; removes all but the KEEP_LOGS - 1 latest ended runs' logs first. ARC-DEV-3818: a log
+    of a ticket in `live` (queued or running) is never removed, however many tickets are newer, and the rest are ordered
+    by their last write (touch_log: a run's end), not by ticket number, so a long run's log does not go as it ends."""
     path = folder()
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     if path.is_symlink() or not path.is_dir():
         raise ValueError(f"the run log folder {path} must be a real folder")
-    old = sorted((item for item in path.glob("run-*.log") if item.is_file()), key=lambda item: item.name)
-    for item in old[:max(0, len(old) - (KEEP_LOGS - 1))]:
+    keep = {f"{number:012d}" for number in live}
+    ended = []
+    for item in path.glob("run-*.log"):
+        if item.name.split("-")[1] not in keep:
+            try:
+                if item.is_file():
+                    ended.append((item.stat().st_mtime_ns, item.name, item))
+            except FileNotFoundError:
+                pass
+    ended.sort()
+    for _, _, item in ended[:max(0, len(ended) - (KEEP_LOGS - 1))]:
         try:
             item.unlink()
         except FileNotFoundError:
             pass
     return path / f"run-{seq:012d}-{kind}.log"
+
+
+def touch_log(log: Path) -> None:
+    """ARC-DEV-3818: stamp an ending run's log, also one its command wrote nothing to, so it counts as just ended."""
+    try:
+        os.utime(log, follow_symlinks=False)
+    except OSError:
+        pass  # never created (a run stopped while it waited) or gone: nothing to keep
 
 
 def is_error(line: str) -> bool:
