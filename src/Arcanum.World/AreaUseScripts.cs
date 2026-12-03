@@ -219,7 +219,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-3892, ARC-SCRIPT-3914 (ledger TZ40–TZ49): the one set of every point this host runs: use, examine, unlock, catching thief, item use, tile and sector, first heartbeat and heartbeat, leader sleeping, new sector,
     /// will-KOS, taking damage, the combat points and an NPC's own drop, dying and the other points <see cref="RunDangerPoint"/> and its kin run, caught thief, destroy and BUST. It is <see cref="ScrAdmissionSet.Latest"/>
     /// without transform object (40), which a run of this host does not apply yet; the original's script executor (0x447220) has no per-point set. A command the host cannot apply leaves its run unapplied with the reason
-    /// (<see cref="AreaScriptedUse.Detail"/>); a conversation asked for by a run of examine, unlock, catching thief, item use or a trap script is left unapplied (no installed script reaches it there).
+    /// (<see cref="AreaScriptedUse.Detail"/>); a conversation asked for by a run of examine, unlock, catching thief, item use, a trap script or a bed is left unapplied (no installed script reaches it there).
     /// </summary>
     public static ScrAdmissionSet Admission { get; } = new("latest-area-uses", ScrAdmissionSet.Latest.Conditions,
         ScrAdmissionSet.Latest.Actions.Where(action => action is not ScrCatalogue.Action.TransformObject),
@@ -1534,10 +1534,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// Printed lines are read for the caller to show; effect sounds wait in the host for the viewer (<see cref="TakeSounds"/>).
     /// </summary>
     [OriginalFunction(0x441980, OriginalFunctionScope.Partial)]
-    public AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null)
+    public AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null) => Run(row, rules, teleportRefusal, takesDialog: true);
+
+    private AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog)
     {
         using var _host = ScrRefusalRecord.ForHost("use-script Run");
-        var used = RunUse(row, rules, teleportRefusal, out var trap);
+        var used = RunUse(row, rules, teleportRefusal, takesDialog, out var trap);
         return trap is null ? used : used with { Trap = trap };
     }
 
@@ -1548,10 +1550,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     public AreaBedScriptRun RunBed(AreaObjectRecord row, ScrRuleProfile rules)
     {
-        var used = Run(row, rules, _ => "a teleport from a bed's script is not modelled");
+        var used = Run(row, rules, _ => "a teleport from a bed's script is not modelled", takesDialog: false);
         if (used.Trap is { Cancels: true }) return new(AreaBedAnswer.SkipDefault, used);
-        // A conversation the script asks for is the viewer's to start (the rest hook then pops the interface stack it stands on), which is not modelled: no answer is taken from such a run.
-        if (used.Outcome != AreaScriptedUseOutcome.NoTeleport || used.Run is not { } run || used.Dialog is not null) return new(AreaBedAnswer.NotModelled, used);
+        // A conversation the script asks for is the viewer's to start (the rest hook then pops the interface stack it stands on), which is not modelled: the run is left unapplied (takesDialog above) and gives no answer.
+        if (used.Outcome != AreaScriptedUseOutcome.NoTeleport || used.Run is not { } run) return new(AreaBedAnswer.NotModelled, used);
         return new(run.Outcome == ScrOutcome.RunDefault ? AreaBedAnswer.RunDefault : AreaBedAnswer.SkipDefault, used);
     }
 
@@ -1561,7 +1563,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     public Func<AreaObjectRecord, AreaTrapMeeting?>? Traps { get; set; }
 
-    private AreaScriptedUse RunUse(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, out AreaTrapMeeting? trap)
+    private AreaScriptedUse RunUse(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog, out AreaTrapMeeting? trap)
     {
         trap = null;
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
@@ -1579,7 +1581,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             var attachee = new ScrObjectRef(_shownMap, entity);
             var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, Pc, null), this, new() { Rules = Remember(rules), Admission = Admission });
-            return Finish(run, teleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee);
+            return Finish(run, teleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: takesDialog);
         }
         finally { _clicked = null; }
     }
@@ -2633,7 +2635,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-3565: likewise a trap object the viewer cannot destroy.
         if (TrapDestroyRefusal(effects) is { } refusedTrap)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedTrap}");
-        // ARC-SCRIPT-3914 (TZ47): an entry point whose caller opens no conversation (examine, unlock, catching thief, item use, trap script) leaves such a run unapplied; no installed script asks for one there.
+        // ARC-SCRIPT-3914 (TZ47): an entry point whose caller opens no conversation (examine, unlock, catching thief, item use, trap script, bed) leaves such a run unapplied; no installed script asks for one there.
         if (!takesDialog && effects.Dialog is { } unopened)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: a conversation of script {unopened.Script} is not opened at this point");
         // ARC-SCRIPT-046: a conversation goes to an NPC of the shown map; such a run applies nothing and counts as refused, so a tile's unconditional teleport still fires as before (ARC-WORLD-031).

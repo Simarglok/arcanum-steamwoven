@@ -422,7 +422,7 @@ public sealed class AreaObjectBreakHostTests
             Assert.IsTrue(host.GlobalFlag(2308), "a session without a hero takes neither and the run applies");
             CollectionAssert.AreEqual(new[] { new AreaSchematicScriptOpen(host.Pc, host.Pc, AreaSchematicScriptStatus.Open) }, host.TakeSchematics().ToArray());
         });
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission })
             foreach (var action in new[] { ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseAmmoUnits, ScrCatalogue.Action.UseItemWithSkill })
                 Assert.IsTrue(set.Actions.Contains(action), $"{set.Id} {action}");
         Assert.IsTrue(AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseItemWithSkill) && AreaScriptHost.TalkAdmission.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits));

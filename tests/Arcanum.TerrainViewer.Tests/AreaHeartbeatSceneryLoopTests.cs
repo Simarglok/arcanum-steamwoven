@@ -171,7 +171,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
     [TestMethod]
     public void Every_script_host_set_that_admits_the_scenery_focus_admits_the_any_scenery_focus_too()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission })
         {
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EverySceneryInVicinity), set.Id);
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.AnySceneryInVicinity), set.Id);
@@ -183,7 +183,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
     [TestMethod]
     public void The_use_placed_and_event_sets_admit_the_portal_focus()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission })
         {
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EveryPortalInVicinity), set.Id);
             Assert.IsFalse(set.FocusKinds.Contains(ScrFocusKind.AnyPortalInVicinity), set.Id);
@@ -215,7 +215,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
     [TestMethod]
     public void Every_set_that_runs_a_script_on_an_object_admits_the_container_focus_kinds()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission })
         {
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.EveryContainerInVicinity), set.Id);
             Assert.IsTrue(set.FocusKinds.Contains(ScrFocusKind.AnyContainerInVicinity), set.Id);

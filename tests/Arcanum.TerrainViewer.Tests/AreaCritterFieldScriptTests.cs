@@ -247,7 +247,7 @@ public sealed class AreaCritterFieldScriptTests
     [TestMethod]
     public void The_use_placed_heartbeat_dying_and_combat_point_sets_hold_the_five_commands_and_the_talk_set_the_getters()
     {
-        foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
+        foreach (var set in new[] { AreaUseScriptHost.Admission })
         {
             Assert.IsTrue(new[] { 38, 39, 57, 89, 92 }.All(set.Actions.Contains), set.Id);
             Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);

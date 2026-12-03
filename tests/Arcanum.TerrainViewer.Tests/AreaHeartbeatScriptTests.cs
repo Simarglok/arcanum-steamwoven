@@ -566,7 +566,7 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             var asked = new List<(string Attacker, string Victim)>();
             AreaScriptWorld World() => new(() => null, _ => false, _ => null, () => null, ScriptAttack: (attacker, victim) => { asked.Add((attacker, victim)); return "None"; });
-            foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
+            foreach (var set in new[] { AreaUseScriptHost.Admission })
                 Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.Attack), set.Id);
             // The NPC attacks the PC (the PC is a victim by its scheduler id), and the PC attacks the NPC.
             var attacker = Row(1, 16, 809);
@@ -784,7 +784,7 @@ public sealed class AreaHeartbeatScriptTests
             var npc = Row(1, 16, 807);
             var byPc = Row(2, 16, 808);
             AreaScriptWorld World() => new(() => null, _ => false, _ => null, () => null, ScriptStopSpell: (obj, spell) => { asked.Add((obj, spell)); return "stopped"; });
-            Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject) && AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject));
+            Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject));
             Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject));
             var host = new AreaUseScriptHost(session, 1, [npc, byPc], [], content, World());
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);

@@ -906,7 +906,7 @@ later steps of the apply, like the other session requests). The item script host
 Every NPC and object event point of the use-script host (heartbeats, new sector, will-KOS, taking damage, the combat points and an NPC's own drop, dying and the other
 danger points, caught thief, destroy, BUST) and, since ARC-SCRIPT-3914, every player point (use, examine, unlock, catching thief, item use, tile, sector) runs under
 `AreaUseScriptHost.Admission` (named `EventAdmission` until then): `ScrAdmissionSet.Latest` without transform object (40). A conversation asked for by a use click, a
-door's, a container's or a use component's script opens at the next safe point; examine, unlock, catching thief, item use and trap script runs that ask for one are
+door's, a container's or a use component's script opens at the next safe point; examine, unlock, catching thief, item use, trap script and bed runs that ask for one are
 left unapplied ([ledger TZ45–TZ49](../research/ledger/scripts.md#the-use-hosts-player-points-arc-script-3914)).
 The narrower per-point sets the sections above name (heartbeat, new sector, will-KOS, taking damage, combat point, caught thief, dying, destroy point, BUST) are history.
 A run the host cannot apply, or one that asks to queue a slide outside a slide run, is left unapplied with the reason

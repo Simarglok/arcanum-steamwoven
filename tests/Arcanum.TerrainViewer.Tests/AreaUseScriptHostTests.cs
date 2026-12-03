@@ -127,6 +127,12 @@ public sealed class AreaUseScriptHostTests
             // 764 (ARC-SCRIPT-3914): get skill 0 of the triggerer into local variable 0, then flag 76 if it is at most 20.
             Write("scr/00764skill.scr", Program(Do(new(ScrCatalogue.Action.GetSkill, N(0), (Triggerer, 0), (2, 0))),
                 If(new(ScrCatalogue.Condition.LessOrEqual, (2, 0), N(20)), new(ScrCatalogue.Action.SetGlobalFlag, N(76)), new(0)), Do(Skip)));
+            // 765, 766 (ARC-SCRIPT-3914): a scenery's use that calls 766 for the NPC named 9000 near it; 766 asks for a conversation. 767: a flag, then a conversation of the PC with the attachee.
+            Write("scr/00765calltalk.scr", Program(Do(new(ScrCatalogue.Action.LoopFor, (8, 0))),
+                If(new(ScrCatalogue.Condition.IsNamed, (10, 0), N(9000)), new(ScrCatalogue.Action.CallScript, N(766), N(0), (Triggerer, 0), (10, 0)), new(0)),
+                Do(new(ScrCatalogue.Action.LoopEnd)), Do(Skip)));
+            Write("scr/00766talk.scr", Program(Do(new(ScrCatalogue.Action.Dialog, N(3))), Do(Skip)));
+            Write("scr/00767bedtalk.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(77))), Do(new(ScrCatalogue.Action.Dialog, N(3))), Do(Skip)));
             // 753: action 90, which the interpreter lacks.
             Write("scr/00753lacks.scr", Program(Do(new(90)), Do(Skip)));
             // 770..772 (ARC-DEV-157, bug B23 and B20): a tile that reads the triggerer's alignment (19) into the global variable 5; one that reads a stat the session does not hold (8, carry weight); and one that loops over everyone in the vicinity
@@ -544,7 +550,7 @@ public sealed class AreaUseScriptHostTests
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.Create();
-            foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
+            foreach (var set in new[] { AreaUseScriptHost.Admission })
                 Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.LoopBreak), set.Id);
             Assert.IsFalse(AreaScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.LoopBreak), "the dialog host has no loops");
             var marker = Row(2, 3, 0, 1673);
@@ -633,7 +639,7 @@ public sealed class AreaUseScriptHostTests
     public void A_use_scripts_fade_jumps_the_game_clock_and_hands_its_movie_to_the_viewer()
     {
         Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.Fade));
-        Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.Fade) && AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.Fade), "tile, sector and event scripts");
+        Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.Fade), "tile, sector and event scripts");
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.Create();
@@ -979,7 +985,7 @@ public sealed class AreaUseScriptHostTests
         {
             using var session = ConversationSessionFixture.Create();
             var tile = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(3, 4), 72, new(198, 257), 0, 0, 782);
-            foreach (var set in new[] { AreaUseScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
+            foreach (var set in new[] { AreaUseScriptHost.Admission })
             {
                 Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.QueueNewspaper) && set.Actions.Contains(ScrCatalogue.Action.FloatNewspaperHeadline), set.Id);
                 Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
@@ -1176,6 +1182,27 @@ public sealed class AreaUseScriptHostTests
             using var bare = ConversationSessionFixture.Create();
             var unanswered = new AreaUseScriptHost(bare, 1, [], [items], content).RunItemUse(1, Entity(6), bare.Rules.Scripts);
             Assert.AreEqual((AreaScriptedUseOutcome.Refused, ScrStop.NotModelled), (unanswered.Outcome, unanswered.Run!.Stop), unanswered.Detail);
+        });
+    }
+
+    // ARC-SCRIPT-3914 (ledger TZ47): a use click hands the conversation of the NPC its script names to the caller; a bed's run that asks for one applies nothing.
+    [TestMethod]
+    public void A_use_click_hands_over_a_conversation_and_a_beds_run_that_asks_for_one_applies_nothing()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var npc = Row(9, 16, 0, 9000);
+            var gate = Gate(765);
+            var used = new AreaUseScriptHost(session, 1, [gate, npc], [Inventory()], content).Run(gate, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, used.Outcome, used.Detail);
+            Assert.AreEqual((new ScrObjectRef(1, Entity(9)), 766, 3), (used.Dialog!.Npc!, used.Dialog.Script, used.Dialog.Node));
+
+            var bed = Gate(767);
+            var host = new AreaUseScriptHost(session, 1, [bed], [Inventory()], content);
+            var rest = host.RunBed(bed, session.Rules.Scripts);
+            Assert.AreEqual((AreaBedAnswer.NotModelled, AreaScriptedUseOutcome.EffectsRejected), (rest.Answer, rest.Use.Outcome), rest.Use.Detail);
+            Assert.IsFalse(host.GlobalFlag(77), "nothing applied");
         });
     }
 

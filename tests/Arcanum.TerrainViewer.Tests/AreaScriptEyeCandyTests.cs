@@ -261,7 +261,7 @@ public sealed class AreaScriptEyeCandyTests
     [TestMethod]
     public void The_dialog_and_use_sets_admit_stop_script_eye_candy_beside_play()
     {
-        foreach (var set in new[] { AreaScriptHost.Admission, AreaUseScriptHost.Admission, AreaUseScriptHost.Admission })
+        foreach (var set in new[] { AreaScriptHost.Admission, AreaUseScriptHost.Admission })
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.StopScriptEyeCandy), set.Id);
         Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy), "the use set holds the play too");
     }
