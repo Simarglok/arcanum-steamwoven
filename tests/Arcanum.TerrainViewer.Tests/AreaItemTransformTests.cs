@@ -123,6 +123,7 @@ public sealed class AreaItemTransformTests
             var made = host.LastCreatedItem!.Value;
             Assert.AreEqual(SessionInsertVerdict.NoRoom, made.Verdict);
             Assert.IsTrue(session.QueryPlacedItems().Any(placed => placed.Entity == made.Item), "on the hero's tile");
+            CollectionAssert.AreEqual(new[] { new SessionItemRefusalReceipt(GameSessionOwner.NoRoomMessage) }, session.TakeItemRefusalReceipts().ToArray(), "ARC-SCRIPT-3957: the refusal's message waits for the window");
         });
     }
 
@@ -209,5 +210,30 @@ public sealed class AreaItemTransformTests
         Assert.IsTrue(AreaUseScriptHost.NpcOff(session, 1, AreaUseScriptHost.EntityId(npc), 0));
         Assert.IsTrue(session.IsItemDestroyed(Entity(6)));
         Assert.AreEqual(NewPrototype, session.QueryPrototypeItemKind(host.LastCreatedItem!.Value.Item!)!.Value.Prototype);
+    }
+
+    // ARC-SCRIPT-3957 opt-in (DAT_ROOT): the installed 1198 for a hero who cannot take the new item leaves the weight refusal's receipt, and the installed item message file holds the three codes' lines.
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_use_script_1198_refused_for_weight_has_its_installed_message()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        using var content = ConversationSessionFixture.Scripts(root);
+        using var prototypes = new AreaPrototypeItems(ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!);
+        using var session = ConversationSessionFixture.CreateWithHero();
+        var map = Item(1198, SessionItemType.Generic);
+        var inventory = new AreaInventoryHost([map]);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(6)).Disposition);
+        var npc = Row(1, NpcType, null);
+        var host = new AreaUseScriptHost(session, 1, [npc], [map], content, World(prototypes.ScriptItem)) { InsertCheck = _ => SessionInsertVerdict.TooHeavy };
+        var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, AreaUseScriptHost.EntityId(npc));
+        Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+        var receipt = session.TakeItemRefusalReceipts().Single();
+        Assert.AreEqual(GameSessionOwner.TooHeavyMessage, receipt.Message);
+        var (status, texts, detail) = AreaLevelTexts.Load(Path.Combine(root, "modules", "Arcanum.dat"));
+        Assert.AreEqual(AreaLevelTextsStatus.Ready, status, detail);
+        foreach (var number in new[] { GameSessionOwner.TooHeavyMessage, GameSessionOwner.NoRoomMessage, GameSessionOwner.TechnophobiaMessage })
+            Assert.IsFalse(string.IsNullOrWhiteSpace(texts.Text(AreaLevelTexts.ItemPath, number)), $"item message {number}");
     }
 }

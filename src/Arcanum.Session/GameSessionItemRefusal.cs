@@ -1,0 +1,46 @@
+namespace Arcanum.Session;
+
+/// <summary>ARC-SCRIPT-3957: a created item the hero has just been refused (<see cref="GameSessionOwner.TakeItemRefusalReceipts"/>): the line of the item message file the original shows.</summary>
+public sealed record SessionItemRefusalReceipt(int Message);
+
+public sealed partial class GameSessionOwner
+{
+    /// <summary>
+    /// ARC-SCRIPT-3957 (ledger CIM1, CIM2; 0x466510 codes, 0x4673B0): the item message numbers 100 + code of an insert check's refusal: 1 too heavy, 2 no free place, 15 Technophobia.
+    /// </summary>
+    public const int TooHeavyMessage = 101, NoRoomMessage = 102, TechnophobiaMessage = 115;
+
+    /// <summary>ARC-SCRIPT-3957: the most refusal messages that wait for the host; the oldest goes when a further one comes (the message log holds ten entries).</summary>
+    public const int MaxPendingItemRefusalReceipts = 10;
+
+    // ARC-SCRIPT-3957: the refused created items since the host last took them. Not state: never saved, as the original's message window is not.
+    private readonly List<SessionItemRefusalReceipt> _itemRefusals = [];
+
+    /// <summary>
+    /// ARC-SCRIPT-3957 (ledger CIM1-CIM4; 0x461810 → 0x4673F0): the refusals of new items the hero was to receive (<see cref="CreateItemForHero"/>, a new gold pile of
+    /// <see cref="GiveGoldToHero"/>) since the last call, in order, for the host's message window. The refused item lies on the hero's tile. A get script that
+    /// skips the default leaves the item there without a message.
+    /// </summary>
+    public IReadOnlyList<SessionItemRefusalReceipt> TakeItemRefusalReceipts()
+    {
+        ThrowIfDisposed();
+        var receipts = _itemRefusals.ToArray();
+        _itemRefusals.Clear();
+        return Array.AsReadOnly(receipts);
+    }
+
+    [Arcanum.Simulation.OriginalFunction(0x4673F0, Arcanum.Simulation.OriginalFunctionScope.Partial)]
+    private void NoteItemRefused(SessionInsertVerdict verdict)
+    {
+        int? message = verdict switch
+        {
+            SessionInsertVerdict.TooHeavy => TooHeavyMessage,
+            SessionInsertVerdict.NoRoom => NoRoomMessage,
+            SessionInsertVerdict.TechnologyRefused => TechnophobiaMessage,
+            _ => null,
+        };
+        if (message is not { } number) return;
+        if (_itemRefusals.Count == MaxPendingItemRefusalReceipts) _itemRefusals.RemoveAt(0);
+        _itemRefusals.Add(new(number));
+    }
+}

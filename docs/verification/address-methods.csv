@@ -143,6 +143,7 @@ src/Arcanum.Session/GameSessionItemDamage.cs,QueryItemCombat,pending,
 src/Arcanum.Session/GameSessionItemExamine.cs,RunItemExamine,exempt,reference
 src/Arcanum.Session/GameSessionItemMove.cs,MoveGroundItem,exempt,reference
 src/Arcanum.Session/GameSessionItemOff.cs,QueryItemOff,exempt,reference
+src/Arcanum.Session/GameSessionItemRefusal.cs,TakeItemRefusalReceipts,exempt,reference
 src/Arcanum.Session/GameSessionItemScripts.cs,PowerRatio,pending,
 src/Arcanum.Session/GameSessionItemScripts.cs,Stat,pending,
 src/Arcanum.Session/GameSessionItemTriggers.cs,FireDamageStepItems,pending,

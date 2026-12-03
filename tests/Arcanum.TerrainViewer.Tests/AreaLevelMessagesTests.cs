@@ -24,6 +24,7 @@ public sealed class AreaLevelMessagesTests
         [AreaLevelTexts.TechPath] = Mes("{3}{Smithy}{10}{Journeyman}"),
         [AreaLevelTexts.SpellPath] = Mes("{22}{Flame}"),
         [AreaLevelTexts.CritterPath] = Mes("{11}{Light}{17}{Crushed}"),
+        [AreaLevelTexts.ItemPath] = Mes("{101}{Heavy}{102}{Full}"),
     });
 
     [TestMethod]
@@ -49,6 +50,15 @@ public sealed class AreaLevelMessagesTests
         Assert.AreEqual("Bought: WP 11, Melee 1, Repair 2, Flame 3, Smithy Journeyman, HP 44, FT.  DONE", AreaLevelMessages.SchemeText(scheme, Texts()));
         // A hero with a scheme number gets the scheme's text, never the points line.
         Assert.AreEqual(new AreaMessageEntry(AreaMessageKind.LevelUp, "TITLE", "Lvl 2!", AreaLevelMessages.SchemeText(scheme, Texts()), Scheme: true), AreaLevelMessages.Compose(new(2, 99, scheme), Texts()));
+    }
+
+    [TestMethod]
+    public void The_item_refusal_message_is_the_item_line_of_the_receipt()
+    {
+        // ARC-SCRIPT-3957 (ledger CIM1).
+        Assert.AreEqual(AreaMessageEntry.Text(AreaMessageKind.Message, "Heavy"), AreaLevelMessages.ItemRefused(new(GameSessionOwner.TooHeavyMessage), Texts()));
+        Assert.AreEqual(AreaMessageEntry.Text(AreaMessageKind.Message, "Full"), AreaLevelMessages.ItemRefused(new(GameSessionOwner.NoRoomMessage), Texts()));
+        Assert.AreEqual(AreaMessageEntry.Text(AreaMessageKind.Message, "You will not carry a technological item"), AreaLevelMessages.ItemRefused(new(GameSessionOwner.TechnophobiaMessage), Texts()), "a missing line: the label");
     }
 
     [TestMethod]
