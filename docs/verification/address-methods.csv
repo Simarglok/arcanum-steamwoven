@@ -467,6 +467,7 @@ src/Arcanum.Simulation/Traps/TrapDeviceRules.cs,ScriptOnObject,pending,
 src/Arcanum.Simulation/Traps/TrapEffectRules.cs,Amount,pending,
 src/Arcanum.Simulation/Traps/TrapRules.cs,SpotCase,pending,
 src/Arcanum.Simulation/Traps/TrapRules.cs,SpotItemModifier,exempt,reference
+src/Arcanum.World/AreaAiAttackArt.cs,Request,exempt,host
 src/Arcanum.World/AreaAiHost.cs,Active,pending,
 src/Arcanum.World/AreaAiHost.cs,AllowsKillOnSight,exempt,host
 src/Arcanum.World/AreaAiHost.cs,AnimationPriority,pending,
