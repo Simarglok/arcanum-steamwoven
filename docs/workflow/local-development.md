@@ -13,7 +13,7 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum map NAME [--hero NAME | --main-menu] [--sector X,Y] [--debug-mode] [--dry-run]  # one map (a maps/ folder name) in map mode, from the ARC-DEV-015 build; any installation; the main world map (Arcanum1-024-fixed) opens as a window that moves with the actor, at --sector or the new-game start (a build exported after ARC-RENDER-024)
     ./arcanum oracle [--function ADDR|--all] [--exe PATH] # function oracle on the installed Arcanum.exe, then the OriginalExe tests (ARC-DEV-007)
     ./arcanum status                                      # which modes have every input configured
-    ./arcanum clean [--apply] [--json]                    # which builds are protected and which disposable (dry run); --apply removes only disposable payloads (ARC-DEV-028)
+    ./arcanum clean [--apply] [--json] [--finalize-failed ID]  # which builds are protected and which disposable (dry run); --apply removes only disposable payloads (ARC-DEV-028)
     ./arcanum run --kind KIND [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--verbose] -- COMMAND  # run COMMAND through the launch queue (ARC-DEV-033), quiet unless --verbose (ARC-DEV-037), start checked (ARC-DEV-059)
     ./arcanum queue [--history N]                         # the launch queue: runs holding a place and the waiters in order
     ./arcanum smoke pr|full|map NAME|crash-site|self-test [--dry-run]  # the viewer's smokes from this checkout, each queued with its own settings folder and start check (ARC-DEV-061, toolchain.md#smoke-runner-arc-dev-061)
@@ -164,7 +164,7 @@ and prunes through `builds plan`/`apply` below.
     tools/arcanum-local builds apply --plan PLAN.json --accept-plan PLAN_ID
     tools/arcanum-local builds export-preflight --tool terrain --root-id ID --temporary-root TMP [--output-bytes BYTES --estimate-manifest MANIFEST.json | --output-bytes BYTES --first-export] [--temporary-bytes BYTES] [--write-root BUILD_OR_CACHE]
     tools/arcanum-local builds repair-registry [--apply]
-    tools/arcanum-local builds clean --checkout PATH [--apply] [--json]
+    tools/arcanum-local builds clean --checkout PATH [--apply] [--json] [--finalize-failed ID]
     tools/arcanum-local builds register-export --tool terrain --candidate ID --manifest MANIFEST.json
     tools/arcanum-local builds accept --tool terrain --candidate ID --manifest MANIFEST.json --authority REF --review REF
     tools/arcanum-local builds retire --candidate ID

@@ -361,7 +361,8 @@ def queue(args: argparse.Namespace) -> int:
 def cleanup(args: argparse.Namespace) -> int:
     """ARC-DEV-028/055: which builds and player packages are protected and which are disposable; removes only with --apply."""
     return local("builds", "clean", "--checkout", str(main_checkout()), *(["--apply"] if args.apply else []),
-                 *(["--json"] if args.json else []))
+                 *(["--json"] if args.json else []),
+                 *(part for value in args.finalize_failed for part in ("--finalize-failed", value)))
 
 
 def status(_: argparse.Namespace) -> int:
@@ -445,6 +446,8 @@ def parser() -> argparse.ArgumentParser:
     command = commands.add_parser("clean", help="show which builds and player packages are protected and which are disposable (dry run); --apply removes only the disposable payloads and outdated packages")
     command.add_argument("--apply", action="store_true", help="retire superseded builds, remove the disposable .app payloads and the outdated player packages (previous/)")
     command.add_argument("--json", action="store_true")
+    command.add_argument("--finalize-failed", action="append", default=[], metavar="CANDIDATE_ID",
+                         help="owner's word that this candidate (as the report names it), validated and without a finalize failure record, failed in finalize and its package is not needed; repeatable")
     command.set_defaults(func=cleanup)
     commands.add_parser("status", help="show which modes have every input configured").set_defaults(func=status)
     command = commands.add_parser("run", help="run one command through the FIFO launch queue: Godot runs one at a time in "
