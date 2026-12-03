@@ -277,7 +277,8 @@ exports run them, on the pinned installation.
 
 The [daily package build](packaging.md#daily-package-build-arc-dev-062) (`./arcanum daily`, which runs only when `main`
 changed since the last package) runs every ARC-DEV-015 export gate on that commit, so a broken export is found within a
-day: a failing gate fails the daily run and no package is made. The step is the endpoint above in its gates-only form,
+day: a failing gate fails the daily run and no package is made. The gates, a full export among them, took 274 s of run
+time on 2026-12-03 (queue wait not counted). The step is the endpoint above in its gates-only form,
 run in a fresh worktree of the commit:
 
     ./arcanum run --kind export -- /usr/bin/env ARCANUM_TERRAIN_GATES_DIR=NEW_ABSOLUTE_FOLDER TMPDIR=OWNED_TMP \
