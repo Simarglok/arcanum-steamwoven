@@ -34,7 +34,7 @@ public partial class TerrainViewerApp
         bool Admitted(int script, ScrAdmissionSet set) => content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } program } && ScrAdmission.AdmitFrom(program, set, 0).IsAdmitted;
         static bool Failed(AreaScriptedUse? use) => use is null || use.Outcome is AreaScriptedUseOutcome.Refused or AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.ContentUnavailable;
         // Tile scripts: the first tile of each distinct script the placed set admits.
-        var tiles = transfers.ScriptTiles.Select(cell => (Cell: cell, Placed: transfers.TileScript(cell))).Where(t => t.Placed is { Script: > 0 } && Admitted(t.Placed.Script, AreaUseScriptHost.PlacedAdmission))
+        var tiles = transfers.ScriptTiles.Select(cell => (Cell: cell, Placed: transfers.TileScript(cell))).Where(t => t.Placed is { Script: > 0 } && Admitted(t.Placed.Script, AreaUseScriptHost.Admission))
             .OrderBy(t => t.Placed!.Script).ThenBy(t => t.Cell.Y).ThenBy(t => t.Cell.X).GroupBy(t => t.Placed!.Script).Select(g => g.First()).Take(ScriptTriggersMaxScripts).ToArray();
         Require(tiles.Length > 0, $"the window has tile scripts the placed set admits ({transfers.ScriptTiles.Count} script tiles)");
         var heroRuns = 0; var npcRuns = 0;
@@ -53,7 +53,7 @@ public partial class TerrainViewerApp
                 Awarded(host, use); npcRuns++;
             }
         // Written items: the use script of each distinct admitted script runs as the item use does.
-        var items = area.Snapshot.Objects.Where(r => r.Type == ScriptTriggersWrittenItemType && AreaUseScriptHost.LoadedSlot(r, ScrPoint.Use) is { Script: > 0 } slot && Admitted(slot.Script, AreaUseScriptHost.ItemUseAdmission))
+        var items = area.Snapshot.Objects.Where(r => r.Type == ScriptTriggersWrittenItemType && AreaUseScriptHost.LoadedSlot(r, ScrPoint.Use) is { Script: > 0 } slot && Admitted(slot.Script, AreaUseScriptHost.Admission))
             .GroupBy(r => AreaUseScriptHost.LoadedSlot(r, ScrPoint.Use)!.Value.Script).Select(g => g.First()).Take(ScriptTriggersMaxScripts).ToArray();
         var itemRuns = 0;
         foreach (var row in items)

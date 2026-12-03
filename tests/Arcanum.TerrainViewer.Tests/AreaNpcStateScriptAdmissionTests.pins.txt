@@ -4,10 +4,7 @@
 scripts|270
 admitted whole by S35|0
 admitted whole by S36|208
-admitted whole by use|103
-admitted whole by placed|188
-admitted whole by heartbeat|255
-admitted whole by dying|255
+admitted whole by use host|257
 using action 22|34
 using action 30|11
 using action 31|13

@@ -69,6 +69,7 @@ public partial class TerrainViewerApp
         var frames = ContainerFrameCount(target.Row);
         var open = AreaContainerLoot.Open(_areaSession!, map, target.Entity, frames, AreaEvents, ContainerUseScript, ContainerUnlockScript);
         _lastContainerOpen = open;
+        QueueScriptTalk(open.UseScript);
         var done = open.Generation?.Regeneration;
         if (open.UseScript is { } ran)
             GD.Print($"ARC-WORLD-101 container use script outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} lines={ran.Lines.Count} detail={ran.Detail}");

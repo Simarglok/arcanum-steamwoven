@@ -34,6 +34,12 @@ public partial class TerrainViewerApp
     private readonly Queue<Arcanum.Scripting.Scr.ScrDialogStart> _callDialogs = new();
     // ARC-SCRIPT-2966: a talk held behind a panel keeps the first of these (a note script that queues itself every 2 s would pile them up; only the first one met can open anyway, the rest drop at an open conversation).
     private const int MaxHeldCallDialogs = 16;
+
+    /// <summary>ARC-SCRIPT-3914 (ledger TZ47): the conversation a use click's, a door's, a container's or a use component's script run asked for (<see cref="AreaScriptedUse.Dialog"/>) joins the held ones and opens at the next safe point, as a deferred call's does (<see cref="OpenCallDialogs"/>).</summary>
+    private void QueueScriptTalk(AreaScriptedUse? ran)
+    {
+        if (ran?.Dialog is { } talk && _callDialogs.Count < MaxHeldCallDialogs) _callDialogs.Enqueue(talk);
+    }
     private (int Map, object? Session)? _callDialogsHeldAt;
 
     // MIG12 S8: the host of the real-time steps the frame step hands out (the world-map journey's travel step, the turn-based event).
