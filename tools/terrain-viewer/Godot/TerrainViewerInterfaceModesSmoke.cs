@@ -80,6 +80,7 @@ public partial class TerrainViewerApp
             var letter = _mainMenu.Texts.Hotkey(save) ?? throw new InvalidOperationException("ARC-DEV-111 inv-ui smoke: no letter for Save Game");
             InputWorld(new InputEventKey { Keycode = letter is >= 'A' and <= 'Z' ? (Key)letter : Key.None, PhysicalKeycode = Key.None, Unicode = char.ToLowerInvariant(letter), Pressed = true });
             InputWorld(new InputEventKey { Keycode = letter is >= 'A' and <= 'Z' ? (Key)letter : Key.None, PhysicalKeycode = Key.None, Unicode = char.ToLowerInvariant(letter), Pressed = false });
+            // frames: the save list opens after one drawn frame
             for (var frame = 0; frame < 30 && !SaveListOpen; frame++) await Frames(1);
             Require(SaveListOpen && LogbookOpen && StackText() == "Game>Logbook", "Save Game opened the list over the logbook: " + State() + " " + _saveListStatus);
             await Press(Key.Escape);

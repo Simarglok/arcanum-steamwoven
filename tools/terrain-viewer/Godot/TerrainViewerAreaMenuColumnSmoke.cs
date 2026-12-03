@@ -91,7 +91,7 @@ public partial class TerrainViewerApp
                     foreach (var size in ColumnMenuSizes())
                     {
                         window.ContentScaleSize = size;
-                        for (var wait = 0; wait < 120 && (Vector2I)window.GetVisibleRect().Size != size; wait++) await frames(1);
+                        for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
                         require((Vector2I)window.GetVisibleRect().Size == size, $"the viewport is {size}, got {window.GetVisibleRect().Size}");
                         await frames(3);
                         var tag = $"{screen.Name}-{size.X}x{size.Y}";
@@ -133,7 +133,7 @@ public partial class TerrainViewerApp
                     foreach (var size in ColumnMenuSizes())
                     {
                         window.ContentScaleSize = size;
-                        for (var wait = 0; wait < 120 && (Vector2I)window.GetVisibleRect().Size != size; wait++) await frames(1);
+                        for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
                         require((Vector2I)window.GetVisibleRect().Size == size, $"[legacy-{screen.Name}] the viewport is {size}, got {window.GetVisibleRect().Size}");
                         await frames(3);
                         require(!InterfaceHd.Enabled && art.FullScreenPlan is null, $"[legacy-{screen.Name}-{size.X}x{size.Y}] the HD option is off: no full-screen plan");
@@ -206,7 +206,7 @@ public partial class TerrainViewerApp
             foreach (var size in ColumnMenuSizes())
             {
                 window.ContentScaleSize = size;
-                for (var wait = 0; wait < 120 && (Vector2I)window.GetVisibleRect().Size != size; wait++) await frames(1);
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
                 require((Vector2I)window.GetVisibleRect().Size == size, $"the viewport is {size}, got {window.GetVisibleRect().Size}");
                 await frames(4);
                 var tag = $"saves-{size.X}x{size.Y}";
@@ -350,7 +350,7 @@ public partial class TerrainViewerApp
             foreach (var size in ColumnMenuSizes())
             {
                 window.ContentScaleSize = size;
-                for (var wait = 0; wait < 120 && (Vector2I)window.GetVisibleRect().Size != size; wait++) await frames(1);
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
                 require((Vector2I)window.GetVisibleRect().Size == size, $"the viewport is {size}, got {window.GetVisibleRect().Size}");
                 await frames(4);
                 var tag = $"{name}-{size.X}x{size.Y}";

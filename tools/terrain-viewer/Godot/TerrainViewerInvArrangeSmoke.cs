@@ -62,6 +62,7 @@ public partial class TerrainViewerApp
         {
             var flag = _arrangeLayout; var revision = session.Version.Revision; sounds.Clear();
             grid.PressAt(centre); grid.ReleaseAt(centre);
+            // frames: an input event reaches the app within a few frames
             for (var frame = 0; frame < 6 && _arrangeLayout == flag; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_arrangeLayout != flag, "the release reaches the app (the layout flag flips)");
             Require(sounds.SequenceEqual([AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound]), $"the press plays 3000 and the release 3001, was [{string.Join(',', sounds)}]");

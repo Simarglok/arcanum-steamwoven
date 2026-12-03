@@ -44,7 +44,7 @@ public partial class TerrainViewerApp
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             SyncHeroBody();
-            for (var wait = 0; wait < 600 && SpellCasterNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(SpellCasterNow() is not null, "the map's cast host is built (spell data " + _spellData?.Status + ")");
             // A placement rebuilds the cast host (the runs of a replaced host are given up), so the host is asked for each time.
             SessionSpellCaster Caster() => SpellCasterNow() ?? throw new InvalidOperationException("AREA_MOVEMENT_NO_CAST_HOST");
@@ -162,7 +162,7 @@ public partial class TerrainViewerApp
             Require(same == $"Movement:{before.X}:{before.Y}" && HeroWorld() == before && _movementsForSelfTest[^1].Result == "no route", $"a target tile that is the hero's own tile moves nothing: {same} {_movementsForSelfTest[^1].Result}");
 
             // ---- Teleportation (spell 4, ARC-MAGIC-038, TP3/TP4): the cast moves nothing itself, the world map opens in its teleport mode, and closing it pays nothing and moves nothing ----
-            for (var i = 0; i < 1200 && _worldMapData?.Data is null; i++) { AdoptWorldMapData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            for (long until = 0; _worldMapData?.Data is null && SmokeWaiting(ref until);) { AdoptWorldMapData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             Require(_worldMapData?.Data is not null, "the world-map data loaded for the teleport check: " + _worldMapData?.Status);
             for (var i = 0; i < 6; i++) Frame();
             var teleportHero = Caster().RunObject(SessionSpellCaster.Hero) ?? throw new InvalidOperationException("AREA_MOVEMENT_NO_HERO");

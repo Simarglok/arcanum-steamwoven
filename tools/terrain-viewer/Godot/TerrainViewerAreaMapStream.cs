@@ -313,11 +313,11 @@ public partial class TerrainViewerApp
                 // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_HOURS=n): the journey's game time, an hour per sector step, passes before the landing (a report's was 42 hours).
                 if (long.TryParse(System.Environment.GetEnvironmentVariable("ARC_AREA_STREAM_HOURS"), out var hours) && hours > 0)
                     JumpWorldMapClock(hours * Arcanum.Simulation.Travel.WorldJourney.MsPerSector);
-                for (var i = 0; i < 1200 && _worldMapData is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
+                for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
                 Require(_worldMapData is { Status: AreaWorldMapDataStatus.Ready, Data: not null }, "LANDING_NO_WORLD_MAP_DATA");
                 LandWorldMap(new((int)landing.X, (int)landing.Y), "stream smoke landing");
                 // The frames are the engine's own while the scene is gone (no smoke frame observes a session that is not there).
-                for (var i = 0; i < 4000 && (_readyArea is null || ReferenceEquals(_readyArea, before) || MapStreamInFlight || _worldActor.Session is not AreaGridSession); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; (_readyArea is null || ReferenceEquals(_readyArea, before) || MapStreamInFlight || _worldActor.Session is not AreaGridSession) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(!ReferenceEquals(_readyArea, before) && _mapWindowCentre is not null, "LANDING_NOT_LOADED");
             }
             // ARC-DEV-119 (MIG9 S5c, opt-in: ARC_AREA_STREAM_AI=1): the AI runs through the window moves, and the one host built for the map must still be the shown map's
@@ -349,6 +349,7 @@ public partial class TerrainViewerApp
             // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_SETTLE=frames, with the live AI): the NPCs walk about before the first walk starts, as they do in play.
             if (int.TryParse(System.Environment.GetEnvironmentVariable("ARC_AREA_STREAM_SETTLE"), out var settle))
                 for (var i = 0; i < settle; i++) { AreaSmokeFrame(); if (i % 4 == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            // frames: counts walks
             for (var walk = 0; walk < 6 && _mapStreamLog.Count < StreamSmokeMoves; walk++)
             {
                 var session = (AreaGridSession)_worldActor.Session!; var chart = session.Chart; var centre = _mapWindowCentre!.Value;

@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
     {
         var stage = spell == SummonFlashSpell ? "summon-flash" : "summon-wall";
         // The module's content (prototypes, extra art, spell data) opens after the map: wait for it.
-        for (var wait = 0; wait < 1800 && (ExtraArt() is null || _createdPrototypeRead is null || !InventoryActive || SpellRecordsNow() is null); wait++)
+        for (long until = 0; _areaSession?.QueryHero() is not null && (ExtraArt() is null || _createdPrototypeRead is null || !InventoryActive || SpellRecordsNow() is null) && SmokeWaiting(ref until);)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || !InventoryActive || ExtraArt() is null || _createdPrototypeRead is null)
         {
@@ -50,7 +50,7 @@ public partial class TerrainViewerApp
         try
         {
             PortalSmokeClockStart();
-            for (var wait = 0; wait < 600 && SpellCasterNow() is null; wait++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(SpellCasterNow() is not null && SpellRecordsNow() is { } loaded && spell < loaded.Length && loaded[spell] is not null, "the cast host and the spell's record (spell data " + _spellData?.Status + ")");
             var caster = SpellCasterNow()!;
             var record = SpellRecordsNow()![spell]!;

@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
         // The AI host is built while the smoke flag is set (as the other AI stages' preamble).
         var aiBefore = _aiForSmoke;
         _aiForSmoke = true;
-        for (var wait = 0; wait < 1800 && (AreaAiHostNow() is null || _barterData is null); wait++) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        for (long until = 0; _areaSession?.QueryHero() is not null && (AreaAiHostNow() is null || _barterData is null) && SmokeWaiting(ref until);) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || AreaAiHostNow() is not { } host || _barterData?.Data is not { } barter
             || _worldActor.Session is not AreaGridSession grid)
         { _aiForSmoke = aiBefore; GD.Print($"ARC-RENDER-1544 native-smoke weapon-art SKIP (needs --hero, an area session, the AI host and the item prototypes: session={_areaSession is not null} hero={_areaSession?.QueryHero() is not null} ready={_readyArea is not null} host={AreaAiHostNow() is not null} barter={_barterData?.Data is not null} grid={_worldActor.Session is AreaGridSession})"); return; }

@@ -25,7 +25,7 @@ public partial class TerrainViewerApp
             GD.Print("ARC-WORLD-101 container smoke FAIL: " + why);
             throw new InvalidOperationException("AREA_CONTAINER_SMOKE_FAILED");
         }
-        for (var i = 0; i < 1200 && RestockHostNow() is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (long until = 0; RestockHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(RestockHostNow() is not null, "the restock host is ready (barter data loaded)");
         if (InventoryOpen) EndInventory();
         var mapId = new SessionMapId(CurrentAreaMap);

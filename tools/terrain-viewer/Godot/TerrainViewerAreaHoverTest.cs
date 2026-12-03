@@ -58,7 +58,7 @@ public partial class TerrainViewerApp
         try
         {
             // The synthetic module path is not a game folder: names fall back to the object type.
-            for (var i = 0; i < 200 && _hoverNames is null; i++) { await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
+            for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
             Require(_hoverNames?.Status == AreaNamesStatus.ModuleOutsideGameRoot, "synthetic names status " + _hoverNames?.Status);
             OpenHoverGate(steps);
             var index = HoverIndex()!;
@@ -286,7 +286,7 @@ public partial class TerrainViewerApp
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
-            for (var i = 0; i < 600 && _hoverNames is null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
+            for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
             Require(_hoverNames?.Status == AreaNamesStatus.Ready, "names " + _hoverNames?.Status + " " + _hoverNames?.Detail);
             var map = _areaTransitions!.Current;
             AreaSmokePlace(map, map.Chart.Spawn);
