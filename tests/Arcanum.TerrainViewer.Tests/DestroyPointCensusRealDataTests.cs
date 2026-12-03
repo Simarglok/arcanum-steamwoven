@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2686 opt-in census (DAT_ROOT = the game folder, ledger BS2, BS3a): the destroy points (2) the 79 maps' objects carry, by object type and script, each script against
-/// <see cref="AreaUseScriptHost.EventAdmission"/>. The original always runs the point (0x43CCA0); the host keeps the object when a point's run does not apply, so a script the set refuses
+/// <see cref="AreaUseScriptHost.Admission"/>. The original always runs the point (0x43CCA0); the host keeps the object when a point's run does not apply, so a script the set refuses
 /// would make an object that can never be broken. <c>ARC_DESTROY_POINT_REPORT</c>, when set, names a text file the rows are written to.
 /// </summary>
 [TestClass]
@@ -41,8 +41,8 @@ public sealed class DestroyPointCensusRealDataTests
         var refused = new List<(int Type, int Script, string Why)>();
         foreach (var ((type, script), count) in rows.OrderBy(r => r.Key.Type).ThenBy(r => r.Key.Script))
         {
-            var admitted = content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } program } && ScrAdmission.Admit(program, AreaUseScriptHost.EventAdmission) is { IsAdmitted: true };
-            var why = content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } read } ? ScrAdmission.Admit(read, AreaUseScriptHost.EventAdmission).Refusal is { } r ? $"{r.Code}@{r.Line}/{r.Type}/{r.Kind}" : "-" : "unreadable";
+            var admitted = content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } program } && ScrAdmission.Admit(program, AreaUseScriptHost.Admission) is { IsAdmitted: true };
+            var why = content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } read } ? ScrAdmission.Admit(read, AreaUseScriptHost.Admission).Refusal is { } r ? $"{r.Code}@{r.Line}/{r.Type}/{r.Kind}" : "-" : "unreadable";
             report.Add($"destroy point: object type {type} script {script}: {count} rows, admitted {admitted} {why}");
             if (!admitted) refused.Add((type, script, why));
         }

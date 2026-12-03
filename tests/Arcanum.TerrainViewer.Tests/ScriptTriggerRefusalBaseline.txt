@@ -2,51 +2,11 @@
 # (ScriptContextCensus) reads every attachment, dialog return line, resume line and call target; slices of #3523 and #2835 remove rows, never add them. MaxRefusedContexts in ScriptTriggerCensusTests is the count.
 call	1370	1	ComputedGoto
 call	1378	0	ComputedGoto
-item use	1198	0	condition 22
-item use	1614	0	action 71
-item use	2261	0	action 60
-item use	2942	0	condition 22
-item use	2959	0	action 61
-item use	2988	0	action 136
-item use	28019	0	action 61
-item use	29002	0	action 60
+item use	1198	0	action 40
 item use	29019	0	focus 22
-item use	30012	0	action 77
-point 0	3031	0	action 71
-point 1	1177	0	focus 8
-point 1	1180	0	focus 8
-point 1	1317	0	focus 8
-point 1	1459	0	focus 8
-point 1	1523	0	focus 8
-point 1	1527	0	focus 8
-point 1	1575	0	action 4
-point 1	1576	0	action 4
-point 1	1577	0	action 4
-point 1	1578	0	action 4
-point 1	1579	0	action 4
-point 1	1580	0	action 4
-point 1	1581	0	action 4
-point 1	1583	0	focus 8
-point 1	1584	0	focus 8
-point 1	1585	0	focus 8
-point 1	1586	0	focus 8
-point 1	1587	0	focus 8
-point 1	1588	0	focus 8
-point 1	1589	0	focus 8
 point 1	1990	0	ComputedGoto
-point 1	2056	0	focus 8
-point 1	2319	0	focus 8
-point 1	2340	0	action 109
 point 1	2429	0	ComputedGoto
 point 1	2452	0	ComputedGoto
-point 1	2501	0	action 60
-point 1	2644	0	focus 8
-point 1	2783	0	focus 8
-point 1	2945	0	focus 8
-point 1	2948	0	focus 8
-point 1	3004	0	focus 8
-point 1	3039	0	action 47
-point 1	3040	0	action 47
 point 12	1528	0	action 40
 point 12	2339	0	action 40
 point 12	2909	0	action 40
@@ -94,8 +54,4 @@ point 9	2098	6	ComputedGoto
 point 9	2357	0	ComputedGoto
 point 9	2357	2	ComputedGoto
 point 9	2357	5	ComputedGoto
-tile	1628	0	action 47
 tile	1779	0	ComputedGoto
-tile	2061	0	condition 27
-tile	2080	0	action 95
-tile	2151	0	action 58

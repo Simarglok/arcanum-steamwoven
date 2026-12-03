@@ -290,9 +290,9 @@ public sealed class AreaUseScriptsOriginalTests
         // ARC_TILE_CENSUS, when set, names a file the first stops of the refused tile scripts are written to (reason, count, one sample script; no game data).
         if (Environment.GetEnvironmentVariable("ARC_TILE_CENSUS") is { Length: > 0 } reasonFile)
             File.WriteAllLines(reasonFile, tileReasons.OrderByDescending(p => p.Value).Select(p => $"{p.Value}\t{p.Key}\t{tileSamples[p.Key]}"));
-        // 21 guarded use sites on 6 maps: 19 run and their guards hold the teleport back, 2 are refused (scripts 2319 and 2644: their loop for (18) over everyone in the vicinity, focus kind 8, #3007). 11 ran until ARC-RENDER-2197 (PR #2659) put float
+        // 21 guarded use sites on 6 maps all run and their guards hold the teleport back (scripts 2319 and 2644, refused until ARC-SCRIPT-3914 for their loop over everyone in the vicinity, run too). 11 ran until ARC-RENDER-2197 (PR #2659) put float
         // line in the use set, which runs the eight sites of `fal'kins maze` whose callee 2618 floats a line (measured after that merge by ARC-SCRIPT-3622; their teleports behind the guard are checked above).
-        CollectionAssert.AreEquivalent(new[] { (AreaScriptedUseOutcome.NoTeleport, 19), (AreaScriptedUseOutcome.Refused, 2) },
+        CollectionAssert.AreEquivalent(new[] { (AreaScriptedUseOutcome.NoTeleport, 21) },
             outcomes.Select(p => (p.Key, p.Value)).ToArray(), string.Join(", ", outcomes.Select(p => $"{p.Key}={p.Value}")));
         // 3,012 tile and 20 sector scripts on the 79 maps map mode opens (the start map holds 2,439 tile scripts): since
         // ARC-SCRIPT-018 (call script, assign object, get object type) 644 tile scripts run, since ARC-SCRIPT-019 (story state and
@@ -320,6 +320,8 @@ public sealed class AreaUseScriptsOriginalTests
         // Re-measured on 2026-11-16 with ARC-SCRIPT-2320 (set S65, the follower focus kinds, ledger FK1–FK7): 13 more tile scripts run without a teleport (1,809 and 889 refused); the teleports (136), the rejected effects (178) and the sector counts (20) did not move. The pinned counts of the other opt-in admission checks (loop break, NPC state, attack, spell state, story and time, world object) moved with the follower kinds the same way.
         // Re-measured on 2026-12-02 (ARC-SCRIPT-3622): 4 more tile scripts run without a teleport and 4 fewer are refused (1,813 and 885), the four start-map tiles of script 2023, since set auto level scheme entered the use set
         // (ARC-SCRIPT-3565, PR #3583, slice 2f of epic #3523); the teleports (136), the rejected effects (178) and the sector counts (20) did not move.
+        // ARC-SCRIPT-3914 (one set at every point of the use host): the tile scripts 2061 (8) and 2080 (70) run (1,891 without a teleport), the 85 tiles of script 1628 (get skill, then a create object this harness has no world for) and the 4 of 2151
+        // (kill of the PC, not modelled) are rejected at their effects (267) and no tile is refused for a command the set lacks except the computed goto of 1779 (718 refused, the rest questions the host cannot answer).
         var tile = Arcanum.Data.Maps.MapTransitionTrigger.TileEntry; var sector = Arcanum.Data.Maps.MapTransitionTrigger.SectorEntry;
         // Since ARC-SCRIPT-1165 (set S34: the story and time commands) the 62 exit tiles of script 2698 on the Tulla battle interiors run to their teleport too.
         static bool IsTullaExit(string t) => t.StartsWith("tulla interior - battle - ", StringComparison.Ordinal) && t.EndsWith(":2698", StringComparison.Ordinal);
@@ -329,8 +331,8 @@ public sealed class AreaUseScriptsOriginalTests
         CollectionAssert.AreEquivalent(Enumerable.Repeat("iron clan hq:2203", 5).Append("void-kerghans castle:3070").ToArray(), teleports.Where(t => !IsTullaExit(t) && !IsVoidExit(t)).ToArray(), string.Join(", ", teleports));
         CollectionAssert.AreEquivalent(new[]
         {
-            ((tile, AreaScriptedUseOutcome.Teleport), 136), ((tile, AreaScriptedUseOutcome.NoTeleport), 1813), ((tile, AreaScriptedUseOutcome.Refused), 885),
-            ((tile, AreaScriptedUseOutcome.EffectsRejected), 178), ((sector, AreaScriptedUseOutcome.NoTeleport), 20),
+            ((tile, AreaScriptedUseOutcome.Teleport), 136), ((tile, AreaScriptedUseOutcome.NoTeleport), 1891), ((tile, AreaScriptedUseOutcome.Refused), 718),
+            ((tile, AreaScriptedUseOutcome.EffectsRejected), 267), ((sector, AreaScriptedUseOutcome.NoTeleport), 20),
         }, placedOutcomes.Select(p => (p.Key, p.Value)).ToArray(), string.Join(", ", placedOutcomes.Select(p => $"{p.Key}={p.Value}")));
     }
 

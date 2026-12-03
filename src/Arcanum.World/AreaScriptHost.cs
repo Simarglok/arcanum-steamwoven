@@ -16,7 +16,7 @@ namespace Arcanum.World;
 /// point of the map's speakers is modelled; everything the viewer does not model answers "no" (no generator, no trap,
 /// alive and free, not jilted).
 /// </summary>
-public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost, IScrSkillQueries
+public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
 {
     /// <summary>The PC as the scripts see it; the viewer has one.</summary>
     public const string PcCode = SessionEventKinds.PlayerEntity;
@@ -380,7 +380,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost, IScrSkillQu
     /// skill); an NPC of this host's map whose map data the viewer reads: from the sheet the session saved for it, else that map data,
     /// with the map data's effects; 0 for any other object (an NPC whose map data is not read, a saved sheet included, or an object that
     /// names another map, as a deferred call's role can).</summary>
-    public int SkillLevel(ScrObjectRef obj, int skill)
+    public override int? SkillLevel(ScrObjectRef obj, int skill)
     {
         if (skill is < 0 or >= SkillRules.BasicCount + SkillRules.TechCount) return 0;
         if (obj == Pc) return _session.QueryHeroSkills() is { } hero ? hero[(Skill)skill].Level : 0;

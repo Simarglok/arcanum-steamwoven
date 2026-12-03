@@ -538,7 +538,7 @@ internal sealed class ScrInterpreter
                 // object's null handle through the object pool (undefined); the run stops here as at every other object read.
                 var skill = Get(a, 0);
                 var who = Object(a, 1, line);
-                Set(a, 2, skill is >= 0 and < SkillNumbers ? Skills.SkillLevel(who, skill) : 0, line);
+                Set(a, 2, skill is >= 0 and < SkillNumbers ? Skills.SkillLevel(who, skill) ?? throw new CallRefusedStop(null, _number, ScrStop.NotModelled) : 0, line);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetStat:

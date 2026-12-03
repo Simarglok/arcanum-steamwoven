@@ -544,6 +544,24 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    [DataRow("{ half", true, DisplayName = "the read error ends in a period")]
+    [DataRow(null, false, DisplayName = "the read problem has no period")]
+    public void The_notice_after_a_send_ends_in_one_period_after_a_read_problem(string? broken, bool problemHasPeriod)
+    {
+        var written = DateTime.UtcNow;
+        WriteChecks("abc1234", written);
+        var session = new OwnerQaSession(_folder, "b");
+        var list = Path.Combine(_folder, OwnerQaFiles.ChecksFile);
+        if (broken is null) File.Delete(list);
+        else File.WriteAllText(list, broken);
+        Assert.IsTrue(session.Poll(written + OwnerQaFiles.MaxListAge + TimeSpan.FromMinutes(1)));
+        Assert.IsNull(session.CurrentId);
+        var problem = session.Problem!;
+        Assert.AreEqual(problemHasPeriod, problem.EndsWith('.'), problem);
+        Assert.AreEqual($" No step is listed now: {problem}{(problemHasPeriod ? "" : ".")}", session.MovedNotice("ARC-DEV-100#1"));
+    }
+
+    [TestMethod]
     public void A_tagged_report_moves_on_only_from_the_current_step()
     {
         WriteChecks();

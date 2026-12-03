@@ -305,7 +305,7 @@ public sealed class AreaUnlockScriptTests
         using var content = ConversationSessionFixture.Scripts(root);
         var read = content.Script(1151);
         Assert.AreEqual(ScriptContentStatus.Read, read.Status, read.Detail);
-        var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.UnlockAdmission);
+        var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.Admission);
         Assert.IsTrue(admission.IsAdmitted, $"script 1151 is admitted whole by the unlock set: {admission.Refusal}");
     }
 

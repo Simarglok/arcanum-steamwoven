@@ -2,10 +2,9 @@ namespace Arcanum.Scripting.Scr;
 
 /// <summary>
 /// ARC-SCRIPT-3526 (epic #3523, slice 3): every question the interpreter asks a host about the world, in one interface. A host answers it by deriving from
-/// <see cref="ScrDelegatingQueries"/> and naming the world service it forwards to. Skill levels (<see cref="IScrSkillQueries"/>) are not yet part of it: the shown
-/// map's use host does not answer them. The run's writes (<see cref="IScrQuestWrites"/>) are no question and stay the host's own.
+/// <see cref="ScrDelegatingQueries"/> and naming the world service it forwards to. The run's writes (<see cref="IScrQuestWrites"/>) are no question and stay the host's own.
 /// </summary>
-public interface IScrWorldService : IScrObjectQueries, IScrAreaQueries, IScrReactionQueries, IScrStatQueries, IScrVitalQueries, IScrItemQueries, IScrCritterQueries,
+public interface IScrWorldService : IScrSkillQueries, IScrObjectQueries, IScrAreaQueries, IScrReactionQueries, IScrStatQueries, IScrVitalQueries, IScrItemQueries, IScrCritterQueries,
     IScrCritterStateQueries, IScrCritterFieldQueries, IScrStatAdjustQueries, IScrMagickTechQueries, IScrPortalQueries, IScrGroupQueries, IScrContainerQueries,
     IScrWorldQueries, IScrObjectStateQueries, IScrSpellQueries, IScrStoryQueries, IScrStoreQueries, IScrWorldObjectQueries;
 
@@ -18,6 +17,7 @@ public abstract class ScrDelegatingQueries : IScrWorldService
     /// <summary>The world service the questions go to.</summary>
     protected abstract IScrWorldService World { get; }
 
+    public virtual int? SkillLevel(ScrObjectRef obj, int skill) => World.SkillLevel(obj, skill);
     public virtual int QuestState(ScrObjectRef obj, int quest) => World.QuestState(obj, quest);
     public virtual bool HoldsItemNamed(ScrObjectRef obj, int name) => World.HoldsItemNamed(obj, name);
     public virtual int NameOf(ScrObjectRef obj) => World.NameOf(obj);

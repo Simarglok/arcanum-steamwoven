@@ -40,7 +40,7 @@ public sealed class ScrItemEffectTests
         public int? WieldedItemName(ScrObjectRef obj, int location) => null;
         public bool HasReputation(ScrObjectRef obj, int reputation) => false;
         public int? ObjectType(ScrObjectRef obj) => null;
-        public int SkillLevel(ScrObjectRef obj, int skill) => 0;
+        public int? SkillLevel(ScrObjectRef obj, int skill) => 0;
         public bool? IsIdentified(ScrObjectRef obj) => Identified.TryGetValue(obj, out var identified) ? identified : null;
         public int? PowerRatio(ScrObjectRef item, ScrObjectRef owner) => Ratios.TryGetValue((item, owner), out var ratio) ? ratio : null;
         public bool ItemsBeingRewielded() => Rewielding;

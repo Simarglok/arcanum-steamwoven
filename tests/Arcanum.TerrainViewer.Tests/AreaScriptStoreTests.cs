@@ -149,7 +149,7 @@ public sealed class AreaScriptStoreTests
         using var content = ConversationSessionFixture.Scripts(root);
         var read = content.Script(1015);
         Assert.AreEqual(ScriptContentStatus.Read, read.Status, read.Detail);
-        var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.EventAdmission);
+        var admission = ScrAdmission.Admit(read.Program!, AreaUseScriptHost.Admission);
         Assert.IsTrue(admission.IsAdmitted, $"the first refusal is {admission.Refusal}");
     }
 }
