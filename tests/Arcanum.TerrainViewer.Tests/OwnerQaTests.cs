@@ -206,6 +206,22 @@ public sealed class OwnerQaTests
     }
 
     [TestMethod]
+    public void The_poll_after_an_empty_list_does_not_take_an_answered_step_the_file_was_left_with_as_a_new_pick()
+    {
+        var active = Path.Combine(_folder, BugReportCheck.FileName);
+        var now = DateTime.UtcNow;
+        File.WriteAllText(Path.Combine(_folder, OwnerQaFiles.ChecksFile), JsonSerializer.Serialize(new { version = 1, commit = "none000", steps = Array.Empty<object>() }));
+        File.WriteAllText(active, "ARC-DEV-100#2\n");
+        var session = new OwnerQaSession(_folder, "b");
+        Assert.IsNull(session.Problem);
+        WriteChecks("new5678", now);
+        Assert.IsTrue(session.Poll(now));
+        Assert.AreEqual("ARC-DEV-100#1", session.CurrentId);
+        Assert.IsFalse(session.CurrentPicked);
+        Assert.IsFalse(File.Exists(active));
+    }
+
+    [TestMethod]
     public void The_poll_drops_an_expired_list_even_when_the_file_cannot_be_read()
     {
         var active = Path.Combine(_folder, BugReportCheck.FileName);

@@ -490,8 +490,8 @@ public sealed class OwnerQaSession
     /// <summary>ARC-DEV-3859: the running game's periodic look at the folder. When the list in hand has passed the age limit, the files
     /// are read again: a list written since is taken, else the steps are dropped and <c>active-check.txt</c> is cleared. ARC-DEV-3885:
     /// with no steps in hand (dropped, or refused or unreadable before) the list is read at every look and taken once it gives steps;
-    /// until then no file is written, and a step named in the file when the list is taken was picked after the session cleared it, so it
-    /// is followed even when answered. Then follows the page (<see cref="FollowActive()"/>). True when what the plate shows may have
+    /// until then no file is written. When that list was refused or unreadable, the session cleared the file then, so a step it names
+    /// when the new list is taken was picked since and is followed even when answered. Then follows the page (<see cref="FollowActive()"/>). True when what the plate shows may have
     /// changed.</summary>
     public bool Poll(DateTime utcNow)
     {
@@ -499,7 +499,7 @@ public sealed class OwnerQaSession
         var list = OwnerQaFiles.ReadList(Folder, utcNow);
         var heldNone = _steps.Count == 0;
         if (heldNone && list.Steps.Count == 0) return FollowActive(utcNow);
-        Take(list, utcNow, pickedSince: heldNone);
+        Take(list, utcNow, pickedSince: heldNone && Problem is not null);
         FollowActive(utcNow);
         return true;
     }
