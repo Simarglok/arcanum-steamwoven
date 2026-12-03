@@ -790,6 +790,17 @@ def _payload_state(conf: dict[str, Any], tool: Any, candidate_id: Any) -> str:
     return "present" if manifest.exists() or manifest.is_symlink() else "gone"
 
 
+def _unregistered_task(tool: Any, candidate_id: Any) -> bool:
+    """ARC-DEV-3636: a well-formed id under a supported tool whose task no tool registers. No mode can launch it and
+    inventory never lists its folder, so a record naming it only blocks pruning, whatever is on disk."""
+    if not isinstance(tool, str) or tool not in SUPPORTED_TOOLS or not isinstance(candidate_id, str):
+        return False
+    parts = candidate_id.split(":")
+    return (len(parts) == 3 and re.fullmatch(r"[A-Za-z0-9_-]+", parts[0]) is not None
+            and re.fullmatch(r"ARC-[A-Z]+-[0-9]+", parts[1]) is not None and _tool_for_task(parts[1]) is None
+            and re.fullmatch(r"[0-9a-f]{40}", parts[2]) is not None)
+
+
 def _pruned(candidate: Path) -> bool:
     """ARC-DEV-028: a pruned candidate (a regular receipt whose named payload is gone) keeps only its manifest and evidence."""
     try:
@@ -826,8 +837,10 @@ def surviving_payloads(conf: dict[str, Any], tool: str) -> list[str]:
 
 def repair_registry(registry: dict[str, Any], conf: dict[str, Any], *, apply: bool = False) -> dict[str, Any]:
     """ARC-DEV-026: forget registered builds, accepted/rollback/measurement entries and launch selections whose payload
-    manifest is gone from its configured root. Dry run unless apply; it never deletes or writes a file on disk itself.
-    A malformed id, an unconfigured or missing root or a symlinked path is kept and listed as unjudged."""
+    manifest is gone from its configured root. ARC-DEV-3636: forget accepted/rollback entries and launch selections that
+    name an unregistered task too (listed in unregisteredTaskRecords). Dry run unless apply; it never deletes or writes a
+    file on disk itself. A malformed id, an unconfigured or missing root or a symlinked path is otherwise kept and listed
+    as unjudged."""
     roots = conf.get("artifactRoots", {})
     builds = registry.get("builds", {})
     if not isinstance(roots, dict) or not isinstance(builds, dict):
@@ -840,22 +853,33 @@ def repair_registry(registry: dict[str, Any], conf: dict[str, Any], *, apply: bo
             unjudged.add(str(candidate_id))
         return state == "gone"
 
+    unregistered: list[str] = []
+
+    def dead(field: str, tool: str, candidate_id: Any) -> bool:
+        """A record that can block pruning: its task is unregistered or its payload is gone."""
+        if _unregistered_task(tool, candidate_id):
+            unregistered.append(f"{field}:{tool}")
+            return True
+        return gone(tool, candidate_id)
+
     dropped = sorted(key for key, value in builds.items() if gone(value.get("tool") if isinstance(value, dict) else None, key))
     report: dict[str, Any] = {"schema": "arcanum-registry-repair-v1", "applied": apply, "droppedBuilds": dropped,
                               "keptBuilds": len(builds) - len(dropped), "droppedAccepted": {}, "droppedRollback": {},
-                              "droppedMeasurements": {}, "clearedLaunchSelection": {}, "unjudged": [],
+                              "droppedMeasurements": {}, "clearedLaunchSelection": {}, "unregisteredTaskRecords": [], "unjudged": [],
                               "danglingPointers": [], "unreadablePointers": []}
     for field, key in (("accepted", "droppedAccepted"), ("rollback", "droppedRollback")):
         values = registry.get(field, {})
         if isinstance(values, dict):
-            report[key] = {tool: value for tool, value in sorted(values.items()) if gone(tool, value)}
+            report[key] = {tool: value for tool, value in sorted(values.items()) if dead(field, tool, value)}
     measurements = registry.get("measurements", {})
     if isinstance(measurements, dict):
         report["droppedMeasurements"] = {tool: value["candidateId"] for tool, value in sorted(measurements.items())
                                          if isinstance(value, dict) and gone(tool, value.get("candidateId"))}
     selections = conf.get("launchSelection", {})
     if isinstance(selections, dict):
-        report["clearedLaunchSelection"] = {tool: value for tool, value in sorted(selections.items()) if gone(tool, value)}
+        report["clearedLaunchSelection"] = {tool: value for tool, value in sorted(selections.items())
+                                            if dead("launchSelection", tool, value)}
+    report["unregisteredTaskRecords"] = sorted(unregistered)
     report["unjudged"] = sorted(unjudged)
     # A current pointer that names a missing manifest is reported only: removing it would delete a file.
     for root_id, text in sorted(roots.items()):
