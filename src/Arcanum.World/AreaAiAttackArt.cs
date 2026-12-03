@@ -6,7 +6,7 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-RENDER-038: the attack ART an NPC's attempt-attack wants (node 0x42B9C0, ledger WA4–WA5): the attack animation
 /// (<see cref="WeaponArtRules.Animation"/>: 14, 20 or 21) and the weapon part and shield bit its body shows in combat mode
-/// (the parts <see cref="WeaponArtRules.WieldedArt"/> would put in its art, WA1).
+/// (those <see cref="WeaponArtRules.WieldedArt"/> leaves in its art, WA1, WA2).
 /// </summary>
 public sealed record AreaAiAttackArtRequest(int Animation, int Weapon, int Shield);
 
@@ -61,14 +61,17 @@ public static class AreaAiAttackArtRules
     public const int LyingAnimation = 7;
 
     /// <summary>
-    /// The request of an attack: the weapon part (<see cref="WeaponArtRules.WeaponPart"/>) and shield bit
-    /// (<see cref="WeaponArtRules.ShieldPart"/>) in combat mode, and <see cref="WeaponArtRules.Animation"/> from the wielded weapon's
-    /// flags and the target's object flags, current animation and art.
+    /// The request of an attack: the weapon part and shield bit the attacker's art shows after 0x465020 in combat mode
+    /// (<see cref="WeaponArtRules.ShownParts"/> over <see cref="WeaponArtRules.WieldedArt"/>: the setters keep a part of 0..14 only, and
+    /// an art that is no critter, monster or unique NPC art shows none), and <see cref="WeaponArtRules.Animation"/> from the wielded
+    /// weapon's flags and the target's object flags, current animation and art.
     /// </summary>
-    public static AreaAiAttackArtRequest Request(uint? weaponUseArt, uint weaponFlags, int? shieldItemType, uint targetObjectFlags, int targetAnimation,
-        uint targetArt) =>
-        new(WeaponArtRules.Animation(weaponFlags, targetObjectFlags, targetAnimation, targetArt), WeaponArtRules.WeaponPart(true, weaponUseArt),
-            WeaponArtRules.ShieldPart(true, shieldItemType));
+    public static AreaAiAttackArtRequest Request(uint attackerArt, uint? weaponUseArt, uint weaponFlags, int? shieldItemType, uint targetObjectFlags,
+        int targetAnimation, uint targetArt)
+    {
+        var (weapon, shield) = WeaponArtRules.ShownParts(WeaponArtRules.WieldedArt(attackerArt, true, weaponUseArt, shieldItemType));
+        return new(WeaponArtRules.Animation(weaponFlags, targetObjectFlags, targetAnimation, targetArt), weapon, shield);
+    }
 
     /// <summary>
     /// The attack's frame rate: the rates of the <paramref name="wanted"/> animation (low attack 21 or attack 20: the critter's art id keeps

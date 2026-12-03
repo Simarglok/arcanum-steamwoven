@@ -65,7 +65,8 @@ public partial class TerrainViewerApp
     private void UpdateOwnerQaPlate() => _ownerQaPlate?.Set(_ownerQa?.Current, _ownerQaPlateOn, _ownerQa?.CurrentPicked ?? false);
 
     /// <summary>Per frame in a game: every two seconds the flag, the marker and the folder are read again (a marker added or removed while
-    /// the game runs shows or hides the plate), and the plate follows the step of the QA page.</summary>
+    /// the game runs shows or hides the plate), a list that passed the age limit is dropped (ARC-DEV-3859), and the plate follows the step
+    /// of the QA page.</summary>
     private void SyncOwnerQa()
     {
         if (OwnerQaOpen) return;
@@ -74,7 +75,7 @@ public partial class TerrainViewerApp
         _ownerQaChecked = true;
         _ownerQaPollMs = now + 2000;
         if (!EnsureOwnerQa()) return;
-        if (_ownerQa!.FollowActive()) UpdateOwnerQaPlate();
+        if (_ownerQa!.Poll(DateTime.UtcNow)) UpdateOwnerQaPlate();
     }
 
     /// <summary>After the bug report in the WORLD input route: Ctrl+Q opens the overlay (only when it is on), the open overlay owns every
@@ -422,6 +423,24 @@ public partial class TerrainViewerApp
             System.Environment.SetEnvironmentVariable(OwnerQaFiles.FolderVariable, folder);
             _ownerQaPollMs = 0; SyncOwnerQa();
             Require(_ownerQa is not null && _ownerQaPlate.IsShown, "with the flag on again the plate returns");
+            // ARC-DEV-3859: a list that passes the age limit under the running game is dropped by the frame's own poll, the overlay closed.
+            var checksPath = System.IO.Path.Combine(folder, OwnerQaFiles.ChecksFile);
+            var freshList = System.IO.File.ReadAllText(checksPath);
+            var heldStep = _ownerQa!.CurrentId ?? "ARC-DEV-9001#1";
+            var ageing = System.Text.Json.Nodes.JsonNode.Parse(freshList)!.AsObject();
+            ageing["ts"] = (DateTime.UtcNow - OwnerQaFiles.MaxListAge + TimeSpan.FromSeconds(4)).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+            System.IO.File.WriteAllText(checksPath, ageing.ToJsonString());
+            _ownerQa!.Reload();
+            AfterOwnerQaStepChange(_ownerQa.SetCurrent("ARC-DEV-9001#1"));
+            Require(_ownerQaPlate.IsShown && System.IO.File.Exists(activePath), "a list just inside the limit shows its picked step: " + _ownerQa.Problem);
+            var expiryWait = Time.GetTicksMsec() + 20_000;
+            while (_ownerQaPlate.IsShown && Time.GetTicksMsec() < expiryWait) await Frames(1);
+            Require(!_ownerQaPlate.IsShown && _ownerQa is { Steps.Count: 0 } && !System.IO.File.Exists(activePath),
+                $"the poll dropped the expired list: plate={_ownerQaPlate.TextForSelfTest} file={System.IO.File.Exists(activePath)}");
+            System.IO.File.WriteAllText(checksPath, freshList);
+            _ownerQa!.Reload();
+            AfterOwnerQaStepChange(_ownerQa.SetCurrent(heldStep));   // every step may be answered by now: pick the one held before
+            Require(_ownerQaPlate.IsShown && _ownerQa.CurrentId == heldStep, "the fresh list brings the plate back: " + _ownerQa.Problem);
             Press(Key.Q, ctrl: true);
             await Frames(1);
             Require(OwnerQaOpen && _areaSession.Version.Revision == revisionAfter, "the overlay opens again and still records nothing");
