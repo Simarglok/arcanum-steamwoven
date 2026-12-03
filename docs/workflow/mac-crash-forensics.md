@@ -206,8 +206,8 @@ return from a lower stretch, not growth. The allowance is `ViewerSoakLimits.From
 | threads | 40 to 43 | 3 | 6 |
 | open files | 102 to 104 | 2 | 4 |
 
-Limits: one run, one sector, one machine. A run of the default 6 minutes makes about 110 window moves, so it sees one node or one 1024x1024 texture
-kept per move, but not one bare object per move (that needs about 25 minutes). To retune: run the stage for 30 to 60 minutes, take each counter's
+Limits: one run, one sector, one machine. A run of the default 6 minutes makes about 120 window moves, about 60 of them between its first and last
+floors, so it sees one node or one 1024x1024 texture kept per move, but not one bare object per move (that needs a run of about 12 minutes). To retune: run the stage for 30 to 60 minutes, take each counter's
 `rise` from the `ARC-DEV-3845 soak floors` line into `ViewerSoakLimits.MoveAllowances` and replace this table; `ViewerSoakTests` pins the results.
 
 ## A game that vanished without a crash report (ARC-DEV-2280)
