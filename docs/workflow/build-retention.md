@@ -8,7 +8,7 @@ measurement and the launch selection named a missing build, and ARC-DEV-026 had 
 registry repair before anything could be exported again.
 
     ./arcanum clean            # dry run: every build, player package, worktree and build output with its class, size and reason; removes nothing
-    ./arcanum clean --apply    # removes only DISPOSABLE build payloads (the .app; manifests and evidence stay) and outdated player packages
+    ./arcanum clean --apply    # removes only DISPOSABLE and FAILED build payloads (the .app; manifests and evidence stay) and outdated player packages
     ./arcanum clean --json     # the same report as JSON (schema arcanum-clean-report-v1)
 
 `./arcanum clean` is `tools/arcanum-local builds clean --checkout <main checkout>` (`tools/local_dev/clean.py`). It
@@ -21,8 +21,9 @@ reads the default local home (`~/Library/Application Support/Arcanum Steamwoven`
 | --- | --- | --- | --- |
 | Authority | The local home: `config-v1.json`, `build-registry-v1.json`, locks; owned homes under `local/*` (for example `local/gpad005-pr-home`); prune receipts and intents in a build folder | They record which build is current, selected, accepted, measured and pruned | Never delete. Fix records only with `tools/arcanum-local builds repair-registry` (ARC-DEV-026) |
 | **Protected** build | In a configured artifact root: each task's `current.json`/`current-v2.json` and the build it names; every launch selection (even a stale one); accepted and rollback builds; the export measurement build (registry `measurements`) | The launcher picks its build by the current pointer and the selection (never by date); the export estimates its output as the largest verified current/accepted build plus 10% and its temporary space from the measurement build | Never delete. `clean` lists them as PROTECTED with the role |
-| Keep | In a configured root: a build that is not registered, failed, partial, unreadable or unsafe; one being exported; a registered build in review (`open-review`, `unmerged`) or with lifecycle `accepted` that is no longer the accepted or rollback build; an `exported` build that no later current build of its task in the same root supersedes (for example the only build of an older task), or whose later current build does not verify; every build of a tool whose pointer, selection or registry record is unsafe or malformed | Its ownership or need is not proved; a failed candidate is evidence and cannot be exported again | Keep. Owner decides case by case |
+| Keep | In a configured root: a build that is not registered (unless it is a proved failed export, below), partial, unreadable or unsafe; one being exported; a registered build in review (`open-review`, `unmerged`) or with lifecycle `accepted` that is no longer the accepted or rollback build; an `exported` build that no later current build of its task in the same root supersedes (for example the only build of an older task), or whose later current build does not verify; every build of a tool whose pointer, selection or registry record is unsafe or malformed | Its ownership or need is not proved | Keep. Owner decides case by case |
 | **Disposable** build | A registered v2 build (lifecycle `exported`) that a current build of the same task in the same root supersedes: registered later, and its manifest, evidence and every payload file verify; a build already `retired` | Nothing reads it: the launcher and the export use the current build, which stays measurable | `./arcanum clean --apply` retires it and removes its `.app`; `manifest.json`, `evidence/` and a `payload-pruned-v1.json` receipt stay (PRUNED) |
+| **Failed** export (ARC-DEV-3647) | A candidate of a known task that is not registered, not protected and has no `manifest.json` of any kind, and that proves a finished export which failed (in validate or finalize): the export endpoint's `evidence/export-preflight.json` and `evidence/export-observation.json` both name exactly this root, task, commit and tool; the folder holds only `.export-lease.lock`, `evidence/` and at most one `.app` of regular files and folders; no export holds the lease and no process names the folder in its command line | A failed export is never registered or launched, and its commit cannot be exported again; what it is worth is its evidence | `./arcanum clean --apply` removes the `.app`; evidence and a `payload-pruned-v1.json` receipt stay (PRUNED). Without an `.app` it stays listed as FAILED. Anything not proved is KEEP with the reason, for example an export killed before the endpoint wrote its observation |
 | Not managed | Folders of `artifacts/` that are not a configured root of this home (an older layout such as `artifacts/builds`, a lab output such as `artifacts/audio-lab`), or a root of an owned home (`artifacts/gamepad-builds` of `local/gpad005-pr-home`); `artifacts/packages` when it is a link instead of a folder; unknown task folders in a configured root that is a folder of `artifacts/` | This home cannot prove what reads them; another home may treat them as current | Keep. Run `ARCANUM_LOCAL_HOME=<that home> ./arcanum clean` for an owned home; anything else only on the owner's word |
 | Current package | In `artifacts/packages/<platform>/` (`macos`, `windows`, and `macos-profiling`, the [profiling package](packaging.md#profiling-package-arc-dev-3379)): the current build of `./arcanum package` (`Arcanum Steamwoven.app`, `Arcanum Steamwoven Windows x64.zip` or `Arcanum Steamwoven Profiling.app`) with its `BUILD.txt` and `README.md`; the last run's step logs `artifacts/packages/logs` (with the last `./arcanum daily` report in `logs/daily`, ARC-DEV-062) | The build a player gets now ([packaging](packaging.md)); the logs explain the last run | Never removed by `clean`. The next `./arcanum package` replaces them. The report shows the commit and date from `BUILD.txt` |
 | **Disposable** package | `artifacts/packages/<platform>/previous/` (the build the current one replaced, with its `BUILD.txt` and `README.md`, and nothing else) and an `.incoming-<product>` left by an interrupted install, **only while the current package of that platform is there** (ARC-DEV-055) | Superseded: a package is rebuilt from any commit with `./arcanum package`, so no older package is kept (N = 0 previous builds) | `./arcanum clean --apply` removes them. Without a current package beside them, a `previous/` that holds anything else (an app started from it writes its bug reports there, ARC-DEV-051), links (also a linked `artifacts/`) and anything else in `artifacts/packages` are KEEP (owner decides) |
@@ -43,6 +44,9 @@ Everything runs under one registry lock, so an export cannot register in between
    build leased by the launcher or an export, or whose executable runs.
 4. It removes only the `.app` payload and writes `payload-pruned-v1.json`; the next report lists the build as PRUNED,
    and a pruned build no longer counts as a surviving payload for the ARC-DEV-026 first export.
+5. After the plan it removes the `.app` of each FAILED export (ARC-DEV-3647) the same way, proving every fact of its
+   class again while it holds the candidate's export lease; the registry is not written for them. A removal that stops
+   part-way leaves a candidate that still proves the same, and the next `clean --apply` finishes it.
 
 Player packages (ARC-DEV-055) are removed first and on their own: they share no lock or lease with the builds, so a
 running viewer does not hold them back. When something is disposable, `--apply` lists the processes once (`ps`): while the package builder runs
@@ -55,13 +59,14 @@ package still there, not a link); a removal that fails stops with what was alrea
 outside `artifacts/packages` and never the current package.
 
 If a recheck fails part-way, the builds already removed stay removed and the retired ones stay retired (a later
-`clean --apply` finishes them); the result names both and the reason. Besides the disposable packages, `--apply` never
+`clean --apply` finishes them); the result names both and the reason. Besides the disposable packages and the packages of FAILED exports, `--apply` never
 touches unregistered builds, unmanaged folders, worktrees, regenerable outputs or anything outside the configured
 artifact roots; it writes only the registry in the local home and the prune records in the builds. Close the viewers first.
 
 ## Freeing disk space
 
-1. `./arcanum clean`, then `./arcanum clean --apply` for the DISPOSABLE total (builds and outdated player packages).
+1. `./arcanum clean`, then `./arcanum clean --apply` for the DISPOSABLE total (builds and outdated player packages)
+   and the FAILED export packages.
 2. For owned homes under `local/`, the same with `ARCANUM_LOCAL_HOME=<home>`.
 3. REMOVABLE worktrees and regenerable outputs from the report, with the owner's word, while no thread builds.
 4. Outside the project (snapshots, model caches) as the owner decides.

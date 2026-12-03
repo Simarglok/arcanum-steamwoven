@@ -3,6 +3,7 @@
 The rule is docs/workflow/build-retention.md. The report is read-only; `apply` removes only the `.app` payloads of
 registered builds that a newer current build of the same task supersedes (or that are already retired), through the
 retention plan/apply path, which rechecks every protection under the registry lock and the launcher/export leases.
+ARC-DEV-3647: `apply` also removes the package of a candidate that a failed export left behind, once that is proved.
 ARC-DEV-055: `apply` also removes the outdated player packages of `./arcanum package` (each platform's previous/ and an
 interrupted install's leftover); the current package of each platform always stays.
 Everything else (unregistered or unmanaged builds, worktrees, caches) is reported for the owner, never removed here.
@@ -14,7 +15,7 @@ import os
 from pathlib import Path
 import stat
 import subprocess
-from typing import Any
+from typing import Any, Callable
 
 from . import config, retention
 from .manifests import SUPPORTED_TOOLS, resolve_pointer
@@ -31,8 +32,9 @@ launcher and the next export; ARC-DEV-026 had to repair that once (2026-10-20).
 See what is protected and what can go:
 
     ./arcanum clean            # dry run: every build with its class and reason, nothing is removed
-    ./arcanum clean --apply    # removes only superseded or retired build payloads (manifests and evidence stay)
-                               # and outdated player packages (previous/); the current packages stay
+    ./arcanum clean --apply    # removes only superseded or retired build payloads and the packages of failed
+                               # exports (manifests and evidence stay) and outdated player packages (previous/);
+                               # the current packages stay
 
 The rule: docs/workflow/build-retention.md in the repository. This file is written by `./arcanum setup` and
 `./arcanum clean`; it is not tracked in git.
@@ -128,6 +130,13 @@ def builds(conf: dict[str, Any], registry: dict[str, Any]) -> list[dict[str, Any
             value = value.get("candidateId") if isinstance(value, dict) else value
             roles.setdefault(str(value), []).append(f"{label} of {tool}")
     verified: dict[str, bool] = {}  # a current payload is hashed once, not once per build of its task
+    listed: list[list[str]] = []  # ps runs once, and only when a failed export candidate needs it
+
+    def processes() -> list[str]:
+        if not listed:
+            listed.append(_processes())
+        return listed[0]
+
     results = []
     for entry in retention.inventory(conf, registry, show_paths=True):
         candidate_id = entry["candidateId"]
@@ -172,8 +181,31 @@ def builds(conf: dict[str, Any], registry: dict[str, Any]) -> list[dict[str, Any
             elif lifecycle == "exported" and not newer:
                 reason = "lifecycle exported and no later current build of its task in this root supersedes it"
             item.update({"class": "keep", "reason": reason, "action": None})
+            if (path is not None and state is None and entry["bytes"] is not None and reason == "unknown ownership or lifecycle"
+                    and not os.path.lexists(path / "manifest.json")):
+                item.update(_failed(conf, registry, candidate_id, processes))
         results.append(item)
     return results
+
+
+def _failed(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str,
+            processes: Callable[[], list[str]]) -> dict[str, Any]:
+    """ARC-DEV-3647: the class of a candidate that is neither registered nor finalized: failed (its export is proved
+    over), with the package to remove when it holds one, or keep with what could not be proved."""
+    try:
+        proof = retention.failed_export(conf, registry, candidate_id)
+        lease = retention._try_exclusive(proof["path"] / ".export-lease.lock")
+        if lease is None:
+            raise ValueError("an export holds its lease")
+        retention._release(lease)
+        retention.assert_idle(proof["path"], processes())
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        return {"class": "keep", "reason": f"unknown ownership or lifecycle; not a proved failed export: {error}"}
+    failed = f"export failed in {proof['phase']}, never registered"
+    if proof["payload"] is None:
+        return {"class": "failed", "reason": f"{failed}; no package, evidence kept"}
+    return {"class": "failed", "reason": f"{failed}; --apply removes {proof['payload']}, evidence kept",
+            "payloadBytes": proof["payloadBytes"], "action": "prune-failed"}
 
 
 def _owned_homes(checkout: Path) -> dict[Path, str]:
@@ -422,9 +454,10 @@ def report(conf: dict[str, Any], registry: dict[str, Any], checkout: Path) -> di
 
 
 def apply(checkout: Path) -> dict[str, Any]:
-    """Retire superseded registered builds and prune every retired payload through one retention plan, all under one
-    registry lock. A running viewer of an affected tool refuses before anything changes; a failure part-way through
-    the plan is reported with what was already retired and removed (the next report shows them as retired or pruned)."""
+    """Retire superseded registered builds, prune every retired payload through one retention plan and then remove the
+    packages of proved failed exports (ARC-DEV-3647), all under one registry lock. A running viewer of an affected tool
+    refuses before anything changes; a failure part-way is reported with what was already retired and removed (the next
+    report shows them as retired or pruned)."""
     with config.registry_lock():
         conf, registry = config.load_config(), config.load_registry()
         acting = [item for item in builds(conf, registry) if item["action"] is not None]
@@ -440,17 +473,31 @@ def apply(checkout: Path) -> dict[str, Any]:
             config.save_registry(registry)
         conf, registry = config.load_config(), config.load_registry()
         plan = retention.create_plan(conf, registry, retention.inventory(conf, registry, show_paths=True))
-        if not plan["payloads"]:
-            return {"retired": retired, "planId": None, "status": "nothing-to-remove", "removed": []}
-        try:
-            # The locked apply rechecks every binding, pointer, payload identity and lease before each removal.
-            result = retention._apply_plan_locked(plan, conf, registry, accepted_id=plan["id"])
-        except (OSError, ValueError) as error:
-            pruned = [item["candidateId"] for item in plan["payloads"] if _pruned_by(Path(item["path"]), plan["id"])]
-            return {"retired": retired, "planId": plan["id"], "status": f"stopped: {error}", "removed": pruned,
-                    "freedBytes": sum(item["payloadIdentity"]["bytes"] for item in plan["payloads"] if item["candidateId"] in pruned)}
-    freed = sum(item["payloadIdentity"]["bytes"] for item in plan["payloads"] if item["candidateId"] in result["removed"])
-    return {"retired": retired, **result, "freedBytes": freed}
+        failed = [item["candidateId"] for item in acting if item["action"] == "prune-failed"]
+        plan_id, removed, freed = None, [], 0
+        if plan["payloads"]:
+            plan_id = plan["id"]
+            try:
+                # The locked apply rechecks every binding, pointer, payload identity and lease before each removal.
+                removed = retention._apply_plan_locked(plan, conf, registry, accepted_id=plan_id)["removed"]
+            except (OSError, ValueError) as error:
+                removed = [item["candidateId"] for item in plan["payloads"] if _pruned_by(Path(item["path"]), plan_id)]
+                return {"retired": retired, "planId": plan_id, "status": f"stopped: {error}", "removed": removed,
+                        "freedBytes": _planned_bytes(plan, removed)}
+            freed = _planned_bytes(plan, removed)
+        for candidate_id in failed:
+            try:
+                freed += retention.prune_failed_export(conf, registry, candidate_id, _processes)
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                return {"retired": retired, "planId": plan_id, "status": f"stopped: {candidate_id}: {error}",
+                        "removed": removed, "freedBytes": freed}
+            removed.append(candidate_id)
+    return {"retired": retired, "planId": plan_id, "status": "applied" if removed else "nothing-to-remove",
+            "removed": removed, "freedBytes": freed}
+
+
+def _planned_bytes(plan: dict[str, Any], removed: list[str]) -> int:
+    return sum(item["payloadIdentity"]["bytes"] for item in plan["payloads"] if item["candidateId"] in removed)
 
 
 def _pruned_by(candidate: Path, plan_id: str) -> bool:
@@ -474,7 +521,7 @@ def _size(value: int | None) -> str:
 def render(result: dict[str, Any]) -> str:
     lines = [f"Builds of {result['home']} (dry run; nothing was removed):"]
     for item in result["builds"]:
-        size = item["payloadBytes"] if item["class"] == "disposable" else item["bytes"]
+        size = item["payloadBytes"] if item["class"] == "disposable" or item["action"] == "prune-failed" else item["bytes"]
         lines.append(f"  {item['class'].upper():<11} {_size(size):>9}  {item['candidateId']}: {item['reason']}")
     if not result["builds"]:
         lines.append("  none (no configured artifact root holds a build)")
@@ -485,9 +532,10 @@ def render(result: dict[str, Any]) -> str:
             lines.append(f"{title}:")
             lines += [f"  {item['class'].upper():<11} {_size(item['bytes']):>9}  {item['path']}: {item['reason']}" for item in result[key]]
     disposable = sum(item["payloadBytes"] or 0 for item in result["builds"] if item["class"] == "disposable")
+    broken = sum(item["payloadBytes"] or 0 for item in result["builds"] if item["action"] == "prune-failed")
     outdated = sum(item["bytes"] or 0 for item in result["packages"] if item["class"] == "disposable")
-    lines.append(f"`./arcanum clean --apply` would remove {_size(disposable)} of DISPOSABLE build payloads and "
-                 f"{_size(outdated)} of DISPOSABLE (outdated) player packages; PROTECTED and KEEP builds, manifests, evidence "
+    lines.append(f"`./arcanum clean --apply` would remove {_size(disposable)} of DISPOSABLE build payloads, "
+                 f"{_size(broken)} of FAILED export packages and {_size(outdated)} of DISPOSABLE (outdated) player packages; PROTECTED and KEEP builds, manifests, evidence "
                  "and the current packages stay. Never delete artifacts/ by hand "
                  "(docs/workflow/build-retention.md).")
     return "\n".join(lines)
