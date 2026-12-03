@@ -13,9 +13,10 @@ namespace Arcanum.TerrainViewer;
 
 public partial class TerrainViewerApp
 {
-    // ARC-TECHNOLOGY-2587: the random seed the gun shot starts at. Of the shot's draws the 5th is the attack check and is 1; the technology failure,
-    // magick cancel (3rd, 4th) and dodge (7th) draws are 96 or more, so neither the aptitudes nor a target's dodge turn the hit away.
-    private const ulong TechShotSeed = 816016;
+    // ARC-TECHNOLOGY-2587, ARC-TECHNOLOGY-3869: the random seed the gun shot's strike starts at, set at its action frame. Of the strike's draws the 4th is
+    // the attack check and is 1; the technology failure, magick cancel (2nd, 3rd) and dodge (6th) draws are 96 or more, so neither the aptitudes nor a
+    // target's dodge turn the hit away.
+    private const ulong TechShotSeed = 1970814;
 
     // ARC-DEV-362 (technology audit ARC-RES-104, slice T-a) native observation (stage "tech-craft", only when named, with --hero, best on the map "crash site cave"
     // whose bodies hold bullets): the whole technology chain on the player's data, through the production windows.
@@ -181,13 +182,14 @@ public partial class TerrainViewerApp
             TechSmokeRequire(HeroInCombatMode, "the hero is in combat mode");
 
             // ARC-TECHNOLOGY-2587: the hit is a seeded roll with a low chance (13 of 100 for this hero and gun), so one shot is fired from a random
-            // position the stage sets itself, and the draws earlier stages made no longer decide it (TechShotSeed).
+            // position the stage sets itself (TechShotSeed). ARC-TECHNOLOGY-3869: the position is set at the shot's action frame (the attack's seam), so
+            // neither the draws earlier stages made nor those between the attack's start and its strike (the attack sound) decide it.
             session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             var hpBefore = TargetHitPoints();
             _lastCritterAttackForSelfTest = null; _projectileEndsForSelfTest.Clear();
             CancelAreaAttack(null);
             _attack = new(target, target.Build.Combat!, null);
-            TechSmokeRequire(session.RestoreRandom(new SessionRandomState(TechShotSeed, 0)), "the shot's random seed was set");
+            _heroAttackSeedForSelfTest = TechShotSeed;
             StartAttackGoal(_attack);
             AttackSettleForSelfTest();
             TechSmokeRequire(_attack is not null && !AttackApproaching, $"the attack starts without a walk: {_attackNotice}");
@@ -198,6 +200,7 @@ public partial class TerrainViewerApp
             CancelAreaAttack(null);
             HeroRunsHost()?.LoseAll("SMOKE_STUN_CUT");
             TechSmokeRequire(attacks == 1, $"one shot ran (attacks {attacks}, notice {_attackNotice})");
+            TechSmokeRequire(_heroAttackSeedForSelfTest is null, "the shot's strike took the pinned seed");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var shot = _lastCritterAttackForSelfTest;
             TechSmokeRequire(shot?.Resolution is { Refusal: AttackRefusal.None }, $"the shot was not refused ({shot?.Failure} {shot?.Resolution?.Refusal})");
@@ -205,6 +208,11 @@ public partial class TerrainViewerApp
             var check = resolution.AttackCheck;
             var rolled = string.Join(",", resolution.Rolls.Select(r => $"{r.Purpose}={r.Value}"));
             TechSmokeRequire(check is not null && check.Effectiveness > check.Difficulty, $"the shot has a chance to hit (check {check}, rolls {rolled})");
+            // The strike's first draw is the first of the pinned seed: nothing drew between the seam and the resolver.
+            var first = new Arcanum.Simulation.Randomness.SeededRandom(TechShotSeed);
+            TechSmokeRequire(resolution.Rolls.Count > 0 && first.TryNext(resolution.Rolls[0].Min, resolution.Rolls[0].Max, out var value) && value == resolution.Rolls[0].Value,
+                $"the shot's first draw is the pinned seed's first (rolls {rolled})");
+            GD.Print($"ARC-TECHNOLOGY-3869 tech-craft shot rolls={rolled}");
             TechSmokeRequire(check!.Roll == 1 && resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit,
                 $"the pinned shot hits (outcome {resolution.Outcome} {resolution.MissCause}, rolls {rolled}; if the shot now draws in another order, TechShotSeed needs another value)");
             for (var frames = 0; frames < 400 && (_projectiles.Count > 0 || frames < 40); frames++) Frame();
@@ -263,6 +271,7 @@ public partial class TerrainViewerApp
             if (SheetOpen) EndSheet();
             if (SchematicsOpen) EndSchematics();
             CancelAreaAttack(null);
+            _heroAttackSeedForSelfTest = null;
             if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
             if (HeroInCombatMode) ToggleCombatMode();
             _saveLibraryForSelfTest = libraryBefore; _quickKeys.Reset();
