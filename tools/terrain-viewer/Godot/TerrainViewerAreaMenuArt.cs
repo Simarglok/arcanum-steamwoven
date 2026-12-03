@@ -127,29 +127,31 @@ public partial class TerrainViewerApp
             await Frames(2);
         }
         var single = panel.ButtonCentreForSelfTest(0) ?? throw new InvalidOperationException("ARC-UI-058 menu art smoke: no label");
-        // The focused first label is lit at the opening; the pointer off every label darkens it, over Single Player lights it again.
-        require(art.HoveredForSelfTest == _mainMenu.Focus, "the focused label is lit at the opening: " + art.HoveredForSelfTest);
+        // ARC-UI-3888: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame runs between a motion and what
+        // it lights, nor between a press and its release.
+        void Motion(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+        // The focused first label is lit at a window's opening; frames have run since this one, so the window is opened again and read at once.
+        MainMenuCommand(() => _mainMenu!.Activate(0));
+        MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; });
+        require(_mainMenu!.Window == AreaMenuWindow.Main && art.HoveredForSelfTest == _mainMenu.Focus, "the focused label is lit at the opening: " + art.HoveredForSelfTest);
+        // The pointer off every label darkens it, over Single Player lights it again.
         var away = art.GetGlobalTransform() * new Vector2(8, 8);
-        GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
-        await Frames(1);
+        Motion(away);
         require(art.HoveredForSelfTest == -1, "the pointer off the labels darkens them: " + art.HoveredForSelfTest);
-        GetViewport().PushInput(new InputEventMouseMotion { Position = single, GlobalPosition = single });
-        await Frames(1);
+        Motion(single);
         require(art.HoveredForSelfTest == 0, "the pointer over Single Player lights it: " + art.HoveredForSelfTest);
         foreach (var pressed in new[] { true, false })
-        {
             GetViewport().PushInput(new InputEventMouseButton
             {
                 ButtonIndex = MouseButton.Left, Pressed = pressed, Position = single, GlobalPosition = single, ButtonMask = pressed ? MouseButtonMask.Left : 0,
             });
-            await Frames(1);
-        }
+        await Frames(1);
         require(_mainMenu!.Window == AreaMenuWindow.SinglePlayer && panel.ArtMode && art.LabelsForSelfTest.Count == _mainMenu.Shown.Count,
             "the click opened Single Player in the original's look: " + _mainMenu.Window);
         // ARC-UI-2489 (M02): the single-player window beside the main one, as NAME-single.png (the pointer is off the labels first, so no label is lit by the hover).
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_MENU_CAPTURE") is { Length: > 0 } singleCapture)
         {
-            GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
+            Motion(away);
             await Frames(2);
             using var singleShot = GetViewport().GetTexture().GetImage();
             require(singleShot.SavePng(System.IO.Path.ChangeExtension(singleCapture, null) + "-single.png") == Error.Ok, "the single-player capture saved");
