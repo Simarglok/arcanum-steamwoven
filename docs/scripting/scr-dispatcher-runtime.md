@@ -1152,5 +1152,5 @@ Ledger [IAD1–IAD4](../research/ledger/scripts.md#effects-applied-inside-their-
 
 Ledger [IAT1–IAT6](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
 
-- No installed run of these hosts has a later line that sees an effect of an earlier one applied late (a static read, not pinned), so nothing was built.
+- No installed run of these hosts has a later line that sees an effect of an earlier one applied late (a static read, not pinned, within the bounds of IAT3 and IAT4), so nothing was built.
 - **NOT READY:** the heartbeat, tile, sector and slide runs apply every effect after the run; the new-sector run is offered the adjust reaction only.
