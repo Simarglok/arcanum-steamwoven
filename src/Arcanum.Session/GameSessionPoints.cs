@@ -59,6 +59,7 @@ public sealed partial class GameSessionOwner
     /// refusal (<see cref="GameSessionFailure.PointRefused"/>, the answer in <see cref="SessionPointResult.Change"/>; a pool stops at
     /// <see cref="SessionAdvancementLimits.MaxHeroPoolPoints"/>); the revision. Spell ranks learn through the spell book
     /// (<see cref="SpellRankLane"/>, ARC-MAGIC-004); tech degrees go through <see cref="TechDegreeRules.Lane"/> (ARC-TECHNOLOGY-002).
+    /// ARC-SCRIPT-4036: a college, degree or tech skill step then rewields the hero over the sheet as its magick or tech point write left it; a rewield that cannot run is told to <see cref="HeroRewieldRefused"/> and the step stands.
     /// </summary>
     public SessionPointResult SpendHeroPoint(GameSessionVersion expected, AdvancementTrack track, int index)
     {
@@ -66,7 +67,7 @@ public sealed partial class GameSessionOwner
         if (PointPrecheck(expected, track, index) is { } refused) return refused;
         var hero = _hero!;
         return CommitPoint(CharacterPointRules.Spend(AdvancementDomain.HeroSheet(hero.State), PointModifiers(), track, index, SpellWillpower(),
-            PointLane(track), SessionAdvancementLimits.MaxHeroPoolPoints));
+            PointLane(track), SessionAdvancementLimits.MaxHeroPoolPoints), track);
     }
 
     /// <summary>
@@ -81,7 +82,7 @@ public sealed partial class GameSessionOwner
         if (PointPrecheck(expected, track, index, click) is { } refused) return refused;
         var hero = _hero!;
         return CommitPoint(CharacterPointRules.Refund(AdvancementDomain.HeroSheet(hero.State), _editorFloor!, PointModifiers(), track, index, click,
-            SpellWillpower(), PointLane(track)));
+            SpellWillpower(), PointLane(track)), track);
     }
 
     /// <summary>
@@ -107,15 +108,27 @@ public sealed partial class GameSessionOwner
         return null;
     }
 
-    private SessionPointResult CommitPoint(PointChange change)
+    private SessionPointResult CommitPoint(PointChange change, AdvancementTrack track)
     {
         if (!change.Changed) return new(GameSessionDisposition.Rejected, GameSessionFailure.PointRefused, change, Version);
         var hero = _hero!;
         if (_revision == long.MaxValue) return RejectPoint(GameSessionFailure.RevisionExhausted);
+        var before = AdvancementDomain.HeroSheet(hero.State);
         hero.Apply(AdvancementDomain.WithSheet(hero.State, change.Sheet, hero.State.Experience));
+        if (PointWrite(before, change.Sheet, track) is { } write) RewieldHeroPointWrites([write]);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, change, Version);
     }
+
+    // ARC-SCRIPT-4036 (ledger IV108; 0x57C540, 0x57C670, 0x589A20, 0x589AF0, 0x57ACD0, 0x57AEB0): the sheet as a click's one magick or tech point write leaves it, or null for a track that writes neither. A college click writes
+    // the magick points before the rank, a degree click the tech points before the degree, a tech skill click the skill before the tech points; the unspent points move last.
+    private static AdvancementSheet? PointWrite(AdvancementSheet before, AdvancementSheet after, AdvancementTrack track) => track switch
+    {
+        AdvancementTrack.College => before with { MagickPoints = after.MagickPoints },
+        AdvancementTrack.TechDiscipline => before with { TechPoints = after.TechPoints },
+        AdvancementTrack.TechSkill => before with { TechPoints = after.TechPoints, TechSkills = after.TechSkills },
+        _ => null,
+    };
 
     private SessionPointResult RejectPoint(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, Version);
 
