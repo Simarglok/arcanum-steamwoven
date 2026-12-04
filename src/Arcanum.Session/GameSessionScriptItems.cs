@@ -45,7 +45,8 @@ public sealed partial class GameSessionOwner
         }
         if (QueryHolderItems(holder) is not { } list) return null;
         foreach (var item in list)
-            if (QueryItemName(item.Entity, item.Facts.Kind.Name) == name) return new(item.Entity, item.Facts.Kind, item.Facts.Worn, KnownScriptPoints(item.Entity, item.Facts)) { KeyId = item.Facts.KeyId };
+            if (QueryItemName(item.Entity, item.Facts.Kind.Name) == name)
+                return new(item.Entity, item.Facts.Kind, item.Facts.Worn, KnownScriptPoints(item.Entity, item.Facts.Worn ? WithWieldScripts(item.Entity, item.Facts, null) : item.Facts)) { KeyId = item.Facts.KeyId };
         return null;
     }
 
@@ -86,16 +87,32 @@ public sealed partial class GameSessionOwner
         return known is null ? facts : facts with { ScriptPoints = [.. facts.ScriptPoints, .. known] };
     }
 
-    // ARC-SCRIPT-4012 (IV89): the same for the wield-on and wield-off points of a made or kit item an NPC wears (its rewield 0x465530 and the removal of the worn item, 0x467860 → 0x467CB0): its list row holds
-    // none, so the slots the session kept or the item inherits answer. A map item's wield points are its row's alone (a given one is #4018).
-    private SessionItemFacts WithWieldScripts(string entity, SessionItemFacts facts)
+    // ARC-SCRIPT-4012 (IV89): the same for the wield-on and wield-off points of an item an NPC wears (its wield, its rewield 0x465530 and the removal of the worn item, 0x467860 → 0x467CB0): the list row of a made or kit
+    // item holds none, so the slots the session kept or the item inherits answer. ARC-SCRIPT-4018 (IV96): nor does the added row of a map item the hero gave, so the points of its seed row (the shown map's, else
+    // another attached map's) or, without one, of the carried row the host reads answer too. Every path that runs one of the two points reads both here.
+    private SessionItemFacts WithWieldScripts(string entity, SessionItemFacts facts, ISessionItemScriptHost? scripts)
     {
-        if (MadeKind(entity) is null) return facts;
+        var row = MadeKind(entity) is null ? AttachedItemRow(entity) : null;
+        var carried = row is null && MadeKind(entity) is null ? scripts?.CarriedRowPoints(entity) : null;
         List<int>? known = null;
         foreach (var point in (ReadOnlySpan<int>)[SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff])
-            if (!facts.HasScript(point) && HasLiveScript(entity, null, point)) (known ??= []).Add(point);
+            if (!facts.HasScript(point) && (carried is null ? HasLiveScript(entity, row, point) : HasLiveCarriedScript(entity, carried, point))) (known ??= []).Add(point);
         return known is null ? facts : facts with { ScriptPoints = [.. facts.ScriptPoints, .. known] };
     }
+
+    // The seed row of a map item: the shown map's, else the first other attached map's; null when no attached seed lists it.
+    private SessionItemFacts? AttachedItemRow(string entity)
+    {
+        if (_inventory.Seeds.TryGetValue(_actor.Map, out var shown) && shown.Items.TryGetValue(entity, out var listed)) return listed.Facts;
+        foreach (var seed in _inventory.Seeds.Values)
+            if (seed.Items.TryGetValue(entity, out var row)) return row.Facts;
+        return null;
+    }
+
+    // ARC-SCRIPT-4018: whether the item's row is another attached map's than the one the runs are made on and the host reads no carried row of it: its scripts cannot run there, so a move that would need them is refused.
+    private bool RowUnread(string entity, SessionMapId runMap, ISessionItemScriptHost? scripts) =>
+        !(_inventory.Seeds.TryGetValue(runMap, out var run) && run.Items.ContainsKey(entity)) &&
+        _inventory.Seeds.Any(seed => seed.Key != runMap && seed.Value.Items.ContainsKey(entity)) && !ReadsCarriedRow(entity, scripts);
 
     // ARC-SCRIPT-4017: the same over the points of a carried row the host reads.
     private bool HasLiveCarriedScript(string entity, IReadOnlyList<int> row, int point) =>
