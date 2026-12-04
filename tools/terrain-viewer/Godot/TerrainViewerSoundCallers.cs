@@ -162,7 +162,7 @@ public partial class TerrainViewerApp
     private int _heroFidgetSounds;
     private int? _heroFidgetSoundId;
 
-    /// <summary>ARC-COMBAT-4060 (0x42CF40 → 0x4F0ED0 kind 3 → 0x41B930, ledger ATB31): the hero's fidget bark on its tile; an id with no file plays nothing.</summary>
+    /// <summary>ARC-COMBAT-4060 (sound kind 3 at the step leaving frame 1, ledger ATB31): the hero's fidget bark on its tile; an id with no file plays nothing.</summary>
     private void PlayHeroFidgetSound()
     {
         var hero = HeroSounds();
