@@ -2958,9 +2958,10 @@ needs its `-fullscreen` start option; the viewer toggles in every run, in both r
   participant's turn; it takes the pointer over the pixels it draws. There is no end-turn button there (E ends the turn).
 - The ten hotkey slots stay in their own window at (196, 563) (IB19): click, hover (described in the compact popup), right drag
   and the number keys work as on the bar; the recent-action and light buttons are not there. The window takes the pointer.
+- The compact health and fatigue panel takes the pointer over the pixels it draws (outline, divider, the columns' fills and the
+  numbers' ink), as the original's window does (ARC-UI-4032, IB14): the world hover keeps its state there and a click starts
+  nothing; over its colour-key pixels both reach the world. It has no click or hover action of its own.
 
-Not ready: the original's compact health and fatigue panel blocks the world over its drawn pixels, the viewer's lets the
-pointer through ([#4032](https://github.com/Simarglok/arcanum-steamwoven/issues/4032)).
 Without an `area` session F10 stays [reserved](#reserved-key-hint-arc-input-003).
 
 #### Compact message popup (ARC-UI-3740)
