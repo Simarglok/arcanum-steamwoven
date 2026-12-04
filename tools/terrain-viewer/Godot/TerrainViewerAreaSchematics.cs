@@ -172,8 +172,9 @@ public partial class TerrainViewerApp
         if (!SchematicsOpen || _schematicsPanel!.View is not { Placeholder: false } view || _schematicData?.Data is not { } data) return;
         if (view.Button != AssemblyButton.CanAssemble) { ShowSchematicMessage(view.ButtonText); Render(); return; }
         if (data.Catalog.Read(view.Record).Record is not { } record) return;
-        // ARC-WORLD-085: the products have their prototypes' weight (not saved, so attached before each assembly).
-        _areaSession!.AttachItemWeights(data.WeightOf);
+        // ARC-WORLD-085: the products have their prototypes' weight (not saved, so attached before each assembly). ARC-SCRIPT-4040: the schematic data first, any other prototype from the module's, so the session's source is not narrowed
+        // to the schematics' prototypes for what it makes later.
+        _areaSession!.AttachItemWeights(prototype => data.WeightOf(prototype) ?? PrototypeItems()?.Item(prototype)?.Weight);
         var result = _schematicCrafter is { } crafter
             ? _areaSession!.AssembleSchematicForNpc(_areaSession.Version, crafter, record, SchematicItems, data.Facts, data.Kind, AreaInventoryHost.DiagnosticInsertCheck,
                 data.AmmoOf)
