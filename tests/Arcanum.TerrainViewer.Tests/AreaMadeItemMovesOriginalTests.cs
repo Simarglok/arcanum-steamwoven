@@ -77,6 +77,17 @@ public sealed class AreaMadeItemMovesOriginalTests
             return;
         }
         Applied("pickup", session.PickUpItem(session.Version, entity, inventory.InsertCheck, inventory.ItemScripts(session)), SessionScriptPoint.InsertItem);
+        // Dropped with a second copy the two make a junk pile; the take out of it runs the talisman's remove-item script with the pile as the triggerer.
+        var second = session.CreateItemForHero(session.Version, item.Kind, inventory.InsertCheck, inventory.ItemScripts(session));
+        Assert.AreEqual(GameSessionFailure.None, second.Failure, "second");
+        shown.ApplyItemScriptHandUps();
+        foreach (var dropped in new[] { second.Item!, entity })
+        {
+            Assert.AreEqual(GameSessionFailure.None, session.DropHeroItem(session.Version, dropped, new(item.Kind, false, [.. scripts.Keys]), inventory.ItemScripts(session)).Failure, "pile drop");
+            shown.ApplyItemScriptHandUps();
+        }
+        Applied("pile loot", session.LootItem(session.Version, session.QueryJunkPiles().Single().Entity, entity, inventory.InsertCheck, inventory.ItemScripts(session)),
+            [.. removed, SessionScriptPoint.InsertItem]);
         if (removes)
         {
             // The talismans' script 30017 reads a stat of the recipient, which an item run answers for its wearer only: the give to an NPC is refused whole.

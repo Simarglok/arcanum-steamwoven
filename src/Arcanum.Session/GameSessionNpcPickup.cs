@@ -82,12 +82,16 @@ public sealed partial class GameSessionOwner
         }
         if (pile is not null && !pile.Items.Any(entry => entry.Entity == item)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         if (!InventoryDomain.Admitted(facts.Kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
-        // ARC-SCRIPT-4002: and the points a made or kit item kept or inherits, run unless the item's row is another map's.
+        // ARC-SCRIPT-4002: and the points a made or kit item kept or inherits, run unless the item's row is another map's. Out of a junk pile the take is a transfer from a holder (0x461CA0): the removal's
+        // remove-item script with the pile as the triggerer instead of a known get script (a map row's points keep their earlier handling, #4013).
+        var pileEntity = pile?.Entity ?? mapPile?.Entity;
         var scripted = WithMoveScripts(item, scriptFacts ?? facts);
-        var hasGet = scripted.HasScript(SessionScriptPoint.Get);
+        var hasGet = (pileEntity is null ? scripted : scriptFacts)?.HasScript(SessionScriptPoint.Get) == true;
+        var hasRemove = pileEntity is not null && scripted.HasScript(SessionScriptPoint.RemoveItem) && scriptFacts?.HasScript(SessionScriptPoint.RemoveItem) != true;
         var hasInsert = scripted.HasScript(SessionScriptPoint.InsertItem);
-        if ((hasGet || hasInsert) && ItemRowOfOtherMap(item)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-        if ((hasGet || hasInsert) && scripts is null) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        var any = hasGet || hasRemove || hasInsert;
+        if (any && ItemRowOfOtherMap(item)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        if (any && scripts is null) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // Ammunition merges into the NPC's stack of the prototype (AM1), else it enters the list as a stack of its own.
         SessionAmmoRecord? ammo = null, into = null;
         if (facts.Kind.Type == SessionItemType.Ammo)
@@ -110,7 +114,7 @@ public sealed partial class GameSessionOwner
         bool Stale() => _revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion || _inventory.PlacedItem(item) != placed ||
             !ReferenceEquals(_inventory.Objects.PileOf(item), pile) || !KnownNpc(npc) || _durability.Destroyed.Contains(item) || _inventory.Taken.Contains(item) && placed is null;
         // ARC-AI-1655 (0x461810): the item's get script runs before the insert check, with the NPC as the triggerer; skip default leaves the item where it lies.
-        var runs = hasGet || hasInsert ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true } : null;
+        var runs = any ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true } : null;
         if (runs is not null && hasGet)
         {
             var gate = runs.Run(SessionScriptPoint.Get, item, npc, null);
@@ -128,7 +132,8 @@ public sealed partial class GameSessionOwner
         ScrRunResult? insertRun = null;
         if (runs is not null)
         {
-            if (hasInsert) insertRun = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
+            if (hasRemove) runs.Run(SessionScriptPoint.RemoveItem, item, pileEntity!, null);
+            if (runs.Failure == GameSessionFailure.None && hasInsert) insertRun = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
             ThrowIfDisposed();
             if (Stale()) return RejectItem(GameSessionFailure.StaleVersion, verdict) with { InsertScript = insertRun, Scripts = runs.Runs };
             runs.Prepare();

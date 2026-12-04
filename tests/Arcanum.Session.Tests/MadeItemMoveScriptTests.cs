@@ -111,6 +111,52 @@ public sealed class MadeItemMoveScriptTests
         Assert.AreEqual(SessionObjectPlace.Ground, owner.QueryObject("made:1")!.Place);
     }
 
+    // 0x461CA0 (JP6, IE2, IE3): out of a junk pile the take is a transfer from a holder, not a ground pickup: no get script, the removal's remove-item script with the pile as the triggerer, then insert item.
+    [TestMethod]
+    public void A_made_item_looted_from_a_junk_pile_runs_its_remove_item_then_its_insert_item_script_and_no_get_script()
+    {
+        var (owner, host) = Made(get: true);
+        using var session = owner;
+        var pile = Piled(owner, host);
+        var looted = owner.LootItem(owner.Version, pile, "made:1", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (looted.Disposition, looted.Failure));
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Transfer, Pc), (SessionScriptPoint.RemoveItem, "made:1"), (SessionScriptPoint.InsertItem, "made:1") }, Runs(looted));
+    }
+
+    // 0x4E9F70, 0x4EA100 (IV79): add and remove effect return at once for an object that is no critter, here the pile or the chest the removal's script names as its triggerer.
+    [TestMethod]
+    [DataRow(ScrCatalogue.Action.RemoveEffect)]
+    [DataRow(ScrCatalogue.Action.AddEffect)]
+    public void An_effect_change_on_the_pile_a_made_item_leaves_does_nothing(int action)
+    {
+        var (owner, host) = Made();
+        using var session = owner;
+        var pile = Piled(owner, host);
+        host.Programs[RemoveScript] = Program(C(action, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
+        var effects = owner.QueryHeroEffects()!.Effects.Count;
+        var looted = owner.LootItem(owner.Version, pile, "made:1", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, effects), (looted.Disposition, looted.Failure, owner.QueryHeroEffects()!.Effects.Count));
+    }
+
+    [TestMethod]
+    public void An_npc_that_picks_a_made_item_out_of_a_junk_pile_runs_its_remove_item_and_insert_item_scripts()
+    {
+        var (owner, host) = Made(get: true);
+        using var session = owner;
+        Piled(owner, host);
+        var picked = owner.PickUpItemByNpc(owner.Version, "virgil", "made:1", Accept, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.RemoveItem, "made:1"), (SessionScriptPoint.InsertItem, "made:1") }, Runs(picked));
+    }
+
+    // Two items dropped on the hero's tile make a junk pile of both (JP1); the pile's entity.
+    private static string Piled(GameSessionOwner owner, Host host)
+    {
+        Assert.AreEqual("made:2", owner.CreateItemForHero(owner.Version, Trinket, Accept, host).Item);
+        foreach (var entity in new[] { "made:2", "made:1" }) Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, entity, Dropping, host).Failure);
+        return owner.QueryJunkPiles().Single().Entity;
+    }
+
     [TestMethod]
     public void An_npc_that_picks_a_made_item_up_runs_its_get_and_insert_item_scripts_with_itself_as_the_triggerer()
     {

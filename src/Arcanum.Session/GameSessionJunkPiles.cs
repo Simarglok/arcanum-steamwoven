@@ -218,7 +218,7 @@ public sealed partial class GameSessionOwner
         if (_inventory.PlacedItem(item) is { } placed)
         {
             if (placed.Map != pile.Map || placed.Cell != pile.Cell) return RejectItem(GameSessionFailure.ItemNotAvailable);
-            result = TakePlaced(placed, insertCheck, scripts);
+            result = TakePlaced(placed, insertCheck, scripts, pile.Entity);
         }
         else
         {
@@ -237,6 +237,9 @@ public sealed partial class GameSessionOwner
         }
         return result;
     }
+
+    // A junk pile of the session's, or a container a seed lists (a map's own pile among them): no critter.
+    private bool IsContainerHolder(string entity) => _inventory.Objects.Pile(entity) is not null || ListedHolderKind(entity) == SessionHolderKind.Container;
 
     // The items lying loose on a cell, in ground order (the session's order; the original's object list order was not read): the
     // map's seed items, spilled and dropped items when its seed is attached, then the hero's placed items; none in a junk pile or in

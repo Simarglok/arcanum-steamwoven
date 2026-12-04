@@ -2173,7 +2173,9 @@ public sealed partial class GameSessionOwner : IDisposable
     // seed shows a get or insert-item script is refused (ItemScriptUnsupported). ARC-SCRIPT-4002 (IE1, IF10): the get and insert-item
     // scripts a made or kit item kept or inherits run as a loose item's pickup does (0x4617F0, 0x461810), through the host; without one
     // such an item is refused.
-    private InventoryMutationResult TakePlaced(SessionPlacedItem placed, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts)
+    // With <paramref name="pile"/> the item comes out of that junk pile, which is a transfer from a holder (0x461CA0, ledger JP6, IE2, IE3): the recipient's transfer script instead of get, then the removal's remove-item
+    // script with the pile as the triggerer, then insert item.
+    private InventoryMutationResult TakePlaced(SessionPlacedItem placed, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts, string? pile = null)
     {
         // ARC-UI-091: a gold pile the hero dropped merges its coins into the hero's pile (0x466640, ledger JP8, NT1) and is deleted. Coins weigh
         // nothing, so the insert check is not asked; the first pile of a hero with no coin needs a grid place (ARC-WORLD-1132).
@@ -2194,18 +2196,22 @@ public sealed partial class GameSessionOwner : IDisposable
         // placed with (the original's drop and pickup leave field 0x60 alone, ledger MC1); a kit item has none in the session (0).
         var complexity = _inventory.PlacedComplexity(placed);
         var placedFacts = WithMoveScripts(placed.Entity, _inventory.WithAmmo(placed.Entity, InventoryDomain.MadeFacts(placed.Kind, complexity)));
-        var (hasGet, hasInsert) = (placedFacts.HasScript(SessionScriptPoint.Get), placedFacts.HasScript(SessionScriptPoint.InsertItem));
+        var hasGet = pile is null && placedFacts.HasScript(SessionScriptPoint.Get);
+        var hasRemove = pile is not null && placedFacts.HasScript(SessionScriptPoint.RemoveItem);
+        var hasInsert = placedFacts.HasScript(SessionScriptPoint.InsertItem);
+        var scripted = hasGet || hasRemove || hasInsert;
         // The script host answers for the shown map's rows: an item whose row is another map's seed row is not run, so it is refused.
-        if ((hasGet || hasInsert) && (scripts is null || ItemRowOfOtherMap(placed.Entity))) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        if (scripted && (scripts is null || ItemRowOfOtherMap(placed.Entity))) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         bool Stale() => _revision != revision || _actor.Map != map || _flags.Version != flagVersion || _inventory.PlacedItem(placed.Entity) != placed;
-        var runs = hasGet || hasInsert ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [placed.Entity] = complexity }) : null;
-        if (runs is not null && hasGet)
+        var runs = scripted ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [placed.Entity] = complexity }) : null;
+        if (runs is not null && (hasGet || pile is not null))
         {
-            var gate = runs.Run(SessionScriptPoint.Get, placed.Entity, SessionEventKinds.PlayerEntity, null);
+            var gatePoint = pile is null ? SessionScriptPoint.Get : SessionScriptPoint.Transfer;
+            var gate = pile is null ? runs.Run(gatePoint, placed.Entity, SessionEventKinds.PlayerEntity, null) : runs.Run(gatePoint, SessionEventKinds.PlayerEntity, pile, placed.Entity);
             ThrowIfDisposed();
             if (Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
-            if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Get, runs);
+            if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(gatePoint, runs);
         }
         // ARC-DEV-333 (B48): the room test of the insert check (WE4): a pickup needs a free grid place unless the ammunition joins a held stack.
         var verdict = HeroInsertVerdict(insertCheck(new SessionInventoryItem(placed.Entity, placedFacts)), complexity, Incoming(placed.Entity, placedFacts),
@@ -2218,7 +2224,8 @@ public sealed partial class GameSessionOwner : IDisposable
         ScrRunResult? insertRun = null;
         if (runs is not null)
         {
-            if (hasInsert) insertRun = runs.Run(SessionScriptPoint.InsertItem, placed.Entity, SessionEventKinds.PlayerEntity, null);
+            if (hasRemove) runs.Run(SessionScriptPoint.RemoveItem, placed.Entity, pile!, null);
+            if (runs.Failure == GameSessionFailure.None && hasInsert) insertRun = runs.Run(SessionScriptPoint.InsertItem, placed.Entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             if (Stale()) return RejectItem(GameSessionFailure.StaleVersion, verdict) with { InsertScript = insertRun, Scripts = runs.Runs };
             runs.Prepare();
