@@ -316,6 +316,17 @@ public sealed class AreaObjectTargets
             (int)((fields.Object.CurrentArt >> 14) & 31), fields.Object.Prototype == SessionObjectFacts.JunkPilePrototypeFile);
     }
 
+    /// <summary>ARC-SCRIPT-1164 (WO3, WO4), ARC-SCRIPT-4027: what a script's lock, open and change art number actions read of a container among <paramref name="rows"/> (the shown map's): its lock identity, T0 baseline and the
+    /// frame count <paramref name="frames"/> answers for its art; null for an object that is no container there or whose breakable fields do not read.</summary>
+    public static AreaScriptOpenable? ContainerScriptOpenable(int runtimeMap, IReadOnlyList<AreaObjectRecord> rows, string entity, Func<AreaObjectRecord, int> frames)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(frames);
+        var row = rows.FirstOrDefault(o => o.Type == CombatFieldReader.ContainerType && AreaUseScriptHost.EntityId(o) == entity);
+        if (row is null || CombatFieldReader.ReadBreakable(row).Fields is not { } fields) return null;
+        return new(new(new(runtimeMap), entity), ContainerBaseline(row, fields), null, frames(row));
+    }
+
     private static long Field(AreaObjectRecord row, int slot) =>
         row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number ?? 0;
 }

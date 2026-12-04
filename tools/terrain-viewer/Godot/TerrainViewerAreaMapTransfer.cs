@@ -393,9 +393,7 @@ public partial class TerrainViewerApp
         SyncPortalArt();
         if (_areaPortals is { } portals && portals.ByEntity(obj.Code) is { } portal)
             return new(portals.Openable(portal), portal.Baseline, portal.Art, portal.Frames.Count);
-        var row = area.Snapshot.Objects.FirstOrDefault(o => o.Type == Arcanum.Data.Combat.CombatFieldReader.ContainerType && AreaUseScriptHost.EntityId(o) == obj.Code);
-        if (row is null || Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(row).Fields is not { } fields) return null;
-        return new(new(new(obj.Map), obj.Code), AreaObjectTargets.ContainerBaseline(row, fields), null, ContainerFrameCount(row));
+        return AreaObjectTargets.ContainerScriptOpenable(obj.Map, area.Snapshot.Objects, obj.Code, ContainerFrameCount);
     }
 
     private static CellCoord? LiveCell(AreaGridSession grid)
