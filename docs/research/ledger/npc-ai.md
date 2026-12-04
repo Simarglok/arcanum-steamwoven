@@ -1213,6 +1213,6 @@ tile-sharer rules and the move order read the held run (the stand-in of ARC-AI-3
 Callers that asked for a running animation before still do not count a fidget (a follower's own walk, the speaker's turn to the listener, a window move that forgets a standing
 NPC); under `AutoAnimatorNeverWanders` Steamwoven lets an auto-animator's fidget give way to the wander start and to the NPC-led follower's loyalty step, the Original
 setting refuses both. A technical difference in both settings (ATB14, ATB26): a looping holder farther than 30 tiles from the hero keeps its run, shows the standing art and
-asks again after 1 s, where the original ends and restarts it without pause; the heartbeat's far path ends it either way. NOT READY: a fidget run is not saved (ATB34), the
-right button's restart and its facing write (ATB32) are not built, of concealment's level-5 interrupt only the fidget's end is built, and the hero's concealment is the only
+asks again after 1 s, where the original ends and restarts it without pause; the heartbeat's far path ends it either way. NOT READY: a fidget run is not saved (ATB34, #4099), the
+right button's restart and its facing write (ATB32, #4100) are not built, of concealment's level-5 interrupt only the fidget's end is built (#4101), and the hero's concealment is the only
 one that starts a fidget when cleared.
