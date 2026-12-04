@@ -170,6 +170,7 @@ public partial class TerrainViewerApp
                 $"the hero's fidget asked for sound {expected} (asked {_heroFidgetSounds - heroSounds}, last {_heroFidgetSoundId})");
             await Settle(4);
             Require(_worldActor.DownPose is null, "the hero is drawn standing again");
+            await ObserveSavedFidgetAsync(PickUntil, Settle, Require);
             GD.Print("ARC-COMBAT-3979 native-smoke fidget PASS " + System.Text.Json.JsonSerializer.Serialize(new
             {
                 events = _timedFidget.Events, starts = _timedFidgetStarts, sounds = _timedFidgetSounds, npcFrames = played, heroStunFrames = stunned,
@@ -182,6 +183,33 @@ public partial class TerrainViewerApp
             _aiForSmoke = aiBefore; _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
         }
+    }
+
+    // ARC-COMBAT-4099 (ATB34, SV2): the hero's next fidget under the Wine run is saved in the middle of its play (F7) and loaded (F8): the loaded session holds that run alone, the host built for it
+    // shows the stunned art the save was made in, and the play goes on to its end. It replaces the session, so it is the smoke's last step.
+    private async Task ObserveSavedFidgetAsync(Func<Func<string, bool>, AreaTimedFidgetResult?> pickUntil, Func<int, Task> settle, Action<bool, string> require)
+    {
+        const string pc = AiSchedulerRules.Pc;
+        GoalRun[] Held() => _areaSession!.QueryGoals().RunsOf(pc).Where(r => r.Bottom.Goal == GoalType.Fidget).ToArray();
+        var pick = pickUntil(id => id == pc);
+        require(pick is { Started: true, UnderWine: true }, $"the hero was picked for the saved fidget: {pick}");
+        // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+        for (var i = 0; i < 200 && Held() is [var run] && run.Bottom.FrameIndex < 2; i++) await settle(1);
+        require(Held() is [{ Bottom.FrameIndex: >= 2 }], "the hero's fidget is in the middle of its play");
+        var saved = Held()[0];
+        var before = _areaSession;
+        QuickKey(Key.F7);
+        require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved during the fidget: " + _quickSaveStatus);
+        QuickKey(Key.F8);
+        require(_areaSession is not null && !ReferenceEquals(before, _areaSession), "F8 loaded a new session: " + _quickSaveStatus);
+        require(Held() is [var loaded] && loaded.Handle == saved.Handle && loaded.Bottom.FrameIndex == saved.Bottom.FrameIndex, "the load restored the saved fidget run");
+        await settle(1);
+        require(AreaAiHostNow()?.ArtOf(pc) is { Animation: AiExecutorRules.StunAnimation } art && art.Frame >= saved.Bottom.FrameIndex,
+            $"the loaded host shows the saved fidget's art ({AreaAiHostNow()?.ArtOf(pc)}, saved frame {saved.Bottom.FrameIndex})");
+        // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+        for (var i = 0; i < 300 && Held().Length > 0; i++) await settle(1);
+        require(Held().Length == 0 && AreaAiHostNow()?.ArtOf(pc) is null, "the loaded fidget played to its end and the hero stands");
+        GD.Print($"ARC-COMBAT-4099 fidget saved-and-loaded frame={saved.Bottom.FrameIndex}");
     }
 
     // ARC-COMBAT-4061 (ATB25, ATB26): the first auto-animating critter of the window whose stand art animates is put beside the hero and holds one fidget run that plays over and over. A window

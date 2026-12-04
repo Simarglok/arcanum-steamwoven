@@ -9,7 +9,7 @@ namespace Arcanum.Session;
 /// ARC-DEV-208 (MIG14 S2, docs/architecture/saved-runs.md §3.1; schema 72, the <c>goals</c> section): the goal runs of the active map as a save writes them
 /// (the original's animation module saves its run table with every goal stack, PS15): the next run id and the runs in slot order, each a plain value (the
 /// owner's entity string, the frames with entity strings, cells and integers). The steps are not saved: a restore re-creates one <c>goal.step</c> per
-/// run at its due time. ARC-DEV-290: the hero's walk, turn and states are written (its other runs wait for their slices); ARC-DEV-288: a projectile's flight is, with its projectile (the <c>flights</c> section);
+/// run at its due time. ARC-COMBAT-4099: the fidget runs (goal 2) are written like any other, with no schema step. ARC-DEV-290: the hero's walk, turn and states are written (its other runs wait for their slices); ARC-DEV-288: a projectile's flight is, with its projectile (the <c>flights</c> section);
 /// ARC-DEV-289: a spell missile's flight is, with its missile, and an NPC's casting goals are, with the spell runs they name (<see cref="GameSessionOwner"/>'s saved casts). A game of an older schema has none.
 /// </summary>
 public sealed record SessionGoalState(int NextRunId, IReadOnlyList<GoalRun> Runs)
@@ -43,12 +43,16 @@ public sealed partial class GameSessionOwner
     // ARC-MAGIC-1280: the overlay runs (eye candy 45–48, 58, 59, 75, 76 and the hover 44) are saved (OverlayRunIsSavedKind): the overlay host is built again by the first step of a restored run.
     private static bool GoalRunIsSavedKind(GoalRun run) =>
         AiExecutorRules.IsOverlayRunGoal(run.Bottom.Goal) ? OverlayRunIsSavedKind(run)
-        // ARC-COMBAT-3979: a fidget run (goal 2) is not saved: it plays a second or two of drawing, whose art the AI host holds; a loaded critter stands.
-        : !AiExecutorRules.IsKnockbackRunGoal(run.Bottom.Goal) && run.Bottom.Goal != GoalType.Fidget
+        : !AiExecutorRules.IsKnockbackRunGoal(run.Bottom.Goal) && (run.Bottom.Goal != GoalType.Fidget || FidgetRunIsSavedKind(run))
         && AiExecutorRules.IsProjectileRunGoal(run.Bottom.Goal) == run.Owner.StartsWith(SessionProjectile.EntityPrefix, StringComparison.Ordinal)
         && AiExecutorRules.IsMissileRunGoal(run.Bottom.Goal) == run.Owner.StartsWith(SessionMissile.EntityPrefix, StringComparison.Ordinal)
         && (!string.Equals(run.Owner, AiSchedulerRules.Pc, StringComparison.Ordinal) || HeroRunIsSavedKind(run))
         && run.Frames.All(f => f.EyeCandy is not { Tag: >= 0 });
+
+    // ARC-COMBAT-4099 (ledger ATB34, SV2): a fidget run (goal 2), held or timed, of an NPC or the hero. It is its one frame, which names nothing and plans no path: the
+    // animation, the frame, the delay and the playing flag are all it holds, and the AI host takes the art it shows from them.
+    private static bool FidgetRunIsSavedKind(GoalRun run) =>
+        run.Frames is [{ Target: null, Item: null, Tile: null, Skill: null, SpellRun: null, EyeCandy: null, PlannedTargetTile: null, Path.IsEmpty: true }];
 
     // ARC-MAGIC-1280 (saved-runs.md, the overlay runs): an overlay run is a stack of eye candy goals (a stack-flag add queues one under another) or the hover, on any owner but a missile or a projectile (their
     // runs are the flight's own); the hero's overlay runs are written with a hero only (GoalRunIsSavedAlone). Every frame is an overlay goal of its own kind: an eye candy goal holds its eye candy and a hover frame
@@ -97,6 +101,7 @@ public sealed partial class GameSessionOwner
         GoalType.CastSpell or GoalType.AttemptSpell => run.Frames.Select((f, i) => f is { SpellRun: not null, Item: null, Tile: null }
             && (i == run.Frames.Length - 1 ? f.Goal is GoalType.CastSpell or GoalType.AttemptSpell : f is { Goal: GoalType.CastSpell, Node: 1 })).All(ok => ok)
             && run.Frames.Select(f => f.SpellRun).Distinct().Count() == run.Frames.Length,
+        GoalType.Fidget => true, // ARC-COMBAT-4099: the shape is FidgetRunIsSavedKind's
         _ => false,
     };
 
@@ -118,6 +123,7 @@ public sealed partial class GameSessionOwner
         GoalType.UseObject or GoalType.UseContainer or GoalType.OpenDoor or GoalType.AttemptOpenDoor or GoalType.CloseDoor or GoalType.AttemptCloseDoor => 8,
         GoalType.PickupItem => 9,
         GoalType.UseSkill or GoalType.AttemptPickLocks or GoalType.AttemptPickpocket => 10,
+        GoalType.Fidget => 11,
         _ => 3, // the knock-down, the get-up and dying
     };
 

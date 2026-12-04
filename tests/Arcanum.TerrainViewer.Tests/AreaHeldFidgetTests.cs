@@ -130,6 +130,75 @@ public sealed class AreaHeldFidgetTests
         Assert.IsNull(Held(f, AiSchedulerRules.Pc), "leaving");
     }
 
+    private static GoalRun[] Fidgets(AreaAiHostRebindTests.Fixture f, string who) => f.Session.QueryGoals().RunsOf(who).Where(r => r.Bottom.Goal == GoalType.Fidget).ToArray();
+
+    // A load: the session saved and restored, with a new host over the same scene, as the viewer builds it.
+    private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host, Arcanum.World.FrameStep Step) Reload(AreaAiHostRebindTests.Fixture saved, bool auto = false)
+    {
+        var f = saved.Reload();
+        var npc = auto ? new AreaAiNpc(f.B, f.RowB, AreaAiHostRebindTests.HeroCell) : AreaAiHostRebindTests.NpcA(f);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [npc]) with { AnimationClip = (_, animation) => animation == 0 ? new(Frames, 10) : null });
+        return (f, host, host.Frames());
+    }
+
+    [TestMethod]
+    public void A_held_fidget_is_saved_and_a_load_restores_the_run_with_the_frame_it_showed()
+    {
+        // ARC-COMBAT-4099 (ATB34, SV2): the run of a critter that is only in combat mode.
+        var (f, host, step) = Setup();
+        using var _ = f;
+        host.EnterCombatMode(f.A);
+        for (var i = 0; i < 100 && (host.ArtOf(f.A)?.Frame ?? 0) == 0; i++) step.AdvanceHost(20);
+        var held = Held(f, f.A)!;
+        var art = host.ArtOf(f.A);
+        Assert.IsNotNull(art, "setup: saved in the middle of a play");
+
+        var (g, loaded, loadedStep) = Reload(f);
+        using var __ = g;
+
+        Assert.AreEqual(held.Handle, Fidgets(g, g.A).Single().Handle, "the saved run, in its slot");
+        Assert.AreEqual(art, loaded.ArtOf(g.A), "it shows the frame it showed");
+        loaded.Frame(0);
+        Assert.IsTrue(Shown(loaded, loadedStep, g.A).Count(frame => frame == Frames - 1) >= 2, "it loops on");
+        Assert.AreEqual(held.Handle, Fidgets(g, g.A).Single().Handle);
+    }
+
+    [TestMethod]
+    public void A_loaded_auto_animator_holds_exactly_one_fidget()
+    {
+        // ARC-COMBAT-4099: the load's insert (0x435CE0) meets the restored run and starts no second one.
+        var (f, _, step) = Setup(auto: true);
+        using var fixture = f;
+        step.AdvanceHost(200);
+        var held = Held(f, f.B)!.Handle;
+
+        var (g, loaded, loadedStep) = Reload(f, auto: true);
+        using var __ = g;
+        loaded.Frame(0);
+        loadedStep.AdvanceHost(20);
+
+        Assert.AreEqual(held, Fidgets(g, g.B).Single().Handle);
+        Shown(loaded, loadedStep, g.B);
+        Assert.AreEqual(1, Fidgets(g, g.B).Length);
+    }
+
+    [TestMethod]
+    public void The_heros_held_fidget_is_saved_and_the_first_frames_after_a_load_start_no_second_one()
+    {
+        var (f, host, _) = Setup();
+        using var fixture = f;
+        f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        host.Frame(1);
+        var held = Held(f, AiSchedulerRules.Pc)!.Handle;
+
+        var (g, loaded, _) = Reload(f);
+        using var __ = g;
+        loaded.Frame(0);
+        loaded.Frame(1);
+
+        Assert.AreEqual(held, Fidgets(g, AiSchedulerRules.Pc).Single().Handle);
+    }
+
     private sealed class OpenPorts : IGoalStartPorts
     {
         public bool GatePasses(GoalStartRequest request) => true;
