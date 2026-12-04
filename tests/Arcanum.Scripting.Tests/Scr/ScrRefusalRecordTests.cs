@@ -93,6 +93,7 @@ public sealed class ScrRefusalRecordTests
             L(C(ScrCatalogue.Condition.Daytime), C(ScrCatalogue.Action.ReturnRunDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
         var run = ScrDispatcher.RunObject(new(ScrPoint.Use, Npc, Pc, null), host, options);
         Assert.AreEqual(ScrStop.NotModelled, run.Stop, run.FirstFailure()?.ToString());
+        Assert.AreEqual(0, run.LineFailures.Count);
         var site = run.StopSite!;
         Assert.AreEqual((Callee, 1, ScrClauseSide.Condition), (site.Script, site.Line, site.Side), "the innermost command is named, not the caller's call");
         var entry = record.Entries().Single();

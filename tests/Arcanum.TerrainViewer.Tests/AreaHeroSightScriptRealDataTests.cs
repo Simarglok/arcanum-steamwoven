@@ -94,6 +94,7 @@ public sealed class AreaHeroSightScriptRealDataTests
             var path = TraceOf(run.Trace);
             Console.WriteLine($"HERO-SIGHT-RUN|1130|dialog open {open}|{run.Outcome}|{path}");
             Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.FirstFailure()?.Code.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
             Assert.AreEqual(expectedStop, run.StopLine);
             Assert.AreEqual(expected, path, $"dialog open {open}");
         }

@@ -942,6 +942,7 @@ Slice 4 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3
 
 - No dispatch is refused for a command. A clause outside the run's set fails its own line (a failed condition runs neither action); the run goes on with the next line, which on the last line is the end past it. `ScrRunResult.LineFailures` lists the failed clauses and `ScrRefusalRecord` records each (`LineFailed`) with script, line, point, command, host and reason.
 - Goto reads its target like any number. −1 is the next line, −2 skip default and −3 run default (both clear an auto-removing script), −4 run default without clearing; any other line outside the script ends the run with skip default. The 1,000-line budget counts every executed line.
+- A failed loop for (no loop running) goes on after its loop end, as over an empty list.
 - Project limits that fail their line: call script ex at the use point, and a second conversation in one dispatch (the action still ends its run).
 - What still ends a dispatch with nothing applied: a question the host cannot answer (`NotModelled`), an unreadable callee, the call bounds.
 

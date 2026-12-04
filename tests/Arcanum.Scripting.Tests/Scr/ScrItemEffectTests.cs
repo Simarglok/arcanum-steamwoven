@@ -165,6 +165,7 @@ public sealed class ScrItemEffectTests
         host.Inner.TrapObject = true;
         var run = Wield(host, 25);
         Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.FirstFailure()?.Code.ToString());
+        Assert.AreEqual(0, run.LineFailures.Count);
         Assert.AreEqual(new ScrObjectStateRequest(ScrObjectStateChange.Destroy, Ring), run.Effects.ObjectStates.Single());
         Assert.AreEqual(0, run.Effects.SlotWrites.Count);
     }

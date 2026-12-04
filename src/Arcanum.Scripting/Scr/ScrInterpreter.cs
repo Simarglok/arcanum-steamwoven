@@ -117,8 +117,9 @@ internal sealed class ScrInterpreter
     private readonly ScrRunOptions _options;
     // The line being executed, which an operand read that stops the run (an absent object of a PC operand) names.
     private int _line;
-    // The side of the action being executed.
+    // The side of the action being executed, and whether it was recorded as failed while it still returned a step.
     private ScrClauseSide _side;
+    private bool _actionFailed;
     private readonly int[] _locals = new int[ScrCatalogue.LocalSlots];
     private readonly List<ScrTraceStep> _trace = new();
     private uint _localFlags, _counters;
@@ -186,12 +187,16 @@ internal sealed class ScrInterpreter
                     catch (CallRefusedStop s) when (s.Locate(_number, line, ScrClauseSide.Condition, row.Condition.Type)) { throw; }
                     action = held ? row.OnTrue : row.OnFalse;
                     var side = _side = held ? ScrClauseSide.OnTrue : ScrClauseSide.OnFalse;
+                    _actionFailed = false;
                     if (!Admits(row, side, action)) failed = true;
                     else
-                        try { (step, target) = Action(action, line); }
+                        try { (step, target) = Action(action, line); failed = _actionFailed; }
                         catch (LineFailedStop f) { Fail(new(line, side, ScrRefusalCode.ActionNotAdmitted, f.Type)); failed = true; }
                         catch (CallRefusedStop s) when (s.Locate(_number, line, side, action.Type)) { throw; }
                 }
+                // A loop for the run cannot fill goes on as one over an empty list (PG7): its body must not act without a loop, or on an earlier loop's
+                // object. While a loop runs the original ignores a loop for, so such a line just goes on.
+                if (failed && action.Type == ScrCatalogue.Action.LoopFor && _loop is null) { step = Step.Jump; target = ScrAdmission.AfterLoopEnd(_program, line); }
                 executed++;
                 // The original bounds each run, not a chain of calls; the project bounds the dispatch as well.
                 if (++_shared.Executed > _options.MaxCallDepth * _options.MaxExecutedLines) throw new CallRefusedStop(_number, ScrStop.CallDepth);
@@ -201,8 +206,8 @@ internal sealed class ScrInterpreter
                     _trace.Add(new(line, row.Condition.Type, held, action.Type, null, failed));
                     stop = ScrStop.FellOffEnd; stopLine = line; break;
                 }
-                if (step == Step.Jump) { _trace.Add(new(line, row.Condition.Type, held, action.Type, target)); line = target; continue; }
-                _trace.Add(new(line, row.Condition.Type, held, action.Type, null));
+                if (step == Step.Jump) { _trace.Add(new(line, row.Condition.Type, held, action.Type, target, failed)); line = target; continue; }
+                _trace.Add(new(line, row.Condition.Type, held, action.Type, null, failed));
                 stop = step switch { Step.ReturnRun => ScrStop.ReturnRunDefault, Step.ReturnRunKept => ScrStop.GotoRunDefaultKept, Step.Dialog => ScrStop.Dialog, _ => ScrStop.ReturnSkipDefault }; stopLine = line;
                 break;
             }
@@ -386,7 +391,7 @@ internal sealed class ScrInterpreter
                     // ARC-SCRIPT-046: a called script's dialog (its caller goes on) is one more conversation of the dispatch: a project
                     // limit starts no second one. ARC-SCRIPT-3527: the action is recorded as a failed line and still ends its run.
                     if (_depth > 0) StoreDialogSlot();
-                    if (_dialog is not null) Fail(new(line, _side, ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.Dialog));
+                    if (_dialog is not null) { Fail(new(line, _side, ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.Dialog)); _actionFailed = true; }
                     else _dialog = new(pc, _roles.Attachee, _number, line, node) { Point = _point };
                 }
                 return (Step.Dialog, 0);

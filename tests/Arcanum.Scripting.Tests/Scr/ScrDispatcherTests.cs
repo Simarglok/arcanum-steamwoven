@@ -404,6 +404,47 @@ public sealed class ScrDispatcherTests
     }
 
     [TestMethod]
+    public void A_goto_of_minus_one_to_minus_four_is_a_control_code_and_below_it_ends_the_run()
+    {
+        // ARC-SCRIPT-3527 (X6, SLL1, SLL2): literal or computed alike. A false return means the slot kept its number.
+        foreach (var (target, outcome, stop, kept) in new[]
+        {
+            (-2, ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault, false), (-3, ScrOutcome.RunDefault, ScrStop.ReturnRunDefault, false),
+            (-4, ScrOutcome.RunDefault, ScrStop.GotoRunDefaultKept, true), (-5, ScrOutcome.SkipDefault, ScrStop.LineOutOfRange, true), (99, ScrOutcome.SkipDefault, ScrStop.LineOutOfRange, true),
+        })
+            foreach (var computed in new[] { false, true })
+            {
+                var jump = computed ? Do(C(3, (Local, 0))) : Do(C(3, N(target)));
+                var r = RunNpc(With(Program(ScrCatalogue.FileFlag.AutoRemoving, Do(C(10, (Local, 0), N(target))), jump, Do(C(100, N(5))), Do(C(1)))));
+                Assert.AreEqual((outcome, stop, 0), (r.Outcome, r.Stop, r.Effects.GlobalFlags.Count), $"goto {target} computed={computed}");
+                Assert.AreEqual(kept, r.Effects.Writeback is null, $"auto-removal of goto {target}");
+            }
+        // -1 is the next line; on the last line it falls off the end.
+        var next = RunNpc(With(Program(Do(C(3, N(-1))), Do(C(100, N(5))), Do(C(3, N(-1))))));
+        Assert.AreEqual((ScrStop.FellOffEnd, 5), (next.Stop, next.Effects.GlobalFlags.Single().Index));
+    }
+
+    [TestMethod]
+    public void A_computed_goto_jumps_to_the_line_its_counter_holds_within_the_line_budget()
+    {
+        var program = Program(Do(C(10, (Counter, 0), N(3))), Do(C(3, (Counter, 0))), Do(C(100, N(5))), Do(C(100, N(6))), Do(C(1)));
+        var r = RunNpc(With(program));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, 6, 0), (r.Stop, r.Effects.GlobalFlags.Single().Index, r.LineFailures.Count));
+        CollectionAssert.AreEqual(new[] { 0, 1, 3, 4 }, r.Trace.Select(t => t.Line).ToArray());
+        var endless = RunNpc(With(Program(Do(C(10, (Local, 0), N(1))), Do(C(3, (Local, 0))))));
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.Budget, ScrRunOptions.OriginalLineBudget), (endless.Outcome, endless.Stop, endless.Trace.Count));
+    }
+
+    [TestMethod]
+    public void A_loop_for_the_run_cannot_fill_skips_its_body()
+    {
+        // The default set holds no loop: its body (line 1) and loop end are skipped, as for an empty list (PG7).
+        var r = RunNpc(With(Program(Do(C(ScrCatalogue.Action.LoopFor, (15, 0))), Do(C(100, N(5))), Do(C(ScrCatalogue.Action.LoopEnd)), Do(C(100, N(6))), Do(C(1)))));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, 6, ScrCatalogue.Action.LoopFor), (r.Stop, r.Effects.GlobalFlags.Single().Index, r.LineFailures.Single().Refusal.Type));
+        CollectionAssert.AreEqual(new[] { 0, 3, 4 }, r.Trace.Select(t => t.Line).ToArray());
+    }
+
+    [TestMethod]
     public void Invalid_events_and_options_are_typed()
     {
         var host = With(Program(Do(C(2))));

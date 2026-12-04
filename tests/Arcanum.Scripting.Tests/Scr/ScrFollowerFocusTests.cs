@@ -72,6 +72,7 @@ public sealed class ScrFollowerFocusTests
         var host = Host(kind);
         var run = Run(host, Pc);
         Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, run.FirstFailure()?.ToString());
+        Assert.AreEqual(0, run.LineFailures.Count);
         CollectionAssert.AreEqual(new[] { new ScrSchemeRequest(A, 7), new ScrSchemeRequest(B, 7), new ScrSchemeRequest(C3, 7) }, run.Effects.Schemes.ToArray());
         CollectionAssert.AreEqual(new[] { Pc }, host.Asked, "the triggerer is the leader asked; the attachee (an NPC with a follower of its own) is not");
     }

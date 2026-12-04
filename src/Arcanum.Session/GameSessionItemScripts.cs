@@ -788,6 +788,7 @@ public sealed partial class GameSessionOwner
             var lastRead = -1; var firstAward = int.MaxValue; var callEx = false;
             for (var i = 0; i < trace.Count; i++)
             {
+                if (trace[i].Failed) continue;
                 var action = trace[i].Action;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.GetStat or Arcanum.Data.Scripts.ScrCatalogue.Action.MagickTechAdjustment) lastRead = i;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.SetPcQuestState or Arcanum.Data.Scripts.ScrCatalogue.Action.GiveQuestExperience) firstAward = Math.Min(firstAward, i);
@@ -804,6 +805,7 @@ public sealed partial class GameSessionOwner
             var lastRead = -1; var firstChange = int.MaxValue; var callEx = false;
             for (var i = 0; i < trace.Count; i++)
             {
+                if (trace[i].Failed) continue;
                 var action = trace[i].Action;
                 if (action == readAction) lastRead = i;
                 if (IsEffectAction(action)) firstChange = Math.Min(firstChange, i);
@@ -819,6 +821,7 @@ public sealed partial class GameSessionOwner
             var made = 0;
             foreach (var step in run.Trace)
             {
+                if (step.Failed) continue;
                 if (IsCall(step.Action)) return null;
                 if (step.Action is Arcanum.Data.Scripts.ScrCatalogue.Action.AddEffect or Arcanum.Data.Scripts.ScrCatalogue.Action.RemoveEffect) made++;
                 else if (IsEffectAction(step.Action)) return null;
