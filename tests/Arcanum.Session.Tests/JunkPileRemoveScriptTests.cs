@@ -102,10 +102,12 @@ public sealed class JunkPileRemoveScriptTests
         var host = Hosted(owner, "apple");
         var lines = Standing(owner, host);
         Assert.AreEqual(GameSessionDisposition.NoChange, owner.CloseJunkPile(owner.Version, "junk:1").Disposition, "two items stay");
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.LootItem(owner.Version, "junk:1", "apple", Accept).Disposition);
-        var loot = lines.Count;
+        // ARC-SCRIPT-4011: the apple's own point 28 (its seed row's) runs as it leaves the pile, so the take needs the script host.
+        var looted = owner.LootItem(owner.Version, "junk:1", "apple", Accept, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, looted.Disposition);
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.RemoveItem, "apple") }, looted.Scripts.Where(run => run.Point == SessionScriptPoint.RemoveItem).Select(run => (run.Point, run.Attachee)).ToArray());
         Assert.AreEqual(GameSessionDisposition.Changed, owner.CloseJunkPile(owner.Version, "junk:1").Disposition, "the cup goes back to the ground");
-        Assert.AreEqual((loot, false), (lines.Count, ReadFlag(owner, 3) == true), "the cup has no point 28");
+        Assert.AreEqual(0, lines.Count, "the cup has no point 28");
     }
 
     [TestMethod]

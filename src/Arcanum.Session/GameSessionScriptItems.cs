@@ -74,13 +74,20 @@ public sealed partial class GameSessionOwner
 
     // ARC-SCRIPT-4002: a made or kit item's list row holds no script point, so a move reads the item-event points of the slots the session kept or the item inherits from its prototype:
     // get, insert item and remove item (wield off and the drop are the host's facts and the wear record's).
+    // ARC-SCRIPT-4011 (IV86-IV88): nor does the row of a map item the hero gave or dropped, so its move also reads the points of the shown map's seed row it came from. A row of another map is not read
+    // here: the host answers for the shown map's rows alone, so such a move keeps what it did before.
     private SessionItemFacts WithMoveScripts(string entity, SessionItemFacts facts)
     {
+        var row = _inventory.Seeds.TryGetValue(_actor.Map, out var seed) && seed.Items.TryGetValue(entity, out var listed) ? listed.Facts : null;
         List<int>? known = null;
         foreach (var point in (ReadOnlySpan<int>)[SessionScriptPoint.Get, SessionScriptPoint.InsertItem, SessionScriptPoint.RemoveItem])
-            if (!facts.HasScript(point) && QueryItemScriptSlot(entity, point) is { Script: > 0 }) (known ??= []).Add(point);
+            if (!facts.HasScript(point) && HasLiveScript(entity, row, point)) (known ??= []).Add(point);
         return known is null ? facts : facts with { ScriptPoints = [.. facts.ScriptPoints, .. known] };
     }
+
+    // The slot a run kept or the item inherits answers for the point (a first-pickup script clears its own); else the item's seed row, when there is one.
+    private bool HasLiveScript(string entity, SessionItemFacts? row, int point) =>
+        QueryItemScriptSlot(entity, point) is { } slot ? slot.Script > 0 : row?.HasScript(point) == true;
 
     /// <summary>
     /// ARC-SCRIPT-1279 (WO7): what destroy item named would do to the first item of <paramref name="holder"/>'s list named <paramref name="name"/> (the destroy 0x43CCA0, the one destroy path of
