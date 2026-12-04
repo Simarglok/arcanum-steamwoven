@@ -80,4 +80,51 @@ public sealed class AreaMessagePopupTests
         Assert.AreEqual((80, 4), (290 - x, 504 + AreaMessagePopup.ContentOffsetY - y));
         Assert.AreEqual((7, 10), (217 - x, 510 + AreaMessagePopup.ContentOffsetY - y));
     }
+
+    [TestMethod]
+    public void A_pane_hover_text_shows_until_the_window_drops_it()
+    {
+        var popup = new AreaMessagePopup();
+        popup.DrawPaneName((1, "a"), 0, barHidden: true, dialog: false);
+        Assert.IsTrue(popup.Up);
+        Assert.IsNull(popup.Entry);
+        popup.Step(null, 2999, barHidden: true, dialog: false, shownPane: (1, "a"));
+        Assert.AreEqual((1, "a"), popup.PaneName);
+        popup.Step(null, 2999, barHidden: true, dialog: false, shownPane: (1, "b"));
+        Assert.IsFalse(popup.Up);
+        popup.DrawPaneName((1, "a"), 0, barHidden: true, dialog: false);
+        popup.Step(null, 3000, barHidden: true, dialog: false, shownPane: (1, "a"));
+        Assert.IsFalse(popup.Up);
+    }
+
+    [TestMethod]
+    public void A_pane_hover_text_takes_the_place_of_an_entry_and_a_shown_bar_takes_none()
+    {
+        var popup = new AreaMessagePopup();
+        popup.Draw(Entry("a"), 0, barHidden: true, dialog: false);
+        popup.DrawPaneName((2, "b"), 1, barHidden: true, dialog: false);
+        Assert.IsNull(popup.Entry);
+        popup.Draw(Entry("c"), 2, barHidden: true, dialog: false);
+        Assert.IsNull(popup.PaneName);
+        popup.DrawPaneName((2, "b"), 3, barHidden: false, dialog: false);
+        Assert.IsFalse(popup.Up);
+        popup.DrawPaneName((2, "b"), 4, barHidden: true, dialog: true);
+        Assert.IsFalse(popup.Up);
+    }
+
+    [TestMethod]
+    public void Leaving_the_hovered_object_onto_nothing_hides_the_popup_at_once()
+    {
+        var popup = new AreaMessagePopup();
+        popup.Draw(Entry("a"), 0, barHidden: true, dialog: false);
+        popup.ObjectLeft();
+        Assert.IsFalse(popup.Up);
+    }
+
+    [TestMethod]
+    public void A_hovered_critters_portrait_lies_one_pixel_left_of_the_icon_place()
+    {
+        var (x, y, _, _) = AreaMessagePopup.Window;
+        Assert.AreEqual((6, 10), (217 + AreaMessagePopup.PortraitOffsetX - x, 510 + AreaMessagePopup.ContentOffsetY - y));
+    }
 }
