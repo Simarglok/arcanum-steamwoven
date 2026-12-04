@@ -66,7 +66,7 @@ public sealed partial class GameSessionOwner
             if (placed.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var originSeed) && originSeed.Items.TryGetValue(item, out var listed))
             {
                 // The script host answers for the shown map's rows (ARC-DEV-087): an item whose script row is another map's is not run, so it is refused.
-                if (origin != _actor.Map)
+                if (origin != _actor.Map && !ReadsCarriedRow(item, scripts))
                 {
                     if (HasLiveScript(item, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(item, listed.Facts, SessionScriptPoint.InsertItem))
                         return RejectItem(GameSessionFailure.ItemScriptUnsupported);
@@ -89,12 +89,12 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-4002: and the points a made or kit item kept or inherits, run unless the item's row is another map's. Out of a junk pile the take is a transfer from a holder (0x461CA0): the removal's
         // remove-item script with the pile as the triggerer instead of a known get script (a map row's points keep their earlier handling, #4013).
         var pileEntity = pile?.Entity ?? mapPile?.Entity;
-        var scripted = WithMoveScripts(item, scriptFacts ?? facts);
+        var scripted = WithMoveScripts(item, scriptFacts ?? facts, scripts);
         var hasGet = (pileEntity is null ? scripted : scriptFacts)?.HasScript(SessionScriptPoint.Get) == true;
         var hasRemove = pileEntity is not null && scripted.HasScript(SessionScriptPoint.RemoveItem) && scriptFacts?.HasScript(SessionScriptPoint.RemoveItem) != true;
         var hasInsert = scripted.HasScript(SessionScriptPoint.InsertItem);
         var any = hasGet || hasRemove || hasInsert;
-        if (any && ItemRowOfOtherMap(item)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        if (any && ItemRowOfOtherMap(item, scripts)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if (any && scripts is null) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // Ammunition merges into the NPC's stack of the prototype (AM1), else it enters the list as a stack of its own.
         SessionAmmoRecord? ammo = null, into = null;

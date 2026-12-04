@@ -57,6 +57,10 @@ public sealed partial class GameSessionOwner
             worn is not null && point == SessionScriptPoint.WieldOff).ToHashSet();
         // A taken item's attached origin seed shows its drop script too (the critical drop's test).
         if (HeroItemDropScript(entity)) points.Add(SessionScriptPoint.Drop);
+        // ARC-SCRIPT-4017: and the drop and removal points of a carried row the host reads.
+        if (scripts?.CarriedRowPoints(entity) is { } carried)
+            foreach (var point in (ReadOnlySpan<int>)[SessionScriptPoint.Drop, SessionScriptPoint.RemoveItem])
+                if (HasLiveCarriedScript(entity, carried, point)) points.Add(point);
         if (scripts is null && points.Count > 0) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if (triggers is null && (worn?.ItemSpells == true || HasItemRuns(entity))) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);

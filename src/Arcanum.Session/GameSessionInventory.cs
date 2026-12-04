@@ -418,6 +418,13 @@ public interface ISessionItemScriptHost : IScrHost
     SessionPrintedLine PrintedLine(int script, int line);
 
     /// <summary>
+    /// ARC-SCRIPT-4017 (ledger IV94): the script points of the row of a map item the shown map's rows do not hold but the host reads (an item carried from another map or another window of the main map, read by identity; the original moves one
+    /// object with its scripts and runs them on every map). With an answer the host's <see cref="IScrHost.Slot"/> answers that row's slots for the item, so its item-event scripts run here. Null when the shown rows hold the item, or the host
+    /// reads no row of it: the session then keeps to the rows of its attached seeds, and refuses a script of another map's row.
+    /// </summary>
+    IReadOnlyList<int>? CarriedRowPoints(string item) => null;
+
+    /// <summary>
     /// ARC-AI-1655 (ledger IS2): the same line for a run whose triggerer is an NPC, not the PC (an NPC's ground pickup runs the item's get and insert-item scripts with the NPC as the triggerer): the original picks the text or the alternate text by
     /// the triggerer's gender when it is a critter. A host that does not know the NPC's gender answers a line whose two texts agree and is otherwise <see cref="SessionPrintedLineStatus.Unsupported"/> (the session then refuses the pickup); the default
     /// reads no line.
