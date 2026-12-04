@@ -84,7 +84,12 @@ public sealed record AdvancementModifiers(ImmutableArray<StatModifier> Stats, Im
 public readonly record struct AdvancementPurchase(AdvancementTrack Track, int Index, int Value);
 
 /// <summary>A scheme run: the sheet after it, whether the rule completed, and the purchases in order.</summary>
-public sealed record AutoLevelOutcome(AdvancementSheet Sheet, bool Completed, ImmutableArray<AdvancementPurchase> Purchases);
+public sealed record AutoLevelOutcome(AdvancementSheet Sheet, bool Completed, ImmutableArray<AdvancementPurchase> Purchases)
+{
+    /// <summary>ARC-SCRIPT-4021: the sheet at each write of the magick or tech points through the base stat setter (0x4B0980: a spell learnt, a degree raised, a tech skill point accepted), in order: the points stored,
+    /// the spell rank and the degree not yet written, the tech skill field written, the purchase not yet paid. The setter runs the rewield (0x465530) after each one.</summary>
+    public ImmutableArray<AdvancementSheet> PointWrites { get; init; } = [];
+}
 
 /// <summary>
 /// The source's auto-level schemes (ARC-WORLD-036): a rule of <c>&lt;token&gt; &lt;target&gt;,</c> steps that spends unspent
@@ -195,7 +200,7 @@ public static class AutoLevelRules
         var completed = Run(work, scheme);
         // A missing standard rule is "no rule": nothing runs and the run is not completed (as for the critter's own scheme).
         if (completed && npc) completed = standardNpcScheme is not null && Run(work, standardNpcScheme);
-        return new(work.Sheet(), completed, work.Purchases.ToImmutable());
+        return new(work.Sheet(), completed, work.Purchases.ToImmutable()) { PointWrites = work.PointWrites.ToImmutable() };
     }
 
     /// <summary>A stat's effective value: base, then poison on strength and dexterity, then the effects, clamped to the race's
@@ -542,6 +547,8 @@ public static class AutoLevelRules
 
         internal void Log(AdvancementTrack track, int index, int value) => Purchases.Add(new(track, index, value));
 
+        internal ImmutableArray<AdvancementSheet>.Builder PointWrites { get; } = ImmutableArray.CreateBuilder<AdvancementSheet>();
+
         /// <summary>The willpower a spell rank needs (the run's table).</summary>
         internal int SpellWillpower(int spell) => _willpower[spell];
 
@@ -601,6 +608,8 @@ public static class AutoLevelRules
             var change = SkillRules.SetPoints(id, Tech[skill], points, Effective(SkillRules.KeyStat(id)));
             Tech[skill] = change.Stored;
             TechPoints = Math.Clamp(TechPoints + change.TechPointsChange, 0, MaxPointStat);
+            // 0x4C66E0: a refused count returns before the setter; an accepted one writes the field, then the tech points.
+            if (change.Points == points) PointWrites.Add(Sheet());
             return change.Points;
         }
 
@@ -612,6 +621,8 @@ public static class AutoLevelRules
                 Effective(CharacterStat.Intelligence), Effective(CharacterStat.Willpower), _willpower[spell]);
             if (!change.Succeeded) return false;
             MagickPoints = Math.Clamp(MagickPoints + change.MagickPoints, 0, MaxPointStat);
+            // 0x4B1790: the magick points are set before the college's rank.
+            PointWrites.Add(Sheet());
             College[spell / SpellsPerCollege] = change.Book.Ranks[spell / SpellsPerCollege];
             return true;
         }
@@ -624,6 +635,8 @@ public static class AutoLevelRules
             if (degree + 1 > MaxDegree) return degree;
             if (DegreeMinimumIntelligence(degree + 1) > Effective(CharacterStat.Intelligence)) return degree;
             TechPoints = Math.Clamp(TechPoints + DegreeCosts[degree + 1], 0, MaxPointStat);
+            // 0x4AFEC0: the tech points are set before the degree.
+            PointWrites.Add(Sheet());
             Degrees[discipline] = degree + 1;
             return degree + 1;
         }

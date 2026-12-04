@@ -113,9 +113,11 @@ public static class AreaAdvancement
     /// read now); <paramref name="place"/> where a waiting one stands. A waiting follower whose sheet can be read gets its missed steps
     /// first; one whose sheet cannot be read keeps the step as missed (Steamwoven; the Original setting never reaches it). An NPC
     /// without an admissible sheet is skipped. Returns the followers whose level rose and the waiting ones whose step was deferred.
+    /// ARC-SCRIPT-4021: <paramref name="wield"/> gives an NPC's context for the rewields its scheme's magick and tech point writes run.
     /// </summary>
     public static AreaFollowerLevelReport LevelFollowers(GameSessionOwner session, SessionExperienceAward? award,
-        Func<string, (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)?> npc, Func<string, AreaWaitingPlace> place)
+        Func<string, (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)?> npc, Func<string, AreaWaitingPlace> place,
+        Func<string, SessionNpcWieldScripts?>? wield = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(npc);
@@ -131,13 +133,13 @@ public static class AreaAdvancement
         bool Missed((SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers) input)
         {
             var before = Level(session, input.Loaded.Entity, input.Loaded.Sheet.Level);
-            var result = session.ApplyMissedFollowerLevels(session.Version, input.Loaded, input.Modifiers);
+            var result = session.ApplyMissedFollowerLevels(session.Version, input.Loaded, input.Modifiers, wield?.Invoke(input.Loaded.Entity));
             if (result.Disposition == GameSessionDisposition.Changed && result.Record!.Sheet.Level != before) applied.Add(result);
             return result.Disposition != GameSessionDisposition.Rejected;
         }
         void Step((SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers) input)
         {
-            var result = session.LevelFollower(session.Version, input.Loaded, input.Modifiers, step);
+            var result = session.LevelFollower(session.Version, input.Loaded, input.Modifiers, step, wield?.Invoke(input.Loaded.Entity));
             if (result.Disposition == GameSessionDisposition.Changed) raised.Add(result);
         }
         // The original's array loop has no death test (A5): a follower gets the step; a dead one never gets its missed steps.
@@ -159,7 +161,7 @@ public static class AreaAdvancement
     /// loaded) and that is not dead, in ordinal entity order. Returns the results that changed the session.
     /// </summary>
     public static IReadOnlyList<SessionFollowerLevelResult> ApplyMissed(GameSessionOwner session,
-        Func<string, (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)?> npc)
+        Func<string, (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)?> npc, Func<string, SessionNpcWieldScripts?>? wield = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(npc);
@@ -168,7 +170,7 @@ public static class AreaAdvancement
         foreach (var entity in session.QueryMissedLevelEntities())
         {
             if (session.QueryNpcDead(entity) || npc(entity) is not { } input) continue;
-            var result = session.ApplyMissedFollowerLevels(session.Version, input.Loaded, input.Modifiers);
+            var result = session.ApplyMissedFollowerLevels(session.Version, input.Loaded, input.Modifiers, wield?.Invoke(entity));
             if (result.Disposition == GameSessionDisposition.Changed) applied.Add(result);
         }
         return applied.AsReadOnly();

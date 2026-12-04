@@ -1221,21 +1221,37 @@ public partial class TerrainViewerApp
         ShowLevelUps(award);
         if (award?.Followers is null || _areaSession is null || _combatHost is null || _areaEffectRules is null) return;
         var session = _areaSession;
-        var report = AreaAdvancement.LevelFollowers(session, award, AreaFollowerSheet, AreaWaitingPlace);
+        var report = AreaAdvancement.LevelFollowers(session, award, AreaFollowerSheet, AreaWaitingPlace, AreaFollowerWield);
         foreach (var follower in report.Raised)
             GD.Print($"ARC-WORLD-036 follower-level entity={follower.Record!.Entity} level={follower.Record.Sheet.Level}"
                 + $" points={follower.Level?.PointsGained} purchases={follower.Scheme?.Purchases.Length ?? 0} completed={follower.Scheme?.Completed}");
         foreach (var entity in report.Deferred) GD.Print($"ARC-WORLD-047 level step kept for entity={entity} (sheet not readable here)");
         foreach (var missed in report.MissedApplied)
             GD.Print($"ARC-WORLD-047 missed level steps applied entity={missed.Record!.Entity} level={missed.Record.Sheet.Level}");
+        foreach (var result in report.MissedApplied.Concat(report.Raised)) ShowFollowerRewields(result);
+    }
+
+    // ARC-SCRIPT-4021: the context of the rewields a follower's auto-level runs, on the map shown now.
+    private SessionNpcWieldScripts? AreaFollowerWield(string entity) =>
+        _areaSession is { } session && _combatHost is not null ? AreaEvents.NpcWieldScripts(session.QueryActor().Map, entity) : null;
+
+    // ARC-SCRIPT-4021: what a follower's rewields leave to show: their printed lines and eye candy; a rewield that could not run is logged.
+    private void ShowFollowerRewields(SessionFollowerLevelResult result)
+    {
+        if (result.RewieldFailure != GameSessionFailure.None) GD.Print($"ARC-SCRIPT-4021 follower-rewield refused entity={result.Record!.Entity} failure={result.RewieldFailure}");
+        PostScriptLines(result.Messages);
+        QueueScriptEyeCandies(result.EyeCandies);
     }
 
     /// <summary>ARC-WORLD-047: a waiting follower's missed level steps, applied when its map data can be read (companions bind).</summary>
     private void ApplyMissedAreaLevels()
     {
         if (_areaSession is not { } session || _combatHost is null || _areaEffectRules is null) return;
-        foreach (var applied in AreaAdvancement.ApplyMissed(session, AreaFollowerSheet))
+        foreach (var applied in AreaAdvancement.ApplyMissed(session, AreaFollowerSheet, AreaFollowerWield))
+        {
             GD.Print($"ARC-WORLD-047 missed level steps applied entity={applied.Record!.Entity} level={applied.Record.Sheet.Level}");
+            ShowFollowerRewields(applied);
+        }
     }
 
     // An NPC's loaded sheet and effects by identity (ARC-DEV-076, MIG3: the resolver's record, wherever it stands), or null without a record.
