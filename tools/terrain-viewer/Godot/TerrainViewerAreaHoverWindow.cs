@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-UI-057: the world's hovered object as the original shows it while the interface bars are drawn (docs/rendering/terrain-viewer.md
 // "Hovered object window and highlight"; ledger OH1–OH9). The object is described in the message window (0x553BE0): an item's window
 // (its type icon and its name in its colour), a portal's, container's or scenery's image and name, a critter's image or portrait, name
-// and bars, a trap's name as a hover text; in a pane mode only the name, in the pane's text area. ARC-UI-107: a portal's, container's and
+// and bars, a trap's name centred in the text area (ARC-UI-4004); in a pane mode only the name, in the pane's text area. ARC-UI-107: a portal's, container's and
 // scenery's fourth line, read when the pointer enters the object (the original draws it once, then keeps it): the lock state left and the
 // hit points right, both red. Leaving it shows the viewed entry again
 // (the original blanks the window, ML7). ARC-UI-3912: while F10 has hidden the bar the same window is drawn in the compact popup (0x553BE0
@@ -83,12 +83,6 @@ public partial class TerrainViewerApp
             }
             return true;
         }
-        if (kind == AreaHoverWindowKind.Trap)
-        {
-            // 0x553BE0 posts a trap's name as a hover text (type 6: shown only after the quiet time, ML2).
-            PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, name), "hover");
-            return true;
-        }
         Texture2D? portrait = null;
         AreaMessageEntry? entry;
         if (kind == AreaHoverWindowKind.Item)
@@ -99,6 +93,8 @@ public partial class TerrainViewerApp
                 ?? new AreaItemDescription(null, name, AreaMessageColour.White);
             entry = AreaHoverDescriptions.ItemWindow(described);
         }
+        // ARC-UI-4004: 0x553BE0 writes a trap's name straight into the window, as an object's window (WM60).
+        else if (kind == AreaHoverWindowKind.Trap) entry = AreaHoverWindow.TrapName(name);
         else if (kind == AreaHoverWindowKind.Critter)
         {
             // ARC-UI-109 (OH7, OH11): the second line, and the alignment image of a hero who detects alignment (then no portrait).

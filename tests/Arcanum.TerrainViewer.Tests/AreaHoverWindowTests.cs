@@ -61,7 +61,7 @@ public sealed class AreaHoverWindowTests
     {
         Assert.IsNull(AreaHoverWindow.Window(AreaHoverWindowKind.Scenery, "", 437), "an empty scenery name draws nothing (0x555D90)");
         Assert.IsNull(AreaHoverWindow.Window(AreaHoverWindowKind.Item, "Sword", null), "an item has its item window");
-        Assert.IsNull(AreaHoverWindow.Window(AreaHoverWindowKind.Trap, "Trap", null), "a trap's name is a hover text");
+        Assert.IsNull(AreaHoverWindow.Window(AreaHoverWindowKind.Trap, "Trap", null), "a trap has no object window, only its name");
         var scenery = AreaHoverWindow.Window(AreaHoverWindowKind.Scenery, "Something Big", 437)!;
         Assert.IsTrue(scenery is { Kind: AreaMessageKind.Object, Icon: 437, NameBlock: true, Stored: false });
         var door = AreaHoverWindow.Window(AreaHoverWindowKind.Portal, "Door", 786)!;
@@ -81,5 +81,38 @@ public sealed class AreaHoverWindowTests
         Assert.ThrowsExactly<ArgumentException>(() => AreaMessageEntry.Text(AreaMessageKind.Object, "x"));
         log.EnterPane();
         Assert.IsFalse(log.ShowItem(door), "a pane takes only the name");
+    }
+
+    [TestMethod]
+    public void ATrapsNameIsWrittenAtOnceCentredInTheTextArea()
+    {
+        Assert.IsNull(AreaHoverWindow.TrapName(""));
+        Assert.IsNull(AreaHoverWindow.TrapName(null));
+        var name = AreaHoverWindow.TrapName("Spear Trap")!;
+        Assert.IsTrue(name is { Kind: AreaMessageKind.Name, Title: "Spear Trap", Stored: false });
+        var draw = AreaMessageLayout.Draw(name);
+        Assert.IsNull(draw.Icon, "no type 6 icon");
+        Assert.IsFalse(draw.Widens);
+        Assert.AreEqual(new AreaMessageText(AreaMessageLayout.Window, AreaMessageFont.Text, "Spear Trap", false, Centre: true, Middle: true), draw.Texts.Single());
+
+        var log = new AreaMessageLog();
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "Heavy"), 1_000);
+        Assert.IsTrue(log.ShowItem(name), "no 3 s quiet time: drawn right after a stored message (0x550770's hook is never set)");
+        Assert.AreSame(name, log.Shown);
+        Assert.AreEqual(1, log.Count, "never stored");
+
+        // F10 hid the bar: the popup takes the same drawing and goes when the pointer leaves the trap.
+        var popup = new AreaMessagePopup();
+        popup.Draw(name, 1_000, barHidden: true, dialog: false);
+        popup.Step(log.Shown, 1_001, barHidden: true, dialog: false);
+        Assert.AreSame(name, popup.Entry);
+        popup.ObjectLeft();
+        Assert.IsFalse(popup.Up);
+
+        log.ClearHover();
+        Assert.AreEqual("Heavy", log.Shown?.Title, "leaving shows the viewed entry again (ML7)");
+        Assert.ThrowsExactly<ArgumentException>(() => log.Post(name, 9_000));
+        log.EnterPane();
+        Assert.IsFalse(log.ShowItem(name), "a pane takes the name in its own area (ShowPaneName)");
     }
 }

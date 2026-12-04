@@ -42,7 +42,7 @@ public sealed record AreaMessageEntry(AreaMessageKind Kind, string Title, string
         kind is AreaMessageKind.LevelUp or AreaMessageKind.PoisonAbsorbed or AreaMessageKind.SkillHint or AreaMessageKind.SpellHint or AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines
             ? throw new ArgumentException("a level-up entry, a poison notice, a hint and an item or object window have lines", nameof(kind)) : new(kind, text ?? throw new ArgumentNullException(nameof(text)));
 
-    /// <summary>Hover texts and hints are shown, never stored (the original's types 6–12, ML2), and so is the item window; the types 0 to 5 are
+    /// <summary>Hover texts and hints are shown, never stored (the original's types 6–12, ML2), and so are the item window and a trap's name; the types 0 to 5 are
     /// (ML1).</summary>
     public bool Stored => Kind is AreaMessageKind.LevelUp or AreaMessageKind.PoisonAbsorbed or AreaMessageKind.Curse or AreaMessageKind.Blessing
         or AreaMessageKind.Message or AreaMessageKind.Plain;

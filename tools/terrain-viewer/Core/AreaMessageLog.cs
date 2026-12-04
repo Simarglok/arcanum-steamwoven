@@ -61,7 +61,7 @@ public sealed class AreaMessageLog
     public AreaMessagePost Post(AreaMessageEntry entry, long nowMilliseconds)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (entry.Kind is AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines) throw new ArgumentException("an item, object or stat lines window is drawn with ShowItem", nameof(entry));
+        if (entry.Kind is AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines or AreaMessageKind.Name) throw new ArgumentException("an item, object or stat lines window and a trap's name are drawn with ShowItem", nameof(entry));
         if (!entry.Stored)
         {
             // 0x552770: shown only in the message mode and more than 3 s after the last stored entry; the scroll position stays.
@@ -86,11 +86,11 @@ public sealed class AreaMessageLog
     /// <summary>ARC-UI-035: the item window of an item description (0x553BE0 → 0x554F10, HK22): drawn in the message mode at once (no
     /// time test: it does not go through the post), never stored; the scroll position stays. False in a pane mode (the caller writes the
     /// name into the pane, <see cref="ShowPaneName"/>). ARC-UI-057: a hovered object's window (0x553BE0 → 0x555EC0, 0x556040, 0x555D80,
-    /// 0x553F70) the same way.</summary>
+    /// 0x553F70) the same way. ARC-UI-4004: a hovered trap's name too (0x553BE0 → 0x550770 → 0x5509C0).</summary>
     public bool ShowItem(AreaMessageEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (entry.Kind is not (AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines)) throw new ArgumentException("not an item, object or stat lines window", nameof(entry));
+        if (entry.Kind is not (AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines or AreaMessageKind.Name)) throw new ArgumentException("not an item, object or stat lines window or a name", nameof(entry));
         if (PaneMode) return false;
         Shown = entry;
         return true;
@@ -237,7 +237,7 @@ public enum AreaMessageFont { Title, Text, Number }
 /// <param name="Right">ARC-UI-035: a text that fits one line is drawn at the rectangle's right edge (0x550A10 flag 2).</param>
 /// <param name="Centre">ARC-UI-124: a line narrower than the rectangle starts at the free width halved (0x550A10 flag 4).</param>
 public sealed record AreaMessageText((int X, int Y, int Width, int Height) Rect, AreaMessageFont Font, string Text, bool Truncate, bool Right = false,
-    AreaMessageColour Colour = AreaMessageColour.White, bool Centre = false);
+    AreaMessageColour Colour = AreaMessageColour.White, bool Centre = false, bool Middle = false);
 
 /// <summary>One way to draw an entry: its icon art (null none) and its texts. <paramref name="Widens"/>: when the last text does not
 /// fit, the entry is drawn again in its wide layout. <paramref name="Arts"/> (ARC-UI-124): further arts at places of the screen, in
@@ -338,6 +338,8 @@ public static class AreaMessageLayout
                 .. Line(lines.Third, Third, false, AreaMessageColour.White), .. Line(lines.ThirdRight, Third, true, AreaMessageColour.White),
                 .. Line(lines.Weight, AreaHoverWindow.FourthLine, false, AreaMessageColour.Red), .. Line(lines.HitPoints, AreaHoverWindow.FourthLine, true, AreaMessageColour.Red)], false);
         }
+        // ARC-UI-4004 (WM60, 0x5509C0, flags 0x4 | 0x8): a trap's name alone, in the text font, centred both ways in the text area; no icon.
+        if (entry.Kind == AreaMessageKind.Name) return new(null, [new(Window, AreaMessageFont.Text, entry.Title, false, Centre: true, Middle: true)], false);
         // ARC-UI-1924 (IW46, 0x556220, 0x5566B0): the weapon or armour stat lines: the art at the image's place, the title, and three rows of two cells.
         if (entry.Kind == AreaMessageKind.StatLines) return new(entry.Icon, AreaStatLines.Texts(entry), false);
         // ARC-UI-057 (OH6): a hovered object's image and name in the title font (font art 0x739F88, white). ARC-UI-107 (OH6, OH10): then the

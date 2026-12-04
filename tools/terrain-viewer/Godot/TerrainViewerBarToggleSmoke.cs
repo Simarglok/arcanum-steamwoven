@@ -31,6 +31,7 @@ public partial class TerrainViewerApp
         await frames(3);
         Bars(true, "before F10");
         await CaptureHudAsync("f10-shown", frames);
+        await RunAreaTrapNameSmokeAsync(frames, key => Tap(key), "f10-trap-name");
         Send(Key.F10, true); await frames(2);
         Bars(true, "F10 pressed and not yet released");
         Send(Key.F10, false); await frames(3);
