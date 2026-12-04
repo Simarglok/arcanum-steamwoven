@@ -21,6 +21,8 @@ public static class SkillRules
     public const int LevelPerPoint = 4;
     /// <summary>The most points a key stat can allow (4 × 5 = 20).</summary>
     public const int MaxPoints = 5;
+    /// <summary>The key stat the cap table ends at; its cap is <see cref="MaxLevel"/>, so it caps nothing.</summary>
+    public const int UncappingKeyStat = 20;
     /// <summary>The melee level a monstrous critter starts from instead of its points.</summary>
     public const int MonstrousMeleeLevel = 20;
     /// <summary>The point bits of a stored value.</summary>
@@ -144,6 +146,11 @@ public static class SkillRules
         if (effects is { Count: > 0 }) level = EffectModifiers.Apply(level, effects);
         return Math.Min(Math.Clamp(level, 0, MaxLevel), KeyStatCap(keyStat));
     }
+
+    /// <summary>ARC-SCRIPT-4042: <see cref="Level"/> before the key stat's cap: what a skill reads once its key stat caps nothing.
+    /// A reader that knows only a later key stat caps it again with <see cref="KeyStatCap"/>.</summary>
+    public static int UncappedLevel(Skill skill, int stored, bool monstrous, IReadOnlyList<EffectModifier>? effects = null) =>
+        Level(skill, stored, UncappingKeyStat, monstrous, effects);
 
     /// <summary>
     /// A skill's training: the stored bits, except a monstrous critter's melee, which takes the highest tier whose thresholds

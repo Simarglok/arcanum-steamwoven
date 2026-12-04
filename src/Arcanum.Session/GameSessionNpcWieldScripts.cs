@@ -17,12 +17,14 @@ internal readonly record struct NpcChooserReads(int DamageBonus, int Aptitude, b
 {
     /// <summary>
     /// ARC-SCRIPT-4022: the chooser <paramref name="given"/>, made under <paramref name="start"/>, as the original reads it now (every value live, ledger IV104): the damage bonus and aptitude move by the same amounts, extraordinary intelligence follows a change,
-    /// and each weapon skill level follows the cap of its key stat (dexterity for bow, melee and throwing, perception for firearms). Null when a level that stood at its old cap meets a higher one: the level under the cap is not known.
+    /// and each weapon skill level follows the cap of its key stat (dexterity for bow, melee and throwing, perception for firearms), a higher cap over the level before the cap (ARC-SCRIPT-4042, <see cref="EquipmentChooser.Uncapped"/>). Null when the host gives no such level and a level that stood at its old cap meets a higher one.
     /// </summary>
     internal EquipmentChooser? Apply(EquipmentChooser given, NpcChooserReads start)
     {
-        if (Level(given.MeleeLevel, start.Dexterity, Dexterity) is not { } melee || Level(given.BowLevel, start.Dexterity, Dexterity) is not { } bow
-            || Level(given.ThrowingLevel, start.Dexterity, Dexterity) is not { } throwing || Level(given.FirearmsLevel, start.Perception, Perception) is not { } firearms) return null;
+        var free = given.Uncapped;
+        if (Level(given.MeleeLevel, free?.Melee, start.Dexterity, Dexterity) is not { } melee || Level(given.BowLevel, free?.Bow, start.Dexterity, Dexterity) is not { } bow
+            || Level(given.ThrowingLevel, free?.Throwing, start.Dexterity, Dexterity) is not { } throwing
+            || Level(given.FirearmsLevel, free?.Firearms, start.Perception, Perception) is not { } firearms) return null;
         return given with
         {
             DamageBonus = given.DamageBonus + DamageBonus - start.DamageBonus,
@@ -31,10 +33,10 @@ internal readonly record struct NpcChooserReads(int DamageBonus, int Aptitude, b
             MeleeLevel = melee, BowLevel = bow, ThrowingLevel = throwing, FirearmsLevel = firearms,
         };
 
-        static int? Level(int level, int oldStat, int newStat)
+        static int? Level(int level, int? uncapped, int oldStat, int newStat)
         {
             var (old, now) = (SkillRules.KeyStatCap(oldStat), SkillRules.KeyStatCap(newStat));
-            return now <= old ? Math.Min(level, now) : level < old ? level : null;
+            return now <= old ? Math.Min(level, now) : level < old ? level : uncapped is { } free ? Math.Min(free, now) : null;
         }
     }
 }

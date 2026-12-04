@@ -229,9 +229,12 @@ public sealed partial class GameSessionOwner
         return new(GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), record, changed, plan.Runs);
     }
 
+    private static bool ValidSkillLevel(int level) => level is >= 0 and <= Arcanum.Simulation.Combat.AttackRules.MaxSkillLevel;
+
     // The bounds the choice's weapon score reads: skill levels 0..20, the aptitude's range, a damage bonus the combat rules admit.
     private static bool ValidChooser(EquipmentChooser chooser) =>
-        new[] { chooser.MeleeLevel, chooser.BowLevel, chooser.ThrowingLevel, chooser.FirearmsLevel }.All(level => level is >= 0 and <= Arcanum.Simulation.Combat.AttackRules.MaxSkillLevel) &&
+        new[] { chooser.MeleeLevel, chooser.BowLevel, chooser.ThrowingLevel, chooser.FirearmsLevel }.All(ValidSkillLevel) &&
+        (chooser.Uncapped is not { } free || new[] { free.Melee, free.Bow, free.Throwing, free.Firearms }.All(ValidSkillLevel)) &&
         chooser.MagickTechAptitude is >= EquipmentLimits.MinAptitude and <= EquipmentLimits.MaxAptitude &&
         Math.Abs((long)chooser.DamageBonus) <= Arcanum.Simulation.Combat.CombatSkillRules.MaxValue && Enum.IsDefined(chooser.Difficulty);
 }

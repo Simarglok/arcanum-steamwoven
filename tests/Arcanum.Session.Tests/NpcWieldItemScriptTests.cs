@@ -89,10 +89,15 @@ public sealed class NpcWieldItemScriptTests
 
         public World() { Stored[4] = 19; }
 
-        public void Weapon(string entity, int name, int min, int max, params int[] points) =>
+        /// <summary>The chooser the host gives (its damage bonus is <see cref="DamageBonus"/>).</summary>
+        public EquipmentChooser Chooser { get; set; } = new() { MeleeLevel = 10, BowLevel = 10 };
+
+        public void Weapon(string entity, int name, int min, int max, params int[] points) => Weapon(CombatSkill.Melee, entity, name, min, max, points);
+
+        public void Weapon(CombatSkill skill, string entity, int name, int min, int max, params int[] points) =>
             Wear[entity] = new(Facts(SessionItemType.Weapon, name).Kind, points, false, new EquipmentItem
             {
-                Kind = EquipmentItemKind.Weapon, Weapon = new EquipmentWeapon { Skill = CombatSkill.Melee, Damage = DamageRanges.None with { Normal = new(min, max) } },
+                Kind = EquipmentItemKind.Weapon, Weapon = new EquipmentWeapon { Skill = skill, Damage = DamageRanges.None with { Normal = new(min, max) } },
             }) { Worth = max * 10, IdentifiedFlag = true };
 
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
@@ -104,7 +109,7 @@ public sealed class NpcWieldItemScriptTests
         public SessionItemKind RestockPileKind => new(SessionItemType.Gold, 9056, 3200, 33200);
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => Insert;
         public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) =>
-            new(new EquipmentWearer(), new EquipmentChooser { MeleeLevel = 10, BowLevel = 10, DamageBonus = DamageBonus }, item => Wear.GetValueOrDefault(item.Entity), (_, _) => true);
+            new(new EquipmentWearer(), Chooser with { DamageBonus = DamageBonus }, item => Wear.GetValueOrDefault(item.Entity), (_, _) => true);
         public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) => GivesScripts ? new(Scripts, Target, Stored) : null;
 
         // The armour's worth is its armour class here (the better one is chosen).
@@ -291,6 +296,30 @@ public sealed class NpcWieldItemScriptTests
         owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
         CollectionAssert.AreEqual(worn ? new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Weapon, "sword") } : [(EquipmentSlot.Weapon, "sword")], Worn(owner));
         Assert.AreEqual(worn ? 1 : 0, Charms(owner, world));
+    }
+
+    // ARC-SCRIPT-4042 (IV104): a ring that raises the dexterity over a melee level standing at its cap (7 at dexterity 8, 11 at 9) is worn, and the weapon choice reads
+    // the level under the new cap: the sword now beats the bow. A host that gives no level before the cap leaves the ring in the pack as before.
+    [TestMethod]
+    [DataRow(16, true, "sword")]
+    [DataRow(8, true, "bow")]
+    [DataRow(null, false, "bow")]
+    public void AScriptThatRaisesAKeyStatOverACappedWeaponSkillRunsAndTheChoiceReadsTheNewLevel(int? uncappedMelee, bool ringWorn, string weapon)
+    {
+        using var owner = Open(("ring", 3800, 0), ("sword", 3901, 0), ("bow", 3902, 0));
+        var world = new World();
+        world.Stored[1] = 8;
+        world.Chooser = new() { MeleeLevel = 7, BowLevel = 6, Uncapped = uncappedMelee is { } free ? new(free, 6, 0, 0) : null };
+        world.Scripts.Effects[Charm] = new(Charm, [new(EffectAttributeKind.Stat, 1, EffectChangeOperator.Add, 1)]);
+        world.Wear["ring"] = new(Facts(SessionItemType.Armor, 3800).Kind, [SessionScriptPoint.WieldOn], false,
+            new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Ring, Sizes = ArmorSizes.Medium } }) { Worth = 10, IdentifiedFlag = true };
+        world.Weapon("sword", 3901, 10, 20);
+        world.Weapon(CombatSkill.Bow, "bow", 3902, 12, 22);
+        world.Scripts.Slots[("ring", SessionScriptPoint.WieldOn)] = AddCharm;
+        var result = owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
+        Assert.AreEqual(GameSessionFailure.None, result.Failure);
+        CollectionAssert.AreEqual(ringWorn ? new[] { (EquipmentSlot.Ring1, "ring"), (EquipmentSlot.Weapon, weapon) } : [(EquipmentSlot.Weapon, weapon)], Worn(owner));
+        Assert.AreEqual(ringWorn ? 1 : 0, Charms(owner, world));
     }
 
     // ARC-SCRIPT-4022: after the weapon slot nothing reads the values, so a weapon-skill effect there gives nothing up.

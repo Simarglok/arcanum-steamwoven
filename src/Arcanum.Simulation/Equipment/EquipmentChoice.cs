@@ -16,6 +16,10 @@ public sealed record EquipmentCandidate(EquipmentItem Item)
     public int Weight { get; init; }
 }
 
+/// <summary>ARC-SCRIPT-4042: the four weapon skill levels before the key stat's cap (<see cref="Skills.SkillRules.UncappedLevel"/>), which a
+/// choice made after item scripts moved a key stat caps again.</summary>
+public readonly record struct WeaponSkillLevels(int Melee, int Bow, int Throwing, int Firearms);
+
 /// <summary>
 /// The wearer facts the weapon score reads: its effective DamageBonus, magick/tech aptitude, the levels of the four weapon skills
 /// (firearms is a technological skill), extraordinary intelligence, whether it is the local PC (difficulty applies) and the game
@@ -29,6 +33,8 @@ public sealed record EquipmentChooser
     public int BowLevel { get; init; }
     public int ThrowingLevel { get; init; }
     public int FirearmsLevel { get; init; }
+    /// <summary>ARC-SCRIPT-4042: the same four levels without the key stat's cap; null when the host gives none.</summary>
+    public WeaponSkillLevels? Uncapped { get; init; }
     public bool ExtraordinaryIntelligence { get; init; }
     public bool IsPc { get; init; }
     public GameDifficulty Difficulty { get; init; } = GameDifficulty.Normal;

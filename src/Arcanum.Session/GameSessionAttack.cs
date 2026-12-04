@@ -362,6 +362,8 @@ public sealed class SessionCritterCombat
         var dexterity = snapshot.GetEffective(CharacterStat.Dexterity);
         int Level(BasicCombatSkill skill, Skill sheet) =>
             _sheetSkills?[sheet].Level ?? CombatSkillRules.Level(skill, _basicSkills[(int)skill], dexterity, Monstrous);
+        int Uncapped(Skill sheet, int stored) =>
+            _sheetSkills?.Uncapped(sheet) ?? SkillRules.UncappedLevel(sheet, stored, !SkillRules.IsTech(sheet) && Monstrous);
         return new EquipmentChooser
         {
             DamageBonus = snapshot.GetEffective(CharacterStat.DamageBonus),
@@ -370,6 +372,8 @@ public sealed class SessionCritterCombat
             BowLevel = Level(BasicCombatSkill.Bow, Skill.Bow),
             ThrowingLevel = Level(BasicCombatSkill.Throwing, Skill.Throwing),
             FirearmsLevel = _sheetSkills?[Skill.Firearms].Level ?? FirearmsLevel(snapshot),
+            Uncapped = new(Uncapped(Skill.Melee, _basicSkills[(int)BasicCombatSkill.Melee]), Uncapped(Skill.Bow, _basicSkills[(int)BasicCombatSkill.Bow]),
+                Uncapped(Skill.Throwing, _basicSkills[(int)BasicCombatSkill.Throwing]), Uncapped(Skill.Firearms, _techSkills[FirearmsTech])),
             ExtraordinaryIntelligence = snapshot.GetEffective(CharacterStat.Intelligence) >= CharacterStatRules.ExtraordinaryThreshold,
             IsPc = false,
         };
