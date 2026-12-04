@@ -98,6 +98,7 @@ public partial class TerrainViewerApp
             var owner = created.Owner ?? throw new InvalidOperationException("AREA schematics: session " + created.Failure);
             ReplaceAreaSession(owner, AreaRuntimes(), actor.Map.RuntimeMap, _conversationHost?.Rebind(owner));
             Require(owner.HasItemScriptSource, "ARC-DEV-099: the replacement attached the prototype script source");
+            Require(owner.HasItemWeightSource, "ARC-SCRIPT-4040: the replacement attached the prototype weight source");
             _schematicSounds.Clear();
 
             InventoryKey(Key.T);

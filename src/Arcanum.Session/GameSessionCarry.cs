@@ -50,6 +50,9 @@ public sealed partial class GameSessionOwner
         _itemWeights = weights;
     }
 
+    /// <summary>ARC-SCRIPT-4040: whether a prototype weight source is attached.</summary>
+    public bool HasItemWeightSource { get { ThrowIfDisposed(); return _itemWeights is not null; } }
+
     /// <summary>ARC-WORLD-085: the hero's carried weight, carry weight and encumbrance level, or null without a hero. The session takes
     /// the stats without a sector's aptitude adjustment (it does not know the hero's sector).</summary>
     public SessionHeroCarry? QueryHeroCarry()
@@ -130,4 +133,9 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         return facts is { IsValid: true } valid ? valid with { Complexity = complexity ?? valid.Complexity } : new(0, 0, complexity ?? 0);
     }
+
+    // ARC-SCRIPT-4040 (IV113): the complexity (field 0x60) of an item as a list of the session gives it. A made item recorded with none (one made while no weight source was attached, as in a save from before this change) reads its prototype's,
+    // which the best-items wield reads through the host's wear facts; the original's object holds the copy of that value from its creation. Any other item, and any recorded value, as listed.
+    private int ListedComplexity(string entity, SessionItemFacts listed) =>
+        listed.Complexity != 0 || SessionMadeItem.Number(entity) is null ? listed.Complexity : CreatedWeight(listed.Kind.Prototype).Complexity;
 }

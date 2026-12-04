@@ -140,7 +140,7 @@ public sealed partial class GameSessionOwner
         if (_revision > long.MaxValue - 2) return (GameSessionFailure.RevisionExhausted, null);
         var revision = _revision;
         var items = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var item in worn) items[item.Entity] = item.Facts.Complexity;
+        foreach (var item in worn) items[item.Entity] = ListedComplexity(item.Entity, item.Facts);
         var runs = new ItemScriptRuns(this, host, map.RuntimeMap, items, new NpcWearer(npc, target, stored)) { Rewielding = true, NpcTriggerer = true };
         foreach (var item in scripted)
         {

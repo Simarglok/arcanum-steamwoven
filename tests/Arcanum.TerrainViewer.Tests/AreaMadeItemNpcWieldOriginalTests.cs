@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 // ARC-SCRIPT-4012 (ledger IV89, IV90) opt-in (DAT_ROOT): a made weapon or armour with wield scripts, as the installed inventory sources make them (6084, 8068 and more), worn by Percival Toone: the best-items wield runs its
-// wield-on script, the rewield 0x465530 runs wield off then wield on, and the take of the worn item back runs wield off, each on Percival. ARC-SCRIPT-4039 (IV110): a made weapon (6084, 6091) chosen again stays on. ARC-SCRIPT-4022 (ledger IV104, IV105): the armour whose wield-on effects touch skills no weapon is scored with (8072, 8091, 8094, 8195) or whose run reads the power ratio between its changes (8224) is worn too, with those effects on him.
+// wield-on script, the rewield 0x465530 runs wield off then wield on, and the take of the worn item back runs wield off, each on Percival. ARC-SCRIPT-4039 (IV110): a made weapon (6084, 6091) chosen again stays on. ARC-SCRIPT-4022 (ledger IV104, IV105): the armour whose wield-on effects touch skills no weapon is scored with (8072, 8091, 8094, 8195) or whose run reads the power ratio between its changes (8224) is worn too, with those effects on him. ARC-SCRIPT-4040 (IV114): after the rewield the effects are those of one wield (8224 keeps 216 left over, #4041).
 [TestClass]
 public sealed class AreaMadeItemNpcWieldOriginalTests
 {
@@ -36,18 +36,19 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
     }
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
-    [DataRow(6084, null)]
-    [DataRow(6091, null)]
-    [DataRow(8068, null)]
-    [DataRow(8071, null)]
-    [DataRow(8097, null)]
-    [DataRow(8204, null)]
-    [DataRow(8072, "137,137")]
-    [DataRow(8091, "130")]
-    [DataRow(8094, "143,143")]
-    [DataRow(8195, "137,137")]
-    [DataRow(8224, "141,216,216")]
-    public void An_installed_made_item_an_npc_wears_runs_its_wield_scripts(int number, string? added)
+    [DataRow(6084, null, null)]
+    [DataRow(6091, null, null)]
+    [DataRow(8068, null, null)]
+    [DataRow(8071, null, null)]
+    [DataRow(8097, null, null)]
+    [DataRow(8204, null, null)]
+    [DataRow(8072, "137,137", "137,137")]
+    [DataRow(8091, "130", "130")]
+    [DataRow(8094, "143,143", "143,143")]
+    [DataRow(8094, "143,143", "143,143", false)]
+    [DataRow(8195, "137,137", "137,137")]
+    [DataRow(8224, "141,216,216", "216,216,141,216,216")]
+    public void An_installed_made_item_an_npc_wears_runs_its_wield_scripts(int number, string? added, string? rewielded, bool recorded = true)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in made-item wield check; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
@@ -71,10 +72,13 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
         var restock = new AreaRestockHost(session, inventory, data, new Screen());
         var world = new World(restock, combat, () => inventory.ItemScripts(session)!);
 
+        // ARC-SCRIPT-4040 (IV114): the viewer attaches the weight facts with the session, so the made item's record holds its complexity; without them at creation the rewield reads the prototype's.
+        if (recorded) session.AttachItemWeights(prototype => prototypes.Item(prototype)?.Weight);
         var made = session.CreateItemForHero(session.Version, item.Kind, inventory.InsertCheck, inventory.ItemScripts(session));
         Assert.AreEqual(GameSessionFailure.None, made.Failure, "create");
         session.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
         var entity = made.Item!;
+        session.AttachItemWeights(prototype => prototypes.Item(prototype)?.Weight);
         Assert.AreEqual(GameSessionFailure.None, session.GiveItemToNpc(session.Version, percival, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session)).Failure, "give");
         shown.ApplyItemScriptHandUps();
         var effectsBefore = session.QueryNpcEffects(combat.Critter(percival)!.Target!)!.Entries.Select(effect => effect.Number).ToList();
@@ -105,6 +109,12 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
             planned.Runs!.Runs.Where(run => run.Attachee == entity).Select(run => (run.Point, run.Run.Script)).ToArray());
         session.CommitRewield(planned.Runs);
         shown.ApplyItemScriptHandUps();
+        if (rewielded is not null)
+        {
+            var effects = session.QueryNpcEffects(target)!.Entries.Select(effect => effect.Number).ToList();
+            foreach (var effect in effectsBefore) effects.Remove(effect);
+            Assert.AreEqual(rewielded, string.Join(",", effects), "the effects after the rewield");
+        }
 
         var taken = session.TakeItemFromNpc(session.Version, percival, entity, inventory.InsertCheck, inventory.ItemScripts(session), unwield: true, npcWearer: world.NpcWieldScripts(new(snapshot.RuntimeMap), percival));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure), "take back");
