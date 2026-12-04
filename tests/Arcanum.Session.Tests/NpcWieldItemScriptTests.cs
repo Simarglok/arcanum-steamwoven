@@ -84,6 +84,8 @@ public sealed class NpcWieldItemScriptTests
         public int[] Stored { get; set; } = [.. AttackStateTests.Stats()];
         public SessionLifeTarget Target { get; } = SessionCritterCombat.From(Guard, AttackStateTests.Npc()).Combat!.Target;
         public Dictionary<string, SessionWearableItem?> Wear { get; } = [];
+        /// <summary>The damage bonus the host's chooser reads of the NPC.</summary>
+        public int DamageBonus { get; set; }
 
         public World() { Stored[4] = 19; }
 
@@ -102,7 +104,7 @@ public sealed class NpcWieldItemScriptTests
         public SessionItemKind RestockPileKind => new(SessionItemType.Gold, 9056, 3200, 33200);
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => Insert;
         public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) =>
-            new(new EquipmentWearer(), new EquipmentChooser { MeleeLevel = 10, BowLevel = 10 }, item => Wear.GetValueOrDefault(item.Entity), (_, _) => true);
+            new(new EquipmentWearer(), new EquipmentChooser { MeleeLevel = 10, BowLevel = 10, DamageBonus = DamageBonus }, item => Wear.GetValueOrDefault(item.Entity), (_, _) => true);
         public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) => GivesScripts ? new(Scripts, Target, Stored) : null;
 
         // The armour's worth is its armour class here (the better one is chosen).
@@ -305,6 +307,88 @@ public sealed class NpcWieldItemScriptTests
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Weapon, "sword"), (EquipmentSlot.Boots, "boots") }, Worn(owner));
     }
 
+    // ARC-SCRIPT-4039 (WB1, WB5, IV110): a worn weapon that still passes the wear check stays on; chosen again it runs no script.
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, false)]
+    [DataRow(true, true)]
+    public void AWornScriptedWeaponChosenAgainStaysOnAndRunsNoScript(bool scripts, bool itemSpells)
+    {
+        using var owner = Open(("club", 3900, 1004), ("stick", 3901, 0));
+        var world = new World { GivesScripts = scripts };
+        world.Weapon("club", 3900, 10, 20, SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff);
+        if (itemSpells) world.Wear["club"] = world.Wear["club"]! with { HasItemSpells = true };
+        world.Weapon("stick", 3901, 1, 2);
+        world.Scripts.Slots[("club", SessionScriptPoint.WieldOn)] = Say;
+        world.Scripts.Slots[("club", SessionScriptPoint.WieldOff)] = Say;
+        var revision = owner.Version.Revision;
+        var result = owner.RewieldNpc(owner.Version, Guard, allSlots: false, world);
+        Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionFailure.None, revision), (result.Disposition, result.Failure, owner.Version.Revision));
+        Assert.AreEqual((0, 0), (result.Steps.Count, result.Messages.Count));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheWeaponChoiceReadsTheWearerWithTheWornWeaponsEffects(bool betterBow)
+    {
+        const int Might = 52, AddMight = 727, RemoveMight = 728;
+        using var owner = Open(("club", 3900, 0), ("sword", 3901, 0));
+        var world = new World();
+        world.Scripts.Effects[Might] = new(Might, [new(EffectAttributeKind.Stat, 9, EffectChangeOperator.Add, 20)]);
+        world.Scripts.Programs[AddMight] = Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Might), N(5))));
+        world.Scripts.Programs[RemoveMight] = Program(Do(C(ScrCatalogue.Action.RemoveEffect, (Triggerer, 0), N(Might))));
+        world.Weapon("club", 3900, 10, 14, SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff);
+        world.Scripts.Slots[("club", SessionScriptPoint.WieldOn)] = AddMight;
+        world.Scripts.Slots[("club", SessionScriptPoint.WieldOff)] = RemoveMight;
+        // The second weapon has no wear facts yet: the first call sees only the club.
+        owner.RewieldNpc(owner.Version, Guard, allSlots: false, world);
+        Assert.AreEqual(1, owner.QueryNpcEffects(world.Target)!.Entries.Count(e => e.Number == Might));
+
+        // The host's chooser reads the wearer with the worn club's bonus; with it the club beats a weaker bow it loses to without it.
+        world.DamageBonus = 20;
+        var sword = betterBow ? 60 : 20;
+        // A bow reads no damage bonus, so only the club's score moves with it.
+        world.Wear["sword"] = new(Facts(SessionItemType.Weapon, 3901).Kind, [], false, new EquipmentItem
+        {
+            Kind = EquipmentItemKind.Weapon, Weapon = new EquipmentWeapon { Skill = CombatSkill.Bow, Damage = DamageRanges.None with { Normal = new(sword, sword + 4) } },
+        });
+        var result = owner.RewieldNpc(owner.Version, Guard, allSlots: false, world);
+        Assert.AreEqual(betterBow ? "sword" : "club", Worn(owner).Single().Item2);
+        Assert.AreEqual(betterBow ? 0 : 1, owner.QueryNpcEffects(world.Target)!.Entries.Count(e => e.Number == Might), "the wield-off runs only when the club leaves");
+        Assert.AreEqual(betterBow ? 1 : 0, result.Steps.Count);
+    }
+
+    [TestMethod]
+    public void AWornWeaponThatScoresNothingIsTakenOffAtTheEnd()
+    {
+        using var owner = Open(("bow", 3900, 1004));
+        var world = new World();
+        world.Wear["bow"] = new(Facts(SessionItemType.Weapon, 3900).Kind, [SessionScriptPoint.WieldOff], false, new EquipmentItem
+        {
+            Kind = EquipmentItemKind.Weapon,
+            Weapon = new EquipmentWeapon { Skill = CombatSkill.Bow, Damage = DamageRanges.None with { Normal = new(5, 9) }, AmmoType = 0, AmmoConsumption = 1 },
+        });
+        world.Scripts.Slots[("bow", SessionScriptPoint.WieldOff)] = Say;
+        var result = owner.RewieldNpc(owner.Version, Guard, allSlots: false, world);
+        Assert.AreEqual(0, owner.QueryNpcWorn(Guard)!.Worn.Count);
+        Assert.AreEqual(("bow", (string?)null, 1), (result.Steps.Single().TakenOff, result.Steps.Single().Wielded, result.Messages.Count));
+    }
+
+    [TestMethod]
+    public void AWornWeaponThatFailsTheWearCheckIsTakenOffAtTheStart()
+    {
+        using var owner = Open(("club", 3900, 1004), ("sword", 3901, 0));
+        var world = new World();
+        world.Weapon("club", 3900, 30, 40, SessionScriptPoint.WieldOff);
+        world.Wear["club"] = world.Wear["club"]! with { Item = world.Wear["club"]!.Item with { Broken = true } };
+        world.Weapon("sword", 3901, 1, 2);
+        world.Scripts.Slots[("club", SessionScriptPoint.WieldOff)] = Say;
+        var result = owner.RewieldNpc(owner.Version, Guard, allSlots: false, world);
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Weapon, "sword") }, Worn(owner));
+        Assert.AreEqual(("club", "sword", 1), (result.Steps.Single().TakenOff, result.Steps.Single().Wielded, result.Messages.Count));
+    }
+
     [TestMethod]
     public void AnItemWithNoMoveScriptNeedsNoScriptContext()
     {
@@ -318,7 +402,7 @@ public sealed class NpcWieldItemScriptTests
     [TestMethod]
     public void TheScriptThatMovedAWeaponSkillIsTheOneGivenUpNotALaterHarmlessRun()
     {
-        // The amulet (medallion slot, before the weapon's) changes the melee skill; the worn weapon's wield off is harmless but runs in the weapon slot before the choice. The amulet is the one left in the pack: the weapon is taken off and the better one wielded.
+        // The amulet (medallion slot, before the weapon's) changes the melee skill; the worn weapon's wield off is harmless and runs when the better one replaces it. The amulet is the one left in the pack.
         using var owner = Open(("amulet", 3803, 0), ("club", 3900, 1004), ("sword", 3901, 0));
         var world = new World();
         world.Scripts.Effects[Genius] = new(Genius, [new(EffectAttributeKind.BasicSkill, (int)Skill.Melee, EffectChangeOperator.Add, 1)]);

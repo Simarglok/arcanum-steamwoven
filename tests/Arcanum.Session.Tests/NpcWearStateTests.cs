@@ -186,7 +186,7 @@ public sealed class NpcWearStateTests
         world.Sets[GuardSource] = new(SessionRestockSetStatus.Read, new(0, 0, [new(100, 3)]));
         var again = Fire(owner, world).Regenerations.Single();
         Assert.AreEqual(GameSessionFailure.None, again.Wield!.Failure);
-        // The coat left with the clear, so the armour slot is empty; the bow wins the weapon slot (the slot always starts empty, WB1).
+        // The coat left with the clear, so the armour slot is empty; the bow wins the weapon slot.
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helmet"), (EquipmentSlot.Ring1, "ring"), (EquipmentSlot.Weapon, "made:4") }, Worn(owner));
         Assert.AreEqual(3, owner.Capture().Inventory.LastDiscardedMade, "the sword, coat and pile were discarded");
         CollectionAssert.AreEqual(new[] { ("ring", 1001), ("helmet", 1000), ("made:4", 1004) }, Locations(owner));
@@ -203,7 +203,7 @@ public sealed class NpcWearStateTests
     {
         using var owner = Owner();
         var world = new World();
-        // The persistent club stays through the clear; the weapon slot starts empty (WB1), so the sword replaces it and it goes to the pack.
+        // The persistent club stays through the clear; a worn weapon is no bar to beat (WB1), so the better sword replaces it and it goes to the pack.
         world.Kept.Add("club");
         var done = Fire(owner, world).Regenerations.Single();
         Assert.AreEqual(GameSessionFailure.None, done.Wield!.Failure);

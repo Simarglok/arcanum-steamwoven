@@ -52,10 +52,10 @@ public sealed class EquipBestTests
             new SessionEquipBestStep(EquipmentSlot.Armor, null, "kit:2", EquipmentRefusal.None, null),
         }, result.Steps.ToArray());
 
-        // Again: the weapon comes off and goes back on, the rest keeps its worth; nothing changes.
+        // Again: the worn weapon is chosen again and stays on (ARC-SCRIPT-4039), the rest keeps its worth; nothing happens.
         var again = owner.EquipBest(owner.Version, lookup, Drawn, Accept);
         Assert.AreEqual((GameSessionDisposition.NoChange, 1L), (again.Disposition, owner.Version.Revision));
-        Assert.AreEqual(new SessionEquipBestStep(EquipmentSlot.Weapon, "kit:1", "kit:1", EquipmentRefusal.None, null), again.Steps.Single());
+        Assert.AreEqual(0, again.Steps.Count);
         Assert.AreEqual(5 + 5, owner.QueryHeroEquipmentCombat()!.ArmorClassAdjustment);
     }
 
@@ -147,7 +147,16 @@ public sealed class EquipBestTests
         using var restored = Restore(Decode(text));
         var result = restored.EquipBest(restored.Version, Lookup(Offer(1, sticky)), Drawn, Accept);
         Assert.AreEqual(GameSessionDisposition.NoChange, result.Disposition);
-        Assert.AreEqual(new SessionEquipBestStep(EquipmentSlot.Weapon, null, null, EquipmentRefusal.NotDroppable, null), result.Steps.Single());
+        Assert.AreEqual(0, result.Steps.Count, "the weapon chosen again asks no remove check");
+        // A better weapon is refused by the worn one's remove check.
+        var heavier = Knife with { Weapon = Knife.Weapon! with { Damage = DamageRanges.None with { Normal = new(40, 80) } } };
+        var club = new SessionItemFacts(new(SessionItemType.Weapon, 6100, 4100, 6101), 1, 0, 0, null, []);
+        Assert.AreEqual(GameSessionDisposition.Changed, restored.AttachMapInventory(Exterior,
+            new([], [new SessionSeedItem("oid:club", club, new CellCoord(100, 200))])).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, restored.PickUpItem(restored.Version, "oid:club", Accept).Disposition);
+        var held = Lookup(Offer(1, sticky));
+        var refused = restored.EquipBest(restored.Version, entity => entity == "oid:club" ? new(club.Kind, [], false, heavier) : held(entity), Drawn, Accept);
+        Assert.AreEqual(new SessionEquipBestStep(EquipmentSlot.Weapon, null, null, EquipmentRefusal.NotDroppable, null), refused.Steps.Single());
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Weapon, "kit:1") }, Worn(restored));
 
         // Crippled arms make a worn shield ineligible: it comes off.
@@ -230,7 +239,7 @@ public sealed class EquipBestTests
         Assert.AreEqual(GameSessionDisposition.NoChange, result.Disposition);
         Assert.AreEqual(new SessionEquipBestStep(EquipmentSlot.Weapon, null, null, EquipmentRefusal.None, null)
             { Unsupported = "oid:club", Failure = GameSessionFailure.ItemEffectUnsupported }, result.Steps.Single());
-        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Weapon, "kit:1") }, Worn(owner), "the knife goes back on");
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Weapon, "kit:1") }, Worn(owner), "the knife stays on");
     }
 
     [TestMethod]
