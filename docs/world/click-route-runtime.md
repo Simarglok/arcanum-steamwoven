@@ -140,7 +140,17 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   approach walk (goal 61) pops to its parent, which plans again (LR11, AP5). Since ARC-WORLD-3899 the table's own approach does
   the same in both modes (ledger LR13): a refused step of a use, loot, pickup, talk or item-use approach (goal 8's walk) runs
   goal 8 again after 150 ms, at most 8 times with no step of the table's walk entered between (`AiExecutorRules.HeroApproachReplanMax`); a step a round's action points do not pay ends the run; the skill and
-  tile-use walks end, as goals 33 and 41 do. A closed door on the way is not such a refusal: the viewer's admitted step opens a
+  tile-use walks end, as goals 33 and 41 do. ARC-WORLD-3992, a technical bug fixed in both modes: a far destination is walked by
+  the route follower, and a follower that stops without arriving pops the walk goal, after which the approach under it would hand
+  it the destination again without end. A stop that did not move the hero from the tile of the hand-off is counted in the frame
+  that pushes the walk again (goal 8 under any parent, goal 33 included, or goal 41), in the same count and with the same bound as
+  the refused steps: the approach plans again after 150 ms, at most 8 times, and the next stop ends the run
+  (`StepBlocked`). A followed route that ends (stopped or arrived) after the hero moved starts the count over and plans again at
+  once, so a follower that makes progress is not cut off; a step of the table's walk entered under any of these frames starts it
+  over too. Progress means the hero left the tile of the hand-off, not that it came nearer. The hero's own walk goal ends at its first stop, and an attack's approach stays under the viewer's cap of three
+  walks. Tests: `HeroTalkGoalsTests.AFollowerThatStopsAtOnceEndsTheFarApproachAfterItsBound` and
+  `HeroTalkGoalsTests.AFollowerThatMakesProgressBetweenItsStopsIsNotCutOffAndStartsTheCountOver`.
+  A closed door on the way is not such a refusal: the viewer's admitted step opens a
   crossed closed portal, as the original opens it before the step, and a locked one refuses (LR5). Test: `RouteWalkTests.A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven`.
 - ARC-WORLD-3897, a critter on a middle step in combat is a rule-mode switch (`NavigationRuleProfile.MiddleStepPassesCritters`,
   ledger LR12; [rule modes](rule-modes.md#registry)): the hero's walk goal marks each step before a segment's last, outside the

@@ -45,7 +45,15 @@ public sealed class HeroTalkGoalsTests
         public bool StepPending(CellCoord from, CellCoord to) => false;
         public int Untested;
         public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested++; return BeginStep(from, next, running); }
-        public bool FollowRoute(CellCoord destination) { FollowRoutes++; return true; }
+        /// <summary>ARC-WORLD-3992: how many cells the follower walks (toward its destination) before it stops; 0 stops at once.</summary>
+        public int FollowerCells;
+        public bool FollowRoute(CellCoord destination)
+        {
+            FollowRoutes++;
+            for (var i = 0; i < FollowerCells && At != destination; i++) At = new(At.X + Math.Sign(destination.X - At.X), At.Y + Math.Sign(destination.Y - At.Y));
+            return true;
+        }
+        public CellCoord? ItemTileApproach(CellCoord tile, int range) => new(tile.X - 1, tile.Y);
         public bool RouteFollowing(CellCoord destination) => false;
         public bool NeedsTurn(int rotation) => TurnNeeded;
         public int TurnStep(int rotation) { Turns++; return 0; }
@@ -195,6 +203,90 @@ public sealed class HeroTalkGoalsTests
         while (run.Frames.Length < 2 || run.Frames[1].Count == 0) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
         run = run.WithFrames([.. run.Frames.Select(f => f.Goal == GoalType.MoveNear ? f with { Count = -1 } : f)]);
         Assert.AreEqual(AiRunEnd.EndStep, Drive(run, w).Last.End);
+    }
+
+    // ---- ARC-WORLD-3992: a far approach whose route follower stops without arriving ----
+
+    private static GoalRun[] FarApproaches() =>
+    [
+        .. ReplanningParents.Select(Approaching),
+        new("pc", default, new GoalFrame(GoalType.UseSkill, Npc) { Item = "item:1", Skill = AiExecutorRules.PickpocketSkill }),
+        new("pc", default, new GoalFrame(GoalType.UseItemOnTile) { Item = "item:1", Tile = new(60, 10) }),
+    ];
+
+    [TestMethod]
+    public void AFollowerThatStopsAtOnceEndsTheFarApproachAfterItsBound()
+    {
+        foreach (var start in FarApproaches())
+        {
+            var w = new World { Npc = new(60, 10), FarPlan = true };
+            var run = start;
+            var waits = 0;
+            AiGoalStepResult last;
+            var steps = 0;
+            do
+            {
+                last = AiExecutorRules.StepHeroWalk(run, w);
+                if (last.DelayMs == AiExecutorRules.HeroApproachReplanWaitMs) waits++;
+                run = last.Run!;
+            }
+            while (!last.Ended && ++steps < 200);
+            var parent = start.Bottom.Goal;
+            Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.StepBlocked), (last.End, last.Reason), $"{parent}");
+            Assert.AreEqual((AiExecutorRules.HeroApproachReplanMax + 1, AiExecutorRules.HeroApproachReplanMax), (w.FollowRoutes, waits), $"{parent}");
+            Assert.AreEqual(0, w.Log.Count, $"{parent}: no step, no act");
+        }
+    }
+
+    [TestMethod]
+    public void AFollowerThatMakesProgressBetweenItsStopsIsNotCutOffAndStartsTheCountOver()
+    {
+        foreach (var start in FarApproaches())
+        {
+            var w = new World { Npc = new(60, 10), FarPlan = true };
+            var run = start;
+            // Each round: the bound's worth of stops with no progress, then one stop after a cell walked.
+            for (var round = 0; round < 3; round++)
+            {
+                var asked = w.FollowRoutes;
+                for (var i = 0; i < 100 && w.FollowRoutes < asked + AiExecutorRules.HeroApproachReplanMax; i++) run = Alive(run, w);
+                w.FollowerCells = 1;
+                var at = w.At;
+                for (var i = 0; i < 100 && w.At == at; i++) run = Alive(run, w);
+                w.FollowerCells = 0;
+            }
+            // A follower that walks every time is followed far past the bound, until the approach arrives.
+            w.FollowerCells = 2;
+            var before = w.FollowRoutes;
+            var (last, _) = Drive(run, w, 400);
+            Assert.IsTrue(last.Ended, $"{start.Bottom.Goal}");
+            Assert.AreNotEqual(AiExecutorReason.StepBlocked, last.Reason, $"{start.Bottom.Goal}");
+            Assert.IsTrue(w.FollowRoutes - before > AiExecutorRules.HeroApproachReplanMax, $"{start.Bottom.Goal}");
+        }
+
+        static GoalRun Alive(GoalRun run, World w)
+        {
+            var step = AiExecutorRules.StepHeroWalk(run, w);
+            Assert.IsFalse(step.Ended, $"{run.Bottom.Goal} {step.Reason}");
+            return step.Run!;
+        }
+    }
+
+    [TestMethod]
+    public void AFollowedRouteThatArrivesShortOfTheTargetStartsTheCountOver()
+    {
+        var w = new World { Npc = new(60, 10), FarPlan = true };
+        var run = Approaching(GoalType.Talk);
+        while (w.FollowRoutes < AiExecutorRules.HeroApproachReplanMax) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+        // The next route arrives at an approach cell the target has left behind; the stops after it have the whole bound again.
+        w.Approach = new(20, 10);
+        w.FollowerCells = 100;
+        while (w.At != w.Approach) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+        w.Approach = null;
+        w.FollowerCells = 0;
+        var before = w.FollowRoutes;
+        var (last, _) = Drive(run, w, 200);
+        Assert.AreEqual((AiRunEnd.EndStep, AiExecutorRules.HeroApproachReplanMax + 1), (last.End, w.FollowRoutes - before));
     }
 
     [TestMethod]
