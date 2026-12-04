@@ -46,6 +46,16 @@ public sealed class DestroyPointCensusRealDataTests
             report.Add($"destroy point: object type {type} script {script}: {count} rows, admitted {admitted} {why}");
             if (!admitted) refused.Add((type, script, why));
         }
+        // ARC-SCRIPT-3529: the original has no guard against a destroy point that destroys its own object (flag 0x1 is set last), so a script that did would run the point again without end;
+        // the nesting policy leaves the object to the running point. The lines below say which destroys the installed point scripts hold.
+        var destroys = new List<string>();
+        foreach (var script in rows.Keys.Select(k => k.Script).Distinct().Order())
+            if (content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } holder })
+                foreach (var line in holder.Lines)
+                    foreach (var action in new[] { line.OnTrue, line.OnFalse })
+                        if (action.Type is ScrCatalogue.Action.Destroy or ScrCatalogue.Action.CallScript or ScrCatalogue.Action.CallScriptEx or ScrCatalogue.Action.ChangeThisScript)
+                            destroys.Add($"{script} line {line.Number} action {action.Type} operand0 kind {action.Kind(0)} value {action.Value(0)}");
+        report.AddRange(destroys);
         report.Add($"destroy point rows with a trap use script: {trappedWithPoint.Count}");
         report.Add($"maps {maps}");
         if (Environment.GetEnvironmentVariable("ARC_DESTROY_POINT_REPORT") is { Length: > 0 } output) File.WriteAllLines(output, report);
@@ -56,6 +66,8 @@ public sealed class DestroyPointCensusRealDataTests
             rows.OrderBy(r => r.Key.Type).ThenBy(r => r.Key.Script).Select(r => (r.Key.Type, r.Key.Script, r.Value)).ToArray());
         // ARC-SCRIPT-2722: no object with a destroy point is a trap by its use script, so the order of the trap and the destroy point (the original fires the trap first) cannot show with the installed data.
         Assert.AreEqual(0, trappedWithPoint.Count, string.Join("; ", trappedWithPoint));
+        // ARC-SCRIPT-3529 (ledger NSC8): no installed destroy-point script reaches its own destroy again, so the original's rerun is not built.
+        Assert.AreEqual(0, destroys.Count, string.Join("; ", destroys));
         Assert.AreEqual(0, refused.Count, string.Join("; ", refused.Select(r => $"type {r.Type} script {r.Script}: {r.Why}")));
     }
 }
