@@ -357,10 +357,13 @@ public sealed class AreaAiBedTests
         row = row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == 37 ? f with { Number = 0x2 } : f)] };
         var scene = AreaAiRouteTests.Open(row, rules: rules, beds: new AreaAiBeds(new AreaBedOccupancy(), () => []));
         JumpToHour(scene, 3);
+        // The first frame is the load's insert, which starts the auto-animator's fidget (ARC-COMBAT-4061).
+        scene.Host.Frame(0);
+        Assert.AreEqual(Arcanum.Simulation.Goals.GoalType.Fidget, scene.Host.RunOf(scene.Npc)?.Bottom.Goal, "setup: it holds its fidget");
 
         scene.Host.RunStandpoints(scene.Npc);
 
-        Assert.AreEqual(wanders ? Arcanum.Simulation.Goals.GoalType.Wander : (Arcanum.Simulation.Goals.GoalType?)null, scene.Host.RunOf(scene.Npc)?.Bottom.Goal, Route(scene));
+        Assert.AreEqual(wanders ? Arcanum.Simulation.Goals.GoalType.Wander : Arcanum.Simulation.Goals.GoalType.Fidget, scene.Host.RunOf(scene.Npc)?.Bottom.Goal, Route(scene));
         if (!wanders) StringAssert.Contains(Route(scene), "[wander: holds its auto-animation fidget]");
     }
 

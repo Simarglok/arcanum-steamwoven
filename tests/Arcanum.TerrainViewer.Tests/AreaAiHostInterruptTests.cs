@@ -70,7 +70,7 @@ public sealed class AreaAiHostInterruptTests
         Assert.IsFalse(Alive(host, walk), "the attack starter's interrupt at level 3 ended the walk (priority 2)");
         Assert.AreEqual(GoalType.Attack, host.RunOf(f.A)?.Bottom.Goal, host.TraceOf(f.A)?.Perform);
         Assert.IsNull(host.AttackPose(f.A, host.NowMs), "the ended run's end nodes ran: its attack animation is not drawn on");
-        Assert.IsFalse(host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Fidget), "an end from outside the stepper restarts no idle animation (GS24)");
+        Assert.IsFalse(host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Fidget && n.Npc == f.A), "an end from outside the stepper restarts no idle animation (GS24)");
         Assert.AreEqual(1, host.Session.QueryGoals().RunsOf(f.A).Length, "one run: the replaced one is gone");
     }
 

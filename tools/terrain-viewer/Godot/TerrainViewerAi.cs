@@ -1107,11 +1107,10 @@ public partial class TerrainViewerApp
                     redraw |= AiEntered(notice);
                     break;
                 case AreaAiNoticeKind.Fidget:
-                    // ARC-WORLD-099: the fidget after a done run (0x4B4320); NPC ART is not drawn, so only the log shows it.
+                    // ARC-COMBAT-4061: a fidget run started (0x435BD0); its frames and its sound come from the run's own steps.
                     // ARC-DEV-272: the hero's fidget (after every done run of its in combat mode) is counted apart and not logged, a held stick ends a walk about four times a second.
                     if (notice.Npc == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) { _heroFidgets++; break; }
                     _aiFidgets++;
-                    PlayNpcFidgetBark(host, notice.Npc);
                     GD.Print($"ARC-WORLD-099 ai-fidget npc={notice.Npc}");
                     break;
                 case AreaAiNoticeKind.FidgetSound:

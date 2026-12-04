@@ -36,7 +36,8 @@ public sealed class AreaAiNpcBoomerangTests
         Assert.AreEqual(attacks, host.NpcBoomerangBack(f.A, AiSchedulerRules.Pc), host.TraceOf(f.A)?.Perform);
 
         Assert.IsTrue(f.Session.QueryCombatMode(SessionCombatant.Critter(f.A)));
-        Assert.AreEqual(attacks, host.RunOf(f.A) is not null);
+        // Without the attack the entry's fidget is what the thrower holds (ARC-COMBAT-4061).
+        Assert.AreEqual(attacks ? Arcanum.Simulation.Goals.GoalType.Attack : Arcanum.Simulation.Goals.GoalType.Fidget, host.RunOf(f.A)?.Bottom.Goal);
     }
 
     [TestMethod]
@@ -48,7 +49,7 @@ public sealed class AreaAiNpcBoomerangTests
         Assert.IsFalse(host.NpcBoomerangBack(f.A, null));
 
         Assert.IsTrue(f.Session.QueryCombatMode(SessionCombatant.Critter(f.A)));
-        Assert.IsNull(host.RunOf(f.A));
+        Assert.AreEqual(Arcanum.Simulation.Goals.GoalType.Fidget, host.RunOf(f.A)?.Bottom.Goal);
     }
 
     [TestMethod]

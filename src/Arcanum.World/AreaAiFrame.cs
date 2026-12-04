@@ -72,6 +72,9 @@ public sealed class AreaAiGoalSteps(Func<AreaAiHost?> host) : IGoalStepHost
         Waited++;
         return SessionGoalStepAnswer.After(NoHostWaitMs);
     }
+
+    /// <inheritdoc />
+    public void GoalStepClosed() => host()?.GoalStepClosed();
 }
 
 /// <summary>
@@ -102,6 +105,9 @@ public sealed class AreaGoalStepRouter(Func<AreaDoorHost?> doors, IGoalStepHost 
 
     /// <summary>ARC-DEV-146: the hero's runs that found no hero host and ended (the route keeps walking the hero, the turn plays on).</summary>
     public int HeroRunsLost { get; private set; }
+
+    /// <inheritdoc />
+    public void GoalStepClosed() => ai.GoalStepClosed();
 
     /// <inheritdoc />
     public SessionGoalStepAnswer StepGoal(GoalRun run, FrameClocks clocks)
