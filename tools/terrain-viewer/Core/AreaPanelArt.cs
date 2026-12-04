@@ -19,6 +19,19 @@ public static class AreaCompactPanelLayout
     public static readonly (int X, int Top, int Bottom) Divider = (24, 1, 100);
     public const int HealthX = 1, FatigueX = 25, ColumnWidth = 23;
     public static readonly (int R, int G, int B) Health = (255, 0, 0), PoisonedHealth = (0, 255, 0), Fatigue = (0, 0, 255);
+
+    /// <summary>ARC-UI-4032 (ledger IB14, PA5): whether the window draws its own pixel (<paramref name="x"/>, <paramref name="y"/>) in
+    /// the outline, the divider or a column's fill (the numbers' glyphs are the font's, <see cref="AreaArtTextRules.Inks"/>); every
+    /// other pixel is the colour key.</summary>
+    public static bool Draws(int x, int y, (int Top, int Rows) health, (int Top, int Rows) fatigue)
+    {
+        var (_, _, width, height) = Window;
+        if (x < 0 || y < 0 || x >= width || y >= height) return false;
+        if (x == 0 || y == 0 || x == width - 1 || y == height - 1) return true;
+        if (x == Divider.X && y >= Divider.Top && y <= Divider.Bottom) return true;
+        bool Column(int left, (int Top, int Rows) fill) => x >= left && x < left + ColumnWidth && y >= fill.Top && y < fill.Top + fill.Rows;
+        return Column(HealthX, health) || Column(FatigueX, fatigue);
+    }
 }
 
 /// <summary>

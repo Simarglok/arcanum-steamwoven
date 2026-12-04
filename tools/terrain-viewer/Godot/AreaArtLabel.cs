@@ -70,10 +70,24 @@ public partial class AreaArtLabel : Control
     public override void _Draw()
     {
         if (_face is not { } face || _text.Length == 0) return;
+        var (x, y) = TextOrigin(face);
+        AreaArtTextDraw.Glyphs(this, face, face.Font.Layout(_text), x, y, _colour, scale: _scale);
+    }
+
+    private (int X, int Y) TextOrigin(AreaArtFontFace face)
+    {
         var width = face.Font.Measure(_text).Width * _scale;
         var height = AreaTextFontLayout.LineHeight(face.Frames) * _scale;
         var x = _align switch { Alignment.Right => Size.X - width, Alignment.Centre => (Size.X - width) / 2, _ => 0f };
         var y = _middle ? (Size.Y - height) / 2 : 0f;
-        AreaArtTextDraw.Glyphs(this, face, face.Font.Layout(_text), (int)MathF.Round(Math.Max(0f, x)), (int)MathF.Round(y), _colour, scale: _scale);
+        return ((int)MathF.Round(Math.Max(0f, x)), (int)MathF.Round(y));
+    }
+
+    /// <summary>ARC-UI-4032: whether the drawn text has ink at a point of the control (<see cref="AreaArtTextRules.Inks"/>).</summary>
+    internal bool Inks(Vector2 point)
+    {
+        if (_face is not { } face || _text.Length == 0 || _scale <= 0f) return false;
+        var (x, y) = TextOrigin(face);
+        return AreaArtTextRules.Inks(face.Frames, face.Font.Layout(_text), (int)MathF.Floor((point.X - x) / _scale), (int)MathF.Floor((point.Y - y) / _scale));
     }
 }

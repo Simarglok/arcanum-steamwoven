@@ -38,6 +38,7 @@ public partial class TerrainViewerApp
         Bars(false, "F10 released");
         await CaptureHudAsync("f10-hidden", frames);
         await RunAreaHiddenHotkeysSmokeAsync(frames, key => Tap(key));
+        await RunAreaHiddenGaugePanelSmokeAsync(frames);
         await RunAreaMessagePopupSmokeAsync(frames, key => Tap(key), "f10-popup");
         await RunAreaPopupHoverSmokeAsync(frames, key => Tap(key), "f10-hover");
         await Tap(Key.F10, ctrl: true);

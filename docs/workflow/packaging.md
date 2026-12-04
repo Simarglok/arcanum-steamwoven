@@ -52,6 +52,7 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
    `-- --native-smoke`, `ARC_AREA_MAP_SMOKE_ONLY=menu` and a fresh `LAUNCHER_SETTINGS_TEST_PATH` (a player's first
    start): it must print `ARC-DEV-047 build Arcanum Steamwoven alpha · main <commit>` with its user folder
    `Arcanum Steamwoven Game`, then `ARC-UI-014 native-smoke launcher PASS` and `ARC-UI-011 native-smoke main menu PASS`.
+   With `--hold-while-playing` ([`daily`](#daily-package-build-arc-dev-062)) the app is not started while the owner plays.
    Without the game the smoke is skipped and the run says so; `--no-smoke` skips it on purpose. `BUILD.txt` and the
    final `PASS` line record whether the smoke passed or was skipped.
 6. Windows: the export folder `Arcanum Steamwoven/` is zipped as `Arcanum Steamwoven Windows x64.zip` (the folder is the
@@ -195,13 +196,16 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    A package replaces the installed build, which a game of the owner may be running from, so **`daily` replaces nothing
    while the owner plays** (ARC-DEV-3949): it reads the [playing mode](toolchain.md#owner-is-playing-mode-arc-dev-2272)
    before each package step (on: `package-mac NOT RUN owner is playing`) and runs the builder with
-   `--hold-while-playing`, which reads it again after the build, right before the replacement (on: the new build is
-   dropped, the installed one, `previous/` and `BUILD.txt` stay, exit 119, `package-mac HELD owner is playing`). The day
+   `--hold-while-playing`, which reads it again after the build, twice: right before the mac native smoke would start
+   the exported app (ARC-DEV-4053; on: the app is not started) and right before the replacement. Either way, while the
+   mode is on the new build is dropped, the installed one, `previous/` and `BUILD.txt` stay, exit 119,
+   `package-mac HELD owner is playing`. The day
    then ends `RESULT SKIP` (exit 0, nothing recorded against the commit; another package that failed still makes it
    `RESULT FAIL`), and the next daily builds the commit again, both platforms even if one was installed (a held `--force` rebuild of a
    commit both packages already hold needs `--force` again). A game started
-   in the moment of the replacement itself is not covered. A plain `./arcanum package`, the owner's own run, replaces the
-   build whether or not the mode is on, unless it is given `--hold-while-playing`.
+   while the native smoke's app already runs does not stop it, and one started in the moment of the replacement itself
+   is not covered. A plain `./arcanum package`, the owner's own run, starts the smoke's app and replaces the build
+   whether or not the mode is on, unless it is given `--hold-while-playing`.
 
 **Schedule** (ARC-DEV-3784). The repository starts nothing; the owner's launchd agent runs the daily at 03:00 from its
 own fresh worktree of `origin/main` under `caffeinate`, and logs to `~/Library/Logs/arcanum-daily.log`. Print it from an

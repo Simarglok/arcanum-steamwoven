@@ -102,12 +102,14 @@ class SourceScanTests(unittest.TestCase):
                 self.assertTrue(any(permitted in line for permitted in allowed[relative]), f"{relative}: {line}")
 
     def test_every_command_the_queue_signals_leads_its_own_session(self) -> None:
-        tree = ast.parse((REPO / "tools/local_dev/run_queue.py").read_text(encoding="utf-8"))
-        popens = [node for node in ast.walk(tree) if isinstance(node, ast.Call) and ast.unparse(node.func) == "subprocess.Popen"]
-        self.assertTrue(popens)
-        for call in popens:
-            options = {keyword.arg: ast.unparse(keyword.value) for keyword in call.keywords}
-            self.assertEqual("True", options.get("start_new_session"), f"line {call.lineno}")
+        # The gamepad export gates signal their command's group through the queue's helper (ARC-DEV-4051).
+        for name in ("run_queue.py", "gamepad_export_gates.py"):
+            tree = ast.parse((REPO / "tools/local_dev" / name).read_text(encoding="utf-8"))
+            popens = [node for node in ast.walk(tree) if isinstance(node, ast.Call) and ast.unparse(node.func) == "subprocess.Popen"]
+            self.assertTrue(popens, name)
+            for call in popens:
+                options = {keyword.arg: ast.unparse(keyword.value) for keyword in call.keywords}
+                self.assertEqual("True", options.get("start_new_session"), f"{name} line {call.lineno}")
 
 
 class SignalGroupGuardTests(unittest.TestCase):
