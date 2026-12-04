@@ -1611,8 +1611,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // ARC-SCRIPT-2323: an item the shown map has no row for answers by the row it carried here, else by its kind (a made or script-created item has no row: its name is its prototype's, or the one a script gave it).
     public int NameOf(ScrObjectRef obj) => (Row(obj) ?? (IsPc(obj) ? null : CarriedItemRow(obj))) is { } row ? NameOf(_session, row) : IsPc(obj) ? 0 : RowlessItemName(obj);
 
-    private int RowlessItemName(ScrObjectRef obj) => _session.QueryPrototypeItemKind(obj.Code) is not { } kind ? 0
-        : _session.QueryObjectChange(new SessionMapId(obj.Map), SessionItemName.Key(obj.Code)) is { } renamed ? unchecked((int)renamed) : kind.Name;
+    private int RowlessItemName(ScrObjectRef obj) => _session.QueryPrototypeItemKind(obj.Code) is { } kind ? _session.QueryItemName(obj.Code, kind.Name) : 0;
 
     public bool IsMindControlled(ScrObjectRef obj) => Row(obj) is { } row && IsMindControlled(row);
 

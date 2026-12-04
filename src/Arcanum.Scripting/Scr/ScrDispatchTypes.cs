@@ -1360,6 +1360,8 @@ public sealed record ScrRunOptions
             throw new ArgumentException("A set with the focus kind every portal in the vicinity needs a host that implements IScrPortalQueries.", nameof(Admission));
         if (host is not IScrContainerQueries && (Admission.FocusKinds.Contains(ScrFocusKind.EveryContainerInVicinity) || Admission.FocusKinds.Contains(ScrFocusKind.AnyContainerInVicinity)))
             throw new ArgumentException("A set with a container vicinity focus kind needs a host that implements IScrContainerQueries.", nameof(Admission));
+        if (host is not IScrItemVicinityQueries && Admission.FocusKinds.Contains(ScrFocusKind.EveryItemInVicinity))
+            throw new ArgumentException("A set with the focus kind every item in the vicinity needs a host that implements IScrItemVicinityQueries.", nameof(Admission));
         if (host is not IScrObjectStateQueries && Admission.Conditions.Any(ScrAdmissionSet.ObjectStateQueryConditions.Contains))
             throw new ArgumentException("A set with the dead or switched-off condition needs a host that implements IScrObjectStateQueries.", nameof(Admission));
         if (host is not IScrSpellQueries && Admission.Conditions.Any(ScrAdmissionSet.SpellQueryConditions.Contains))
