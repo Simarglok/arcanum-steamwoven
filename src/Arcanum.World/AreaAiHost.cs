@@ -2078,7 +2078,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ? TurnBasedRules.AttackCost(_session.QueryHeroAttack()?.WeaponSpeed ?? TurnBasedRules.UnarmedWeaponSpeed)
         : Values(id)?.AttackCost ?? TurnBasedRules.AttackCost(TurnBasedRules.UnarmedWeaponSpeed);
 
-    /// <summary>The path of an NPC's walk. The attack's approach (0x4280D0) never asks for the request's flag 0x10, every other walk does (<see cref="PlansPastCritters"/>).</summary>
+    /// <summary>The path of an NPC's walk. The attack's approach never asks for the request's flag 0x10, every other walk does (<see cref="PlansPastCritters"/>).</summary>
     public AiPath? PlanPath(string id, AiPathRequest request) => PlanPath(id, request, touch: true, asksPassing: request?.Kind != AiPathKind.Attack);
 
     /// <summary>ARC-AI-1313: the light level at a world cell for the dark wander (<see cref="AreaAiScene.CellLight"/>; full light without one).</summary>
