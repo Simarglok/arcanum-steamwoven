@@ -322,6 +322,22 @@ public sealed class NpcWieldItemScriptTests
         Assert.AreEqual(ringWorn ? 1 : 0, Charms(owner, world));
     }
 
+    // ARC-SCRIPT-4042: the same for firearms, whose key stat is the perception (7 at perception 8, 11 at 9).
+    [TestMethod]
+    public void AScriptThatRaisesThePerceptionOverACappedFirearmsLevelRuns()
+    {
+        using var owner = Open(("helm", 3800, 0), ("gun", 3901, 0));
+        var world = new World();
+        world.Stored[5] = 8;
+        world.Chooser = new() { FirearmsLevel = 7, Uncapped = new(0, 0, 0, 16) };
+        world.Scripts.Effects[Charm] = new(Charm, [new(EffectAttributeKind.Stat, 5, EffectChangeOperator.Add, 1)]);
+        world.Wearable("helm", 3800, ArmorCoverage.Helmet, 5, SessionScriptPoint.WieldOn);
+        world.Weapon(CombatSkill.Firearms, "gun", 3901, 10, 20);
+        world.Scripts.Slots[("helm", SessionScriptPoint.WieldOn)] = AddCharm;
+        owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Weapon, "gun") }, Worn(owner));
+    }
+
     // ARC-SCRIPT-4022: after the weapon slot nothing reads the values, so a weapon-skill effect there gives nothing up.
     [TestMethod]
     public void AWeaponSkillEffectAfterTheWeaponSlotRuns()
