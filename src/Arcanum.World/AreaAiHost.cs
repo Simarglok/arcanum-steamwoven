@@ -76,7 +76,7 @@ public sealed record AreaAiScene
     /// <summary>The hero's world cell now, or null without a hero on this map.</summary>
     public required Func<CellCoord?> HeroCell { get; init; }
     /// <summary>ARC-SCRIPT-1773 (CS5, AW3): the hero's current facing as the object rotation 0..7 (the octant the sight check compares: <see cref="GridActorMath.Octant"/>), for a sight check with the hero as the observer
-    /// (<see cref="AreaAiHost.ScriptCanSee"/>); null (the provider, or its answer): the hero's facing is not known, and that check stops as not modelled.</summary>
+    /// (<see cref="AreaAiHost.ScriptCanSee"/>); null (the provider, or its answer): the hero's facing is not known, and the asking line fails.</summary>
     public Func<int?>? HeroRotation { get; init; }
     /// <summary>ARC-DEV-116 (MIG11 S5): whether the map list holds a map (the destination of an NPC's change of place, the original's map list lookup);
     /// null: only the shown map is listed.</summary>

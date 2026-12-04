@@ -748,7 +748,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-050 (GA2, GA3): what get area stores for any object of a run on the shown map, the current map of the original: the shown
     /// map's map-list area when it is not 0, else 0 unless the shown map is the start map, where the original places the object by its
     /// location (the nearest area whose town map is the object's sector's, 0x4CB630; ARC-DEV-178, <see cref="AreaScriptWorld.StartMapAreaAt"/>).
-    /// Null (the dispatch ends as not modelled) when the world gives no map-list row (outside map mode), and on the start map when the object has
+    /// Null (the line fails) when the world gives no map-list row (outside map mode), and on the start map when the object has
     /// no place here or the world cannot answer for its sector.
     /// </summary>
     public int? AreaOf(ScrObjectRef obj) => _world?.MapArea?.Invoke() is not { } map ? null
@@ -757,7 +757,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         : Place(obj) is { } cell ? _world.StartMapAreaAt?.Invoke(cell) : null;
 
     /// <summary>ARC-DEV-157 (GS1, GS3): the PC's stat by the original's number from the session hero (<see cref="GameSessionOwner.QueryHeroScriptStat"/>), an NPC's of the shown map as <see cref="NpcStat"/>;
-    /// null (the dispatch ends as not modelled) for any other object and for a stat that is not held.</summary>
+    /// null (the line fails) for any other object and for a stat that is not held.</summary>
     public int? EffectiveStat(ScrObjectRef obj, int stat) =>
         stat == PoisonStat ? Vitals(obj)?.Poison is { } poison ? Math.Clamp(poison, 0, Arcanum.Simulation.Combat.LifeLimits.MaxPoisonLevel) : null
         : IsPc(obj) ? _session.QueryHeroScriptStat(stat) : NpcStat(obj, stat);
@@ -2483,7 +2483,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (Slot(attachee, ScrPoint.Examine) is not { Script: > 0 } slot || _content is null || !_content.VerifySeen()) return null;
             _probeDrew = false;
             var run = ScrDispatcher.RunObject(new(ScrPoint.Examine, attachee, Pc, null), this, new() { Rules = Remember(rules), Admission = Admission, Record = new() });
-            var skips = run.Outcome == ScrOutcome.SkipDefault && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth or ScrStop.NotModelled);
+            var skips = run.Outcome == ScrOutcome.SkipDefault && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth);
             return new(slot.Script, skips, run.Effects.IsEmptyBesidesLines && _probeDrew == false, _probeDrew == true);
         }
         finally { _clicked = previous; _probeDrew = probing; }
@@ -2712,15 +2712,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         AreaScriptedUse finished;
         try
         {
-            finished = _thrown is null && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth or ScrStop.NotModelled)
+            finished = _thrown is null && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
                 && run.Effects.ObjectStates.Any(request => request.Change == ScrObjectStateChange.Transform)
                     ? FinishTransforming(run, teleportRefusal, write, attachee, takesSlides, takesDialog)
                     : FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);
         }
         finally { _transforming = outer; }
-        // ARC-SCRIPT-3555: a host rejection of a finished run's effects goes to the run-time record with the reason this host knows (a not-modelled stop is already there).
+        // ARC-SCRIPT-3555: a host rejection of a finished run's effects goes to the run-time record with the reason this host knows 
         if (finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.ContentUnavailable
-            || finished.Outcome == AreaScriptedUseOutcome.Refused && run.Stop != ScrStop.NotModelled)
+            || finished.Outcome == AreaScriptedUseOutcome.Refused)
             ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, finished.Detail);
         return finished;
     }
@@ -2786,9 +2786,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private AreaScriptedUse FinishRun(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee, bool takesSlides, bool takesDialog)
     {
         // ARC-SCRIPT-018: a call that ended the dispatch (an unreadable callee, the call bound) applied nothing: not a run.
-        // ARC-DEV-157: likewise a question the host cannot answer (get stat of an NPC or of a stat the session does not hold, GS3), which the dispatch
-        // ends as not modelled with nothing applied: reported as refused, not as a silent default.
-        if (run.Stop is ScrStop.UnreadableScript or ScrStop.CallDepth or ScrStop.NotModelled)
+        if (run.Stop is ScrStop.UnreadableScript or ScrStop.CallDepth)
             return new(AreaScriptedUseOutcome.Refused, null, [], run, $"script {run.Script}: {run.Stop}");
         if (_content!.Changed) return new(AreaScriptedUseOutcome.ContentUnavailable, null, [], run, $"script {run.Script}: a script file changed since it was first read");
         var effects = run.Effects;

@@ -78,11 +78,11 @@ public sealed class ScrVitalTests
     }
 
     [TestMethod]
-    public void A_question_the_host_cannot_answer_ends_the_dispatch_not_modelled_and_an_absent_object_stops_the_run()
+    public void A_question_the_host_cannot_answer_fails_its_line_and_an_absent_object_stops_the_run()
     {
         var program = Program(Do(C(ScrCatalogue.Action.GetHitPoints, (Extra, 0), (Local, 4), (Local, 5))));
         var unknown = Host(program);
-        Assert.AreEqual(ScrStop.NotModelled, Use(unknown).Stop, "an object the host does not know");
+        Assert.IsTrue(Use(unknown).Unanswered(), "an object the host does not know");
         var absent = Host(program);
         Assert.AreEqual(ScrStop.MissingObject, ScrDispatcher.RunObject(new(ScrPoint.Use, Item, Eater, null), absent, new() { Admission = Set }).Stop, "no extra object");
     }

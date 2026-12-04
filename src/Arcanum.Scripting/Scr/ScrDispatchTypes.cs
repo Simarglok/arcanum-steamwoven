@@ -116,10 +116,10 @@ public interface IScrHost
     /// interpreter hands the later actions the placeholder <see cref="ScrTransformedObject.Placeholder"/> instead of the old attachee, and the host rebinds it to the made object (<see cref="ScrEffects.Rebind"/>) when it applies the request; a host that
     /// returns false (the default) keeps the old attachee, and reads the object after the transform itself.</summary>
     bool RebindsTransformedAttachee => false;
-    /// <summary>ARC-SCRIPT-3657: whether <see cref="IScrWorldQueries"/> answers a vicinity centred on the placeholder of the object a transform made (it stands where the old attachee stood); false (the default) ends such a run as not modelled.</summary>
+    /// <summary>ARC-SCRIPT-3657: whether <see cref="IScrWorldQueries"/> answers a vicinity centred on the placeholder of the object a transform made (it stands where the old attachee stood); false (the default) fails the asking line.</summary>
     bool AnswersTransformedVicinity => false;
-    /// <summary>ARC-SCRIPT-3658 (ledger TZ13): whether <see cref="TransformedSlot"/> answers the attachments of the object a transform made before the host has made it, so call script ex and change script may name it; false (the default) ends a
-    /// call script ex of it as not modelled.</summary>
+    /// <summary>ARC-SCRIPT-3658 (ledger TZ13): whether <see cref="TransformedSlot"/> answers the attachments of the object a transform made before the host has made it, so call script ex and change script may name it; false (the default) fails the
+    /// line of a call script ex of it.</summary>
     bool AnswersTransformedSlots => false;
     /// <summary>ARC-SCRIPT-3658 (ledger TZ13): the slot at <paramref name="point"/> of a new object of the basic prototype <paramref name="basicPrototype"/>, which reads its prototype's element; null without one. Asked only when <see cref="AnswersTransformedSlots"/>.</summary>
     ScrSlot? TransformedSlot(int basicPrototype, int point) => null;
@@ -170,7 +170,7 @@ public interface IScrAreaQueries
 {
     /// <summary>The area get area stores for the object (0x4CB6A0): the current map's map-list area (0x40FFE0, 0 for a map without a row)
     /// whatever the object's map, and only when that is 0 and the current map is the start map, the area at the object's location
-    /// (0x4CB630); null when the host cannot answer (the dispatch then ends with <see cref="ScrStop.NotModelled"/> and applies nothing).</summary>
+    /// (0x4CB630); null when the host cannot answer (the line then fails alone).</summary>
     int? AreaOf(ScrObjectRef obj);
 }
 
@@ -182,8 +182,8 @@ public interface IScrReactionQueries
 {
     /// <summary>The standard effective reaction (0x4C0CC0) of <paramref name="npc"/> toward <paramref name="pc"/>: 0 while the second object is on the
     /// NPC's enemy list, 50 when the second is not a PC or the first not an NPC, else the NPC's stored reaction with the race, modifier and
-    /// reputation terms and its reaction effects, raised to 50 when the PC mind-controls the NPC; null when the host cannot answer (the dispatch then ends with <see cref="ScrStop.NotModelled"/> and applies
-    /// nothing).</summary>
+    /// reputation terms and its reaction effects, raised to 50 when the PC mind-controls the NPC; null when the host cannot answer (the line then fails
+    /// alone).</summary>
     int? ReactionOf(ScrObjectRef npc, ScrObjectRef pc);
 }
 
@@ -195,8 +195,8 @@ public interface IScrStatQueries
 {
     /// <summary>The object's effective stat <paramref name="stat"/> as the original's stat getter (0x4B0490) gives it: the base value plus the
     /// effects' changes, clamped, with the situational penalties of the getter. Null when the host cannot answer (the object is not a PC or an
-    /// NPC the host knows, or the stat number is one it does not model); the dispatch then ends with <see cref="ScrStop.NotModelled"/> and
-    /// applies nothing.</summary>
+    /// NPC the host knows, or the stat number is one it does not model); the line then fails
+    /// alone.</summary>
     int? EffectiveStat(ScrObjectRef obj, int stat);
 
     /// <summary>Whether the object counts as dumb because of its background (55, 74 or 75, the dumb test 0x45FC00, ledger BG5); the
@@ -211,7 +211,7 @@ public interface IScrStatQueries
 public interface IScrVitalQueries
 {
     /// <summary>The object's current and maximum hit points as the original's pair reads them (0x43D600 and 0x43D5A0: the maximum minus the damage, and the maximum); null when the host cannot answer (the object is not a
-    /// PC or an NPC the host knows); the dispatch then ends with <see cref="ScrStop.NotModelled"/> and applies nothing.</summary>
+    /// PC or an NPC the host knows); the line then fails alone.</summary>
     (int Current, int Maximum)? HitPoints(ScrObjectRef obj);
 
     /// <summary>The object's current and maximum fatigue points (0x45D700 and 0x45D670: the maximum minus the damage, and the maximum); null as <see cref="HitPoints"/>.</summary>
@@ -227,7 +227,7 @@ public interface IScrSkillQueries
     /// <summary>The object's effective skill level, as the original's level functions give it (0x4C5EB0 for a basic skill 0..11,
     /// 0x4C65E0 for a tech skill 12..15 as tech index <paramref name="skill"/> − 12): the base level from the points (a monstrous
     /// critter's melee 20) plus the effects' changes, clamped to 0..20 and capped by the key stat; never the points or the training.
-    /// 0 for an object that is not a PC or an NPC; null when the host cannot answer (the dispatch ends as not modelled).</summary>
+    /// 0 for an object that is not a PC or an NPC; null when the host cannot answer (the line fails).</summary>
     int? SkillLevel(ScrObjectRef obj, int skill);
 }
 
@@ -319,7 +319,7 @@ public interface IScrCritterStateQueries
 
 /// <summary>
 /// ARC-SCRIPT-1772 (ledger CQ1–CQ3): the getters of <see cref="ScrAdmissionSet.CritterFieldActions"/> and, since ARC-SCRIPT-2326, get armor (<see cref="ScrAdmissionSet.CritterArtActions"/>). The original answers each from the object's own field when the object is an NPC (type 0x10) and 0 for every other object type (0x45D010 social class field 0x128,
-/// 0x45D290 origin field 0x123, 0x45D080 faction field 0x124). A host whose admission set holds one of them implements this interface. An answer is null when the host does not know the object (the dispatch ends not modelled, nothing applied).
+/// 0x45D290 origin field 0x123, 0x45D080 faction field 0x124). A host whose admission set holds one of them implements this interface. An answer is null when the host does not know the object (the line fails).
 /// </summary>
 public interface IScrCritterFieldQueries
 {
@@ -333,13 +333,13 @@ public interface IScrCritterFieldQueries
     int? FactionOf(ScrObjectRef obj);
 
     /// <summary>Get armor (action 32, ARC-SCRIPT-2326, ledger AR1–AR3): the armour part of the object's current art id (object field 1 through 0x406CA0, then 0x504030: bits 20..23 of a critter art id, bits 20..22 of a monster's, 0 for any other art type), the look of the
-    /// body armour a critter wears (3 chain, 4 and 6 plate), not an armour class; null when the host does not know the object (the dispatch ends not modelled, nothing applied).</summary>
+    /// body armour a critter wears (3 chain, 4 and 6 plate), not an armour class; null when the host does not know the object (the line fails).</summary>
     int? ArmorOf(ScrObjectRef obj);
 }
 
 /// <summary>
 /// ARC-SCRIPT-3528 (ledger MSC3–MSC6): the questions of get weapon type (70) and get armor coverage (111), <see cref="ScrAdmissionSet.ItemArtActions"/>. A host whose admission set holds one of them implements this interface.
-/// An answer is null when the host does not know it (the dispatch ends not modelled, nothing applied).
+/// An answer is null when the host does not know it (the line fails).
 /// </summary>
 public interface IScrItemArtQueries
 {
@@ -375,8 +375,8 @@ public interface IScrGoldFollowerQueries
 public interface IScrStatAdjustQueries
 {
     /// <summary>
-    /// Whether the host applies an adjustment of base stat <paramref name="stat"/> of <paramref name="obj"/> (the original writes <c>base + value</c> through the stat setter 0x4B0980 for any PC or NPC and stat 0..27; this host's session holds the hero's alignment (stat 19) only). False ends the dispatch with
-    /// <see cref="ScrStop.NotModelled"/> and applies nothing; an absent object never asks.
+    /// Whether the host applies an adjustment of base stat <paramref name="stat"/> of <paramref name="obj"/> (the original writes <c>base + value</c> through the stat setter 0x4B0980 for any PC or NPC and stat 0..27; this host's session holds the hero's alignment (stat 19) only). False fails the line;
+    /// an absent object never asks.
     /// </summary>
     bool CanAdjustStat(ScrObjectRef obj, int stat);
 }
@@ -540,10 +540,10 @@ public readonly record struct ScrGameTime(long DayIndex, int Hour, int Minute, l
 }
 
 /// <summary>ARC-SCRIPT-2824: the game clock a host reads for call script at. A host whose admission set holds that action implements it (<see cref="IScrStoryQueries"/> extends it); a host
-/// that does not ends the dispatch with <see cref="ScrStop.NotModelled"/> when the action runs, as a host with no clock does.</summary>
+/// that does not fails the action's line, as a host with no clock does.</summary>
 public interface IScrTimeQueries
 {
-    /// <summary>The game clock, or null when the host holds none (the dispatch then ends with <see cref="ScrStop.NotModelled"/> and applies nothing).</summary>
+    /// <summary>The game clock, or null when the host holds none (the line then fails alone).</summary>
     ScrGameTime? Time();
 }
 
@@ -856,9 +856,6 @@ public enum ScrStop
     /// <summary>ARC-SCRIPT-042: a call-ex (81) names an attachment point outside 0..35 or the dialog-override slot; the dispatch ends with skip
     /// default and applies nothing (the original would index past the object's script array).</summary>
     CallExPoint,
-    /// <summary>ARC-SCRIPT-050: the host cannot answer a question the original answers (get area on the start map with area 0, ledger GA3, not
-    /// modelled; ARC-DEV-157: get stat of an object or a stat the host does not hold, GS3); the dispatch ends with skip default and applies nothing, and the caller reports the run as not ready.</summary>
-    NotModelled,
 }
 
 /// <summary>A slot to store after the run: the object's slot for the point, or the tile's or sector's attachment.</summary>
@@ -1265,9 +1262,9 @@ public readonly record struct ScrTraceStep(int Line, int Condition, bool Held, i
 /// dialog), or null when nothing ran.</summary>
 public sealed class ScrRunResult
 {
-    internal ScrRunResult(ScrOutcome outcome, ScrStop stop, int? script, int? stopLine, IReadOnlyList<ScrTraceStep> trace, ScrEffects effects, ScrStopSite? stopSite = null)
+    internal ScrRunResult(ScrOutcome outcome, ScrStop stop, int? script, int? stopLine, IReadOnlyList<ScrTraceStep> trace, ScrEffects effects)
     {
-        StopSite = stopSite; Outcome = outcome; Stop = stop; Script = script; StopLine = stopLine; Trace = trace; Effects = effects;
+        Outcome = outcome; Stop = stop; Script = script; StopLine = stopLine; Trace = trace; Effects = effects;
     }
 
     public ScrOutcome Outcome { get; }
@@ -1278,8 +1275,6 @@ public sealed class ScrRunResult
     /// <summary>ARC-SCRIPT-3527: the lines of the dispatch (called scripts included) that failed alone, each clause once; empty when every
     /// executed line ran.</summary>
     public IReadOnlyList<ScrLineFailure> LineFailures { get; internal set; } = Array.Empty<ScrLineFailure>();
-    /// <summary>ARC-SCRIPT-3555: the command a not-modelled, nesting or unreadable stop came from (innermost script, line, side, type); null for other stops.</summary>
-    public ScrStopSite? StopSite { get; internal set; }
     /// <summary>ARC-SCRIPT-3555: the attachment point the run was dispatched from (null when it never reached the interpreter).</summary>
     public int? Point { get; internal set; }
     public IReadOnlyList<ScrTraceStep> Trace { get; }
@@ -1289,7 +1284,7 @@ public sealed class ScrRunResult
     public ScrRunResult WithEffects(ScrEffects effects)
     {
         ArgumentNullException.ThrowIfNull(effects);
-        return new(Outcome, Stop, Script, StopLine, Trace, effects, StopSite) { Point = Point, LineFailures = LineFailures };
+        return new(Outcome, Stop, Script, StopLine, Trace, effects) { Point = Point, LineFailures = LineFailures };
     }
 }
 
@@ -1308,7 +1303,7 @@ public sealed record ScrRunOptions
     /// <summary>ARC-SCRIPT-018: how deep call script (7) may nest, 1..64 (the original's recursion is bounded only by its
     /// stack, ledger OV1). Each called run has its own line budget, and the whole dispatch at most this many budgets.</summary>
     public int MaxCallDepth { get; init; } = 16;
-    /// <summary>ARC-SCRIPT-3555: where refused and not-modelled runs are recorded; null is <see cref="ScrRefusalRecord.Shared"/>.</summary>
+    /// <summary>ARC-SCRIPT-3555: where failed lines are recorded; null is <see cref="ScrRefusalRecord.Shared"/>.</summary>
     public ScrRefusalRecord? Record { get; init; }
 
     internal void Validate()

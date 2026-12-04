@@ -938,9 +938,9 @@ public sealed class AreaUseScriptHostTests
     }
 
     // ARC-DEV-157 (B23, GS1–GS3): a tile script's get stat is the session hero's stat by the original's number (the session tests hold the values); with
-    // no hero, for an NPC and for a stat the session does not hold the dispatch ends as not modelled, reported as refused, with nothing applied.
+    // no hero, for an NPC and for a stat the session does not hold the line fails alone and the run goes on (ARC-SCRIPT-4058).
     [TestMethod]
-    public void A_tile_script_that_reads_a_stat_the_host_cannot_answer_is_refused_as_not_modelled_and_applies_nothing()
+    public void A_tile_script_that_reads_a_stat_the_host_cannot_answer_fails_that_line_and_goes_on()
     {
         WithContent(content =>
         {
@@ -948,17 +948,14 @@ public sealed class AreaUseScriptHostTests
             var tile = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(3, 4), 72, new(198, 257), 0, 0, 770);
             var npcRow = Row(9, 16, 0, 9000);
             var host = new AreaUseScriptHost(session, 1, [Gate(0), npcRow], [Inventory()], content);
-            var version = session.Version;
             var noHero = host.RunPlaced(tile, session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.Refused, noHero.Outcome, noHero.Detail);
-            Assert.AreEqual(ScrStop.NotModelled, noHero.Run!.Stop, "a session without a hero holds no stats");
-            StringAssert.Contains(noHero.Detail, "NotModelled");
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, noHero.Outcome, noHero.Detail);
+            Assert.IsTrue(noHero.Run!.Unanswered(), "a session without a hero holds no stats");
             var unknown = host.RunPlaced(tile with { Script = 771 }, session.Rules.Scripts);
-            Assert.AreEqual(ScrStop.NotModelled, unknown.Run!.Stop);
-            Assert.IsFalse(host.GlobalFlag(43), "the line after the read did not run");
+            Assert.IsTrue(unknown.Run!.Unanswered());
+            Assert.IsTrue(host.GlobalFlag(43), "the line after the read runs");
             var byNpc = host.RunPlaced(tile with { Tile = 73 }, session.Rules.Scripts, null, new ScrObjectRef(1, Entity(9)));
-            Assert.AreEqual(ScrStop.NotModelled, byNpc.Run!.Stop, "an NPC's stats are not read here");
-            Assert.AreEqual(version, session.Version, "nothing applied");
+            Assert.IsTrue(byNpc.Run!.Unanswered(), "an NPC's stats are not read here");
             Assert.IsNull(host.EffectiveStat(new ScrObjectRef(1, Entity(9)), 5));
             Assert.IsNull(host.EffectiveStat(host.Pc, 8));
             Assert.IsFalse(host.IsDumbByBackground(new ScrObjectRef(1, Entity(9))));
@@ -1240,7 +1237,7 @@ public sealed class AreaUseScriptHostTests
 
             using var bare = ConversationSessionFixture.Create();
             var unanswered = new AreaUseScriptHost(bare, 1, [], [items], content).RunItemUse(1, Entity(6), bare.Rules.Scripts);
-            Assert.AreEqual((AreaScriptedUseOutcome.Refused, ScrStop.NotModelled), (unanswered.Outcome, unanswered.Run!.Stop), unanswered.Detail);
+            Assert.IsTrue(unanswered.Run!.Unanswered(), unanswered.Detail);
         });
     }
 

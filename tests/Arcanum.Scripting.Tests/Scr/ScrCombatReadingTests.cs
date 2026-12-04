@@ -61,7 +61,7 @@ public sealed class ScrCombatReadingTests
         host.Weapons[Victim] = 7;
         Assert.AreEqual(7u, Stored(Run(host, Victim)));
         var unknown = Run(With(C(ScrCatalogue.Action.GetWeaponType, (Extra, 0), (Counter, 0))), Victim);
-        Assert.AreEqual(ScrStop.NotModelled, unknown.Stop);
+        Assert.IsTrue(unknown.Unanswered());
         var absent = Run(With(C(ScrCatalogue.Action.GetWeaponType, (Extra, 0), (Counter, 0))), null);
         Assert.AreEqual(ScrStop.MissingObject, absent.Stop);
     }
@@ -73,7 +73,7 @@ public sealed class ScrCombatReadingTests
         host.Coverages[Victim] = 4;
         Assert.AreEqual(4u, Stored(Run(host, Victim)));
         Assert.AreEqual(0xFFu, Stored(Run(With(C(ScrCatalogue.Action.GetArmorCoverage, (Extra, 0), (Counter, 0))), null)), "MSC5: no object stores -1");
-        Assert.AreEqual(ScrStop.NotModelled, Run(With(C(ScrCatalogue.Action.GetArmorCoverage, (Extra, 0), (Counter, 0))), Victim).Stop);
+        Assert.IsTrue(Run(With(C(ScrCatalogue.Action.GetArmorCoverage, (Extra, 0), (Counter, 0))), Victim).Unanswered());
     }
 
     [TestMethod]
@@ -89,7 +89,7 @@ public sealed class ScrCombatReadingTests
         var none = With(C(ScrCatalogue.Action.GetScrollDistance, (Counter, 0)), counters: 9);
         none.NoPlayer = true;
         Assert.AreEqual(0u, Stored(Run(none, Victim)), "MSC2: no player stores 0");
-        Assert.AreEqual(ScrStop.NotModelled, Run(With(C(ScrCatalogue.Action.GetScrollDistance, (Counter, 0))), Victim).Stop);
+        Assert.IsTrue(Run(With(C(ScrCatalogue.Action.GetScrollDistance, (Counter, 0))), Victim).Unanswered());
     }
 
     [TestMethod]

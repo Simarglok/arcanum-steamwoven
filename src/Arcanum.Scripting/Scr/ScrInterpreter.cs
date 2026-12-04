@@ -46,14 +46,14 @@ internal sealed class ScrInterpreter
         // ARC-SCRIPT-049: the objects the dispatch's toggle states left flipped (odd count) and the ones it killed, which its later dead and
         // switched-off tests read (the original flips the flag and kills at once).
         public readonly HashSet<ScrObjectRef> Toggled = new(), Killed = new();
-        // ARC-SCRIPT-1661 (CP12): the (object, stat) pairs the dispatch's adjust stats wrote, which a later get stat of the same pair cannot read (the original writes at once; the host applies after the run), so it ends the dispatch as not modelled.
+        // ARC-SCRIPT-1661 (CP12): the (object, stat) pairs the dispatch's adjust stats wrote, which a later get stat of the same pair cannot read (the original writes at once; the host applies after the run), so that line fails.
         public readonly HashSet<(ScrObjectRef Object, int Stat)> AdjustedStats = new();
         // ARC-SCRIPT-1163 (NS1): the objects the dispatch's critter disbands let go, which its later following tests read (the original removes the leader at once).
         public readonly HashSet<ScrObjectRef> Disbanded = new();
         // ARC-SCRIPT-1899 (0x45DE90, 0x45DFC0): the dispatch's own make follows and disbands in order (a disband is a null leader), which its later following tests read: the original joins and leaves inline, the host applies after the run.
         public readonly List<(ScrObjectRef Follower, ScrObjectRef? Leader)> InlineLeaders = new();
-        // ARC-SCRIPT-1772 (CQ4, CQ5): the objects the dispatch's toggle invulnerability left flipped (odd count), which its later invulnerable tests read; the objects whose faction a set faction wrote, which a later get faction cannot read (the host applies after the run), so it
-        // ends the dispatch as not modelled; and the name numbers its renames wrote, which a later is-named test of the same object reads (the original writes the field at once). A rename the host cannot apply refuses the whole run, so the read is only ever of an NPC.
+        // ARC-SCRIPT-1772 (CQ4, CQ5): the objects the dispatch's toggle invulnerability left flipped (odd count), which its later invulnerable tests read; the objects whose faction a set faction wrote, which a later get faction cannot read (the host applies after the run), so that
+        // line fails; and the name numbers its renames wrote, which a later is-named test of the same object reads (the original writes the field at once). A rename the host cannot apply refuses the whole run, so the read is only ever of an NPC.
         public readonly HashSet<ScrObjectRef> InvulnerabilityToggled = new(), FactionSet = new();
         public readonly Dictionary<ScrObjectRef, int> Names = new();
         // ARC-SCRIPT-1164 (E5-b): the sector and generator toggles of the dispatch, which its later conditions and toggles read back (the original writes the tables at once), the open states its open toggles left, and the requests themselves.
@@ -151,14 +151,13 @@ internal sealed class ScrInterpreter
     {
         internal int Type { get; } = type;
     }
-    // An unreadable callee, a question the host cannot answer, or a nesting deeper than the bound ends the whole dispatch.
-    private sealed class CallRefusedStop(int script, ScrStop stop) : Exception
+    // ARC-SCRIPT-4058: a question the host leaves unanswered, asked before the clause emitted anything: its line fails alone, as the original's actions go on to
+    // the next line on their own failures (SLL3). A callee's line is caught by the callee's own run loop.
+    private sealed class UnansweredStop : Exception;
+    // An unreadable callee, a point outside the script array or a nesting deeper than the bound ends the whole dispatch.
+    private sealed class CallRefusedStop(ScrStop stop) : Exception
     {
-        internal int Script { get; } = script;
         internal ScrStop Stop { get; } = stop;
-        /// <summary>ARC-SCRIPT-3555: the command that threw, set by the innermost run loop.</summary>
-        internal ScrStopSite? Site { get; private set; }
-        internal bool Locate(int script, int line, ScrClauseSide side, int type) { Site ??= new(script, line, side, type); return false; }
     }
 
     private enum Step { Next, Jump, ReturnSkip, ReturnRun, ReturnRunKept, Dialog }
@@ -186,22 +185,25 @@ internal sealed class ScrInterpreter
                 else
                 {
                     try { held = always || Condition(row.Condition, line); }
-                    catch (CallRefusedStop s) when (s.Locate(_number, line, ScrClauseSide.Condition, row.Condition.Type)) { throw; }
-                    action = held ? row.OnTrue : row.OnFalse;
-                    var side = _side = held ? ScrClauseSide.OnTrue : ScrClauseSide.OnFalse;
-                    _actionFailed = false;
-                    if (!Admits(row, side, action)) failed = true;
-                    else
-                        try { (step, target) = Action(action, line); failed = _actionFailed; }
-                        catch (LineFailedStop f) { Fail(new(line, side, ScrRefusalCode.ActionNotAdmitted, f.Type)); failed = true; }
-                        catch (CallRefusedStop s) when (s.Locate(_number, line, side, action.Type)) { throw; }
+                    catch (UnansweredStop) { Unanswered(line, ScrClauseSide.Condition, row.Condition.Type); failed = true; }
+                    if (!failed)
+                    {
+                        action = held ? row.OnTrue : row.OnFalse;
+                        var side = _side = held ? ScrClauseSide.OnTrue : ScrClauseSide.OnFalse;
+                        _actionFailed = false;
+                        if (!Admits(row, side, action)) failed = true;
+                        else
+                            try { (step, target) = Action(action, line); failed = _actionFailed; }
+                            catch (LineFailedStop f) { Fail(new(line, side, ScrRefusalCode.ActionNotAdmitted, f.Type)); failed = true; }
+                            catch (UnansweredStop) { Unanswered(line, side, action.Type); failed = true; }
+                    }
                 }
                 // A loop for the run cannot fill goes on as one over an empty list (PG7): its body must not act without a loop, or on an earlier loop's
                 // object. While a loop runs the original ignores a loop for, so such a line just goes on.
                 if (failed && action.Type == ScrCatalogue.Action.LoopFor && _loop is null) { step = Step.Jump; target = ScrAdmission.AfterLoopEnd(_program, line); }
                 executed++;
                 // The original bounds each run, not a chain of calls; the project bounds the dispatch as well.
-                if (++_shared.Executed > _options.MaxCallDepth * _options.MaxExecutedLines) throw new CallRefusedStop(_number, ScrStop.CallDepth);
+                if (++_shared.Executed > _options.MaxCallDepth * _options.MaxExecutedLines) throw new CallRefusedStop(ScrStop.CallDepth);
                 if (step == Step.Next)
                 {
                     if (line < count - 1) { _trace.Add(new(line, row.Condition.Type, held, action.Type, line + 1, failed)); line++; continue; }
@@ -218,8 +220,8 @@ internal sealed class ScrInterpreter
         catch (IndexStop s) { stop = ScrStop.IndexOutOfRange; stopLine = s.Line; }
         catch (CallRefusedStop s) when (_depth == 0)
         {
-            // Nothing of the dispatch applies: an unreadable callee, an unanswered question or a too deep nesting ends it.
-            return new(new(ScrOutcome.SkipDefault, s.Stop, _number, s.Site?.Line, Array.AsReadOnly(_trace.ToArray()), ScrEffects.None, s.Site) { LineFailures = Failures() }, _slot);
+            // Nothing of the dispatch applies: an unreadable callee, a bad call-ex point or a too deep nesting ends it.
+            return new(new(ScrOutcome.SkipDefault, s.Stop, _number, null, Array.AsReadOnly(_trace.ToArray()), ScrEffects.None) { LineFailures = Failures() }, _slot);
         }
 
         var number = _slot.Script;
@@ -318,7 +320,7 @@ internal sealed class ScrInterpreter
         // SQ1–SQ6 (ARC-SCRIPT-1165): daytime is the hour 6 to 17 (0x45ACF0, case 1 at 0x4451FD); global quest state compares the quest's game-wide state (0x4C51A0) with the value (case 7);
         // blessing and curse (cases 8 and 9: 0x4C4280, 0x4C3DD0) over the operand's objects by the list rule of SG6, value read once; rumor known (case 40: 0x4C58D0) of the first object;
         // rumor quelled (case 41: 0x4C5650).
-        ScrCatalogue.Condition.Daytime => (Storyline.Time() ?? throw new CallRefusedStop(_number, ScrStop.NotModelled)).IsDay,
+        ScrCatalogue.Condition.Daytime => (Storyline.Time() ?? throw new UnansweredStop()).IsDay,
         ScrCatalogue.Condition.GlobalQuestState => GlobalQuest(Get(c, 0)) == Get(c, 1),
         ScrCatalogue.Condition.HasBlessing or ScrCatalogue.Condition.HasCurse => BlessingHolds(c, line),
         ScrCatalogue.Condition.RumorKnown => KnownRumor(c, line),
@@ -337,6 +339,8 @@ internal sealed class ScrInterpreter
         Fail(refusal);
         return false;
     }
+
+    private void Unanswered(int line, ScrClauseSide side, int type) => Fail(new(line, side, ScrRefusalCode.QuestionUnanswered, type));
 
     private void Fail(ScrRefusal refusal)
     {
@@ -378,10 +382,10 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.CallScriptAt:
             {
                 // ARC-SCRIPT-2824 (TQ17, TE2; case 55 of 0x447220, one body with call in): the same operands and the same kind-4 Script event, but the delay is the time to the operand's
-                // time of day (counted from the start hour) in game seconds, with no factor 8. The "now" is the clock the host answers; a host with none ends the dispatch with nothing applied.
+                // time of day (counted from the start hour) in game seconds, with no factor 8. The "now" is the clock the host answers; a host with none fails the line.
                 var script = Get(a, 0); var at = Get(a, 1);
                 var triggerer = OptionalObject(a, 2); var attachee = OptionalObject(a, 3);
-                var time = (_host as IScrTimeQueries)?.Time() ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                var time = (_host as IScrTimeQueries)?.Time() ?? throw new UnansweredStop();
                 _calls.Add(new(ScrCallKind.Schedule, script, at, triggerer, attachee, CallAtDelay(Get(a, 4), time)));
                 return (Step.Next, 0);
             }
@@ -416,9 +420,9 @@ internal sealed class ScrInterpreter
             {
                 // GA1: the first object of operand 0, its area into operand 1. The original reads an empty list's uninitialised first slot; an
                 // absent object stops the run (the project rule of the single-object commands). A host that cannot answer (GA3 not modelled)
-                // ends the whole dispatch with nothing applied, so the caller can report it as not ready.
+                // fails the line.
                 var obj = Object(a, 0, line);
-                Set(a, 1, Areas.AreaOf(obj) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled), line);
+                Set(a, 1, Areas.AreaOf(obj) ?? throw new UnansweredStop(), line);
                 return (Step.Next, 0);
             }
             // SN28: play sound plays the effect once without a position; play sound on plays it once on the object's tile;
@@ -590,7 +594,7 @@ internal sealed class ScrInterpreter
                 // object's null handle through the object pool (undefined); the run stops here as at every other object read.
                 var skill = Get(a, 0);
                 var who = Object(a, 1, line);
-                Set(a, 2, skill is >= 0 and < SkillNumbers ? Skills.SkillLevel(who, skill) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled) : 0, line);
+                Set(a, 2, skill is >= 0 and < SkillNumbers ? Skills.SkillLevel(who, skill) ?? throw new UnansweredStop() : 0, line);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetStat:
@@ -598,13 +602,13 @@ internal sealed class ScrInterpreter
                 // GS1 (0x447BEE): the stat number, the object, then the store; the effective stat from the stat getter. GS2: intelligence (4)
                 // above 4 reads 1 for a critter the dumb test (0x45FC00) accepts, which above 4 means a dumb background. The original reads an
                 // absent object's null handle through the object pool (undefined); the run stops here as at every other object read. A host
-                // that cannot answer (GS3, not modelled) ends the whole dispatch with nothing applied, so the caller reports it as not ready.
+                // that cannot answer (GS3) fails the line alone (ARC-SCRIPT-4058).
                 var stat = Get(a, 0);
                 var who = Object(a, 1, line);
                 // ARC-SCRIPT-3974 (GS8): the damage bonus is derived from strength, so a pending adjustment of strength makes it stale too.
                 if (_shared.AdjustedStats.Contains((who, stat)) || (stat == DamageBonusStat && _shared.AdjustedStats.Contains((who, StrengthStat))))
-                    throw new CallRefusedStop(_number, ScrStop.NotModelled);
-                var value = Stats.EffectiveStat(who, stat) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                    throw new UnansweredStop();
+                var value = Stats.EffectiveStat(who, stat) ?? throw new UnansweredStop();
                 if (stat == DumbStat && value > DumbStat && Stats.IsDumbByBackground(who)) value = 1;
                 Set(a, 2, value, line);
                 return (Step.Next, 0);
@@ -612,12 +616,12 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.AdjustGold:
             {
                 // MSC9 (0x447220 case 0x23): operand 0 an object, operand 1 signed. An amount of 0 does nothing; a loss takes effect only when the gold covers it (else nothing). A gain
-                // and an object that is no PC are reached by no installed run (MSC13): the host does not model them and the dispatch ends with nothing applied. An absent object does nothing (MSC9).
+                // and an object that is no PC are reached by no installed run (MSC13): the host does not model them and the line fails. An absent object does nothing (MSC9).
                 if (OptionalObject(a, 0) is not { } who) return (Step.Next, 0);
                 var amount = Get(a, 1);
                 if (amount == 0) return (Step.Next, 0);
-                if (!GoldFollowers.CanAdjustGold(who, amount)) throw new CallRefusedStop(_number, ScrStop.NotModelled);
-                var held = GoldOf(who) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                if (!GoldFollowers.CanAdjustGold(who, amount)) throw new UnansweredStop();
+                var held = GoldOf(who) ?? throw new UnansweredStop();
                 if (held + amount >= 0)
                 {
                     _states.Add(new(ScrStateKind.AdjustGold, who, 0, amount));
@@ -628,11 +632,11 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.AdjustStat:
             {
                 // CP12 (0x447220 case 0x89): the stat number, the object, then the number; the object's base stat (0x4B0740) plus the number goes through the stat setter (0x4B0980: a PC or NPC and a stat 0..27 only, then the stat's range). An absent object
-                // (a null handle) does nothing, as the original's `if handle != 0`; a stat or object the host does not model ends the whole dispatch with nothing applied. Adjustments apply in order after the run (sequential adds clamp each time, as the setter does).
+                // (a null handle) does nothing, as the original's `if handle != 0`; a stat or object the host does not model fails the line. Adjustments apply in order after the run (sequential adds clamp each time, as the setter does).
                 var stat = Get(a, 0);
                 if (OptionalObject(a, 1) is { } who)
                 {
-                    if (!AdjustStats.CanAdjustStat(who, stat)) throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                    if (!AdjustStats.CanAdjustStat(who, stat)) throw new UnansweredStop();
                     var delta = Get(a, 2);
                     _states.Add(new(ScrStateKind.AdjustStat, who, stat, delta));
                     _shared.AdjustedStats.Add((who, stat));
@@ -643,11 +647,10 @@ internal sealed class ScrInterpreter
             {
                 // GR1 (0x447A5A): the first object of operand 0 and of operand 1 (0x44B960), the standard effective reaction of the first toward
                 // the second (0x4C0CC0) into the number operand 2. The original reads an absent object's null handle through the object pool
-                // (undefined); the run stops here as at every other object read. A host that cannot answer ends the whole dispatch with nothing
-                // applied, so the caller reports it as not ready.
+                // (undefined); the run stops here as at every other object read. A host that cannot answer fails the line.
                 var npc = Object(a, 0, line);
                 var pc = Object(a, 1, line);
-                Set(a, 2, Reactions.ReactionOf(npc, pc) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled), line);
+                Set(a, 2, Reactions.ReactionOf(npc, pc) ?? throw new UnansweredStop(), line);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.UseItemWithSkill:
@@ -747,9 +750,9 @@ internal sealed class ScrInterpreter
             {
                 // VT1, VT2 (0x447220 cases 107 and 108): the first object of operand 0 (0x44B960, no null test), its current points (the maximum minus the damage: 0x43D600, 0x45D700) into operand 1 and its maximum
                 // (0x43D5A0, 0x45D670) into operand 2, each by the value store (0x44BB50). An absent object stops the run (the original reads a null handle's fields); a host that cannot answer (an object that is no
-                // PC or NPC it knows) ends the whole dispatch with nothing applied, so the caller reports it as not ready.
+                // PC or NPC it knows) fails the line.
                 var who = Object(a, 0, line);
-                var points = (a.Type == ScrCatalogue.Action.GetHitPoints ? Vitals.HitPoints(who) : Vitals.FatiguePoints(who)) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                var points = (a.Type == ScrCatalogue.Action.GetHitPoints ? Vitals.HitPoints(who) : Vitals.FatiguePoints(who)) ?? throw new UnansweredStop();
                 Set(a, 1, points.Current, line);
                 Set(a, 2, points.Maximum, line);
                 return (Step.Next, 0);
@@ -773,44 +776,44 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.GetFaction:
             {
                 // CQ1–CQ3 (0x447220 cases 0x26, 0x27, 0x59): the first object of operand 0 (0x44B960) and the store of operand 1; the NPC's field through the getter (0x45D010 social class, 0x45D290 origin, 0x45D080 faction), 0 for any other object type. An absent object
-                // stops the run (the project rule of the single-object reads); a host that cannot answer ends the whole dispatch with nothing applied. A faction the run's own set faction wrote is not read back (the host applies after the run).
+                // stops the run (the project rule of the single-object reads); a host that cannot answer fails the line. A faction the run's own set faction wrote is not read back (the host applies after the run).
                 var obj = Object(a, 0, line);
-                if (a.Type == ScrCatalogue.Action.GetFaction && _shared.FactionSet.Contains(obj)) throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                if (a.Type == ScrCatalogue.Action.GetFaction && _shared.FactionSet.Contains(obj)) throw new UnansweredStop();
                 var value = (a.Type switch
                 {
                     ScrCatalogue.Action.GetSocialClass => CritterFields.SocialClassOf(obj),
                     ScrCatalogue.Action.GetOrigin => CritterFields.OriginOf(obj),
                     _ => CritterFields.FactionOf(obj),
-                }) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                }) ?? throw new UnansweredStop();
                 Set(a, 1, value, line);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetArmor:
             {
                 // AR1–AR3 (0x447220 case 0x20): the first object of operand 0 (0x44B960, one object: a group kind gives the first follower or the triggerer) and the store of operand 1 (0x44BB50); the value is the armour part of the object's current art
-                // id (field 1, 0x504030), 0 for an art that is no critter's or monster's. An absent object stops the run; a host that cannot answer ends the whole dispatch with nothing applied.
-                var value = CritterFields.ArmorOf(Object(a, 0, line)) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                // id (field 1, 0x504030), 0 for an art that is no critter's or monster's. An absent object stops the run; a host that cannot answer fails the line.
+                var value = CritterFields.ArmorOf(Object(a, 0, line)) ?? throw new UnansweredStop();
                 Set(a, 1, value, line);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetWeaponType:
             {
-                // MSC3 (0x447220 case 0x46): the first object of operand 0 and the store of operand 1. An absent object stops the run (the original reads an inventory of none, open); an unknown answer ends the dispatch.
-                var value = ItemArt.WeaponType(Object(a, 0, line)) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                // MSC3 (0x447220 case 0x46): the first object of operand 0 and the store of operand 1. An absent object stops the run (the original reads an inventory of none, open); an unknown answer fails the line.
+                var value = ItemArt.WeaponType(Object(a, 0, line)) ?? throw new UnansweredStop();
                 Set(a, 1, value, line);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetArmorCoverage:
             {
                 // MSC5 (case 0x6F): no object, an object that is no item and an item that is no armour all store -1.
-                var value = OptionalObject(a, 0) is { } item ? ItemArt.ArmorCoverage((ScrObjectRef)item) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled) : -1;
+                var value = OptionalObject(a, 0) is { } item ? ItemArt.ArmorCoverage((ScrObjectRef)item) ?? throw new UnansweredStop() : -1;
                 Set(a, 1, value, line);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetScrollDistance:
             {
                 // MSC1, MSC2 (case 0x5A, 0x40E8B0): the installed game's scroll distance switch is on (the command-line option, 10 when absent), so the value is the player's perception / 2 + 3, truncating toward zero; 0 without a player.
-                var value = _host.Player() is { } player ? (Stats.EffectiveStat(player, PerceptionStat) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled)) / 2 + 3 : 0;
+                var value = _host.Player() is { } player ? (Stats.EffectiveStat(player, PerceptionStat) ?? throw new UnansweredStop()) / 2 + 3 : 0;
                 Set(a, 0, value, line);
                 return (Step.Next, 0);
             }
@@ -1008,7 +1011,7 @@ internal sealed class ScrInterpreter
                 var point = Get(a, 1);
                 var number = Get(a, 2);
                 if (OptionalObject(a, 0) is not { } obj) return (Step.Next, 0);
-                if (point is < 0 or >= ScrPoint.Count) throw new CallRefusedStop(_number, ScrStop.CallExPoint);
+                if (point is < 0 or >= ScrPoint.Count) throw new CallRefusedStop(ScrStop.CallExPoint);
                 if (_roles.Attachee == obj && point == _point) { _changedNumber = number; return (Step.Next, 0); }
                 var held = HeldSlot(obj, point) ?? new ScrSlot(0, 0, 0);
                 var stored = held with { Script = number };
@@ -1259,8 +1262,8 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.GetCurrentMinute:
             case ScrCatalogue.Action.GetHoursSinceStartup:
             {
-                // SQ5 (cases 96, 97, 98, 105; 0x45A8D0, 0x45A870, 0x45A8B0, 0x45A890): the game clock into the number store of operand 0. A host with no clock ends the dispatch with nothing applied.
-                var time = Storyline.Time() ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                // SQ5 (cases 96, 97, 98, 105; 0x45A8D0, 0x45A870, 0x45A8B0, 0x45A890): the game clock into the number store of operand 0. A host with no clock fails the line.
+                var time = Storyline.Time() ?? throw new UnansweredStop();
                 Set(a, unchecked((int)(a.Type switch
                 {
                     ScrCatalogue.Action.GetDaySinceStartup => time.DaySinceStartup(),
@@ -1290,13 +1293,13 @@ internal sealed class ScrInterpreter
     [OriginalFunction(0x44B030, OriginalFunctionScope.Partial)]
     private void Call(int script, int line, ScrObjectRef? triggerer, ScrObjectRef? attachee)
     {
-        if (_depth + 1 > _options.MaxCallDepth) throw new CallRefusedStop(script, ScrStop.CallDepth);
+        if (_depth + 1 > _options.MaxCallDepth) throw new CallRefusedStop(ScrStop.CallDepth);
         var lookup = _host.Script(script);
         // A missing script runs nothing (the original's runner returns); an unreadable one is not the original's missing file.
         if (ScrDispatcher.Unavailable(lookup) is { } unavailable)
         {
             if (unavailable == ScrStop.MissingScript) return;
-            throw new CallRefusedStop(script, ScrStop.UnreadableScript);
+            throw new CallRefusedStop(ScrStop.UnreadableScript);
         }
         var program = lookup.Program!;
         // The runner's gates (E4, E5): a trap script and a monster generator attachee run nothing.
@@ -1318,7 +1321,7 @@ internal sealed class ScrInterpreter
                 if (ScrDispatcher.Unavailable(swapped) is { } absent)
                 {
                     if (absent == ScrStop.MissingScript) return;
-                    throw new CallRefusedStop(number, ScrStop.UnreadableScript);
+                    throw new CallRefusedStop(ScrStop.UnreadableScript);
                 }
                 program = swapped.Program!;
             }
@@ -1364,7 +1367,7 @@ internal sealed class ScrInterpreter
     /// place of its own (its own number kept); a dialog action in the callee stores the run's flags and counters in the very slot the
     /// call-ex then writes back (X11), so the writeback is the slot it leaves; a callee that reaches call script is refused (the called
     /// script would skip the gates). Project limits: an absent object stops the caller's run; the
-    /// use point (the trap spot is not modelled for a nested run) refuse the dispatch; a trap object whose script becomes 0 is destroyed instead of its writeback, and a point
+    /// use point (the trap spot is not modelled for a nested run) fails the line; a trap object whose script becomes 0 is destroyed instead of its writeback, and a point
     /// outside 0..35 or the dialog-override slot ends it (<see cref="ScrStop.CallExPoint"/>).
     /// </summary>
     [OriginalFunction(0x44B170, OriginalFunctionScope.Partial)]
@@ -1372,18 +1375,18 @@ internal sealed class ScrInterpreter
     {
         if (attachee is not { } obj) throw new MissingObjectStop(at);
         // ARC-SCRIPT-2440: the made object has no slot yet, unless the host answers its prototype's (ARC-SCRIPT-3658).
-        if (ScrTransformedObject.Is(obj) && !_host.AnswersTransformedSlots) throw new CallRefusedStop(_number, ScrStop.NotModelled);
-        if (point is < 0 or >= ScrPoint.Count || point == ScrPoint.DialogOverride) throw new CallRefusedStop(_number, ScrStop.CallExPoint);
+        if (ScrTransformedObject.Is(obj) && !_host.AnswersTransformedSlots) throw new UnansweredStop();
+        if (point is < 0 or >= ScrPoint.Count || point == ScrPoint.DialogOverride) throw new CallRefusedStop(ScrStop.CallExPoint);
         if (point == ScrPoint.Use)
             throw new LineFailedStop(ScrCatalogue.Action.CallScriptEx);
-        if (_depth + 1 > _options.MaxCallDepth) throw new CallRefusedStop(_number, ScrStop.CallDepth);
+        if (_depth + 1 > _options.MaxCallDepth) throw new CallRefusedStop(ScrStop.CallDepth);
         var slot = HeldSlot(obj, point);
         if (slot is not { Script: not 0 } own) return;
         var lookup = _host.Script(own.Script);
         if (ScrDispatcher.Unavailable(lookup) is { } unavailable)
         {
             if (unavailable == ScrStop.MissingScript) return;
-            throw new CallRefusedStop(own.Script, ScrStop.UnreadableScript);
+            throw new CallRefusedStop(ScrStop.UnreadableScript);
         }
         var program = lookup.Program!;
         if (ScrDispatcher.IsTrapScript(own.Script, program) || _host.IsMonsterGenerator(obj)) return;
@@ -1403,7 +1406,7 @@ internal sealed class ScrInterpreter
                 if (ScrDispatcher.Unavailable(swapped) is { } absent)
                 {
                     if (absent == ScrStop.MissingScript) return;
-                    throw new CallRefusedStop(number, ScrStop.UnreadableScript);
+                    throw new CallRefusedStop(ScrStop.UnreadableScript);
                 }
                 program = swapped.Program!;
             }
@@ -1634,8 +1637,8 @@ internal sealed class ScrInterpreter
     private IReadOnlyList<ScrObjectRef> Vicinity(ScrFocusKind kind)
     {
         if (_roles.Attachee is not { } centre) return [];
-        // ARC-SCRIPT-2440: around the object a transform made (not made yet while the run is read) is not answerable; the run stops rather than loop over nobody.
-        if (ScrTransformedObject.Is(centre) && !_host.AnswersTransformedVicinity) throw new CallRefusedStop(_number, ScrStop.NotModelled);
+        // ARC-SCRIPT-2440: around the object a transform made (not made yet while the run is read) is not answerable; the line fails rather than loop over nobody.
+        if (ScrTransformedObject.Is(centre) && !_host.AnswersTransformedVicinity) throw new UnansweredStop();
         var list = (kind is ScrFocusKind.EverySceneryInVicinity or ScrFocusKind.AnySceneryInVicinity ? World.SceneryInVicinity(centre) : kind == ScrFocusKind.EveryPortalInVicinity ? Portals.PortalsInVicinity(centre) : kind is ScrFocusKind.EveryContainerInVicinity or ScrFocusKind.AnyContainerInVicinity ? Containers.ContainersInVicinity(centre) :
             kind == ScrFocusKind.EveryItemInVicinity ? Lying.ItemsInVicinity(centre) : World.CrittersInVicinity(centre))
             ?? throw new InvalidOperationException("SCR_WORLD_VICINITY_NULL");

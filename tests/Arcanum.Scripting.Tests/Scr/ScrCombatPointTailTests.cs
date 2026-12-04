@@ -107,20 +107,20 @@ public sealed class ScrCombatPointTailTests
     }
 
     [TestMethod]
-    public void Adjust_stat_reads_its_number_from_a_variable_and_a_stat_or_object_the_host_does_not_model_ends_the_dispatch_with_nothing_applied()
+    public void Adjust_stat_reads_its_number_from_a_variable_and_a_stat_or_object_the_host_does_not_model_fails_the_line()
     {
         var variable = Program(Do(C(ScrCatalogue.Action.Assign, (Local, 0), N(-30))), Do(C(ScrCatalogue.Action.AdjustStat, N(19), (Triggerer, 0), (Local, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         var host = With(variable);
         host.Adjustable.Add((Pc, 19));
         Assert.AreEqual(-30, Hit(host).Effects.States.Single().Value);
-        // The hero's alignment only: strength (0) of the hero, or the alignment of another object, ends as not modelled with no effect (the original would write both).
+        // The hero's alignment only: for strength (0) of the hero, or the alignment of another object, the line fails (the original would write both).
         foreach (var (who, stat) in new[] { (Pc, 0), (Victim, 19) })
         {
             var refused = With(Program(Do(C(ScrCatalogue.Action.AdjustStat, N(stat), (who == Pc ? Triggerer : Extra, 0), N(5))), Do(C(ScrCatalogue.Action.SetGlobalFlag, N(9))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
             refused.Adjustable.Add((Pc, 19));
             var run = Hit(refused);
-            Assert.AreEqual(ScrStop.NotModelled, run.Stop, $"stat {stat} of {who.Code}");
-            Assert.AreEqual(0, run.Effects.States.Count + run.Effects.GlobalFlags.Count, "nothing applied");
+            Assert.IsTrue(run.Unanswered(), $"stat {stat} of {who.Code}");
+            Assert.AreEqual((0, 1), (run.Effects.States.Count, run.Effects.GlobalFlags.Count), "the adjust line fails; the flag line after it applies");
             CollectionAssert.AreEqual(new[] { (who, stat) }, refused.AskedAdjust);
         }
     }
@@ -151,15 +151,15 @@ public sealed class ScrCombatPointTailTests
     [TestMethod]
     public void A_get_stat_after_an_adjust_of_the_same_stat_cannot_read_the_pending_write()
     {
-        // The host applies the adjustments after the run, so the run's own read of the adjusted stat would see the old value: the dispatch ends as not modelled instead.
+        // The host applies the adjustments after the run, so the run's own read of the adjusted stat would see the old value: that line fails instead.
         var program = Program(Do(C(ScrCatalogue.Action.AdjustStat, N(19), (Triggerer, 0), N(-200))), Do(C(ScrCatalogue.Action.GetStat, N(19), (Triggerer, 0), (Local, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         var inner = new FakeHost();
         inner.Attach(Sword, 7, 700, program);
         var host = new StatHost(inner);
         var set = new ScrAdmissionSet("tail-stat", Set.Conditions, Set.Actions.Append(ScrCatalogue.Action.GetStat), Set.ValueKinds, Set.FocusKinds);
         var run = Hit(host, set);
-        Assert.AreEqual(ScrStop.NotModelled, run.Stop);
-        Assert.AreEqual(0, run.Effects.States.Count);
+        Assert.IsTrue(run.Unanswered());
+        Assert.AreEqual(1, run.Effects.States.Count, "the adjustment of the line before stays");
     }
 
     private sealed class StatHost(FakeHost inner) : IScrHost, IScrCritterQueries, IScrStatAdjustQueries, IScrStatQueries

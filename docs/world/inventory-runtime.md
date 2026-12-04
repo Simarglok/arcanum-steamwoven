@@ -209,8 +209,8 @@ while a book is in the hero's pack the discipline's expertise is higher by the h
   `TechBookRealDataTests`); the effects 168 to 175 are read from `rules/effect.mes` (one change each: +1 expertise in the discipline).
 - **Host.** `SessionItemScripts.Admission` admits get stat. The session answers it for the hero only, under the effect list the move's earlier runs left
   (`ItemScriptRuns.Stat`, `GameSessionOwner.QueryHeroScriptStat` when no run changed the list; the level and the alignment are the stored values,
-  GS3); another object, a stat the session does not hold and a session without a hero end the run as not modelled, which refuses the move
-  (`ItemScriptUnsupported`). A run that reads a stat after an effect change of the same run that moves the stat (the session applies a run's changes after it) is refused too;
+  GS3); another object, a stat the session does not hold and a session without a hero fail the asking line alone and the move commits
+  (ARC-SCRIPT-4058, ledger [UQ4](../research/ledger/scripts.md#a-question-the-host-cannot-answer-fails-its-line-arc-script-4058)). A run that reads a stat after an effect change of the same run that moves the stat (the session applies a run's changes after it) is refused too;
   the book reads before it adds. The viewer's `AreaInventoryHost.EffectRules` is the hero's effect tables (`AreaItemScriptHost.EffectDefinition`); until
   ARC-DEV-366 the host knew no effect rule at all, so every item script that adds an effect was refused in the viewer.
 - **Room.** The original's effect list has no bound ([EF1](../research/ledger/character.md)); the session's bound for the hero is 1024 entries

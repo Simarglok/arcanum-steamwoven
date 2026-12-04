@@ -65,12 +65,12 @@ public sealed class ScrSkillTests
     }
 
     [TestMethod]
-    public void Get_skill_the_host_cannot_answer_ends_the_dispatch_as_not_modelled()
+    public void Get_skill_the_host_cannot_answer_fails_its_line()
     {
         var host = new SkillHost(new FakeHost()) { Unanswered = true };
         host.Inner.Attach(Npc, Use, 2023, Program(Do(GetSkill(6, Triggerer, 0)), Do(C(ScrCatalogue.Action.ReturnSkipDefault))));
         var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, S11);
-        Assert.AreEqual(ScrStop.NotModelled, run.Stop);
+        Assert.IsTrue(run.Unanswered());
     }
 
     [TestMethod]

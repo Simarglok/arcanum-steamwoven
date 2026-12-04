@@ -184,7 +184,7 @@ public sealed class ScrDeferredCallTests
         var host = With(Program(Do(C(55, N(2023), N(4), (Triggerer, 0), (Attachee, 0), N(3600))), Do(C(55, N(7), N(0), (Extra, 0), (Player, 0), N(3600))), Do(C(1))));
         // A host with no clock ends the dispatch with nothing applied (as the clock actions do).
         var none = Run(host);
-        Assert.AreEqual(ScrStop.NotModelled, none.Stop);
+        Assert.IsTrue(none.Unanswered());
         Assert.AreEqual(0, none.Effects.Calls.Count);
         host.Clock = At(15, 0);
         CollectionAssert.AreEqual(new[]

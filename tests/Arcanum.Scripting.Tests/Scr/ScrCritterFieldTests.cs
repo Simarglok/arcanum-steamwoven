@@ -112,12 +112,12 @@ public sealed class ScrCritterFieldTests
     }
 
     [TestMethod]
-    public void A_getter_stops_the_run_for_an_absent_object_and_ends_the_dispatch_not_modelled_for_one_the_host_does_not_know()
+    public void A_getter_stops_the_run_for_an_absent_object_and_fails_its_line_for_one_the_host_does_not_know()
     {
         foreach (var type in Getters)
         {
             var unknown = Hit(With(Store(type, Extra)));
-            Assert.AreEqual(ScrStop.NotModelled, unknown.Stop, $"a{type}: the host answers null");
+            Assert.IsTrue(unknown.Unanswered(), $"a{type}: the host answers null");
             Assert.IsTrue(unknown.Effects.IsEmpty, $"a{type}: nothing applied");
             var host = With(Store(type, Extra));
             var absent = ScrDispatcher.RunObject(new(7, Sword, Pc, null), host, new() { Admission = Set });
@@ -185,13 +185,13 @@ public sealed class ScrCritterFieldTests
     }
 
     [TestMethod]
-    public void A_faction_the_run_itself_set_is_not_read_back_and_ends_the_dispatch_not_modelled()
+    public void A_faction_the_run_itself_set_is_not_read_back_and_that_line_fails()
     {
         var host = With(Program(Do(C(ScrCatalogue.Action.SetFaction, (Extra, 0), N(4))), Do(C(ScrCatalogue.Action.GetFaction, (Extra, 0), (Counter, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
         host.Fields[(ScrCatalogue.Action.GetFaction, Victim)] = 9;
         var run = Hit(host);
-        Assert.AreEqual(ScrStop.NotModelled, run.Stop, "the host applies the set after the run, so the getter cannot know it");
-        Assert.IsTrue(run.Effects.IsEmpty);
+        Assert.IsTrue(run.Unanswered(), "the host applies the set after the run, so the getter cannot know it");
+        Assert.AreEqual((ScrOutcome.RunDefault, 1), (run.Outcome, run.Effects.ObjectStates.Count), "the set faction stays and the return runs");
         var origin = With(Program(Do(C(ScrCatalogue.Action.SetFaction, (Extra, 0), N(4))), Do(C(ScrCatalogue.Action.GetOrigin, (Extra, 0), (Counter, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
         origin.Fields[(ScrCatalogue.Action.GetOrigin, Victim)] = 9;
         Assert.AreEqual(ScrOutcome.RunDefault, Hit(origin).Outcome, "an origin is not changed by a faction");
@@ -223,7 +223,7 @@ public sealed class ScrCritterFieldTests
         CollectionAssert.AreEqual(new[] { (ScrCatalogue.Action.GetArmor, Victim) }, host.Asked);
 
         var unknown = ScrDispatcher.RunObject(new(7, Sword, Pc, Victim), With(Store(ScrCatalogue.Action.GetArmor, Extra)), new() { Admission = ArmorSet });
-        Assert.AreEqual(ScrStop.NotModelled, unknown.Stop);
+        Assert.IsTrue(unknown.Unanswered());
         var absent = ScrDispatcher.RunObject(new(7, Sword, Pc, null), With(Store(ScrCatalogue.Action.GetArmor, Extra)), new() { Admission = ArmorSet });
         Assert.AreEqual((ScrStop.MissingObject, 0), (absent.Stop, absent.StopLine));
         var literal = ScrAdmission.Admit(Program(Do(C(ScrCatalogue.Action.GetArmor, (Attachee, 0), N(5)))), ArmorSet);

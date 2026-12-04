@@ -234,7 +234,7 @@ public sealed class AreaTalkQueryTests
     }
 
     [TestMethod]
-    public void Get_area_is_zero_off_the_start_map_and_stops_the_talk_on_it()
+    public void Get_area_is_zero_off_the_start_map_and_fails_its_line_on_it_without_a_place()
     {
         WithContent(content =>
         {
@@ -244,13 +244,13 @@ public sealed class AreaTalkQueryTests
                 Assert.IsFalse(plain.Flag);
             }
             // The start map with area 0 and a world that cannot place the object (ARC-DEV-178: no StartMapAreaAt, or an answer of null), or a world
-            // without the map list's row (outside map mode), ends the dispatch at get area with nothing applied (the float line before it included).
+            // without the map list's row (outside map mode), fails the get area line alone; the lines that ran keep their effects (ARC-SCRIPT-4058).
             foreach (var mapArea in new (int, bool)?[] { (0, true), null })
             {
                 using var stopped = Create(content, 790, mapArea);
                 var run = stopped.Run();
-                Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.NotModelled), (run.Outcome, run.Stop), mapArea?.ToString() ?? "no map list");
-                Assert.IsTrue(run.Effects.IsEmpty);
+                Assert.IsTrue(run.Unanswered(), mapArea?.ToString() ?? "no map list");
+                Assert.IsFalse(run.Effects.IsEmpty);
             }
         });
     }
@@ -282,7 +282,7 @@ public sealed class AreaTalkQueryTests
             }
             // A town the world cannot place (null) is the old stop.
             using var unknown = Create(content, 790, (0, true), startMapAreaAt: _ => null);
-            Assert.AreEqual(ScrStop.NotModelled, unknown.Run().Stop);
+            Assert.IsTrue(unknown.Run().Unanswered());
         });
     }
 
