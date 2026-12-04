@@ -273,7 +273,7 @@ CL1–CL5, HS9, AW16, SP16, FO7, FO8 and the morale switches act through the rul
   observation). The turn set's check runs after the session granted the new participant's action points (the original's before them):
   in the Original setting the stalled-actor observation keeps the previous value either way (A11); in Steamwoven it records the new
   participant's own points, as A11's fix does for every check. A round that ends and another that begins between two observations (one frame) skips the round start's interrupt
-  of every run. The fidget's animation is not played and its run not held (NPC ART is not read).
+  of every run. The idle restart's fidget animation is not played and its run not held; the timed random fidget (ARC-COMBAT-3979, ATB29, ATB30: `AreaTimedFidget`, `AreaAiHost.TimedFidget`, goal 2's nodes) is a held run whose stand or stunned frames the viewer draws.
 - **Skill goals.** An NPC's pickpocket (goal 86) and pick locks (goal 67) reach their attempts, which do nothing (the session's pick
   pocket and lock picking are the hero's); any skill but heal does nothing either. The skill animation is the fixed stand-in (NPC ART
   is not read) and is not drawn; the record's flag 0x2 from the goal frame's flag 0x1 is not read (AK2, F0).

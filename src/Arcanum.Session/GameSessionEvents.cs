@@ -153,7 +153,7 @@ public static class SessionEventKinds
     /// <see cref="LockReset"/>, ARC-WORLD-045 <see cref="PartyWait"/>, ARC-COMBAT-008 <see cref="ObjectRespawn"/>, ARC-MAGIC-010
     /// <see cref="SpellRun"/> (saved with the settled runs since ARC-DEV-210, schema 73), ARC-WORLD-062 <see cref="ItemDecay"/>, ARC-WORLD-084 <see cref="AiTick"/>, ARC-WORLD-087
     /// <see cref="HeroEncumbrance"/>, ARC-MAGIC-1568 <see cref="NpcEncumbrance"/>, ARC-WORLD-094 <see cref="Restock"/> and MIG12 S8 the real-time <see cref="WorldMapStep"/> and
-    /// <see cref="TurnBasedStep"/> (not saved) and ARC-DEV-132 (MIG13 S3) the animation-domain <see cref="GoalStep"/> (not saved) without a new version:
+    /// <see cref="TurnBasedStep"/> (not saved), ARC-COMBAT-3979 <see cref="FidgetStep"/> (not saved) and ARC-DEV-132 (MIG13 S3) the animation-domain <see cref="GoalStep"/> (not saved) without a new version:
     /// the life kinds are unchanged, and a build without a kind refuses a save holding one as an unknown kind.
     /// </summary>
     public const int RegistryVersion = 1;
@@ -360,8 +360,13 @@ public static class SessionEventKinds
     /// (a loaded round is rebuilt or resumed by the host's load rule). No entities; value: the real time it was scheduled at.
     /// </summary>
     public const string TurnBasedStep = "combat.step";
-    /// <summary>Pending real-time steps a session holds: one of each kind (<see cref="WorldMapStep"/>, <see cref="TurnBasedStep"/>).</summary>
-    public const int MaxRealSteps = 2;
+    /// <summary>
+    /// ARC-COMBAT-3979 (ATB22, TL30): the timed random fidget's pending event (the original's kind 3, a real-list chain every 4,000 ms), not saved: the host arms it again in a loaded game
+    /// as its rules say. No entities; value: the real time it was scheduled at.
+    /// </summary>
+    public const string FidgetStep = "ambient.fidget";
+    /// <summary>Pending real-time steps a session holds: one of each kind (<see cref="WorldMapStep"/>, <see cref="TurnBasedStep"/>, <see cref="FidgetStep"/>).</summary>
+    public const int MaxRealSteps = 3;
 
     /// <summary>
     /// ARC-DEV-132 (MIG13 S3, goal-table.md §3.2): a goal run's next step, the original's Anim event (kind 1, the animation list, TL32, TL40, GS7): the first
@@ -432,7 +437,7 @@ public static class SessionEventKinds
                 new SpellRunHandler(owner),
                 Validate: payload => payload.Values[0] >= 0 && payload.Values[1] is >= 0 and < Arcanum.Simulation.Magic.SpellRunTable.Slots
                     && payload.Values[2] is >= 1 and <= 3),
-            Real(WorldMapStep, SessionRealStep.WorldMapStep), Real(TurnBasedStep, SessionRealStep.TurnBasedStep),
+            Real(WorldMapStep, SessionRealStep.WorldMapStep), Real(TurnBasedStep, SessionRealStep.TurnBasedStep), Real(FidgetStep, SessionRealStep.Fidget),
             new(GoalStep, GameEventDomain.Animation, GameEventPersistence.NotSaved, GameEventUniqueness.Replace, GameEventScopeRule.EntityMap, 1, 3, 1, 2,
                 new GoalStepHandler(owner),
                 Validate: payload => payload.Values[0] is >= 0 and < GoalRunTable.SlotCount && payload.Values[1] is >= 1 and <= int.MaxValue && payload.Values[2] >= 0,

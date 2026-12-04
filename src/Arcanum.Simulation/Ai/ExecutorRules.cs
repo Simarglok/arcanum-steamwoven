@@ -31,6 +31,7 @@ public static partial class AiExecutorRules
         GoalType.AnimateStunned, GoalType.KnockDown, GoalType.GetUp, GoalType.Dying, GoalType.RunNearTile, GoalType.Animate, GoalType.AnimateKneelMagicHands, GoalType.AnimateReverse,
         GoalType.OpenDoor, GoalType.AttemptOpenDoor, GoalType.CloseDoor, GoalType.AttemptCloseDoor, GoalType.PleaseMove,
         GoalType.Wander, GoalType.WanderSeekDarkness,
+        GoalType.Fidget,
     ];
 
     /// <summary>Whether the executor interprets <paramref name="goal"/>'s nodes (<see cref="InterpretedGoals"/>).</summary>
@@ -468,6 +469,7 @@ public static partial class AiExecutorRules
         GoalType.AnimateKneelMagicHands => KneelNode(owner, top, world),
         GoalType.AnimateReverse => ReverseNode(owner, top, world),
         GoalType.Wander or GoalType.WanderSeekDarkness => WanderNode(owner, top, world, rolls),
+        GoalType.Fidget => FidgetNode(owner, top, world, profile),
         // ARC-DEV-209 (GT49): the opener goals a walker pushes at a closed door (the same nodes as the hero's, over the door ports).
         GoalType.OpenDoor or GoalType.AttemptOpenDoor or GoalType.CloseDoor or GoalType.AttemptCloseDoor => OpenerNode(owner, top, world),
         _ => PauseNode(top),

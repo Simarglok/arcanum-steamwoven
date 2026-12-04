@@ -18,6 +18,10 @@ public interface IAreaHeroRunsViewer
     void HeroStunEnds();
     /// <summary>ARC-COMBAT-1741: one step of the hero's stun run over the stun nodes (the AI host's ports, which read the hero body's stunned ART); null when the viewer has none (the stun then ends at its first step).</summary>
     SessionGoalStepAnswer? StepHeroStun(GoalRun run) => null;
+    /// <summary>ARC-COMBAT-3979: one step of the hero's timed random fidget (goal 2) over the AI host's nodes; null without a host, which ends the run.</summary>
+    SessionGoalStepAnswer? StepHeroFidget(GoalRun run) => null;
+    /// <summary>ARC-COMBAT-3979: the hero's fidget ended (finished or cut short): it shows its standing art again.</summary>
+    void HeroFidgetEnds() { }
     /// <summary>ARC-DEV-189: the knock-down goal's start step (<paramref name="on"/>) forces the hero down (a knock-down result leaves it conscious: the life state alone does not show the fall), its end (false) releases it.</summary>
     void HeroFalls(bool on);
     /// <summary>ARC-DEV-189: the viewer can go on playing the fall or (<paramref name="getUp"/>) the get-up, so the run may keep waiting for it.</summary>
@@ -209,10 +213,13 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public static bool IsHeroTurn(GoalRun run) => run.Owner == Hero && run.Bottom.Goal == GoalType.Rotate;
 
     /// <summary>Whether <paramref name="run"/> is a run of the hero this host steps: its walk (3, 4) or its turn (53).</summary>
-    public static bool IsHeroRun(GoalRun run) => IsHeroWalk(run) || IsHeroTurn(run) || IsHeroTalk(run) || IsHeroUse(run) || IsHeroPickup(run) || IsHeroAttack(run) || IsHeroThrow(run) || IsHeroCast(run) || IsHeroSkill(run) || IsHeroItemUse(run) || IsHeroStun(run) || IsHeroDown(run);
+    public static bool IsHeroRun(GoalRun run) => IsHeroWalk(run) || IsHeroTurn(run) || IsHeroTalk(run) || IsHeroUse(run) || IsHeroPickup(run) || IsHeroAttack(run) || IsHeroThrow(run) || IsHeroCast(run) || IsHeroSkill(run) || IsHeroItemUse(run) || IsHeroStun(run) || IsHeroDown(run) || IsHeroFidget(run);
 
     /// <summary>ARC-DEV-187 (MIG13 S13a): the hero's stun run (goal 57): the session starts it from a life step that stunned the hero, which interrupts the hero's other runs (levels 4 then 1).</summary>
     public static bool IsHeroStun(GoalRun run) => run.Owner == Hero && run.Bottom.Goal == GoalType.AnimateStunned;
+
+    /// <summary>ARC-COMBAT-3979: the hero's timed random fidget run (goal 2).</summary>
+    public static bool IsHeroFidget(GoalRun run) => run.Owner == Hero && run.Bottom.Goal == GoalType.Fidget;
 
     /// <summary>ARC-DEV-189 (MIG13 S13c): the hero's knock-down (goal 62), get-up (63) or dying (31) run: the session starts them from a life step, they interrupt the hero's other runs (knock-down 5 then 3, dying at 5), and the
     /// viewer's fall and get-up animation (<see cref="AreaHeroKnockdown"/>) is their feet.</summary>
@@ -731,6 +738,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (end.Kind == GoalEndKind.Finished) return;
         // ARC-DEV-187: a stun cut short (a knock-down, a death, a reset) still clears the stunned bit (the stun goal's end node).
         if (IsHeroStun(end.Run)) { _viewer.HeroStunEnds(); return; }
+        if (IsHeroFidget(end.Run)) { _viewer.HeroFidgetEnds(); return; }
         // ARC-DEV-189: a knock-down cut short (dying, a reset, a quick load) releases the forced fall (an unconscious or dead hero lies by its life state).
         if (IsHeroDown(end.Run)) { if (end.Run.Bottom.Goal == GoalType.KnockDown) _viewer.HeroFalls(false); return; }
         // The rotate goal's end node snaps the facing to the target, even when the run was interrupted (GT102): the walk that interrupted it draws its own facing after.
@@ -786,6 +794,14 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
             Steps++;
             if (_viewer.StepHeroStun(run) is { NextDelayMs: not null } playing) return playing;
             _restartAfterStep = true; _viewer.HeroStunEnds();
+            return SessionGoalStepAnswer.End;
+        }
+        // ARC-COMBAT-3979: the hero's timed random fidget plays over the AI host's nodes; its end is the stepper's, so the idle restart follows it (ATB23).
+        if (IsHeroFidget(run))
+        {
+            Steps++;
+            if (_viewer.StepHeroFidget(run) is { NextDelayMs: not null } playing) return playing;
+            _restartAfterStep = true; _viewer.HeroFidgetEnds();
             return SessionGoalStepAnswer.End;
         }
         // ARC-DEV-189: the hero's states. The knock-down (62) forces the viewer's fall and ends when it lies (an unconscious hero stays down by its life state; a conscious one gets up by the viewer's own rule, the 200 ms wait and the get-up

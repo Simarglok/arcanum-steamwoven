@@ -987,6 +987,7 @@ public partial class TerrainViewerApp
         if (AreaAiHostNow() is not { } host) return;
         // The view's sectors are touched in every frame the world runs, whether or not the frame step did (a smoke's frames call it only when they say so).
         TouchAreaView();
+        SyncTimedFidget();
         // ARC-DEV-371: the critters a heartbeat or another run created since the last frame are notified (a run that went through Awarded was noted at once).
         if (_useScriptHost is { } scripted) NoteScriptCreations(scripted.Host.TakeCreations());
         // ARC-SCRIPT-2749: the destroy points a wear path asked (an item worn out under an attack, the critical "destroy weapon") show their lines and awards from the frame, as no wear caller takes them.
@@ -1112,6 +1113,12 @@ public partial class TerrainViewerApp
                     _aiFidgets++;
                     PlayNpcFidgetBark(host, notice.Npc);
                     GD.Print($"ARC-WORLD-099 ai-fidget npc={notice.Npc}");
+                    break;
+                case AreaAiNoticeKind.FidgetSound:
+                    // ARC-COMBAT-3979 (0x42CF40): the fidget's frame step leaving frame 1; the hero's fidget sound is not played (NOT READY).
+                    if (notice.Npc == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) break;
+                    _timedFidgetSounds++;
+                    PlayNpcFidgetBark(host, notice.Npc);
                     break;
                 case AreaAiNoticeKind.Sound:
                     // ARC-RENDER-1126: the combat approach goal's alerted bark (0x4296D0), the id the setter stored (AreaAiScene.AlertedSound).

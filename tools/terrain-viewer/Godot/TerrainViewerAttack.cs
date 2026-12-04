@@ -1439,6 +1439,8 @@ public partial class TerrainViewerApp
     private Arcanum.Simulation.Ai.AiAnimationClip? NpcAnimationClip(string entity, int animation)
     {
         // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own; no ART, no clip: the stun ends at once).
+        // ARC-COMBAT-3979: the timed random fidget plays the stand ART.
+        if (animation == Arcanum.Simulation.Ai.TimedFidgetRules.StandAnimation) return FidgetStandClip(entity);
         if (entity == Arcanum.Simulation.Ai.AiSchedulerRules.Pc)
             return animation == AreaFallenPoses.Stunned && _worldActor.Profile.Stunned is { } stunned ? new(stunned.FramesPerGroup, stunned.RawFramesPerSecond) : null;
         if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;

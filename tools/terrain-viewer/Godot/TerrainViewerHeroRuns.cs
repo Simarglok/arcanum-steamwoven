@@ -95,6 +95,8 @@ public partial class TerrainViewerApp
 
         public void HeroStunEnds() => app.HeroStunEnded();
         public SessionGoalStepAnswer? StepHeroStun(GoalRun run) => app._aiHost?.StepHeroStun(run);
+        public SessionGoalStepAnswer? StepHeroFidget(GoalRun run) => app._aiHost?.StepHeroFidget(run);
+        public void HeroFidgetEnds() => app._aiHost?.ClearHeroArt();
         public void HeroFalls(bool on) => app.HeroForcedDown(on);
         public bool HeroFellDown => app.HeroFellDownNow;
         public bool HeroStandsUp => app.HeroStandsUpNow;

@@ -6,9 +6,10 @@ namespace Arcanum.Session;
 /// MIG12 S8 (ARC-DEV-127, docs/architecture/clocks-frame.md §3.5): the chains the original keeps on the real-time list (TL32 kinds 12
 /// and 14), which run behind the Esc menu because real time does. <see cref="WorldMapStep"/> is the world-map journey's travel step
 /// (kind 14, TL28: a first step 50 ms after the start, then one every 62 ms of real time, each with its time jump), and
-/// <see cref="TurnBasedStep"/> is the turn-based event (kind 12, TL39), the host's pass over the round's subturns.
+/// <see cref="TurnBasedStep"/> is the turn-based event (kind 12, TL39), the host's pass over the round's subturns; <see cref="Fidget"/> (ARC-COMBAT-3979) is the timed random fidget's chain
+/// (kind 3, TL30), every 4,000 ms.
 /// </summary>
-public enum SessionRealStep { WorldMapStep = 1, TurnBasedStep = 2 }
+public enum SessionRealStep { WorldMapStep = 1, TurnBasedStep = 2, Fidget = 3 }
 
 /// <summary>A real-time step that came due in a pass: its queue record, the step and the real time of its list when it fired. The pass only
 /// reports it; the frame step hands it to the host after the pass (the steps' hosts act on the session, which a handler may not).</summary>
@@ -62,6 +63,7 @@ public sealed partial class GameSessionOwner
     {
         SessionRealStep.WorldMapStep => SessionEventKinds.WorldMapStep,
         SessionRealStep.TurnBasedStep => SessionEventKinds.TurnBasedStep,
+        SessionRealStep.Fidget => SessionEventKinds.FidgetStep,
         _ => throw new ArgumentOutOfRangeException(nameof(step)),
     };
 

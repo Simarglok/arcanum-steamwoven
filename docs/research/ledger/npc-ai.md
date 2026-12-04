@@ -1137,8 +1137,8 @@ ARC-COMBAT-3861 (one reading, F1, 2026-12-03, the executable exports and the ins
 
 Built (ARC-COMBAT-3861, the Simulation slice; the coordinator's answer of 2026-12-03): `TimedFidgetRules` (candidate test ATB21, pick ATB22, drunk art ATB23) and
 `HeroAttackBackRules.ArtCountsAsIdle` with `CombatAnomalyProfile.WineFidgetRefusesAttackBack` (Steamwoven counts animation 23 under the fidget as idle, so the hero
-attacks back; an own follower is still never answered, ATB6). NOT READY: no live chain, goal-2 run or drawing asks these rules and the viewer does not ask the art
-rule, so no critter does this fidget and the Original setting refuses nothing in play until [#3979](https://github.com/Simarglok/arcanum-steamwoven/issues/3979).
+attacks back; an own follower is still never answered, ATB6). No live chain, goal-2 run or drawing asked these rules then, and the viewer did not
+ask the art rule; they followed in ARC-COMBAT-3979 (ATB29, ATB30 below).
 
 ### Auto-animating critters' fidget (ARC-AI-3976)
 
@@ -1156,3 +1156,24 @@ passes the start gate with cost 0 as busy for the tile-sharer rules and the move
 it); `CombatAnomalyProfile.AutoAnimatorNeverWanders` (Original) refuses its wander start, Steamwoven starts it as before. Accepted differences: no goal-2 run is held, so it
 counts busy (and the Original setting refuses the wander) also between a stop from outside and the original's next restart; the 30-tile spin, the stand animation's art
 test (taken as passing) and the fidget's drawing are not built.
+
+### Live timed random fidget (ARC-COMBAT-3979)
+
+ARC-COMBAT-3979 (one reading, F1, 2026-12-04, the executable exports; nothing run):
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| ATB29 | goal 2's nodes (descriptor 0x5A5DD0: 0x42CA90, 0x42CF40, 0x42CDF0, 0x433270, 0x4298D0; end node 0x42B090) | Node 1 asks the playing flag; node 3 begins: refused farther than 30 tiles from the local PC (30 passes), for a stoned object or a PC or NPC with critter flags 0x60; it takes the current art at frame 0 and stores the delay 1000 / the art's rate (100 ms unreadable). Node 2 shows every frame 0..last for one delay and writes no art at the last one (the census row 0x42CF40 said it "resets the art": a ledger slip); the step that leaves frame 1 plays the fidget sound (kind 3). Node 5 goes back to node 3 in the same pass for a holder in combat mode (or an auto-animator, ATB26), so the last frame is followed by frame 0 with no gap and the distance is tested again. The end node (not for a killed run) writes animation 0, or 5 concealed, at frame 0, a refused begin's run too. | Original |
+| ATB30 | the listing (0x4300D0, 0x4B9130, 0x4B98B0, 0x4302D0, 0x440B40) | The four corners of the screen rectangle are converted to tiles from the view origin into one axis-aligned location rectangle, cut to the map; a degenerate one fails. PCs and NPCs in it are listed, both ends included, sector pieces in rows of ascending y and ascending x, within a sector in its object list's order (not read); destroyed, off and inventory objects are left out, "don't draw" is not. The candidate test keeps the order the pick counts from. When the conversion fails the event adds itself again with a delay record it never filled (needs a run-time check; TL30). | Original; the failed conversion is a candidate technical bug, not classified |
+
+Built (ARC-COMBAT-3979): the chain is the session's real-time step `ambient.fidget` (not saved) with `AreaTimedFidget` deciding its life, `AreaAiHost.TimedFidget` lists, picks and
+starts goal 2, `AiExecutorRules.FidgetNode` plays it, the hero's run is stepped by the hero host over the same nodes, and the viewer draws the stand frames (a Wine drinker's
+stunned frames with the fallen and stun poses) and plays an NPC's fidget sound. The attack-back asks `HeroAttackBackRules.ArtCountsAsIdle` (ATB24).
+In the installed data a human's stand art seen in the run has one frame, so its fidget shows nothing; the animated stand arts seen (monsters, 10 to 21 frames) and the
+hero's Wine stun (8 frames) are what a player sees (native smoke stage `fidget`, one run, the player's installation).
+`CombatAnomalyProfile.TimedFidgetChainNeverRestarts` (Original) keeps TL30's death; Steamwoven re-arms. Under `WineFidgetRefusesAttackBack` the Original setting loops the
+stunned art in combat mode and Steamwoven plays it once and goes on with the stand art (coordinator's decisions for the owner, 2026-12-04, AC4). Accepted differences: a
+fidget run is not saved (a loaded critter stands); within a sector the pick counts the host's order; the failed conversion lists nothing and the chain goes on at 4 s; the
+runs the original holds and this host does not (auto-animator and combat-mode fidgets, ARC-AI-3976) keep their critters out of the candidates by the same stand-in. NOT
+READY: the hero's fidget sound, the combat-mode and idle-restart fidgets are still not held runs or drawn, and only the shown map's critters are listed.
+
