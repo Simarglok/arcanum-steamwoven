@@ -30,7 +30,9 @@ below.
   fix and no check and report every one as `FAILED`. A block that fails is
   reported as `FAILED` with its first error line, never as 0 and never from
   partial output; a failed fix block is not run again.
-- Epics carry no `status:*`: no block adds one or counts it as missing.
+- Epics carry no `status:*`: no block adds one or counts it as missing. That is
+  their only exemption from the label checks: check 1 still wants `type:*` and
+  `area:*` on an epic.
 
 ## Fixes
 
@@ -153,16 +155,30 @@ Report only; they run after the fixes.
    ```
 
 5. **Blocked with nothing open**: `status:blocked` and no open blocker relation.
-   With no relation at all (`blockers: 0`) the blocker is only in the text, or
-   missing. One with closed relations is what fix A left (an epic, a second
-   `status:*`, a failed edit or a skipped fix): count those apart.
+   With no relation at all (`blockers: 0`) the blocker is only in the text. Such
+   an issue is listed only when its `Blocked by` section is missing, empty, `none`
+   or `?`; one with a written reason there is blocked on purpose and is only
+   counted, in the first element (`written_reason`). One with closed relations is
+   what fix A left (an epic, a second `status:*`, a failed edit or a skipped fix):
+   count those apart.
 
    ```bash
    set -euo pipefail
-   open_issues() { gh issue list --repo Simarglok/arcanum-steamwoven --state open --limit 3000 --json number,url,createdAt,updatedAt,labels,parent,blockedBy; }
-   open_issues | jq -c '[.[] | select(any(.labels[].name; . == "status:blocked"))
-     | select(all(.blockedBy.nodes[]; .state == "CLOSED"))
-     | {n: .number, url, blockers: .blockedBy.totalCount, epic: any(.labels[].name; . == "epic")}]'
+   open_issues() { gh issue list --repo Simarglok/arcanum-steamwoven --state open --limit 3000 --json number,url,body,labels,blockedBy; }
+   open_issues | jq -c '
+     def reason: (.body // "") | gsub("\r"; "") | gsub("<!--[\\s\\S]*?-->"; "") | split("\n")
+       | reduce .[] as $line ({on: false, text: []};
+           if ($line | test("^#{1,6}[ \t]+blocked by[ \t:]*$"; "i")) then .on = true
+           elif ($line | test("^(#{1,6}[ \t]|---[ \t]*$)")) then .on = false
+           elif .on then .text += [$line]
+           else . end)
+       | .text | join(" ") | ascii_downcase | gsub("^[\\s*-]+|[\\s.]+$"; "");
+     def written: reason as $r | ["", "none", "?", "_no response_"] | index($r) == null;
+     [.[] | select(any(.labels[].name; . == "status:blocked"))
+       | select(all(.blockedBy.nodes[]; .state == "CLOSED"))] as $left
+     | [$left[] | select(.blockedBy.totalCount == 0 and written)] as $reasoned
+     | [{written_reason: ($reasoned | length)}]
+       + [($left - $reasoned)[] | {n: .number, url, blockers: .blockedBy.totalCount, epic: any(.labels[].name; . == "epic")}]'
    ```
 
 ## Report
@@ -176,7 +192,9 @@ unless the fixes alone need more:
    `B missing status to ready Y`, or `FAILED` / `skipped`), then every edited
    issue as a link `[#N](url)`, a failed edit marked `FAILED`. Never cut these.
 3. Counts of the checks: one line per check, in the order above (check 5 as
-   `no relation X, closed relations left Y`).
+   `no relation X, closed relations left Y`, then one line
+   `blocked on a written reason: N` from its `written_reason`; those issues are
+   never listed).
 4. Then the items of each check that found any, as links `[#N](url)`, at most 10
    links on a line, with the short note of the check (missing labels; last branch
    date and issue update date, `epic`; merged PR; no relation or closed relations
