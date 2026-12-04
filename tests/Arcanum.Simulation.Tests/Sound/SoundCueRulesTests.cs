@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Sound;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -182,5 +183,20 @@ public sealed class SoundCueRulesTests
         Assert.IsFalse(SoundCueRules.IsMonstrous(0));
         Assert.IsFalse(SoundCueRules.IsMonstrous(0x10000000), "other critter flags do not count");
         Assert.IsTrue(SoundCueRules.IsMonstrous(0x10000000 | 0x4));
+    }
+
+    [TestMethod]
+    public void A_pcs_sound_base_comes_from_race_and_gender_and_its_fidget_is_offset_three()
+    {
+        // ARC-COMBAT-4060 (0x441C70, NW3/ATB31): (gender + 1 + 2 race) * 10.
+        Assert.AreEqual(10, SoundCueRules.PcSoundBase(CharacterRace.Human, CharacterGender.Female));
+        Assert.AreEqual(20, SoundCueRules.PcSoundBase(CharacterRace.Human, CharacterGender.Male));
+        Assert.AreEqual(40, SoundCueRules.PcSoundBase(CharacterRace.Dwarf, CharacterGender.Male));
+        Assert.AreEqual(120, SoundCueRules.PcSoundBase(CharacterRace.Halfling, CharacterGender.Male));
+        Assert.AreEqual(160, SoundCueRules.PcSoundBase(CharacterRace.HalfOgre, CharacterGender.Male));
+        var pc = new SoundCritter(SoundCueRules.PcType, SoundCueRules.PcSoundBase(CharacterRace.Elf, CharacterGender.Female));
+        Assert.AreEqual(53, SoundCueRules.Critter(CritterSoundAction.Fidget, pc, SoundLocalPc.Present)!.Id);
+        Assert.IsNull(SoundCueRules.Critter(CritterSoundAction.Fidget, pc, SoundLocalPc.Off));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundCueRules.PcSoundBase((CharacterRace)99, CharacterGender.Male));
     }
 }
