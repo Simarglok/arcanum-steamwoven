@@ -10,7 +10,7 @@ namespace Arcanum.World;
 /// ARC-COMBAT-4061 (ledger ATB10, ATB16, ATB25–ATB27, ATB32): the combat-mode, idle-restart and auto-animator fidgets are goal-2 runs on the session's table. The fidget start (0x435BD0,
 /// <see cref="HoldFidget"/>) is asked by the real-time entry into combat mode (0x4B3F80), by the idle restart (0x4B4320, <see cref="Fidget"/>) after a done run of the stepper and after the PC's right button (ARC-COMBAT-4100, <see cref="RestartHeroIdle"/>), by the insert of an
 /// auto-animating PC or NPC into a sector (0x4F2020 → 0x435CE0), by the leaderless routine (0x4AC380) and by a PC's or NPC's concealment ending in combat mode (0x45EE90, which first interrupts
-/// the critter's runs at level 5: built for the changes of the hero's concealment, ARC-COMBAT-4101). Leaving combat mode ends it. ARC-COMBAT-4099: a fidget run is saved with the other goal runs (ATB34, SV2) and a host built over the restored table shows the art its frame holds (<see cref="RestoreFidgetArts"/>); the
+/// the critter's runs at level 5: ARC-COMBAT-4101, ARC-COMBAT-4112). Leaving combat mode ends it. ARC-COMBAT-4099: a fidget run is saved with the other goal runs (ATB34, SV2) and a host built over the restored table shows the art its frame holds (<see cref="RestoreFidgetArts"/>); the
 /// insert that follows a load meets the held run, so an auto-animator holds exactly one.
 /// </summary>
 public sealed partial class AreaAiHost
@@ -22,8 +22,8 @@ public sealed partial class AreaAiHost
     private readonly List<string> _fidgetsDue = [];
     // The sector each loaded PC or NPC was last seen in: a new or another one is an insert into a sector's object list (0x4F2020).
     private readonly Dictionary<string, ResidentSector> _inserted = new(StringComparer.Ordinal);
-    private (bool Combat, bool Concealed)? _heroMode;
-    // The NPCs the session held concealed when last looked: one that left the set was cleared (0x45EE90).
+    private bool? _heroCombat;
+    // The NPCs the session held concealed when last looked or told: one that left the set untold is dressed by the frame.
     private string[] _concealedNpcs = [];
     private readonly Dictionary<string, int> _autoAnimateData = new(StringComparer.Ordinal);
 
@@ -41,8 +41,8 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>
-    /// ARC-COMBAT-4100 (ledger ATB32, ATB35): the idle restart (0x4B4320) the PC's right button (0x54DE50) calls after its level-3 interrupt. A change of the hero's combat mode or
-    /// concealment the same release made is taken first, as the original's toggle runs before the interrupt. True when this call left the hero holding a new fidget run.
+    /// ARC-COMBAT-4100 (ledger ATB32, ATB35): the idle restart (0x4B4320) the PC's right button (0x54DE50) calls after its level-3 interrupt. A change of the hero's combat mode the same
+    /// release made is taken first, as the original's toggle runs before the interrupt (a concealment change was taken at its write). True when this call left the hero holding a new fidget run.
     /// </summary>
     public bool RestartHeroIdle()
     {
@@ -74,7 +74,7 @@ public sealed partial class AreaAiHost
     {
         if (entered) { if (!turnBased && _scene.HeroTurnBased?.Invoke() != true) HoldFidget(id); }
         else if (_session.QueryGoals().RunRunningGoal(id, GoalType.Fidget) is not null) InterruptRuns(id, FidgetLeaveLevel);
-        if (id == Pc && _heroMode is { } mode) _heroMode = mode with { Combat = entered };
+        if (id == Pc && _heroCombat is not null) _heroCombat = entered;
     }
 
     private SessionCombatModeResult WriteCombatMode(string id, bool active, SessionCombatModeContext context)
@@ -84,34 +84,45 @@ public sealed partial class AreaAiHost
         return result;
     }
 
-    // The hero's combat mode and the concealment also change through the viewer's keys and the session's own writes, so the host sees them in its frame (and at once after the
-    // attack event's clear). The concealment is taken first: a concealed hero's combat entry starts no fidget (its art is the crouch) in either order of the two.
+    // The hero's combat mode also changes through the viewer's keys and the session's own writes, so the host sees it in its frame. The concealment is told at the write
+    // (TakeConcealment); the frame only dresses an NPC that left the concealed set without a call (the followers of a destroyed leader).
     private void ObserveHeroMode()
     {
-        if (_session.QueryHero() is null) { _heroMode = null; _concealedNpcs = []; return; }
-        var now = (Combat: _session.QueryCombatMode(SessionCombatant.Hero), Concealed: _session.IsConcealed(SessionCombatant.Hero));
+        if (_session.QueryHero() is null) { _heroCombat = null; _concealedNpcs = []; return; }
+        var combat = _session.QueryCombatMode(SessionCombatant.Hero);
         var concealed = _session.QueryConcealment().Npcs;
         var cleared = _concealedNpcs.Length == 0 ? [] : _concealedNpcs.Except(concealed, StringComparer.Ordinal).ToArray();
         if (!_concealedNpcs.SequenceEqual(concealed, StringComparer.Ordinal)) _concealedNpcs = [.. concealed];
-        if (_heroMode is not { } was) { _heroMode = now; return; }
-        _heroMode = now;
-        var handled = now.Concealed != was.Concealed ? HeroConcealmentChanged(now.Concealed) : [];
+        var was = _heroCombat;
+        _heroCombat = combat;
+        if (was is null) return;
         // A round the entry began means the turn-based option was on.
-        if (now.Combat != was.Combat) CombatModeChanged(Pc, now.Combat, _session.QueryCombatRound() is not null);
+        if (combat != was) CombatModeChanged(Pc, combat, _session.QueryCombatRound() is not null);
         foreach (var npc in cleared)
-            if (Hosts(npc) && !handled.Contains(npc)) ConcealmentCleared(npc);
+            if (Hosts(npc)) ConcealmentCleared(npc);
     }
 
-    // 0x45EE30: every change of the hero's concealment is put on the PC and on each critter of its follower tree, one that already had the state among them, each through 0x45EE90:
-    // the level-5 interrupt, then the art (an NPC's is the host's, written for a critter that can act), then, when cleared, the fidget of a critter in combat mode.
-    private string[] HeroConcealmentChanged(bool concealed)
+    // ARC-COMBAT-4112 (ledger ATB36, ATB37): the session's concealment calls, answered at the change (GameSessionOwner.ConcealmentNotice) in their order, each critter done fully before the next, as
+    // 0x45EE30 does: a bare level-5 interrupt (a leave's own), or 0x45EE90. A critter this host does not run has no run on the table.
+    private void TakeConcealment(IReadOnlyList<SessionConcealmentCall> calls)
     {
-        ConcealmentChanged(Pc, concealed);
-        var followers = _session.QueryFollowerTree(Pc).Where(Hosts).ToArray();
-        foreach (var follower in followers) ConcealmentChanged(follower, _session.IsConcealed(SessionCombatant.Critter(follower)));
-        return followers;
+        foreach (var call in calls)
+        {
+            var id = call.Entity;
+            if (id != Pc)
+            {
+                // Told, so the frame's look does not take it for one that left the set on its own.
+                _concealedNpcs = call.Concealed == true && _session.IsConcealed(SessionCombatant.Critter(id))
+                    ? [.. _concealedNpcs.Append(id).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]
+                    : [.. _concealedNpcs.Where(npc => npc != id)];
+                if (!Hosts(id)) continue;
+            }
+            if (call.Concealed is { } concealed) ConcealmentChanged(id, concealed);
+            else TakeLeave(id);
+        }
     }
 
+    // 0x45EE90 for one critter: the level-5 interrupt, then the art (an NPC's is the host's, written for a critter that can act), then, when cleared, the fidget of a critter in combat mode.
     private void ConcealmentChanged(string id, bool concealed)
     {
         InterruptRuns(id, ConcealmentLevel);
@@ -181,5 +192,5 @@ public sealed partial class AreaAiHost
                 ShowArt(run.Owner, frame.Animation, frame.FrameIndex);
     }
 
-    private void ForgetHeldFidgets() { _fidgetsDue.Clear(); _inserted.Clear(); _autoAnimateData.Clear(); _heroMode = null; _concealedNpcs = []; }
+    private void ForgetHeldFidgets() { _fidgetsDue.Clear(); _inserted.Clear(); _autoAnimateData.Clear(); _heroCombat = null; _concealedNpcs = []; }
 }

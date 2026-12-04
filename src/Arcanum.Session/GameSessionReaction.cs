@@ -199,12 +199,10 @@ public sealed partial class GameSessionOwner
         if (result.Disposition == GameSessionDisposition.Rejected || !(_combat.HeroConcealed || _combat.Concealed.Contains(entity))) return result;
         if (result.Disposition == GameSessionDisposition.NoChange && _revision == long.MaxValue) return RejectReaction(GameSessionFailure.RevisionExhausted);
         EndConcealmentForDialog(entity);
-        if (result.Disposition == GameSessionDisposition.NoChange)
-        {
-            Revise();
-            result = result with { Disposition = GameSessionDisposition.Changed, Version = Version };
-        }
-        return result;
+        if (result.Disposition == GameSessionDisposition.NoChange) Revise();
+        // ARC-COMBAT-4112: the slot's revision is already committed, so the host is told here, before the caller turns the speaker.
+        TellConcealment();
+        return result with { Disposition = GameSessionDisposition.Changed, Version = Version };
     }
 
     /// <summary>The conversation ends (R5): the stored value goes to the remembered slot and the conversation slot is cleared,

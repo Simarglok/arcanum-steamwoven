@@ -61,6 +61,8 @@ public sealed partial class GameSessionOwner
         SettleHeroGrid();
         MarkHotkeyPlaces();
         SettleEncumbrance();
+        // ARC-COMBAT-4112: last, on the settled state: the host answering a concealment change writes the session itself.
+        TellConcealment();
     }
 
     /// <summary>

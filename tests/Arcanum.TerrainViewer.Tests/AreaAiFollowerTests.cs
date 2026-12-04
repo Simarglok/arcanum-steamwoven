@@ -1193,7 +1193,7 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
-    public void A_leave_outside_an_order_ends_the_leavers_run_at_the_next_pump_and_a_join_keeps_it()
+    public void A_leave_outside_an_order_ends_the_leavers_run_and_so_does_a_join()
     {
         var (session, host, _, enemy, companion) = Open();
         host.HeroAttacked(enemy);
@@ -1206,16 +1206,18 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual("left the hero", host.TraceOf(companion)?.Event);
         Assert.IsNotNull(host.RunOf(enemy), "another NPC's run goes on");
 
-        // A free companion's run survives a join (0x45DE90 interrupts nothing, C5).
+        // ARC-COMBAT-4112 (ATB37): a join ends a free companion's run too: 0x45DE90 calls 0x45EE30 with its leader's concealment, whatever it is, and 0x45EE90 interrupts at level 5.
         var (joining, freeHost, _, wolf, loner) = Open(free: true);
         freeHost.PerformAttack(loner, wolf);
         Assert.IsNotNull(freeHost.RunOf(loner));
         Assert.AreEqual(GameSessionDisposition.Changed, joining.ForceJoinParty(joining.Version, loner).Disposition);
+        Assert.IsNull(freeHost.RunOf(loner), "the join ended its run at the write");
+        Assert.AreEqual(0, freeHost.ObserveLeaves().Count, "a join is no leave");
         freeHost.Frames().StepDue();
-        Assert.IsNotNull(freeHost.RunOf(loner), "the join kept its run");
-        Assert.AreEqual(0, freeHost.ObserveLeaves().Count);
+        freeHost.PerformAttack(loner, wolf);
+        Assert.IsNotNull(freeHost.RunOf(loner), "setup: it runs again");
         Assert.AreEqual(GameSessionDisposition.Changed, joining.LeaveParty(joining.Version, loner, new PartyLeave(Force: true)).Disposition);
-        CollectionAssert.AreEqual(new[] { loner }, freeHost.ObserveLeaves().ToArray(), "a leave after the join is seen again");
+        CollectionAssert.AreEqual(new[] { loner }, freeHost.ObserveLeaves().ToArray(), "a leave after the join is answered too");
     }
 
     private sealed class OpenPorts : IGoalStartPorts

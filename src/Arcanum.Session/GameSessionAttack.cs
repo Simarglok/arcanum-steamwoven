@@ -1012,6 +1012,8 @@ public sealed partial class GameSessionOwner
         var concealmentEnded = pending is null && resolution.Refusal == AttackRefusal.None && target.Target.Entity is { } victim
             && EndConcealmentForAttackOn(SessionCombatant.Critter(victim));
         if (concealmentEnded && resolution.Fate == FateUse.None) Revise();
+        // ARC-COMBAT-4112: with the fate's revision committed above, the host is told here, before anything this attack starts.
+        if (concealmentEnded) TellConcealment();
         var throwing = thrown is not null && resolution.Refusal == AttackRefusal.None;
         // ARC-UI-086, ARC-UI-094: an ammunition or gold throw splits its units or coins off the stack at the moment the item leaves (checked by ThrowHeroItem).
         if (throwing && pack?.Split is { } split) thrown = SplitForThrow(pack.Item, split.Count, split.Kind);

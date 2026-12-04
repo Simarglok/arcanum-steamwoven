@@ -100,7 +100,7 @@ public sealed partial class GameSessionOwner
         // ARC-SKILLS-008 (ST2): a follower that leaves is no longer concealed.
         if (next.Standing == CompanionStanding.Free)
         {
-            DropConcealmentOfSubtree(next.Entity);
+            LeaveConcealment(next.Entity);
             ClearNoAttackOnLeave(next.Entity);
             ClearTempusFugitOnLeave(next.Entity);
         }
@@ -259,7 +259,7 @@ public sealed partial class GameSessionOwner
             else _reactions.Records[write.Entity] = write;
         }
         _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, Jilted = true, Loyalty = loyalty }, false);
-        // ARC-SKILLS-008 (ST2): the waiting follower that leaves is no longer concealed.
+        // ARC-SKILLS-008 (ST2): the waiting follower that leaves is no longer concealed. The expiry (0x4AA990) is no 0x45E040 leave, so no call is told (#4118).
         DropConcealmentOfSubtree(current.Entity);
         ClearNoAttackOnLeave(current.Entity);
         ClearTempusFugitOnLeave(current.Entity);

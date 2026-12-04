@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
 /// ARC-COMBAT-4101 (ledger ATB32, ATB36): the level-5 interrupt of a concealment change (0x45EE90) over the hero and its follower tree, and the fidget of a PC or NPC whose
-/// concealment is cleared in combat mode. Invented sectors and NPCs (the rebind tests' fixture), no original data.
+/// concealment is cleared in combat mode. ARC-COMBAT-4112 (ATB37): the unconceal, a dialog's partner, a join and a leave, each answered at the write. Invented sectors and NPCs (the rebind tests' fixture), no original data.
 /// </summary>
 [TestClass]
 public sealed class AreaConcealmentInterruptTests
@@ -67,19 +67,15 @@ public sealed class AreaConcealmentInterruptTests
     }
 
     [TestMethod]
-    public void An_npc_cleared_by_its_unconceal_in_combat_mode_gets_its_fidget_at_the_next_frame()
+    public void An_npc_cleared_by_its_unconceal_in_combat_mode_gets_its_fidget_at_the_write()
     {
         var (f, host) = Setup();
         using var _ = f;
-        Toggle(f, host);
-        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WaitParty(f.Session.Version, f.B).Disposition);
-        Toggle(f, host);
-        Assert.IsTrue(f.Session.IsConcealed(SessionCombatant.Critter(f.B)), "setup: a waiting NPC keeps its concealment");
+        ConcealWaiting(f, host);
         host.EnterCombatMode(f.B);
         Assert.AreEqual(0, Runs(f, f.B).Length, "setup: crouching, no fidget");
 
         host.Unconceal(f.B);
-        host.Frame(2);
 
         Assert.AreEqual(GoalType.Fidget, Runs(f, f.B).Single().Bottom.Goal);
     }
@@ -98,16 +94,93 @@ public sealed class AreaConcealmentInterruptTests
         Assert.AreEqual(0, Runs(f, f.B).Count(r => r.Bottom.Goal == GoalType.PleaseMove), "before the next frame");
     }
 
+    // ARC-COMBAT-4112 (ledger ATB37): the change is answered at the write, so a run started after it, before the host's next frame, goes on.
     [TestMethod]
-    public void The_idle_restart_takes_a_toggle_the_host_has_not_seen()
+    public void A_toggle_is_answered_at_the_write_and_a_run_started_after_it_goes_on()
     {
         var (f, host) = Setup();
         using var _ = f;
         Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the follower has a run");
+
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ToggleHeroConcealment(f.Session.Version).Disposition);
 
-        host.RestartHeroIdle();
+        Assert.AreEqual(0, Runs(f, f.B).Length, "ended at the write");
+        Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc));
+        host.Frame(1);
+        Assert.AreEqual(1, Runs(f, f.B).Length, "the next frame ends nothing");
+    }
+
+    [TestMethod]
+    public void The_unconceals_clear_ends_the_runs_of_the_npc_at_once()
+    {
+        var (f, host) = Setup();
+        using var _ = f;
+        ConcealWaiting(f, host);
+        Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the NPC has a run");
+        Assert.IsTrue(host.StartPleaseMove(f.A, AiSchedulerRules.Pc), "setup: so does another");
+
+        host.Unconceal(f.B);
 
         Assert.AreEqual(0, Runs(f, f.B).Length);
+        Assert.AreEqual(1, Runs(f, f.A).Length, "another NPC's run goes on");
+    }
+
+    // Goal 54 is pushed in the run it stands the NPC up for: its end node's level-5 interrupt marks that run, which ends whole once the step closes.
+    [TestMethod]
+    public void The_unconceal_inside_a_goal_step_ends_the_run_it_was_reached_in()
+    {
+        var (f, host) = Setup();
+        using var _ = f;
+        ConcealWaiting(f, host);
+        host.PerformAttack(f.B, f.A);
+        var run = host.RunOf(f.B) ?? throw new AssertFailedException("setup: the concealed NPC runs an attack");
+
+        for (var step = 0; step < 20 && f.Session.IsConcealed(SessionCombatant.Critter(f.B)); step++) host.Frames().StepDue();
+
+        Assert.IsFalse(f.Session.IsConcealed(SessionCombatant.Critter(f.B)), "setup: a step reached the unconceal");
+        Assert.IsFalse(f.Session.QueryGoals().TryGet(run.Handle, out var open) && !open.Done, "the run ended with the unconceal");
+    }
+
+    [TestMethod]
+    public void A_dialog_start_ends_the_runs_of_a_concealed_partner_outside_the_heros_tree_before_the_next_frame()
+    {
+        var (f, host) = Setup();
+        using var _ = f;
+        ConcealWaiting(f, host);
+        Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the partner has a run");
+
+        var talk = f.Session.BeginReactionConversation(f.Session.Version, f.B, new Arcanum.Simulation.Reaction.ReactionNpcFacts(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false));
+
+        Assert.AreEqual(f.Session.Version, talk.Version, "the result holds the version after the host's writes");
+        Assert.IsFalse(f.Session.IsConcealed(SessionCombatant.Critter(f.B)));
+        Assert.AreEqual(0, Runs(f, f.B).Length);
+        Assert.AreEqual(0, host.ShownAnimation(f.B));
+    }
+
+    // 0x45DE90 and 0x45E040: a join and a leave interrupt at level 5 with nobody concealed.
+    [TestMethod]
+    public void A_join_and_a_leave_end_the_runs_of_the_critter_at_the_write()
+    {
+        var (f, host) = Setup();
+        using var _ = f;
+        Assert.IsTrue(host.StartPleaseMove(f.A, AiSchedulerRules.Pc), "setup: a free NPC runs");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        Assert.AreEqual(0, Runs(f, f.A).Length, "the join");
+
+        Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the follower runs");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.LeaveParty(f.Session.Version, f.B, new PartyLeave(Force: true)).Disposition);
+        Assert.AreEqual(0, Runs(f, f.B).Length, "the leave");
+        Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc));
+        host.Frame(1);
+        Assert.AreEqual(1, Runs(f, f.B).Length, "the next frame's look at the leaves ends nothing the leave did not");
+    }
+
+    // The follower B waits (it leaves the follower list and keeps its concealment), then the hero stands up.
+    private static void ConcealWaiting(AreaAiHostRebindTests.Fixture f, AreaAiHost host)
+    {
+        Toggle(f, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WaitParty(f.Session.Version, f.B).Disposition);
+        Toggle(f, host);
+        Assert.IsTrue(f.Session.IsConcealed(SessionCombatant.Critter(f.B)), "setup: a waiting NPC keeps its concealment");
     }
 }
