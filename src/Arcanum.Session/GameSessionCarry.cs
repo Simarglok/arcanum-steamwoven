@@ -135,7 +135,7 @@ public sealed partial class GameSessionOwner
     }
 
     // ARC-SCRIPT-4040 (IV113): the complexity (field 0x60) of an item as a list of the session gives it. A made item recorded with none (one made while no weight source was attached, as in a save from before this change) reads its prototype's,
-    // which the best-items wield reads through the host's wear facts; the original's object holds the copy of that value from its creation. Any other item, and any recorded value, as listed.
+    // which the best-items wield reads through the host's wear facts; the original's object holds the copy of that value from its creation. Any other item, and any recorded value other than 0, as listed (a record does not tell a kept 0 from none; nothing writes a made item's complexity).
     private int ListedComplexity(string entity, SessionItemFacts listed) =>
         listed.Complexity != 0 || SessionMadeItem.Number(entity) is null ? listed.Complexity : CreatedWeight(listed.Kind.Prototype).Complexity;
 }

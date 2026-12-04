@@ -158,8 +158,8 @@ transfer through `ScrDispatcher.RunObject`, in the executable's order ([ledger I
 - ARC-SCRIPT-4021 ([IV101–IV103](../research/ledger/scripts.md)): a follower's auto-level rewields it after each magick or tech point write of its scheme (a spell learnt, a degree raised, a tech skill point), so a worn item's wield-off and wield-on scripts run again; one that cannot run is logged and the level stands.
 - ARC-SCRIPT-4036 ([IV107–IV109](../research/ledger/scripts.md)): the hero is rewielded after each magick or tech point write of its auto-level scheme and of its character sheet's spell, degree and tech skill clicks; one that cannot run is logged and the write stands.
 - ARC-SCRIPT-4022 ([IV104–IV106](../research/ledger/scripts.md)): an NPC's best-items wield runs wield-on scripts that change skills no weapon is scored with or values the choice reads again, so installed armour such as 8072, 8091, 8094, 8195 and 8224 is worn.
-- ARC-SCRIPT-4040 ([IV113–IV114](../research/ledger/scripts.md)): an NPC's rewield reads a made item's magick or tech complexity as its best-items wield does, the prototype's.
 - ARC-SCRIPT-4039 ([IV110–IV112](../research/ledger/scripts.md)): a best-items wield keeps a weapon that still passes the wear check on; chosen again it runs no move script, and with no weapon chosen it is taken off at the end.
+- ARC-SCRIPT-4040 ([IV113–IV114](../research/ledger/scripts.md)): an NPC's rewield reads a made item's magick or tech complexity as its best-items wield does, the prototype's.
 - Every run uses `SessionItemScripts.Admission` (S6 without the dialog action, story state and deferred calls) and the effect rules
   of the insert-item script above (global flags and printed lines only; a changed attachment, a dialog, story state, a deferred call
   or a trap destruction refuses the transfer). Since ARC-SCRIPT-042 the set also holds the item-effect commands, and a transfer
