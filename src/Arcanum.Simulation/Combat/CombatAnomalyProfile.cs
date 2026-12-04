@@ -171,6 +171,13 @@ public sealed record CombatAnomalyProfile
     public bool CombatEntryRunsHeadSubturn { get; init; }
 
     /// <summary>
+    /// ATB27 (ARC-AI-3976; 0x435CE0, 0x4298D0 → 0x435E60, 0x436040, a gameplay bug of the original): an auto-animating critter (critter flags 2, 0x2) holds a looping fidget, a main run,
+    /// so the wander starters refuse it and a wanderer carrying the bit practically never wanders (82 installed NPC rows carry both). Steamwoven lets it wander (coordinator's decision
+    /// for the owner, 2026-12-04; one static reading, not run in the oracle). The fidget counts as busy for the tile-sharer rules in both settings.
+    /// </summary>
+    public bool AutoAnimatorNeverWanders { get; init; }
+
+    /// <summary>
     /// ATB24 (ARC-COMBAT-3861; 0x4300D0 → 0x423470, a gameplay bug of the original): the timed random fidget plays the stun animation 23 on a critter under a Wine run; a hero attacked during that play enters
     /// combat mode, whose loop of the fidget keeps the animation, so the idle test refuses the attack-back until the run ends. Steamwoven counts that fidget as idle and the hero attacks back (coordinator's
     /// decision for the owner, 2026-12-03). Static reading, not run in the function oracle. NOT READY: no live fidget chain asks yet, so the original setting does not refuse in play.
@@ -281,6 +288,7 @@ public sealed record CombatAnomalyProfile
         OwnFollowerAttackTakesTurn = true,
         CombatEntryRunsHeadSubturn = true,
         WineFidgetRefusesAttackBack = true,
+        AutoAnimatorNeverWanders = true,
         NpcBoomerangEndsDialog = true,
     };
 

@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
@@ -282,5 +283,43 @@ public sealed class AreaAiHeroAttackBackTests
 
         Assert.IsNull(Goal(host, f.A));
         Assert.IsNull(Goal(host, f.B));
+    }
+
+    private static AreaObjectRecord AutoAnimating(AreaObjectRecord row) =>
+        row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == 37 ? f with { Number = 0x2 } : f)] };
+
+    private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host) StackedWithAutoAnimator()
+    {
+        var f = AreaAiHostRebindTests.Open(changeB: AutoAnimating);
+        var hero = AreaAiHostRebindTests.HeroCell;
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [new(f.A, f.RowA, hero), new(f.B, f.RowB, hero)]));
+        return (f, host);
+    }
+
+    [TestMethod]
+    public void An_auto_animating_npc_out_of_combat_is_busy_for_the_tile_sharer_rules()
+    {
+        var (f, host) = StackedWithAutoAnimator();
+        using var _ = f;
+        var tile = host.TileCritters(f.A);
+
+        CollectionAssert.AreEqual(new[] { f.B }, tile.Where(c => c.Busy && c.FidgetOnly).Select(c => c.Id).ToArray());
+        Assert.IsFalse(AiTileSharerRules.AskBlocker(host, f.B), "as the source it finds nobody");
+        Assert.IsFalse(AiTileSharerRules.PleaseMove(host, tile.Single(c => c.Pc), tile.Single(c => c.Id == f.B)), "it is not asked to move");
+        Assert.AreEqual(1, AiTileSharerRules.StepApart(host, f.A), "the step apart does not count it: only A is asked to leave the hero");
+        Assert.IsNull(Goal(host, f.B));
+        Assert.AreEqual(GoalType.PleaseMove, Goal(host, f.A));
+    }
+
+    [TestMethod]
+    public void An_elemental_bodys_write_of_the_bit_makes_the_npc_busy()
+    {
+        var (f, host) = Stacked(both: true, heroInCombat: false);
+        using var _ = f;
+        Assert.IsFalse(host.TileCritters(f.A).Any(c => c.Busy), "setup: nobody is busy");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteObjectFlag(f.Session.Version, f.A, SessionObjectFlagField.Critter2, 0x2, true, false).Disposition);
+
+        CollectionAssert.AreEqual(new[] { f.A }, host.TileCritters(f.B).Where(c => c.Busy).Select(c => c.Id).ToArray());
     }
 }

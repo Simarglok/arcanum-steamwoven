@@ -965,13 +965,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // round starts none.
     private void Fidget(string npc)
     {
-        // ARC-DEV-272 (TH9, GS28): the hero fidgets too, in combat mode outside a round (its critter flags are no auto-animate source).
+        // ARC-DEV-272 (TH9, GS28): the hero fidgets too, in combat mode outside a round (or while an elemental body's write auto-animates it).
         var critter = npc == Pc ? null : Fields(npc)?.Critter;
         if (npc != Pc && critter is null) return;
         var combatMode = _session.QueryCombatMode(npc == Pc ? SessionCombatant.Hero : SessionCombatant.Critter(npc));
         // ARC-DEV-134: the run being ended is still in the table until its step closes; it is not the NPC's animation any more.
         var animating = LiveRuns().Any(r => r.Owner == npc && r.Handle != _ending && !AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal));
-        if (!AiExecutorRules.FidgetAfterRun(this, npc, combatMode, critter is not null && (critter.Flags2 & AutoAnimates2) != 0, animating, artAllows: true)) return;
+        if (!AiExecutorRules.FidgetAfterRun(this, npc, combatMode, AutoAnimates(npc), animating, artAllows: true)) return;
         _notices.Add(new(AreaAiNoticeKind.Fidget, npc, null));
     }
 
@@ -4016,7 +4016,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// ARC-AI-1315 (VA4, VAG4): the critters on the object's tile for the tile-sharer finder and the step apart (0x436720, 0x4364D0): the hero, the shown map's NPCs and the
     /// companions on it, dead ones included (<see cref="CrittersOn"/>), each with its life, its busy-run test (<see cref="GoalRunTable.BusyRun"/>) and a stand-in for the handle
     /// order: the original compares run-time pool handles (OM1), so the order of this list (the hero, the map's NPCs in the scene's order, then the companions) stands for it.
-    /// A critter that holds its combat-mode fidget (<see cref="HoldsCombatFidget"/>) is busy too.
+    /// A critter that holds its idle fidget (<see cref="HoldsIdleFidget"/>: combat mode or auto-animating) is busy too.
     /// </summary>
     public IReadOnlyList<AiTileCritter> TileCritters(string id)
     {
@@ -4029,19 +4029,23 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private AiTileCritter Sharer(string id, GoalRunTable goals, long order)
     {
         var run = goals.BusyRun(id) is not null;
-        var fidget = !run && HoldsCombatFidget(id);
+        var fidget = !run && HoldsIdleFidget(id);
         return new(id, id == Pc, !DeadCritter(id), run || fidget, order, fidget);
     }
 
     /// <summary>
-    /// ARC-AI-3860 (ledger ATB10, ATB15): stands in for the fidget run (goal 2, not carried, so busy) that a PC or NPC idle in combat mode outside a round holds in the original and
-    /// this table does not hold: combat mode, no round and the start gate with cost 0. The hero is left out with the turn-based option on (its entry starts a round, not a fidget);
-    /// an NPC is not, because the end of any of its runs starts the fidget again whatever the option says (0x4B4320). NOT READY (accepted, ATB16): it also counts a critter busy that
-    /// has lost the fidget and not run anything since.
+    /// ARC-AI-3860 (ledger ATB10, ATB15) and ARC-AI-3976 (ATB25–ATB28): stands in for the fidget run (goal 2, not carried, so busy) that the original has on a PC or NPC and this table does
+    /// not hold: outside a round, past the start gate with cost 0, either auto-animating (<see cref="AutoAnimates"/>: the run loops by itself and a map insert starts it) or idle in combat
+    /// mode. The combat-mode case leaves the hero out with the turn-based option on (its entry starts a round, not a fidget); an NPC is not, because the end of any of its runs starts the
+    /// fidget again whatever the option says (0x4B4320). NOT READY (accepted, ATB16, ATB28): it also counts a critter busy that has lost the fidget to a stop from outside and not got it back.
     /// </summary>
-    private bool HoldsCombatFidget(string id) =>
-        _session.QueryCombatRound() is null && _session.QueryCombatMode(id == Pc ? SessionCombatant.Hero : SessionCombatant.Critter(id))
-        && !(id == Pc && _scene.HeroTurnBased?.Invoke() == true) && AiExecutorRules.StartGate(this, id, 0);
+    private bool HoldsIdleFidget(string id) =>
+        _session.QueryCombatRound() is null
+        && (AutoAnimates(id) || _session.QueryCombatMode(id == Pc ? SessionCombatant.Hero : SessionCombatant.Critter(id)) && !(id == Pc && _scene.HeroTurnBased?.Invoke() == true))
+        && AiExecutorRules.StartGate(this, id, 0);
+
+    // ARC-AI-3976: the auto-animate bit (critter flags 2, 0x2) as the session left it (an elemental body writes it) over the data's; the hero's data holds none here.
+    private bool AutoAnimates(string id) => (unchecked((uint)_session.QueryObjectFlags(id).Critter2(unchecked((int)(Fields(id)?.Critter?.Flags2 ?? 0)))) & AutoAnimates2) != 0;
 
     /// <summary>
     /// ARC-AI-1315: the please-move starter's start (0x4363E0 after its choice, gate and busy test): goal 68 on <paramref name="mover"/> with <paramref name="awayFrom"/> stored,
@@ -4846,7 +4850,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>ARC-COMBAT-3609 (0x4A9AD0): whether the hero's state now lets it attack back (<see cref="HeroAttackBackRules.AttacksBack"/> over the hero's goals, the auto attack option and the round).
     /// The art test is stood in for by the scene's <see cref="AreaAiScene.HeroIdle"/> (the hero runs no action). ARC-COMBAT-3667 (ATB10): the fidgets of the combat-mode entry and of the done runs (TH9)
-    /// keep the art's animation 0 and so never refuse; the hero holds no fidget run here (the tile-sharer rules stand in for it, <see cref="HoldsCombatFidget"/>). NOT READY: the timed random fidget's animation 23 under spell 0xAC (ATB13).</summary>
+    /// keep the art's animation 0 and so never refuse; the hero holds no fidget run here (the tile-sharer rules stand in for it, <see cref="HoldsIdleFidget"/>). NOT READY: the timed random fidget's animation 23 under spell 0xAC (ATB13).</summary>
     public bool HeroMayAttackBack() =>
         HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle?.Invoke() ?? true, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
 
