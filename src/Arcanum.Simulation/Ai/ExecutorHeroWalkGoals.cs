@@ -184,8 +184,9 @@ public static partial class AiExecutorRules
             var top = frames[^1];
             var near = ReplanningApproach(frames);
             state.GoalEightWalk = near >= 0;
-            // ARC-WORLD-3899: a step the approach has entered starts the count of refusals over.
-            if (near >= 0 && frames[near].Count > 0 && EnteredStep(top, world)) frames[near] = frames[near] with { Count = 0 };
+            // ARC-WORLD-3899 (ARC-WORLD-3992: under goal 33 and goal 41 too): a step the approach has entered starts the count of refusals and stops over.
+            var counted = top.Goal == GoalType.AttemptMove ? RepeatingApproach(frames, frames.Count - 3) : -1;
+            if (counted >= 0 && frames[counted].Count > 0 && EnteredStep(top, world)) frames[counted] = frames[counted] with { Count = 0 };
             var t = HeroWalkNode(top, state, world);
             if (t.Reason != AiExecutorReason.None) reason = t.Reason;
             if (t.Top is { } changed) frames[^1] = top = changed;
@@ -220,9 +221,9 @@ public static partial class AiExecutorRules
                     frames.RemoveRange(near + 1, frames.Count - near - 1);
                     break;
                 case Move.RouteStopped:
-                    // ARC-WORLD-3992: the route follower stopped without arriving and the walk pops. A frame under it that pushes the walk again would hand the far goal over for ever: stops that did not move the hero are
-                    // counted in that frame (shared with the refused steps above), a stop after progress starts the count over.
-                    var again = RepeatingApproach(frames);
+                    // ARC-WORLD-3992: the followed route is over (arrived or stopped) and the walk pops. A frame under it that pushes the walk again would hand a far goal over for ever: stops that did not move the hero
+                    // are counted in that frame (shared with the refused steps above), the end of a route that moved the hero starts the count over.
+                    var again = RepeatingApproach(frames, frames.Count - 2);
                     var moved = top.PlannedTargetTile is { } handed && world.Tile() != handed;
                     if (again >= 0 && !moved)
                     {
@@ -272,13 +273,10 @@ public static partial class AiExecutorRules
             && frames[near - 1].Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem or GoalType.Talk or GoalType.UseItem ? near : -1;
     }
 
-    // ARC-WORLD-3992: the frame right under the walk on top that pushes that walk again once it pops without arriving: goal 8 (under any parent, goal 33 included) and goal 41; -1 otherwise
+    // ARC-WORLD-3992: <paramref name="under"/> when the frame there, which holds a walk, pushes that walk again once it pops short of its aim: goal 8 (under any parent, goal 33 included) and goal 41; -1 otherwise
     // (the hero's own walk pops for good, and the host caps an attack's approaches).
-    private static int RepeatingApproach(IReadOnlyList<GoalFrame> frames)
-    {
-        var under = frames.Count - 2;
-        return under >= 0 && frames[under].Goal is GoalType.MoveNear or GoalType.UseItemOnTile ? under : -1;
-    }
+    private static int RepeatingApproach(IReadOnlyList<GoalFrame> frames, int under) =>
+        under >= 0 && frames[under].Goal is GoalType.MoveNear or GoalType.UseItemOnTile ? under : -1;
 
     private static bool EnteredStep(GoalFrame step, IAiHeroWalkWorld world) =>
         step.PathIndex > 0 && step.PathIndex <= step.Path.Length && step.Path[step.PathIndex - 1] == world.Tile();
@@ -332,8 +330,7 @@ public static partial class AiExecutorRules
         if ((goal.Flags & GoalFrameFlags.RouteFollow) != 0)
         {
             if ((state.PathFlags & GoalPathFlags.Replan) != 0) return new(Move.Next, 1, Top: goal with { Flags = goal.Flags & ~GoalFrameFlags.RouteFollow });
-            if (at == tile) return new(Move.Pop, Reason: AiExecutorReason.RunToTile);
-            if (!world.RouteFollowing(tile)) return new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile);
+            if (at == tile || !world.RouteFollowing(tile)) return new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile);
             return new(Move.Restart, Delay: HeroRoutePollMs);
         }
         switch (node)

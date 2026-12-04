@@ -145,8 +145,9 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   it the destination again without end. A stop that did not move the hero from the tile of the hand-off is counted in the frame
   that pushes the walk again (goal 8 under any parent, goal 33 included, or goal 41), in the same count and with the same bound as
   the refused steps: the approach plans again after 150 ms, at most 8 times, and the next stop ends the run
-  (`StepBlocked`). A stop after the hero moved starts the count over and plans again at once, so a follower that makes progress is
-  not cut off. The hero's own walk goal ends at its first stop, and an attack's approach stays under the viewer's cap of three
+  (`StepBlocked`). A followed route that ends (stopped or arrived) after the hero moved starts the count over and plans again at
+  once, so a follower that makes progress is not cut off; a step of the table's walk entered under any of these frames starts it
+  over too. Progress means the hero left the tile of the hand-off, not that it came nearer. The hero's own walk goal ends at its first stop, and an attack's approach stays under the viewer's cap of three
   walks. Tests: `HeroTalkGoalsTests.AFollowerThatStopsAtOnceEndsTheFarApproachAfterItsBound` and
   `HeroTalkGoalsTests.AFollowerThatMakesProgressBetweenItsStopsIsNotCutOffAndStartsTheCountOver`.
   A closed door on the way is not such a refusal: the viewer's admitted step opens a
