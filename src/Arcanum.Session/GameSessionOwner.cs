@@ -2361,7 +2361,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (worn)
         {
             // The unwield leaves the item at no location (-1), so the insert check and the hero's list see an unworn item.
-            facts = WithWieldScripts(item.Entity, facts with { InventoryLocation = -1 });
+            facts = WithWieldScripts(item.Entity, facts with { InventoryLocation = -1 }, scripts);
             item = item with { Facts = facts };
         }
         var wieldOff = worn && facts.HasScript(SessionScriptPoint.WieldOff);
@@ -2373,6 +2373,8 @@ public sealed partial class GameSessionOwner : IDisposable
         // script skipped. (The gate of a move from a holder is the PC's transfer script, not the holder's, so a holder's own scripts do not matter.)
         if (origin != _actor.Map && seed.Items.ContainsKey(item.Entity) && (facts.HasScript(own) || facts.HasScript(SessionScriptPoint.InsertItem) || wieldOff) && !ReadsCarriedRow(item.Entity, scripts))
             return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        // ARC-SCRIPT-4018 (IV96): the wield-off script of a worn item the hero gave runs from its own row; one the host reads nothing of here refuses the take whole, as its wield-on run is refused.
+        if (wieldOff && RowUnread(item.Entity, _actor.Map, scripts)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // ARC-WORLD-066: ammunition merges into the hero's stack of the same prototype (its units added, the item deleted, 0x466640),
         // else enters the list as a new stack. The sum must fit 32 bits (the original wraps: crash class, refused in both settings).
         SessionAmmoRecord? ammo = null, into = null;

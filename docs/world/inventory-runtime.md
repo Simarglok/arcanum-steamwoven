@@ -153,6 +153,7 @@ transfer through `ScrDispatcher.RunObject`, in the executable's order ([ledger I
 - ARC-SCRIPT-4012 ([IV90](../research/ledger/scripts.md)): a kit or made item an NPC wears also holds the wield-on and wield-off points it kept or inherits, on the NPC's rewield and on the loot of the worn item.
 - ARC-SCRIPT-4011 ([IV88](../research/ledger/scripts.md)): the same moves of a map item the hero gave or dropped read the get, insert-item and remove-item points of the shown map's seed row; a slot a run kept answers for its point.
 - ARC-SCRIPT-4017 ([IV94](../research/ledger/scripts.md)): a map item carried to another map (or another window of the main map) runs the same points, read from the row the item script host reads by identity (`CarriedRowPoints`); a host without that row keeps the refusal of another map's seed row.
+- ARC-SCRIPT-4018 ([IV96](../research/ledger/scripts.md)): a map item the hero gave an NPC runs its row's wield-on and wield-off points on the NPC's wield and rewield and on the take (or destroy) of the worn item; a row of another map the host cannot read leaves it unworn and refuses the take of it worn.
 - Every run uses `SessionItemScripts.Admission` (S6 without the dialog action, story state and deferred calls) and the effect rules
   of the insert-item script above (global flags and printed lines only; a changed attachment, a dialog, story state, a deferred call
   or a trap destruction refuses the transfer). Since ARC-SCRIPT-042 the set also holds the item-effect commands, and a transfer
