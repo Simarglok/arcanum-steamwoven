@@ -17,10 +17,10 @@ public sealed class ScrCreatureRunTileTests
         ScrAdmissionSet.S3.ValueKinds, ScrAdmissionSet.S3.FocusKinds);
 
     // Lines 2..5 draw, scale and jump; lines 6, 8 and 10 run the triggerer to a tile named by the line, each followed by a return.
-    private static ScrProgram Tile(int add = 5) => Program(
+    private static ScrProgram Tile(int scale = 2, int add = 5) => Program(
         Do(C(ScrCatalogue.Action.DoNothing)), Do(C(ScrCatalogue.Action.DoNothing)),
         Do(C(ScrCatalogue.Action.Random, N(0), N(2), (Local, 0))),
-        Do(C(ScrCatalogue.Action.Multiply, (Local, 0), (Local, 0), N(2))),
+        Do(C(ScrCatalogue.Action.Multiply, (Local, 0), (Local, 0), N(scale))),
         Do(C(ScrCatalogue.Action.Add, (Local, 0), (Local, 0), N(add))),
         Do(C(ScrCatalogue.Action.Goto, (Local, 0))),
         Run(6), Do(C(ScrCatalogue.Action.ReturnSkipDefault)),
@@ -67,5 +67,8 @@ public sealed class ScrCreatureRunTileTests
         Assert.AreEqual(0, Tiles(Walk(ScrRuleProfile.Steamwoven, 1, number: 700)).Length, "another script");
         // Changed data: with + 4 the draw 1 jumps to line 6, the first run-to line, which the switch must not move.
         CollectionAssert.AreEqual(new[] { 6 }, Tiles(Walk(ScrRuleProfile.Steamwoven, 1, program: Tile(add: 4))), "changed data");
+        // With × 3 the draw 0 still computes 5, a target the switch moves, but the shape is not the installed one: line 5 jumps to itself.
+        var scaled = Walk(ScrRuleProfile.Steamwoven, 0, program: Tile(scale: 3));
+        Assert.AreEqual((ScrStop.Budget, (int?)5, 0), (scaled.Stop, scaled.StopLine, Tiles(scaled).Length), "changed shape");
     }
 }
