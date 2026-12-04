@@ -16,7 +16,7 @@ public sealed class ScrWorldTests
     private static readonly ScrRunOptions Steamwoven = new() { Admission = ScrAdmissionSet.S15 };
     private static readonly ScrRunOptions Original = new() { Admission = ScrAdmissionSet.S15, Rules = ScrRuleProfile.Original };
 
-    private sealed class WorldHost(FakeHost inner) : IScrHost, IScrObjectQueries, IScrWorldQueries, IScrSkillQueries, IScrItemQueries
+    internal sealed class WorldHost(FakeHost inner) : IScrHost, IScrObjectQueries, IScrWorldQueries, IScrSkillQueries, IScrItemQueries
     {
         public FakeHost Inner { get; } = inner;
         public Dictionary<ScrObjectRef, int> Names { get; } = new();

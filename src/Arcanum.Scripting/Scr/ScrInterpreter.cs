@@ -362,6 +362,8 @@ internal sealed class ScrInterpreter
             // any other line outside the script ends the run when it is read (E9).
             case ScrCatalogue.Action.Goto:
                 var jump = Get(a, 0);
+                // ARC-SCRIPT-4083 (ledger LLT4): the installed jump of the Crash Site tile script lands one line before its run-to lines.
+                if (!_options.Rules.CreatureRunTileNeverRuns && IsCreatureRunJump(jump)) jump++;
                 return jump switch
                 {
                     ScrGoto.NextLine => (Step.Next, 0),
@@ -1351,6 +1353,16 @@ internal sealed class ScrInterpreter
         _shared.Slots[(attachee, _point)] = stored;
         _shared.SlotWrites.Add(new(ScrSource.Object, attachee, _point, stored));
     }
+
+    // ARC-SCRIPT-4083: tile script 1779 draws random(0, 2) into local variable 0, makes it × 2 + 5 and line 5 jumps there; the run-to actions are
+    // on lines 6, 8 and 10, each followed by a return. The lines' shape is checked too, so changed script data runs as written.
+    private bool IsCreatureRunJump(int target) => _number == 1779 && _line == 5 && target is 5 or 7 or 9 && _program.Count == 12 &&
+        Is(2, ScrCatalogue.Action.Random, (0, 0), (1, 2)) && Is(3, ScrCatalogue.Action.Multiply, (2, 2)) && Is(4, ScrCatalogue.Action.Add, (2, 5)) &&
+        _program.Lines[5].OnTrue is { Type: ScrCatalogue.Action.Goto } jump && jump.Kind(0) == (byte)ScrValueKind.LocalVariable && jump.Values[0] == 0 &&
+        new[] { 6, 8, 10 }.All(i => _program.Lines[i].OnTrue.Type == ScrCatalogue.Action.RunTo && _program.Lines[i + 1].OnTrue.Type == ScrCatalogue.Action.ReturnSkipDefault);
+
+    private bool Is(int line, int type, params (int Slot, int Value)[] operands) =>
+        _program.Lines[line].OnTrue is { } action && action.Type == type && operands.All(o => action.Values[o.Slot] == o.Value);
 
     // ARC-SCRIPT-4041: 30294 call-exes line 6 of 30293, its adding loop's "goto 3"; the removal loop starts on line 7. The line's
     // shape is checked too, so changed script data runs as written.
