@@ -57,6 +57,27 @@ public sealed class SavedHeroRunTests
     }
 
     [TestMethod]
+    public void A_fidget_run_of_the_hero_or_an_npc_is_saved_and_one_naming_a_target_is_not()
+    {
+        // ARC-COMBAT-4099 (ATB34, SV2).
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        var hero = Started(owner, new GoalFrame(GoalType.Fidget));
+        var npc = owner.StartGoal(new GoalStartRequest("atk:npc:a", GoalStarters.GenericStartsAnyway, new GoalFrame(GoalType.Fidget)), new Ports()).Handle!.Value;
+        Assert.AreEqual(SessionGoalFailure.None, owner.ReplaceGoalFrames(npc, [new GoalFrame(GoalType.Fidget) { Node = 2, Animation = 23, FrameIndex = 4, RestMs = 100, Flags = GoalFrameFlags.Playing }]));
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        using (var restored = Restore(Decode(text)))
+        {
+            Assert.AreEqual(GoalType.Fidget, restored.QueryGoals()[hero.Slot]!.Bottom.Goal);
+            var back = restored.QueryGoals()[npc.Slot]!.Bottom;
+            Assert.AreEqual((2, 23, 4, 100, GoalFrameFlags.Playing), (back.Node, back.Animation, back.FrameIndex, back.RestMs, back.Flags));
+            Assert.AreEqual(2, restored.QueryEvents().Count(e => e.Kind == SessionEventKinds.GoalStep), "each run's step is queued");
+            Assert.AreEqual(Uncounted(text), Uncounted(GameSessionSnapshotCodec.Encode(restored.Capture())));
+        }
+        Assert.AreEqual(SessionGoalFailure.None, owner.ReplaceGoalFrames(npc, [new GoalFrame(GoalType.Fidget, "atk:npc:b")]));
+        Assert.AreEqual(hero, owner.Capture().Goals.Runs.Single().Handle, "no fidget names a target");
+    }
+
+    [TestMethod]
     public void An_attack_with_its_approach_walk_is_saved_with_the_walks_replan_flag_and_one_whose_walk_names_another_target_is_not()
     {
         using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());

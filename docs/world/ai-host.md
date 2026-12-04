@@ -274,6 +274,7 @@ CL1–CL5, HS9, AW16, SP16, FO7, FO8 and the morale switches act through the rul
   in the Original setting the stalled-actor observation keeps the previous value either way (A11); in Steamwoven it records the new
   participant's own points, as A11's fix does for every check. A round that ends and another that begins between two observations (one frame) skips the round start's interrupt
   of every run. The fidgets are held goal-2 runs whose frames the viewer draws (ARC-COMBAT-4061; the timed random fidget ARC-COMBAT-3979, ATB29, ATB30: `AreaTimedFidget`, `AreaAiHost.TimedFidget`).
+  They are saved with the other runs, and a host built after a load shows the frame each run holds (ARC-COMBAT-4099, [saved runs](../architecture/saved-runs.md#fidget-runs-arc-combat-4099)).
 - **Skill goals.** An NPC's pickpocket (goal 86) and pick locks (goal 67) reach their attempts, which do nothing (the session's pick
   pocket and lock picking are the hero's); any skill but heal does nothing either. The skill animation is the fixed stand-in (NPC ART
   is not read) and is not drawn; the record's flag 0x2 from the goal frame's flag 0x1 is not read (AK2, F0).

@@ -151,6 +151,7 @@ public partial class TerrainViewerApp
             var heroPick = PickUntil(id => id == AiSchedulerRules.Pc);
             Require(heroPick is { UnderWine: true }, $"the hero was picked under the Wine run: {heroPick}");
             var stunned = new SortedSet<int>();
+            var reloaded = false;
             // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
             for (var i = 0; i < 300 && Running(AiSchedulerRules.Pc); i++)
             {
@@ -160,7 +161,14 @@ public partial class TerrainViewerApp
                     Require(_worldActor.DownPose is { Action: Arcanum.World.ActorDiagnosticAction.Stunned }, "the hero is drawn in the stunned pose");
                     await Shot($"hero-{art.Frame}", AiSchedulerRules.Pc);
                 }
+                // The play goes on over the loaded session and the host built for it.
+                if (!reloaded && host.ArtOf(AiSchedulerRules.Pc) is { Animation: AiExecutorRules.StunAnimation, Frame: >= 2 })
+                {
+                    await SaveAndLoadHeroFidgetAsync(Settle, Require);
+                    reloaded = true; session = _areaSession!; host = AreaAiHostNow()!;
+                }
             }
+            Require(reloaded, "the hero's play was saved and loaded in its middle");
             Require(!Running(AiSchedulerRules.Pc) && host.ArtOf(AiSchedulerRules.Pc) is null, "the hero's play ended and it stands again");
             Require(stunned.Count > 2, "the hero's stunned frames showed: " + string.Join(",", stunned));
             // ARC-COMBAT-4060: the step leaving frame 1 asked for the hero's fidget sound, its race and gender's base + 3.
@@ -182,6 +190,26 @@ public partial class TerrainViewerApp
             _aiForSmoke = aiBefore; _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
         }
+    }
+
+    // ARC-COMBAT-4099 (ATB34, SV2): the hero's fidget under the Wine run is saved in the middle of its play (F7) and loaded (F8): the loaded session holds that run, and the host built for it
+    // shows the stunned art the save was made in.
+    private async Task SaveAndLoadHeroFidgetAsync(Func<int, Task> settle, Action<bool, string> require)
+    {
+        const string pc = AiSchedulerRules.Pc;
+        GoalRun[] Held() => _areaSession!.QueryGoals().RunsOf(pc).Where(r => r.Bottom.Goal == GoalType.Fidget).ToArray();
+        require(Held().Length == 1, "the hero holds one fidget run at the save");
+        var saved = Held()[0];
+        var before = _areaSession;
+        QuickKey(Key.F7);
+        require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved during the fidget: " + _quickSaveStatus);
+        QuickKey(Key.F8);
+        require(_areaSession is not null && !ReferenceEquals(before, _areaSession), "F8 loaded a new session: " + _quickSaveStatus);
+        require(Held() is [var loaded] && loaded.Handle == saved.Handle && loaded.Bottom.FrameIndex == saved.Bottom.FrameIndex, "the load restored the saved fidget run");
+        await settle(1);
+        require(AreaAiHostNow()?.ArtOf(pc) is { Animation: AiExecutorRules.StunAnimation } art && art.Frame >= saved.Bottom.FrameIndex,
+            $"the loaded host shows the saved fidget's art ({AreaAiHostNow()?.ArtOf(pc)}, saved frame {saved.Bottom.FrameIndex})");
+        GD.Print($"ARC-COMBAT-4099 fidget saved-and-loaded frame={saved.Bottom.FrameIndex}");
     }
 
     // ARC-COMBAT-4061 (ATB25, ATB26): the first auto-animating critter of the window whose stand art animates is put beside the hero and holds one fidget run that plays over and over. A window

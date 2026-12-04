@@ -62,6 +62,7 @@ public sealed class AreaAiHostRebindTests
     {
         public void Dispose() => Session.Dispose();
         public required GameSessionOwner Session { get; init; }
+        public required AreaInventoryMap Contents { get; init; }
         public required AreaInventoryHost Inventory { get; init; }
         public required AreaCombatHost Combat { get; init; }
         public required AreaObjectRecord RowA { get; init; }
@@ -80,6 +81,19 @@ public sealed class AreaAiHostRebindTests
             HeroCell = () => HeroCell,
             LoadedSteps = withChart ? () => Loaded : null, SectorsTouched = withChart ? () => Touched++ : null,
         };
+
+        /// <summary>A load: this session saved as text, decoded and restored, with hosts of its own over the same map rows.</summary>
+        public Fixture Reload()
+        {
+            var decoded = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(Session.Capture()));
+            var snapshot = decoded.Snapshot ?? throw new AssertFailedException($"decode {decoded.Failure} {decoded.Path}");
+            var restored = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, Session.QueryClockSnapshot().ProfileBinding, new(Guid.NewGuid()),
+                Session.Limits, Session.Rules.Mode, Session.Experience, Session.Difficulty, Session.AutoLevel, null, Session.Reputations));
+            var session = restored.Owner ?? throw new AssertFailedException($"restore {restored.Failure}");
+            var inventory = new AreaInventoryHost([Contents]);
+            Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+            return new() { Session = session, Contents = Contents, Inventory = inventory, Combat = new AreaCombatHost(inventory, session: () => session), RowA = RowA, RowB = RowB };
+        }
 
         public AreaAiHost Build(AreaAiScene scene)
         {
@@ -106,7 +120,7 @@ public sealed class AreaAiHostRebindTests
             new Dictionary<string, AreaObjectRecord> { [Entity(0)] = rowA, [Entity(1)] = rowB });
         var inventory = new AreaInventoryHost([map]);
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
-        return new() { Session = session, Inventory = inventory, Combat = new AreaCombatHost(inventory, session: () => session), RowA = rowA, RowB = rowB };
+        return new() { Session = session, Contents = map, Inventory = inventory, Combat = new AreaCombatHost(inventory, session: () => session), RowA = rowA, RowB = rowB };
     }
 
     internal static AreaAiNpc NpcA(Fixture f, AreaObjectRecord? row = null) => new(f.A, row ?? f.RowA, CellA);

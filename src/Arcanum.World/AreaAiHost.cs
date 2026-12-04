@@ -458,6 +458,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         foreach (var npc in _npcs.Keys) if (_session.QueryLeader(npc) is { } leader) _npcLeaders[npc] = leader;
         RestoreMovers();
         RestoreQueuedCasts();
+        RestoreFidgetArts();
     }
 
     // ARC-DEV-289 (MIG14 S8): a load restores the NPCs' casting goals (the goals section, saved with the spell runs they name). The queued ones are the casting goals 26 and 82 a
@@ -1025,6 +1026,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         Movers.Clear();
         RestoreMovers();
         RestoreQueuedCasts();
+        RestoreFidgetArts();
     }
 
     /// <summary>
