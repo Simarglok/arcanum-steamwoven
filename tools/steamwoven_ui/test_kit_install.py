@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.steamwoven_ui import bake, kit_install, pngio
+from tools.steamwoven_ui import bake, fixtures, kit_install, pngio
 
 
 class KitInstallTests(unittest.TestCase):
@@ -29,6 +29,12 @@ class KitInstallTests(unittest.TestCase):
 
     def install(self, **options) -> tuple[bool, list[str]]:
         return kit_install.install(self.masters, self.out, self.kit, **options)
+
+    def test_a_lost_fixture_master_with_nothing_baked_fails_and_is_named(self) -> None:
+        passed, lines = kit_install.install(self.masters, self.out, bake.KIT)  # the real kit.json, no master and no baked set
+        self.assertFalse(passed)
+        for fixture in fixtures.FIXTURES:
+            self.assertTrue(any(line.startswith(f"ERROR {fixture.ident}: no master file and not baked") for line in lines), fixture.ident)
 
     def test_what_is_missing_is_baked_in_every_step_and_a_second_run_bakes_nothing(self) -> None:
         self.part("plate.a")
