@@ -1131,3 +1131,12 @@ Ledger [IAR1–IAR6](../research/ledger/scripts.md#an-effect-applied-inside-its-
 - The use host sets it on its object-point runs, so a later get reaction of the run reads the change (installed: the dying script 2866 through 1961). Heartbeat, item, tile, sector, slide, dialog and deferred-call runs and the examine probe do not set it.
 - A half-applied run: a change applied at its action stays whatever the rest of the run comes to; the collected effects keep their rule (left unapplied whole when the host refuses one).
 - **NOT READY:** every other effect is applied after the run. No installed use-host object-point run sees the difference (IAR4), so it is not built.
+
+## The order of item and thrown-item runs (ARC-SCRIPT-4091)
+
+Ledger [IHR1–IHR5](../research/ledger/scripts.md#the-order-of-item-and-thrown-item-runs-arc-script-4091).
+
+- The item and thrown-item hosts keep their collected path: `ScrRunOptions.ApplyAtAction` is not set there, since no installed item script holds an adjust reaction, and the session's item move applies nothing before its commit.
+- After a pending damage or a scenery's off toggle, a later run of the move or of the frame is made when it asked nothing about shared state; it was refused with its whole move before (installed: item 6050's wield-off 30077, item 6054's insert-item 1239). Every other request a script could read still holds a later run back.
+- **NOT READY:** those requests still land after the later runs; a later run that asks about shared state is refused; the other two refusals of ARC-SCRIPT-3597 and the thrown transform order (TZ10) are reached by no installed script and stay.
+
