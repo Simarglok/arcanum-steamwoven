@@ -369,17 +369,79 @@ public sealed class ScrDispatcherTests
     }
 
     [TestMethod]
-    public void A_script_outside_the_admitted_set_is_refused_before_anything_runs()
+    public void A_command_outside_the_admitted_set_fails_only_its_line()
     {
-        var host = With(Program(Do(C(100, N(5))), Do(C(44, (21, 0), N(5001), N(1), N(1))), Do(C(1))));
+        var host = With(Program(Do(C(100, N(5))), Do(C(44, (21, 0), N(5001), N(1), N(1))), Do(C(100, N(6))), Do(C(1))));
         var r = RunNpc(host);
-        Assert.AreEqual((ScrOutcome.Refused, ScrStop.Refused, 100), (r.Outcome, r.Stop, r.Script));
-        Assert.AreEqual((1, ScrRefusalCode.ActionNotAdmitted, 44), (r.Refusal!.Line, r.Refusal.Code, r.Refusal.Type));
-        Assert.IsTrue(r.Effects.IsEmpty);
-        Assert.AreEqual(0, r.Trace.Count);
-        // A narrower set refuses what S2 runs.
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (r.Outcome, r.Stop));
+        Assert.AreEqual((1, ScrRefusalCode.ActionNotAdmitted, 44, 100), (r.LineFailures.Single().Line, r.FirstFailure()!.Code, r.FirstFailure()!.Type, r.LineFailures.Single().Script));
+        CollectionAssert.AreEqual(new[] { 5, 6 }, r.Effects.GlobalFlags.Select(f => f.Index).ToArray(), "the lines before and after run");
+        CollectionAssert.AreEqual(new[] { false, true, false, false }, r.Trace.Select(t => t.Failed).ToArray());
+        // A narrower set fails what S2 runs.
         var s1 = RunNpc(With(Program(Do(C(5)), Do(C(1)))), options: new() { Admission = ScrAdmissionSet.S1 });
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.ActionNotAdmitted), (s1.Outcome, s1.Refusal!.Code));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, ScrRefusalCode.ActionNotAdmitted), (s1.Stop, s1.FirstFailure()!.Code));
+    }
+
+    [TestMethod]
+    public void A_condition_outside_the_set_or_unknown_runs_neither_action_and_a_last_failed_line_falls_off_the_end()
+    {
+        // Line 0's condition is a type the catalogue does not know (E13): neither action runs, and neither does line 1's unknown action.
+        var host = With(Program(L(C(250), C(100, N(7)), C(100, N(8))), Do(C(250)), Do(C(100, N(9)))));
+        var r = RunNpc(host);
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.FellOffEnd), (r.Outcome, r.Stop));
+        CollectionAssert.AreEqual(new[] { 9 }, r.Effects.GlobalFlags.Select(f => f.Index).ToArray());
+        CollectionAssert.AreEqual(new[] { (0, ScrRefusalCode.UnknownCondition), (1, ScrRefusalCode.UnknownAction) }, r.LineFailures.Select(f => (f.Line, f.Refusal.Code)).ToArray());
+        // The untaken branch is not read.
+        var taken = RunNpc(With(Program(L(C(0), C(2), C(250)))));
+        Assert.AreEqual((ScrStop.ReturnRunDefault, 0), (taken.Stop, taken.LineFailures.Count));
+    }
+
+    [TestMethod]
+    public void A_failed_line_counts_against_the_line_budget_and_a_repeated_one_is_listed_once()
+    {
+        var r = RunNpc(With(Program(Do(C(250)), Do(C(3, N(0))))), options: new() { MaxExecutedLines = 6 });
+        Assert.AreEqual((ScrStop.Budget, 1, 6), (r.Stop, r.LineFailures.Count, r.Trace.Count));
+    }
+
+    [TestMethod]
+    public void A_goto_of_minus_one_to_minus_four_is_a_control_code_and_below_it_ends_the_run()
+    {
+        // ARC-SCRIPT-3527 (X6, SLL1, SLL2): literal or computed alike. A false return means the slot kept its number.
+        foreach (var (target, outcome, stop, kept) in new[]
+        {
+            (-2, ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault, false), (-3, ScrOutcome.RunDefault, ScrStop.ReturnRunDefault, false),
+            (-4, ScrOutcome.RunDefault, ScrStop.GotoRunDefaultKept, true), (-5, ScrOutcome.SkipDefault, ScrStop.LineOutOfRange, true), (99, ScrOutcome.SkipDefault, ScrStop.LineOutOfRange, true),
+        })
+            foreach (var computed in new[] { false, true })
+            {
+                var jump = computed ? Do(C(3, (Local, 0))) : Do(C(3, N(target)));
+                var r = RunNpc(With(Program(ScrCatalogue.FileFlag.AutoRemoving, Do(C(10, (Local, 0), N(target))), jump, Do(C(100, N(5))), Do(C(1)))));
+                Assert.AreEqual((outcome, stop, 0), (r.Outcome, r.Stop, r.Effects.GlobalFlags.Count), $"goto {target} computed={computed}");
+                Assert.AreEqual(kept, r.Effects.Writeback is null, $"auto-removal of goto {target}");
+            }
+        // -1 is the next line; on the last line it falls off the end.
+        var next = RunNpc(With(Program(Do(C(3, N(-1))), Do(C(100, N(5))), Do(C(3, N(-1))))));
+        Assert.AreEqual((ScrStop.FellOffEnd, 5), (next.Stop, next.Effects.GlobalFlags.Single().Index));
+    }
+
+    [TestMethod]
+    public void A_computed_goto_jumps_to_the_line_its_counter_holds_within_the_line_budget()
+    {
+        var program = Program(Do(C(10, (Counter, 0), N(3))), Do(C(3, (Counter, 0))), Do(C(100, N(5))), Do(C(100, N(6))), Do(C(1)));
+        var r = RunNpc(With(program));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, 6, 0), (r.Stop, r.Effects.GlobalFlags.Single().Index, r.LineFailures.Count));
+        CollectionAssert.AreEqual(new[] { 0, 1, 3, 4 }, r.Trace.Select(t => t.Line).ToArray());
+        var endless = RunNpc(With(Program(Do(C(10, (Local, 0), N(1))), Do(C(3, (Local, 0))))));
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.Budget, ScrRunOptions.OriginalLineBudget), (endless.Outcome, endless.Stop, endless.Trace.Count));
+    }
+
+    [TestMethod]
+    public void A_loop_for_the_run_cannot_fill_skips_its_body()
+    {
+        // The default set holds no loop: its body (line 1) and loop end are skipped, as for an empty list (PG7).
+        var r = RunNpc(With(Program(Do(C(ScrCatalogue.Action.LoopFor, (15, 0))), Do(C(100, N(5))), Do(C(ScrCatalogue.Action.LoopEnd)), Do(C(100, N(6))), Do(C(1)))));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, 6, ScrCatalogue.Action.LoopFor), (r.Stop, r.Effects.GlobalFlags.Single().Index, r.LineFailures.Single().Refusal.Type));
+        CollectionAssert.AreEqual(new[] { 0, 3, 4 }, r.Trace.Select(t => t.Line).ToArray());
     }
 
     [TestMethod]

@@ -148,9 +148,9 @@ public sealed class ScrTeleportTests
     {
         var guard = Program(L(C(17, (Triggerer, 0), N(6001)), C(1), C(1)));
         var refused = Use(With(guard), new ScrRunOptions { Admission = ScrAdmissionSet.S7 });
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.ConditionNotAdmitted), (refused.Outcome, refused.Refusal!.Code));
+        Assert.AreEqual(ScrRefusalCode.ConditionNotAdmitted, refused.FirstFailure()!.Code);
         var teleport = Program(Do(C(44, (Triggerer, 0), N(5078), N(1), N(1))), Do(C(1)));
-        Assert.AreEqual(ScrRefusalCode.ActionNotAdmitted, Use(With(teleport), new ScrRunOptions()).Refusal!.Code, "the default set is S5");
+        Assert.AreEqual(ScrRefusalCode.ActionNotAdmitted, Use(With(teleport), new ScrRunOptions()).FirstFailure()!.Code, "the default set is S5");
 
         // A set with a guard and a host that cannot answer is a caller error before any event runs, whatever the script.
         var plain = new FakeHost();
@@ -192,7 +192,7 @@ public sealed class ScrTeleportTests
             host.Inner.Slots.Clear(); host.Inner.Scripts.Clear();
             host.Inner.Attach(Chest, ScrPoint.Use, number, program);
             var run = Use(host);
-            Assert.AreNotEqual(ScrOutcome.Refused, run.Outcome, key);
+            Assert.AreEqual(0, run.LineFailures.Count, key);
             requested += run.Effects.Teleports.Count;
         }
         // Measured on the 1.0.7.4 GOG installation: from line 0 set S7 admits 469 scripts, S4 774. Of the 357 scripts with a

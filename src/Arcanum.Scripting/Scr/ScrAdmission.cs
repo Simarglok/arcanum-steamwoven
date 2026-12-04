@@ -27,12 +27,14 @@ public enum ScrRefusalCode
     IndexOutOfRange,
     /// <summary>An action stores into a number literal.</summary>
     WriteToNumber,
-    /// <summary>A goto whose target is not a number literal.</summary>
-    ComputedGoto,
     /// <summary>A literal script number for change this script outside 0..99999 (the original stores it as is).</summary>
     ScriptNumberOutOfRange,
-    /// <summary>A literal goto below line 0 (a source reading takes −1..−4 as control codes, anomaly X6).</summary>
-    NegativeGoto,
+}
+
+/// <summary>ARC-SCRIPT-3527: the goto targets the original reads as control codes (0x4449B0, X6).</summary>
+public static class ScrGoto
+{
+    public const int NextLine = -1, SkipDefault = -2, RunDefault = -3, RunDefaultKept = -4;
 }
 
 /// <summary>The first thing that keeps a script from being admitted: where it is and what it is.</summary>
@@ -640,11 +642,11 @@ public sealed class ScrAdmissionResult
     public bool IsAdmitted => Admitted is not null;
 }
 
-/// <summary>Static whole-script admission: a script runs only if every line can run under the
-/// set, so no run ever stops half-way on something unsupported. It checks every line, not only
-/// those an entry reaches, and reports the first refusal in line order: the condition, then the
-/// true action, then the false action; within a clause its type, then its operands left to right
-/// (slot 0's index, write and jump rules right after its kind).</summary>
+/// <summary>Static admission, a diagnostic since ARC-SCRIPT-3527: it says whether a set runs every line (<see cref="Admit"/>) or every
+/// line a run from an entry can reach (<see cref="AdmitFrom"/>); it gates no run, a clause outside the set fails its own line at run time.
+/// <see cref="Admit"/> checks every line, not only those an entry reaches, and reports the first refusal in line order: the condition,
+/// then the true action, then the false action; within a clause its type, then its operands left to right (slot 0's index and write
+/// rules right after its kind).</summary>
 public static class ScrAdmission
 {
     public static ScrAdmissionResult Admit(ScrProgram program, ScrAdmissionSet set)
@@ -698,8 +700,8 @@ public static class ScrAdmission
 
     /// <summary>
     /// ARC-SCRIPT-3524: the lines a run from <paramref name="entryLine"/> can reach by <see cref="AdmitFrom"/>'s successor rules whatever
-    /// any set admits, for the static census: a computed goto ends its path (its target is known only at run time), every other command
-    /// goes where it goes. It reads nothing and admits nothing. An entry outside the script reaches nothing.
+    /// any set admits, for the static census: a computed goto can reach every line, every other command goes where it goes. It reads
+    /// nothing and admits nothing. An entry outside the script reaches nothing.
     /// </summary>
     public static IReadOnlyList<int> ReachableLines(ScrProgram program, int entryLine)
     {
@@ -711,11 +713,8 @@ public static class ScrAdmission
         {
             var line = program.Lines[at];
             foreach (var action in line.Condition.Type == ScrCatalogue.Condition.True ? new[] { line.OnTrue } : [line.OnTrue, line.OnFalse])
-            {
-                if (action.Type == ScrCatalogue.Action.Goto && (action.Kind(0) != (byte)ScrValueKind.Number || action.Value(0) < 0)) continue;
                 foreach (var next in Successors(program, action, at))
                     if (region.Add(next)) work.Push(next);
-            }
         }
         return Array.AsReadOnly(region.ToArray());
     }
@@ -727,7 +726,10 @@ public static class ScrAdmission
         IEnumerable<int> lines = action.Type switch
         {
             ScrCatalogue.Action.ReturnSkipDefault or ScrCatalogue.Action.ReturnRunDefault or ScrCatalogue.Action.Dialog => [],
-            ScrCatalogue.Action.Goto => [action.Value(0)],
+            // ARC-SCRIPT-3527: a goto target the data does not name literally can be any line. A literal -1 is the next line, any other negative
+            // literal ends the run (X6).
+            ScrCatalogue.Action.Goto => action.Kind(0) != (byte)ScrValueKind.Number ? Enumerable.Range(0, count)
+                : action.Value(0) switch { ScrGoto.NextLine => [line + 1], < 0 => [], var target => [target] },
             // PG7: a loop for goes on with the next line, or with an empty list after its loop end.
             ScrCatalogue.Action.LoopFor => [line + 1, AfterLoopEnd(program, line)],
             // A loop end goes on with the next line, or jumps back to the line after the loop for that filled the list: any loop for's.
@@ -763,7 +765,11 @@ public static class ScrAdmission
     private static readonly IReadOnlyList<ScrOperandRole> FloatHeadlineRoles = Array.AsReadOnly(new[]
         { ScrOperandRole.Unused, ScrOperandRole.Object, ScrOperandRole.Unused, ScrOperandRole.Unused, ScrOperandRole.Unused, ScrOperandRole.Unused, ScrOperandRole.Unused, ScrOperandRole.Unused });
 
-    private static ScrRefusal? Check(ScrLine line, ScrClauseSide side, ScrClause clause, ScrAdmissionSet set)
+    /// <summary>
+    /// ARC-SCRIPT-3527: why <paramref name="set"/> does not run this clause of <paramref name="line"/>, or null when it does. The interpreter
+    /// asks it for each clause it is about to execute; a refused clause fails its line alone.
+    /// </summary>
+    internal static ScrRefusal? Check(ScrLine line, ScrClauseSide side, ScrClause clause, ScrAdmissionSet set)
     {
         var condition = side == ScrClauseSide.Condition;
         var type = clause.Type;
@@ -838,12 +844,6 @@ public static class ScrAdmission
             if (FlagIndexLimit(condition, type) is { } limit && literal && (value < 0 || value >= limit)) return Refuse(ScrRefusalCode.IndexOutOfRange, true);
             if (!condition && Writes(type) && literal) return Refuse(ScrRefusalCode.WriteToNumber);
             if (!condition && type == ScrCatalogue.Action.ChangeThisScript && literal && value is < 0 or > ScrCatalogue.MaxScriptNumber) return Refuse(ScrRefusalCode.ScriptNumberOutOfRange, true);
-            if (!condition && type == ScrCatalogue.Action.Goto)
-            {
-                if (!literal) return Refuse(ScrRefusalCode.ComputedGoto);
-                // A goto to the line count or beyond it is the end of the script, as the original's unsigned line read has it: skip default, without auto-removal (ledger E9; ARC-SCRIPT-3005 admits it, it was refused before).
-                if (value < 0) return Refuse(ScrRefusalCode.NegativeGoto, true);
-            }
         }
         return null;
     }

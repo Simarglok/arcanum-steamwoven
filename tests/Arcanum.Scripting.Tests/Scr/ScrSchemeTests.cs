@@ -34,8 +34,8 @@ public sealed class ScrSchemeTests
         var host = new FakeHost();
         host.Attach(Npc, Use, 2023, Schemes());
         var refused = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new() { Admission = ScrAdmissionSet.S7 });
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.SetAutoLevelScheme),
-            (refused.Outcome, refused.Refusal!.Code, refused.Refusal.Type));
+        Assert.AreEqual((ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.SetAutoLevelScheme), (refused.FirstFailure()!.Code, refused.FirstFailure()!.Type));
+        Assert.AreEqual(0, refused.Effects.Schemes.Count);
 
         var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, S7Scheme);
         Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, "the run goes on after each request");
@@ -68,7 +68,7 @@ public sealed class ScrSchemeTests
         var host = new FakeHost();
         host.Attach(Npc, Use, 601, Program(Do(C(ScrCatalogue.Action.SetAutoLevelScheme, (EveryFollower, 0), N(101))), Do(C(ScrCatalogue.Action.ReturnSkipDefault))));
         var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, S7Scheme);
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.FocusKindNotAdmitted), (run.Outcome, run.Refusal!.Code));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, ScrRefusalCode.FocusKindNotAdmitted), (run.Stop, run.FirstFailure()!.Code));
         Assert.AreEqual(0, run.Effects.Schemes.Count);
     }
 

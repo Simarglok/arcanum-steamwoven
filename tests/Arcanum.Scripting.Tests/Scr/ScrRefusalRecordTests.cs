@@ -45,18 +45,18 @@ public sealed class ScrRefusalRecordTests
     }
 
     [TestMethod]
-    public void A_refused_dispatch_is_recorded_with_script_line_point_command_and_host()
+    public void A_failed_line_is_recorded_with_script_line_point_command_and_host()
     {
         var (host, record, options, inner) = Setup(Program(Do(C(ScrCatalogue.Action.ReturnRunDefault)), Do(C(UnsupportedAction))), ScrPoint.Heartbeat);
         // Line 0 runs fine; start the event at line 1 to reach the unsupported action.
         var run = ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null, 1), host, new ScrRunOptions { Admission = ScrAdmissionSet.S5, Record = record });
-        Assert.AreEqual(ScrOutcome.Refused, run.Outcome);
+        Assert.AreEqual(1, run.LineFailures.Count);
         using (ScrRefusalRecord.ForHost("test-host"))
             ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null, 1), host, new ScrRunOptions { Admission = ScrAdmissionSet.S5, Record = record });
         var entries = record.Entries();
         Assert.AreEqual(2, entries.Count, "the unnamed host and the named host are two entries");
         var named = entries.Single(e => e.Host == "test-host");
-        Assert.AreEqual(ScrRecordKind.Refused, named.Kind);
+        Assert.AreEqual(ScrRecordKind.LineFailed, named.Kind);
         Assert.AreEqual(Script, named.Script);
         Assert.AreEqual(1, named.Line);
         Assert.AreEqual(ScrPoint.Heartbeat, named.Point);
@@ -86,13 +86,14 @@ public sealed class ScrRefusalRecordTests
     }
 
     [TestMethod]
-    public void A_nested_call_that_stops_not_modelled_or_is_refused_is_recorded_with_the_callees_line_and_command()
+    public void A_nested_call_that_stops_not_modelled_or_fails_a_line_is_recorded_with_the_callees_line_and_command()
     {
         var (host, record, options, inner) = Setup(Program(Do(C(ScrCatalogue.Action.CallScript, N(Callee), N(0), (Attachee, 0), (Attachee, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
         inner.Scripts[Callee] = ScrScriptLookup.Of(Program(Do(C(ScrCatalogue.Action.Assign, (Counter, 0), N(1))),
             L(C(ScrCatalogue.Condition.Daytime), C(ScrCatalogue.Action.ReturnRunDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
         var run = ScrDispatcher.RunObject(new(ScrPoint.Use, Npc, Pc, null), host, options);
-        Assert.AreEqual(ScrStop.NotModelled, run.Stop, run.Refusal?.ToString());
+        Assert.AreEqual(ScrStop.NotModelled, run.Stop, run.FirstFailure()?.ToString());
+        Assert.AreEqual(0, run.LineFailures.Count);
         var site = run.StopSite!;
         Assert.AreEqual((Callee, 1, ScrClauseSide.Condition), (site.Script, site.Line, site.Side), "the innermost command is named, not the caller's call");
         var entry = record.Entries().Single();
@@ -100,9 +101,9 @@ public sealed class ScrRefusalRecordTests
 
         inner.Scripts[Callee] = ScrScriptLookup.Of(Program(Do(C(UnsupportedAction))));
         var refused = ScrDispatcher.RunObject(new(ScrPoint.Use, Npc, Pc, null), host, new ScrRunOptions { Admission = Set, Record = record });
-        Assert.AreEqual(ScrOutcome.Refused, refused.Outcome);
+        Assert.AreEqual(Callee, refused.LineFailures.Single().Script);
         var last = record.Entries().Last();
-        Assert.AreEqual((ScrRecordKind.Refused, Callee, 0, "action " + UnsupportedAction), (last.Kind, last.Script, last.Line, last.Command));
+        Assert.AreEqual((ScrRecordKind.LineFailed, Callee, 0, "action " + UnsupportedAction), (last.Kind, last.Script, last.Line, last.Command));
     }
 
     [TestMethod]

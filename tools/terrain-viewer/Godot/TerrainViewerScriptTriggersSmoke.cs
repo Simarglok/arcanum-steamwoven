@@ -17,7 +17,7 @@ public partial class TerrainViewerApp
     //  - TQ5: every tile script of the window the placed set admits from line 0 (up to a dozen scripts) runs for the hero as the tile entry does, and for an NPC of the shown map as the AI's step does (up to four);
     //  - TQ18: every written item (object type 13) of the window whose use script the item-use set admits from line 0 runs its use script as the item use does.
     // A script a host admits statically must not come back Refused, EffectsRejected or ContentUnavailable: that is the bug class of #2788 (a tile script refused for a carried follower) and #2789 (a note's use script refused).
-    // The scripts the census baseline names as refused (tests ScriptTriggerRefusalBaseline.txt) are not played: the static admission check below leaves them out, so a gap issue of the epic stays an issue, not a failing run.
+    // The scripts the census baseline names (tests ScriptTriggerRefusalBaseline.txt: a line no set runs, which fails alone since ARC-SCRIPT-3527) are not played: the static admission check below leaves them out.
     private async Task RunAreaScriptTriggersStageAsync(TerrainLoadResult? mapMode)
     {
         void Require(bool value, string why)

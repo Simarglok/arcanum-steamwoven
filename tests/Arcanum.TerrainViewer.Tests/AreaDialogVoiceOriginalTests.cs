@@ -67,7 +67,9 @@ public sealed class AreaDialogVoiceOriginalTests
         // (57 before ARC-WORLD-043 admitted ME: the two conversations that stopped at it walk on; 155 since ARC-WORLD-058 says the
         // g: greetings, whose generated lines have no voice), 27 with a voice identity, every one of them installed (the Caladon
         // underground and the Derian Ka temple); 175 lines shown since ARC-SCRIPT-1165 admitted the story and time commands (20 more lines, no new voice).
-        Assert.AreEqual((175, 27, 27), (lines, voiced, found));
+        // Since ARC-SCRIPT-3527 no talk is refused for a command this harness's host (no use host) lacks: its line fails alone and the talk opens, so 635 lines are
+        // shown, 159 with a voice identity; one identity has no installed file (the whisper line of the temple of the derian ka, reached past script 1653's failed condition 17).
+        Assert.AreEqual((635, 159, 158), (lines, voiced, found));
         Assert.AreEqual(found, female, "a female PC hears every voice a male PC hears (female falls back to male)");
     }
 }

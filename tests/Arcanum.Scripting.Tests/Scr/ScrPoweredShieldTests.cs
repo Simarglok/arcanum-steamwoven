@@ -69,7 +69,8 @@ public sealed class ScrPoweredShieldTests
 
         // Wield on: remove the pending call for the item, schedule the next at line 3 in 15 s (120000 game milliseconds: milliseconds times 8), run default.
         var wield = ScrDispatcher.RunObject(new(WieldOn, Item, Pc, null), HostFor(program, true), options);
-        Assert.AreEqual((ScrOutcome.RunDefault, ScrStop.ReturnRunDefault), (wield.Outcome, wield.Stop), wield.Refusal?.ToString());
+        Assert.AreEqual((ScrOutcome.RunDefault, ScrStop.ReturnRunDefault), (wield.Outcome, wield.Stop), wield.FirstFailure()?.ToString());
+        Assert.AreEqual(0, wield.LineFailures.Count);
         CollectionAssert.AreEqual(new[]
         {
             new ScrCallRequest(ScrCallKind.Remove, Shield, 0, null, Item, 0),
@@ -79,13 +80,15 @@ public sealed class ScrPoweredShieldTests
 
         // A due call while the wearer wears the shield: one power cell from the wearer, then the next call.
         var worn = ScrDispatcher.RunCall(new(Shield, 3, Pc, Item), HostFor(program, true), options);
-        Assert.AreEqual(ScrStop.ReturnRunDefault, worn.Stop, worn.Refusal?.ToString());
+        Assert.AreEqual(ScrStop.ReturnRunDefault, worn.Stop, worn.FirstFailure()?.ToString());
+        Assert.AreEqual(0, worn.LineFailures.Count);
         CollectionAssert.AreEqual(new[] { new ScrAmmoUse(Pc, 1, 2) }, worn.Effects.AmmoUses.ToArray());
         CollectionAssert.AreEqual(new[] { new ScrCallRequest(ScrCallKind.Schedule, Shield, 3, Pc, Item, 15 * 8000) }, worn.Effects.Calls.ToArray());
 
         // After the wearer took it off: the call returns and the loop ends (no cell, no next call).
         var off = ScrDispatcher.RunCall(new(Shield, 3, Pc, Item), HostFor(program, false), options);
-        Assert.AreEqual(ScrStop.ReturnRunDefault, off.Stop, off.Refusal?.ToString());
+        Assert.AreEqual(ScrStop.ReturnRunDefault, off.Stop, off.FirstFailure()?.ToString());
+        Assert.AreEqual(0, off.LineFailures.Count);
         Assert.IsTrue(off.Effects.IsEmpty);
     }
 

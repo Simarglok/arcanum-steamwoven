@@ -152,7 +152,7 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
                 CallEx.Add((source.Script, number, branch));
                 return;
             case ScrCatalogue.Action.Dialog:
-                // The conversation starts only where the host admits the dialog action; elsewhere the run is refused before any resume. An item event's set admits it (ARC-SCRIPT-3893) but its move is refused, so none starts.
+                // The conversation starts only where the host admits the dialog action; elsewhere the dialog line fails and no resume starts. An item event's set admits it (ARC-SCRIPT-3893) but its move is refused, so none starts.
                 if (!IsItemKind(source.Kind) && Set(source.Kind).Actions.Contains(ScrCatalogue.Action.Dialog)) Add(new(DialogKind, source.Script, number + 1));
                 return;
         }
@@ -176,8 +176,9 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
     private static bool Names(ScrClauseSide side, ScrClause clause, ScrFocusKind[] kinds) => ScrCatalogue.Signature(side, clause.Type) is { } roles
         && Enumerable.Range(0, roles.Count).Any(slot => roles[slot] == ScrOperandRole.Object && kinds.Contains((ScrFocusKind)clause.Kind(slot)));
 
-    /// <summary>The first refusal of a context under its host's set, or null when it is admitted.</summary>
-    public string? Refusal(ScriptContext context)
+    /// <summary>The first line a context reaches that its host's set does not run (it fails alone at run time, ARC-SCRIPT-3527; no context is refused whole), or null when the
+    /// set runs every reached line.</summary>
+    public string? FailingLine(ScriptContext context)
     {
         if (Script(context.Script).Program is not { } program) return "unreadable";
         if (ScrAdmission.AdmitFrom(program, Set(context.Kind), context.Line).Refusal is not { } refusal) return null;

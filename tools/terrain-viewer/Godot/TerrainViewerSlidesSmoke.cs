@@ -208,7 +208,7 @@ public partial class TerrainViewerApp
             var row = ScriptedRow(CurrentAreaMap, ScrPoint.Dying, 2863);
             var host = new AreaUseScriptHost(game1, CurrentAreaMap, [row], [], content!, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
             var ran = host.RunDying(AreaUseScriptHost.EntityId(row), host.Pc, game1.Rules.Scripts);
-            Require(ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run is { Outcome: not ScrOutcome.Refused }, $"the dying script 2863 ran: {ran.Outcome} {ran.Detail}");
+            Require(ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run is { LineFailures.Count: 0 }, $"the dying script 2863 ran: {ran.Outcome} {ran.Detail}");
             var (playedBefore, failedBefore) = (_scriptFadesPlayed, _moviesFailed);
             AdoptScriptRun(host);
             Require(_scriptFades.Select(fade => fade.Movie).SequenceEqual([2, 5]) && _endGameAsked, $"the run asked for movies 2 and 5 and the end game ({_scriptFades.Count} fades, end game {_endGameAsked})");
@@ -229,7 +229,7 @@ public partial class TerrainViewerApp
             var itemRow = NamedRow(CurrentAreaMap, 6711);
             var useHost = new AreaUseScriptHost(game2, CurrentAreaMap, [useRow, itemRow], [], content!, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
             var used = useHost.RunUseScript(AreaUseScriptHost.EntityId(useRow), useHost.Pc, new ScrObjectRef(CurrentAreaMap, AreaUseScriptHost.EntityId(itemRow)), game2.Rules.Scripts);
-            Require(used.Outcome == AreaScriptedUseOutcome.NoTeleport && used.Run is { Outcome: not ScrOutcome.Refused }, $"the use script 2862 ran: {used.Outcome} {used.Detail}");
+            Require(used.Outcome == AreaScriptedUseOutcome.NoTeleport && used.Run is { LineFailures.Count: 0 }, $"the use script 2862 ran: {used.Outcome} {used.Detail}");
             (playedBefore, failedBefore) = (_scriptFadesPlayed, _moviesFailed);
             AdoptScriptRun(useHost);
             Require(_scriptFades.Select(fade => fade.Movie).SequenceEqual([3, 5]) && _endGameAsked, $"the use run asked for movies 3 and 5 and the end game ({_scriptFades.Count} fades, end game {_endGameAsked})");
@@ -263,7 +263,7 @@ public partial class TerrainViewerApp
             var row4 = ScriptedRow(CurrentAreaMap, ScrPoint.Dying, 3061);
             var host4 = new AreaUseScriptHost(game4, CurrentAreaMap, [row4], [], content!, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
             var ran4 = host4.RunDying(AreaUseScriptHost.EntityId(row4), host4.Pc, game4.Rules.Scripts);
-            Require(ran4.Outcome == AreaScriptedUseOutcome.NoTeleport && ran4.Run is { Outcome: not ScrOutcome.Refused }, $"the dying script 3061 ran: {ran4.Outcome} {ran4.Detail}");
+            Require(ran4.Outcome == AreaScriptedUseOutcome.NoTeleport && ran4.Run is { LineFailures.Count: 0 }, $"the dying script 3061 ran: {ran4.Outcome} {ran4.Detail}");
             (playedBefore, failedBefore) = (_scriptFadesPlayed, _moviesFailed);
             AdoptScriptRun(host4);
             Require(_scriptFades.Select(fade => fade.Movie).SequenceEqual([2, 5]) && _endGameAsked, $"the run of 3061 asked for movies 2 and 5 and the end game ({_scriptFades.Count} fades, end game {_endGameAsked})");

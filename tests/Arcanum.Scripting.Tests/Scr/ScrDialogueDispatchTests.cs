@@ -115,7 +115,7 @@ public sealed class ScrDialogueDispatchTests
         var resumed = Talk(host, line: 5);
         Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (resumed.Outcome, resumed.Stop));
         Assert.IsTrue(resumed.Effects.IsEmpty);
-        Assert.AreEqual(ScrOutcome.Refused, Talk(host, line: 14).Outcome);
+        Assert.AreNotEqual(0, Talk(host, line: 14).LineFailures.Count);
     }
 
     [TestMethod]
@@ -171,6 +171,6 @@ public sealed class ScrDialogueDispatchTests
         Assert.IsTrue(ScrAdmissionSet.S3.IsSubsetOf(new ScrRunOptions().Admission));
         // A group focus is outside the set.
         var group = ScrDispatcher.RunObject(new(Dialog, Npc, Pc, null), With(Program(L(C(39, (8, 0)), C(2), C(1)))));
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.FocusKindNotAdmitted), (group.Outcome, group.Refusal!.Code));
+        Assert.AreEqual(ScrRefusalCode.FocusKindNotAdmitted, group.FirstFailure()!.Code);
     }
 }

@@ -203,7 +203,8 @@ public sealed class AreaTalkQueryTests
             using var talk = Create(content, 790, (7, false));
             Assert.AreSame(AreaScriptHost.TalkAdmission, talk.Host.RunAdmission, "no hero: the talk set without get skill");
             var run = talk.Run();
-            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
             CollectionAssert.AreEqual(new[] { new ScrFloatLine(790, 1, talk.Host.Object(talk.Speaker), talk.Host.Pc) }, run.Effects.Floats.ToArray());
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             Assert.IsTrue(talk.Flag, "get area read 7");
@@ -264,7 +265,8 @@ public sealed class AreaTalkQueryTests
             using (var town = Create(content, 790, (0, true), startMapAreaAt: cell => { asked.Add(cell); return 7; }))
             {
                 var run = town.Run();
-                Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+                Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
+                Assert.AreEqual(0, run.LineFailures.Count);
                 Assert.IsTrue(town.Host.Apply(run.Effects));
                 Assert.IsTrue(town.Flag, "get area read 7");
                 CollectionAssert.AreEqual(new[] { new CellCoord(11, 20) }, asked);
@@ -291,7 +293,8 @@ public sealed class AreaTalkQueryTests
         {
             using var talk = Create(content, 792, (7, false), reaction: 62);
             var run = talk.Run();
-            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             Assert.IsTrue(talk.Flag, "the speaker's reaction is the state's 62");
             Assert.AreEqual(62, talk.Host.ReactionOf(talk.Host.Object(talk.Speaker), talk.Host.Pc));
@@ -300,7 +303,7 @@ public sealed class AreaTalkQueryTests
             Assert.IsNull(talk.Host.ReactionOf(new ScrObjectRef(Map + 1, "npc"), talk.Host.Pc), "an object of another map");
             // Without the query host the set has no get reaction and the talk is refused at it.
             talk.Host.QueryHost = null;
-            Assert.AreEqual((ScrOutcome.Refused, ScrCatalogue.Action.GetReaction), (talk.Run().Outcome, talk.Run().Refusal!.Type));
+            Assert.AreEqual(ScrCatalogue.Action.GetReaction, talk.Run().FirstFailure()!.Type);
         });
     }
 
@@ -397,7 +400,8 @@ public sealed class AreaTalkQueryTests
                 heal: (victim, amount) => { calls.Add($"heal {victim} {amount}"); return "healed"; });
             var npc = talk.Host.Object(talk.Speaker).Code;
             var run = talk.Run();
-            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
             Assert.AreEqual(3, run.Effects.ObjectStates.Count);
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             CollectionAssert.AreEqual(new[] { $"damage {Arcanum.Simulation.Ai.AiSchedulerRules.Pc} 40 1 False", $"damage {npc} 7 0 True", $"heal {npc} 5" }, calls);
@@ -440,7 +444,8 @@ public sealed class AreaTalkQueryTests
             var npc = talk.Host.Object(talk.Speaker).Code;
             var pc = Arcanum.Simulation.Ai.AiSchedulerRules.Pc;
             var run = talk.Run();
-            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
             Assert.AreEqual(2, run.Effects.ObjectStates.Count);
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             CollectionAssert.AreEqual(new[] { $"{pc}>{npc}", $"{npc}>{pc}" }, calls);
@@ -448,7 +453,8 @@ public sealed class AreaTalkQueryTests
             Assert.AreEqual("None", talk.Host.LastAttack);
             using var noWorld = Create(content, 794, (7, false));
             var refused = noWorld.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, refused.Outcome, refused.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, refused.Outcome, refused.FirstFailure()?.ToString());
+            Assert.AreEqual(0, refused.LineFailures.Count);
             Assert.IsFalse(noWorld.Host.Apply(refused.Effects));
             Assert.IsFalse(noWorld.Flag, "nothing applied");
         });
@@ -462,7 +468,8 @@ public sealed class AreaTalkQueryTests
         {
             using var noWorld = Create(content, 793, (7, false));
             var run = noWorld.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
             Assert.IsFalse(noWorld.Host.Apply(run.Effects));
             Assert.IsFalse(noWorld.Flag, "nothing applied");
             Assert.IsNull(noWorld.Host.LastDamage);
@@ -476,12 +483,12 @@ public sealed class AreaTalkQueryTests
             Assert.IsFalse(noDamage.Flag);
             // A use host of another map answers nothing for this talk: the set is the plain one and refuses at the first damage line's earlier command or at it.
             using var otherMap = Create(content, 793, (7, false), useMap: Map + 1, damage: (_, _, _, _) => "damaged", heal: (_, _) => "healed");
-            Assert.AreEqual(ScrOutcome.Refused, otherMap.Run().Outcome);
+            Assert.AreNotEqual(0, otherMap.Run().LineFailures.Count);
             // No use host of the map: the talk set is the plain one and the run is refused at the first damage action.
             using var noQueries = Create(content, 793, (7, false), damage: (_, _, _, _) => "damaged", heal: (_, _) => "healed");
             noQueries.Host.QueryHost = null;
             var refused = noQueries.Run();
-            Assert.AreEqual((ScrOutcome.Refused, ScrCatalogue.Action.Damage), (refused.Outcome, refused.Refusal!.Type));
+            Assert.AreEqual(ScrCatalogue.Action.Damage, refused.FirstFailure()!.Type);
         });
     }
 
@@ -493,7 +500,8 @@ public sealed class AreaTalkQueryTests
             var calls = new List<(string? Caster, string Target, int Spell, bool Free, bool Unresistable)>();
             using var talk = Create(content, 795, (7, false), cast: (caster, target, spell, free, unresistable) => { calls.Add((caster, target, spell, free, unresistable)); return $"cast {spell}"; });
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
             Assert.AreEqual(5, run.Effects.ObjectStates.Count(r => r.Change == ScrObjectStateChange.CastSpell));
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             Assert.IsTrue(talk.Flag, "the run's flag applies with the casts");
@@ -514,7 +522,8 @@ public sealed class AreaTalkQueryTests
             // No AI host in the world: the use host has no script cast, the dialog host refuses before anything applies.
             using var noCast = Create(content, 795, (7, false));
             var run = noCast.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
             Assert.IsFalse(noCast.Host.Apply(run.Effects));
             Assert.IsFalse(noCast.Flag, "nothing applied");
             Assert.IsNull(noCast.Host.LastCast);
@@ -522,7 +531,7 @@ public sealed class AreaTalkQueryTests
             using var noQueries = Create(content, 795, (7, false), cast: (_, _, _, _, _) => "cast");
             noQueries.Host.QueryHost = null;
             var refused = noQueries.Run();
-            Assert.AreEqual((ScrOutcome.Refused, ScrCatalogue.Action.CastSpell), (refused.Outcome, refused.Refusal!.Type));
+            Assert.AreEqual(ScrCatalogue.Action.CastSpell, refused.FirstFailure()!.Type);
         });
     }
 
@@ -536,7 +545,7 @@ public sealed class AreaTalkQueryTests
             other.Host.QueryHost = null;
             Assert.AreSame(AreaScriptHost.Admission, other.Host.RunAdmission);
             // Without the query commands the talk is refused at its float line, as before.
-            Assert.AreEqual((ScrOutcome.Refused, ScrCatalogue.Action.FloatLine), (other.Run().Outcome, other.Run().Refusal!.Type));
+            Assert.AreEqual(ScrCatalogue.Action.FloatLine, other.Run().FirstFailure()!.Type);
             Assert.IsTrue(AreaScriptHost.Admission.IsSubsetOf(AreaScriptHost.TalkAdmission) && AreaScriptHost.SkillAdmission.IsSubsetOf(AreaScriptHost.SkillTalkAdmission));
             // ARC-SCRIPT-3526: with a use host of its map the talk set is the interpreter's whole set; without a hero it lacks get skill only.
             Assert.AreSame(ScrAdmissionSet.Latest, AreaScriptHost.SkillTalkAdmission);

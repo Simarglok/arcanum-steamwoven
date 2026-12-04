@@ -162,15 +162,15 @@ public sealed class ScrObjectVariableTests
     }
 
     [TestMethod]
-    public void A_missing_callee_runs_nothing_and_a_refused_or_too_deep_one_ends_the_dispatch()
+    public void A_missing_callee_runs_nothing_a_callee_line_outside_the_set_fails_alone_and_a_too_deep_one_ends_the_dispatch()
     {
         var host = With(Program(Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(100, N(9))), Do(C(1))));
         Assert.AreEqual(9, Use(host).Effects.GlobalFlags.Single().Index, "a missing script returns at once");
 
         host.Inner.Scripts[601] = ScrScriptLookup.Of(Program(Do(C(UnsupportedAction))));
         var refused = Use(host);
-        Assert.AreEqual((ScrOutcome.Refused, 601, ScrRefusalCode.ActionNotAdmitted), (refused.Outcome, refused.Script, refused.Refusal!.Code));
-        Assert.AreSame(ScrEffects.None, refused.Effects);
+        Assert.AreEqual((601, ScrRefusalCode.ActionNotAdmitted), (refused.LineFailures.Single().Script, refused.FirstFailure()!.Code));
+        Assert.AreEqual(9, refused.Effects.GlobalFlags.Single().Index, "the caller goes on");
 
         // 601 sets a flag and calls itself: the bound ends the whole dispatch with nothing applied.
         host.Inner.Scripts[601] = ScrScriptLookup.Of(Program(Do(C(100, N(30))), Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
@@ -199,14 +199,15 @@ public sealed class ScrObjectVariableTests
         // An unreadable callee ends the dispatch, nothing applied, no refusal.
         host.Inner.Scripts[610] = ScrScriptLookup.Unreadable;
         var unreadable = Use(host);
-        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.UnreadableScript, (ScrRefusal?)null), (unreadable.Outcome, unreadable.Stop, unreadable.Refusal));
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.UnreadableScript, (ScrRefusal?)null), (unreadable.Outcome, unreadable.Stop, unreadable.FirstFailure()));
         Assert.AreSame(ScrEffects.None, unreadable.Effects);
 
-        // A refusal two levels down crosses the middle level.
+        // A line outside the set two levels down fails alone.
         host.Inner.Scripts[610] = ScrScriptLookup.Of(Program(Do(C(100, N(40))), Do(C(7, N(611), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
         host.Inner.Scripts[611] = ScrScriptLookup.Of(Program(Do(C(100, N(41))), Do(C(UnsupportedAction))));
         var deep = Use(host);
-        Assert.AreEqual((ScrOutcome.Refused, 611, ScrRefusalCode.ActionNotAdmitted, 1), (deep.Outcome, deep.Script, deep.Refusal!.Code, deep.Refusal.Line));
+        Assert.AreEqual((611, ScrRefusalCode.ActionNotAdmitted, 1), (deep.LineFailures.Single().Script, deep.FirstFailure()!.Code, deep.FirstFailure()!.Line));
+        CollectionAssert.AreEqual(new[] { 9, 40, 41 }, deep.Effects.GlobalFlags.Select(f => f.Index).ToArray());
     }
 
     [TestMethod]
@@ -233,13 +234,13 @@ public sealed class ScrObjectVariableTests
         var stored = ScrDispatcher.RunObject(new(2, Chest, Pc, null), typed, S12);
         Assert.AreEqual(new ScrWriteback(ScrSource.Object, Chest, 2, new ScrSlot(2794, 0b100, 0x0102)), stored.Effects.SlotWrites.Single());
 
-        // Equal flags and counters store nothing; a second conversation in one dispatch is refused at its line; a callee run for
+        // Equal flags and counters store nothing; a second conversation in one dispatch is not started and its line recorded; a callee run for
         // another triggerer than a PC starts none and ends there all the same.
         host.Inner.Scripts[611] = ScrScriptLookup.Of(Program(Do(C(ScrCatalogue.Action.Dialog, N(5)))));
         Assert.AreEqual(0, Use(host).Effects.SlotWrites.Count);
         host.Inner.Scripts[610] = ScrScriptLookup.Of(Program(Do(C(7, N(611), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(7, N(611), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
         var twice = Use(host);
-        Assert.AreEqual((ScrOutcome.Refused, 611, ScrCatalogue.Action.Dialog, 0), (twice.Outcome, twice.Script, twice.Refusal!.Type, twice.Refusal.Line));
+        Assert.AreEqual((611, ScrCatalogue.Action.Dialog, 0, 611), (twice.LineFailures.Single().Script, twice.FirstFailure()!.Type, twice.FirstFailure()!.Line, twice.Effects.Dialog!.Script));
         host.Inner.Scripts[610] = ScrScriptLookup.Of(Program(Do(C(7, N(611), N(0), (Attachee, 0), (Attachee, 0))), Do(C(100, N(40))), Do(C(1))));
         var other = Use(host);
         Assert.AreEqual((null, 2), (other.Effects.Dialog, other.Effects.GlobalFlags.Count));

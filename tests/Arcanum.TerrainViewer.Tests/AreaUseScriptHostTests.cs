@@ -1161,9 +1161,9 @@ public sealed class AreaUseScriptHostTests
         });
     }
 
-    // ARC-SCRIPT-2789: an item's use script may loop over everyone in the vicinity (Joachim's note to Virgil, 1567). A script the host refuses (753, a command the interpreter lacks) is a refused run, which applied nothing: the reading goes on (ReadingGoesOn), as it does after run default, and stops only after skip default or rejected effects.
+    // ARC-SCRIPT-2789: an item's use script may loop over everyone in the vicinity (Joachim's note to Virgil, 1567). A run the host refuses is a refused run, which applied nothing: the reading goes on (ReadingGoesOn), as it does after run default, and stops only after skip default or rejected effects.
     [TestMethod]
-    public void An_item_use_script_may_loop_over_the_vicinity_and_a_refused_one_lets_the_reading_go_on()
+    public void An_item_use_script_may_loop_over_the_vicinity_and_a_failed_line_leaves_the_scripts_own_return()
     {
         Assert.IsTrue(AreaUseScriptHost.Admission.FocusKinds.Contains(ScrFocusKind.EveryoneInVicinity));
         Assert.IsTrue(AreaUseScriptHost.Admission.FocusKinds.Contains(ScrFocusKind.AnyoneInVicinity));
@@ -1178,9 +1178,10 @@ public sealed class AreaUseScriptHostTests
             Assert.IsTrue(host.GlobalFlag(45), "the loop ran to its end and the script went on");
             Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(loop), "skip default stops the reading, as in the original");
 
-            var refused = host.RunItemUse(1, Entity(7), session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.Refused, refused.Outcome, refused.Detail);
-            Assert.IsTrue(AreaUseScriptHost.ReadingGoesOn(refused), "a refused run is a gap of the model, not the original's stop");
+            var lacking = host.RunItemUse(1, Entity(7), session.Rules.Scripts);
+            Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, 90), (lacking.Outcome, lacking.Run!.LineFailures.Single().Refusal.Type), lacking.Detail);
+            Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(lacking), "ARC-SCRIPT-3527: the failed line goes on to the script's own skip default");
+            Assert.IsTrue(AreaUseScriptHost.ReadingGoesOn(new(AreaScriptedUseOutcome.Refused, null, [], null, "x")), "a refused run is a gap of the model, not the original's stop");
 
             var go = host.RunItemUse(1, Entity(8), session.Rules.Scripts);
             Assert.IsTrue(AreaUseScriptHost.ReadingGoesOn(go), go.Detail);

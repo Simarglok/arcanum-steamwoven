@@ -3,8 +3,8 @@
 # admitted whole by NAME: how many of them ScrAdmission admits under that set (the hosts' sets by their host, S35 and S36 by their id).
 scripts|270
 admitted whole by S35|0
-admitted whole by S36|208
-admitted whole by use host|262
+admitted whole by S36|211
+admitted whole by use host|265
 using action 22|34
 using action 30|11
 using action 31|13
