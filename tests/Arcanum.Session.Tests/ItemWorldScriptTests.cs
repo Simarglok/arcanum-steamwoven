@@ -620,6 +620,62 @@ public sealed class ItemWorldScriptTests
         Assert.IsFalse(owner.HasItemScriptHandUps);
     }
 
+    // ARC-SCRIPT-4091 (ledger IHR1, IHR2): the get run damages the hero; the insert-item run of the same pickup is made when it asks nothing about shared state (item 6050's wield-on after its wield-off),
+    // and the requests stay in action order.
+    private const int LaterRun = 921;
+
+    private static ScrProgram DamageProgram() => Program(Do(C(ScrCatalogue.Action.Damage, (Triggerer, 0), N(1), N(0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+
+    private static Host AfterDamage(ScrProgram later)
+    {
+        var host = new Host(LaterRun) { GetScript = HandedUp, ObjectStateAnswer = null };
+        host.Programs[HandedUp] = DamageProgram();
+        host.Programs[LaterRun] = later;
+        return host;
+    }
+
+    [TestMethod]
+    public void A_later_run_that_asks_nothing_shared_follows_a_damage_and_the_requests_keep_their_order()
+    {
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+        var host = AfterDamage(Program(Do(C(ScrCatalogue.Action.ToggleItemInventoryDisplay, (Attachee, 0))), Do(C(ScrCatalogue.Action.Damage, (Triggerer, 0), N(2), N(0))),
+            Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+        Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
+        CollectionAssert.AreEqual(new[] { ScrObjectStateChange.Damage, ScrObjectStateChange.ToggleItemInventoryDisplay, ScrObjectStateChange.Damage },
+            owner.TakeItemScriptHandUps().SelectMany(handUp => handUp.ObjectStates).Select(state => state.Change).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "a question about shared state")]
+    [DataRow(true, DisplayName = "a request that holds later runs back")]
+    public void A_later_run_that_depends_on_state_is_still_refused_after_a_damage(bool request)
+    {
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+        var before = owner.Version;
+        var host = AfterDamage(request ? Program(Do(C(ScrCatalogue.Action.Kill, (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)))
+            : Gated(C(ScrCatalogue.Condition.MonsterGenDisabled, N(GeneratorSlot))));
+        var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        Assert.IsFalse(owner.HasItemScriptHandUps);
+    }
+
+    [TestMethod]
+    [DataRow(3, GameSessionFailure.None, DisplayName = "a scenery's toggle")]
+    [DataRow(2, GameSessionFailure.ItemScriptUnsupported, DisplayName = "another object's toggle")]
+    public void A_later_move_before_the_host_applied_a_toggle_runs_only_after_a_scenery_s(int type, GameSessionFailure expected)
+    {
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get]);
+        owner.AttachItemScripts(prototype => prototype == 7800 ? [new(SessionScriptPoint.Examine, LaterRun, 0, 0)] : null);
+        var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
+        owner.CreateMadeItem(new(entity, new SessionItemKind(SessionItemType.Armor, 7800, 7801, 7802), SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+        var host = new Host(LaterRun) { GetScript = HandedUp, ObjectStateAnswer = null, TypeOfContainers = type, Scenery = ["case"] };
+        host.Programs[LaterRun] = Program(Do(C(ScrCatalogue.Action.PrintLine, (Triggerer, 0), N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        host.Programs[HandedUp] = host.Programs[ScenerySwitch];
+        Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
+        Assert.AreEqual(ScrObjectStateChange.ToggleOff, host.StatesAsked.Single().Single().Change);
+        Assert.AreEqual(expected, owner.RunItemExamine(owner.Version, entity, host).Failure);
+    }
+
     [TestMethod]
     public void A_later_run_after_a_change_no_script_reads_runs_and_is_checked_with_it()
     {

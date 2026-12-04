@@ -247,9 +247,16 @@ public sealed partial class GameSessionOwner
         private readonly List<ScrSkillUse> _skillUses = [];
         private readonly List<ScrTeleport> _teleports = [];
         private bool _heroSchemeAsked;
-        // ARC-SCRIPT-3597: the object-state requests of the runs the host applies after the commit, and whether one of them changes something a later run could read.
+        // ARC-SCRIPT-3597: the object-state requests of the runs the host applies after the commit, whether one of them holds every later run back, and (ARC-SCRIPT-4091) whether one holds back only a run that asks about shared state.
         private readonly List<ScrObjectStateRequest> _states = [];
         private bool _unappliedState;
+        private bool _unappliedQuestionState;
+
+        // ARC-SCRIPT-4091 (ledger IHR1): of the requests a script could read, those a later run is not made after, and those it is made after as long as it asks nothing about shared state. A request on an item of the move is of the first kind.
+        private bool HoldsBack(ScrObjectStateRequest state) => ReadByScripts(state)
+            && !(SeenOnlyByQuestions(state, _host) && !IsMoveItem(state.Object));
+
+        private bool HoldsBackQuestions(ScrObjectStateRequest state) => ReadByScripts(state) && !HoldsBack(state);
         // ARC-SCRIPT-2374 (IV18–IV21): the quest writes of the runs, planned over copies of what they touch (the PC's record, the quest's shared state) so the runs' later quest reads see them, and written by the commit without a revision
         // of their own. The experience awards of the move (ARC-SCRIPT-2410, IV20) are planned in order, each over the hero as the one before left it (a level-free award changes the experience only; one that raises a level is the move's last award and is queued for the host at the commit, ARC-SCRIPT-2394).
         private readonly Dictionary<int, SessionQuest> _questRecords = [];
@@ -427,6 +434,8 @@ public sealed partial class GameSessionOwner
         internal string? Destroyable { get; set; }
         internal bool InsertedDestroyed { get; private set; }
         private bool _inserting;
+        internal bool IsMoveItem(ScrObjectRef obj) => obj.Map == _map && _items.ContainsKey(obj.Code);
+
         // A request handed up by an earlier run of the move (or earlier in the destroying run) that names the item: the host would apply it to the gone item.
         internal bool HandsUpFor(string item) => _states.Any(state => state.Object.Code == item || state.Other?.Code == item);
 
@@ -438,6 +447,7 @@ public sealed partial class GameSessionOwner
             _inserting = point == SessionScriptPoint.InsertItem && attachee == Destroyable;
             _reads.RatioReads = 0;
             _reads.StatReads.Clear();
+            _reads.AskedShared = false;
             _awardsInRun = 0;
             _questRequestsInRun = 0;
             _raisedBeforeRun = _awardRaisesLevel;
@@ -492,8 +502,10 @@ public sealed partial class GameSessionOwner
                 ?? (_owner.MadeKind(item) is { } kind ? _owner.QueryItemName(item, kind.Name) : null)) is not { } held || held == name);
 
         // ARC-SCRIPT-3597: the handed-up requests of a run, checked by the world host together with those still waiting and those of the move's earlier runs, so a move is never committed with one the host cannot apply.
-        private GameSessionFailure PlanStates(ScrRunResult run, List<ScrObjectStateRequest> handed)
+        private GameSessionFailure PlanStates(ScrRunResult run, List<ScrObjectStateRequest> handed, bool afterQuestionState)
         {
+            // ARC-SCRIPT-4091 (IHR1): the check of a request that holds later runs back reads the state, which a damage or a toggle the host has not applied yet still has to change.
+            if (afterQuestionState && handed.Any(HoldsBack)) return GameSessionOwner.ItemScriptUnsupported(run, "an object-state change after a damage or an off toggle the host has not applied yet is not modelled");
             if (_owner._checkingItemObjectStates) return GameSessionOwner.ItemScriptUnsupported(run, "an object-state change of a move made while another is checked is not modelled");
             // ARC-SCRIPT-3597 (#3529): a transfer or destroy of a named item finds the first item of that name in a list; one that names an item of the move would be checked against the lists as they were before the move.
             if (handed.Any(state => state.Change is ScrObjectStateChange.TransferItem or ScrObjectStateChange.DestroyItemNamed && NamesAnItemOfTheMove(state.Value)))
@@ -508,7 +520,8 @@ public sealed partial class GameSessionOwner
             _owner.ThrowIfDisposed();
             if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "object state: " + refusal);
             _states.AddRange(handed);
-            _unappliedState |= handed.Any(ReadByScripts);
+            _unappliedState |= handed.Any(HoldsBack);
+            _unappliedQuestionState |= handed.Any(HoldsBackQuestions);
             return GameSessionFailure.None;
         }
 
@@ -517,8 +530,12 @@ public sealed partial class GameSessionOwner
         {
             var effects = run.Effects;
             // ARC-SCRIPT-3597 (#3529): the host applies the handed-up object states after the whole move, so a later run (of this move or a later one of the frame) could read what they have not changed yet.
-            if (_unappliedState || _owner.PendingObjectStates.Any(ReadByScripts))
+            if (_unappliedState || _owner.PendingObjectStates.Any(HoldsBack))
                 return GameSessionOwner.ItemScriptUnsupported(run, "a run after an object-state change the host has not applied yet is not modelled");
+            // ARC-SCRIPT-4091 (IHR1): after a damage or a scenery's off toggle only a run that asked about shared state is held back.
+            var afterQuestionState = _unappliedQuestionState || _owner.PendingObjectStates.Any(HoldsBackQuestions);
+            if (afterQuestionState && _reads.AskedShared)
+                return GameSessionOwner.ItemScriptUnsupported(run, "a question about shared state after a damage or an off toggle the host has not applied yet is not modelled");
             var slots = new List<ScrWriteback>(effects.SlotWrites);
             if (effects.Writeback is { } own) slots.Add(own);
             // A changed attachment is kept for an item of the move (the item slot store) and, ARC-SCRIPT-2432 (IV40), for an object the host plans a map change for (a critter's attachment, as a use run keeps it); the PC's or any other
@@ -572,7 +589,7 @@ public sealed partial class GameSessionOwner
                 if (edits.Count > 0 && !_artEntities.Add(plan.Entity)) return GameSessionFailure.ItemScriptUnsupported;
                 _artEdits.AddRange(edits);
             }
-            if (handed.Count > 0 && PlanStates(run, handed) is var planned && planned != GameSessionFailure.None) return planned;
+            if (handed.Count > 0 && PlanStates(run, handed, afterQuestionState) is var planned && planned != GameSessionFailure.None) return planned;
             // ARC-SCRIPT-2378 (IV32–IV34): toggle monster generator (110); the request carries the state the slot ends in. ARC-SCRIPT-3586: toggle sector blocked (106) likewise, but the host applies it; a sector the session's keys do not hold refuses the move.
             foreach (var change in effects.WorldChanges)
             {
@@ -1217,12 +1234,17 @@ public sealed partial class GameSessionOwner
             get
             {
                 StaleQuestion |= runs.HasEarlierEffects;
+                AskedShared = true;
                 return service ?? throw new InvalidOperationException("ITEM_SCRIPT_QUERIES_UNAVAILABLE: the run's set holds a query command and the host has no world service.");
             }
         }
 
         /// <summary>Whether the run's set may be the whole interpreter set (<see cref="SessionItemScripts.Admission"/>): only with a world service.</summary>
         internal bool AnswersEverything => service is not null;
+
+        /// <summary>ARC-SCRIPT-4091 (IHR1): whether the current run asked about, or planned over, state a damage, an off toggle or a script they raise could change. Not set by what neither can: the
+        /// clock, a random draw, the PC and object identity, an item's identified flag and rewield mode, a power ratio, the dumb background and the slot of an item of the move.</summary>
+        internal bool AskedShared { get; set; }
 
         /// <summary>A question the world service answered after the move planned effects it does not see.</summary>
         internal bool StaleQuestion { get; private set; }
@@ -1235,11 +1257,18 @@ public sealed partial class GameSessionOwner
         public override (int Current, int Maximum)? FatiguePoints(ScrObjectRef obj) { MidMoveQuestion = true; return null; }
         public override int? ReactionOf(ScrObjectRef npc, ScrObjectRef pc) { MidMoveQuestion = true; return null; }
 
+        private T Shared<T>(T answer)
+        {
+            AskedShared = true;
+            return answer;
+        }
+
         /// <summary>A question the move's own change affects (held, wielded or worn), or a portal search, which the host places around no item.</summary>
         internal bool MidMoveQuestion { get; private set; }
 
         public override IReadOnlyList<ScrObjectRef> ContainersInVicinity(ScrObjectRef centre)
         {
+            AskedShared = true;
             if (ItemWorld?.ContainersInVicinity(centre) is { } list) return list;
             UnknownObject = true;
             return [];
@@ -1248,6 +1277,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2336 (FK8): the follower focus kinds 2 and 3 ask the triggerer's direct followers from the host's world part; without an answer the run is unanswerable, as for the container vicinity.
         public override IReadOnlyList<ScrObjectRef> FollowersOf(ScrObjectRef leader)
         {
+            AskedShared = true;
             if (ItemWorld?.FollowersOf(leader) is { } list) return list;
             UnknownObject = true;
             return [];
@@ -1255,6 +1285,7 @@ public sealed partial class GameSessionOwner
 
         public override int NameOf(ScrObjectRef obj)
         {
+            AskedShared = true;
             if (runs.PendingName(obj) is { } renamed) return renamed;
             if (ItemWorld?.NameOf(obj) is { } name) return name;
             UnknownObject = true;
@@ -1263,6 +1294,7 @@ public sealed partial class GameSessionOwner
 
         public override bool IsMindControlled(ScrObjectRef obj)
         {
+            AskedShared = true;
             if (ItemWorld?.IsMindControlled(obj) is { } controlled) return controlled;
             UnknownObject = true;
             return false;
@@ -1271,6 +1303,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2376 (IV25): the scenery and the PCs and NPCs around the attachee item go to the host's world part as the container vicinity does (the centre is the item's own location).
         public override IReadOnlyList<ScrObjectRef> SceneryInVicinity(ScrObjectRef centre)
         {
+            AskedShared = true;
             if (ItemWorld?.SceneryInVicinity(centre) is { } list) return list;
             UnknownObject = true;
             return [];
@@ -1278,6 +1311,7 @@ public sealed partial class GameSessionOwner
 
         public override IReadOnlyList<ScrObjectRef> CrittersInVicinity(ScrObjectRef centre)
         {
+            AskedShared = true;
             if (ItemWorld?.CrittersInVicinity(centre) is { } list) return list;
             UnknownObject = true;
             return [];
@@ -1296,6 +1330,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2377 (IV45, CQ1, CQ2): get social class and get origin go to the host's world part; an object it reads no row for stops the run as an absent one does (UnknownObject: the session refuses the move).
         public override int? SocialClassOf(ScrObjectRef obj)
         {
+            AskedShared = true;
             var value = ItemWorld?.SocialClassOf(obj);
             UnknownObject |= value is null;
             return value;
@@ -1303,6 +1338,7 @@ public sealed partial class GameSessionOwner
 
         public override int? OriginOf(ScrObjectRef obj)
         {
+            AskedShared = true;
             var value = ItemWorld?.OriginOf(obj);
             UnknownObject |= value is null;
             return value;
@@ -1312,21 +1348,27 @@ public sealed partial class GameSessionOwner
         // within range (34) and get location (95) stay out of the set, so only distance between asks.
         public override (long X, long Y)? Location(ScrObjectRef obj)
         {
+            AskedShared = true;
             var at = ItemWorld?.LocationOf(obj);
             UnknownObject |= at is null;
             return at;
         }
         // ARC-SCRIPT-3786 (SQ6): obj has blessing and obj has curse: only the PC holds any, as the move's earlier runs left the lists.
-        public override bool? HasBlessing(ScrObjectRef obj, int number, bool curse) => host.IsPc(obj) && runs.HoldsBlessing(curse ? SessionBlessingKind.Curse : SessionBlessingKind.Blessing, number);
+        public override bool? HasBlessing(ScrObjectRef obj, int number, bool curse) => Shared(host.IsPc(obj) && runs.HoldsBlessing(curse ? SessionBlessingKind.Curse : SessionBlessingKind.Blessing, number));
         // ARC-SCRIPT-3893: the game-wide state as the move's quest requests leave it.
-        public override int GlobalQuestState(int quest) => runs.PlannedQuest(pc: false, quest) ?? World.GlobalQuestState(quest);
-        public override bool? RumorKnown(ScrObjectRef obj, int rumor) => host.IsPc(obj) && runs.LearnsRumor(rumor) ? true : World.RumorKnown(obj, rumor);
+        public override int GlobalQuestState(int quest) => Shared(runs.PlannedQuest(pc: false, quest) ?? World.GlobalQuestState(quest));
+        public override bool? RumorKnown(ScrObjectRef obj, int rumor) => Shared(host.IsPc(obj) && runs.LearnsRumor(rumor) ? true : World.RumorKnown(obj, rumor));
 
         /// <summary>ARC-SCRIPT-2410: the interpreter tells each quest request as it makes it; the move's runs plan it at once.</summary>
-        public void QuestRequested(ScrStateRequest request) => runs.QuestRequested(request);
+        public void QuestRequested(ScrStateRequest request)
+        {
+            AskedShared = true;
+            runs.QuestRequested(request);
+        }
 
         public override int QuestState(ScrObjectRef obj, int quest)
         {
+            AskedShared = true;
             if (runs.PlannedQuest(host.IsPc(obj), quest) is { } planned) return planned;
             if (ItemWorld?.QuestState(obj, quest) is { } state) return state;
             UnknownObject = true;
@@ -1347,6 +1389,7 @@ public sealed partial class GameSessionOwner
         // An object the host reads no row for ends the run as an absent object would; the session refuses the move (UnknownObject).
         public override int? ObjectType(ScrObjectRef obj)
         {
+            AskedShared = true;
             var type = ItemWorld?.ObjectType(obj);
             UnknownObject |= type is null;
             return type;
@@ -1356,23 +1399,24 @@ public sealed partial class GameSessionOwner
         // not blocked), under the toggles the move's earlier runs planned (ARC-SCRIPT-2378).
         public override bool? IsDead(ScrObjectRef obj)
         {
+            AskedShared = true;
             var dead = ItemWorld?.IsDead(obj);
             UnknownObject |= dead is null;
             return dead;
         }
 
-        public override bool GeneratorBlocked(int slot) => runs.PlannedGenerator(slot) ?? session.QueryGeneratorSlot(slot)?.Blocked ?? false;
-        public override bool? IsSwitchedOff(ScrObjectRef obj) => runs.PlannedOff(obj) ?? World.IsSwitchedOff(obj);
+        public override bool GeneratorBlocked(int slot) => Shared(runs.PlannedGenerator(slot) ?? session.QueryGeneratorSlot(slot)?.Blocked ?? false);
+        public override bool? IsSwitchedOff(ScrObjectRef obj) => Shared(runs.PlannedOff(obj) ?? World.IsSwitchedOff(obj));
         // ARC-SCRIPT-3597: toggle open or closed asks the state it leaves.
-        public override bool? IsOpen(ScrObjectRef obj) => Known(ItemWorld?.IsOpen(obj));
-        public override bool? CanOpen(ScrObjectRef obj) => Known(ItemWorld?.CanOpen(obj));
+        public override bool? IsOpen(ScrObjectRef obj) => Shared(Known(ItemWorld?.IsOpen(obj)));
+        public override bool? CanOpen(ScrObjectRef obj) => Shared(Known(ItemWorld?.CanOpen(obj)));
         private bool Known(bool? answer)
         {
             if (answer is null) UnknownObject = true;
             return answer ?? false;
         }
         // ARC-SCRIPT-3586: the state a toggle sector blocked flips.
-        public override bool SectorBlocked(int x, int y) => runs.SectorBlockedNow(x, y);
+        public override bool SectorBlocked(int x, int y) => Shared(runs.SectorBlockedNow(x, y));
 
         internal bool UnknownFlag { get; private set; }
         /// <summary>An item question about an object the session and the host do not know.</summary>
@@ -1383,6 +1427,7 @@ public sealed partial class GameSessionOwner
 
         public bool GlobalFlag(int index)
         {
+            AskedShared = true;
             if (Pending.TryGetValue(index, out var pending)) return pending;
             var flags = session.Flags;
             var read = flags.Read(new GlobalFlagReadRequest(new GlobalFlagRequestId(Guid.NewGuid()), flags.Version, new FlagId(index)));
@@ -1396,13 +1441,13 @@ public sealed partial class GameSessionOwner
         internal Dictionary<int, int> PendingPcVariables { get; } = [];
         internal Dictionary<int, bool> PendingPcFlags { get; } = [];
 
-        public override int GlobalVariable(int index) => PendingGlobalVariables.TryGetValue(index, out var pending) ? pending : session.QueryGlobalVariable(index);
+        public override int GlobalVariable(int index) => Shared(PendingGlobalVariables.TryGetValue(index, out var pending) ? pending : session.QueryGlobalVariable(index));
         // A session without a hero has no PC store: its PC cells read 0 even after an earlier run of the move wrote them (SA14). ARC-DEV-265:
         // a PC that is not the hero has no arrays in the session and reads 0.
-        public override int PcVariable(ScrObjectRef pc, int index) => !SessionScriptLimits.IsHero(pc) ? 0
-            : session._hero is not null && PendingPcVariables.TryGetValue(index, out var pending) ? pending : session.QueryPcVariable(index);
-        public override bool PcFlag(ScrObjectRef pc, int index) => SessionScriptLimits.IsHero(pc)
-            && (session._hero is not null && PendingPcFlags.TryGetValue(index, out var pending) ? pending : session.QueryPcFlag(index));
+        public override int PcVariable(ScrObjectRef pc, int index) => Shared(!SessionScriptLimits.IsHero(pc) ? 0
+            : session._hero is not null && PendingPcVariables.TryGetValue(index, out var pending) ? pending : session.QueryPcVariable(index));
+        public override bool PcFlag(ScrObjectRef pc, int index) => Shared(SessionScriptLimits.IsHero(pc)
+            && (session._hero is not null && PendingPcFlags.TryGetValue(index, out var pending) ? pending : session.QueryPcFlag(index)));
 
         /// <summary>Whether a pending cell differs from the session's (a later run may have written the value back).</summary>
         internal bool StoreChanges =>
@@ -1427,20 +1472,24 @@ public sealed partial class GameSessionOwner
             }
         }
 
-        public ScrSlot? Slot(ScrObjectRef attachee, int point) =>
-            runs.Slot(attachee, point) ?? (session._inventory.ScriptSlots.TryGetValue((attachee.Code, point), out var kept) ? kept : session.InheritedSlot(attachee.Code, point) ?? host.Slot(attachee, point));
+        public ScrSlot? Slot(ScrObjectRef attachee, int point)
+        {
+            // A script a damage raises could change the slot of any other object (change script).
+            AskedShared |= !runs.IsMoveItem(attachee);
+            return runs.Slot(attachee, point) ?? (session._inventory.ScriptSlots.TryGetValue((attachee.Code, point), out var kept) ? kept : session.InheritedSlot(attachee.Code, point) ?? host.Slot(attachee, point));
+        }
         public ScrScriptLookup Script(int number) => host.Script(number);
         // ARC-SCRIPT-2375 (IV28): the story-state number is the session's, as the move's earlier runs raised it.
-        public int StoryState() => runs.StoryNow;
+        public int StoryState() => Shared(runs.StoryNow);
         public bool IsMonsterGenerator(ScrObjectRef attachee) => host.IsMonsterGenerator(attachee);
-        public ScrDialogState DialogState(ScrObjectRef attachee) => host.DialogState(attachee);
+        public ScrDialogState DialogState(ScrObjectRef attachee) => Shared(host.DialogState(attachee));
         public ScrTrapCheck CheckTrapBeforeUse(ScrObjectRef triggerer, ScrObjectRef attachee) =>
             host.CheckTrapBeforeUse(triggerer, attachee);
         public bool IsTrapObject(ScrObjectRef attachee) => host.IsTrapObject(attachee);
         public ScrObjectRef? Player() => host.Player();
-        public ScrObjectRef? Leader(ScrObjectRef critter) => host.Leader(critter);
+        public ScrObjectRef? Leader(ScrObjectRef critter) => Shared(host.Leader(critter));
         public bool SameObject(ScrObjectRef a, ScrObjectRef b) => host.SameObject(a, b);
-        public bool IsJilted(ScrObjectRef critter) => host.IsJilted(critter);
+        public bool IsJilted(ScrObjectRef critter) => Shared(host.IsJilted(critter));
         public bool IsPc(ScrObjectRef critter) => host.IsPc(critter);
 
         public override bool? IsIdentified(ScrObjectRef obj)
@@ -1479,6 +1528,7 @@ public sealed partial class GameSessionOwner
         /// and a session without a hero answer null, which fails the asking line.</summary>
         public override int? EffectiveStat(ScrObjectRef obj, int stat)
         {
+            AskedShared = true;
             var value = runs.Stat(obj, stat);
             if (value is not null) StatReads.Add((obj, stat, value));
             return value;
