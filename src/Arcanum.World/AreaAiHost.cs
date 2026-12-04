@@ -389,6 +389,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private readonly Dictionary<string, AreaAiNpc> _followers;
     // ARC-WORLD-119: the companions the hero led at the host's last look (ObserveLeaves).
     private readonly HashSet<string> _led;
+    // ARC-COMBAT-4112: the NPCs whose run a leave dropped since ObserveLeaves last answered.
+    private readonly List<string> _droppedByLeave = [];
     // ARC-WORLD-1840: the leader each NPC of the map had at the host's last look (ObserveLeaves).
     private readonly Dictionary<string, string> _npcLeaders = new(StringComparer.Ordinal);
     // ARC-DEV-134 (MIG13 S4): the runs are the session's goal table (GameSessionOwner.QueryGoals); the host keeps none. The steps taken since TakeSteps.
@@ -459,6 +461,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         RestoreMovers();
         RestoreQueuedCasts();
         RestoreFidgetArts();
+        // ARC-COMBAT-4112: the newest host of a session answers its concealment changes at the write.
+        _session.ConcealmentNotice = TakeConcealment;
     }
 
     // ARC-DEV-289 (MIG14 S8): a load restores the NPCs' casting goals (the goals section, saved with the spell runs they name). The queued ones are the casting goals 26 and 82 a
@@ -1008,6 +1012,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ClaimSessionEnds();
         foreach (var npc in RunOwners()) DropRun(npc);
         Reset();
+        if (ReferenceEquals(_session.ConcealmentNotice?.Target, this)) _session.ConcealmentNotice = null;
     }
 
     /// <summary>Forgets the host's own state and movers (a load: the session's goal table belongs to the restored session, which starts with no run; ARC-DEV-134:
@@ -1016,6 +1021,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         _steps = 0; _ending = null; _steppedThisFrame.Clear(); _lastFrameMs = -1; _frameLengthMs = 16;
         ForgetHeldFidgets();
+        _droppedByLeave.Clear();
         _traces.Clear();
         _pickupItems.Clear();
         _notices.Clear();
@@ -1143,13 +1149,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (plan.TellsAttackerFollowers) TellFollowers(attacker, victim, FollowerSide.Attacker);
         // ARC-AI-1517 (HS14, VBG6, 0x4A9650 → 0x45EE30): the victim's PC leader (or the victim), when concealed, and all its followers stop prowling, whoever attacks:
         // the hero and the followers in its follower list when the victim is the hero or a follower of it (a victim of no PC group holds no concealment here).
-        // ARC-COMBAT-4101: the clear's level-5 interrupts (0x45EE90) come before the responses below, so the host takes the change now, not at its next frame.
-        // A change the host has not seen yet (a key's toggle in this frame, a host before its first frame) is taken first, so the clear is a change of its own.
-        if (plan.LosesConcealment is not null)
-        {
-            ObserveHeroMode();
-            if (_session.EndConcealmentForAttackEvent(_session.Version, Combatant(victim)!).Disposition == GameSessionDisposition.Changed) ObserveHeroMode();
-        }
+        // The clear's level-5 interrupts (0x45EE90) come before the responses below: the session tells them at the write (ARC-COMBAT-4101, ARC-COMBAT-4112).
+        if (plan.LosesConcealment is not null) _session.EndConcealmentForAttackEvent(_session.Version, Combatant(victim)!);
         // ARC-MAGIC-1142 (HS14, 0x4A9650 at 0x4A983D): the NPC victim loses the kill-on-sight override (NPC flag 0x800) before the PC victim's response, whoever it was given by (a charm, the data).
         if (plan.ClearsKosOverride) ClearKosOverride(victim);
         // A PC victim responds to its attacker (0x4A9AD0, PcResponds). ARC-COMBAT-3609: the viewer starts the attack once it has applied the notices before this one (the hit's own) and asks again then
@@ -1384,28 +1385,24 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     /// <summary>
-    /// ARC-WORLD-119: the leaves since the last look. A companion the host runs that the hero led and leads no more (any leave: an
-    /// order's or the curse's, a dialog's, the loyalty step's, a script's disband) has its run dropped with its end nodes, as the
-    /// original's removal (0x45E040, ledger FO20) nulls the leader and then interrupts the NPC's animations at priority 5 (0x424070),
-    /// which ends every run of this host (its goals are of priority 4 or less); from then on it is run as any leaderless NPC. A join
-    /// interrupts nothing (0x45DE90, C5): the joined companion keeps its run. The pump calls it before its steps and perform before it
-    /// reads the run; an order's host part calls it right after the order (<see cref="AreaCompanionOrders.Send"/>), so the curse's
-    /// attack event and the pass after it meet the leave already done. Returns the companions whose run was dropped.
+    /// ARC-WORLD-119: the leaves since the last look. The original's removal (0x45E040, ledger FO20) nulls the leader and then interrupts the NPC's animations at priority 5 (0x424070), which ends every
+    /// run of this host (its goals are of priority 4 or less); from then on it is run as any leaderless NPC. ARC-COMBAT-4112: the session tells each leave at its write (<see cref="TakeLeave"/>), so the
+    /// run is already ended, before whatever the same event starts; what is left to this look is a leader lost without a leave told (a destroyed leader's followers; also, unlike the original, a wait that ran out and a refused unwait under an NPC leader, #4118). A companion the host runs that the
+    /// hero led and leads no more, and an NPC of the map that left the leader it had, are interrupted so. A join interrupts through its concealment call (0x45DE90 → 0x45EE30, ledger ATB37). The pump
+    /// calls it before its steps and perform before it reads the run; an order's host part calls it right after the order (<see cref="AreaCompanionOrders.Send"/>). Returns those whose run was
+    /// dropped by a leave since the last call.
     /// </summary>
     public IReadOnlyList<string> ObserveLeaves()
     {
-        List<string>? dropped = null;
         foreach (var companion in _followers.Keys)
         {
             var led = _session.QueryCompanion(companion).LedByPc;
             if (led) { _led.Add(companion); continue; }
             if (!_led.Remove(companion)) continue;
             Trace(companion).Event = "left the hero";
-            if (RunOf(companion) is null) continue;
-            if (InterruptRuns(companion, LeaveLevel)) (dropped ??= []).Add(companion);
+            DropForLeave(companion);
         }
-        // ARC-WORLD-1840: an NPC of the map that left the leader it had (a summon's END, a forced leave, or a join under another leader, whose first half is that leave: 0x45DE90 → 0x45DFC0
-        // → 0x45E040) is interrupted the same way; a join of an NPC that had no leader interrupts nothing.
+        // ARC-WORLD-1840: an NPC of the map that left the leader it had without a leave of its own is interrupted the same way; an NPC that had no leader is not.
         foreach (var npc in _npcs.Keys)
         {
             var now = _session.QueryLeader(npc);
@@ -1413,10 +1410,32 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             if (now is null) _npcLeaders.Remove(npc); else _npcLeaders[npc] = now;
             if (before is null || before == now) continue;
             Trace(npc).Event = now is null ? "left its leader" : $"left {before} for {now}";
-            if (RunOf(npc) is null) continue;
-            if (InterruptRuns(npc, LeaveLevel)) (dropped ??= []).Add(npc);
+            DropForLeave(npc);
         }
-        return dropped ?? (IReadOnlyList<string>)[];
+        if (_droppedByLeave.Count == 0) return [];
+        var dropped = _droppedByLeave.ToArray();
+        _droppedByLeave.Clear();
+        return dropped;
+    }
+
+    // ARC-COMBAT-4112: a leave the session told at its write (0x45E040's own level-5 interrupt). The host's last look at the leader is brought up to date, so the next look does not interrupt
+    // a run the same event started after the leave.
+    private void TakeLeave(string npc)
+    {
+        if (!_session.QueryCompanion(npc).LedByPc && _led.Remove(npc)) Trace(npc).Event = "left the hero";
+        if (_npcs.ContainsKey(npc))
+        {
+            var now = _session.QueryLeader(npc);
+            if (_npcLeaders.TryGetValue(npc, out var before) && before != now) Trace(npc).Event = now is null ? "left its leader" : $"left {before} for {now}";
+            if (now is null) _npcLeaders.Remove(npc); else _npcLeaders[npc] = now;
+        }
+        DropForLeave(npc);
+    }
+
+    private void DropForLeave(string npc)
+    {
+        var running = RunOf(npc) is not null;
+        if (InterruptRuns(npc, LeaveLevel) && running && !_droppedByLeave.Contains(npc)) _droppedByLeave.Add(npc);
     }
 
     /// <summary>

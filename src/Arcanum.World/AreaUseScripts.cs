@@ -3355,7 +3355,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-1842 (#1322, TI6): one make follow (21) request of a run, applied (<see cref="MakeFollowRefusal"/> said it can be): the session's forced join under the leader (<see cref="GameSessionOwner.ForceJoinLeader"/>, 0x45DE90 with force 1): the
     /// follower leaves any leader it had, the hero's party or an NPC's array, and joins the leader's array at its end. The PC as the follower does nothing (the original's NPC test). A join the session refuses as a follower of itself or a cycle of leaders
     /// (a project choice: the original would write the cycle), or over the session's bounds (the hero's companion limit, 256 followers of an NPC, the written-flags bound: the original's forced join has no limit), joins nothing and leaves
-    /// the run going on; any other refusal (a stale version) stops it. The AI host sees the new leader on its next tick.
+    /// the run going on; any other refusal (a stale version) stops it. The join's concealment call reaches the AI host at the write (ARC-COMBAT-4112); its other bookkeeping sees the new leader on its next look.
     /// </summary>
     public bool ApplyMakeFollow(ScrObjectStateRequest request)
     {

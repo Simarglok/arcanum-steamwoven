@@ -1033,9 +1033,11 @@ public sealed partial class GameSessionOwner : IDisposable
         if (npcLed)
         {
             _party.Put(current with { WaitFlag = true }, false);
-            // The leave inside the wait cleared the Tempus Fugit flag and ended the concealment (0x45E040, 0x459EA0, 0x45EE30); the restored handle gives neither back.
+            // The leave inside the wait cleared the Tempus Fugit flag, interrupted the waiter at level 5 and ended a concealed one's concealment, its followers' with it (0x45E040,
+            // 0x459EA0, 0x45EE30; ledger ATB37); the restored handle gives neither back.
             ClearTempusFugitOnLeave(entity);
-            _combat.Concealed.Remove(entity);
+            NoteConcealment(entity, null);
+            if (_combat.Concealed.Contains(entity)) SetConcealment(entity, false);
             if (delay is { } npcWait) ScheduleWaitTimer(entity, npcWait, charisma);
             return Changed();
         }
@@ -1070,7 +1072,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // The NPC already has a record, so a flagged free record needs no new budget.
         _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, Jilted = leave.Jilt, WaitFlag = false }, false);
         // ARC-SKILLS-008 (ST2): a follower that leaves is no longer concealed.
-        DropConcealmentOfSubtree(entity);
+        LeaveConcealment(entity);
         ClearNoAttackOnLeave(entity);
         ClearTempusFugitOnLeave(entity);
         if (current.WaitBit) CancelWaitTimers(entity);
