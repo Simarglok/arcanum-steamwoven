@@ -669,8 +669,8 @@ only when cheap readings show something: the clock that counts through sleep ran
   its own tests (`test_sleep_state`).
 
 **Checked on a real sleep (ARC-DEV-3812, 2026-12-04, owner's Mac on AC power, times +0400).** The owner put the display
-and then the Mac to sleep by hand while run #78601 (`--kind dotnet`, 12 minutes of `pmset -g systemstate` and sleep-clock
-readings every 10 s, 20:39:31 to 20:51:32) was queued.
+and then the Mac to sleep by hand during queued run #78601 (`--kind dotnet`; its command read `pmset -g systemstate` and
+the sleep clock every 10 s for 12 minutes, 20:39:31 to 20:51:32).
 
 | Phase | `pmset -g log` | `systemstate` samples, sleep clock | Mark |
 | --- | --- | --- | --- |
@@ -680,10 +680,10 @@ readings every 10 s, 20:39:31 to 20:51:32) was queued.
 - #78601 ended `PASS exit=0 ran=727s ... WARNING-sleep` with `WARNING sleep: this run overlapped system sleep from
   2026-12-04 20:41:21 +0400: asleep 0 s, in dark wake 124 s of 721 s; its results and timings cannot be trusted`, the same
   line on stderr, in the quiet log and as `sleep` in its history entry. Start and 124 s match the log's two lines.
-- Other checkouts' smoke steps #78605 to #78610 (window) were marked too, from 38 s of 122 s (#78605, begun during the
+- Another checkout's smoke steps #78605 to #78610 (window) were marked too, from 38 s of 122 s (#78605, begun during the
   display-only phase) to whole runs begun inside the dark wake; all exited 0.
 - Reading the log kept #78601's place about 6 s after its command ended (history 727 s, the warning's run 721 s). Only a
-  marked run pays this, so the slot handling stays as it is.
+  run whose cheap readings show something pays this, so the slot handling stays as it is.
 - **Not observed:** a Mac that really suspends (`asleep` above 0, the sleep clock ahead). Here Sleep stayed a dark wake;
   another application's `caffeinate -i -s` (`PreventSystemSleep`) was held, which is probably why. None of the 74 marked
   entries in the run history read that evening shows `asleep` above 0 or a clock sleep, so that path still rests on
