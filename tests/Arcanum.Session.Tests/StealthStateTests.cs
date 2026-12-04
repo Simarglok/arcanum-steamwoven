@@ -287,6 +287,29 @@ public sealed class StealthStateTests
         Assert.AreEqual((false, false), (owner.IsConcealed(SessionCombatant.Hero), owner.IsConcealed(SessionCombatant.Critter(Stranger))), "the hero and the follower list");
     }
 
+    // ARC-COMBAT-4117 (0x4A9650 at 0x4A9816..0x4A982E): 0x45EE30 runs for a concealed head only, so an unconcealed hero's followers keep their own concealment,
+    // an attacked one included. Concealed under a calm hero is a state a save holds.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnAttackUnderAnUnconcealedHeroLeavesTheFollowersConcealment(bool waiting)
+    {
+        using var calm = Owner();
+        if (waiting) Assert.AreEqual(GameSessionDisposition.Changed, calm.WaitParty(calm.Version, Pal).Disposition);
+        using var owner = ConcealedFromSave(calm, Pal);
+        var told = new List<SessionConcealmentCall>();
+        owner.ConcealmentNotice = told.AddRange;
+        var revision = owner.Version.Revision;
+        foreach (var victim in new[] { SessionCombatant.Hero, SessionCombatant.Critter(Pal) })
+            Assert.AreEqual(GameSessionDisposition.NoChange, owner.EndConcealmentForAttackEvent(owner.Version, victim).Disposition);
+        Assert.AreEqual(revision, owner.Version.Revision);
+        var pal = SessionCritterCombat.From(Pal, AttackStateTests.Npc(material: 0, hpAdjustment: 5000, critterFlags: 0)).Combat!;
+        for (var attempt = 0; attempt < 20; attempt++)
+            Assert.AreEqual(GameSessionFailure.None, owner.AttackCritter(owner.Version, new(pal)).Failure);
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Critter(Pal)));
+        Assert.AreEqual(0, told.Count);
+    }
+
     [TestMethod]
     public void TheAttackEventsConcealmentStepIsRefusedForAStaleVersion()
     {
