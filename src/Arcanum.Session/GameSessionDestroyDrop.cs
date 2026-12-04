@@ -10,20 +10,32 @@ public sealed partial class GameSessionOwner
 {
     // The walk of 0x4639E0 over the holder's list (an NPC's or a container's: the added items, then the seed's, so reversed it runs last item first), the items with object flag 0x400000 only, and the budget refusal of laying them down.
     // ARC-WORLD-2502: <paramref name="survivors"/> are the items a regeneration of the container keeps (0x463B30, RK5): the walk runs after it, over those only.
-    private (List<BodyItem> Walk, GameSessionFailure Refusal) PlanHolderDestroyDrop(SessionMapId map, string entity, CellCoord cell, SessionHolderKind kind, IReadOnlySet<string>? survivors = null)
+    // ARC-SCRIPT-4119: <paramref name="dropMap"/> is the map the holder stands on when it is not the one that keeps its record (a companion carried from its home map): the seed's items become placed items there with their origin, which only the
+    // hero's ground record holds (no hero, a gold pile, a key or a key ring refuses the whole destroy).
+    private (List<BodyItem> Walk, GameSessionFailure Refusal) PlanHolderDestroyDrop(SessionMapId map, string entity, CellCoord cell, SessionHolderKind kind, IReadOnlySet<string>? survivors = null,
+        SessionMapId? dropMap = null)
     {
+        var where = dropMap ?? map;
+        if (where != map && !_inventory.Seeds.ContainsKey(map)) return ([], GameSessionFailure.InventoryUnavailable);
+        var unheld = false;
         var walk = new List<BodyItem>();
         if (_inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(entity, out var holder) && holder.Kind == kind)
         {
             foreach (var item in _inventory.Current(seed, holder, row => DroppedCell(map, seed, row), added: false))
-                if (survivors?.Contains(item.Entity) != false && seed.Items[item.Entity].Facts is { Invulnerable: true }) walk.Add(new(item.Entity, null, true, false));
+            {
+                if (survivors?.Contains(item.Entity) == false || seed.Items[item.Entity].Facts is not { Invulnerable: true } facts) continue;
+                if (where == map) walk.Add(new(item.Entity, null, true, false));
+                else if (_hero is null || !InventoryDomain.Admitted(facts.Kind.Type)) unheld = true;
+                else walk.Add(new(item.Entity, new(item.Entity, facts.Kind, SessionPlacedSource.Pc, map, where, cell), true, false));
+            }
             foreach (var made in _inventory.AddedTo(entity))
-                if (survivors?.Contains(made.Entity) != false && AddedItemFacts(made) is { Invulnerable: true } && AddedBodyItem(made, map, cell) is { Destroy: false } placed) walk.Add(placed);
+                if (survivors?.Contains(made.Entity) != false && AddedItemFacts(made) is { Invulnerable: true } && AddedBodyItem(made, where, cell) is { Destroy: false } placed) walk.Add(placed);
         }
         walk.Reverse();
         var droppedCreated = walk.Count(item => item.Placed is { Source: SessionPlacedSource.Created });
         var droppedHeld = walk.Count(item => item.Placed is { } placed && placed.Source != SessionPlacedSource.Created);
-        var refusal = walk.Count > 0 && !DropCellFits(cell) ? GameSessionFailure.DropTileUnfit
+        var refusal = unheld ? GameSessionFailure.ItemTypeUnsupported
+            : walk.Count > 0 && !DropCellFits(cell) ? GameSessionFailure.DropTileUnfit
             : (long)_inventory.Created + droppedCreated > _limits.MaxCreatedItems || (long)_inventory.Held + droppedHeld > _limits.MaxPcItems ? GameSessionFailure.BudgetExceeded
             : GameSessionFailure.None;
         return (walk, refusal);
@@ -52,13 +64,13 @@ public sealed partial class GameSessionOwner
         removal.Runs is not { } runs || ChangesFit(EffectiveChanges([.. edits, .. runs.PlannedArtEdits]));
 
     /// <summary>ARC-WORLD-2493: why <see cref="DestroyMapNpc"/> would refuse the NPC (<see cref="GameSessionFailure.DropTileUnfit"/>, <see cref="GameSessionFailure.BudgetExceeded"/>), or null when it would destroy it (also for a destroyed NPC, which is left as it is); changes nothing. A script run checks it before it applies any effect; with <paramref name="scripts"/> also the dry run of the remove-item scripts of the items taken out (ARC-SCRIPT-2880), without it an item with one refuses (<see cref="GameSessionFailure.ItemScriptUnsupported"/>).</summary>
-    public GameSessionFailure? DestroyMapNpcRefusal(SessionMapId map, string entity, CellCoord cell, ISessionItemScriptHost? scripts = null)
+    public GameSessionFailure? DestroyMapNpcRefusal(SessionMapId map, string entity, CellCoord cell, ISessionItemScriptHost? scripts = null, SessionMapId? dropMap = null)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(entity)) return GameSessionFailure.InvalidObject;
         if (_revision >= long.MaxValue - 2) return GameSessionFailure.RevisionExhausted;
         if (_maps.Get(map, MapChangeKey.ForEntity(entity, ObjectDestroyedProperty)) == 1) return null;
-        var (walk, refusal) = PlanHolderDestroyDrop(map, entity, cell, SessionHolderKind.Npc);
+        var (walk, refusal) = PlanHolderDestroyDrop(map, entity, cell, SessionHolderKind.Npc, dropMap: dropMap);
         if (refusal != GameSessionFailure.None) return refusal;
         // ARC-SCRIPT-2880: the dry run of the taken-out items' remove-item scripts finds a run the session cannot apply before the calling script applies anything.
         return RunDestroyRemovals(walk, map, entity, scripts).Done is { } dry ? dry.Failure : null;
@@ -72,10 +84,12 @@ public sealed partial class GameSessionOwner
     /// and no drop script. An NPC with no inventory record, or no invulnerable item, only gets the destroy. The budgets come first (<see cref="DestroyMapNpcRefusal"/>), so the destroy does all of it or is refused whole.
     /// A destroyed NPC is left as it is (TD2: <see cref="GameSessionDisposition.NoChange"/>). One revision for the destroy and one for the drops. ARC-SCRIPT-2880 (IE3): each item taken out goes through the removal (0x467860), so its remove-item script (point 28) runs with the NPC as the triggerer and the item as the attachee, the result ignored, the runs made before anything applies and committed with the destroy (the lines they print are the result's <see cref="GameSessionMutationResult.Messages"/>); without a script host an item with the point refuses the destroy (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), a run the session cannot apply refuses it too. Limits: a made item's
     /// flags read as clear (its prototype is the host's), a given kit item's too, an added item whose ground record only a hero's drop makes stays out of the walk in a session with no hero, and an added item the body walk
-    /// would destroy (no-display or summoned flag of its origin seed) is not dropped either; the NPC's leave of its leader (with <paramref name="leaveLeaders"/> the session unlinks it, ARC-SCRIPT-2506), its destroy script and the host's runs of it are the caller's (the script host refuses such a destroy).
+    /// would destroy (no-display or summoned flag of its origin seed) is not dropped either; a follower or waiting companion of the hero leaves the party here (ARC-SCRIPT-4119, 0x45E180), the NPC's leave of an NPC leader (with <paramref name="leaveLeaders"/> the session unlinks it, ARC-SCRIPT-2506), its destroy script and the host's runs of it are the caller's (the script host refuses such a destroy).
     /// </summary>
+    /// <param name="dropMap">ARC-SCRIPT-4119: the map the NPC stands on when it is not <paramref name="map"/>, which keeps its record (a carried companion).</param>
     [OriginalFunction(0x4639E0, OriginalFunctionScope.Partial)]
-    public GameSessionMutationResult DestroyMapNpc(GameSessionVersion expected, SessionMapId map, string entity, CellCoord cell, bool leaveLeaders = false, ISessionItemScriptHost? scripts = null)
+    public GameSessionMutationResult DestroyMapNpc(GameSessionVersion expected, SessionMapId map, string entity, CellCoord cell, bool leaveLeaders = false, ISessionItemScriptHost? scripts = null,
+        SessionMapId? dropMap = null)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(entity)) return new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidObject, Version);
@@ -83,14 +97,14 @@ public sealed partial class GameSessionOwner
         if (_revision >= long.MaxValue - 2) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, Version);
         if (_maps.Get(map, MapChangeKey.ForEntity(entity, ObjectDestroyedProperty)) == 1) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
 
-        var (walk, refusal) = PlanHolderDestroyDrop(map, entity, cell, SessionHolderKind.Npc);
+        var (walk, refusal) = PlanHolderDestroyDrop(map, entity, cell, SessionHolderKind.Npc, dropMap: dropMap);
         if (refusal != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, refusal, Version);
         var removal = RunDestroyRemovals(walk, map, entity, scripts);
         if (removal.Done is { } refused) return new(GameSessionDisposition.Rejected, refused.Failure, Version);
 
         // The seed's items lie where they dropped (the item.dropped map change), written with the destroy: one change, all refusals before the commit.
         var edits = new List<MapChangeEdit> { new(map, MapChangeKey.ForEntity(entity, ObjectDestroyedProperty), 1) };
-        foreach (var item in walk.Where(item => item.Seed)) edits.Add(new(map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(cell)));
+        foreach (var item in walk.Where(item => item.Seed && item.Placed is null)) edits.Add(new(map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(cell)));
         if (!RemovalChangesFit(removal, edits)) return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
         removal.Runs?.Commit();
         var written = ApplyChanges(Version, null, edits);
@@ -99,6 +113,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2506 (0x45E180, 0x45E040): a destroy that goes through the object's own destroy (a transform's) takes the NPC out of its NPC leader's array and frees the followers it led.
         var unlinked = leaveLeaders && (_party.NpcLed.ContainsKey(entity) || _party.NpcArrays.ContainsKey(entity));
         if (unlinked) DisbandNpcLinks(entity);
+        // ARC-SCRIPT-4119 (0x43CCA0 → 0x45E180, before the inventory drop): a destroyed follower of the hero, or one that waits for the hero, leaves the party.
+        unlinked |= DisbandHeroFollower(entity);
         if (walk.Count == 0)
         {
             if (!unlinked) return written;
@@ -106,7 +122,7 @@ public sealed partial class GameSessionOwner
             return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
         }
 
-        DropWalk(walk, map, cell, worn: true);
+        DropWalk(walk, dropMap ?? map, cell, worn: true);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version) { Messages = removal.Runs?.Messages ?? [] };
     }
@@ -163,11 +179,13 @@ public sealed partial class GameSessionOwner
     private void DropWalk(List<BodyItem> walk, SessionMapId map, CellCoord cell, bool worn)
     {
         var later = walk.Select(item => item.Entity).ToHashSet(StringComparer.Ordinal);
-        foreach (var (item, placed, _, _) in walk)
+        foreach (var (item, placed, seed, _) in walk)
         {
             later.Remove(item);
             if (placed is not null)
             {
+                // ARC-SCRIPT-4119: a seed item laid on another map than its holder's leaves the holder's list as a taken item does.
+                if (seed) { _inventory.Unwear(item); _inventory.ForgetSlot(item); _inventory.Taken.Add(item); }
                 _inventory.RemoveFromNpc(item);
                 _inventory.Hero.TakeGiven(item);
                 _inventory.Hero.AddPlaced(placed);

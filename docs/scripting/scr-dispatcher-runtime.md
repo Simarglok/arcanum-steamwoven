@@ -682,7 +682,7 @@ attacking are the actions most refused tile scripts reach (ledger [TD1–TD3](..
   (ARC-SCRIPT-047): Virgil on the altar tiles (1328) runs his dialog script 1324 from line 14, which asks for node 250, and the viewer
   opens that talk. Its reply `l:` (record 251) ends the talk and opens the world map; the other two close it (ledger [VA1–VA5](../research/ledger/scripts.md#virgils-altar-talk-and-the-world-map-reply-l-arc-script-1358), ARC-SCRIPT-1358). Destroy acts on an NPC of the shown map: it is kept as the map change `obj.destroyed` (1), and the view no longer draws
   or reaches the NPC (`AreaObjectTargets.Gone`, the object lists, the AI host); one destroyed already, in its map data or by a script,
-  changes nothing. The PC, a follower of the PC (the party removal is not read) and an NPC whose destroy point holds a script (the
+  changes nothing. A follower or waiting companion of the PC leaves the party with its destroy (ARC-SCRIPT-4119, [CC1–CC6](../research/ledger/scripts.md#destroy-of-the-heros-companion-arc-script-4119)). The PC and an NPC whose destroy point holds a script (the
   destroy event is audit slice 4) leave the run unapplied. Stop attacking acts on the PC (each of its followers) or an NPC of the shown
   map: the session's `StopAttacking` with the AI host's facts (`AreaScriptWorld.PeaceFacts`), then the AI host's part of each step
   (`AreaScriptWorld.Stopped`, the animation interrupt), as an order's stop does; an NPC it reaches that fights the hero's side without
