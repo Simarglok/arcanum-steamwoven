@@ -50,12 +50,20 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool CreatedItemsUnbounded { get; init; }
 
+    /// <summary>
+    /// ARC-SCRIPT-4041 (gameplay bug in the installed data, ledger IV115): the wield-off script 30294 of the helmet 8224 call-exes line 6
+    /// of its wield-on script 30293, the goto of the adding loop, instead of line 7, where the removal loop starts, so every unwield
+    /// leaves the effects 216 the wield added and every rewield adds more. The original runs the line as written (0x44B170); Steamwoven
+    /// runs that one call from line 7.
+    /// </summary>
+    public bool HelmetUnwieldKeepsEffect { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
-        VicinityListCapped = true, CreatedItemsUnbounded = true };
+        VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };
