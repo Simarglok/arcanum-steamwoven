@@ -14,7 +14,7 @@ namespace Arcanum.Session.Tests;
 // counter 3 into counter 0, divide by counter 2 into a local, add effect counter 1 with the item cause that many times; from line 6, the part
 // the remove script reaches through call-ex, remove it counter 0 times); script numbers, the effect and the values are invented.
 [TestClass]
-public sealed class TechBookScriptTests
+public sealed partial class TechBookScriptTests
 {
     private const byte Counter = 0, Triggerer = 0, Attachee = 1, Local = 2, Number = 3;
     private const int Insert = 800, Remove = 801, Expertise = 168, Discipline = 3, Raise = 60, Strength = 61;
@@ -69,8 +69,21 @@ public sealed class TechBookScriptTests
     // The book's counters as the prototype names them: counter 0 free, counter 1 the effect, counter 2 the divisor (1), counter 3 the stat (4).
     private static uint Counters(int count = 0) => (uint)count | (uint)Expertise << 8 | 1u << 16 | (uint)Intelligence << 24;
 
-    private sealed class Host : ISessionItemScriptHost
+    private sealed class Host : ISessionItemScriptHost, ISessionItemWorldHost
     {
+        public Dictionary<string, SessionItemCritter> Critters { get; } = [];
+        public SessionItemCritter? ScriptCritter(ScrObjectRef npc) => Critters.GetValueOrDefault(npc.Code);
+        public string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations) => "no creations";
+        public IReadOnlyList<ScrObjectRef>? ContainersInVicinity(ScrObjectRef item) => null;
+        public IReadOnlyList<ScrObjectRef>? FollowersOf(ScrObjectRef leader) => null;
+        public int? NameOf(ScrObjectRef obj) => null;
+        public bool? IsMindControlled(ScrObjectRef obj) => null;
+        public bool? ItemOffInData(ScrObjectRef item) => null;
+        public SessionObjectArtPlan? ArtPlan(ScrObjectRef obj, int number) => null;
+        public int? QuestState(ScrObjectRef obj, int quest) => null;
+        public int? ObjectType(ScrObjectRef obj) => null;
+        public bool? IsDead(ScrObjectRef obj) => null;
+
         public Dictionary<int, ScrProgram> Programs { get; } = new() { [Insert] = BookInsert, [Remove] = BookRemove };
         public Dictionary<int, SessionEffectDefinition> Effects { get; } = new() { [Expertise] = BookEffect, [Raise] = RaiseEffect, [Strength] = BoostEffect };
 
@@ -105,7 +118,8 @@ public sealed class TechBookScriptTests
             new Arcanum.Simulation.Movement.CellCoord(300, 200));
         // The same book in the dead body's list, for the loot path (the removal's script runs before the insertion's).
         var held = new SessionSeedItem("tome-held", InventoryStateTests.Facts(SessionItemType.Generic, 5701, 0, 0, null, SessionScriptPoint.InsertItem, SessionScriptPoint.RemoveItem), null);
-        var holders = seed.Holders.Select(holder => holder.Entity == "corpse" ? holder with { Items = [.. holder.Items, "tome-held"] } : holder).ToArray();
+        var holders = seed.Holders.Select(holder => holder.Entity == "corpse" ? holder with { Items = [.. holder.Items, "tome-held"] } : holder)
+            .Append(new(Student, SessionHolderKind.Npc, false, false, [], [])).ToArray();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.AttachMapInventory(Exterior, seed with { Holders = holders, Items = [.. seed.Items, tome, held] }).Disposition);
         return owner;
     }

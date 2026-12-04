@@ -86,8 +86,10 @@ public sealed class AreaMadeItemMovesOriginalTests
         using var session = ConversationSessionFixture.CreateWithHero(snapshot.RuntimeMap);
         var inventory = new AreaInventoryHost([build.Map!], scripts: content) { EffectRules = AreaInsertDestroyOriginalTests.InstalledEffects(root) };
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var combat = new AreaCombatHost(inventory, session: () => session);
         var shown = new AreaUseScriptHost(session, build.Map!.RuntimeMap, snapshot.Objects, [build.Map], content,
-            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(10, 20), _ => false, _ => null, () => null));
+            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(10, 20), _ => false, _ => null, () => null,
+                NpcStats: npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null));
         inventory.ShownScripts = () => shown;
 
         // Created before the prototype scripts are attached, so the creation runs none and the moves below are what is checked.
@@ -121,9 +123,25 @@ public sealed class AreaMadeItemMovesOriginalTests
             [.. removed, SessionScriptPoint.InsertItem]);
         if (removes)
         {
-            // The talismans' script 30017 reads a stat of the recipient, which an item run answers for its wearer only: the give to an NPC is refused whole.
-            var refused = session.GiveItemToNpc(session.Version, percival, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session));
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
+            // ARC-SCRIPT-4009: the talismans' script 30017 reads the recipient's intelligence and adds that many effects; 30018 takes them back. A container is no critter, so it reads 0.
+            var recipient = combat.Critter(percival)!.Target!;
+            var intelligence = session.QueryNpcScriptStat(percival, recipient, combat.StoredStats(percival)!, 4, 0)!.Value;
+            Assert.IsTrue(intelligence > 0);
+            var (held, own) = (session.QueryNpcEffects(recipient)!.Entries.Count, session.QueryHeroEffects()!.Effects.Count);
+            Applied("give", session.GiveItemToNpc(session.Version, percival, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session)), SessionScriptPoint.RemoveItem, SessionScriptPoint.InsertItem);
+            Assert.AreEqual(held + intelligence, session.QueryNpcEffects(recipient)!.Entries.Count, "one effect a point of the recipient's intelligence");
+            Applied("take back", session.TakeItemFromNpc(session.Version, percival, entity, inventory.InsertCheck, inventory.ItemScripts(session)), SessionScriptPoint.RemoveItem, SessionScriptPoint.InsertItem);
+            Assert.AreEqual((held, own), (session.QueryNpcEffects(recipient)!.Entries.Count, session.QueryHeroEffects()!.Effects.Count));
+            var chest = build.Map!.Seed.Holders.First(holder => holder.Kind == SessionHolderKind.Container).Entity;
+            Applied("put", session.GiveItemToContainer(session.Version, chest, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session)), SessionScriptPoint.RemoveItem, SessionScriptPoint.InsertItem);
+            var without = session.QueryHeroEffects()!.Effects.Count;
+            Assert.IsTrue(without < own, "the hero's effects left with the talisman");
+            Applied("take out", session.LootItem(session.Version, chest, entity, inventory.InsertCheck, inventory.ItemScripts(session)), SessionScriptPoint.RemoveItem, SessionScriptPoint.InsertItem);
+            Assert.AreEqual(own, session.QueryHeroEffects()!.Effects.Count);
+            Applied("npc pickup drop", session.DropHeroItem(session.Version, entity, new(item.Kind, false, [.. scripts.Keys]), inventory.ItemScripts(session)), removed);
+            // The drop put it back into the junk pile of the second copy, so the NPC's take runs the removal with the pile as the triggerer first.
+            Applied("npc pickup", session.PickUpItemByNpc(session.Version, percival, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session)), SessionScriptPoint.RemoveItem, SessionScriptPoint.InsertItem);
+            Assert.AreEqual(held + intelligence, session.QueryNpcEffects(recipient)!.Entries.Count);
             return;
         }
         Applied("give", session.GiveItemToNpc(session.Version, percival, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session)), SessionScriptPoint.InsertItem);

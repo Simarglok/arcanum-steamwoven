@@ -73,6 +73,8 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
 
     /// <summary>The attachment a seed object's row loaded for the point: flags, counters and script of its effective
     /// script element, or null when it has none (a well-formed element has three words).</summary>
+    public SessionItemCritter? ScriptCritter(ScrObjectRef npc) => _shown?.Invoke()?.ScriptCritter(npc);
+
     public ScrSlot? Slot(ScrObjectRef attachee, int point)
     {
         // ARC-SCRIPT-2432 (IV40): a critter's attachment is the use host's reading (the loaded element under the session's map changes: a change script of an earlier move may have replaced a number); an item's is the loaded row's.

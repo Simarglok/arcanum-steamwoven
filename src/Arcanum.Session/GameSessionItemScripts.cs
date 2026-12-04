@@ -199,7 +199,7 @@ public sealed partial class GameSessionOwner
     /// aptitude under their effect changes. Nothing is applied before <see cref="Commit"/>. The first run whose effects the session cannot
     /// apply sets <see cref="Failure"/>, and later runs are not made.
     /// </summary>
-    internal sealed class ItemScriptRuns
+    internal sealed partial class ItemScriptRuns
     {
         private readonly GameSessionOwner _owner;
         private readonly ISessionItemScriptHost _host;
@@ -351,7 +351,7 @@ public sealed partial class GameSessionOwner
         internal IReadOnlyList<ScrEyeCandy> EyeCandies => _runs.Where(run => run.Run.Outcome != ScrOutcome.Refused).SelectMany(run => run.Run.Effects.EyeCandies).ToArray();
         /// <summary>Whether committing changes the session: a flag write, a script store cell that differs from the session's (ARC-DEV-152),
         /// a slot or an effect change, a deferred call to schedule or one to remove that is pending (ARC-MAGIC-041).</summary>
-        internal bool Changes => _writes.Count > 0 || _slots.Count > 0 || _steps.Count > 0 || _npcOps.Count > 0 || _owner.EffectiveChanges(_artEdits).Length > 0 || _owner.ScriptCallsChange(_calls) || _reads.StoreChanges || _questRecords.Count > 0 || _questShared.Count > 0 || _questGains.Count > 0 || GeneratorChanges
+        internal bool Changes => _writes.Count > 0 || _slots.Count > 0 || _steps.Count > 0 || _npcOps.Count > 0 || RecipientChanges || _owner.EffectiveChanges(_artEdits).Length > 0 || _owner.ScriptCallsChange(_calls) || _reads.StoreChanges || _questRecords.Count > 0 || _questShared.Count > 0 || _questGains.Count > 0 || GeneratorChanges
             || _storyRaised is { } raised && raised > _owner._story.StoryState || _rumors.Any(rumor => !_owner._story.Rumors.ContainsKey(rumor)) || RandomDrawn || FateChanges || _blessingsChanged || HandUps.Any();
 
         /// <summary>ARC-SCRIPT-2377 (IV44): whether the runs drew from the generator (the commit moves the session's stream on).</summary>
@@ -644,8 +644,8 @@ public sealed partial class GameSessionOwner
             // A ratio read after an effect change of the same run (or after a call-ex, whose order the trace does not show) would have
             // read the changed aptitude in the original; the run read the aptitude before the change. A stat read is the same.
             if (aptitude is { } before && Aptitude() != before) return GameSessionFailure.ItemScriptUnsupported;
-            foreach (var (stat, value) in statReads)
-                if (WearerStat(stat) != value) return GameSessionFailure.ItemScriptUnsupported;
+            foreach (var (obj, stat, value) in statReads)
+                if (Stat(obj, stat) != value) return GameSessionFailure.ItemScriptUnsupported;
             foreach (var write in effects.GlobalFlags)
             {
                 _writes.Add(write);
@@ -799,8 +799,9 @@ public sealed partial class GameSessionOwner
         {
             // ARC-SCRIPT-4002 (IV79; 0x4E9F70, 0x4EA100): both return at once for an object that is no PC or NPC, so on a junk pile or a container nothing happens (a talisman's remove-item script as it leaves one).
             if (change.Object.Map == _map && _owner.IsContainerHolder(change.Object.Code)) return GameSessionFailure.None;
-            if (change.Object.Code != Wearer || change.Object.Map != _map) return GameSessionFailure.ItemScriptUnsupported;
-            if (_npc is not null) return PlanNpc(change);
+            if (change.Object.Map != _map) return GameSessionFailure.ItemScriptUnsupported;
+            if (change.Object.Code != Wearer) return PlanRecipient(change);
+            if (_npc is not null) return PlanNpc(change, _entries, _definitions, _npcOps, wearer: true);
             var number = change.Effect;
             SessionEffectDefinition? definition = null;
             if (change.Change == ScrEffectChange.Add)
@@ -881,16 +882,16 @@ public sealed partial class GameSessionOwner
 
         // ARC-MAGIC-1644: one effect action on the NPC wearer, on its list (0x4E9F70, 0x4EA100), with the session's own checks (a cause <see cref="EffectDomain.DurableCause"/> admits, the number in use with the same rule, the capacity; the NPC's list has no innate guard); the life rules'
         // checks (the maxima, the budgets) are the commit's dry run (<see cref="Prepare"/>).
-        private GameSessionFailure PlanNpc(ScrEffectRequest change)
+        private GameSessionFailure PlanNpc(ScrEffectRequest change, List<SessionEffect> entries, Dictionary<int, SessionEffectDefinition> definitions, List<NpcEffectOp> ops, bool wearer)
         {
             var number = change.Effect;
             if (change.Change != ScrEffectChange.Add)
             {
-                var index = _entries.FindIndex(entry => entry.Number == number);
+                var index = entries.FindIndex(entry => entry.Number == number);
                 if (index < 0) return GameSessionFailure.None;
-                if (_definitions.TryGetValue(number, out var leaving)) NpcSkillEffects |= TouchesSkills(leaving);
-                _entries.RemoveAt(index);
-                _npcOps.Add(new(null, default, 0, number, 1, null));
+                if (definitions.TryGetValue(number, out var leaving)) NpcSkillEffects |= wearer && TouchesSkills(leaving);
+                entries.RemoveAt(index);
+                ops.Add(new(null, default, 0, number, 1, null));
                 return GameSessionFailure.None;
             }
             var definition = _host.EffectDefinition(number);
@@ -898,12 +899,12 @@ public sealed partial class GameSessionOwner
             if (definition is null) return GameSessionFailure.ItemScriptUnsupported;
             if (!EffectDomain.IsValid(definition) || definition.Number != number || SessionItemScripts.Cause(change.Cause) is not { } cause || !EffectDomain.DurableCause(cause, definition))
                 return GameSessionFailure.InvalidEffect;
-            if (_definitions.TryGetValue(number, out var known) && !known.Changes.IsEmpty && !known.SameAs(definition)) return GameSessionFailure.EffectMismatch;
-            if (_entries.Count >= SessionNpcEffectLimits.MaxEntries) return GameSessionFailure.EffectCapacityExceeded;
-            _definitions[number] = definition;
-            NpcSkillEffects |= TouchesSkills(definition);
-            _entries.Add(new SessionEffect(number, cause));
-            _npcOps.Add(new(definition, cause, 1, null, 0, null));
+            if (definitions.TryGetValue(number, out var known) && !known.Changes.IsEmpty && !known.SameAs(definition)) return GameSessionFailure.EffectMismatch;
+            if (entries.Count >= SessionNpcEffectLimits.MaxEntries) return GameSessionFailure.EffectCapacityExceeded;
+            definitions[number] = definition;
+            NpcSkillEffects |= wearer && TouchesSkills(definition);
+            entries.Add(new SessionEffect(number, cause));
+            ops.Add(new(definition, cause, 1, null, 0, null));
             return GameSessionFailure.None;
         }
 
@@ -912,11 +913,11 @@ public sealed partial class GameSessionOwner
             : _steps.Count == 0 && HeroStored is null ? _owner.HeroAptitude() : _owner.TrialAptitude(_entries, _definitions, HeroStored);
 
         /// <summary>
-        /// ARC-DEV-366 (GS1, GS3): the stat <paramref name="stat"/> of an object as get stat reads it (0x4B0490): the hero's, under the effect
-        /// list the move's earlier runs left; null for any other object and for a stat the session does not hold (GS3), which refuses the run.
+        /// ARC-DEV-366 (GS1, GS3): the stat <paramref name="stat"/> of an object as get stat reads it (0x4B0490): the wearer's (the hero's or the NPC's), under the effect
+        /// list the move's earlier runs left; since ARC-SCRIPT-4009 (IV83) another NPC of the move's map likewise and 0 for a container; null for any other object and for a stat the session does not hold (GS3), which refuses the run.
         /// </summary>
         internal int? Stat(ScrObjectRef obj, int stat) =>
-            obj.Map != _map || obj.Code != Wearer ? null : WearerStat(stat);
+            obj.Map != _map ? null : obj.Code == Wearer ? WearerStat(stat) : OtherStat(obj, stat);
 
         private int? WearerStat(int stat) => _npc is { } npc ? _owner.NpcScriptStat(npc, stat, _entries, _definitions)
             : _steps.Count == 0 && HeroStored is null ? _owner.QueryHeroScriptStat(stat) : _owner.TrialScriptStat(stat, _entries, _definitions, HeroStored);
@@ -975,6 +976,7 @@ public sealed partial class GameSessionOwner
             // ARC-MAGIC-1644: an NPC wearer's actions are checked as one sequence on its list (nothing written).
             if (Failure == GameSessionFailure.None && _npc is { } npc && _npcOps.Count > 0)
                 Failure = _owner.ChangeNpcOps(_owner.Version, npc.Target, _npcOps, dryRun: true, revise: false).Failure;
+            if (Failure == GameSessionFailure.None) Failure = PrepareRecipients();
             if (Failure == GameSessionFailure.None && _calls.Count > 0) Failure = _owner.CheckScriptCalls(_calls);
             if (Failure == GameSessionFailure.None && _artEdits.Count > 0 && !_owner.ChangesFit(_owner.EffectiveChanges(_artEdits))) Failure = GameSessionFailure.BudgetExceeded;
         }
@@ -1029,6 +1031,7 @@ public sealed partial class GameSessionOwner
             foreach (var receipt in _received) _owner.NoteBlessingReceived(receipt.Kind, receipt.Number);
             if (_npc is { } npc && _npcOps.Count > 0 && _owner.ChangeNpcOps(_owner.Version, npc.Target, _npcOps, dryRun: false, revise: false).Failure != GameSessionFailure.None)
                 throw new InvalidOperationException("ITEM_SCRIPT_NPC_EFFECTS_COMMIT");
+            CommitRecipients();
             if (_calls.Count > 0) _owner.ApplyScriptCalls(_calls);
             _owner.QueueItemScriptHandUps(_map, HandUps);
             foreach (var change in _owner.EffectiveChanges(_artEdits))
@@ -1427,18 +1430,18 @@ public sealed partial class GameSessionOwner
         }
 
         /// <summary>The stats (number, value as the host answered) the current run read through get stat, in order.</summary>
-        internal List<(int Stat, int? Value)> StatReads { get; } = [];
+        internal List<(ScrObjectRef Object, int Stat, int? Value)> StatReads { get; } = [];
 
-        /// <summary>ARC-DEV-366 (GS1): the hero's stat under the move's effect changes so far; any other object, a stat the session does not hold
+        /// <summary>ARC-DEV-366 (GS1): the stat of the wearer, another NPC or a container (<see cref="ItemScriptRuns.Stat"/>) under the move's effect changes so far; any other object, a stat the session does not hold
         /// and a session without a hero answer null, which ends the run as not modelled and refuses the move.</summary>
         public override int? EffectiveStat(ScrObjectRef obj, int stat)
         {
             var value = runs.Stat(obj, stat);
-            if (value is not null) StatReads.Add((stat, value));
+            if (value is not null) StatReads.Add((obj, stat, value));
             return value;
         }
 
-        /// <summary>GS2: the dumb test's background rule, asked only for the hero (the one object <see cref="EffectiveStat"/> answers for).</summary>
+        /// <summary>GS2: the dumb test's background rule, which only a PC can meet (an NPC has no background, IV83).</summary>
         public override bool IsDumbByBackground(ScrObjectRef obj) => obj.Code == SessionEventKinds.PlayerEntity && runs.WearsHero && session.QueryHeroDumbBackground();
     }
 }
