@@ -6,14 +6,14 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-4090 opt-in pin (DAT_ROOT = the game folder, ledger IAR4): the installed scripts that read a reaction after changing it in the same file, and the dying
-/// script that reaches the one of them an object point runs.
+/// ARC-SCRIPT-4090 opt-in pin (DAT_ROOT = the game folder, ledger IAR4, IAD2): the installed script with a line that reads a reaction and can be reached after a line that changes
+/// it, and the dying script that reaches it.
 /// </summary>
 [TestClass]
 public sealed class ImmediateReactionRealDataTests
 {
     [TestMethod, TestCategory("RealData")]
-    public void The_installed_reaction_read_after_a_change_an_object_point_reaches_is_1961_from_the_dying_script_2866()
+    public void The_one_installed_reaction_read_after_a_change_is_1961_from_the_dying_script_2866()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
@@ -21,16 +21,15 @@ public sealed class ImmediateReactionRealDataTests
         for (var number = 1; number <= 99999; number++)
         {
             if (content.Script(number) is not { Status: ScriptContentStatus.Read, Program: { } program }) continue;
-            var changed = false;
             foreach (var line in program.Lines)
                 foreach (var action in new[] { line.OnTrue, line.OnFalse })
-                {
-                    if (action.Type is ScrCatalogue.Action.SetReaction or ScrCatalogue.Action.AdjustReaction) changed = true;
-                    if (changed && action.Type == ScrCatalogue.Action.GetReaction && !readers.Contains(number)) readers.Add(number);
-                }
+                    if (action.Type is ScrCatalogue.Action.SetReaction or ScrCatalogue.Action.AdjustReaction && !readers.Contains(number)
+                        && ScrAdmission.ReachableLines(program, line.Number + 1).Any(later => program.Lines[later] is var next
+                            && (next.OnTrue.Type == ScrCatalogue.Action.GetReaction || next.OnFalse.Type == ScrCatalogue.Action.GetReaction)))
+                        readers.Add(number);
         }
-        // 1000 is held at the dialog point (the dialog host's runs); 1961 is the one an object-point run of the use host reaches, from its line 29.
-        CollectionAssert.AreEqual(new[] { 1000, 1961 }, readers);
+        // Script 1000 changes a reaction and reads one on other lines of the file, but every path from a change ends in a dialog action or a return first (ARC-SCRIPT-4092, IAD2).
+        CollectionAssert.AreEqual(new[] { 1961 }, readers);
         var read = content.Script(1961).Program!;
         Assert.AreEqual(ScrCatalogue.Action.AdjustReaction, read.Lines[29].OnTrue.Type);
         Assert.AreEqual(ScrCatalogue.Action.GetReaction, read.Lines[30].OnTrue.Type);
