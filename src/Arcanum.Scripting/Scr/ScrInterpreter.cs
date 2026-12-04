@@ -1583,7 +1583,7 @@ internal sealed class ScrInterpreter
         ScrFocusKind.EveryFollower or ScrFocusKind.AnyFollower => Followers() is { Count: > 0 } followers ? followers[0] : null,
         // A group's first object (0x44B960), none for an empty one.
         ScrFocusKind.EverySceneryInVicinity or ScrFocusKind.AnySceneryInVicinity or ScrFocusKind.EveryoneInVicinity or ScrFocusKind.AnyoneInVicinity or ScrFocusKind.EveryPortalInVicinity
-            or ScrFocusKind.EveryContainerInVicinity or ScrFocusKind.AnyContainerInVicinity
+            or ScrFocusKind.EveryContainerInVicinity or ScrFocusKind.AnyContainerInVicinity or ScrFocusKind.EveryItemInVicinity
             => Vicinity(kind) is { Count: > 0 } list ? list[0] : null,
         // GF1, GF4: the group's first object, the triggerer's first follower, or the triggerer when it has none.
         ScrFocusKind.EveryoneInGroup or ScrFocusKind.AnyoneInGroup => Group() is { Count: > 0 } group ? group[0] : null,
@@ -1597,7 +1597,7 @@ internal sealed class ScrInterpreter
     {
         ScrFocusKind.EveryFollower or ScrFocusKind.AnyFollower => Followers(),
         ScrFocusKind.EverySceneryInVicinity or ScrFocusKind.AnySceneryInVicinity or ScrFocusKind.EveryoneInVicinity or ScrFocusKind.AnyoneInVicinity or ScrFocusKind.EveryPortalInVicinity
-            or ScrFocusKind.EveryContainerInVicinity or ScrFocusKind.AnyContainerInVicinity => Vicinity((ScrFocusKind)c.Kind(slot)),
+            or ScrFocusKind.EveryContainerInVicinity or ScrFocusKind.AnyContainerInVicinity or ScrFocusKind.EveryItemInVicinity => Vicinity((ScrFocusKind)c.Kind(slot)),
         ScrFocusKind.EveryoneInGroup or ScrFocusKind.AnyoneInGroup => Group(),
         _ => OptionalObject(c, slot) is { } obj ? [obj] : [],
     };
@@ -1636,7 +1636,8 @@ internal sealed class ScrInterpreter
         if (_roles.Attachee is not { } centre) return [];
         // ARC-SCRIPT-2440: around the object a transform made (not made yet while the run is read) is not answerable; the run stops rather than loop over nobody.
         if (ScrTransformedObject.Is(centre) && !_host.AnswersTransformedVicinity) throw new CallRefusedStop(_number, ScrStop.NotModelled);
-        var list = (kind is ScrFocusKind.EverySceneryInVicinity or ScrFocusKind.AnySceneryInVicinity ? World.SceneryInVicinity(centre) : kind == ScrFocusKind.EveryPortalInVicinity ? Portals.PortalsInVicinity(centre) : kind is ScrFocusKind.EveryContainerInVicinity or ScrFocusKind.AnyContainerInVicinity ? Containers.ContainersInVicinity(centre) : World.CrittersInVicinity(centre))
+        var list = (kind is ScrFocusKind.EverySceneryInVicinity or ScrFocusKind.AnySceneryInVicinity ? World.SceneryInVicinity(centre) : kind == ScrFocusKind.EveryPortalInVicinity ? Portals.PortalsInVicinity(centre) : kind is ScrFocusKind.EveryContainerInVicinity or ScrFocusKind.AnyContainerInVicinity ? Containers.ContainersInVicinity(centre) :
+            kind == ScrFocusKind.EveryItemInVicinity ? Lying.ItemsInVicinity(centre) : World.CrittersInVicinity(centre))
             ?? throw new InvalidOperationException("SCR_WORLD_VICINITY_NULL");
         return _options.Rules.VicinityListCapped && list.Count > ScrWorld.VicinityListCap ? list.Take(ScrWorld.VicinityListCap).ToArray() : list;
     }
@@ -1649,6 +1650,9 @@ internal sealed class ScrInterpreter
 
     private IScrGroupQueries Groups => _host as IScrGroupQueries
         ?? throw new InvalidOperationException("SCR_GROUP_QUERIES_REQUIRED: the admission set holds a group or follower focus kind and the host cannot answer it.");
+
+    private IScrItemVicinityQueries Lying => _host as IScrItemVicinityQueries
+        ?? throw new InvalidOperationException("SCR_ITEM_VICINITY_QUERIES_REQUIRED: the admission set holds the item vicinity focus kind and the host cannot answer it.");
 
     private IScrPortalQueries Portals => _host as IScrPortalQueries
         ?? throw new InvalidOperationException("SCR_PORTAL_QUERIES_REQUIRED: the admission set holds the portal vicinity focus kind and the host cannot answer it.");

@@ -6,7 +6,8 @@ namespace Arcanum.Scripting.Scr;
 /// </summary>
 public interface IScrWorldService : IScrSkillQueries, IScrObjectQueries, IScrAreaQueries, IScrReactionQueries, IScrStatQueries, IScrVitalQueries, IScrItemQueries, IScrCritterQueries,
     IScrCritterStateQueries, IScrCritterFieldQueries, IScrStatAdjustQueries, IScrMagickTechQueries, IScrPortalQueries, IScrGroupQueries, IScrContainerQueries,
-    IScrWorldQueries, IScrObjectStateQueries, IScrSpellQueries, IScrStoryQueries, IScrStoreQueries, IScrWorldObjectQueries, IScrItemArtQueries, IScrGoldFollowerQueries;
+    IScrWorldQueries, IScrObjectStateQueries, IScrSpellQueries, IScrStoryQueries, IScrStoreQueries, IScrWorldObjectQueries, IScrItemArtQueries, IScrGoldFollowerQueries,
+    IScrItemVicinityQueries;
 
 /// <summary>
 /// ARC-SCRIPT-3526: answers every question of <see cref="IScrWorldService"/> with <see cref="World"/>. A host overrides the questions it answers itself. <see cref="World"/>
@@ -62,6 +63,7 @@ public abstract class ScrDelegatingQueries : IScrWorldService
     public virtual IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre) => World.PortalsInVicinity(centre);
     public virtual IReadOnlyList<ScrObjectRef> FollowersOf(ScrObjectRef leader) => World.FollowersOf(leader);
     public virtual IReadOnlyList<ScrObjectRef> ContainersInVicinity(ScrObjectRef centre) => World.ContainersInVicinity(centre);
+    public virtual IReadOnlyList<ScrObjectRef> ItemsInVicinity(ScrObjectRef centre) => World.ItemsInVicinity(centre);
     public virtual IReadOnlyList<ScrObjectRef> SceneryInVicinity(ScrObjectRef centre) => World.SceneryInVicinity(centre);
     public virtual IReadOnlyList<ScrObjectRef> CrittersInVicinity(ScrObjectRef centre) => World.CrittersInVicinity(centre);
     public virtual int Random(int low, int high) => World.Random(low, high);
