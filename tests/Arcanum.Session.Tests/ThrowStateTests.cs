@@ -515,6 +515,19 @@ public sealed class ThrowStateTests
         Assert.AreEqual("kit:1", lone.QueryDefaultThrowItem(Dagger), "no spare: the wielded dagger");
     }
 
+    // ARC-COMBAT-3982 (TA2, 0x434B00): the attack starter, which the attack-back goes through, throws the weapon in the slot itself; only the click picks the spare.
+    [TestMethod]
+    public void TheAttackStarterThrowsTheWieldedWeaponWhileASpareIsHeld()
+    {
+        using var owner = SpareOwner(6072);
+        Assert.AreEqual("kit:1", owner.QueryAttackStartThrowItem(Dagger), "the wielded dagger, not a spare");
+        Assert.AreEqual("kit:2", owner.QueryDefaultThrowItem(Dagger), "the click still names the spare");
+        using var noLookup = SpareOwner(15085);
+        Assert.AreEqual("kit:1", noLookup.QueryAttackStartThrowItem(Dagger), "the same without a spare lookup");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Unequip(owner.Version, EquipmentSlot.Weapon, Accept).Disposition);
+        Assert.IsNull(owner.QueryAttackStartThrowItem(Dagger), "an empty weapon slot throws nothing, spares or not");
+    }
+
     [TestMethod]
     public void TheDefaultThrowClickLeavesTheWeaponInTheHandWhenNothingCanBeThrown()
     {
