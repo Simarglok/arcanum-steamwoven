@@ -138,8 +138,8 @@ public sealed class ScrTalkCommandTests
             Do(C(ScrCatalogue.Action.GetArea, (Attachee, 0), (Local, 0)))), Pc);
         unanswered.Area = null;
         var ended = Speak(unanswered);
-        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.NotModelled), (ended.Outcome, ended.Stop));
-        Assert.IsTrue(ended.Effects.IsEmpty);
+        Assert.IsTrue(ended.Unanswered());
+        Assert.AreEqual(1, ended.Effects.GlobalFlags.Count, "the other lines apply");
         var absent = Host(Program(Do(C(ScrCatalogue.Action.GetArea, (ExtraObject, 0), (Local, 0)))), Pc);
         Assert.AreEqual(ScrStop.MissingObject, ScrDispatcher.RunObject(new(ScrPoint.Dialog, Npc, Pc, null), absent, Options).Stop);
         Assert.AreEqual(0, absent.AreaAsked.Count);

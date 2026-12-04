@@ -29,6 +29,8 @@ public enum ScrRefusalCode
     WriteToNumber,
     /// <summary>A literal script number for change this script outside 0..99999 (the original stores it as is).</summary>
     ScriptNumberOutOfRange,
+    /// <summary>ARC-SCRIPT-4058: the command is run, but a question it asks the host got no answer: the line fails alone. Admission never reports it.</summary>
+    QuestionUnanswered,
 }
 
 /// <summary>ARC-SCRIPT-3527: the goto targets the original reads as control codes (0x4449B0, X6).</summary>
@@ -103,7 +105,7 @@ public sealed class ScrAdmissionSet
     /// <summary>The deferred-call set (ARC-SCRIPT-010): <see cref="S3"/> plus call script in (54) and remove script call
     /// (125). ARC-SCRIPT-2824 (ledger TQ17) adds call script at (55): the same deferred call, its delay the time to the operand's
     /// time of day counted from the start hour (<see cref="ScrGameTime.SecondsSinceStartHour"/>); the host answers the clock
-    /// through <see cref="IScrTimeQueries"/> (one without it ends the run with <see cref="ScrStop.NotModelled"/>).</summary>
+    /// through <see cref="IScrTimeQueries"/> (one without it fails the line).</summary>
     public static ScrAdmissionSet S5 { get; } = new("S5", S3.Conditions,
         S3.Actions.Append(ScrCatalogue.Action.CallScriptIn).Append(ScrCatalogue.Action.CallScriptAt).Append(ScrCatalogue.Action.RemoveScriptCall), S3.ValueKinds, S3.FocusKinds);
 

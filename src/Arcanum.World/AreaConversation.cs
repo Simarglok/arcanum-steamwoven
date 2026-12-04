@@ -385,12 +385,10 @@ public sealed class AreaConversationHost
     {
         ArgumentNullException.ThrowIfNull(call);
         using var _host = ScrRefusalRecord.ForHost("dialog-call");
-        var before = LastCall;
         Scripts.ResetRejection();
         var ok = RunCallCore(call, out detail);
-        var ran = ReferenceEquals(LastCall, before) ? null : LastCall;
-        // ARC-SCRIPT-3555: a rejection after a dispatch that was not a not-modelled one (the dispatcher records those) is the host's own.
-        if (!ok && ran is not { Stop: ScrStop.NotModelled })
+        // ARC-SCRIPT-3555: a rejection is the host's own (the dispatcher records the failed lines itself).
+        if (!ok)
             ScrRefusalRecord.Shared.RejectEffects(call.Script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, detail + (Scripts.LastRejection is { } why ? $" ({why})" : ""));
         return ok;
     }
@@ -404,7 +402,6 @@ public sealed class AreaConversationHost
             new() { Rules = _session.Rules.Scripts, Admission = Scripts.CallAdmissionFor(Scripts.Local(call.Attachee)) });
         LastCall = result;
         if (_content.Changed) { detail = $"script {call.Script}: a script file changed since it was first read"; return false; }
-        if (result.Stop == ScrStop.NotModelled) { detail = $"script {call.Script}: NotModelled (a question the host cannot answer: get area on the start map GA3, or the vitals of an object it does not know VT1, VT2)"; return false; }
         // ARC-WORLD-2358 (ledger TT20): the dialog action opens the dialog inside the run (0x567460) and ends it, so the conversation is the run's last effect. It goes to an NPC of this host (a speaker of the shown map or a carried companion) or the run
         // is left unapplied whole, as a tile script's is (AreaUseScriptHost); the caller opens it after the run applied (LastCallDialog), with the speaker rules of any scripted talk start.
         if (result.Effects.Dialog is { } dialog)
@@ -482,11 +479,11 @@ public sealed class AreaConversationHost
         var before = LastRun;
         Scripts.ResetRejection();
         var start = RunCore(speaker, line, token, deadTarget, startRefused);
-        // ARC-SCRIPT-3555: the host's own rejections (the dispatcher records failed lines and not-modelled runs itself).
+        // ARC-SCRIPT-3555: the host's own rejections (the dispatcher records the failed lines itself).
         var ran = ReferenceEquals(LastRun, before) ? null : LastRun;
         if (start.Status is AreaConversationStartStatus.ScriptEffectsRejected
                 or AreaConversationStartStatus.SourceChanged or AreaConversationStartStatus.ContentUnavailable
-            || start.Status == AreaConversationStartStatus.EntryNotAdmitted && ran is not { Stop: ScrStop.NotModelled })
+            || start.Status == AreaConversationStartStatus.EntryNotAdmitted)
             ScrRefusalRecord.Shared.RejectEffects(ran?.Script ?? 0, ScrPoint.Dialog, ScrRefusalRecord.CurrentHost, $"{start.Status}: {start.Detail}" + (start.Status == AreaConversationStartStatus.ScriptEffectsRejected && Scripts.LastRejection is { } why ? $" ({why})" : ""));
         return start;
     }
@@ -507,9 +504,6 @@ public sealed class AreaConversationHost
             new() { Rules = _session.Rules.Scripts, Admission = Scripts.AdmissionFor(Scripts.Object(speaker)) });
         LastRun = result;
         if (_content.Changed) return new(AreaConversationStartStatus.SourceChanged, null, speaker, $"script {result.Script}: a script file changed since it was first read");
-        // ARC-SCRIPT-050: a question the viewer cannot answer (get area on the start map) ended the dispatch with nothing applied.
-        if (result.Stop == ScrStop.NotModelled)
-            return new(AreaConversationStartStatus.EntryNotAdmitted, null, speaker, $"script {result.Script}: NotModelled at {result.StopSite?.Command ?? "an unnamed command"} (a question the host cannot answer)");
         // The DLG is read before any effect is applied, so a changed dialog file applies nothing; a DLG that is missing or
         // unreadable leaves the script's effects applied, as they were before ARC-SCRIPT-011.
         (AreaConversationStartStatus Status, DlgDocument? Document, string Detail) loaded = (AreaConversationStartStatus.DialogResourceMismatch, null, "no dialog action");

@@ -52,13 +52,15 @@ public sealed class ScrThrownItemTests
     }
 
     [TestMethod]
-    public void A_loop_around_the_made_object_stops_the_run_not_modelled()
+    public void A_list_action_around_the_made_object_fails_its_line_and_keeps_none_of_its_requests()
     {
         var run = Run(Program(
             Do(C(ScrCatalogue.Action.TransformObject, N(27368))),
             Do(C(ScrCatalogue.Action.Attack, (EveryoneInVicinity, 0), (AttacheeKind, 0))),
             Do(C(ScrCatalogue.Action.ReturnRunDefault))), around: [Bystander], rebinds: true);
-        Assert.AreEqual(ScrStop.NotModelled, run.Stop);
+        Assert.IsTrue(run.Unanswered());
+        Assert.AreEqual(ScrStop.ReturnRunDefault, run.Stop, "the next line runs");
+        CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.Transform, Item, 27368) }, run.Effects.ObjectStates.ToArray(), "no attack of the failed line");
     }
 
     // ARC-SCRIPT-2440 (TI5, F11): a host that applies the transform itself gets the later actions on the placeholder of the made object, and rebinds it.

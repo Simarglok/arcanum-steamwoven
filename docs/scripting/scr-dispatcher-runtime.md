@@ -168,8 +168,7 @@ identity and saved in `objects.state`, schema 66; a value equal to the
 loaded one clears its key where the record sits); global flags are the session's; the PC leads a
 following speaker. It runs `S3` (until ARC-SCRIPT-019 without the story-state actions, which
 now read and raise the session's story-state number). Run default is the original's generic greeting (ARC-DEV-324: the greeting builder's line floated over the NPC, no window;
-`AreaConversationStart.GreetingLine`); a skip default without a dialog action ends the talk; a
-not-modelled stop is `EntryNotAdmitted`. The session applies
+`AreaConversationStart.GreetingLine`); a skip default without a dialog action ends the talk. The session applies
 global flags and the slot as separate steps (it has no transaction across its
 flag owner and its map changes); a refused step stops the later ones and is
 reported as `ScriptEffectsRejected`. Since ARC-SCRIPT-011 the scripts and the
@@ -193,7 +192,7 @@ the script; a reset, reload or map change closes the panel without resuming.
   difference is negative), in game milliseconds with no factor 8 and 0 raised
   to 1. The Original switch `CallDelayWraps` keeps a negative operand's
   remainder (the 32-bit count read unsigned); Steamwoven reduces the operand to
-  0..86399 first. A host with no clock ends the run `NotModelled`.
+  0..86399 first. A host with no clock fails that line.
 - **Call script in** asks for a call (`ScrEffects.Calls`, in action order):
   script, line, triggerer and attachee (an absent role is stored as absent, as
   the original stores a null handle) and a game delay of the seconds × 8000 ms
@@ -520,8 +519,8 @@ or 91 implements `IScrItemQueries` (`ScrRunOptions.Validate` refuses one that do
   [equipment's wield events](../world/equipment-runtime.md#wield-events-arc-script-042)); the viewer's use, tile, sector and dialog
   sets do not hold them. ARC-DEV-366: the item set also admits get stat (33, ledger [GS1](../research/ledger/scripts.md)), which the
   session answers for the hero from the effect list the move's earlier runs left (`IScrStatQueries` on the session's run host); a run that
-  reads a stat after an effect change of its own that moves the stat, or a stat the session does not hold (GS3), refuses the move
-  (`ItemScriptUnsupported`; a dispatch that ends as `ScrStop.NotModelled` is refused, not skipped). ARC-SCRIPT-4009
+  reads a stat after an effect change of its own that moves the stat, refuses the move
+  (`ItemScriptUnsupported`; a stat the session does not hold fails its line instead since ARC-SCRIPT-4058, ledger [UQ4](../research/ledger/scripts.md#a-question-the-host-cannot-answer-fails-its-line-arc-script-4058)). ARC-SCRIPT-4009
   (ledger [IV83–IV85](../research/ledger/scripts.md#get-stat-and-effects-of-an-item-run-whose-triggerer-is-not-its-wearer-arc-script-4009)): get stat also answers another NPC of the move's map (the recipient of a give or sale, the old holder, an NPC that picks the item up) and 0 for a
   container or junk pile, and add and remove effect on such an NPC change its effect list with the move.
 
@@ -641,8 +640,7 @@ and set faction (134); the interpreter runs at most S18 (ledger [HW1–HW4](../r
   `MapList.AreaOfRuntime`, an internal test seam, is 0x40FFE0), whatever the object's map; on the start map with area 0 the original takes the area at the
   object's location (GA3, GA4: the nearest area whose location's sector has the same non-zero town map as the object's sector,
   `WorldTravelGeometry.AreaAt`; ARC-DEV-178). The host answers null when it cannot place the object (the world-map data is still loading, or the
-  object's sector is not among the sectors the viewer loaded) and then the dispatch ends with the stop `NotModelled` (skip default,
-  nothing of it applied, a float line or a flag write before it included); the viewer reports such a talk or deferred call as not ready.
+  object's sector is not among the sectors the viewer loaded) and then the get area line fails alone (ARC-SCRIPT-4058): the run goes on and the other lines' effects apply.
   An absent object stops the run (`MissingObject`) as at every single-object read; a literal store is refused (`WriteToNumber`).
 - **Float line action string (ARC-SCRIPT-2965, [ledger FL4, FL6, FL7](../research/ledger/scripts.md#talk-commands-arc-script-050)).** The original runs the DLG
   record's action string for each floated object between the PC and that object, with no dialog open, before it builds the text. The dialog
@@ -741,12 +739,11 @@ first refusal of the tile scripts in the [audit](../research/script-trigger-audi
 - **The command.** Operand 0 is the stat number (a value), operand 1 the object, operand 2 the store (admission refuses a literal number there,
   `WriteToNumber`). The stored value is the host's `EffectiveStat(obj, stat)`, the original's stat getter (GS1). Intelligence (4) above 4 stores 1
   when the host's `IsDumbByBackground(obj)` says the object's background is dumb (55, 74, 75; GS2); the interpreter asks it only then.
-- **Not modelled.** A host that cannot answer (`EffectiveStat` null) ends the whole dispatch with `ScrStop.NotModelled` and nothing applied, as
+- **Not modelled.** A host that cannot answer (`EffectiveStat` null) fails the line alone (ARC-SCRIPT-4058), as
   get area on the start map does (GA3); an absent object stops the run (`MissingObject`, GS4).
 - **The viewer.** `AreaUseScriptHost.Admission` (the use set, and the tile and sector set built on it) holds get stat and answers it for the PC
   only, from `GameSessionOwner.QueryHeroScriptStat` (strength to charisma 0..7, aptitude 16, level 17, alignment 19; GS3) and
-  `QueryHeroDumbBackground`; an NPC, another stat and a session without a hero are not modelled. Such a run is reported as
-  `AreaScriptedUseOutcome.Refused` (`script N: NotModelled`) instead of a silent default (only get stat reaches it in this host; get area is not in its sets and the dialog host reports its own not-modelled stop). A draw of a random number made before the stat read is not undone (the session generator advanced), as for any run that ends without applying. The dialog host and the heartbeat set do not hold the action.
+  `QueryHeroDumbBackground`; an NPC, another stat and a session without a hero are not modelled and fail the line. The dialog host and the heartbeat set do not hold the action.
 - **The vicinity loop (bug B20).** `AreaUseScriptHost.PlacedAdmission` (tile and sector scripts) also admits the focus kinds everyone (8) and
   anyone (9) in the vicinity of S17 in actions. The list is around the run's attachee and a tile or sector run has none, so it is empty (PG3) and a
   loop over it jumps past its loop end, as the original's; the use set keeps its S4/S15 kinds. A tile or sector script that uses kind 8 or 9 outside a loop, or inside a PC variable or flag operand, now reads no object (`MissingObject`) instead of being refused at admission, so the tile's unconditional teleport fallback no longer fires for such a script (PG3, GV3). With get stat and these kinds 45 installed scripts
@@ -766,7 +763,7 @@ needs a host that implements `IScrReactionQueries` (checked before any event run
 - **The command.** Operand 0 and operand 1 are objects (their first), operand 2 the store (admission refuses a literal number there,
   `WriteToNumber`). The stored value is the host's `ReactionOf(npc, pc)`, the original's standard effective reaction of operand 0 toward operand 1
   (0x4C0CC0, R1: 0 while the PC is on the NPC's enemy list, 50 for a first object that is no NPC or a second that is no PC).
-- **Not modelled.** A host that cannot answer (`ReactionOf` null) ends the whole dispatch with `ScrStop.NotModelled` and nothing applied; an absent
+- **Not modelled.** A host that cannot answer (`ReactionOf` null) fails the line alone (ARC-SCRIPT-4058); an absent
   object stops the run (`MissingObject`).
 - **The viewer.** Only the AREA dialog host (`AreaScriptHost.TalkAdmission` and `SkillTalkAdmission`) holds the action: it answers for one of its
   speakers toward the PC from the session's reaction query, the one the dialog's `re` condition reads, so a script and a reply see the same value.
@@ -805,7 +802,7 @@ every entry of its sector). Ledger [UF1–UF4](../research/ledger/scripts.md#tow
 - **Conditions.** Daytime (1: the hour is 6 to 17), global quest state (7: the quest's game-wide state equals the value), obj has blessing (8) and obj has curse (9)
   (the PC's lists, the list rule of SG6), rumor known (40: the first object is a PC that learned the rumor) and rumor quelled (41: game-wide).
 - **Clock actions** (96 day since startup, 97 current hour, 98 current minute, 105 hours since startup) store a number into operand 0 from
-  `IScrStoryQueries.Time` (`ScrGameTime`); a host with no clock ends the dispatch with `NotModelled` and applies nothing; a literal store is refused at admission.
+  `IScrStoryQueries.Time` (`ScrGameTime`); a host with no clock fails that line; a literal store is refused at admission.
 - **Story actions** hand one `ScrStateRequest` each to the caller, in action order with the older story requests: set quest global state (17: only 4 or 6 are stored and a
   final state stays; the request is asked only when it changes the state as the run sees it), add and remove blessing and curse (25 to 28, per object of operand 1),
   quell rumor (51, the first object of operand 1), give quest XP (63, the first object of operand 0 and a quest experience level), grant one fate point (117) and set PC quest
@@ -944,7 +941,8 @@ Slice 4 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3
 - Goto reads its target like any number. −1 is the next line, −2 skip default and −3 run default (both clear an auto-removing script), −4 run default without clearing; any other line outside the script ends the run with skip default. The 1,000-line budget counts every executed line.
 - A failed loop for (no loop running) goes on after its loop end, as over an empty list.
 - Project limits that fail their line: call script ex at the use point, and a second conversation in one dispatch (the action still ends its run).
-- What still ends a dispatch with nothing applied: a question the host cannot answer (`NotModelled`), an unreadable callee, the call bounds.
+- A question the host cannot answer also fails its line (ARC-SCRIPT-4058, ledger [UQ1–UQ5](../research/ledger/scripts.md#a-question-the-host-cannot-answer-fails-its-line-arc-script-4058)): every question is asked before the clause emits a request, so the line keeps none.
+- What still ends a dispatch with nothing applied: an unreadable callee, a call-ex point outside the script array, the call bounds.
 
 | Host | A failed line |
 | --- | --- |

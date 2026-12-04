@@ -133,7 +133,7 @@ public sealed partial class TechBookScriptTests
     }
 
     [TestMethod]
-    public void A_move_with_two_sets_of_runs_answers_no_npc_but_its_wearer()
+    public void A_move_with_two_sets_of_runs_answers_no_npc_but_its_wearer_and_the_other_line_fails()
     {
         var host = KnowingHost(Student);
         using var owner = Owner();
@@ -143,7 +143,8 @@ public sealed partial class TechBookScriptTests
         var (revision, gold) = (owner.Version.Revision, owner.QueryGold());
         Assert.IsTrue(gold > 1, "the fixture's hero has coins to give");
         var refused = owner.GiveGoldToNpc(owner.Version, Student, 1, new(SessionItemType.Gold, SessionHeroGrid.GoldPrototype, 3200, 33200), Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
-        Assert.AreEqual((revision, gold, 0), (owner.Version.Revision, owner.QueryGold(), NpcBooks(owner, Student)));
+        // ARC-SCRIPT-4058: the unanswered line fails alone, so the move commits.
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (refused.Disposition, refused.Failure));
+        Assert.AreEqual((revision + 1, gold - 1, 0), (owner.Version.Revision, owner.QueryGold(), NpcBooks(owner, Student)));
     }
 }

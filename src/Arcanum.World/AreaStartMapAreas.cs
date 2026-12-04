@@ -14,7 +14,7 @@ namespace Arcanum.World;
 public static class AreaStartMapAreas
 {
     /// <summary>The area at <paramref name="cell"/>, or null when a town map this caller does not hold is needed (an object whose sector is not among
-    /// <paramref name="shownSectors"/>); the dispatch then ends as not modelled.</summary>
+    /// <paramref name="shownSectors"/>); the asking line then fails.</summary>
     public static int? AreaAt(AreaWorldMapData data, IReadOnlyList<AreaSectorRecord> shownSectors, CellCoord cell)
     {
         ArgumentNullException.ThrowIfNull(data); ArgumentNullException.ThrowIfNull(shownSectors);

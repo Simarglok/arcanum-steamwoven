@@ -5,19 +5,11 @@ namespace Arcanum.Scripting.Scr;
 /// <summary>What a run-time record entry is (ARC-SCRIPT-3555).</summary>
 public enum ScrRecordKind
 {
-    /// <summary>ARC-SCRIPT-3527: a line failed alone (a command outside the host's admission set, or a case the interpreter does not model).</summary>
+    /// <summary>ARC-SCRIPT-3527: a line failed alone (a command outside the host's admission set, a case the interpreter does not model, or, ARC-SCRIPT-4058,
+    /// a question the host left unanswered).</summary>
     LineFailed,
-    /// <summary>A run stopped on a command the host cannot answer (<see cref="ScrStop.NotModelled"/>) and applied nothing.</summary>
-    NotModelled,
     /// <summary>The run finished, but the host could not apply its effects, and says why.</summary>
     EffectsRejected,
-}
-
-/// <summary>The command a stop names: the line, the clause side and the command's type number.</summary>
-public sealed record ScrStopSite(int Script, int Line, ScrClauseSide Side, int Type)
-{
-    /// <summary>"condition 12" or "action 52".</summary>
-    public string Command => (Side == ScrClauseSide.Condition ? "condition " : "action ") + Type;
 }
 
 /// <summary>One distinct refusal of the run-time record: script, line, point, command, host and the reason.</summary>
@@ -31,10 +23,10 @@ public sealed record ScrRefusalEntry(ScrRecordKind Kind, int Script, int? Line, 
 
 /// <summary>
 /// The one run-time record of script refusals (ARC-SCRIPT-3555, epic #3523): every failed line, every
-/// <see cref="ScrStop.NotModelled"/> stop and every host rejection of a run's effects, once per distinct entry with a count.
+/// host rejection of a run's effects, once per distinct entry with a count.
 /// The record is bounded (<see cref="MaxEntries"/>); an entry past the bound only counts in <see cref="Dropped"/>.
-/// The dispatcher writes the first two itself; a host names itself with <see cref="ForHost"/> around its calls and notes the
-/// third with <see cref="RejectEffects"/>. Thread-safe.
+/// The dispatcher writes the failed lines itself; a host names itself with <see cref="ForHost"/> around its calls and notes a
+/// rejection with <see cref="RejectEffects"/>. Thread-safe.
 /// </summary>
 public sealed class ScrRefusalRecord
 {
@@ -75,7 +67,7 @@ public sealed class ScrRefusalRecord
         public void Dispose() { if (_done) return; _done = true; _host = before; }
     }
 
-    /// <summary>Notes the failed lines and a not-modelled stop of a dispatcher run; the first entry that is new, if any.</summary>
+    /// <summary>Notes the failed lines of a dispatcher run; the first entry that is new, if any.</summary>
     public ScrRefusalEntry? NoteRun(ScrRunResult result, int point)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -83,11 +75,6 @@ public sealed class ScrRefusalRecord
         foreach (var failure in result.LineFailures)
         {
             var added = Note(ScrRecordKind.LineFailed, failure.Script, failure.Line, point, failure.Command, failure.Refusal.Code.ToString());
-            first ??= added;
-        }
-        if (result.Stop == ScrStop.NotModelled)
-        {
-            var added = Note(ScrRecordKind.NotModelled, result.StopSite?.Script ?? result.Script ?? 0, result.StopSite?.Line ?? result.StopLine, point, result.StopSite?.Command, "the host cannot answer it");
             first ??= added;
         }
         return first;

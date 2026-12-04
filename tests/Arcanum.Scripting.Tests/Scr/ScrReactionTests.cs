@@ -58,10 +58,10 @@ public sealed class ScrReactionTests
     }
 
     [TestMethod]
-    public void A_reaction_the_host_cannot_answer_ends_the_dispatch_as_not_modelled_with_nothing_applied()
+    public void A_reaction_the_host_cannot_answer_fails_its_line()
     {
         var (run, _) = Run(Program(Do(GetReaction(Attachee, Triggerer, 0)), Do(C(ScrCatalogue.Action.ReturnSkipDefault))));
-        Assert.AreEqual(ScrStop.NotModelled, run.Stop);
+        Assert.IsTrue(run.Unanswered());
         Assert.IsTrue(run.Effects.IsEmpty);
     }
 

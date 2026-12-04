@@ -231,7 +231,7 @@ public sealed class AreaEndingScriptsRealDataTests
         {
             using var scene = Stage(content, 6411, 6426, 6557, 6617);
             var run = scene.Run(line);
-            if (run.LineFailures.Count > 0 || run.Stop is ScrStop.NotModelled) { failures.Add($"line {line}: {run.Outcome}/{run.Stop} {run.FirstFailure()} stop line {run.StopLine} trace {string.Join(" ", run.Trace.Select(t => $"{t.Line}:c{t.Condition}/a{t.Action}"))}"); continue; }
+            if (run.LineFailures.Count > 0) { failures.Add($"line {line}: {run.Outcome}/{run.Stop} {run.FirstFailure()} stop line {run.StopLine} trace {string.Join(" ", run.Trace.Select(t => $"{t.Line}:c{t.Condition}/a{t.Action}"))}"); continue; }
             if (!scene.Host.Apply(run.Effects)) failures.Add($"line {line}: the host refused the run ({scene.Use.TalkStateRefusal(run.Effects)})");
         }
         // Line 57 (a loop over the vicinity that reads each critter's reaction, action 29) reads an NPC that is no dialog speaker through the use host (ARC-SCRIPT-2505, #2505): nothing refuses.

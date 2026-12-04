@@ -97,11 +97,11 @@ public sealed class ScrStatTests
     }
 
     [TestMethod]
-    public void A_stat_the_host_cannot_answer_ends_the_dispatch_as_not_modelled_with_nothing_applied()
+    public void A_stat_the_host_cannot_answer_fails_its_line_and_the_others_apply()
     {
         var (run, _) = Run(Program(Do(GetStat(5, Triggerer, 0)), Do(GetStat(6, Triggerer, 1)), Do(C(ScrCatalogue.Action.ReturnSkipDefault))), h => h.Stats[(Pc, 5)] = 3);
-        Assert.AreEqual(ScrStop.NotModelled, run.Stop);
-        Assert.IsTrue(run.Effects.IsEmpty, "the first store is not applied either");
+        Assert.IsTrue(run.Unanswered());
+        Assert.AreEqual(3u, run.Effects.Writeback!.Slot.Counters & 0xFF, "the first store stays");
     }
 
     // ARC-SCRIPT-3974 (GS8): the damage bonus is derived from strength, so a read after the run's own adjustment of strength would be stale.
@@ -112,11 +112,11 @@ public sealed class ScrStatTests
         foreach (var (adjusted, stale) in new[] { (0, true), (1, false) })
         {
             var (run, _) = Run(Program(Do(GetStat(9, Triggerer, 0)), Do(C(ScrCatalogue.Action.ReturnRunDefault))), h => h.Stats[(Pc, 9)] = 2);
-            Assert.AreNotEqual(ScrStop.NotModelled, run.Stop, "without an adjustment the read goes on");
+            Assert.IsFalse(run.Unanswered(), "without an adjustment the read goes on");
             var host = new StatHost(new FakeHost());
             host.Stats[(Pc, 9)] = 2;
             host.Inner.Attach(Npc, Use, 2023, Program(Do(C(ScrCatalogue.Action.AdjustStat, N(adjusted), (Triggerer, 0), N(1))), Do(GetStat(9, Triggerer, 0)), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
-            Assert.AreEqual(stale, ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new() { Admission = set }).Stop == ScrStop.NotModelled, $"after an adjustment of stat {adjusted}");
+            Assert.AreEqual(stale, ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new() { Admission = set }).Unanswered(), $"after an adjustment of stat {adjusted}");
         }
     }
 

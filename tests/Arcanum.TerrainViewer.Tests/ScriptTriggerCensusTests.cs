@@ -191,6 +191,24 @@ public sealed class ScriptTriggerCensusTests
     }
 
     /// <summary>
+    /// ARC-SCRIPT-4058 (ledger UQ3; AC1): the installed run contexts that can reach a question a host may leave unanswered (<see cref="ScriptContextCensus.Questions"/>), counted per question as contexts/scripts. Static: whether a host's answer
+    /// is missing depends on the objects of the run. Opt-in: <c>DAT_ROOT</c>; <c>ARC_SCRIPT_QUESTION_CENSUS</c>, when set, names the file the rows (question, kind, script, line; numbers only) are written to.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_run_contexts_that_ask_a_question_a_host_may_leave_unanswered_are_counted()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var census = InstalledScriptRoots.Read(root).Census;
+        var rows = census.Walk().SelectMany(context => census.Questions(context).Select(question => (Question: question, Context: context))).ToArray();
+        if (Environment.GetEnvironmentVariable("ARC_SCRIPT_QUESTION_CENSUS") is { Length: > 0 } output)
+            File.WriteAllLines(output, rows.OrderBy(r => r.Question, StringComparer.Ordinal).ThenBy(r => r.Context).Select(r => FormattableString.Invariant($"{r.Question}\t{r.Context.Kind}\t{r.Context.Script}\t{r.Context.Line}")));
+        var counted = string.Join(", ", rows.GroupBy(r => r.Question).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}: {g.Count()}/{g.Select(r => r.Context.Script).Distinct().Count()}"));
+        var total = $"{rows.Select(r => r.Context).Distinct().Count()}/{rows.Select(r => r.Context.Script).Distinct().Count()}";
+        Assert.AreEqual("230/175 | action 105: 20/9, action 107: 4/4, action 108: 26/16, action 111: 1/1, action 137: 2/2, action 29: 55/39, action 32: 9/6, action 33: 83/69, action 35: 1/1, action 38: 1/1, action 39: 2/2, action 47: 20/14, action 55: 1/1, action 70: 2/2, action 84: 18/18, action 89: 2/2, action 90: 6/6, action 96: 2/1, action 97: 22/11, after transform: 2/1, condition 1: 22/19",
+            total + " | " + counted);
+    }
+
+    /// <summary>
     /// ARC-SCRIPT-3528 (ledger MSC7; AC): the nine installed contexts that use a combat reading (70, 90, 111) run no line outside their host's set: the heartbeats 1338, 2938, 2954, 2998, 3066 and 3072 (scroll distance),
     /// the critter hits 3080 and the talk 1279 from line 7 (weapon type) and the altar transfer 2146 (armour coverage). Opt-in: <c>DAT_ROOT</c>.
     /// </summary>
