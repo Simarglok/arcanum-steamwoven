@@ -69,6 +69,12 @@ public static class AreaScriptStory
                     if (result.Disposition == GameSessionDisposition.Rejected && result.Failure != GameSessionFailure.FateUnavailable) return false;
                     continue;
                 }
+                case ScrStateKind.AdjustGold:
+                {
+                    // ARC-SCRIPT-4067 (MSC9): the interpreter asks only a loss the hero's gold covers, so a refusal (no hero, a removal script the session cannot run) stops the later steps.
+                    if (session.TakeHeroGold(session.Version, -(long)request.Value).Disposition == GameSessionDisposition.Rejected) return false;
+                    continue;
+                }
                 case ScrStateKind.AdjustStat:
                 {
                     // ARC-SCRIPT-1661 (CP12, 0x447220 case 0x89 → 0x4B0980): the hero's base alignment plus the number, clamped to the stat's −1000..1000 and the followers armed as every alignment change arms them (OL17). The host asked before the run

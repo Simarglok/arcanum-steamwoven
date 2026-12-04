@@ -552,15 +552,24 @@ public sealed class ScrAdmissionSet
 
     /// <summary>
     /// The combat readings set (ARC-SCRIPT-3528, ledger MSC1–MSC7): <see cref="S65"/> plus get weapon type (70) and get armor coverage (111), which a host answers through <see cref="IScrItemArtQueries"/> (<see cref="ItemArtActions"/>),
-    /// and get scroll distance (90), computed from the player's perception (a host that answers the stat questions). The interpreter runs at most <see cref="Latest"/>, which is this set now.
+    /// and get scroll distance (90), computed from the player's perception (a host that answers the stat questions). The interpreter ran at most S66 until ARC-SCRIPT-4067.
     /// </summary>
     public static ScrAdmissionSet S66 { get; } = new("S66", S65.Conditions, S65.Actions.Concat(ItemArtActions).Append(ScrCatalogue.Action.GetScrollDistance), S65.ValueKinds, S65.FocusKinds, counterIndexWraps: true);
 
+    /// <summary>The conditions of <see cref="S67"/> a host answers through <see cref="IScrGoldFollowerQueries"/>: has gold (2), has max followers (23) and waiting for leader (52).</summary>
+    public static IReadOnlyList<int> GoldFollowerConditions { get; } = [ScrCatalogue.Condition.HasGold, ScrCatalogue.Condition.HasMaxFollowers, ScrCatalogue.Condition.IsWaitingForLeader];
+
     /// <summary>
-    /// The top of the admission chain (ARC-SCRIPT-1881): the one set the interpreter runs at most (<see cref="ScrRunOptions"/> refuses anything outside it) and that every host set is checked against. The chain S1 .. S66 is linear, each set a
+    /// The gold and follower set (ARC-SCRIPT-4067, ledger MSC9–MSC11, MSC13): <see cref="S66"/> plus <see cref="GoldFollowerConditions"/> and adjust gold (35), all through
+    /// <see cref="IScrGoldFollowerQueries"/>. The interpreter runs at most <see cref="Latest"/>, which is this set now.
+    /// </summary>
+    public static ScrAdmissionSet S67 { get; } = new("S67", S66.Conditions.Concat(GoldFollowerConditions), S66.Actions.Append(ScrCatalogue.Action.AdjustGold), S66.ValueKinds, S66.FocusKinds, counterIndexWraps: true);
+
+    /// <summary>
+    /// The top of the admission chain (ARC-SCRIPT-1881): the one set the interpreter runs at most (<see cref="ScrRunOptions"/> refuses anything outside it) and that every host set is checked against. The chain S1 .. S67 is linear, each set a
     /// superset of the one it is built on (<c>ScrAdmissionChainTests</c> holds that). A slice that adds a set builds it on the current <see cref="Latest"/> and moves this one line, so two slices landing in turn never fork the chain.
     /// </summary>
-    public static ScrAdmissionSet Latest => S66;
+    public static ScrAdmissionSet Latest => S67;
 
     /// <summary>
     /// The set the engine runs the slide scripts with (ARC-RENDER-1171, ledger SS2): true, equal, less or equal, local and global flag and PC quest state conditions; the control and arithmetic actions, call script

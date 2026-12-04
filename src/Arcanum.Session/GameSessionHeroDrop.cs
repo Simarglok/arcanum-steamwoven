@@ -192,4 +192,31 @@ public sealed partial class GameSessionOwner
         if (standing) DeliverStanding(runs);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-4067 (ledger MSC9): the hero loses <paramref name="count"/> coins to nobody, as a script's adjust gold with a loss (0x447220 case 0x23, which calls the gold transfer 0x464830 without a destination): a pile with exactly that many
+    /// is destroyed (its remove-item script, 28, runs through <paramref name="scripts"/> or the session's standing host), a larger one keeps the rest. No message or sound. Refused before
+    /// any effect: a negative count, the version, no hero to hold gold, fewer coins (<see cref="GameSessionFailure.GoldShort"/>), a removal script the session cannot run, the revision.
+    /// A count of 0 changes nothing. One revision.
+    /// </summary>
+    public InventoryMutationResult TakeHeroGold(GameSessionVersion expected, long count, ISessionItemScriptHost? scripts = null)
+    {
+        ThrowIfDisposed();
+        if (count < 0) return RejectItem(GameSessionFailure.InvalidItem);
+        if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
+        if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
+        if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
+        if (_inventory.Gold < count) return RejectItem(GameSessionFailure.GoldShort);
+        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        var emptied = _inventory.Gold == count;
+        var (runs, standing, removalFailure) = emptied ? WithHeroGoldObject(() => PlanEmptiedRemoval(SessionHeroGrid.GoldEntity, HeroGoldPoints(), null, scripts)) : (null, false, GameSessionFailure.None);
+        if (removalFailure != GameSessionFailure.None) return RejectItem(removalFailure);
+        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        CommitHeroGoldRuns(runs);
+        _inventory.Gold -= (int)count;
+        if (emptied) ForgetHeroGoldSlots();
+        Revise();
+        if (standing) DeliverStanding(runs);
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
+    }
 }

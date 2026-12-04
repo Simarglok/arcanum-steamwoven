@@ -1028,6 +1028,39 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private const int ArmorType = (int)SessionItemType.Armor;
 
+    /// <summary>ARC-SCRIPT-4067 (ledger MSC9, MSC13): the PC's gold, the session's hero pile; null (not modelled) without a hero and for any other object.</summary>
+    public int? GoldHeld(ScrObjectRef obj) => IsPc(obj) && _session.QueryHero() is not null ? _session.QueryGold() : null;
+
+    /// <summary>ARC-SCRIPT-4067 (MSC9, MSC13): adjust gold applies to the PC losing gold, the one case an installed run reaches.</summary>
+    public bool CanAdjustGold(ScrObjectRef obj, int amount) => amount < 0 && IsPc(obj) && _session.QueryHero() is not null;
+
+    /// <summary>ARC-SCRIPT-4067 (ledger MSC10): true for an object that is no PC; for the PC, whether its followers that are not forced are at least its max followers stat (15).</summary>
+    public bool? HasMaxFollowers(ScrObjectRef obj)
+    {
+        if (!IsPc(obj)) return true;
+        // The stat as the session's follow check computes it (its range is 1..7, so the original's 0 does not occur).
+        if (_session.QueryHeroPartySide() is not { } side) return null;
+        return _session.QueryParty().NonForcedFollowers >= side.MaxFollowers;
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4067 (ledger MSC11): whether an NPC has the wait flag (0x8): the session's wait bit of a companion record, else the NPC flags of the map data as the session left them
+    /// (the AI host reads the same two). False for the PC and any other type; null for an object this host has no row of and the session does not record as waiting.
+    /// </summary>
+    public bool? IsWaitingForLeader(ScrObjectRef obj)
+    {
+        if (IsPc(obj)) return false;
+        var companion = _session.QueryCompanion(obj.Code);
+        if (companion.WaitBit) return true;
+        // A companion carried here with no row at hand: the session's record of a follower is what is known of its flag.
+        if ((Row(obj) ?? _world?.CarriedRow?.Invoke(obj)) is not { } row) return companion.LedByPc ? false : null;
+        if (row.Type != NpcType) return false;
+        if (Number(row, NpcFlagsSlot) is not { } stored) return null;
+        return (unchecked((uint)_session.QueryObjectFlags(obj.Code).Npc(unchecked((int)stored))) & WaitNpcFlag) != 0;
+    }
+
+    private const uint WaitNpcFlag = 0x8;
+
     /// <summary>The weapon type of a critter that holds nothing on the weapon location (the original's unarmed, ledger MSC3).</summary>
     private const int NoItemWeaponType = 1;
 

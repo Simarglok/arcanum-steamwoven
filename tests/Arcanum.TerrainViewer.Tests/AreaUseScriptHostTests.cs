@@ -185,6 +185,10 @@ public sealed class AreaUseScriptHostTests
                 If(new(ScrCatalogue.Condition.HasBlessing, (Triggerer, 0), N(52)), new(ScrCatalogue.Action.SetGlobalFlag, N(64)), new(0)),
                 If(new(ScrCatalogue.Condition.HasCurse, (Triggerer, 0), N(52)), new(ScrCatalogue.Action.SetGlobalFlag, N(65)), new(0)), Do(Skip)));
             Write("scr/00781bless.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(66))), Do(new(ScrCatalogue.Action.AddBlessing, N(54), (Triggerer, 0))), Do(Skip)));
+            // 733 (ARC-SCRIPT-4067): pay 300 when the gold covers it, then ask again, then try 300 more and pay the exact rest.
+            Write("scr/00733gold.scr", Program(If(new(ScrCatalogue.Condition.HasGold, (Triggerer, 0), N(300)), new(ScrCatalogue.Action.AdjustGold, (Triggerer, 0), N(-300)), new(ScrCatalogue.Action.SetGlobalFlag, N(70))),
+                If(new(ScrCatalogue.Condition.HasGold, (Triggerer, 0), N(300)), new(ScrCatalogue.Action.SetGlobalFlag, N(71)), new(0)),
+                Do(new(ScrCatalogue.Action.AdjustGold, (Triggerer, 0), N(-300))), Do(new(ScrCatalogue.Action.AdjustGold, (Triggerer, 0), N(-85))), Do(Skip)));
             // 730 (ARC-WORLD-081): the plant generator's core: next to every scenery named 1673 in the PC's vicinity, prototype 10061.
             Write("scr/00730plants.scr", Program(Do(new(ScrCatalogue.Action.AssignObject, (Attachee, 0), (Triggerer, 0))),
                 Do(new(ScrCatalogue.Action.LoopFor, (15, 0))),
@@ -217,6 +221,31 @@ public sealed class AreaUseScriptHostTests
         }
         finally { root.Delete(true); }
     }
+
+    [TestMethod]
+    public void Adjust_gold_takes_the_heros_gold_when_the_run_applies()
+    {
+        // ARC-SCRIPT-4067 (MSC9): 385 gold: 300 are paid, 85 are not 300, the second 300 are not covered and take nothing, the exact rest empties the pile.
+        WithContent(content =>
+        {
+            using var session = AreaCombatReadingScriptTests.HeroWithKit();
+            var host = new AreaUseScriptHost(session, 1, [], [Inventory()], content, new AreaScriptWorld(() => new CellCoord(12, 22), _ => false, _ => null, () => new OpenMap()));
+            var sector = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.SectorEntry, new(0, 0), -1, new(0, 0), 0, 0, 733);
+            Assert.AreEqual(385, session.QueryGold());
+            var run = host.RunPlaced(sector, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.AreEqual(0, session.QueryGold());
+            Assert.IsFalse(GlobalFlag(session, 70));
+            Assert.IsFalse(GlobalFlag(session, 71), "the second question reads the gold the run left");
+            // Without gold the condition is false and nothing is taken.
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunPlaced(sector, session.Rules.Scripts).Outcome);
+            Assert.IsTrue(GlobalFlag(session, 70));
+            Assert.AreEqual(0, session.QueryGold());
+        });
+    }
+
+    private static bool GlobalFlag(GameSessionOwner session, int flag) =>
+        session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new Arcanum.Scripting.GlobalFlags.FlagId(flag))).Value == true;
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent? content, params AreaObjectRecord[] shown) =>
         new(session, 1, shown, [Inventory()], content);
