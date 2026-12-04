@@ -64,7 +64,13 @@ public sealed class NpcWieldItemScriptTests
         public bool IsJilted(ScrObjectRef critter) => false;
         public bool IsPc(ScrObjectRef critter) => critter.Code == SessionEventKinds.PlayerEntity;
         public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, "line", "test");
-        public SessionPrintedLine PrintedLineForNpc(int script, int line) => new(SessionPrintedLineStatus.Shown, "npc line", "test");
+        /// <summary>Called for each line printed for an NPC (a probe of what the session holds then).</summary>
+        public Action? Printed { get; set; }
+        public SessionPrintedLine PrintedLineForNpc(int script, int line)
+        {
+            Printed?.Invoke();
+            return new(SessionPrintedLineStatus.Shown, "npc line", "test");
+        }
         public SessionEffectDefinition? EffectDefinition(int number) => Effects.TryGetValue(number, out var rule) ? rule : null;
     }
 
