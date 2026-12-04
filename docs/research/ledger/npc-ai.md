@@ -1172,7 +1172,9 @@ stunned frames with the fallen and stun poses) and plays an NPC's fidget sound. 
 In the installed data a human's stand art seen in the run has one frame, so its fidget shows nothing; the animated stand arts seen (monsters, 10 to 21 frames) and the
 hero's Wine stun (8 frames) are what a player sees (native smoke stage `fidget`, one run, the player's installation).
 `CombatAnomalyProfile.TimedFidgetChainNeverRestarts` (Original) keeps TL30's death; Steamwoven re-arms. Under `WineFidgetRefusesAttackBack` the Original setting loops the
-stunned art in combat mode and Steamwoven plays it once and goes on with the stand art (coordinator's decisions for the owner, 2026-12-04, AC4). Accepted differences: a
+stunned art in combat mode and Steamwoven plays it once and goes on with the stand art (coordinator's decisions for the owner, 2026-12-04, AC4). The pick draws from the session's seeded generator at real-time moments (the original draws from its one global generator), so later rolls depend on when
+events fell due. The clip of animation 0 now answers the stand art for every goal that asks it, not only goal 2. A concealed hero counts as art 5 in the candidate test.
+Accepted differences: a
 fidget run is not saved (a loaded critter stands); within a sector the pick counts the host's order; the failed conversion lists nothing and the chain goes on at 4 s; the
 runs the original holds and this host does not (auto-animator and combat-mode fidgets, ARC-AI-3976) keep their critters out of the candidates by the same stand-in. NOT
 READY: the hero's fidget sound, the combat-mode and idle-restart fidgets are still not held runs or drawn, and only the shown map's critters are listed.

@@ -96,6 +96,18 @@ public sealed class AreaTimedFidgetTests
     }
 
     [TestMethod]
+    public void A_concealed_hero_is_no_candidate()
+    {
+        using var o = Setup();
+        Assert.AreEqual(GameSessionDisposition.Changed, o.F.Session.ToggleHeroConcealment(o.F.Session.Version).Disposition, "setup: the hero sneaks");
+
+        var result = o.Host.TimedFidget(Everywhere, new());
+
+        CollectionAssert.AreEqual(new[] { o.F.A }, result.Candidates.ToArray());
+        Assert.IsNull(Fidget(o, AiSchedulerRules.Pc));
+    }
+
+    [TestMethod]
     public void An_npcs_play_shows_every_frame_asks_its_sound_once_and_ends_standing()
     {
         using var o = Setup();

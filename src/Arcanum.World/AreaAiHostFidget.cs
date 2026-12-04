@@ -56,7 +56,14 @@ public sealed partial class AreaAiHost
         CanAct: Active(id),
         IsPc: id == Pc,
         TalkingToPc: id != Pc && Conversation(id) == AiConversation.Pc,
-        ArtAnimation: ShownAnimation(id)));
+        ArtAnimation: FidgetArtAnimation(id)));
+
+    // The host stores no crouch art for the hero (SyncCrouch): a concealed hero standing with no art written shows animation 5, as the original's object does (0x45EE90), so it is no candidate.
+    private int FidgetArtAnimation(string id)
+    {
+        var shown = ShownAnimation(id);
+        return id == Pc && shown == TimedFidgetRules.StandAnimation && _session.IsConcealed(SessionCombatant.Hero) ? AiExecutorRules.ConcealedAnimation : shown;
+    }
 
     // The event's own start (0x44D4E0, 0x44D520), through the table's start gate; the first node runs 5 animation-clock units later (ATB10).
     private bool StartFidgetRun(string id)

@@ -52,6 +52,13 @@ public sealed partial class GameSessionOwner
         return pending.IsEmpty ? null : pending[0].DeadlineMs;
     }
 
+    /// <summary>Whether an event of <paramref name="step"/> is pending: <see cref="QueryRealStep"/> without a copy of the queue, for a per-frame question.</summary>
+    public bool HasRealStep(SessionRealStep step)
+    {
+        ThrowIfDisposed();
+        return _events.HasPending(KindOf(step));
+    }
+
     /// <summary>Removes the pending event of <paramref name="step"/> (the journey ended, the round ended); false when none was pending.</summary>
     public bool CancelRealStep(SessionRealStep step)
     {

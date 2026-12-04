@@ -748,6 +748,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-DEV-146: the hero's walk (goal 3 or 4 of the owner pc) and turn (53) have the hero host's end nodes (the route stops, the facing snaps); the hero has no other run on the table yet.
         if (end.Run.Owner == Pc) { if (AreaHeroRunsHost.IsHeroRun(end.Run)) HeroEnds?.Invoke(end); return; }
         if (end.Kind != GoalEndKind.Reset) EndDroppedRun(end.Run);
+        // ARC-COMBAT-3979: a reset runs no end node; the frame a cut fidget showed is not left standing.
+        else if (end.Run.Bottom.Goal == GoalType.Fidget && _arts.TryGetValue(end.Run.Owner, out var cut) && cut.Animation == TimedFidgetRules.StandAnimation && _arts.Remove(end.Run.Owner)) ArtRevision++;
     }
 
     /// <summary>
@@ -2471,7 +2473,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public void ShowArt(string id, int animation, int frame)
     {
         // ARC-COMBAT-3979: a later frame of the stand animation is the fidget playing it; frame 0 of it is the object standing, which no entry says.
-        if (animation == 0 && frame == 0) _arts.Remove(id);
+        // A write that changes nothing counts no revision, so a looping fidget of a one-frame art redraws nothing.
+        if (animation == 0 && frame == 0) { if (!_arts.Remove(id)) return; }
+        else if (_arts.TryGetValue(id, out var shown) && shown == (animation, frame)) return;
         else _arts[id] = (animation, frame);
         ArtRevision++;
     }

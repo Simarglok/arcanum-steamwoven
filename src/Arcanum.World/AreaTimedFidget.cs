@@ -64,9 +64,10 @@ public sealed class AreaTimedFidget
             _game = game;
         }
         if (!staysDead) Ended = false;
-        if (!Ended && game.QueryRealStep(SessionRealStep.Fidget) is null) game.ScheduleRealStep(SessionRealStep.Fidget, TimedFidgetRules.PeriodMs);
+        var pending = game.HasRealStep(SessionRealStep.Fidget);
+        if (!Ended && !pending) game.ScheduleRealStep(SessionRealStep.Fidget, TimedFidgetRules.PeriodMs);
         // A game that took over while the chain was dead holds no event of it; one switched back to the Original setting while ended drops it.
-        else if (Ended) game.CancelRealStep(SessionRealStep.Fidget);
+        else if (Ended && pending) game.CancelRealStep(SessionRealStep.Fidget);
     }
 
     /// <summary>The event that fell due: with <paramref name="paused"/> (the game paused) or a round running nothing is listed; otherwise <paramref name="fidget"/> lists, picks and starts.
