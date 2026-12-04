@@ -23,7 +23,8 @@ public partial class TerrainViewerApp
         try
         {
             _worldFocused = true;
-            for (var wait = 0; wait < 60 && (!_worldGate.IsOpen || wait < 3); wait++) await frames(1);
+            await frames(3);
+            for (long until = 0; !_worldGate.IsOpen && SmokeWaiting(ref until);) await frames(1);
             Require(WorldClickInputOpen, $"the world takes input (gate {_worldGate.IsOpen})");
             Require(_interfaceWindows.Bar.Hidden && _heroGauges is { ShownForSelfTest: true } shown && !shown.PlacementForSelfTest.InBars, "the compact panel over a hidden bar");
             var panel = _heroGauges!.CompactForSelfTest;
