@@ -176,6 +176,9 @@ public sealed class GameEventQueue
     /// <summary>The pending events of <paramref name="kind"/>, saved or not, in queue order (deadline, sequence). Detached.</summary>
     public ImmutableArray<GameEvent> QueryPending(string kind) => [.. PendingOf(kind)];
 
+    /// <summary>Whether an event of <paramref name="kind"/> is pending, saved or not, without a copy of them (a per-frame question).</summary>
+    public bool HasPending(string kind) => KindSet(kind).Count > 0;
+
     /// <summary>All pending events, saved or not, in queue order (domain, deadline, sequence). Detached.</summary>
     public ImmutableArray<GameEvent> QueryPending() =>
         PassOrder.SelectMany(d => DomainSet(d)).Select(o => _events[o.Sequence]).ToImmutableArray();

@@ -11,7 +11,7 @@ public readonly record struct TimedFidgetFacts(bool HasMainRun, bool InCombatMod
 
 /// <summary>
 /// ARC-COMBAT-3861 (ledger ATB20–ATB23): the rules of the timed random fidget, the event 0x4300D0 that every 4 s picks one idle critter of a constant screen rectangle (SZ8) and starts the
-/// fidget goal (2) on it. NOT READY: no live chain (the event, the listing of the rectangle, the goal-2 runs and the drawing) calls these rules yet.
+/// fidget goal (2) on it. ARC-COMBAT-3979: the live chain (<c>AreaTimedFidget</c>), the listing of the rectangle (<c>AreaAiHost.TimedFidget</c>) and the goal-2 runs call these rules.
 /// </summary>
 public static class TimedFidgetRules
 {
@@ -19,6 +19,14 @@ public static class TimedFidgetRules
     public const int WineSpell = 172;
     /// <summary>The stand animation (animation 0).</summary>
     public const int StandAnimation = 0;
+    /// <summary>The real milliseconds from one event of the chain to the next (0x4300D0, ATB22, TL30).</summary>
+    public const long PeriodMs = 4000;
+    /// <summary>The size of the constant screen rectangle at 0, 0 whose critters the event lists (SZ8).</summary>
+    public const int ScreenWidth = 800, ScreenHeight = 400;
+    /// <summary>ARC-COMBAT-3979 (0x42CDF0): the fidget begins only for a holder at most this many tiles from the local player character.</summary>
+    public const int BeginRange = 30;
+    /// <summary>ARC-COMBAT-3979 (0x4298D0): an auto-animating holder out of combat mode plays again only strictly under this distance.</summary>
+    public const int ReplayRange = 30;
 
     /// <summary>
     /// ATB21 (0x4303D0): a critter qualifies with no main run, out of combat mode, able to act, showing animation 0 and, for an NPC, not talking to the local player character. The local player

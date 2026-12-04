@@ -77,6 +77,52 @@ public static partial class AiExecutorRules
         return WithPlaying(goal with { FrameIndex = 0, RestMs = clip is { } read ? DyingAnimationRules.Delay(read.FramesPerSecond) : DyingAnimationRules.UnreadArtDelayMs }, true);
     }
 
+    // ---- the fidget (goal 2, ARC-COMBAT-3979) ----
+    // Nodes (descriptor 0x5A5DD0): 1 (playing: 2, else 3), 2 the frame step 0x42CF40 (done: 5), 3 the begin 0x42CDF0 (refused: 4), 4 the round's charge and the end, 5 the continue test 0x4298D0
+    // (true: 3 in the same pass). The begin takes the art as it is (animation 0, or the stunned 23 the timed random fidget wrote under a Wine run) and sets frame 0; every frame is shown for one
+    // delay, the last included. In combat mode, or auto-animating strictly under 30 tiles from the local PC, the play starts again.
+    [OriginalFunction(0x42CDF0, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x42CF40, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x4298D0, OriginalFunctionScope.Partial)]
+    private static Transition FidgetNode(string owner, GoalFrame goal, IAiGoalWorld world, CombatAnomalyProfile profile)
+    {
+        switch (goal.Node)
+        {
+            case 1:
+                return PlayingNow(goal) ? Next(2) : Next(3);
+            case 2:
+            {
+                if (world.Stoned(owner) || world.Mover(owner).CannotTurn) return Next(5);
+                if (world.Clip(owner, goal.Animation) is not { } clip) return new(Move.Next, 5, Top: WithPlaying(goal, false));
+                if (goal.FrameIndex == 1) world.FidgetSound(owner);
+                if (goal.FrameIndex >= clip.Frames - 1) return new(Move.Next, 5, Top: WithPlaying(goal, false));
+                var next = goal.FrameIndex + 1;
+                world.ShowArt(owner, goal.Animation, next);
+                return new(Move.Restart, Delay: Math.Max(goal.RestMs, 0), Top: goal with { FrameIndex = next });
+            }
+            case 3:
+            {
+                if (world.Tile(owner) is not { } at || world.Tile(AiSchedulerRules.Pc) is not { } pc || Distance(at, pc) > TimedFidgetRules.BeginRange
+                    || world.Stoned(owner) || world.Mover(owner).CannotTurn) return Next(4);
+                var animation = world.ShownAnimation(owner);
+                var begun = StartAnimation(owner, goal with { Animation = animation }, world);
+                return new(Move.Restart, Delay: Math.Max(begun.RestMs, 0), Top: begun);
+            }
+            case 5:
+            {
+                var again = world.InCombatMode(owner)
+                    || world.AutoAnimates(owner) && world.Tile(owner) is { } at && world.Tile(AiSchedulerRules.Pc) is { } pc && Distance(at, pc) < TimedFidgetRules.ReplayRange;
+                if (!again) return new(Move.End);
+                // ATB24, ATB26: a combat-mode holder under a Wine run loops the stun animation until another run replaces this one. Steamwoven plays it once and goes on with the stand animation.
+                if (goal.Animation == StunAnimation && !profile.WineFidgetRefusesAttackBack) world.ShowArt(owner, StandingAnimation(world, owner), 0);
+                return Next(3);
+            }
+            default:
+                ChargeSmall(world, owner);
+                return new(Move.End);
+        }
+    }
+
     // ---- the stun (goal 57) ----
 
     private static Transition StunNode(string owner, GoalFrame goal, IAiGoalWorld world)
@@ -235,10 +281,15 @@ public static partial class AiExecutorRules
             case GoalType.AnimateReverse:
                 world.ShowArt(owner, StandingAnimation(world, owner), 0);
                 break;
+            // ARC-COMBAT-3979 (0x42B090): the fidget's end node writes the stand art again (5 when concealed) after its plays; a critter lying in its fall or its dying animation keeps it.
+            case GoalType.Fidget:
+                if (world.ShownAnimation(owner) is not (DyingAnimationRules.FallDown or (>= DyingAnimationRules.Decapitation and <= DyingAnimationRules.SeveredLeg)))
+                    world.ShowArt(owner, StandingAnimation(world, owner), 0);
+                break;
             // ARC-AI-1711 (0x42B090 for goals 2, 4, 5, 6, 9, 10, 19, 20, 21, 26, 33, 34, 52, 55, 56, 67, 68, 79, 82, 86; 0x42B440 for goal 37): the stand-art end node puts a critter whose concealment
             // flag is set back in the crouch art (a walk's end crouches a follower the unconceal goal stood up). An unflagged critter's end node writes the standing art, which the host's absent art
             // entry already is, so only the flagged case is written; a critter lying in its fall or its dying animation (dead, unconscious, knocked down: animations 7, 17-19) keeps it. Goals 51 and 63 reach the crouch through StandingAnimation.
-            case GoalType.Fidget or GoalType.RunToTile or GoalType.AttemptMove or GoalType.MoveToPause or GoalType.MoveStraight or GoalType.AttemptMoveStraight
+            case GoalType.RunToTile or GoalType.AttemptMove or GoalType.MoveToPause or GoalType.MoveStraight or GoalType.AttemptMoveStraight
                 or GoalType.AttemptAttack or GoalType.Kill or GoalType.Talk or GoalType.CastSpell or GoalType.UseSkill or GoalType.AttemptSkill or GoalType.MoveAway
                 or GoalType.RunNearTile or GoalType.RunNear or GoalType.AttemptPickLocks or GoalType.PleaseMove or GoalType.CombatApproach or GoalType.CastSpellWithAnimation
                 or GoalType.AttemptPickpocket or GoalType.ThrowItem:

@@ -180,9 +180,13 @@ public sealed record CombatAnomalyProfile
     /// <summary>
     /// ATB24 (ARC-COMBAT-3861; 0x4300D0 → 0x423470, a gameplay bug of the original): the timed random fidget plays the stun animation 23 on a critter under a Wine run; a hero attacked during that play enters
     /// combat mode, whose loop of the fidget keeps the animation, so the idle test refuses the attack-back until the run ends. Steamwoven counts that fidget as idle and the hero attacks back (coordinator's
-    /// decision for the owner, 2026-12-03). Static reading, not run in the function oracle. NOT READY: no live fidget chain asks yet, so the original setting does not refuse in play.
+    /// decision for the owner, 2026-12-03). Static reading, not run in the function oracle. ARC-COMBAT-3979: the live fidget run asks it; Steamwoven also plays that stun animation once and goes on with the stand animation instead of looping it in combat mode.
     /// </summary>
     public bool WineFidgetRefusesAttackBack { get; init; }
+
+    /// <summary>ARC-COMBAT-3979 (TL30, ATB22): whether the timed random fidget's 4 s chain stays dead once it ends: an event that falls due in a round or behind the Esc menu does not add the next
+    /// one, and a game started or loaded from inside a game never has it again. Steamwoven skips that event, adds the next one and arms the chain in every new or loaded game.</summary>
+    public bool TimedFidgetChainNeverRestarts { get; init; }
 
     /// <summary>
     /// NB (ARC-COMBAT-3848; 0x4A9AD0 → 0x5F848C → 0x5678D0, a gameplay bug of the original): the dialog-end hook of a returned boomerang's response ignores the thrower and answers the local player, so an NPC's
@@ -288,6 +292,7 @@ public sealed record CombatAnomalyProfile
         OwnFollowerAttackTakesTurn = true,
         CombatEntryRunsHeadSubturn = true,
         WineFidgetRefusesAttackBack = true,
+        TimedFidgetChainNeverRestarts = true,
         AutoAnimatorNeverWanders = true,
         NpcBoomerangEndsDialog = true,
     };

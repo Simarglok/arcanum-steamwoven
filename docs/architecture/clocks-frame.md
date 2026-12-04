@@ -132,8 +132,8 @@ not stop them and a window does not accelerate them:
 
 - the **world-map journey**: a chain of real events, a first step 50 ms after the start, then one every 62 ms, each with its time jump (TL28), replacing the viewer's `SyncAreaWorldMap`
   delta loop and explicit waits;
-- **UI timers** the viewer keeps on the frame delta that the original keeps on the real list (the fidget chain, floating-text and bubble
-  timers stay viewer-side presentation: they do not affect rules);
+- **UI timers** the viewer keeps on the frame delta that the original keeps on the real list (floating-text and bubble
+  timers stay viewer-side presentation: they do not affect rules; the timed random fidget's chain became a real event in ARC-COMBAT-3979, `ambient.fidget`);
 - the **turn-based step event** (TL39: the stall detector and the step that ends a round when nothing is left to do), which today runs from the
   frame; the round's end jump then fires the game events that became due in the same pass (TL38).
 

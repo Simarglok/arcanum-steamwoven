@@ -125,6 +125,9 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-1741: the hero's stun run writes the stunned art (animation 23) frame by frame; a hero standing in it is drawn in that pose, facing where it stood.
         if (pose is null && profile.Stunned is not null && _aiHost?.ArtOf(Arcanum.Simulation.Ai.AiSchedulerRules.Pc) is { Animation: AreaFallenPoses.Stunned } stunnedArt && settled)
             pose = (ActorDiagnosticAction.Stunned, _worldActor.State.Facing, Math.Clamp(stunnedArt.Frame, 0, profile.Stunned.FramesPerGroup - 1));
+        // ARC-COMBAT-3979: the hero's timed random fidget plays its stand ART frame by frame.
+        if (pose is null && settled && _aiHost?.ArtOf(Arcanum.Simulation.Ai.AiSchedulerRules.Pc) is { Animation: Arcanum.Simulation.Ai.TimedFidgetRules.StandAnimation } fidgetArt)
+            pose = (ActorDiagnosticAction.Idle, _worldActor.State.Facing, Math.Clamp(fidgetArt.Frame, 0, profile.Idle.FramesPerGroup - 1));
         if (_worldActor.DownPose == pose) return;
         _worldActor.DownPose = pose;
         PublishWorldSelection();
