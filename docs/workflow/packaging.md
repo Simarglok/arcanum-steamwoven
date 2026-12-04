@@ -192,6 +192,16 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
 6. `./arcanum package mac`, then `win`, of that same commit (`--ref COMMIT --no-fetch`), each told the chain's result as
    `--map-smoke`, which `BUILD.txt` keeps as its `map-smoke` line (`PASS (crash-site, main, town, wild, ruins, stages-main, ...)`: the steps that ran); a
    plain `./arcanum package` writes `map-smoke NOT RUN (...)`. Each platform is tried even when the other failed.
+   A package replaces the installed build, which a game of the owner may be running from, so **`daily` replaces nothing
+   while the owner plays** (ARC-DEV-3949): it reads the [playing mode](toolchain.md#owner-is-playing-mode-arc-dev-2272)
+   before each package step (on: `package-mac NOT RUN owner is playing`) and runs the builder with
+   `--hold-while-playing`, which reads it again after the build, right before the replacement (on: the new build is
+   dropped, the installed one, `previous/` and `BUILD.txt` stay, exit 119, `package-mac HELD owner is playing`). The day
+   then ends `RESULT SKIP` (exit 0, nothing recorded against the commit; another package that failed still makes it
+   `RESULT FAIL`), and the next daily builds the commit again, both platforms even if one was installed (a held `--force` rebuild of a
+   commit both packages already hold needs `--force` again). A game started
+   in the moment of the replacement itself is not covered. A plain `./arcanum package`, the owner's own run, replaces the
+   build whether or not the mode is on, unless it is given `--hold-while-playing`.
 
 **Schedule** (ARC-DEV-3784). The repository starts nothing; the owner's launchd agent runs the daily at 03:00 from its
 own fresh worktree of `origin/main` under `caffeinate`, and logs to `~/Library/Logs/arcanum-daily.log`. Print it from an
@@ -225,7 +235,8 @@ of context and last error, and a `RESULT` line, to
 `artifacts/packages/logs/daily/report.txt` (the next run replaces the folder); stdout shows the same `DAILY` lines.
 Nothing else under `artifacts/packages` is written by `daily` itself, so the bug reports beside a package
 (`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS`, `SKIP` of a packaged commit or a
-playing owner (at the start, before the export gates, or an export that failed while the owner played: `RESULT SKIP`);
+playing owner (at the start, before the export gates, an export that failed while the owner played, or a package not
+replaced while they played: `RESULT SKIP`);
 1 `RESULT FAIL` (a check, the smoke chain, the export gates or a package failed; the line names the failed checks, the smoke and the export result together; a package that passed is still installed and named),
 `RESULT STOPPED` (a stop signal; the worktree is still removed) or `SKIP` of a commit that already failed.
 

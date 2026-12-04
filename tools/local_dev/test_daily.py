@@ -240,7 +240,7 @@ class DailyTests(unittest.TestCase):
         self.assertIn('--filter "TestCategory!=RealData"', commands["dotnet"][-1])
         self.assertEqual(commands["smoke"], ("./arcanum", "smoke", "complete"))
         self.assertEqual(commands["package-mac"], ("./arcanum", "package", "mac", "--ref", self.commit, "--no-fetch",
-                                                   "--map-smoke", "PASS (crash-site, main, town)"))
+                                                   "--map-smoke", "PASS (crash-site, main, town)", "--hold-while-playing"))
         self.assertEqual(commands["package-win"][2], "win")
         self.assertEqual(commands["local-dev"][1:], ("-B", "tools/local_dev/run_tests.py"))
         self.assertEqual(commands["self-test"], ("./arcanum", "smoke", "self-test", "--headless"))
@@ -546,9 +546,30 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(self.report().count("failed commit "), 1, "the red smoke is still the commit's")
         self.calls.clear()
         self.smoke_text, self.codes = SMOKE_PASS, {}
-        self.assertEqual(self.run_with_a_game_during_the_export(quits=False, force=True), daily.PASS)
-        self.assertIn("package-mac", self.names(), "green gates package even so")
+        self.assertEqual(self.run_with_a_game_during_the_export(quits=True, force=True), daily.PASS)
+        self.assertIn("package-mac", self.names(), "green gates package once the game was quit")
         self.assertIn("RESULT PASS packaged", self.report())
+
+    def test_a_game_still_running_after_green_gates_holds_both_packages(self) -> None:  # ARC-DEV-3949
+        self.assertEqual(self.run_with_a_game_during_the_export(quits=False), daily.PASS)
+        self.assertEqual(self.names()[-1], daily.EXPORT_GATES, "no package step")
+        report = self.report()
+        self.assertIn("package-mac NOT RUN owner is playing", report)
+        self.assertIn("package-win NOT RUN owner is playing", report)
+        self.assertIn("RESULT SKIP owner is playing: package mac, win not replaced", report)
+        self.assertNotIn("failed commit ", report)
+
+    def test_a_package_held_by_the_builder_is_a_skip_not_a_failure(self) -> None:  # ARC-DEV-3949
+        self.codes["package-mac"] = package.HELD_EXIT
+        self.assertEqual(self.run_daily(), daily.PASS)
+        self.assertIn("--hold-while-playing", next(call for name, call, *_ in self.calls if name == "package-mac"))
+        report = self.report()
+        self.assertIn(f"package-mac HELD owner is playing exit={package.HELD_EXIT}", report)
+        self.assertIn("RESULT SKIP owner is playing: package mac not replaced (installed: win)", report)
+        self.assertNotIn("failed commit ", report)
+        self.codes["package-win"] = 1
+        self.assertEqual(self.run_daily(force=True), daily.FAIL)
+        self.assertIn("RESULT FAIL package win failed (not replaced while the owner played: mac)", self.report())
 
     def test_the_playing_watcher_leaves_the_stop_signals_to_the_main_thread(self) -> None:  # ARC-DEV-3805
         masks: list[set] = []
@@ -881,6 +902,10 @@ class LauncherTests(unittest.TestCase):
         command = queued.call_args.args[1]
         self.assertEqual(command[-2:], ["--map-smoke", "PASS (main)"])
         self.assertEqual(queued.call_args.args[0], "export")
+        held = project["parser"]().parse_args(["package", "mac", "--hold-while-playing"])  # ARC-DEV-3949: reaches the builder
+        with mock.patch.object(run_queue, "run", return_value=package.HELD_EXIT) as queued:
+            self.assertEqual(held.func(held), package.HELD_EXIT)
+        self.assertEqual(queued.call_args.args[1][-1], "--hold-while-playing")
         # ARC-DEV-3379: --profiling reaches the builder (without it the player package would be replaced) and is mac only.
         for words, forwarded in ((["package", "mac", "--profiling"], True), (["package", "mac"], False)):
             args = project["parser"]().parse_args(words)
