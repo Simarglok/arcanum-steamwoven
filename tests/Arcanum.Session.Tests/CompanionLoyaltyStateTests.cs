@@ -127,7 +127,7 @@ public sealed class CompanionLoyaltyStateTests
     }
 
     [TestMethod]
-    public void A_concealed_follower_that_leaves_by_wait_expiry_or_loyalty_is_no_longer_concealed_and_the_save_loads()
+    public void A_follower_of_the_sneaking_hero_that_leaves_by_wait_expiry_or_loyalty_is_no_longer_concealed_and_the_save_loads()
     {
         // ARC-SKILLS-008 (ST2): every leave clears the follower's concealment, so the session's own save restores.
         using var waiter = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
@@ -135,7 +135,7 @@ public sealed class CompanionLoyaltyStateTests
         Assert.AreEqual(GameSessionDisposition.Changed, waiter.ToggleHeroConcealment(waiter.Version).Disposition);
         var before = waiter.Version.Revision;
         Changed(waiter.WaitParty(waiter.Version, Npc, Wait(0)), waiter, before + 1);
-        Assert.IsTrue(waiter.IsConcealed(SessionCombatant.Critter(Npc)), "waiting keeps it");
+        Assert.IsFalse(waiter.IsConcealed(SessionCombatant.Critter(Npc)), "the wait's leave ends it (ARC-COMBAT-4116)");
         // ARC-WORLD-080 (FO7): a stopped follower that leaves loses NO_ATTACK, on the wait expiry and on the leader check alike.
         Assert.AreEqual(GameSessionDisposition.Changed, waiter.StopAttacking(waiter.Version, new() { Combatant = SessionCombatant.Critter(Npc) }).Disposition);
         Advance(waiter, 1);

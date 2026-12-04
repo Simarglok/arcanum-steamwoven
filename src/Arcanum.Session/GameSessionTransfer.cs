@@ -125,7 +125,8 @@ public sealed partial class GameSessionOwner
         {
             // A waiting standing is the WAIT bit itself, so a follower that carried the flag (ARC-SCRIPT-1136) has no separate flag after.
             _party.Put(_party.Get(entity) with { Standing = CompanionStanding.Waiting, Forced = false, WaitFlag = false }, false);
-            ClearTempusFugitOnLeave(entity);
+            // ARC-COMBAT-4116 (FM2, 0x4D3460 → 0x4AA7A0): the same wait, so the same leave.
+            LeaveInsideWait(entity);
             if (delay is { } wait) ScheduleWaitTimer(entity, wait, charisma);
         }
         foreach (var record in plan.Cleared) _danger.Put(record);
