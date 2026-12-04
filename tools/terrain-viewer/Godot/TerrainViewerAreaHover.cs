@@ -174,7 +174,8 @@ public partial class TerrainViewerApp
         var index = HoverIndex()!;
         var screen = _hoverPointerForSelfTest ?? GetViewport().GetMousePosition();
         // ARC-UI-3912: over the visible message popup nothing of the hover changes.
-        if (_pointerInWindow && _worldFocused && !WorldModal && MessagePopupCovers(screen)) return;
+        // ARC-UI-3928: the hidden bar's hotkey window and the drawn pixels of its action-point gauge take the pointer in the same way.
+        if (_pointerInWindow && _worldFocused && !WorldModal && (MessagePopupCovers(screen) || HiddenHotkeysCover(screen) || _combatHud?.GaugeCovers(screen) == true)) return;
         var overGui = _hoverPointerForSelfTest is not null ? _hoverOverGuiForSelfTest : GetViewport().GuiGetHoveredControl() is not null;
         // ARC-DEV-060: an automated run's pointer is only the one its test places; the system pointer resting inside the window is
         // never over the world (the GUI's side: AutomatedPointerGate; a headless run or a self-test's bootstrap app has no gate).

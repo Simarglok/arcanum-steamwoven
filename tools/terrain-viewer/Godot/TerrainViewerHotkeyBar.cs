@@ -13,10 +13,14 @@ namespace Arcanum.TerrainViewer;
 // inventory window holds on it), a left click on a recent-action button activates that action, and a right press on a slot or on a spell
 // of the spell pane (or a slot of the weapon's pane) starts a drag whose release decides with HotkeyBarRules.Drop: a move between entries,
 // a put, or an entry dragged off the bar emptied. ARC-UI-032: an item entry shows its inventory art when it fits a slot, else its type
-// icon (HK17, HK18); the slot shows the item's name only when neither reads.
+// icon (HK17, HK18); the slot shows the item's name only when neither reads. ARC-UI-3928: while F10 has hidden the bar the slots stand
+// in a window of their own (ledger IB19), with the same clicks, drags and hover.
 public partial class TerrainViewerApp
 {
     private AreaHotkeyBarView? _hotkeyBarView;
+    private AreaHiddenHotkeyWindow? _hiddenHotkeys;
+    /// <summary>The slots the pointer can reach now: the hidden bar's window while it shows, else the bar's.</summary>
+    private AreaHotkeyBarView? ActiveHotkeyView => _hiddenHotkeys is { Visible: true } window ? window.View : _hotkeyBarView;
     private AreaHotkeyBarContent? _hotkeyBarContent;
     private string? _hotkeyBarModule;
     private IReadOnlyDictionary<int, Texture2D[]> _hotkeyBarArt = new Dictionary<int, Texture2D[]>();
@@ -25,35 +29,76 @@ public partial class TerrainViewerApp
     // The session the cache was filled for: kit:n and made:n name other items in another session (a load, a new game).
     private GameSessionOwner? _hotkeyItemIconSession;
     private (HotkeyDragSourceKind Kind, int Entry, HotkeyEntry? Payload)? _hotkeyDrag;
-    private (GameSessionOwner Session, GameSessionVersion Version, bool Dragging, bool Names)? _hotkeyBarShown;
+    private (AreaHotkeyBarView View, GameSessionOwner Session, GameSessionVersion Version, bool Dragging, bool Names)? _hotkeyBarShown;
     private int _hotkeyBarClicksForSelfTest;
 
-    /// <summary>Per frame while the bars show: the bar's view on the bottom strip, its art read once a module, and its look redrawn when the
-    /// session or the drag changed.</summary>
+    /// <summary>Per frame while the bars show: the bar's view on the bottom strip.</summary>
     private void SyncHotkeyBar()
     {
         if (_gameBarPanel is null || _areaSession is not { } session) return;
         if (_hotkeyBarView is null)
         {
-            _hotkeyBarView = new AreaHotkeyBarView();
+            _hotkeyBarView = WireHotkeyView(new AreaHotkeyBarView());
             _gameBarPanel.AddPart(AreaBarStrip.Bottom, _hotkeyBarView);
-            _hotkeyBarView.SlotClicked += HotkeySlotClicked;
-            _hotkeyBarView.SlotRightPressed += entry => StartHotkeyDrag(HotkeyDragSourceKind.Entry, entry, null);
-            _hotkeyBarView.RecentPressed += _ => PlayBarSound(AreaGameBarLayout.PressSound, "recent action");
-            _hotkeyBarView.RecentReleased += HotkeyRecentReleased;
-            _hotkeyBarView.LightPressed += () => PlayBarSound(AreaGameBarLayout.PressSound, "hotkey light");
-            // The light button has no function in 1.0.7.4 (HK14): its release over it only sounds.
-            _hotkeyBarView.LightReleased += over => { if (over) PlayBarSound(AreaGameBarLayout.ReleaseSound, "hotkey light"); };
-            _hotkeyBarView.DragReleased += HotkeyDragReleased;
-            _hotkeyBarView.ItemHeld = () => HotkeysActive && HotkeyItemHeld && !ReportModalOpen;
-            _hotkeyBarView.ItemReleased += HotkeyItemReleased;
-            _hotkeyBarView.SlotEntered += HotkeySlotEntered;
-            _hotkeyBarView.RecentEntered += HotkeyRecentEntered;
-            _hotkeyBarView.SlotLeft += _ => HotkeyDescriptionLeft();
-            _hotkeyBarView.RecentLeft += _ => HotkeyDescriptionLeft();
         }
-        _hotkeyBarView.CountFont = TextFonts()?.Title;
-        _hotkeyBarView.StandInFont = TextFonts()?.Text;
+        SyncHotkeyView(_hotkeyBarView, session);
+    }
+
+    /// <summary>ARC-UI-3928: per frame while the bars do not show: the hidden bar's window, with the bars' art and fonts, or nothing.
+    /// A drag whose window is no longer the one shown ends with no change.</summary>
+    private void SyncHiddenHotkeys()
+    {
+        var shown = _areaSession is { } session && session.QueryHero() is not null && _readyMode == TerrainViewerMode.Area && _interfaceWindows.Bar.Hidden
+            && _gameBarPanel is not null && CompactWindowsShown && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
+        if (!shown) { HideHiddenHotkeys(); HideHotkeyBar(); return; }
+        if (_hiddenHotkeys is null)
+        {
+            _hiddenHotkeys = new AreaHiddenHotkeyWindow { Visible = false };
+            WireHotkeyView(_hiddenHotkeys.View);
+            AddChild(_hiddenHotkeys);
+        }
+        if (!_hiddenHotkeys.Visible) HideHotkeyBar();
+        _hiddenHotkeys.Visible = true;
+        _hiddenHotkeys.View.Background = _gameBarPanel!.ArtFrame(AreaGameBarLayout.BottomArt);
+        SyncHotkeyView(_hiddenHotkeys.View, _areaSession!);
+    }
+
+    private void HideHiddenHotkeys()
+    {
+        if (_hiddenHotkeys is not { Visible: true } window) return;
+        HideHotkeyBar();
+        window.Visible = false;
+        // No leave reaches a hidden slot: its description goes with the window.
+        HotkeyDescriptionLeft();
+    }
+
+    /// <summary>ARC-UI-3928: the shown hidden-bar window takes the pointer over its rectangle.</summary>
+    private bool HiddenHotkeysCover(Vector2 screen) => _hiddenHotkeys is { Visible: true } window && window.View.WindowRectForSelfTest.HasPoint(screen);
+
+    private AreaHotkeyBarView WireHotkeyView(AreaHotkeyBarView view)
+    {
+        view.SlotClicked += HotkeySlotClicked;
+        view.SlotRightPressed += entry => StartHotkeyDrag(HotkeyDragSourceKind.Entry, entry, null);
+        view.RecentPressed += _ => PlayBarSound(AreaGameBarLayout.PressSound, "recent action");
+        view.RecentReleased += HotkeyRecentReleased;
+        view.LightPressed += () => PlayBarSound(AreaGameBarLayout.PressSound, "hotkey light");
+        // The light button has no function in 1.0.7.4 (HK14): its release over it only sounds.
+        view.LightReleased += over => { if (over) PlayBarSound(AreaGameBarLayout.ReleaseSound, "hotkey light"); };
+        view.DragReleased += (button, point) => HotkeyDragReleased(button, point, view.Compact);
+        view.ItemHeld = () => HotkeysActive && HotkeyItemHeld && !ReportModalOpen;
+        view.ItemReleased += point => HotkeyItemReleased(point, view.Compact);
+        view.SlotEntered += HotkeySlotEntered;
+        view.RecentEntered += HotkeyRecentEntered;
+        view.SlotLeft += _ => HotkeyDescriptionLeft();
+        view.RecentLeft += _ => HotkeyDescriptionLeft();
+        return view;
+    }
+
+    // The art is read once a module, and the look redrawn when the view, the session or the drag changed.
+    private void SyncHotkeyView(AreaHotkeyBarView view, GameSessionOwner session)
+    {
+        view.CountFont = TextFonts()?.Title;
+        view.StandInFont = TextFonts()?.Text;
         var module = _arguments?.ModulePath;
         if (_hotkeyBarContent is null || module != _hotkeyBarModule)
         {
@@ -74,17 +119,17 @@ public partial class TerrainViewerApp
             // ARC-UI-053: the spell pane draws the same art.
             _spellBarShown = null;
         }
-        var shown = (session, session.Version, _hotkeyDrag is not null, InventoryActive);
+        var shown = (view, session, session.Version, _hotkeyDrag is not null, InventoryActive);
         if (_hotkeyBarShown == shown) return;
         _hotkeyBarShown = shown;
-        _hotkeyBarView.Bind(HotkeyBarLook(session));
+        view.Bind(HotkeyBarLook(session));
     }
 
     /// <summary>The bars were hidden: a drag going on ends with no change (no release can reach them).</summary>
     private void HideHotkeyBar()
     {
         if (_hotkeyDrag is null) return;
-        _hotkeyDrag = null; _hotkeyBarView?.SetDrag(false, null); _hotkeyBarShown = null;
+        _hotkeyDrag = null; _hotkeyBarView?.SetDrag(false, null); _hiddenHotkeys?.View.SetDrag(false, null); _hotkeyBarShown = null;
     }
 
     private AreaHotkeyBarLook HotkeyBarLook(GameSessionOwner session)
@@ -165,7 +210,7 @@ public partial class TerrainViewerApp
     private void StartHotkeyDrag(HotkeyDragSourceKind kind, int entry, HotkeyEntry? payload)
     {
         // Only a shown bar can take the release that ends the drag.
-        if (!HotkeysActive || _areaSession is not { } session || _hotkeyBarView is not { } view || !view.IsVisibleInTree()) return;
+        if (!HotkeysActive || _areaSession is not { } session || ActiveHotkeyView is not { } view || !view.IsVisibleInTree()) return;
         var empty = kind == HotkeyDragSourceKind.Entry && session.QueryHotkeys().Entries[entry].IsEmpty;
         if (!HotkeyBarRules.StartsDrag(_hotkeyDrag is not null, HotkeyItemHeld, kind, empty)) return;
         _hotkeyDrag = (kind, entry, payload);
@@ -174,15 +219,16 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-027 hotkey-drag start {kind} entry={entry} {Describe(shown)}");
     }
 
-    private void HotkeyDragReleased(MouseButton button, Vector2I point)
+    private void HotkeyDragReleased(MouseButton button, Vector2I point, bool compact = false)
     {
         // ARC-DEV-051: a release over the bug report's shade drops nothing (the bar view sees the mouse before the app).
         if (_hotkeyDrag is not { } drag || _areaSession is not { } session || ReportModalOpen) return;
-        var target = HotkeyBarRules.EntryAt(point.X, point.Y);
+        var target = HotkeyBarRules.EntryAt(point.X, point.Y, compact);
         var drop = HotkeyBarRules.Drop(drag.Kind, drag.Entry, target, button == MouseButton.Left, false);
         if (drop.Kind == HotkeyDropKind.Continue) return;
         _hotkeyDrag = null;
         _hotkeyBarView?.SetDrag(false, null);
+        _hiddenHotkeys?.View.SetDrag(false, null);
         // ARC-UI-087 (HK15): an item entry dragged off the bar leaves its item on the game cursor (the entry itself is emptied, the fix of the original's lost hidden entry).
         var heldOff = drop.Kind == HotkeyDropKind.Clear && drag.Kind == HotkeyDragSourceKind.Entry && session.QueryHotkeys().Entries[drag.Entry] is { Kind: HotkeyKind.Item, Item: { } offItem } ? offItem : null;
         GameSessionMutationResult? result = drop.Kind switch
@@ -202,9 +248,9 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-306 (B31): the inventory window's item was released over the bar: on a slot it goes on that entry (the original's bar
     /// takes the release of a held item, 0x57DC60); anywhere else the window's own release decides.</summary>
-    private void HotkeyItemReleased(Vector2I point)
+    private void HotkeyItemReleased(Vector2I point, bool compact)
     {
-        if (HotkeyBarRules.EntryAt(point.X, point.Y) is not { } entry) return;
+        if (HotkeyBarRules.EntryAt(point.X, point.Y, compact) is not { } entry) return;
         DropHeldItemOnEntry(entry);
     }
 
