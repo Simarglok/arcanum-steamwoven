@@ -229,9 +229,16 @@ public sealed partial class GameSessionOwner
         return new(GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), record, changed, plan.Runs);
     }
 
+    private static bool ValidSkillLevel(int level) => level is >= 0 and <= Arcanum.Simulation.Combat.AttackRules.MaxSkillLevel;
+
+    // A level before the key stat's cap is a skill level no lower than the capped one.
+    private static bool ValidUncapped(int uncapped, int capped) => ValidSkillLevel(uncapped) && uncapped >= capped;
+
     // The bounds the choice's weapon score reads: skill levels 0..20, the aptitude's range, a damage bonus the combat rules admit.
     private static bool ValidChooser(EquipmentChooser chooser) =>
-        new[] { chooser.MeleeLevel, chooser.BowLevel, chooser.ThrowingLevel, chooser.FirearmsLevel }.All(level => level is >= 0 and <= Arcanum.Simulation.Combat.AttackRules.MaxSkillLevel) &&
+        new[] { chooser.MeleeLevel, chooser.BowLevel, chooser.ThrowingLevel, chooser.FirearmsLevel }.All(ValidSkillLevel) &&
+        (chooser.Uncapped is not { } free || ValidUncapped(free.Melee, chooser.MeleeLevel) && ValidUncapped(free.Bow, chooser.BowLevel)
+            && ValidUncapped(free.Throwing, chooser.ThrowingLevel) && ValidUncapped(free.Firearms, chooser.FirearmsLevel)) &&
         chooser.MagickTechAptitude is >= EquipmentLimits.MinAptitude and <= EquipmentLimits.MaxAptitude &&
         Math.Abs((long)chooser.DamageBonus) <= Arcanum.Simulation.Combat.CombatSkillRules.MaxValue && Enum.IsDefined(chooser.Difficulty);
 }

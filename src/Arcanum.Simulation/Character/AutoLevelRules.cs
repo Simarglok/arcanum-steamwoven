@@ -241,6 +241,11 @@ public static class AutoLevelRules
     public static int TechSkillLevel(AdvancementSheet sheet, AdvancementModifiers modifiers, int skill) =>
         new Work(sheet, modifiers, DefaultSpellWillpower).TechLevel(skill);
 
+    /// <summary>ARC-SCRIPT-4042: a skill's level before its key stat's cap (<see cref="SkillRules.UncappedLevel"/>), under the same
+    /// effect changes as <see cref="BasicSkillLevel"/> and <see cref="TechSkillLevel"/>.</summary>
+    public static int UncappedSkillLevel(AdvancementSheet sheet, AdvancementModifiers modifiers, Skill skill) =>
+        new Work(sheet, modifiers, DefaultSpellWillpower).UncappedLevel(skill);
+
     /// <summary>The cost of raising a stat to <paramref name="value"/> (0x4B0F50): 0 up to 1, 1 above.</summary>
     [OriginalFunction(0x4B0F50, OriginalFunctionScope.Full)]
     public static int StatCost(int value) => Math.Clamp(value, 1, 20) <= 1 ? 0 : 1;
@@ -588,6 +593,14 @@ public static class AutoLevelRules
         {
             var id = SkillRules.Tech(skill);
             return SkillRules.Level(id, Tech[skill], Effective(SkillRules.KeyStat(id)), false, Skill(_modifiers.TechSkills, skill));
+        }
+
+        internal int UncappedLevel(Skill skill)
+        {
+            var index = SkillRules.FamilyIndex(skill);
+            return SkillRules.IsTech(skill)
+                ? SkillRules.UncappedLevel(skill, Tech[index], false, Skill(_modifiers.TechSkills, index))
+                : SkillRules.UncappedLevel(skill, Basic[index], _sheet.Monstrous, Skill(_modifiers.BasicSkills, index));
         }
 
         // The basic points setter (SkillRules.SetPoints, 0x4C6000): refused (the stored points returned) when 4 × points is

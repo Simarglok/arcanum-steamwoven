@@ -1,3 +1,4 @@
+using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
@@ -127,5 +128,48 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
             foreach (var effect in effectsBefore) effects.Remove(effect);
             Assert.AreEqual(left, string.Join(",", effects), "the effects after the take back");
         }
+    }
+
+    // ARC-SCRIPT-4042 (IV104) opt-in (DAT_ROOT): the installed ring 8077 (wield on 28012, effect 118, dexterity + 1) on an installed NPC whose melee stands at its cap (Roseborough inn, prototype 17166,
+    // dexterity 17: 19 of 20): the weapon choice that follows reads the level under the new cap, so the ring is no longer given up.
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    public void An_installed_ring_that_raises_dexterity_over_a_capped_melee_level_is_worn()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in capped-skill ring check; this is not a synthetic pass."); return; }
+        using var content = ConversationSessionFixture.Scripts(root);
+        using var prototypes = new AreaPrototypeItems(ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!);
+        var result = AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area",
+            "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
+            "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", "roseborough inn2", "--area-map-sector", $"{238 >> 6},{101 >> 6}"]), default);
+        var snapshot = result.Area!.Snapshot;
+        var build = AreaInventoryMap.Build(snapshot, result.AreaStepSnapshot!);
+        var npc = AreaUseScriptHost.EntityId(snapshot.Objects.Single(o => o.WorldX == 238 && o.WorldY == 101 && CombatFieldReader.Read(o).Fields?.Critter is not null));
+        var ring = prototypes.Item(8077)!;
+        using var session = ConversationSessionFixture.CreateWithHero(snapshot.RuntimeMap);
+        var inventory = new AreaInventoryHost([build.Map!], scripts: content) { EffectRules = AreaInsertDestroyOriginalTests.InstalledEffects(root) };
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var combat = new AreaCombatHost(inventory, session: () => session);
+        var shown = new AreaUseScriptHost(session, build.Map!.RuntimeMap, snapshot.Objects, [build.Map], content,
+            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(10, 20), _ => false, _ => null, () => null,
+                NpcStats: other => combat.Critter(other)?.Target is { } target && combat.StoredStats(other) is { } stats ? new(target, stats) : null));
+        inventory.ShownScripts = () => shown;
+        var data = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!;
+        var restock = new AreaRestockHost(session, inventory, data, new Screen());
+        var world = new World(restock, combat, () => inventory.ItemScripts(session)!);
+        var critter = combat.Critter(npc)!;
+        var chooser = critter.Chooser(critter.Loaded);
+        Assert.AreEqual((19, 20), (chooser.MeleeLevel, chooser.Uncapped!.Value.Melee), "melee stands at the cap of its dexterity");
+
+        session.AttachItemWeights(prototype => prototypes.Item(prototype)?.Weight);
+        var made = session.CreateItemForHero(session.Version, ring.Kind, inventory.InsertCheck, inventory.ItemScripts(session));
+        Assert.AreEqual(GameSessionFailure.None, made.Failure, "create");
+        session.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
+        Assert.AreEqual(GameSessionFailure.None, session.GiveItemToNpc(session.Version, npc, made.Item!, inventory.InsertCheck, scripts: inventory.ItemScripts(session)).Failure, "give");
+        shown.ApplyItemScriptHandUps();
+        var wield = session.RewieldNpc(session.Version, npc, allSlots: true, world);
+        Assert.AreEqual(GameSessionFailure.None, wield.Failure, "wield");
+        shown.ApplyItemScriptHandUps();
+        Assert.IsTrue(session.QueryNpcWorn(npc)?.Worn.Any(worn => worn.Item == made.Item) == true, string.Join("; ", wield.Steps.Select(step => $"{step.Slot} {step.Wielded} {step.Unsupported} {step.Failure}")));
+        CollectionAssert.Contains(session.QueryNpcEffects(critter.Target)!.Entries.Select(effect => effect.Number).ToArray(), 118);
     }
 }
