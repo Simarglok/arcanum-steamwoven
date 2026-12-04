@@ -347,6 +347,23 @@ public sealed class AreaAiBedTests
         }
     }
 
+    // ARC-AI-3976 (ATB27): an auto-animating wanderer holds its fidget in the original, which the wander starters refuse.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, true, DisplayName = "Steamwoven: it wanders")]
+    [DataRow(RuleMode.Original, false, DisplayName = "Original: the fidget refuses the wander")]
+    public void An_auto_animating_wanderer_at_its_standpoint_wanders_only_under_steamwoven(RuleMode rules, bool wanders)
+    {
+        var row = AreaAiRouteTests.Npc(NpcRouteFlags.Wanders, [], 0, (DayStand.X, DayStand.Y), (NightStand.X, NightStand.Y));
+        row = row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == 37 ? f with { Number = 0x2 } : f)] };
+        var scene = AreaAiRouteTests.Open(row, rules: rules, beds: new AreaAiBeds(new AreaBedOccupancy(), () => []));
+        JumpToHour(scene, 3);
+
+        scene.Host.RunStandpoints(scene.Npc);
+
+        Assert.AreEqual(wanders ? Arcanum.Simulation.Goals.GoalType.Wander : (Arcanum.Simulation.Goals.GoalType?)null, scene.Host.RunOf(scene.Npc)?.Bottom.Goal, Route(scene));
+        if (!wanders) StringAssert.Contains(Route(scene), "[wander: holds its auto-animation fidget]");
+    }
+
     // ARC-WORLD-1525 (VBG14): the bed an NPC lies in is saved on the NPC (the original's occupant field of the bed) and the re-seat finds that exact bed.
     private static readonly AreaObjectKey OtherBedKey = new(new string('b', 64), 1, AreaSourceKind.Static, 0, 9, 900L, new string('d', 64), 100);
     private static readonly long? BedCodeOfBedKey = SessionNpcBed.Code(0, 7), BedCodeOfOtherBed = SessionNpcBed.Code(0, 9);
