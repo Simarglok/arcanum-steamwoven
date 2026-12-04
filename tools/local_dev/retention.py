@@ -460,9 +460,9 @@ def _assert_restarted_since(preflight: dict[str, Any], missing: str = "no export
 
 
 def _step_exited(status: Any) -> bool:
-    """ARC-DEV-3939: the endpoint received an exit status and no signal ended the step, so it waited for its own
-    processes; a killed step (negative) may leave them running."""
-    return type(status) is int and status > 0
+    """ARC-DEV-3939: the endpoint received an ordinary failure status. A step killed by a signal (negative) or a shell
+    reporting that for a process under it (128 and above) may leave processes running."""
+    return type(status) is int and 0 < status < 128
 
 
 def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str,
@@ -473,7 +473,8 @@ def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: 
     or, for an interrupted export (ARC-DEV-3796), a restart of the machine since the preflight, after a successful
     validation also the endpoint's finalize failure record (ARC-DEV-3797) or the owner naming the candidate
     (owner_named); unless a record shows that the failed step exited by itself or finalize never ran, also that restart
-    (ARC-DEV-3939; a named candidate whose preflight has no boot session rests on the owner's word); and nothing in the folder
+    (ARC-DEV-3939; a candidate named for a missing finalize record whose preflight has no boot session rests on the
+    owner's word); and nothing in the folder
     besides the lease file, evidence/ and at most one .app of regular files and folders. Anything else raises ValueError
     with the reason. The lease and running processes are the caller's checks."""
     root_id, task, commit = candidate_id.split(":", 2)
@@ -539,7 +540,9 @@ def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: 
             # A null status is the endpoint's own statement that finalize never ran.
             ended = failure is not None and "exitCode" in failure and (
                 failure["exitCode"] is None or _step_exited(failure["exitCode"]))
-            if not ended and not (owner_named and "bootSession" not in records["preflight"]):
+            # Without a record only an owner-named candidate gets here; a name never overrides what a record says.
+            word_only = failure is None and "bootSession" not in records["preflight"]
+            if not ended and not word_only:
                 _assert_restarted_since(records["preflight"],
                                         "no record shows that finalize exited by itself")
     payload = apps[0] if apps else None

@@ -64,16 +64,21 @@ The observation record alone does not prove that the export's processes ended: t
 and before finalize, also when it is interrupted during validate while processes of the step live on. A record shows
 the end only when the endpoint received an exit status from the step:
 
-- validate failed: `validateExit` in the observation is a positive exit status;
-- finalize failed: `exitCode` in the finalize failure record is a positive exit status, or `null` (finalize never
-  ran, and validate had exited).
+- validate failed: `validateExit` in the observation is an exit status from 1 to 127;
+- finalize failed: `exitCode` in the finalize failure record is an exit status from 1 to 127, or `null` (finalize
+  never ran, and validate had exited).
 
 A step that exits by itself has waited for the steps it started (the export scripts run them in the foreground or
-wait for them), so nothing of it writes into the candidate afterwards. That does not hold for an interrupt (no status:
-`validateExit` is `null`, finalize leaves no record), a step ended by a signal (a negative status) or a record from a
+wait for them), so the records are taken to show that nothing of it writes into the candidate afterwards. They do not
+show it after an interrupt (no status: `validateExit` is `null`, finalize leaves no record), for a step ended by a
+signal (a negative status) or a shell reporting that for a process under it (128 and above), or in a record from a
 checkout without ARC-DEV-3939 (no `validateExit`). Such a candidate stays KEEP until the machine has restarted since
 the export started, proved by the boot session as for an interrupted export below; without a recorded boot session it
-stays KEEP.
+stays KEEP, also when named with `--finalize-failed` (a name stands only for a missing finalize record).
+
+Not covered: a gamepad export gate that times out kills only its direct child and the step then exits with an ordinary
+status, so a process that child started may still run
+([#4051](https://github.com/Simarglok/arcanum-steamwoven/issues/4051)); until then only the process check guards it.
 
 ## Interrupted exports (ARC-DEV-3796)
 

@@ -317,7 +317,7 @@ class FailedExportCleanTests(unittest.TestCase):
         candidate_id, candidate = self.failed("a")
         self.rewrite(candidate, "preflight", bootSession=BOOT)
         for change in ({"validateExit": None}, {"drop": "validateExit"}, {"validateExit": -9}, {"validateExit": 0},
-                       {"validateExit": True}, {"validateExit": "9"}):
+                       {"validateExit": True}, {"validateExit": "9"}, {"validateExit": 137}):
             self.rewrite(candidate, "observation", validateExit=9)
             self.rewrite(candidate, "observation", **change)
             self.assert_failed_only_after_a_restart(candidate_id, candidate, "validate exited by itself")
@@ -331,7 +331,7 @@ class FailedExportCleanTests(unittest.TestCase):
     def test_a_finalize_whose_exit_was_not_seen_is_kept_until_a_restart(self) -> None:
         candidate_id, candidate = self.failed("a", validated=True)
         self.rewrite(candidate, "preflight", bootSession=BOOT)
-        for change in ({"exitCode": -15}, {"drop": "exitCode"}, {"exitCode": 0}):
+        for change in ({"exitCode": -15}, {"drop": "exitCode"}, {"exitCode": 0}, {"exitCode": 128}):
             self.rewrite(candidate, "finalize-failure", exitCode=9)
             self.rewrite(candidate, "finalize-failure", **change)
             self.assert_failed_only_after_a_restart(candidate_id, candidate, "finalize exited by itself")
@@ -339,6 +339,15 @@ class FailedExportCleanTests(unittest.TestCase):
             self.rewrite(candidate, "finalize-failure", exitCode=status)
             with self.booted(BOOT):
                 self.assertEqual(self.found(candidate_id)["class"], "failed", self.found(candidate_id)["reason"])
+
+    def test_a_name_never_overrides_a_finalize_record_that_shows_no_end(self) -> None:
+        candidate_id, candidate = self.failed("a", validated=True)  # no boot session in the preflight
+        self.rewrite(candidate, "finalize-failure", exitCode=-9)
+        with self.booted(LATER_BOOT):
+            self.assert_kept(candidate_id, candidate, "records no boot session")
+            with mock.patch.object(clean, "_processes", return_value=[]), mock.patch("sys.stderr"):
+                self.assertEqual(clean.run(self.root, do_apply=True, as_json=False, owner_named=[candidate_id]), 2)
+        self.assertTrue((candidate / APP).exists())
 
     def test_a_named_candidate_with_a_boot_session_also_needs_a_restart(self) -> None:
         # Without a boot session the owner's word alone decides: test_the_owner_can_name_an_unrecorded_candidate.
