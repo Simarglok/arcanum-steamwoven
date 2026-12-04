@@ -35,7 +35,8 @@ public readonly record struct RotateStartFacts(bool HasObject, int Facing, int T
 /// <param name="Interrupted">The level-3 interrupt of the hero's runs went through (no run of priority 4 or 5 refused).</param>
 /// <param name="Turn">The rotate starter's verdict for the turn toward the pointer; <see cref="RotateStartVerdict.NoObject"/> when the tail stopped before it.</param>
 /// <param name="Rotation">The rotation toward the pointer's tile, 0..7; null without a turn (a refused interrupt, a pointer off the game view or off the map).</param>
-public readonly record struct RightReleaseTail(bool Interrupted, RotateStartVerdict Turn, int? Rotation)
+/// <param name="WritesFacing">ARC-COMBAT-4100: the hero holds a fidget run, so <paramref name="Rotation"/> is written to its art at once; the rotate starter is not asked (<paramref name="Turn"/> stays <see cref="RotateStartVerdict.NoObject"/>).</param>
+public readonly record struct RightReleaseTail(bool Interrupted, RotateStartVerdict Turn, int? Rotation, bool WritesFacing = false)
 {
     /// <summary>Goal 53 starts.</summary>
     public bool StartsTurn => Turn == RotateStartVerdict.Start;
@@ -88,8 +89,9 @@ public static class HeroInputRules
 
     /// <summary>
     /// The right release's tail (RR5, GT101), after the combat-mode or concealment part: the hero's runs are interrupted at level 3, and a
-    /// refusal (a run of priority 4 or 5, such as a spell attempt) ends the tail; otherwise the hero turns toward the pointer's tile
-    /// (<c>0x4B8D50</c>: the same tile gives rotation 5) through the rotate starter, which finds no main run left after the interrupt.
+    /// refusal (a run of priority 4 or 5, such as a spell attempt) ends the tail; otherwise the idle restart (0x4B4320, the caller's) runs and
+    /// the hero turns toward the pointer's tile (<c>0x4B8D50</c>: the same tile gives rotation 5): while it holds a fidget run the rotation is
+    /// written to its art directly, with no gate and no equality test (ARC-COMBAT-4100, ATB35); without a main run the rotate starter is asked.
     /// </summary>
     /// <param name="highestRunPriority">The highest priority among the hero's runs now (0 for none; the hero's viewer-hosted action is priority 2 walking, 3 any ordinary action, 4 casting).</param>
     /// <param name="hero">The hero's cell; null when it has none on the map (no turn).</param>
@@ -98,11 +100,13 @@ public static class HeroInputRules
     /// <param name="active">0x45D790 for the hero.</param>
     /// <param name="inRound">A round runs.</param>
     /// <param name="isCurrentParticipant">The hero is the round's current participant.</param>
-    public static RightReleaseTail RightReleaseTailOf(int highestRunPriority, CellCoord? hero, CellCoord? pointer, int facing, bool active, bool inRound, bool isCurrentParticipant)
+    /// <param name="holdsFidget">The hero's main run is the fidget (goal 2) as it stands after the interrupt and the idle restart.</param>
+    public static RightReleaseTail RightReleaseTailOf(int highestRunPriority, CellCoord? hero, CellCoord? pointer, int facing, bool active, bool inRound, bool isCurrentParticipant, bool holdsFidget = false)
     {
         if (highestRunPriority > RightReleaseLevel) return new(false, RotateStartVerdict.NoObject, null);
         if (hero is not { } from || pointer is not { } tile) return new(true, RotateStartVerdict.NoObject, null);
         var target = LineOfFireRules.Rotation(from, tile);
+        if (holdsFidget) return new(true, RotateStartVerdict.NoObject, target, WritesFacing: true);
         var verdict = RotateStart(new(true, facing, target, active, inRound, isCurrentParticipant, HasMainRun: false));
         return new(true, verdict, target);
     }

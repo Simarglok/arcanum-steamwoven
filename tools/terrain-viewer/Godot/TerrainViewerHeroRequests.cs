@@ -23,6 +23,9 @@ public partial class TerrainViewerApp
     // ARC-DEV-290 (MIG14 S9a): the session whose turns the viewer has seen (started or adopted); a turn run of another session found with no turn begun is one a load restored.
     private GameSessionOwner? _heroTurnOwner;
 
+    // ARC-COMBAT-4100: a facing written over a fidget run while the hero was still finishing a step: written when it stands, as long as that run is still held.
+    private (AreaGridSession Session, Arcanum.Simulation.Goals.GoalHandle Fidget, int Rotation)? _heroFacingWrite;
+
     private HeroRequestHost HeroRequests => _heroRequestHost ??= new(new ViewerHeroActions(this));
 
     /// <summary>The hero's goal 53 (the turn toward a tile) is a run of the table or waits for the hero to stand.</summary>
@@ -34,6 +37,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private void ProcessHeroTurn()
     {
+        ProcessHeroFacingWrite();
         if (_heroTurnPending is not { } target) return;
         if (_worldActor.Session is not AreaGridSession grid || HeroLyingDown) { _heroTurnPending = null; _heroTurnAt = null; return; }
         if (!ReferenceEquals(_heroTurnSession, grid) || _stickHeld || _attack is not null || _worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following })
@@ -47,6 +51,16 @@ public partial class TerrainViewerApp
         _heroTurnStarts++; _heroTurnTarget = target;
         _heroTurnAt = (grid, grid.State.CommittedCell); _heroTurnOwner = _areaSession;
         GD.Print($"ARC-DEV-145 hero-turn goal=53 from={_worldActor.State.Facing} to={target}");
+    }
+
+    private void ProcessHeroFacingWrite()
+    {
+        if (_heroFacingWrite is not { } write) return;
+        if (_worldActor.Session is not AreaGridSession grid || !ReferenceEquals(write.Session, grid) || HeroLyingDown || HeroRunsHost()?.FidgetRun?.Handle != write.Fidget) { _heroFacingWrite = null; return; }
+        if (grid.State.Phase != MovementPhase.Settled) return;
+        _heroFacingWrite = null;
+        ShowHeroFacing(write.Rotation);
+        GD.Print($"ARC-COMBAT-4100 hero-facing written rotation={write.Rotation} drawn={_worldActor.StandingFacing}");
     }
 
     /// <summary>Goal 53 goes on while the hero stands settled where the turn began and can act. ARC-DEV-290: a turn a load restored begins where the loaded hero stands (the first step of a session the viewer has
@@ -103,7 +117,7 @@ public partial class TerrainViewerApp
             var priority = app._spellGoal is not null ? 4
                 : app._worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following } || app.HeroTurning ? 2 : 0;
             priority = Math.Max(priority, app.HeroRunsHost()?.HighestPriority ?? 0); // the shown session's host (a replaced session's is given up first)
-            return new(cell, app._worldActor.State.Facing, active, priority, inRound, inRound && round!.Actor.IsHero);
+            return new(cell, app._worldActor.State.Facing, active, priority, inRound, inRound && round!.Actor.IsHero, app.HeroRunsHost()?.FidgetRun is not null);
         }
 
         // ARC-DEV-169: the click decision's facts for a press on a dialog NPC (the viewer's other object clicks are not requests yet).
@@ -295,6 +309,15 @@ public partial class TerrainViewerApp
 
         // ARC-DEV-147: the stick was released; the held walk ends where the hero is (the level-3 interrupt of its walk run: the end node stops the route, the step under way finishes).
         public bool EndHeldWalk() => app.HeroRunsHost()?.EndHeldWalk("ROUTE_STOPPED_BY_STICK") ?? false;
+
+        public bool IdleRestart() => app._aiHost?.RestartHeroIdle() ?? false;
+
+        public void WriteFacing(int rotation)
+        {
+            if (app._worldActor.Session is not AreaGridSession grid || app.HeroRunsHost()?.FidgetRun is not { } fidget) return;
+            app._heroFacingWrite = (grid, fidget.Handle, rotation);
+            app.ProcessHeroFacingWrite();
+        }
 
         public void StartTurn(int rotation)
         {

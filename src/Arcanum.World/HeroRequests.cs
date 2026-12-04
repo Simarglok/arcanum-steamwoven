@@ -18,7 +18,7 @@ public abstract record HeroRequest;
 /// </summary>
 public sealed record WalkRequest(CellCoord Tile, bool Ctrl, bool Held = false, bool Shift = false) : HeroRequest;
 
-/// <summary>The right button's release (0x54DE50, subtype 3), after its combat-mode or concealment part: interrupts the hero at level 3 and turns it toward <paramref name="Pointer"/>, the tile under the pointer (null when the pointer is off the game view or off the map).</summary>
+/// <summary>The right button's release (0x54DE50, subtype 3), after its combat-mode or concealment part: interrupts the hero at level 3, restarts its idle fidget (ARC-COMBAT-4100) and turns it toward <paramref name="Pointer"/>, the tile under the pointer (null when the pointer is off the game view or off the map).</summary>
 public sealed record StopRequest(CellCoord? Pointer) : HeroRequest;
 
 /// <summary>
@@ -90,7 +90,8 @@ public enum HeroRequestOutcome
 /// <param name="Click">The goal an <see cref="ObjectClickRequest"/> decided on (<see cref="HeroClickGoal.None"/> for the other requests, and for a click the rules refuse).</param>
 /// <param name="Start">ARC-COMBAT-1949: how an object click's goal started (the start branch of 0x54ED30); null for the other requests and for a click the rules refused first.</param>
 /// <param name="BodyOfAirMessage">ARC-COMBAT-1943: the click's attack was refused by the hero's Body of Air spell flag, whose line 25 of the interface message file the caller shows.</param>
-public sealed record HeroRequestResult(HeroRequestOutcome Outcome, bool Run = false, int? Rotation = null, RotateStartVerdict Verdict = RotateStartVerdict.NoObject, HeroClickGoal Click = HeroClickGoal.None, HeroClickStart? Start = null, bool BodyOfAirMessage = false);
+/// <param name="FacingWritten">ARC-COMBAT-4100: a stop wrote <paramref name="Rotation"/> to the hero's art directly, over its fidget run (no goal 53).</param>
+public sealed record HeroRequestResult(HeroRequestOutcome Outcome, bool Run = false, int? Rotation = null, RotateStartVerdict Verdict = RotateStartVerdict.NoObject, HeroClickGoal Click = HeroClickGoal.None, HeroClickStart? Start = null, bool BodyOfAirMessage = false, bool FacingWritten = false);
 
 /// <summary>What the hero is, and does, now (the facts the request rules read).</summary>
 /// <param name="Cell">The hero's cell on the map; null when it has none.</param>
@@ -99,7 +100,8 @@ public sealed record HeroRequestResult(HeroRequestOutcome Outcome, bool Run = fa
 /// <param name="HighestRunPriority">The highest priority of what the hero does: 0 nothing, 2 walking, 3 an ordinary action (an attack, an approach to talk, use, loot or pick up), 4 casting.</param>
 /// <param name="InRound">A turn-based round runs.</param>
 /// <param name="IsCurrentParticipant">The hero is the round's current participant.</param>
-public readonly record struct HeroFacts(CellCoord? Cell, int Facing, bool Active, int HighestRunPriority, bool InRound, bool IsCurrentParticipant);
+/// <param name="HoldsFidget">ARC-COMBAT-4100: the hero's main run is the fidget (goal 2).</param>
+public readonly record struct HeroFacts(CellCoord? Cell, int Facing, bool Active, int HighestRunPriority, bool InRound, bool IsCurrentParticipant, bool HoldsFidget = false);
 
 /// <summary>The hero's input settings the always-run rule reads.</summary>
 /// <param name="AutoAttack">ARC-COMBAT-1949: the "auto attack" option (0x4B8230), which the click's start branch reads outside a round.</param>
@@ -128,6 +130,10 @@ public interface IHeroActions
     void InterruptOrdinary(string why);
     /// <summary>Starts goal 53, turning the hero to <paramref name="rotation"/> 45 degrees at a time.</summary>
     void StartTurn(int rotation);
+    /// <summary>ARC-COMBAT-4100: the idle restart (0x4B4320) after the right release's interrupt: a hero in combat mode outside a round, or auto-animating, starts its fidget; true when it started one.</summary>
+    bool IdleRestart() => false;
+    /// <summary>ARC-COMBAT-4100: writes <paramref name="rotation"/> to the art of a hero that holds a fidget run (0x43EB30): in one step, with no goal and no action points; the run, its animation and its frame stay.</summary>
+    void WriteFacing(int rotation) { }
     /// <summary>Ends the hero's held walk (the stick was released): its walk run is interrupted at level 3 and the step under way finishes; false when there was no walk to end or a run refused the interrupt.</summary>
     bool EndHeldWalk();
     /// <summary>ARC-DEV-169: the facts of an object click on <paramref name="target"/> (the class of the object, the hero's and the target's state) for the click decision.</summary>
@@ -209,16 +215,17 @@ public sealed class HeroRequestHost
         if (!HeroInputRules.RightReleaseTailOf(facts.HighestRunPriority, facts.Cell, request.Pointer, facts.Facing, facts.Active, facts.InRound, facts.IsCurrentParticipant).Interrupted)
             return new(HeroRequestOutcome.Refused);
         var interrupted = facts.HighestRunPriority > 0;
-        if (interrupted)
-        {
-            _hero.InterruptOrdinary("right release");
-            // The end of an interrupted turn snaps the facing (GT102): the rotate starter then reads the art as it stands now.
-            facts = _hero.Facts();
-        }
-        var tail = HeroInputRules.RightReleaseTailOf(0, facts.Cell, request.Pointer, facts.Facing, facts.Active, facts.InRound, facts.IsCurrentParticipant);
+        if (interrupted) _hero.InterruptOrdinary("right release");
+        // ARC-COMBAT-4100 (ATB32, ATB35): the idle restart follows every interrupt that was not refused, one with nothing to end included, before the pointer is read.
+        var restarted = _hero.IdleRestart();
+        // The end of an interrupted turn snaps the facing (GT102), and the restart may hold a fidget now: the tail reads the hero as it stands.
+        if (interrupted || restarted) facts = _hero.Facts();
+        var tail = HeroInputRules.RightReleaseTailOf(0, facts.Cell, request.Pointer, facts.Facing, facts.Active, facts.InRound, facts.IsCurrentParticipant, facts.HoldsFidget);
+        if (tail.WritesFacing) _hero.WriteFacing(tail.Rotation!.Value);
         if (tail.StartsTurn) _hero.StartTurn(tail.Rotation!.Value);
-        var outcome = interrupted || tail.StartsTurn ? HeroRequestOutcome.Done : tail.Turn == RotateStartVerdict.AlreadyFacing ? HeroRequestOutcome.Unchanged : HeroRequestOutcome.Ignored;
-        return new(outcome, Rotation: tail.StartsTurn ? tail.Rotation : null, Verdict: tail.Turn);
+        var turned = tail.StartsTurn || tail.WritesFacing;
+        var outcome = interrupted || restarted || turned ? HeroRequestOutcome.Done : tail.Turn == RotateStartVerdict.AlreadyFacing ? HeroRequestOutcome.Unchanged : HeroRequestOutcome.Ignored;
+        return new(outcome, Rotation: turned ? tail.Rotation : null, Verdict: tail.Turn, FacingWritten: tail.WritesFacing);
     }
 
     private HeroRequestResult UseItem(UseItemRequest request)

@@ -1205,6 +1205,7 @@ ARC-COMBAT-4061 (one reading, F1, 2026-12-04, the decompiled export; nothing run
 | ATB32 | the fidget start and its callers (0x435BD0; 0x4B4320, 0x4B3F80, 0x435CE0, 0x45EE90; 0x4F2020, 0x4AC380, 0x54DE50) | The start returns at once in a network game; it needs the start gate with cost 0 (in a round only the current participant), no goal-2 run (0x4234F0, the first run), no main run (0x423300) and the art in animation 0. The combat-mode entry asks it with the turn-based option off, for a PC or NPC alike; the leave branch interrupts at level 3 a holder of a goal-2 run. Concealment (0x45EE90) interrupts at level 5 first and, when cleared in combat mode, starts it. 0x435CE0 (bit set, no round) is called by the sector insert and by the leaderless routine when both route steps answer 0. The global 0x4B4320 tests is the round flag (0x5FC22C). The PC's right button (0x54DE50) calls 0x4B4320 after its successful interrupt. | Original |
 | ATB33 | what ends a held fidget (0x4AD200, 0x4AD800, 0x424070, 0x4298D0) | The heartbeat's far path interrupts at level 4 on every pass that takes it (no round, not dead; auto-animators too); the talk check's level-2 interrupt ends it; a run interrupted from outside is freed with no idle restart, except the run whose event is being processed, which is marked done and takes the done path. The continue test ends no run when combat mode is left except at the last frame. | Original |
 | ATB34 | saving (SV2, SV3) | Every slot in use is saved with its event, so a held fidget is saved and loads into its slot; the load's sector insert starts one only for auto-animators. Whether that insert meets the saved slot needs a run-time order. | Original; the load order open |
+| ATB35 | the PC's right release after the combat-mode or concealment part (0x54DE50; 0x424070, 0x4B4320, 0x4B8D50, 0x44E830, 0x502930, 0x43EB30) | A non-zero answer of the level-3 interrupt (an object with no run answers it too) is followed at once by 0x4B4320 for the PC, before the pointer is read, whether or not the toggle changed the mode. With a pointer tile: no main run asks the rotate starter; a main run whose first run is goal 2 writes the pointer's rotation straight to the art (rotation bits only: animation and frame stay), with no goal, no event and no gate or equality test of its own; any other main run gets nothing. Whether the fidget's begin node later replaces the written art is not read. | Original |
 
 Built (ARC-COMBAT-4061): the fidgets are goal-2 runs on the session's table, started by `AreaAiHost.HoldFidget`: the real-time combat-mode entry of an NPC and of the hero
 (leaving ends it), the stepper's idle restart after a done run (once the done run's slot is free, `IGoalStepHost.GoalStepClosed`), the first sight of an auto-animating PC or NPC
@@ -1213,11 +1214,16 @@ tile-sharer rules and the move order read the held run (the stand-in of ARC-AI-3
 Callers that asked for a running animation before still do not count a fidget (a follower's own walk, the speaker's turn to the listener, a window move that forgets a standing
 NPC); under `AutoAnimatorNeverWanders` Steamwoven lets an auto-animator's fidget give way to the wander start and to the NPC-led follower's loyalty step, the Original
 setting refuses both. A technical difference in both settings (ATB14, ATB26): a looping holder farther than 30 tiles from the hero keeps its run, shows the standing art and
-asks again after 1 s, where the original ends and restarts it without pause; the heartbeat's far path ends it either way. NOT READY: the
-right button's restart and its facing write (ATB32, #4100) are not built, of concealment's level-5 interrupt only the fidget's end is built (#4101), and the hero's concealment is the only
+asks again after 1 s, where the original ends and restarts it without pause; the heartbeat's far path ends it either way. NOT READY: of
+concealment's level-5 interrupt only the fidget's end is built (#4101), and the hero's concealment is the only
 one that starts a fidget when cleared.
 
 Built (ARC-COMBAT-4099, no new read; ATB34 with SV2 and SV3): the `goals` section writes every fidget run, held or timed, of an NPC or the hero (one frame naming nothing), with
 no schema step, and a load restores it into its slot; the AI host built over the restored table shows the animation and frame the run holds, the Wine run's stun animation among
 them. The load's insert meets the restored run, so an auto-animator holds exactly one fidget; the original's run-time order of the two stays unread (ATB34). A timed fidget under
 Wine saved before its first node (5 animation-clock units after its start) loads without the stun animation: the run does not hold it yet.
+
+Built (ARC-COMBAT-4100, one reading, F1, 2026-12-05, the decompiled export; nothing run; ATB35): `HeroRequestHost` calls the idle restart (`AreaAiHost.RestartHeroIdle`) after
+every right release's interrupt that no run refused, and over a held fidget writes the rotation toward the pointer to the hero's art instead of starting goal 53; the viewer writes
+it when a hero still finishing a step stands. Native smoke stage `fidget` releases over a hero walking in combat mode. A technical difference in both settings: the original's walk
+stops where it is, the viewer's step under way finishes first.

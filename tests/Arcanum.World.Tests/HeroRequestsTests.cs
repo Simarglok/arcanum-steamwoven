@@ -20,6 +20,9 @@ public sealed class HeroRequestsTests
         public bool SetWalkTarget(CellCoord tile, bool run, bool held) { Calls.Add($"walk {tile.X},{tile.Y} run={run}{(held ? " held" : "")}"); return !Retargets; }
         public void InterruptOrdinary(string why) { Calls.Add("interrupt " + why); if (AfterInterrupt is not null) State = AfterInterrupt(State); }
         public void StartTurn(int rotation) => Calls.Add("turn " + rotation);
+        public Func<HeroFacts, HeroFacts>? Restart;
+        public bool IdleRestart() { if (Restart is null) return false; Calls.Add("restart"); State = Restart(State); return State.HoldsFidget; }
+        public void WriteFacing(int rotation) => Calls.Add("write " + rotation);
         public bool Walking;
         public bool EndHeldWalk() { Calls.Add("end held walk"); return Walking; }
         public HeroClickFacts Click = new(true, false, false, false, false, HeroClickTarget.Critter);
@@ -183,6 +186,48 @@ public sealed class HeroRequestsTests
         Assert.IsNull(result.Rotation);
         CollectionAssert.AreEqual(new[] { "interrupt right release" }, hero.Calls);
         Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(hero).Apply(new FaceRequest(new CellCoord(10, 14))).Outcome);
+    }
+
+    private static HeroFacts Fidgeting(HeroFacts facts) => facts with { HighestRunPriority = 1, HoldsFidget = true };
+
+    [TestMethod]
+    public void AStopRestartsTheFidgetAfterTheInterruptAndWritesTheFacingOverIt()
+    {
+        // ARC-COMBAT-4100 (ATB32, ATB35): interrupt, idle restart, then the direct write instead of goal 53.
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, false, false), AfterInterrupt = f => f with { HighestRunPriority = 0 }, Restart = Fidgeting };
+        var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
+        Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
+        Assert.IsTrue(result.FacingWritten);
+        Assert.AreEqual(3, result.Rotation);
+        CollectionAssert.AreEqual(new[] { "interrupt right release", "restart", "write 3" }, hero.Calls);
+    }
+
+    [TestMethod]
+    public void AStopOfAnIdleHeroStillRestartsTheFidgetAndWritesEvenTheFacingItShows()
+    {
+        // Nothing to interrupt (0x424070 answers 1 without a run); the write has no equality test.
+        var hero = new Hero { State = new(new CellCoord(10, 10), 7, true, 0, false, false), Restart = Fidgeting };
+        var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 6)));
+        Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
+        CollectionAssert.AreEqual(new[] { "restart", "write 7" }, hero.Calls);
+    }
+
+    [TestMethod]
+    public void AStopWithNoPointerTileRestartsTheFidgetWithoutAWrite()
+    {
+        var hero = new Hero { Restart = Fidgeting };
+        var result = new HeroRequestHost(hero).Apply(new StopRequest(null));
+        Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
+        Assert.IsFalse(result.FacingWritten);
+        CollectionAssert.AreEqual(new[] { "restart" }, hero.Calls);
+    }
+
+    [TestMethod]
+    public void ARefusedStopRestartsNothing()
+    {
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 4, false, false), Restart = Fidgeting };
+        new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
+        Assert.AreEqual(0, hero.Calls.Count);
     }
 
     [TestMethod]
