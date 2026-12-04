@@ -1387,7 +1387,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-WORLD-119: the leaves since the last look. The original's removal (0x45E040, ledger FO20) nulls the leader and then interrupts the NPC's animations at priority 5 (0x424070), which ends every
     /// run of this host (its goals are of priority 4 or less); from then on it is run as any leaderless NPC. ARC-COMBAT-4112: the session tells each leave at its write (<see cref="TakeLeave"/>), so the
-    /// run is already ended, before whatever the same event starts; what is left to this look is a leader lost without a leave told (a destroyed leader's followers). A companion the host runs that the
+    /// run is already ended, before whatever the same event starts; what is left to this look is a leader lost without a leave told (a destroyed leader's followers; also, unlike the original, a wait that ran out and a refused unwait under an NPC leader, #4118). A companion the host runs that the
     /// hero led and leads no more, and an NPC of the map that left the leader it had, are interrupted so. A join interrupts through its concealment call (0x45DE90 → 0x45EE30, ledger ATB37). The pump
     /// calls it before its steps and perform before it reads the run; an order's host part calls it right after the order (<see cref="AreaCompanionOrders.Send"/>). Returns those whose run was
     /// dropped by a leave since the last call.

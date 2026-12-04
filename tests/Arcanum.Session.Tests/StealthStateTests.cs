@@ -82,6 +82,24 @@ public sealed class StealthStateTests
         CollectionAssert.AreEqual(new[] { $"{Stranger}:False:False", $"{Stranger}:interrupt:False" }, told, "an unconcealed join still calls; an unconcealed leaver is only interrupted");
     }
 
+    // The unwait under an NPC leader is a join too (0x4AA8C0 → 0x45DE90).
+    [TestMethod]
+    public void TheUnwaitUnderAnNpcLeaderTellsTheJoinsCall()
+    {
+        using var owner = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Summon, Pal).Disposition);
+        owner.ToggleHeroConcealment(owner.Version);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Summon).Disposition);
+        Assert.IsFalse(owner.IsConcealed(SessionCombatant.Critter(Summon)), "setup: the wait's leave cleared it");
+        var told = new List<string>();
+        owner.ConcealmentNotice = calls => told.AddRange(calls.Select(c => $"{c.Entity}:{c.Concealed?.ToString() ?? "interrupt"}"));
+
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.UnwaitParty(owner.Version, Summon, PartyStateTests.Facts(), force: true).Disposition);
+
+        CollectionAssert.AreEqual(new[] { $"{Summon}:True" }, told);
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Critter(Summon)), "it takes its concealed leader's state");
+    }
+
     [TestMethod]
     public void ADialogWithAStrangerStandsUpTheHerosFollowersOfFollowersToo()
     {

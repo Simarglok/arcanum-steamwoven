@@ -49,7 +49,14 @@ public sealed partial class GameSessionOwner
     /// whatever the same event starts after the call, and the host runs inside the commit: it may write the session. While the spell-run rules hold the goal table the calls wait for the next commit. A
     /// host that throws counts as none. None set: nothing is kept. Never saved; a restore tells nothing.
     /// </summary>
-    public Action<IReadOnlyList<SessionConcealmentCall>>? ConcealmentNotice { get; set; }
+    public Action<IReadOnlyList<SessionConcealmentCall>>? ConcealmentNotice
+    {
+        get => _concealmentNotice;
+        // Calls still waiting for the goal table were meant for the host that is replaced.
+        set { _concealmentNotice = value; _concealmentCalls.Clear(); }
+    }
+
+    private Action<IReadOnlyList<SessionConcealmentCall>>? _concealmentNotice;
 
     private void NoteConcealment(string entity, bool? concealed)
     {

@@ -148,7 +148,8 @@ public sealed partial class GameSessionOwner
         _party.PutNpcLed(new(entity, led.Leader, forced));
         ClearTempusFugitOnLeave(entity);
         if (JoinCopiesTempusFugit(entity, led.Leader) && (_objectFlags.ContainsKey(entity) || _objectFlags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);
-        _combat.Concealed.Remove(entity);
+        // ARC-COMBAT-4112 (ATB37): a join like any other, so the leader's concealment is taken with its 0x45EE30 call.
+        TakeLeaderConcealment(entity, led.Leader);
     }
 
     private PartyMutationResult UnwaitUnderNpcLeader(string entity)
