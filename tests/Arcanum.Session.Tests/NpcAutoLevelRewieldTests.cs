@@ -75,6 +75,19 @@ public sealed class NpcAutoLevelRewieldTests
     }
 
     [TestMethod]
+    public void ARewieldRefusedPartWayChangesNothingOfItsOwnAndTheLevelStands()
+    {
+        var (owner, world) = Wearing();
+        using var session = owner;
+        // After the first rewield's line the script becomes one the session cannot apply (an effect on the item).
+        world.Scripts.Printed = () => world.Scripts.Programs[Say] = world.Scripts.Programs[Broken];
+        var up = owner.LevelFollower(owner.Version, Follower(61), AdvancementModifiers.None, new(1, 2), world.NpcWieldScripts(Exterior, Guard));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 1), (up.Disposition, up.RewieldFailure, up.Messages.Count));
+        Assert.AreEqual((2, 2), (owner.QueryNpcAdvancement(Guard)!.Sheet.MagickPoints, owner.QueryNpcAdvancement(Guard)!.Sheet.Colleges[4]));
+        Assert.AreEqual(up.Version, owner.Version);
+    }
+
+    [TestMethod]
     public void ASchemeThatWritesNoPointRewieldsNothing()
     {
         var (owner, world) = Wearing();

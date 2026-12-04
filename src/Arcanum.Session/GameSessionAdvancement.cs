@@ -360,7 +360,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-WORLD-047: applies a waiting follower's missed level steps in order (each as often as it came, through the follower update
-    /// of <see cref="LevelFollower"/>) and forgets them, in one revision. <see cref="GameSessionDisposition.NoChange"/> when it has none.
+    /// of <see cref="LevelFollower"/>) and forgets them, in one revision (ARC-SCRIPT-4021: and one or two more for each rewield). <see cref="GameSessionDisposition.NoChange"/> when it has none.
     /// The result names the last step's level and scheme run and the record after all of them. Refused as <see cref="LevelFollower"/>.
     /// </summary>
     public SessionFollowerLevelResult ApplyMissedFollowerLevels(GameSessionVersion expected, SessionNpcAdvancement loaded, AdvancementModifiers modifiers,

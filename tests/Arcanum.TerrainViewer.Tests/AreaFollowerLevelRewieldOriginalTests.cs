@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 // ARC-SCRIPT-4021 (ledger IV101, IV102) opt-in (DAT_ROOT): the installed Virgil (auto-level scheme 91, which spends points on spells) wearing an item with wield scripts the hero made and gave: his level update rewields
-// him after each magick point write, each rewield running the item's wield-off and wield-on scripts.
+// him after each magick or tech point write, each rewield running the item's wield-off and wield-on scripts.
 [TestClass]
 public sealed class AreaFollowerLevelRewieldOriginalTests
 {
@@ -36,9 +36,9 @@ public sealed class AreaFollowerLevelRewieldOriginalTests
     }
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
-    [DataRow(6084)]
-    [DataRow(8068)]
-    public void The_installed_virgil_is_rewielded_by_each_spell_his_level_buys(int number)
+    [DataRow(6084, false)]
+    [DataRow(8068, true)]
+    public void The_installed_virgil_is_rewielded_by_each_point_his_level_buys(int number, bool missed)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in follower rewield check; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
@@ -74,15 +74,26 @@ public sealed class AreaFollowerLevelRewieldOriginalTests
         shown.ApplyItemScriptHandUps();
         Assert.IsTrue(session.QueryNpcWorn(virgil)?.Worn.Any(worn => worn.Item == made.Item) == true, string.Join("; ", wield.Steps.Select(step => $"{step.Slot} {step.Wielded} {step.Unsupported} {step.Failure}")));
 
-        var sheet = AreaAdvancement.Npc(virgil, combat.Fields(virgil)!, hero.Effects!)!.Value;
+        (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)? Sheet(string entity) => AreaAdvancement.Npc(entity, combat.Fields(entity)!, hero.Effects!);
+        var sheet = Sheet(virgil)!.Value;
         Assert.AreEqual(91, sheet.Loaded.AutoLevelScheme);
+        var step = new FollowerLevelStep(sheet.Loaded.Sheet.Level, sheet.Loaded.Sheet.Level + 12);
+        SessionNpcWieldScripts? Wield(string entity) => world.NpcWieldScripts(new(snapshot.RuntimeMap), entity);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, virgil).Disposition);
+        if (missed)
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, virgil).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.DeferFollowerLevel(session.Version, virgil, step).Disposition);
+        }
         var before = session.Version.Revision;
-        var up = session.LevelFollower(session.Version, sheet.Loaded, sheet.Modifiers, new(sheet.Loaded.Sheet.Level, sheet.Loaded.Sheet.Level + 12),
-            world.NpcWieldScripts(new(snapshot.RuntimeMap), virgil));
+        var up = missed
+            ? AreaAdvancement.ApplyMissed(session, Sheet, Wield).Single()
+            : AreaAdvancement.LevelFollowers(session, new SessionExperienceAward(0, 12, 0, step), Sheet, _ => new(false, null), Wield).Raised.Single();
         var writes = up.Scheme!.PointWrites.Length;
         Console.WriteLine($"ARC-SCRIPT-4021 item={number} level={up.Record!.Sheet.Level} purchases={string.Join(",", up.Scheme.Purchases.Select(p => p.Track))} writes={writes}");
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (up.Disposition, up.RewieldFailure));
-        Assert.IsTrue(writes > 0, "the scheme learnt spells");
+        // IV101: a tech skill point and a spell, so two rewields.
+        Assert.AreEqual(2, writes);
         // One revision for each write's sheet, one for each rewield's changes, one for the level.
         Assert.AreEqual(before + 2 * writes + 1, up.Version.Revision);
         shown.ApplyItemScriptHandUps();
