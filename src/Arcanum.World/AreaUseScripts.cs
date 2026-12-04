@@ -673,6 +673,29 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public IReadOnlyList<ScrObjectRef>? CrittersNearContainer(ScrObjectRef container) =>
         container.Map == _shownMap && Row(container) is { Type: ContainerObjectType } && Place(container) is { } cell ? CrittersAround(cell) : null;
 
+    /// <summary>
+    /// ARC-SCRIPT-2323 (ledger MSC12, KV1–KV6): the items lying on the shown map within <see cref="ScrWorld.VicinityReach"/> tiles of the centre (<see cref="VicinityCentre"/>) on both axes, not destroyed or switched
+    /// off, in the order of the session's ground view (the original's order, the sectors' mobile lists, is not read); an item in an inventory or a junk pile is not on the ground. Empty for a centre without a place.
+    /// </summary>
+    public IReadOnlyList<ScrObjectRef> ItemsInVicinity(ScrObjectRef centre) => VicinityCentre(centre) is { } at ? ItemsAround(at) : [];
+
+    private IReadOnlyList<ScrObjectRef> ItemsAround(CellCoord at)
+    {
+        var map = new SessionMapId(_shownMap);
+        // A map whose inventory seed is not attached has only the items the session itself laid on it.
+        var lying = _session.QueryMapInventory(map) is { } view
+            ? view.Ground.Select(ground => (ground.Item.Entity, ground.Cell))
+            : _session.QueryPlacedItems().Where(placed => placed.Map == map).Select(placed => (placed.Entity, placed.Cell));
+        return lying.Where(item => Math.Abs((long)item.Cell.X - at.X) <= ScrWorld.VicinityReach && Math.Abs((long)item.Cell.Y - at.Y) <= ScrWorld.VicinityReach && !_session.IsItemDestroyed(item.Entity))
+            .Select(item => new ScrObjectRef(_shownMap, item.Entity))
+            // Off or gone in the map data or the session, as the other vicinity scans leave such objects out.
+            .Where(item => Row(item) is not { } row || _world?.Gone(row) != true && IsSwitchedOff(item) != true).ToArray();
+    }
+
+    // ARC-SCRIPT-2323: an item lying on the shown map that the session can destroy there: one it put on the ground, or an NPC's item lying where it dropped.
+    private bool LyingScriptItem(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && IsItemObject(obj)
+        && (_session.QueryPlacedItems().Any(placed => placed.Entity == obj.Code && placed.Map.RuntimeMap == _shownMap) || _session.QueryDroppedItem(obj.Code) is { } dropped && dropped.Map.RuntimeMap == _shownMap);
+
     // The item's own location field as the host reads it (IV2, IV8): the placed cell of a session-dropped item lying on the ground, else the tile it last lay on after the session dropped it and took it up again or a pickup took it from the ground where an NPC dropped it, a container spilled it or a push left it (a held item keeps that stale
     // location field in the original, also on another map: the scan is of the shown map around those coordinates), else the tile of its map data or of the carried item's row; null for an item of another map with no drop, or one without a tile.
     // ARC-SCRIPT-1704: with <paramref name="anyMap"/> (a vicinity scan, whose centre is the location field whichever map the reference names) an item named on another map reads its row by identity too, and a dropped item matches on its origin map.
@@ -1585,7 +1608,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     // SG3: the object's own name number (field 22) and spell flags (field 20) of any type, from its row's effective fields.
     // The PC has no row: its name number is not modelled and reads 0, its spell flags none.
-    public int NameOf(ScrObjectRef obj) => Row(obj) is { } row ? NameOf(_session, row) : 0;
+    // ARC-SCRIPT-2323: an item the shown map has no row for answers by the row it carried here, else by its kind (a made or script-created item has no row: its name is its prototype's, or the one a script gave it).
+    public int NameOf(ScrObjectRef obj) => (Row(obj) ?? (IsPc(obj) ? null : CarriedItemRow(obj))) is { } row ? NameOf(_session, row) : IsPc(obj) ? 0 : RowlessItemName(obj);
+
+    private int RowlessItemName(ScrObjectRef obj) => _session.QueryPrototypeItemKind(obj.Code) is not { } kind ? 0
+        : _session.QueryObjectChange(new SessionMapId(obj.Map), SessionItemName.Key(obj.Code)) is { } renamed ? unchecked((int)renamed) : kind.Name;
 
     public bool IsMindControlled(ScrObjectRef obj) => Row(obj) is { } row && IsMindControlled(row);
 
@@ -2972,6 +2999,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 _removalMessages.AddRange(removed.Messages);
                 return true;
             }
+            // ARC-SCRIPT-2323 (KV6, 0x43CCA0): an item lying on the shown map is destroyed where it lies.
+            if (LyingScriptItem(request.Object))
+            {
+                if (_session.IsItemDestroyed(request.Object.Code)) return true;
+                if (_session.DestroyLyingItem(_session.Version, request.Object.Code).Disposition == GameSessionDisposition.Rejected) return false;
+                _world?.ObjectDestroyed?.Invoke(request.Object);
+                return true;
+            }
             // ARC-SCRIPT-2501 (BS3): a scenery of the shown map; ARC-WORLD-2502: a container of it (its destroy point first, then the destroy with the drop of its invulnerable items).
             if (ShownScenery(request.Object) || ShownContainer(request.Object) || ShownTrapObject(request.Object))
             {
@@ -3332,7 +3367,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         LastCast = null;
         var free = (request.Value2 & (int)ScrCastFlags.Free) != 0;
         var unresistable = (request.Value2 & (int)ScrCastFlags.Unresistable) != 0;
-        if ((IsPc(request.Object) || ShownNpc(request.Object)) && (request.Other is not { } by || IsPc(by) || ShownNpc(by)))
+        // ARC-SCRIPT-2323 (KV4, KV5): a cast with no caster at an item lying on the shown map (the detonator's explosion at each plastique): the cast host's invocation check keeps the item or moves the run to a tile.
+        if ((IsPc(request.Object) || ShownNpc(request.Object) || request.Other is null && LyingScriptItem(request.Object)) && (request.Other is not { } by || IsPc(by) || ShownNpc(by)))
             LastCast = _world!.ScriptCast!(request.Other is { } caster ? IsPc(caster) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : caster.Code : null, IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value, free, unresistable);
     }
 
@@ -3594,6 +3630,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                     if ((_itemUser is { } eater ? _session.NpcItemRemovalRefusal(eater.Code, used.Code, ItemScripts) : _session.UsedItemDestructionRefusal(used.Code, ItemScripts)) is { } why) return $"destroy of the item in use {used.Code} is refused by the session ({why})";
                     continue;
                 }
+                // ARC-SCRIPT-2323 (KV6): an item lying on the shown map; its destroy script is not run for a lying item, so one that carries it refuses the run.
+                if (LyingScriptItem(request.Object))
+                {
+                    if (Slot(request.Object, ScrPoint.Destroy) is { Script: > 0 }) return $"destroy of {request.Object.Code}, an item on the ground, runs its destroy script, which is not modelled";
+                    continue;
+                }
                 // ARC-SCRIPT-2501 (BS3): a scenery of the shown map is destroyed by DestroyScenery, its destroy point run first; ARC-WORLD-2502: so is a container, whose invulnerable items the session's budgets may refuse to lay down.
                 if (ShownScenery(request.Object) || ShownContainer(request.Object) || ShownTrapObject(request.Object))
                 {
@@ -3605,7 +3647,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                     continue;
                 }
                 if (request.Object.Map != _shownMap || IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } npc)
-                    return $"destroy of {request.Object.Code} is not modelled (only an NPC, a scenery, a container or a trap object of the shown map)";
+                    return $"destroy of {request.Object.Code} is not modelled (only an NPC, a scenery, a container, a trap object or a lying item of the shown map)";
                 // TD2: one destroyed in its map data, or by an earlier run, is left as it is.
                 if (AlreadyDestroyed(request.Object)) continue;
                 // ARC-WORLD-2493: the destroy drops the NPC's invulnerable items (0x4639E0), which the session's budgets may refuse; checked before any effect applies.

@@ -433,6 +433,20 @@ public interface IScrContainerQueries
 }
 
 /// <summary>
+/// ARC-SCRIPT-2323 (ledger MSC12, KV1–KV6): the items in the vicinity of an object, for the focus kind every item in the vicinity (22; the loop for of the detonator's use script 29019). A host whose set admits the
+/// kind implements it besides <see cref="IScrWorldQueries"/>. Kind 23 (any item) is named by no installed script and is not run.
+/// </summary>
+public interface IScrItemVicinityQueries
+{
+    /// <summary>
+    /// The items in the vicinity of <paramref name="centre"/> (the scan of the containers' vicinity with the type mask of types 5..14, over the mobile objects, 0x440FC0): every item lying on the ground (not in an
+    /// inventory), not destroyed or switched off, within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, in the host's list order; empty when the host does not know the centre's place.
+    /// The interpreter keeps the first <see cref="ScrWorld.VicinityListCap"/> under <see cref="ScrRuleProfile.VicinityListCapped"/>.
+    /// </summary>
+    IReadOnlyList<ScrObjectRef> ItemsInVicinity(ScrObjectRef centre);
+}
+
+/// <summary>
 /// ARC-WORLD-081: what a host that runs <see cref="ScrAdmissionSet.S15"/> answers about the world around a run (ledger PG3, PG5). The
 /// interpreter asks only while a clause needs it.
 /// </summary>

@@ -561,15 +561,21 @@ public sealed class ScrAdmissionSet
 
     /// <summary>
     /// The gold and follower set (ARC-SCRIPT-4067, ledger MSC9–MSC11, MSC13): <see cref="S66"/> plus <see cref="GoldFollowerConditions"/> and adjust gold (35), all through
-    /// <see cref="IScrGoldFollowerQueries"/>. The interpreter runs at most <see cref="Latest"/>, which is this set now.
+    /// <see cref="IScrGoldFollowerQueries"/>. The interpreter ran at most S67 until ARC-SCRIPT-2323.
     /// </summary>
     public static ScrAdmissionSet S67 { get; } = new("S67", S66.Conditions.Concat(GoldFollowerConditions), S66.Actions.Append(ScrCatalogue.Action.AdjustGold), S66.ValueKinds, S66.FocusKinds, counterIndexWraps: true);
+
+    /// <summary>
+    /// The item vicinity set (ARC-SCRIPT-2323, ledger MSC12, KV1–KV6): <see cref="S67"/> plus the focus kind every item in the vicinity (22), which a host answers through <see cref="IScrItemVicinityQueries"/>.
+    /// Any item (23) is named by no installed script and stays out. The interpreter runs at most <see cref="Latest"/>, which is this set now.
+    /// </summary>
+    public static ScrAdmissionSet S68 { get; } = new("S68", S67.Conditions, S67.Actions, S67.ValueKinds, S67.FocusKinds.Append(ScrFocusKind.EveryItemInVicinity), counterIndexWraps: true);
 
     /// <summary>
     /// The top of the admission chain (ARC-SCRIPT-1881): the one set the interpreter runs at most (<see cref="ScrRunOptions"/> refuses anything outside it) and that every host set is checked against. The chain S1 .. S67 is linear, each set a
     /// superset of the one it is built on (<c>ScrAdmissionChainTests</c> holds that). A slice that adds a set builds it on the current <see cref="Latest"/> and moves this one line, so two slices landing in turn never fork the chain.
     /// </summary>
-    public static ScrAdmissionSet Latest => S67;
+    public static ScrAdmissionSet Latest => S68;
 
     /// <summary>
     /// The set the engine runs the slide scripts with (ARC-RENDER-1171, ledger SS2): true, equal, less or equal, local and global flag and PC quest state conditions; the control and arithmetic actions, call script

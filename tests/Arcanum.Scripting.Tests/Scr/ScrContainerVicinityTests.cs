@@ -12,7 +12,7 @@ public sealed class ScrContainerVicinityTests
     private const byte Attachee = 1, Triggerer = 0, Container = 17;
     private const int Script = 1596;
 
-    private sealed class ContainerHost(FakeHost inner) : IScrHost, IScrWorldQueries, IScrContainerQueries, IScrObjectStateQueries
+    private sealed class ContainerHost(FakeHost inner) : IScrHost, IScrWorldQueries, IScrContainerQueries, IScrItemVicinityQueries, IScrObjectStateQueries
     {
         public FakeHost Inner => inner;
         public HashSet<ScrObjectRef> Off { get; } = [];
@@ -35,6 +35,9 @@ public sealed class ScrContainerVicinityTests
         public IReadOnlyList<ScrObjectRef> SceneryInVicinity(ScrObjectRef centre) => [];
         public IReadOnlyList<ScrObjectRef> CrittersInVicinity(ScrObjectRef centre) => [];
         public IReadOnlyList<ScrObjectRef> ContainersInVicinity(ScrObjectRef centre) { Centres.Add(centre); return Containers.ToArray(); }
+        // ARC-SCRIPT-2323: the same list stands in for the ground, asked through the item kind.
+        public IReadOnlyList<ScrObjectRef> ItemsInVicinity(ScrObjectRef centre) { ItemCentres.Add(centre); return Containers.ToArray(); }
+        public List<ScrObjectRef> ItemCentres { get; } = [];
         public int Random(int low, int high) => low;
         public (long X, long Y)? Location(ScrObjectRef obj) => null;
     }
@@ -94,6 +97,29 @@ public sealed class ScrContainerVicinityTests
         for (var i = 0; i < 150; i++) host.Containers.Add(new ScrObjectRef(1, $"container:{i}"));
         Assert.AreEqual(ScrStop.ReturnSkipDefault, Run(host, ScrRuleProfile.Original).Stop, "Original: the list is cut at the cap");
         Assert.AreEqual(ScrStop.ReturnRunDefault, Run(host, ScrRuleProfile.Steamwoven).Stop, "Steamwoven: every container is looped");
+    }
+
+    [TestMethod]
+    public void The_every_item_kind_loops_the_host_item_list_with_the_original_cap()
+    {
+        const byte Item = (byte)ScrFocusKind.EveryItemInVicinity;
+        var inner = new FakeHost();
+        inner.Scripts[Script] = ScrScriptLookup.Of(Program(
+            Do(C(ScrCatalogue.Action.AssignObject, (Attachee, -1), (Triggerer, 0))),
+            Do(C(ScrCatalogue.Action.Assign, (Local, 0), N(0))),
+            Do(C(ScrCatalogue.Action.LoopFor, (Item, 0))),
+            Do(C(ScrCatalogue.Action.Add, (Local, 0), (Local, 0), N(1))),
+            Do(C(ScrCatalogue.Action.LoopEnd)),
+            L(C(ScrCatalogue.Condition.Equal, (Local, 0), N(ScrWorld.VicinityListCap)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
+        var host = new ContainerHost(inner);
+        for (var i = 0; i < 150; i++) host.Containers.Add(new ScrObjectRef(1, $"item:{i}"));
+        ScrStop Looped(ScrRuleProfile rules) => ScrDispatcher.RunTile(new(new ScrSlot(Script, 0, 0), Npc), host,
+            new ScrRunOptions { Admission = new("item-test", Set.Conditions, Set.Actions, Set.ValueKinds, Set.FocusKinds.Append(ScrFocusKind.EveryItemInVicinity), counterIndexWraps: true), Rules = rules }).Stop;
+        Assert.AreEqual(ScrStop.ReturnSkipDefault, Looped(ScrRuleProfile.Original), "Original: the list is cut at the cap");
+        Assert.AreEqual(ScrStop.ReturnRunDefault, Looped(ScrRuleProfile.Steamwoven), "Steamwoven: every item is looped");
+        CollectionAssert.AreEqual(new[] { Npc, Npc }, host.ItemCentres, "centred on the attachee the script assigned");
+        CollectionAssert.DoesNotContain(ScrAdmissionSet.S67.FocusKinds.ToArray(), ScrFocusKind.EveryItemInVicinity);
+        CollectionAssert.DoesNotContain(ScrAdmissionSet.Latest.FocusKinds.ToArray(), ScrFocusKind.AnyItemInVicinity, "kind 23 is not run");
     }
 
     [TestMethod]
