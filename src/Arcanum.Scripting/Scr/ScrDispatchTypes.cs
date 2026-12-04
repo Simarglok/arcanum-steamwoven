@@ -1305,6 +1305,11 @@ public sealed record ScrRunOptions
     public int MaxCallDepth { get; init; } = 16;
     /// <summary>ARC-SCRIPT-3555: where failed lines are recorded; null is <see cref="ScrRefusalRecord.Shared"/>.</summary>
     public ScrRefusalRecord? Record { get; init; }
+    /// <summary>ARC-SCRIPT-4090 (ledger NSC1, IAR1): when set, an adjust reaction (31) is offered to the host as its line runs, so a later line reads the
+    /// change; true means the host applied it, and the request is then not among <see cref="ScrEffects.ObjectStates"/>. It is not offered when it would pass an earlier
+    /// collected request of the dispatch: an object state naming the NPC, or an effect change, adjust stat, blessing or curse of the PC (IAR2). What the host applied this way stays applied whatever the rest of
+    /// the run comes to (IAR3). Every other effect is collected.</summary>
+    public Func<ScrObjectStateRequest, bool>? ApplyAtAction { get; init; }
 
     internal void Validate()
     {

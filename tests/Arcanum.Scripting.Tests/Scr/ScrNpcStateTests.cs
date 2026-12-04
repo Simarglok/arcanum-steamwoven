@@ -116,6 +116,44 @@ public sealed class ScrNpcStateTests
     }
 
     [TestMethod]
+    public void An_adjust_reaction_is_offered_at_its_line_unless_it_would_pass_a_collected_request()
+    {
+        // ARC-SCRIPT-4090 (IAR2): set reaction is never offered; an adjust is not offered after a collected object state of the NPC or an effect change of the PC.
+        var offered = new List<ScrObjectStateRequest>();
+        var options = new ScrRunOptions
+        {
+            Admission = new("test-npc-immediate", Narrow.Conditions, Narrow.Actions.Append(ScrCatalogue.Action.AddEffect).Append(ScrCatalogue.Action.AddBlessing).Append(ScrCatalogue.Action.MakeFollow), Narrow.ValueKinds, Narrow.FocusKinds, counterIndexWraps: true),
+            ApplyAtAction = request => { offered.Add(request); return true; },
+        };
+        ScrRunResult Offer(params (Clause, Clause, Clause)[] lines)
+        {
+            offered.Clear();
+            var host = new FakeHost();
+            host.Attach(Npc, ScrPoint.Dying, Script, Program(lines));
+            return ScrDispatcher.RunObject(new(ScrPoint.Dying, Npc, Pc, null), host, options);
+        }
+        var adjust = C(ScrCatalogue.Action.AdjustReaction, (AttacheeKind, 0), (PlayerKind, 0), N(-5));
+        var taken = Offer(Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(1, offered.Count);
+        Assert.AreEqual(0, taken.Effects.ObjectStates.Count, "what the host applied is not collected");
+        var afterSet = Offer(Do(C(ScrCatalogue.Action.SetReaction, (AttacheeKind, 0), (PlayerKind, 0), N(60))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(0, offered.Count);
+        Assert.AreEqual(2, afterSet.Effects.ObjectStates.Count);
+        var afterEffect = Offer(Do(C(ScrCatalogue.Action.AddEffect, (PlayerKind, 0), N(1), N(0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(0, offered.Count, "the change reads the PC's effects");
+        Assert.AreEqual(1, afterEffect.Effects.ObjectStates.Count);
+        var afterBlessing = Offer(Do(C(ScrCatalogue.Action.AddBlessing, N(1), (PlayerKind, 0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(0, offered.Count, "a blessing of the PC changes what the change reads");
+        Assert.AreEqual(1, afterBlessing.Effects.ObjectStates.Count);
+        foreach (var leader in new[] { C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0)), C(ScrCatalogue.Action.MakeFollow, (AttacheeKind, 0), (TriggererKind, 0)) })
+        {
+            var afterLeader = Offer(Do(leader), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+            Assert.AreEqual(0, offered.Count, "the change reads the NPC's leader");
+            Assert.AreEqual(2, afterLeader.Effects.ObjectStates.Count);
+        }
+    }
+
+    [TestMethod]
     public void The_standpoints_carry_the_location_with_the_sign_extension_the_original_ors_into_the_high_word()
     {
         // NS3 (0x447220 cases 45, 46): low word x, high word y | (x >> 31): a negative x gives −1 in the high word.
