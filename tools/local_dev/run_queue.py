@@ -611,7 +611,8 @@ def _expired(ticket: dict[str, Any], now: float) -> bool:
 def _signal_started_group(pid: int, number: int) -> bool:
     """Signal (0: only look) the process group of a command the queue started with `start_new_session`, also after that
     leader has ended: the group's id stays taken while any member lives, so it names nothing else (ARC-DEV-2280). Never
-    the queue's own group. False when no member is left."""
+    the queue's own group. False when no member is left. The gamepad export gates use it for the group of the command
+    they start the same way (ARC-DEV-4051)."""
     if not isinstance(pid, int) or pid <= 1 or pid == os.getpgrp():
         return False
     try:
