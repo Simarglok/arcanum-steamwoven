@@ -217,6 +217,11 @@ class DailyTests(unittest.TestCase):
             self.assertEqual(self.run_daily(), daily.FAIL)
         self.assertEqual(self.names(), ["kit"] * 3)
         self.assertFalse((self.output / "logs" / "daily").exists(), "no report: the commit is not marked as failed")
+        self.codes["kit"] = 0
+        self.write_build("macos", "0" * 40)
+        with mock.patch.object(daily, "failed_attempt", return_value=commit):
+            self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertEqual(self.names(), ["kit"] * 4, "a day that already failed on the commit still installs the kit")
 
     def test_the_owner_playing_skips_the_day_even_with_force_and_records_nothing(self) -> None:  # ARC-DEV-2272
         with mock.patch.object(daily.run_queue, "playing_state", return_value={"since": 1.0, "until": None}):

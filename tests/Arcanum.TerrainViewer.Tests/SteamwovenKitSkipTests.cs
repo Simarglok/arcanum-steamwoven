@@ -57,6 +57,18 @@ public sealed class SteamwovenKitSkipTests
     }
 
     [TestMethod]
+    public void AHoverFaceOfAnotherSizeIsLoggedAndAnAbsentOneIsNot()
+    {
+        var lines = new List<string>();
+        var (art, face) = SteamwovenKitTable.RoundFaces.First();
+        var idle = new SteamwovenKitPart(face, 60, 60);
+        Assert.IsNotNull(SteamwovenKitComposer.RoundFace(Set(SteamwovenStep.One, lines, idle), art));
+        Assert.AreEqual(0, lines.Count);
+        Assert.IsNull(SteamwovenKitComposer.RoundFace(Set(SteamwovenStep.One, lines, idle, new SteamwovenKitPart(face + "_hover", 6, 6)), art)!.Hover);
+        StringAssert.Contains(lines.Single(), face + "_hover skipped");
+    }
+
+    [TestMethod]
     public void TheStartUpLineNamesTheFolderAndThePartCountOfEveryStep()
     {
         var root = Path.Combine(Path.GetTempPath(), "arc-3475-" + Guid.NewGuid().ToString("N"));

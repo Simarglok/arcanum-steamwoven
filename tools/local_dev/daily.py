@@ -456,7 +456,7 @@ def remove_stale(root: Path, temporary: Path, prefix: str = TEMP_PREFIX) -> list
 
 
 def installed_kit(root: Path, output: Path, commit: str, environ: dict[str, str], runner: Runner) -> int:
-    """ARC-DEV-3475: a day with nothing to package still installs new Steamwoven masters (they are local files, no commit
+    """ARC-DEV-3475: a day that builds nothing (nothing new, or main already failed) still installs new Steamwoven masters (they are local files, no commit
     brings them): the kit step of `./arcanum package`, from the commit's own tool and kit.json, logged in logs/kit. A failure
     is not recorded against the commit, so the next day tries again."""
     try:
@@ -500,6 +500,8 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
     if not force and failed_attempt(output / "logs" / "daily") == commit:
         say(f"SKIP the last daily run already failed on {commit[:10]} (report {output / 'logs' / 'daily' / 'report.txt'}); "
             "the fix's commit builds, --force tries this one again")
+        if not dry_run:
+            installed_kit(root, output, commit, environ, runner)  # ARC-DEV-3475: new masters do not wait for a green main
         return FAIL  # the packages are not at main and main still fails
     python = sys.executable
     environ.setdefault("ARCANUM_ORACLE_VENV", str(root / ORACLE_VENV))

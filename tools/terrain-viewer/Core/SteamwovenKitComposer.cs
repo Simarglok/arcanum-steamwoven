@@ -653,9 +653,18 @@ public static class SteamwovenKitComposer
     public static SteamwovenKitFace? WindowFace(SteamwovenKitSet set, int art) =>
         SteamwovenKitTable.WindowFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle ? Faces(set, spec.Part, idle) : null;
 
+    /// <summary>ARC-DEV-3475: the pressed or hover part <paramref name="id"/> at <paramref name="idle"/>'s size, else null. An absent one is no skip (not every face has both states; the idle face is the design), one of another size is logged.</summary>
+    private static SteamwovenKitPart? StateOf(SteamwovenKitSet set, string id, SteamwovenKitPart idle)
+    {
+        if (!set.TryGet(id, out var part)) return null;
+        if (part.Width == idle.Width && part.Height == idle.Height) return part;
+        set.Skips?.Report(id, set.Step, "not the idle face's size");
+        return null;
+    }
+
     private static SteamwovenKitFace Faces(SteamwovenKitSet set, string plate, SteamwovenKitPart idle)
     {
-        SteamwovenKitPart? State(string suffix) => set.TryGet(plate + suffix, out var part) && part.Width == idle.Width && part.Height == idle.Height ? part : null;
+        SteamwovenKitPart? State(string suffix) => StateOf(set, plate + suffix, idle);
         return new SteamwovenKitFace(idle, State("_pressed"), State("_hover"));
     }
 
@@ -673,7 +682,7 @@ public static class SteamwovenKitComposer
         if (glyph.Width != plate.Width || glyph.Height != plate.Height) { set.Skips?.Report(glyphId, set.Step, "not the face's size"); return []; }
         var layers = new List<SteamwovenKitPart> { plate, glyph };
         var suffix = look switch { AreaBarButtonLook.Hovered => "_hover", AreaBarButtonLook.Down => "_pressed", _ => null };
-        if (suffix is not null && set.TryGet(face + suffix, out var overlay) && overlay.Width == plate.Width && overlay.Height == plate.Height) layers.Add(overlay);
+        if (suffix is not null && StateOf(set, face + suffix, plate) is { } overlay) layers.Add(overlay);
         return layers;
     }
 }
