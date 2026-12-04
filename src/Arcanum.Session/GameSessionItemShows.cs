@@ -62,6 +62,15 @@ public sealed partial class GameSessionOwner
     private static bool ReadByScripts(ScrObjectStateRequest request) =>
         request.Change is not (ScrObjectStateChange.ToggleItemInventoryDisplay or ScrObjectStateChange.SetWrittenStart or ScrObjectStateChange.PerformAnimation);
 
+    // ARC-SCRIPT-4091 (ledger IHR1): a request whose change, and the changes of the scripts it raises, a later run can see only by asking about shared state: damage (item 6050's wield-off 30077)
+    // and the off toggle of a scenery (item 6054's insert-item script 1239). Every other request a script could read holds a later run back whatever it asks.
+    private static bool SeenOnlyByQuestions(ScrObjectStateRequest request, ISessionItemScriptHost host) => request.Change switch
+    {
+        ScrObjectStateChange.Damage => true,
+        ScrObjectStateChange.ToggleOff => (host as ISessionItemWorldHost)?.ObjectType(request.Object) == (int)SessionResidentKind.Scenery,
+        _ => false,
+    };
+
     // ARC-SCRIPT-3597: set while the world host checks object-state requests, which may dry-run further item moves: such a move with requests of its own is refused, so the check cannot recurse.
     private bool _checkingItemObjectStates;
 
