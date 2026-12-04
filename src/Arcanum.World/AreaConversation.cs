@@ -399,7 +399,7 @@ public sealed class AreaConversationHost
         if (_content is null) { detail = _contentDetail; return false; }
         if (!_content.VerifySeen()) { detail = "a script or dialog file changed since it was first read"; return false; }
         var result = ScrDispatcher.RunCall(new(call.Script, call.Line, Scripts.Local(call.Triggerer), Scripts.Local(call.Attachee)), Scripts,
-            Scripts.RunOptions(Scripts.CallAdmissionFor(Scripts.Local(call.Attachee))));
+            Scripts.RunOptions(Scripts.CallAdmission));
         LastCall = result;
         if (_content.Changed) { detail = $"script {call.Script}: a script file changed since it was first read"; return false; }
         // ARC-WORLD-2358 (ledger TT20): the dialog action opens the dialog inside the run (0x567460) and ends it, so the conversation is the run's last effect. It goes to an NPC of this host (a speaker of the shown map or a carried companion) or the run
@@ -501,7 +501,7 @@ public sealed class AreaConversationHost
         var slot = AreaScriptHost.LoadedSlot(speaker);
         State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
         var result = ScrDispatcher.RunObject(new(ScrPoint.Dialog, Scripts.Object(speaker), Scripts.Pc, null, line), Scripts,
-            Scripts.RunOptions(Scripts.AdmissionFor(Scripts.Object(speaker))));
+            Scripts.RunOptions(Scripts.RunAdmission));
         LastRun = result;
         if (_content.Changed) return new(AreaConversationStartStatus.SourceChanged, null, speaker, $"script {result.Script}: a script file changed since it was first read");
         // The DLG is read before any effect is applied, so a changed dialog file applies nothing; a DLG that is missing or

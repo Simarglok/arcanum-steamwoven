@@ -58,7 +58,7 @@ namespace Arcanum.World;
 /// ARC-SCRIPT-2506 (TI5): <see cref="CarryVitals"/> (created critter entity, hit-point percentage, fatigue percentage) sets the new critter of a script's transform (40) to the old one's percentages through the session's life
 /// (<see cref="AreaUseScriptHost.TransformDamage"/> makes the damage from the new critter's own maxima) and answers whether it did; without it a transform of an NPC below full hit points or fatigue is refused whole.
 /// ARC-SCRIPT-2514 (BS3c, 0x43CCA0 → 0x423FF0, 0x459740): <see cref="ObjectDestroyed"/> is told each shown-map scenery or container, and (ARC-SCRIPT-3959) placed NPC, a script's destroy applied, right after the session recorded it, so the viewer ends the object's goal runs (its loop, eye-candy overlays and hover) and the spell runs aimed at or cast from it; without it the runs stay as before.
-/// ARC-SCRIPT-2788: <see cref="CarriedRow"/> answers the body row of a companion the party carries (named by its home map and entity) when the shown map's window and the loaded maps' rows hold none (a follower recruited from another sector of the main map), so a tile script it steps onto runs for it; without it only those rows are read.
+/// ARC-SCRIPT-3530 (ARC-SCRIPT-2788 before it): <see cref="Companions"/> answers the companions the party holds on the shown map (<see cref="AreaScriptCompanion"/>), each with the record of its home map as the record resolver reads it; the host reads such an object like one of the shown map's.
 /// ARC-SCRIPT-2519 (TI5c, F2, 0x502880, 0x502930): <see cref="NpcFacing"/> answers the facing an NPC of the shown map stands in now (its mover's, else its map art's rotation) so the made critter of a transform takes it; without it (or for an NPC it does not know) the made critter keeps its prototype's art facing.
 /// ARC-SCRIPT-3598, ARC-SCRIPT-3602 (TT20): <see cref="HeroTeleportRefusal"/> and <see cref="RequestHeroTeleport"/> take the hero's teleport of a handed-up item run and of the host's own item use (<see cref="AreaUseScriptHost.RunItemUse"/>) as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>,
 /// <see cref="AreaMapTransfers.QueueScriptTeleport"/>); without them an item move or item use whose script teleports the hero is refused.
@@ -78,11 +78,15 @@ public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRec
     Func<uint, bool>? ArtExists = null, Func<ScrTeleport, string?>? NpcTeleportRefusal = null, Action<ScrTeleport>? RequestNpcTeleport = null,
     Func<uint?>? BodyArmorUseArt = null, Func<string, AreaScriptWornArmor?>? NpcBodyArmor = null, Func<string, int?>? StandardReaction = null, Func<string, int, int, bool>? CarryVitals = null,
     Func<string, NeighborDirection?>? NpcFacing = null, Action<ScrObjectRef>? ObjectDestroyed = null,
-    Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill = null, Func<ScrObjectRef, AreaObjectRecord?>? CarriedRow = null,
+    Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill = null, Func<IReadOnlyList<AreaScriptCompanion>>? Companions = null,
     Func<ScrTeleport, string?>? HeroTeleportRefusal = null, Action<ScrTeleport>? RequestHeroTeleport = null,
     Func<string, SessionLifeTarget?>? NpcEffectTarget = null, Action<string>? TransformMade = null,
     Func<string, AreaScriptNpcStats?>? NpcStats = null, Func<CellCoord, int>? SectorAptitude = null,
     Func<uint?>? HeroWeaponUseArt = null, Func<string, AreaScriptWielded?>? NpcWeapon = null);
+
+/// <summary>ARC-SCRIPT-3530 (ledger XM1): one companion the party holds on the shown map: its session entity, the object record of its home map (the original keeps one object
+/// wherever it stands, FM3; the record resolver answers it by identity) and that map's number, which keeps the record's state.</summary>
+public sealed record AreaScriptCompanion(string Entity, AreaObjectRecord Row, int HomeMap);
 
 /// <summary>ARC-SCRIPT-3528 (ledger MSC3): what an NPC holds on the weapon location (1004): whether an item is there and its use art (item field 0x5F, null when not read).</summary>
 public sealed record AreaScriptWielded(bool Wields, uint? UseArt);
@@ -240,7 +244,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>ARC-WORLD-114: whether a script switched the NPC <paramref name="entity"/> of map <paramref name="map"/> off
     /// (<see cref="OffProperty"/>).</summary>
     public static bool SwitchedOff(GameSessionOwner session, int map, string entity) =>
-        (session ?? throw new ArgumentNullException(nameof(session))).QueryMapChange(new SessionMapId(map), MapChangeKey.ForEntity(entity, OffProperty)) == 1;
+        (session ?? throw new ArgumentNullException(nameof(session))).QueryObjectChange(new SessionMapId(map), MapChangeKey.ForEntity(entity, OffProperty)) == 1;
 
     /// <summary>
     /// ARC-SCRIPT-1360: whether an NPC of the shown map is switched off now. Toggle state (56) flips the object flag "off" (0x2) of the original, so an NPC the map data
@@ -253,7 +257,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>ARC-SCRIPT-052: whether a script destroyed the NPC <paramref name="entity"/> of map <paramref name="map"/>
     /// (<see cref="DestroyedProperty"/>). ARC-SCRIPT-3941: a created critter is destroyed by the session's removal of it (its number is never given again), so one the session no longer holds reads as destroyed.</summary>
     public static bool Destroyed(GameSessionOwner session, int map, string entity) =>
-        (session ?? throw new ArgumentNullException(nameof(session))).QueryMapChange(new SessionMapId(map), MapChangeKey.ForEntity(entity, DestroyedProperty)) == 1
+        (session ?? throw new ArgumentNullException(nameof(session))).QueryObjectChange(new SessionMapId(map), MapChangeKey.ForEntity(entity, DestroyedProperty)) == 1
         || SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && session.QueryCreatedObject(entity) is null;
 
     /// <summary>ARC-SCRIPT-049: the faction of the NPC <paramref name="row"/> now: the one a script's set faction gave it
@@ -512,8 +516,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private readonly AreaScriptWorld? _world;
     private readonly List<AreaScriptCreation> _created = [];
     private (string Entity, AreaObjectRecord Row)? _clicked;
-    // ARC-SCRIPT-2788: the NPC triggerer of the tile script RunPlaced runs now (the one object CarriedRow may answer for).
-    private ScrObjectRef? _placedTriggerer;
 
     /// <summary>ARC-WORLD-081: the create objects of the runs applied since the last call, in order.</summary>
     public IReadOnlyList<AreaScriptCreation> TakeCreations()
@@ -740,6 +742,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // Off in the play mask (0x5E2F88 = 3): destroyed or switched off in the map data (object flags 0x1, 0x2) or gone in the session.
         var list = _npcs.Where(n => ((Number(n.Row, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) == 0 && !NpcOff(_session, _shownMap, n.Entity, Number(n.Row, ObjectFlagsSlot) ?? 0) && _world?.Gone(n.Row) != true && Place(new ScrObjectRef(_shownMap, n.Entity)) is { } cell && Near(cell, at))
             .Select(n => new ScrObjectRef(_shownMap, n.Entity)).ToList();
+        // ARC-SCRIPT-3530: the companions held here whose record is no row of the shown map's list.
+        foreach (var carried in _world?.Companions?.Invoke() ?? [])
+        {
+            var flags = Number(carried.Row, ObjectFlagsSlot) ?? 0;
+            var obj = new ScrObjectRef(_shownMap, carried.Entity);
+            if (_npcs.All(n => n.Entity != carried.Entity) && (flags & DestroyedObjectFlag) == 0 && !Destroyed(_session, carried.HomeMap, carried.Entity)
+                && !NpcOff(_session, carried.HomeMap, carried.Entity, flags) && Place(obj) is { } cell && Near(cell, at))
+                list.Add(obj);
+        }
         if (Place(Pc) is { } pc && Near(pc, at)) list.Add(Pc);
         return list;
     }
@@ -881,7 +892,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var next = (int)Math.Clamp((long)stored + delta, AreaCompanionData.MinAlignment, AreaCompanionData.MaxAlignment);
         if (next == stored) return true;
         // The record is kept on the NPC's own map (a created critter's is the shown one); the written entries are read by identity wherever the NPC stands.
-        return _session.WriteCritterStat(_session.Version, new SessionMapId(who.Map), AreaConversationState.EntityId(Row(who)!), AreaScriptStory.AlignmentStat, next).Disposition != GameSessionDisposition.Rejected;
+        return _session.WriteCritterStat(_session.Version, new SessionMapId(StateMap(who)), AreaConversationState.EntityId(Row(who)!), AreaScriptStory.AlignmentStat, next).Disposition != GameSessionDisposition.Rejected;
     }
 
     private const uint ProwlingCritterFlag = 0x1, UndeadCritterFlag = 0x4, InvulnerableObjectFlag = 0x400000, InvisibleSpellFlag = 0x1,
@@ -1076,7 +1087,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var companion = _session.QueryCompanion(obj.Code);
         if (companion.WaitBit) return true;
         // A companion carried here with no row at hand: the session's record of a follower is what is known of its flag.
-        if ((Row(obj) ?? _world?.CarriedRow?.Invoke(obj)) is not { } row) return companion.LedByPc ? false : null;
+        if (Row(obj) is not { } row) return companion.LedByPc ? false : null;
         if (row.Type != NpcType) return false;
         if (Number(row, NpcFlagsSlot) is not { } stored) return null;
         return (unchecked((uint)_session.QueryObjectFlags(obj.Code).Npc(unchecked((int)stored))) & WaitNpcFlag) != 0;
@@ -1308,6 +1319,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (IsPc(obj)) return _world?.PcCell() ?? _session.QueryActor().Cell;
         if (_thrown is { } thrown && thrown.Item == obj) return thrown.Tile;
+        // ARC-SCRIPT-3530: a companion stands where the party holds it; the record's cell is its home map's, so it answers only on that map's number.
+        if (Companion(obj) is { } carried && _world!.CritterCell?.Invoke(new(carried.HomeMap, obj.Code)) is { } held) return held;
+        if (CarriedFromAway(obj)) return _world!.CritterCell?.Invoke(obj);
         if (_world?.CritterCell?.Invoke(obj) is { } live) return live;
         return Row(obj) is { WorldX: { } x, WorldY: { } y } && x is >= int.MinValue and <= int.MaxValue && y is >= int.MinValue and <= int.MaxValue
             ? new CellCoord((int)x, (int)y) : null;
@@ -1328,6 +1342,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>ARC-SCRIPT-2335: whether the host reads a row for the object (the shown map's, a loaded map's or a created critter's).</summary>
     public bool KnowsObject(ScrObjectRef obj) => Row(obj) is not null;
 
+    /// <summary>ARC-SCRIPT-3530: the companion the object names while the party holds it on the shown map, under the shown map's number (as the talk host and this host's follower
+    /// and vicinity lists name it) or its home map's (as a deferred call's role and a tile script's triggerer do); else null.</summary>
+    private AreaScriptCompanion? Companion(ScrObjectRef obj) => IsPc(obj) ? null
+        : _world?.Companions?.Invoke().FirstOrDefault(c => c.Entity == obj.Code && (obj.Map == _shownMap || obj.Map == c.HomeMap));
+
+    // ARC-SCRIPT-3530: whether the row's object is on the shown map: a row of it, or a companion the party holds there.
+    private bool StandsOnShownMap(AreaObjectRecord row, string entity) => row.Key.RuntimeMap == _shownMap || Companion(new(_shownMap, entity)) is not null;
+
+    // ARC-SCRIPT-3530: the map whose records keep the object's state: a companion's home map wherever it stands (as its dialog state, ARC-DEV-081), else the object's own.
+    private int StateMap(ScrObjectRef obj) => Companion(obj)?.HomeMap ?? obj.Map;
+
+    // ARC-SCRIPT-3530: a companion carried here from another map, whose destroy and transform (which lay things on the shown map's cells) are not modelled.
+    private bool CarriedFromAway(ScrObjectRef obj) => Companion(obj) is { } carried && carried.HomeMap != _shownMap;
+
     private AreaObjectRecord? Row(ScrObjectRef obj)
     {
         if (obj.Map == _shownMap && _clicked is { } clicked && clicked.Entity == obj.Code) return clicked.Row;
@@ -1335,9 +1363,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (_maps.FirstOrDefault(map => map.RuntimeMap == obj.Map) is { } map && map.TryGetRow(obj.Code, out var row)) return row;
         // ARC-DEV-371: a critter created at run time is in none of the maps' rows.
         if (obj.Map == _shownMap && _world?.CreatedRow?.Invoke(obj.Code) is { } created) return created;
-        // ARC-SCRIPT-2788: a carried follower's body row (its home sector may lie outside the shown window).
-        // Only for the NPC whose tile script runs now (RunPlaced): the other row readers keep their answers for a body outside the window.
-        if (_placedTriggerer is { } stepping && stepping == obj && _world?.CarriedRow?.Invoke(obj) is { } carried) return carried;
+        // ARC-SCRIPT-3530: a companion the party holds here is no row of the shown map; its home map's record answers.
+        if (Companion(obj) is { } carried) return carried.Row;
         return _itemUse is { } item && item.Equals(obj) ? OtherMapRow?.Invoke(obj) : null;
     }
 
@@ -1661,7 +1688,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 // ARC-MAGIC-051: an item the hero assembled lives in the made items, not the kit or the pack (the powered shield's timer needs its name).
                 .Concat(_session.QueryMadeItems().Select(item => new HeldItem(_session.QueryItemName(item.Entity, item.Kind.Name), Location(item.Entity)))).ToArray();
         }
-        var holder = _session.QueryMapInventory(new SessionMapId(obj.Map))?.Holders.FirstOrDefault(h => h.Entity == obj.Code);
+        var holder = _session.QueryMapInventory(new SessionMapId(StateMap(obj)))?.Holders.FirstOrDefault(h => h.Entity == obj.Code);
         return holder is null ? [] : holder.Items.Select(item => new HeldItem(_session.QueryItemName(item.Entity, item.Facts.Kind.Name), item.Facts.InventoryLocation)).ToArray();
     }
 
@@ -1738,7 +1765,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
         var entity = EntityId(row);
-        if (row.Key.RuntimeMap != _shownMap) return Early(AreaScriptedUseOutcome.Refused, "the object is not on the shown map");
+        if (!StandsOnShownMap(row, entity)) return Early(AreaScriptedUseOutcome.Refused, "the object is not on the shown map");
         _clicked = (entity, row);
         try
         {
@@ -1787,7 +1814,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         // A tick runs often: as for a step, only the files this run reads are checked (after the run, in Finish).
         var entity = EntityId(row);
-        if (row.Key.RuntimeMap != _shownMap || row.Type != NpcType) return Early(AreaScriptedUseOutcome.Refused, "not an NPC of the shown map");
+        if (!StandsOnShownMap(row, entity) || row.Type != NpcType) return Early(AreaScriptedUseOutcome.Refused, "not an NPC of the shown map");
         _clicked = (entity, row);
         try
         {
@@ -1808,7 +1835,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunWillKos");
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(candidate); ArgumentNullException.ThrowIfNull(rules);
         var entity = EntityId(row);
-        if (row.Key.RuntimeMap != _shownMap || row.Type != NpcType) return Early(AreaScriptedUseOutcome.Refused, "not an NPC of the shown map");
+        if (!StandsOnShownMap(row, entity) || row.Type != NpcType) return Early(AreaScriptedUseOutcome.Refused, "not an NPC of the shown map");
         var attachee = new ScrObjectRef(_shownMap, entity);
         if (Slot(attachee, ScrPoint.WillKos) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
@@ -1956,7 +1983,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-2822 (ledger TQ7; 0x4F2330 → 0x441980 with point 0x1B): the new-sector script (attachment point 27) of <paramref name="follower"/>, a direct follower of the hero: the hero's sector entry (a crossing, and also the arrival, teleport and
     /// placement of mode 2) runs it for every direct follower after the sector's own script (which may be none), the hero as the triggerer, the follower as the attachee, no extra object, line 0, under <see cref="Admission"/>; its slot is kept as map changes
     /// (<see cref="SlotProperty"/>). The original tests only the follower's slot and the generator flag: no map, distance, waiting or alive gate, so a follower carried from another map (named by its home map) runs it as well, through its carried body row
-    /// (<see cref="AreaScriptWorld.CarriedRow"/>). The answer decides nothing. A follower with no row the host reads, or no script at the point, runs nothing.
+    /// (<see cref="AreaScriptWorld.Companions"/>). The answer decides nothing. A follower with no row the host reads, or no script at the point, runs nothing.
     /// </summary>
     [OriginalFunction(0x4F2330, OriginalFunctionScope.Partial)]
     public AreaScriptedUse RunNewSector(ScrObjectRef follower, ScrRuleProfile rules)
@@ -1964,22 +1991,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunNewSector");
         ArgumentNullException.ThrowIfNull(rules);
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        // The carried body row answers for the one follower whose run is going (the one object CarriedRow may answer for).
-        var previousTriggerer = _placedTriggerer;
-        _placedTriggerer = follower;
+        if (Row(follower) is not { } row || Slot(follower, ScrPoint.NewSector) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        var previous = _clicked;
+        _clicked = (follower.Code, row);
         try
         {
-            if (Row(follower) is not { } row || Slot(follower, ScrPoint.NewSector) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-            var previous = _clicked;
-            _clicked = (follower.Code, row);
-            try
-            {
-                var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, ObjectRun(rules));
-                return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower);
-            }
-            finally { _clicked = previous; }
+            var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, ObjectRun(rules));
+            return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower);
         }
-        finally { _placedTriggerer = previousTriggerer; }
+        finally { _clicked = previous; }
     }
 
     /// <summary>
@@ -2653,9 +2673,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         // ARC-DEV-328: the original keeps one object wherever it stands (FM1), so a companion carried here runs the tile's script as any NPC does; it is named by
         // its home map, and the viewer's live cell for it (<see cref="AreaScriptWorld.CritterCell"/>) says it stands here.
-        _placedTriggerer = triggerer;
-        try
-        {
         if (triggerer is { } npc)
         {
             var row = Row(npc);
@@ -2674,8 +2691,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             : ScrDispatcher.RunSector(new(slot, Pc), this, options);
         var source = placed.Trigger == MapTransitionTrigger.TileEntry ? ScrSource.Tile : ScrSource.Sector;
         return Finish(run, teleportRefusal, writeback => WritePlacedSlot(writeback, placed, source));
-        }
-        finally { _placedTriggerer = null; }
     }
 
     /// <summary>
@@ -3123,7 +3138,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (!ShownNpc(request.Object)) return true;
             var day = request.Change == ScrObjectStateChange.SetDayStandpoint;
             var packed = SessionNpcStandpoint.Pack(unchecked((uint)request.Value), unchecked((uint)request.Value2));
-            var set = _session.SetMapChange(_session.Version, new SessionMapId(request.Object.Map), SessionNpcStandpoint.Key(request.Object.Code, day), packed);
+            var set = _session.SetMapChange(_session.Version, new SessionMapId(StateMap(request.Object)), SessionNpcStandpoint.Key(request.Object.Code, day), packed);
             if (set.Disposition == GameSessionDisposition.Rejected) return false;
             if (request.Map is { } catalogueMap)
             {
@@ -3137,7 +3152,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             // HW4: an NPC only (ObjectStateRefusal checked the map); a faction equal to its map data's clears the key.
             if (IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } npc) return true;
             var loaded = AreaConversationHost.Scope(npc).Faction;
-            var set = _session.ApplyChanges(_session.Version, null, [new(new SessionMapId(request.Object.Map),
+            var set = _session.ApplyChanges(_session.Version, null, [new(new SessionMapId(StateMap(request.Object)),
                 MapChangeKey.ForEntity(request.Object.Code, FactionProperty), request.Value == loaded ? null : request.Value)]);
             if (set.Disposition == GameSessionDisposition.Rejected) return false;
             return true;
@@ -3155,7 +3170,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             // CQ5: an NPC's name number (ObjectStateRefusal checked the object); a number equal to its map data's clears the key.
             if (Row(request.Object) is not { Type: NpcType } renamed) return true;
-            var written = _session.ApplyChanges(_session.Version, null, [new(new SessionMapId(request.Object.Map),
+            var written = _session.ApplyChanges(_session.Version, null, [new(new SessionMapId(StateMap(request.Object)),
                 SessionNpcName.Key(request.Object.Code), request.Value == NameOf(renamed) ? null : request.Value)]);
             if (written.Disposition == GameSessionDisposition.Rejected) return false;
             return true;
@@ -3165,7 +3180,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (Row(request.Object) is { Type: NpcType } toggledNpc && ((Number(toggledNpc, ObjectFlagsSlot) ?? 0) & OffObjectFlag) != 0)
         {
             var data = Number(toggledNpc, ObjectFlagsSlot) ?? 0;
-            var flipped = _session.WriteObjectFlag(_session.Version, request.Object.Code, SessionObjectFlagField.Object, OffObjectFlag, !NpcOff(_session, request.Object.Map, request.Object.Code, data), dataHas: true);
+            var flipped = _session.WriteObjectFlag(_session.Version, request.Object.Code, SessionObjectFlagField.Object, OffObjectFlag, !NpcOff(_session, StateMap(request.Object), request.Object.Code, data), dataHas: true);
             if (flipped.Disposition == GameSessionDisposition.Rejected) return false;
             return true;
         }
@@ -3182,7 +3197,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         }
         var key = MapChangeKey.ForEntity(request.Object.Code, OffProperty);
         var toggled = _session.ApplyChanges(_session.Version, null,
-            [new(new SessionMapId(request.Object.Map), key, SwitchedOff(_session, request.Object.Map, request.Object.Code) ? null : 1)]);
+            [new(new SessionMapId(StateMap(request.Object)), key, SwitchedOff(_session, request.Object.Map, request.Object.Code) ? null : 1)]);
         if (toggled.Disposition == GameSessionDisposition.Rejected) return false;
         return true;
     }
@@ -3451,7 +3466,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             return new($"change art number of {obj.Code} is not modelled (only scenery, items, a door, a window and a container take a new art, not an object of type {type})", null, baseline);
         if (isItem && _session.IsItemDestroyed(obj.Code)) return default;
         var expected = portal ? 3 : container ? 7 : isItem ? 6 : 4;
-        var current = _session.QueryObjectArt(new SessionMapId(obj.Map), obj.Code) ?? baseline;
+        var current = _session.QueryObjectArt(new SessionMapId(StateMap(obj)), obj.Code) ?? baseline;
         // ARC-SCRIPT-4027 (AN1, AN2, AN5: the number setter goes by the art's class, the writer asks no object type): an installed container drawn with a scenery art takes a scenery's number, and its open state is that art's frame as a container art's is (AD1).
         if (ObjectArtNumber.Class(current) != expected && !(container && ObjectArtNumber.Class(current) == 4))
             return new($"change art number of {obj.Code} is not modelled (art class {ObjectArtNumber.Class(current)})", null, baseline);
@@ -3477,7 +3492,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public SessionObjectArtPlan? PlanObjectArt(ScrObjectRef obj, int number)
     {
         var plan = ArtPlan(obj, number);
-        return plan.Refusal is not null ? null : new(new SessionMapId(obj.Map), obj.Code, plan.Art, plan.Baseline, plan.Openable?.Openable, plan.Openable?.Baseline);
+        return plan.Refusal is not null ? null : new(new SessionMapId(StateMap(obj)), obj.Code, plan.Art, plan.Baseline, plan.Openable?.Openable, plan.Openable?.Baseline);
     }
 
     // ARC-SCRIPT-1826 (AN18): the map the session names as the origin of an item it moved (the hero's taken item, an item of the hero lying on the ground, an item the hero gave away), or null.
@@ -3510,7 +3525,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         var plan = ArtPlan(request);
         if (plan.Art is not { } art) return true;
-        var set = _session.SetObjectArt(_session.Version, new SessionMapId(request.Object.Map), request.Object.Code, art, plan.Baseline);
+        var set = _session.SetObjectArt(_session.Version, new SessionMapId(StateMap(request.Object)), request.Object.Code, art, plan.Baseline);
         if (set.Disposition == GameSessionDisposition.Rejected) return false;
         if (plan.Openable is not { } openable) return true;
         return _session.SetOpenableFrame(_session.Version, openable.Openable, openable.Baseline, 0).Disposition != GameSessionDisposition.Rejected;
@@ -3655,6 +3670,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                         return $"destroy of {request.Object.Code} is refused by the session ({containerWhy})";
                     continue;
                 }
+                if (CarriedFromAway(request.Object)) return $"destroy of {request.Object.Code}, a companion carried from another map, is not modelled";
                 if (request.Object.Map != _shownMap || IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } npc)
                     return $"destroy of {request.Object.Code} is not modelled (only an NPC, a scenery, a container, a trap object or a lying item of the shown map)";
                 // TD2: one destroyed in its map data, or by an earlier run, is left as it is.
@@ -3819,7 +3835,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                     return $"create item {request.Value} in {request.Object.Code}: its get or insert-item script needs the item script host";
                 if (IsPc(request.Object)) continue;
                 if (Row(request.Object) is not { Type: NpcType }) return $"create item in {request.Object.Code} is not modelled (only the PC or an NPC)";
-                if (_session.QueryMapInventory(new SessionMapId(request.Object.Map))?.Holders.Any(h => h.Entity == request.Object.Code) != true)
+                if (_session.QueryMapInventory(new SessionMapId(StateMap(request.Object)))?.Holders.Any(h => h.Entity == request.Object.Code) != true)
                     return $"create item in {request.Object.Code}: the NPC has no inventory list";
                 continue;
             }
@@ -3940,7 +3956,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (_inTransform.Contains(obj)) return Not("it is being transformed already: its destroy script transforms it again");
         // ARC-SCRIPT-3942: the item whose use script runs transforms into an item (installed: 1198).
         if (TransformsItemInUse(obj)) return ItemTransformRefusal(request) is { } itemWhy ? Not(itemWhy) : null;
-        if (IsPc(obj) || obj.Map != _shownMap || Row(obj) is not { Type: NpcType }) return Not("only an NPC of the shown map");
+        if (IsPc(obj) || obj.Map != _shownMap || CarriedFromAway(obj) || Row(obj) is not { Type: NpcType }) return Not("only an NPC of the shown map");
         if (AlreadyDestroyed(obj)) return Not("the NPC is destroyed already");
         if (DestroyPointRefusal(obj) is { } scriptWhy) return Not(scriptWhy);
         if (_world?.Critter is not { } critter || !critter(request.Value)) return Not("no critter prototype the session can create");
@@ -4127,7 +4143,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private MapChangeEdit[] SlotEdits(ScrObjectRef attachee, int point, ScrSlot slot, ScrSlot loaded)
     {
-        var map = new SessionMapId(attachee.Map);
+        var map = new SessionMapId(StateMap(attachee));
         MapChangeEdit Edit(string property, long value, long baseline)
         {
             var key = MapChangeKey.ForEntity(attachee.Code, property);

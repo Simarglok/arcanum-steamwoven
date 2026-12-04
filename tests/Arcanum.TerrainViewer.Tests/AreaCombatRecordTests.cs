@@ -153,6 +153,20 @@ public sealed class AreaCombatRecordTests
     }
 
     [TestMethod]
+    public void A_carried_companions_home_is_read_and_attached_for_its_item_questions_before_anything_else_resolved_it()
+    {
+        // ARC-SCRIPT-3530: after a restore on another map nothing has read the home yet, and the script's item questions answer from the attached list.
+        var source = new Source(Home());
+        var inventory = new AreaInventoryHost([Shown()], records: source);
+        var session = Session(inventory);
+        inventory.AttachHolderMap(session, Entity(1, 0));
+        Assert.IsNull(session.QueryMapInventory(new(1)), "nothing has resolved the home");
+
+        inventory.AttachCompanionHome(session, Entity(1, 0), 1);
+        CollectionAssert.AreEqual(new[] { Entity(1, 2) }, session.QueryMapInventory(new(1))!.Holders.Single(holder => holder.Entity == Entity(1, 0)).Items.Select(item => item.Entity).ToArray());
+    }
+
+    [TestMethod]
     public void The_negative_IN_of_a_companion_carried_from_a_map_this_run_never_loaded_takes_its_item_from_the_home_map()
     {
         // ARC-DEV-087 (MIG6e): the dialog port attaches the seed of the map that lists the speaker, which the resolver read on demand, and the

@@ -974,7 +974,7 @@ public sealed class AreaTalkStateTests
             var (talk, entity, _) = CreatedCritter(content, (ScrPoint.Heartbeat, 827));
             using var owned = talk;
             var run = ScrDispatcher.RunCall(new(827, 0, talk.Host.Pc, new ScrObjectRef(Map, entity)), talk.Host,
-                new() { Rules = talk.Session.Rules.Scripts, Admission = talk.Host.CallAdmissionFor(new ScrObjectRef(Map, entity)) });
+                new() { Rules = talk.Session.Rules.Scripts, Admission = talk.Host.CallAdmission });
             Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.AreEqual(0, run.LineFailures.Count);
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
