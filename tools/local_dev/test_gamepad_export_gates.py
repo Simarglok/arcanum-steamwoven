@@ -14,12 +14,20 @@ import time
 import unittest
 from unittest.mock import patch
 from tools.local_dev import gamepad_export_gates as gates
+from tools.local_dev import run_queue
 
 HEAD = 'a' * 40
 
 
+def isolate_queue(case):
+    """Under ./arcanum run a gate would register its group in the real launch queue (ARC-DEV-4079)."""
+    env = patch.dict(os.environ); env.start(); case.addCleanup(env.stop)
+    os.environ.pop(run_queue.TICKET_ENV, None)
+
+
 class GamepadGateTests(unittest.TestCase):
     def setUp(self):
+        isolate_queue(self)
         self.work = tempfile.TemporaryDirectory(prefix='gamepad-gate-unit-', dir=os.environ.get('TMPDIR'))
         self.addCleanup(self.work.cleanup)
         self.evidence = Path(self.work.name)
@@ -186,6 +194,7 @@ class GamepadGateProcessGroupTests(unittest.TestCase):
         self.addCleanup(self.work.cleanup)
         self.evidence = Path(self.work.name).resolve()
         self.marker = self.evidence / 'grandchild.pid'
+        isolate_queue(self)
         patcher = patch.object(gates, 'GATE_GRACE_SECONDS', 1.0); patcher.start(); self.addCleanup(patcher.stop)
 
     def command(self, ending, grandchild='plain'):

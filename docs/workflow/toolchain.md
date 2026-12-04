@@ -634,6 +634,9 @@ before it. It replaces the earlier
   blocks the queue. Process start times are compared in the C locale and UTC, so lanes with different locales agree;
   the start time is read through macOS libproc (`proc_pidinfo`), so a waiter spawns no process while it polls (ARC-DEV-1401;
   `ps`, cached 30 s, answers only where libproc is missing); when the time cannot be read, the run counts as alive, and a zombie (already dead, its lock released) counts as gone. Never delete ticket files by hand; `history.jsonl` there records every run.
+  A process of a run that starts a command in a session of its own (a gamepad export gate) names that group in a
+  `g-<ticket>-<group>.json` file there; if it ends without stopping the group, the queue stops it before the run's place
+  is free (ARC-DEV-4079, [gate groups](build-retention.md)).
 - **Nesting.** A queued command that calls `./arcanum run` again (or `./arcanum area|world|map`) runs inside its
   parent's place when that place covers it: an export or a solo run covers every kind, a `window` or `headless` run covers Godot,
   `quick` and `dotnet` runs, a `quick` run covers `quick` runs, a `dotnet` run covers `dotnet` runs. Any other nesting (an export inside a Godot run, a Godot
