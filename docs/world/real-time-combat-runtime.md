@@ -101,8 +101,9 @@ incompatible version" and the next F7 overwrites it. No host kept combat mode be
   repeat shot have no host yet.
 - AI: NPC combat mode, combat focus and fighting (the viewer passes the AI host's threats to the exit gate in the R key, the right
   release, the dialog start (ARC-COMBAT-1935) and the world map's opener (ARC-UI-1940), so their refusal under attack happens there), the attacked NPC's AI pass, NPC attacks.
-- After the right release the original also restarts the idle (a fidget in combat mode, RR5); the viewer's hero never fidgets (TH9),
-  so it does not. The interrupt at priority 3 and the turn toward the pointer are modelled (ARC-DEV-145); since ARC-DEV-146 the hero's walk (goals 3 and 4) and its turn (goal 53) are runs of the goal table, so the interrupt is the table's level-3 interrupt of the hero's runs.
+- The right release's tail (RR5) is modelled: the interrupt at priority 3 and the turn toward the pointer (ARC-DEV-145), and between
+  them the idle restart (a held fidget in combat mode outside a round), over which the facing is written at once instead of goal 53
+  (ARC-COMBAT-4100, [ATB35](../research/ledger/npc-ai.md#held-fidget-runs-arc-combat-4061)); since ARC-DEV-146 the hero's walk (goals 3 and 4) and its turn (goal 53) are runs of the goal table, so the interrupt is the table's level-3 interrupt of the hero's runs.
 - The turn-based setting in the viewer (Space) and its round came with ARC-COMBAT-020
   ([viewer host](turn-based-round-runtime.md#viewer-host-arc-combat-020)); the event pump (ARC-WORLD-039) recovers the fatigue
   spent running as the clock flows. Outside a round an unconscious hero still moves (movement does not read life yet).
