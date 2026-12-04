@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
 
 from tools.steamwoven_ui import button_kit  # noqa: E402
 from tools.steamwoven_ui import census as census_mod  # noqa: E402
-from tools.steamwoven_ui import fixtures, sheet_parts, window_parts  # noqa: E402
+from tools.steamwoven_ui import fixtures, label_parts, sheet_parts, window_parts  # noqa: E402
 from tools.steamwoven_ui import gauge_kit  # noqa: E402
 from tools.steamwoven_ui import hardware_build  # noqa: E402
 from tools.steamwoven_ui import hardware_kit  # noqa: E402
@@ -109,21 +109,28 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474"}  # the tools that cut a fixture, and their tasks
+
+
+def fixture_tool(fixture: fixtures.Fixture) -> str:
+    """ARC-DEV-4095: the module whose table makes this fixture's master; the provenance record names it, so a fixture no tool makes is an error."""
+    if not fixture.cut:
+        return "fixtures"
+    for module in (label_parts, sheet_parts, window_parts):
+        if fixture.ident in module.BY_ID or module is sheet_parts and fixture.ident == sheet_parts.NEEDLE:
+            return module.__name__.rsplit(".", 1)[-1]
+    raise ValueError(f"fixture {fixture.ident}: marked cut, but no cutting tool makes it")
+
+
 def fixture_part(fixture: fixtures.Fixture) -> dict:
     """ARC-UI-3098: a required detail the old window arts painted into themselves, a part of its own at the size of its place in the original (cut from the player's HD pack, one drawn by rule by `fixtures.py`)."""
     batch = FIXTURE_BATCH.get(fixture.windows[0], "BD-A")
     kind = "grid" if fixture.ident.startswith("grid.") else "fixture"
-    if not fixture.cut:
-        how = "no original art, drawn by fixtures.py (ARC-UI-3098)"
-    elif fixture.ident == sheet_parts.NEEDLE:
-        how = "cut from the player's own HD pack by sheet_parts.py (ARC-UI-3321)"
-    elif fixture.ident in window_parts.BY_ID:
-        how = "cut from the player's own HD frame by window_parts.py (ARC-UI-3474)"
-    elif fixture.ident in sheet_parts.BY_ID:
-        how = "cut from the player's own HD frame by sheet_parts.py (ARC-UI-3321)"
-    else:
-        how = "cut from the player's own HD frame by label_parts.py (ARC-UI-3299)"
-    part = new_part(fixture.ident, kind, "zone" if kind == "grid" else "window", list(fixture.windows), batch, batch, f"{fixture.note}; {how}")
+    tool = fixture_tool(fixture)
+    how = ("no original art, drawn by fixtures.py (ARC-UI-3098)" if tool == "fixtures" else
+           f"cut from the player's own HD {'pack' if fixture.ident == sheet_parts.NEEDLE else 'frame'} by {tool}.py ({CUT_TASKS[tool]})")
+    part = new_part(fixture.ident, kind, "zone" if kind == "grid" else "window", list(fixture.windows), batch, batch, f"{fixture.note}; {how}",
+                    master=True, provenance=f"rule:{tool}:{fixture.ident}")
     part["size"], part["size_basis"] = list(fixture.master), "placed"
     return part
 
