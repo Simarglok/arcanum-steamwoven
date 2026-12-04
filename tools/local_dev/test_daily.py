@@ -272,24 +272,37 @@ class DailyTests(unittest.TestCase):
         self.assertIn("kit FAIL: the kit step did not run: could not extract x ", self.report())
         self.assertNotIn("kit PASS", self.report())
 
-    def test_a_day_that_builds_names_the_kit_result_of_each_package(self) -> None:  # ARC-DEV-4102
-        self.texts["package-mac"] = "package: KIT install PASS: 5 accepted parts in each of 1x under /baked, 2 step files baked now\n"
-        self.texts["package-win"] = ("package: KIT install FAIL: 1 of 5 accepted parts are missing from the baked sets: plate.a\n"
-                                     "package: FAIL step kit FAILED exit=1 log=/x/kit.log\n")
+    def test_a_day_that_builds_names_the_kit_result_of_each_package_from_its_raw_kit_log(self) -> None:  # ARC-DEV-4102
+        missing = ", ".join(f"plate.part_{number:03}" for number in range(60))  # longer than a quiet summary keeps
+        verdicts = {"package-mac": "KIT install PASS: 5 accepted parts in each of 1x under /baked, 2 step files baked now\n",
+                    "package-win": f"KIT install FAIL: 60 of 65 accepted parts are missing from the baked sets: {missing}\n"}
+
+        def with_kit_log(command, cwd, environment, log, minutes) -> int:
+            if log.stem in verdicts:  # as ./arcanum package: its own raw kit.log; the step's output is a quiet summary
+                folder = self.output / "logs" / package.PLATFORMS[log.stem.removeprefix("package-")].folder
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / "kit.log").write_text(verdicts[log.stem])
+            return self.runner(command, cwd, environment, log, minutes)
+
+        self.texts = {"package-mac": "PASS exit=0 ran=60s lines=90 log=/q/x.log\n", "package-win": "FAIL exit=1 ran=2s\n"}
         self.codes["package-win"] = 1
-        self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertEqual(daily.daily(root=self.repo, output=self.output, fetch=False, force=False, keep_work=False,
+                                     dry_run=False, runner=with_kit_log, environ=self.environ,
+                                     now=lambda: datetime(2026, 10, 29, 4, 0, tzinfo=timezone.utc)), daily.FAIL)
         report = self.report()
         self.assertIn("\nkit PASS: 5 accepted parts in each of 1x under /baked, 2 step files baked now [package-mac]\n", report)
-        self.assertIn("\nkit FAIL: 1 of 5 accepted parts are missing from the baked sets: plate.a "
+        self.assertIn(f"\nkit FAIL: 60 of 65 accepted parts are missing from the baked sets: {missing} "
                       f"(log {self.output / 'logs' / 'windows' / 'kit.log'}) [package-win]\n", report)
         self.assertIn("RESULT FAIL package win failed", report)
+        # Package steps that end before their kit step leave the earlier logs: those are not this day's result.
+        self.assertEqual(self.run_daily(force=True), daily.FAIL)
+        self.assertNotIn("\nkit ", self.report())
 
-    def test_a_kit_line_needs_a_verdict_or_a_failed_kit_step(self) -> None:  # ARC-DEV-4102
+    def test_a_kit_line_without_a_verdict_or_after_a_failed_step_is_a_fail(self) -> None:  # ARC-DEV-4102
         log = Path("/l/kit.log")
-        self.assertIsNone(daily.kit_line("package: kit: this commit has no kit install tool\n", log, False))
-        self.assertEqual(daily.kit_line("package: KIT install SKIP: no kit on this machine\n", log, False),
+        self.assertEqual(daily.kit_line("KIT install SKIP: no kit on this machine\n", log, False),
                          "kit SKIP: no kit on this machine")
-        self.assertEqual(daily.kit_line("package: FAIL step kit FAILED exit=1\nTraceback\n", log, True),
+        self.assertEqual(daily.kit_line("Traceback\n", log, False),
                          "kit FAIL: the kit step gave no verdict line (log /l/kit.log)")
         self.assertIn("kit FAIL: the kit step failed after its verdict PASS: ok",
                       daily.kit_line("KIT install PASS: ok\n", log, True))

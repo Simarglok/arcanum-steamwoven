@@ -68,8 +68,7 @@ TEMP_PREFIX = "arcanum-daily-"
 SMOKE_GATES = ("build", "import")
 SUMMARY_LINE = re.compile(r"^\s+(\S+)\s+(PASS|FAIL|ORDER) exit=(\d+)$")  # ORDER: ARC-DEV-396, a group that fails only after other stages
 LOCK = "arcanum-daily.lock"
-KIT_VERDICT = re.compile(r"^(?:package: )?KIT install (PASS|SKIP|FAIL): (.*?)\r?$", re.MULTILINE)  # ARC-DEV-4102
-KIT_STEP_FAILED = "step kit FAILED"  # package.step's own words, in a package step's output
+KIT_VERDICT = re.compile(r"^KIT install (PASS|SKIP|FAIL): (.*?)\r?$", re.MULTILINE)  # ARC-DEV-4102
 KIT_CHECK = "[day without a package build"  # marks the report's one line of a kit check outside a build
 EXPORT_GATES = "export-gates"  # ARC-DEV-3648
 EXPORT_SCRIPT = "tools/terrain-viewer/Godot/tools/validate-macos.sh"
@@ -458,17 +457,32 @@ def remove_stale(root: Path, temporary: Path, prefix: str = TEMP_PREFIX) -> list
     return removed
 
 
-def kit_line(text: str, log: Path, failed: bool) -> str | None:
-    """ARC-DEV-4102: the report's line of a kit step, from the verdict `kit_install.py` prints last (in its own log, or in a
-    package step's output as `package: KIT install ...`). A FAIL line keeps the verdict, which names the missing parts, and
-    the kit log; a failed step without a verdict is a FAIL too. None when there is neither (the step was not reached)."""
+def kit_line(text: str, log: Path, failed: bool) -> str:
+    """ARC-DEV-4102: the report's line of a kit step that ran, from the verdict `kit_install.py` prints last, read from the
+    step's own raw log (a package step's output is a quiet run's summary, which may leave the verdict out or cut it). A FAIL
+    line keeps the whole verdict, which names the missing parts, and the log; a log without a verdict is a FAIL too."""
     found = KIT_VERDICT.findall(text)
     status, detail = found[-1] if found else ("FAIL", "the kit step gave no verdict line")
     if failed and status != "FAIL":
         status, detail = "FAIL", f"the kit step failed after its verdict {status}: {detail}"
-    if not found and not failed:
-        return None
     return f"kit {status}: {detail}" + (f" (log {log})" if status == "FAIL" else "")
+
+
+def file_mark(path: Path) -> tuple[int, int] | None:
+    """Which file is at `path` and when it was written: a package step that never reached its kit step leaves the log of
+    an earlier run as it was."""
+    try:
+        found = path.stat()
+    except OSError:
+        return None
+    return found.st_ino, found.st_mtime_ns
+
+
+def read_kit_log(log: Path) -> str:
+    try:
+        return log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
 
 
 def add_kit_check(output: Path, line: str) -> None:
@@ -527,8 +541,7 @@ def installed_kit(root: Path, output: Path, commit: str, environ: dict[str, str]
         say(f"FAIL {error}")
         code, problem = FAIL, str(error).splitlines()[0]
     if ran:
-        text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
-        line = kit_line(text, log, code != PASS)
+        line = kit_line(read_kit_log(log), log, code != PASS)
     else:
         line = f"kit FAIL: the kit step did not run: {problem}" if code != PASS else None
     if line is not None:
@@ -703,10 +716,11 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 day.note(f"package-{key} NOT RUN owner is playing")
                 held.append(key)
                 continue
-            value, text = day.run(package_step(key, commit, line))
-            kit = kit_line(text, output / "logs" / package.PLATFORMS[key].folder / "kit.log", KIT_STEP_FAILED in text)
-            if kit:  # ARC-DEV-4102
-                day.note(f"{kit} [package-{key}]")
+            kit_log = output / "logs" / package.PLATFORMS[key].folder / "kit.log"
+            before = file_mark(kit_log)
+            value = day.run(package_step(key, commit, line))[0]
+            if file_mark(kit_log) not in (None, before):  # ARC-DEV-4102: this step ran its kit step
+                day.note(f"{kit_line(read_kit_log(kit_log), kit_log, False)} [package-{key}]")
             (packaged if value == 0 else held if value == package.HELD_EXIT else failed).append(key)
         stale = package.stale_profiling(root, output, commit) if packaged else None
         if stale:  # ARC-DEV-3478: the step's own line stays in its log; the report and stdout say it

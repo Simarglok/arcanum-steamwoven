@@ -268,14 +268,14 @@ of context and last error, and a `RESULT` line, to
 `DAILY` lines.
 
 **Kit line** (ARC-DEV-4102). The report states the [kit step](#steamwoven-kit-step-arc-dev-3475)'s verdict, as
-`kit_install.py` printed it: `kit PASS: N accepted parts ...`, `kit SKIP: no kit on this machine ...`, or
-`kit FAIL: ... (log PATH)`, which names the missing parts (or the bake's first error, or that no verdict came) and the
-step's `kit.log`. A day that builds has one line per package step, ending `[package-mac]` or `[package-win]`, with the
-log in `artifacts/packages/logs/<platform folder>/`. A day without a build adds its line to the last report (one is made if
-there is none), ending `[day without a package build TIME, commit C]`; it replaces the line an earlier such day added
-and leaves every other line, so a `failed commit` line still holds. A day on which the kit step did not run (the owner
-playing, a commit from before the step, a package step that ended before it, `--dry-run`) adds none, and an earlier line
-keeps its date.
+`kit_install.py` printed it in the step's raw `kit.log`: `kit PASS: N accepted parts ...`, `kit SKIP: no kit on this
+machine ...`, or `kit FAIL: ... (log PATH)`, which names the missing parts (or the bake's first error, or that no
+verdict came) and the step's `kit.log`. A day that builds has one line per package step, ending `[package-mac]` or
+`[package-win]`, with the log in `artifacts/packages/logs/<platform folder>/`. A day without a build adds its line to
+the last report (one is made if there is none), ending `[day without a package build TIME, commit C]`; it replaces the
+line an earlier such day added and leaves every other line, so a `failed commit` line still holds. A day on which the
+kit step did not run (the owner playing, a commit from before the step, a package step that ended before it,
+`--dry-run`) adds none, and an earlier line keeps its date.
 
 Nothing else under `artifacts/packages` is written by `daily` itself, so the bug reports beside a package
 (`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS`, `SKIP` of a packaged commit or a
