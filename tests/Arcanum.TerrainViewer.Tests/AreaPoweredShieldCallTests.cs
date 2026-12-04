@@ -93,7 +93,7 @@ public sealed class AreaPoweredShieldCallTests
     {
         With(hero: true, cells: 0, (host, session, pc, shield) =>
         {
-            var set = host.Scripts.CallAdmissionFor(null);
+            var set = host.Scripts.CallAdmission;
             Assert.IsTrue(set.Conditions.Contains(ScrCatalogue.Condition.IsWieldingItem) && set.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits));
             Assert.IsTrue(AreaScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.UseAmmoUnits), "ARC-SCRIPT-3565: the shared applier spends ammunition at every point");
             // A carried item with the shield's name number, worn: the wear question answers its name with no use host; an empty location and another object answer nothing.
@@ -154,7 +154,7 @@ public sealed class AreaPoweredShieldCallTests
         var program = content.Script(29016).Program!;
         Assert.IsTrue(ScrAdmission.AdmitFrom(program, SessionItemScripts.Admission, 0).IsAdmitted, "wield on, from line 0");
         With(hero: true, cells: 0, (host, session, pc, shield) =>
-            Assert.IsTrue(ScrAdmission.AdmitFrom(program, host.Scripts.CallAdmissionFor(null), 3).IsAdmitted, "the call, from line 3, without a use host"));
+            Assert.IsTrue(ScrAdmission.AdmitFrom(program, host.Scripts.CallAdmission, 3).IsAdmitted, "the call, from line 3, without a use host"));
     }
 
     // A synthetic SCR file: one action per line, each with (kind, value) operands.

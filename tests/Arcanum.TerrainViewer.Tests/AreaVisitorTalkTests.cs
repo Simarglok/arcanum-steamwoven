@@ -299,20 +299,16 @@ public sealed class AreaVisitorTalkTests
     }
 
     [TestMethod]
-    public void A_carried_companion_keeps_the_narrow_script_set_and_the_maps_own_speakers_the_wide_one()
+    public void A_carried_companion_is_marked_carried_and_the_maps_own_speakers_are_not()
     {
         var (template, area) = Load();
         using var session = ConversationSessionFixture.Create(Visited.RuntimeMap);
         var own = OwnSpeaker(template);
         var host = new AreaConversationHost(area, Visited, [own], null, session, party: true);
         var speaker = host.AdmitVisitor(template, out _)!;
-        host.Scripts.QueryHost = () => null;
         Assert.IsTrue(host.IsCarried(speaker));
         Assert.IsFalse(host.IsCarried(own));
         Assert.IsFalse(host.IsCarried(speaker with { Index = 5 }), "a speaker this host does not list is not carried");
-        // Without a use host both sets are the narrow one; the carried companion's never widens (a query about it would be answered with no row).
-        Assert.AreSame(AreaScriptHost.Admission, host.Scripts.AdmissionFor(host.Scripts.Object(speaker)));
-        Assert.AreSame(host.Scripts.RunAdmission, host.Scripts.AdmissionFor(host.Scripts.Object(own)));
     }
 
     [TestMethod]

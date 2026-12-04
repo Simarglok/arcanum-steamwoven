@@ -82,6 +82,13 @@ quick load, a reset), adds their frames to the shown frame repository and lists 
 quick load or a fresh run on a foreign map his window is read around the cell recorded when he left, his body is drawn and follows, and the
 resolver finds his record there, so the AI no longer keeps him out of its rules (`AreaAiHost.Unresolved` stays for a record that cannot be read).
 
+### Scripts of a carried companion (ARC-SCRIPT-3530)
+
+`AreaScriptWorld.Companions` gives the use-script host the companions the party holds on the shown map, each with the record of its home map (`AreaScriptCompanion`; ledger [XM1–XM5](../research/ledger/scripts.md#scripts-of-a-companion-carried-from-another-map-arc-script-3530)).
+The host reads such an object like one of the shown map's under either map's number: rows, held items (the viewer attaches the home seed when it binds the companions), the vicinity lists, its live cell, and its
+heartbeat, will-KOS, catching-thief, combat and other event points. Its recorded state (script slots, off, faction, standpoints, name, art) is written on the home map. The viewer's script combat reads of a companion go
+by identity. Not built: the destroy or transform of a companion carried from another map (the run is left unapplied), and the held items of a companion whose home is another window of the shown map number (the resolver's extra windows are not attached).
+
 ## Not ready
 
 - A companion that left its home before this slice recorded `npc.home` (a save from an earlier build, with the companion already away) has no
@@ -132,9 +139,8 @@ visitor host cache (`_visitorHosts`, `_talkHost`, `VisitorHost`, `VisitorCallHos
 - **Where the state lives.** The speaker's dialog state (its local flags, script slot, counters and follow consent) stays under its entity on its
   record's map, `template.Home` (`AreaConversationHost.StateMap(speaker)`, `AreaConversationState.MapOf`), as ARC-WORLD-048 had it, so a talk
   where it visits and a talk at home read and write the same keys; the map's own speakers keep the shown map's. Everything else about the
-  speaker is the shown map's: its object stands on that map for the scripts (`AreaScriptHost.Object`; `Pc` and the speaker share the map), but a run on it keeps the narrow script set the visitor host ran with
-  (`AreaScriptHost.AdmissionFor`: no `QueryHost` queries, since the shown map's use host holds neither a row nor a seed holder for an object of another
-  map and would answer a query about it wrongly instead of refusing it; the map's own speakers keep the wide set), its reaction and follow standing are the session's by entity, JO, WA, UW and LV go to the session party
+  speaker is the shown map's: its object stands on that map for the scripts (`AreaScriptHost.Object`; `Pc` and the speaker share the map), and since ARC-SCRIPT-3530 a run on it uses the same script set as on any speaker
+  (the use host reads the companion by its home map's record; [scripts](#scripts-of-a-carried-companion-arc-script-3530)), its reaction and follow standing are the session's by entity, JO, WA, UW and LV go to the session party
   with the follow facts the template carries. One entity keeps one state until the object directory (MIG6) moves it onto the object.
 - **Admission.** The viewer asks for every companion standing here before it looks for a speaker (click, hover, nearest in reach, the status line,
   a deferred call's attachee: `AdmitCompanionSpeakers`, `AdmitCallAttachee`); admitting is idempotent, a companion the host lists already (its own

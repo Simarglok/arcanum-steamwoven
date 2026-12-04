@@ -1,0 +1,163 @@
+using System.Buffers.Binary;
+using Arcanum.Data.Area;
+using Arcanum.Data.Content;
+using Arcanum.Data.Scripts;
+using Arcanum.Scripting.GlobalFlags;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+using Arcanum.TerrainViewer.Core;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.TerrainViewer.Tests;
+
+/// <summary>ARC-SCRIPT-3530 (epic #3523, slice 7; ledger XM1–XM5): the scripts of a companion carried from its home map 1 to the shown map 2 run the whole engine, its
+/// record read as one of the shown map's and its state kept on its home map. Synthetic scripts over the strict owner fixture (no original data).</summary>
+[TestClass]
+public sealed class AreaCarriedCompanionScriptTests
+{
+    private const byte Number = 3, GlobalFlag = 4, Local = 2, AttacheeRole = 1;
+    private const int RanFlag = 2371, NpcType = 16;
+    private static readonly SessionMapId Home = new(1), Visited = new(2);
+
+    private readonly record struct Clause(int Type, params (byte Kind, int Value)[] Operands);
+    private static (byte, int) N(int value) => (Number, value);
+    private static (Clause, Clause, Clause) If(Clause condition, Clause onTrue, Clause onFalse) => (condition, onTrue, onFalse);
+    private static (Clause, Clause, Clause) Do(Clause action) => (new(0), action, new(0));
+
+    private static byte[] Program(params (Clause Condition, Clause OnTrue, Clause OnFalse)[] lines)
+    {
+        var bytes = new byte[64 + lines.Length * 132];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(52), lines.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(56), lines.Length);
+        for (var line = 0; line < lines.Length; line++)
+            foreach (var (offset, clause) in new[] { (0, lines[line].Condition), (44, lines[line].OnTrue), (88, lines[line].OnFalse) })
+            {
+                var slot = bytes.AsSpan(64 + line * 132 + offset, 44);
+                BinaryPrimitives.WriteInt32LittleEndian(slot, clause.Type);
+                for (var i = 0; i < clause.Operands.Length; i++) { slot[4 + i] = clause.Operands[i].Kind; BinaryPrimitives.WriteInt32LittleEndian(slot[(12 + 4 * i)..], clause.Operands[i].Value); }
+            }
+        return bytes;
+    }
+
+    private static void WithContent(Action<ScriptContent> test)
+    {
+        var root = Directory.CreateTempSubdirectory("arc-script-3530-");
+        try
+        {
+            void Write(string relative, byte[] bytes)
+            {
+                var path = Path.Combine(root.FullName, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, bytes);
+            }
+            Write("tig.dat", AreaOwnerFixture.Dat());
+            Write("modules/Syn.dat", AreaOwnerFixture.Dat());
+            // 921: get object type of the attachee (a command the narrow set did not hold), global flag 2371 only for an NPC.
+            Write("scr/00921type.scr", Program(
+                Do(new(ScrCatalogue.Action.GetObjectType, (AttacheeRole, 0), (Local, 0))),
+                If(new(ScrCatalogue.Condition.Equal, (Local, 0), N(NpcType)), new(ScrCatalogue.Action.Assign, (GlobalFlag, RanFlag), N(1)), new(ScrCatalogue.Action.DoNothing))));
+            // 922: sets the slot's local flag 1.
+            Write("scr/00922local.scr", Program(Do(new(ScrCatalogue.Action.SetLocalFlag, N(1)))));
+            // 923: toggles the attachee off.
+            Write("scr/00923toggle.scr", Program(Do(new(ScrCatalogue.Action.ToggleState, (AttacheeRole, 0)))));
+            // 924: destroys the attachee.
+            Write("scr/00924destroy.scr", Program(Do(new(ScrCatalogue.Action.Destroy, (AttacheeRole, 0)))));
+            using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
+            test(content);
+        }
+        finally { root.Delete(true); }
+    }
+
+    private static bool Flag(GameSessionOwner session, int flag) =>
+        session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true;
+
+    // The companion's record as its home map holds it: an NPC with one script slot at the point.
+    private static AreaObjectRecord Record(AreaCompanionTemplate template, int point = ScrPoint.Heartbeat, int script = 922) => template.Speaker.Row with
+    {
+        // The fixture's stand-in body is a static of the area; a companion is a mobile object, named by its id.
+        Key = template.Key with { Kind = AreaSourceKind.Mobile }, Type = NpcType,
+        EffectiveFields = [.. template.Speaker.Row.EffectiveFields.Where(f => f.Slot is not (31 or 18)),
+            new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(point, [0, 0, script])], null),
+            new AreaFieldValue(18, AreaPresence.Value, AreaValueOrigin.Instance, 0u, [], null)],
+    };
+
+    private static AreaUseScriptHost Uses(GameSessionOwner session, ScriptContent content, AreaCompanionTemplate template, AreaObjectRecord? record) =>
+        new(session, Visited.RuntimeMap, [], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null,
+            CritterCell: obj => obj.Map == Home.RuntimeMap && obj.Code == template.Entity ? new(13, 20) : null,
+            Companions: () => record is null ? [] : [new(template.Entity, record, Home.RuntimeMap)]));
+
+    [TestMethod]
+    public void A_carried_companions_deferred_call_runs_a_command_of_the_whole_set_over_its_home_record()
+    {
+        WithContent(content =>
+        {
+            var (template, area) = AreaVisitorTalkTests.Load();
+            foreach (var known in new[] { true, false })
+            {
+                using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+                var talk = new AreaConversationHost(area, Visited, [], content, session, party: true, null);
+                var speaker = talk.AdmitVisitor(template, out var refusal)!;
+                Assert.IsNull(refusal);
+                var uses = Uses(session, content, template, known ? Record(template) : null);
+                talk.Scripts.QueryHost = () => uses;
+                var pc = new SessionScriptRole(Visited, SessionEventKinds.PlayerEntity);
+                Assert.IsTrue(talk.RunCall(new(921, 0, pc, new(Visited, AreaConversationState.EntityId(speaker.Row))), out var detail), detail);
+                Assert.AreEqual(known, Flag(session, RanFlag), "the object type is read from the companion's record; without it the line fails alone");
+            }
+        });
+    }
+
+    [TestMethod]
+    public void A_carried_companions_heartbeat_runs_and_keeps_its_slot_on_the_home_map()
+    {
+        WithContent(content =>
+        {
+            var (template, _) = AreaVisitorTalkTests.Load();
+            using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+            var record = Record(template);
+            var uses = Uses(session, content, template, record);
+            var ran = uses.RunHeartbeat(record, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(922, ran.Run!.Script);
+            Assert.AreEqual(2u, uses.Slot(new(Visited.RuntimeMap, template.Entity), ScrPoint.Heartbeat)!.Value.LocalFlags);
+            Assert.AreEqual(Home, session.QueryObjectRecordMap(MapChangeKey.ForEntity(template.Entity, "scr19.lf")), "the state stays on the record's map");
+        });
+    }
+
+    [TestMethod]
+    public void A_carried_companion_is_among_the_critters_around_the_hero_and_its_toggle_is_kept_on_the_home_map()
+    {
+        WithContent(content =>
+        {
+            var (template, _) = AreaVisitorTalkTests.Load();
+            using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+            var record = Record(template, script: 923);
+            var uses = Uses(session, content, template, record);
+            var companion = new ScrObjectRef(Visited.RuntimeMap, template.Entity);
+            CollectionAssert.Contains(uses.CrittersInVicinity(uses.Pc).ToArray(), companion);
+            var ran = uses.RunHeartbeat(record, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(AreaUseScriptHost.SwitchedOff(session, Visited.RuntimeMap, template.Entity), "an object is off wherever it is asked about");
+            Assert.AreEqual(Home, session.QueryObjectRecordMap(MapChangeKey.ForEntity(template.Entity, "obj.off")));
+            CollectionAssert.DoesNotContain(uses.CrittersInVicinity(uses.Pc).ToArray(), companion);
+        });
+    }
+
+    [TestMethod]
+    public void A_destroy_of_a_companion_carried_from_another_map_leaves_the_run_unapplied()
+    {
+        WithContent(content =>
+        {
+            var (template, _) = AreaVisitorTalkTests.Load();
+            using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+            var record = Record(template, script: 924);
+            var uses = Uses(session, content, template, record);
+            var ran = uses.RunHeartbeat(record, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreNotEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome);
+            StringAssert.Contains(ran.Detail, "carried from another map");
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(session, Visited.RuntimeMap, template.Entity));
+        });
+    }
+}

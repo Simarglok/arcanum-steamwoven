@@ -354,6 +354,14 @@ public sealed class AreaInventoryHost
             Console.WriteLine($"ARC-DEV-087 holder-map-attach refused map={map} failure={refused}");
     }
 
+    /// <summary>ARC-SCRIPT-3530: reads the home map of a companion carried here (<paramref name="home"/>) through the resolver, when nothing has resolved it yet (after a restore on another
+    /// map), and attaches its seed (<see cref="AttachHolderMap"/>), so a script's item questions find its list before any other read of it.</summary>
+    public void AttachCompanionHome(GameSessionOwner session, string entity, int home)
+    {
+        _resolver.Resolve(entity, home);
+        AttachHolderMap(session, entity);
+    }
+
     /// <summary>The ground item, dead NPC or (ARC-WORLD-101) standing container a press on <paramref name="key"/> acts on; null for
     /// anything else (a taken item, a living NPC, a broken container, an object of a map without a seed). A ground item the session will
     /// refuse (gold, ammunition, a key ring, a pickup or insert script) is still a target: the click reports the refusal, as a locked container's
