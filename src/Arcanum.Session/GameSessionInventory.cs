@@ -469,9 +469,11 @@ public static class SessionItemScripts
 
     /// <summary>
     /// ARC-SCRIPT-3893 (#3526): the set of an item event's runs while the host has a world service (<see cref="ISessionItemWorldHost.WorldService"/>): the whole interpreter set. The session answers what it plans in the move
-    /// and the world service the rest; an effect a move cannot apply refuses the move.
+    /// and the world service the rest; an effect a move cannot apply refuses the move. ARC-SCRIPT-4067: without adjust gold (35), which no item event reaches (ledger MSC13): a move
+    /// cannot change the gold, so that line fails alone.
     /// </summary>
-    public static ScrAdmissionSet Admission => ScrAdmissionSet.Latest;
+    public static ScrAdmissionSet Admission { get; } = new("latest-item-events", ScrAdmissionSet.Latest.Conditions, ScrAdmissionSet.Latest.Actions.Where(a => a != ScrCatalogue.Action.AdjustGold),
+        ScrAdmissionSet.Latest.ValueKinds, ScrAdmissionSet.Latest.FocusKinds, ScrAdmissionSet.Latest.CounterIndexWraps);
 
     /// <summary>
     /// The commands an item event's script may use without a world service: <see cref="ScrAdmissionSet.S6"/> without the dialog action (no

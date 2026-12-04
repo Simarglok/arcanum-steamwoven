@@ -46,6 +46,7 @@ public sealed class AreaScriptAttackAdmissionTests
         Console.WriteLine($"installed scripts with an attack {carriers.Count}; admitted whole: " + string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}")));
         // 79 installed scripts carry the action (111 clauses, the census of ScrAttackActionCensusRealDataTests): S33 admits 32 whole, the use host's one set (ARC-SCRIPT-3914; with transform object, ARC-SCRIPT-3915, scripts 1105, 1198, 3087 and the thrown item's 29017 too) 76, the talk sets 75 and 76.
         // ARC-SCRIPT-3528: with the combat readings (get weapon type, get armor coverage) the whole-interpreter sets admit the script that held one of them.
-        Assert.AreEqual((79, 32, 77, 76, 77), (carriers.Count, counts["S33"], counts["use host"], counts["talk"], counts["skill talk"]));
+        // ARC-SCRIPT-4067: with the gold and follower commands the use host's set admits every carrier.
+        Assert.AreEqual((79, 32, 79, 78, 79), (carriers.Count, counts["S33"], counts["use host"], counts["talk"], counts["skill talk"]));
     }
 }

@@ -140,7 +140,7 @@ public sealed class ScriptTriggerCensusTests
 
     /// <summary>The number of run contexts in <c>ScriptTriggerRefusalBaseline.txt</c>: those that reach a line their host's set does not run (ARC-SCRIPT-3527: the line fails alone; no
     /// context is refused whole). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
-    private const int MaxFailingLineContexts = 6;
+    private const int MaxFailingLineContexts = 1;
 
     /// <summary>
     /// ARC-DEV-2816 and ARC-SCRIPT-3524 (epic #3523, docs/research/script-trigger-conditions.md): the guard on what the installed scripts reach that no set runs. Over all installed data (every prototype, every map's own sectors and mobiles,
@@ -164,8 +164,8 @@ public sealed class ScriptTriggerCensusTests
         // ARC-SCRIPT-3893 (ledger TZ67, TZ69): the item-event set is the whole interpreter set; no installed item-event run reaches an effect a move cannot apply or a question the item host does not answer.
         var items = contexts.Where(c => ScriptContextCensus.IsItemKind(c.Kind)).ToArray();
         var unanswered = items.Where(c => census.Reaches(c, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.TransformObject, ScrCatalogue.Action.UnfogTownMap, ScrCatalogue.Action.QueueNewspaper,
-                ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.QueueSlide, ScrCatalogue.Action.StopScriptEyeCandy, ScrCatalogue.Action.Dialog, ScrCatalogue.Action.GetWeaponType)
-            || census.Tests(c, ScrCatalogue.Condition.HasItemNamed, ScrCatalogue.Condition.IsWieldingItem) || census.Focuses(c, ScrFocusKind.EveryPortalInVicinity, ScrFocusKind.AnyPortalInVicinity)).ToArray();
+                ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.QueueSlide, ScrCatalogue.Action.StopScriptEyeCandy, ScrCatalogue.Action.Dialog, ScrCatalogue.Action.GetWeaponType, ScrCatalogue.Action.AdjustGold)
+            || census.Tests(c, ScrCatalogue.Condition.HasItemNamed, ScrCatalogue.Condition.IsWieldingItem, ScrCatalogue.Condition.HasGold) || census.Focuses(c, ScrFocusKind.EveryPortalInVicinity, ScrFocusKind.AnyPortalInVicinity)).ToArray();
         Assert.AreEqual(0, unanswered.Length, "an item-event run reaches what its host does not do: " + string.Join("; ", unanswered.Take(10)));
         var rows = failing.Select(r => FormattableString.Invariant($"{r.Context.Kind}\t{r.Context.Script}\t{r.Context.Line}\t{r.Command}")).ToArray();
         if (Environment.GetEnvironmentVariable("ARC_SCRIPT_REFUSAL_BASELINE_WRITE") is { Length: > 0 } output) File.WriteAllLines(output, rows);
@@ -211,6 +211,25 @@ public sealed class ScriptTriggerCensusTests
             var context = new ScriptContext(kind, script, line);
             Assert.IsTrue(contexts.Contains(context), $"{kind} script {script} line {line} is an installed context");
             Assert.IsTrue(census.Reaches(context, action), $"script {script} reaches action {action}");
+            Assert.IsNull(census.FailingLine(context), $"script {script}");
+        }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4067 (ledger MSC13; AC2): the five installed dialog contexts that use a gold or follower command run no line outside their host's set: script 1000 line 75 (has gold, adjust gold), 1047, 1116 and 1605 (has max followers)
+    /// and 1243 (waiting for leader). Opt-in: <c>DAT_ROOT</c>.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_scripts_that_use_gold_or_follower_commands_run_every_line_their_set_reaches()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var census = InstalledScriptRoots.Read(root).Census;
+        var contexts = census.Walk();
+        foreach (var (script, line) in new[] { (1000, 75), (1047, 48), (1116, 22), (1605, 14), (1243, 23) })
+        {
+            var context = new ScriptContext(ScriptContextCensus.DialogKind, script, line);
+            Assert.IsTrue(contexts.Contains(context), $"script {script} line {line} is an installed context");
+            Assert.IsTrue(census.Reaches(context, ScrCatalogue.Action.AdjustGold) || census.Tests(context, ScrAdmissionSet.GoldFollowerConditions.ToArray()), $"script {script} uses a command");
             Assert.IsNull(census.FailingLine(context), $"script {script}");
         }
     }

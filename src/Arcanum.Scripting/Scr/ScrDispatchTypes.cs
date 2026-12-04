@@ -351,6 +351,25 @@ public interface IScrItemArtQueries
 }
 
 /// <summary>
+/// ARC-SCRIPT-4067 (ledger MSC9–MSC11, MSC13): the questions of has gold (2), has max followers (23), waiting for leader (52) and adjust gold (35). A host whose admission set holds one of them
+/// implements this (<see cref="ScrRunOptions"/> refuses the set otherwise). A null answer is an object or a fact the host does not know.
+/// </summary>
+public interface IScrGoldFollowerQueries
+{
+    /// <summary>The gold has gold (0x4451B0 condition 2) reads of the object as the run found it: the PC's gold. Null for any other object (an installed run asks only the PC).</summary>
+    int? GoldHeld(ScrObjectRef obj);
+
+    /// <summary>Whether the host applies adjust gold (35) of this amount to the object: the PC losing gold (the one case an installed run reaches).</summary>
+    bool CanAdjustGold(ScrObjectRef obj, int amount);
+
+    /// <summary>Has max followers (condition 23): true for an object that is no PC, and for a PC whose max followers stat (15) is 0 or not above its followers that are not forced.</summary>
+    bool? HasMaxFollowers(ScrObjectRef obj);
+
+    /// <summary>Waiting for leader (condition 52): true only for an NPC with the wait flag (NPC flag 0x8).</summary>
+    bool? IsWaitingForLeader(ScrObjectRef obj);
+}
+
+/// <summary>
 /// ARC-SCRIPT-1661 (ledger CP12): the question of adjust stat (action 137, 0x447220 case 0x89), which the alignment weapon script 30252 runs at the wielder. A host whose admission set holds action 137 implements this interface.
 /// </summary>
 public interface IScrStatAdjustQueries
@@ -1020,6 +1039,8 @@ public enum ScrStateKind
     AddCurse,
     /// <summary>Remove curse (28): as <see cref="AddBlessing"/> for 0x4C3FA0.</summary>
     RemoveCurse,
+    /// <summary>ARC-SCRIPT-4067 (MSC9): adjust gold (35) of the PC: <see cref="ScrStateRequest.Value"/> the amount, below 0 and covered by the gold the run left the PC.</summary>
+    AdjustGold,
 }
 
 /// <summary>
@@ -1309,6 +1330,8 @@ public sealed record ScrRunOptions
             throw new ArgumentException("A set with get weapon type or get armor coverage needs a host that implements IScrItemArtQueries.", nameof(Admission));
         if (host is not IScrStatQueries && Admission.Actions.Contains(ScrCatalogue.Action.GetScrollDistance))
             throw new ArgumentException("A set with get scroll distance needs a host that implements IScrStatQueries.", nameof(Admission));
+        if (host is not IScrGoldFollowerQueries && (Admission.Conditions.Any(ScrAdmissionSet.GoldFollowerConditions.Contains) || Admission.Actions.Contains(ScrCatalogue.Action.AdjustGold)))
+            throw new ArgumentException("A set with has gold, has max followers, waiting for leader or adjust gold needs a host that implements IScrGoldFollowerQueries.", nameof(Admission));
         if (host is not IScrStatAdjustQueries && Admission.Actions.Contains(ScrCatalogue.Action.AdjustStat))
             throw new ArgumentException("A set with adjust stat needs a host that implements IScrStatAdjustQueries.", nameof(Admission));
         if (host is not IScrMagickTechQueries && Admission.Actions.Contains(ScrCatalogue.Action.GetMagickTechAdjustment))

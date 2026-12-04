@@ -89,6 +89,8 @@ internal sealed class ScrInterpreter
         public readonly Dictionary<int, int> GlobalQuests = new();
         public readonly HashSet<int> Quelled = new(), Learned = new();
         public readonly Dictionary<(ScrObjectRef Object, bool Curse, int Number), bool> Blessings = new();
+        // ARC-SCRIPT-4067 (MSC9): what the dispatch's own adjust gold requests changed of a PC's gold, which its later conditions and requests read back.
+        public readonly Dictionary<ScrObjectRef, long> GoldChanges = new();
         // Lines executed by every run of the dispatch (a project bound across nested calls).
         public int Executed;
         // ARC-SCRIPT-3527: the failed clauses of the dispatch, each once.
@@ -261,6 +263,10 @@ internal sealed class ScrInterpreter
         // Following: the first object's leader is the second object (both single objects in the set).
         ScrCatalogue.Condition.FollowingPc => FollowsObject(Object(c, 0, line), Object(c, 1, line)),
         ScrCatalogue.Condition.Jilted => _host.IsJilted(Object(c, 0, line)),
+        // MSC9–MSC11 (0x4451B0 cases 2, 0x17, 0x34): list conditions over operand 0; has gold passes a member whose gold is at least operand 1 (signed, read once).
+        ScrCatalogue.Condition.HasGold => HasGoldHolds(c, line),
+        ScrCatalogue.Condition.HasMaxFollowers => ListHolds(c, obj => GoldFollowers.HasMaxFollowers(obj) ?? throw new MissingObjectStop(line)),
+        ScrCatalogue.Condition.IsWaitingForLeader => ListHolds(c, obj => GoldFollowers.IsWaitingForLeader(obj) ?? throw new MissingObjectStop(line)),
         // GF9, FK5 (SG1–SG6): a guard condition on a group or follower focus kind tests each object of the list by the list rule (kind 13 every one, kind 14 one is enough).
         ScrCatalogue.Condition.PcQuestState or ScrCatalogue.Condition.HasItemNamed or ScrCatalogue.Condition.IsNamed or ScrCatalogue.Condition.IsWieldingItem or ScrCatalogue.Condition.HasReputation
             when (ScrFocusKind)c.Kind(0) is ScrFocusKind.EveryoneInGroup or ScrFocusKind.AnyoneInGroup or ScrFocusKind.EveryFollower or ScrFocusKind.AnyFollower => ListHolds(c, obj => GuardHolds(c, obj)),
@@ -601,6 +607,22 @@ internal sealed class ScrInterpreter
                 var value = Stats.EffectiveStat(who, stat) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
                 if (stat == DumbStat && value > DumbStat && Stats.IsDumbByBackground(who)) value = 1;
                 Set(a, 2, value, line);
+                return (Step.Next, 0);
+            }
+            case ScrCatalogue.Action.AdjustGold:
+            {
+                // MSC9 (0x447220 case 0x23): operand 0 an object, operand 1 signed. An amount of 0 does nothing; a loss takes effect only when the gold covers it (else nothing). A gain
+                // and an object that is no PC are reached by no installed run (MSC13): the host does not model them and the dispatch ends with nothing applied. An absent object stops the run (project choice).
+                var who = Object(a, 0, line);
+                var amount = Get(a, 1);
+                if (amount == 0) return (Step.Next, 0);
+                if (!GoldFollowers.CanAdjustGold(who, amount)) throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                var held = GoldOf(who) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                if (held + amount >= 0)
+                {
+                    _states.Add(new(ScrStateKind.AdjustGold, who, 0, amount));
+                    _shared.GoldChanges[who] = _shared.GoldChanges.GetValueOrDefault(who) + amount;
+                }
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.AdjustStat:
@@ -1683,6 +1705,18 @@ internal sealed class ScrInterpreter
 
     // SG6: the objects of a condition's operand 0 that the test holds for; true when at least one does and either all do or the focus kind is
     // one of the "any" kinds (one is enough), false for an empty list.
+    private bool HasGoldHolds(ScrClause c, int line)
+    {
+        var amount = Get(c, 1);
+        return ListHolds(c, obj => (GoldOf(obj) ?? throw new MissingObjectStop(line)) >= amount);
+    }
+
+    // The gold of an object as the dispatch left it.
+    private long? GoldOf(ScrObjectRef obj) => GoldFollowers.GoldHeld(obj) is { } held ? held + _shared.GoldChanges.GetValueOrDefault(obj) : null;
+
+    private IScrGoldFollowerQueries GoldFollowers => _host as IScrGoldFollowerQueries
+        ?? throw new InvalidOperationException("SCR_GOLD_FOLLOWER_QUERIES_REQUIRED: the admission set holds a gold or follower command and the host cannot answer it.");
+
     private bool ListHolds(ScrClause c, Func<ScrObjectRef, bool> test)
     {
         var list = Objects(c, 0);

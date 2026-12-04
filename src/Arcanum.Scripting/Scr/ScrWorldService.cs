@@ -6,7 +6,7 @@ namespace Arcanum.Scripting.Scr;
 /// </summary>
 public interface IScrWorldService : IScrSkillQueries, IScrObjectQueries, IScrAreaQueries, IScrReactionQueries, IScrStatQueries, IScrVitalQueries, IScrItemQueries, IScrCritterQueries,
     IScrCritterStateQueries, IScrCritterFieldQueries, IScrStatAdjustQueries, IScrMagickTechQueries, IScrPortalQueries, IScrGroupQueries, IScrContainerQueries,
-    IScrWorldQueries, IScrObjectStateQueries, IScrSpellQueries, IScrStoryQueries, IScrStoreQueries, IScrWorldObjectQueries, IScrItemArtQueries;
+    IScrWorldQueries, IScrObjectStateQueries, IScrSpellQueries, IScrStoryQueries, IScrStoreQueries, IScrWorldObjectQueries, IScrItemArtQueries, IScrGoldFollowerQueries;
 
 /// <summary>
 /// ARC-SCRIPT-3526: answers every question of <see cref="IScrWorldService"/> with <see cref="World"/>. A host overrides the questions it answers itself. <see cref="World"/>
@@ -53,6 +53,10 @@ public abstract class ScrDelegatingQueries : IScrWorldService
     public virtual int? ArmorOf(ScrObjectRef obj) => World.ArmorOf(obj);
     public virtual int? WeaponType(ScrObjectRef obj) => World.WeaponType(obj);
     public virtual int? ArmorCoverage(ScrObjectRef item) => World.ArmorCoverage(item);
+    public virtual int? GoldHeld(ScrObjectRef obj) => World.GoldHeld(obj);
+    public virtual bool CanAdjustGold(ScrObjectRef obj, int amount) => World.CanAdjustGold(obj, amount);
+    public virtual bool? HasMaxFollowers(ScrObjectRef obj) => World.HasMaxFollowers(obj);
+    public virtual bool? IsWaitingForLeader(ScrObjectRef obj) => World.IsWaitingForLeader(obj);
     public virtual bool CanAdjustStat(ScrObjectRef obj, int stat) => World.CanAdjustStat(obj, stat);
     public virtual int? MagickCancelPercent(ScrObjectRef item, ScrObjectRef attacker, ScrObjectRef target) => World.MagickCancelPercent(item, attacker, target);
     public virtual IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre) => World.PortalsInVicinity(centre);

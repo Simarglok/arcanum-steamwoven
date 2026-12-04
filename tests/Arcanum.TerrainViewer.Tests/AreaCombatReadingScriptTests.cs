@@ -40,7 +40,7 @@ public sealed class AreaCombatReadingScriptTests
         ]);
     }
 
-    private static GameSessionOwner HeroWithKit()
+    internal static GameSessionOwner HeroWithKit()
     {
         var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 0, 0, null, null, 385,
             [new(new(SessionItemType.Weapon, 6049, 4021, 101)), new(new(SessionItemType.Armor, 8188, 4022, 102))]);

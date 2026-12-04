@@ -93,7 +93,8 @@ public static class ScrCatalogue
             Daytime = 1, GlobalQuestState = 7, HasBlessing = 8, HasCurse = 9, RumorKnown = 40, RumorQuelled = 41,
             ObjIsOpen = 36, SectorIsBlocked = 45, MonsterGenDisabled = 46,
             MetPcBefore = 10, IsInvisible = 15, IsSurrendered = 25, IsInDialog = 26, CanSeeObject = 28, CanHearObject = 29, IsInvulnerable = 30, IsUndead = 38, IsProwling = 51,
-            BadAssociates = 11, MonsterOfType = 19, WithinRange = 34;
+            BadAssociates = 11, MonsterOfType = 19, WithinRange = 34,
+            HasGold = 2, HasMaxFollowers = 23, IsWaitingForLeader = 52;
     }
 
     /// <summary>Action types the project reads by name.</summary>
@@ -118,7 +119,8 @@ public static class ScrCatalogue
             TransferItem = 41, SetLockState = 53, CreateItem = 66, ToggleOpenClosed = 88, SetWrittenStart = 94, ToggleSectorBlocked = 106, ToggleMonsterGenerator = 110, TouchArt = 123,
             DestroyItemNamed = 126, ToggleItemInventoryDisplay = 127, QueueSlide = 131, EndGame = 132, QueueNewspaper = 85, FloatNewspaperHeadline = 86, GetLocation = 95, StopSpellOnObject = 130, PlaySpellEyeCandy = 104, StopScriptEyeCandy = 124, GetHitPoints = 107, GetFatiguePoints = 108, HealPoison = 128, AdjustStat = 137,
             GetSocialClass = 38, GetOrigin = 39, ToggleInvulnerability = 57, GetFaction = 89, Rename = 92, GetArmor = 32,
-            GetWeaponType = 70, GetScrollDistance = 90, GetArmorCoverage = 111;
+            GetWeaponType = 70, GetScrollDistance = 90, GetArmorCoverage = 111,
+            AdjustGold = 35;
     }
 
     /// <summary>Script file flags.</summary>

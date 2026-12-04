@@ -960,7 +960,15 @@ Slice 4 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3
 - Get weapon type and get armor coverage store into operand 1 and ask the host through `IScrItemArtQueries`. Weapon type: 1 with nothing on the weapon location, else bits 6..9 of the weapon's use art; the use-script host answers the hero and an NPC of the shown map, and an item move refuses it. Armor coverage: -1 for no object, no item and no armour, else bits 14..16 of the inventory art (an item's own row, or a made or kit item's prototype).
 - Get scroll distance stores the player's perception / 2 + 3 into operand 0 (0 without a player), through the stat question.
 - Slide and thrown-item sets are unchanged; the dialog host's narrower sets (without the shown map's use host, a carried companion) do not hold them.
-- Not built: the commands no installed run reaches ([ledger MSC8](../research/ledger/scripts.md#combat-readings-weapon-type-scroll-distance-armour-coverage-arc-script-3528)); gold, followers and the item vicinity are the next slices of #3528 (MSC9–MSC12).
+- Not built: the commands no installed run reaches ([ledger MSC8](../research/ledger/scripts.md#combat-readings-weapon-type-scroll-distance-armour-coverage-arc-script-3528)); gold and followers are [below](#gold-and-followers-arc-script-4067-set-s67), the item vicinity is [#2323](https://github.com/Simarglok/arcanum-steamwoven/issues/2323) (MSC12).
+
+## Gold and followers (ARC-SCRIPT-4067, set S67)
+
+`ScrAdmissionSet.S67` is S66 plus has gold (condition 2), has max followers (23), waiting for leader (52) and adjust gold (action 35), [ledger MSC9–MSC11, MSC13](../research/ledger/scripts.md#combat-readings-weapon-type-scroll-distance-armour-coverage-arc-script-3528).
+
+- The host answers through `IScrGoldFollowerQueries`; the use-script host answers, and the dialog host asks it.
+- Adjust gold is a state request of the run (`ScrStateKind.AdjustGold`) that the shared applier gives to `GameSessionOwner.TakeHeroGold`. Only the PC losing gold is modelled; a loss the gold does not cover asks nothing, and later has gold and adjust gold of the same run read what is left.
+- The item-event set is the whole interpreter set without adjust gold; a move whose script asks has gold is refused.
 
 ## Checks
 
