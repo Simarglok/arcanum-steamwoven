@@ -2061,7 +2061,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var line = Line(id, target, out var targetRow);
         var foreign = line?.Blocker is { } blocker && !ReferenceEquals(blocker, targetRow);
         return new(AttackerInactive: !Active(id), TargetGone: Gone(target), TargetDead: DeadCritter(target), ForeignBlocker: foreign,
-            NoPathToTarget: foreign && PlanPath(id, new AiPathRequest(AiPathKind.Attack, target, null, 1, false, false), touch: false) is null);
+            // ARC-AI-3997: the attack-possible test's path (0x4294F0 through 0x426560) asks the flag builder for the flag 0x10, unlike the approach.
+            NoPathToTarget: foreign && PlanPath(id, new AiPathRequest(AiPathKind.Attack, target, null, 1, false, false), touch: false, asksPassing: true) is null);
     }
 
     public AiReachFacts Reach(string id, string target)
@@ -2077,13 +2078,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ? TurnBasedRules.AttackCost(_session.QueryHeroAttack()?.WeaponSpeed ?? TurnBasedRules.UnarmedWeaponSpeed)
         : Values(id)?.AttackCost ?? TurnBasedRules.AttackCost(TurnBasedRules.UnarmedWeaponSpeed);
 
-    public AiPath? PlanPath(string id, AiPathRequest request) => PlanPath(id, request, touch: true);
+    /// <summary>The path of an NPC's walk. The attack's approach never asks for the request's flag 0x10, every other walk does (<see cref="PlansPastCritters"/>).</summary>
+    public AiPath? PlanPath(string id, AiPathRequest request) => PlanPath(id, request, touch: true, asksPassing: request?.Kind != AiPathKind.Attack);
 
     /// <summary>ARC-AI-1313: the light level at a world cell for the dark wander (<see cref="AreaAiScene.CellLight"/>; full light without one).</summary>
     public int CellLight(CellCoord cell) => _scene.CellLight?.Invoke(cell) ?? AttackRules.MaxLightLevel;
 
     // A facts question (AttackFacts) plans without touching: a touch can load a sector and run its fold, which a question must not do.
-    private AiPath? PlanPath(string id, AiPathRequest request, bool touch)
+    private AiPath? PlanPath(string id, AiPathRequest request, bool touch, bool asksPassing)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (Tile(id) is not { } from) return null;
@@ -2092,7 +2094,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var goal = request.Tile ?? (request.Target is { } target ? Tile(target) : null);
         if (goal is not { } to) return null;
         if (touch) TouchPath(from, to);
-        var source = new AreaRouteSource(Steps, _scene.Chart, () => Occupancy(id, request.Target), PassagesFor(id));
+        var passes = asksPassing && PlansPastCritters(id);
+        var source = new AreaRouteSource(Steps, _scene.Chart, () => Occupancy(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord);
         RoutePlan plan;
         switch (request.Kind)
         {
@@ -2136,11 +2139,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <inheritdoc />
     [OriginalFunction(0x440700, OriginalFunctionScope.Partial)]
-    public string? ClosedDoorOn(string id, CellCoord next) => Tile(id) is { } from ? ClosedDoorBetween(from, next) : null;
+    public string? ClosedDoorOn(string id, CellCoord next) => Tile(id) is { } from ? ClosedDoorBetween(from, next, PlansPastCritters(id)) : null;
 
     /// <summary>ARC-DEV-209: the closed, idle door the open step from <paramref name="from"/> to the neighbour <paramref name="next"/> crosses (its entity), or null: the step is not a
     /// neighbour step, is not open at T0, crosses no door or only doors that are open or busy.</summary>
-    public string? ClosedDoorBetween(CellCoord from, CellCoord next)
+    public string? ClosedDoorBetween(CellCoord from, CellCoord next) => ClosedDoorBetween(from, next, passesCritters: false);
+
+    private string? ClosedDoorBetween(CellCoord from, CellCoord next, bool passesCritters)
     {
         if (_scene.ClosedPortalsOf is not { } portalsOf || _scene.DoorWorld?.Invoke() is not { } doors) return null;
         if (AiExecutorRules.Distance(from, next) != 1) return null;
@@ -2148,7 +2153,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var chart = ToChart(from);
         var direction = RoutePlanner.Toward(chart, ToChart(next));
         var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), null);
-        if (assessment.Disposition != Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) return null;
+        // ARC-AI-3997: a walker whose plan passes critters finds the door of a step that only a critter of the map data would otherwise close.
+        var open = passesCritters
+            ? AreaOccupancyRules.ApplyPassingCritters(assessment, chart, direction, MovedRecords()).Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open
+            : assessment.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open;
+        if (!open) return null;
         foreach (var door in portalsOf(assessment))
             if (doors.DoorValid(door) && !doors.DoorOpen(door) && !doors.DoorBusy(door)) return door;
         return null;
@@ -2170,7 +2179,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var chart = ToChart(from);
         if (AiExecutorRules.Distance(from, next) != 1) return AiStepBlock.CannotStart;
         var direction = RoutePlanner.Toward(chart, ToChart(next));
-        var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => untested).Assess(chart, direction) == RouteStepVerdict.Open;
+        // ARC-AI-3997: a walker whose plan passes critters has the terrain test pass them too (a corner of a diagonal step; the cell stepped onto is LivingCritterOn's), or a route it plans is refused step by step.
+        var passing = untested || PlansPastCritters(id);
+        var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => passing).Assess(chart, direction) == RouteStepVerdict.Open;
         // ARC-MAGIC-1189 (TT10): on a step that can start, a trap the walker spots on the next tile blocks it, which ends the walk as a step that cannot start does (EX20);
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
         if (open && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
@@ -2352,6 +2363,19 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public int OffTurnSteps { get; private set; }
 
     private bool PassesMiddleCritters => _session.Rules.Navigation.MiddleStepPassesCritters;
+
+    // ARC-AI-3997 (0x425BF0, 0x4B3D50; ledger LR14): the mover's own combat mode decides, not the hero's and not a round; the switch NpcPlanPassesCritters keeps it (Original).
+    [OriginalFunction(0x425BF0, OriginalFunctionScope.Partial)]
+    private bool PlansPastCritters(string id) =>
+        id != Pc && _session.Rules.Navigation.NpcPlanPassesCritters && !_session.QueryCombatMode(SessionCombatant.Critter(id));
+
+    // A dead map NPC's record does not refuse a goal a passing plan walks to (DC2).
+    private bool DeadRecord(Arcanum.Data.Area.AreaObjectKey key)
+    {
+        foreach (var npc in _scene.Npcs)
+            if (npc.Row.Key == key) return DeadCritter(npc.Entity);
+        return false;
+    }
 
     public int BeginStep(string id, CellCoord next, bool running) => BeginStep(id, next, running, passesCritters: false);
 
