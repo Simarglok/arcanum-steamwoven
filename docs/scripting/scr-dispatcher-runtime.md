@@ -516,7 +516,9 @@ or 91 implements `IScrItemQueries` (`ScrRunOptions.Validate` refuses one that do
   outer run writes its copy last (and only when it changed). Project limits: a use or dialog point (the trap spot and the dialog
   gates are not modelled for a nested run) and a dialog action in the callee refuse the
   dispatch; a trap object (type 17) whose script becomes 0 is destroyed (a destroy request of the run, ARC-SCRIPT-3565) and keeps no slot; a point outside 0..35 or the dialog-override slot ends it (`ScrStop.CallExPoint`, nothing applied); an absent object
-  stops the caller's run.
+  stops the caller's run. One installed call is run from the next line in Steamwoven: the helmet 8224's wield-off 30294 names line 6 of
+  30293, one line before the removal loop (ARC-SCRIPT-4041, ledger [IV115](../research/ledger/scripts.md#the-helmet-8224s-unwield-leaves-its-effect-arc-script-4041), switch
+  `ScrRuleProfile.HelmetUnwieldKeepsEffect`).
 - **Hosts.** Only the session's item events run S14 commands (through `SessionItemScripts.Admission`, the
   [equipment's wield events](../world/equipment-runtime.md#wield-events-arc-script-042)); the viewer's use, tile, sector and dialog
   sets do not hold them. ARC-DEV-366: the item set also admits get stat (33, ledger [GS1](../research/ledger/scripts.md)), which the
