@@ -1147,3 +1147,10 @@ Ledger [IAD1–IAD4](../research/ledger/scripts.md#effects-applied-inside-their-
 - `ScrRunOptions.ApplyFadeAtAction` offers a fade (103) and `ApplyAtAction` also offers a make follow (21) as the line runs. Neither is offered when it would pass an earlier collected request (IAD3).
 - The talk and deferred-call runs set both: a call script in after a fade counts from the jumped clock (installed: 1098, 1875), and a follower loop after a make follow holds the new follower (1116).
 - **NOT READY:** every other effect is applied after the run, in the host's family order. No installed dialog or deferred-call run sees the difference (IAD2), so it is not built. What applied at its line stays when the run is later refused.
+
+## The tile, sector, heartbeat, new-sector and slide runs (ARC-SCRIPT-4093)
+
+Ledger [IAT1–IAT6](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
+
+- No installed run of these hosts has a later line that sees an effect of an earlier one applied late (a static read, not pinned, within the bounds of IAT3 and IAT4), so nothing was built.
+- **NOT READY:** the heartbeat, tile, sector and slide runs apply every effect after the run; the new-sector run is offered the adjust reaction only.
