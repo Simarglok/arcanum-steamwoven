@@ -203,7 +203,14 @@ public sealed class AreaInventoryHost
             ?? session.QueryPlacedItems().FirstOrDefault(item => item.Entity == entity)?.Origin?.RuntimeMap;
         if (origin is { } home && _held.TryGetValue(entity, out var held)) return (held.Row, home);
         if (origin is { } asked && _unread.Contains((entity, asked))) return null;
-        return _resolver.Resolve(entity, origin).Record is { } found ? (found.Row, found.Map.RuntimeMap) : null;
+        if (_resolver.Resolve(entity, origin).Record is { } found)
+        {
+            // Kept or noted as unread as ReadCarriedRows does, so a run asks the source once.
+            if (origin is not null) _held[entity] = new(found.Row, found.Map.Seed.Items.FirstOrDefault(item => item.Entity == entity) is { } listed ? listed.Facts.Weight : null);
+            return (found.Row, found.Map.RuntimeMap);
+        }
+        if (origin is { } missed) _unread.Add((entity, missed));
+        return null;
     }
 
     /// <summary>

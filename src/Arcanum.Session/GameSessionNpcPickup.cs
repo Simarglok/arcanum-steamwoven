@@ -91,7 +91,9 @@ public sealed partial class GameSessionOwner
         var pileEntity = pile?.Entity ?? mapPile?.Entity;
         var scripted = WithMoveScripts(item, scriptFacts ?? facts, scripts);
         var hasGet = (pileEntity is null ? scripted : scriptFacts)?.HasScript(SessionScriptPoint.Get) == true;
-        var hasRemove = pileEntity is not null && scripted.HasScript(SessionScriptPoint.RemoveItem) && scriptFacts?.HasScript(SessionScriptPoint.RemoveItem) != true;
+        // ARC-SCRIPT-4017: a carried row the host reads is a map row too, also while its seed is not attached.
+        var mapRemove = scriptFacts?.HasScript(SessionScriptPoint.RemoveItem) == true || pileEntity is not null && scripts?.CarriedRowPoints(item)?.Contains(SessionScriptPoint.RemoveItem) == true;
+        var hasRemove = pileEntity is not null && scripted.HasScript(SessionScriptPoint.RemoveItem) && !mapRemove;
         var hasInsert = scripted.HasScript(SessionScriptPoint.InsertItem);
         var any = hasGet || hasRemove || hasInsert;
         if (any && ItemRowOfOtherMap(item, scripts)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
