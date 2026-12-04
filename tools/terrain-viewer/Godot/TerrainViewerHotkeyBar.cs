@@ -54,7 +54,7 @@ public partial class TerrainViewerApp
         if (_hiddenHotkeys is null)
         {
             _hiddenHotkeys = new AreaHiddenHotkeyWindow { Visible = false };
-            WireHotkeyView(_hiddenHotkeys.View);
+            WireHotkeyView(_hiddenHotkeys.View).Covered = point => WindowAboveCovers(this, _hiddenHotkeys.Layer, point);
             AddChild(_hiddenHotkeys);
         }
         if (!_hiddenHotkeys.Visible) HideHotkeyBar();
@@ -74,6 +74,17 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-3928: the shown hidden-bar window takes the pointer over its rectangle.</summary>
     private bool HiddenHotkeysCover(Vector2 screen) => _hiddenHotkeys is { Visible: true } window && window.View.WindowRectForSelfTest.HasPoint(screen);
+
+    /// <summary>ARC-UI-3928: a shown control that takes the pointer, on a canvas layer above <paramref name="layer"/>, holds the window
+    /// point. Walked only on a release.</summary>
+    private static bool WindowAboveCovers(Node node, int layer, Vector2 point, bool above = false)
+    {
+        if (node is CanvasLayer canvas) { if (!canvas.Visible) return false; above = canvas.Layer > layer; }
+        if (above && node is Control { MouseFilter: Control.MouseFilterEnum.Stop } control && control.IsVisibleInTree()
+            && new Rect2(Vector2.Zero, control.Size).HasPoint(control.GetGlobalTransformWithCanvas().AffineInverse() * point)) return true;
+        foreach (var child in node.GetChildren()) if (WindowAboveCovers(child, layer, point, above)) return true;
+        return false;
+    }
 
     private AreaHotkeyBarView WireHotkeyView(AreaHotkeyBarView view)
     {

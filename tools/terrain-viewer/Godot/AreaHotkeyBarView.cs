@@ -92,6 +92,10 @@ public partial class AreaHotkeyBarView : Control
     private Control? _window;
     private Texture2D? _background;
 
+    /// <summary>ARC-UI-3928: whether a window above the compact view lies over a window point (the app sets it): a release there is not on
+    /// a slot. The shown bar is above the windows and needs none.</summary>
+    public Func<Vector2, bool>? Covered { get; set; }
+
     /// <summary>The compact window's picture: the strip's bottom art (null: the fill only).</summary>
     public Texture2D? Background
     {
@@ -229,6 +233,9 @@ public partial class AreaHotkeyBarView : Control
         // The release's point in the strip's frame, then on the original's screen.
         var local = GetGlobalTransformWithCanvas().AffineInverse() * release.Position;
         var screen = new Vector2I((int)MathF.Floor(local.X), (int)MathF.Floor(local.Y) + OriginTop);
+        // ARC-UI-3928: under a window the release is the window's: a held item is not the slot's, and a drag ends off the bar.
+        var covered = Covered?.Invoke(release.Position) == true;
+        if (covered) screen = new(-1, -1);
         if (!_dragging)
         {
             // ARC-DEV-306 (B31): this runs before the window's own area takes the release (input callbacks come before the GUI's), which then

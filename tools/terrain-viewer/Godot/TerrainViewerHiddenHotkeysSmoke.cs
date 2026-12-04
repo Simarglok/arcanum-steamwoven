@@ -72,6 +72,25 @@ public partial class TerrainViewerApp
             await frames(2);
             Require(_hotkeyDrag is null && session.QueryHotkeys().Entries[6].IsEmpty, "a release off the window emptied the entry: " + _hotkeyNotice);
 
+            // A window above the slots owns a release over them: a drag released there ends off the bar.
+            Require(session.AssignHotkey(session.Version, 6, HotkeyEntry.ForSkill(SkillBarButton.Prowling)).Disposition == GameSessionDisposition.Changed
+                && session.AssignHotkey(session.Version, 4, HotkeyEntry.ForSkill(SkillBarButton.PickPocket)).Disposition == GameSessionDisposition.Changed, "entries 4 and 6 filled");
+            await frames(2);
+            var over = new CanvasLayer { Layer = 4 };
+            try
+            {
+                over.AddChild(new Control { Position = view.SlotCentreForSelfTest(6) - new Vector2(8, 8), Size = new(16, 16), MouseFilter = Control.MouseFilterEnum.Stop });
+                Button(view.SlotCentreForSelfTest(4), MouseButton.Right, true);
+                AddChild(over);
+                Button(view.SlotCentreForSelfTest(6), MouseButton.Right, false);
+                await frames(2);
+                Require(_hotkeyDrag is null && session.QueryHotkeys().Entries[4].IsEmpty && session.QueryHotkeys().Entries[6] == HotkeyEntry.ForSkill(SkillBarButton.Prowling),
+                    "a drag released under a window ended off the bar: " + _hotkeyNotice);
+            }
+            finally { over.QueueFree(); }
+            session.ClearHotkey(session.Version, 6);
+            await frames(2);
+
             // The window takes the pointer: a left press on a gap between slots starts no walk.
             var gap = At(HotkeyBarRules.SlotX[4] + 36, HotkeyBarRules.HiddenY + 20);
             var route = _worldRouteClick;
