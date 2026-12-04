@@ -1,0 +1,92 @@
+using Arcanum.Data.Content;
+using Arcanum.Session;
+using Arcanum.Simulation.Equipment;
+using Arcanum.TerrainViewer.Core;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.TerrainViewer.Tests;
+
+// ARC-SCRIPT-4012 (ledger IV89, IV90) opt-in (DAT_ROOT): a made weapon or armour with wield scripts, as the installed inventory sources make them (6084, 8068 and more), worn by Percival Toone: the best-items wield runs its
+// wield-on script, the rewield 0x465530 runs wield off then wield on, and the take of the worn item back runs wield off, each on Percival. The installed pairs the best-items wield does not put on him (IV89) are not rows here.
+[TestClass]
+public sealed class AreaMadeItemNpcWieldOriginalTests
+{
+    private sealed class World(AreaRestockHost restock, AreaCombatHost combat, Func<ISessionItemScriptHost> scripts) : ISessionRestockWorld
+    {
+        public Arcanum.Simulation.Combat.LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
+        public Arcanum.Simulation.Items.RestockHolder? RestockFacts(SessionMapId map, string entity) => null;
+        public string? RestockMerchant(SessionMapId map, string container) => null;
+        public bool Persistent(SessionMapId map, string item) => false;
+        public SessionRestockSet RestockSet(int source) => new(SessionRestockSetStatus.Unsupported, null);
+        public SessionRestockItem? RestockItem(int basicPrototype) => null;
+        public SessionItemKind RestockPileKind => restock.PileKind;
+        public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => AreaInventoryHost.DiagnosticInsertCheck;
+        public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) => restock.Wielder(map, npc, combat.Critter(npc));
+        public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) =>
+            combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(scripts(), target, stats) : null;
+    }
+
+    private sealed class Screen : IAreaRestockScreen
+    {
+        public int? ShownMap => null;
+        public AreaPixelRect? GameWindow => null;
+        public (double Width, double Height) WindowSize => (800, 600);
+        public AreaPixelRect? BodyRect(Arcanum.Data.Area.AreaObjectKey key) => null;
+    }
+
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    [DataRow(6084)]
+    [DataRow(6091)]
+    [DataRow(8068)]
+    [DataRow(8071)]
+    [DataRow(8097)]
+    [DataRow(8204)]
+    public void An_installed_made_item_an_npc_wears_runs_its_wield_scripts(int number)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in made-item wield check; this is not a synthetic pass."); return; }
+        using var content = ConversationSessionFixture.Scripts(root);
+        using var prototypes = new AreaPrototypeItems(ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!);
+        var result = AreaMadeItemMovesOriginalTests.LoadAt(root, 90336, 84124);
+        var snapshot = result.Area!.Snapshot;
+        var build = AreaInventoryMap.Build(snapshot, result.AreaStepSnapshot!);
+        var percival = AreaUseScriptHost.EntityId(snapshot.Objects.Single(o => o.WorldX == 90336 && o.WorldY == 84124 && AreaUseScriptHost.LoadedSlot(o, 9)?.Script == 2636));
+        var item = prototypes.Item(number)!;
+        var scripts = item.Scripts.Where(s => s.Script > 0).ToDictionary(s => s.Point, s => s.Script);
+        Assert.IsTrue(scripts.ContainsKey(SessionScriptPoint.WieldOn) && scripts.ContainsKey(SessionScriptPoint.WieldOff));
+        using var session = ConversationSessionFixture.CreateWithHero(snapshot.RuntimeMap);
+        var inventory = new AreaInventoryHost([build.Map!], scripts: content) { EffectRules = AreaInsertDestroyOriginalTests.InstalledEffects(root) };
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var combat = new AreaCombatHost(inventory, session: () => session);
+        var shown = new AreaUseScriptHost(session, build.Map!.RuntimeMap, snapshot.Objects, [build.Map], content,
+            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(10, 20), _ => false, _ => null, () => null,
+                NpcStats: npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null));
+        inventory.ShownScripts = () => shown;
+        var data = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!;
+        var restock = new AreaRestockHost(session, inventory, data, new Screen());
+        var world = new World(restock, combat, () => inventory.ItemScripts(session)!);
+
+        var made = session.CreateItemForHero(session.Version, item.Kind, inventory.InsertCheck, inventory.ItemScripts(session));
+        Assert.AreEqual(GameSessionFailure.None, made.Failure, "create");
+        session.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
+        var entity = made.Item!;
+        Assert.AreEqual(GameSessionFailure.None, session.GiveItemToNpc(session.Version, percival, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session)).Failure, "give");
+        shown.ApplyItemScriptHandUps();
+        var wield = session.RewieldNpc(session.Version, percival, allSlots: true, world);
+        Assert.AreEqual(GameSessionFailure.None, wield.Failure, "wield");
+        shown.ApplyItemScriptHandUps();
+        Assert.IsTrue(session.QueryNpcWorn(percival)?.Worn.Any(worn => worn.Item == entity) == true, string.Join("; ", wield.Steps.Select(step => $"{step.Slot} {step.Wielded} {step.Unsupported} {step.Failure}")));
+
+        var target = combat.Critter(percival)!.Target!;
+        var planned = session.PlanNpcRewield(new(snapshot.RuntimeMap), target, percival, combat.StoredStats(percival)!, inventory.ItemScripts(session));
+        Assert.AreEqual(GameSessionFailure.None, planned.Failure, "rewield");
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, (int?)scripts[SessionScriptPoint.WieldOff]), (SessionScriptPoint.WieldOn, (int?)scripts[SessionScriptPoint.WieldOn]) },
+            planned.Runs!.Runs.Where(run => run.Attachee == entity).Select(run => (run.Point, run.Run.Script)).ToArray());
+        session.CommitRewield(planned.Runs);
+        shown.ApplyItemScriptHandUps();
+
+        var taken = session.TakeItemFromNpc(session.Version, percival, entity, inventory.InsertCheck, inventory.ItemScripts(session), unwield: true, npcWearer: world.NpcWieldScripts(new(snapshot.RuntimeMap), percival));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure), "take back");
+        CollectionAssert.Contains(taken.Scripts.Select(run => (run.Point, run.Run.Script)).ToArray(), (SessionScriptPoint.WieldOff, (int?)scripts[SessionScriptPoint.WieldOff]));
+    }
+}

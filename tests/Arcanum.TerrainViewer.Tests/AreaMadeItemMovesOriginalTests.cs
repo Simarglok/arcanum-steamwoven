@@ -15,7 +15,7 @@ public sealed class AreaMadeItemMovesOriginalTests
 {
     private const int CrystalBall = 15147, CaseName = 1218, InsertScript = 2947;
 
-    private static TerrainLoadResult LoadAt(string root, long x, long y) => AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area",
+    internal static TerrainLoadResult LoadAt(string root, long x, long y) => AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area",
         "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
         "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", "arcanum1-024-fixed", "--area-map-sector", $"{x >> 6},{y >> 6}"]), default);
 
