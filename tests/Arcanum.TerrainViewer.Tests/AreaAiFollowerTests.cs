@@ -1011,6 +1011,29 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
+    public void Out_of_combat_mode_an_NPCs_walk_plans_through_a_living_critter_under_Original_only()
+    {
+        // ARC-AI-3997 (ledger LR14): the enemy's record stands on (10, 20), between the companion on (9, 20) and the tiles east of it.
+        var from = new CellCoord(9, 20);
+        var walk = new AiPathRequest(AiPathKind.ToTile, null, new CellCoord(12, 20), 0, false, false);
+        var ontoCritter = new AiPathRequest(AiPathKind.ToTile, null, EnemyCell, 0, false, false);
+        var approach = new AiPathRequest(AiPathKind.Attack, Pc, null, 1, false, false);
+        var (session, host, _, _, companion) = Open(companionAt: from);
+        CollectionAssert.DoesNotContain(host.PlanPath(companion, walk)!.Steps.ToArray(), EnemyCell, "Steamwoven plans around it");
+        // A diagonal step past the critter's record: its corner closes the step.
+        Assert.AreEqual(AiStepBlock.CannotStart, host.StepBlocked(companion, new(10, 19), false));
+        session.SelectRules(RuleMode.Original);
+        CollectionAssert.Contains(host.PlanPath(companion, walk)!.Steps.ToArray(), EnemyCell, "Original passes it outside combat mode");
+        Assert.AreEqual(AiStepBlock.Clear, host.StepBlocked(companion, new(10, 19), false), "the step's terrain test passes the corner critter too");
+        Assert.AreEqual(AiStepBlock.Occupied, host.StepBlocked(companion, EnemyCell, false), "the cell stepped onto, the path's last step");
+        Assert.IsNull(host.PlanPath(companion, ontoCritter), "a living critter on the goal refuses the plan (DC2)");
+        CollectionAssert.DoesNotContain(host.PlanPath(companion, approach)!.Steps.ToArray(), EnemyCell, "the attack's approach never asks to pass (0x4280D0)");
+        Assert.IsNotNull(host.EnterCombatMode(companion));
+        Assert.IsTrue(session.QueryCombatMode(SessionCombatant.Critter(companion)));
+        CollectionAssert.DoesNotContain(host.PlanPath(companion, walk)!.Steps.ToArray(), EnemyCell, "in its own combat mode they block");
+    }
+
+    [TestMethod]
     public void A_written_hold_holds_the_step_start_and_an_entangled_critter_plans_no_path()
     {
         // ARC-DEV-302 (GT148, GT149): the AI host reads the flags the spells wrote over the NPC's data.

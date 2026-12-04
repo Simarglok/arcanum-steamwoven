@@ -39,9 +39,16 @@ public sealed record NavigationRuleProfile
     /// Original passes a living critter on a step other than the stored path's last, Steamwoven refuses it. Read at each step the walk gives.</summary>
     public bool MiddleStepPassesCritters { get; init; }
 
+    /// <summary>
+    /// ARC-AI-3997 (ledger LR14): the original's flag builder (0x425BF0) gives an NPC's path request the flag 0x10, living PCs and NPCs passed, when the planning node asks for it and the mover's
+    /// own combat-mode bit is clear: every NPC walk and walk query but the attack's approach (0x4280D0) and the back-off. Original keeps it; Steamwoven plans an NPC's walk around living critters (the
+    /// owner's decision "NPCs on the way" covers the PC's walks, which pass critters outside combat mode in both modes). Read at each plan and step.
+    /// </summary>
+    public bool NpcPlanPassesCritters { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

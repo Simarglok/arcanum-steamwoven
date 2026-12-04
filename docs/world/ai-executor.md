@@ -49,6 +49,13 @@ milliseconds (0: the next frame), how it ended and the last reason code (`AiExec
 | Walk near (8), run near (56) | Within range with a clear step → pop; the follower's path (0x427990, to within the range) or no path; push the melee walk; the run near runs unless encumbered. |
 | Pause (6) | One second, then the end step. |
 
+**Critters on the way.** Under the Original switch `NavigationRuleProfile.NpcPlanPassesCritters` ([LR14](../research/ledger/world.md#long-and-far-routes-arc-world-060),
+ARC-AI-3997) an NPC that is not itself in combat mode (the hero's combat mode and a round do not matter) plans past living PCs and NPCs: every
+walk and the attack-possible test, but not the attack's approach (0x4280D0) nor the back-off's away line, which block on them in both modes. A
+living critter on the tile a plan walks to still refuses it; the step's terrain test and its door search pass critters too, and the cell stepped
+onto is tested as before (LR12). Steamwoven plans an NPC's walk around living critters in and out of combat mode, as before. A companion's own
+follow walk passes them outside combat mode in both modes (ARC-WORLD-075).
+
 **No way.** A planner without a path (and the attack goal adjacent but out of reach) pushes the pause in real time, so the run
 ends a second later and the next AI pass decides again; in a round the run ends at once, and a planner's failure ends a non-PC's
 subturn (0x4B7C90).
