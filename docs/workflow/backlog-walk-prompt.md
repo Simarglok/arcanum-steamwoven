@@ -172,7 +172,7 @@ Report only; they run after the fixes.
            elif ($line | test("^(#{1,6}[ \t]|---[ \t]*$)")) then .on = false
            elif .on then .text += [$line]
            else . end)
-       | .text | join(" ") | ascii_downcase | gsub("^[\\s*-]+|[\\s.]+$"; "");
+       | .text | join(" ") | ascii_downcase | gsub("[*`]"; "") | gsub("^[\\s*-]+|[\\s.]+$"; "");
      def written: reason as $r | ["", "none", "?", "_no response_"] | index($r) == null;
      [.[] | select(any(.labels[].name; . == "status:blocked"))
        | select(all(.blockedBy.nodes[]; .state == "CLOSED"))] as $left
