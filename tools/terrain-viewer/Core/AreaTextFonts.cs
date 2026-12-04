@@ -60,17 +60,30 @@ public static class AreaTextFontLayout
         return new(lines, complete && wrapped.Count <= room);
     }
 
-    /// <summary>A one-line name centred both ways in <paramref name="rect"/> (a pane's hover name, HK21): a narrower line starts at the
-    /// free width halved toward zero, a wider one at the rectangle's left (0x542DF0); the line's top is the free height halved toward zero.</summary>
-    public static AreaArtTextPlacement Centred(AreaArtFont font, int lineHeight, (int X, int Y, int Width, int Height) rect, string text)
+    /// <summary>A text centred both ways in <paramref name="rect"/> as the text draw 0x550A10 shows it with flags 0x4 | 0x8 (a pane's
+    /// hover name, HK21; a text written straight into the message window, OH23, OH24). Narrower than the rectangle measured as one line:
+    /// one line starting at the free width halved, its top at the free height halved (both toward zero). As wide or wider: broken at the
+    /// width (MW26), every line from the left, the block of lines (at most the rectangle's height) centred vertically, drawn while the
+    /// height takes one more line (at least one, as <see cref="Place"/>). A word too wide to break leaves nothing drawn with
+    /// <paramref name="wideWordBlanks"/> (the original; the Original rules, <c>InterfaceRuleProfile.WideWordBlanksWrittenText</c>), else it is
+    /// broken by characters at the width.</summary>
+    public static AreaArtTextPlacement Centred(AreaArtFont font, int lineHeight, (int X, int Y, int Width, int Height) rect, string text,
+        bool wideWordBlanks = false)
     {
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(lineHeight);
-        var glyphs = font.Layout(text);
+        var wrapped = AreaPremadeBrowserArtLayout.Wrap(font, text, rect.Width, !wideWordBlanks, out var complete);
         var width = font.Measure(text).Width;
-        var x = width < rect.Width ? (rect.Width - width) / 2 : 0;
-        return new([new(x, (rect.Height - lineHeight) / 2, glyphs)], true);
+        if (width < rect.Width)
+        {
+            var top = (rect.Height - lineHeight) / 2;
+            return new(wrapped.Take(1).Select(line => new AreaArtTextLine((rect.Width - width) / 2, top, line)).ToArray(), complete && wrapped.Count <= 1);
+        }
+        if (!complete) return new([], false);
+        var room = Math.Max(1, rect.Height / lineHeight);
+        var first = (rect.Height - Math.Min(wrapped.Count * lineHeight, rect.Height)) / 2;
+        return new(wrapped.Take(room).Select((line, index) => new AreaArtTextLine(0, first + index * lineHeight, line)).ToArray(), wrapped.Count <= room);
     }
 
     /// <summary>A free-standing text (a tooltip's): its lines (split at line feeds) one under the other from (0, 0), and the size they take.</summary>

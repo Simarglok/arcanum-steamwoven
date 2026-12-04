@@ -221,7 +221,7 @@ public partial class TerrainViewerApp
             // ARC-UI-083: a marker's description is written into the message window at once (WM60), a button's hint after the quiet time (WM61).
             _worldMapPanel.DescriptionRequested += text =>
             {
-                if (text is null) _messageLog.ClearHover(); else _messageLog.ShowTransient(AreaMessageEntry.Text(AreaMessageKind.Hover, text));
+                if (text is null) _messageLog.ClearHover(); else _messageLog.ShowItem(AreaMessageEntry.Written(text));
                 _gameBarPanel?.MessageLog.Render();
             };
             _worldMapPanel.HintRequested += text =>

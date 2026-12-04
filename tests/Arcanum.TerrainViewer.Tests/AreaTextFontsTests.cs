@@ -1,3 +1,4 @@
+using Arcanum.Session;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -124,9 +125,48 @@ public sealed class AreaTextFontsTests
         // "aaaa" is 17 wide in 227 × 18: (227 − 17) / 2 = 105 and (18 − 12) / 2 = 3.
         var line = AreaTextFontLayout.Centred(font, 12, (355, 506, 227, 18), "aaaa").Lines[0];
         Assert.AreEqual((105, 3), (line.X, line.Y));
-        // A line wider than the field starts at its left; a field lower than the line gives a free height of at most 0 toward zero.
-        Assert.AreEqual(0, AreaTextFontLayout.Centred(font, 12, (0, 0, 10, 18), "aaaa").Lines[0].X);
+        // A field lower than the line gives a free height of at most 0 toward zero.
         Assert.AreEqual(0, AreaTextFontLayout.Centred(font, 19, (0, 0, 227, 18), "aaaa").Lines[0].Y);
+    }
+
+    [TestMethod]
+    public void A_text_as_wide_as_the_area_or_wider_is_broken_and_its_lines_are_centred_as_a_block_from_the_left()
+    {
+        // ARC-UI-4072 (OH24, 0x550A10 flags 0x4 | 0x8). "abcd efgh ijkl" breaks in a width of 20 into three lines: in 82 rows
+        // the block of 36 starts at (82 - 36) / 2 = 23, every line at the left.
+        var (font, _) = Font();
+        var placed = AreaTextFontLayout.Centred(font, 12, (211, 503, 20, 82), "abcd efgh ijkl");
+        Assert.IsTrue(placed.Fits);
+        CollectionAssert.AreEqual(new[] { (0, 23), (0, 35), (0, 47) }, placed.Lines.Select(line => (line.X, line.Y)).ToArray());
+        // As wide as the area ("aaaa" is 17): not centred across.
+        Assert.AreEqual(0, AreaTextFontLayout.Centred(font, 12, (0, 0, 17, 82), "aaaa").Lines.Single().X);
+        // More lines than the height takes: the block is the whole height and only the whole lines are drawn.
+        var cut = AreaTextFontLayout.Centred(font, 12, (0, 0, 20, 30), "abcd efgh ijkl");
+        Assert.IsFalse(cut.Fits);
+        CollectionAssert.AreEqual(new[] { 0, 12 }, cut.Lines.Select(line => line.Y).ToArray());
+    }
+
+    [TestMethod]
+    public void A_word_wider_than_the_area_blanks_the_text_in_the_original_and_is_broken_by_characters_in_steamwoven()
+    {
+        // ARC-UI-4072 (OH24, owner decision 2026-12-04).
+        var (font, _) = Font();
+        Assert.IsTrue(InterfaceRuleProfile.Original.WideWordBlanksWrittenText);
+        Assert.IsFalse(InterfaceRuleProfile.Steamwoven.WideWordBlanksWrittenText);
+        // Original: a word with no break point that is wider than the area leaves nothing drawn, the lines before it too.
+        var original = AreaTextFontLayout.Centred(font, 12, (0, 0, 20, 82), "ab abcdefgh", wideWordBlanks: true);
+        Assert.IsFalse(original.Fits);
+        Assert.AreEqual(0, original.Lines.Count);
+        // Steamwoven: "ab ", then "abcd" (4 characters are 17 wide, 5 are 21) and "efgh": 36 rows, centred from (82 - 36) / 2.
+        var steamwoven = AreaTextFontLayout.Centred(font, 12, (0, 0, 20, 82), "ab abcdefgh");
+        Assert.IsTrue(steamwoven.Fits);
+        CollectionAssert.AreEqual(new[] { (0, 23), (0, 35), (0, 47) }, steamwoven.Lines.Select(line => (line.X, line.Y)).ToArray());
+        CollectionAssert.AreEqual(new[] { 3, 4, 4 }, steamwoven.Lines.Select(line => line.Glyphs.Count).ToArray());
+        // A space after the word's last fitting letter stays on that line: glyphs 3 wide advancing 5, "abcd " then "ef".
+        var spaced = new AreaArtFont(Enumerable.Range(0, 225).Select(_ => new AreaInterfaceFrame(3, 12, new byte[3 * 12 * 4], 5)).ToArray());
+        CollectionAssert.AreEqual(new[] { 5, 2 }, AreaTextFontLayout.Centred(spaced, 12, (0, 0, 18, 82), "abcd ef").Lines.Select(line => line.Glyphs.Count).ToArray());
+        // An area narrower than one glyph still takes a character a line.
+        Assert.AreEqual(2, AreaTextFontLayout.Centred(font, 12, (0, 0, 3, 82), "ab").Lines.Count);
     }
 
     [TestMethod]
