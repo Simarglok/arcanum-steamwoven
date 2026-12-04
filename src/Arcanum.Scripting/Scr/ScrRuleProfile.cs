@@ -58,12 +58,20 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool HelmetUnwieldKeepsEffect { get; init; }
 
+    /// <summary>
+    /// ARC-SCRIPT-4083 (gameplay bug in the installed data, ledger LLT4): the Crash Site tile script 1779 jumps to
+    /// <c>random(0, 2) × 2 + 5</c>, one line before each of its three run-to lines (6, 8, 10), so the creature never runs: line 5 is the
+    /// jump itself and lines 7 and 9 return. The original runs the jump as computed; Steamwoven makes that one jump land one line later.
+    /// </summary>
+    public bool CreatureRunTileNeverRuns { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
-        VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true };
+        VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true,
+        CreatureRunTileNeverRuns = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };

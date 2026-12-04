@@ -43,9 +43,12 @@ public sealed class ScrDispatcherRealDataTests
             if (trap) Assert.AreEqual(ScrStop.TrapScript, steamwoven.Stop, key);
             else if (isAdmitted) Assert.AreEqual(0, steamwoven.LineFailures.Count, key);
             if (!trap) Assert.IsTrue(steamwoven.Stop is ScrStop.ReturnSkipDefault or ScrStop.ReturnRunDefault or ScrStop.FellOffEnd or ScrStop.LineOutOfRange or ScrStop.Budget or ScrStop.IndexOutOfRange or ScrStop.Dialog or ScrStop.MissingObject, key);
-            // With a host holding no flags, the modes differ only in effects, never in how a run ends.
-            Assert.AreEqual((steamwoven.Outcome, steamwoven.Stop, steamwoven.StopLine), (original.Outcome, original.Stop, original.StopLine), key);
-            stops[steamwoven.Stop] = stops.GetValueOrDefault(steamwoven.Stop) + 1;
+            // With a host holding no flags, the modes differ only in effects, never in how a run ends, except tile script 1779 (ARC-SCRIPT-4083):
+            // its computed jump lands on itself in the Original setting (budget) and on a run-to line, then a return, in Steamwoven.
+            if (number == 1779)
+                Assert.AreEqual((ScrStop.ReturnSkipDefault, (int?)7, ScrStop.Budget, (int?)5), (steamwoven.Stop, steamwoven.StopLine, original.Stop, original.StopLine), key);
+            else Assert.AreEqual((steamwoven.Outcome, steamwoven.Stop, steamwoven.StopLine), (original.Outcome, original.Stop, original.StopLine), key);
+            stops[original.Stop] = stops.GetValueOrDefault(original.Stop) + 1;
         }
         Assert.AreEqual(2399, total);
         // Measured on the 1.0.7.4 GOG installation: S2 admits 148 scripts whole (ARC-SCRIPT-008), the S3 region from line
@@ -54,7 +57,7 @@ public sealed class ScrDispatcherRealDataTests
         Assert.AreEqual(376, regionS3);
         // ARC-SCRIPT-010: the S5 region (call script in, remove script call) admits 385.
         Assert.AreEqual(385, admitted);
-        // ARC-SCRIPT-3527: every script runs under the default set, a line outside it failing alone (before, 2,014 were refused); the seven trap scripts go to trap code.
+        // ARC-SCRIPT-3527: every script runs under the default set (counted in the Original setting), a line outside it failing alone (before, 2,014 were refused); the seven trap scripts go to trap code.
         CollectionAssert.AreEquivalent(new Dictionary<ScrStop, int>
         {
             [ScrStop.TrapScript] = 7, [ScrStop.ReturnSkipDefault] = 724, [ScrStop.ReturnRunDefault] = 1250, [ScrStop.LineOutOfRange] = 30,
