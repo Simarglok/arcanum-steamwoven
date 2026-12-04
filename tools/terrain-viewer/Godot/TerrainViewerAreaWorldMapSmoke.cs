@@ -244,12 +244,32 @@ public partial class TerrainViewerApp
                 var at = AreaWorldMapArtLayout.ToWindow(markedPixel.X, markedPixel.Y, artView.Offset);
                 artView.PointerForSelfTest(new Vector2(at.X, at.Y));
                 Require(descriptions.Count == 1 && descriptions[0] == data.Areas.Areas[marked].Description, $"the marker's description is asked for: {string.Join("|", descriptions)}");
+                // ARC-UI-4072 (WM60, OH23): the message window shows it alone, without an icon.
+                void Written(string? text, string what)
+                {
+                    var view = _gameBarPanel!.MessageLog;
+                    Require(view.ShownKindForSelfTest == AreaMessageKind.Name && view.ShownTextForSelfTest == text && view.DrawnTextsForSelfTest == 1
+                        && view.IconForSelfTest is null, $"{what}: {view.ShownKindForSelfTest} '{view.ShownTextForSelfTest}' icon {view.IconForSelfTest}");
+                }
+                Written(descriptions[0], "the marker's description");
                 var (west, south) = artView.ReadoutForSelfTest!.Value;
                 var expectedReadouts = AreaWorldMapArtLayout.Readouts(markedPixel.X, markedPixel.Y, data.Width, artLook!.Content.Offsets.Longitude, artLook.Content.Offsets.Latitude);
                 Require((west, south) == expectedReadouts, $"the readouts name the sector: {west} / {south}");
                 artView.PointerForSelfTest(new Vector2(at.X + 60, at.Y + 60));
                 Require(descriptions.Count == 2 && descriptions[1] is null, "leaving the marker clears its description");
                 _worldMapPanel.DescriptionRequested -= Collect;
+                // ARC-UI-4072: a project text longer than the area's width, broken into lines.
+                const string longDescription = "A synthetic place with a description long enough to be broken into several lines of the message window, "
+                    + "as the original's text draw breaks it at the width of the text area.";
+                artView.DescribeForSelfTest(longDescription);
+                Written(longDescription, "a long description");
+                if (System.Environment.GetEnvironmentVariable("ARC_WORLDMAP_SMOKE_DESCRIPTION") is { Length: > 0 } prefix)
+                {
+                    await Shot(prefix + "-long.png");
+                    artView.DescribeForSelfTest(descriptions[0]);
+                    await Shot(prefix + "-short.png");
+                }
+                artView.DescribeForSelfTest(null);
                 var mapOffset = artView.Offset;
                 async Task Shot(string? path)
                 {

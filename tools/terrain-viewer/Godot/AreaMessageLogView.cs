@@ -259,7 +259,7 @@ public partial class AreaMessageLogView : Control
         {
             var (face, lineHeight) = (fonts.Face(text.Font), fonts.LineHeight(text.Font));
             var shown = text.Text;
-            // A text centred both ways is one line (as a pane's hover name, 0x5509C0).
+            // A text centred both ways is placed as 0x5509C0 writes it (a pane's hover name, a written text).
             var placed = text.Middle ? AreaTextFontLayout.Centred(face.Font, lineHeight, text.Rect, shown)
                 : AreaTextFontLayout.Place(face.Font, lineHeight, text.Rect, shown, text.Right, text.Centre);
             while (text.Truncate && shown.Length > 0 && !placed.Fits)

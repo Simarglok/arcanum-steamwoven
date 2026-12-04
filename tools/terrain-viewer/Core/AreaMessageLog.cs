@@ -61,7 +61,7 @@ public sealed class AreaMessageLog
     public AreaMessagePost Post(AreaMessageEntry entry, long nowMilliseconds)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (entry.Kind is AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines or AreaMessageKind.Name) throw new ArgumentException("an item, object or stat lines window and a trap's name are drawn with ShowItem", nameof(entry));
+        if (entry.Kind is AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines or AreaMessageKind.Name) throw new ArgumentException("an item, object or stat lines window and a written text are drawn with ShowItem", nameof(entry));
         if (!entry.Stored)
         {
             // 0x552770: shown only in the message mode and more than 3 s after the last stored entry; the scroll position stays.
@@ -86,7 +86,8 @@ public sealed class AreaMessageLog
     /// <summary>ARC-UI-035: the item window of an item description (0x553BE0 → 0x554F10, HK22): drawn in the message mode at once (no
     /// time test: it does not go through the post), never stored; the scroll position stays. False in a pane mode (the caller writes the
     /// name into the pane, <see cref="ShowPaneName"/>). ARC-UI-057: a hovered object's window (0x553BE0 → 0x555EC0, 0x556040, 0x555D80,
-    /// 0x553F70) the same way. ARC-UI-4004: a hovered trap's name too (0x553BE0 → 0x550770 → 0x5509C0).</summary>
+    /// 0x553F70) the same way. ARC-UI-4004: a hovered trap's name too (0x553BE0 → 0x550770 → 0x5509C0); ARC-UI-4072: a map
+    /// marker's description (WM59, WM60, <see cref="AreaMessageEntry.Written"/>).</summary>
     public bool ShowItem(AreaMessageEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -125,16 +126,6 @@ public sealed class AreaMessageLog
         if (PaneMode) return false;
         if (_view != _head) _view = (_view + 1) % Capacity;
         return Redraw(sound: false).Shown;
-    }
-
-    /// <summary>ARC-UI-083: a text written into the message window at once, with no time test and not stored (the world map's marker description,
-    /// 0x550770, WM60); false in a pane mode.</summary>
-    public bool ShowTransient(AreaMessageEntry entry)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-        if (PaneMode) return false;
-        Shown = entry;
-        return true;
     }
 
     /// <summary>The pointer left a bar button: its hover text goes. The original blanks the window (0x550720); Steamwoven shows the
@@ -338,7 +329,7 @@ public static class AreaMessageLayout
                 .. Line(lines.Third, Third, false, AreaMessageColour.White), .. Line(lines.ThirdRight, Third, true, AreaMessageColour.White),
                 .. Line(lines.Weight, AreaHoverWindow.FourthLine, false, AreaMessageColour.Red), .. Line(lines.HitPoints, AreaHoverWindow.FourthLine, true, AreaMessageColour.Red)], false);
         }
-        // ARC-UI-4004 (WM60, 0x5509C0, flags 0x4 | 0x8): a trap's name alone, in the text font, centred both ways in the text area; no icon.
+        // ARC-UI-4004, ARC-UI-4072 (WM60, 0x5509C0, flags 0x4 | 0x8): the written text alone, in the text font, centred both ways in the text area; no icon.
         if (entry.Kind == AreaMessageKind.Name) return new(null, [new(Window, AreaMessageFont.Text, entry.Title, false, Centre: true, Middle: true)], false);
         // ARC-UI-1924 (IW46, 0x556220, 0x5566B0): the weapon or armour stat lines: the art at the image's place, the title, and three rows of two cells.
         if (entry.Kind == AreaMessageKind.StatLines) return new(entry.Icon, AreaStatLines.Texts(entry), false);
