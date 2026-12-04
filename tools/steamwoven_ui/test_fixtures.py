@@ -18,6 +18,22 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(BY("fixture.pack_pit").master, (1194, 1428))
         self.assertEqual(BY("grid.inventory_cells").master, (114, 114))
 
+    def test_a_fixture_is_a_master_with_the_record_of_the_tool_that_makes_it(self) -> None:
+        manifest = {p["id"]: p for p in build_kit.json.loads(build_kit.MANIFEST.read_text())["parts"]}
+        for fixture in fixtures.FIXTURES:
+            row = manifest[fixture.ident]
+            tool = build_kit.fixture_tool(fixture)
+            self.assertEqual((row["status"], row["provenance"]), ("master", f"rule:{tool}:{fixture.ident}"), fixture.ident)
+            self.assertIn(f"{tool}.py", row["note"], fixture.ident)
+        for ident, tool in (("grid.inventory_cells", "fixtures"), ("fixture.sheet_dial_letters", "label_parts"), ("fixture.align_needle", "sheet_parts"),
+                            ("fixture.stat_oval", "sheet_parts"), ("fixture.pack_pit", "window_parts")):
+            self.assertEqual(build_kit.fixture_tool(BY(ident)), tool, ident)
+
+    def test_a_cut_fixture_no_tool_makes_fails_the_build(self) -> None:
+        orphan = fixtures.Fixture("fixture.orphan", 10, 10, ("G05",), "no tool cuts it", cut=True)
+        with self.assertRaisesRegex(ValueError, "fixture.orphan"):
+            build_kit.fixture_part(orphan)
+
     def test_every_fixture_is_a_placed_part_of_the_manifest(self) -> None:
         manifest = {p["id"]: p for p in kit_check.load_manifest()["parts"]}
         for fixture in fixtures.FIXTURES:
