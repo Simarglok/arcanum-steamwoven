@@ -1,4 +1,5 @@
 using Arcanum.Data.Characters;
+using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
@@ -106,5 +107,43 @@ public sealed partial class TechBookScriptTests
         var refused = owner.GiveItemToNpc(owner.Version, Student, book, Accept, scripts: host);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
         Assert.AreEqual((revision, books), (owner.Version.Revision, Books(owner)));
+    }
+
+    [TestMethod]
+    public void A_recipient_s_full_list_and_a_read_after_a_change_of_its_stat_refuse_the_give_whole()
+    {
+        var host = KnowingHost(Student);
+        var (made, book) = Made(host);
+        using var owner = made;
+        var (revision, books) = (owner.Version.Revision, Books(owner));
+        // The list the NPC was loaded with leaves room for fewer entries than its intelligence.
+        var full = Enumerable.Repeat(new SessionEffect(Strength, EffectCause.Spell), SessionNpcEffectLimits.MaxEntries - 1).ToArray();
+        var known = Critter(Student);
+        host.Critters[Student] = known with { Target = SessionLifeTarget.Critter(Student, new LifeFacts(), LifeState.Unharmed, full) };
+        Assert.AreEqual(GameSessionFailure.EffectCapacityExceeded, owner.GiveItemToNpc(owner.Version, Student, book, Accept, scripts: host).Failure);
+        Assert.AreEqual((revision, books), (owner.Version.Revision, Books(owner)));
+
+        host.Critters[Student] = known;
+        host.Programs[Insert] = Program(
+            Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Raise), N(5))),
+            Do(C(ScrCatalogue.Action.GetStat, (Number, Intelligence), (Triggerer, 0), (Counter, 0))),
+            Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.GiveItemToNpc(owner.Version, Student, book, Accept, scripts: host).Failure);
+        Assert.AreEqual((revision, books, 0), (owner.Version.Revision, Books(owner), NpcBooks(owner, Student)));
+    }
+
+    [TestMethod]
+    public void A_move_with_two_sets_of_runs_answers_no_npc_but_its_wearer()
+    {
+        var host = KnowingHost(Student);
+        using var owner = Owner();
+        // The hero's gold pile carries the book's insert-item script, which a gift of coins runs with the NPC as the triggerer before the new pile's own runs.
+        owner.AttachItemScripts(prototype => prototype == SessionHeroGrid.GoldPrototype
+            ? new SessionPrototypeScript[] { new(SessionScriptPoint.InsertItem, Insert, 0, Counters()) } : null);
+        var (revision, gold) = (owner.Version.Revision, owner.QueryGold());
+        Assert.IsTrue(gold > 1, "the fixture's hero has coins to give");
+        var refused = owner.GiveGoldToNpc(owner.Version, Student, 1, new(SessionItemType.Gold, SessionHeroGrid.GoldPrototype, 3200, 33200), Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
+        Assert.AreEqual((revision, gold, 0), (owner.Version.Revision, owner.QueryGold(), NpcBooks(owner, Student)));
     }
 }

@@ -20,10 +20,14 @@ public sealed partial class GameSessionOwner
 
         private readonly Dictionary<string, Recipient> _recipients = new(StringComparer.Ordinal);
 
+        /// <summary>ARC-SCRIPT-4009: the move has a second instance of runs (a source pile's before a new pile's or stack's, or a hero's runs beside a merchant's slot wear). Each would plan an NPC's list from its own
+        /// copy, so this one answers and changes no NPC but its wearer: such a read or effect refuses the move.</summary>
+        internal bool WearerOnly { get; init; }
+
         // The NPC the session lists and the host knows the values of; null for the hero, the wearer and any other object.
         private Recipient? Other(ScrObjectRef obj)
         {
-            if (obj.Map != _map || obj.Code == Wearer || obj.Code == SessionEventKinds.PlayerEntity || !_owner.KnownNpc(obj.Code)) return null;
+            if (WearerOnly || obj.Map != _map || obj.Code == Wearer || obj.Code == SessionEventKinds.PlayerEntity || !_owner.KnownNpc(obj.Code)) return null;
             if (_recipients.TryGetValue(obj.Code, out var known)) return known;
             var facts = (_host as ISessionItemWorldHost)?.ScriptCritter(obj);
             _owner.ThrowIfDisposed();

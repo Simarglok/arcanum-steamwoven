@@ -15,10 +15,10 @@ public interface ISessionItemWorldHost
     /// </summary>
     IScrWorldService? WorldService(int map) => null;
 
-    /// <summary>ARC-SCRIPT-3597: the first of the object-state requests of an item move's runs (those still waiting first) the host cannot apply after the commit, named; null when every one can be. A host without an answer refuses them.</summary>
     /// <summary>ARC-SCRIPT-4009: the life target and stored stats of an NPC of the move's map (get stat and the effect actions of a run whose object is an NPC other than its wearer); null when the host does not know them (the move is then refused).</summary>
     SessionItemCritter? ScriptCritter(ScrObjectRef npc) => null;
 
+    /// <summary>ARC-SCRIPT-3597: the first of the object-state requests of an item move's runs (those still waiting first) the host cannot apply after the commit, named; null when every one can be. A host without an answer refuses them.</summary>
     string? ObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) => "the host applies no object states";
 
     /// <summary>ARC-SCRIPT-3598: the first use item with skill request (79) of an item move's runs (those still waiting first) the host cannot start after the commit, named; null when every one can be. A host without an answer refuses them.</summary>
