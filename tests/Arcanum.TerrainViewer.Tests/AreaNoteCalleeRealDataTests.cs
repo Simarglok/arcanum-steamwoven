@@ -74,7 +74,7 @@ public sealed class AreaNoteCalleeRealDataTests
         }
     }
 
-    // The callees fired as a deferred call, for a speaker of the shown map (the use host answering the talk set) and for a companion carried from its home map (the narrow set of AdmissionFor): none is refused, each opens its conversation at node 1.
+    // The callees fired as a deferred call, for a speaker of the shown map (the use host answering the talk set) and for a companion carried from its home map (the same set since ARC-SCRIPT-3530): none is refused, each opens its conversation at node 1.
     [TestMethod, TestCategory("RealData")]
     public void The_callees_run_and_offer_their_conversation_for_a_speaker_of_the_shown_map_and_for_a_carried_companion()
     {

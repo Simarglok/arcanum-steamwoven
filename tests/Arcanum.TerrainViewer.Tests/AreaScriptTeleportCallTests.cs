@@ -95,7 +95,7 @@ public sealed class AreaScriptTeleportCallTests
             host.Scripts.HeroTeleportRefusal = t => null;
             host.Scripts.RequestHeroTeleport = t => log.Add($"request {t.X},{t.Y}");
             ScrRunResult Run(int script) => ScrDispatcher.RunCall(new(script, 0, host.Scripts.Local(pc), host.Scripts.Local(pc)), host.Scripts,
-                new() { Rules = session.Rules.Scripts, Admission = host.Scripts.CallAdmissionFor(host.Scripts.Local(pc)) });
+                new() { Rules = session.Rules.Scripts, Admission = host.Scripts.CallAdmission });
             var run = Run(HeroTeleportThenDialog);
             Assert.IsNotNull(run.Effects.Dialog, "the dialog action ends the run with the conversation requested");
             Assert.AreEqual(1, run.Effects.Teleports.Count);

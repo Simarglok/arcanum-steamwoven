@@ -133,7 +133,7 @@ public sealed class AreaDeferredItemDamageTests
             var life = session.QueryHeroLife()!;
             Assert.AreEqual((life.Status.Fatigue, life.Status.MaxFatigue), host.Scripts.FatiguePoints(new(pc.Map.RuntimeMap, pc.Entity)));
             Assert.IsNull(host.Scripts.FatiguePoints(new(pc.Map.RuntimeMap, "oid:npc")));
-            Assert.IsTrue(host.Scripts.CallAdmissionFor(null).Actions.Contains(ScrCatalogue.Action.GetFatiguePoints));
+            Assert.IsTrue(host.Scripts.CallAdmission.Actions.Contains(ScrCatalogue.Action.GetFatiguePoints));
         });
     }
 
@@ -226,7 +226,7 @@ public sealed class AreaDeferredItemDamageTests
     {
         With(UseHost.None, complexity: 0, (host, _, pc, ring, hits) =>
         {
-            var set = host.Scripts.CallAdmissionFor(null);
+            var set = host.Scripts.CallAdmission;
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.MagickTechAdjustment) && set.Actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy));
             Assert.IsFalse(set.Actions.Contains(ScrCatalogue.Action.Damage), "the talk set holds damage only while the shown map's use host answers");
             // ARC-SCRIPT-3527: the damage and heal lines fail alone; the call runs to its return.
@@ -237,7 +237,7 @@ public sealed class AreaDeferredItemDamageTests
         // A use host whose world gives no damage admits the actions and refuses the run whole before anything applies (ARC-SCRIPT-1563).
         With(UseHost.WithoutDamage, complexity: 0, (host, session, pc, ring, hits) =>
         {
-            Assert.IsTrue(host.Scripts.CallAdmissionFor(null).Actions.Contains(ScrCatalogue.Action.Damage));
+            Assert.IsTrue(host.Scripts.CallAdmission.Actions.Contains(ScrCatalogue.Action.Damage));
             Assert.IsFalse(host.RunCall(new SessionScriptCall(Poison, 0, pc, ring), out _));
             Assert.AreEqual(0, session.QueryScriptCalls().Count, "no next call: nothing applied");
             Assert.AreEqual(0, hits.Damage.Count);
@@ -258,7 +258,7 @@ public sealed class AreaDeferredItemDamageTests
         With(UseHost.WithDamage, complexity: 0, (host, _, _, _, _) =>
         {
             // With the shown map's use host the set holds the random draw (37) and the damage actions the scripts use.
-            var withDraw = host.Scripts.CallAdmissionFor(null);
+            var withDraw = host.Scripts.CallAdmission;
             // ARC-SCRIPT-1586: the four that read get fatigue points (108) are admitted too since the set holds the vitals questions.
             foreach (var script in new[] { 2664, 2678, 2677, 2679, 2681, 2682 })
                 Assert.IsTrue(ScrAdmission.AdmitFrom(content.Script(script).Program!, withDraw, 0).IsAdmitted, $"poison {script}");

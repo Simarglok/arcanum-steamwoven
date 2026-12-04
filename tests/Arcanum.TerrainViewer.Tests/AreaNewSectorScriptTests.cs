@@ -12,7 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>ARC-SCRIPT-2822 (ledger TQ7; 0x4F2330 → 0x441980, point 27): the new-sector script of a direct follower through the use-script host (<see cref="AreaUseScriptHost.RunNewSector"/>) over an invented content
-/// stack and map (no original data): the hero is the triggerer, the follower the attachee; a follower of the shown map and one carried from another map (its body row from <see cref="AreaScriptWorld.CarriedRow"/>) run it, a
+/// stack and map (no original data): the hero is the triggerer, the follower the attachee; a follower of the shown map and one carried from another map (its record from <see cref="AreaScriptWorld.Companions"/>) run it, a
 /// follower with no script at the point or no row runs nothing, and the slot's local flags are kept. The opt-in check admits Virgil's installed 1568 whole.</summary>
 [TestClass]
 public sealed class AreaNewSectorScriptTests
@@ -92,8 +92,8 @@ public sealed class AreaNewSectorScriptTests
     private static bool Flag(GameSessionOwner session, int flag) =>
         session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true;
 
-    private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, Func<ScrObjectRef, AreaObjectRecord?>? carried, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, CarriedRow: carried));
+    private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, Func<IReadOnlyList<AreaScriptCompanion>>? carried, params AreaObjectRecord[] shown) =>
+        new(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Companions: carried));
 
     [TestMethod]
     public void A_follower_of_the_shown_map_runs_its_new_sector_script_with_the_hero_as_the_triggerer()
@@ -119,13 +119,13 @@ public sealed class AreaNewSectorScriptTests
             using var session = ConversationSessionFixture.Create();
             var body = Row(2, 911, map: 3);
             var carried = new ScrObjectRef(3, AreaUseScriptHost.EntityId(body));
-            var host = Host(session, content, obj => obj == carried ? body : null);
+            var host = Host(session, content, () => [new(carried.Code, body, 3)]);
             var ran = host.RunNewSector(carried, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.AreEqual(911, ran.Run!.Script);
             Assert.IsTrue(Flag(session, RanFlag), "no map, distance or alive test gates the point");
-            // The carried row answers for the running follower only.
-            Assert.IsFalse(host.KnowsObject(carried), "the other readers keep their answers for a body outside the window");
+            // ARC-SCRIPT-3530: every reader answers the companion while the party holds it.
+            Assert.IsTrue(host.KnowsObject(carried));
         });
     }
 

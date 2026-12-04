@@ -74,19 +74,12 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         (false, false) => SkillTalkAdmission,
     };
 
-    /// <summary>ARC-DEV-081 (MIG5): the set a run on <paramref name="attachee"/> uses: <see cref="RunAdmission"/>, except for a companion carried here
-    /// (<see cref="AreaConversationHost.AdmitVisitor"/>), which keeps the narrower set the visitor host of ARC-WORLD-048 ran with
-    /// (<see cref="SkillAdmission"/> with a hero, else <see cref="Admission"/>): the shown map's use host holds no row and no seed holder of an
-    /// object of another map, so a query about it would be answered wrongly instead of failing its line (ARC-SCRIPT-3527).</summary>
-    public ScrAdmissionSet AdmissionFor(ScrObjectRef? attachee) =>
-        attachee is { } obj && _state.IsCarried(obj.Code) ? (_session.QueryHero() is null ? Admission : SkillAdmission) : RunAdmission;
-
-    /// <summary>ARC-MAGIC-041 (TI8): the set a deferred call of the event queue runs under: <see cref="AdmissionFor"/> plus wields an item named (21, which <see cref="WieldedItemName"/> answers for the hero without a use host), which the powered shield's script uses beside use ammunition units (135; every set of this host holds it since ARC-SCRIPT-3565). ARC-SCRIPT-1482 (ledger WE2, WE4): plus the magick-tech adjustment (91, the ratio of a worn item for the hero, <see cref="PowerRatio"/>) and
-    /// play script eye candy (120, presentation only), and ARC-SCRIPT-1586 get hit points and get fatigue points (107, 108, <see cref="FatiguePoints"/>), which the deferred poison scripts of the wield-on items use; their damage (60, 138) and heal (75) come from <see cref="AdmissionFor"/> (ARC-SCRIPT-1563: the talk set holds them while the shown
+    /// <summary>ARC-MAGIC-041 (TI8): the set a deferred call of the event queue runs under: <see cref="RunAdmission"/> plus wields an item named (21, which <see cref="WieldedItemName"/> answers for the hero without a use host), which the powered shield's script uses beside use ammunition units (135; every set of this host holds it since ARC-SCRIPT-3565). ARC-SCRIPT-1482 (ledger WE2, WE4): plus the magick-tech adjustment (91, the ratio of a worn item for the hero, <see cref="PowerRatio"/>) and
+    /// play script eye candy (120, presentation only), and ARC-SCRIPT-1586 get hit points and get fatigue points (107, 108, <see cref="FatiguePoints"/>), which the deferred poison scripts of the wield-on items use; their damage (60, 138) and heal (75) come from <see cref="RunAdmission"/> (ARC-SCRIPT-1563: the talk set holds them while the shown
     /// map's use host answers, and <see cref="Apply"/> hands them to it).</summary>
-    public ScrAdmissionSet CallAdmissionFor(ScrObjectRef? attachee) => CallSet(AdmissionFor(attachee));
+    public ScrAdmissionSet CallAdmission => CallSet(RunAdmission);
 
-    /// <summary>ARC-SCRIPT-3524: the deferred-call set built over a talk set (<see cref="CallAdmissionFor"/> over <see cref="AdmissionFor"/>), also for the static census.</summary>
+    /// <summary>ARC-SCRIPT-3524: the deferred-call set built over a talk set (<see cref="CallAdmission"/> over <see cref="RunAdmission"/>), also for the static census.</summary>
     public static ScrAdmissionSet CallSet(ScrAdmissionSet talk) => AmmoSets.GetOrAdd(talk, set => new(set.Id + "-ammo",
         set.Conditions.Append(ScrCatalogue.Condition.IsWieldingItem),
         set.Actions.Append(ScrCatalogue.Action.MagickTechAdjustment).Append(ScrCatalogue.Action.PlayScriptEyeCandy)
@@ -114,7 +107,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     /// ARC-SCRIPT-050: the shown map's use host (<see cref="AreaUseScriptHost"/>), which answers this host's object, world and area
     /// questions as it answers a use or heartbeat run's: the objects' items, names and reputations, the session's random draws labelled
     /// <see cref="AreaUseScriptHost.RandomLabel"/>, the critters around an object at their live cells, and the shown map's area. It is used
-    /// only while its shown map and the PC's map are this host's map, and not for a run on a carried companion (<see cref="AdmissionFor"/>). Null: none.
+    /// only while its shown map and the PC's map are this host's map; it reads a companion carried here by its home map's record (ARC-SCRIPT-3530, <see cref="AreaScriptWorld.Companions"/>). Null: none.
     /// </summary>
     public Func<AreaUseScriptHost?>? QueryHost { get; set; }
 

@@ -45,6 +45,9 @@ public partial class TerrainViewerApp
         _areaCompanions = AreaCompanionGroup.Create(templates, grid.Snapshot, grid.Chart, session, new(CurrentAreaMap), grid.State.Time,
             // ARC-UI-039: the companions keep the human timing, not the hero body's.
             grid.Timing is null ? null : GaitTiming.HumanFixed);
+        // ARC-SCRIPT-3530: a companion carried from another map has its home map's seed attached, so a script's item questions find its list (AttachHolderMap, ARC-DEV-087).
+        foreach (var companion in _areaCompanions.Companions)
+            if (companion.Template.Home.RuntimeMap != CurrentAreaMap) _inventoryHost?.AttachHolderMap(session, companion.Entity);
         // ARC-WORLD-065: the companions step over what the session destroyed or switched off, as the PC does.
         _areaCompanions.Removed = AreaRemovedObjects;
         // ARC-WORLD-075: outside combat mode they walk through living critters; the dead are not checked on a goal or a segment end.
