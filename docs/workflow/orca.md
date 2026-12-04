@@ -318,10 +318,11 @@ coordinator: its prompt is its whole task.
 ### Backlog walk
 
 Owner decisions 2026-12-02 (ARC-DEV-3703, ARC-DEV-3719). `backlog-walk` runs every
-day at 04:00 in the Mac's time zone, on Claude Sonnet, in its own workspace
-`backlog-walk` (never the main checkout). It checks the open issues for drift
-(labels, stale active status, a merged `Closes #N`, a missing parent epic, a
-blocked issue with nothing open). It **writes only two label fixes**, without
+day at 04:00 in the Mac's time zone, on Claude Sonnet, each run in a new workspace
+from `origin/main` (no fixed workspace, never the main checkout). It checks the
+open issues for drift (labels, stale active status, a merged `Closes #N`, a
+missing parent epic, a blocked issue with nothing open). It
+**writes only two label fixes**, without
 asking, to issues that are not epics: `status:blocked` becomes `status:ready`
 when the issue has blocker relations and all are closed, and a missing
 `status:*` becomes `status:ready` when no blocker relation is open. Everything
@@ -358,17 +359,22 @@ orca automations edit ID --enabled
 orca automations remove ID
 ```
 
-`--disabled` stops it and keeps its history; `remove` deletes both. If the
-workspace is gone (the owner's [cleanup](#cleanup) rules may remove it), make it
-again and point the automation at it, or create the automation anew:
+`--disabled` stops it and keeps its history; `remove` deletes both.
+
+The walk has no fixed workspace because the owner's [cleanup](#cleanup) rules
+remove an idle one: its workspace `backlog-walk` was removed on 2026-12-03 and
+the scheduled run of 2026-12-04 was skipped (`Automation run target is no longer
+available`). A run's own workspace falls under the same rules, so open it soon
+after the run. To switch an automation to a workspace per run, or to create it
+anew:
 
 ```text
+orca automations edit ID --workspace-mode new-per-run --base-branch origin/main --setup skip
 git fetch origin main
-orca worktree create --name backlog-walk --no-parent --base-branch origin/main --json
-orca automations edit ID --workspace name:backlog-walk
 orca automations create --name backlog-walk --trigger daily --time 04:00 \
   --provider claude --extra-agent-args="--model sonnet" \
-  --workspace name:backlog-walk --workspace-mode existing --fresh-session --enabled \
+  --repo name:arcanum-steamwoven --workspace-mode new-per-run \
+  --base-branch origin/main --setup skip --fresh-session --enabled \
   --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
 ```
 
@@ -381,3 +387,6 @@ orca automations create --name backlog-walk --trigger daily --time 04:00 \
   commits pushed, images in the [archive](tasks.md#review-publication-and-merge),
   the handoff in the chat. `orca workspace cleanup preview` shows what the rules
   would remove now.
+- The cleanup may remove a task workspace before its review workspace, which then
+  has no parent and shows at the top level of the sidebar. This is expected:
+  nothing is fixed by hand. `orca workspace cleanup report` shows the last runs.
