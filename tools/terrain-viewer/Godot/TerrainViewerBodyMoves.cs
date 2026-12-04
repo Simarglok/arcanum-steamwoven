@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
@@ -61,6 +62,11 @@ public partial class TerrainViewerApp
             var swinging = host?.AttackPose(companion.Entity, host.NowMs) is { Play.Art: not null };
             if (swinging) _swungCompanions.Add(companion.Key);
             if (host is not null && state.Action == ActorDiagnosticAction.Idle
+                && FidgetBody(host, companion.Entity, companion.Speaker.Row, command, visual, companion.Cycle.Moved || _swungCompanions.Contains(companion.Key) ? state.Facing : visual.NominalFacing) is { } fidgeting)
+            {
+                companion.Cycle.Observe(state.Action, now); drawn.Add(fidgeting); continue;
+            }
+            if (host is not null && state.Action == ActorDiagnosticAction.Idle
                 && ArmedBody(host, companion.Entity, companion.Speaker.Row, command, visual, companion.Cycle.Moved || _swungCompanions.Contains(companion.Key) ? state.Facing : visual.NominalFacing, host.NowMs) is { } armed)
             {
                 companion.Cycle.Observe(state.Action, now); drawn.Add(armed); continue;
@@ -106,11 +112,14 @@ public partial class TerrainViewerApp
     {
         if (_weaponArtOldDrawing || _readyArea is null) return [];
         var drawn = new List<AreaDrawCommand>();
-        foreach (var npc in UnmovedArmedNpcs(host))
+        // ARC-COMBAT-3979: and the ones whose fidget shows a later stand frame.
+        var armed = UnmovedArmedNpcs(host);
+        var fidgeting = host.Scene.Npcs.Where(npc => host.ArtOf(npc.Entity) is { Animation: TimedFidgetRules.StandAnimation } && host.Movers.Of(npc.Entity) is null);
+        foreach (var npc in armed.Concat(fidgeting).DistinctBy(npc => npc.Entity))
         {
             if (_fallenBodies.ContainsKey(npc.Row.Key) || _traitBodies.ContainsKey(npc.Row.Key)
                 || NpcT0Body(npc.Row.Key) is not { } command || !TryBodyVisual(command.Visual, out var visual)) continue;
-            if (ArmedBody(host, npc.Entity, npc.Row, command, visual, visual.NominalFacing, now, attacks: false) is { } armed) drawn.Add(armed);
+            if ((FidgetBody(host, npc.Entity, npc.Row, command, visual, visual.NominalFacing) ?? (armed.Contains(npc) ? ArmedBody(host, npc.Entity, npc.Row, command, visual, visual.NominalFacing, now, attacks: false) : null)) is { } posed) drawn.Add(posed);
         }
         return drawn;
     }
@@ -128,6 +137,7 @@ public partial class TerrainViewerApp
             var action = mover.Stepping(now) ? mover.Running ? ActorDiagnosticAction.Run : mover.Sneaking ? ActorDiagnosticAction.Sneak : ActorDiagnosticAction.Walk : ActorDiagnosticAction.Idle;
             if (!_bodyCycles.TryGetValue(key, out var cycle)) _bodyCycles[key] = cycle = new AreaBodyCycle();
             var octant = DiagnosticGridActor.Octant(mover.Facing);
+            if (action == ActorDiagnosticAction.Idle && FidgetBody(host, npc.Entity, npc.Row, command, visual, octant) is { } fidgeting) { cycle.Observe(action, now); drawn.Add(fidgeting); continue; }
             if (action == ActorDiagnosticAction.Idle && ArmedBody(host, npc.Entity, npc.Row, command, visual, octant, now) is { } armed) { cycle.Observe(action, now); drawn.Add(armed); continue; }
             var cell = mover.Cell;
             drawn.Add(AnimateBody(command, npc.Row, visual, action, octant, now, cycle, keepT0Until: false, gait: (k, r, a, f) => NoteGaitFrame(k, r, a, f, cell),
@@ -147,6 +157,8 @@ public partial class TerrainViewerApp
         var armed = host.Movers.All.Aggregate(17L, (hash, m) => hash * 31 + host.ShownWeapon(m.Entity).GetHashCode());
         // ARC-RENDER-1544: the re-wielded or armed NPCs that stand where the map puts them are drawn again when the weapon they show changes.
         armed = UnmovedArmedNpcs(host).Aggregate(armed, (hash, n) => hash * 31 + host.ShownWeapon(n.Entity).GetHashCode());
+        // ARC-COMBAT-3979: a fidget's frame is an art write.
+        armed = armed * 31 + host.ArtRevision;
         // ... and a companion's, which neither the movers nor the NPCs above hold.
         if (_areaCompanions is { } group) armed = group.Companions.Aggregate(armed, (hash, c) => hash * 31 + host.ShownWeapon(c.Entity).GetHashCode());
         var animating = stepping || _aiMoversStepping || host.Movers.Version != _aiMoversDrawn || armed != _aiArmedDrawn;
@@ -243,6 +255,16 @@ public partial class TerrainViewerApp
     /// <summary>Drops the move ARTs and the NPCs' gait clocks with the frame overlay they were drawn into.</summary>
     private void ResetBodyMoves() { _bodyMoves.Clear(); _bodyCycles.Clear(); _bodyWalkFrames.Clear(); _armedArts.Clear(); _npcAttackFrames.Clear(); _npcAttackFramesOf.Clear(); _swungCompanions.Clear(); }
 
+    /// <summary>The body's move ARTs, read once per standing art.</summary>
+    private AreaBodyMoves BodyMovesOf(AreaLoadResult area, AreaVisualRecord visual)
+    {
+        if (_bodyMoves.TryGetValue((visual.Entry, visual.RequestedPalette), out var moves)) return moves;
+        moves = AreaBodyMoveArt.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), _bodyArchives);
+        _bodyMoves[(visual.Entry, visual.RequestedPalette)] = moves;
+        GD.Print($"ARC-WORLD-111 body-moves ordinal={visual.Entry.Ordinal} status={moves.Status} detail={moves.Detail}");
+        return moves;
+    }
+
     // One body: its gait clock, then its pose (a companion that has not moved yet keeps its T0 frame and facing, as before it joined).
     private AreaDrawCommand AnimateBody(AreaDrawCommand command, AreaObjectRecord row, AreaVisualRecord visual, ActorDiagnosticAction action,
         int octant, long now, AreaBodyCycle cycle, bool keepT0Until, Action<AreaObjectKey, AreaObjectRecord, ActorDiagnosticAction, int>? gait = null, AreaBodyArt? walkArt = null)
@@ -250,12 +272,7 @@ public partial class TerrainViewerApp
         if (command.Identity is not { } key || _readyArea is not { } area) return command;
         var elapsed = cycle.Observe(action, now);
         if (keepT0Until && !cycle.Moved) return command;
-        if (!_bodyMoves.TryGetValue((visual.Entry, visual.RequestedPalette), out var moves))
-        {
-            moves = AreaBodyMoveArt.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), _bodyArchives);
-            _bodyMoves[(visual.Entry, visual.RequestedPalette)] = moves;
-            GD.Print($"ARC-WORLD-111 body-moves object={key.SourceIndex} status={moves.Status} detail={moves.Detail}");
-        }
+        var moves = BodyMovesOf(area, visual);
         // ARC-RENDER-1485: the walk of the weapon the NPC shows (the move ARTs kept are the body's own).
         // A run the body has no ART for is drawn as its walk (MA1), so the armed walk too.
         var drawnMoves = walkArt is not null && moves.Status == AreaBodyMoveStatus.Ready && (action == ActorDiagnosticAction.Walk || action == ActorDiagnosticAction.Run && moves.Run is null || action == ActorDiagnosticAction.Sneak && moves.Sneak is null)

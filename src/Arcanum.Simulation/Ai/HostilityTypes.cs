@@ -162,6 +162,8 @@ public enum AiRollPurpose
     WanderOffset,
     /// <summary>ARC-AI-1515 (0x4A9650, 0x4CEF00): a follower the PC hit that stays says its accidental-attack line on 1 of 1..3 (0x413DF0).</summary>
     FollowerHitLine,
+    /// <summary>ARC-COMBAT-3979 (ATB22, 0x4300D0, 0x4CEF00): the timed random fidget's pick, the index 0..n−1 among the candidates left (no draw for fewer than two).</summary>
+    TimedFidgetPick,
 }
 
 /// <summary>The AI's random source: one inclusive range draw per call, the original's range draw (0x4CEF00); equal bounds

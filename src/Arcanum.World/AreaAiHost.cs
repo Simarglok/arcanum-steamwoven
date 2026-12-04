@@ -259,7 +259,7 @@ public sealed record AreaAiObjectFacts(int Type, CellCoord Cell)
 /// cast's play, its release and its goal's end, (ARC-WORLD-105) a missile launched at the play's action frame, (ARC-WORLD-109) a
 /// skill attempt at its action frame, (ARC-WORLD-113) a throw at its action frame, (ARC-WORLD-108) an item use's magic branch and (ARC-DEV-206, GR12)
 /// the cell an NPC the host moved was placed on (<see cref="AreaAiNotice.Cell"/>), for the tile's script.</summary>
-public enum AreaAiNoticeKind { Swing, Hit, Step, Sound, Fidget, Cast, Release, CastEnd, Missile, Skill, Throw, ItemUse, Entered, PickUp, Rewield, PickUpDeclined, HeroAttacksBack }
+public enum AreaAiNoticeKind { Swing, Hit, Step, Sound, Fidget, FidgetSound, Cast, Release, CastEnd, Missile, Skill, Throw, ItemUse, Entered, PickUp, Rewield, PickUpDeclined, HeroAttacksBack }
 
 /// <summary>ARC-WORLD-092: one notice for the viewer (the attack pose, the hit's sounds and status line, the redraw).</summary>
 public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Target)
@@ -748,6 +748,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-DEV-146: the hero's walk (goal 3 or 4 of the owner pc) and turn (53) have the hero host's end nodes (the route stops, the facing snaps); the hero has no other run on the table yet.
         if (end.Run.Owner == Pc) { if (AreaHeroRunsHost.IsHeroRun(end.Run)) HeroEnds?.Invoke(end); return; }
         if (end.Kind != GoalEndKind.Reset) EndDroppedRun(end.Run);
+        // ARC-COMBAT-3979: a reset runs no end node; the frame a cut fidget showed is not left standing.
+        else if (end.Run.Bottom.Goal == GoalType.Fidget && _arts.TryGetValue(end.Run.Owner, out var cut) && cut.Animation == TimedFidgetRules.StandAnimation && _arts.Remove(end.Run.Owner)) ArtRevision++;
     }
 
     /// <summary>
@@ -2435,7 +2437,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// ARC-COMBAT-1741: the hero's stun run (goal 57, started by the session's life step) stepped by the NPC's stun nodes over this host's ports (the art writes, the clip of the hero's stunned ART, the round test), so the stun
     /// lasts its frames and plays out the countdown as an NPC's does (GT26, GT27). The hero host owns the run's end hooks; nothing here frees it. No readable stun ART (the clip provider answers none) ends it at its first step.
     /// </summary>
-    public SessionGoalStepAnswer StepHeroStun(GoalRun run)
+    public SessionGoalStepAnswer StepHeroStun(GoalRun run) => StepHeroArtRun(run);
+
+    /// <summary>ARC-COMBAT-3979: the hero's timed random fidget (goal 2) stepped by the same nodes as an NPC's over this host's ports, as its stun is.</summary>
+    public SessionGoalStepAnswer StepHeroFidget(GoalRun run) => StepHeroArtRun(run);
+
+    private SessionGoalStepAnswer StepHeroArtRun(GoalRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
         var step = AiExecutorRules.Step(run, this, _session.AiRolls, _session.Rules.Combat);
@@ -2465,7 +2472,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     public void ShowArt(string id, int animation, int frame)
     {
-        if (animation == 0) _arts.Remove(id);
+        // ARC-COMBAT-3979: a later frame of the stand animation is the fidget playing it; frame 0 of it is the object standing, which no entry says.
+        // A write that changes nothing counts no revision, so a looping fidget of a one-frame art redraws nothing.
+        if (animation == 0 && frame == 0) { if (!_arts.Remove(id)) return; }
+        else if (_arts.TryGetValue(id, out var shown) && shown == (animation, frame)) return;
         else _arts[id] = (animation, frame);
         ArtRevision++;
     }
@@ -4045,7 +4055,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         && AiExecutorRules.StartGate(this, id, 0);
 
     // ARC-AI-3976: the auto-animate bit (critter flags 2, 0x2) as the session left it (an elemental body writes it) over the data's; the hero's data holds none here.
-    private bool AutoAnimates(string id) => (unchecked((uint)_session.QueryObjectFlags(id).Critter2(unchecked((int)(Fields(id)?.Critter?.Flags2 ?? 0)))) & AutoAnimates2) != 0;
+    public bool AutoAnimates(string id) => (unchecked((uint)_session.QueryObjectFlags(id).Critter2(unchecked((int)(Fields(id)?.Critter?.Flags2 ?? 0)))) & AutoAnimates2) != 0;
 
     /// <summary>
     /// ARC-AI-1315: the please-move starter's start (0x4363E0 after its choice, gate and busy test): goal 68 on <paramref name="mover"/> with <paramref name="awayFrom"/> stored,
@@ -4849,10 +4859,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     /// <summary>ARC-COMBAT-3609 (0x4A9AD0): whether the hero's state now lets it attack back (<see cref="HeroAttackBackRules.AttacksBack"/> over the hero's goals, the auto attack option and the round).
-    /// The art test is stood in for by the scene's <see cref="AreaAiScene.HeroIdle"/> (the hero runs no action). ARC-COMBAT-3667 (ATB10): the fidgets of the combat-mode entry and of the done runs (TH9)
-    /// keep the art's animation 0 and so never refuse; the hero holds no fidget run here (the tile-sharer rules stand in for it, <see cref="HoldsIdleFidget"/>). NOT READY: the timed random fidget's animation 23 under spell 0xAC (ATB13).</summary>
+    /// The art test asks the scene's <see cref="AreaAiScene.HeroIdle"/> (the hero runs no action the viewer holds) and, ARC-COMBAT-3979, <see cref="HeroAttackBackRules.ArtCountsAsIdle"/> of the art
+    /// shown, so a Wine drinker whose timed random fidget plays the stunned animation is refused in the Original setting only (ATB24). The fidgets of the combat-mode entry and of the done runs (TH9)
+    /// keep the art's animation 0 and so never refuse (ARC-COMBAT-3667, ATB10).</summary>
     public bool HeroMayAttackBack() =>
-        HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle?.Invoke() ?? true, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
+        HeroAttackBackRules.AttacksBack(_session.QueryGoals(), (_scene.HeroIdle?.Invoke() ?? true) && HeroAttackBackRules.ArtCountsAsIdle(_session.Rules.Combat, _session.QueryGoals(), Pc, ShownAnimation(Pc)),
+            _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
 
     /// <summary>ARC-COMBAT-3667: the attack starter for the hero's response (<see cref="HeroAttackBackRules.Start"/> over this host's tiles and please-move runs).</summary>
     public HeroAttackStart HeroStartsAttack(bool gate, bool bodyOfAir, bool equalQueued, Func<bool> startRun) => HeroAttackBackRules.Start(this, gate, bodyOfAir, equalQueued, startRun);

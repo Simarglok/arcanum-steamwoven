@@ -42,9 +42,9 @@ public partial class TerrainViewerApp
     }
     private (int Map, object? Session)? _callDialogsHeldAt;
 
-    // MIG12 S8: the host of the real-time steps the frame step hands out (the world-map journey's travel step, the turn-based event).
+    // MIG12 S8: the host of the real-time steps the frame step hands out (the world-map journey's travel step, the turn-based event, ARC-COMBAT-3979: the timed random fidget).
     private AreaRealStepHost? _realStepHost;
-    private AreaRealStepHost RealStepHost => _realStepHost ??= new AreaRealStepHost(RunWorldMapStep, RunTurnBasedStepEvent);
+    private AreaRealStepHost RealStepHost => _realStepHost ??= new AreaRealStepHost(RunWorldMapStep, RunTurnBasedStepEvent, RunTimedFidgetStep);
 
     private void StartAreaAmbient(AreaLoadResult area)
     {

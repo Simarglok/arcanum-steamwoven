@@ -496,6 +496,15 @@ public interface IAiGoalWorld : IItemUseWorld
     void ClearStunned(string id) { }
     /// <summary>The dying goal's last node (0x42FF40): the dead flags and the notification.</summary>
     void DyingFinished(string id) { }
+
+    // ---- the fidget (ARC-COMBAT-3979: goal 2) ----
+
+    /// <summary>The combat-mode bit of a PC or NPC, which the fidget's continue node reads (ledger ATB26).</summary>
+    bool InCombatMode(string id) => false;
+    /// <summary>The auto-animate bit (critter flags 2, 0x2), which the fidget's continue node reads.</summary>
+    bool AutoAnimates(string id) => false;
+    /// <summary>The critter's fidget sound (kind 3), played by the frame step that leaves frame 1 (ledger ATB29).</summary>
+    void FidgetSound(string id) { }
 }
 
 /// <summary>One ART's animation as the critter-state nodes read it: its frames and its rate in frames per second.</summary>

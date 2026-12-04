@@ -43,7 +43,8 @@ public sealed partial class GameSessionOwner
     // ARC-MAGIC-1280: the overlay runs (eye candy 45–48, 58, 59, 75, 76 and the hover 44) are saved (OverlayRunIsSavedKind): the overlay host is built again by the first step of a restored run.
     private static bool GoalRunIsSavedKind(GoalRun run) =>
         AiExecutorRules.IsOverlayRunGoal(run.Bottom.Goal) ? OverlayRunIsSavedKind(run)
-        : !AiExecutorRules.IsKnockbackRunGoal(run.Bottom.Goal)
+        // ARC-COMBAT-3979: a fidget run (goal 2) is not saved: it plays a second or two of drawing, whose art the AI host holds; a loaded critter stands.
+        : !AiExecutorRules.IsKnockbackRunGoal(run.Bottom.Goal) && run.Bottom.Goal != GoalType.Fidget
         && AiExecutorRules.IsProjectileRunGoal(run.Bottom.Goal) == run.Owner.StartsWith(SessionProjectile.EntityPrefix, StringComparison.Ordinal)
         && AiExecutorRules.IsMissileRunGoal(run.Bottom.Goal) == run.Owner.StartsWith(SessionMissile.EntityPrefix, StringComparison.Ordinal)
         && (!string.Equals(run.Owner, AiSchedulerRules.Pc, StringComparison.Ordinal) || HeroRunIsSavedKind(run))
