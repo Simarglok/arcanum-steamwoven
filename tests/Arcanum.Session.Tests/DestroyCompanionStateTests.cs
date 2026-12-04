@@ -67,6 +67,21 @@ public sealed class DestroyCompanionStateTests
     }
 
     [TestMethod]
+    public void What_the_hero_gave_a_companion_drops_with_its_destroy_where_the_attached_window_lists_no_holder_of_it()
+    {
+        var gift = InventoryStateTests.Facts(SessionItemType.Food, 3601) with { Invulnerable = true };
+        var first = new SessionMapInventorySeed([new SessionSeedHolder(Npc, SessionHolderKind.Npc, false, false, [], [])], [new SessionSeedItem("gift", gift, new CellCoord(100, 200))]) { Window = true };
+        using var owner = Companion(Exterior, first);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "gift", _ => SessionInsertVerdict.Accepted).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveItemToNpc(owner.Version, Npc, "gift", _ => SessionInsertVerdict.Accepted).Disposition);
+        // The next window of the same map number does not list the companion.
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, owner.AttachMapInventory(Exterior, new([], []) { Window = true }).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyMapNpc(owner.Version, Exterior, Npc, Spot).Disposition);
+        var lying = owner.QueryPlacedItems().Single();
+        Assert.AreEqual(("gift", Exterior, Spot), (lying.Entity, lying.Map, lying.Cell));
+    }
+
+    [TestMethod]
     public void A_carried_destroy_the_session_cannot_lay_down_is_refused_whole()
     {
         foreach (var (seed, failure) in new (SessionMapInventorySeed?, GameSessionFailure)[]

@@ -2455,7 +2455,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-3941 (ledger TZ51; 0x4B4390): whether the damage step the taking-damage run <paramref name="ran"/> of <paramref name="victim"/> was asked for is lost: the script skipped the default (<see cref="TakingDamageVetoes"/>), or it destroyed the
     /// victim (a transform), after which the damage apply returns on the destroyed flag, whatever the script returned.
     /// </summary>
-    public bool TakingDamageStops(AreaScriptedUse ran, string victim) => TakingDamageVetoes(ran) || ran.Run is not null && Destroyed(_session, _shownMap, victim);
+    public bool TakingDamageStops(AreaScriptedUse ran, string victim) => TakingDamageVetoes(ran) || ran.Run is not null && DestroyedHere(victim);
+
+    /// <summary>ARC-SCRIPT-4119: whether a script destroyed <paramref name="entity"/> of the shown map, a companion carried here read on the map that keeps its record.</summary>
+    public bool DestroyedHere(string entity) => Destroyed(_session, StateMap(new(_shownMap, entity)), entity);
 
     /// <summary>
     /// ARC-DEV-326 (B18, ledger HK22, OH1): the examine script (attachment point 0) of <paramref name="row"/>, which the original runs

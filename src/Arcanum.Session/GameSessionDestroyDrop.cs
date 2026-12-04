@@ -19,15 +19,21 @@ public sealed partial class GameSessionOwner
         if (where != map && !_inventory.Seeds.ContainsKey(map)) return ([], GameSessionFailure.InventoryUnavailable);
         var unheld = false;
         var walk = new List<BodyItem>();
-        if (_inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(entity, out var holder) && holder.Kind == kind)
+        var listed = _inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(entity, out var holder) && holder.Kind == kind;
+        if (listed)
         {
-            foreach (var item in _inventory.Current(seed, holder, row => DroppedCell(map, seed, row), added: false))
+            var own = seed!.Holders[entity];
+            foreach (var item in _inventory.Current(seed, own, row => DroppedCell(map, seed, row), added: false))
             {
                 if (survivors?.Contains(item.Entity) == false || seed.Items[item.Entity].Facts is not { Invulnerable: true } facts) continue;
                 if (where == map) walk.Add(new(item.Entity, null, true, false));
                 else if (_hero is null || !InventoryDomain.Admitted(facts.Kind.Type)) unheld = true;
                 else walk.Add(new(item.Entity, new(item.Entity, facts.Kind, SessionPlacedSource.Pc, map, where, cell), true, false));
             }
+        }
+        // ARC-SCRIPT-4119: what the session gave an NPC needs no seed row, so it drops even where the attached seed lists no holder of it (a companion of another window of the map).
+        if (listed || kind == SessionHolderKind.Npc && !_inventory.Lists.IsContainer(entity))
+        {
             foreach (var made in _inventory.AddedTo(entity))
                 if (survivors?.Contains(made.Entity) != false && AddedItemFacts(made) is { Invulnerable: true } && AddedBodyItem(made, where, cell) is { Destroy: false } placed) walk.Add(placed);
         }
