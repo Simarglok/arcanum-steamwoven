@@ -613,7 +613,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         packaged, held, failed = [], [], []
         for key in package.PLATFORMS:
             # ARC-DEV-3949: a package replaces the build the owner may be playing from, so the mode is read before each step
-            # and the builder reads it again right before the replacement.
+            # and the builder reads it again right before its native smoke starts the app (ARC-DEV-4053) and before the replacement.
             if run_queue.playing_state() is not None:
                 day.note(f"package-{key} NOT RUN owner is playing")
                 held.append(key)
