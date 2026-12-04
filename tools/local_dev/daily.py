@@ -68,6 +68,9 @@ TEMP_PREFIX = "arcanum-daily-"
 SMOKE_GATES = ("build", "import")
 SUMMARY_LINE = re.compile(r"^\s+(\S+)\s+(PASS|FAIL|ORDER) exit=(\d+)$")  # ORDER: ARC-DEV-396, a group that fails only after other stages
 LOCK = "arcanum-daily.lock"
+KIT_VERDICT = re.compile(r"^(?:package: )?KIT install (PASS|SKIP|FAIL): (.*?)\r?$", re.MULTILINE)  # ARC-DEV-4102
+KIT_STEP_FAILED = "step kit FAILED"  # package.step's own words, in a package step's output
+KIT_CHECK = "[day without a package build"  # marks the report's one line of a kit check outside a build
 EXPORT_GATES = "export-gates"  # ARC-DEV-3648
 EXPORT_SCRIPT = "tools/terrain-viewer/Godot/tools/validate-macos.sh"
 PLAYING_POLL_SECONDS = 5.0  # ARC-DEV-3805: how often the playing mode is read while the export step waits or runs
@@ -455,10 +458,48 @@ def remove_stale(root: Path, temporary: Path, prefix: str = TEMP_PREFIX) -> list
     return removed
 
 
-def installed_kit(root: Path, output: Path, commit: str, environ: dict[str, str], runner: Runner) -> int:
+def kit_line(text: str, log: Path, failed: bool) -> str | None:
+    """ARC-DEV-4102: the report's line of a kit step, from the verdict `kit_install.py` prints last (in its own log, or in a
+    package step's output as `package: KIT install ...`). A FAIL line keeps the verdict, which names the missing parts, and
+    the kit log; a failed step without a verdict is a FAIL too. None when there is neither (the step was not reached)."""
+    found = KIT_VERDICT.findall(text)
+    status, detail = found[-1] if found else ("FAIL", "the kit step gave no verdict line")
+    if failed and status != "FAIL":
+        status, detail = "FAIL", f"the kit step failed after its verdict {status}: {detail}"
+    if not found and not failed:
+        return None
+    return f"kit {status}: {detail}" + (f" (log {log})" if status == "FAIL" else "")
+
+
+def add_kit_check(output: Path, line: str) -> None:
+    """ARC-DEV-4102: adds the kit result of a day without a package build to the last report, in place of the line an
+    earlier such day added; every other line stays, so a `failed commit` line still holds. Without a report one is made."""
+    logs = output / "logs" / "daily"
+    report = logs / "report.txt"
+    try:
+        if logs.is_symlink() or report.is_symlink():
+            raise OSError(f"{report} is behind a link")
+        logs.mkdir(parents=True, exist_ok=True)
+        try:
+            kept = report.read_bytes().splitlines(keepends=True)
+        except FileNotFoundError:
+            kept = []
+        kept = [old for old in kept if not (old.startswith(b"kit ") and KIT_CHECK.encode() in old)]
+        if kept and not kept[-1].endswith(b"\n"):
+            kept[-1] += b"\n"
+        incoming = logs / "report.txt.new"
+        incoming.write_bytes(b"".join(kept) + f"{line}\n".encode("utf-8"))
+        os.replace(incoming, report)
+    except OSError as error:
+        say(f"kit: the result could not be added to {report}: {error}")
+        return
+    say(f"report {report}")
+
+
+def installed_kit(root: Path, output: Path, commit: str, environ: dict[str, str], runner: Runner, now: datetime) -> int:
     """ARC-DEV-3475: a day that builds nothing (nothing new, or main already failed) still installs new Steamwoven masters (they are local files, no commit
     brings them): the kit step of `./arcanum package`, from the commit's own tool and kit.json, logged in logs/kit. A failure
-    is not recorded against the commit, so the next day tries again."""
+    is not recorded against the commit, so the next day tries again. Its result is added to the report (ARC-DEV-4102)."""
     try:
         package.git(root, "cat-file", "-e", f"{commit}:{package.KIT_TOOL.as_posix()}")
     except package.PackageError:
@@ -468,15 +509,33 @@ def installed_kit(root: Path, output: Path, commit: str, environ: dict[str, str]
         return PASS
     logs = output / "logs" / "kit"
     logs.mkdir(parents=True, exist_ok=True)
+    log = logs / "kit.log"
+    ran = False  # the log of an earlier day stays until this day's step writes its own
+
+    def kit_runner(*arguments) -> int:
+        nonlocal ran
+        ran = True
+        return runner(*arguments)
+
+    code = PASS
     try:
         with tempfile.TemporaryDirectory(prefix="arcanum-kit-") as work:
             source = Path(work).resolve() / "source"
             package.extract(root, commit, source)
-            package.kit_step(root, source, dict(environ), logs, runner)
+            package.kit_step(root, source, dict(environ), logs, kit_runner)
     except package.PackageError as error:
         say(f"FAIL {error}")
-        return FAIL
-    return PASS
+        code, problem = FAIL, str(error).splitlines()[0]
+    if ran:
+        text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+        line = kit_line(text, log, code != PASS)
+    else:
+        line = f"kit FAIL: the kit step did not run: {problem}" if code != PASS else None
+    if line is not None:
+        line += f" {KIT_CHECK} {now.strftime('%Y-%m-%dT%H:%M:%SZ')}, commit {commit[:10]}]"
+        say(line)
+        add_kit_check(output, line)
+    return code
 
 
 def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool, dry_run: bool,
@@ -496,12 +555,12 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         + ", ".join(f"{key} {(value or 'none')[:10]}" for key, value in current.items()))
     if not force and all(value == commit for value in current.values()):
         say(f"SKIP no new commits since the last daily package ({commit[:10]}); --force builds it again")
-        return PASS if dry_run else installed_kit(root, output, commit, environ, runner)
+        return PASS if dry_run else installed_kit(root, output, commit, environ, runner, now())
     if not force and failed_attempt(output / "logs" / "daily") == commit:
         say(f"SKIP the last daily run already failed on {commit[:10]} (report {output / 'logs' / 'daily' / 'report.txt'}); "
             "the fix's commit builds, --force tries this one again")
         if not dry_run:
-            installed_kit(root, output, commit, environ, runner)  # ARC-DEV-3475: new masters do not wait for a green main
+            installed_kit(root, output, commit, environ, runner, now())  # ARC-DEV-3475: new masters do not wait for a green main
         return FAIL  # the packages are not at main and main still fails
     python = sys.executable
     environ.setdefault("ARCANUM_ORACLE_VENV", str(root / ORACLE_VENV))
@@ -644,7 +703,10 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 day.note(f"package-{key} NOT RUN owner is playing")
                 held.append(key)
                 continue
-            value = day.run(package_step(key, commit, line))[0]
+            value, text = day.run(package_step(key, commit, line))
+            kit = kit_line(text, output / "logs" / package.PLATFORMS[key].folder / "kit.log", KIT_STEP_FAILED in text)
+            if kit:  # ARC-DEV-4102
+                day.note(f"{kit} [package-{key}]")
             (packaged if value == 0 else held if value == package.HELD_EXIT else failed).append(key)
         stale = package.stale_profiling(root, output, commit) if packaged else None
         if stale:  # ARC-DEV-3478: the step's own line stays in its log; the report and stdout say it
