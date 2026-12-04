@@ -88,9 +88,9 @@ public partial class TerrainViewerApp
         if (_spellTargeting is not null || ItemTargetOpen || PickPocketArmed || DisarmArmed || _pendingOrder is not null
             || _followerPortraits is { MenuShown: true }) return;
         if (session.QueryCombatRound() is { } round && !round.Actor.IsHero) return;
-        // The viewer's hero never fidgets (the original starts fidgets for NPCs only, ledger TH9).
+        // A held fidget does not count as animating: the original toggles when the first run is the fidget or there is no main run (ARC-COMBAT-4100).
         var action = RealTimeCombatRules.RightRelease(new(life.Status.IsActive, _heroKnockdown.Lying, HeroInCombatMode, HeroConcealed,
-            Animating: !HeroIdleForRound(), Fidgeting: false));
+            Animating: !HeroIdleForRound(), Fidgeting: HeroRunsHost()?.FidgetRun is not null));
         GD.Print($"ARC-COMBAT-022 right-release action={action}");
         if (action == RightReleaseAction.ToggleCombatMode) ToggleCombatMode();
         else if (action == RightReleaseAction.LeaveConcealment)
@@ -99,10 +99,11 @@ public partial class TerrainViewerApp
             _prowlNotice = result.Disposition == GameSessionDisposition.Rejected ? $"prowl refused: {result.Failure}" : "prowling off (right click)";
             BindGaitPalette(); RefreshReadyStatus();
         }
-        // ARC-DEV-145 (RR5, GT101): then, in both cases, the hero's runs are interrupted at level 3 and the hero turns toward the pointer (goal 53).
+        // ARC-DEV-145 (RR5, GT101): then, in both cases, the hero's runs are interrupted at level 3, its idle fidget restarts (ARC-COMBAT-4100) and it turns toward the pointer: over a held
+        // fidget the facing is written at once, without one goal 53 turns.
         var chart = _canvas is null ? default : _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         var stop = HeroRequests.Apply(new Arcanum.World.StopRequest(_canvas is null ? null : AreaCellPicking.Pick(new(chart.X, chart.Y))));
-        GD.Print($"ARC-DEV-145 right-release tail outcome={stop.Outcome} verdict={stop.Verdict} rotation={stop.Rotation?.ToString() ?? "none"}");
+        GD.Print($"ARC-DEV-145 right-release tail outcome={stop.Outcome} verdict={stop.Verdict} rotation={stop.Rotation?.ToString() ?? "none"} written={stop.FacingWritten}");
         RefreshAreaStatus();
     }
 

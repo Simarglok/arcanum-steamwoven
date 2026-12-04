@@ -251,4 +251,31 @@ public sealed class AreaHeldFidgetTests
 
         Assert.IsNull(Held(f, f.A));
     }
+
+    [TestMethod]
+    public void The_right_buttons_idle_restart_holds_a_new_fidget_in_combat_mode_only()
+    {
+        // ARC-COMBAT-4100 (ATB32, ATB35): the level-3 interrupt of the right release, then 0x4B4320.
+        var (f, host, _) = Setup();
+        using var fixture = f;
+        Assert.IsFalse(host.RestartHeroIdle(), "out of combat mode");
+        Assert.IsNull(Held(f, AiSchedulerRules.Pc));
+
+        f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        host.Frame(1);
+        var entry = Held(f, AiSchedulerRules.Pc)!.Handle;
+        Assert.IsFalse(host.RestartHeroIdle(), "a held fidget gets no second one");
+
+        f.Session.InterruptGoals(AiSchedulerRules.Pc, GoalInterruptRules.OrdinaryActions);
+        Assert.IsNull(Held(f, AiSchedulerRules.Pc), "level 3 ends it");
+        Assert.IsTrue(host.RestartHeroIdle());
+        Assert.AreNotEqual(entry, Held(f, AiSchedulerRules.Pc)!.Handle);
+
+        // A leave the same release made, before any frame saw it.
+        f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
+        f.Session.InterruptGoals(AiSchedulerRules.Pc, GoalInterruptRules.OrdinaryActions);
+        Assert.IsFalse(host.RestartHeroIdle(), "left combat mode");
+        host.Frame(2);
+        Assert.IsNull(Held(f, AiSchedulerRules.Pc));
+    }
 }

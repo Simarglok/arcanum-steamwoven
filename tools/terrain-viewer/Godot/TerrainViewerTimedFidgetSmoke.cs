@@ -2,6 +2,7 @@ using Arcanum.Session;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -58,6 +59,8 @@ public partial class TerrainViewerApp
             for (long until = 0; (AreaAiHostNow() is null || SpellCasterNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaAiHostNow() is not null && SpellCasterNow() is not null, "the AI host and the cast host are built");
             await Settle(10);
+            // First, while nothing around the hero fights yet.
+            await ObserveRightReleaseFidgetAsync(session, Settle, Shot, Require);
             await ObserveAutoAnimatorFidgetAsync(session, Settle, Shot, Require);
             // 1. The chain's own event: armed by the frames, due 4 s of real time later.
             var events = _timedFidget.Events;
@@ -190,6 +193,63 @@ public partial class TerrainViewerApp
             _aiForSmoke = aiBefore; _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
         }
+    }
+
+    // ARC-COMBAT-4100 (ATB32, ATB35): the right release of a hero walking in combat mode keeps the mode, ends the walk and leaves a held fidget with the hero facing the pointer's tile;
+    // the next release, over that fidget, leaves combat mode and holds none.
+    private async Task ObserveRightReleaseFidgetAsync(GameSessionOwner session, Func<int, Task> settle, Func<string, string, Task> shot, Action<bool, string> require)
+    {
+        const string pc = AiSchedulerRules.Pc;
+        bool Holds() => session.QueryGoals().MainRunOf(pc) is { Bottom.Goal: GoalType.Fidget };
+        if (_worldActor.Session is not AreaGridSession) { require(false, "the hero has no grid"); return; }
+        string State() => $"combat={HeroInCombatMode} round={session.QueryCombatRound() is not null} runs={string.Join(",", session.QueryGoals().RunsOf(pc).Select(r => $"{r.Bottom.Goal}"))} art={AreaAiHostNow()?.ArtOf(pc)} concealed={HeroConcealed} idle={HeroIdleForRound()} active={HeroActing(session)} notice={_combatModeNotice}";
+        GD.Print("ARC-COMBAT-4100 fidget right-release before " + State());
+        if (!HeroInCombatMode) ToggleCombatMode();
+        require(HeroInCombatMode, "the hero entered combat mode: " + _combatModeNotice);
+        await settle(2);
+        require(Holds(), "the entry gave the hero a held fidget: " + State());
+        CellCoord Cell() => ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
+        bool Settled() => ((AreaGridSession)_worldActor.Session!).State.Phase == MovementPhase.Settled;
+        var from = Cell();
+        var walking = false;
+        foreach (var (dx, dy) in new[] { (6, 0), (-6, 0), (0, 6), (0, -6) })
+        {
+            if (HeroRequests.Apply(new Arcanum.World.WalkRequest(new(from.X + dx, from.Y + dy), false)).Outcome != Arcanum.World.HeroRequestOutcome.Done) continue;
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+            for (var i = 0; i < 20 && (Settled() || Holds()); i++) await settle(1);
+            if (walking = !Settled()) break;
+        }
+        require(walking && !Holds(), "the hero walks in combat mode and holds no fidget");
+        var at = Cell();
+        var pointer = new CellCoord(at.X + 2, at.Y - 9);
+        var centre = AreaCellPicking.Center(pointer);
+        var screen = _canvas!.GetGlobalTransformWithCanvas() * new Vector2((float)centre.X, (float)centre.Y);
+        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
+        require(AreaCellPicking.Pick(new(chart.X, chart.Y)) == pointer, "the screen point picks the pointer's tile");
+        var rotation = Arcanum.Simulation.Combat.LineOfFireRules.Rotation(at, pointer);
+        WorldRightRelease(screen);
+        require(HeroInCombatMode, "a walking hero keeps its combat mode");
+        require(Holds(), "the release left the hero holding a fidget run");
+        require(HeroRunsHost()?.TurnRun is null && !HeroTurning, "no goal 53 over the fidget");
+        // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+        for (var i = 0; i < 100 && !Settled(); i++) await settle(1);
+        await settle(2);
+        require(Settled() && Holds() && _worldActor.StandingFacing == rotation, $"the standing hero holds the fidget and faces the pointer (facing {_worldActor.StandingFacing}, wanted {rotation})");
+        // The standing hero's fidget keeps the written facing while it plays its frames.
+        var seen = new SortedSet<int>();
+        // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+        for (var i = 0; i < 60 && seen.Count < 4; i++)
+        {
+            var frame = AreaAiHostNow()?.ArtOf(pc)?.Frame ?? 0;
+            if (seen.Add(frame)) await shot($"release-{frame}", pc);
+            require(_worldActor.StandingFacing == rotation, $"the playing fidget keeps the facing (frame {frame}, facing {_worldActor.StandingFacing})");
+            await settle(1);
+        }
+        require(seen.Count > 1, "the held fidget played after the release: " + string.Join(",", seen));
+        WorldRightRelease(screen);
+        await settle(2);
+        require(!HeroInCombatMode && !Holds(), "the release over the held fidget left combat mode and holds none");
+        GD.Print($"ARC-COMBAT-4100 fidget right-release rotation={rotation} held=True left-at-second=True");
     }
 
     // ARC-COMBAT-4099 (ATB34, SV2): the hero's fidget under the Wine run is saved in the middle of its play (F7) and loaded (F8): the loaded session holds that run, and the host built for it

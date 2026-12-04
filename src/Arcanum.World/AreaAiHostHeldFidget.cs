@@ -8,7 +8,7 @@ namespace Arcanum.World;
 
 /// <summary>
 /// ARC-COMBAT-4061 (ledger ATB10, ATB16, ATB25–ATB27, ATB32): the combat-mode, idle-restart and auto-animator fidgets are goal-2 runs on the session's table. The fidget start (0x435BD0,
-/// <see cref="HoldFidget"/>) is asked by the real-time entry into combat mode (0x4B3F80), by the stepper's idle restart after a done run (0x4B4320, <see cref="Fidget"/>), by the insert of an
+/// <see cref="HoldFidget"/>) is asked by the real-time entry into combat mode (0x4B3F80), by the idle restart (0x4B4320, <see cref="Fidget"/>) after a done run of the stepper and after the PC's right button (ARC-COMBAT-4100, <see cref="RestartHeroIdle"/>), by the insert of an
 /// auto-animating PC or NPC into a sector (0x4F2020 → 0x435CE0), by the leaderless routine (0x4AC380) and by the hero's concealment ending in combat mode (0x45EE90). Leaving combat mode
 /// ends it. ARC-COMBAT-4099: a fidget run is saved with the other goal runs (ATB34, SV2) and a host built over the restored table shows the art its frame holds (<see cref="RestoreFidgetArts"/>); the
 /// insert that follows a load meets the held run, so an auto-animator holds exactly one.
@@ -34,6 +34,18 @@ public sealed partial class AreaAiHost
         if (!StartFidgetRun(id)) return false;
         _notices.Add(new(AreaAiNoticeKind.Fidget, id, null));
         return true;
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-4100 (ledger ATB32, ATB35): the idle restart (0x4B4320) the PC's right button (0x54DE50) calls after its level-3 interrupt. A change of the hero's combat mode or
+    /// concealment the same release made is taken first, as the original's toggle runs before the interrupt. True when this call left the hero holding a new fidget run.
+    /// </summary>
+    public bool RestartHeroIdle()
+    {
+        var before = _session.QueryGoals().MainRunOf(Pc)?.Handle;
+        ObserveHeroMode();
+        Fidget(Pc);
+        return _session.QueryGoals().MainRunOf(Pc) is { Bottom.Goal: GoalType.Fidget } held && held.Handle != before;
     }
 
     // 0x435CE0: the start for an auto-animating PC or NPC while no round runs.
