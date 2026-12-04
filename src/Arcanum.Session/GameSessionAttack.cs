@@ -1007,7 +1007,7 @@ public sealed partial class GameSessionOwner
             ClearUsedAttackFate(resolution.Fate);
             Revise();
         }
-        // ARC-SKILLS-008 (ST4): the attack event on an NPC the hero leads ends the concealment of the hero and of the followers in
+        // ARC-SKILLS-008 (ST4): the attack event on an NPC the hero leads ends a concealed hero's concealment and that of the followers in
         // its follower list (a waiting one keeps its own), in the same revision as the fate's or one of its own.
         var concealmentEnded = pending is null && resolution.Refusal == AttackRefusal.None && target.Target.Entity is { } victim
             && EndConcealmentForAttackOn(SessionCombatant.Critter(victim));

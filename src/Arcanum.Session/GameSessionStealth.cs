@@ -213,29 +213,26 @@ public sealed partial class GameSessionOwner
         return changed;
     }
 
-    // The attack event (0x4A9650, ST4): when the victim is the hero or a critter the hero leads (following or waiting, or through a chain of leaders), the hero and
-    // the followers in its follower list are no longer concealed; a waiting victim is not in that list and keeps its state. The
-    // attacker is not touched as the attacker: the hero attacking its own follower is in the victim's party and loses it too. True
-    // when that changed anything.
+    // The attack event (0x4A9650, ST4): when the victim is the hero or a critter the hero leads (following or waiting, or through a chain of leaders) and the hero is
+    // concealed, the hero and the followers in its follower list are no longer concealed; a waiting victim is not in that list and keeps its state. Under a hero that is
+    // not concealed nothing changes, concealed followers and a concealed victim included (ARC-COMBAT-4117). The attacker is not touched as the attacker: the hero
+    // attacking its own follower is in the victim's party and loses it too. True when that changed anything.
     private bool EndConcealmentForAttackOn(SessionCombatant victim)
     {
-        // 0x4A9650 takes the victim's PC-chain head (0x45DDA0, else the victim itself) and ends its concealment with 0x45EE30: a victim the hero leads directly or through a chain of leaders (ARC-WORLD-2118).
-        if (!victim.IsHero && (victim.Entity is not { } entity || !PcLeads(entity)))
+        // 0x4A9650 takes the victim's PC-chain head (0x45DDA0, else the victim itself), a victim the hero leads directly or through a chain of leaders (ARC-WORLD-2118),
+        // and calls 0x45EE30 with 0 on it only when 0x45EDE0 says the head is concealed (0x4A9816..0x4A982E).
+        if (!_combat.HeroConcealed || !victim.IsHero && (victim.Entity is not { } entity || !PcLeads(entity)))
             return false;
-        var tree = FollowerTreeOf(SessionEventKinds.PlayerEntity);
-        var changed = _combat.HeroConcealed || tree.Any(_combat.Concealed.Contains);
-        // The original calls 0x45EE30 for a concealed head only; followers the session clears under an unconcealed hero are told nothing (the host sees them leave the set).
-        var headConcealed = _combat.HeroConcealed;
         _combat.HeroConcealed = false;
-        foreach (var follower in tree) _combat.Concealed.Remove(follower);
-        if (headConcealed) NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, false);
-        return changed;
+        foreach (var follower in FollowerTreeOf(SessionEventKinds.PlayerEntity)) _combat.Concealed.Remove(follower);
+        NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, false);
+        return true;
     }
 
     /// <summary>
     /// ARC-AI-1517 (attack event 0x4A9650 → 0x45EE30, VBG6): the attack event's concealment step for any attacker. When the victim is the
-    /// hero or an NPC the hero leads, the hero and the followers in its follower list stop prowling (<see cref="EndConcealmentForAttackOn"/>);
-    /// a victim the hero does not lead is no group of the session's. One revision of its own; no change (nothing concealed, or not the
+    /// hero or an NPC the hero leads and the hero is concealed, the hero and the followers in its follower list stop prowling
+    /// (<see cref="EndConcealmentForAttackOn"/>); a victim the hero does not lead is no group of the session's. One revision of its own; no change (the hero not concealed, or not the
     /// hero's group) is <see cref="GameSessionDisposition.NoChange"/>. The host calls it for the plan's
     /// <see cref="Arcanum.Simulation.Ai.AttackEventPlan.LosesConcealment"/>, which is set only while the group's head is concealed.
     /// </summary>
@@ -244,8 +241,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(victim);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        var concealed = _combat.HeroConcealed || FollowerTreeOf(SessionEventKinds.PlayerEntity).Any(_combat.Concealed.Contains);
-        if (!concealed) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
+        if (!_combat.HeroConcealed) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         if (!EndConcealmentForAttackOn(victim)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         Revise();
