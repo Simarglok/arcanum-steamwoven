@@ -19,23 +19,47 @@ public partial class TerrainViewerApp
     private void DrawMessagePopup(AreaMessageEntry entry)
     {
         _messagePopup.Draw(entry, MessageLogNow, MessagePopupBarHidden, ConversationOpen);
-        if (_messagePopup.Entry is null) { SyncMessagePopup(); return; }
-        if (_messagePopupView is null) { _messagePopupView = new AreaMessagePopupView(); AddChild(_messagePopupView); }
-        var view = _messagePopupView.Message;
+        RenderMessagePopup();
+    }
+
+    /// <summary>ARC-UI-3912: a pane's hover text the log has just taken: over a hidden bar it goes to the popup.</summary>
+    private void DrawMessagePopupPane()
+    {
+        if (_messageLog.PaneName is not { } pane) return;
+        _messagePopup.DrawPaneName(pane, MessageLogNow, MessagePopupBarHidden, ConversationOpen);
+        RenderMessagePopup();
+    }
+
+    private void RenderMessagePopup()
+    {
+        if (!_messagePopup.Up) { SyncMessagePopup(); return; }
+        var popup = EnsureMessagePopupView();
         if (!ReferenceEquals(_messagePopupArt, _gameBarContent) || _messagePopupArt is null)
         {
             _messagePopupArt = _gameBarContent;
-            view.Bind(_messageLog, _gameBarContent is { } content ? GameBarTextures(content) : new Dictionary<int, Godot.Texture2D[]>());
+            popup.Message.Bind(_messageLog, _gameBarContent is { } content ? GameBarTextures(content) : new Dictionary<int, Godot.Texture2D[]>());
         }
-        view.SetFonts(TextFonts());
-        view.Render();
-        _messagePopupView.Visible = true;
+        popup.Message.SetFonts(TextFonts());
+        popup.Bars.SetFont(TextFonts()?.Text);
+        popup.Redraw(_messagePopup.Entry);
+        popup.Visible = true;
     }
+
+    private AreaMessagePopupView EnsureMessagePopupView()
+    {
+        if (_messagePopupView is null) { _messagePopupView = new AreaMessagePopupView(); AddChild(_messagePopupView); }
+        return _messagePopupView;
+    }
+
+    /// <summary>ARC-UI-3912 (ledger IB17): the visible popup takes the pointer over its rectangle, so a pointer there leaves the hover as it
+    /// was.</summary>
+    private bool MessagePopupCovers(Godot.Vector2 screen) => MessagePopupBarHidden && _messagePopup.Up
+        && _messagePopupView is { Visible: true } popup && popup.RectForSelfTest.HasPoint(screen);
 
     /// <summary>Per frame, and at F10: takes the popup away when its time is up, the bar is back or a dialog runs.</summary>
     private void SyncMessagePopup()
     {
-        _messagePopup.Step(_messageLog.Shown, MessageLogNow, MessagePopupBarHidden, ConversationOpen);
-        if (_messagePopup.Entry is null && _messagePopupView is { Visible: true } view) view.Visible = false;
+        _messagePopup.Step(_messageLog.Shown, MessageLogNow, MessagePopupBarHidden, ConversationOpen, _messageLog.PaneName);
+        if (!_messagePopup.Up && _messagePopupView is { Visible: true } view) view.Visible = false;
     }
 }

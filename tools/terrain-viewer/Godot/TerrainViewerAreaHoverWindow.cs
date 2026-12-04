@@ -14,12 +14,17 @@ namespace Arcanum.TerrainViewer;
 // and bars, a trap's name as a hover text; in a pane mode only the name, in the pane's text area. ARC-UI-107: a portal's, container's and
 // scenery's fourth line, read when the pointer enters the object (the original draws it once, then keeps it): the lock state left and the
 // hit points right, both red. Leaving it shows the viewed entry again
-// (the original blanks the window, ML7). The floating tooltip at the pointer stays for the viewer without the bars.
+// (the original blanks the window, ML7). ARC-UI-3912: while F10 has hidden the bar the same window is drawn in the compact popup (0x553BE0
+// family into 0x568D20) and leaving the object onto nothing hides it (0x553A70). The floating tooltip stays for the viewer without any bars.
 public partial class TerrainViewerApp
 {
     private AreaObjectKey? _hoverWindowKey;
     private AreaMessageEntry? _hoverWindowEntry;
+    // The bars of the window shown now: the bar strip's own (made once a panel) or the popup's.
     private AreaWindowLifeBars? _hoverWindowBars;
+    private AreaWindowLifeBars? _hoverStripBars;
+    // The last hover decision had the pointer over the world (not over a native control, a modal surface or outside the window).
+    private bool _hoverOverWorld;
     // ARC-UI-109 (OH7): the shown critter window is a dead critter's, which has no bars (0x553F70 returns after its dead line).
     private bool _hoverWindowDead;
 
@@ -34,20 +39,25 @@ public partial class TerrainViewerApp
     /// the same object still shown, a critter's bars follow its life (the session's revision is in the hover's stamp).</summary>
     private void SyncHoverWindow(AreaObjectKey? key)
     {
-        if (_gameBarPanel is not { Visible: true } panel) { ResetHoverWindow(); return; }
+        var panel = _gameBarPanel is { Visible: true } strips ? strips : null;
+        var popup = MessagePopupBarHidden;
+        if (panel is null && !popup) { ResetHoverWindow(); return; }
         if (key == _hoverWindowKey)
         {
             if (key is { } same && HoverWindowShown && _hoverWindowBars is { } shown && IsInstanceValid(shown)) shown.Show(_hoverWindowDead ? null : HoverLife(same));
             return;
         }
+        var left = key is null && _hoverWindowKey is not null;
         _hoverWindowKey = key;
         LeaveHoverWindow();
+        // 0x553A70: leaving the hovered object onto nothing hides the popup, whatever it shows by then.
+        if (left && popup && _hoverOverWorld) { _messagePopup.ObjectLeft(); SyncMessagePopup(); }
         if (key is not { } hit) return;
         DescribeObject(hit, panel, pointer: true);
     }
 
     /// <summary>
-    /// The object window of <paramref name="hit"/> (0x57CCF0 → 0x553BE0). <paramref name="panel"/> is null when the viewer draws no bars (the window is then only held in the message log); <paramref name="pointer"/> is the pointer entering the object (the bars' panel is then set): the window is
+    /// The object window of <paramref name="hit"/> (0x57CCF0 → 0x553BE0). <paramref name="panel"/> is null when the viewer draws no bars (the window is then only held in the message log, or drawn in the popup over a bar F10 hid, ARC-UI-3912); <paramref name="pointer"/> is the pointer entering the object (the bars' panel or the popup is then there): the window is
     /// remembered for the redraws and goes when the pointer leaves. ARC-UI-1411 (ledger XR4): an Identify that names a portal or scenery draws the same
     /// window with no pointer on the object: it stays until the message window shows something else (as the item description of Identify does); a
     /// critter's portrait and bars belong to the pointer's window only. Returns whether the window was drawn.
@@ -66,7 +76,11 @@ public partial class TerrainViewerApp
         if (_messageLog.PaneMode)
         {
             // 0x553BE0 in another bar mode: only the name, in the pane's text area (HK21).
-            if (_messageLog.ShowPaneName(MessagePaneMode, name, item: kind == AreaHoverWindowKind.Item)) panel?.MessageLog.Render();
+            if (_messageLog.ShowPaneName(MessagePaneMode, name, item: kind == AreaHoverWindowKind.Item))
+            {
+                panel?.MessageLog.Render();
+                DrawMessagePopupPane();
+            }
             return true;
         }
         if (kind == AreaHoverWindowKind.Trap)
@@ -112,16 +126,27 @@ public partial class TerrainViewerApp
         // WM127: the scenery window ends by marking the town map when the scenery's flag asks for it.
         if (kind == AreaHoverWindowKind.Scenery) MarkTownMapByScenery(row, name);
         if (entry is null || !_messageLog.ShowItem(entry)) return false;
-        if (!pointer) { panel?.ShowHoverPortrait(null); panel?.MessageLog.Render(); return true; }
+        if (!pointer) { panel?.ShowHoverPortrait(null); panel?.MessageLog.Render(); DrawMessagePopup(entry); return true; }
         _hoverWindowEntry = entry;
-        panel!.ShowHoverPortrait(portrait);
+        panel?.ShowHoverPortrait(portrait);
+        var popup = MessagePopupBarHidden;
+        if (popup)
+        {
+            DrawMessagePopup(entry);
+            _messagePopupView?.ShowHoverPortrait(portrait);
+        }
         if (kind == AreaHoverWindowKind.Critter && !_hoverWindowDead && HoverLife(hit) is { } life)
         {
-            if (_hoverWindowBars is null || !IsInstanceValid(_hoverWindowBars)) { _hoverWindowBars = new AreaWindowLifeBars(); panel.AddPart(AreaBarStrip.Bottom, _hoverWindowBars); }
-            _hoverWindowBars.SetFont(TextFonts()?.Text);
-            _hoverWindowBars.Show(life);
+            if (popup) _hoverWindowBars = _messagePopupView?.Bars;
+            else
+            {
+                if (_hoverStripBars is null || !IsInstanceValid(_hoverStripBars)) { _hoverStripBars = new AreaWindowLifeBars(); panel!.AddPart(AreaBarStrip.Bottom, _hoverStripBars); }
+                _hoverWindowBars = _hoverStripBars;
+            }
+            _hoverWindowBars?.SetFont(TextFonts()?.Text);
+            _hoverWindowBars?.Show(life);
         }
-        panel.MessageLog.Render();
+        panel?.MessageLog.Render();
         return true;
     }
 
@@ -131,8 +156,15 @@ public partial class TerrainViewerApp
     {
         if (_hoverWindowEntry is null || HoverWindowShown) return;
         _hoverWindowEntry = null;
+        HideHoverWindowParts();
+    }
+
+    private void HideHoverWindowParts()
+    {
         _gameBarPanel?.ShowHoverPortrait(null);
+        _messagePopupView?.ShowHoverPortrait(null);
         if (_hoverWindowBars is { } bars && IsInstanceValid(bars)) bars.Show(null);
+        _hoverWindowBars = null;
     }
 
     /// <summary>The pointer left the object: its window goes and the message window shows the viewed entry again (ML7).</summary>
@@ -142,14 +174,15 @@ public partial class TerrainViewerApp
         TrackHoverWindow();
     }
 
-    /// <summary>The bars were hidden: the window is forgotten (the bars' hide clears the message window's hover).</summary>
-    private void ResetHoverWindow()
+    /// <summary>The bars were hidden or shown: the window is forgotten (the bars' hide clears the message window's hover). With
+    /// <paramref name="keepObject"/> the object stays the described one: F10 hiding the bar describes nothing again, as the same
+    /// hovered object is never redrawn (ARC-UI-3912, ledger IB18).</summary>
+    private void ResetHoverWindow(bool keepObject = false)
     {
-        _hoverWindowKey = null;
+        if (!keepObject) _hoverWindowKey = null;
         if (_hoverWindowEntry is null) return;
         _hoverWindowEntry = null;
-        if (_hoverWindowBars is { } bars && IsInstanceValid(bars)) bars.Show(null);
-        _gameBarPanel?.ShowHoverPortrait(null);
+        HideHoverWindowParts();
     }
 
     /// <summary>

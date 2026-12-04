@@ -17,7 +17,7 @@ public partial class TerrainViewerApp
         var kept = _messageLog.Keep();
         var shift = _messageClockShiftForSelfTest;
         var texts = LevelTexts(TimeSpan.FromSeconds(60)) ?? AreaLevelTexts.None;
-        bool Up() => _messagePopupView is { Visible: true } && _messagePopup.Entry is not null;
+        bool Up() => _messagePopupView is { Visible: true } && _messagePopup.Up;
         try
         {
             Require(_interfaceWindows.Bar.Hidden && !Up(), "the bar hidden and no popup before a message");
