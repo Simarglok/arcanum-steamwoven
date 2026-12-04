@@ -131,6 +131,7 @@ public partial class TerrainViewerApp
             // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
             for (var i = 0; i < 300 && Holders().Length > 0; i++) await Settle();
             await Shot("hero-before", AiSchedulerRules.Pc);
+            var heroSounds = _heroFidgetSounds;
             var heroPick = PickUntil(id => id == AiSchedulerRules.Pc);
             Require(heroPick is { UnderWine: true }, $"the hero was picked under the Wine run: {heroPick}");
             var stunned = new SortedSet<int>();
@@ -146,11 +147,17 @@ public partial class TerrainViewerApp
             }
             Require(!Running(AiSchedulerRules.Pc) && host.ArtOf(AiSchedulerRules.Pc) is null, "the hero's play ended and it stands again");
             Require(stunned.Count > 2, "the hero's stunned frames showed: " + string.Join(",", stunned));
+            // ARC-COMBAT-4060: the step leaving frame 1 asked for the hero's fidget sound, its race and gender's base + 3.
+            var sounded = session.QueryHero()!;
+            var expected = Arcanum.Simulation.Sound.SoundCueRules.PcSoundBase(sounded.Race, sounded.Gender) + (int)Arcanum.Simulation.Sound.CritterSoundAction.Fidget;
+            Require(_heroFidgetSounds > heroSounds && _heroFidgetSoundId == expected,
+                $"the hero's fidget asked for sound {expected} (asked {_heroFidgetSounds - heroSounds}, last {_heroFidgetSoundId})");
             await Settle(4);
             Require(_worldActor.DownPose is null, "the hero is drawn standing again");
             GD.Print("ARC-COMBAT-3979 native-smoke fidget PASS " + System.Text.Json.JsonSerializer.Serialize(new
             {
                 events = _timedFidget.Events, starts = _timedFidgetStarts, sounds = _timedFidgetSounds, npcFrames = played, heroStunFrames = stunned,
+                heroSounds = _heroFidgetSounds - heroSounds, heroSoundId = _heroFidgetSoundId,
                 heroStandFrames = _worldActor.Profile.Idle.FramesPerGroup, drawn = _timedFidgetFrames.Count,
             }));
         }
