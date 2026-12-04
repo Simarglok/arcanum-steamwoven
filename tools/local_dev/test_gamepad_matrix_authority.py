@@ -13,6 +13,7 @@ from unittest.mock import patch
 from tools.local_dev import gamepad_export_gates as gates
 from tools.local_dev import gamepad_matrix_authority as authority
 from tools.local_dev import gamepad_export_locks as locks
+from tools.local_dev.test_gamepad_export_gates import isolate_queue
 import subprocess
 import sys
 
@@ -161,6 +162,7 @@ class AuthorityPolicyTests(unittest.TestCase):
 class ExportLockPolicyTests(unittest.TestCase):
     """Synthetic lock/receipt policy only, never canonical export evidence."""
     def setUp(self):
+        isolate_queue(self)
         self.work=tempfile.TemporaryDirectory(prefix='gpad-lock-policy-',dir=os.environ.get('TMPDIR'))
         self.addCleanup(self.work.cleanup)
         self.root=Path(self.work.name)/'candidate';self.root.mkdir()

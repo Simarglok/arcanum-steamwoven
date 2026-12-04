@@ -1253,8 +1253,9 @@ class OrphanGroupTests(unittest.TestCase):
         self.assertFalse(path.exists())
 
     def test_a_group_that_is_gone_or_a_long_stale_leaderless_one_is_dropped_without_a_signal(self) -> None:
-        for at, left in ((500.0, False), (1000.0 + run_queue.STALE_STOP_SECONDS, True)):
-            path = self.record()
+        for at, left, marks in ((500.0, False, {}), (1000.0 + run_queue.STALE_STOP_SECONDS, True, {}),
+                                (500.0 + run_queue.STALE_STOP_SECONDS, True, {"stopAt": 500.0})):  # a stop long abandoned
+            path = self.record(**marks)
             self.assertEqual(self.look(at, leader=False, left=left), (False, []))
             self.assertFalse(path.exists())
 

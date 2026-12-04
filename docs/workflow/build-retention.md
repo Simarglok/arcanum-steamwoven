@@ -92,8 +92,9 @@ Not covered:
 
 - a process that leaves the gate's group (starts its own session or group): only the process check guards it;
 - the gate's group of a runner killed between starting the command and registering it (a few milliseconds);
-- a registered group that survives SIGKILL for longer than the queue waits, or whose leader ended long past the gate's
-  budget before anyone looked (after a restart its number may be someone else's): the queue gives it up;
+- a registered group that survives SIGKILL for longer than the queue waits, or whose leader has ended and that is first
+  looked at long past the gate's budget, or again long after its stop began (after a restart its number may be someone
+  else's): the queue gives it up;
 - a wrapper or waiter from a checkout without ARC-DEV-4079: it does not read the records.
 
 ## Interrupted exports (ARC-DEV-3796)

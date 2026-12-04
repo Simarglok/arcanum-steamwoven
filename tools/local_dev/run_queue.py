@@ -614,13 +614,15 @@ def _orphans(seq: Any) -> list[tuple[Path, dict[str, Any], bool]]:
 def _end_orphans(seq: Any, now: float) -> bool:
     """ARC-DEV-4079: nobody enforces the budget of a registered group whose owner has ended, so it is stopped at once:
     SIGTERM, SIGKILL KILL_GRACE_SECONDS later. True while a group still holds its run's place; one that is left
-    KILLED_WAIT_SECONDS after the first SIGKILL is given up with a note. A group whose leader has ended and that nobody
-    began to stop STALE_STOP_SECONDS past its budget is dropped without a signal: its number may be someone else's.
+    KILLED_WAIT_SECONDS after the first SIGKILL is given up with a note. A group whose leader has ended is dropped
+    without a signal STALE_STOP_SECONDS after a stop of it began, or past its budget when none did: after that long its
+    number may be someone else's.
     Call under the queue lock, or as the run's own wrapper (waiters leave the groups of a live wrapper alone)."""
     held = False
     for path, record, leader in _orphans(seq):
         pgid, since, deadline = record.get("pgid"), record.get("stopAt"), record.get("deadline")
-        stale = since is None and not leader and isinstance(deadline, (int, float)) and now - deadline >= STALE_STOP_SECONDS
+        aged = deadline if since is None else since
+        stale = not leader and isinstance(aged, (int, float)) and now - aged >= STALE_STOP_SECONDS
         if pgid is None or stale:
             _unlink(path)
             continue
