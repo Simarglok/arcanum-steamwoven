@@ -239,13 +239,14 @@ public partial class TerrainViewerApp
     /// ARC-COMBAT-2524 (ledger RH2, TW1, TW11): a combat click on a critter with the hero's wielded weapon "default throwing" starts the throw goal 37 at the critter's <b>tile</b>, never at the critter itself (the
     /// builder writes the item and a location only), so the throw rolls as a throw at a location: the line of fire names only a living, non-shoot-through blocker before the tile, and a hit lands on the tile striking nothing. The item
     /// is the session's choice (<see cref="GameSessionOwner.QueryDefaultThrowItem"/>: a spare of the weapon's prototype, else the wielded one); the throw goal needs no walk and takes the throw's points (<see cref="BeginThrowSwing"/>). True
-    /// when the click was taken (a throw started, or refused with its notice); false when the weapon stays in the hand and the attack goal starts as without the flag.
+    /// when a throw started, or was refused with its notice; false when there was nothing to start. Either way a caller that took the default-throw branch
+    /// (<see cref="HeroTakesDefaultThrow"/>) starts no attack goal (ARC-COMBAT-3981).
     /// </summary>
     private bool TryDefaultThrowClick(AreaCombatTarget target) => TryDefaultThrowAt(NpcCell(target.Row), target.Entity);
 
     /// <summary>
     /// ARC-COMBAT-2735 (ledger RH2, TW1): the Alt attack on a door, window, container, scenery or wall with a "default throws" weapon wielded: the attack start builds the throw goal with the object's <b>location</b> as for any
-    /// attacker target, so the click throws at the object's tile and strikes no object unless the line of fire names a blocker. True when the click was taken; false when the weapon stays in the hand.
+    /// attacker target, so the click throws at the object's tile and strikes no object unless the line of fire names a blocker. The answer is <see cref="TryDefaultThrowClick"/>'s.
     /// </summary>
     private bool TryDefaultThrowObjectClick(AreaObjectRecord row, string entity) =>
         _areaSession is { } owner && LiveCell(owner, row) is { } tile && TryDefaultThrowAt(tile, entity);

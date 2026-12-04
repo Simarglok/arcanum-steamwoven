@@ -1016,6 +1016,7 @@ tools/terrain-viewer/Godot/TerrainViewerAreaWorldMap.cs,WorldMapTravelCheck,pend
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,AttackApproachCell,pending,
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,AttackCritterClick,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,BedOccupantGoal,exempt,host
+tools/terrain-viewer/Godot/TerrainViewerAttack.cs,ClickDefaultThrow,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,HeroAttackRepeats,pending,
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,HeroAttacksBack,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAttack.cs,HeroStartsAttackBack,exempt,host

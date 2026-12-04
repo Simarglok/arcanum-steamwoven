@@ -466,6 +466,10 @@ public partial class TerrainViewerApp
             AttackBackWithAi();
             Require(_attack is null && HeroRunsHost() is { ThrowRun: null, AttackRun: null } && _gameCursorItem is null,
                 $"a default throw that does not start leads to no attack ({_attackNotice} {_heldThrowNotice})");
+            // ARC-COMBAT-3981 (0x54ED30): the attack click on the critter takes the same branch: no throw to start, and no attack goal either.
+            Require(AttackCritterClick(pick.Target, false, false) && _attack is null && HeroRunsHost() is { ThrowRun: null, AttackRun: null } && _gameCursorItem is null,
+                $"the click with a default throw that does not start leads to no attack ({_attackNotice} {_heldThrowNotice})");
+            GD.Print($"ARC-COMBAT-3981 native-smoke default-throw-click PASS map={_readyMapName} target={pick.Target.Entity}");
             _lentThrowWeightForSelfTest = 15;
             AttackBackWithAi();
             Require(_attack is null && HeroRunsHost()?.ThrowRun is not null, $"the response with the dagger starts the throw goal ({_attackNotice} {_heldThrowNotice})");
@@ -569,6 +573,12 @@ public partial class TerrainViewerApp
                     _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
                     PublishWorldSelection();
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    // ARC-COMBAT-3981: the Alt object click whose throw does not start leads to no attack goal.
+                    _lentThrowWeightForSelfTest = Arcanum.Simulation.Combat.ThrowRules.MaxWeight + 1;
+                    Require(AreaObjectAttackClick(objectRow.Key, false) && _attack is null && HeroRunsHost() is { ThrowRun: null, AttackRun: null } && _gameCursorItem is null,
+                        $"the object click with a default throw that does not start leads to no attack ({_attackNotice} {_heldThrowNotice})");
+                    GD.Print($"ARC-COMBAT-3981 native-smoke default-throw-object-click PASS map={_readyMapName} object={World(objectRow)}");
+                    _lentThrowWeightForSelfTest = 15;
                     var result = await ThrowClickOnceBy(() => AreaObjectAttackClick(objectRow.Key, false));
                     Require(result is { Failure: GameSessionFailure.None, Attack: not null } && _attack is null, $"the click on the object threw the item at its tile ({result?.Failure} {result?.Disposition})");
                     GD.Print($"ARC-COMBAT-2735 native-smoke object-throw PASS map={_readyMapName} object={World(objectRow)} destination={result!.Destination} outcome={result.Attack!.Resolution?.Outcome}");

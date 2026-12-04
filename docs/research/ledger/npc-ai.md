@@ -1121,8 +1121,10 @@ ARC-COMBAT-3862 (one reading, F1, 2026-12-03: 0x434B00, 0x434F80, 0x466DA0 and t
 default-throw branch it answers what the throw starter answers and never reaches the attack goal, and only a remove check that refuses (or a weapon without the
 flag) goes on to the attack. The attack-back follows it (`HeroAttackBackRules.TakesDefaultThrow`): a throw the viewer cannot start (no item to query, the cursor
 throw refused, the cursor holding another item, Body of Air) leaves no attack behind and the weapon in the hand; the original's refused throw loses the weapon
-(TA1, a technical bug, not reproduced). The click's block returns the same way; the viewer's click still goes on to melee
-([#3981](https://github.com/Simarglok/arcanum-steamwoven/issues/3981)). The attack-back's throw picks a spare as the click does, not the wielded item
+(TA1, a technical bug, not reproduced). The click's block returns the same way: ARC-COMBAT-3981 (one reading, F1, 2026-12-04, the decompiled export of 0x54ED30, nothing run) read it
+again (inlined in the click, not through 0x434B00; critters and Alt-clicked objects alike; nothing runs after the call to 0x434F80), and the viewer's attack click and Alt
+object click now ask the same `HeroAttackBackRules.TakesDefaultThrow` and start no attack once it holds, leaving a running attack and the approaches as they are. The
+attack-back's throw picks a spare as the click does, not the wielded item
 ([#3982](https://github.com/Simarglok/arcanum-steamwoven/issues/3982)).
 
 ARC-COMBAT-3861 (one reading, F1, 2026-12-03, the executable exports and the installed data; nothing run) read the timed random fidget:
