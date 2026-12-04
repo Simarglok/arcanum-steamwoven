@@ -371,6 +371,29 @@ public sealed class AreaNpcStateScriptTests
         });
     }
 
+    // ARC-SCRIPT-4027: an installed container may be drawn with a scenery art (class 4). The number setter goes by the art's class (AN2), so the plan an item's insert-item run asks (PlanObjectArt) takes the new number, closed;
+    // a container with another class stays refused, as one the host reads no openable of does.
+    [TestMethod]
+    public void Change_art_number_of_a_container_with_a_scenery_art_takes_the_scenery_number_closed()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var map = new SessionMapId(1);
+            var box = Scenery(1, 825, SceneryArt(9, 1), type: 2);
+            var odd = Scenery(2, 825, (8u << 28) | (9u << 19), type: 2);
+            var openable = new SessionOpenable(map, AreaUseScriptHost.EntityId(box)); var baseline = new SessionOpenableBaseline(OpenableKind.Container, 0, 0, 1);
+            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true, Openable: _ => new AreaScriptOpenable(openable, baseline, null, 2));
+            var host = Host(session, content, world, box, odd);
+            var plan = host.PlanObjectArt(new ScrObjectRef(1, AreaUseScriptHost.EntityId(box)), 4);
+            Assert.IsNotNull(plan);
+            Assert.AreEqual((SceneryArt(4), SceneryArt(9, 1), (SessionOpenable?)openable), (plan.Art!.Value, plan.Baseline, plan.Openable));
+            Assert.IsNull(host.PlanObjectArt(new ScrObjectRef(1, AreaUseScriptHost.EntityId(odd)), 4));
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.Run(box, session.Rules.Scripts).Outcome);
+            Assert.AreEqual((SceneryArt(4), 0), (session.QueryObjectArt(map, AreaUseScriptHost.EntityId(box))!.Value, session.QueryOpenable(openable, baseline).Frame));
+        });
+    }
+
     [TestMethod]
     public void Change_art_number_of_a_door_or_container_without_an_openable_or_a_file_is_refused_or_changes_nothing()
     {

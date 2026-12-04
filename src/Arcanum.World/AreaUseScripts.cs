@@ -3326,7 +3326,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (isItem && _session.IsItemDestroyed(obj.Code)) return default;
         var expected = portal ? 3 : container ? 7 : isItem ? 6 : 4;
         var current = _session.QueryObjectArt(new SessionMapId(obj.Map), obj.Code) ?? baseline;
-        if (ObjectArtNumber.Class(current) != expected)
+        // ARC-SCRIPT-4027 (AN1, AN2, AN5: the number setter goes by the art's class, the writer asks no object type): an installed container drawn with a scenery art takes a scenery's number, and its open state is that art's frame as a container art's is (AD1).
+        if (ObjectArtNumber.Class(current) != expected && !(container && ObjectArtNumber.Class(current) == 4))
             return new($"change art number of {obj.Code} is not modelled (art class {ObjectArtNumber.Class(current)})", null, baseline);
         var next = ObjectArtNumber.Changed(current, number, out _);
         if (_world?.ArtExists is not { } exists) return new($"change art number of {obj.Code} needs the module's art index", null, baseline);
