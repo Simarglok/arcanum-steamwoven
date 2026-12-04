@@ -540,7 +540,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// The response's attack (0x4A9AD0 → 0x434AE0 → 0x434B00), of an attacked hero and, ARC-COMBAT-3666, of a hero whose boomerang is back (a critter or an object): the attack starter, not the click's start
-    /// branch: goal 18, never aimed, running by the always-run rule (0x4304C0), nothing in Body of Air; a "default throws" weapon throws at the target's tile. The state is asked again here, after the notices
+    /// branch: goal 18, never aimed, running by the always-run rule (0x4304C0), nothing in Body of Air; a "default throws" weapon throws itself (ARC-COMBAT-3982: never a spare) at the target's tile. The state is asked again here, after the notices
     /// before this one (the hit's stun, a first attacker's attack back), and the actions the viewer holds outside the goal table (a followed route, a turn, a held walk, a spell) count as the original's main runs. ARC-COMBAT-3667: behind the throw branch the
     /// start goes through <see cref="Arcanum.Simulation.Ai.HeroAttackBackRules.Start"/>: a refused start asks the critters on the hero's tile to step apart (0x4364D0), a tile sharer the finder
     /// names is asked to step aside (0x4363E0; the hero's combat-mode fidget normally keeps the finder from naming one). NOT READY: the default throw while the cursor holds another item.
@@ -560,7 +560,7 @@ public partial class TerrainViewerApp
             if (bodyOfAir || (_gameCursorItem is { } held && held.Item != _defaultThrowCursorItem)) return;
             CancelApproaches();
             // A started or refused throw says so on its own line; a throw with no item to query says it here.
-            if (!(goal.Target is { } critter ? TryDefaultThrowClick(critter) : TryDefaultThrowObjectClick(goal.Row, goal.Entity)))
+            if (!TryDefaultThrowStart(goal))
                 GD.Print($"ARC-COMBAT-3862 attack-back target={goal.Entity} default-throw not started, no attack");
             return;
         }
