@@ -63,12 +63,16 @@ public sealed partial class GameSessionOwner
             if (placed.Map != _actor.Map) return RejectItem(GameSessionFailure.ItemNotAvailable);
             facts = _inventory.WithAmmo(item, InventoryDomain.MadeFacts(placed.Kind, _inventory.PlacedComplexity(placed)));
             // The scripts of a placed item are its origin seed row's (and, below, the slots a kit or made item kept or inherits).
-            if (placed.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var originSeed) && originSeed.Items.TryGetValue(item, out var listed) &&
-                (HasLiveScript(item, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(item, listed.Facts, SessionScriptPoint.InsertItem)))
+            if (placed.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var originSeed) && originSeed.Items.TryGetValue(item, out var listed))
             {
                 // The script host answers for the shown map's rows (ARC-DEV-087): an item whose script row is another map's is not run, so it is refused.
-                if (origin != _actor.Map) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-                scriptFacts = listed.Facts;
+                if (origin != _actor.Map)
+                {
+                    if (HasLiveScript(item, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(item, listed.Facts, SessionScriptPoint.InsertItem))
+                        return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+                }
+                // The row's live points: out of a junk pile its remove-item script keeps the earlier handling (#4013), as a map pile's item does below.
+                else scriptFacts = listed.Facts with { ScriptPoints = [.. listed.Facts.ScriptPoints.Where(point => HasLiveScript(item, listed.Facts, point))] };
             }
         }
         else

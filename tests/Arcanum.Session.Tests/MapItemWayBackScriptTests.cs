@@ -19,19 +19,19 @@ public sealed class MapItemWayBackScriptTests
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
     private static readonly SessionItemKind Cog = Facts(SessionItemType.Generic, 5600).Kind;
 
-    private static (GameSessionOwner Owner, CogHost Host) Held(bool gloveClearsItself = false)
+    private static (GameSessionOwner Owner, CogHost Host) Held(bool gloveClearsItself = false, bool removeOnlyCog = false)
     {
         var owner = CreateWith(HalfElf());
         var seed = Seed();
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, seed with
         {
             Items = [.. seed.Items.Select(item => item.Entity == "cog"
-                ? item with { Facts = Facts(SessionItemType.Generic, 5600, scripts: [SessionScriptPoint.InsertItem, SessionScriptPoint.RemoveItem]) } : item)],
+                ? item with { Facts = Facts(SessionItemType.Generic, 5600, scripts: removeOnlyCog ? [SessionScriptPoint.RemoveItem] : [SessionScriptPoint.InsertItem, SessionScriptPoint.RemoveItem]) } : item)],
         }).Failure);
         var host = new CogHost(owner) { ClearsItself = gloveClearsItself };
         var picked = owner.PickUpItem(owner.Version, "cog", Accept, host);
         Assert.AreEqual(GameSessionFailure.None, picked.Failure);
-        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.InsertItem, "cog") }, Runs(picked));
+        CollectionAssert.AreEqual(removeOnlyCog ? [] : new[] { (SessionScriptPoint.InsertItem, "cog") }, Runs(picked));
         return (owner, host);
     }
 
@@ -131,6 +131,20 @@ public sealed class MapItemWayBackScriptTests
         }
         Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, "glove", new(Facts(SessionItemType.Armor, 2810).Kind, false, []), host).Failure);
         var picked = owner.PickUpItem(owner.Version, "glove", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 0), (picked.Disposition, picked.Failure, picked.Scripts.Count));
+    }
+
+    // The ground "cog" without its insert-item point is a remove-item-only item, so a drop can pile it; an NPC's take out of a pile keeps the row's earlier handling (#4013).
+    [TestMethod]
+    public void An_npc_that_takes_a_remove_item_only_map_item_out_of_a_junk_pile_still_runs_no_script()
+    {
+        var (owner, host) = Held(removeOnlyCog: true);
+        using var session = owner;
+        Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "apple", Accept).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, "apple", new(Facts(SessionItemType.Food, 3600).Kind, false, []), host).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, "cog", Dropping, host).Failure);
+        Assert.IsNotNull(owner.QueryJunkPiles().Single().Items.SingleOrDefault(entry => entry.Entity == "cog"), "the cog lies in the pile");
+        var picked = owner.PickUpItemByNpc(owner.Version, "virgil", "cog", Accept);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 0), (picked.Disposition, picked.Failure, picked.Scripts.Count));
     }
 
