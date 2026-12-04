@@ -15,7 +15,7 @@ public sealed class ScrItemEffectTests
     private static readonly ScrRunOptions S14 = new() { Admission = ScrAdmissionSet.S14 };
 
     /// <summary>A recording host that also answers the item questions (and the object and skill ones S14 holds through S13).</summary>
-    private sealed class ItemHost(FakeHost inner) : IScrHost, IScrObjectQueries, IScrSkillQueries, IScrItemQueries
+    internal sealed class ItemHost(FakeHost inner) : IScrHost, IScrObjectQueries, IScrSkillQueries, IScrItemQueries
     {
         public FakeHost Inner { get; } = inner;
         public Dictionary<ScrObjectRef, bool> Identified { get; } = new();

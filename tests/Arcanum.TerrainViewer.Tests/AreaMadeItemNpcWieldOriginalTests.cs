@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 // ARC-SCRIPT-4012 (ledger IV89, IV90) opt-in (DAT_ROOT): a made weapon or armour with wield scripts, as the installed inventory sources make them (6084, 8068 and more), worn by Percival Toone: the best-items wield runs its
-// wield-on script, the rewield 0x465530 runs wield off then wield on, and the take of the worn item back runs wield off, each on Percival. ARC-SCRIPT-4039 (IV110): a made weapon (6084, 6091) chosen again stays on. ARC-SCRIPT-4022 (ledger IV104, IV105): the armour whose wield-on effects touch skills no weapon is scored with (8072, 8091, 8094, 8195) or whose run reads the power ratio between its changes (8224) is worn too, with those effects on him. ARC-SCRIPT-4040 (IV114): after the rewield the effects are those of one wield (8224 keeps 216 left over, #4041).
+// wield-on script, the rewield 0x465530 runs wield off then wield on, and the take of the worn item back runs wield off, each on Percival. ARC-SCRIPT-4039 (IV110): a made weapon (6084, 6091) chosen again stays on. ARC-SCRIPT-4022 (ledger IV104, IV105): the armour whose wield-on effects touch skills no weapon is scored with (8072, 8091, 8094, 8195) or whose run reads the power ratio between its changes (8224) is worn too, with those effects on him. ARC-SCRIPT-4040 (IV114): after the rewield the effects are those of one wield (8224 keeps 216 left over in Original, none in Steamwoven: ARC-SCRIPT-4041, IV116).
 [TestClass]
 public sealed class AreaMadeItemNpcWieldOriginalTests
 {
@@ -47,8 +47,9 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
     [DataRow(8094, "143,143", "143,143")]
     [DataRow(8094, "143,143", "143,143", false)]
     [DataRow(8195, "137,137", "137,137")]
-    [DataRow(8224, "141,216,216", "216,216,141,216,216")]
-    public void An_installed_made_item_an_npc_wears_runs_its_wield_scripts(int number, string? added, string? rewielded, bool recorded = true)
+    [DataRow(8224, "141,216,216", "141,216,216", true, "")]
+    [DataRow(8224, "141,216,216", "216,216,141,216,216", true, "216,216,216,216", RuleMode.Original)]
+    public void An_installed_made_item_an_npc_wears_runs_its_wield_scripts(int number, string? added, string? rewielded, bool recorded = true, string? left = null, RuleMode mode = RuleMode.Steamwoven)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in made-item wield check; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
@@ -61,6 +62,7 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
         var scripts = item.Scripts.Where(s => s.Script > 0).ToDictionary(s => s.Point, s => s.Script);
         Assert.IsTrue(scripts.ContainsKey(SessionScriptPoint.WieldOn) && scripts.ContainsKey(SessionScriptPoint.WieldOff));
         using var session = ConversationSessionFixture.CreateWithHero(snapshot.RuntimeMap);
+        if (mode != RuleMode.Steamwoven) Assert.AreEqual(GameSessionDisposition.Changed, session.SelectRules(mode));
         var inventory = new AreaInventoryHost([build.Map!], scripts: content) { EffectRules = AreaInsertDestroyOriginalTests.InstalledEffects(root) };
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var combat = new AreaCombatHost(inventory, session: () => session);
@@ -119,5 +121,11 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
         var taken = session.TakeItemFromNpc(session.Version, percival, entity, inventory.InsertCheck, inventory.ItemScripts(session), unwield: true, npcWearer: world.NpcWieldScripts(new(snapshot.RuntimeMap), percival));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure), "take back");
         CollectionAssert.Contains(taken.Scripts.Select(run => (run.Point, run.Run.Script)).ToArray(), (SessionScriptPoint.WieldOff, (int?)scripts[SessionScriptPoint.WieldOff]));
+        if (left is not null)
+        {
+            var effects = session.QueryNpcEffects(target)!.Entries.Select(effect => effect.Number).ToList();
+            foreach (var effect in effectsBefore) effects.Remove(effect);
+            Assert.AreEqual(left, string.Join(",", effects), "the effects after the take back");
+        }
     }
 }

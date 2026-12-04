@@ -1262,6 +1262,11 @@ internal sealed class ScrInterpreter
         _shared.SlotWrites.Add(new(ScrSource.Object, attachee, _point, stored));
     }
 
+    // ARC-SCRIPT-4041: 30294 call-exes line 6 of 30293, its adding loop's "goto 3"; the removal loop starts on line 7. The line's
+    // shape is checked too, so changed script data runs as written.
+    private bool IsHelmetRemovalCall(int callee, ScrProgram program, int line) => _number == 30294 && callee == 30293 && line == 6 && program.Count > 7 &&
+        program.Lines[6].OnTrue is { Type: ScrCatalogue.Action.Goto } jump && jump.Values[0] == 3;
+
     /// <summary>
     /// ARC-SCRIPT-042, WE3: call-ex runs the object's attachment of the point as an event of its own (0x441980): the object's slot, the
     /// triggerer, no extra object, from the line; its result is ignored and the caller goes on. The run shares the dispatch's effects,
@@ -1316,6 +1321,8 @@ internal sealed class ScrInterpreter
                 program = swapped.Program!;
             }
         }
+        // ARC-SCRIPT-4041 (ledger IV115): the installed call of the helmet's removal loop names the line before it.
+        if (!_options.Rules.HelmetUnwieldKeepsEffect && IsHelmetRemovalCall(number, program, line)) line++;
         var admission = ScrAdmission.AdmitFrom(program, _options.Admission, line);
         if (!admission.IsAdmitted) throw new CallRefusedStop(admission.Refusal, number, ScrStop.Refused);
         var writes = _shared.SlotWrites.Count;
