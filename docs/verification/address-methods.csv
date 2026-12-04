@@ -118,6 +118,7 @@ src/Arcanum.Session/GameSessionHeal.cs,HealByNpc,pending,
 src/Arcanum.Session/GameSessionHeroCreatedItem.cs,DestroyTransformedItem,exempt,reference
 src/Arcanum.Session/GameSessionHeroCreatedItem.cs,ItemTransformRefusal,exempt,reference
 src/Arcanum.Session/GameSessionHeroDoll.cs,QueryHeroDollRatings,exempt,host
+src/Arcanum.Session/GameSessionHeroDrop.cs,TakeHeroGold,exempt,host
 src/Arcanum.Session/GameSessionHeroGrid.cs,ArrangeHeroGrid,pending,
 src/Arcanum.Session/GameSessionHeroGrid.cs,AttachItemArtSizes,pending,
 src/Arcanum.Session/GameSessionHeroGrid.cs,MoveHeroGold,pending,

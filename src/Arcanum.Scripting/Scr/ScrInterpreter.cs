@@ -612,8 +612,8 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.AdjustGold:
             {
                 // MSC9 (0x447220 case 0x23): operand 0 an object, operand 1 signed. An amount of 0 does nothing; a loss takes effect only when the gold covers it (else nothing). A gain
-                // and an object that is no PC are reached by no installed run (MSC13): the host does not model them and the dispatch ends with nothing applied. An absent object stops the run (project choice).
-                var who = Object(a, 0, line);
+                // and an object that is no PC are reached by no installed run (MSC13): the host does not model them and the dispatch ends with nothing applied. An absent object does nothing (MSC9).
+                if (OptionalObject(a, 0) is not { } who) return (Step.Next, 0);
                 var amount = Get(a, 1);
                 if (amount == 0) return (Step.Next, 0);
                 if (!GoldFollowers.CanAdjustGold(who, amount)) throw new CallRefusedStop(_number, ScrStop.NotModelled);

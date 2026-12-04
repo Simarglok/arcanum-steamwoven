@@ -194,7 +194,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-SCRIPT-4067 (ledger MSC9): the hero loses <paramref name="count"/> coins to nobody, as a script's adjust gold with a loss (0x447220 case 0x23): a pile with exactly that many
+    /// ARC-SCRIPT-4067 (ledger MSC9): the hero loses <paramref name="count"/> coins to nobody, as a script's adjust gold with a loss (0x447220 case 0x23, which calls the gold transfer 0x464830 without a destination): a pile with exactly that many
     /// is destroyed (its remove-item script, 28, runs through <paramref name="scripts"/> or the session's standing host), a larger one keeps the rest. No message or sound. Refused before
     /// any effect: a negative count, the version, no hero to hold gold, fewer coins (<see cref="GameSessionFailure.GoldShort"/>), a removal script the session cannot run, the revision.
     /// A count of 0 changes nothing. One revision.
