@@ -148,8 +148,10 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   to the follower as a step that passes living critters (`GiveStep`, `AreaGridSession.StepPassesCritters`); walls, objects and the
   step's action points apply as before. The PC may then share a critter's tile, and stays on it when the walk stops there.
   Since ARC-WORLD-3899 goal 8's approaches (use, loot, pickup, talk, item use; goal 61 holds goal 5's nodes, LR13) give their
-  middle steps the same way; the skill, attack, cast and tile-use walks keep the ordinary admission, as do NPC walks
-  ([#3908](https://github.com/Simarglok/arcanum-steamwoven/issues/3908)). Tests:
+  middle steps the same way, and since ARC-WORLD-3991 the attack, skill and item-on-tile walks too (the original walks them with
+  goals 61 or 80, and 5, which hold the same step nodes; the hero's cast has no walk, EX13). NPC walks follow the switch since
+  ARC-AI-3908. Tests: `HeroAttackGoalsTests.TheAttacksWalkGivesItsStepsBeforeTheLastAsCritterUntested`, its skill and item-on-tile
+  counterparts,
   `HeroWalkGoalsTests.OnlyTheStepsBeforeASegmentsLastOneAreGivenAsCritterUntestedAndAStraightRunGivesNone`,
   `AreaCritterPassTests.In_combat_a_given_step_that_passes_critters_may_leave_the_PC_on_a_critters_tile`.
 - `Drive` runs `Next`/`Observe` through the host's advance up to the frame target,
