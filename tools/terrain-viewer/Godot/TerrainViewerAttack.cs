@@ -254,7 +254,11 @@ public partial class TerrainViewerApp
             return true;
         }
         // ARC-COMBAT-2524 (RH2, TW1, TW11): the attack start of a "default throws" weapon starts the throw goal at the critter's location instead of the attack goal.
-        if (TryDefaultThrowClick(target)) return true;
+        if (HeroTakesDefaultThrow())
+        {
+            ClickDefaultThrow(TryDefaultThrowClick(target), target.Entity);
+            return true;
+        }
         CancelTalkApproach("an attack replaced it"); CancelAreaUseApproach("an attack replaced it"); CancelInventoryApproach("an attack replaced it");
         // ARC-COMBAT-1949 (VC62): the same target clicked again goes through the start branch of 0x54ED30 (an equal goal is ignored with the auto attack option on, queued beneath the running attack with it off).
         if (_attack is { } running && running.Entity == target.Entity && !running.Stop) { RepeatAttackClick(running, shift); return true; }
@@ -279,6 +283,19 @@ public partial class TerrainViewerApp
         {
             running.NoWalk = shift; running.ClearShotStop = false; running.TestedCell = null;
         }
+    }
+
+    /// <summary>ARC-COMBAT-3862, ARC-COMBAT-3981 (ledger ATB5, TA2): whether an attack of the hero, started by the click or by the attack-back, takes the default-throw branch
+    /// (<see cref="Arcanum.Simulation.Ai.HeroAttackBackRules.TakesDefaultThrow"/> over the wielded weapon). Once taken, no attack goal starts, whether or not the throw does.</summary>
+    private bool HeroTakesDefaultThrow() =>
+        Arcanum.Simulation.Ai.HeroAttackBackRules.TakesDefaultThrow(HeroDefaultThrowWeight() is not null,
+            _areaSession?.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.Item);
+
+    /// <summary>ARC-COMBAT-3981 (0x54ED30): the click's default-throw branch returns whatever the throw starter answers: the running attack and the approaches stay as they are. A started or refused
+    /// throw says so on its own line; a throw with no item to query (or the cursor holding another item) says it here.</summary>
+    private static void ClickDefaultThrow(bool taken, string target)
+    {
+        if (!taken) GD.Print($"ARC-COMBAT-3981 attack-click target={target} default-throw not started, no attack");
     }
 
     // ARC-COMBAT-008: the attackable objects of the shown map, rebuilt when the map or its portals are bound again.
@@ -326,7 +343,12 @@ public partial class TerrainViewerApp
         if (target?.Kind == Arcanum.Simulation.Combat.DamageableObjectKind.Container && HeroClickSpells().Polymorphed) return true;
         if (RefuseAttackInBodyOfAir()) return true;
         // ARC-COMBAT-2735 (RH2, TW1): a "default throws" weapon throws at the object's location, never at the object (the attack start builds the throw goal for any attacker target).
-        if (TryDefaultThrowObjectClick(target?.Row ?? wall!, target?.Entity ?? AttackGoal.WallEntity(wall!))) return true;
+        if (HeroTakesDefaultThrow())
+        {
+            var struck = target?.Entity ?? AttackGoal.WallEntity(wall!);
+            ClickDefaultThrow(TryDefaultThrowObjectClick(target?.Row ?? wall!, struck), struck);
+            return true;
+        }
         if (target?.Refusal is not null)
         {
             _attackNotice = $"cannot attack: {target.Refusal}";
@@ -533,8 +555,7 @@ public partial class TerrainViewerApp
         // The starter's default-throw branch comes before its gate (ATB5), and once taken the starter never goes on to the attack (ARC-COMBAT-3862): whatever stops the viewer's throw, nothing else starts.
         // A "default throws" weapon throws through the game cursor here: while the cursor holds another item nothing is started (NOT READY: the original takes the weapon from its slot whatever the cursor
         // holds); nothing in Body of Air either. A weapon the remove check refuses does not take the branch.
-        var wielded = owner.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.Item;
-        if (Arcanum.Simulation.Ai.HeroAttackBackRules.TakesDefaultThrow(HeroDefaultThrowWeight() is not null, wielded))
+        if (HeroTakesDefaultThrow())
         {
             if (bodyOfAir || (_gameCursorItem is { } held && held.Item != _defaultThrowCursorItem)) return;
             CancelApproaches();
