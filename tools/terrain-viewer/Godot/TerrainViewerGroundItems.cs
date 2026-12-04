@@ -74,13 +74,15 @@ public partial class TerrainViewerApp
         return _prototypeItems;
     }
 
-    /// <summary>ARC-DEV-099 (MIG8, SA4): attaches the module's prototype script arrays to <paramref name="session"/>, wherever the viewer builds,
+    /// <summary>ARC-DEV-099 (MIG8, SA4): attaches the module's prototype script arrays (ARC-SCRIPT-4040: and weight facts) to <paramref name="session"/>, wherever the viewer builds,
     /// carries or restores one (the attachment is not state and is not saved), so a made item reads its prototype's array until its first write
     /// whether or not a script has created an item yet. The source reads the prototype when asked (opened on first use, kept), so a session
     /// without the module's content answers none, which is the older behaviour.</summary>
     private void AttachAreaPrototypeScripts(GameSessionOwner session)
     {
         session.AttachItemScripts(prototype => PrototypeItems()?.Item(prototype)?.Scripts);
+        // ARC-SCRIPT-4040: and their weight facts, so an object the session makes before any script creates one (a merchant's restock) keeps its prototype's weight and complexity.
+        session.AttachItemWeights(prototype => PrototypeItems()?.Item(prototype)?.Weight);
         // ARC-WORLD-1283: and their no-drop flag, which the remove check of a transfer reads on a kit or made item.
         session.AttachItemNoDrop(prototype => PrototypeItems()?.Item(prototype)?.NoDrop == true);
         // ARC-SCRIPT-2644 (TD2): a break that destroys a door, container, trap or busted scenery runs the object's destroy point first, which can keep it.

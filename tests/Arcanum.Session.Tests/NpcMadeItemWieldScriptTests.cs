@@ -83,4 +83,33 @@ public sealed class NpcMadeItemWieldScriptTests
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Transfer, SessionEventKinds.PlayerEntity) }, taken.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
         Assert.AreEqual(1, Charms(owner, world));
     }
+
+    // ARC-SCRIPT-4040 (IV113): the rewield reads the made item's complexity as its wield does, the prototype's: from the record the creation kept, or, for a record made while no weight source was attached, from the source now.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void The_rewield_of_a_made_item_reads_the_complexity_its_wield_read(bool attachedAtCreation)
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, false, false, [], [])], [])).Failure);
+        owner.AttachItemScripts(prototype => prototype == Proto ? [new(SessionScriptPoint.WieldOn, AddCharm, 0, 0)] : null);
+        void Weights() => owner.AttachItemWeights(prototype => prototype == Proto ? new SessionItemWeight(100, 0, 40) : null);
+        if (attachedAtCreation) Weights();
+        var world = new GuardWorld();
+        // The installed shape: wield on scales 10 by the item's power ratio and adds the charm that many times.
+        world.Scripts.Programs[AddCharm] = WieldEventScriptTests.Scaled;
+        Assert.AreEqual(Made, owner.CreateItemForHero(owner.Version, Helm, Accept, world.Scripts).Item);
+        Assert.AreEqual(GameSessionFailure.None, owner.GiveItemToNpc(owner.Version, Guard, Made, Accept, scripts: world.Scripts).Failure);
+        world.Wear[Made] = new(Helm, [SessionScriptPoint.WieldOn], false,
+            new EquipmentItem { Kind = EquipmentItemKind.Armor, MagickTechComplexity = 40, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Helmet, Sizes = ArmorSizes.Medium, AcAdjustment = 5 } })
+        { Worth = 50, IdentifiedFlag = true };
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RewieldNpc(owner.Version, Guard, allSlots: true, world).Disposition);
+        var wielded = Charms(owner, world);
+        Assert.IsTrue(wielded is > 0 and < 10, $"a magickal helmet the guard cannot fully power: {wielded}");
+        if (!attachedAtCreation) Weights();
+        var planned = owner.PlanNpcRewield(Exterior, world.Target, Guard, world.Stored, world.Scripts);
+        Assert.AreEqual(GameSessionFailure.None, planned.Failure);
+        owner.CommitRewield(planned.Runs);
+        Assert.AreEqual(2 * wielded, Charms(owner, world), "the rewield's wield-on adds as many as the wield's");
+    }
 }
