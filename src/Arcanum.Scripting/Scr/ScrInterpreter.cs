@@ -903,7 +903,11 @@ internal sealed class ScrInterpreter
                 // for an NPC and a PC only. Nothing without both objects (a project choice). The run goes on.
                 var value = Get(a, 2);
                 var change = a.Type == ScrCatalogue.Action.SetReaction ? ScrObjectStateChange.SetReaction : ScrObjectStateChange.AdjustReaction;
-                if (OptionalObject(a, 0) is { } npc && OptionalObject(a, 1) is { } pc) _shared.ObjectStates.Add(new(change, npc, value, Other: pc));
+                if (OptionalObject(a, 0) is { } npc && OptionalObject(a, 1) is { } pc)
+                {
+                    var request = new ScrObjectStateRequest(change, npc, value, Other: pc);
+                    if (!AppliedAtAction(request)) _shared.ObjectStates.Add(request);
+                }
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetDayStandpoint:
@@ -1800,6 +1804,15 @@ internal sealed class ScrInterpreter
     // WO4, WO5, WO9: the open state, the sector blocked list and the generator block bits as the run sees them (its own toggles first), then the host's.
     private IScrWorldObjectQueries WorldObjects => _host as IScrWorldObjectQueries
         ?? throw new InvalidOperationException("SCR_WORLD_OBJECT_QUERIES_REQUIRED: the admission set holds a world-object command the host cannot answer.");
+
+    // ARC-SCRIPT-4090 (NSC1, IAR2): the host applies the request inside the action, unless an earlier collected request would be passed: an object state that
+    // names the NPC, or what the original's change reads of the PC (0x4C0DE0: its effects, its charisma).
+    private bool AppliedAtAction(ScrObjectStateRequest request) => request.Change == ScrObjectStateChange.AdjustReaction && _options.ApplyAtAction is { } apply
+        && !_shared.ObjectStates.Any(earlier => earlier.Object == request.Object || earlier.Other == request.Object)
+        && !_shared.EffectChanges.Any(earlier => earlier.Object == request.Other)
+        && !_states.Any(earlier => earlier.Object == request.Other && earlier.Kind is ScrStateKind.AdjustStat or ScrStateKind.AddBlessing or ScrStateKind.RemoveBlessing
+            or ScrStateKind.AddCurse or ScrStateKind.RemoveCurse)
+        && apply(request);
 
     private bool IsOpenNow(ScrObjectRef obj, int line) => _shared.OpenStates.TryGetValue(obj, out var open) ? open : WorldObjects.IsOpen(obj) ?? throw new MissingObjectStop(line);
 
