@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
@@ -127,5 +128,41 @@ public sealed class AreaHeldFidgetTests
         f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
         host.Frame(4);
         Assert.IsNull(Held(f, AiSchedulerRules.Pc), "leaving");
+    }
+
+    private sealed class OpenPorts : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    [TestMethod]
+    public void A_window_move_that_forgets_a_standing_npc_ends_its_fidget_and_keeps_its_overlay()
+    {
+        var (f, host, _) = Setup();
+        using var fixture = f;
+        var overlay = f.Session.StartGoal(new(f.A, GoalStarters.NoInterrupt, new GoalFrame(GoalType.EyeCandy)), new OpenPorts());
+        Assert.IsTrue(overlay.Started, $"setup: {overlay.Failure} {overlay.Outcome}");
+        host.EnterCombatMode(f.A);
+        Assert.IsNotNull(Held(f, f.A), "setup: it holds its fidget");
+
+        host.Rebind(f.Scene(64, AreaStepSnapshot.Union([AreaAiHostRebindTests.Sector(1, 0), AreaAiHostRebindTests.Sector(2, 0)]), []));
+
+        Assert.IsNull(Held(f, f.A));
+        Assert.IsTrue(f.Session.QueryGoals().TryGet(overlay.Handle!.Value, out var kept) && !kept.Done, "the overlay stays");
+    }
+
+    [TestMethod]
+    public void The_round_starts_sweep_ends_a_held_fidget()
+    {
+        var (f, host, _) = Setup();
+        using var fixture = f;
+        host.EnterCombatMode(f.A);
+        Assert.IsNotNull(Held(f, f.A), "setup: it holds its fidget");
+
+        f.Session.SweepGoalsForRoundStart();
+
+        Assert.IsNull(Held(f, f.A));
     }
 }

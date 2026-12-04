@@ -1039,14 +1039,15 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ArgumentNullException.ThrowIfNull(scene);
         if (scene.RuntimeMap != _scene.RuntimeMap) throw new ArgumentException("A host serves one map; another map is a new host.", nameof(scene));
         ReleaseCasts();
+        _autoAnimateData.Clear();
         var followers = (scene.Followers?.Npcs ?? []).ToDictionary(n => n.Entity, StringComparer.Ordinal);
         // The NPCs the earlier windows gave that stand on their map data's cell and run nothing are forgotten (a window that holds them again gives their rows back): the
         // host keeps the NPCs that act, so the set stays that of the windows near the hero and the ones walking.
         foreach (var entity in _npcs.Keys.ToArray())
         {
             if (_created.Contains(entity) || RunsBeyondFidget(entity) || Movers.Of(entity) is not null || scene.Npcs.Any(n => n.Entity == entity)) continue;
-            // A held fidget keeps no NPC: it goes with the NPC, and a window that holds it again inserts it anew.
-            DropRun(entity); _inserted.Remove(entity); _npcs.Remove(entity);
+            // A held fidget keeps no NPC: it goes with the NPC (its overlay runs stay), and a window that holds it again inserts it anew.
+            EndHeldFidget(entity, GoalInterruptRules.MaxLevel); _inserted.Remove(entity); _npcs.Remove(entity);
         }
         var added = new HashSet<string>(StringComparer.Ordinal);
         foreach (var npc in scene.Npcs) { if (!_npcs.ContainsKey(npc.Entity)) added.Add(npc.Entity); _npcs[npc.Entity] = npc; }
@@ -4077,7 +4078,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private AiTileCritter Sharer(string id, GoalRunTable goals, long order) => new(id, id == Pc, !DeadCritter(id), goals.BusyRun(id) is not null, order);
 
     // ARC-AI-3976: the auto-animate bit (critter flags 2, 0x2) as the session left it (an elemental body writes it) over the data's; the hero's data holds none here.
-    public bool AutoAnimates(string id) => (unchecked((uint)_session.QueryObjectFlags(id).Critter2(unchecked((int)(Fields(id)?.Critter?.Flags2 ?? 0)))) & AutoAnimates2) != 0;
+    public bool AutoAnimates(string id) => AutoAnimates(id, unchecked((int)(Fields(id)?.Critter?.Flags2 ?? 0)));
+
+    private bool AutoAnimates(string id, int data) => (unchecked((uint)_session.QueryObjectFlags(id).Critter2(data)) & AutoAnimates2) != 0;
 
     /// <summary>
     /// ARC-AI-1315: the please-move starter's start (0x4363E0 after its choice, gate and busy test): goal 68 on <paramref name="mover"/> with <paramref name="awayFrom"/> stored,

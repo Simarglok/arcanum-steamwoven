@@ -10,6 +10,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class TerrainViewerApp
 {
+    private string? _timedFidgetNpc;
     // ARC-COMBAT-3979 native observation (stage "fidget", only when named, map mode with --hero, AI on, the start map): the chain arms by itself and its event falls due within the first 4 s
     // of real time, an NPC picked plays its stand frames and stands again, and a Wine drinker hero picked shows the stunned art. ARC_AREA_FIDGET_CAPTURE (a path prefix) saves views.
     private async Task RunAreaTimedFidgetSmokeAsync()
@@ -118,9 +119,36 @@ public partial class TerrainViewerApp
                 GD.Print($"ARC-COMBAT-3979 fidget npc={npc} shown={string.Join(",", shown)}");
                 if (shown.Max != clip.Frames - 1) continue;
                 Require(_timedFidgetFrames.Count > drawnBefore, "the stand frames were drawn");
-                played = shown; break;
+                played = shown; _timedFidgetNpc = npc; break;
             }
             if (played.Count == 0) { GD.Print($"ARC-COMBAT-3979 native-smoke fidget NONE (no living critter with an animated stand art played it to the end; {animated.Length} on the window)"); return; }
+
+            // ARC-COMBAT-4061: the same critter in combat mode holds its fidget run, which plays again without ending, and leaving combat mode ends it. Its own heartbeat may leave combat
+            // mode for it, so the plays are counted from the entry on.
+            var fighter = _timedFidgetNpc!;
+            host = AreaAiHostNow()!;
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+            for (var i = 0; i < 200 && session.QueryGoals().RunsOf(fighter).Length > 0; i++) await Settle();
+            await Shot($"combat-before", fighter);
+            Require(host.EnterCombatMode(fighter)?.InCombatMode == true, "the critter entered combat mode");
+            Require(Running(fighter), "the entry gave it a held fidget run: " + host.TraceOf(fighter)?.Perform);
+            var handle = session.QueryGoals().RunsOf(fighter).First(r => r.Bottom.Goal == GoalType.Fidget).Handle;
+            var drawnAtEntry = _timedFidgetFrames.Count;
+            int wraps = 0, last = 0; var looped = new SortedSet<int>();
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+            for (var i = 0; i < 300 && wraps < 2 && session.QueryGoals().TryGet(handle, out _); i++)
+            {
+                await Settle();
+                var frame = host.ArtOf(fighter)?.Frame ?? 0;
+                if (frame < last) wraps++;
+                if (frame != last && looped.Add(frame)) await Shot($"combat-{frame}", fighter);
+                last = frame;
+            }
+            Require(wraps >= 2, $"the held run played its stand art again and again (wraps {wraps}, frames {string.Join(",", looped)}, combat {host.InCombatMode(fighter)}, {host.TraceOf(fighter)?.Step})");
+            Require(_timedFidgetFrames.Count > drawnAtEntry || looped.Count > 2, "the held run's frames were drawn");
+            if (host.InCombatMode(fighter)) host.LeaveCombatMode(fighter);
+            await Settle(2);
+            GD.Print($"ARC-COMBAT-4061 fidget combat npc={fighter} wraps={wraps} frames={string.Join(",", looped)} held-after-leave={Running(fighter)}");
 
             // 3. A Wine drinker hero: the stunned art.
             var wine = SpellCasterNow()!.CastByScript(null, TimedFidgetRules.WineSpell, SessionSpellCaster.Hero, free: true, unresistable: true);

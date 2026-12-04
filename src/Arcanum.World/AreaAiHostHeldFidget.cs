@@ -20,6 +20,7 @@ public sealed partial class AreaAiHost
     // The sector each loaded PC or NPC was last seen in: a new or another one is an insert into a sector's object list (0x4F2020).
     private readonly Dictionary<string, ResidentSector> _inserted = new(StringComparer.Ordinal);
     private (bool Combat, bool Concealed)? _heroMode;
+    private readonly Dictionary<string, int> _autoAnimateData = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The fidget start (0x435BD0): the start gate with cost 0, no main run (a fidget is one, so no second one starts) and the art in animation 0; then goal 2 through the generic starter,
@@ -78,7 +79,13 @@ public sealed partial class AreaAiHost
         if (now.Combat != was.Combat) CombatModeChanged(Pc, now.Combat, _session.QueryCombatRound() is not null);
         if (now.Concealed == was.Concealed) return;
         if (!now.Concealed) { if (now.Combat) HoldFidget(Pc); }
-        else if (_session.QueryGoals().RunRunningGoal(Pc, GoalType.Fidget) is { } held) EndNodes(_session.InterruptGoal(held.Handle, GoalInterruptRules.MaxLevel).Steps);
+        else EndHeldFidget(Pc, GoalInterruptRules.MaxLevel);
+    }
+
+    // Ends the owner's fidget run alone: its other runs, overlays among them, stay.
+    private void EndHeldFidget(string id, int level)
+    {
+        if (_session.QueryGoals().MainRunOf(id) is { Bottom.Goal: GoalType.Fidget } held) EndNodes(_session.InterruptGoal(held.Handle, level).Steps);
     }
 
     // 0x4F2020 → 0x435CE0: an auto-animating PC or NPC seen in a loaded sector for the first time (a map load, an arrival, a stream, a creation) or in another one gets its fidget; a round skips it.
@@ -93,7 +100,9 @@ public sealed partial class AreaAiHost
     [OriginalFunction(0x4F2020, OriginalFunctionScope.Partial)]
     private void ObserveInsert(string id)
     {
-        if (!AutoAnimates(id)) return;
+        // Asked of every PC and NPC in every frame, so the data's bit is kept per window (the session's writes over it are read each time).
+        if (!_autoAnimateData.TryGetValue(id, out var data)) _autoAnimateData[id] = data = unchecked((int)(Fields(id)?.Critter?.Flags2 ?? 0));
+        if (!AutoAnimates(id, data)) return;
         if (Tile(id) is not { } at || !Listed(id)) { _inserted.Remove(id); return; }
         var sector = ResidentSector.Of(at);
         if (_inserted.TryGetValue(id, out var was) && was == sector) return;
@@ -109,5 +118,5 @@ public sealed partial class AreaAiHost
     private bool AutoFidgetGivesWay(string id, GoalRun held) =>
         held.Bottom.Goal == GoalType.Fidget && !_session.Rules.Combat.AutoAnimatorNeverWanders && AutoAnimates(id);
 
-    private void ForgetHeldFidgets() { _fidgetsDue.Clear(); _inserted.Clear(); _heroMode = null; }
+    private void ForgetHeldFidgets() { _fidgetsDue.Clear(); _inserted.Clear(); _autoAnimateData.Clear(); _heroMode = null; }
 }
