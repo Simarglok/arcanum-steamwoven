@@ -116,7 +116,7 @@ public interface IScrHost
     /// interpreter hands the later actions the placeholder <see cref="ScrTransformedObject.Placeholder"/> instead of the old attachee, and the host rebinds it to the made object (<see cref="ScrEffects.Rebind"/>) when it applies the request; a host that
     /// returns false (the default) keeps the old attachee, and reads the object after the transform itself.</summary>
     bool RebindsTransformedAttachee => false;
-    /// <summary>ARC-SCRIPT-3657: whether <see cref="IScrWorldQueries"/> answers a vicinity centred on the placeholder of the object a transform made (it stands where the old attachee stood); false (the default) ends such a run as not modelled.</summary>
+    /// <summary>ARC-SCRIPT-3657: whether <see cref="IScrWorldQueries"/> answers a vicinity centred on the placeholder of the object a transform made (it stands where the old attachee stood); false (the default) fails the asking line.</summary>
     bool AnswersTransformedVicinity => false;
     /// <summary>ARC-SCRIPT-3658 (ledger TZ13): whether <see cref="TransformedSlot"/> answers the attachments of the object a transform made before the host has made it, so call script ex and change script may name it; false (the default) fails the
     /// line of a call script ex of it.</summary>
