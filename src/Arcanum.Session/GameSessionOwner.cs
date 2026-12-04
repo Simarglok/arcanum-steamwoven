@@ -773,6 +773,7 @@ public sealed partial class GameSessionOwner : IDisposable
         {
             _hero!.Apply(award.Hero);
             experience = award.Award;
+            RewieldHeroPointWrites(award.PointWrites);
         }
         return Changed();
     }

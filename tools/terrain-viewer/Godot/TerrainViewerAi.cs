@@ -751,6 +751,8 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-2886: the same scripts of the worn item the hero's critical drop takes off it, over the hero's item script host.
         session.HeroWearerScripts = () => _inventoryHost?.ItemScripts(session);
         session.ItemRunOutput = (lines, candies) => { PostScriptLines(lines); QueueScriptEyeCandies(candies); };
+        // ARC-SCRIPT-4036: a rewield after a point write of the hero (auto-level, sheet click) that cannot run is logged; the write stands.
+        session.HeroRewieldRefused = failure => GD.Print($"ARC-SCRIPT-4036 hero-rewield refused={failure}");
         // ARC-SCRIPT-2900: the item script host of the item events a session call runs without a host of its own (the remove-item script of the ammunition a shot or a payment empties, the coins paid out).
         session.StandingItemScripts = () => _inventoryHost?.ItemScripts(session);
         // ARC-AI-1530: the danger setter's enter-combat and exit-combat scripts (slots 13 and 14) of an NPC of the shown map.

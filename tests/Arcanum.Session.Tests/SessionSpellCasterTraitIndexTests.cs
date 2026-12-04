@@ -1535,7 +1535,12 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         public ScrObjectRef? Leader(ScrObjectRef critter) => null;
         public bool IsJilted(ScrObjectRef critter) => false;
         public bool IsPc(ScrObjectRef critter) => critter.Code == SessionEventKinds.PlayerEntity;
-        public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, "line", "test");
+        public Action? Printed { get; set; }
+        public SessionPrintedLine PrintedLine(int script, int line)
+        {
+            Printed?.Invoke();
+            return new(SessionPrintedLineStatus.Shown, "line", "test");
+        }
         public SessionPrintedLine PrintedLineForNpc(int script, int line) => new(SessionPrintedLineStatus.Shown, "npc line", "test");
         public SessionEffectDefinition? EffectDefinition(int number) => Effects.TryGetValue(number, out var rule) ? rule : null;
     }

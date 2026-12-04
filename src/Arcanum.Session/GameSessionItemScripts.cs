@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Simulation.Character;
@@ -35,6 +36,7 @@ public sealed partial class GameSessionOwner
     // ARC-SCRIPT-2394 (IV20): the experience awards an item move's committed runs gave the hero (give quest experience, a completed quest), in order. Not state: never saved, and the host takes them in the frame the move was made in
     // (TakeItemScriptAwards) to pass the follower level step and the level-up messages on, as it does for the awards of a talk or a use script.
     private readonly List<SessionExperienceAward> _itemScriptAwards = [];
+    private readonly List<AdvancementSheet> _itemScriptPointWrites = [];
 
     /// <summary>
     /// ARC-SCRIPT-2394 (IV20): the experience awards the committed item moves gave the hero since the last call, in order (the awards that wrote no level and gave no follower step are not queued). The host passes each one's level-up messages and follower step on
@@ -45,6 +47,9 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         var awards = _itemScriptAwards.ToArray();
         _itemScriptAwards.Clear();
+        ImmutableArray<AdvancementSheet> writes = [.. _itemScriptPointWrites];
+        _itemScriptPointWrites.Clear();
+        RewieldHeroPointWrites(writes);
         return Array.AsReadOnly(awards);
     }
 
@@ -1032,6 +1037,8 @@ public sealed partial class GameSessionOwner
             {
                 var questAward = _owner.GiveGain(gain);
                 _owner._hero!.Apply(questAward.Hero);
+                // ARC-SCRIPT-4036: the scheme's point writes rewield the hero once the move is whole (TakeItemScriptAwards).
+                _owner._itemScriptPointWrites.AddRange(questAward.PointWrites);
                 // ARC-SCRIPT-2394: what the host shows and passes on for an award (the level-up messages, the followers' level step).
                 if (questAward.Award.Followers is not null || questAward.Award.LevelUps is not null) _owner._itemScriptAwards.Add(questAward.Award);
             }

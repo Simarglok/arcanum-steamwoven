@@ -86,6 +86,7 @@ public sealed partial class GameSessionOwner
         var award = recalculated.Award.LevelsGained > 0 || recalculated.Award.Followers is not null ? recalculated.Award : null;
         if (!recalculated.Changed(hero.State)) return new(NoChange(), award);
         hero.Apply(recalculated.Hero);
+        RewieldHeroPointWrites(recalculated.PointWrites);
         return new(Changed(), award);
     }
 
