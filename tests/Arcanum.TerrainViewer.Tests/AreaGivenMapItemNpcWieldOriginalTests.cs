@@ -39,6 +39,8 @@ public sealed class AreaGivenMapItemNpcWieldOriginalTests
     [DataRow(6054, "t'sen-ang", 2040L, 1966L)]
     [DataRow(6062, "cave of the bangellian scourge", 23L, 68L)]
     [DataRow(6049, "pschuylers lev 3-fixed", 100L, 76L)]
+    // ARC-SCRIPT-4022 (ledger IV105): its wield-on (28014) adds an effect on pick pocket, which no weapon is scored with.
+    [DataRow(8195, "roseborough inn2", 239L, 76L)]
     public void An_installed_map_item_given_to_an_npc_runs_its_wield_scripts_as_a_pair(int number, string name, long x, long y)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in given-map-item wield check; this is not a synthetic pass."); return; }

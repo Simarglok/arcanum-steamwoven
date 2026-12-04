@@ -2,6 +2,7 @@ using Arcanum.Simulation;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Skills;
 
 namespace Arcanum.Session;
 
@@ -10,6 +11,33 @@ namespace Arcanum.Session;
 /// stored stats as the runs read them (the 28 values of the setter's array with any store of the move already laid over, ledger RM3c).
 /// </summary>
 internal sealed record NpcWearer(string Entity, SessionLifeTarget Target, IReadOnlyList<int> Stored);
+
+/// <summary>ARC-SCRIPT-4022: the NPC wearer's stats the best-items choice reads, under the effect list of an item script plan.</summary>
+internal readonly record struct NpcChooserReads(int DamageBonus, int Aptitude, bool ExtraordinaryIntelligence, int Dexterity, int Perception)
+{
+    /// <summary>
+    /// ARC-SCRIPT-4022: the chooser <paramref name="given"/>, made under <paramref name="start"/>, as the original reads it now (every value live, ledger IV104): the damage bonus and aptitude move by the same amounts, extraordinary intelligence follows a change,
+    /// and each weapon skill level follows the cap of its key stat (dexterity for bow, melee and throwing, perception for firearms). Null when a level that stood at its old cap meets a higher one: the level under the cap is not known.
+    /// </summary>
+    internal EquipmentChooser? Apply(EquipmentChooser given, NpcChooserReads start)
+    {
+        if (Level(given.MeleeLevel, start.Dexterity, Dexterity) is not { } melee || Level(given.BowLevel, start.Dexterity, Dexterity) is not { } bow
+            || Level(given.ThrowingLevel, start.Dexterity, Dexterity) is not { } throwing || Level(given.FirearmsLevel, start.Perception, Perception) is not { } firearms) return null;
+        return given with
+        {
+            DamageBonus = given.DamageBonus + DamageBonus - start.DamageBonus,
+            MagickTechAptitude = Math.Clamp(given.MagickTechAptitude + Aptitude - start.Aptitude, EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude),
+            ExtraordinaryIntelligence = ExtraordinaryIntelligence == start.ExtraordinaryIntelligence ? given.ExtraordinaryIntelligence : ExtraordinaryIntelligence,
+            MeleeLevel = melee, BowLevel = bow, ThrowingLevel = throwing, FirearmsLevel = firearms,
+        };
+
+        static int? Level(int level, int oldStat, int newStat)
+        {
+            var (old, now) = (SkillRules.KeyStatCap(oldStat), SkillRules.KeyStatCap(newStat));
+            return now <= old ? Math.Min(level, now) : level < old ? level : null;
+        }
+    }
+}
 
 public sealed partial class GameSessionOwner
 {
