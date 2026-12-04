@@ -76,8 +76,8 @@ checkout without ARC-DEV-3939 (no `validateExit`). Such a candidate stays KEEP u
 the export started, proved by the boot session as for an interrupted export below; without a recorded boot session it
 stays KEEP, also when named with `--finalize-failed` (a name stands only for a missing finalize record).
 
-Not covered: a gamepad export gate that times out kills only its direct child and the step then exits with an ordinary
-status, so a process that child started may still run
+Not covered: when a gamepad export gate's child times out or is killed, only that direct child is ended and the step
+then exits with an ordinary status, so a process the child started may still run
 ([#4051](https://github.com/Simarglok/arcanum-steamwoven/issues/4051)); until then only the process check guards it.
 
 ## Interrupted exports (ARC-DEV-3796)
