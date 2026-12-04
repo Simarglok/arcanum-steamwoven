@@ -218,7 +218,7 @@ public sealed partial class GameSessionOwner
         if (_inventory.PlacedItem(item) is { } placed)
         {
             if (placed.Map != pile.Map || placed.Cell != pile.Cell) return RejectItem(GameSessionFailure.ItemNotAvailable);
-            result = TakePlaced(placed, insertCheck);
+            result = TakePlaced(placed, insertCheck, scripts);
         }
         else
         {

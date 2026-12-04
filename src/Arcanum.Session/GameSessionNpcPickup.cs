@@ -30,7 +30,7 @@ public sealed partial class GameSessionOwner
     /// line it prints is in <see cref="InventoryMutationResult.Messages"/> (the original posts it to the message window whoever picks the item up). The runs are under <see cref="SessionItemScripts.Admission"/>; a run the session cannot apply
     /// (a script outside the set, an effect or an object other than the hero's and the move's items, a line that differs by gender, whose NPC's gender is not read) refuses the pickup before any effect
     /// (<see cref="GameSessionFailure.ItemScriptUnsupported"/> or the run's own failure), the way the hero's pickup refuses it. The script host answers for the shown map's rows, so an item whose script row is another map's seed row is refused.
-    /// The room test of the NPC's grid is the host's verdict (ARC-AI-1654, <see cref="QueryHolderRoom"/>). NOT READY: the item's pickup spell executor (0x4CBAA0, not run for an NPC) and the item sound of a local picker. A made item (<c>made:n</c>) shows the session no script point, so none is run for it, as in the hero's pickup.
+    /// The room test of the NPC's grid is the host's verdict (ARC-AI-1654, <see cref="QueryHolderRoom"/>). NOT READY: the item's pickup spell executor (0x4CBAA0, not run for an NPC) and the item sound of a local picker. ARC-SCRIPT-4002: the get and insert-item points a made or kit item kept or inherits run as a map item's do.
     /// </summary>
     public InventoryMutationResult PickUpItemByNpc(GameSessionVersion expected, string npc, string item, SessionInsertCheck insertCheck, SessionObjectTarget? mapPile = null, ISessionItemScriptHost? scripts = null)
     {
@@ -62,7 +62,7 @@ public sealed partial class GameSessionOwner
         {
             if (placed.Map != _actor.Map) return RejectItem(GameSessionFailure.ItemNotAvailable);
             facts = _inventory.WithAmmo(item, InventoryDomain.MadeFacts(placed.Kind, _inventory.PlacedComplexity(placed)));
-            // The scripts of a placed item are its origin seed row's (as TakePlaced reads them); a kit or made item has none the session knows.
+            // The scripts of a placed item are its origin seed row's (and, below, the slots a kit or made item kept or inherits).
             if (placed.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var originSeed) && originSeed.Items.TryGetValue(item, out var listed) &&
                 (listed.Facts.HasScript(SessionScriptPoint.Get) || listed.Facts.HasScript(SessionScriptPoint.InsertItem)))
             {
@@ -82,8 +82,11 @@ public sealed partial class GameSessionOwner
         }
         if (pile is not null && !pile.Items.Any(entry => entry.Entity == item)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         if (!InventoryDomain.Admitted(facts.Kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
-        var hasGet = scriptFacts?.HasScript(SessionScriptPoint.Get) == true;
-        var hasInsert = scriptFacts?.HasScript(SessionScriptPoint.InsertItem) == true;
+        // ARC-SCRIPT-4002: and the points a made or kit item kept or inherits, run unless the item's row is another map's.
+        var scripted = WithMoveScripts(item, scriptFacts ?? facts);
+        var hasGet = scripted.HasScript(SessionScriptPoint.Get);
+        var hasInsert = scripted.HasScript(SessionScriptPoint.InsertItem);
+        if ((hasGet || hasInsert) && ItemRowOfOtherMap(item)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if ((hasGet || hasInsert) && scripts is null) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // Ammunition merges into the NPC's stack of the prototype (AM1), else it enters the list as a stack of its own.
         SessionAmmoRecord? ammo = null, into = null;
