@@ -150,6 +150,20 @@ public partial class AreaCompactPanel : Control
         QueueRedraw();
     }
 
+    /// <summary>ARC-UI-4032 (ledger IB14): the window takes the pointer over the pixels it draws only (the original's window hit test
+    /// skips colour-key pixels) while its mouse filter stops it, which the owner sets while F10 has hidden the bar; it has no click or
+    /// hover action of its own.</summary>
+    public override bool _HasPoint(Vector2 point)
+    {
+        int x = (int)MathF.Floor(point.X), y = (int)MathF.Floor(point.Y);
+        var (_, _, width, height) = AreaCompactPanelLayout.Window;
+        if (x < 0 || y < 0 || x >= width || y >= height) return false;
+        if (AreaCompactPanelLayout.Draws(x, y, _health, _fatigue)) return true;
+        foreach (var number in new[] { _healthNumber, _fatigueNumber, _poison })
+            if (number.Visible && number.Inks(point - number.Position)) return true;
+        return false;
+    }
+
     public override void _Draw()
     {
         // The window's colour key (0, 155, 0) is transparent: only the outline, the divider and the fills show.
@@ -209,6 +223,10 @@ public partial class AreaHeroGauges : CanvasLayer
     internal (int? Health, int? Fatigue, bool Empty) VialArtForSelfTest => (_health.FillArt, _fatigue.FillArt, _health.EmptyArt && _fatigue.EmptyArt);
     internal AreaCompactPanel CompactForSelfTest => _compact;
 
+    /// <summary>ARC-UI-4032: whether the shown compact panel takes the pointer at a window point: a drawn pixel of it while the bar is hidden.</summary>
+    internal bool CompactCovers(Vector2 screen) => Visible && _compact is { Visible: true, MouseFilter: Control.MouseFilterEnum.Stop }
+        && _compact._HasPoint(_compact.GetGlobalTransformWithCanvas().AffineInverse() * screen);
+
     public override void _Ready()
     {
         // Nearest, as the bars' strips: the numbers are scaled with them by the whole factor.
@@ -248,8 +266,9 @@ public partial class AreaHeroGauges : CanvasLayer
     internal AreaArtFontFace? FontForSelfTest => _healthNumber.Face;
 
     /// <summary>Shows the PC's values, in the vials of <paramref name="bars"/> when given (shown), else in the compact panel; or
-    /// hides the gauges (null life).</summary>
-    public void Show(AreaLife? life, AreaGameBarPanel? bars)
+    /// hides the gauges (null life). <paramref name="barHidden"/> (F10, ARC-UI-4032) makes the compact panel take the pointer over its
+    /// drawn pixels.</summary>
+    public void Show(AreaLife? life, AreaGameBarPanel? bars, bool barHidden = false)
     {
         if (life is not { } value) { Hide(); return; }
         _life = value;
@@ -264,6 +283,7 @@ public partial class AreaHeroGauges : CanvasLayer
         _fatigueNumber.Text = LifeBarRules.GaugeNumber(value.Fatigue);
         _poison.Text = value.Poisoned ? LifeBarRules.GaugeNumber(value.Poison) : "";
         _compact.Set(value);
+        _compact.MouseFilter = barHidden ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore;
         Show();
         Place();
     }

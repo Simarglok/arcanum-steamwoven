@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private AreaHeroGauges? _heroGauges;
-    private (Arcanum.Session.GameSessionOwner? Session, long Revision, bool Shown, bool InBars, object? Font)? _heroGaugeStamp;
+    private (Arcanum.Session.GameSessionOwner? Session, long Revision, bool Shown, bool InBars, bool Hidden, object? Font)? _heroGaugeStamp;
     // Automated runs draw the gauges only when their smoke asks (or the interface bars are drawn), as the bars (ARC-UI-018), so the
     // readback smokes see the scene they expect.
     private bool _lifeBarsForSelfTest;
@@ -25,14 +25,14 @@ public partial class TerrainViewerApp
         var shown = _readyArea is not null && _areaSession is { } session && session.QueryHero() is not null && _readyMode == TerrainViewerMode.Area
             && (inBars || !WorldModal || _interfaceWindows.Bar.Hidden && CompactWindowsShown) && (!ViewerAutomatedStorage.Automated || _lifeBarsForSelfTest || _gameBarForSelfTest);
         var barFont = TextFonts()?.Bar;
-        var stamp = (_areaSession, _areaSession?.Version.Revision ?? -1, shown, inBars, (object?)TextFonts());
+        var stamp = (_areaSession, _areaSession?.Version.Revision ?? -1, shown, inBars, _interfaceWindows.Bar.Hidden, (object?)TextFonts());
         if (_heroGaugeStamp == stamp) return;
         _heroGaugeStamp = stamp;
         if (!shown) { _heroGauges?.Show(null, null); return; }
         if (_heroGauges is null) { _heroGauges = new AreaHeroGauges(); AddChild(_heroGauges); }
         _heroGauges.SetFont(barFont);
         _heroGauges.SetCompactFont(TextFonts()?.Text);
-        _heroGauges.Show(_areaSession!.QueryHeroLife() is { } life ? AreaLife.From(life) : null, inBars ? _gameBarPanel : null);
+        _heroGauges.Show(_areaSession!.QueryHeroLife() is { } life ? AreaLife.From(life) : null, inBars ? _gameBarPanel : null, _interfaceWindows.Bar.Hidden);
     }
 
     /// <summary>A companion's life by identity (ARC-DEV-076, MIG3): its combat values wherever it stands, or null when the host has none.</summary>

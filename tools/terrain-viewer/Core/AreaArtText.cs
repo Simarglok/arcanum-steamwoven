@@ -128,6 +128,23 @@ public static class AreaArtTextRules
         return pixels;
     }
 
+    /// <summary>ARC-UI-4032: whether placed glyphs draw any ink (a pixel the coverage blend does not leave alone) at (<paramref name="x"/>,
+    /// <paramref name="y"/>) from the text's top left, in the original's own frames.</summary>
+    public static bool Inks(IReadOnlyList<AreaInterfaceFrame> frames, IEnumerable<(int X, AreaArtGlyph Glyph)> placed, int x, int y)
+    {
+        ArgumentNullException.ThrowIfNull(frames);
+        ArgumentNullException.ThrowIfNull(placed);
+        foreach (var (left, glyph) in placed)
+        {
+            var column = x - left;
+            if (column < 0 || column >= glyph.Width || y < 0 || y >= glyph.Height) continue;
+            var rgba = frames[glyph.Frame].Rgba;
+            var at = (y * glyph.Width + column) * 4;
+            if (rgba[at + 3] != 0 && (rgba[at] * 255 + 128) / 256 > 0) return true;
+        }
+        return false;
+    }
+
     /// <summary>Draws <paramref name="text"/> the original's way into an RGBA screen of <paramref name="width"/> pixels a row: each
     /// glyph's frame at (x + its place, y), clipped to the screen. The reference the viewer's draw is checked against.</summary>
     public static void Render(byte[] screen, int width, AreaArtFont font, IReadOnlyList<AreaInterfaceFrame> frames, string text, int x, int y,

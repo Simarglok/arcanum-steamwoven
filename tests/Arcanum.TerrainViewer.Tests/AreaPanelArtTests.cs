@@ -18,6 +18,25 @@ public sealed class AreaPanelArtTests
         new(AreaPortraits.PortraitSlot, presence, AreaValueOrigin.Prototype, number, [], null);
 
     [TestMethod]
+    public void CompactPanelDrawsItsOutlineDividerFillsAndGlyphInkOnly()
+    {
+        (int Top, int Rows) health = (1, 100), fatigue = (51, 50);
+        bool Draws(int x, int y) => AreaCompactPanelLayout.Draws(x, y, health, fatigue);
+        Assert.IsTrue(Draws(0, 10) && Draws(48, 10) && Draws(10, 0) && Draws(10, 101), "the outline");
+        Assert.IsTrue(Draws(24, 1) && Draws(24, 100), "the divider");
+        Assert.IsTrue(Draws(1, 1) && Draws(23, 100) && Draws(25, 51) && Draws(47, 100), "the fills");
+        Assert.IsFalse(Draws(25, 50) || Draws(36, 10) || Draws(-1, 0) || Draws(49, 10) || Draws(10, 102), "the colour key and outside");
+        Assert.IsFalse(AreaCompactPanelLayout.Draws(36, 100, health, (101, 0)), "an empty column is the colour key");
+
+        // A glyph 2 wide: ink on its left pixel, a transparent right pixel; a black opaque pixel is no coverage ink.
+        AreaInterfaceFrame[] frames = [new(2, 1, [255, 255, 255, 255, 255, 255, 255, 0], 2), new(1, 1, [0, 0, 0, 255], 1)];
+        (int X, AreaArtGlyph Glyph)[] placed = [(3, new(0, 2, 1, 2)), (5, new(1, 1, 1, 1))];
+        Assert.IsTrue(AreaArtTextRules.Inks(frames, placed, 3, 0));
+        Assert.IsFalse(AreaArtTextRules.Inks(frames, placed, 4, 0) || AreaArtTextRules.Inks(frames, placed, 5, 0)
+            || AreaArtTextRules.Inks(frames, placed, 3, 1) || AreaArtTextRules.Inks(frames, placed, 2, 0));
+    }
+
+    [TestMethod]
     public void The_vials_and_the_compact_panel_are_the_originals()
     {
         Assert.AreEqual((18, 17, 19, 20), (AreaGameBarLayout.HealthVialArt, AreaGameBarLayout.PoisonedVialArt, AreaGameBarLayout.FatigueVialArt, AreaGameBarLayout.EmptyVialArt), "PA1");
