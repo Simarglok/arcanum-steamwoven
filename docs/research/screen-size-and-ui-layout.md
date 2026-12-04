@@ -92,7 +92,7 @@ in the source column were read by this task (SZ rows); F0 marks what was not rea
 | Hovered-object highlight | the object itself | follows the object | 467, 468 | follows-object | OH2, OH3 |
 | Cursor, held item | hot point on the pointer | follows the cursor | cursor arts, item art | follows-cursor | CU4, CU7 |
 | Hidden-interface (`-fullscreen`) compact UI | container 210, 479, 385 × 84; life panel 751, 498, 49 × 102 | screen, over the view | — | bottom-strip / right edge | PA4, PA5 |
-| Hidden-interface message line | 196, 563, 411 × 37 | screen, over the view | — | bottom-strip | SZ11 |
+| Hidden-interface hotkey window (ledger IB19) | 196, 563, 411 × 37 | screen, over the view | — | bottom-strip | SZ11 |
 | Hidden-interface combat bar | 124 × 14 at 617, 577 | screen | — | bottom-strip | CH1 |
 
 Every rectangle read above is a constant except the load indicator, the round view square and the

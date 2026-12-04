@@ -180,14 +180,21 @@ public static class HotkeyBarRules
     [OriginalFunction(0x57A6A0, OriginalFunctionScope.Partial)]
     public static int? ButtonSkill(int button) => button is >= 0 and < 4 ? ButtonSkills[button] : null;
 
-    /// <summary>The entry under the screen point (0x57E460): inside the band from 5 pixels left of the first slot, at y 440..476,
-    /// the slot whose 32 pixels hold x; null between slots and outside the band. (The band's right edge, the last slot's left plus
-    /// the band's left plus 32, reaches past the last slot; only an entry is ever acted on.)</summary>
+    /// <summary>ARC-UI-3928 (0x549F60, ledger IB19): the window that keeps the slots while F10 has hidden the interface bar, on the
+    /// screen: opaque, (5, 5, 5) under the rows of the bottom strip's art taken from (<see cref="HiddenArtX"/>, <see cref="HiddenArtY"/>).</summary>
+    public const int HiddenX = 196, HiddenY = 563, HiddenWidth = 411, HiddenHeight = 37, HiddenArtX = 196, HiddenArtY = 1;
+    /// <summary>The fill level of the hidden window under its art.</summary>
+    public const int HiddenFill = 5;
+
+    /// <summary>The entry under the screen point (0x57E460): inside the band from 5 pixels left of the first slot, at y 440..476
+    /// (563..599 while the bar is hidden), the slot whose 32 pixels hold x; null between slots and outside the band. (The band's right
+    /// edge, the last slot's left plus the band's left plus 32, reaches past the last slot; only an entry is ever acted on.)</summary>
     [OriginalFunction(0x57E460, OriginalFunctionScope.Partial)]
-    public static int? EntryAt(int x, int y)
+    public static int? EntryAt(int x, int y, bool hidden = false)
     {
         var left = SlotX[0] - 5;
-        if (x < left || y < BandTop || x >= SlotX[^1] + left + HitWidth || y >= BandTop + BandHeight) return null;
+        var top = hidden ? HiddenY : BandTop;
+        if (x < left || y < top || x >= SlotX[^1] + left + HitWidth || y >= top + BandHeight) return null;
         for (var i = 0; i < Entries; i++)
             if (x >= SlotX[i] && x < SlotX[i] + HitWidth) return i;
         return null;

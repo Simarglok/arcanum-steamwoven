@@ -8,8 +8,8 @@ namespace Arcanum.TerrainViewer.Core;
 /// lamps are art 295 (the points left), 296 (the action's cost) or 315 (the cost the points do not cover), each 11 × 12, at the x of the
 /// table 0x5CAA48 and y 10 of the panel, in four groups of five (a 13 pixel step inside a group, 19 between groups); the end-turn button
 /// is art 297 (31 × 15) at (320, 9) of the panel. Positions, sizes and hit areas are the original's; the lamps' states are
-/// <see cref="ActionPointRules"/>'s. The hidden-interface bar (124 × 14 at 617, 577, CH3) is not built (the viewer has no hidden interface,
-/// ledger SZ11). Godot-free.
+/// <see cref="ActionPointRules"/>'s. While F10 has hidden the bar the compact gauge (124 × 14 at 617, 577,
+/// <see cref="ActionPointGaugeRules"/>) draws instead. Godot-free.
 /// </summary>
 public static class AreaCombatLampLayout
 {

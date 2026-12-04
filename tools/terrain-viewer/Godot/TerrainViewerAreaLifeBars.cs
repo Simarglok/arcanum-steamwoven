@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     {
         var inBars = _gameBarPanel is { Visible: true };
         var shown = _readyArea is not null && _areaSession is { } session && session.QueryHero() is not null && _readyMode == TerrainViewerMode.Area
-            && (inBars || !WorldModal || _interfaceWindows.Bar.Hidden && !MainMenuOpen && !SaveListOpen && !PaletteOpen && !HeroDeathCovering && !MovieCovering && !ReportModalOpen) && (!ViewerAutomatedStorage.Automated || _lifeBarsForSelfTest || _gameBarForSelfTest);
+            && (inBars || !WorldModal || _interfaceWindows.Bar.Hidden && CompactWindowsShown) && (!ViewerAutomatedStorage.Automated || _lifeBarsForSelfTest || _gameBarForSelfTest);
         var barFont = TextFonts()?.Bar;
         var stamp = (_areaSession, _areaSession?.Version.Revision ?? -1, shown, inBars, (object?)TextFonts());
         if (_heroGaugeStamp == stamp) return;

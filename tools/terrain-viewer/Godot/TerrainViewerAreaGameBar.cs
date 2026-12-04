@@ -61,7 +61,8 @@ public partial class TerrainViewerApp
                 // No leave or release reaches hidden bars: the pointer state starts afresh when they show again.
                 hidden.Visible = false; _gameBar.Reset(); _messageLog.ClearHover(); hidden.Render(); hidden.ShowHoverPortrait(null); ResetHoverWindow(keepObject: MessagePopupBarHidden); _hud?.SetTopInset(0);
             }
-            HideHotkeyBar();
+            // ARC-UI-3928: over a bar F10 hid the slots stay in their own window; else a drag going on ends with the bar.
+            SyncHiddenHotkeys();
             HideSpellBar();
             HideWeaponBar();
             HideSkillBar();
@@ -127,6 +128,7 @@ public partial class TerrainViewerApp
         // ARC-UI-1365 (GB13): the experience strip follows the hero's progress toward the next level (null without a hero or experience data).
         _gameBarPanel.SetExperience(_areaSession?.QueryHeroExperience()?.Progress);
         _hud?.SetTopInset(AreaGameBarPanel.TopInset);
+        HideHiddenHotkeys();
         SyncHotkeyBar();
         SyncMaintainBar();
         SyncSpellBar();

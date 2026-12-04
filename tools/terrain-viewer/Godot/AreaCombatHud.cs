@@ -6,7 +6,8 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>What the combat HUD draws for one frame (ARC-UI-1114): the 20 lamps, the round's number, and the turn-order rows (null:
 /// the list is not shown, as in the Original rule mode).</summary>
-public sealed record AreaCombatHudView(ActionPointLamp[] Lamps, bool HeroTurn, int Round, IReadOnlyList<(string Name, bool Current)>? Rows, int Hidden);
+public sealed record AreaCombatHudView(ActionPointLamp[] Lamps, bool HeroTurn, int Round, IReadOnlyList<(string Name, bool Current)>? Rows, int Hidden,
+    ActionPointGaugePixel[]? Gauge = null);
 
 /// <summary>
 /// ARC-UI-1114 (slice 2 of docs/research/combat-hud.md; ledger CH1–CH6, plain Godot controls, no original interface art): the
@@ -16,6 +17,8 @@ public sealed record AreaCombatHudView(ActionPointLamp[] Lamps, bool HeroTurn, i
 /// running lights of another participant's subturn are green. The list marks the participant whose subturn it is with <c>&gt;</c>.
 /// ARC-UI-1888: with the game's art (<see cref="SetArt"/>) the panel is the original's (<see cref="AreaCombatLampLayout"/>: the panel art 294, the lamps as
 /// the arts 295, 296 and 315 at the original's table and the end-turn button 297, CH1, CH2, CT5), at the same place; without it the plain controls stay.
+/// ARC-UI-3928: while F10 has hidden the bar the view's <see cref="AreaCombatHudView.Gauge"/> is drawn instead of the lamp panel
+/// (<see cref="AreaActionPointGaugeView"/>, at the bottom of the screen as the other compact windows).
 /// </summary>
 public partial class AreaCombatHud : CanvasLayer
 {
@@ -33,6 +36,7 @@ public partial class AreaCombatHud : CanvasLayer
     private TextureRect _endTurn = null!;
     private Func<int, Texture2D[]?>? _art;
     private bool _artShown, _endTurnHeld;
+    private AreaActionPointGaugeView _gauge = null!;
     private PanelContainer _list = null!;
     private VBoxContainer _rows = null!;
     private AreaGameBarPanel? _bars;
@@ -67,6 +71,11 @@ public partial class AreaCombatHud : CanvasLayer
     internal bool ListShownForSelfTest => _list.Visible;
     internal IReadOnlyList<string> RowTextsForSelfTest => _rows.GetChildren().OfType<AreaArtLabel>().Select(l => l.Text).ToArray();
     internal bool ShownForSelfTest => Visible;
+    /// <summary>ARC-UI-3928: the compact gauge when it draws (null while the lamp panel does), and whether the lamp panel draws.</summary>
+    internal AreaActionPointGaugeView? GaugeForSelfTest => _gauge.Visible ? _gauge : null;
+    internal bool LampPanelShownForSelfTest => _panel.Visible;
+    /// <summary>ARC-UI-3928: the drawn gauge takes the pointer at the window point.</summary>
+    internal bool GaugeCovers(Vector2 screen) => Visible && _gauge.Visible && _gauge._HasPoint(_gauge.GetGlobalTransformWithCanvas().AffineInverse() * screen);
     /// <summary>The panel's and the list's rectangles in window pixels.</summary>
     internal (Rect2 Panel, Rect2 List) PlacementForSelfTest => (_panel.GetGlobalRect(), _list.GetGlobalRect());
     internal Rect2 LampRectForSelfTest(int lamp) => _lamps[lamp].GetGlobalRect();
@@ -79,6 +88,8 @@ public partial class AreaCombatHud : CanvasLayer
         AddChild(_root);
         _panel = new ColorRect { Name = "LampPanel", Color = new Color(0f, 0f, 0f, .62f), MouseFilter = Control.MouseFilterEnum.Ignore };
         _root.AddChild(_panel);
+        _gauge = new AreaActionPointGaugeView { Name = "CompactGauge", Position = new(ActionPointGaugeRules.X, ActionPointGaugeRules.Y), Visible = false };
+        _root.AddChild(_gauge);
         _panelArt = ArtRect("PanelArt", Control.MouseFilterEnum.Ignore);
         _panel.AddChild(_panelArt);
         for (var i = 0; i < _lamps.Length; i++)
@@ -163,6 +174,11 @@ public partial class AreaCombatHud : CanvasLayer
         }
         else _endTurnHeld = false;
         _endTurn.Visible = _artShown;
+        // ARC-UI-3928: the compact gauge replaces the whole panel (no end-turn button while the bar is hidden).
+        _panel.Visible = view.Gauge is null;
+        _gauge.Visible = view.Gauge is not null;
+        if (view.Gauge is { } gauge) _gauge.Set(gauge);
+        if (view.Gauge is not null) { _endTurn.Visible = false; _endTurnHeld = false; }
         for (var i = 0; i < _lamps.Length; i++)
         {
             var art = AreaCombatLampLayout.LampArt(view.Lamps[i]);
