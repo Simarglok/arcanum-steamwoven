@@ -80,12 +80,21 @@ A gamepad export gate (`tools/local_dev/gamepad_export_gates.py`) runs its comma
 returns only when the whole group has ended, also after a time-out, a command killed by a signal or one that failed and
 left processes running (a `dotnet publish`, a Godot run): what is left gets SIGTERM, then SIGKILL, and the gate waits
 for the end without a limit. A stop signal to the gate runner ends the group first, without the grace on SIGINT
-([ARC-DEV-4051](https://github.com/Simarglok/arcanum-steamwoven/issues/4051)). Not covered:
+([ARC-DEV-4051](https://github.com/Simarglok/arcanum-steamwoven/issues/4051)).
+
+Inside a queue run the runner also registers the gate's group beside the run's ticket
+([ARC-DEV-4079](https://github.com/Simarglok/arcanum-steamwoven/issues/4079)). A runner killed with SIGKILL leaves
+that record, and the queue stops the group (SIGTERM, SIGKILL after the grace) before the run's place is free: the
+run's wrapper when its command ends, or, once the wrapper is gone, the next waiter as soon as it sees the runner gone.
+The step still has no ordinary exit status when the signal reached it, and `clean` judges it as above.
+
+Not covered:
 
 - a process that leaves the gate's group (starts its own session or group): only the process check guards it;
-- the gate's group when the runner is killed with SIGKILL: the step then has no ordinary exit status, so the candidate
-  waits for a restart, but the launch queue no longer reaches that group and may start the next run beside it
-  ([#4079](https://github.com/Simarglok/arcanum-steamwoven/issues/4079)).
+- the gate's group of a runner killed between starting the command and registering it (a few milliseconds);
+- a registered group that survives SIGKILL for longer than the queue waits, or whose leader ended long past the gate's
+  budget before anyone looked (after a restart its number may be someone else's): the queue gives it up;
+- a wrapper or waiter from a checkout without ARC-DEV-4079: it does not read the records.
 
 ## Interrupted exports (ARC-DEV-3796)
 

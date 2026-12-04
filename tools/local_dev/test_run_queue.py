@@ -1215,6 +1215,57 @@ class QueueLockInterruptTests(unittest.TestCase):
         self.assert_free()
 
 
+class OrphanGroupTests(unittest.TestCase):
+    """ARC-DEV-4079: a registered group whose owner ended is stopped by the queue."""
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        env = patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": temp.name, run_queue.TICKET_ENV: "7"})
+        env.start()
+        self.addCleanup(env.stop)
+        run_queue._open_folder()
+
+    def record(self, **changed) -> Path:
+        path = run_queue._group_file(7, 4242)
+        run_queue._save_group(path, {"schema": run_queue.GROUP_SCHEMA, "seq": 7, "pgid": 4242, "start": "leader",
+                                     "owner": 4141, "ownerStart": "owner", "deadline": 1000.0, **changed})
+        return path
+
+    def look(self, at: float, *, owner: bool = False, leader: bool = True, left: bool = False) -> tuple[bool, list[int]]:
+        sent: list[int] = []
+        with patch.object(run_queue, "_alive", lambda pid, start: owner if pid == 4141 else leader), \
+                patch.object(run_queue, "_left_behind", lambda pid: left), \
+                patch.object(run_queue, "_signal_started_group", lambda pid, number: sent.append(number)):
+            return run_queue._end_orphans(7, at), sent
+
+    def test_a_group_is_left_to_its_living_owner(self) -> None:
+        path = self.record()
+        self.assertEqual(self.look(10 * run_queue.STALE_STOP_SECONDS, owner=True), (False, []))
+        self.assertTrue(path.exists())
+
+    def test_an_orphan_gets_sigterm_at_once_sigkill_after_the_grace_and_is_given_up_in_the_end(self) -> None:
+        path = self.record()
+        grace, wait = run_queue.KILL_GRACE_SECONDS, run_queue.KILLED_WAIT_SECONDS
+        self.assertEqual(self.look(500.0), (True, [signal.SIGTERM]))  # before its deadline: nobody enforces it now
+        self.assertEqual(self.look(500.0 + grace, leader=False, left=True), (True, [signal.SIGKILL]))
+        self.assertEqual(self.look(500.0 + grace + wait, leader=False, left=True), (False, []))
+        self.assertFalse(path.exists())
+
+    def test_a_group_that_is_gone_or_a_long_stale_leaderless_one_is_dropped_without_a_signal(self) -> None:
+        for at, left in ((500.0, False), (1000.0 + run_queue.STALE_STOP_SECONDS, True)):
+            path = self.record()
+            self.assertEqual(self.look(at, leader=False, left=left), (False, []))
+            self.assertFalse(path.exists())
+
+    def test_nothing_is_registered_without_a_ticket_and_a_record_without_one_is_removed(self) -> None:
+        self.assertIsNone(run_queue.register_group(os.getpid(), 1.0))
+        path = self.record()
+        with run_queue._QueueLock():
+            run_queue.tickets()
+        self.assertFalse(path.exists())
+
+
 class QueueRunTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
@@ -1555,6 +1606,57 @@ class QueueRunTests(unittest.TestCase):
         code = (f"{member} & echo $! > '{pid_file}.new'; while [ ! -e '{self.root / 'ignoring'}' ]; do sleep 0.05; done; "
                 f"mv '{pid_file}.new' '{pid_file}'; wait")
         return ["sh", "-c", code], pid_file
+
+    def gate_command(self, deaf: bool) -> tuple[list[str], Path]:
+        """A gamepad export gate runner whose command (the leader of the gate's group) waits for ever, ignoring SIGTERM
+        when `deaf`; the file of that leader's pid."""
+        pid_file, evidence = self.root / "gate.pid", self.root / "evidence"
+        evidence.mkdir()
+        trap = "trap '' TERM; " if deaf else ""
+        code = f"{trap}echo $$ > '{pid_file}.new'; mv '{pid_file}.new' '{pid_file}'; {self.shell_wait('release-gate')}"
+        return [sys.executable, "-B", "-m", "tools.local_dev.gamepad_export_gates", "--evidence", str(evidence),
+                "--head", "a" * 40, "--log", "sdk-info.log", "--", "sh", "-c", code], pid_file
+
+    def registered_gate(self, pid_file: Path) -> tuple[int, int]:
+        """The pids of the gate's command and of its runner, once the group is registered."""
+        folder = run_queue.folder()
+        self.until(lambda: pid_file.exists() and any(folder.glob("g-*.json")))
+        record = json.loads(next(folder.glob("g-*.json")).read_text())
+        member = int(pid_file.read_text())
+        self.assertEqual(record["pgid"], member)
+        self.addCleanup(run_queue._signal_started_group, member, signal.SIGKILL)
+        return member, record["owner"]
+
+    def after_gate(self, member: int) -> str:
+        """Queue the next run; what it saw of the gate's group when it started."""
+        seen = self.root / "seen"
+        code = (f"import os\ntry: os.killpg({member}, 0); found = 'alive'\n"
+                f"except ProcessLookupError: found = 'gone'\nopen({str(seen)!r}, 'w').write(found)")
+        self.wrapper("window", "after", [sys.executable, "-c", code])
+        self.finish()
+        return seen.read_text()
+
+    def test_a_gate_runner_killed_with_sigkill_leaves_its_group_to_its_runs_wrapper(self) -> None:  # ARC-DEV-4079
+        command, pid_file = self.gate_command(deaf=True)
+        first = self.wrapper("export", "gates", ["sh", "-c", '"$@"; true', "sh", *command], cwd=REPO)
+        member, runner = self.registered_gate(pid_file)
+        os.kill(runner, signal.SIGKILL)
+        self.assertEqual(self.after_gate(member), "gone")
+        self.assertEqual(first.returncode, 0)
+        self.assertEqual(list(run_queue.folder().glob("g-*.json")), [])
+
+    def test_a_gate_group_whose_wrapper_and_runner_were_killed_is_ended_by_the_next_waiter(self) -> None:  # ARC-DEV-4079
+        command, pid_file = self.gate_command(deaf=False)
+        first = self.wrapper("export", "gates", command, cwd=REPO)
+        member, runner = self.registered_gate(pid_file)
+        self.until(lambda: any(item.get("childPid") == runner for item in self.live()))
+        first.kill()
+        first.wait()
+        os.kill(runner, signal.SIGKILL)  # as `_expired` kills the export's group: the runner gets no SIGTERM to handle
+        self.until(lambda: self.gone(runner))
+        self.assertEqual(len(self.runs()), 1, "the run gave up its place while its gate's group lived")
+        self.assertEqual(self.after_gate(member), "gone")
+        self.assertEqual(list(run_queue.folder().glob("g-*.json")), [])
 
     def test_a_stopped_run_gives_up_its_place_only_when_its_whole_group_has_ended(self) -> None:  # ARC-DEV-3767
         command, pid_file = self.stubborn()
