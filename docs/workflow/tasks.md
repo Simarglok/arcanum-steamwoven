@@ -115,6 +115,15 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   first; ask through the coordinator's decision card) and `recheck` (an owner
   recheck or an item with no trace in the repository; the body asks for a
   repeatable case).
+- **Parent epic** (ARC-DEV-4030): whoever files an issue (task worker, review
+  worker, coordinator, automation) sets its parent epic in the same step
+  (`gh issue create --parent E`; with a tool that cannot, the sub-issue call right
+  after), or names in the issue, under `Sources and docs`, why none fits. The
+  parent is an open issue labelled `epic` that fits the new work's topic, never a
+  task issue, the one the need was found in included (name that one in the body).
+  `gh issue list --label epic --limit 100` lists them.
+  GitHub takes at most 100 sub-issues per parent: for a full epic (#3523) take
+  its sub-epic (#2814) or another that fits.
 - **Dependencies** are GitHub relations, not only text:
   `gh issue edit N --add-blocked-by M` (needs a gh with `--add-blocked-by`, 2.103 is checked, on the owner's Mac). A
   cloud session (older `gh`, the GitHub MCP has no tool for it) sets the same
