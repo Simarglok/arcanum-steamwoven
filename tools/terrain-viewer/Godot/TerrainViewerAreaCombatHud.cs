@@ -14,6 +14,8 @@ namespace Arcanum.TerrainViewer;
 // clear it, CH4). On another participant's subturn three lights run along the lamps. The list of the round's participants is a Steamwoven
 // addition, hidden in the Original rule mode. Shown only while a round runs. ARC-UI-1888: the lamp panel is the original's art (panel 294, lamps
 // 295, 296 and 315, end-turn button 297, CH1, CH2, CT5) when the bars' art read; the turn-order list stays a plain control (no original art).
+// ARC-UI-3928: while F10 has hidden the bar the compact gauge (CH3, CH5, IB12) replaces the lamp panel, over any window as the other
+// compact windows.
 public partial class TerrainViewerApp
 {
     private AreaCombatHud? _combatHud;
@@ -22,7 +24,7 @@ public partial class TerrainViewerApp
     private WeakReference<GameSessionOwner>? _apPendingSession;
     // The subturns the session had started when the pending cost was last kept: a subturn start runs the check with cost 0 (CH4, 0x4B75D0).
     private long _apSeenSubturns = -1;
-    private (GameSessionOwner? Session, int Turn, int Current, int Points, int Participants, int Pending, int Cue, bool Shown, bool InBars, string? List, Texture2D? Art, bool ButtonActive)? _combatHudStamp;
+    private (GameSessionOwner? Session, int Turn, int Current, int Points, int Participants, int Pending, int Cue, bool Shown, bool InBars, bool Compact, string? List, Texture2D? Art, bool ButtonActive)? _combatHudStamp;
     // The running lights' clock: it advances only while another participant acts and starts at 0 with the round (CH5).
     private long _cueMs;
     private ulong _cueTick;
@@ -57,13 +59,14 @@ public partial class TerrainViewerApp
         }
         if (round is not null) NotePendingSubturn(round);
         var inBars = _gameBarPanel is { Visible: true };
+        var compact = _interfaceWindows.Bar.Hidden;
         var shown = round is not null && _readyArea is not null && session!.QueryHero() is not null && _readyMode == TerrainViewerMode.Area
-            && (inBars || !WorldModal) && (!ViewerAutomatedStorage.Automated || _combatHudForSelfTest || _gameBarForSelfTest);
+            && (compact ? CompactWindowsShown : inBars || !WorldModal) && (!ViewerAutomatedStorage.Automated || _combatHudForSelfTest || _gameBarForSelfTest);
         var heroTurn = round?.Actor.IsHero == true;
         // The lights step only on another participant's subturn; a frame's step is capped so a stalled frame does not skip round the lamps.
         if (shown && !heroTurn) _cueMs += (long)Math.Min(now - _cueTick, 250);
         _cueTick = now;
-        var cue = shown && !heroTurn ? ActionPointRules.CueIndex(_cueMs) : 0;
+        var cue = !shown || heroTurn ? 0 : compact ? ActionPointGaugeRules.CueStep(_cueMs) : ActionPointRules.CueIndex(_cueMs);
         // The list is a Steamwoven addition and sits over the world: it hides behind any window (the lamps stay with the bars).
         var list = shown && !WorldModal && !session!.Rules.Interface.TurnOrderListHidden;
         IReadOnlyList<(string, bool)>? rows = null; var hidden = 0;
@@ -79,7 +82,7 @@ public partial class TerrainViewerApp
         // A window over the world owns the pointer: the end-turn button (above every window's layer) takes none then (the release is refused anyway, CT5).
         var buttonActive = !WorldModal;
         _combatHud?.SetEndTurnActive(buttonActive);
-        var stamp = (session, round?.Turn ?? 0, round?.Current ?? 0, round?.ActionPoints ?? 0, round?.Participants.Count ?? 0, _apPending, cue, shown, inBars, listKey, art, buttonActive);
+        var stamp = (session, round?.Turn ?? 0, round?.Current ?? 0, round?.ActionPoints ?? 0, round?.Participants.Count ?? 0, _apPending, cue, shown, inBars, compact, listKey, art, buttonActive);
         if (_combatHudStamp == stamp) return;
         _combatHudStamp = stamp;
         if (!shown) { _combatHud?.Show(null, null); return; }
@@ -93,8 +96,9 @@ public partial class TerrainViewerApp
         _combatHud.SetFont(_combatHudFontForSelfTest ?? TextFonts()?.Text);
         _combatHud.SetArt(_combatHudArtForSelfTest ?? (number => _gameBarPanel?.ArtFrames(number)));
         // CH4: the hero's subturn shows its points (A) against the pending cost (P); another participant's shows the running lights.
-        var lamps = heroTurn ? ActionPointRules.Lamps(round!.ActionPoints, _apPending) : ActionPointRules.CueLampStates(cue);
-        _combatHud.Show(new AreaCombatHudView(lamps, heroTurn, round!.Turn, rows, hidden), inBars ? _gameBarPanel : null);
+        var lamps = heroTurn ? ActionPointRules.Lamps(round!.ActionPoints, _apPending) : ActionPointRules.CueLampStates(compact ? cue % ActionPointRules.LampCount : cue);
+        var gauge = !compact ? null : heroTurn ? ActionPointGaugeRules.OwnTurn(round!.ActionPoints, _apPending) : ActionPointGaugeRules.OtherTurn(cue);
+        _combatHud.Show(new AreaCombatHudView(lamps, heroTurn, round!.Turn, rows, hidden, gauge), inBars ? _gameBarPanel : null);
     }
 
     /// <summary>The end-turn button's release (ARC-UI-1888, CT5): the same end of the hero's subturn as E, which a window over the world refuses.</summary>

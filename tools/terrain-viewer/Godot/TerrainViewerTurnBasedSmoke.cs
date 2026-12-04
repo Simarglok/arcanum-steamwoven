@@ -208,6 +208,12 @@ public partial class TerrainViewerApp
                 Require(_combatHud!.ListShownForSelfTest && _combatHud.RowTextsForSelfTest.Count(t => t.StartsWith("> ", StringComparison.Ordinal)) == 1
                     && !_combatHud.RowTextsForSelfTest.Contains("> Hero"), "ARC-UI-1114: the list marks the NPC: " + string.Join("|", _combatHud.RowTextsForSelfTest));
                 await HudShot("npc-turn");
+                _interfaceWindows.Bar.Toggle(); SyncGameBar(); RefreshCombatHud();
+                var block = _combatHud.GaugeForSelfTest?.PixelsForSelfTest;
+                Require(block is not null && block.Count(p => p == ActionPointGaugePixel.Left) == 2 * ActionPointGaugeRules.BandHeight && block.All(p => p is not (ActionPointGaugePixel.Cost or ActionPointGaugePixel.Shortfall)),
+                    "ARC-UI-3928: on the NPC's subturn the gauge shows the 4 pixel block");
+                await HudShot("hidden-npc-turn");
+                _interfaceWindows.Bar.Toggle(); SyncGameBar(); RefreshCombatHud();
                 _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = Screen(far!.Value), GlobalPosition = Screen(far.Value) });
                 ignored = !HeroWalking && _worldRouteClick.Contains("another participant", StringComparison.Ordinal);
                 Require(ignored, "a press on the NPC's subturn is ignored: " + _worldRouteClick);
@@ -292,6 +298,30 @@ public partial class TerrainViewerApp
             _combatHudForSelfTest = false; RefreshCombatHud();
             await HudShot("before");
             _combatHudForSelfTest = true; RefreshCombatHud();
+            // ARC-UI-3928 (CH3, IB12): F10 hides the bar: the compact gauge replaces the lamp panel with the points left and the pending
+            // cost, takes the pointer on its drawn pixels, and the lamp panel returns with the bar.
+            {
+                // The bars are made first (an automated run draws them only when asked): the hidden bar's slots stand on their art.
+                var bars = _gameBarForSelfTest; _gameBarForSelfTest = true; SyncGameBar();
+                _interfaceWindows.Bar.Toggle(); SyncGameBar(); RefreshCombatHud();
+                Require(_combatHud!.GaugeForSelfTest is { } gauge && !_combatHud.LampPanelShownForSelfTest && !_combatHud.EndTurnShownForSelfTest, "ARC-UI-3928: the gauge replaces the lamp panel");
+                var drawn = _combatHud.GaugeForSelfTest!.PixelsForSelfTest!;
+                var shares = ActionPointGaugeRules.Shares(Round().ActionPoints, _apPending);
+                int Count(ActionPointGaugePixel kind) => Enumerable.Range(0, ActionPointGaugeRules.Width).Count(x => drawn[5 * ActionPointGaugeRules.Width + x] == kind);
+                // Worked by hand: a band of w pixels from an even column colours w / 2 of them.
+                Require(shares.Cost > 0 && shares.Left > 0 && Count(ActionPointGaugePixel.Left) is var green && Math.Abs(green - shares.Left * 120 / 25 / 2) <= 1
+                    && Count(ActionPointGaugePixel.Cost) > 0 && Count(ActionPointGaugePixel.Shortfall) == 0, $"ARC-UI-3928: the bands of {shares}: {Count(ActionPointGaugePixel.Left)} green");
+                var size = GetViewport().GetVisibleRect().Size;
+                var scale = AreaGameBarPanel.ScreenFactor(size);
+                Vector2 At(float x, float y) => new Vector2(AreaGameBarPanel.ScreenLeft(size, scale), size.Y - AreaGameBarLayout.ScreenHeight * scale) + new Vector2(x, y) * scale;
+                Require(_combatHud.GaugeCovers(At(ActionPointGaugeRules.X + 3.5f, ActionPointGaugeRules.Y + 5.5f)) && !_combatHud.GaugeCovers(At(ActionPointGaugeRules.X + 1.5f, ActionPointGaugeRules.Y + 5.5f)),
+                    "ARC-UI-3928: the drawn pixels take the pointer, the ring does not");
+                Require(_hiddenHotkeys is { Visible: true }, "ARC-UI-3928: the hidden bar's slots show in the round");
+                await HudShot("hidden-gauge");
+                _interfaceWindows.Bar.Toggle(); SyncGameBar(); RefreshCombatHud();
+                Require(_combatHud.GaugeForSelfTest is null && _combatHud.LampPanelShownForSelfTest && _hiddenHotkeys is { Visible: false }, "ARC-UI-3928: the lamp panel returns with the bar");
+                _gameBarForSelfTest = bars; SyncGameBar(); RefreshCombatHud();
+            }
 
             // One walk step.
             var grid = (AreaGridSession)_worldActor.Session!;

@@ -2953,10 +2953,14 @@ needs its `-fullscreen` start option; the viewer toggles in every run, in both r
   back, so a later window hid a bar the player had shown (IB4); the viewer forgets it when that window is left.
 - The state is not saved and lasts until the program ends, across new games and loads.
 
-Not ready: the original's
-compact action-point gauge (the viewer keeps its lamp panel in a round) and the hotkey slots over a hidden bar, whose place
-also takes the right press there; its compact panel's drawn pixels block the world, the viewer's let the pointer through
-([#3928](https://github.com/Simarglok/arcanum-steamwoven/issues/3928)).
+- In a turn-based round the hidden bar shows the original's compact action-point gauge at (617, 577) instead of the lamp panel
+  (ARC-UI-3928, CH3, IB12): the points left, the previewed cost and the shortfall as striped bands, a stepping block on another
+  participant's turn; it takes the pointer over the pixels it draws. There is no end-turn button there (E ends the turn).
+- The ten hotkey slots stay in their own window at (196, 563) (IB19): click, hover (described in the compact popup), right drag
+  and the number keys work as on the bar; the recent-action and light buttons are not there. The window takes the pointer.
+
+Not ready: the original's compact health and fatigue panel blocks the world over its drawn pixels, the viewer's lets the
+pointer through ([#4032](https://github.com/Simarglok/arcanum-steamwoven/issues/4032)).
 Without an `area` session F10 stays [reserved](#reserved-key-hint-arc-input-003).
 
 #### Compact message popup (ARC-UI-3740)
