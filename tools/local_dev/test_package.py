@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 import zipfile
 
-from tools.local_dev import package
+from tools.local_dev import package, run_queue
 
 
 class PackageTests(unittest.TestCase):
@@ -164,9 +164,19 @@ class PackageTests(unittest.TestCase):
                   "module = runpy.run_path(sys.argv[1] + '/package.py'); print(module['owner_playing']())")
         environment = dict(os.environ, ARCANUM_LOCAL_HOME=str(self.root / "home"))
         environment.pop("ARCANUM_QUEUE_GAME_ROOTS", None)
-        result = subprocess.run([sys.executable, "-B", "-c", script, str(Path(package.__file__).parent)], cwd=self.root,
-                                env=environment, capture_output=True, text=True)
-        self.assertEqual((result.returncode, result.stdout.strip()), (0, "None"), result.stderr)
+
+        def read() -> str:
+            result = subprocess.run([sys.executable, "-B", "-c", script, str(Path(package.__file__).parent)], cwd=self.root,
+                                    env=environment, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.strip()
+        self.assertEqual(read(), "None")
+        with mock.patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": str(self.root / "home")}):  # never the owner's switch
+            self.assertTrue(run_queue.set_playing(True, 5.0, "test"))
+            try:
+                self.assertNotEqual(read(), "None")
+            finally:
+                run_queue.set_playing(False)
 
     def test_the_daily_build_records_the_map_smoke_chain_in_build_txt(self) -> None:
         self.run_package(map_smoke="FAIL town; passed main (log /l/smoke.log)")

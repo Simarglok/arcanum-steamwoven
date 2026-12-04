@@ -198,7 +198,8 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    `--hold-while-playing`, which reads it again after the build, right before the replacement (on: the new build is
    dropped, the installed one, `previous/` and `BUILD.txt` stay, exit 119, `package-mac HELD owner is playing`). The day
    then ends `RESULT SKIP` (exit 0, nothing recorded against the commit; another package that failed still makes it
-   `RESULT FAIL`), and the next daily builds the commit again, both platforms even if one was installed. A game started
+   `RESULT FAIL`), and the next daily builds the commit again, both platforms even if one was installed (a held `--force` rebuild of a
+   commit both packages already hold needs `--force` again). A game started
    in the moment of the replacement itself is not covered. A plain `./arcanum package`, the owner's own run, replaces the
    build whether or not the mode is on, unless it is given `--hold-while-playing`.
 
