@@ -1,4 +1,5 @@
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Reaction;
 using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -49,6 +50,24 @@ public sealed class StealthStateTests
         Assert.IsFalse(owner.IsConcealed(SessionCombatant.Critter(Summon)));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(0, restored.QueryConcealment().Npcs.Count);
+    }
+
+    // The change of place orders an unconscious follower to wait with the same 0x4AA7A0 (ledger social FM2).
+    [TestMethod]
+    public void TheChangeOfPlacesWaitOrderEndsTheWaitersConcealmentToo()
+    {
+        using var owner = Owner();
+        owner.ToggleHeroConcealment(owner.Version);
+        var list = owner.QueryTransferMoveList(new() { NoFatigue = entity => entity == Pal });
+        Assert.AreEqual(Pal, list.Waiting.Single().Entity, "setup: the follower is ordered to wait");
+        var told = new List<string>();
+        owner.ConcealmentNotice = calls => told.AddRange(calls.Select(c => $"{c.Entity}:{c.Concealed?.ToString() ?? "interrupt"}"));
+
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, new(Cave, new(10, 20), NeighborDirection.XPlus), [], list).Disposition);
+
+        CollectionAssert.AreEqual(new[] { $"{Pal}:interrupt", $"{Pal}:False" }, told);
+        Assert.IsFalse(owner.IsConcealed(SessionCombatant.Critter(Pal)));
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Hero));
     }
 
     [TestMethod]

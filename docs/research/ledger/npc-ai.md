@@ -1249,4 +1249,4 @@ refused unwait under an NPC leader are still interrupted by the host's look at t
 
 Built (ARC-COMBAT-4116, ATB37; one reading, F1, 2026-12-05, the decompiled export; nothing run): the reading is confirmed for a PC leader — the wait takes the forced leave and the removal
 whatever the leader is, and restoring the handle makes no concealment call. The wait of a hero's follower now interrupts the waiter at level 5 and ends a concealed waiter's
-concealment with its follower tree. A save that holds a concealed waiting NPC still restores.
+concealment with its follower tree, the change of place's wait order (FM2) included. A save that holds a concealed waiting NPC still restores.

@@ -93,7 +93,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// The skill bar's prowling button (0x579FA0 → 0x57A0A0 → 0x45EE30, ledger ST1): the hero's concealment turns to the opposite
-    /// and every follower in the follower list takes the hero's new state; a waiting NPC has left that list (HK2) and keeps its own. No check, no action points, no fate, no experience.
+    /// and every follower in the follower list takes the hero's new state; a waiting NPC has left that list (HK2) and is not touched. No check, no action points, no fate, no experience.
     /// Refused without a hero or for a dead or unconscious one (<see cref="GameSessionFailure.ConcealmentUnavailable"/>). The
     /// crouch animation and its art are the host's: the source sets no flags on a critter whose crouch art is missing, which the
     /// session does not see. One revision.
