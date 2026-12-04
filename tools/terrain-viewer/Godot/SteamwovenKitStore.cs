@@ -14,6 +14,7 @@ internal static class SteamwovenKitStore
     private static readonly Dictionary<SteamwovenStep, SteamwovenKitSet?> Sets = [];
     private static readonly Dictionary<string, Texture2D?> Textures = [];
     private static readonly HashSet<string> Reported = [];
+    private static SteamwovenKitSkips _skips = new(line => GD.Print(line));
     private static string? _rootOverride;
     private static bool _overridden;
     private static string? _root;
@@ -40,6 +41,16 @@ internal static class SteamwovenKitStore
         }
     }
 
+    /// <summary>ARC-DEV-3475: the one start-up line: the folder this run chose and the usable parts at each of the four steps. It reads the manifests only; no set is held and no texture loaded.</summary>
+    public static void LogStartup() =>
+        GD.Print(SteamwovenKitStartup.Line(Root, System.Environment.GetEnvironmentVariable(SteamwovenKitRoot.EnvName), AutomatedRun));
+
+    /// <summary>ARC-DEV-3475: a line about the kit that would repeat with every apply is printed once (until the next <see cref="Reset"/>).</summary>
+    public static void PrintOnce(string line)
+    {
+        if (Reported.Add("line:" + line)) GD.Print(line);
+    }
+
     /// <summary>The smoke's own folder (a synthetic kit), or none; the sets and textures read so far are forgotten.</summary>
     public static void UseRoot(string? root)
     {
@@ -58,7 +69,7 @@ internal static class SteamwovenKitStore
     public static void Reset()
     {
         // The textures are not disposed: a node may still draw one, and the engine frees it with its last reference.
-        Sets.Clear(); Reported.Clear(); Textures.Clear(); Retained.Clear(); _current = null;
+        Sets.Clear(); Reported.Clear(); Textures.Clear(); Retained.Clear(); _current = null; _skips = new(line => GD.Print(line));
     }
 
     /// <summary>The baked set of a step, read once; null with no folder, no manifest or a manifest of another step.</summary>
@@ -73,6 +84,7 @@ internal static class SteamwovenKitStore
         {
             set = SteamwovenKitSet.Read(root, step, out var problem);
             if (problem is not null && Reported.Add("set:" + step)) GD.Print("ARC-UI-2461 kit: " + problem);
+            if (set is not null) set.Skips = _skips;
         }
         Sets[step] = set;
         return set;
@@ -105,7 +117,7 @@ internal static class SteamwovenKitStore
             var image = Image.LoadFromFile(set.PathOf(id));
             if (image is null || image.GetWidth() != part.Width || image.GetHeight() != part.Height)
             {
-                if (Reported.Add(key)) GD.Print($"ARC-UI-2461 kit: {id} is not {part.Width} x {part.Height}; the pack's frame is drawn for it");
+                _skips.Report(id, set.Step, $"the file is not {part.Width} x {part.Height}");
             }
             else
             {
@@ -115,7 +127,7 @@ internal static class SteamwovenKitStore
         }
         catch (Exception exception)
         {
-            if (Reported.Add(key)) GD.Print($"ARC-UI-2461 kit: {id} did not load ({exception.Message})");
+            _skips.Report(id, set.Step, $"did not load: {exception.Message}");
         }
         Textures[key] = texture;
         return texture;

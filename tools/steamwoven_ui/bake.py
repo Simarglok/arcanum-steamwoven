@@ -341,7 +341,7 @@ class Lock:
 
 
 def bake(masters_dir: Path, out: Path, steps: list[str], only: set[str] | None = None, prune: bool = False, dry_run: bool = False,
-         use_kit: bool = True) -> Report:
+         use_kit: bool = True, kit: Path = KIT) -> Report:
     report = Report()
     if not steps:
         report.errors.append("no steps selected")
@@ -357,15 +357,15 @@ def bake(masters_dir: Path, out: Path, steps: list[str], only: set[str] | None =
     if only is not None:
         for missing in sorted(only - masters.keys()):
             report.errors.append(f"{missing}: no master file")
-    kit = load_kit_sizes() if use_kit else None
+    sizes = load_kit_sizes(kit) if use_kit else None
     if dry_run:
         for step in steps:
-            bake_set(masters, everything, out, step, prune, True, kit, report)
+            bake_set(masters, everything, out, step, prune, True, sizes, report)
         return report
     try:
         with Lock(out):
             for step in steps:
-                bake_set(masters, everything, out, step, prune, False, kit, report)
+                bake_set(masters, everything, out, step, prune, False, sizes, report)
     except RuntimeError as exc:
         report.errors.append(str(exc))
     return report

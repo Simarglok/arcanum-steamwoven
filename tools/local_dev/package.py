@@ -49,6 +49,7 @@ INSTRUCTION = Path("docs/player/alpha-build.md")
 # package feature's config/icon names it (res:// cannot reach assets/); Godot converts it to the bundle's and the .exe's icon.
 APP_ICON = Path("assets/app-icon/steamwoven-icon-1024.png")
 PROJECT_ICON = "app-icon.png"
+KIT_TOOL = Path("tools/steamwoven_ui/kit_install.py")  # ARC-DEV-3475
 ICON_SETTING = f'config/icon.{FEATURE}="res://{PROJECT_ICON}"'
 # ARC-DEV-3379: the profiling package's own app name and user folder (the same words) and the page installed beside it.
 PROFILING_NAME = "Arcanum Steamwoven Profiling"
@@ -288,6 +289,24 @@ def step(name: str, command: Sequence[str], cwd: Path, environment: dict[str, st
     return log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
 
 
+def kit_step(root: Path, source: Path, environment: dict[str, str], logs: Path, runner: Runner) -> None:
+    """ARC-DEV-3475: bakes the accepted Steamwoven masters of the main checkout into its baked sets (what the game on this Mac
+    reads), with the tool and kit.json of the commit in `source`; a part that is still missing fails the step and is named."""
+    tool = source / KIT_TOOL
+    if not tool.is_file():
+        say("kit: this commit has no kit install tool; the baked sets are not touched")
+        return
+    local = main_checkout(root) / "local" / "steamwoven-ui"
+    try:
+        step("kit", [sys.executable, "-B", str(tool), "--masters", str(local / "masters"), "--out", str(local / "baked")],
+             source, environment, logs, runner)
+    finally:
+        log = logs / "kit.log"
+        for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if log.is_file() else []:
+            if line.startswith(("WARN ", "KIT ")):
+                say(line)
+
+
 def extract(root: Path, commit: str, source: Path) -> None:
     """The commit's tracked files only (git archive), so nothing untracked or uncommitted can enter a package."""
     source.mkdir(parents=True)
@@ -387,6 +406,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
                 raise PackageError(f"{commit[:10]} has no export preset {platform.preset!r}: it is older than the profiling package")
             rename_for_profiling(source)
         place_app_icon(source)
+        kit_step(root, source, environment, logs, runner)  # before the build: a missing kit part fails early
         product = work / "out" / platform.product
         platform.export_target(product).parent.mkdir(parents=True)  # Godot refuses a Windows export path whose folder is missing
         for name, command in steps(platform, source, product, environment):
