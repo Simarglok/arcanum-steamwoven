@@ -1251,7 +1251,6 @@ Built (ARC-COMBAT-4116, ATB37; one reading, F1, 2026-12-05, the decompiled expor
 whatever the leader is, and restoring the handle makes no concealment call. The wait of a hero's follower now interrupts the waiter at level 5 and ends a concealed waiter's
 concealment with its follower tree, the change of place's wait order (FM2) included. A save that holds a concealed waiting NPC still restores.
 
-
 Built (ARC-COMBAT-4117, HS14, ST4; one reading, F2, 2026-12-05, the decompiled export and the disassembly; nothing run): the attack event calls 0x45EE30 with 0 only for
 a concealed head, and 0x45EE30 itself tests no state, so under a concealed head it writes every follower of the recursive list; nothing else on the attack path was found
 to clear concealment under an unconcealed head (callees of 0x4A9E10 and 0x4AF8C0 read one level down). The session's two attack paths now change nothing under an unconcealed
