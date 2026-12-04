@@ -202,7 +202,8 @@ def package_build(args: argparse.Namespace) -> int:
     command = [sys.executable, "-B", str(ROOT / "tools" / "local_dev" / "package.py"), args.platform, "--ref", args.ref,
                *(["--profiling"] if args.profiling else []),
                *(["--no-fetch"] if args.no_fetch else []), *(["--no-smoke"] if args.no_smoke else []),
-               *(["--keep-work"] if args.keep_work else []), *(["--map-smoke", args.map_smoke] if args.map_smoke else [])]
+               *(["--keep-work"] if args.keep_work else []), *(["--map-smoke", args.map_smoke] if args.map_smoke else []),
+               *(["--hold-while-playing"] if args.hold_while_playing else [])]
     # ARC-DEV-400: a package build takes the queue's front like the owner's viewer launches (after the runs already holding
     # a place): its turn by arrival time plus 3 of its estimates let the smokes of the lanes pass it for ever.
     label = f"package {args.platform}" + (" profiling" if args.profiling else "")
@@ -510,6 +511,8 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--verbose", action="store_true", help="stream the build's step lines here instead of the quiet default")
     command.add_argument("--map-smoke", metavar="TEXT", help="the full map smoke chain's result for BUILD.txt (./arcanum daily "
                          "passes it; default: NOT RUN)")
+    command.add_argument("--hold-while-playing", action="store_true", help="replace nothing while the owner plays, and exit "
+                         f"{package.HELD_EXIT} (./arcanum daily passes it; ARC-DEV-3949)")
     command.set_defaults(func=package_build)
     # ARC-DEV-062: the daily package build (docs/workflow/packaging.md#daily-package-build-arc-dev-062).
     command = commands.add_parser("daily", help="the daily package build: when origin/main changed since the last package, "

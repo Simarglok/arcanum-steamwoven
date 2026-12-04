@@ -269,7 +269,8 @@ def keep_evidence(gates: Path, kept: Path) -> bool:
 
 
 def package_step(platform: str, commit: str, map_smoke: str) -> Step:
-    return Step(f"package-{platform}", ("./arcanum", "package", platform, "--ref", commit, "--no-fetch", "--map-smoke", map_smoke))
+    return Step(f"package-{platform}", ("./arcanum", "package", platform, "--ref", commit, "--no-fetch", "--map-smoke", map_smoke,
+                                        "--hold-while-playing"))  # ARC-DEV-3949
 
 
 def _signal_step(child: subprocess.Popen[bytes], number: int) -> bool:
@@ -426,10 +427,11 @@ class Daily:
         say(f"step {step.name}")
         code = self.runner(step.command, cwd or self.checkout, environment, log, step.minutes)
         text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
-        self.note(f"{step.name} {'PASS' if code == 0 else 'FAIL'} exit={code} log={log}")
+        held = step.name.startswith("package-") and code == package.HELD_EXIT  # ARC-DEV-3949: not installed, no failure
+        self.note(f"{step.name} {'PASS' if code == 0 else 'HELD owner is playing' if held else 'FAIL'} exit={code} log={log}")
         if code == run_queue.TIMEOUT_EXIT:
             self.note(f"  {timeout_reason(text)}")
-        if code != 0 and step.name != "smoke":  # the smoke chain's failures are shown per smoke
+        if code != 0 and not held and step.name != "smoke":  # the smoke chain's failures are shown per smoke
             for line in failure_lines([line for line in text.splitlines() if not line.startswith("ARCANUM_QUEUE ")]):
                 self.note(f"  {line}")
         return code, text
@@ -608,13 +610,27 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             return code
         line = result.line()
         day.note(f"map-smoke {line}")
-        packaged = [key for key in package.PLATFORMS if day.run(package_step(key, commit, line))[0] == 0]
-        failed = [key for key in package.PLATFORMS if key not in packaged]
+        packaged, held, failed = [], [], []
+        for key in package.PLATFORMS:
+            # ARC-DEV-3949: a package replaces the build the owner may be playing from, so the mode is read before each step
+            # and the builder reads it again right before the replacement.
+            if run_queue.playing_state() is not None:
+                day.note(f"package-{key} NOT RUN owner is playing")
+                held.append(key)
+                continue
+            value = day.run(package_step(key, commit, line))[0]
+            (packaged if value == 0 else held if value == package.HELD_EXIT else failed).append(key)
         stale = package.stale_profiling(root, output, commit) if packaged else None
         if stale:  # ARC-DEV-3478: the step's own line stays in its log; the report and stdout say it
             day.note(stale)
         if failed:
-            day.note(f"RESULT FAIL package {', '.join(failed)} failed" + (f" (installed: {', '.join(packaged)})" if packaged else ""))
+            day.note(f"RESULT FAIL package {', '.join(failed)} failed" + (f" (installed: {', '.join(packaged)})" if packaged else "")
+                     + (f" (not replaced while the owner played: {', '.join(held)})" if held else ""))
+        elif held:
+            code = PASS
+            day.note(f"RESULT SKIP owner is playing: package {', '.join(held)} not replaced"
+                     + (f" (installed: {', '.join(packaged)})" if packaged else "")
+                     + "; no result is recorded against the commit and the next daily builds it")
         else:
             code = PASS
             day.note(f"RESULT PASS packaged {commit[:10]} for {', '.join(packaged)}")
