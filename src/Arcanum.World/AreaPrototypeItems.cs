@@ -11,6 +11,9 @@ public sealed record AreaPrototypeItem(SessionItemKind Kind, uint Art, SessionIt
     /// <summary>ARC-DEV-097 (MIG8, SA4): the elements of the prototype's script array, which an object created from it reads until its first write.</summary>
     public IReadOnlyList<SessionPrototypeScript> Scripts { get; init; } = [];
 
+    /// <summary>ARC-SCRIPT-3528 (ledger MC5): the prototype's inventory art (field 0x5D), which get armor coverage reads on an object made from it.</summary>
+    public uint? InventoryArt { get; init; }
+
     /// <summary>ARC-WORLD-1283: the prototype's no-drop item flag (item flag 0x20, field 0x57), which the remove check (0x466DA0) of a transfer reads on an object made from it.</summary>
     public bool NoDrop { get; init; }
 
@@ -70,6 +73,7 @@ public sealed class AreaPrototypeItems : IDisposable
             {
                 Scripts = Array.AsReadOnly(fields.Object.ScriptAttachments.Select(a => new SessionPrototypeScript(a.Point, a.Script, a.LocalFlags, a.Counters)).ToArray()),
                 NoDrop = (facts.Flags & AreaPrototypeItem.NoDropFlag) != 0,
+                InventoryArt = facts.InventoryArt,
             };
         _items[prototype] = item;
         return item;

@@ -917,6 +917,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public AreaScriptWornArmor? WornBodyArmor(string id) =>
         _scene.Combat.Worn(_session, id) is { } worn ? new(worn.Where(item => item.Slot == EquipmentSlot.Armor && item.Entity is not null).Select(item => item.Fields.Item?.UseArtFragment).FirstOrDefault()) : null;
 
+    /// <summary>ARC-SCRIPT-3528 (MC3): what the NPC holds on the weapon location now, as get weapon type reads it (<see cref="AreaScriptWorld.NpcWeapon"/>); null when the combat host does not know its worn items.</summary>
+    public AreaScriptWielded? WieldedWeapon(string id) => _scene.Combat.Worn(_session, id) is not { } worn ? null
+        : worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is { Entity: not null } weapon ? new(true, weapon.Fields.Item?.UseArtFragment) : new(false, null);
+
     /// <summary>ARC-RENDER-1794: what the attack end reads of an attack result: the damage step the victim took (null when the hit had none or the damage fell on the attacker) and the packet's critical flag; null when the attack
     /// is no hit that reached its victim (<see cref="HitReached"/>).</summary>
     public static (AttackDamage? Damage, bool Critical)? AttackEndOf(SessionAttackResult? result) =>

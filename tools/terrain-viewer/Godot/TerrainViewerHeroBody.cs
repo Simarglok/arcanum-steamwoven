@@ -62,6 +62,9 @@ public partial class TerrainViewerApp
     /// drawn then.</summary>
     private uint? WornBodyArmorUseArt(GameSessionOwner session) => WornUseArt(session, session.QueryEquipment().Worn, EquipmentSlot.Armor);
 
+    /// <summary>ARC-SCRIPT-3528 (MC3): the use art of the hero's wielded weapon, read as <see cref="WornBodyArmorUseArt"/>.</summary>
+    private uint? WornWeaponUseArt(GameSessionOwner session) => WornUseArt(session, session.QueryEquipment().Worn, EquipmentSlot.Weapon);
+
     private uint? WornUseArt(GameSessionOwner session, IReadOnlyList<SessionWornItem> worn, EquipmentSlot slot)
     {
         if (worn.FirstOrDefault(item => item.Slot == slot) is not { } item) return null;

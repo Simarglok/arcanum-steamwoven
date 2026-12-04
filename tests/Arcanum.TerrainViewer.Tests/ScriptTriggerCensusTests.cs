@@ -140,7 +140,7 @@ public sealed class ScriptTriggerCensusTests
 
     /// <summary>The number of run contexts in <c>ScriptTriggerRefusalBaseline.txt</c>: those that reach a line their host's set does not run (ARC-SCRIPT-3527: the line fails alone; no
     /// context is refused whole). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
-    private const int MaxFailingLineContexts = 15;
+    private const int MaxFailingLineContexts = 6;
 
     /// <summary>
     /// ARC-DEV-2816 and ARC-SCRIPT-3524 (epic #3523, docs/research/script-trigger-conditions.md): the guard on what the installed scripts reach that no set runs. Over all installed data (every prototype, every map's own sectors and mobiles,
@@ -164,7 +164,7 @@ public sealed class ScriptTriggerCensusTests
         // ARC-SCRIPT-3893 (ledger TZ67, TZ69): the item-event set is the whole interpreter set; no installed item-event run reaches an effect a move cannot apply or a question the item host does not answer.
         var items = contexts.Where(c => ScriptContextCensus.IsItemKind(c.Kind)).ToArray();
         var unanswered = items.Where(c => census.Reaches(c, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.TransformObject, ScrCatalogue.Action.UnfogTownMap, ScrCatalogue.Action.QueueNewspaper,
-                ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.QueueSlide, ScrCatalogue.Action.StopScriptEyeCandy, ScrCatalogue.Action.Dialog)
+                ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.QueueSlide, ScrCatalogue.Action.StopScriptEyeCandy, ScrCatalogue.Action.Dialog, ScrCatalogue.Action.GetWeaponType)
             || census.Tests(c, ScrCatalogue.Condition.HasItemNamed, ScrCatalogue.Condition.IsWieldingItem) || census.Focuses(c, ScrFocusKind.EveryPortalInVicinity, ScrFocusKind.AnyPortalInVicinity)).ToArray();
         Assert.AreEqual(0, unanswered.Length, "an item-event run reaches what its host does not do: " + string.Join("; ", unanswered.Take(10)));
         var rows = failing.Select(r => FormattableString.Invariant($"{r.Context.Kind}\t{r.Context.Script}\t{r.Context.Line}\t{r.Command}")).ToArray();
@@ -188,6 +188,31 @@ public sealed class ScriptTriggerCensusTests
         Assert.AreEqual(0, added.Length, "new failing lines (fix the host or, when the gap is filed, add the row to the baseline): " + string.Join("; ", added.Take(40)));
         Assert.AreEqual(0, gone.Length, "the baseline is stale (remove the rows and lower MaxFailingLineContexts): " + string.Join("; ", gone.Take(40)));
         Assert.AreEqual(MaxFailingLineContexts, failing.Length, "lower MaxFailingLineContexts to the new count");
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3528 (ledger MSC7; AC): the nine installed contexts that use a combat reading (70, 90, 111) run no line outside their host's set: the heartbeats 1338, 2938, 2954, 2998, 3066 and 3072 (scroll distance),
+    /// the critter hits 3080 and the talk 1279 from line 7 (weapon type) and the altar transfer 2146 (armour coverage). Opt-in: <c>DAT_ROOT</c>.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_scripts_that_read_the_scroll_distance_weapon_type_or_armour_coverage_run_every_line_their_set_reaches()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var census = InstalledScriptRoots.Read(root).Census;
+        var contexts = census.Walk();
+        (string Kind, int Script, int Line, int Action)[] users =
+        [
+            .. new[] { 1338, 2938, 2954, 2998, 3066, 3072 }.Select(script => ("point " + ScrPoint.Heartbeat, script, 0, ScrCatalogue.Action.GetScrollDistance)),
+            ("point " + ScrPoint.CritterHits, 3080, 0, ScrCatalogue.Action.GetWeaponType), (ScriptContextCensus.DialogKind, 1279, 7, ScrCatalogue.Action.GetWeaponType),
+            ("point " + SessionScriptPoint.Transfer, 2146, 0, ScrCatalogue.Action.GetArmorCoverage),
+        ];
+        foreach (var (kind, script, line, action) in users)
+        {
+            var context = new ScriptContext(kind, script, line);
+            Assert.IsTrue(contexts.Contains(context), $"{kind} script {script} line {line} is an installed context");
+            Assert.IsTrue(census.Reaches(context, action), $"script {script} reaches action {action}");
+            Assert.IsNull(census.FailingLine(context), $"script {script}");
+        }
     }
 
     /// <summary>
