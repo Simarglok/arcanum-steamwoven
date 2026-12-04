@@ -173,7 +173,8 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    A day that builds nothing (both packages hold the commit, or the commit already failed) still runs the
    [kit step](#steamwoven-kit-step-arc-dev-3475) (masters are local files that no commit brings), from an extract of the
    commit with its log in `artifacts/packages/logs/kit/`; not with `--dry-run` or while the owner plays. If it fails the
-   day exits 1 and nothing is recorded, so the next day tries again. On a day that builds, the two package steps run it.
+   day exits 1 and the commit is not recorded as failed, so the next day tries again. On a day that builds, the two
+   package steps run it. Every day it runs, the report holds its result (below).
 2. A fresh detached `git worktree` of that commit in an `arcanum-daily-*` folder of the system temporary folder: the
    steps run the commit's own commands there, never the owner's checkout or working tree. The worktree is removed at
    the end, also when the run is stopped; one kept by `--keep-work` or left by a killed run is removed by the next
@@ -263,7 +264,19 @@ Runs outside `daily` are [marked by the queue](toolchain.md#sleep-during-a-queue
 Every step's whole output goes to `artifacts/packages/logs/daily/STEP.log` (the queue's own run logs as well), and the
 report, one line per step, for each failed step (and each failed smoke) its run log, first error with up to 8 lines
 of context and last error, and a `RESULT` line, to
-`artifacts/packages/logs/daily/report.txt` (the next run replaces the folder); stdout shows the same `DAILY` lines.
+`artifacts/packages/logs/daily/report.txt` (the next run that builds replaces the folder); stdout shows the same
+`DAILY` lines.
+
+**Kit line** (ARC-DEV-4102). The report states the [kit step](#steamwoven-kit-step-arc-dev-3475)'s verdict, as
+`kit_install.py` printed it in the step's raw `kit.log`: `kit PASS: N accepted parts ...`, `kit SKIP: no kit on this
+machine ...`, or `kit FAIL: ... (log PATH)`, which names the missing parts (or the bake's first error, or that no
+verdict came) and the step's `kit.log`. A day that builds has one line per package step, ending `[package-mac]` or
+`[package-win]`, with the log in `artifacts/packages/logs/<platform folder>/`. A day without a build adds its line to
+the last report (one is made if there is none), ending `[day without a package build TIME, commit C]`; it replaces the
+line an earlier such day added and leaves every other line, so a `failed commit` line still holds. A day on which the
+kit step did not run (the owner playing, a commit from before the step, a package step that ended before it,
+`--dry-run`) adds none, and an earlier line keeps its date.
+
 Nothing else under `artifacts/packages` is written by `daily` itself, so the bug reports beside a package
 (`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS`, `SKIP` of a packaged commit or a
 playing owner (at the start, before the export gates, an export that failed while the owner played, or a package not
