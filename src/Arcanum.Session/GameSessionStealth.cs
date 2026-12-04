@@ -27,6 +27,10 @@ public sealed class SessionConcealmentState
     public IReadOnlyList<string> Npcs { get; }
 }
 
+/// <summary>ARC-COMBAT-4112 (ledger ATB36, ATB37): one concealment call the session made, as the host answers it: 0x45EE90 on <paramref name="Entity"/> (<see cref="SessionEventKinds.PlayerEntity"/>
+/// or an NPC) with <paramref name="Concealed"/> as the state it wrote, or, with null, a bare level-5 interrupt of the critter's runs (the leave's own, 0x45E040).</summary>
+public sealed record SessionConcealmentCall(string Entity, bool? Concealed);
+
 /// <summary>A prowling margin over one observer (ARC-SKILLS-008, AW4): the margin (0 while the hero is not concealed), the
 /// prowler's effectiveness and the check's difficulty it came from (null while not concealed).</summary>
 public sealed record SessionProwlingMargin(int Margin, int? Effectiveness, SkillDifficulty? Difficulty);
@@ -37,6 +41,39 @@ public sealed record SessionNpcProwler(SessionCritterCombat Critter, SessionNpcA
 
 public sealed partial class GameSessionOwner
 {
+    private readonly List<SessionConcealmentCall> _concealmentCalls = [];
+
+    /// <summary>
+    /// ARC-COMBAT-4112 (ledger ATB36, ATB37): where the host takes the concealment calls of a change at the change itself, in the original's order (a group's critter first, then its follower tree):
+    /// a toggle, a dialog's start, the attack event, the unconceal goal's end node, a join and a leave. They are told once the state they wrote is committed (the revision that covers it), so before
+    /// whatever the same event starts after the call, and the host runs inside the commit: it may write the session. While the spell-run rules hold the goal table the calls wait for the next commit. A
+    /// host that throws counts as none. None set: nothing is kept. Never saved; a restore tells nothing.
+    /// </summary>
+    public Action<IReadOnlyList<SessionConcealmentCall>>? ConcealmentNotice { get; set; }
+
+    private void NoteConcealment(string entity, bool? concealed)
+    {
+        if (ConcealmentNotice is not null) _concealmentCalls.Add(new(entity, concealed));
+    }
+
+    // 0x45EE30 as told to the host: the critter, then every critter of its follower tree, each with the same state.
+    private void NoteConcealmentOfGroup(string critter, bool concealed)
+    {
+        if (ConcealmentNotice is null) return;
+        NoteConcealment(critter, concealed);
+        foreach (var entity in FollowerTreeOf(critter)) NoteConcealment(entity, concealed);
+    }
+
+    private void TellConcealment()
+    {
+        if (_concealmentCalls.Count == 0 || TableBusy()) return;
+        var calls = _concealmentCalls.ToArray();
+        // Cleared first: the host's writes commit revisions of their own, which tell only what they changed.
+        _concealmentCalls.Clear();
+        if (ConcealmentNotice is not { } tell) return;
+        try { tell(Array.AsReadOnly(calls)); }
+        catch (Exception) { }
+    }
     /// <summary>The hero's and its followers' concealment.</summary>
     public SessionConcealmentState QueryConcealment() { ThrowIfDisposed(); return CaptureConcealment(); }
 
@@ -70,6 +107,7 @@ public sealed partial class GameSessionOwner
         // 0x45EE30 forces the state on the PC and its recursive follower list (0x441260): the followers of followers too (ARC-WORLD-2118).
         foreach (var follower in FollowerTreeOf(SessionEventKinds.PlayerEntity))
             if (on) _combat.Concealed.Add(follower); else _combat.Concealed.Remove(follower);
+        NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, on);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }
@@ -161,6 +199,7 @@ public sealed partial class GameSessionOwner
         {
             _combat.HeroConcealed = false;
             foreach (var follower in FollowerTreeOf(SessionEventKinds.PlayerEntity)) _combat.Concealed.Remove(follower);
+            NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, false);
         }
         // The partner's own flag is tested after the hero's clear (0x5677AF): a partner in the hero's tree is already up.
         if (_combat.Concealed.Contains(entity)) SetConcealment(entity, false);
@@ -178,8 +217,11 @@ public sealed partial class GameSessionOwner
             return false;
         var tree = FollowerTreeOf(SessionEventKinds.PlayerEntity);
         var changed = _combat.HeroConcealed || tree.Any(_combat.Concealed.Contains);
+        // The original calls 0x45EE30 for a concealed head only; followers the session clears under an unconcealed hero are told nothing (the host sees them leave the set).
+        var headConcealed = _combat.HeroConcealed;
         _combat.HeroConcealed = false;
         foreach (var follower in tree) _combat.Concealed.Remove(follower);
+        if (headConcealed) NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, false);
         return changed;
     }
 
@@ -220,7 +262,7 @@ public sealed partial class GameSessionOwner
         if (!_combat.Concealed.Contains(entity) || LeaderConcealed(entity))
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        // 0x45EE30 with 0 reaches the NPC's own followers too (ARC-WORLD-2118).
+        // 0x45EE30 with 0 reaches the NPC's own followers too (ARC-WORLD-2118); its level-5 interrupt marks the run the end node was reached in.
         SetConcealment(entity, false);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
@@ -232,6 +274,7 @@ public sealed partial class GameSessionOwner
     {
         foreach (var entity in FollowerTreeOf(critter).Prepend(critter))
             if (on && PcLeads(entity)) _combat.Concealed.Add(entity); else _combat.Concealed.Remove(entity);
+        NoteConcealmentOfGroup(critter, on);
     }
 
     // The join's concealment (0x45DE90 → 0x45EE30 with the leader's 0x45EDE0 answer): the joiner and its own followers take the state of the leader they join; the hero's is its flag, an NPC's the set.
@@ -252,6 +295,15 @@ public sealed partial class GameSessionOwner
     {
         _combat.Concealed.Remove(critter);
         foreach (var entity in FollowerTreeOf(critter)) _combat.Concealed.Remove(entity);
+    }
+
+    // The leave's concealment (0x45E040): a level-5 interrupt of the leaver, concealed or not, then, for a concealed leaver only, 0x45EE30 with 0 on it and its followers. Call before the links change.
+    private void LeaveConcealment(string critter)
+    {
+        var concealed = _combat.Concealed.Contains(critter);
+        DropConcealmentOfSubtree(critter);
+        NoteConcealment(critter, null);
+        if (concealed) NoteConcealmentOfGroup(critter, false);
     }
 
     private SessionConcealmentState CaptureConcealment() =>

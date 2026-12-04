@@ -239,7 +239,7 @@ public sealed partial class GameSessionOwner
     private void LeaveHero(SessionCompanion current)
     {
         _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, WaitFlag = false }, false);
-        DropConcealmentOfSubtree(current.Entity);
+        LeaveConcealment(current.Entity);
         ClearNoAttackOnLeave(current.Entity);
         ClearTempusFugitOnLeave(current.Entity);
         if (current.WaitBit) CancelWaitTimers(current.Entity);
@@ -255,7 +255,7 @@ public sealed partial class GameSessionOwner
             _party.Put(record with { WaitFlag = false }, false);
             CancelWaitTimers(entity);
         }
-        DropConcealmentOfSubtree(entity);
+        LeaveConcealment(entity);
         _party.RemoveNpcLed(entity);
         ClearTempusFugitOnLeave(entity);
     }

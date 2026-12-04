@@ -1234,7 +1234,15 @@ ARC-COMBAT-4101 (one reading, F1, 2026-12-05, the decompiled export and the push
 | ATB36 | concealment of one critter and of a group (0x45EE90, 0x45EE30; 0x45EFA0, 0x45D790, 0x4B3D50, 0x424070, 0x44E2C0) | After the network gate 0x45EE90 first interrupts the critter at level 5, set or clear, PC or NPC, before any state test, and drops the answer: every run whose current goal has priority 1-4 without the no-interrupt flag ends, a priority-5 goal stops the walk. A set whose crouch art (animation 5, last frame) equals the current art returns without writing. Otherwise the two flags are written, then the art for a critter that can act (set: the crouch; clear: animation 0, frame 0); a clear of a PC or NPC in combat mode then calls the fidget start 0x435BD0 itself, with no round or turn-based test of its own. 0x45EE30 does this for the critter and every critter of its follower tree. Its callers: the skill bar, the right release, the unconceal goal's end node, the attack event, join, leave, dialog start, summoning and the network replay. | Original |
 
 Built (ARC-COMBAT-4101, ATB36): the AI host answers a change of the hero's concealment with 0x45EE90 for the hero and each follower of its tree it holds (level-5 interrupt, the
-NPC's crouch or standing art, the fidget of a cleared critter in combat mode), at its next frame and at once after the attack event's clear; an NPC cleared by any other path gets
-the standing art and, in combat mode, its fidget at the host's next frame. NOT READY: the level-5 interrupt of an NPC changed outside the hero's own change (the unconceal goal's
-end node, a dialog partner outside the hero's tree, join, leave); the change made by the viewer's keys or a dialog's start is taken at the host's frame, after the write, where the
-original interrupts first.
+NPC's crouch or standing art, the fidget of a cleared critter in combat mode).
+
+ARC-COMBAT-4112 (two readings, F1, 2026-12-05, the decompiled export and the goal tables; nothing run):
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| ATB37 | the other concealment calls (0x42AFB0, 0x45DE90, 0x45E040, 0x567460, 0x4AA7A0, 0x423560, 0x44E2C0) | The join (0x45DE90) first leaves an existing leader, then calls 0x45EE30 on the joiner with the new leader's state whatever it is, so an unconcealed join still interrupts the joiner's tree at level 5. The leave (0x45E040) always interrupts the leaver at level 5 and calls 0x45EE30 with 0 only for a concealed leaver; the wait (0x4AA7A0) leaves through it for any leader. The dialog start (0x567460) calls 0x45EE30 with 0 on a concealed initiator, then on a concealed partner, before the speaker turns. Goal 54 is pushed as a subgoal in the parent's own run (ten goals, from the node that tests the crouch art); its end callback 0x42AFB0 resets the art and, unless the leader is concealed, calls 0x45EE30 with 0: the level-5 interrupt marks the current run, which the stepper then tears down whole, so the parent goal does not go on. | Original |
+
+Built (ARC-COMBAT-4112, ATB37): the session tells the host each concealment call (a toggle, a dialog's start, the attack event, the unconceal's end node, a join, a leave) once the state it
+wrote is committed (`GameSessionOwner.ConcealmentNotice`), and the host answers at the write: nothing the same event starts afterwards is ended. The unconceal reached inside a goal step
+marks that run, which ends when the step closes. The host's frame only dresses an NPC that left the concealed set without a call (the followers of a destroyed leader). NOT READY: the wait of
+a hero's follower neither interrupts nor ends its concealment (#4116); the attack event clears followers under an unconcealed hero (#4117).

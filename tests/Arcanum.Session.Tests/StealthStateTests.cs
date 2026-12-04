@@ -59,6 +59,29 @@ public sealed class StealthStateTests
         Assert.AreEqual(revision + 1, owner.Version.Revision);
     }
 
+    // ARC-COMBAT-4112 (ledger ATB37): the calls the host is told, in the original's order, once the state is committed.
+    [TestMethod]
+    public void TheHostIsToldTheConcealmentCallsOfAToggleAJoinAndALeaveAtTheWrite()
+    {
+        using var owner = Owner();
+        var told = new List<string>();
+        owner.ConcealmentNotice = calls => told.AddRange(calls.Select(c => $"{c.Entity}:{c.Concealed?.ToString() ?? "interrupt"}:{owner.IsConcealed(SessionCombatant.Hero)}"));
+        owner.ToggleHeroConcealment(owner.Version);
+        CollectionAssert.AreEqual(new[] { "pc:True:True", $"{Pal}:True:True" }, told, "the group's critter first, then its followers");
+        told.Clear();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Stranger).Disposition);
+        CollectionAssert.AreEqual(new[] { $"{Stranger}:True:True" }, told, "a join takes its leader's state");
+        told.Clear();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.LeaveParty(owner.Version, Stranger, new PartyLeave(Force: true)).Disposition);
+        CollectionAssert.AreEqual(new[] { $"{Stranger}:interrupt:True", $"{Stranger}:False:True" }, told, "the leave's interrupt, then the clear of a concealed leaver");
+        told.Clear();
+        owner.ToggleHeroConcealment(owner.Version);
+        told.Clear();
+        owner.ForceJoinParty(owner.Version, Stranger);
+        owner.LeaveParty(owner.Version, Stranger, new PartyLeave(Force: true));
+        CollectionAssert.AreEqual(new[] { $"{Stranger}:False:False", $"{Stranger}:interrupt:False" }, told, "an unconcealed join still calls; an unconcealed leaver is only interrupted");
+    }
+
     [TestMethod]
     public void ADialogWithAStrangerStandsUpTheHerosFollowersOfFollowersToo()
     {
