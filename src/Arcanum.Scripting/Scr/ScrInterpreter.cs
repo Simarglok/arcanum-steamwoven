@@ -521,7 +521,8 @@ internal sealed class ScrInterpreter
                 // MV5 (ARC-SCRIPT-1241; 0x447220 case 0x67): four numbers, seconds, sound, movie and the flag that picks how the screen comes back.
                 // The original fades out first, then reads seconds, sound and movie, jumps the clock and plays, and reads the flag last (operand reads have no side
                 // effects, so reading all four here is the same); the host does the rest from the operands as read. The run goes on, as the original's does after the movie.
-                _shared.Fades.Add(new(Get(a, 0), Get(a, 1), Get(a, 2), Get(a, 3)));
+                var fade = new ScrFade(Get(a, 0), Get(a, 1), Get(a, 2), Get(a, 3));
+                if (!FadedAtAction(fade)) _shared.Fades.Add(fade);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.QueueNewspaper:
@@ -880,7 +881,12 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.MakeFollow:
             {
                 // TI6: the first object of operand 0 follows the first object of operand 1, the follow check skipped (force 1); nothing without both (a project choice: the original reads null handles). The run goes on.
-                if (OptionalObject(a, 0) is { } follower && OptionalObject(a, 1) is { } leader) { _shared.ObjectStates.Add(new(ScrObjectStateChange.MakeFollow, follower, Other: leader)); _shared.InlineLeaders.Add((follower, leader)); }
+                if (OptionalObject(a, 0) is { } follower && OptionalObject(a, 1) is { } leader)
+                {
+                    var request = new ScrObjectStateRequest(ScrObjectStateChange.MakeFollow, follower, Other: leader);
+                    if (!AppliedAtAction(request)) _shared.ObjectStates.Add(request);
+                    _shared.InlineLeaders.Add((follower, leader));
+                }
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.Attack:
@@ -1805,15 +1811,32 @@ internal sealed class ScrInterpreter
     private IScrWorldObjectQueries WorldObjects => _host as IScrWorldObjectQueries
         ?? throw new InvalidOperationException("SCR_WORLD_OBJECT_QUERIES_REQUIRED: the admission set holds a world-object command the host cannot answer.");
 
-    // ARC-SCRIPT-4090 (NSC1, IAR2): the host applies the request inside the action, unless an earlier collected request would be passed: an object state that
-    // names the NPC, or what the original's change reads of the PC (0x4C0DE0: its effects, its charisma).
-    private bool AppliedAtAction(ScrObjectStateRequest request) => request.Change == ScrObjectStateChange.AdjustReaction && _options.ApplyAtAction is { } apply
-        && request.Other is { } pc
-        && !_shared.ObjectStates.Any(earlier => _host.SameObject(earlier.Object, request.Object) || earlier.Other is { } other && _host.SameObject(other, request.Object))
-        && !_shared.EffectChanges.Any(earlier => _host.SameObject(earlier.Object, pc))
-        && !_states.Any(earlier => earlier.Object is { } who && _host.SameObject(who, pc) && earlier.Kind is ScrStateKind.AdjustStat or ScrStateKind.AddBlessing
-            or ScrStateKind.RemoveBlessing or ScrStateKind.AddCurse or ScrStateKind.RemoveCurse)
+    // ARC-SCRIPT-4090, ARC-SCRIPT-4092 (NSC1): the host applies the request inside the action, unless an earlier collected request would be passed. Adjust reaction (IAR2): an
+    // object state that names the NPC, or what the original's change reads of the PC (0x4C0DE0: its effects, its charisma). Make follow (IAD1): an earlier make follow or
+    // disband (the leaders' arrays keep the order), an object state that names either object, or a transform (the follower can be the object not made yet).
+    private bool AppliedAtAction(ScrObjectStateRequest request) => _options.ApplyAtAction is { } apply && request.Other is { } other
+        && request.Change switch
+        {
+            ScrObjectStateChange.AdjustReaction => !Collected(request.Object)
+                && !_shared.EffectChanges.Any(earlier => _host.SameObject(earlier.Object, other))
+                && !_states.Any(earlier => earlier.Object is { } who && _host.SameObject(who, other) && earlier.Kind is ScrStateKind.AdjustStat or ScrStateKind.AddBlessing
+                    or ScrStateKind.RemoveBlessing or ScrStateKind.AddCurse or ScrStateKind.RemoveCurse),
+            ScrObjectStateChange.MakeFollow => _shared.Transforms == 0 && !Collected(request.Object) && !Collected(other)
+                && !_shared.ObjectStates.Any(earlier => earlier.Change is ScrObjectStateChange.MakeFollow or ScrObjectStateChange.Disband),
+            _ => false,
+        }
         && apply(request);
+
+    private bool Collected(ScrObjectRef obj) =>
+        _shared.ObjectStates.Any(earlier => _host.SameObject(earlier.Object, obj) || earlier.Other is { } other && _host.SameObject(other, obj));
+
+    // ARC-SCRIPT-4092 (NSC1, IAD1): the clock jumps inside the fade, so a later call script in counts from the jumped time. Not offered when an earlier collected request would
+    // then be applied, and stamped, after the jump.
+    private bool FadedAtAction(ScrFade fade) => _options.ApplyFadeAtAction is { } apply
+        && _shared.Fades.Count == 0 && _shared.Calls.Count == 0 && _shared.ObjectStates.Count == 0 && _states.Count == 0 && _shared.EffectChanges.Count == 0
+        && _shared.Creations.Count == 0 && _shared.WorldChanges.Count == 0 && _shared.AmmoUses.Count == 0 && _shared.Newspapers.Count == 0 && _shared.SkillUses.Count == 0
+        && _shared.Teleports.Count == 0 && _shared.Slides.Count == 0
+        && apply(fade);
 
     private bool IsOpenNow(ScrObjectRef obj, int line) => _shared.OpenStates.TryGetValue(obj, out var open) ? open : WorldObjects.IsOpen(obj) ?? throw new MissingObjectStop(line);
 

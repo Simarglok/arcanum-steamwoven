@@ -171,13 +171,29 @@ internal static class ScrEffectApplier
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects); ArgumentNullException.ThrowIfNull(isPc); ArgumentNullException.ThrowIfNull(outputs);
         foreach (var request in effects.Readings)
             if (isPc(request.Viewer)) outputs.Readings.Add(request);
-        var asked = new List<AreaScriptFade>();
         outputs.FadeClears += effects.Fades.Count;
-        var fadesApplied = AreaScriptFades.Apply(session, effects, asked);
-        foreach (var fade in asked)   // the fades before a refused jump keep their movie or sound, as their clock jumps stay
-            if (fade.Movie != 0) outputs.Fades.Add(fade); else outputs.Sounds.Add(new(ScrSoundKind.Effect, fade.Sound));
+        var fadesApplied = true;
+        foreach (var fade in effects.Fades)
+            if (!(fadesApplied = JumpFade(session, fade, outputs))) break;
         if (effects.Slides.Any(request => request.Kind == ScrSlideKind.EndGame)) outputs.EndGame = true;
         return fadesApplied;
+    }
+
+    /// <summary>ARC-SCRIPT-4092 (ledger IAD1): one fade applied inside its action: the clock jump and what the viewer shows or plays. False when the session's clock refuses the jump
+    /// (nothing is then kept: the fade stays the run's to apply).</summary>
+    public static bool ApplyFadeAtAction(GameSessionOwner session, ScrFade fade, ScrEffectOutputs outputs)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(outputs);
+        if (!JumpFade(session, fade, outputs)) return false;
+        outputs.FadeClears++;
+        return true;
+    }
+
+    private static bool JumpFade(GameSessionOwner session, ScrFade fade, ScrEffectOutputs outputs)
+    {
+        if (AreaScriptFades.Apply(session, fade) is not { } applied) return false;
+        if (applied.HasContent) { if (applied.Movie != 0) outputs.Fades.Add(applied); else outputs.Sounds.Add(new(ScrSoundKind.Effect, applied.Sound)); }
+        return true;
     }
 
     /// <summary>
