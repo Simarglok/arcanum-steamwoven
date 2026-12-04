@@ -34,8 +34,8 @@ public sealed record NavigationRuleProfile
     /// <summary>ARC-WORLD-3897 (ledger LR12): in combat mode, real time and in a turn-based round, the original plans around living critters but tests none on a step of the
     /// PC's click walk other than the last of its segment (0x427110; 0x42E9B0 and 0x4305D0 test no occupancy), so a critter that came onto such a step after the plan is walked
     /// through, and a walk that stops there (a new order, no action points) leaves the PC on its tile. Original keeps it; Steamwoven refuses the step (and plans around it).
-    /// The straight-line retry (LR4) tests every step in both; goal 8's approaches (use, loot, pickup, talk, item use) are covered since ARC-WORLD-3899 (goal 61 holds goal 5's nodes, LR13), the skill, attack, cast and
-    /// tile-use walks are not. Since ARC-AI-3908 it covers NPC walks (goals 5, 61, 80) too, in and out of combat mode, flights excepted:
+    /// The straight-line retry (LR4) tests every step in both; goal 8's approaches (use, loot, pickup, talk, item use) are covered since ARC-WORLD-3899 (goal 61 holds goal 5's nodes, LR13), the attack, skill and
+    /// item-on-tile walks since ARC-WORLD-3991 (goals 61 and 80, and 5; a cast has no walk, EX13). Since ARC-AI-3908 it covers NPC walks (goals 5, 61, 80) too, in and out of combat mode, flights excepted:
     /// Original passes a living critter on a step other than the stored path's last, Steamwoven refuses it. Read at each step the walk gives.</summary>
     public bool MiddleStepPassesCritters { get; init; }
 

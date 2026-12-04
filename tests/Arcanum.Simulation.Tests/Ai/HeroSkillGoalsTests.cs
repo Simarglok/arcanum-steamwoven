@@ -30,6 +30,8 @@ public sealed class HeroSkillGoalsTests
         }
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => AiStepBlock.Clear;
         public int BeginStep(CellCoord from, CellCoord next, bool running) { Log.Add("step " + next.X + "," + next.Y); At = next; return 100; }
+        public readonly List<int> Untested = [];
+        public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested.Add(next.X); return BeginStep(from, next, running); }
         public bool StepPending(CellCoord from, CellCoord to) => false;
         public bool FollowRoute(CellCoord destination) => false;
         public bool RouteFollowing(CellCoord destination) => false;
@@ -81,6 +83,16 @@ public sealed class HeroSkillGoalsTests
         Drive(Run(), w);
         Assert.AreEqual(new CellCoord(13, 10), w.At, "the approach goal 8 walks the hero next to the victim");
         Assert.AreEqual("attempt item:1 plant=False", w.Log[^1]);
+    }
+
+    [TestMethod]
+    public void TheSkillsWalkGivesItsStepsBeforeTheLastAsCritterUntested()
+    {
+        // ARC-WORLD-3991 (ledger LR12, LR13): goal 33 walks with goal 5.
+        var w = new World { Npc = new(14, 10) };
+        Drive(Run(), w);
+        CollectionAssert.AreEqual(new[] { 11, 12 }, w.Untested);
+        Assert.AreEqual(new CellCoord(13, 10), w.At);
     }
 
     [TestMethod]

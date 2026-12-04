@@ -43,8 +43,8 @@ public interface IAiHeroWalkWorld
     /// <summary>Starts the step <paramref name="from"/> → <paramref name="next"/> on the hero's body: the game milliseconds it takes (at least 1), or 0 when the body cannot take it (the step ends the run).</summary>
     int BeginStep(CellCoord from, CellCoord next, bool running);
 
-    /// <summary>ARC-WORLD-3897 (ledger LR12): <see cref="BeginStep(CellCoord, CellCoord, bool)"/> for a step of the hero's own walk goal on which the original's step check tests no living critter:
-    /// not the segment's last and not of a straight-line run (flag 0x400). Whether the movement then passes one is the host's rule switch; by default the step is given as any other.</summary>
+    /// <summary>ARC-WORLD-3897 (ledger LR12): <see cref="BeginStep(CellCoord, CellCoord, bool)"/> for a step of a hero's walk on which the original's step check tests no living critter:
+    /// not the segment's last and not of a straight-line run (flag 0x400), whichever goal pushed the walk (its goals 5, 61 and 80 hold the same nodes). Whether the movement then passes one is the host's rule switch; by default the step is given as any other.</summary>
     int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
     /// <summary>
     /// ARC-DEV-163: the step <paramref name="from"/> → <paramref name="to"/> that <see cref="BeginStep"/> gave is queued on the hero's body and has not begun: the body takes it at the exact end of the step under way (or at its next advance
@@ -175,7 +175,6 @@ public static partial class AiExecutorRules
         var state = new HeroWalkState(run.Flags, run.PathFlags)
         {
             Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem,
-            OwnWalk = run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile,
         };
         var reason = AiExecutorReason.None;
         for (var nodes = 1; ; nodes++)
@@ -245,8 +244,6 @@ public static partial class AiExecutorRules
         public GoalPathFlags PathFlags = pathFlags;
         /// <summary>ARC-COMBAT-2736: the walk is the approach of a use (38), loot (81) or pickup (15) run (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
         public bool Approach;
-        /// <summary>ARC-WORLD-3897: the run is the hero's own walk (goal 3 or 4 at its bottom), not a walk another goal pushed.</summary>
-        public bool OwnWalk;
         /// <summary>ARC-WORLD-3899: the current goal is the walk step of a goal 8 approach (<see cref="ReplanningApproach"/>).</summary>
         public bool GoalEightWalk;
     }
@@ -389,8 +386,8 @@ public static partial class AiExecutorRules
         if (block != AiStepBlock.Clear) return BlockedWalk(goal, state);
         // ARC-COMBAT-2561 (GT148, GT213): the step start 0x42E9B0 answers false at once while run flag 0x100 (no-walk, a Shift click) is set, and a refusal ends the whole run (a click that added the flag to a walk run in a round stops it at its next step).
         if ((state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
-        // ARC-WORLD-3897, ARC-WORLD-3899: the hero's own walk goals 3 and 4 and goal 8's approaches (goal 61 holds goal 5's nodes, LR13); the other walks (skill, attack, cast, tile use) keep the ordinary admission.
-        var untested = (state.OwnWalk || state.GoalEightWalk) && index < goal.Path.Length - 1 && (state.Flags & GoalRunFlags.Flight) == 0;
+        // ARC-WORLD-3897, ARC-WORLD-3899, ARC-WORLD-3991 (ledger LR12): every walk of the hero's table. The original walks it with goals 5, 61 or 80 (own walk, skill and tile use: 5; goal 8's approaches: 61; attack: 61 or 80), which hold the same step nodes; a cast has no walk (EX13).
+        var untested = index < goal.Path.Length - 1 && (state.Flags & GoalRunFlags.Flight) == 0;
         var running = HeroRunning(state, world);
         var ms = untested ? world.BeginCritterUntestedStep(from, next, running) : world.BeginStep(from, next, running);
         if (ms <= 0) return BlockedWalk(goal, state);

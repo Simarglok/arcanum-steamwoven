@@ -16,15 +16,23 @@ public sealed class HeroItemGoalsTests
     {
         public CellCoord Hero = new(10, 10), There = new(10, 11);
         public CellCoord? Approach;
+        public bool Walks;
         public readonly List<string> Log = [];
+        public readonly List<int> Untested = [];
 
         public CellCoord? Tile() => Hero;
         int IAiHeroWalkWorld.Encumbrance => 0;
         bool IAiHeroWalkWorld.Down => false;
         bool IAiHeroWalkWorld.InRound => false;
-        public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight) => new(AiHeroPlanOutcome.Found, []);
+        public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight)
+        {
+            var cells = new List<CellCoord>();
+            if (Walks) for (var at = Hero; at != destination;) cells.Add(at = new(at.X + Math.Sign(destination.X - at.X), at.Y + Math.Sign(destination.Y - at.Y)));
+            return new(AiHeroPlanOutcome.Found, [.. cells]);
+        }
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => AiStepBlock.Clear;
-        public int BeginStep(CellCoord from, CellCoord next, bool running) => 0;
+        public int BeginStep(CellCoord from, CellCoord next, bool running) { if (!Walks) return 0; Hero = next; return 100; }
+        public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested.Add(next.Y); return BeginStep(from, next, running); }
         public bool StepPending(CellCoord from, CellCoord to) => false;
         public bool FollowRoute(CellCoord destination) => false;
         public bool RouteFollowing(CellCoord destination) => false;
@@ -46,6 +54,18 @@ public sealed class HeroItemGoalsTests
     {
         Assert.IsTrue(AiExecutorRules.IsHeroWalkGoal(GoalType.UseItem));
         Assert.IsTrue(AiExecutorRules.IsHeroWalkGoal(GoalType.UseItemOnTile));
+    }
+
+    [TestMethod]
+    public void TheItemOnTileWalkGivesItsStepsBeforeTheLastAsCritterUntested()
+    {
+        // ARC-WORLD-3991 (ledger LR12, LR13): goal 41 pushes goal 7, which walks with goal 5.
+        var w = new World { Walks = true, Approach = new(10, 14) };
+        GoalRun? run = OnTile(new(10, 15));
+        for (var i = 0; i < 40 && run is not null; i++) run = AiExecutorRules.StepHeroWalk(run, w).Run;
+        Assert.IsNull(run);
+        CollectionAssert.AreEqual(new[] { 11, 12, 13 }, w.Untested);
+        Assert.AreEqual(new CellCoord(10, 14), w.Hero);
     }
 
     [TestMethod]
