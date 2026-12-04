@@ -158,6 +158,21 @@ public partial class TerrainViewerApp
     /// for an NPC, so the bark sounds with the fidget's start).</summary>
     private void PlayNpcFidgetBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Fidget, "fidget bark");
 
+    // ARC-COMBAT-4060 smoke observations: the fidget sounds the hero's fidget asked for and the last id.
+    private int _heroFidgetSounds;
+    private int? _heroFidgetSoundId;
+
+    /// <summary>ARC-COMBAT-4060 (0x42CF40 → 0x4F0ED0 kind 3 → 0x41B930, ledger ATB31): the hero's fidget bark on its tile; an id with no file plays nothing.</summary>
+    private void PlayHeroFidgetSound()
+    {
+        var hero = HeroSounds();
+        if (ActorCell() is not { } cell || SoundCueRules.Critter(CritterSoundAction.Fidget, SessionSoundCues.Critter(hero), SessionSoundCues.LocalPc(hero)) is not { } cue) return;
+        _heroFidgetSounds++;
+        _heroFidgetSoundId = cue.Id;
+        var started = _audio is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "hero fidget bark").Result?.Started == true;
+        GD.Print($"ARC-COMBAT-4060 hero-fidget-sound id={cue.Id} started={started}");
+    }
+
     /// <summary>An NPC's attack began and its roll for the attacking bark came up 1 (<see cref="AreaAiNotice.AttackBark"/>, 0x432700).</summary>
     private void PlayNpcAttackBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Attacking, "attacking bark");
 

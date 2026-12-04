@@ -1115,8 +1115,8 @@ public partial class TerrainViewerApp
                     GD.Print($"ARC-WORLD-099 ai-fidget npc={notice.Npc}");
                     break;
                 case AreaAiNoticeKind.FidgetSound:
-                    // ARC-COMBAT-3979 (0x42CF40): the fidget's frame step leaving frame 1; the hero's fidget sound is not played (NOT READY).
-                    if (notice.Npc == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) break;
+                    // ARC-COMBAT-3979 (0x42CF40): the fidget's frame step leaving frame 1, of the hero (ARC-COMBAT-4060) as of an NPC.
+                    if (notice.Npc == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) { PlayHeroFidgetSound(); break; }
                     _timedFidgetSounds++;
                     PlayNpcFidgetBark(host, notice.Npc);
                     break;

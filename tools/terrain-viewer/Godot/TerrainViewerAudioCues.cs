@@ -67,10 +67,16 @@ public partial class TerrainViewerApp
         return fields;
     }
 
-    /// <summary>The hero's sound fields from its prototype; without a hero (or an unreadable one), a PC with no sound base and
+    /// <summary>The hero's sound fields from its prototype with the sound base of its race and gender (ARC-COMBAT-4060: the original's race and
+    /// gender set writes it, so a new character does not sound like the generic prototype); without a hero, a PC with no sound base and
     /// no armour, so its footsteps still follow the ground.</summary>
-    private ObjectSoundFields HeroSounds() =>
-        (_areaSession?.QueryHero() is { } hero ? PrototypeSounds(hero.Prototype) : null) ?? new(SoundCueRules.PcType, -1, 0, 4, 0, 0);
+    private ObjectSoundFields HeroSounds()
+    {
+        var none = new ObjectSoundFields(SoundCueRules.PcType, -1, 0, 4, 0, 0);
+        return _areaSession?.QueryHero() is { } hero
+            ? (PrototypeSounds(hero.Prototype) ?? none) with { SoundEffect = SoundCueRules.PcSoundBase(hero.Race, hero.Gender) }
+            : none;
+    }
 
     /// <summary>The sound fields of an item or NPC by entity: a kit item from its prototype, anything else from its map row. ARC-DEV-315: an item the
     /// session made (the hero's, one lying on the ground, one added to <paramref name="holder"/>) has no row and is a copy of its prototype, so its

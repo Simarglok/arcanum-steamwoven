@@ -1,3 +1,5 @@
+using Arcanum.Simulation.Character;
+
 namespace Arcanum.Simulation.Sound;
 
 /// <summary>
@@ -150,6 +152,18 @@ public static class SoundCueRules
             default:
                 throw new ArgumentOutOfRangeException(nameof(action));
         }
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-4060 (ledger NW3, ATB31): the sound base (field 0x21) the race and gender set writes on a PC,
+    /// (gender + 1 + 2 · race) · 10 with gender 0 female, 1 male and <paramref name="race"/> in the source's order (<see cref="CharacterRace"/>'s).
+    /// A PC's critter sounds are offsets from it, whatever its prototype says.
+    /// </summary>
+    public static int PcSoundBase(CharacterRace race, CharacterGender gender)
+    {
+        if (!Enum.IsDefined(race)) throw new ArgumentOutOfRangeException(nameof(race));
+        if (!Enum.IsDefined(gender)) throw new ArgumentOutOfRangeException(nameof(gender));
+        return ((gender == CharacterGender.Male ? 1 : 0) + 1 + 2 * (int)race) * 10;
     }
 
     /// <summary>

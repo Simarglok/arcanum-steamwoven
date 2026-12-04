@@ -1181,5 +1181,18 @@ events fell due. The clip of animation 0 now answers the stand art for every goa
 Accepted differences: a
 fidget run is not saved (a loaded critter stands); within a sector the pick counts the host's order; the failed conversion lists nothing and the chain goes on at 4 s; the
 runs the original holds and this host does not (auto-animator and combat-mode fidgets, ARC-AI-3976) keep their critters out of the candidates by the same stand-in. NOT
-READY: the hero's fidget sound, the combat-mode and idle-restart fidgets are still not held runs or drawn, and only the shown map's critters are listed.
+READY: the combat-mode and idle-restart fidgets are still not held runs or drawn, and only the shown map's critters are listed.
+The hero's fidget sound followed in ARC-COMBAT-4060 ([below](#hero-fidget-sound-arc-combat-4060)).
+
+### Hero fidget sound (ARC-COMBAT-4060)
+
+ARC-COMBAT-4060 (one reading, F1, 2026-12-04, the executable exports; nothing run):
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| ATB31 | the sound of goal 2's frame step (0x42CF40, 0x4F0ED0, 0x41B930, 0x441C70) | For a PC as for an NPC: past the node's stoned, 0x60 and art-header returns, when the current frame is 1 the node asks the critter sound of kind 3 and plays it on the holder before stepping, with no PC branch (no concealed, combat-mode or distance test there). The id is the holder's sound field 0x21 + 3, none without a present local PC that is not off. Played positional on the holder's tile, large size. A PC's field 0x21 is written by the race and gender set (NW3) as (gender + 1 + 2 · race) · 10, gender 0 female, 1 male, race the stat's 0..; so it follows race and gender, not the prototype the PC was made from. | Original |
+
+Installed data (1.0.7.4, a census run once, not a committed test): the 13 PC prototypes with a sound base carry exactly the formula's value for their art's body and gender; a new character is made from the generic human male prototype (base 20), so only the formula gives it its own voice. Of the sixteen creation race and gender bases, offset 3 names a file only for the halfling male (123); the others hold an empty record or no table, so most heroes' fidgets are silent in the original too.
+
+Built (ARC-COMBAT-4060): `SoundCueRules.PcSoundBase` sets the sound base of every hero sound (`HeroSounds`: also its attack bark and the other critter offsets), and the viewer plays the hero's fidget sound on its tile; native smoke stage `fidget` requires the request with the base + 3.
 
