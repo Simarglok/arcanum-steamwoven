@@ -522,7 +522,9 @@ or 91 implements `IScrItemQueries` (`ScrRunOptions.Validate` refuses one that do
   sets do not hold them. ARC-DEV-366: the item set also admits get stat (33, ledger [GS1](../research/ledger/scripts.md)), which the
   session answers for the hero from the effect list the move's earlier runs left (`IScrStatQueries` on the session's run host); a run that
   reads a stat after an effect change of its own that moves the stat, or a stat the session does not hold (GS3), refuses the move
-  (`ItemScriptUnsupported`; a dispatch that ends as `ScrStop.NotModelled` is refused, not skipped).
+  (`ItemScriptUnsupported`; a dispatch that ends as `ScrStop.NotModelled` is refused, not skipped). ARC-SCRIPT-4009
+  (ledger [IV83–IV85](../research/ledger/scripts.md#get-stat-and-effects-of-an-item-run-whose-triggerer-is-not-its-wearer-arc-script-4009)): get stat also answers another NPC of the move's map (the recipient of a give or sale, the old holder, an NPC that picks the item up) and 0 for a
+  container or junk pile, and add and remove effect on such an NPC change its effect list with the move.
 
 ## World objects (ARC-WORLD-081, set S15)
 

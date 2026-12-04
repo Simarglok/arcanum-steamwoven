@@ -748,6 +748,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return _session.QueryNpcScriptStat(obj.Code, npc.Target, npc.Stats, stat, sector);
     }
 
+    /// <summary>ARC-SCRIPT-4009: what an item event's run needs of an NPC of the shown map (<see cref="SessionItemCritter"/>); null for another map or without combat values.</summary>
+    public SessionItemCritter? ScriptCritter(ScrObjectRef npc) =>
+        npc.Map == _shownMap && _world?.NpcStats?.Invoke(npc.Code) is { } known ? new(known.Target, known.Stats) : null;
+
     /// <summary>ARC-SCRIPT-1481 (VT5): the stat number of the poison level (24). The getter (0x4B0490) adds the object's effects to the base level and clamps to 0..1000 (the range tables 0x5B5194 and 0x5B5204); no installed effect changes it (ledger PZ6).</summary>
     public const int PoisonStat = 24;
 

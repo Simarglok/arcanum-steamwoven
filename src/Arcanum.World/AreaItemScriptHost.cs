@@ -71,6 +71,8 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
 
     public SessionEffectDefinition? BlessingEffect(SessionBlessingKind kind, int number) => BlessingEffects?.Invoke(kind, number);
 
+    public SessionItemCritter? ScriptCritter(ScrObjectRef npc) => _shown?.Invoke()?.ScriptCritter(npc);
+
     /// <summary>The attachment a seed object's row loaded for the point: flags, counters and script of its effective
     /// script element, or null when it has none (a well-formed element has three words).</summary>
     public ScrSlot? Slot(ScrObjectRef attachee, int point)
