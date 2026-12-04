@@ -40,6 +40,8 @@ public sealed class HeroAttackGoalsTests
             if (RefuseSteps > 0) { RefuseSteps--; Log.Add("refused"); return 0; }
             Log.Add("step " + next.X + "," + next.Y); At = next; return 100;
         }
+        public readonly List<int> Untested = [];
+        public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested.Add(next.X); return BeginStep(from, next, running); }
         public bool StepPending(CellCoord from, CellCoord to) => false;
         public bool FollowRoute(CellCoord destination) => false;
         public bool RouteFollowing(CellCoord destination) => false;
@@ -92,6 +94,16 @@ public sealed class HeroAttackGoalsTests
         CollectionAssert.AreEqual(new[] { "step 11,10", "step 12,10", "step 13,10", "swing", "hit", "repeat?" }, w.Log);
         Assert.AreEqual(new CellCoord(13, 10), w.At, "the walk goes to the approach cell next to the target");
         Assert.AreEqual(AiRunEnd.Finished, last.End);
+    }
+
+    [TestMethod]
+    public void TheAttacksWalkGivesItsStepsBeforeTheLastAsCritterUntested()
+    {
+        // ARC-WORLD-3991 (ledger LR12, AP5): goals 61 and 80 hold goal 5's nodes, so only the segment's last step is tested.
+        var w = new World { Target = new(14, 10) };
+        Drive(Run(), w);
+        CollectionAssert.AreEqual(new[] { 11, 12 }, w.Untested);
+        Assert.AreEqual(new CellCoord(13, 10), w.At);
     }
 
     [TestMethod]
