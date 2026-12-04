@@ -47,6 +47,10 @@ public sealed class DiagnosticGridActor
     /// <summary>ARC-MAGIC-018: the octant a settled actor was turned to in place (the casting goal's facing turn, 0x42C850) and the
     /// movement facing it was turned from; drawn while the actor stays settled with that facing, dropped when it moves. Null otherwise.</summary>
     public (int Octant, NeighborDirection From)? TurnedFacing { get; set; }
+    /// <summary>ARC-COMBAT-4100: the octant the actor stands facing with no host pose: <see cref="TurnedFacing"/> while it holds, else the movement's. A pose that keeps the standing
+    /// facing (the fidget, the stun) reads this, so a facing written under it is drawn.</summary>
+    public int StandingFacing => Session?.State is { } state ? (TurnedFacing is { } turned && state.Phase == MovementPhase.Settled && state.Facing == turned.From
+        ? turned.Octant : RenderState(state).Facing) : State.Facing;
     // ARC-RENDER-2539: a stealth-walk step of a body without the stealth ART is drawn with the walk ART (MA1 pair 3 to 1); its plan and frames are keyed by the Walk action,
     // while the step's timeline keeps the stealth rate (the raw action).
     private ActorDiagnosticAction Draw(ActorDiagnosticAction action) => action == ActorDiagnosticAction.Sneak && Profile.Sneak is null ? ActorDiagnosticAction.Walk : action;

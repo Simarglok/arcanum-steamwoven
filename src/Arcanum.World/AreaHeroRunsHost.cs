@@ -301,6 +301,9 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// <summary>ARC-DEV-169: the target of the hero's talk run, or null without one.</summary>
     public string? TalkTarget => TalkRun?.Bottom.Target;
 
+    /// <summary>ARC-COMBAT-4100: the hero's fidget run (goal 2) when it is its main run (0x44E830 of the first run), or null.</summary>
+    public GoalRun? FidgetRun => _session.QueryGoals().MainRunOf(Hero) is { Bottom.Goal: GoalType.Fidget } held ? held : null;
+
     /// <summary>The hero's turn run on the table now, or null.</summary>
     public GoalRun? TurnRun => _session.QueryGoals().RunsOf(Hero).FirstOrDefault(IsHeroTurn);
 
