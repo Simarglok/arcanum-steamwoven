@@ -698,6 +698,7 @@ src/Arcanum.World/AreaLootArt.cs,RightRelease,pending,
 src/Arcanum.World/AreaLootArt.cs,ShownPortrait,exempt,host
 src/Arcanum.World/AreaMapTransfers.cs,QueueDoorTeleport,exempt,reference
 src/Arcanum.World/AreaMapTransfers.cs,ScriptScenery,exempt,host
+src/Arcanum.World/AreaMessageEntry.cs,TrapName,exempt,host
 src/Arcanum.World/AreaNewCharacter.cs,BeginName,pending,
 src/Arcanum.World/AreaNewCharacter.cs,WieldStart,pending,
 src/Arcanum.World/AreaNpcSheet.cs,Mark,pending,
