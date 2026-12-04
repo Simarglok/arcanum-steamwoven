@@ -36,6 +36,7 @@ public sealed class AreaWorldObjectScriptAdmissionTests
         Assert.AreEqual(0, counts["S36"], "S36 refuses every one of them by construction");
         Assert.IsTrue(withCommand >= counts["S37"]);
         // ARC-SCRIPT-3528: with the combat readings (get weapon type, get armor coverage) the whole-interpreter sets admit the script that held one of them.
-        Assert.AreEqual((117, 84, 114), (withCommand, counts["S37"], counts["use host"]));
+        // ARC-SCRIPT-4067: with the gold and follower commands the use host's set admits all 117.
+        Assert.AreEqual((117, 84, 117), (withCommand, counts["S37"], counts["use host"]));
     }
 }

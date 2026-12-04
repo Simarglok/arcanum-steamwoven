@@ -2,5 +2,5 @@
 # scripts: the installed scripts the script reader reads that use a spell-state condition (12, 13, 16) or action (104, 124).
 # admitted whole by NAME: how many of them ScrAdmission admits under that set (the hosts' sets by their host, S35 and S36 by their id).
 scripts|60
-admitted whole by use host|58
-admitted whole by talk|58
+admitted whole by use host|60
+admitted whole by talk|60

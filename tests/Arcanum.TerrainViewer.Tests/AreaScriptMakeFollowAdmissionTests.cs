@@ -48,9 +48,10 @@ public sealed class AreaScriptMakeFollowAdmissionTests
         // (ARC-SCRIPT-3914) admits eighteen: with transform object (ARC-SCRIPT-3915) the item scripts 1022, 1343, 30008 and 30300 too.
         CollectionAssert.AreEqual(new[] { 1022, 1046, 1058, 1116, 1196, 1280, 1343, 1605, 1647, 1673, 1680, 1825, 2201, 2632, 30008, 30117, 30119, 30124, 30126, 30300 }, carriers);
         CollectionAssert.AreEqual(new[] { 1022, 1058, 1343, 30008, 30300 }, counts["thrown"]);
-        CollectionAssert.AreEqual(new[] { 1022, 1046, 1058, 1196, 1280, 1343, 1647, 1673, 1680, 1825, 2201, 2632, 30008, 30117, 30119, 30124, 30126, 30300 }, counts["use host"]);
+        // ARC-SCRIPT-4067: with has max followers the two that ask it (1116, 1605) too, so the set admits every carrier.
+        CollectionAssert.AreEqual(carriers, counts["use host"]);
         // ARC-SCRIPT-3563: the talk set holds make follow too (the use host's one object-state path applies it).
-        Assert.AreEqual(17, counts["talk"].Count);
+        Assert.AreEqual(19, counts["talk"].Count);
         // The dying scripts 30118 and 30127 (a free Create Undead, spell 58, by the looped leader at the dying attachee) carry no follow and run whole under the use host's set.
         foreach (var number in new[] { 30118, 30127 })
         {
