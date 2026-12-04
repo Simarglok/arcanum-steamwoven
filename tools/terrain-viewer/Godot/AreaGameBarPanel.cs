@@ -802,7 +802,7 @@ public partial class AreaGameBarPanel : CanvasLayer
                 // ARC-UI-3321: the character window is drawn from the kit whole or not at all: with one of its fixtures or sheet button layers missing, its old art stands (no sheet half cut, half stand-in).
                 if (SteamwovenKitTable.NeedsEveryPart(window) && SteamwovenKitTable.PartsOf(window).Where(id => fixtures?.ContainsKey(id) != true).ToArray() is { Length: > 0 } missing)
                 {
-                    GD.Print($"Steamwoven kit: the {window} window keeps its original art, the set lacks {string.Join(", ", missing)}");
+                    SteamwovenKitStore.PrintOnce($"Steamwoven kit: the {window} window keeps its original art, the set lacks {string.Join(", ", missing)}");
                     (loaded, fixtures, covers, sheets, rounds) = (null, null, null, null, null);
                     _kitBackground = []; _kitOverlays.Clear(); held.Clear();
                 }

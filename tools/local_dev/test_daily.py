@@ -197,6 +197,27 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertFalse((self.output / "logs" / "daily").exists())
 
+    def test_a_day_with_nothing_to_package_still_installs_the_kit_and_a_failure_is_retried(self) -> None:  # ARC-DEV-3475
+        tool = self.repo / package.KIT_TOOL
+        tool.parent.mkdir(parents=True)
+        tool.write_text("# stub\n")
+        for arguments in (["add", str(package.KIT_TOOL)], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "kit"],
+                          ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+            subprocess.run(["git", *arguments], cwd=self.repo, check=True, capture_output=True)
+        commit = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        self.write_build("macos", commit)
+        self.write_build("windows", commit)
+        with mock.patch.object(package, "say"):
+            self.assertEqual(self.run_daily(dry_run=True), daily.PASS)
+            self.assertEqual(self.names(), [])
+            self.assertEqual(self.run_daily(), daily.PASS)
+            self.assertEqual(self.names(), ["kit"])
+            self.codes["kit"] = 1
+            self.assertEqual(self.run_daily(), daily.FAIL)
+            self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertEqual(self.names(), ["kit"] * 3)
+        self.assertFalse((self.output / "logs" / "daily").exists(), "no report: the commit is not marked as failed")
+
     def test_the_owner_playing_skips_the_day_even_with_force_and_records_nothing(self) -> None:  # ARC-DEV-2272
         with mock.patch.object(daily.run_queue, "playing_state", return_value={"since": 1.0, "until": None}):
             self.assertEqual(self.run_daily(force=True), daily.PASS)

@@ -398,7 +398,7 @@ public static class SteamwovenKitComposer
         var capLeft = Need(set, spec.CapLeft, missing);
         var capRight = Need(set, spec.CapRight, missing);
         var layers = spec.Layers.Select(layer => (layer, part: Need(set, layer.Part, missing))).ToList();
-        if (missing.Count > 0 || board is not { } boardPart || capLeft is not { } left || capRight is not { } right) return new(null, missing);
+        if (missing.Count > 0 || board is not { } boardPart || capLeft is not { } left || capRight is not { } right) return new(null, Skipped(set, missing));
         var rect = strip == AreaBarStrip.Top ? column.TopStrip : column.BottomStrip;
         var frame = new PixelRect(0, 0, plan.Layout.WindowWidth, plan.Layout.WindowHeight);
         var caps = new List<SteamwovenKitDraw>(2);
@@ -416,6 +416,34 @@ public static class SteamwovenKitComposer
             placed.Add(Draw(p, edges, rect));
         }
         return new(new SteamwovenKitStripPlan(Draw(boardPart, rect, rect), caps, placed), []);
+    }
+
+    /// <summary>ARC-DEV-3475: logs each entry of a plan's missing list (<c>id</c> or <c>id (reason)</c>) once per part and returns the list.</summary>
+    private static IReadOnlyList<string> Skipped(SteamwovenKitSet set, IReadOnlyList<string> missing)
+    {
+        foreach (var entry in missing)
+        {
+            var note = entry.IndexOf(" (", StringComparison.Ordinal);
+            set.Skips?.Report(note < 0 ? entry : entry[..note], set.Step, note < 0 ? "not in the set" : entry[(note + 2)..^1]);
+        }
+        return missing;
+    }
+
+    /// <summary>ARC-DEV-3475: the part <paramref name="id"/> of the set, or null with the skip logged.</summary>
+    private static SteamwovenKitPart? Held(SteamwovenKitSet set, string id)
+    {
+        if (set.TryGet(id, out var part)) return part;
+        set.Skips?.Report(id, set.Step, "not in the set");
+        return null;
+    }
+
+    /// <summary>ARC-DEV-3475: <see cref="Held(SteamwovenKitSet, string)"/> for a part that counts only at <paramref name="masterWidth"/> by <paramref name="masterHeight"/> master px at the set's step.</summary>
+    private static SteamwovenKitPart? Held(SteamwovenKitSet set, string id, int masterWidth, int masterHeight)
+    {
+        if (Held(set, id) is not { } part) return null;
+        if (part.Width == SteamwovenGrid.BakedLength(masterWidth, set.Step) && part.Height == SteamwovenGrid.BakedLength(masterHeight, set.Step)) return part;
+        set.Skips?.Report(id, set.Step, "wrong size");
+        return null;
     }
 
     private static SteamwovenKitPart? Need(SteamwovenKitSet set, string id, List<string> missing)
@@ -441,7 +469,7 @@ public static class SteamwovenKitComposer
             if (part.Width != SteamwovenGrid.BakedLength(width, set.Step) || part.Height != SteamwovenGrid.BakedLength(SteamwovenKitTable.ZoneMasterHeight, set.Step)) { missing.Add(id + " (wrong size)"); continue; }
             parts.Add(part);
         }
-        if (missing.Count > 0) return new(null, missing);
+        if (missing.Count > 0) return new(null, Skipped(set, missing));
         var draws = new List<SteamwovenKitDraw>(parts.Count);
         var (cursor, left) = (0, zone.X);
         for (var i = 0; i < parts.Count; i++)
@@ -503,7 +531,7 @@ public static class SteamwovenKitComposer
         // ARC-UI-3260: the hardware layers of the two strips; each part must be in the set.
         SteamwovenKitPart?[] NeedLayers(IReadOnlyList<SteamwovenKitLayer>? layers) => (layers ?? []).Select(layer => Need(set, layer.Part, missing)).ToArray();
         var (topLayerParts, bottomLayerParts) = (NeedLayers(spec.TopLayers), NeedLayers(spec.BottomLayers));
-        if (missing.Count > 0 || top is not { } topPart || bottom is not { } bottomPart || bodyPieces.Count == 0) return new(null, missing);
+        if (missing.Count > 0 || top is not { } topPart || bottom is not { } bottomPart || bodyPieces.Count == 0) return new(null, Skipped(set, missing));
         var zone = plan.Zone;
         int Edge(int units) => zone.Y + (int)Math.Round(units * plan.Factor, MidpointRounding.AwayFromZero);
         var (bodyTop, bodyBottom) = (Edge(SteamwovenKitTable.TwoStripBodyTopUnits), Edge(SteamwovenKitTable.TwoStripBodyBottomUnits));
@@ -578,20 +606,18 @@ public static class SteamwovenKitComposer
 
     /// <summary>ARC-UI-3033: the part of an overlay when the set holds it at the overlay's size at the step, else null (the window keeps its own art for it).</summary>
     public static SteamwovenKitPart? Overlay(SteamwovenKitSet set, SteamwovenKitOverlay overlay) =>
-        set.TryGet(overlay.Part, out var part) && part.Width == SteamwovenGrid.BakedLength(overlay.MasterWidth, set.Step) && part.Height == SteamwovenGrid.BakedLength(overlay.MasterHeight, set.Step) ? part : null;
+        Held(set, overlay.Part, overlay.MasterWidth, overlay.MasterHeight);
 
     /// <summary>
     /// ARC-UI-3032: the kit part that replaces the original doll cover <paramref name="art"/> (349, 341) of the loot window: the part of the set when it is the table's size at the step, else null (the original art stays; the
     /// background still shows from the kit). The part's drawn size in original units is <see cref="CoverUnits"/>.
     /// </summary>
     public static SteamwovenKitPart? Cover(SteamwovenKitSet set, int art) =>
-        SteamwovenKitTable.Covers.TryGetValue(art, out var cover) && set.TryGet(cover.Part, out var part)
-        && part.Width == SteamwovenGrid.BakedLength(cover.MasterWidth, set.Step) && part.Height == SteamwovenGrid.BakedLength(cover.MasterHeight, set.Step) ? part : null;
+        SteamwovenKitTable.Covers.TryGetValue(art, out var cover) ? Held(set, cover.Part, cover.MasterWidth, cover.MasterHeight) : null;
 
     /// <summary>ARC-UI-3098: the kit part of a fixture when the set holds it at the table's size at the step, else null (the window draws its plain stand-in for that detail, <c>AreaKitStandIns</c>).</summary>
     public static SteamwovenKitPart? Fixture(SteamwovenKitSet set, string id) =>
-        SteamwovenKitTable.PartUnits(id) is { } units && set.TryGet(id, out var part)
-        && part.Width == SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units.Width), set.Step) && part.Height == SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units.Height), set.Step) ? part : null;
+        SteamwovenKitTable.PartUnits(id) is { } units ? Held(set, id, SteamwovenKitTable.MasterOf(units.Width), SteamwovenKitTable.MasterOf(units.Height)) : null;
 
     /// <summary>The size of a cover in original units: its master size over 3.6 master px per unit.</summary>
     public static (double Width, double Height) CoverUnits(SteamwovenKitCover cover) => (cover.MasterWidth / SteamwovenKitTable.MasterPerUnit, cover.MasterHeight / SteamwovenKitTable.MasterPerUnit);
@@ -607,28 +633,25 @@ public static class SteamwovenKitComposer
     /// It is asked for only while the kit background of the character window shows under the sheet (<see cref="WindowOf(InterfaceMode)"/>, the same for the hero's sheet and the NPC sheet of a dialog).
     /// </summary>
     public static SteamwovenKitPart? Sheet(SteamwovenKitSet set, int art) =>
-        SteamwovenKitTable.Sheets.TryGetValue(art, out var sheet) && set.TryGet(sheet.Part, out var part)
-        && part.Width == SteamwovenGrid.BakedLength(sheet.MasterWidth, set.Step) && part.Height == SteamwovenGrid.BakedLength(sheet.MasterHeight, set.Step) ? part : null;
+        SteamwovenKitTable.Sheets.TryGetValue(art, out var sheet) ? Held(set, sheet.Part, sheet.MasterWidth, sheet.MasterHeight) : null;
 
     /// <summary>The kit plate of a full-screen menu's background art: the part of the set when it is the composition's size (2880 × 2160 at the step), else null (the pack's or the original's plate stays).</summary>
     public static SteamwovenKitPart? Plate(SteamwovenKitSet set, int art) =>
-        SteamwovenKitTable.Plates.TryGetValue(art, out var id) && set.TryGet(id, out var part)
-        && part.Width == SteamwovenGrid.BakedLength(SteamwovenKitTable.CompositionMasterWidth, set.Step) && part.Height == SteamwovenGrid.BakedLength(SteamwovenKitTable.FullScreenMasterHeight, set.Step) ? part : null;
+        SteamwovenKitTable.Plates.TryGetValue(art, out var id) ? Held(set, id, SteamwovenKitTable.CompositionMasterWidth, SteamwovenKitTable.FullScreenMasterHeight) : null;
 
     /// <summary>
     /// ARC-UI-3320: the kit faces of the round button shown with <paramref name="art"/> (<see cref="SteamwovenKitTable.RoundFaces"/>; ARC-UI-3347: <see cref="SteamwovenKitTable.RingFaces"/>), or null when the set has no idle face for it (a sheet
     /// page keeps the art's own frame through the round-part layer, ARC-UI-3101; a ringed button keeps the art's own frame as before). The pressed and hover faces count only at the idle face's size (a state that does not fit shows the idle face); the symbol is in the plate, so no glyph is asked for.
     /// </summary>
     public static SteamwovenKitFace? RoundFace(SteamwovenKitSet set, int art) =>
-        (SteamwovenKitTable.RoundFaces.TryGetValue(art, out var face) || SteamwovenKitTable.RingFaces.TryGetValue(art, out face)) && set.TryGet(face, out var idle) ? Faces(set, face, idle) : null;
+        (SteamwovenKitTable.RoundFaces.TryGetValue(art, out var face) || SteamwovenKitTable.RingFaces.TryGetValue(art, out face)) && Held(set, face) is { } idle ? Faces(set, face, idle) : null;
 
     /// <summary>
     /// ARC-UI-3341: the kit faces of the flat control the window shows with <paramref name="art"/> (<see cref="SteamwovenKitTable.WindowFaces"/>), or null when the set has no idle face at the table's size at the step (the window keeps the art's own
     /// frame). The pressed and hover faces count only at that size (a state that does not fit shows the idle face).
     /// </summary>
     public static SteamwovenKitFace? WindowFace(SteamwovenKitSet set, int art) =>
-        SteamwovenKitTable.WindowFaces.TryGetValue(art, out var spec) && set.TryGet(spec.Part, out var idle)
-        && idle.Width == SteamwovenGrid.BakedLength(spec.MasterWidth, set.Step) && idle.Height == SteamwovenGrid.BakedLength(spec.MasterHeight, set.Step) ? Faces(set, spec.Part, idle) : null;
+        SteamwovenKitTable.WindowFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle ? Faces(set, spec.Part, idle) : null;
 
     private static SteamwovenKitFace Faces(SteamwovenKitSet set, string plate, SteamwovenKitPart idle)
     {
@@ -645,8 +668,9 @@ public static class SteamwovenKitComposer
     /// </summary>
     public static IReadOnlyList<SteamwovenKitPart> ButtonLayers(SteamwovenKitSet set, int art, AreaBarButtonLook look, AreaBarButton? button = null)
     {
-        if (!SteamwovenKitTable.ButtonFaces.TryGetValue(art, out var face) || !set.TryGet(face, out var plate)) return [];
-        if (SteamwovenKitTable.GlyphOf(button, art) is not { } glyphId || !set.TryGet(glyphId, out var glyph) || glyph.Width != plate.Width || glyph.Height != plate.Height) return [];
+        if (!SteamwovenKitTable.ButtonFaces.TryGetValue(art, out var face) || Held(set, face) is not { } plate) return [];
+        if (SteamwovenKitTable.GlyphOf(button, art) is not { } glyphId || Held(set, glyphId) is not { } glyph) return [];
+        if (glyph.Width != plate.Width || glyph.Height != plate.Height) { set.Skips?.Report(glyphId, set.Step, "not the face's size"); return []; }
         var layers = new List<SteamwovenKitPart> { plate, glyph };
         var suffix = look switch { AreaBarButtonLook.Hovered => "_hover", AreaBarButtonLook.Down => "_pressed", _ => null };
         if (suffix is not null && set.TryGet(face + suffix, out var overlay) && overlay.Width == plate.Width && overlay.Height == plate.Height) layers.Add(overlay);

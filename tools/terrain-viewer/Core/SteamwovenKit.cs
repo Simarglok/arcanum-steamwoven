@@ -27,6 +27,9 @@ public sealed class SteamwovenKitSet
 
     public int Count => _parts.Count;
 
+    /// <summary>ARC-DEV-3475: where a part the composer asked this set for and did not get is logged (once per part id, <see cref="SteamwovenKitSkips"/>); none for a set nobody listens to.</summary>
+    public SteamwovenKitSkips? Skips { get; set; }
+
     public IEnumerable<string> Ids => _parts.Keys;
 
     public bool TryGet(string id, out SteamwovenKitPart part) => _parts.TryGetValue(id, out part);
@@ -125,6 +128,43 @@ public sealed class SteamwovenKitSet
         (width, height) = (0, 0);
         if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() != 2 || !element[0].TryGetInt32(out width) || !element[1].TryGetInt32(out height)) return false;
         return width > 0 && height > 0 && width <= 16384 && height <= 16384;
+    }
+}
+
+/// <summary>
+/// ARC-DEV-3475 (SWI-RUN-3): the log of the parts the runtime skipped for the HD pack's frame: one line per part id, however often (every frame) and at however many steps it is asked for.
+/// </summary>
+public sealed class SteamwovenKitSkips(Action<string> write)
+{
+    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+
+    public void Report(string id, SteamwovenStep step, string reason)
+    {
+        if (_seen.Add(id)) write($"ARC-DEV-3475 kit: {id} skipped at {SteamwovenKitSet.FolderName(step)} ({reason}); the HD pack's frame (the Legacy art where the pack lacks it) or the window's stand-in is drawn");
+    }
+}
+
+/// <summary>ARC-DEV-3475: the viewer's one start-up line about the kit: the folder chosen and the usable parts of each of the four steps, or why there is no folder.</summary>
+public static class SteamwovenKitStartup
+{
+    private static readonly SteamwovenStep[] Steps = [SteamwovenStep.One, SteamwovenStep.TwoThirds, SteamwovenStep.Half, SteamwovenStep.Third];
+
+    /// <summary><paramref name="root"/> is what <see cref="SteamwovenKitRoot.Resolve"/> chose; <paramref name="env"/> and <paramref name="automated"/> only say why there is none.</summary>
+    public static string Line(string? root, string? env, bool automated)
+    {
+        if (root is null)
+        {
+            var why = !string.IsNullOrWhiteSpace(env) ? $"{SteamwovenKitRoot.EnvName}={env.Trim()} turns the kit off or names no folder"
+                : automated ? $"an automated run reads only {SteamwovenKitRoot.EnvName}"
+                : "no local/steamwoven-ui/baked above the start folders and none in the user folder";
+            return $"ARC-DEV-3475 kit: no folder ({why}); parts {string.Join(", ", Steps.Select(step => SteamwovenKitSet.FolderName(step) + " 0"))}";
+        }
+        var counts = Steps.Select(step =>
+        {
+            var set = SteamwovenKitSet.Read(root, step, out var problem);
+            return $"{SteamwovenKitSet.FolderName(step)} {set?.Count ?? 0}" + (problem is null ? "" : $" [{problem}]");
+        });
+        return $"ARC-DEV-3475 kit: folder {root}; parts {string.Join(", ", counts.ToArray())}";
     }
 }
 

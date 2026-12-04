@@ -455,6 +455,30 @@ def remove_stale(root: Path, temporary: Path, prefix: str = TEMP_PREFIX) -> list
     return removed
 
 
+def installed_kit(root: Path, output: Path, commit: str, environ: dict[str, str], runner: Runner) -> int:
+    """ARC-DEV-3475: a day with nothing to package still installs new Steamwoven masters (they are local files, no commit
+    brings them): the kit step of `./arcanum package`, from the commit's own tool and kit.json, logged in logs/kit. A failure
+    is not recorded against the commit, so the next day tries again."""
+    try:
+        package.git(root, "cat-file", "-e", f"{commit}:{package.KIT_TOOL.as_posix()}")
+    except package.PackageError:
+        return PASS  # a commit from before the kit step
+    if run_queue.playing_state() is not None:
+        say("kit: not checked while the owner plays")
+        return PASS
+    logs = output / "logs" / "kit"
+    logs.mkdir(parents=True, exist_ok=True)
+    try:
+        with tempfile.TemporaryDirectory(prefix="arcanum-kit-") as work:
+            source = Path(work).resolve() / "source"
+            package.extract(root, commit, source)
+            package.kit_step(root, source, dict(environ), logs, runner)
+    except package.PackageError as error:
+        say(f"FAIL {error}")
+        return FAIL
+    return PASS
+
+
 def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool, dry_run: bool,
           runner: Runner = run_logged, environ: dict[str, str] | None = None,
           now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> int:
@@ -472,7 +496,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         + ", ".join(f"{key} {(value or 'none')[:10]}" for key, value in current.items()))
     if not force and all(value == commit for value in current.values()):
         say(f"SKIP no new commits since the last daily package ({commit[:10]}); --force builds it again")
-        return PASS
+        return PASS if dry_run else installed_kit(root, output, commit, environ, runner)
     if not force and failed_attempt(output / "logs" / "daily") == commit:
         say(f"SKIP the last daily run already failed on {commit[:10]} (report {output / 'logs' / 'daily' / 'report.txt'}); "
             "the fix's commit builds, --force tries this one again")
