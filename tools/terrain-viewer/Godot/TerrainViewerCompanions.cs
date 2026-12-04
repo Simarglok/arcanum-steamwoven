@@ -26,6 +26,16 @@ public partial class TerrainViewerApp
     // ARC-WORLD-017: the roster companions' home T0 data (exterior), set with the area session.
     private IReadOnlyList<AreaCompanionTemplate> _companionTemplates = [];
 
+    // ARC-SCRIPT-3530: the companions as the use-script host reads them, built once per group: a script asks for them for every object it places.
+    private (AreaCompanionGroup? Group, AreaScriptCompanion[] List) _scriptCompanions = (null, []);
+
+    private IReadOnlyList<AreaScriptCompanion> ScriptCompanions()
+    {
+        if (!ReferenceEquals(_scriptCompanions.Group, _areaCompanions))
+            _scriptCompanions = (_areaCompanions, _areaCompanions?.Companions.Select(c => new AreaScriptCompanion(c.Entity, c.Template.Speaker.Row, c.Template.Home.RuntimeMap)).ToArray() ?? []);
+        return _scriptCompanions.List;
+    }
+
     /// <summary>Rebuilds the companions of the shown map from the session (placement and standing), at the PC's time.</summary>
     private void BindAreaCompanions()
     {
@@ -45,9 +55,9 @@ public partial class TerrainViewerApp
         _areaCompanions = AreaCompanionGroup.Create(templates, grid.Snapshot, grid.Chart, session, new(CurrentAreaMap), grid.State.Time,
             // ARC-UI-039: the companions keep the human timing, not the hero body's.
             grid.Timing is null ? null : GaitTiming.HumanFixed);
-        // ARC-SCRIPT-3530: a companion carried from another map has its home map's seed attached, so a script's item questions find its list (AttachHolderMap, ARC-DEV-087).
+        // ARC-SCRIPT-3530: a companion carried from another map has its home map's seed read and attached, so a script's item questions find its list.
         foreach (var companion in _areaCompanions.Companions)
-            if (companion.Template.Home.RuntimeMap != CurrentAreaMap) _inventoryHost?.AttachHolderMap(session, companion.Entity);
+            if (companion.Template.Home.RuntimeMap != CurrentAreaMap) _inventoryHost?.AttachCompanionHome(session, companion.Entity, companion.Template.Home.RuntimeMap);
         // ARC-WORLD-065: the companions step over what the session destroyed or switched off, as the PC does.
         _areaCompanions.Removed = AreaRemovedObjects;
         // ARC-WORLD-075: outside combat mode they walk through living critters; the dead are not checked on a goal or a segment end.

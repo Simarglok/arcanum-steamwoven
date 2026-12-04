@@ -356,7 +356,7 @@ public partial class TerrainViewerApp
             // ARC-SCRIPT-2752 (SX3): a script's use item with skill (79) starts the NPC's goal 40 in the AI host.
             ScriptUseItemWithSkill: (npc, item, target, skill, modifier) => AreaAiHostNow()?.ScriptUseItemWithSkill(npc, item, target, skill, modifier) ?? "no AI host",
             // ARC-SCRIPT-3530: the companions the party holds here, each read by its home map's record (its home sector or map may not be shown).
-            Companions: () => _areaCompanions?.Companions.Select(c => new AreaScriptCompanion(c.Entity, c.Template.Speaker.Row, c.Template.Home.RuntimeMap)).ToArray() ?? []);
+            Companions: ScriptCompanions);
 
         var inventory = _inventoryHost;
         var host = new AreaUseScriptHost(owner, snapshot.RuntimeMap, snapshot.Objects, inventory?.Maps ?? [], content, world)
