@@ -668,6 +668,27 @@ only when cheap readings show something: the clock that counts through sleep ran
   starts no watch and reads no power state, so a Mac in dark wake does not change their result. Tests only; the mark has
   its own tests (`test_sleep_state`).
 
+**Checked on a real sleep (ARC-DEV-3812, 2026-12-04, owner's Mac on AC power, times +0400).** The owner put the display
+and then the Mac to sleep by hand while run #78601 (`--kind dotnet`, 12 minutes of `pmset -g systemstate` and sleep-clock
+readings every 10 s, 20:39:31 to 20:51:32) was queued.
+
+| Phase | `pmset -g log` | `systemstate` samples, sleep clock | Mark |
+| --- | --- | --- | --- |
+| Display only | `Display is turned off` 20:39:50, `turned on` 20:41:04; no `Sleep` line | all keep `CPU Graphics Audio Network`; clock 0.0 s | none: #78604 (window, 20:39:46 to 20:39:57) is unmarked, and the marked runs count nothing before 20:41:21 |
+| Apple menu, Sleep | `Entering DarkWake state due to 'Software Sleep` 20:41:21, `DarkWake to FullWake` 20:43:25; never asleep | 13 samples with `CPU Network` only (20:41:22 to 20:43:22), `Graphics` back at 20:43:32; clock 0.0 s throughout | right, below |
+
+- #78601 ended `PASS exit=0 ran=727s ... WARNING-sleep` with `WARNING sleep: this run overlapped system sleep from
+  2026-12-04 20:41:21 +0400: asleep 0 s, in dark wake 124 s of 721 s; its results and timings cannot be trusted`, the same
+  line on stderr, in the quiet log and as `sleep` in its history entry. Start and 124 s match the log's two lines.
+- Other checkouts' smoke steps #78605 to #78610 (window) were marked too, from 38 s of 122 s (#78605, begun during the
+  display-only phase) to whole runs begun inside the dark wake; all exited 0.
+- Reading the log kept #78601's place about 6 s after its command ended (history 727 s, the warning's run 721 s). Only a
+  marked run pays this, so the slot handling stays as it is.
+- **Not observed:** a Mac that really suspends (`asleep` above 0, the sleep clock ahead). Here Sleep stayed a dark wake;
+  another application's `caffeinate -i -s` (`PreventSystemSleep`) was held, which is probably why. None of the 74 marked
+  entries in the run history read that evening shows `asleep` above 0 or a clock sleep, so that path still rests on
+  `test_sleep_state`'s synthetic readings.
+
 ### Solo runs (ARC-DEV-3443)
 
 A frame-time measurement is spoiled by anything else that runs on the machine (#3417: a `dotnet` run of another checkout
