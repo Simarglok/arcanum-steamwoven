@@ -716,6 +716,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         Movers.Settle(_nowMs);
         ObserveLeaves();
         ObserveRound();
+        GoalStepClosed();
+        ObserveHeroMode();
+        ObserveInserts();
     }
 
     // ARC-DEV-134: the runs the session ended by itself (a map's close, a departure, a lost step, a refused step close: GameSessionOwner.DrainGoalEnds) are run
@@ -967,10 +970,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         Fidget(npc);
     }
 
-    // The fidget after a done run (0x4B4320): an NPC in combat mode outside a round, or auto-animating, without a run. Its art test
-    // (0x503E20) allows it: NPC ART is not read yet. The fidget's run (goal 2, priority 1) is not held: the round's completion test does
-    // not count it, every start replaces it, and the subturn hook, the only reader of "a run runs" (0x423300), never meets it, since a
-    // round starts none.
+    // The fidget after a done run (0x4B4320): a PC or NPC in combat mode outside a round, or auto-animating, without another run. While the done run's step is still open its slot is taken, so
+    // the start waits for the close (GoalStepClosed).
     private void Fidget(string npc)
     {
         // ARC-DEV-272 (TH9, GS28): the hero fidgets too, in combat mode outside a round (or while an elemental body's write auto-animates it).
@@ -980,7 +981,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-DEV-134: the run being ended is still in the table until its step closes; it is not the NPC's animation any more.
         var animating = LiveRuns().Any(r => r.Owner == npc && r.Handle != _ending && !AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal));
         if (!AiExecutorRules.FidgetAfterRun(this, npc, combatMode, AutoAnimates(npc), animating, artAllows: true)) return;
-        _notices.Add(new(AreaAiNoticeKind.Fidget, npc, null));
+        if (_ending is { } open && _session.QueryGoals().TryGet(open, out var ending) && ending.Owner == npc) _fidgetsDue.Add(npc);
+        else HoldFidget(npc);
     }
 
     /// <summary>
@@ -1012,6 +1014,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public void Reset()
     {
         _steps = 0; _ending = null; _steppedThisFrame.Clear(); _lastFrameMs = -1; _frameLengthMs = 16;
+        ForgetHeldFidgets();
         _traces.Clear();
         _pickupItems.Clear();
         _notices.Clear();
@@ -1040,7 +1043,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // The NPCs the earlier windows gave that stand on their map data's cell and run nothing are forgotten (a window that holds them again gives their rows back): the
         // host keeps the NPCs that act, so the set stays that of the windows near the hero and the ones walking.
         foreach (var entity in _npcs.Keys.ToArray())
-            if (!_created.Contains(entity) && !AnimationRunning(entity) && Movers.Of(entity) is null && scene.Npcs.All(n => n.Entity != entity)) _npcs.Remove(entity);
+        {
+            if (_created.Contains(entity) || RunsBeyondFidget(entity) || Movers.Of(entity) is not null || scene.Npcs.Any(n => n.Entity == entity)) continue;
+            // A held fidget keeps no NPC: it goes with the NPC, and a window that holds it again inserts it anew.
+            DropRun(entity); _inserted.Remove(entity); _npcs.Remove(entity);
+        }
         var added = new HashSet<string>(StringComparer.Ordinal);
         foreach (var npc in scene.Npcs) { if (!_npcs.ContainsKey(npc.Entity)) added.Add(npc.Entity); _npcs[npc.Entity] = npc; }
         foreach (var companion in followers.Keys) _npcs.Remove(companion);
@@ -1765,7 +1772,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// false (a map NPC or an unknown one too).
     /// </summary>
     public bool Holds(string entity) =>
-        _followers.ContainsKey(entity) && (AnimationRunning(entity) || _session.QueryDanger(entity).State != DangerState.None);
+        _followers.ContainsKey(entity) && (RunsBeyondFidget(entity) || _session.QueryDanger(entity).State != DangerState.None);
 
     /// <summary>ARC-WORLD-115: the companions the host runs (ARC-WORLD-119: free ones too).</summary>
     public IReadOnlyCollection<string> RunCompanions => _followers.Keys;
@@ -1798,7 +1805,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         AiExecutorRules.EndRun(run, this);
         FreeUnbegunCasts(run, queuedOnly: false);
         // ARC-AI-1315 (TS4): the attack starter's own run start failing (0x44D520) ends in the step apart as its other refusals do.
-        if (run.Bottom.Goal == GoalType.Attack) AiTileSharerRules.StepApart(this, npc, ownFidgetEnded: true);
+        if (run.Bottom.Goal == GoalType.Attack) AiTileSharerRules.StepApart(this, npc);
         return false;
     }
 
@@ -2552,7 +2559,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public bool FaceListener(string speaker, string listener)
     {
         if (!TryNpc(speaker, out var npc) || Tile(listener) is not { } there) return false;
-        if (Status(speaker) is not { IsDead: false, IsUnconscious: false } || !CanAct(speaker) || AnimationRunning(speaker)) return false;
+        if (Status(speaker) is not { IsDead: false, IsUnconscious: false } || !CanAct(speaker) || RunsBeyondFidget(speaker)) return false;
         FaceNpc(npc, there);
         return true;
     }
@@ -2567,7 +2574,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public AiAttackSwing BeginAttack(string id, string target)
     {
         if (!TryNpc(id, out var npc) || Values(id) is not { } values) return new(1, 1);
-        if (NpcCombatMode(id) is { } context) _session.SetCombatMode(_session.Version, SessionCombatant.Critter(id), true, context);
+        if (NpcCombatMode(id) is { } context) WriteCombatMode(id, true, context);
         // ARC-COMBAT-2597 (VC38): the NPC target's leader is followed up the chain to the PC (0x45DDA0), not only the direct leader.
         if (target == Pc || PcLeader(target) is not null && !(Status(Pc)?.IsDead ?? true)) HeroIntoCombatMode();
         // ARC-RENDER-038: the attack ART of the animation and the weapon the attacker's body shows (WA1, WA4), its frames, action frame
@@ -3953,11 +3960,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>ARC-RENDER-1544: puts the NPC into combat mode as the attack goal's start does (<see cref="BeginAttack"/>), for a caller that shows or tests what it wields.</summary>
     public SessionCombatModeResult? EnterCombatMode(string npc) =>
-        NpcCombatMode(npc) is { } context ? _session.SetCombatMode(_session.Version, SessionCombatant.Critter(npc), true, context) : null;
+        NpcCombatMode(npc) is { } context ? WriteCombatMode(npc, true, context) : null;
 
     public void LeaveCombatMode(string npc)
     {
-        if (NpcCombatMode(npc) is { } context) _session.SetCombatMode(_session.Version, SessionCombatant.Critter(npc), false, context);
+        if (NpcCombatMode(npc) is { } context) WriteCombatMode(npc, false, context);
     }
 
     /// <summary>ARC-WORLD-1840: the critter's own leader (0x45DE00): the hero, an NPC leader (a summoner, a script's group) or none (the session's <see cref="GameSessionOwner.QueryLeader"/>).</summary>
@@ -3967,12 +3974,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public string? PcLeader(string npc) => npc == Pc ? null : _session.QueryPcLeader(npc);
     public bool Waiting(string npc) => _session.QueryCompanion(npc).WaitBit;
     /// <summary>ARC-DEV-170 (B06): the routine of a leaderless NPC (the non-combat perform's branch, 0x4AC583): the unforced waypoint step, the unforced standpoint step when it answered 0
-    /// (WS11), each starting the walk goal to the waypoint or the standpoint. Left out (NOT READY): the fidget start (0x435CE0), the step apart (0x4364D0) after both answered 0 and the
-    /// 1 in 100 bark (0x4A8F90).</summary>
+    /// (WS11), each starting the walk goal to the waypoint or the standpoint; when both answered 0, an auto-animator's fidget start (0x435CE0, ARC-COMBAT-4061). Left out (NOT READY): the step apart
+    /// (0x4364D0) after both answered 0 and the 1 in 100 bark (0x4A8F90).</summary>
     public void RunRoutine(string npc)
     {
         if (RunRouteStep(npc, NpcRouteRules.UnforcedWaypoints, waypoints: true)) return;
-        RunRouteStep(npc, facts => NpcRouteRules.UnforcedStandpoint(facts, () => _session.AiRolls.Roll(AiRollPurpose.StandpointHourRoll, 1, NpcRouteRules.HourRollSides) == 1), waypoints: false);
+        if (!RunRouteStep(npc, facts => NpcRouteRules.UnforcedStandpoint(facts, () => _session.AiRolls.Roll(AiRollPurpose.StandpointHourRoll, 1, NpcRouteRules.HourRollSides) == 1), waypoints: false))
+            HoldAutoAnimatorFidget(npc);
     }
 
     public bool StartBackOff(string npc, string? target) =>
@@ -4056,7 +4064,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// ARC-AI-1315 (VA4, VAG4): the critters on the object's tile for the tile-sharer finder and the step apart (0x436720, 0x4364D0): the hero, the shown map's NPCs and the
     /// companions on it, dead ones included (<see cref="CrittersOn"/>), each with its life, its busy-run test (<see cref="GoalRunTable.BusyRun"/>) and a stand-in for the handle
     /// order: the original compares run-time pool handles (OM1), so the order of this list (the hero, the map's NPCs in the scene's order, then the companions) stands for it.
-    /// A critter that holds its idle fidget (<see cref="HoldsIdleFidget"/>: combat mode or auto-animating) is busy too.
+    /// A critter that holds its fidget run (goal 2, not carried) is busy by it (ARC-COMBAT-4061).
     /// </summary>
     public IReadOnlyList<AiTileCritter> TileCritters(string id)
     {
@@ -4066,23 +4074,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return CrittersOn(cell).Select(c => Sharer(c, goals, order++)).ToList();
     }
 
-    private AiTileCritter Sharer(string id, GoalRunTable goals, long order)
-    {
-        var run = goals.BusyRun(id) is not null;
-        var fidget = !run && HoldsIdleFidget(id);
-        return new(id, id == Pc, !DeadCritter(id), run || fidget, order, fidget);
-    }
-
-    /// <summary>
-    /// ARC-AI-3860 (ledger ATB10, ATB15) and ARC-AI-3976 (ATB25–ATB28): stands in for the fidget run (goal 2, not carried, so busy) that the original has on a PC or NPC and this table does
-    /// not hold: outside a round, past the start gate with cost 0, either auto-animating (<see cref="AutoAnimates"/>: the run loops by itself and a map insert starts it) or idle in combat
-    /// mode. The combat-mode case leaves the hero out with the turn-based option on (its entry starts a round, not a fidget); an NPC is not, because the end of any of its runs starts the
-    /// fidget again whatever the option says (0x4B4320). NOT READY (accepted, ATB16, ATB28): it also counts a critter busy that has lost the fidget to a stop from outside and not got it back.
-    /// </summary>
-    private bool HoldsIdleFidget(string id) =>
-        _session.QueryCombatRound() is null
-        && (AutoAnimates(id) || _session.QueryCombatMode(id == Pc ? SessionCombatant.Hero : SessionCombatant.Critter(id)) && !(id == Pc && _scene.HeroTurnBased?.Invoke() == true))
-        && AiExecutorRules.StartGate(this, id, 0);
+    private AiTileCritter Sharer(string id, GoalRunTable goals, long order) => new(id, id == Pc, !DeadCritter(id), goals.BusyRun(id) is not null, order);
 
     // ARC-AI-3976: the auto-animate bit (critter flags 2, 0x2) as the session left it (an elemental body writes it) over the data's; the hero's data holds none here.
     public bool AutoAnimates(string id) => (unchecked((uint)_session.QueryObjectFlags(id).Critter2(unchecked((int)(Fields(id)?.Critter?.Flags2 ?? 0)))) & AutoAnimates2) != 0;
@@ -4953,7 +4945,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (_session.QueryHero() is null || _session.QueryCombatMode(SessionCombatant.Hero)) return null;
         var context = (_scene.HeroCombatMode?.Invoke() ?? SessionCombatModeContext.RealTime) with { Entry = this };
-        _session.SetCombatMode(_session.Version, SessionCombatant.Hero, true, context);
+        WriteCombatMode(Pc, true, context);
         return context;
     }
 

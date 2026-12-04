@@ -46,6 +46,9 @@ public interface IGoalStepHost
     /// <summary>Steps <paramref name="run"/> once. Returns the run as the step left it and the real milliseconds of its next frame delay, or the end
     /// (<see cref="SessionGoalStepAnswer.End"/>).</summary>
     SessionGoalStepAnswer StepGoal(GoalRun run, FrameClocks clocks);
+
+    /// <summary>ARC-COMBAT-4061: the step just answered is closed, its run's slot freed when it ended: a host starts here what must not meet that run (the idle restart's fidget).</summary>
+    void GoalStepClosed() { }
 }
 
 /// <summary>Bounds of one <see cref="FrameStep"/> frame: sub-steps per frame (beyond them the rest of the frame is one step and its
@@ -351,6 +354,7 @@ public sealed class FrameStep
                 throw;
             }
             if (_session.EndGoalStep(firing.Handle, answer).Outcome == SessionGoalStepOutcome.Refused) tally.GoalStepsRefused++;
+            host.GoalStepClosed();
         }
         return ran;
     }

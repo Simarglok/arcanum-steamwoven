@@ -1,0 +1,113 @@
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
+/// <summary>
+/// ARC-COMBAT-4061 (ledger ATB10, ATB16, ATB25–ATB27, ATB32): the combat-mode, idle-restart and auto-animator fidgets are goal-2 runs on the session's table. The fidget start (0x435BD0,
+/// <see cref="HoldFidget"/>) is asked by the real-time entry into combat mode (0x4B3F80), by the stepper's idle restart after a done run (0x4B4320, <see cref="Fidget"/>), by the insert of an
+/// auto-animating PC or NPC into a sector (0x4F2020 → 0x435CE0), by the leaderless routine (0x4AC380) and by the hero's concealment ending in combat mode (0x45EE90). Leaving combat mode
+/// ends it. NOT READY: a fidget run is not saved (the original saves it), so a loaded critter that is only in combat mode stands until its next done run.
+/// </summary>
+public sealed partial class AreaAiHost
+{
+    private const int FidgetLeaveLevel = GoalInterruptRules.OrdinaryActions;
+    // The idle restarts asked while the done run's step was still open: its slot is freed by the step's close (GoalStepClosed), after which the fidget starts.
+    private readonly List<string> _fidgetsDue = [];
+    // The sector each loaded PC or NPC was last seen in: a new or another one is an insert into a sector's object list (0x4F2020).
+    private readonly Dictionary<string, ResidentSector> _inserted = new(StringComparer.Ordinal);
+    private (bool Combat, bool Concealed)? _heroMode;
+
+    /// <summary>
+    /// The fidget start (0x435BD0): the start gate with cost 0, no main run (a fidget is one, so no second one starts) and the art in animation 0; then goal 2 through the generic starter,
+    /// whose first node runs 5 animation-clock units later (ATB10). True when the run started.
+    /// </summary>
+    [OriginalFunction(0x435BD0, OriginalFunctionScope.Partial)]
+    private bool HoldFidget(string id)
+    {
+        if (!AiExecutorRules.StartGate(this, id, 0) || _session.QueryGoals().MainRunOf(id) is not null || FidgetArtAnimation(id) != TimedFidgetRules.StandAnimation) return false;
+        if (!StartFidgetRun(id)) return false;
+        _notices.Add(new(AreaAiNoticeKind.Fidget, id, null));
+        return true;
+    }
+
+    // 0x435CE0: the start for an auto-animating PC or NPC while no round runs.
+    [OriginalFunction(0x435CE0, OriginalFunctionScope.Partial)]
+    private void HoldAutoAnimatorFidget(string id)
+    {
+        if (_session.QueryCombatRound() is null && AutoAnimates(id)) HoldFidget(id);
+    }
+
+    /// <summary>The close of a goal step (<see cref="IGoalStepHost.GoalStepClosed"/>): the idle restarts the step asked for start now.</summary>
+    public void GoalStepClosed()
+    {
+        if (_fidgetsDue.Count == 0) return;
+        var due = _fidgetsDue.ToArray();
+        _fidgetsDue.Clear();
+        foreach (var id in due) HoldFidget(id);
+    }
+
+    // The combat-mode entry's last step and the leave branch (0x4B3F80): with the turn-based option off the entry starts the fidget, for a PC or NPC alike; leaving interrupts at level 3 a
+    // critter whose first run is the fidget.
+    private void CombatModeChanged(string id, bool entered, bool turnBased = false)
+    {
+        if (entered) { if (!turnBased && _scene.HeroTurnBased?.Invoke() != true) HoldFidget(id); }
+        else if (_session.QueryGoals().RunRunningGoal(id, GoalType.Fidget) is not null) InterruptRuns(id, FidgetLeaveLevel);
+        if (id == Pc && _heroMode is { } mode) _heroMode = mode with { Combat = entered };
+    }
+
+    private SessionCombatModeResult WriteCombatMode(string id, bool active, SessionCombatModeContext context)
+    {
+        var result = _session.SetCombatMode(_session.Version, id == Pc ? SessionCombatant.Hero : SessionCombatant.Critter(id), active, context);
+        if (result.Disposition == GameSessionDisposition.Changed && result.InCombatMode == active) CombatModeChanged(id, active, context.TurnBased);
+        return result;
+    }
+
+    // The hero's combat mode and concealment also change through the viewer's keys, so the host sees them in its frame. Concealing ends a held fidget (0x45EE90 interrupts at level 5, of which only the
+    // fidget's end is built here); concealment ending in combat mode starts one.
+    private void ObserveHeroMode()
+    {
+        if (_session.QueryHero() is null) { _heroMode = null; return; }
+        var now = (Combat: _session.QueryCombatMode(SessionCombatant.Hero), Concealed: _session.IsConcealed(SessionCombatant.Hero));
+        if (_heroMode is not { } was) { _heroMode = now; return; }
+        _heroMode = now;
+        // A round the entry began means the turn-based option was on.
+        if (now.Combat != was.Combat) CombatModeChanged(Pc, now.Combat, _session.QueryCombatRound() is not null);
+        if (now.Concealed == was.Concealed) return;
+        if (!now.Concealed) { if (now.Combat) HoldFidget(Pc); }
+        else if (_session.QueryGoals().RunRunningGoal(Pc, GoalType.Fidget) is { } held) EndNodes(_session.InterruptGoal(held.Handle, GoalInterruptRules.MaxLevel).Steps);
+    }
+
+    // 0x4F2020 → 0x435CE0: an auto-animating PC or NPC seen in a loaded sector for the first time (a map load, an arrival, a stream, a creation) or in another one gets its fidget; a round skips it.
+    private void ObserveInserts()
+    {
+        ObserveInsert(Pc);
+        foreach (var npc in _npcs.Keys) ObserveInsert(npc);
+        foreach (var follower in _followers.Keys)
+            if (!_npcs.ContainsKey(follower)) ObserveInsert(follower);
+    }
+
+    [OriginalFunction(0x4F2020, OriginalFunctionScope.Partial)]
+    private void ObserveInsert(string id)
+    {
+        if (!AutoAnimates(id)) return;
+        if (Tile(id) is not { } at || !Listed(id)) { _inserted.Remove(id); return; }
+        var sector = ResidentSector.Of(at);
+        if (_inserted.TryGetValue(id, out var was) && was == sector) return;
+        _inserted[id] = sector;
+        HoldAutoAnimatorFidget(id);
+    }
+
+    // A run of the owner other than overlays and a held fidget: what the callers that asked for a running animation before the fidgets were held still ask.
+    private bool RunsBeyondFidget(string id) =>
+        _session.QueryGoals().RunsOf(id).Any(r => !AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal) && r.Bottom.Goal != GoalType.Fidget);
+
+    // ATB27 and CombatAnomalyProfile.AutoAnimatorNeverWanders: whether an auto-animator's fidget gives way where its main run would refuse (Steamwoven).
+    private bool AutoFidgetGivesWay(string id, GoalRun held) =>
+        held.Bottom.Goal == GoalType.Fidget && !_session.Rules.Combat.AutoAnimatorNeverWanders && AutoAnimates(id);
+
+    private void ForgetHeldFidgets() { _fidgetsDue.Clear(); _inserted.Clear(); _heroMode = null; }
+}

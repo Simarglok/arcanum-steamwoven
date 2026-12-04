@@ -1196,3 +1196,23 @@ Installed data (1.0.7.4, a census run once, not a committed test): the 13 PC pro
 
 Built (ARC-COMBAT-4060): `SoundCueRules.PcSoundBase` sets the sound base of every hero sound (`HeroSounds`: also its attack bark and the other critter offsets), and the viewer plays the hero's fidget sound on its tile; native smoke stage `fidget` requires the request with the base + 3.
 
+### Held fidget runs (ARC-COMBAT-4061)
+
+ARC-COMBAT-4061 (one reading, F1, 2026-12-04, the decompiled export; nothing run):
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| ATB32 | the fidget start and its callers (0x435BD0; 0x4B4320, 0x4B3F80, 0x435CE0, 0x45EE90; 0x4F2020, 0x4AC380, 0x54DE50) | The start returns at once in a network game; it needs the start gate with cost 0 (in a round only the current participant), no goal-2 run (0x4234F0, the first run), no main run (0x423300) and the art in animation 0. The combat-mode entry asks it with the turn-based option off, for a PC or NPC alike; the leave branch interrupts at level 3 a holder of a goal-2 run. Concealment (0x45EE90) interrupts at level 5 first and, when cleared in combat mode, starts it. 0x435CE0 (bit set, no round) is called by the sector insert and by the leaderless routine when both route steps answer 0. The global 0x4B4320 tests is the round flag (0x5FC22C). The PC's right button (0x54DE50) calls 0x4B4320 after its successful interrupt. | Original |
+| ATB33 | what ends a held fidget (0x4AD200, 0x4AD800, 0x4424070, 0x4298D0) | The heartbeat's far path interrupts at level 4 on every pass that takes it (no round, not dead; auto-animators too); the talk check's level-2 interrupt ends it; a run interrupted from outside is freed with no idle restart, except the run whose event is being processed, which is marked done and takes the done path. The continue test ends no run when combat mode is left except at the last frame. | Original |
+| ATB34 | saving (SV2, SV3) | Every slot in use is saved with its event, so a held fidget is saved and loads into its slot; the load's sector insert starts one only for auto-animators. Whether that insert meets the saved slot needs a run-time order. | Original; the load order open |
+
+Built (ARC-COMBAT-4061): the fidgets are goal-2 runs on the session's table, started by `AreaAiHost.HoldFidget`: the real-time combat-mode entry of an NPC and of the hero
+(leaving ends it), the stepper's idle restart after a done run (once the done run's slot is free, `IGoalStepHost.GoalStepClosed`), the first sight of an auto-animating PC or NPC
+in a loaded sector or in another one outside a round, the leaderless routine's end, and the hero's concealment ending in combat mode (concealing ends a held fidget). The
+tile-sharer rules and the move order read the held run (the stand-in of ARC-AI-3860 and ARC-AI-3976 is gone), and the viewer draws its stand frames as the timed fidget's.
+Callers that asked for a running animation before still do not count a fidget (a follower's own walk, the speaker's turn to the listener, a window move that forgets a standing
+NPC); under `AutoAnimatorNeverWanders` Steamwoven lets an auto-animator's fidget give way to the wander start and to the NPC-led follower's loyalty step, the Original
+setting refuses both. A technical difference in both settings (ATB14, ATB26): a looping holder farther than 30 tiles from the hero keeps its run, shows the standing art and
+asks again after 1 s, where the original ends and restarts it without pause; the heartbeat's far path ends it either way. NOT READY: a fidget run is not saved (ATB34), the
+right button's restart and its facing write (ATB32) are not built, of concealment's level-5 interrupt only the fidget's end is built, and the hero's concealment is the only
+one that starts a fidget when cleared.

@@ -26,7 +26,8 @@ public sealed partial class AreaAiHost
     /// </summary>
     public void LoyaltyCheck(string npc, bool followStarted)
     {
-        if (followStarted || AnimationRunning(npc)) return;
+        // ARC-COMBAT-4061: an auto-animator's fidget is a running goal here in the Original setting only (CombatAnomalyProfile.AutoAnimatorNeverWanders).
+        if (followStarted || AnimationRunning(npc) && !(_session.QueryGoals().MainRunOf(npc) is { } held && AutoFidgetGivesWay(npc, held) && !RunsBeyondFidget(npc))) return;
         if (Leader(npc) is not { } leader || leader == Pc) return;
         if (_session.QueryNpcLink(npc) is not { } link) return;
         NpcLoyaltyStep(npc, leader, link.Forced);

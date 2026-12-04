@@ -66,8 +66,8 @@ public static class HeroAttackBackRules
     /// ARC-COMBAT-3667 (0x434B00 with the hero as the attacker, ledger ATB9, ATB11, ATB12): the part of the attack starter behind its default-throw branch. A refused start gate
     /// (<paramref name="gate"/> false) returns with nothing else. A hero in Body of Air (<paramref name="bodyOfAir"/>) or with an equal attack goal queued
     /// (<paramref name="equalQueued"/>) is refused and the critters on its tile step apart (0x4364D0). Then the tile-sharer finder (0x436720) with the hero as the source: a
-    /// blocker it names is asked to step aside (0x4363E0), no attack starts and no step apart follows; a busy hero, one that holds its combat-mode fidget (ATB10), finds none.
-    /// Then <paramref name="startRun"/>, the level-3 interrupt and the run start: a refusal steps apart, with the hero's fidget ended (ARC-AI-3860).
+    /// blocker it names is asked to step aside (0x4363E0), no attack starts and no step apart follows; a busy hero, one that holds its fidget run (ATB10), finds none.
+    /// Then <paramref name="startRun"/>, the level-3 interrupt and the run start: a refusal steps apart (its interrupt has ended a held fidget).
     /// </summary>
     public static HeroAttackStart Start(IAiPerformWorld world, bool gate, bool bodyOfAir, bool equalQueued, Func<bool> startRun)
     {
@@ -79,8 +79,8 @@ public static class HeroAttackBackRules
             if (AiTileSharerRules.AskBlocker(world, AiSchedulerRules.Pc)) return HeroAttackStart.TileSharer;
             if (startRun()) return HeroAttackStart.Started;
         }
-        // The run start was asked (its interrupt ends the fidget) exactly when neither test before it refused.
-        AiTileSharerRules.StepApart(world, AiSchedulerRules.Pc, ownFidgetEnded: !bodyOfAir && !equalQueued);
+        // A run start that was asked has interrupted the hero's runs, its fidget among them; a refusal before it leaves the fidget held.
+        AiTileSharerRules.StepApart(world, AiSchedulerRules.Pc);
         return HeroAttackStart.Refused;
     }
 

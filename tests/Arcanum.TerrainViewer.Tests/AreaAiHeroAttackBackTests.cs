@@ -176,9 +176,15 @@ public sealed class AreaAiHeroAttackBackTests
         var hero = AreaAiHostRebindTests.HeroCell;
         AreaAiNpc[] npcs = both ? [new(f.A, f.RowA, hero), new(f.B, f.RowB, hero)] : [new(f.A, f.RowA, hero)];
         var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), npcs) with { HeroTurnBased = () => turnBased });
+        // The host's first frame sees the hero out of combat mode; the next one sees the entry and, with the turn-based option off, starts the fidget (ARC-COMBAT-4061).
+        host.Frame(0);
         if (heroInCombat) f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        host.Frame(1);
+        Assert.AreEqual(heroInCombat && !turnBased, HeroFidgets(f), "the hero holds its fidget run");
         return (f, host);
     }
+
+    private static bool HeroFidgets(AreaAiHostRebindTests.Fixture f) => f.Session.QueryGoals().RunsOf(AiSchedulerRules.Pc).Any(r => r.Bottom.Goal == GoalType.Fidget);
 
     private static GoalType? Goal(AreaAiHost host, string npc) => host.RunOf(npc)?.Bottom.Goal;
 
@@ -235,28 +241,32 @@ public sealed class AreaAiHeroAttackBackTests
         var (f, host) = Stacked(both: true, heroInCombat: true);
         using var _ = f;
 
-        Assert.AreEqual(HeroAttackStart.Refused, host.HeroStartsAttack(true, false, false, () => false));
+        // The refused run start has made its level-3 interrupt.
+        Assert.AreEqual(HeroAttackStart.Refused, host.HeroStartsAttack(true, false, false, () => { f.Session.InterruptGoals(AiSchedulerRules.Pc, 3); return false; }));
 
         Assert.AreEqual(AiSchedulerRules.Pc, host.RunOf(f.A)!.Bottom.Target);
         Assert.AreEqual(AiSchedulerRules.Pc, host.RunOf(f.B)!.Bottom.Target);
     }
 
-    private static void EntersCombat(AreaAiHostRebindTests.Fixture f, string npc) => Assert.AreEqual(GameSessionDisposition.Changed,
-        f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Critter(npc), true, new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } }).Disposition);
+    private static void EntersCombat(AreaAiHost host, string npc) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, host.EnterCombatMode(npc)?.Disposition);
 
     [TestMethod]
-    [DataRow(false, DisplayName = "turn-based option off")]
-    [DataRow(true, DisplayName = "turn-based option on: a done run starts the NPC's fidget all the same")]
-    public void An_idle_npc_in_combat_mode_is_busy_for_the_tile_sharer_rules(bool turnBased)
+    [DataRow(false, DisplayName = "turn-based option off: the entry starts the fidget")]
+    [DataRow(true, DisplayName = "turn-based option on: the entry starts none, a done run does")]
+    public void An_idle_npc_in_combat_mode_holds_its_fidget_and_is_busy_for_the_tile_sharer_rules(bool turnBased)
     {
         var (f, host) = Stacked(both: true, heroInCombat: false, turnBased);
         using var _ = f;
-        EntersCombat(f, f.A);
+        EntersCombat(host, f.A);
+        Assert.AreEqual(turnBased ? null : GoalType.Fidget, Goal(host, f.A));
+        if (turnBased) host.IdleRestart(f.A, default);
 
+        Assert.AreEqual(GoalType.Fidget, Goal(host, f.A));
         CollectionAssert.AreEqual(new[] { f.A }, host.TileCritters(f.B).Where(c => c.Busy).Select(c => c.Id).ToArray());
         Assert.IsFalse(AiTileSharerRules.AskBlocker(host, f.A), "as the source it finds nobody");
         Assert.AreEqual(1, AiTileSharerRules.StepApart(host, f.B), "the step apart does not count it: only B is asked to leave the hero");
-        Assert.IsNull(Goal(host, f.A));
+        Assert.AreEqual(GoalType.Fidget, Goal(host, f.A));
         Assert.AreEqual(GoalType.PleaseMove, Goal(host, f.B));
     }
 
@@ -265,12 +275,16 @@ public sealed class AreaAiHeroAttackBackTests
     {
         var (f, host) = Stacked(both: false, heroInCombat: false);
         using var _ = f;
-        EntersCombat(f, f.A);
+        EntersCombat(host, f.A);
         var tile = host.TileCritters(f.A);
 
         Assert.IsFalse(AiTileSharerRules.AskBlocker(host, AiSchedulerRules.Pc));
         Assert.IsFalse(AiTileSharerRules.PleaseMove(host, tile.Single(c => c.Pc), tile.Single(c => c.Id == f.A)));
-        Assert.IsNull(Goal(host, f.A));
+        Assert.AreEqual(GoalType.Fidget, Goal(host, f.A));
+
+        host.LeaveCombatMode(f.A);
+
+        Assert.IsNull(Goal(host, f.A), "leaving combat mode ends the fidget");
     }
 
     [TestMethod]
@@ -293,6 +307,8 @@ public sealed class AreaAiHeroAttackBackTests
         var f = AreaAiHostRebindTests.Open(changeB: AutoAnimating);
         var hero = AreaAiHostRebindTests.HeroCell;
         var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [new(f.A, f.RowA, hero), new(f.B, f.RowB, hero)]));
+        // The first frame is the load's insert of the auto-animator into its sector.
+        host.Frame(0);
         return (f, host);
     }
 
@@ -303,11 +319,12 @@ public sealed class AreaAiHeroAttackBackTests
         using var _ = f;
         var tile = host.TileCritters(f.A);
 
-        CollectionAssert.AreEqual(new[] { f.B }, tile.Where(c => c.Busy && c.FidgetOnly).Select(c => c.Id).ToArray());
+        Assert.AreEqual(GoalType.Fidget, Goal(host, f.B), "the auto-animator holds its fidget run");
+        CollectionAssert.AreEqual(new[] { f.B }, tile.Where(c => c.Busy).Select(c => c.Id).ToArray());
         Assert.IsFalse(AiTileSharerRules.AskBlocker(host, f.B), "as the source it finds nobody");
         Assert.IsFalse(AiTileSharerRules.PleaseMove(host, tile.Single(c => c.Pc), tile.Single(c => c.Id == f.B)), "it is not asked to move");
         Assert.AreEqual(1, AiTileSharerRules.StepApart(host, f.A), "the step apart does not count it: only A is asked to leave the hero");
-        Assert.IsNull(Goal(host, f.B));
+        Assert.AreEqual(GoalType.Fidget, Goal(host, f.B));
         Assert.AreEqual(GoalType.PleaseMove, Goal(host, f.A));
     }
 
@@ -319,6 +336,7 @@ public sealed class AreaAiHeroAttackBackTests
         Assert.IsFalse(host.TileCritters(f.A).Any(c => c.Busy), "setup: nobody is busy");
 
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteObjectFlag(f.Session.Version, f.A, SessionObjectFlagField.Critter2, 0x2, true, false).Disposition);
+        host.Frame(2);
 
         CollectionAssert.AreEqual(new[] { f.A }, host.TileCritters(f.B).Where(c => c.Busy).Select(c => c.Id).ToArray());
     }
