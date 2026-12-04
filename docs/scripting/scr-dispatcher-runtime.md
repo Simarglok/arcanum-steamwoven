@@ -1114,3 +1114,11 @@ Slice 4 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3
 - Use item with skill (79) starts the goal only for an NPC of the shown map picking a portal's lock (SX3, SX4; use and dialog hosts, #3578 for the rest). Try to steal 100 coins (115) waits for pick pocket (task S15).
 - X2 (an uninitialised attachee type without attachee) is reachable only through
   call-script and is left to the slice that admits calls.
+
+## Nested triggered scripts (ARC-SCRIPT-3529)
+
+First part of slice 6 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3523), [ledger NSC1–NSC9](../research/ledger/scripts.md#scripts-fired-inside-a-running-script-arc-script-3529).
+
+- The original runs a script raised by an action at once, inside the action, with run state of its own; its only re-entry flag among the triggers is the taking-damage one.
+- `ScrNestingPolicy` (one per shown map's use host) holds every nesting rule of the host's triggered scripts: the taking-damage flag; no destroy or unlock script of an object inside itself, and a bound of 16 nested scripts over all points (project limits). A refused trigger runs nothing: a damage goes on, a death goes on, a destroy keeps its object.
+- **NOT READY:** the hosts still apply a run's effects after the run, and the interpreter's overlay sets stand in for the immediate writes.

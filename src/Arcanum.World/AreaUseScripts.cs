@@ -1831,8 +1831,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     // ARC-DEV-254 (GT198): the original's guard (global 0x5FC26C) is set around the point-0x17 script call only; a damage dealt while it runs skips the script.
-    private bool _inTakingDamage;
-
     /// <summary>
     /// ARC-DEV-254 (MIG13 S14j, GT198–GT203): the taking-damage script (attachment point 0x17, 23) of <paramref name="victim"/>, an object of the shown map (any type: the original runs it for portals, containers, scenery and items too), run by the
     /// damage apply 0x4B4390 before the destroyed, invulnerable and wall gates and before the resistance step. The triggerer is the damage's attacker (<paramref name="attacker"/>, null for a damage without one: a script's own damage,
@@ -1843,19 +1841,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         using var _host = ScrRefusalRecord.ForHost("use-script RunTakingDamage");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
-        if (_inTakingDamage) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "nested damage: the guard skips the script");
+        if (_nesting.IsRunning(ScrPoint.TakingDamage)) return NestingBlocked(ScrNestingVerdict.DamageGuard, "taking-damage");
         var attachee = new ScrObjectRef(_shownMap, victim);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.TakingDamage) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        using var nested = _nesting.Enter(ScrPoint.TakingDamage, victim);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "taking-damage");
         var previous = _clicked;
         _clicked = (victim, row);
-        _inTakingDamage = true;
         try
         {
             var run = ScrDispatcher.RunObject(new(ScrPoint.TakingDamage, attachee, attacker, null), this, new() { Rules = Remember(rules), Admission = Admission });
             return Finish(run, _ => "a teleport from a taking-damage script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
-        finally { _inTakingDamage = false; _clicked = previous; }
+        finally { _clicked = previous; }
     }
 
     /// <summary>
@@ -1996,6 +1995,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var attachee = new ScrObjectRef(_shownMap, victim);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Dying) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        using var nested = _nesting.Enter(ScrPoint.Dying, victim);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "dying");
         var previous = _clicked;
         _clicked = (victim, row);
         try
@@ -2021,28 +2022,26 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         // ARC-AI-1634: a danger setter reached while another danger script of this host is being applied (the script's stop attacking or set-state effect, which the session commits while the outer run's effects are still
-        // being applied) runs its script nested, as the original's does (the setter has no guard: the state bits written before the script keep a call from entering twice); the run is counted, and the nesting is
-        // bounded so that a script chain cannot grow without end.
-        if (_dangerRunDepth >= MaxDangerRunDepth) return Early(AreaScriptedUseOutcome.Refused, $"nested danger scripts: the depth bound {MaxDangerRunDepth} is reached");
-        if (_dangerRunDepth > 0) NestedDangerRuns++;
+        // being applied) runs its script nested, as the original's does (the setter has no guard: the state bits written before the script keep a call from entering twice); the run is counted.
+        var inDanger = _nesting.IsRunning(ScrPoint.EnterCombat) || _nesting.IsRunning(ScrPoint.ExitCombat);
+        using var nested = _nesting.Enter(point, npc);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "danger");
+        if (inDanger) NestedDangerRuns++;
         var previous = _clicked;
         _clicked = (npc, row);
-        _dangerRunDepth++;
         try
         {
             var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, new() { Rules = Remember(rules), Admission = Admission });
             return Finish(run, _ => "a teleport from a danger-point script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
-        finally { _dangerRunDepth--; _clicked = previous; }
+        finally { _clicked = previous; }
     }
-
-    private int _combatPassDepth;
 
     /// <summary>
     /// ARC-SCRIPT-2820 (TQ12, exe read 2026-11-19): the start-combat (15) or end-combat (16) script of <paramref name="npc"/>, an NPC of the shown map, through the script dispatcher (0x441980) at the two places the original calls it: the AI gate 0x4A8570 (16 in real
     /// time only, then 15, on every AI pass of an NPC in combat mode; the NPC's danger source as the triggerer, none without one) and the turn-based subturn end 0x4B7630 (16 for the outgoing non-PC actor, the actor as the triggerer too). The NPC is the attachee, no extra object,
     /// line 0, under <see cref="Admission"/> (the set of the other NPC combat scripts); its slot is kept as map changes (<see cref="SlotProperty"/>). Both callers ignore the answer. An NPC that is not a row of the shown map, or has no script at the point, runs nothing.
-    /// The original has no guard; a script whose effects reach the same pass again runs nested, so the depth is bounded (<see cref="MaxDangerRunDepth"/>).
+    /// The original has no guard; a script whose effects reach the same pass again runs nested, so the depth is bounded (<see cref="ScrNestingPolicy"/>).
     /// </summary>
     public AreaScriptedUse RunCombatPassPoint(int point, string npc, ScrObjectRef? triggerer, ScrRuleProfile rules)
     {
@@ -2052,16 +2051,16 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var attachee = new ScrObjectRef(_shownMap, npc);
         if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        if (_combatPassDepth >= MaxDangerRunDepth) return Early(AreaScriptedUseOutcome.Refused, $"nested combat pass scripts: the depth bound {MaxDangerRunDepth} is reached");
+        using var nested = _nesting.Enter(point, npc);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "combat pass");
         var previous = _clicked;
         _clicked = (npc, row);
-        _combatPassDepth++;
         try
         {
             var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, new() { Rules = Remember(rules), Admission = Admission });
             return Finish(run, _ => "a teleport from a combat pass script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
-        finally { _combatPassDepth--; _clicked = previous; }
+        finally { _clicked = previous; }
     }
 
     /// <summary>
@@ -2069,7 +2068,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// experience award, the alignment step and the kill log) runs through the script dispatcher (0x441980) when an NPC dies: the dead NPC (<paramref name="victim"/>) as the triggerer, the follower as the attachee, the PC leader
     /// (<paramref name="leader"/>) as the extra object, line 0, under <see cref="Admission"/> (the set of the other NPC point scripts); its slot is kept as map changes (<see cref="SlotProperty"/>). The kill step ignores the
     /// answer. A follower that is not a row of the shown map, or has no script at the point, runs nothing. The original has no guard; a script whose effects kill another NPC reaches the loop again nested, so the depth is bounded
-    /// (<see cref="MaxDangerRunDepth"/>).
+    /// (<see cref="ScrNestingPolicy.MaxDepth"/>).
     /// </summary>
     public AreaScriptedUse RunLeaderKilling(string follower, string victim, ScrObjectRef leader, ScrRuleProfile rules)
     {
@@ -2078,19 +2077,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var attachee = new ScrObjectRef(_shownMap, follower);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.LeaderKilling) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        if (_leaderKillingDepth >= MaxDangerRunDepth) return Early(AreaScriptedUseOutcome.Refused, $"nested leader-killing scripts: the depth bound {MaxDangerRunDepth} is reached");
+        using var nested = _nesting.Enter(ScrPoint.LeaderKilling, follower);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "leader-killing");
         var previous = _clicked;
         _clicked = (follower, row);
-        _leaderKillingDepth++;
         try
         {
             var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderKilling, attachee, new ScrObjectRef(_shownMap, victim), leader), this, new() { Rules = Remember(rules), Admission = Admission });
             return Finish(run, _ => "a teleport from a leader-killing script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
-        finally { _leaderKillingDepth--; _clicked = previous; }
+        finally { _clicked = previous; }
     }
-
-    private int _leaderKillingDepth;
 
     /// <summary>
     /// ARC-SCRIPT-2860 (TQ11, exe read 2026-11-19, UL1-UL3): the unlock script (attachment point 3) of <paramref name="target"/>, a portal or container of the shown map, which both open attempts (0x4AEB70, 0x4AED80) run through the script
@@ -2105,20 +2102,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var attachee = new ScrObjectRef(_shownMap, target);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Unlock) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        if (_unlocking.Contains(target)) return Early(AreaScriptedUseOutcome.Refused, "this object's unlock script is already running: a nested open attempt on it does not run it again");
+        using var nested = _nesting.Enter(ScrPoint.Unlock, target);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "unlock");
         var previous = _clicked;
         _clicked = (target, row);
-        _unlocking.Add(target);
         try
         {
             var run = ScrDispatcher.RunObject(new(ScrPoint.Unlock, attachee, opener, null), this, new() { Rules = Remember(rules), Admission = Admission });
             return Finish(run, _ => "a teleport from an unlock script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false);
         }
-        finally { _unlocking.Remove(target); _clicked = previous; }
+        finally { _clicked = previous; }
     }
-
-    private readonly HashSet<string> _unlocking = new(StringComparer.Ordinal);
-
 
     /// <summary>
     /// ARC-SCRIPT-2860 (UL2): what the open attempt reads from an unlock run (<see cref="RunUnlock"/>): true when the dispatcher answered 0 ("skip default", which includes a script that runs past its last line), so the attempt answers 4 and refuses the
@@ -2137,7 +2131,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// (<paramref name="healer"/>, the heal record's parent; null for a heal with none) is the triggerer, the target the attachee, line 0, under <see cref="Admission"/> (the set of the other NPC point scripts); its slot is kept as map
     /// changes (<see cref="SlotProperty"/>). The record's source (a critter parent's wielded weapon, 0x4B23B0) is the extra object in the original; it is none here (the spell host knows no weapon identity, and MG36 passes the caster no weapon). The caller reads <see cref="RaiseRefuses"/>.
     /// A target that is not a row of the shown map, or has no script at the point, runs nothing (the raise goes on). The original has no guard; a script whose effects raise the same creature again reaches this call nested, so the depth is bounded
-    /// (<see cref="MaxDangerRunDepth"/>) and a deeper call runs nothing.
+    /// (<see cref="ScrNestingPolicy.MaxDepth"/>) and a deeper call runs nothing.
     /// </summary>
     public AreaScriptedUse RunRaise(string target, ScrObjectRef? healer, ScrRuleProfile rules)
     {
@@ -2146,19 +2140,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var attachee = new ScrObjectRef(_shownMap, target);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Raise) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        if (_raiseRunDepth >= MaxDangerRunDepth) return Early(AreaScriptedUseOutcome.Refused, $"nested raise scripts: the depth bound {MaxDangerRunDepth} is reached");
+        using var nested = _nesting.Enter(ScrPoint.Raise, target);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "raise");
         var previous = _clicked;
         _clicked = (target, row);
-        _raiseRunDepth++;
         try
         {
             var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, attachee, healer, null), this, new() { Rules = Remember(rules), Admission = Admission });
             return Finish(run, _ => "a teleport from a raise script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
-        finally { _raiseRunDepth--; _clicked = previous; }
+        finally { _clicked = previous; }
     }
-
-    private int _raiseRunDepth;
 
     /// <summary>
     /// ARC-MAGIC-1167 (RZ2): whether a raise run (<see cref="RunRaise"/>) refuses the raise: the dispatcher's "skip default" (return 0 of 0x441980, which the applier tests as <c>result == 0</c>, 0x4B5A4E), as for the taking-damage script
@@ -2167,10 +2159,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     public static bool RaiseRefuses(AreaScriptedUse ran) => TakingDamageVetoes(ran);
 
-    /// <summary>ARC-AI-1634: how deep danger scripts may nest (the dispatcher's own call bound, <see cref="ScrRunOptions.MaxCallDepth"/>'s default).</summary>
-    public const int MaxDangerRunDepth = 16;
+    // ARC-SCRIPT-3529: the one nesting policy of the triggered scripts this host runs (ledger NP6).
+    private readonly ScrNestingPolicy _nesting = new();
 
-    private int _dangerRunDepth;
+    private AreaScriptedUse NestingBlocked(ScrNestingVerdict verdict, string kind) => verdict switch
+    {
+        ScrNestingVerdict.DamageGuard => new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "nested damage: the guard skips the script"),
+        ScrNestingVerdict.SameObject => Early(AreaScriptedUseOutcome.Refused, $"this object's {kind} script is already running: it does not run again inside itself"),
+        _ => Early(AreaScriptedUseOutcome.Refused, $"nested {kind} scripts: the depth bound {ScrNestingPolicy.MaxDepth} is reached"),
+    };
 
     /// <summary>ARC-AI-1634: how many danger-script runs of this host began while another was being applied (the logged nested runs of <see cref="RunDangerPoint"/>).</summary>
     public int NestedDangerRuns { get; private set; }
@@ -2202,6 +2199,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var attachee = new ScrObjectRef(_shownMap, victim);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Bust) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        using var nested = _nesting.Enter(ScrPoint.Bust, victim);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "bust");
         var previous = _clicked;
         _clicked = (victim, row);
         try
@@ -2229,6 +2228,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var attachee = new ScrObjectRef(_shownMap, victim);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Destroy) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        using var nested = _nesting.Enter(ScrPoint.Destroy, victim);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "destroy");
         var previous = _clicked;
         _clicked = (victim, row);
         try
@@ -2246,7 +2247,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     private bool DestroyScenery(ScrObjectRef obj)   // ARC-SCRIPT-3565: a trap object too (the same object destroy 0x43CCA0)
     {
-        if (AlreadyDestroyed(obj) || _destroyingScenery.Contains(obj.Code)) return true;
+        if (AlreadyDestroyed(obj) || _nesting.IsRunning(ScrPoint.Destroy, obj.Code)) return true;
         switch (RunDestroyPointGate(obj, false))
         {
             case DestroyPointFate.Failed: return false;
@@ -2263,8 +2264,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return applied;
     }
 
-    private readonly HashSet<string> _destroyingScenery = new(StringComparer.Ordinal);
-
     private enum DestroyPointFate { Proceed, Kept, Failed }
 
     /// <summary>
@@ -2274,17 +2273,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private DestroyPointFate RunDestroyPointGate(ScrObjectRef obj, bool forBreak)
     {
         if (Slot(obj, ScrPoint.Destroy) is not { Script: > 0 }) return DestroyPointFate.Proceed;
-        _destroyingScenery.Add(obj.Code);
-        try
-        {
-            var ran = RunDestroyPoint(obj.Code, _lastRules ?? _session.Rules.Scripts);
-            // ARC-SCRIPT-2686: only a break's or an item's gate keeps its run for the viewer (a script's destroy has its own caller to show it); ARC-SCRIPT-2749: every run is kept in order, so two deleting steps in one pass show both.
-            if (forBreak) KeepDestroyPointRun(ran);
-            // A point run that did not apply (a nested refusal the plan could not see, a callee the set does not admit) leaves the object and fails the run: the original has no such case, so nothing is destroyed on a guess.
-            if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport) return DestroyPointFate.Failed;
-            if (DyingStops(ran)) return DestroyPointFate.Kept;
-        }
-        finally { _destroyingScenery.Remove(obj.Code); }
+        var ran = RunDestroyPoint(obj.Code, _lastRules ?? _session.Rules.Scripts);
+        // ARC-SCRIPT-2686: only a break's or an item's gate keeps its run for the viewer (a script's destroy has its own caller to show it); ARC-SCRIPT-2749: every run is kept in order, so two deleting steps in one pass show both.
+        if (forBreak) KeepDestroyPointRun(ran);
+        // A point run that did not apply (a nested refusal the plan could not see, a callee the set does not admit) leaves the object and fails the run: the original has no such case, so nothing is destroyed on a guess.
+        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport) return DestroyPointFate.Failed;
+        if (DyingStops(ran)) return DestroyPointFate.Kept;
         return DestroyPointFate.Proceed;
     }
 
@@ -2300,7 +2294,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // The row's own entity id is the code the scripts and the guard use (the viewer names a container by its inventory holder id).
         if (_content is null || Row(obj) is not { } row) return true;
         obj = new ScrObjectRef(_shownMap, EntityId(row));
-        if (_destroyingScenery.Contains(obj.Code)) return true;
+        if (_nesting.IsRunning(ScrPoint.Destroy, obj.Code)) return true;
         return RunDestroyPointGate(obj, true) == DestroyPointFate.Proceed;
     }
 
@@ -2319,7 +2313,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var row = carried ?? Row(obj);
         if (row is not { Type: >= FirstItemType and <= LastItemType }) return true;
         obj = new ScrObjectRef(_shownMap, EntityId(row));
-        if (_destroyingScenery.Contains(obj.Code)) return true;
+        if (_nesting.IsRunning(ScrPoint.Destroy, obj.Code)) return true;
         var previous = _clicked;
         if (carried is not null) _clicked = (obj.Code, carried);
         try { return RunDestroyPointGate(obj, true) == DestroyPointFate.Proceed; }
@@ -2412,6 +2406,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (row.Key.RuntimeMap != _shownMap) return Early(AreaScriptedUseOutcome.Refused, "the object is not on the shown map");
         var attachee = new ScrObjectRef(_shownMap, entity);
         if (Slot(attachee, ScrPoint.Use) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        using var nested = _nesting.Enter(ScrPoint.Use, entity);
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "trap");
         var previous = _clicked;
         _clicked = (entity, row);
         try
