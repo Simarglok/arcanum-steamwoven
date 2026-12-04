@@ -79,11 +79,13 @@ stays KEEP, also when named with `--finalize-failed` (a name stands only for a m
 A gamepad export gate (`tools/local_dev/gamepad_export_gates.py`) runs its command in a process group of its own and
 returns only when the whole group has ended, also after a time-out, a command killed by a signal or one that failed and
 left processes running (a `dotnet publish`, a Godot run): what is left gets SIGTERM, then SIGKILL, and the gate waits
-for the end without a limit. A stop signal to the gate runner ends the group first
-([ARC-DEV-4051](https://github.com/Simarglok/arcanum-steamwoven/issues/4051)). Not covered: a process that leaves the
-gate's group (starts its own session or group), and the group of a gate whose runner is killed with SIGKILL; the latter
-leaves no ordinary exit status of the step, so the candidate waits for a restart, while for the former only the process
-check guards it.
+for the end without a limit. A stop signal to the gate runner ends the group first, without the grace on SIGINT
+([ARC-DEV-4051](https://github.com/Simarglok/arcanum-steamwoven/issues/4051)). Not covered:
+
+- a process that leaves the gate's group (starts its own session or group): only the process check guards it;
+- the gate's group when the runner is killed with SIGKILL: the step then has no ordinary exit status, so the candidate
+  waits for a restart, but the launch queue no longer reaches that group and may start the next run beside it
+  ([#4079](https://github.com/Simarglok/arcanum-steamwoven/issues/4079)).
 
 ## Interrupted exports (ARC-DEV-3796)
 

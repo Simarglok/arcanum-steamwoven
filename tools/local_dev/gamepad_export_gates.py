@@ -260,23 +260,25 @@ def validate_reports(evidence: Path, head: str) -> set[str]:
     return required
 
 
-def _group_ended(child: subprocess.Popen, seconds: float | None) -> bool:
-    """Wait up to `seconds` (None: without limit) for the gate's command and every member of its group to end."""
+def _group_ended(child: subprocess.Popen, seconds: float | None, hurry: list[int] | None = None) -> bool:
+    """Wait up to `seconds` (None: without limit; no longer once `hurry` holds a SIGINT) for the gate's command and
+    every member of its group to end."""
     deadline = None if seconds is None else time.monotonic() + seconds
     while child.poll() is None or run_queue._signal_started_group(child.pid, 0):
-        if deadline is not None and time.monotonic() >= deadline:
+        if hurry and signal.SIGINT in hurry or deadline is not None and time.monotonic() >= deadline:
             return False
         time.sleep(GATE_POLL_SECONDS)
     return True
 
 
-def _end_group(child: subprocess.Popen) -> bool:
+def _end_group(child: subprocess.Popen, stops: list[int]) -> bool:
     """ARC-DEV-4051: nothing of the gate's process group outlives it. True when something was left to stop. After
-    SIGKILL the wait has no limit: a returned status would let `clean` take the step as ended."""
+    SIGKILL the wait has no limit: a returned status would let `clean` take the step as ended. SIGINT cuts the grace
+    short: the export endpoint's `subprocess.run` kills this runner a quarter of a second after a Ctrl+C."""
     if _group_ended(child, 0):
         return False
     run_queue._signal_started_group(child.pid, signal.SIGTERM)
-    if not _group_ended(child, GATE_GRACE_SECONDS):
+    if not _group_ended(child, GATE_GRACE_SECONDS, stops):
         run_queue._signal_started_group(child.pid, signal.SIGKILL)
         _group_ended(child, None)
     return True
@@ -304,7 +306,7 @@ def run_command(command: list[str], stream, budget: float, environment: dict[str
             time.sleep(GATE_POLL_SECONDS)
     finally:
         if child is not None:
-            left = _end_group(child)
+            left = _end_group(child, stops)
         for number, handler in previous.items():
             if handler != signal.SIG_IGN:
                 signal.signal(number, handler)

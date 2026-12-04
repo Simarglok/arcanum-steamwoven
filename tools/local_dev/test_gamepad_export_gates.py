@@ -218,20 +218,31 @@ class GamepadGateProcessGroupTests(unittest.TestCase):
         self.assertIn(b'GAMEPAD_GATE_LEFTOVER_PROCESSES_STOPPED', log)
 
     def test_stopped_runner_ends_the_gate_group_and_leaves_no_receipt(self):
+        self.stop_runner(signal.SIGTERM, 'plain')
+
+    def test_interrupted_runner_kills_a_deaf_grandchild_without_the_grace(self):
+        self.assertLess(self.stop_runner(signal.SIGINT, 'stubborn'), 3)
+
+    def stop_runner(self, number, grandchild):
+        """Signal a runner process during its gate; the seconds until it ended."""
         runner = subprocess.Popen([sys.executable, '-B', '-m', 'tools.local_dev.gamepad_export_gates',
                                    '--evidence', str(self.evidence), '--head', HEAD, '--log', 'sdk-info.log', '--',
-                                   *self.command('sleeps')], cwd=Path(__file__).resolve().parents[2])
+                                   *self.command('sleeps', grandchild)], cwd=Path(__file__).resolve().parents[2])
         try:
             deadline = time.monotonic() + 20
             while not self.marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)
-            runner.send_signal(signal.SIGTERM)
-            self.assertEqual(runner.wait(30), -signal.SIGTERM)
+            self.assertTrue(self.marker.exists())
+            sent = time.monotonic()
+            runner.send_signal(number)
+            self.assertEqual(runner.wait(30), -number)
+            took = time.monotonic() - sent
         finally:
             if runner.poll() is None:
                 runner.kill(); runner.wait()
         self.assert_ended()
         self.assertFalse((self.evidence / 'sdk-info.log.result.json').exists())
+        return took
 
 
 if __name__ == '__main__': unittest.main()
