@@ -149,6 +149,8 @@ public static class AreaPremadeBrowserArtLayout
             {
                 if (!breakWords) return false;
                 end = LastFitting(font, text, start, width);
+                // A space right after the broken word's last letter goes with it, so the next line does not start with it.
+                if (end + 1 < text.Length && text[end + 1] == ' ') end++;
             }
             var line = new List<(int, AreaArtGlyph)>();
             var x = 0;

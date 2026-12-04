@@ -162,6 +162,9 @@ public sealed class AreaTextFontsTests
         Assert.IsTrue(steamwoven.Fits);
         CollectionAssert.AreEqual(new[] { (0, 23), (0, 35), (0, 47) }, steamwoven.Lines.Select(line => (line.X, line.Y)).ToArray());
         CollectionAssert.AreEqual(new[] { 3, 4, 4 }, steamwoven.Lines.Select(line => line.Glyphs.Count).ToArray());
+        // A space after the word's last fitting letter stays on that line: glyphs 3 wide advancing 5, "abcd " then "ef".
+        var spaced = new AreaArtFont(Enumerable.Range(0, 225).Select(_ => new AreaInterfaceFrame(3, 12, new byte[3 * 12 * 4], 5)).ToArray());
+        CollectionAssert.AreEqual(new[] { 5, 2 }, AreaTextFontLayout.Centred(spaced, 12, (0, 0, 18, 82), "abcd ef").Lines.Select(line => line.Glyphs.Count).ToArray());
         // An area narrower than one glyph still takes a character a line.
         Assert.AreEqual(2, AreaTextFontLayout.Centred(font, 12, (0, 0, 3, 82), "ab").Lines.Count);
     }
