@@ -9,18 +9,22 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-COMBAT-4061 (ledger ATB10, ATB16, ATB25–ATB27, ATB32): the combat-mode, idle-restart and auto-animator fidgets are goal-2 runs on the session's table. The fidget start (0x435BD0,
 /// <see cref="HoldFidget"/>) is asked by the real-time entry into combat mode (0x4B3F80), by the idle restart (0x4B4320, <see cref="Fidget"/>) after a done run of the stepper and after the PC's right button (ARC-COMBAT-4100, <see cref="RestartHeroIdle"/>), by the insert of an
-/// auto-animating PC or NPC into a sector (0x4F2020 → 0x435CE0), by the leaderless routine (0x4AC380) and by the hero's concealment ending in combat mode (0x45EE90). Leaving combat mode
-/// ends it. ARC-COMBAT-4099: a fidget run is saved with the other goal runs (ATB34, SV2) and a host built over the restored table shows the art its frame holds (<see cref="RestoreFidgetArts"/>); the
+/// auto-animating PC or NPC into a sector (0x4F2020 → 0x435CE0), by the leaderless routine (0x4AC380) and by a PC's or NPC's concealment ending in combat mode (0x45EE90, which first interrupts
+/// the critter's runs at level 5: built for the changes of the hero's concealment, ARC-COMBAT-4101). Leaving combat mode ends it. ARC-COMBAT-4099: a fidget run is saved with the other goal runs (ATB34, SV2) and a host built over the restored table shows the art its frame holds (<see cref="RestoreFidgetArts"/>); the
 /// insert that follows a load meets the held run, so an auto-animator holds exactly one.
 /// </summary>
 public sealed partial class AreaAiHost
 {
     private const int FidgetLeaveLevel = GoalInterruptRules.OrdinaryActions;
+    // 0x45EE90's first step, set or clear alike (ledger ATB36): every run whose current goal has priority 1..4 ends; a priority-5 goal stops the walk.
+    private const int ConcealmentLevel = 5;
     // The idle restarts asked while the done run's step was still open: its slot is freed by the step's close (GoalStepClosed), after which the fidget starts.
     private readonly List<string> _fidgetsDue = [];
     // The sector each loaded PC or NPC was last seen in: a new or another one is an insert into a sector's object list (0x4F2020).
     private readonly Dictionary<string, ResidentSector> _inserted = new(StringComparer.Ordinal);
     private (bool Combat, bool Concealed)? _heroMode;
+    // The NPCs the session held concealed when last looked: one that left the set was cleared (0x45EE90).
+    private string[] _concealedNpcs = [];
     private readonly Dictionary<string, int> _autoAnimateData = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -80,20 +84,57 @@ public sealed partial class AreaAiHost
         return result;
     }
 
-    // The hero's combat mode and concealment also change through the viewer's keys, so the host sees them in its frame. Concealing ends a held fidget (0x45EE90 interrupts at level 5, of which only the
-    // fidget's end is built here); concealment ending in combat mode starts one.
+    // The hero's combat mode and the concealment also change through the viewer's keys and the session's own writes, so the host sees them in its frame (and at once after the
+    // attack event's clear). The concealment is taken first: a concealed hero's combat entry starts no fidget (its art is the crouch) in either order of the two.
     private void ObserveHeroMode()
     {
-        if (_session.QueryHero() is null) { _heroMode = null; return; }
+        if (_session.QueryHero() is null) { _heroMode = null; _concealedNpcs = []; return; }
         var now = (Combat: _session.QueryCombatMode(SessionCombatant.Hero), Concealed: _session.IsConcealed(SessionCombatant.Hero));
+        var concealed = _session.QueryConcealment().Npcs;
+        var cleared = _concealedNpcs.Length == 0 ? [] : _concealedNpcs.Except(concealed, StringComparer.Ordinal).ToArray();
+        if (!_concealedNpcs.SequenceEqual(concealed, StringComparer.Ordinal)) _concealedNpcs = [.. concealed];
         if (_heroMode is not { } was) { _heroMode = now; return; }
         _heroMode = now;
+        var handled = now.Concealed != was.Concealed ? HeroConcealmentChanged(now.Concealed) : [];
         // A round the entry began means the turn-based option was on.
         if (now.Combat != was.Combat) CombatModeChanged(Pc, now.Combat, _session.QueryCombatRound() is not null);
-        if (now.Concealed == was.Concealed) return;
-        if (!now.Concealed) { if (now.Combat) HoldFidget(Pc); }
-        else EndHeldFidget(Pc, GoalInterruptRules.MaxLevel);
+        foreach (var npc in cleared)
+            if (Hosts(npc) && !handled.Contains(npc)) ConcealmentCleared(npc);
     }
+
+    // 0x45EE30: every change of the hero's concealment is put on the PC and on each critter of its follower tree, one that already had the state among them, each through 0x45EE90:
+    // the level-5 interrupt, then the art (an NPC's is the host's, written for a critter that can act), then, when cleared, the fidget of a critter in combat mode.
+    private string[] HeroConcealmentChanged(bool concealed)
+    {
+        ConcealmentChanged(Pc, concealed);
+        var followers = _session.QueryFollowerTree(Pc).Where(Hosts).ToArray();
+        foreach (var follower in followers) ConcealmentChanged(follower, _session.IsConcealed(SessionCombatant.Critter(follower)));
+        return followers;
+    }
+
+    private void ConcealmentChanged(string id, bool concealed)
+    {
+        InterruptRuns(id, ConcealmentLevel);
+        if (!concealed) { ConcealmentCleared(id); return; }
+        if (id == Pc) return;
+        // The change is seen whether or not the critter can act: the art is written only for one that can (0x45D790), and no later read writes it.
+        _crouchFlag.Add(id);
+        if (!Active(id)) return;
+        ShowArt(id, AiExecutorRules.ConcealedAnimation, Math.Max((Clip(id, AiExecutorRules.ConcealedAnimation)?.Frames ?? 1) - 1, 0));
+    }
+
+    // The clear's last two steps: the standing art, then the fidget start (0x435BD0, whose own tests decide) for a PC or NPC in combat mode. The hero's art is the viewer's.
+    private void ConcealmentCleared(string id)
+    {
+        if (id != Pc)
+        {
+            SyncCrouch(id);
+            if (Active(id)) ShowArt(id, TimedFidgetRules.StandAnimation, 0);
+        }
+        if (InCombatMode(id)) HoldFidget(id);
+    }
+
+    private bool Hosts(string npc) => _npcs.ContainsKey(npc) || _followers.ContainsKey(npc);
 
     // Ends the owner's fidget run alone: its other runs, overlays among them, stay.
     private void EndHeldFidget(string id, int level)
@@ -140,5 +181,5 @@ public sealed partial class AreaAiHost
                 ShowArt(run.Owner, frame.Animation, frame.FrameIndex);
     }
 
-    private void ForgetHeldFidgets() { _fidgetsDue.Clear(); _inserted.Clear(); _autoAnimateData.Clear(); _heroMode = null; }
+    private void ForgetHeldFidgets() { _fidgetsDue.Clear(); _inserted.Clear(); _autoAnimateData.Clear(); _heroMode = null; _concealedNpcs = []; }
 }
