@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 // ARC-SCRIPT-4012 (ledger IV89, IV90) opt-in (DAT_ROOT): a made weapon or armour with wield scripts, as the installed inventory sources make them (6084, 8068 and more), worn by Percival Toone: the best-items wield runs its
-// wield-on script, the rewield 0x465530 runs wield off then wield on, and the take of the worn item back runs wield off, each on Percival. ARC-SCRIPT-4022 (ledger IV104, IV105): the armour whose wield-on effects touch skills no weapon is scored with (8072, 8091, 8094, 8195) or whose run reads the power ratio between its changes (8224) is worn too, with those effects on him.
+// wield-on script, the rewield 0x465530 runs wield off then wield on, and the take of the worn item back runs wield off, each on Percival. ARC-SCRIPT-4039 (IV110): a made weapon (6084, 6091) chosen again stays on. ARC-SCRIPT-4022 (ledger IV104, IV105): the armour whose wield-on effects touch skills no weapon is scored with (8072, 8091, 8094, 8195) or whose run reads the power ratio between its changes (8224) is worn too, with those effects on him.
 [TestClass]
 public sealed class AreaMadeItemNpcWieldOriginalTests
 {
@@ -84,6 +84,15 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
         Assert.IsTrue(session.QueryNpcWorn(percival)?.Worn.Any(worn => worn.Item == entity) == true, string.Join("; ", wield.Steps.Select(step => $"{step.Slot} {step.Wielded} {step.Unsupported} {step.Failure}")));
 
         var target = combat.Critter(percival)!.Target!;
+        if (item.Kind.Type == SessionItemType.Weapon)
+        {
+            // ARC-SCRIPT-4039 (IV110): the worn weapon chosen again stays on and runs nothing.
+            var held = session.QueryNpcEffects(target)!.Entries.ToArray();
+            var again = session.RewieldNpc(session.Version, percival, allSlots: false, world);
+            Assert.AreEqual((GameSessionDisposition.NoChange, 0), (again.Disposition, again.Steps.Count), "chosen again");
+            CollectionAssert.AreEqual(held, session.QueryNpcEffects(target)!.Entries.ToArray());
+        }
+
         if (added is not null)
         {
             var effects = session.QueryNpcEffects(target)!.Entries.Select(effect => effect.Number).ToList();

@@ -121,28 +121,34 @@ public partial class TerrainViewerApp
             Require(session.QueryMapInventory(new(map.RuntimeMap))!.Holders.Single(h => h.Entity == target.Holder.Entity).Dead, "the corpse can be looted");
             Require(experience is null || session.QueryHeroExperience()!.Experience > experience, "the kill paid experience");
             // ARC-COMBAT-1720: the auto switch host path (0x4B5580 → 0x4B83E0): a wear that broke the weapon asks the session for the best weapon against the struck NPC. The weapon is not really
-            // broken here (the pre-made hero holds one weapon), so the same weapon comes back: nothing with the setting off, the weapon with it on.
+            // broken here (the pre-made hero holds one weapon): still worn and eligible it is chosen again and nothing moves (ARC-SCRIPT-4039); with the slot emptied, as a loss leaves it, the same weapon comes back.
             if (wielded is not null)
             {
                 var wearStep = new SessionWearStep(SessionWearStepKind.AttackerWeapon, DamageRecipient.Attacker, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, wielded.Entity, 1, SessionWearSkip.None,
                     new Arcanum.Session.ItemDurabilityResult(GameSessionDisposition.Changed, GameSessionFailure.None, null, Arcanum.Simulation.Items.ItemBreakStep.Broken, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, session.Version), null);
                 var brokeWear = new SessionAttackWearResult(GameSessionDisposition.Changed, GameSessionFailure.None, [wearStep], GameSessionFailure.None, session.Version);
                 var savedSettings = _gameSettings;
+                void LoseWeapon() => Require(session.Unequip(session.Version, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, _ => SessionInsertVerdict.Accepted).Disposition == GameSessionDisposition.Changed, "the weapon slot is emptied");
                 try
                 {
                     Require(HeroWeaponWornOut(brokeWear, target.Row, false) is null, "auto switch off: nothing is wielded after a broken weapon");
                     _gameSettings = _gameSettings with { AutoSwitchWeapons = true };
+                    Require(HeroWeaponWornOut(brokeWear, target.Row, false) is null, "auto switch on: a still-eligible weapon chosen again stays on");
+                    LoseWeapon();
                     Require(HeroWeaponWornOut(brokeWear, target.Row, false) == wielded.Entity, "auto switch on: the best weapon is wielded after a broken weapon");
                     Require(session.QueryEquipment().Worn.Any(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && w.Entity == wielded.Entity), "the hero wields it");
                     // ARC-COMBAT-1738: the no-ammunition case (0x4B3170) and the struck hero's lost weapon (0x4B4390) reach the same re-wield.
                     Require(HeroOutOfAmmunition(AttackRefusal.None, target.Row, false) is null, "a served attack calls no re-wield");
+                    LoseWeapon();
                     Require(HeroOutOfAmmunition(AttackRefusal.OutOfAmmunition, target.Row, false) == wielded.Entity, "auto switch on: no ammunition wields the best weapon");
                     var heroStruck = new SessionAttackResult(GameSessionDisposition.Changed, GameSessionFailure.None, null, DamageRecipient.Target, null, null, null, GameSessionFailure.None, session.Version)
                         { Criticals = [new SessionCriticalStep(SessionCriticalStepKind.DropWeapon, DamageRecipient.Target, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, wielded.Entity, SessionCriticalStepOutcome.Dropped, null)] };
+                    LoseWeapon();
                     Require(HeroWeaponLostToStrike(heroStruck, target.Row, false) == wielded.Entity, "auto switch on: a struck hero's dropped weapon wields the best weapon");
                     // ARC-COMBAT-2698: a thrown weapon the ammunition check refused re-wields the same way; a throw that was not refused calls nothing.
                     var refusedThrow = new SessionHeroThrowResult(GameSessionDisposition.Changed, GameSessionFailure.None, null, session.Version) { AmmunitionShort = true };
                     Require(HeroThrowOutOfAmmunition(refusedThrow with { AmmunitionShort = false }, target.Row) is null, "a served throw calls no re-wield");
+                    LoseWeapon();
                     Require(HeroThrowOutOfAmmunition(refusedThrow, target.Row) == wielded.Entity, "auto switch on: a refused thrown weapon wields the best weapon");
                     _gameSettings = _gameSettings with { AutoSwitchWeapons = false };
                     Require(HeroOutOfAmmunition(AttackRefusal.OutOfAmmunition, target.Row, false) is null && HeroWeaponLostToStrike(heroStruck, target.Row, false) is null, "auto switch off: the two cases change nothing");
