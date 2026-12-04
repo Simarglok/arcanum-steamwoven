@@ -653,6 +653,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     public IReadOnlyList<ScrObjectRef>? ContainersNearItem(ScrObjectRef item) => ItemCentre(item) is { } cell ? ContainersAround(cell) : null;
 
+    /// <summary>ARC-SCRIPT-4010 (ledger IV80, IV81): the containers in the vicinity of the hero, the attachee an insert-item script named in the item's place with assign object (2947): the scan is centred on the
+    /// attachee's own location field, the hero's live tile. Null for any other object, a hero named on another map or one without a tile.</summary>
+    public IReadOnlyList<ScrObjectRef>? ContainersNearHero(ScrObjectRef hero) => IsPc(hero) && hero.Map == _shownMap && Place(hero) is { } cell ? ContainersAround(cell) : null;
+
     /// <summary>ARC-SCRIPT-2376 (IV25, PG3): the scenery in the vicinity of an item, the attachee of its insert-item script, around the same centre as <see cref="ContainersNearItem"/> (null when the item has none).</summary>
     public IReadOnlyList<ScrObjectRef>? SceneryNearItem(ScrObjectRef item) => ItemCentre(item) is { } cell ? SceneryAround(cell) : null;
 
