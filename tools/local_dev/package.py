@@ -17,7 +17,8 @@ ARC-DEV-3478: no other package run rebuilds it, so a player package run (and `./
 rebuild command when the installed profiling package holds neither the commit it packaged nor a later one.
 
 ARC-DEV-3949: with --hold-while-playing (`./arcanum daily`) the playing mode is read right before the installed build would
-be replaced; while it is on, nothing is replaced and the run ends with HELD_EXIT.
+be replaced; while it is on, nothing is replaced and the run ends with HELD_EXIT. ARC-DEV-4053: it is also read right before
+the native smoke starts the exported app; while it is on, the app is not started and the run ends the same way.
 """
 from __future__ import annotations
 
@@ -55,7 +56,7 @@ PROFILING_INSTRUCTION = Path("docs/workflow/mac-performance-monitoring.md")
 DEBUG_ENTITLEMENT = "com.apple.security.get-task-allow"
 SMOKE_PASS = ("ARC-UI-014 native-smoke launcher PASS", "ARC-UI-011 native-smoke main menu PASS")
 SMOKE_MINUTES = 10.0
-HELD_EXIT = 119  # ARC-DEV-3949: built, but not installed because the owner was playing; no failure of the commit
+HELD_EXIT = 119  # ARC-DEV-3949/4053: not installed because the owner was playing; no failure of the commit
 DROPPED_PREFIXES = ("ARC_", "ARCANUM_", "DAT_ROOT", "LAUNCHER_SETTINGS_", "WORLD_DIAGNOSTIC_")
 BOTTLES = 32  # GameFolderLocator.MaxBottles
 KEPT_VARIABLES = frozenset({"ARCANUM_QUEUE_TICKET", "ARCANUM_QUEUE_KIND"})
@@ -98,7 +99,7 @@ class PackageError(Exception):
 
 
 class PackageHeld(PackageError):
-    """ARC-DEV-3949: the installed build was left in place because the owner was playing."""
+    """ARC-DEV-3949/4053: the installed build was left in place because the owner was playing."""
 
 
 def owner_playing() -> str | None:
@@ -419,6 +420,11 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             # An automated run keeps its settings and saves in an isolated folder (ViewerStoragePaths); the launcher file is
             # a fresh one, so the launcher detects the game folder as a player's first start would.
             smoke_environment = dict(environment, LAUNCHER_SETTINGS_TEST_PATH=str(work / "launcher.cfg"), ARC_AREA_MAP_SMOKE_ONLY="menu")
+            # ARC-DEV-4053: the build before it may have taken minutes; the app is not started beside a game of the owner.
+            reason = owner_playing() if hold_while_playing else None
+            if reason is not None:
+                raise PackageHeld(f"the native smoke did not start the exported app: the owner is playing ({reason}); nothing "
+                                  f"is installed into {output / platform.folder}")
             text = step("smoke-menu", [str(executable), "--", "--native-smoke"], source, smoke_environment, logs, runner, SMOKE_MINUTES)
             check_smoke_log(text, commit, platform.user_folder)
             smoked = f"PASS (launcher and main menu, own user folder {platform.user_folder})"

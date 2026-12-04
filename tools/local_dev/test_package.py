@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 import zipfile
 
-from tools.local_dev import package, run_queue
+from tools.local_dev import daily, package, run_queue
 
 
 class PackageTests(unittest.TestCase):
@@ -154,6 +154,29 @@ class PackageTests(unittest.TestCase):
         with mock.patch.object(package, "owner_playing", return_value=None):
             self.run_package(hold_while_playing=True)
         self.assertFalse((folder / "Arcanum Steamwoven.app" / "marker").exists())
+
+    def test_the_exported_app_is_not_started_while_the_owner_plays_when_asked_to_hold(self) -> None:  # ARC-DEV-4053
+        passes = "ARC-UI-014 native-smoke launcher PASS\nARC-UI-011 native-smoke main menu PASS\n"
+        self.smoke_text = (f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {self.commit[:10]} · 2026-10-28 "
+                           f"user=/u/{package.USER_FOLDER}\n" + passes)
+        flags = list(daily.package_step("mac", self.commit, "PASS").command[3:])  # what `./arcanum daily` asks of the builder
+        options = vars(package.parser().parse_args(["mac", *flags]))
+        asked = options["hold_while_playing"]
+
+        def playing() -> str | None:  # the game starts during the build, after daily's own read before the step
+            return "game running" if any("--export-release" in command for command, _ in self.calls) else None
+
+        with mock.patch.object(package, "owner_playing", side_effect=playing):
+            with self.assertRaisesRegex(package.PackageHeld, "did not start the exported app.*game running"):
+                self.run_package(smoke_folder=self.root, hold_while_playing=asked)
+            self.assertFalse([command for command, _ in self.calls if "--native-smoke" in command])
+            self.assertFalse((self.root / "out" / "macos").exists())
+            self.run_package(smoke_folder=self.root)  # the owner's own package run smokes and installs as before
+        self.assertIn("--native-smoke", self.calls[-1][0])
+        self.calls.clear()
+        with mock.patch.object(package, "owner_playing", return_value=None):
+            self.run_package(smoke_folder=self.root, hold_while_playing=asked)
+        self.assertIn("--native-smoke", self.calls[-1][0])
 
     def test_the_builder_run_as_a_script_reads_the_manual_playing_switch_and_exits_held(self) -> None:  # ARC-DEV-3949
         with mock.patch.object(package, "package", side_effect=package.PackageHeld("held")) as built, \
