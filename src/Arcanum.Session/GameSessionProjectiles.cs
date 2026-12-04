@@ -281,13 +281,21 @@ public sealed partial class GameSessionOwner
     /// item of the wielded weapon's prototype the hero holds (<see cref="SameKindSpare"/>), else the wielded one. Null (nothing is thrown and the weapon stays in the hand; the attack goal starts only if the host did not take the default-throw branch, ARC-COMBAT-3981): no hero or
     /// no wielded weapon, a weight outside 0..<see cref="ThrowRules.MaxWeight"/>, a wielded item that is no melee weapon (the session's own limit, TW7), a weapon the remove check refuses, or an item switched off.
     /// </summary>
-    public string? QueryDefaultThrowItem(SessionThrow requested)
+    public string? QueryDefaultThrowItem(SessionThrow requested) => DefaultThrowItem(requested, spare: true);
+
+    /// <summary>
+    /// ARC-COMBAT-3982 (ledger TA2, TW1; exe 0x434B00): the item the attack starter throws, which the attacked hero's response and the returned boomerang's go through: the item in the weapon slot
+    /// itself, never a spare (0x462930 is the click's, <see cref="QueryDefaultThrowItem"/>). Null on the same conditions as the click's.
+    /// </summary>
+    public string? QueryAttackStartThrowItem(SessionThrow requested) => DefaultThrowItem(requested, spare: false);
+
+    private string? DefaultThrowItem(SessionThrow requested, bool spare)
     {
         ArgumentNullException.ThrowIfNull(requested);
         if (QueryHeroAttack() is not { } hero || requested.Weight is < 0 or > ThrowRules.MaxWeight || hero.Weapon.Kind != WeaponKind.Weapon || hero.Skill != CombatSkill.Melee
             || !_equipment.Worn.TryGetValue(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, out var wielded)
             || Arcanum.Simulation.Equipment.EquipmentRules.CheckRemove(wielded.Item) != Arcanum.Simulation.Equipment.EquipmentRefusal.None) return null;
-        var item = SameKindSpare(wielded.Entity, requested) ?? wielded.Entity;
+        var item = (spare ? SameKindSpare(wielded.Entity, requested) : null) ?? wielded.Entity;
         return QueryItemOff(_actor.Map, item, dataOff: false) ? null : item;
     }
 

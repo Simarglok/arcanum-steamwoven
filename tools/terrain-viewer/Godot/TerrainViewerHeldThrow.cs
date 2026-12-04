@@ -242,27 +242,35 @@ public partial class TerrainViewerApp
     /// when a throw started, or was refused with its notice; false when there was nothing to start. Either way a caller that took the default-throw branch
     /// (<see cref="HeroTakesDefaultThrow"/>) starts no attack goal (ARC-COMBAT-3981).
     /// </summary>
-    private bool TryDefaultThrowClick(AreaCombatTarget target) => TryDefaultThrowAt(NpcCell(target.Row), target.Entity);
+    private bool TryDefaultThrowClick(AreaCombatTarget target) => TryDefaultThrowAt(NpcCell(target.Row), target.Entity, starter: false);
 
     /// <summary>
     /// ARC-COMBAT-2735 (ledger RH2, TW1): the Alt attack on a door, window, container, scenery or wall with a "default throws" weapon wielded: the attack start builds the throw goal with the object's <b>location</b> as for any
     /// attacker target, so the click throws at the object's tile and strikes no object unless the line of fire names a blocker. The answer is <see cref="TryDefaultThrowClick"/>'s.
     /// </summary>
     private bool TryDefaultThrowObjectClick(AreaObjectRecord row, string entity) =>
-        _areaSession is { } owner && LiveCell(owner, row) is { } tile && TryDefaultThrowAt(tile, entity);
+        _areaSession is { } owner && LiveCell(owner, row) is { } tile && TryDefaultThrowAt(tile, entity, starter: false);
 
-    private bool TryDefaultThrowAt(CellCoord tile, string targetName)
+    /// <summary>
+    /// ARC-COMBAT-3982 (ledger TA2, 0x434B00): the attack starter's default throw on a critter or an object: as the click's, but the item thrown is the wielded weapon itself, never a spare
+    /// (<see cref="GameSessionOwner.QueryAttackStartThrowItem"/>).
+    /// </summary>
+    private bool TryDefaultThrowStart(AttackGoal goal) => goal.Target is { } critter ? TryDefaultThrowAt(NpcCell(critter.Row), critter.Entity, starter: true)
+        : _areaSession is { } owner && LiveCell(owner, goal.Row) is { } tile && TryDefaultThrowAt(tile, goal.Entity, starter: true);
+
+    private bool TryDefaultThrowAt(CellCoord tile, string targetName, bool starter)
     {
         if (_areaSession is not { } owner || _inventoryHost is null || HeroRunsHost() is null || _worldActor.Session is not AreaGridSession) return false;
         // A click while the weapon waits on the cursor for the throw goal's first node is a repeat click: the goal is pending, the click is taken (the original's start branch ignores an equal goal).
         if (_gameCursorItem is { } waiting) return waiting.Item == _defaultThrowCursorItem && HeroRunsHost()?.ThrowRun is not null;
-        if (HeroDefaultThrowWeight() is not { } weight || owner.QueryDefaultThrowItem(new(weight)) is not { } item) return false;
+        if (HeroDefaultThrowWeight() is not { } weight
+            || (starter ? owner.QueryAttackStartThrowItem(new(weight)) : owner.QueryDefaultThrowItem(new(weight))) is not { } item) return false;
         _gameCursorItem = new GameCursorItem(item, _inventoryHost.ItemName(owner, item, _hoverNames?.Catalog), owner, CurrentAreaMap);
         _defaultThrowCursorItem = item;
         var started = ThrowGameCursorItem(tile);
         // A throw that did not start leaves the weapon where it is: the cursor holds it only until the throw goal's first node (HeroThrowEnds clears it when that node refuses).
         if (!started) { _gameCursorItem = null; _defaultThrowCursorItem = null; }
-        GD.Print($"ARC-COMBAT-2524 default-throw-click item={item} target={targetName} tile={tile.X},{tile.Y} started={started}");
+        GD.Print($"{(starter ? "ARC-COMBAT-3982 default-throw-start" : "ARC-COMBAT-2524 default-throw-click")} item={item} target={targetName} tile={tile.X},{tile.Y} started={started}");
         return true;
     }
 

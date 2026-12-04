@@ -1123,9 +1123,11 @@ flag) goes on to the attack. The attack-back follows it (`HeroAttackBackRules.Ta
 throw refused, the cursor holding another item, Body of Air) leaves no attack behind and the weapon in the hand; the original's refused throw loses the weapon
 (TA1, a technical bug, not reproduced). The click's block returns the same way: ARC-COMBAT-3981 (one reading, F1, 2026-12-04, the decompiled export of 0x54ED30, nothing run) read it
 again (inlined in the click, not through 0x434B00; critters and Alt-clicked objects alike; nothing runs after the call to 0x434F80), and the viewer's attack click and Alt
-object click now ask the same `HeroAttackBackRules.TakesDefaultThrow` and start no attack once it holds, leaving a running attack and the approaches as they are. The
-attack-back's throw picks a spare as the click does, not the wielded item
-([#3982](https://github.com/Simarglok/arcanum-steamwoven/issues/3982)).
+object click now ask the same `HeroAttackBackRules.TakesDefaultThrow` and start no attack once it holds, leaving a running attack and the approaches as they are.
+ARC-COMBAT-3982 (one reading, F1, 2026-12-04, the decompiled export checked against the full listing's call lines, nothing run): the starter passes the item in the
+weapon slot itself to the removal and the throw starter; neither it, the throw starter nor the removal asks the spare finder 0x462930 (the click is the only combat
+path that does). The attack-back picking a spare was a reconstruction slip: since #3982 the attack-back and the returned boomerang's response throw the wielded
+weapon (`QueryAttackStartThrowItem`), in both modes without a switch, and the click keeps the spare.
 
 ARC-COMBAT-3861 (one reading, F1, 2026-12-03, the executable exports and the installed data; nothing run) read the timed random fidget:
 
