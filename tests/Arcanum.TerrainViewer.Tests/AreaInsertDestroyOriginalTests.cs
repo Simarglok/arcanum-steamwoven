@@ -21,7 +21,7 @@ public sealed class AreaInsertDestroyOriginalTests
         "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
         "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", "arcanum1-024-fixed", "--area-map-sector", $"{x >> 6},{y >> 6}"]), default);
 
-    private static Func<int, EffectRule?> InstalledEffects(string root)
+    internal static Func<int, EffectRule?> InstalledEffects(string root)
     {
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root, "Arcanum").Plan!).Stack!;
         var game = AreaStartingHero.Table(stack, AreaStartingHero.EffectsPath, ContentLoadPhase.GameStart, true, out var detail) ?? throw new InvalidOperationException(detail);

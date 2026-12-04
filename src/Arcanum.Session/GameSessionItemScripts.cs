@@ -797,6 +797,8 @@ public sealed partial class GameSessionOwner
         // not the session's.
         private GameSessionFailure Plan(ScrEffectRequest change)
         {
+            // ARC-SCRIPT-4002 (IV79; 0x4E9F70, 0x4EA100): both return at once for an object that is no PC or NPC, so on a junk pile or a container nothing happens (a talisman's remove-item script as it leaves one).
+            if (change.Object.Map == _map && _owner.IsContainerHolder(change.Object.Code)) return GameSessionFailure.None;
             if (change.Object.Code != Wearer || change.Object.Map != _map) return GameSessionFailure.ItemScriptUnsupported;
             if (_npc is not null) return PlanNpc(change);
             var number = change.Effect;

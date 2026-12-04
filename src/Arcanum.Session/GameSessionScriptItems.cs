@@ -72,6 +72,16 @@ public sealed partial class GameSessionOwner
         return [.. points];
     }
 
+    // ARC-SCRIPT-4002: a made or kit item's list row holds no script point, so a move reads the item-event points of the slots the session kept or the item inherits from its prototype:
+    // get, insert item and remove item (wield off and the drop are the host's facts and the wear record's).
+    private SessionItemFacts WithMoveScripts(string entity, SessionItemFacts facts)
+    {
+        List<int>? known = null;
+        foreach (var point in (ReadOnlySpan<int>)[SessionScriptPoint.Get, SessionScriptPoint.InsertItem, SessionScriptPoint.RemoveItem])
+            if (!facts.HasScript(point) && QueryItemScriptSlot(entity, point) is { Script: > 0 }) (known ??= []).Add(point);
+        return known is null ? facts : facts with { ScriptPoints = [.. facts.ScriptPoints, .. known] };
+    }
+
     /// <summary>
     /// ARC-SCRIPT-1279 (WO7): what destroy item named would do to the first item of <paramref name="holder"/>'s list named <paramref name="name"/> (the destroy 0x43CCA0, the one destroy path of
     /// <see cref="DestroyObject"/>): refused when the item has a destroy (2), remove-item (28) or, worn by the hero, wield-off (25) script, which the session does not run here (an NPC's worn item runs 25 under a script host, ARC-SCRIPT-2885; the destroy script can refuse the destroy and the
