@@ -287,17 +287,19 @@ def _end_group(child: subprocess.Popen, stops: list[int]) -> bool:
 def run_command(command: list[str], stream, budget: float, environment: dict[str, str]) -> int:
     """Run one gate command as the leader of its own process group and return only when the whole group has ended,
     whatever ended the command: its own exit, a signal or the budget (124). A stop signal to this process, which no
-    longer reaches the command by itself, ends the group first and is then raised again."""
+    longer reaches the command by itself, ends the group first and is then raised again. Inside a queue run the group is
+    registered, so the queue ends it should this process be killed before it can (ARC-DEV-4079)."""
     stops: list[int] = []
     previous = {number: signal.getsignal(number) for number in STOP_SIGNALS}
     for number, handler in previous.items():
         if handler != signal.SIG_IGN:
             signal.signal(number, lambda received, _frame: stops.append(received))
-    child = None
+    child = record = None
     timed_out = left = False
     try:
         child = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
                                  env=environment, start_new_session=True)
+        record = run_queue.register_group(child.pid, budget)
         deadline = time.monotonic() + budget
         while child.poll() is None and not stops:
             if time.monotonic() >= deadline:
@@ -307,6 +309,7 @@ def run_command(command: list[str], stream, budget: float, environment: dict[str
     finally:
         if child is not None:
             left = _end_group(child, stops)
+            run_queue.release_group(record)
         for number, handler in previous.items():
             if handler != signal.SIG_IGN:
                 signal.signal(number, handler)

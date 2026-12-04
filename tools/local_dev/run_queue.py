@@ -435,12 +435,12 @@ class _QueueLock:
         _release_queue_lock()
 
 
-def _read_json(path: Path) -> dict[str, Any] | None:
+def _read_json(path: Path, schema: str = SCHEMA) -> dict[str, Any] | None:
     try:
         value = json.loads(path.read_text())
     except (OSError, ValueError):
         return None
-    return value if isinstance(value, dict) and value.get("schema") == SCHEMA and isinstance(value.get("seq"), int) else None
+    return value if isinstance(value, dict) and value.get("schema") == schema and isinstance(value.get("seq"), int) else None
 
 
 _START_CACHE: dict[int, tuple[float, str | None]] = {}
@@ -559,11 +559,101 @@ def _locked(path: Path) -> bool:
         os.close(fd)
 
 
+GROUP_SCHEMA = "arcanum-run-queue-group-v1"
+
+
+def _group_file(seq: int, pgid: int) -> Path:
+    return folder() / f"g-{seq:012d}-{pgid}.json"
+
+
+def _save_group(path: Path, record: dict[str, Any]) -> None:
+    hidden = path.parent / f".group-{os.getpid()}"
+    hidden.write_text(json.dumps(record, sort_keys=True))
+    os.replace(hidden, path)
+
+
+def register_group(pgid: int, seconds: float) -> Path | None:
+    """ARC-DEV-4079: a process of a queued run that starts a command in a session of its own (a gamepad export gate)
+    names that group beside the run's ticket, with its own pid as the group's owner and the `seconds` it gives the
+    command. Should the owner end without `release_group`, the queue ends the group before the run's place is free
+    (`_end_orphans`). A record of its own, since only the run's wrapper writes the ticket. None outside a queue run."""
+    value = os.environ.get(TICKET_ENV, "")
+    if not (value.isascii() and value.isdigit()) or not (folder() / f"t-{int(value):012d}.json").exists():
+        return None
+    path = _group_file(int(value), pgid)
+    _save_group(path, {"schema": GROUP_SCHEMA, "seq": int(value), "pgid": pgid, "start": _process_start(pgid),
+                       "owner": os.getpid(), "ownerStart": _process_start(os.getpid()), "deadline": time.time() + seconds})
+    return path
+
+
+def release_group(path: Path | None) -> None:
+    """The owner of a registered group saw all of it end."""
+    if path is not None:
+        _unlink(path)
+
+
+def _orphans(seq: Any) -> list[tuple[Path, dict[str, Any], bool]]:
+    """The registered groups of a run whose owner has ended while members are left: file, record and whether the group's
+    leader is still the command that was registered. A record of a group that is gone is removed by `_end_orphans`."""
+    if not isinstance(seq, int):
+        return []
+    result = []
+    for path in sorted(folder().glob(f"g-{seq:012d}-*.json")):
+        record = _read_json(path, GROUP_SCHEMA)
+        if record is None or _alive(record.get("owner"), record.get("ownerStart")):
+            continue
+        pgid, start = record.get("pgid"), record.get("start")
+        leader = start not in (None, UNKNOWN) and _alive(pgid, start)  # without a start time a reused pid would pass
+        if leader or _left_behind(pgid):
+            result.append((path, record, leader))
+        else:
+            result.append((path, {**record, "pgid": None}, False))
+    return result
+
+
+def _end_orphans(seq: Any, now: float) -> bool:
+    """ARC-DEV-4079: nobody enforces the budget of a registered group whose owner has ended, so it is stopped at once:
+    SIGTERM, SIGKILL KILL_GRACE_SECONDS later. True while a group still holds its run's place; one that is left
+    KILLED_WAIT_SECONDS after the first SIGKILL is given up with a note. A group whose leader has ended is dropped
+    without a signal STALE_STOP_SECONDS after a stop of it began, or past its budget when none did: after that long its
+    number may be someone else's.
+    Call under the queue lock, or as the run's own wrapper (waiters leave the groups of a live wrapper alone)."""
+    held = False
+    for path, record, leader in _orphans(seq):
+        pgid, since, deadline = record.get("pgid"), record.get("stopAt"), record.get("deadline")
+        aged = deadline if since is None else since
+        stale = not leader and isinstance(aged, (int, float)) and now - aged >= STALE_STOP_SECONDS
+        if pgid is None or stale:
+            _unlink(path)
+            continue
+        if since is None:
+            say(f"note: ticket={seq} stopping process group {pgid}, left by a process that ended without stopping it")
+            record["stopAt"] = since = now
+        if now - since < KILL_GRACE_SECONDS:
+            _signal_started_group(pgid, signal.SIGTERM)
+        elif now - record.setdefault("killedAt", now) < KILLED_WAIT_SECONDS:
+            _signal_started_group(pgid, signal.SIGKILL)
+        else:
+            say(f"note: gave up on process group {pgid}, still there after SIGKILL")
+            _unlink(path)
+            continue
+        try:
+            _save_group(path, record)
+        except OSError as error:  # without the marks the schedule cannot advance
+            say(f"note: the stop of process group {pgid} was not saved, killing it: {error}")
+            _signal_started_group(pgid, signal.SIGKILL)
+        held = True
+    return held
+
+
 def _live(path: Path, ticket: dict[str, Any]) -> bool:
     """A ticket is live while its flock is held by its wrapper or its command. A lock held only by some descendant
     that outlived both (a build server that inherited the descriptor) does not keep a place. The exception is a run
     being stopped, by its wrapper (`_record_stop`) or a waiter (`_expired`): it keeps its place, lock or no lock, while
-    its command or any member of the command's group is left (ARC-DEV-3767, ARC-DEV-3783)."""
+    its command or any member of the command's group is left (ARC-DEV-3767, ARC-DEV-3783), and a run that left a group
+    registered with `register_group` without its owner (ARC-DEV-4079)."""
+    if any(record["pgid"] is not None for _, record, _ in _orphans(ticket.get("seq"))):
+        return True
     if ticket.get("stopping"):
         start = ticket.get("childStart")  # without a start time a reused pid would pass for the command
         if _left_behind(ticket.get("childPid")) or (start not in (None, UNKNOWN) and _alive(ticket.get("childPid"), start)):
@@ -675,7 +765,10 @@ def tickets(prune: bool = True) -> list[tuple[Path, dict[str, Any]]]:
                 _unlink(path)
         else:
             marks = (ticket.get("stopping"), ticket.get("killedAt"))
-            if _live(path, ticket) and not (prune and _expired(ticket, now)):
+            holds = _live(path, ticket) and not (prune and _expired(ticket, now))
+            if prune and not _alive(ticket.get("pid"), ticket.get("pidStart")):  # a live wrapper ends them itself
+                holds = _end_orphans(ticket.get("seq"), now) or holds
+            if holds:
                 if (ticket.get("stopping"), ticket.get("killedAt")) != marks:
                     _write_back(path, ticket)
                 if ticket.get("solo"):  # ARC-DEV-3443: the exclusive run it is, whatever it is published as (_wait_turn)
@@ -687,7 +780,10 @@ def tickets(prune: bool = True) -> list[tuple[Path, dict[str, Any]]]:
         for path in base.glob(".new-*"):
             if not _locked(path):
                 _unlink(path)
-        for pattern in (".counter-*", ".history-*", ".settings-*", ".playing-*"):  # left by a process interrupted mid-replace (a killed --playing leaves its holder looping on its file: removing it ends the holder)
+        for path in base.glob("g-*.json"):  # ARC-DEV-4079: a group record goes with its run's ticket
+            if not (base / f"t-{path.name[2:14]}.json").exists():
+                _unlink(path)
+        for pattern in (".counter-*", ".history-*", ".settings-*", ".playing-*", ".group-*"):  # left by a process interrupted mid-replace (a killed --playing leaves its holder looping on its file: removing it ends the holder)
             for path in base.glob(pattern):
                 try:
                     if now - path.stat().st_mtime > 60:
@@ -1341,6 +1437,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         exit_code = 128 + (stopped[0] if stopped else signal.SIGINT)
     finally:
         critical[0] = True
+        # ARC-DEV-4079: before the place is given up, a group whose owner in this run ended without stopping it
+        while _end_orphans(ticket["seq"], time.time()):
+            time.sleep(GROUP_POLL_SECONDS)
         if watch is not None:  # while a stop is still only recorded: a slept run reads the power log, which takes seconds
             slept = _judge_sleep(watch, ticket, log)
         for number, handler in previous.items():
