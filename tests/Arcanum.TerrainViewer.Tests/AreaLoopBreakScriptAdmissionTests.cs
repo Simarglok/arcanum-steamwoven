@@ -49,6 +49,7 @@ public sealed class AreaLoopBreakScriptAdmissionTests
         Console.WriteLine($"installed scripts with a loop break {withBreak}; admitted whole: " + string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}")));
         // 22 installed scripts carry a loop break; S40 admits 12 whole and the use host's one set (ARC-SCRIPT-3914; with transform object, ARC-SCRIPT-3915, script 1105 too) 21 (the others hold a command of another slice).
         Assert.AreEqual(0, counts["S38"], "S38 refuses every one of them by construction");
-        Assert.AreEqual((22, 12, 21), (withBreak, counts["S40"], counts["use host"]));
+        // ARC-SCRIPT-3528: with the combat readings (get weapon type, get armor coverage) the whole-interpreter sets admit the script that held one of them.
+        Assert.AreEqual((22, 12, 22), (withBreak, counts["S40"], counts["use host"]));
     }
 }
