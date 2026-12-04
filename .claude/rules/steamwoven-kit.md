@@ -19,9 +19,9 @@ on top of it:
   prove "unchanged" by a pixel diff against the accepted picture; label stand-in
   parts on a capture; never disable a smoke check to get a capture.
 - An accepted master is not in the game until it is baked into the installed set
-  (`bake.py bake --dry-run` first); the runtime falls back to the HD pack without
-  a message ([#3475](https://github.com/Simarglok/arcanum-steamwoven/issues/3475)),
-  so check the part count.
+  (`bake.py bake --dry-run` first, or `kit_install.py`, which `./arcanum package`
+  runs); the runtime falls back to the HD pack, so check the viewer's start-up
+  `ARC-DEV-3475 kit:` line (part counts) and its per-part skip lines.
 - A Codex batch name carries the task number; check that
   `local/steamwoven-ui/inbox/<name>/` does not exist before writing it, since
   all tasks share that folder.

@@ -1511,7 +1511,10 @@ checkout, never git.
 - **Backup** (a convention set by this page; no tool does it, the owner or an agent copies by hand; same spirit as the [HD pack](hd-pack.md) rules, kit decision SWI-PRV-1): the masters (and the prompt library's provenance records beside them) are the work that nothing
   reproduces, so they are copied, never moved, to a folder **outside** `hd-packs/`, next to the HD backups: `~/Library/Application Support/Arcanum Steamwoven Game/steamwoven-ui-backups/<date>/`.
   After a copy to another device, rebake there and compare the `pixels_sha256` values of the manifests (they do not depend on the zlib build; the file hashes do).
-- **Install:** the tool writes nothing outside `local/steamwoven-ui/baked/`. The runtime reads the sets in place (viewer of the owner's checkout); where a packaged game on a
+- **Install:** `./arcanum package` and `./arcanum daily` bake the accepted masters and compare the sets with `kit.json`
+  ([kit step](packaging.md#steamwoven-kit-step-arc-dev-3475), ARC-DEV-3475). A rejected master is moved to
+  `local/steamwoven-ui/masters-rejected/`: a file in `masters/` that is not a `kit.json` part makes a plain `bake` fail.
+  The tool writes nothing outside `local/steamwoven-ui/baked/`. The runtime reads the sets in place (viewer of the owner's checkout); where a packaged game on a
   player's own device keeps them is `user://steamwoven-ui/baked` (beside `user://hd-packs`; the player bakes or copies their own, the kit is never shipped or committed, SWI-PRV-2); the viewer's lookup order and the smoke that checks it are in the [TRD](../ui/steamwoven-interface-trd.md#the-kit-runtime-arc-ui-2461) (ARC-UI-2461).
 - **Exactness:** a master side must be a multiple of 6 px (so of 2 and 3); every baked length is the master length times the step, exactly; x1 is the master copied pixel for pixel; each
   other pixel is the exact area average of the master pixels it covers in integer weights, taken in linear light (16-bit table) with premultiplied alpha, so no dark fringe and no
