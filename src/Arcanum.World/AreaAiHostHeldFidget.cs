@@ -109,6 +109,8 @@ public sealed partial class AreaAiHost
         foreach (var call in calls)
         {
             var id = call.Entity;
+            // ARC-COMBAT-4118: no concealment call and no interrupt: the concealed set is left to the calls and the frame.
+            if (call.LeaderCleared) { ForgetLeader(id); continue; }
             if (id != Pc)
             {
                 // Told, so the frame's look does not take it for one that left the set on its own.

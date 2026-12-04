@@ -1244,8 +1244,8 @@ ARC-COMBAT-4112 (two readings, F1, 2026-12-05, the decompiled export and the goa
 
 Built (ARC-COMBAT-4112, ATB37): the session tells the host each concealment call (a toggle, a dialog's start, the attack event, the unconceal's end node, a join, a leave) once the state it
 wrote is committed (`GameSessionOwner.ConcealmentNotice`), and the host answers at the write: nothing the same event starts afterwards is ended. The unconceal reached inside a goal step
-marks that run, which ends when the step closes. The host's frame only dresses an NPC that left the concealed set without a call (the followers of a destroyed leader). NOT READY: a wait that runs out and a
-refused unwait under an NPC leader are still interrupted by the host's look at the leaves, where the original makes no leave (#4118).
+marks that run, which ends when the step closes. The host's frame only dresses an NPC that left the concealed set without a call (the followers of a destroyed leader). A wait that runs out and a
+refused unwait make no leave (ATB38).
 
 Built (ARC-COMBAT-4116, ATB37; one reading, F1, 2026-12-05, the decompiled export; nothing run): the reading is confirmed for a PC leader — the wait takes the forced leave and the removal
 whatever the leader is, and restoring the handle makes no concealment call. The wait of a hero's follower now interrupts the waiter at level 5 and ends a concealed waiter's
@@ -1255,3 +1255,13 @@ Built (ARC-COMBAT-4117, HS14, ST4; one reading, F2, 2026-12-05, the decompiled e
 a concealed head, and 0x45EE30 itself tests no state, so under a concealed head it writes every follower of the recursive list; nothing else on the attack path was found
 to clear concealment under an unconcealed head (callees of 0x4A9E10 and 0x4AF8C0 read one level down). The session's two attack paths now change nothing under an unconcealed
 hero. Verdict: in the original; the session's earlier clear of the followers was a reconstruction slip, fixed in both modes.
+
+ARC-COMBAT-4118 (one reading, F1, 2026-12-05, the decompiled export; nothing run):
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| ATB38 | a leader handle cleared without a leave (0x4AA990, 0x4AA8C0, 0x45DE90, 0x45DE50, 0x4C0DE0, 0x415BA0, 0x4C31A0) | The wait's expiry clears the WAIT bit, sets jilted, runs the reaction change while the handle is still set and then clears the handle; it calls neither the interrupt 0x424070 nor 0x45E040, 0x45DFC0, 0x45EE30 or 0x45EE90, and writes neither the Tempus Fugit bit nor concealment. An unforced unwait whose own check refuses writes nothing; one that passes clears the bit, the handle and the timers and calls the join, whose follow check comes before its leave and every other write, so a refusal there leaves the NPC leaderless with its runs untouched. The dialog's and the order's refusals make no interrupt either. Not read: the data of the AnimFX table behind the reaction-mood overlay of 0x4C0DE0. | Original |
+
+Built (ARC-COMBAT-4118, ATB38): the session tells the host a handle cleared without a leave in the order of its concealment calls (`SessionConcealmentCall.LeaderCleared`: the expiry under the hero or an NPC leader
+and the unwait under an NPC leader whose join refuses), and the AI host forgets the leader it saw, so its look at the leaves ends no run of the former waiter (the wait itself stays a leave).
+Verdict: in the original; the host's interrupt was a reconstruction slip, fixed in both modes.
