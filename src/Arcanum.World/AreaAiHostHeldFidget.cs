@@ -10,7 +10,8 @@ namespace Arcanum.World;
 /// ARC-COMBAT-4061 (ledger ATB10, ATB16, ATB25–ATB27, ATB32): the combat-mode, idle-restart and auto-animator fidgets are goal-2 runs on the session's table. The fidget start (0x435BD0,
 /// <see cref="HoldFidget"/>) is asked by the real-time entry into combat mode (0x4B3F80), by the stepper's idle restart after a done run (0x4B4320, <see cref="Fidget"/>), by the insert of an
 /// auto-animating PC or NPC into a sector (0x4F2020 → 0x435CE0), by the leaderless routine (0x4AC380) and by the hero's concealment ending in combat mode (0x45EE90). Leaving combat mode
-/// ends it. NOT READY: a fidget run is not saved (the original saves it), so a loaded critter that is only in combat mode stands until its next done run.
+/// ends it. ARC-COMBAT-4099: a fidget run is saved with the other goal runs (ATB34, SV2) and a host built over the restored table shows the art its frame holds (<see cref="RestoreFidgetArts"/>); the
+/// insert that follows a load meets the held run, so an auto-animator holds exactly one.
 /// </summary>
 public sealed partial class AreaAiHost
 {
@@ -117,6 +118,15 @@ public sealed partial class AreaAiHost
     // ATB27 and CombatAnomalyProfile.AutoAnimatorNeverWanders: whether an auto-animator's fidget gives way where its main run would refuse (Steamwoven).
     private bool AutoFidgetGivesWay(string id, GoalRun held) =>
         held.Bottom.Goal == GoalType.Fidget && !_session.Rules.Combat.AutoAnimatorNeverWanders && AutoAnimates(id);
+
+    // ARC-COMBAT-4099: the original saves the object's art with its animation and frame; here the art is the host's, so a host built over restored runs takes it from the fidget's own frame (the
+    // animation 23 of a fidget under a Wine run among them). Only a play under way shows its frame: a run that has not begun, or a far holder waiting between plays, shows the standing art.
+    private void RestoreFidgetArts()
+    {
+        foreach (var run in LiveRuns())
+            if (run.Bottom is { Goal: GoalType.Fidget } frame && (frame.Flags & GoalFrameFlags.Playing) != 0)
+                ShowArt(run.Owner, frame.Animation, frame.FrameIndex);
+    }
 
     private void ForgetHeldFidgets() { _fidgetsDue.Clear(); _inserted.Clear(); _autoAnimateData.Clear(); _heroMode = null; }
 }
