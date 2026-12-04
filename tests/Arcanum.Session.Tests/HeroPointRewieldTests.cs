@@ -1,3 +1,4 @@
+using Arcanum.Data.Scripts;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Skills;
@@ -179,5 +180,33 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         var otherSeen = Watch(other, otherHost);
         Assert.AreEqual(GameSessionDisposition.Changed, other.AwardQuestExperience(other.Version, 5).Disposition);
         Assert.AreEqual(4, otherSeen.Count);
+    }
+
+    [TestMethod]
+    public void A_quest_the_hero_completes_rewields_it_after_the_schemes_point_writes()
+    {
+        var (owner, host) = SchemedHero("fire 2");
+        using var o = owner;
+        var seen = Watch(owner, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetQuestState(owner.Version, 1003, SessionQuestState.Completed, out var award).Disposition);
+        Assert.AreEqual((1, 4), (award!.LevelsGained, seen.Count));
+    }
+
+    [TestMethod]
+    public void The_award_of_an_item_events_script_rewields_the_hero_when_the_host_takes_it()
+    {
+        const int AwardOnWieldOff = 721;
+        var (owner, host) = SchemedHero("fire 2");
+        using var o = owner;
+        host.Programs[AwardOnWieldOff] = WieldEventScriptTests.Program(WieldEventScriptTests.Do(
+            WieldEventScriptTests.C(ScrCatalogue.Action.GiveQuestExperience, (WieldEventScriptTests.Triggerer, 0), WieldEventScriptTests.N(5))));
+        var ring = new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Ring } };
+        host.Slots[("kit:2", SessionScriptPoint.WieldOff)] = AwardOnWieldOff;
+        Accepts(owner.Equip(owner.Version, "kit:2", EquipmentSlot.Ring1, EquipmentStateTests.Wearable(2, ring, [SessionScriptPoint.WieldOff]), EquipmentStateTests.Drawn, _ => SessionInsertVerdict.Accepted, host));
+        var seen = Watch(owner, host);
+        Accepts(owner.Unequip(owner.Version, EquipmentSlot.Ring1, _ => SessionInsertVerdict.Accepted, host));
+        Assert.AreEqual((2, 0, true), (owner.QueryHero()!.Level, seen.Count, owner.HasUnappliedItemRunEffects), "the award landed with the move; nothing rewielded yet");
+        Assert.AreEqual(1, owner.TakeItemScriptAwards().Count);
+        Assert.AreEqual((4, false), (seen.Count, owner.HasUnappliedItemRunEffects), "wield off and wield on of the worn weapon after each of the two spells");
     }
 }

@@ -32,7 +32,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>ARC-SCRIPT-3599: whether the committed item moves left something the host has not applied yet: a hand-up (<see cref="TakeItemScriptHandUps"/>) or an experience award with its follower
     /// step (<see cref="TakeItemScriptAwards"/>). Neither is saved, so the save writers refuse a session that answers true.</summary>
-    public bool HasUnappliedItemRunEffects => _itemScriptHandUps.Count > 0 || _itemScriptAwards.Count > 0;
+    public bool HasUnappliedItemRunEffects => _itemScriptHandUps.Count > 0 || _itemScriptAwards.Count > 0 || _itemScriptPointWrites.Count > 0;
 
     private static bool HasHandUp(ScrEffects effects) =>
         effects.Sounds.Count > 0 || effects.Readings.Count > 0 || effects.Fades.Count > 0 || effects.Slides.Any(slide => slide.Kind == ScrSlideKind.EndGame)
