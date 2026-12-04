@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
 /// ARC-COMBAT-4101 (ledger ATB32, ATB36): the level-5 interrupt of a concealment change (0x45EE90) over the hero and its follower tree, and the fidget of a PC or NPC whose
-/// concealment is cleared in combat mode. ARC-COMBAT-4112 (ATB37): the unconceal, a dialog's partner, a join and a leave, each answered at the write. Invented sectors and NPCs (the rebind tests' fixture), no original data.
+/// concealment is cleared in combat mode. ARC-COMBAT-4112 (ATB37): the unconceal, a dialog's partner, a join and a leave, each answered at the write. ARC-COMBAT-4116: the wait of a hero's follower. Invented sectors and NPCs (the rebind tests' fixture), no original data.
 /// </summary>
 [TestClass]
 public sealed class AreaConcealmentInterruptTests
@@ -17,11 +17,16 @@ public sealed class AreaConcealmentInterruptTests
     {
         var f = AreaAiHostRebindTests.Open();
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.B).Disposition);
+        return (f, Build(f));
+    }
+
+    private static AreaAiHost Build(AreaAiHostRebindTests.Fixture f)
+    {
         var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new(40, 10))])
             with { AnimationClip = (_, animation) => animation == 0 ? new(3, 10) : null };
         var host = f.Build(scene);
         host.Frame(0);
-        return (f, host);
+        return host;
     }
 
     private static GoalRun[] Runs(AreaAiHostRebindTests.Fixture f, string who) => [.. f.Session.QueryGoals().RunsOf(who)];
@@ -69,9 +74,8 @@ public sealed class AreaConcealmentInterruptTests
     [TestMethod]
     public void An_npc_cleared_by_its_unconceal_in_combat_mode_gets_its_fidget_at_the_write()
     {
-        var (f, host) = Setup();
+        var (f, host) = ConcealedWaiter();
         using var _ = f;
-        ConcealWaiting(f, host);
         host.EnterCombatMode(f.B);
         Assert.AreEqual(0, Runs(f, f.B).Length, "setup: crouching, no fidget");
 
@@ -113,9 +117,8 @@ public sealed class AreaConcealmentInterruptTests
     [TestMethod]
     public void The_unconceals_clear_ends_the_runs_of_the_npc_at_once()
     {
-        var (f, host) = Setup();
+        var (f, host) = ConcealedWaiter();
         using var _ = f;
-        ConcealWaiting(f, host);
         Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the NPC has a run");
         Assert.IsTrue(host.StartPleaseMove(f.A, AiSchedulerRules.Pc), "setup: so does another");
 
@@ -129,9 +132,8 @@ public sealed class AreaConcealmentInterruptTests
     [TestMethod]
     public void The_unconceal_inside_a_goal_step_ends_the_run_it_was_reached_in()
     {
-        var (f, host) = Setup();
+        var (f, host) = ConcealedWaiter();
         using var _ = f;
-        ConcealWaiting(f, host);
         host.PerformAttack(f.B, f.A);
         var run = host.RunOf(f.B) ?? throw new AssertFailedException("setup: the concealed NPC runs an attack");
 
@@ -144,9 +146,8 @@ public sealed class AreaConcealmentInterruptTests
     [TestMethod]
     public void A_dialog_start_ends_the_runs_of_a_concealed_partner_outside_the_heros_tree_before_the_next_frame()
     {
-        var (f, host) = Setup();
+        var (f, host) = ConcealedWaiter();
         using var _ = f;
-        ConcealWaiting(f, host);
         Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the partner has a run");
 
         var talk = f.Session.BeginReactionConversation(f.Session.Version, f.B, new Arcanum.Simulation.Reaction.ReactionNpcFacts(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false));
@@ -175,12 +176,39 @@ public sealed class AreaConcealmentInterruptTests
         Assert.AreEqual(1, Runs(f, f.B).Length, "the next frame's look at the leaves ends nothing the leave did not");
     }
 
-    // The follower B waits (it leaves the follower list and keeps its concealment), then the hero stands up.
-    private static void ConcealWaiting(AreaAiHostRebindTests.Fixture f, AreaAiHost host)
+    // The follower B waits under a calm hero and, as a save may hold it, is concealed.
+    private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host) ConcealedWaiter()
     {
-        Toggle(f, host);
-        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WaitParty(f.Session.Version, f.B).Disposition);
-        Toggle(f, host);
-        Assert.IsTrue(f.Session.IsConcealed(SessionCombatant.Critter(f.B)), "setup: a waiting NPC keeps its concealment");
+        using var before = AreaAiHostRebindTests.Open();
+        Assert.AreEqual(GameSessionDisposition.Changed, before.Session.ForceJoinParty(before.Session.Version, before.B).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, before.Session.WaitParty(before.Session.Version, before.B).Disposition);
+        var f = before.Reload(saved => AreaAiHostRebindTests.WithConcealedNpc(saved, before.B));
+        var host = Build(f);
+        Assert.IsTrue(f.Session.IsConcealed(SessionCombatant.Critter(f.B)), "setup: the waiting NPC is concealed");
+        return (f, host);
+    }
+
+    // ARC-COMBAT-4116 (ledger ATB37): the wait of a hero's follower is a leave (0x4AA7A0 → 0x45E040), answered at the write.
+    [TestMethod]
+    public void A_wait_of_the_heros_follower_ends_its_run_and_its_concealment_at_the_write()
+    {
+        var (f, host) = Setup();
+        using var _ = f;
+        foreach (var concealed in new[] { false, true })
+        {
+            if (concealed) Toggle(f, host);
+            Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the follower has a run");
+
+            Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WaitParty(f.Session.Version, f.B).Disposition);
+
+            Assert.AreEqual(0, Runs(f, f.B).Length, $"concealed {concealed}: ended at the write");
+            Assert.IsFalse(f.Session.IsConcealed(SessionCombatant.Critter(f.B)));
+            Assert.AreEqual(0, host.ShownAnimation(f.B));
+            Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc));
+            host.Frame(2);
+            Assert.AreEqual(1, Runs(f, f.B).Length, "the next frame's look at the leaves ends nothing the wait did not");
+            host.InterruptAnimations(f.B);
+            Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.B).Disposition);
+        }
     }
 }

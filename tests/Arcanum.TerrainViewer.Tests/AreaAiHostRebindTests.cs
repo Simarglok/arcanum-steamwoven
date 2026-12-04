@@ -83,10 +83,11 @@ public sealed class AreaAiHostRebindTests
         };
 
         /// <summary>A load: this session saved as text, decoded and restored, with hosts of its own over the same map rows.</summary>
-        public Fixture Reload()
+        public Fixture Reload(Func<GameSessionSnapshot, GameSessionSnapshot>? edit = null)
         {
             var decoded = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(Session.Capture()));
             var snapshot = decoded.Snapshot ?? throw new AssertFailedException($"decode {decoded.Failure} {decoded.Path}");
+            if (edit is not null) snapshot = edit(snapshot);
             var restored = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, Session.QueryClockSnapshot().ProfileBinding, new(Guid.NewGuid()),
                 Session.Limits, Session.Rules.Mode, Session.Experience, Session.Difficulty, Session.AutoLevel, null, Session.Reputations));
             var session = restored.Owner ?? throw new AssertFailedException($"restore {restored.Failure}");
@@ -101,6 +102,12 @@ public sealed class AreaAiHostRebindTests
             return Host = new AreaAiHost(Session, scene, events, new AreaCombatWorld(Map, () => [], _ => null));
         }
     }
+
+    // A concealed NPC whose leader is not concealed. No call of the session makes it since ARC-COMBAT-4116 (a wait ends the concealment), but a save may hold it.
+    internal static GameSessionSnapshot WithConcealedNpc(GameSessionSnapshot saved, string npc) => new(
+        saved.SchemaVersion, saved.Identity, saved.Revision, saved.Clock, saved.Flags, saved.Actor, saved.Maps.ToArray(), saved.Story, saved.Party,
+        saved.Hero, saved.Inventory, saved.Equipment, saved.Durability, saved.Schematics, saved.Effects, saved.Experience, saved.Advancement,
+        saved.Random, saved.Life, saved.Reactions, saved.Combat, saved.CombatMode, new SessionConcealmentState(false, [npc]), saved.Danger, saved.Events, saved.Lighting, saved.Sound);
 
     internal static Fixture Open((int X, int Y)? standpointA = null, Func<AreaObjectRecord, AreaObjectRecord>? changeB = null,
         Func<SessionHeroDefinition, SessionHeroDefinition>? heroEdit = null, int? perceptionA = null)

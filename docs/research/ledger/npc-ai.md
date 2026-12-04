@@ -1244,6 +1244,9 @@ ARC-COMBAT-4112 (two readings, F1, 2026-12-05, the decompiled export and the goa
 
 Built (ARC-COMBAT-4112, ATB37): the session tells the host each concealment call (a toggle, a dialog's start, the attack event, the unconceal's end node, a join, a leave) once the state it
 wrote is committed (`GameSessionOwner.ConcealmentNotice`), and the host answers at the write: nothing the same event starts afterwards is ended. The unconceal reached inside a goal step
-marks that run, which ends when the step closes. The host's frame only dresses an NPC that left the concealed set without a call (the followers of a destroyed leader). NOT READY: the wait of
-a hero's follower neither interrupts nor ends its concealment (#4116); the attack event clears followers under an unconcealed hero (#4117); a wait that runs out and a
+marks that run, which ends when the step closes. The host's frame only dresses an NPC that left the concealed set without a call (the followers of a destroyed leader). NOT READY: the attack event clears followers under an unconcealed hero (#4117); a wait that runs out and a
 refused unwait under an NPC leader are still interrupted by the host's look at the leaves, where the original makes no leave (#4118).
+
+Built (ARC-COMBAT-4116, ATB37; one reading, F1, 2026-12-05, the decompiled export; nothing run): the reading is confirmed for a PC leader — the wait takes the forced leave and the removal
+whatever the leader is, and restoring the handle makes no concealment call. The wait of a hero's follower now interrupts the waiter at level 5 and ends a concealed waiter's
+concealment with its follower tree. A save that holds a concealed waiting NPC still restores.
