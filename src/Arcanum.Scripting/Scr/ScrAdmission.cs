@@ -543,15 +543,24 @@ public sealed class ScrAdmissionSet
 
     /// <summary>
     /// The follower set (ARC-SCRIPT-2320, ledger FK1–FK7): <see cref="S64"/> plus the focus kinds every follower (2) and any follower (3), the direct followers of the run's triggerer (the group kinds' list without the triggerer), which the host answers
-    /// through <see cref="IScrGroupQueries"/> as for the group kinds. The interpreter runs at most <see cref="Latest"/>, which is this set now.
+    /// through <see cref="IScrGroupQueries"/> as for the group kinds. The interpreter ran at most S65 until ARC-SCRIPT-3528.
     /// </summary>
     public static ScrAdmissionSet S65 { get; } = new("S65", S64.Conditions, S64.Actions, S64.ValueKinds, S64.FocusKinds.Concat([ScrFocusKind.EveryFollower, ScrFocusKind.AnyFollower]), counterIndexWraps: true);
 
+    /// <summary>The combat readings of <see cref="S66"/> a host answers through <see cref="IScrItemArtQueries"/>: get weapon type (70) and get armor coverage (111).</summary>
+    public static IReadOnlyList<int> ItemArtActions { get; } = [ScrCatalogue.Action.GetWeaponType, ScrCatalogue.Action.GetArmorCoverage];
+
     /// <summary>
-    /// The top of the admission chain (ARC-SCRIPT-1881): the one set the interpreter runs at most (<see cref="ScrRunOptions"/> refuses anything outside it) and that every host set is checked against. The chain S1 .. S65 is linear, each set a
+    /// The combat readings set (ARC-SCRIPT-3528, ledger MSC1–MSC7): <see cref="S65"/> plus get weapon type (70) and get armor coverage (111), which a host answers through <see cref="IScrItemArtQueries"/> (<see cref="ItemArtActions"/>),
+    /// and get scroll distance (90), computed from the player's perception (a host that answers the stat questions). The interpreter runs at most <see cref="Latest"/>, which is this set now.
+    /// </summary>
+    public static ScrAdmissionSet S66 { get; } = new("S66", S65.Conditions, S65.Actions.Concat(ItemArtActions).Append(ScrCatalogue.Action.GetScrollDistance), S65.ValueKinds, S65.FocusKinds, counterIndexWraps: true);
+
+    /// <summary>
+    /// The top of the admission chain (ARC-SCRIPT-1881): the one set the interpreter runs at most (<see cref="ScrRunOptions"/> refuses anything outside it) and that every host set is checked against. The chain S1 .. S66 is linear, each set a
     /// superset of the one it is built on (<c>ScrAdmissionChainTests</c> holds that). A slice that adds a set builds it on the current <see cref="Latest"/> and moves this one line, so two slices landing in turn never fork the chain.
     /// </summary>
-    public static ScrAdmissionSet Latest => S65;
+    public static ScrAdmissionSet Latest => S66;
 
     /// <summary>
     /// The set the engine runs the slide scripts with (ARC-RENDER-1171, ledger SS2): true, equal, less or equal, local and global flag and PC quest state conditions; the control and arithmetic actions, call script
@@ -836,6 +845,8 @@ public static class ScrAdmission
             if (!condition && type is ScrCatalogue.Action.GetSocialClass or ScrCatalogue.Action.GetOrigin or ScrCatalogue.Action.GetFaction && slot == 1 && (ScrValueKind)kind == ScrValueKind.Number) return Refuse(ScrRefusalCode.WriteToNumber);
             // Get armor stores into its number operand 1 (ARC-SCRIPT-2326, AR1).
             if (!condition && type == ScrCatalogue.Action.GetArmor && slot == 1 && (ScrValueKind)kind == ScrValueKind.Number) return Refuse(ScrRefusalCode.WriteToNumber);
+            // Get weapon type and get armor coverage store into their number operand 1 (ARC-SCRIPT-3528, MSC3, MSC5).
+            if (!condition && type is ScrCatalogue.Action.GetWeaponType or ScrCatalogue.Action.GetArmorCoverage && slot == 1 && (ScrValueKind)kind == ScrValueKind.Number) return Refuse(ScrRefusalCode.WriteToNumber);
             // Get area stores into its number operand 1 (ARC-SCRIPT-050, GA1).
             if (!condition && type == ScrCatalogue.Action.GetArea && slot == 1 && (ScrValueKind)kind == ScrValueKind.Number) return Refuse(ScrRefusalCode.WriteToNumber);
             // Slot 0 of these types is itself an index, a store or a jump target.
@@ -864,5 +875,6 @@ public static class ScrAdmission
     // Actions whose operand 0 is the store they write.
     private static bool Writes(int type) => type is ScrCatalogue.Action.Assign or ScrCatalogue.Action.Add or ScrCatalogue.Action.Subtract
         or ScrCatalogue.Action.Multiply or ScrCatalogue.Action.Divide or ScrCatalogue.Action.GetStoryState
-        or ScrCatalogue.Action.GetDaySinceStartup or ScrCatalogue.Action.GetCurrentHour or ScrCatalogue.Action.GetCurrentMinute or ScrCatalogue.Action.GetHoursSinceStartup;
+        or ScrCatalogue.Action.GetDaySinceStartup or ScrCatalogue.Action.GetCurrentHour or ScrCatalogue.Action.GetCurrentMinute or ScrCatalogue.Action.GetHoursSinceStartup
+        or ScrCatalogue.Action.GetScrollDistance;
 }

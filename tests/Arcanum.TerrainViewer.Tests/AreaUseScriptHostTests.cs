@@ -133,8 +133,8 @@ public sealed class AreaUseScriptHostTests
                 Do(new(ScrCatalogue.Action.LoopEnd)), Do(Skip)));
             Write("scr/00766talk.scr", Program(Do(new(ScrCatalogue.Action.Dialog, N(3))), Do(Skip)));
             Write("scr/00767bedtalk.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(77))), Do(new(ScrCatalogue.Action.Dialog, N(3))), Do(Skip)));
-            // 753: action 90, which the interpreter lacks.
-            Write("scr/00753lacks.scr", Program(Do(new(90)), Do(Skip)));
+            // 753: action 116 (stop spell eye candy), which the interpreter lacks.
+            Write("scr/00753lacks.scr", Program(Do(new(116)), Do(Skip)));
             // 770..772 (ARC-DEV-157, bug B23 and B20): a tile that reads the triggerer's alignment (19) into the global variable 5; one that reads a stat the session does not hold (8, carry weight); and one that loops over everyone in the vicinity
             // (focus kind 8).
             Write("scr/00770stat.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(19), (Triggerer, 0), (2, 0))), Do(new(ScrCatalogue.Action.Assign, (1, 5), (2, 0))), Do(Skip)));
@@ -1179,7 +1179,7 @@ public sealed class AreaUseScriptHostTests
             Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(loop), "skip default stops the reading, as in the original");
 
             var lacking = host.RunItemUse(1, Entity(7), session.Rules.Scripts);
-            Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, 90), (lacking.Outcome, lacking.Run!.LineFailures.Single().Refusal.Type), lacking.Detail);
+            Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, 116), (lacking.Outcome, lacking.Run!.LineFailures.Single().Refusal.Type), lacking.Detail);
             Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(lacking), "ARC-SCRIPT-3527: the failed line goes on to the script's own skip default");
             Assert.IsTrue(AreaUseScriptHost.ReadingGoesOn(new(AreaScriptedUseOutcome.Refused, null, [], null, "x")), "a refused run is a gap of the model, not the original's stop");
 

@@ -48,6 +48,7 @@ public sealed class AreaStoryScriptAdmissionTests
         // Ledger SQ13: 96 installed scripts use one of the 19 commands; S34 admits 52 whole, the use host's one set (ARC-SCRIPT-3914) 86 and the talk set 86 (the others hold a command of another slice).
         Assert.AreEqual(0, counts["S33"], "S33 refuses every one of them by construction");
         // ARC-SCRIPT-3527: a computed goto no longer refuses admission (9 more scripts).
-        Assert.AreEqual((96, 61, 95, 95), (withStory, counts["S34"], counts["use host"], counts["talk"]));
+        // ARC-SCRIPT-3528: with the combat readings (get weapon type, get armor coverage) the whole-interpreter sets admit the script that held one of them.
+        Assert.AreEqual((96, 61, 96, 96), (withStory, counts["S34"], counts["use host"], counts["talk"]));
     }
 }

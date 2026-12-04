@@ -7,7 +7,7 @@ using static Arcanum.Scripting.Tests.Scr.ScrTestPrograms;
 
 namespace Arcanum.Scripting.Tests.Scr;
 
-/// <summary>ARC-SCRIPT-1881: the admission sets S1 .. S65 are one linear chain (each set holds every type and kind of the set it is built on), <see cref="ScrAdmissionSet.Latest"/> is its top, and the interpreter's maximum is that top
+/// <summary>ARC-SCRIPT-1881: the admission sets S1 .. S66 are one linear chain (each set holds every type and kind of the set it is built on), <see cref="ScrAdmissionSet.Latest"/> is its top, and the interpreter's maximum is that top
 /// alone, so no test or host names a stale maximum when a later slice adds a set.</summary>
 [TestClass]
 public sealed class ScrAdmissionChainTests

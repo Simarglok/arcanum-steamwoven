@@ -330,6 +330,9 @@ public partial class TerrainViewerApp
             BodyArmorUseArt: () => _areaSession is { } armorSession ? WornBodyArmorUseArt(armorSession) : null,
             // ARC-SCRIPT-2342 (AR2, AR7): get armor of an NPC the session dressed reads the use art of the body armour it wears now from the AI host's combat reads.
             NpcBodyArmor: npc => AreaAiHostNow()?.WornBodyArmor(npc),
+            // ARC-SCRIPT-3528: get weapon type reads the use art of the wielded weapon, the hero's from the viewer's hero body reads and an NPC's from the AI host's combat reads.
+            HeroWeaponUseArt: () => _areaSession is { } weaponSession ? WornWeaponUseArt(weaponSession) : null,
+            NpcWeapon: npc => AreaAiHostNow()?.WieldedWeapon(npc),
             // ARC-SCRIPT-2505: get reaction of an NPC that is no dialog speaker reads the AI host's standard reaction toward the hero.
             StandardReaction: npc => AreaAiHostNow()?.StandardReaction(npc),
             // ARC-WORLD-1837 (TT20): a script's teleport of an NPC alone to a cell of the shown map is a request in the session's one slot; the AI host's relocation carries it out at the next ping (PingNpcChangeOfPlace).

@@ -6,7 +6,7 @@ namespace Arcanum.Scripting.Scr;
 /// </summary>
 public interface IScrWorldService : IScrSkillQueries, IScrObjectQueries, IScrAreaQueries, IScrReactionQueries, IScrStatQueries, IScrVitalQueries, IScrItemQueries, IScrCritterQueries,
     IScrCritterStateQueries, IScrCritterFieldQueries, IScrStatAdjustQueries, IScrMagickTechQueries, IScrPortalQueries, IScrGroupQueries, IScrContainerQueries,
-    IScrWorldQueries, IScrObjectStateQueries, IScrSpellQueries, IScrStoryQueries, IScrStoreQueries, IScrWorldObjectQueries;
+    IScrWorldQueries, IScrObjectStateQueries, IScrSpellQueries, IScrStoryQueries, IScrStoreQueries, IScrWorldObjectQueries, IScrItemArtQueries;
 
 /// <summary>
 /// ARC-SCRIPT-3526: answers every question of <see cref="IScrWorldService"/> with <see cref="World"/>. A host overrides the questions it answers itself. <see cref="World"/>
@@ -51,6 +51,8 @@ public abstract class ScrDelegatingQueries : IScrWorldService
     public virtual int? OriginOf(ScrObjectRef obj) => World.OriginOf(obj);
     public virtual int? FactionOf(ScrObjectRef obj) => World.FactionOf(obj);
     public virtual int? ArmorOf(ScrObjectRef obj) => World.ArmorOf(obj);
+    public virtual int? WeaponType(ScrObjectRef obj) => World.WeaponType(obj);
+    public virtual int? ArmorCoverage(ScrObjectRef item) => World.ArmorCoverage(item);
     public virtual bool CanAdjustStat(ScrObjectRef obj, int stat) => World.CanAdjustStat(obj, stat);
     public virtual int? MagickCancelPercent(ScrObjectRef item, ScrObjectRef attacker, ScrObjectRef target) => World.MagickCancelPercent(item, attacker, target);
     public virtual IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre) => World.PortalsInVicinity(centre);

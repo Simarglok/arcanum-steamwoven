@@ -456,6 +456,15 @@ public sealed class AreaCombatHost : IAreaEventObjects
         return Keep(Array.AsReadOnly(worn.Values.ToArray()));
     }
 
+    /// <summary>ARC-SCRIPT-3528: whether the NPC <paramref name="entity"/> holds an item on the wear location <paramref name="slot"/> whose combat fields have no source yet, which <see cref="Worn(GameSessionOwner, int, string)"/>
+    /// leaves out; false for an NPC the covered maps do not list.</summary>
+    public bool HoldsUnreadWornItem(GameSessionOwner session, string entity, Arcanum.Simulation.Equipment.EquipmentSlot slot)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return Record(entity) is { } found && Held(found.HomeMap, out var map) && HolderNow(session, found.HomeMap, entity) is { } holder
+            && holder.Items.Any(item => item.Facts.InventoryLocation == (int)slot && !session.IsItemDestroyed(item.Entity) && !ItemSource(map, item, out _));
+    }
+
     /// <summary>
     /// ARC-WORLD-109: the fields of <paramref name="item"/> when the NPC <paramref name="holder"/> holds it now (its list as the session
     /// shows it, as <see cref="Worn"/> reads it; never a destroyed item), else null; null too for an item without fields.
