@@ -28,7 +28,7 @@ public sealed class MapItemWayBackScriptTests
             Items = [.. seed.Items.Select(item => item.Entity == "cog"
                 ? item with { Facts = Facts(SessionItemType.Generic, 5600, scripts: removeOnlyCog ? [SessionScriptPoint.RemoveItem] : [SessionScriptPoint.InsertItem, SessionScriptPoint.RemoveItem]) } : item)],
         }).Failure);
-        var host = new CogHost(owner) { ClearsItself = gloveClearsItself };
+        var host = new CogHost(owner) { ClearsItself = gloveClearsItself, RemoveOnlyCog = removeOnlyCog };
         var picked = owner.PickUpItem(owner.Version, "cog", Accept, host);
         Assert.AreEqual(GameSessionFailure.None, picked.Failure);
         CollectionAssert.AreEqual(removeOnlyCog ? [] : new[] { (SessionScriptPoint.InsertItem, "cog") }, Runs(picked));
@@ -134,6 +134,73 @@ public sealed class MapItemWayBackScriptTests
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 0), (picked.Disposition, picked.Failure, picked.Scripts.Count));
     }
 
+    private static void CarryToCave(GameSessionOwner owner)
+    {
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, new(
+            [new("troll", SessionHolderKind.Npc, false, false, [], []), new("crate", SessionHolderKind.Container, false, false, [], [])], [])).Failure);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, Start with { Map = Cave }).Disposition);
+    }
+
+    // ARC-SCRIPT-4017 (IV94): a host that reads the carried row runs its scripts on the other map; every move that was refused or skipped there.
+    [TestMethod]
+    public void A_carried_map_item_runs_its_row_scripts_on_another_map_when_the_host_reads_its_row()
+    {
+        var (owner, host) = Held();
+        using var session = owner;
+        CarryToCave(owner);
+        host.ReadsCarried = true;
+        foreach (var (move, run) in new (string, Func<InventoryMutationResult>)[]
+        {
+            ("give to an NPC", () => owner.GiveItemToNpc(owner.Version, "troll", "cog", Accept, scripts: host)),
+            ("take back", () => owner.TakeItemFromNpc(owner.Version, "troll", "cog", Accept, host)),
+            ("give to a container", () => owner.GiveItemToContainer(owner.Version, "crate", "cog", Accept, scripts: host)),
+            ("loot back", () => owner.LootItem(owner.Version, "crate", "cog", Accept, host)),
+        })
+        {
+            var moved = run();
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (moved.Disposition, moved.Failure), move);
+            CollectionAssert.AreEqual(RemoveThenInsert, Runs(moved), move);
+        }
+        var dropped = owner.DropHeroItem(owner.Version, "cog", new(Cog, false, []), host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (dropped.Disposition, dropped.Failure), "the drop reads the removal point of the carried row");
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.RemoveItem, "cog") }, Runs(dropped));
+        var picked = owner.PickUpItem(owner.Version, "cog", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.InsertItem, "cog") }, Runs(picked));
+        Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, "cog", new(Cog, false, []), host).Failure);
+        var byNpc = owner.PickUpItemByNpc(owner.Version, "troll", "cog", Accept, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (byNpc.Disposition, byNpc.Failure));
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.InsertItem, "cog") }, Runs(byNpc));
+    }
+
+    // The same item in a junk pile: the map row's remove-item point keeps its earlier handling there (#4013), carried or not.
+    [TestMethod]
+    public void An_npc_that_takes_a_carried_map_item_out_of_a_junk_pile_still_skips_the_row_remove_item_script()
+    {
+        var (owner, host) = Held(removeOnlyCog: true);
+        using var session = owner;
+        Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "apple", Accept).Failure);
+        CarryToCave(owner);
+        host.ReadsCarried = true;
+        Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, "apple", new(Facts(SessionItemType.Food, 3600).Kind, false, []), host).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, "cog", Dropping, host).Failure);
+        Assert.IsNotNull(owner.QueryJunkPiles().Single().Items.SingleOrDefault(entry => entry.Entity == "cog"), "the cog lies in the pile");
+        var picked = owner.PickUpItemByNpc(owner.Version, "troll", "cog", Accept, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 0), (picked.Disposition, picked.Failure, picked.Scripts.Count));
+    }
+
+    // A host that reads no carried row keeps the refusals of another map's row.
+    [TestMethod]
+    public void A_carried_map_item_stays_refused_on_another_map_when_the_host_reads_no_row()
+    {
+        var (owner, host) = Held();
+        using var session = owner;
+        CarryToCave(owner);
+        var revision = owner.Version.Revision;
+        var refused = owner.GiveItemToNpc(owner.Version, "troll", "cog", Accept, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (refused.Disposition, refused.Failure, owner.Version.Revision));
+    }
+
     // The ground "cog" without its insert-item point is a remove-item-only item, so a drop can pile it; an NPC's take out of a pile keeps the row's earlier handling (#4013).
     [TestMethod]
     public void An_npc_that_takes_a_remove_item_only_map_item_out_of_a_junk_pile_still_runs_no_script()
@@ -151,6 +218,12 @@ public sealed class MapItemWayBackScriptTests
     private sealed class CogHost(GameSessionOwner session) : ISessionItemScriptHost
     {
         public bool ClearsItself { get; init; }
+        public bool ReadsCarried { get; set; }
+        public bool RemoveOnlyCog { get; init; }
+
+        public IReadOnlyList<int>? CarriedRowPoints(string item) => !ReadsCarried ? null
+            : item == "cog" ? RemoveOnlyCog ? [SessionScriptPoint.RemoveItem] : [SessionScriptPoint.InsertItem, SessionScriptPoint.RemoveItem]
+            : item == "glove" ? [SessionScriptPoint.InsertItem] : null;
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => attachee.Code == "glove" && point == SessionScriptPoint.InsertItem ? new ScrSlot(InsertOfGlove, 0, 0)
             : attachee.Code != "cog" ? null

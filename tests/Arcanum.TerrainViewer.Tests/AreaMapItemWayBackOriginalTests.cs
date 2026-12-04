@@ -61,5 +61,20 @@ public sealed class AreaMapItemWayBackOriginalTests
         Applied("take back", session.TakeItemFromNpc(session.Version, recipient, item.Entity, accept, inventory.ItemScripts(session)), back);
         Applied("drop", session.DropHeroItem(session.Version, item.Entity, new(item.Facts.Kind, false, item.Facts.ScriptPoints), inventory.ItemScripts(session)), dropped);
         Applied("pick up", session.PickUpItem(session.Version, item.Entity, accept, inventory.ItemScripts(session)), picked);
+
+        // ARC-SCRIPT-4017 (IV95): carried to another attached map, whose host reads only the row handed over: the same drop and pickup run the same scripts.
+        var elsewhere = new Arcanum.Session.SessionMapId(map.RuntimeMap + 1);
+        var other = new AreaInventoryMap(elsewhere.RuntimeMap, new SessionMapInventorySeed([], []), new Dictionary<string, Arcanum.Data.Area.AreaObjectRecord>());
+        var carried = new AreaInventoryHost([other], scripts: content) { EffectRules = inventory.EffectRules };
+        carried.Retain(inventory.HeldRows(session));
+        Assert.AreEqual(GameSessionFailure.None, carried.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.PlaceActor(session.Version, session.QueryActor() with { Map = elsewhere }).Disposition);
+        var there = new AreaUseScriptHost(session, elsewhere.RuntimeMap, [], [other], content,
+            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord((int)x, (int)y + 1), _ => false, _ => null, () => null, ArtExists: _ => true));
+        carried.ShownScripts = () => there;
+        inventory = carried;
+        shown = there;
+        Applied("drop on another map", session.DropHeroItem(session.Version, item.Entity, new(item.Facts.Kind, false, item.Facts.ScriptPoints), carried.ItemScripts(session)), dropped);
+        Applied("pick up on another map", session.PickUpItem(session.Version, item.Entity, accept, carried.ItemScripts(session)), picked);
     }
 }

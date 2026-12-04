@@ -2183,7 +2183,7 @@ public sealed partial class GameSessionOwner : IDisposable
         var listed = placed.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var seed) && seed.Items.TryGetValue(placed.Entity, out var item)
             ? item : null;
         // ARC-SCRIPT-4011: the get and insert-item scripts of the shown map's row run below; a row of another map is not run, so it is refused.
-        if (listed is not null && placed.Origin != _actor.Map &&
+        if (listed is not null && placed.Origin != _actor.Map && !ReadsCarriedRow(placed.Entity, scripts) &&
             (HasLiveScript(placed.Entity, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(placed.Entity, listed.Facts, SessionScriptPoint.InsertItem)))
             return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // ARC-WORLD-066: a placed ammunition stack merges into the hero's stack of the same prototype when it holds one.
@@ -2197,13 +2197,13 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-WORLD-069: a seed item keeps its seed's complexity for the Technophobia refusal; ARC-WORLD-083: a made item the one it was
         // placed with (the original's drop and pickup leave field 0x60 alone, ledger MC1); a kit item has none in the session (0).
         var complexity = _inventory.PlacedComplexity(placed);
-        var placedFacts = WithMoveScripts(placed.Entity, _inventory.WithAmmo(placed.Entity, InventoryDomain.MadeFacts(placed.Kind, complexity)));
+        var placedFacts = WithMoveScripts(placed.Entity, _inventory.WithAmmo(placed.Entity, InventoryDomain.MadeFacts(placed.Kind, complexity)), scripts);
         var hasGet = pile is null && placedFacts.HasScript(SessionScriptPoint.Get);
         var hasRemove = pile is not null && placedFacts.HasScript(SessionScriptPoint.RemoveItem);
         var hasInsert = placedFacts.HasScript(SessionScriptPoint.InsertItem);
         var scripted = hasGet || hasRemove || hasInsert;
         // The script host answers for the shown map's rows: an item whose row is another map's seed row is not run, so it is refused.
-        if (scripted && (scripts is null || ItemRowOfOtherMap(placed.Entity))) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        if (scripted && (scripts is null || ItemRowOfOtherMap(placed.Entity, scripts))) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         bool Stale() => _revision != revision || _actor.Map != map || _flags.Version != flagVersion || _inventory.PlacedItem(placed.Entity) != placed;
         var runs = scripted ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [placed.Entity] = complexity }) : null;
         if (runs is not null && (hasGet || pile is not null))
@@ -2342,7 +2342,7 @@ public sealed partial class GameSessionOwner : IDisposable
         var origin = seedMap ?? _actor.Map;
         var parented = holder is not null;
         // ARC-SCRIPT-4002: a script-made item's row holds no script point; its prototype's (or a run's) get, insert-item and remove-item scripts run on this move too.
-        var facts = WithMoveScripts(item.Entity, item.Facts);
+        var facts = WithMoveScripts(item.Entity, item.Facts, scripts);
         item = item with { Facts = facts };
         // ARC-WORLD-1283 (NT2, VP5, VPG2): a transfer from a holder (0x461CA0) runs the item's remove check (0x466DA0) after the recipient's transfer script and before
         // the insert check: the no-drop flag refuses it (worn or not), with message 111 for the PC. Only the dialog's negative IN goes on, to the PC's feet.
@@ -2371,7 +2371,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-DEV-087 (MIG6e): the script host answers for the shown map's rows (every script object of a run stands on it), so the remove-item,
         // get and insert-item scripts of an item whose row is another map's seed row are not run: such a move is refused, never moved with a
         // script skipped. (The gate of a move from a holder is the PC's transfer script, not the holder's, so a holder's own scripts do not matter.)
-        if (origin != _actor.Map && seed.Items.ContainsKey(item.Entity) && (facts.HasScript(own) || facts.HasScript(SessionScriptPoint.InsertItem) || wieldOff))
+        if (origin != _actor.Map && seed.Items.ContainsKey(item.Entity) && (facts.HasScript(own) || facts.HasScript(SessionScriptPoint.InsertItem) || wieldOff) && !ReadsCarriedRow(item.Entity, scripts))
             return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // ARC-WORLD-066: ammunition merges into the hero's stack of the same prototype (its units added, the item deleted, 0x466640),
         // else enters the list as a new stack. The sum must fit 32 bits (the original wraps: crash class, refused in both settings).

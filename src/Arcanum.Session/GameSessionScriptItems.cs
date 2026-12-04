@@ -75,13 +75,14 @@ public sealed partial class GameSessionOwner
     // ARC-SCRIPT-4002: a made or kit item's list row holds no script point, so a move reads the item-event points of the slots the session kept or the item inherits from its prototype:
     // get, insert item and remove item (wield off and the drop are the host's facts and the wear record's).
     // ARC-SCRIPT-4011 (IV86-IV88): nor does the row of a map item the hero gave or dropped, so its move also reads the points of the shown map's seed row it came from. A row of another map is not read
-    // here: the host answers for the shown map's rows alone, so such a move keeps what it did before.
-    private SessionItemFacts WithMoveScripts(string entity, SessionItemFacts facts)
+    // here: ARC-SCRIPT-4017 (IV94) reads it from the host (CarriedRowPoints); a host that reads no row of it leaves the move as before.
+    private SessionItemFacts WithMoveScripts(string entity, SessionItemFacts facts, ISessionItemScriptHost? scripts)
     {
         var row = _inventory.Seeds.TryGetValue(_actor.Map, out var seed) && seed.Items.TryGetValue(entity, out var listed) ? listed.Facts : null;
+        var carried = row is null ? scripts?.CarriedRowPoints(entity) : null;
         List<int>? known = null;
         foreach (var point in (ReadOnlySpan<int>)[SessionScriptPoint.Get, SessionScriptPoint.InsertItem, SessionScriptPoint.RemoveItem])
-            if (!facts.HasScript(point) && HasLiveScript(entity, row, point)) (known ??= []).Add(point);
+            if (!facts.HasScript(point) && (carried is null ? HasLiveScript(entity, row, point) : HasLiveCarriedScript(entity, carried, point))) (known ??= []).Add(point);
         return known is null ? facts : facts with { ScriptPoints = [.. facts.ScriptPoints, .. known] };
     }
 
@@ -94,6 +95,23 @@ public sealed partial class GameSessionOwner
         foreach (var point in (ReadOnlySpan<int>)[SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff])
             if (!facts.HasScript(point) && HasLiveScript(entity, null, point)) (known ??= []).Add(point);
         return known is null ? facts : facts with { ScriptPoints = [.. facts.ScriptPoints, .. known] };
+    }
+
+    // ARC-SCRIPT-4017: the same over the points of a carried row the host reads.
+    private bool HasLiveCarriedScript(string entity, IReadOnlyList<int> row, int point) =>
+        QueryItemScriptSlot(entity, point) is { } slot ? slot.Script > 0 : row.Contains(point);
+
+    // ARC-SCRIPT-4017: whether the host reads the row of an item the shown rows lack, so its scripts run on the shown map.
+    private static bool ReadsCarriedRow(string entity, ISessionItemScriptHost? scripts) => scripts?.CarriedRowPoints(entity) is not null;
+
+    // ARC-SCRIPT-4017: the points of a removal (wield off, remove item) with those of a carried row the host reads: the caller's list holds them only while the item's seed is attached.
+    private IReadOnlyList<int> WithCarriedRemovalPoints(string entity, IReadOnlyList<int> points, ISessionItemScriptHost scripts)
+    {
+        if (scripts.CarriedRowPoints(entity) is not { } row) return points;
+        var known = new SortedSet<int>(points);
+        foreach (var point in (ReadOnlySpan<int>)[SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem])
+            if (HasLiveCarriedScript(entity, row, point)) known.Add(point);
+        return [.. known];
     }
 
     // The slot a run kept or the item inherits answers for the point (a first-pickup script clears its own); else the item's seed row, when there is one.

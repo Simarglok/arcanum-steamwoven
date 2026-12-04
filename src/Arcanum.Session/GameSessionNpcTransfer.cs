@@ -385,12 +385,14 @@ public sealed partial class GameSessionOwner
         var knownPoints = KnownScriptPoints(item, null);
         SessionSeedItem? listed = held.Origin is { } originMap && _inventory.Seeds.TryGetValue(originMap, out var originSeed) && originSeed.Items.TryGetValue(item, out var givenRow) ? givenRow : null;
         // ARC-UI-2159 (IE3, IE4, IE6, BW5): a sale onto a slot of a merchant's doll (slotWearer is the merchant as the wearer) also meets the item's own points the host listed (slotPoints: a kit or made item has no seed row) and its wield on (24).
-        bool Has(int point) => wornPoints.Contains(point) || listed?.Facts.HasScript(point) == true || slotPoints?.Contains(point) == true || knownPoints.Contains(point);
+        // ARC-SCRIPT-4017: the row of a carried item the host reads, when no attached seed of it lists it here.
+        var carried = scripts?.CarriedRowPoints(item);
+        bool Has(int point) => wornPoints.Contains(point) || carried is not null && HasLiveCarriedScript(item, carried, point) || listed?.Facts.HasScript(point) == true || slotPoints?.Contains(point) == true || knownPoints.Contains(point);
         var (wieldOff, removeOwn, insertOwn) = (worn && Has(SessionScriptPoint.WieldOff), Has(SessionScriptPoint.RemoveItem), Has(SessionScriptPoint.InsertItem));
         var wieldOn = slotWearer is not null && Has(SessionScriptPoint.WieldOn);
         if (scripts is null && (wornPoints.Count > 0 || wieldOff || removeOwn || insertOwn || wieldOn)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // The script host answers for the shown map's rows, so the scripts of an item whose row is another map's seed row are not run: refused, never moved with a script skipped.
-        if (held.Origin is { } rowMap && rowMap != _actor.Map && (wieldOff || removeOwn || insertOwn || wieldOn)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        if (held.Origin is { } rowMap && rowMap != _actor.Map && carried is null && (wieldOff || removeOwn || insertOwn || wieldOn)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // ARC-MAGIC-022: a worn item with the item spells mark would leave without its unwear (0x4CBFC0).
         if (_equipment.SlotOf(item) is { } markedIn && _equipment.Worn[markedIn].ItemSpells) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         // ARC-MAGIC-022: the removal ends the item's runs and runs its drop (IU9) only through an item trigger host.
