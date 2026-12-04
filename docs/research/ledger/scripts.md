@@ -1830,7 +1830,7 @@ Source: exe read 2026-12-04, one reader, F1, the exports checked against the dis
 
 | ID | Subject | Original 1.0.7.4 | Verdict |
 | --- | --- | --- | --- |
-| MSF1 | loading a script (0x44C310, 0x44C390, 0x44C4E0) | The flags read locks the script in the cache and answers 0 when the lock answers 0. The lock loads a number it does not hold; the load fails when the number has no name in the index (or is not positive), the file does not open, the 8-byte header read fails or the body read is short. A failed load is not cached. | In the original |
+| MSF1 | loading a script (0x44C310, 0x44C390, 0x44C4E0) | The flags read locks the script in the cache and answers 0 when the lock answers 0. The lock loads a number it does not hold; the load fails when the number has no name in the index, the file does not open, the 8-byte header read fails or the body read is short. A failed load is not cached. | In the original |
 | MSF2 | the runner's exits (0x4449B0) | Order: network client gate, native trap gate, flags read, then the monster-generator and dialog gates, the mind-control swap and a second lock. A failed flags read returns skip default and writes nothing to the attachment. So a missing and an unreadable file give the same answer. | In the original |
 | MSF3 | the second lock's exit (0x4449B0) | It returns run default. The same number cannot reach it (same cache, same disk path, a failure is never cached), so only the swapped number 2188 can. | In the original |
 | MSF4 | installed data (`DAT_ROOT`) | Of the 2,399 numbered script files all read. Numbers 5 and 2202 have no name, so an attachment that names one gets skip default. Script 2188 reads. | measured |
