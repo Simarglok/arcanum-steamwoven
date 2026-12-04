@@ -32,7 +32,8 @@ public interface ISessionItemWorldHost
     string? CreationRefusal(IReadOnlyList<ScrCreateRequest> creations);
 
     /// <summary>
-    /// The containers in the vicinity of <paramref name="item"/>, the attachee of the run: the scan around the item's own location field, which the original does not write at an insertion (IV2). Null when the host does not
+    /// The containers in the vicinity of <paramref name="item"/>, the attachee of the run: the scan around the item's own location field, which the original does not write at an insertion (IV2); the hero a script made the
+    /// attachee is centred on its live tile (ARC-SCRIPT-4010, IV80). Null when the host does not
     /// know that location (an item made at run time, one the map data does not place): the session then refuses the move.
     /// </summary>
     IReadOnlyList<ScrObjectRef>? ContainersInVicinity(ScrObjectRef item);

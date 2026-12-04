@@ -8,15 +8,54 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 // ARC-SCRIPT-4002 (ledger IV76-IV78) opt-in (DAT_ROOT): the installed script-made items with item-event scripts (create item, action 66, scripts 1299, 1596, 1604, 2639, 2641, 2676, 30284) run them on the hero's
-// moves: given to an NPC and taken back, dropped and picked up again, on the installed prototypes and Percival Toone's area; the two the session cannot run are refused whole.
+// moves: given to an NPC and taken back, dropped and picked up again, on the installed prototypes and Percival Toone's area; the one the session cannot run (a talisman to an NPC) is refused whole. ARC-SCRIPT-4010 (IV80, IV81): the crystal ball 15147,
+// whose 2947 changes the art of the case named 1218 around the hero.
 [TestClass]
 public sealed class AreaMadeItemMovesOriginalTests
 {
-    private const int VicinityItem = 15147;
+    private const int CrystalBall = 15147, CaseName = 1218, InsertScript = 2947;
 
     private static TerrainLoadResult LoadAt(string root, long x, long y) => AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area",
         "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
         "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", "arcanum1-024-fixed", "--area-map-sector", $"{x >> 6},{y >> 6}"]), default);
+
+    // ARC-SCRIPT-4010: the installed case (a container named 1218) and the crystal ball lying in it. 2947 makes the hero its attachee, loops the containers around the hero and changes the art of that case.
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    public void The_hero_takes_the_installed_crystal_ball_and_its_script_changes_the_case_beside_them()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in crystal ball check; this is not a synthetic pass."); return; }
+        using var content = ConversationSessionFixture.Scripts(root);
+        using var prototypes = new AreaPrototypeItems(ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!);
+        var result = LoadAt(root, 62125, 65705);
+        var snapshot = result.Area!.Snapshot;
+        var build = AreaInventoryMap.Build(snapshot, result.AreaStepSnapshot!);
+        var box = snapshot.Objects.Single(o => o.WorldX == 62125 && o.WorldY == 65705 && AreaUseScriptHost.NameOf(o) == CaseName);
+        var holder = AreaUseScriptHost.EntityId(box);
+        using var session = ConversationSessionFixture.CreateWithHero(snapshot.RuntimeMap);
+        var inventory = new AreaInventoryHost([build.Map!], scripts: content) { EffectRules = AreaInsertDestroyOriginalTests.InstalledEffects(root) };
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var shown = new AreaUseScriptHost(session, build.Map!.RuntimeMap, snapshot.Objects, [build.Map], content,
+            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(62125, 65706), _ => false, _ => null, () => null, ArtExists: _ => true,
+                // The case as the viewer offers it to a change art number (its lock identity and baseline).
+                Openable: _ => new AreaScriptOpenable(new(new(snapshot.RuntimeMap), holder), AreaObjectTargets.ContainerBaseline(box, Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(box).Fields!), null, 2)));
+        inventory.ShownScripts = () => shown;
+        var ball = session.QueryHolderItems(holder)!.Single(item => item.Facts.Kind.Prototype == CrystalBall).Entity;
+        Assert.IsNull(session.QueryObjectArt(new(snapshot.RuntimeMap), holder), "the case has its map art");
+
+        var looted = session.LootItem(session.Version, holder, ball, inventory.InsertCheck, inventory.ItemScripts(session));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (looted.Disposition, looted.Failure), "loot of the placed crystal ball");
+        CollectionAssert.Contains(looted.Scripts.Select(run => (run.Point, run.Run.Script)).ToArray(), (SessionScriptPoint.InsertItem, (int?)InsertScript));
+        var art = session.QueryObjectArt(new(snapshot.RuntimeMap), holder);
+        Assert.IsNotNull(art, "the case's art is written");
+        shown.ApplyItemScriptHandUps();
+
+        // A crystal ball the hero is given (scripts 1299 and 1596 make it with create item) runs the same script: the case keeps the art 2947 gave it.
+        session.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
+        var made = session.CreateItemForHero(session.Version, prototypes.Item(CrystalBall)!.Kind, inventory.InsertCheck, inventory.ItemScripts(session));
+        Assert.AreEqual(GameSessionFailure.None, made.Failure, "create");
+        CollectionAssert.Contains(made.Scripts.Select(run => (run.Point, run.Run.Script)).ToArray(), (SessionScriptPoint.InsertItem, (int?)InsertScript));
+        Assert.AreEqual(art, session.QueryObjectArt(new(snapshot.RuntimeMap), holder));
+    }
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     [DataRow(14089)]
@@ -68,14 +107,6 @@ public sealed class AreaMadeItemMovesOriginalTests
 
         var removed = removes ? new[] { SessionScriptPoint.RemoveItem } : [];
         Applied("drop", session.DropHeroItem(session.Version, entity, new(item.Kind, false, [.. scripts.Keys]), inventory.ItemScripts(session)), removed);
-        if (number == VicinityItem)
-        {
-            // Its script 2947 loops the containers in the vicinity of the hero, which an item run has no centre for: the pickup is refused whole and the item stays.
-            var refused = session.PickUpItem(session.Version, entity, inventory.InsertCheck, inventory.ItemScripts(session));
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
-            Assert.AreEqual(SessionObjectPlace.Ground, session.QueryObject(entity)!.Place);
-            return;
-        }
         Applied("pickup", session.PickUpItem(session.Version, entity, inventory.InsertCheck, inventory.ItemScripts(session)), SessionScriptPoint.InsertItem);
         // Dropped with a second copy the two make a junk pile; the take out of it runs the talisman's remove-item script with the pile as the triggerer.
         var second = session.CreateItemForHero(session.Version, item.Kind, inventory.InsertCheck, inventory.ItemScripts(session));

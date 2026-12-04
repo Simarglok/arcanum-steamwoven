@@ -87,11 +87,11 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         return point == SessionScriptPoint.WieldOn ? AreaUseScriptHost.OverMapChanges(_session, attachee, point, loaded) : loaded;
     }
 
-    /// <summary>ARC-SCRIPT-2335 (IV2): the containers around the item's own tile, from the shown map's rows.</summary>
     /// <summary>ARC-SCRIPT-3893: the shown map's use host while the move's map is the one shown.</summary>
     public IScrWorldService? WorldService(int map) => _shown?.Invoke() is { } host && host.ShownMap == map ? host : null;
 
-    public IReadOnlyList<ScrObjectRef>? ContainersInVicinity(ScrObjectRef item) => _shown?.Invoke()?.ContainersNearItem(item);
+    /// <summary>ARC-SCRIPT-2335 (IV2): the containers around the item's own tile, from the shown map's rows; ARC-SCRIPT-4010: or around the hero, where the script made them the attachee.</summary>
+    public IReadOnlyList<ScrObjectRef>? ContainersInVicinity(ScrObjectRef item) => _shown?.Invoke() is { } shown ? shown.ContainersNearItem(item) ?? shown.ContainersNearHero(item) : null;
 
     /// <summary>ARC-SCRIPT-2376 (IV25, PG3): the scenery around the item's own tile, from the shown map's rows.</summary>
     public IReadOnlyList<ScrObjectRef>? SceneryInVicinity(ScrObjectRef item) => _shown?.Invoke()?.SceneryNearItem(item);

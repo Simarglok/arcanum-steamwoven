@@ -263,6 +263,22 @@ public sealed class AreaHeartbeatSceneryLoopTests
         });
     }
 
+    // ARC-SCRIPT-4010 (ledger IV80): where an insert-item script made the hero the attachee, the item host's container vicinity is the scan around the hero's live cell.
+    [TestMethod]
+    public void The_item_hosts_containers_around_the_hero_are_the_near_containers_of_the_hero_tile()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var near = Container(2);
+            var host = Host(session, content, _ => false, near, Container(5, 60));
+            var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
+            CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(near) }, items.ContainersInVicinity(host.Pc)!.Select(o => o.Code).ToArray());
+            Assert.IsNull(items.ContainersInVicinity(new(2, host.Pc.Code)), "a hero named on another map");
+            Assert.IsNull(host.ContainersNearHero(new(1, AreaUseScriptHost.EntityId(near))), "only the hero");
+        });
+    }
+
     // ARC-SCRIPT-2594 (ledger IV8): an item the session dropped and took up again keeps the tile it lay on as its location field: the vicinity scans and distance between of its insert-item run centre on it (before, a made item had no tile and the move was refused),
     // also while the shown map is another one (the scan is of the shown map around the stale coordinates), and a drop again lets the placed cell answer.
     [TestMethod]
