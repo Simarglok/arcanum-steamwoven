@@ -144,17 +144,18 @@ public sealed partial class GameSessionOwner
     {
         var given = world.NpcWieldScripts(map, npc);
         ThrowIfDisposed();
+        var host = given?.Host;
         var blocked = new HashSet<string>(StringComparer.Ordinal);
         while (true)
         {
-            try { return PlanNpcWieldOnce(world, map, seed, npc, slots, given, blocked); }
+            try { return PlanNpcWieldOnce(world, map, seed, npc, slots, given, host, blocked); }
             catch (BestPlan.ScriptBlocked item) when (given is not null) { if (!blocked.Add(item.Entity)) given = null; }
             catch (BestPlan.ScriptsRefused) when (given is not null) { given = null; }
         }
     }
 
     private NpcWieldPlan PlanNpcWieldOnce(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc, IReadOnlyList<EquipmentSlot> slots,
-        SessionNpcWieldScripts? scripts, HashSet<string> blocked)
+        SessionNpcWieldScripts? scripts, ISessionItemScriptHost? host, HashSet<string> blocked)
     {
         if (world.RestockWielder(map, npc) is not { Wearer: not null, Chooser: not null, Items: not null, ArtCheck: not null } wielder)
             return new(GameSessionFailure.EquipmentUnavailable, [], null, false);
@@ -185,6 +186,11 @@ public sealed partial class GameSessionOwner
                 }
                 if (!ValidWearable(facts) || facts.Weight is < 0 or > EquipmentChoice.MaxWeight) throw new BestPlan.Refused(GameSessionFailure.InvalidItem);
                 facts = Conditioned(item.Entity, facts);
+                // ARC-SCRIPT-4018 (IV96): the wield points the session reads for the item (as the take of the worn item does) join the host's facts, so a wield-on and its wield-off run as a pair; an item whose row
+                // the host cannot read here is not moved. The row is read with the context's host also after the plan gave up running scripts.
+                var wield = WithWieldScripts(item.Entity, item.Facts, host).ScriptPoints.Where(point => point is SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff).Except(facts.ScriptPoints).ToArray();
+                if (wield.Length > 0) facts = facts with { ScriptPoints = [.. facts.ScriptPoints, .. wield] };
+                if (facts.ScriptPoints.Any(point => point is SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff) && RowUnread(item.Entity, map, host)) blocked.Add(item.Entity);
                 if (facts.Kind != item.Facts.Kind || !EquipmentDomain.Matches(facts.Kind.Type, facts.Item.Kind)) throw new BestPlan.Refused(GameSessionFailure.InventoryMismatch);
                 plan.Facts[item.Entity] = facts;
                 plan.Held.Add(item.Entity);

@@ -49,6 +49,9 @@ public sealed class NpcWieldItemScriptTests
         public Dictionary<int, SessionEffectDefinition> Effects { get; } = new() { [Charm] = CharmEffect, [Genius] = GeniusEffect };
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => Slots.TryGetValue((attachee.Code, point), out var script) ? new ScrSlot(script, 0, 0) : null;
+        /// <summary>The rows of carried items the host reads (none unless set).</summary>
+        public Dictionary<string, int[]> Carried { get; } = [];
+        public IReadOnlyList<int>? CarriedRowPoints(string item) => Carried.GetValueOrDefault(item);
         public ScrScriptLookup Script(int number) => Programs.TryGetValue(number, out var program) ? ScrScriptLookup.Of(program) : ScrScriptLookup.Missing;
         public bool GlobalFlag(int index) => throw new InvalidOperationException("the session reads flags itself");
         public int StoryState() => throw new InvalidOperationException("not admitted");

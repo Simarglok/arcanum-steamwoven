@@ -105,10 +105,10 @@ public sealed partial class GameSessionOwner
     {
         if (QueryMapInventory(map)?.Holders.FirstOrDefault(holder => holder.Entity == npc && holder.Kind == SessionHolderKind.Npc) is not { } listed) return (GameSessionFailure.ItemScriptUnsupported, null);
         var worn = listed.Items.Where(item => item.Facts.Worn && item.Facts.InventoryLocation is >= (int)EquipmentSlot.Helmet and <= (int)EquipmentSlot.Boots)
-            .OrderBy(item => item.Facts.InventoryLocation).Select(item => item with { Facts = WithWieldScripts(item.Entity, item.Facts) }).ToArray();
+            .OrderBy(item => item.Facts.InventoryLocation).Select(item => item with { Facts = WithWieldScripts(item.Entity, item.Facts, host) }).ToArray();
         var scripted = worn.Where(item => item.Facts.HasScript(SessionScriptPoint.WieldOn) || item.Facts.HasScript(SessionScriptPoint.WieldOff)).ToArray();
         if (scripted.Length == 0) return (GameSessionFailure.None, null);
-        if (host is null) return (GameSessionFailure.ItemScriptUnsupported, null);
+        if (host is null || scripted.Any(item => RowUnread(item.Entity, map, host))) return (GameSessionFailure.ItemScriptUnsupported, null);
         if (_revision > long.MaxValue - 2) return (GameSessionFailure.RevisionExhausted, null);
         var revision = _revision;
         var items = new Dictionary<string, int>(StringComparer.Ordinal);
