@@ -1,4 +1,6 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
+using Arcanum.Data.Combat;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.GlobalFlags;
@@ -27,7 +29,26 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     // The game's scripts: the given content, else what the source answers when asked (a run asks; a host that never runs a script opens nothing).
     private ScriptContent? Content => _contentGiven ?? _contentSource?.Invoke();
     private readonly Func<AreaUseScriptHost?>? _shown;
-    private const int ObjectFlagsSlot = 18;
+    private const int ObjectFlagsSlot = 18, FirstItemType = 5, LastItemType = 14;
+
+    /// <summary>ARC-SCRIPT-4017: the row of an item the loaded maps of this host need not list, and its map (<see cref="AreaInventoryHost.CarriedItemRow"/>); null: no row but the loaded maps'.</summary>
+    internal Func<string, (AreaObjectRecord Row, int Map)?>? CarriedRows { get; init; }
+
+    // The row of an object of the shown map or, for an item carried there, the row it was read with and that row's map.
+    private (AreaObjectRecord Row, int Map)? RowOf(ScrObjectRef obj)
+    {
+        var map = _maps.FirstOrDefault(candidate => candidate.RuntimeMap == obj.Map);
+        if (map is not null && map.TryGetRow(obj.Code, out var row)) return (row, obj.Map);
+        return obj.Map == _session.QueryActor().Map.RuntimeMap && CarriedRows?.Invoke(obj.Code) is { Row.Type: >= FirstItemType and <= LastItemType } carried ? carried : null;
+    }
+
+    /// <summary>ARC-SCRIPT-4017 (ledger IV94): the script points of a carried item's row (<see cref="ISessionItemScriptHost.CarriedRowPoints"/>).</summary>
+    public IReadOnlyList<int>? CarriedRowPoints(string item)
+    {
+        var shown = _session.QueryActor().Map.RuntimeMap;
+        if (_maps.FirstOrDefault(candidate => candidate.RuntimeMap == shown) is { } map && map.TryGetRow(item, out _)) return null;
+        return RowOf(new ScrObjectRef(shown, item)) is { } found ? CombatFieldReader.Read(found.Row).Fields?.Object.ScriptPoints : null;
+    }
 
     /// <param name="content">The game's scripts; null when they could not be loaded, and then every script is missing and
     /// no line is printed. The host borrows it.</param>
@@ -71,27 +92,28 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
 
     public SessionEffectDefinition? BlessingEffect(SessionBlessingKind kind, int number) => BlessingEffects?.Invoke(kind, number);
 
+    public SessionItemCritter? ScriptCritter(ScrObjectRef npc) => _shown?.Invoke()?.ScriptCritter(npc);
+
     /// <summary>The attachment a seed object's row loaded for the point: flags, counters and script of its effective
     /// script element, or null when it has none (a well-formed element has three words).</summary>
     public ScrSlot? Slot(ScrObjectRef attachee, int point)
     {
         // ARC-SCRIPT-2432 (IV40): a critter's attachment is the use host's reading (the loaded element under the session's map changes: a change script of an earlier move may have replaced a number); an item's is the loaded row's.
         if (_shown?.Invoke() is { } shown && shown.IsCritterRow(attachee)) return shown.Slot(attachee, point);
-        var map = _maps.FirstOrDefault(candidate => candidate.RuntimeMap == attachee.Map);
-        if (map is null || !map.TryGetRow(attachee.Code, out var row)) return null;
+        if (RowOf(attachee) is not var (row, rowMap)) return null;
         var element = row.EffectiveFields.SingleOrDefault(field => field.Slot == 31)?.Elements.SingleOrDefault(e => e.Key == point);
         if (element is not { Words.Count: 3 } || element.Words[2] is < 0 or > ScrCatalogue.MaxScriptNumber || element.Words[0] is < 0 or > uint.MaxValue
             || element.Words[1] is < 0 or > uint.MaxValue) return null;
         var loaded = new ScrSlot((int)element.Words[2], (uint)element.Words[0], (uint)element.Words[1]);
         // ARC-SCRIPT-3717: a map item's wield-on slot a combat-point run wrote before the session kept one lies over the loaded element as the item's map changes.
-        return point == SessionScriptPoint.WieldOn ? AreaUseScriptHost.OverMapChanges(_session, attachee, point, loaded) : loaded;
+        return point == SessionScriptPoint.WieldOn ? AreaUseScriptHost.OverMapChanges(_session, new ScrObjectRef(rowMap, attachee.Code), point, loaded) : loaded;
     }
 
-    /// <summary>ARC-SCRIPT-2335 (IV2): the containers around the item's own tile, from the shown map's rows.</summary>
     /// <summary>ARC-SCRIPT-3893: the shown map's use host while the move's map is the one shown.</summary>
     public IScrWorldService? WorldService(int map) => _shown?.Invoke() is { } host && host.ShownMap == map ? host : null;
 
-    public IReadOnlyList<ScrObjectRef>? ContainersInVicinity(ScrObjectRef item) => _shown?.Invoke()?.ContainersNearItem(item);
+    /// <summary>ARC-SCRIPT-2335 (IV2): the containers around the item's own tile, from the shown map's rows; ARC-SCRIPT-4010: or around the hero, where the script made them the attachee.</summary>
+    public IReadOnlyList<ScrObjectRef>? ContainersInVicinity(ScrObjectRef item) => _shown?.Invoke() is { } shown ? shown.ContainersNearItem(item) ?? shown.ContainersNearHero(item) : null;
 
     /// <summary>ARC-SCRIPT-2376 (IV25, PG3): the scenery around the item's own tile, from the shown map's rows.</summary>
     public IReadOnlyList<ScrObjectRef>? SceneryInVicinity(ScrObjectRef item) => _shown?.Invoke()?.SceneryNearItem(item);
@@ -127,16 +149,14 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     public bool? ItemOffInData(ScrObjectRef item)
     {
         if (item.Code.StartsWith("made:", StringComparison.Ordinal)) return false;
-        var map = _maps.FirstOrDefault(candidate => candidate.RuntimeMap == item.Map);
-        if (map is null || !map.TryGetRow(item.Code, out var row)) return null;
+        if (RowOf(item) is not var (row, _)) return null;
         return row.EffectiveFields.FirstOrDefault(field => field.Slot == ObjectFlagsSlot) is { Presence: Arcanum.Data.Area.AreaPresence.Value, Number: { } flags } ? (flags & AreaUseScriptHost.OffObjectFlagBit) != 0 : false;
     }
 
     /// <summary>ARC-SCRIPT-2375 (IV30): the item's own name number (field 22) in the loaded maps' rows, without a script's rename; null for an item no loaded row names (a made item).</summary>
     public int? ItemNameInData(ScrObjectRef item)
     {
-        var map = _maps.FirstOrDefault(candidate => candidate.RuntimeMap == item.Map);
-        return map is not null && map.TryGetRow(item.Code, out var row) ? AreaUseScriptHost.NameOf(row) : null;
+        return RowOf(item) is var (row, _) ? AreaUseScriptHost.NameOf(row) : null;
     }
 
     /// <summary>ARC-SCRIPT-2426 (IV36–IV39): the location field of an object as the shown map's use host places it (the hero's cell, a critter's live tile, a row's tile, an item's own stale tile); null for an object it has no row or place for.</summary>

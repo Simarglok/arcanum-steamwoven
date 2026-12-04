@@ -182,7 +182,36 @@ public sealed class AreaInventoryHost
 
     /// <summary>The item script host over <paramref name="session"/>, or null without script content.</summary>
     public AreaItemScriptHost? ItemScripts(GameSessionOwner session) => _scripts is null ? null
-        : new(session, _maps.Values, _scripts, number => EffectRules?.Invoke(number), ShownScripts) { BlessingEffects = (kind, number) => BlessingEffects?.Invoke(kind, number) };
+        : new(session, _maps.Values, _scripts, number => EffectRules?.Invoke(number), ShownScripts)
+        {
+            BlessingEffects = (kind, number) => BlessingEffects?.Invoke(kind, number), CarriedRows = entity => CarriedItemRow(session, entity),
+        };
+
+    /// <summary>
+    /// ARC-SCRIPT-4017 (ledger IV94; PS17, PS20): the row of an item whose scripts run away from the rows of the shown map, and the map that row is of: a held map's, else the carried row this host keeps, else the one the resolver reads from the map the
+    /// session names as the item's origin (<see cref="ReadCarriedRows"/>); an item with no origin (a carried companion's own) is looked up among the maps read. Null for a made or kit item, a destroyed one, or one no map lists.
+    /// </summary>
+    internal (AreaObjectRecord Row, int Map)? CarriedItemRow(GameSessionOwner session, string entity)
+    {
+        if (entity.StartsWith("made:", StringComparison.Ordinal) || entity.StartsWith("kit:", StringComparison.Ordinal) || session.IsItemDestroyed(entity)) return null;
+        foreach (var map in _maps.Values)
+            if (map.TryGetRow(entity, out var row)) return (row, map.RuntimeMap);
+        int? origin = null;
+        foreach (var item in session.QueryPcInventory())
+            if (item.Entity == entity) origin = item.Origin.RuntimeMap;
+        origin ??= session.QueryGivenItems().FirstOrDefault(item => item.Entity == entity).Origin?.RuntimeMap
+            ?? session.QueryPlacedItems().FirstOrDefault(item => item.Entity == entity)?.Origin?.RuntimeMap;
+        if (origin is { } home && _held.TryGetValue(entity, out var held)) return (held.Row, home);
+        if (origin is { } asked && _unread.Contains((entity, asked))) return null;
+        if (_resolver.Resolve(entity, origin).Record is { } found)
+        {
+            // Kept or noted as unread as ReadCarriedRows does, so a run asks the source once.
+            if (origin is not null) _held[entity] = new(found.Row, found.Map.Seed.Items.FirstOrDefault(item => item.Entity == entity) is { } listed ? listed.Facts.Weight : null);
+            return (found.Row, found.Map.RuntimeMap);
+        }
+        if (origin is { } missed) _unread.Add((entity, missed));
+        return null;
+    }
 
     /// <summary>
     /// ARC-SCRIPT-2335: the use-script host of the shown map (the viewer sets it), which answers the world commands of an insert-item script: the containers around the item, an object's name and a change art number. Read on each use;

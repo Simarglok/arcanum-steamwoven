@@ -49,7 +49,7 @@ public sealed partial class GameSessionOwner
         bool Shown(string pile, int point) => !Scripted(pile, point) || MadeHas(pile, point) || _inventory.Seeds.TryGetValue(_actor.Map, out var shown) && Has(shown, pile, point);
         if (scripts is null || scripted.Any(pile => !Shown(pile, SessionScriptPoint.InsertItem) || removedFrom is not null && !Shown(pile, SessionScriptPoint.RemoveItem))) return new(GameSessionFailure.ItemScriptUnsupported, null, null);
         var (revision, map, seeds, flagVersion) = (_revision, _actor.Map, _inventory.SeedGeneration, _flags.Version);
-        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, scripted.ToDictionary(pile => pile, _ => 0, StringComparer.Ordinal)) { NpcTriggerer = npcTriggerer };
+        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, scripted.ToDictionary(pile => pile, _ => 0, StringComparer.Ordinal)) { WearerOnly = true, NpcTriggerer = npcTriggerer };
         ScrRunResult? last = null;
         foreach (var pile in scripted)
         {

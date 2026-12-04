@@ -653,6 +653,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     public IReadOnlyList<ScrObjectRef>? ContainersNearItem(ScrObjectRef item) => ItemCentre(item) is { } cell ? ContainersAround(cell) : null;
 
+    /// <summary>ARC-SCRIPT-4010 (ledger IV80, IV81): the containers in the vicinity of the hero, the attachee an insert-item script named in the item's place with assign object (2947): the scan is centred on the
+    /// attachee's own location field, the hero's live tile. Null for any other object, a hero named on another map or one without a tile.</summary>
+    public IReadOnlyList<ScrObjectRef>? ContainersNearHero(ScrObjectRef hero) => IsPc(hero) && hero.Map == _shownMap && Place(hero) is { } cell ? ContainersAround(cell) : null;
+
     /// <summary>ARC-SCRIPT-2376 (IV25, PG3): the scenery in the vicinity of an item, the attachee of its insert-item script, around the same centre as <see cref="ContainersNearItem"/> (null when the item has none).</summary>
     public IReadOnlyList<ScrObjectRef>? SceneryNearItem(ScrObjectRef item) => ItemCentre(item) is { } cell ? SceneryAround(cell) : null;
 
@@ -743,6 +747,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         }
         return _session.QueryNpcScriptStat(obj.Code, npc.Target, npc.Stats, stat, sector);
     }
+
+    /// <summary>ARC-SCRIPT-4009: what an item event's run needs of an NPC of the shown map (<see cref="SessionItemCritter"/>); null for another map or without combat values.</summary>
+    public SessionItemCritter? ScriptCritter(ScrObjectRef npc) =>
+        npc.Map == _shownMap && _world?.NpcStats?.Invoke(npc.Code) is { } known ? new(known.Target, known.Stats) : null;
 
     /// <summary>ARC-SCRIPT-1481 (VT5): the stat number of the poison level (24). The getter (0x4B0490) adds the object's effects to the base level and clamps to 0..1000 (the range tables 0x5B5194 and 0x5B5204); no installed effect changes it (ledger PZ6).</summary>
     public const int PoisonStat = 24;

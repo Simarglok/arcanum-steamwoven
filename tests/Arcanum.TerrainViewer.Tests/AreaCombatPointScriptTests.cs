@@ -147,6 +147,9 @@ public sealed class AreaCombatPointScriptTests
             Write("scr/00940names.scr", Program(Do(new(ScrCatalogue.Action.PrintLine, N(1), N(6))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("dlg/00940names.dlg", System.Text.Encoding.Latin1.GetBytes("{1}{@pcname@ strikes with @npcname@.}{}{}{}{}{}"));
             Write("scr/00918eyecandy.scr", Program(Do(new(ScrCatalogue.Action.PlayScriptEyeCandy, N(30), (Extra, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // ARC-SCRIPT-3974 (as 1175): 950 reads the attacker's damage bonus (stat 9) and damages the victim by it.
+            Write("scr/00950damagebonus.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(9), (Triggerer, 0), (Local, 7))),
+                Do(new(ScrCatalogue.Action.Damage, (Extra, 0), (Local, 7), N(0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -166,6 +169,33 @@ public sealed class AreaCombatPointScriptTests
         session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true;
 
     private static ScrObjectRef Ref(AreaObjectRecord row) => new(1, AreaUseScriptHost.EntityId(row));
+
+    // ARC-SCRIPT-3974 (GS8, as script 1175 at point 7): the weapon's hit script reads the attacker's damage bonus (stat 9), the PC's from the session hero and an NPC's from the world's stored stats.
+    [TestMethod]
+    public void A_hit_script_reads_the_damage_bonus_of_the_pc_and_of_an_npc_attacker()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var weapon = Row(1, WeaponType, 950, ScrPoint.Hit);
+            var attacker = Row(2, NpcType, 0, ScrPoint.Heartbeat);
+            var victim = Row(3, NpcType, 0, ScrPoint.Heartbeat);
+            var stats = new int[28];
+            (stats[0], stats[27]) = (20, 0);
+            var target = SessionLifeTarget.Critter(AreaUseScriptHost.EntityId(attacker), new Arcanum.Simulation.Combat.LifeFacts(), default);
+            var damaged = new List<(string Victim, int Amount, int Type)>();
+            var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
+                ScriptDamage: (hit, amount, type, _) => { damaged.Add((hit, amount, type)); return "damaged"; },
+                NpcStats: entity => entity == target.Entity ? new(target, stats) : null));
+            var byNpc = host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), Ref(attacker), Ref(victim), session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, byNpc.Outcome, byNpc.Detail);
+            var byHero = host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), host.Pc, Ref(victim), session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, byHero.Outcome, byHero.Detail);
+            var heroBonus = session.QueryHeroScriptStat(GameSessionOwner.ScriptStatDamageBonus);
+            Assert.IsNotNull(heroBonus);
+            CollectionAssert.AreEqual(new[] { (Ref(victim).Code, 20, 0), (Ref(victim).Code, heroBonus.Value, 0) }, damaged);
+        });
+    }
 
     [TestMethod]
     public void The_hit_and_critical_hit_scripts_are_the_weapon_s_with_the_attacker_as_triggerer_and_the_victim_as_extra()

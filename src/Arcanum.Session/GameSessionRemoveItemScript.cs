@@ -13,17 +13,17 @@ public sealed partial class GameSessionOwner
     // What the removal's script came to: a result the move ends with (a refusal), or the prepared run (null when the item has no point 28). The runs are committed by the caller with its own change, one revision.
     private sealed record RemovalScripted(InventoryMutationResult? Done, ItemScriptRuns? Runs);
 
-    // The item's script row belongs to another attached map: the host answers for the shown map's rows alone, so such a run is refused, never skipped.
-    private bool ItemRowOfOtherMap(string item)
+    // The item's script row belongs to another attached map and the host reads no row of it (ARC-SCRIPT-4017): such a run is refused, never skipped.
+    private bool ItemRowOfOtherMap(string item, ISessionItemScriptHost? scripts)
     {
         foreach (var (map, seed) in _inventory.Seeds)
-            if (map != _actor.Map && seed.Items.ContainsKey(item)) return true;
+            if (map != _actor.Map && seed.Items.ContainsKey(item)) return !ReadsCarriedRow(item, scripts);
         return false;
     }
 
     /// <summary>
     /// ARC-SCRIPT-2854 (IE3): runs the remove-item script (28) of <paramref name="item"/> as the removal from <paramref name="holder"/> (null: the hero) does, with the holder as the triggerer and the item as the attachee, under
-    /// <see cref="SessionItemScripts.Admission"/> and prepared, not committed: a run the session cannot apply, a host callback that changed what the move rests on or an item whose row belongs to another map refuses the destroy before any effect.
+    /// <see cref="SessionItemScripts.Admission"/> and prepared, not committed: a run the session cannot apply, a host callback that changed what the move rests on or an item whose row belongs to another map that the host does not read refuses the destroy before any effect.
     /// Without a point 28 nothing runs.
     /// </summary>
     private RemovalScripted RunRemovalScript(string item, string? holder, IReadOnlyList<int> points, ISessionItemScriptHost scripts, Func<string, SessionNpcWieldScripts?>? wearerOf = null) =>
@@ -45,10 +45,11 @@ public sealed partial class GameSessionOwner
     private RemovalScripted RunRemovalScripts(IReadOnlyList<(string Item, string? Holder, IReadOnlyList<int> Points)> items, ISessionItemScriptHost scripts, Func<string, SessionNpcWieldScripts?>? wearerOf = null)
     {
         var scripted = items
+            .Select(item => (item.Item, item.Holder, Points: WithCarriedRemovalPoints(item.Item, item.Points, scripts)))
             .Select(item => (item.Item, item.Holder, WieldOff: item.Holder is not null && item.Points.Contains(SessionScriptPoint.WieldOff) && KnownNpc(item.Holder) && NpcItemWorn(item.Holder, item.Item), Remove: item.Points.Contains(SessionScriptPoint.RemoveItem)))
             .Where(item => item.WieldOff || item.Remove).ToArray();
         if (scripted.Length == 0) return new(null, null);
-        if (scripted.Any(item => ItemRowOfOtherMap(item.Item))) return new(RejectItem(GameSessionFailure.ItemScriptUnsupported), null);
+        if (scripted.Any(item => ItemRowOfOtherMap(item.Item, scripts))) return new(RejectItem(GameSessionFailure.ItemScriptUnsupported), null);
         NpcWearer? wearer = null;
         var wearers = scripted.Where(item => item.WieldOff).Select(item => item.Holder!).Distinct(StringComparer.Ordinal).ToArray();
         if (wearers.Length > 1) return new(RejectItem(GameSessionFailure.ItemScriptUnsupported), null);
