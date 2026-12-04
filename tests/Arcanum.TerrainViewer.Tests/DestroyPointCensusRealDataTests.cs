@@ -66,7 +66,7 @@ public sealed class DestroyPointCensusRealDataTests
             rows.OrderBy(r => r.Key.Type).ThenBy(r => r.Key.Script).Select(r => (r.Key.Type, r.Key.Script, r.Value)).ToArray());
         // ARC-SCRIPT-2722: no object with a destroy point is a trap by its use script, so the order of the trap and the destroy point (the original fires the trap first) cannot show with the installed data.
         Assert.AreEqual(0, trappedWithPoint.Count, string.Join("; ", trappedWithPoint));
-        // ARC-SCRIPT-3529 (ledger NP8): no installed destroy-point script reaches its own destroy again, so the original's rerun is not built.
+        // ARC-SCRIPT-3529 (ledger NSC8): no installed destroy-point script reaches its own destroy again, so the original's rerun is not built.
         Assert.AreEqual(0, destroys.Count, string.Join("; ", destroys));
         Assert.AreEqual(0, refused.Count, string.Join("; ", refused.Select(r => $"type {r.Type} script {r.Script}: {r.Why}")));
     }

@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-SCRIPT-3529: the nesting policy of triggered scripts against the exe reading (ledger NP1-NP9).</summary>
+/// <summary>ARC-SCRIPT-3529: the nesting policy of triggered scripts against the exe reading (ledger NSC1-NSC9).</summary>
 [TestClass]
 public sealed class ScrNestingPolicyTests
 {

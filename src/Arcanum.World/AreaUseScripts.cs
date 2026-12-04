@@ -2159,7 +2159,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     public static bool RaiseRefuses(AreaScriptedUse ran) => TakingDamageVetoes(ran);
 
-    // ARC-SCRIPT-3529: the one nesting policy of the triggered scripts this host runs (ledger NP6).
+    // ARC-SCRIPT-3529: the one nesting policy of the triggered scripts this host runs (ledger NSC9).
     private readonly ScrNestingPolicy _nesting = new();
 
     private AreaScriptedUse NestingBlocked(ScrNestingVerdict verdict, string kind) => verdict switch

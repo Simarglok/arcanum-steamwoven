@@ -16,7 +16,7 @@ public enum ScrNestingVerdict
 }
 
 /// <summary>
-/// ARC-SCRIPT-3529 (ledger NP1-NP9): the one nesting policy for scripts that a running script's effects fire (taking damage, dying, destroy, danger and the other object
+/// ARC-SCRIPT-3529 (ledger NSC1-NSC9): the one nesting policy for scripts that a running script's effects fire (taking damage, dying, destroy, danger and the other object
 /// points a host runs from inside an apply). The original runs each at once, inside the action that raised it (0x441980 has no guard and no depth count, and the executor
 /// 0x4449B0 shares no run state with the outer run); its only re-entry test among the triggers is the taking-damage flag. The project adds a same-object rule for the destroy
 /// and unlock points and one depth bound over every triggered script, which end chains the original would only end with its stack. One instance per script host; not thread
