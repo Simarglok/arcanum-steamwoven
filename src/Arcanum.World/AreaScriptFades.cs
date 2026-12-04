@@ -17,8 +17,8 @@ public readonly record struct AreaScriptFade(int AdvanceMs, int Movie, int Track
 }
 
 /// <summary>
-/// ARC-SCRIPT-1241 (script action 103, 0x447220 case 0x67; the whole action is skipped in a network host game, which this single-player host never is): the fade effects of a script
-/// run applied to the session, in action order. The original fades the screen out, jumps the game clock by the first operand × 1000 ms when that is above 0 (0x45C200, tests nothing,
+/// ARC-SCRIPT-1241 (script action 103, 0x447220 case 0x67; the whole action is skipped in a network host game, which this single-player host never is): a fade of a script
+/// run applied to the session. The original fades the screen out, jumps the game clock by the first operand × 1000 ms when that is above 0 (0x45C200, tests nothing,
 /// fires nothing at once: the next ping sees it, TL26), plays the movie by number with the sound operand as its audio track (when above 0) or, with no movie, plays the sound, and
 /// brings the screen back at once or after the last operand's seconds. The movie and the sound are the viewer's: this applies the clock jump and hands the rest back.
 /// </summary>
@@ -34,19 +34,15 @@ public static class AreaScriptFades
         fade.Flag);
 
     /// <summary>
-    /// Applies each fade's clock jump in action order and adds the fades that ask for a movie or a sound to <paramref name="asked"/>. False when the session's clock refuses a jump
-    /// (a stale stamp, an overflowing calendar): the later steps stop, the earlier stay, as for any refused step of a script run. A jump that wrapped below 0 is skipped (the
-    /// original's helper would take it as a duration; no installed script has one).
+    /// Applies one fade's clock jump and returns the fade as the host asks for it. Null when the session's clock refuses the jump (a stale stamp, an overflowing calendar): the
+    /// caller's later steps stop, the earlier stay, as for any refused step of a script run. A jump that wrapped below 0 is skipped (the original's helper would take it as a
+    /// duration; no installed script has one).
     /// </summary>
-    public static bool Apply(GameSessionOwner session, ScrEffects effects, List<AreaScriptFade> asked)
+    public static AreaScriptFade? Apply(GameSessionOwner session, ScrFade fade)
     {
-        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects); ArgumentNullException.ThrowIfNull(asked);
-        foreach (var fade in effects.Fades)
-        {
-            var resolved = Resolve(fade);
-            if (resolved.AdvanceMs > 0 && session.JumpClocks(session.QueryClockSnapshot().Token, resolved.AdvanceMs).Disposition == ClockMutationDisposition.Rejected) return false;
-            if (resolved.HasContent) asked.Add(resolved);
-        }
-        return true;
+        ArgumentNullException.ThrowIfNull(session);
+        var resolved = Resolve(fade);
+        if (resolved.AdvanceMs > 0 && session.JumpClocks(session.QueryClockSnapshot().Token, resolved.AdvanceMs).Disposition == ClockMutationDisposition.Rejected) return null;
+        return resolved;
     }
 }

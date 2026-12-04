@@ -1121,14 +1121,14 @@ First part of slice 6 of epic [#3523](https://github.com/Simarglok/arcanum-steam
 
 - The original runs a script raised by an action at once, inside the action, with run state of its own; its only re-entry flag among the triggers is the taking-damage one.
 - `ScrNestingPolicy` (one per shown map's use host) holds every nesting rule of the host's triggered scripts: the taking-damage flag; no destroy or unlock script of an object inside itself, and a bound of 16 nested scripts over all points (project limits). A refused trigger runs nothing: a damage goes on, a death goes on, a destroy keeps its object.
-- **NOT READY:** the hosts apply a run's effects after the run, and the interpreter's overlay sets stand in for the immediate writes; the one exception is the use host's adjust reaction, below.
+- **NOT READY:** the hosts apply a run's effects after the run, and the interpreter's overlay sets stand in for the immediate writes; the exceptions are the use host's adjust reaction and the dialog and deferred-call hosts' fade and make follow, below.
 
 ## An effect applied inside its action (ARC-SCRIPT-4090)
 
 Ledger [IAR1–IAR6](../research/ledger/scripts.md#an-effect-applied-inside-its-action-on-the-use-host-arc-script-4090).
 
 - `ScrRunOptions.ApplyAtAction`: the interpreter offers an adjust reaction (31) to the host as its line runs. What the host applies is not among the run's effects; what it declines is collected as before. A request that would pass an earlier collected one (an object state naming the NPC; an effect change, adjust stat, blessing or curse of the PC) is not offered.
-- The use host sets it on its object-point runs, so a later get reaction of the run reads the change (installed: the dying script 2866 through 1961). Heartbeat, item, tile, sector, slide, dialog and deferred-call runs and the examine probe do not set it.
+- The use host sets it on its object-point runs, so a later get reaction of the run reads the change (installed: the dying script 2866 through 1961). Heartbeat, item, tile, sector and slide runs and the examine probe do not set it; the dialog and deferred-call runs set it for make follow only (below).
 - A half-applied run: a change applied at its action stays whatever the rest of the run comes to; the collected effects keep their rule (left unapplied whole when the host refuses one).
 - **NOT READY:** every other effect is applied after the run. No installed use-host object-point run sees the difference (IAR4), so it is not built.
 
@@ -1140,3 +1140,10 @@ Ledger [IHR1–IHR5](../research/ledger/scripts.md#the-order-of-item-and-thrown-
 - After a pending damage or a scenery's off toggle, a later run of the move or of the frame is made when it asked nothing about shared state; it was refused with its whole move before (installed: item 6050's wield-off 30077, item 6054's insert-item 1239). Every other request a script could read still holds a later run back.
 - **NOT READY:** those requests still land after the later runs; a later run that asks about shared state is refused; the other two refusals of ARC-SCRIPT-3597 and the thrown transform order (TZ10) are reached by no installed script and stay.
 
+## The dialog and deferred-call hosts (ARC-SCRIPT-4092)
+
+Ledger [IAD1–IAD4](../research/ledger/scripts.md#effects-applied-inside-their-action-by-the-dialog-and-deferred-call-hosts-arc-script-4092).
+
+- `ScrRunOptions.ApplyFadeAtAction` offers a fade (103) and `ApplyAtAction` also offers a make follow (21) as the line runs. Neither is offered when it would pass an earlier collected request (IAD3).
+- The talk and deferred-call runs set both: a call script in after a fade counts from the jumped clock (installed: 1098, 1875), and a follower loop after a make follow holds the new follower (1116).
+- **NOT READY:** every other effect is applied after the run, in the host's family order. No installed dialog or deferred-call run sees the difference (IAD2), so it is not built. What applied at its line stays when the run is later refused.

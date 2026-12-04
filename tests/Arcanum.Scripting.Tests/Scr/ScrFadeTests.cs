@@ -55,4 +55,34 @@ public sealed class ScrFadeTests
         Assert.IsTrue(ScrAdmission.Admit(program, Set).IsAdmitted);
         Assert.IsTrue(ScrAdmissionSet.S34.IsSubsetOf(ScrAdmissionSet.S35) && !ScrAdmissionSet.S35.IsSubsetOf(ScrAdmissionSet.S34));
     }
+
+    // ARC-SCRIPT-4092 (ledger NSC1, IAD1): with a host that applies it, a fade is offered at its line, unless an earlier collected request would then land after the jump.
+    [TestMethod]
+    public void The_action_is_offered_at_its_line_unless_it_would_pass_a_collected_request()
+    {
+        var offered = new List<ScrFade>();
+        var taken = true;
+        ScrRunResult Offer(params (Clause, Clause, Clause)[] lines)
+        {
+            offered.Clear();
+            var host = new FakeHost();
+            host.Attach(Npc, Use, 2023, Program(lines));
+            return ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new() { Admission = new("fade-offered", Set.Conditions, Set.Actions.Append(ScrCatalogue.Action.CallScriptIn).Append(ScrCatalogue.Action.CritterDisband), Set.ValueKinds, Set.FocusKinds), ApplyFadeAtAction = fade => { offered.Add(fade); return taken; } });
+        }
+        var fade = Fade(N(2000), N(0), N(0), N(0));
+        var end = Do(C(ScrCatalogue.Action.ReturnRunDefault));
+        var call = C(ScrCatalogue.Action.CallScriptIn, N(5), N(0), (0, 0), (1, 0), N(1));
+        var applied = Offer(Do(fade), Do(call), Do(fade), end);
+        Assert.AreEqual(1, offered.Count, "the second fade would pass the collected call");
+        Assert.AreEqual((1, 1), (applied.Effects.Fades.Count, applied.Effects.Calls.Count));
+        var afterCall = Offer(Do(call), Do(fade), end);
+        Assert.AreEqual((0, 1), (offered.Count, afterCall.Effects.Fades.Count));
+        var afterState = Offer(Do(C(ScrCatalogue.Action.CritterDisband, (1, 0))), Do(fade), end);
+        Assert.AreEqual((0, 1), (offered.Count, afterState.Effects.Fades.Count));
+        var twice = Offer(Do(fade), Do(fade), end);
+        Assert.AreEqual((2, 0), (offered.Count, twice.Effects.Fades.Count));
+        taken = false;
+        var refused = Offer(Do(fade), Do(fade), end);
+        Assert.AreEqual((1, 2), (offered.Count, refused.Effects.Fades.Count), "a fade the host did not apply keeps the later ones behind it");
+    }
 }

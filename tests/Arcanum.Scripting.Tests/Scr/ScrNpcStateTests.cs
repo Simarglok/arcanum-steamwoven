@@ -145,11 +145,43 @@ public sealed class ScrNpcStateTests
         var afterBlessing = Offer(Do(C(ScrCatalogue.Action.AddBlessing, N(1), (PlayerKind, 0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         Assert.AreEqual(0, offered.Count, "a blessing of the PC changes what the change reads");
         Assert.AreEqual(1, afterBlessing.Effects.ObjectStates.Count);
-        foreach (var leader in new[] { C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0)), C(ScrCatalogue.Action.MakeFollow, (AttacheeKind, 0), (TriggererKind, 0)) })
+        var afterDisband = Offer(Do(C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(0, offered.Count, "the change reads the NPC's leader");
+        Assert.AreEqual(2, afterDisband.Effects.ObjectStates.Count);
+        // ARC-SCRIPT-4092: a make follow the host applied at its line is not collected, so the adjust after it is offered; one the host refuses holds the adjust back.
+        var afterFollow = Offer(Do(C(ScrCatalogue.Action.MakeFollow, (AttacheeKind, 0), (TriggererKind, 0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        CollectionAssert.AreEqual(new[] { ScrObjectStateChange.MakeFollow, ScrObjectStateChange.AdjustReaction }, offered.Select(r => r.Change).ToArray());
+        Assert.AreEqual(0, afterFollow.Effects.ObjectStates.Count);
+    }
+
+    [TestMethod]
+    public void A_make_follow_is_offered_at_its_line_unless_it_would_pass_a_collected_request()
+    {
+        // ARC-SCRIPT-4092 (IAD1): the arrays keep the order of make follows and disbands, and an object state naming either object stays ahead of the join.
+        var offered = new List<ScrObjectStateRequest>();
+        var taken = true;
+        var options = new ScrRunOptions { Admission = new("test-follow-immediate", Narrow.Conditions, Narrow.Actions.Append(ScrCatalogue.Action.MakeFollow).Append(ScrCatalogue.Action.CritterDisband).Append(ScrCatalogue.Action.Attack)
+            .Append(ScrCatalogue.Action.SetDayStandpoint).Distinct(), Narrow.ValueKinds, Narrow.FocusKinds), ApplyAtAction = request => { offered.Add(request); return taken; } };
+        ScrRunResult Offer(params (Clause, Clause, Clause)[] lines)
         {
-            var afterLeader = Offer(Do(leader), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-            Assert.AreEqual(0, offered.Count, "the change reads the NPC's leader");
-            Assert.AreEqual(2, afterLeader.Effects.ObjectStates.Count);
+            offered.Clear();
+            var host = new FakeHost();
+            host.Attach(Npc, ScrPoint.Dying, Script, Program(lines));
+            return ScrDispatcher.RunObject(new(ScrPoint.Dying, Npc, Pc, null), host, options);
+        }
+        var follow = C(ScrCatalogue.Action.MakeFollow, (AttacheeKind, 0), (TriggererKind, 0));
+        var end = Do(C(ScrCatalogue.Action.ReturnRunDefault));
+        var applied = Offer(Do(follow), end);
+        Assert.AreEqual((1, 0), (offered.Count, applied.Effects.ObjectStates.Count));
+        taken = false;
+        var refused = Offer(Do(follow), Do(follow), end);
+        Assert.AreEqual((1, 2), (offered.Count, refused.Effects.ObjectStates.Count), "a second join does not pass a collected one");
+        taken = true;
+        foreach (var earlier in new[] { C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0)), C(ScrCatalogue.Action.Attack, (TriggererKind, 0), (AttacheeKind, 0)),
+            C(ScrCatalogue.Action.SetDayStandpoint, (AttacheeKind, 0), N(1), N(2)) })
+        {
+            var held = Offer(Do(earlier), Do(follow), end);
+            Assert.AreEqual((0, 2), (offered.Count, held.Effects.ObjectStates.Count), earlier.ToString());
         }
     }
 

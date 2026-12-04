@@ -2972,7 +2972,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private bool ApplyAtAction(ScrObjectStateRequest request)
     {
-        if (!ReactsHere(request)) return false;
+        if (request.Change != ScrObjectStateChange.AdjustReaction || !ReactsHere(request)) return false;
         ApplyReaction(request);
         return true;
     }

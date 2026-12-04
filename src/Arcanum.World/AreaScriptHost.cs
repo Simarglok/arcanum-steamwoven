@@ -418,6 +418,16 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         return null;
     }
 
+    // ARC-SCRIPT-4092 (ledger NSC1, IAD1-IAD3): the options of a run of this host (a talk's and a deferred call's). A fade and a make follow apply inside their action, as the
+    // original's: a call script in of a later line counts from the jumped clock (installed: 1098, 1875), and a later follower loop holds the new follower (1116). Every other
+    // effect stays collected for Apply. What applied at its line stays applied whatever the run comes to.
+    internal ScrRunOptions RunOptions(ScrAdmissionSet admission) =>
+        new() { Rules = _session.Rules.Scripts, Admission = admission, ApplyAtAction = ApplyAtAction, ApplyFadeAtAction = fade => ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs) };
+
+    // A make follow the shown map's use host can make is applied by its per-request path; any other request, or one it cannot, is collected (and refuses the run in Apply).
+    private bool ApplyAtAction(ScrObjectStateRequest request) =>
+        request.Change == ScrObjectStateChange.MakeFollow && Queries is { } use && use.MakeFollowRefusal(request) is null && use.ApplyObjectState(request);
+
     /// <summary>
     /// Applies a run's effects: the global flags, the sound requests, the deferred calls, the scheme changes (ARC-SCRIPT-016), the schematic window requests (ARC-TECHNOLOGY-005), then
     /// the speaker's slot as map changes (a value equal to the loaded one clears its key). The session has no transaction across its flag owner and its map changes; a rejected step
