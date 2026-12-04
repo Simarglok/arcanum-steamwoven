@@ -28,7 +28,8 @@ class FailedExportCleanTests(unittest.TestCase):
         candidate = self.root / "artifacts" / TASK / commit
         (candidate / "evidence").mkdir(parents=True)
         (candidate / ".export-lease.lock").touch(mode=0o600)
-        for name, extra in (("preflight", {}), ("observation", {"successfulValidation": validated})):
+        for name, extra in (("preflight", {}),
+                            ("observation", {"successfulValidation": validated, "validateExit": 0 if validated else 9})):
             (candidate / f"evidence/export-{name}.json").write_text(json.dumps({
                 "schema": f"arcanum-export-{name}-v1", "candidateId": candidate_id, "candidateCommit": commit,
                 "tool": "gamepad", **extra}), encoding="utf-8")
@@ -50,6 +51,12 @@ class FailedExportCleanTests(unittest.TestCase):
         if boot is not None:
             preflight.write_text(json.dumps({**json.loads(preflight.read_text()), "bootSession": boot}))
         return candidate_id, candidate
+
+    def rewrite(self, candidate: Path, name: str, *, drop: str | None = None, **values: object) -> None:
+        path = candidate / f"evidence/export-{name}.json"
+        record = {**json.loads(path.read_text()), **values}
+        record.pop(drop, None)
+        path.write_text(json.dumps(record))
 
     def booted(self, value: str | None):
         return mock.patch.object(retention, "boot_session", return_value=value)
@@ -296,6 +303,93 @@ class FailedExportCleanTests(unittest.TestCase):
                 self.assertEqual(export_endpoint.run_export(args), 1)
             preflight = json.loads((candidate / "evidence/export-preflight.json").read_text())
             self.assertEqual(preflight.get("bootSession"), boot)
+
+    def assert_failed_only_after_a_restart(self, candidate_id: str, candidate: Path, why: str) -> None:
+        for boot, expected in ((BOOT, "has not restarted"), (None, "boot session cannot be read")):
+            with self.booted(boot):
+                self.assert_kept(candidate_id, candidate, why)
+                self.assertIn(expected, self.found(candidate_id)["reason"])
+        with self.booted(LATER_BOOT):
+            self.assertEqual(self.found(candidate_id)["class"], "failed", self.found(candidate_id)["reason"])
+
+    def test_a_validate_whose_exit_was_not_seen_is_kept_until_a_restart(self) -> None:
+        # ARC-DEV-3939: interrupted (null), a record from before the field (missing), killed by a signal, nonsense.
+        candidate_id, candidate = self.failed("a")
+        self.rewrite(candidate, "preflight", bootSession=BOOT)
+        for change in ({"validateExit": None}, {"drop": "validateExit"}, {"validateExit": -9}, {"validateExit": 0},
+                       {"validateExit": True}, {"validateExit": "9"}, {"validateExit": 137}):
+            self.rewrite(candidate, "observation", validateExit=9)
+            self.rewrite(candidate, "observation", **change)
+            self.assert_failed_only_after_a_restart(candidate_id, candidate, "validate exited by itself")
+        self.rewrite(candidate, "preflight", drop="bootSession")
+        with self.booted(LATER_BOOT):
+            self.assert_kept(candidate_id, candidate, "records no boot session")
+        with mock.patch.object(clean, "_processes", return_value=[]), mock.patch("sys.stderr"), self.booted(LATER_BOOT):
+            self.assertEqual(clean.run(self.root, do_apply=True, as_json=False, owner_named=[candidate_id]), 2)
+        self.assertTrue((candidate / APP).exists())
+
+    def test_a_finalize_whose_exit_was_not_seen_is_kept_until_a_restart(self) -> None:
+        candidate_id, candidate = self.failed("a", validated=True)
+        self.rewrite(candidate, "preflight", bootSession=BOOT)
+        for change in ({"exitCode": -15}, {"drop": "exitCode"}, {"exitCode": 0}, {"exitCode": 128}):
+            self.rewrite(candidate, "finalize-failure", exitCode=9)
+            self.rewrite(candidate, "finalize-failure", **change)
+            self.assert_failed_only_after_a_restart(candidate_id, candidate, "finalize exited by itself")
+        for status in (9, None):  # the endpoint saw finalize exit, or says it never ran: no restart needed
+            self.rewrite(candidate, "finalize-failure", exitCode=status)
+            with self.booted(BOOT):
+                self.assertEqual(self.found(candidate_id)["class"], "failed", self.found(candidate_id)["reason"])
+
+    def test_a_name_never_overrides_a_finalize_record_that_shows_no_end(self) -> None:
+        candidate_id, candidate = self.failed("a", validated=True)  # no boot session in the preflight
+        self.rewrite(candidate, "finalize-failure", exitCode=-9)
+        with self.booted(LATER_BOOT):
+            self.assert_kept(candidate_id, candidate, "records no boot session")
+            with mock.patch.object(clean, "_processes", return_value=[]), mock.patch("sys.stderr"):
+                self.assertEqual(clean.run(self.root, do_apply=True, as_json=False, owner_named=[candidate_id]), 2)
+        self.assertTrue((candidate / APP).exists())
+
+    def test_a_named_candidate_with_a_boot_session_also_needs_a_restart(self) -> None:
+        # Without a boot session the owner's word alone decides: test_the_owner_can_name_an_unrecorded_candidate.
+        candidate_id, candidate = self.failed("a", validated=True, recorded=False)
+        self.rewrite(candidate, "preflight", bootSession=BOOT)
+        for boot in (BOOT, None):
+            with self.booted(boot), mock.patch.object(clean, "_processes", return_value=[]), \
+                    mock.patch("sys.stderr") as errors:
+                self.assertEqual(clean.run(self.root, do_apply=True, as_json=False, owner_named=[candidate_id]), 2)
+            self.assertIn("finalize exited by itself", "".join(str(call.args[0]) for call in errors.write.call_args_list))
+            self.assertTrue((candidate / APP).exists())
+        for value in ("", "yesterday", None):  # a recorded but unusable id is not "without one"
+            self.rewrite(candidate, "preflight", bootSession=value)
+            with self.booted(LATER_BOOT), mock.patch.object(clean, "_processes", return_value=[]), mock.patch("sys.stderr"):
+                self.assertEqual(clean.run(self.root, do_apply=True, as_json=False, owner_named=[candidate_id]), 2)
+        self.rewrite(candidate, "preflight", bootSession=BOOT)
+        with self.booted(LATER_BOOT), mock.patch.object(clean, "_processes", return_value=[]), mock.patch("sys.stdout"):
+            self.assertEqual(clean.run(self.root, do_apply=True, as_json=False, owner_named=[candidate_id]), 0)
+        self.assertFalse((candidate / APP).exists())
+
+    def test_the_export_endpoint_records_the_exit_of_validate_only_when_it_received_one(self) -> None:
+        (self.root / "artifacts").mkdir()
+        config.save_config(self.conf())
+        outcomes = (("a", mock.Mock(returncode=1), 1, "failed"), ("b", mock.Mock(returncode=-15), -15, "keep"),
+                    ("c", KeyboardInterrupt(), None, "keep"), ("d", OSError("no shell"), None, "keep"))
+        for letter, outcome, status, expected in outcomes:
+            candidate = self.root / "artifacts" / TASK / (letter * 40)
+            args = type("Args", (), {"tool": "gamepad", "root_id": "test", "task": TASK, "candidate": letter * 40,
+                                     "manifest": str(candidate / "manifest.json"), "temporary_root": str(self.root.resolve()),
+                                     "output_bytes": 7, "temporary_bytes": None, "command": ["/usr/bin/false"]})()
+            with self.booted(BOOT), mock.patch.object(retention, "export_preflight", return_value={"tool": "gamepad"}), \
+                    mock.patch.object(export_endpoint.subprocess, "run", side_effect=[outcome]):
+                if status is None:
+                    with self.assertRaises(type(outcome)):
+                        export_endpoint.run_export(args)
+                else:
+                    self.assertEqual(export_endpoint.run_export(args), status)
+            observation = json.loads((candidate / "evidence/export-observation.json").read_text())
+            self.assertEqual((observation["successfulValidation"], observation["validateExit"]), (False, status))
+            with self.booted(BOOT):
+                found = self.found(f"test:{TASK}:{letter * 40}")
+            self.assertEqual(found["class"], expected, found["reason"])
 
     @unittest.skipUnless(os.path.exists("/usr/sbin/sysctl") and os.uname().sysname == "Darwin", "macOS boot session")
     def test_the_boot_session_of_this_machine_is_readable_and_stable(self) -> None:

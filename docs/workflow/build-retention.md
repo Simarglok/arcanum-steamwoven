@@ -23,7 +23,7 @@ reads the default local home (`~/Library/Application Support/Arcanum Steamwoven`
 | **Protected** build | In a configured artifact root: each task's `current.json`/`current-v2.json` and the build it names; every launch selection (even a stale one); accepted and rollback builds; the export measurement build (registry `measurements`) | The launcher picks its build by the current pointer and the selection (never by date); the export estimates its output as the largest verified current/accepted build plus 10% and its temporary space from the measurement build | Never delete. `clean` lists them as PROTECTED with the role |
 | Keep | In a configured root: a build that is not registered (unless it is a proved failed export, below), partial, unreadable or unsafe; one being exported; a registered build in review (`open-review`, `unmerged`) or with lifecycle `accepted` that is no longer the accepted or rollback build; an `exported` build that no later current build of its task in the same root supersedes (for example the only build of an older task), or whose later current build does not verify; every build of a tool whose pointer, selection or registry record is unsafe or malformed | Its ownership or need is not proved | Keep. Owner decides case by case |
 | **Disposable** build | A registered v2 build (lifecycle `exported`) that a current build of the same task in the same root supersedes: registered later, and its manifest, evidence and every payload file verify; a build already `retired` | Nothing reads it: the launcher and the export use the current build, which stays measurable | `./arcanum clean --apply` retires it and removes its `.app`; `manifest.json`, `evidence/` and a `payload-pruned-v1.json` receipt stay (PRUNED) |
-| **Failed** export (ARC-DEV-3647) | A candidate of a known task that is not registered, not protected and has no `manifest.json` of any kind, and that proves a failed export which is over: the export endpoint's `evidence/export-preflight.json` names exactly this root, task, commit and tool, and either its `evidence/export-observation.json` names the same and says validation failed, or says it succeeded and the endpoint's [finalize failure record](#failed-in-finalize-arc-dev-3797) names the same too, or there is no observation and the machine restarted since the export started ([interrupted export](#interrupted-exports-arc-dev-3796)); the folder holds only `.export-lease.lock`, `evidence/` and at most one `.app` of regular files and folders; no export holds the lease and no process names the folder in its command line | A failed export is never registered or launched, and its commit cannot be exported again; what it is worth is its evidence. A validated candidate without that record may be a finalized build whose manifest was removed by hand: it is KEEP | `./arcanum clean --apply` removes the `.app`; evidence and a `payload-pruned-v1.json` receipt stay (PRUNED). Without an `.app` it stays listed as FAILED. Anything not proved is KEEP with the reason |
+| **Failed** export (ARC-DEV-3647) | A candidate of a known task that is not registered, not protected and has no `manifest.json` of any kind, and that proves a failed export which is over: the export endpoint's `evidence/export-preflight.json` names exactly this root, task, commit and tool, and either its `evidence/export-observation.json` names the same and says validation failed, or says it succeeded and the endpoint's [finalize failure record](#failed-in-finalize-arc-dev-3797) names the same too, or there is no observation and the machine restarted since the export started ([interrupted export](#interrupted-exports-arc-dev-3796)); where a record does not show how the failed step ended, that restart too ([end of the failed step](#end-of-the-failed-step-arc-dev-3939)); the folder holds only `.export-lease.lock`, `evidence/` and at most one `.app` of regular files and folders; no export holds the lease and no process names the folder in its command line | A failed export is never registered or launched, and its commit cannot be exported again; what it is worth is its evidence. A validated candidate without that record may be a finalized build whose manifest was removed by hand: it is KEEP | `./arcanum clean --apply` removes the `.app`; evidence and a `payload-pruned-v1.json` receipt stay (PRUNED). Without an `.app` it stays listed as FAILED. Anything not proved is KEEP with the reason |
 | Not managed | Folders of `artifacts/` that are not a configured root of this home (an older layout such as `artifacts/builds`, a lab output such as `artifacts/audio-lab`), or a root of an owned home (`artifacts/gamepad-builds` of `local/gpad005-pr-home`); `artifacts/packages` when it is a link instead of a folder; unknown task folders in a configured root that is a folder of `artifacts/` | This home cannot prove what reads them; another home may treat them as current | Keep. Run `ARCANUM_LOCAL_HOME=<that home> ./arcanum clean` for an owned home; anything else only on the owner's word |
 | Current package | In `artifacts/packages/<platform>/` (`macos`, `windows`, and `macos-profiling`, the [profiling package](packaging.md#profiling-package-arc-dev-3379)): the current build of `./arcanum package` (`Arcanum Steamwoven.app`, `Arcanum Steamwoven Windows x64.zip` or `Arcanum Steamwoven Profiling.app`) with its `BUILD.txt` and `README.md`; the last run's step logs `artifacts/packages/logs` (with the last `./arcanum daily` report in `logs/daily`, ARC-DEV-062) | The build a player gets now ([packaging](packaging.md)); the logs explain the last run | Never removed by `clean`. The next `./arcanum package` replaces them. The report shows the commit and date from `BUILD.txt` |
 | **Disposable** package | `artifacts/packages/<platform>/previous/` (the build the current one replaced, with its `BUILD.txt` and `README.md`, and nothing else) and an `.incoming-<product>` left by an interrupted install, **only while the current package of that platform is there** (ARC-DEV-055) | Superseded: a package is rebuilt from any commit with `./arcanum package`, so no older package is kept (N = 0 previous builds) | `./arcanum clean --apply` removes them. Without a current package beside them, a `previous/` that holds anything else (an app started from it writes its bug reports there, ARC-DEV-051), links (also a linked `artifacts/`) and anything else in `artifacts/packages` are KEEP (owner decides) |
@@ -36,7 +36,8 @@ reads the default local home (`~/Library/Application Support/Arcanum Steamwoven`
 A candidate whose validation succeeded and that has no `manifest.json` is not proof of a failure: a finalized build
 whose manifest was removed by hand and whose registry record was dropped (`builds repair-registry`) looks the same.
 So the export endpoint writes `evidence/export-finalize-failure.json` when finalize exits non-zero or cannot be run,
-and `clean` classes such a candidate FAILED only with that record.
+and `clean` classes such a candidate FAILED only with that record (and, for its processes, the
+[end of the failed step](#end-of-the-failed-step-arc-dev-3939)).
 
 Without it the candidate stays KEEP: the export started from a checkout without
 ARC-DEV-3797, the endpoint was killed during finalize or could not write the record (a full disk), registration failed
@@ -49,7 +50,35 @@ by hand: when the build is not needed and nothing from its export still runs, na
 ```
 
 The name replaces only the missing record: every other fact of a FAILED export (in the table above) is still
-proved. A name that does not end up FAILED stops the whole run before anything is removed.
+proved. A name that does not end up FAILED stops the whole run before anything is removed. The records then do not
+show that finalize ended, so the name waits for a restart too (ARC-DEV-3939):
+
+- the preflight recorded a boot session ([ARC-DEV-3796](#interrupted-exports-arc-dev-3796)): the machine must have
+  restarted since the export started; until then, or when either id cannot be read, the candidate stays KEEP;
+- the preflight has none (an export from a checkout without ARC-DEV-3796, or the id could not be read then): nothing
+  could ever prove the end, so the owner's word alone decides, including that nothing from the export still runs.
+
+## End of the failed step (ARC-DEV-3939)
+
+The observation record alone does not prove that the export's processes ended: the endpoint writes it after validate
+and before finalize, also when it is interrupted during validate while processes of the step live on. A record shows
+the end only when the endpoint received an exit status from the step:
+
+- validate failed: `validateExit` in the observation is an exit status from 1 to 127;
+- finalize failed: `exitCode` in the finalize failure record is an exit status from 1 to 127, or `null` (finalize
+  never ran, and validate had exited).
+
+A step that exits by itself has waited for the steps it started (the export scripts run them in the foreground or
+wait for them), so the records are taken to show that nothing of it writes into the candidate afterwards. They do not
+show it after an interrupt (no status: `validateExit` is `null`, finalize leaves no record), for a step ended by a
+signal (a negative status) or a shell reporting that for a process under it (128 and above), or in a record from a
+checkout without ARC-DEV-3939 (no `validateExit`). Such a candidate stays KEEP until the machine has restarted since
+the export started, proved by the boot session as for an interrupted export below; without a recorded boot session it
+stays KEEP, also when named with `--finalize-failed` (a name stands only for a missing finalize record).
+
+Not covered: when a gamepad export gate's child times out or is killed, only that direct child is ended and the step
+then exits with an ordinary status, so a process the child started may still run
+([#4051](https://github.com/Simarglok/arcanum-steamwoven/issues/4051)); until then only the process check guards it.
 
 ## Interrupted exports (ARC-DEV-3796)
 

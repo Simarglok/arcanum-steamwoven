@@ -239,6 +239,7 @@ def run_export(args: argparse.Namespace) -> int:
                        "ARCANUM_EXPORT_PHASE": "validate"}
         sampler = ObservationSampler(paths, isolated)
         success = False
+        completed = None
         try:
             sampler.start()
             # ARC-DEV-041: the phases appear in the launch queue's run log as they start (the steps log elsewhere).
@@ -248,6 +249,8 @@ def run_export(args: argparse.Namespace) -> int:
         finally:
             sampler.close()
             observation = sampler.finish(candidate_id, args.tool, success)
+            # ARC-DEV-3939: this finally also runs on an interrupt; only a status the endpoint received says validate exited.
+            observation["validateExit"] = None if completed is None else completed.returncode
             config.write_atomic(candidate / "evidence/export-observation.json", observation)
         if completed.returncode:
             print(f"export-endpoint: validate FAILED exit={completed.returncode}", flush=True)
