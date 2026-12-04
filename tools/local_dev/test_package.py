@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -135,6 +136,37 @@ class PackageTests(unittest.TestCase):
         self.assertTrue((self.root / "out" / "macos" / "previous" / "README.md").is_file())
         self.assertEqual(sorted(path.name for path in (self.root / "out" / "macos").iterdir()),
                          ["Arcanum Steamwoven.app", "BUILD.txt", "README.md", "previous"])
+
+    def test_a_build_is_not_replaced_while_the_owner_plays_when_asked_to_hold(self) -> None:  # ARC-DEV-3949
+        self.run_package()
+        folder = self.root / "out" / "macos"
+        (folder / "Arcanum Steamwoven.app" / "marker").write_text("played")
+        build = (folder / "BUILD.txt").read_text()
+        listed = sorted(path.name for path in folder.iterdir())
+        with mock.patch.object(package, "owner_playing", return_value="game running"):
+            with self.assertRaisesRegex(package.PackageHeld, "game running"):
+                self.run_package(hold_while_playing=True)
+            self.assertEqual((folder / "Arcanum Steamwoven.app" / "marker").read_text(), "played")
+            self.assertEqual((folder / "BUILD.txt").read_text(), build)
+            self.assertEqual(sorted(path.name for path in folder.iterdir()), listed, "no previous/, no .incoming-")
+            self.run_package()  # the owner's own package run replaces as before
+        self.assertTrue((folder / "previous" / "Arcanum Steamwoven.app" / "marker").is_file())
+        with mock.patch.object(package, "owner_playing", return_value=None):
+            self.run_package(hold_while_playing=True)
+        self.assertFalse((folder / "Arcanum Steamwoven.app" / "marker").exists())
+
+    def test_the_builder_run_as_a_script_reads_the_manual_playing_switch_and_exits_held(self) -> None:  # ARC-DEV-3949
+        with mock.patch.object(package, "package", side_effect=package.PackageHeld("held")) as built, \
+                mock.patch.object(package, "main_checkout", return_value=self.repo), mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(package.main(["mac", "--hold-while-playing"]), package.HELD_EXIT)
+        self.assertTrue(built.call_args.kwargs["hold_while_playing"])
+        script = ("import runpy, sys; sys.path[0] = sys.argv[1]; "
+                  "module = runpy.run_path(sys.argv[1] + '/package.py'); print(module['owner_playing']())")
+        environment = dict(os.environ, ARCANUM_LOCAL_HOME=str(self.root / "home"))
+        environment.pop("ARCANUM_QUEUE_GAME_ROOTS", None)
+        result = subprocess.run([sys.executable, "-B", "-c", script, str(Path(package.__file__).parent)], cwd=self.root,
+                                env=environment, capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "None"), result.stderr)
 
     def test_the_daily_build_records_the_map_smoke_chain_in_build_txt(self) -> None:
         self.run_package(map_smoke="FAIL town; passed main (log /l/smoke.log)")

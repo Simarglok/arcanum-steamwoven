@@ -15,6 +15,9 @@ debugger can attach) and the get-task-allow entitlement (so Instruments needs no
 bundle id and user folder, into `artifacts/packages/macos-profiling/`. The player package is not touched.
 ARC-DEV-3478: no other package run rebuilds it, so a player package run (and `./arcanum daily`) ends with a WARNING and the
 rebuild command when the installed profiling package holds neither the commit it packaged nor a later one.
+
+ARC-DEV-3949: with --hold-while-playing (`./arcanum daily`) the playing mode is read right before the installed build would
+be replaced; while it is on, nothing is replaced and the run ends with HELD_EXIT.
 """
 from __future__ import annotations
 
@@ -52,6 +55,7 @@ PROFILING_INSTRUCTION = Path("docs/workflow/mac-performance-monitoring.md")
 DEBUG_ENTITLEMENT = "com.apple.security.get-task-allow"
 SMOKE_PASS = ("ARC-UI-014 native-smoke launcher PASS", "ARC-UI-011 native-smoke main menu PASS")
 SMOKE_MINUTES = 10.0
+HELD_EXIT = 119  # ARC-DEV-3949: built, but not installed because the owner was playing; no failure of the commit
 DROPPED_PREFIXES = ("ARC_", "ARCANUM_", "DAT_ROOT", "LAUNCHER_SETTINGS_", "WORLD_DIAGNOSTIC_")
 BOTTLES = 32  # GameFolderLocator.MaxBottles
 KEPT_VARIABLES = frozenset({"ARCANUM_QUEUE_TICKET", "ARCANUM_QUEUE_KIND"})
@@ -91,6 +95,19 @@ WINDOWS_ASSEMBLIES = ("Arcanum.TerrainViewer.dll", "GodotSharp.dll", "coreclr.dl
 
 class PackageError(Exception):
     pass
+
+
+class PackageHeld(PackageError):
+    """ARC-DEV-3949: the installed build was left in place because the owner was playing."""
+
+
+def owner_playing() -> str | None:
+    """What the playing mode says while it is on (manual switch or running packaged game), else None."""
+    if not __package__ and str(ROOT) not in sys.path:  # run as a script (`./arcanum package`)
+        sys.path.insert(0, str(ROOT))
+    from tools.local_dev import run_queue
+    ticket = run_queue.playing_state()
+    return None if ticket is None else run_queue.playing_text(ticket)
 
 
 def say(message: str) -> None:
@@ -304,15 +321,21 @@ def remove(path: Path) -> None:
 
 
 def install(built: Path, destination: Path, commit: str, date: str, smoke: str, instruction: Path,
-            map_smoke: str = MAP_SMOKE_NOT_RUN, notes: Sequence[str] = ()) -> Path:
+            map_smoke: str = MAP_SMOKE_NOT_RUN, notes: Sequence[str] = (),
+            held: Callable[[], str | None] | None = None) -> Path:
     """Replace destination/<product> (a bundle or a zip) by `built`; the build it replaces moves to destination/previous/ with its BUILD.txt and
     README.md. The new build is first moved next to its place (the copy across volumes, the step that can fail on a full
-    disk), so the current build is rotated only once the new one is complete on the same volume."""
+    disk), so the current build is rotated only once the new one is complete on the same volume. `held` (ARC-DEV-3949) is asked
+    after that copy, right before the rotation: when it gives a reason, nothing is replaced and PackageHeld is raised."""
     destination.mkdir(parents=True, exist_ok=True)
     incoming = destination / f".incoming-{built.name}"
     if incoming.exists():
         remove(incoming)
     shutil.move(str(built), str(incoming))
+    reason = held() if held is not None else None
+    if reason is not None:
+        remove(incoming)
+        raise PackageHeld(f"not installed into {destination}: the owner is playing ({reason}); the installed build stays")
     current = destination / built.name
     if current.exists():
         previous = destination / "previous"
@@ -332,7 +355,8 @@ def install(built: Path, destination: Path, commit: str, date: str, smoke: str, 
 
 
 def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bool, smoke: bool, keep_work: bool,
-            runner: Runner = run_logged, base: dict[str, str] | None = None, map_smoke: str = MAP_SMOKE_NOT_RUN) -> Path:
+            runner: Runner = run_logged, base: dict[str, str] | None = None, map_smoke: str = MAP_SMOKE_NOT_RUN,
+            hold_while_playing: bool = False) -> Path:
     if not map_smoke.strip() or any(character in map_smoke for character in "\r\n"):
         raise PackageError("--map-smoke takes one line of text")
     if fetch:
@@ -407,7 +431,8 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         try:
             notes = (["profiling debug export with get-task-allow: for this Mac's own measurements, never distributed"]
                      if platform.profiling else [])
-            installed = install(product, output / platform.folder, commit, date, smoked, source / platform.instruction, map_smoke, notes)
+            installed = install(product, output / platform.folder, commit, date, smoked, source / platform.instruction, map_smoke, notes,
+                                owner_playing if hold_while_playing else None)
         except OSError as error:
             raise PackageError(f"could not install into {output / platform.folder}: {error}") from error
         say(f"PASS {installed} (main {commit[:10]}, {date}, smoke {smoked.split(' (', 1)[0]})")
@@ -478,6 +503,8 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--output", type=Path, help="default: artifacts/packages in the main checkout")
     result.add_argument("--map-smoke", default=MAP_SMOKE_NOT_RUN, metavar="TEXT",
                         help="the full map smoke chain's result for BUILD.txt's map-smoke line (ARC-DEV-062: ./arcanum daily)")
+    result.add_argument("--hold-while-playing", action="store_true", help="replace nothing while the owner plays, and exit "
+                        f"{HELD_EXIT} (ARC-DEV-3949: ./arcanum daily)")
     return result
 
 
@@ -496,7 +523,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         root = main_checkout()
         output = args.output or root / "artifacts" / "packages"
         package(PROFILING if args.profiling else PLATFORMS[args.platform], root=root, output=output, ref=args.ref, fetch=not args.no_fetch,
-                smoke=not args.no_smoke, keep_work=args.keep_work, map_smoke=args.map_smoke)
+                smoke=not args.no_smoke, keep_work=args.keep_work, map_smoke=args.map_smoke, hold_while_playing=args.hold_while_playing)
+    except PackageHeld as held:
+        print(f"package: HELD {held}", file=sys.stderr)
+        return HELD_EXIT
     except PackageError as error:
         print(f"package: FAIL {error}", file=sys.stderr)
         return 1
