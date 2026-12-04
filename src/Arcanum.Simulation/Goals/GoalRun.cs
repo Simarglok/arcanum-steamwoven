@@ -85,7 +85,7 @@ public sealed record GoalFrame
     }
     /// <summary>The next step of <see cref="Path"/>.</summary>
     public int PathIndex { get; init; }
-    /// <summary>The target's tile when the segment was planned (the approach walks stop when it changes).</summary>
+    /// <summary>The target's tile when the segment was planned (the approach walks stop when it changes). ARC-WORLD-3992: on a hero's walk goal that follows the host's route (<see cref="GoalFrameFlags.RouteFollow"/>), the hero's tile when the route follower was handed the goal.</summary>
     public CellCoord? PlannedTargetTile { get; init; }
     /// <summary>The wait from the action frame to the animation's end, in game milliseconds (also the action goals' rest after their action frame).</summary>
     public int RestMs { get; init; }
