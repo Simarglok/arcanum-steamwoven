@@ -323,6 +323,23 @@ public sealed class WieldEventScriptTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, ring, Drawn, Accept, host).Disposition);
     }
 
+    // ARC-SCRIPT-4022: the installed shape of 30293: a change that leaves the aptitude, the ratio read, then changes of the aptitude. The read saw what the original reads, so the move is taken; a change of the aptitude before the read still refuses it.
+    [TestMethod]
+    public void A_ratio_read_between_effect_changes_is_checked_with_only_the_changes_made_before_it()
+    {
+        const int Sharp = 52;
+        var (owner, host) = Owner();
+        using var _ = owner;
+        host.Effects[Sharp] = new(Sharp, [new(EffectAttributeKind.Stat, 16, EffectChangeOperator.Add, 50)]);
+        var add = (int effect) => Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(effect), N(5)));
+        var read = Do(C(ScrCatalogue.Action.MagickTechAdjustment, N(10), (Attachee, 0), (Triggerer, 0), (Local, 0)));
+        var ring = Wearable(3, Ring(1, complexity: 40), SessionScriptPoint.WieldOn);
+        host.Programs[WieldOn] = Program(add(Charm), add(Sharp), read, Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, ring, Drawn, Accept, host).Failure);
+        host.Programs[WieldOn] = Program(add(Charm), read, add(Sharp), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, ring, Drawn, Accept, host).Disposition);
+    }
+
     [TestMethod]
     public void A_slot_change_of_an_object_outside_the_move_and_a_refused_take_off_check_run_nothing_applied()
     {

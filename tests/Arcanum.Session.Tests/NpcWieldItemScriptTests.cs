@@ -5,6 +5,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.InventoryStateTests;
 using static Arcanum.Session.Tests.SessionFixtures;
@@ -254,19 +255,54 @@ public sealed class NpcWieldItemScriptTests
         Assert.AreEqual(0, Charms(owner, world));
     }
 
+    // ARC-SCRIPT-4022: the choice reads the wearer's values live, so a script that moves them runs and the item is worn.
     [TestMethod]
-    public void AScriptThatMovesWhatALaterChoiceReadsIsNotRunAndTheItemStaysInThePack()
+    public void AScriptThatMovesWhatALaterChoiceReadsRunsAndTheLaterSlotIsStillDressed()
     {
-        // The helmet's wield on makes the NPC's intelligence extraordinary (19 to 20), which the choices of the later slots read: a plan the session cannot make exactly, so the helmet is not wielded (as before the scripts).
         using var owner = Open(("helm", 3800, 0), ("boots", 3802, 0));
         var world = new World();
         world.Wearable("helm", 3800, ArmorCoverage.Helmet, 5, SessionScriptPoint.WieldOn);
         world.Wearable("boots", 3802, ArmorCoverage.Boots, 2);
         world.Scripts.Slots[("helm", SessionScriptPoint.WieldOn)] = AddGenius;
         var result = owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
-        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Boots, "boots") }, Worn(owner));
-        Assert.AreEqual("helm", result.Steps.First().Unsupported);
-        Assert.AreEqual(0, owner.QueryNpcEffects(world.Target)!.Entries.Count(e => e.Number == Genius));
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Boots, "boots") }, Worn(owner));
+        Assert.IsTrue(result.Steps.All(step => step.Unsupported is null));
+        Assert.AreEqual(1, owner.QueryNpcEffects(world.Target)!.Entries.Count(e => e.Number == Genius));
+    }
+
+    // ARC-SCRIPT-4022: an effect on a skill a weapon is scored with is not modelled: its script is given up when a weapon choice follows; one on another skill runs.
+    [TestMethod]
+    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.Melee, false)]
+    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.Bow, false)]
+    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.Throwing, false)]
+    [DataRow(EffectAttributeKind.TechSkill, 1, false)]
+    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.PickPocket, true)]
+    [DataRow(EffectAttributeKind.TechSkill, 0, true)]
+    public void OnlyAnEffectOnAWeaponSkillGivesUpAScriptBeforeAWeaponChoice(EffectAttributeKind kind, int skill, bool worn)
+    {
+        using var owner = Open(("helm", 3800, 0), ("sword", 3901, 0));
+        var world = new World();
+        world.Scripts.Effects[Charm] = new(Charm, [new(kind, skill, EffectChangeOperator.Add, 1)]);
+        world.Wearable("helm", 3800, ArmorCoverage.Helmet, 5, SessionScriptPoint.WieldOn);
+        world.Weapon("sword", 3901, 10, 20);
+        world.Scripts.Slots[("helm", SessionScriptPoint.WieldOn)] = AddCharm;
+        owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
+        CollectionAssert.AreEqual(worn ? new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Weapon, "sword") } : [(EquipmentSlot.Weapon, "sword")], Worn(owner));
+        Assert.AreEqual(worn ? 1 : 0, Charms(owner, world));
+    }
+
+    // ARC-SCRIPT-4022: after the weapon slot nothing reads the values, so a weapon-skill effect there gives nothing up.
+    [TestMethod]
+    public void AWeaponSkillEffectAfterTheWeaponSlotRuns()
+    {
+        using var owner = Open(("boots", 3802, 0), ("sword", 3901, 0));
+        var world = new World();
+        world.Scripts.Effects[Charm] = new(Charm, [new(EffectAttributeKind.BasicSkill, (int)Skill.Melee, EffectChangeOperator.Add, 1)]);
+        world.Wearable("boots", 3802, ArmorCoverage.Boots, 2, SessionScriptPoint.WieldOn);
+        world.Weapon("sword", 3901, 10, 20);
+        world.Scripts.Slots[("boots", SessionScriptPoint.WieldOn)] = AddCharm;
+        owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Weapon, "sword"), (EquipmentSlot.Boots, "boots") }, Worn(owner));
     }
 
     [TestMethod]
@@ -280,11 +316,12 @@ public sealed class NpcWieldItemScriptTests
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Boots, "boots") }, Worn(owner));
     }
     [TestMethod]
-    public void TheScriptThatMovedTheChoiceIsTheOneGivenUpNotALaterHarmlessRun()
+    public void TheScriptThatMovedAWeaponSkillIsTheOneGivenUpNotALaterHarmlessRun()
     {
-        // The amulet (medallion slot, before the weapon's) makes the intelligence extraordinary; the worn weapon's wield off is harmless but runs in the weapon slot before the choice. The amulet is the one left in the pack: the weapon is taken off and the better sword wielded.
+        // The amulet (medallion slot, before the weapon's) changes the melee skill; the worn weapon's wield off is harmless but runs in the weapon slot before the choice. The amulet is the one left in the pack: the weapon is taken off and the better one wielded.
         using var owner = Open(("amulet", 3803, 0), ("club", 3900, 1004), ("sword", 3901, 0));
         var world = new World();
+        world.Scripts.Effects[Genius] = new(Genius, [new(EffectAttributeKind.BasicSkill, (int)Skill.Melee, EffectChangeOperator.Add, 1)]);
         world.Wearable("amulet", 3803, ArmorCoverage.Medallion, 3, SessionScriptPoint.WieldOn);
         world.Scripts.Slots[("amulet", SessionScriptPoint.WieldOn)] = AddGenius;
         world.Weapon("club", 3900, 1, 4, SessionScriptPoint.WieldOff);

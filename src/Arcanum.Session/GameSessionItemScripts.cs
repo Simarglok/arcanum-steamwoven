@@ -5,6 +5,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Events;
 using Arcanum.Simulation.Randomness;
+using Arcanum.Simulation.Skills;
 
 namespace Arcanum.Session;
 
@@ -324,21 +325,27 @@ public sealed partial class GameSessionOwner
         /// <summary>The wearer's entity: the hero's, or the NPC's.</summary>
         private string Wearer => _npc?.Entity ?? SessionEventKinds.PlayerEntity;
 
-        /// <summary>ARC-MAGIC-1684: an effect the runs added to or removed from an NPC wearer's list changes a basic or tech skill, which the best-items choice reads (the weapon skill levels) and the session does not model.</summary>
-        internal bool NpcSkillEffects { get; private set; }
+        /// <summary>ARC-MAGIC-1684, ARC-SCRIPT-4022: an effect the runs added to or removed from an NPC wearer's list changes a skill the best-items choice scores a weapon with (bow, melee, throwing, firearms), which the session does not model.</summary>
+        internal bool NpcWeaponSkillEffects { get; private set; }
 
-        private static bool TouchesSkills(SessionEffectDefinition definition) => definition.Changes.Any(c => c.Kind is Arcanum.Data.Characters.EffectAttributeKind.BasicSkill or Arcanum.Data.Characters.EffectAttributeKind.TechSkill);
+        private static bool TouchesWeaponSkills(SessionEffectDefinition definition) => definition.Changes.Any(c => c.Kind switch
+        {
+            Arcanum.Data.Characters.EffectAttributeKind.BasicSkill => c.Attribute is (int)Skill.Bow or (int)Skill.Melee or (int)Skill.Throwing,
+            Arcanum.Data.Characters.EffectAttributeKind.TechSkill => c.Attribute == SkillRules.FamilyIndex(Skill.Firearms),
+            _ => false,
+        });
 
         /// <summary>ARC-MAGIC-1684: the number of actions the runs so far have made on an NPC wearer's effect list (0 for the hero).</summary>
         internal int NpcEffectChanges => _npcOps.Count;
 
         /// <summary>
-        /// ARC-MAGIC-1684: what the best-items choice reads of an NPC wearer (<see cref="EquipmentChooser"/>: its damage bonus, aptitude and extraordinary intelligence) under the effect list the runs so far left, as the character
-        /// rules derive them from the NPC's stored stats; null for the hero as wearer and for stored values or a list the rules refuse.
+        /// ARC-MAGIC-1684, ARC-SCRIPT-4022: what the best-items choice reads of an NPC wearer (<see cref="EquipmentChooser"/>: its damage bonus, aptitude and extraordinary intelligence, and the dexterity and perception that cap its weapon skills) under the
+        /// effect list the runs so far left, as the character rules derive them from the NPC's stored stats; null for the hero as wearer and for stored values or a list the rules refuse.
         /// </summary>
-        internal (int DamageBonus, int Aptitude, bool ExtraordinaryIntelligence)? ChooserReads() =>
+        internal NpcChooserReads? ChooserReads() =>
             _npc is { } npc && _owner.NpcScriptSnapshot(npc, _entries, _definitions) is { } snapshot
-                ? (snapshot.GetEffective(CharacterStat.DamageBonus), snapshot.GetEffective(CharacterStat.MagickTechAptitude), snapshot.GetEffective(CharacterStat.Intelligence) >= CharacterStatRules.ExtraordinaryThreshold)
+                ? new(snapshot.GetEffective(CharacterStat.DamageBonus), snapshot.GetEffective(CharacterStat.MagickTechAptitude), snapshot.GetEffective(CharacterStat.Intelligence) >= CharacterStatRules.ExtraordinaryThreshold,
+                    snapshot.GetEffective(CharacterStat.Dexterity), snapshot.GetEffective(CharacterStat.Perception))
                 : null;
 
         internal GameSessionFailure Failure { get; private set; }
@@ -631,10 +638,14 @@ public sealed partial class GameSessionOwner
             var aptitude = HazardOf(run, _reads.RatioReads, Arcanum.Data.Scripts.ScrCatalogue.Action.MagickTechAdjustment) ? Aptitude() : (int?)null;
             // ARC-DEV-366: the same for get stat, which reads the hero's stat; the stats it read are asked again after the run's changes.
             var statReads = HazardOf(run, _reads.StatReads.Count, Arcanum.Data.Scripts.ScrCatalogue.Action.GetStat) ? _reads.StatReads.ToArray() : [];
+            // ARC-SCRIPT-4022: when the trace places every effect change among the reads, the aptitude is compared at each ratio read, with only the changes made before it (30293 reads between its changes).
+            var readAfter = aptitude is null ? null : ChangesBeforeRatioReads(run);
+            var changesPlanned = 0;
             foreach (var change in effects.EffectChanges)
             {
                 var failure = Plan(change);
                 if (failure != GameSessionFailure.None) return failure;
+                if (readAfter?.Contains(++changesPlanned) == true && Aptitude() != aptitude) return GameSessionFailure.ItemScriptUnsupported;
             }
             foreach (var request in blessingRequests)
             {
@@ -643,7 +654,7 @@ public sealed partial class GameSessionOwner
             }
             // A ratio read after an effect change of the same run (or after a call-ex, whose order the trace does not show) would have
             // read the changed aptitude in the original; the run read the aptitude before the change. A stat read is the same.
-            if (aptitude is { } before && Aptitude() != before) return GameSessionFailure.ItemScriptUnsupported;
+            if (readAfter is null && aptitude is { } before && Aptitude() != before) return GameSessionFailure.ItemScriptUnsupported;
             foreach (var (obj, stat, value) in statReads)
                 if (Stat(obj, stat) != value) return GameSessionFailure.ItemScriptUnsupported;
             foreach (var write in effects.GlobalFlags)
@@ -793,6 +804,21 @@ public sealed partial class GameSessionOwner
             return ChangesEffects(run) && reads > 0 && (callEx || firstChange < lastRead);
         }
 
+        // ARC-SCRIPT-4022: for each power-ratio read of the run, how many effect changes it made before it; null when the trace cannot say (a call, a blessing or curse change, or effect actions that did not each make one change).
+        private static HashSet<int>? ChangesBeforeRatioReads(ScrRunResult run)
+        {
+            var before = new HashSet<int>();
+            var made = 0;
+            foreach (var step in run.Trace)
+            {
+                if (IsCall(step.Action)) return null;
+                if (step.Action is Arcanum.Data.Scripts.ScrCatalogue.Action.AddEffect or Arcanum.Data.Scripts.ScrCatalogue.Action.RemoveEffect) made++;
+                else if (IsEffectAction(step.Action)) return null;
+                else if (step.Action == Arcanum.Data.Scripts.ScrCatalogue.Action.MagickTechAdjustment) before.Add(made);
+            }
+            return made == run.Effects.EffectChanges.Count ? before : null;
+        }
+
         // One effect action on the hero, checked as AddHeroEffect and RemoveHeroEffect check theirs (0x4E9F70, 0x4EA100); another object is
         // not the session's.
         private GameSessionFailure Plan(ScrEffectRequest change)
@@ -889,7 +915,7 @@ public sealed partial class GameSessionOwner
             {
                 var index = entries.FindIndex(entry => entry.Number == number);
                 if (index < 0) return GameSessionFailure.None;
-                if (definitions.TryGetValue(number, out var leaving)) NpcSkillEffects |= wearer && TouchesSkills(leaving);
+                if (definitions.TryGetValue(number, out var leaving)) NpcWeaponSkillEffects |= wearer && TouchesWeaponSkills(leaving);
                 entries.RemoveAt(index);
                 ops.Add(new(null, default, 0, number, 1, null));
                 return GameSessionFailure.None;
@@ -902,7 +928,7 @@ public sealed partial class GameSessionOwner
             if (definitions.TryGetValue(number, out var known) && !known.Changes.IsEmpty && !known.SameAs(definition)) return GameSessionFailure.EffectMismatch;
             if (entries.Count >= SessionNpcEffectLimits.MaxEntries) return GameSessionFailure.EffectCapacityExceeded;
             definitions[number] = definition;
-            NpcSkillEffects |= wearer && TouchesSkills(definition);
+            NpcWeaponSkillEffects |= wearer && TouchesWeaponSkills(definition);
             entries.Add(new SessionEffect(number, cause));
             ops.Add(new(definition, cause, 1, null, 0, null));
             return GameSessionFailure.None;
