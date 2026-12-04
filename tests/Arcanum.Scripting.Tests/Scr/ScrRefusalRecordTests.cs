@@ -66,7 +66,7 @@ public sealed class ScrRefusalRecordTests
     }
 
     [TestMethod]
-    public void A_not_modelled_stop_names_its_script_line_and_condition_and_a_repeat_only_counts()
+    public void An_unanswered_question_names_its_script_line_and_condition_and_a_repeat_only_counts()
     {
         var (host, record, options, inner) = Setup(Program(Do(C(ScrCatalogue.Action.Assign, (Counter, 1), N(3))), L(C(ScrCatalogue.Condition.Daytime), C(ScrCatalogue.Action.ReturnRunDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
         var added = new List<ScrRefusalEntry>();
@@ -74,28 +74,26 @@ public sealed class ScrRefusalRecordTests
         for (var i = 0; i < 3; i++)
         {
             var run = ScrDispatcher.RunObject(new(ScrPoint.Use, Npc, Pc, null), host, options);
-            Assert.AreEqual(ScrStop.NotModelled, run.Stop);
-            Assert.AreEqual(new ScrStopSite(Script, 1, ScrClauseSide.Condition, ScrCatalogue.Condition.Daytime), run.StopSite);
-            Assert.AreEqual(1, run.StopLine);
+            Assert.IsTrue(run.Unanswered());
         }
         var only = record.Entries().Single();
-        Assert.AreEqual(ScrRecordKind.NotModelled, only.Kind);
+        Assert.AreEqual((ScrRecordKind.LineFailed, nameof(ScrRefusalCode.QuestionUnanswered)), (only.Kind, only.Reason));
         Assert.AreEqual((Script, 1, ScrPoint.Use, "condition " + ScrCatalogue.Condition.Daytime), (only.Script, only.Line, only.Point, only.Command));
         Assert.AreEqual(3, only.Count);
         Assert.AreEqual(1, added.Count, "one notification for a new entry, none for a repeat");
     }
 
     [TestMethod]
-    public void A_nested_call_that_stops_not_modelled_or_fails_a_line_is_recorded_with_the_callees_line_and_command()
+    public void A_nested_call_with_an_unanswered_question_or_an_unknown_command_is_recorded_with_the_callees_line_and_command()
     {
         var (host, record, options, inner) = Setup(Program(Do(C(ScrCatalogue.Action.CallScript, N(Callee), N(0), (Attachee, 0), (Attachee, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
         inner.Scripts[Callee] = ScrScriptLookup.Of(Program(Do(C(ScrCatalogue.Action.Assign, (Counter, 0), N(1))),
             L(C(ScrCatalogue.Condition.Daytime), C(ScrCatalogue.Action.ReturnRunDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
         var run = ScrDispatcher.RunObject(new(ScrPoint.Use, Npc, Pc, null), host, options);
-        Assert.AreEqual(ScrStop.NotModelled, run.Stop, run.FirstFailure()?.ToString());
-        Assert.AreEqual(0, run.LineFailures.Count);
-        var site = run.StopSite!;
-        Assert.AreEqual((Callee, 1, ScrClauseSide.Condition), (site.Script, site.Line, site.Side), "the innermost command is named, not the caller's call");
+        Assert.IsTrue(run.Unanswered(), run.FirstFailure()?.ToString());
+        var failure = run.LineFailures.Single();
+        Assert.AreEqual((Callee, 1, ScrClauseSide.Condition), (failure.Script, failure.Refusal.Line, failure.Refusal.Side), "the innermost command is named, not the caller's call");
+        Assert.AreEqual(ScrStop.ReturnRunDefault, run.Stop, "the caller goes on after the callee");
         var entry = record.Entries().Single();
         Assert.AreEqual((Callee, 1), (entry.Script, entry.Line));
 

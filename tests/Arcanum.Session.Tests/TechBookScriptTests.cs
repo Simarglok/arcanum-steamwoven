@@ -189,30 +189,30 @@ public sealed partial class TechBookScriptTests
     }
 
     [TestMethod]
-    public void A_stat_the_session_does_not_hold_and_a_read_after_a_change_of_the_stat_refuse_the_move()
+    public void A_stat_the_session_does_not_hold_and_a_read_after_a_change_of_the_stat_fail_their_line_alone()
     {
         using var owner = Owner();
-        // GS3: the secondary stats (here 12) are not modelled; the run ends as not modelled and nothing is applied.
+        // GS3: the secondary stats (here 12) are not modelled; the line fails alone and the move commits (ARC-SCRIPT-4058).
         var host = new Host();
         host.Programs[Insert] = Program(Loops(C(ScrCatalogue.Action.GetStat, (Number, 12), (Triggerer, 0), (Counter, 0))));
         var refused = owner.PickUpItem(owner.Version, "tome", Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (refused.Disposition, refused.Failure, owner.Version.Revision));
-        Assert.AreEqual(0, Books(owner));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 0), (refused.Disposition, refused.Failure, Books(owner)));
 
         // A run that adds an effect that changes the stat and reads the stat after it would read the changed stat in the original (the session
-        // applies a run's changes after it): refused; the same read before the change is the book's order and passes.
+        // applies a run's changes after it): refused whole; the same read before the change is the book's order and passes.
+        using var ordered = Owner();
         host.Programs[Insert] = Program(
             Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Raise), N(5))),
             Do(C(ScrCatalogue.Action.GetStat, (Number, Intelligence), (Triggerer, 0), (Counter, 0))),
             Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.PickUpItem(owner.Version, "tome", Accept, host).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, ordered.PickUpItem(ordered.Version, "tome", Accept, host).Failure);
         host.Programs[Insert] = Program(
             Do(C(ScrCatalogue.Action.GetStat, (Number, Intelligence), (Triggerer, 0), (Counter, 0))),
             Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Raise), N(5))),
             Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        var passed = owner.PickUpItem(owner.Version, "tome", Accept, host);
+        var passed = ordered.PickUpItem(ordered.Version, "tome", Accept, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (passed.Disposition, passed.Failure));
-        Assert.AreEqual(new SessionItemScriptSlot("tome", SessionScriptPoint.InsertItem, Insert, 0, Counters(14)), owner.QueryItemScriptSlot("tome", SessionScriptPoint.InsertItem));
+        Assert.AreEqual(new SessionItemScriptSlot("tome", SessionScriptPoint.InsertItem, Insert, 0, Counters(14)), ordered.QueryItemScriptSlot("tome", SessionScriptPoint.InsertItem));
     }
 
     [TestMethod]

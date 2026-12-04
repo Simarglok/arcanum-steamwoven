@@ -97,14 +97,14 @@ public sealed class ScrGoldFollowerTests
     }
 
     [TestMethod]
-    public void Adjust_gold_the_host_does_not_apply_ends_the_dispatch_and_zero_asks_nothing()
+    public void Adjust_gold_the_host_does_not_apply_fails_its_line_and_zero_asks_nothing()
     {
         var host = With(Do(Adjust(100)));
         host.Gold[Pc] = 5; host.Refuses = true;
-        Assert.AreEqual(ScrStop.NotModelled, Run(host).Stop);
+        Assert.IsTrue(Run(host).Unanswered());
         var zero = With(Do(Adjust(0)));
         zero.Refuses = true;
-        Assert.AreNotEqual(ScrStop.NotModelled, Run(zero).Stop);
+        Assert.IsFalse(Run(zero).Unanswered());
     }
 
     [TestMethod]

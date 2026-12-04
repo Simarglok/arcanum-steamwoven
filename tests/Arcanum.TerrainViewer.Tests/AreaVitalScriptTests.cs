@@ -148,7 +148,7 @@ public sealed class AreaVitalScriptTests
     }
 
     [TestMethod]
-    public void A_heal_without_the_life_step_leaves_the_run_unapplied_and_a_vitals_question_about_another_object_is_not_modelled()
+    public void A_heal_without_the_life_step_leaves_the_run_unapplied_and_a_vitals_question_about_another_object_fails_its_line()
     {
         WithContent(content =>
         {
@@ -160,8 +160,8 @@ public sealed class AreaVitalScriptTests
             var pc = host.Pc;
             var none = Host(session, content, World(null, null), poison);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, none.RunUseScript(AreaUseScriptHost.EntityId(poison), pc, pc, session.Rules.Scripts).Outcome, "no life step");
-            // A door has no vitals the host knows: the dispatch ends as not modelled, nothing applied.
-            Assert.AreEqual(AreaScriptedUseOutcome.Refused, host.RunUseScript(AreaUseScriptHost.EntityId(door), pc, pc, session.Rules.Scripts).Outcome, "a door's hit points");
+            // A door has no vitals the host knows: the asking line fails alone (ARC-SCRIPT-4058).
+            Assert.IsTrue(host.RunUseScript(AreaUseScriptHost.EntityId(door), pc, pc, session.Rules.Scripts).Run!.Unanswered(), "a door's hit points");
         });
     }
 

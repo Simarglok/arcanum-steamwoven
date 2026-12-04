@@ -110,7 +110,7 @@ public sealed class ScrStoryTimeTests
     }
 
     [TestMethod]
-    public void A_host_with_no_clock_ends_the_dispatch_with_nothing_applied()
+    public void A_host_with_no_clock_fails_the_asking_line()
     {
         foreach (var program in new[]
                  {
@@ -121,9 +121,20 @@ public sealed class ScrStoryTimeTests
             var host = Host(program);
             host.Clock = null;
             var run = Beat(host);
-            Assert.AreEqual(ScrStop.NotModelled, run.Stop);
-            Assert.AreEqual(0, run.Effects.GlobalFlags.Count, "nothing is applied");
+            Assert.IsTrue(run.Unanswered());
+            Assert.AreEqual(1, run.Effects.GlobalFlags.Count, "the flag line before applies");
         }
+    }
+
+    [TestMethod]
+    public void An_unanswered_condition_runs_neither_action_and_the_next_line_runs()
+    {
+        var host = Host(Program(L(C(ScrCatalogue.Condition.Daytime), C(ScrCatalogue.Action.SetGlobalFlag, N(5)), C(ScrCatalogue.Action.SetGlobalFlag, N(6))),
+            Do(C(ScrCatalogue.Action.SetGlobalFlag, N(7))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+        host.Clock = null;
+        var run = Beat(host);
+        Assert.AreEqual((ScrOutcome.RunDefault, 7), (run.Outcome, run.Effects.GlobalFlags.Single().Index));
+        Assert.AreEqual(ScrRefusalCode.QuestionUnanswered, run.FirstFailure()!.Code);
     }
 
     [TestMethod]

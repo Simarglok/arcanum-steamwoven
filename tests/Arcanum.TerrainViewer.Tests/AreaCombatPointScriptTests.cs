@@ -803,7 +803,7 @@ public sealed class AreaCombatPointScriptTests
     }
 
     [TestMethod]
-    public void Adjust_stat_of_an_NPC_wielder_or_without_a_hero_ends_the_run_as_not_modelled_and_changes_nothing()
+    public void Adjust_stat_of_an_NPC_wielder_or_without_a_hero_fails_its_line_and_changes_no_alignment()
     {
         WithContent(content =>
         {
@@ -814,7 +814,8 @@ public sealed class AreaCombatPointScriptTests
             var host = Host(session, content, null, weapon, wielder, victim);
             var before = session.QueryHeroStoredStat(19);
             var ran = host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), Ref(wielder), Ref(victim), session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.Refused, ran.Outcome, "an NPC's alignment is the world's, not the session's");
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(ran.Run!.Unanswered(), "an NPC's alignment is the world's, not the session's");
             Assert.AreEqual(before, session.QueryHeroStoredStat(19));
             Assert.IsFalse(host.CanAdjustStat(Ref(wielder), 19));
             Assert.IsFalse(host.CanAdjustStat(host.Pc, 0), "the hero's strength is not modelled here");
@@ -827,7 +828,7 @@ public sealed class AreaCombatPointScriptTests
             var victim = Row(2, NpcType, 0, ScrPoint.Heartbeat);
             var host = Host(session, content, null, weapon, victim);
             Assert.IsFalse(host.CanAdjustStat(host.Pc, 19), "a session without a hero has no alignment to write");
-            Assert.AreEqual(AreaScriptedUseOutcome.Refused, host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), host.Pc, Ref(victim), session.Rules.Scripts).Outcome);
+            Assert.IsTrue(host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), host.Pc, Ref(victim), session.Rules.Scripts).Run!.Unanswered());
         });
     }
 

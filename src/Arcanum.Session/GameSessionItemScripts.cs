@@ -1086,9 +1086,7 @@ public sealed partial class GameSessionOwner
     // flag outside the session's domain and a line the host cannot show do too. Host reads only.
     private GameSessionFailure ItemScriptEffects(ScrRunResult run, ISessionItemScriptHost scripts, List<SessionScriptMessage> messages, bool npcTriggerer)
     {
-        // A script file that exists but cannot be read is not the original's missing file: refused, not skipped. ARC-DEV-366: a question the
-        // session cannot answer (get stat of a stat it does not hold, GS3) ends the dispatch as not modelled with nothing applied: refused too.
-        if (run.Stop is ScrStop.NotModelled) return GameSessionFailure.ItemScriptUnsupported;   // recorded by the dispatcher
+        // A script file that exists but cannot be read is not the original's missing file: refused, not skipped.
         if (run.Stop == ScrStop.UnreadableScript) return ItemScriptUnsupported(run, "a script file that cannot be read");
         var effects = run.Effects;
         // ARC-MAGIC-041: the deferred calls are the session's now (the move puts them in the event queue as it commits).
@@ -1478,7 +1476,7 @@ public sealed partial class GameSessionOwner
         internal List<(ScrObjectRef Object, int Stat, int? Value)> StatReads { get; } = [];
 
         /// <summary>ARC-DEV-366 (GS1): the stat of the wearer, another NPC or a container (<see cref="ItemScriptRuns.Stat"/>) under the move's effect changes so far; any other object, a stat the session does not hold
-        /// and a session without a hero answer null, which ends the run as not modelled and refuses the move.</summary>
+        /// and a session without a hero answer null, which fails the asking line.</summary>
         public override int? EffectiveStat(ScrObjectRef obj, int stat)
         {
             var value = runs.Stat(obj, stat);

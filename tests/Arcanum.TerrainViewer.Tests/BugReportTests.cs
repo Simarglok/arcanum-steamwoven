@@ -49,13 +49,13 @@ public sealed class BugReportTests
     {
         var entries = new[]
         {
-            new Arcanum.Scripting.Scr.ScrRefusalEntry(Arcanum.Scripting.Scr.ScrRecordKind.NotModelled, 1100, 4, 19, "condition 12", "use-script RunHeartbeat", "the host cannot answer it", 7),
+            new Arcanum.Scripting.Scr.ScrRefusalEntry(Arcanum.Scripting.Scr.ScrRecordKind.LineFailed, 1100, 4, 19, "condition 12", "use-script RunHeartbeat", "QuestionUnanswered", 7),
             new Arcanum.Scripting.Scr.ScrRefusalEntry(Arcanum.Scripting.Scr.ScrRecordKind.EffectsRejected, 55, null, 1, null, "session-item", "a | pipe", 1),
         };
         var report = BugReportWriter.Markdown(Content() with { ScriptRefusals = entries, ScriptRefusalsDropped = 3 }, null, ["report.md"], [], null);
         StringAssert.Contains(report, "## Script refusals");
         StringAssert.Contains(report, "2 distinct entries since the game started (3 more did not fit the record)");
-        StringAssert.Contains(report, "| NotModelled | 1100 | 4 | 19 | condition 12 | use-script RunHeartbeat | the host cannot answer it | 7 |");
+        StringAssert.Contains(report, "| LineFailed | 1100 | 4 | 19 | condition 12 | use-script RunHeartbeat | QuestionUnanswered | 7 |");
         StringAssert.Contains(report, "| EffectsRejected | 55 | - | 1 | - | session-item | a \\| pipe | 1 |");
         Assert.IsFalse(BugReportWriter.Markdown(Content(), null, ["report.md"], [], null).Contains("Script refusals"), "an empty record writes no section");
     }

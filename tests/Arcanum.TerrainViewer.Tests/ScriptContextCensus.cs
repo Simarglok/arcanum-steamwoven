@@ -176,6 +176,30 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
     private static bool Names(ScrClauseSide side, ScrClause clause, ScrFocusKind[] kinds) => ScrCatalogue.Signature(side, clause.Type) is { } roles
         && Enumerable.Range(0, roles.Count).Any(slot => roles[slot] == ScrOperandRole.Object && kinds.Contains((ScrFocusKind)clause.Kind(slot)));
 
+    /// <summary>ARC-SCRIPT-4058: the actions that ask the host a question it may leave unanswered (the line then fails alone).</summary>
+    private static readonly int[] AskingActions =
+    [
+        ScrCatalogue.Action.CallScriptAt, ScrCatalogue.Action.GetDaySinceStartup, ScrCatalogue.Action.GetCurrentHour, ScrCatalogue.Action.GetCurrentMinute, ScrCatalogue.Action.GetHoursSinceStartup,
+        ScrCatalogue.Action.GetArea, ScrCatalogue.Action.GetSkill, ScrCatalogue.Action.GetStat, ScrCatalogue.Action.AdjustGold, ScrCatalogue.Action.AdjustStat, ScrCatalogue.Action.GetReaction,
+        ScrCatalogue.Action.GetHitPoints, ScrCatalogue.Action.GetFatiguePoints, ScrCatalogue.Action.GetSocialClass, ScrCatalogue.Action.GetOrigin, ScrCatalogue.Action.GetFaction,
+        ScrCatalogue.Action.GetArmor, ScrCatalogue.Action.GetWeaponType, ScrCatalogue.Action.GetArmorCoverage, ScrCatalogue.Action.GetScrollDistance,
+    ];
+
+    /// <summary>
+    /// ARC-SCRIPT-4058: the host questions a line a run of <paramref name="context"/> can reach asks and a host may leave unanswered: "condition 1" (daytime), "action N", and
+    /// "after transform" for a run that reaches a transform and also a call script ex or a vicinity focus (the questions about the made object).
+    /// </summary>
+    public IReadOnlyList<string> Questions(ScriptContext context)
+    {
+        var questions = new List<string>();
+        if (Tests(context, ScrCatalogue.Condition.Daytime)) questions.Add("condition " + ScrCatalogue.Condition.Daytime);
+        questions.AddRange(AskingActions.Where(action => Reaches(context, action)).Select(action => "action " + action));
+        if (Reaches(context, ScrCatalogue.Action.TransformObject) && (Reaches(context, ScrCatalogue.Action.CallScriptEx) || Focuses(context, VicinityKinds))) questions.Add("after transform");
+        return questions;
+    }
+
+    private static readonly ScrFocusKind[] VicinityKinds = Enum.GetValues<ScrFocusKind>().Where(kind => kind.ToString().EndsWith("InVicinity", StringComparison.Ordinal)).ToArray();
+
     /// <summary>The first line a context reaches that its host's set does not run (it fails alone at run time, ARC-SCRIPT-3527; no context is refused whole), or null when the
     /// set runs every reached line.</summary>
     public string? FailingLine(ScriptContext context)

@@ -688,13 +688,14 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     [TestMethod]
-    public void A_call_script_ex_on_the_made_critter_without_its_prototype_s_record_refuses_the_run()
+    public void A_call_script_ex_on_the_made_critter_without_its_prototype_s_record_fails_its_line()
     {
         WithRig(MadeCallExScript, (session, rig) =>
         {
             var ran = rig.Run();
-            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
-            Assert.AreEqual(0, rig.Made.Count);
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsTrue(ran.Run!.Unanswered());
+            Assert.AreEqual(1, rig.Made.Count, "the transform of the line before applies");
             return 0;
         });
     }

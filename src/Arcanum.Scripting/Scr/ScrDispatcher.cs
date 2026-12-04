@@ -162,7 +162,7 @@ public static class ScrDispatcher
         int point)
     {
         var run = new ScrInterpreter(program, number, slot, ownFileFlags, roles, host, options, point).Run(line);
-        // ARC-SCRIPT-3555: the one run-time record of failed lines and not-modelled runs.
+        // ARC-SCRIPT-3555: the one run-time record of failed lines.
         run.Result.Point = point;
         (options.Record ?? ScrRefusalRecord.Shared).NoteRun(run.Result, point);
         return run;
@@ -189,6 +189,6 @@ public static class ScrDispatcher
                 && (TownMaps?.Count ?? 0) == 0 && (AmmoUses?.Count ?? 0) == 0 && (Fades?.Count ?? 0) == 0 && (WorldChanges?.Count ?? 0) == 0 && (Slides?.Count ?? 0) == 0 && (Newspapers?.Count ?? 0) == 0
                 ? ScrEffects.None
                 : new ScrEffects(writeback, destroy, Array.AsReadOnly((Flags ?? Array.Empty<ScrFlagWrite>()).ToArray()), Story, Dialog, Calls, Lines, Sounds, Teleports, Schemes,
-                    Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies, SlotWrites, Creations, ObjectStates, Floats, Stores, TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers)) { Point = Result.Point, StopSite = Result.StopSite, LineFailures = Result.LineFailures };
+                    Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies, SlotWrites, Creations, ObjectStates, Floats, Stores, TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers)) { Point = Result.Point, LineFailures = Result.LineFailures };
     }
 }

@@ -349,6 +349,7 @@ public sealed class AreaUseScriptsOriginalTests
         // ARC-SCRIPT-3914 (one set at every point of the use host): the tile scripts 2061 (8) and 2080 (70) run (1,891 without a teleport), the 85 tiles of script 1628 (get skill, then a create object this harness has no world for) and the 4 of 2151
         // (kill of the PC; since ARC-SCRIPT-3929 applied, and refused here only because this harness session has no hero) are rejected at their effects (267) and no tile is refused for a command the set lacks except the computed goto of 1779 (718 refused, the rest questions the host cannot answer).
         // ARC-SCRIPT-3527 (computed goto): the 20 tiles of script 1779 run (1,911 and 698 refused).
+        // ARC-SCRIPT-4058: a question this harness (a session without a hero) cannot answer fails its line, so the 698 tiles it refused run without a teleport (2,609; none refused).
         var tile = Arcanum.Data.Maps.MapTransitionTrigger.TileEntry; var sector = Arcanum.Data.Maps.MapTransitionTrigger.SectorEntry;
         // Since ARC-SCRIPT-1165 (set S34: the story and time commands) the 62 exit tiles of script 2698 on the Tulla battle interiors run to their teleport too.
         static bool IsTullaExit(string t) => t.StartsWith("tulla interior - battle - ", StringComparison.Ordinal) && t.EndsWith(":2698", StringComparison.Ordinal);
@@ -358,7 +359,7 @@ public sealed class AreaUseScriptsOriginalTests
         CollectionAssert.AreEquivalent(Enumerable.Repeat("iron clan hq:2203", 5).Append("void-kerghans castle:3070").ToArray(), teleports.Where(t => !IsTullaExit(t) && !IsVoidExit(t)).ToArray(), string.Join(", ", teleports));
         CollectionAssert.AreEquivalent(new[]
         {
-            ((tile, AreaScriptedUseOutcome.Teleport), 136), ((tile, AreaScriptedUseOutcome.NoTeleport), 1911), ((tile, AreaScriptedUseOutcome.Refused), 698),
+            ((tile, AreaScriptedUseOutcome.Teleport), 136), ((tile, AreaScriptedUseOutcome.NoTeleport), 2609),
             ((tile, AreaScriptedUseOutcome.EffectsRejected), 267), ((sector, AreaScriptedUseOutcome.NoTeleport), 20),
         }, placedOutcomes.Select(p => (p.Key, p.Value)).ToArray(), string.Join(", ", placedOutcomes.Select(p => $"{p.Key}={p.Value}")));
     }

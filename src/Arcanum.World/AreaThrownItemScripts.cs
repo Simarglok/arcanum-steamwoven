@@ -94,9 +94,8 @@ public sealed class AreaThrownItemScripts
     {
         using var _host = ScrRefusalRecord.ForHost("thrown-item");
         var ran = RunCore(point, item, tile, target);
-        // ARC-SCRIPT-3555: a refusal of the host's own (the dispatcher records failed lines and not-modelled runs itself, the use host the effects it refuses).
-        if (ran.Outcome is AreaThrownItemOutcome.Refused or AreaThrownItemOutcome.ContentUnavailable && ran.Effects is null
-            && ran.Run is not { Stop: ScrStop.NotModelled })
+        // ARC-SCRIPT-3555: a refusal of the host's own (the dispatcher records the failed lines itself, the use host the effects it refuses).
+        if (ran.Outcome is AreaThrownItemOutcome.Refused or AreaThrownItemOutcome.ContentUnavailable && ran.Effects is null)
             ScrRefusalRecord.Shared.RejectEffects(ran.Run?.Script ?? 0, point, ScrRefusalRecord.CurrentHost, ran.Detail);
         return ran;
     }
@@ -119,7 +118,7 @@ public sealed class AreaThrownItemScripts
         }
         catch (InvalidOperationException ex) { return new(AreaThrownItemOutcome.Refused, point, item, null, "the host could not answer: " + ex.Message); }
         if (run.Stop == ScrStop.NoScript) return new(AreaThrownItemOutcome.NoScript, point, item, run, "no script");
-        if (run.Stop is ScrStop.UnreadableScript or ScrStop.MissingScript or ScrStop.NotModelled)
+        if (run.Stop is ScrStop.UnreadableScript or ScrStop.MissingScript)
             return new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script} {run.Stop}");
         return Apply(point, item, itemRef, run, tile);
     }
