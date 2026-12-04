@@ -95,28 +95,31 @@ public sealed partial class AreaAiHost
         if (!_concealedNpcs.SequenceEqual(concealed, StringComparer.Ordinal)) _concealedNpcs = [.. concealed];
         if (_heroMode is not { } was) { _heroMode = now; return; }
         _heroMode = now;
-        if (now.Concealed != was.Concealed) HeroConcealmentChanged(now.Concealed);
+        var handled = now.Concealed != was.Concealed ? HeroConcealmentChanged(now.Concealed) : [];
         // A round the entry began means the turn-based option was on.
         if (now.Combat != was.Combat) CombatModeChanged(Pc, now.Combat, _session.QueryCombatRound() is not null);
         foreach (var npc in cleared)
-            if (Hosts(npc)) ConcealmentCleared(npc);
+            if (Hosts(npc) && !handled.Contains(npc)) ConcealmentCleared(npc);
     }
 
     // 0x45EE30: every change of the hero's concealment is put on the PC and on each critter of its follower tree, one that already had the state among them, each through 0x45EE90:
     // the level-5 interrupt, then the art (an NPC's is the host's, written for a critter that can act), then, when cleared, the fidget of a critter in combat mode.
-    private void HeroConcealmentChanged(bool concealed)
+    private string[] HeroConcealmentChanged(bool concealed)
     {
         ConcealmentChanged(Pc, concealed);
-        foreach (var follower in _session.QueryFollowerTree(Pc))
-            if (Hosts(follower)) ConcealmentChanged(follower, _session.IsConcealed(SessionCombatant.Critter(follower)));
+        var followers = _session.QueryFollowerTree(Pc).Where(Hosts).ToArray();
+        foreach (var follower in followers) ConcealmentChanged(follower, _session.IsConcealed(SessionCombatant.Critter(follower)));
+        return followers;
     }
 
     private void ConcealmentChanged(string id, bool concealed)
     {
         InterruptRuns(id, ConcealmentLevel);
         if (!concealed) { ConcealmentCleared(id); return; }
-        if (id == Pc || !Active(id)) return;
+        if (id == Pc) return;
+        // The change is seen whether or not the critter can act: the art is written only for one that can (0x45D790), and no later read writes it.
         _crouchFlag.Add(id);
+        if (!Active(id)) return;
         ShowArt(id, AiExecutorRules.ConcealedAnimation, Math.Max((Clip(id, AiExecutorRules.ConcealedAnimation)?.Frames ?? 1) - 1, 0));
     }
 

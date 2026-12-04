@@ -97,4 +97,17 @@ public sealed class AreaConcealmentInterruptTests
         Assert.IsFalse(f.Session.IsConcealed(SessionCombatant.Hero), "setup: the attack event cleared the group");
         Assert.AreEqual(0, Runs(f, f.B).Count(r => r.Bottom.Goal == GoalType.PleaseMove), "before the next frame");
     }
+
+    [TestMethod]
+    public void The_idle_restart_takes_a_toggle_the_host_has_not_seen()
+    {
+        var (f, host) = Setup();
+        using var _ = f;
+        Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the follower has a run");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ToggleHeroConcealment(f.Session.Version).Disposition);
+
+        host.RestartHeroIdle();
+
+        Assert.AreEqual(0, Runs(f, f.B).Length);
+    }
 }
