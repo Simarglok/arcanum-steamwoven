@@ -2,7 +2,6 @@ using System.Globalization;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
-using Arcanum.Simulation;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Reaction;
 using Arcanum.World;
@@ -135,11 +134,6 @@ public static class AreaHoverWindow
         var hitPoints = ShowsHitPoints(kind, state.Invulnerable) ? HitPointText(state.HitPoints, state.MaximumHitPoints) : "";
         return entry with { Line = lockLine, Value = hitPoints };
     }
-
-    /// <summary>ARC-UI-4004 (OH5, WM60): a hovered trap's name as 0x553BE0 draws it in the message mode (0x550770, whose hover hook is
-    /// never set, then 0x5509C0): at once, centred in the text area, never stored. Null for an empty name.</summary>
-    [OriginalFunction(0x550770, OriginalFunctionScope.Partial)]
-    public static AreaMessageEntry? TrapName(string? name) => string.IsNullOrEmpty(name) ? null : AreaMessageEntry.Text(AreaMessageKind.Name, name);
 
     /// <summary>ARC-UI-109 (OH11): the band of an alignment value (0x553F70 before the image): the value less the minimum over a sixth of the
     /// range (333), at most 5 (the top value falls in a sixth band the original caps). A value below the minimum reads the first band (the

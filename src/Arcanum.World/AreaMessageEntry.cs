@@ -1,3 +1,5 @@
+using Arcanum.Simulation;
+
 namespace Arcanum.World;
 
 /// <summary>
@@ -41,6 +43,11 @@ public sealed record AreaMessageEntry(AreaMessageKind Kind, string Title, string
     public static AreaMessageEntry Text(AreaMessageKind kind, string text) =>
         kind is AreaMessageKind.LevelUp or AreaMessageKind.PoisonAbsorbed or AreaMessageKind.SkillHint or AreaMessageKind.SpellHint or AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines
             ? throw new ArgumentException("a level-up entry, a poison notice, a hint and an item or object window have lines", nameof(kind)) : new(kind, text ?? throw new ArgumentNullException(nameof(text)));
+
+    /// <summary>ARC-UI-4004 (OH5, OH23): a hovered trap's name as 0x553BE0 draws it in the message mode (0x550770, whose hover hook is
+    /// never set, then 0x5509C0): written at once, centred in the text area, never stored. Null for an empty name.</summary>
+    [OriginalFunction(0x550770, OriginalFunctionScope.Partial)]
+    public static AreaMessageEntry? TrapName(string? name) => string.IsNullOrEmpty(name) ? null : Text(AreaMessageKind.Name, name);
 
     /// <summary>Hover texts and hints are shown, never stored (the original's types 6–12, ML2), and so are the item window and a trap's name; the types 0 to 5 are
     /// (ML1).</summary>

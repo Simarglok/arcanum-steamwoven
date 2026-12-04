@@ -94,7 +94,7 @@ public partial class TerrainViewerApp
             entry = AreaHoverDescriptions.ItemWindow(described);
         }
         // ARC-UI-4004: 0x553BE0 writes a trap's name straight into the window, as an object's window (WM60).
-        else if (kind == AreaHoverWindowKind.Trap) entry = AreaHoverWindow.TrapName(name);
+        else if (kind == AreaHoverWindowKind.Trap) entry = AreaMessageEntry.TrapName(name);
         else if (kind == AreaHoverWindowKind.Critter)
         {
             // ARC-UI-109 (OH7, OH11): the second line, and the alignment image of a hero who detects alignment (then no portrait).

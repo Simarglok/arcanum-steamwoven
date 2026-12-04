@@ -86,9 +86,9 @@ public sealed class AreaHoverWindowTests
     [TestMethod]
     public void ATrapsNameIsWrittenAtOnceCentredInTheTextArea()
     {
-        Assert.IsNull(AreaHoverWindow.TrapName(""));
-        Assert.IsNull(AreaHoverWindow.TrapName(null));
-        var name = AreaHoverWindow.TrapName("Spear Trap")!;
+        Assert.IsNull(AreaMessageEntry.TrapName(""));
+        Assert.IsNull(AreaMessageEntry.TrapName(null));
+        var name = AreaMessageEntry.TrapName("Spear Trap")!;
         Assert.IsTrue(name is { Kind: AreaMessageKind.Name, Title: "Spear Trap", Stored: false });
         var draw = AreaMessageLayout.Draw(name);
         Assert.IsNull(draw.Icon, "no type 6 icon");

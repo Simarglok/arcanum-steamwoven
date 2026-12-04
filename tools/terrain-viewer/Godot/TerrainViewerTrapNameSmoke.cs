@@ -20,7 +20,7 @@ public partial class TerrainViewerApp
         try
         {
             PostMessage(AreaMessageEntry.Text(AreaMessageKind.Message, "A message just before the hover"), "trap name smoke");
-            var entry = AreaHoverWindow.TrapName(name)!;
+            var entry = AreaMessageEntry.TrapName(name)!;
             void Drawn(AreaMessageLogView view, string where) => Require(view.ShownKindForSelfTest == AreaMessageKind.Name && view.ShownTextForSelfTest == name
                 && view.DrawnTextsForSelfTest == 1 && view.IconForSelfTest is null, $"{where}: {view.ShownKindForSelfTest} '{view.ShownTextForSelfTest}' icon {view.IconForSelfTest}");
             Require(_messageLog.ShowItem(entry), "the log takes the name at once");
