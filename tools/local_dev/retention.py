@@ -445,11 +445,10 @@ def _boot_session_id(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", value) is not None
 
 
-def _assert_restarted_since(preflight: dict[str, Any]) -> None:
-    """ARC-DEV-3796: an export without an observation record is over only when the machine restarted after it started.
-    A free lease proves only that the endpoint is gone: its validate and finalize processes do not hold the lease,
-    some run in their own session and some never name the candidate."""
-    missing = "no export observation record"
+def _assert_restarted_since(preflight: dict[str, Any], missing: str = "no export observation record") -> None:
+    """ARC-DEV-3796: an export whose records do not show how its last step ended (missing says what lacks) is over only
+    when the machine restarted after it started. A free lease proves only that the endpoint is gone: its validate and
+    finalize processes do not hold the lease, some run in their own session and some never name the candidate."""
     recorded = preflight.get("bootSession")
     if not _boot_session_id(recorded):
         raise ValueError(f"{missing}, and its preflight records no boot session: its end cannot be proved")
@@ -460,6 +459,12 @@ def _assert_restarted_since(preflight: dict[str, Any]) -> None:
         raise ValueError(f"{missing}, and the machine has not restarted since the export started: its processes may still run")
 
 
+def _step_exited(status: Any) -> bool:
+    """ARC-DEV-3939: the endpoint received an exit status and no signal ended the step, so it waited for its own
+    processes; a killed step (negative) may leave them running."""
+    return type(status) is int and status > 0
+
+
 def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: str,
                   owner_named: bool = False) -> dict[str, Any]:
     """ARC-DEV-3647: prove that a candidate is what a failed export leaves behind and return its payload folder name
@@ -467,7 +472,8 @@ def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: 
     of any kind, the export endpoint's own preflight bound to this exact candidate and either its finished observation
     or, for an interrupted export (ARC-DEV-3796), a restart of the machine since the preflight, after a successful
     validation also the endpoint's finalize failure record (ARC-DEV-3797) or the owner naming the candidate
-    (owner_named), and nothing in the folder
+    (owner_named); unless a record shows that the failed step exited by itself or finalize never ran, also that restart
+    (ARC-DEV-3939; a named candidate whose preflight has no boot session rests on the owner's word); and nothing in the folder
     besides the lease file, evidence/ and at most one .app of regular files and folders. Anything else raises ValueError
     with the reason. The lease and running processes are the caller's checks."""
     root_id, task, commit = candidate_id.split(":", 2)
@@ -518,12 +524,24 @@ def failed_export(conf: dict[str, Any], registry: dict[str, Any], candidate_id: 
         if not isinstance(validated, bool):
             raise ValueError("export observation does not say how validation ended")
         phase = "finalize" if validated else "validate"
-        if validated and record("finalize-failure") is None:
-            # A finalized build whose manifest was removed by hand looks exactly like this.
-            if not owner_named:
-                raise ValueError("validation succeeded and no finalize failure record: it may be a finalized build "
-                                 f"whose manifest was removed; if it is not needed, ./arcanum clean --finalize-failed {candidate_id}")
-            phase = "finalize, owner-named"
+        if not validated:
+            if not _step_exited(records["observation"].get("validateExit")):
+                _assert_restarted_since(records["preflight"],
+                                        "the export observation does not show that validate exited by itself")
+        else:
+            failure = record("finalize-failure")
+            if failure is None:
+                # A finalized build whose manifest was removed by hand looks exactly like this.
+                if not owner_named:
+                    raise ValueError("validation succeeded and no finalize failure record: it may be a finalized build "
+                                     f"whose manifest was removed; if it is not needed, ./arcanum clean --finalize-failed {candidate_id}")
+                phase = "finalize, owner-named"
+            # A null status is the endpoint's own statement that finalize never ran.
+            ended = failure is not None and "exitCode" in failure and (
+                failure["exitCode"] is None or _step_exited(failure["exitCode"]))
+            if not ended and not (owner_named and "bootSession" not in records["preflight"]):
+                _assert_restarted_since(records["preflight"],
+                                        "no record shows that finalize exited by itself")
     payload = apps[0] if apps else None
     size = 0
     if payload is not None:
