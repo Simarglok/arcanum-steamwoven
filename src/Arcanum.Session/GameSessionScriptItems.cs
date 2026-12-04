@@ -85,6 +85,17 @@ public sealed partial class GameSessionOwner
         return known is null ? facts : facts with { ScriptPoints = [.. facts.ScriptPoints, .. known] };
     }
 
+    // ARC-SCRIPT-4012 (IV89): the same for the wield-on and wield-off points of a made or kit item an NPC wears (its rewield 0x465530 and the removal of the worn item, 0x467860 → 0x467CB0): its list row holds
+    // none, so the slots the session kept or the item inherits answer. A map item's wield points are its row's alone (a given one is #4018).
+    private SessionItemFacts WithWieldScripts(string entity, SessionItemFacts facts)
+    {
+        if (MadeKind(entity) is null) return facts;
+        List<int>? known = null;
+        foreach (var point in (ReadOnlySpan<int>)[SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff])
+            if (!facts.HasScript(point) && HasLiveScript(entity, null, point)) (known ??= []).Add(point);
+        return known is null ? facts : facts with { ScriptPoints = [.. facts.ScriptPoints, .. known] };
+    }
+
     // The slot a run kept or the item inherits answers for the point (a first-pickup script clears its own); else the item's seed row, when there is one.
     private bool HasLiveScript(string entity, SessionItemFacts? row, int point) =>
         QueryItemScriptSlot(entity, point) is { } slot ? slot.Script > 0 : row?.HasScript(point) == true;

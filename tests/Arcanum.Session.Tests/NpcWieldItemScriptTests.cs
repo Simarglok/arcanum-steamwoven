@@ -65,7 +65,7 @@ public sealed class NpcWieldItemScriptTests
         public SessionEffectDefinition? EffectDefinition(int number) => Effects.TryGetValue(number, out var rule) ? rule : null;
     }
 
-    private sealed class World : ISessionRestockWorld
+    internal sealed class World : ISessionRestockWorld
     {
         public Host Scripts { get; } = new();
         public bool GivesScripts { get; set; } = true;

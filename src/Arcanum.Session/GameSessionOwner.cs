@@ -2361,7 +2361,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (worn)
         {
             // The unwield leaves the item at no location (-1), so the insert check and the hero's list see an unworn item.
-            facts = facts with { InventoryLocation = -1 };
+            facts = WithWieldScripts(item.Entity, facts with { InventoryLocation = -1 });
             item = item with { Facts = facts };
         }
         var wieldOff = worn && facts.HasScript(SessionScriptPoint.WieldOff);
