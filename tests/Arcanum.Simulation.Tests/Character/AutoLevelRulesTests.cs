@@ -204,6 +204,21 @@ public sealed class AutoLevelRulesTests
         Assert.AreEqual((false, 0, 3), (idle.Completed, idle.Purchases.Length, idle.Sheet.UnspentPoints));
     }
 
+    // ARC-SCRIPT-4021: the sheet at each magick or tech point write of the setter, in the writers' order (0x4B1790, 0x4AFEC0, 0x4C66E0).
+    [TestMethod]
+    public void EveryPointWriteKeepsTheSheetAsTheSetterSeesIt()
+    {
+        var spells = Run(Sheet(), "fire 2");
+        CollectionAssert.AreEqual(new[] { (1, 0, 10), (2, 1, 8) }, spells.PointWrites.Take(2).Select(s => (s.MagickPoints, s.Colleges[4], s.UnspentPoints)).ToArray(),
+            "the points before the rank, the purchase not yet paid; the second rank raised the willpower first");
+        var degree = Run(Sheet(), "gun_smithy 1");
+        Assert.AreEqual((1, 0), (degree.PointWrites.Single().TechPoints, degree.PointWrites.Single().TechDegrees[4]));
+        var skill = Run(Sheet(), "repair 4");
+        Assert.AreEqual((1, 1, 10), (skill.PointWrites.Single().TechPoints, skill.PointWrites.Single().TechSkills[0], skill.PointWrites.Single().UnspentPoints),
+            "the skill field before the points");
+        Assert.AreEqual(0, Run(Sheet(), "st 10, melee 4, maxhps 40").PointWrites.Length);
+    }
+
     [TestMethod]
     public void InvalidInputIsRefused()
     {

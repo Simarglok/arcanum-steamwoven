@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 // ARC-SCRIPT-4012 (ledger IV89, IV90) opt-in (DAT_ROOT): a made weapon or armour with wield scripts, as the installed inventory sources make them (6084, 8068 and more), worn by Percival Toone: the best-items wield runs its
-// wield-on script, the rewield 0x465530 runs wield off then wield on, and the take of the worn item back runs wield off, each on Percival. The installed pairs the best-items wield does not put on him (IV89) are not rows here.
+// wield-on script, the rewield 0x465530 runs wield off then wield on, and the take of the worn item back runs wield off, each on Percival. ARC-SCRIPT-4039 (IV110): a made weapon (6084, 6091) chosen again stays on. ARC-SCRIPT-4022 (ledger IV104, IV105): the armour whose wield-on effects touch skills no weapon is scored with (8072, 8091, 8094, 8195) or whose run reads the power ratio between its changes (8224) is worn too, with those effects on him.
 [TestClass]
 public sealed class AreaMadeItemNpcWieldOriginalTests
 {
@@ -36,13 +36,18 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
     }
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
-    [DataRow(6084)]
-    [DataRow(6091)]
-    [DataRow(8068)]
-    [DataRow(8071)]
-    [DataRow(8097)]
-    [DataRow(8204)]
-    public void An_installed_made_item_an_npc_wears_runs_its_wield_scripts(int number)
+    [DataRow(6084, null)]
+    [DataRow(6091, null)]
+    [DataRow(8068, null)]
+    [DataRow(8071, null)]
+    [DataRow(8097, null)]
+    [DataRow(8204, null)]
+    [DataRow(8072, "137,137")]
+    [DataRow(8091, "130")]
+    [DataRow(8094, "143,143")]
+    [DataRow(8195, "137,137")]
+    [DataRow(8224, "141,216,216")]
+    public void An_installed_made_item_an_npc_wears_runs_its_wield_scripts(int number, string? added)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in made-item wield check; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
@@ -72,12 +77,28 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
         var entity = made.Item!;
         Assert.AreEqual(GameSessionFailure.None, session.GiveItemToNpc(session.Version, percival, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session)).Failure, "give");
         shown.ApplyItemScriptHandUps();
+        var effectsBefore = session.QueryNpcEffects(combat.Critter(percival)!.Target!)!.Entries.Select(effect => effect.Number).ToList();
         var wield = session.RewieldNpc(session.Version, percival, allSlots: true, world);
         Assert.AreEqual(GameSessionFailure.None, wield.Failure, "wield");
         shown.ApplyItemScriptHandUps();
         Assert.IsTrue(session.QueryNpcWorn(percival)?.Worn.Any(worn => worn.Item == entity) == true, string.Join("; ", wield.Steps.Select(step => $"{step.Slot} {step.Wielded} {step.Unsupported} {step.Failure}")));
 
         var target = combat.Critter(percival)!.Target!;
+        if (item.Kind.Type == SessionItemType.Weapon)
+        {
+            // ARC-SCRIPT-4039 (IV110): the worn weapon chosen again stays on and runs nothing.
+            var held = session.QueryNpcEffects(target)!.Entries.ToArray();
+            var again = session.RewieldNpc(session.Version, percival, allSlots: false, world);
+            Assert.AreEqual((GameSessionDisposition.NoChange, 0), (again.Disposition, again.Steps.Count), "chosen again");
+            CollectionAssert.AreEqual(held, session.QueryNpcEffects(target)!.Entries.ToArray());
+        }
+
+        if (added is not null)
+        {
+            var effects = session.QueryNpcEffects(target)!.Entries.Select(effect => effect.Number).ToList();
+            foreach (var effect in effectsBefore) effects.Remove(effect);
+            Assert.AreEqual(added, string.Join(",", effects), "the wield-on's effects");
+        }
         var planned = session.PlanNpcRewield(new(snapshot.RuntimeMap), target, percival, combat.StoredStats(percival)!, inventory.ItemScripts(session));
         Assert.AreEqual(GameSessionFailure.None, planned.Failure, "rewield");
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, (int?)scripts[SessionScriptPoint.WieldOff]), (SessionScriptPoint.WieldOn, (int?)scripts[SessionScriptPoint.WieldOn]) },

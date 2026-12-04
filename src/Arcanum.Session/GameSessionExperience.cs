@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Character;
@@ -135,6 +136,9 @@ internal sealed class ExperienceDomain(SessionExperienceRules? rules)
 /// <summary>A computed award: the hero after it and what it gave.</summary>
 internal sealed record HeroAward(SessionHeroState Hero, SessionExperienceAward Award)
 {
+    /// <summary>ARC-SCRIPT-4036: the hero's sheet as each magick or tech point write of the scheme left it, in order; each rewields the hero when the award is committed.</summary>
+    internal ImmutableArray<AdvancementSheet> PointWrites { get; init; } = [];
+
     internal bool Changed(SessionHeroState before) =>
         Hero.Experience != before.Experience || Hero.Level != before.Level || Hero.UnspentPoints != before.UnspentPoints ||
         !Hero.Stats.SequenceEqual(before.Stats) || Hero.Advancement != before.Advancement;
@@ -382,6 +386,7 @@ public sealed partial class GameSessionOwner
         var purchases = new List<AdvancementPurchase>();
         // ARC-UI-046: one message per level written; a hero with a scheme number gets its scheme's text instead of the points.
         var levelUps = new List<SessionLevelUp>();
+        var writes = ImmutableArray.CreateBuilder<AdvancementSheet>();
         var schemeNumber = hero.Advancement.AutoLevelScheme;
         Func<int, int, int>? spend = null;
         if (_advancement.Rules is { } rules && rules.Scheme(schemeNumber) is { } scheme)
@@ -394,6 +399,7 @@ public sealed partial class GameSessionOwner
                 // A run past the pools' bound buys nothing; the level's points stay unspent.
                 if (!AdvancementDomain.HeroBounded(outcome.Sheet)) return unspent;
                 sheet = outcome.Sheet;
+                writes.AddRange(outcome.PointWrites);
                 purchases.AddRange(outcome.Purchases);
                 levelUps[^1] = levelUps[^1] with { Scheme = new(true, outcome.Purchases.ToArray(), outcome.Completed) };
                 return sheet.UnspentPoints;
@@ -408,7 +414,8 @@ public sealed partial class GameSessionOwner
         sheet = sheet with { Level = advance.Level, UnspentPoints = advance.UnspentPoints };
         return new(AdvancementDomain.WithSheet(hero, sheet, advance.Experience),
             new(award, advance.LevelsGained, advance.PointsGained, advance.Followers, purchases.Count == 0 ? null : purchases.AsReadOnly(),
-                levelUps.Count == 0 ? null : levelUps.AsReadOnly()));
+                levelUps.Count == 0 ? null : levelUps.AsReadOnly()))
+        { PointWrites = writes.ToImmutable() };
     }
 
     // Every experience call commits here after its own checks: NoChange when neither the hero nor the NPC record changes, else
@@ -423,6 +430,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectExperience(GameSessionFailure.RevisionExhausted);
         if (heroChanged) _hero!.Apply(award!.Hero);
         if (npcChanged) _experience.Npcs[after!.Value.Entity] = after.Value;
+        if (heroChanged) RewieldHeroPointWrites(award!.PointWrites);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, award?.Award, after, Version);
     }

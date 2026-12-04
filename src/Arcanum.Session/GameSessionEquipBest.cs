@@ -18,8 +18,8 @@ public delegate SessionWearableItem? SessionWearableLookup(string entity);
 /// chosen item has a move script or item spells, or (ARC-SCRIPT-042) the worn item the step would take off has item event scripts,
 /// which this call does not run, <see cref="Unsupported"/> names the item and
 /// <see cref="Failure"/> the reason (<see cref="GameSessionFailure.ItemScriptUnsupported"/> or
-/// <see cref="GameSessionFailure.ItemEffectUnsupported"/>), and the slot keeps what it held when the call began (a weapon taken off
-/// for the choice goes back on). A slot where nothing happened is not listed.
+/// <see cref="GameSessionFailure.ItemEffectUnsupported"/>), and the slot keeps what it held when the call began (a failing item taken off
+/// at the start goes back on). A slot where nothing happened is not listed.
 /// </summary>
 public sealed record SessionEquipBestStep(EquipmentSlot Slot, string? TakenOff, string? Wielded, EquipmentRefusal Refusal, SessionInsertVerdict? Verdict)
 {
@@ -66,7 +66,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-COMBAT-1720 (ledger PI5, OH3; 0x4B83E0 → 0x465170): the hero's re-wield after losing its weapon: the weapon slot (1004) takes the best weapon the
     /// hero holds for <paramref name="target"/> (an eligible weapon that reaches it wins over a stronger one that does not), as <see cref="WieldBest"/> chooses it,
-    /// with the same refusals, policy and single revision as <see cref="EquipBest"/>; with no usable weapon the slot stays empty. The gates of 0x4B83E0 are the
+    /// with the same refusals, policy and single revision as <see cref="EquipBest"/>; with no usable weapon the slot is emptied. The gates of 0x4B83E0 are the
     /// host's: the "auto switch" setting (0x4B8330) on, and the lost weapon the PC's own (the single-player test of the network bits always holds here). The host calls
     /// it right after a weapon wear that broke the weapon (<see cref="SessionWearStepKind.AttackerWeapon"/> with a break, 0x4B5580); the other callers (no ammunition,
     /// the struck PC's lost weapon, 0x4B3170 and 0x4B4390) are the host's too (ARC-COMBAT-1738).
@@ -129,9 +129,10 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// One slot of <see cref="EquipBest"/> (the original's best-item call for a slot, without a target): an item in the slot that still
-    /// passes the wear check stays as the worth to beat, except in the weapon slot; any other is taken off (no-drop and the insert check
-    /// can keep it on). Then <see cref="EquipmentChoice.ChooseBest"/> over the held items in creation order (the kit, then the items
-    /// taken from the world), and the choice is wielded as by <see cref="Equip"/>; with no choice an empty weapon slot stays empty.
+    /// passes the wear check stays on, and outside the weapon slot it is the worth to beat (a weapon competes as any candidate, ARC-SCRIPT-4039);
+    /// any other is taken off (no-drop and the insert check can keep it on). Then <see cref="EquipmentChoice.ChooseBest"/> over the held items in
+    /// creation order (the kit, then the items taken from the world), and the choice is wielded as by <see cref="Equip"/>: the item already in the
+    /// slot moves nothing and runs no script. With no choice for the weapon slot what it holds is taken off.
     /// </summary>
     [OriginalFunction(0x465170, OriginalFunctionScope.Partial)]
     private static void WieldBest(BestPlan plan, EquipmentSlot slot, SessionWieldTarget? target = null)
@@ -143,16 +144,19 @@ public sealed partial class GameSessionOwner
         if (plan.Worn.TryGetValue(slot, out var current))
         {
             var facts = plan.Facts[current.Entity];
-            if (slot != EquipmentSlot.Weapon && plan.Eligible(current.Entity, facts, slot)) keptWorth = EquipmentChoice.Worth(plan.Candidate(current.Entity));
-            else plan.TakeOff(slot, step);
+            // ARC-SCRIPT-4039 (WB1, IV110): an item that still passes the wear check stays on; only outside the weapon slot is its worth the bar to beat.
+            if (!plan.Eligible(current.Entity, facts, slot)) plan.TakeOff(slot, step);
+            else if (slot != EquipmentSlot.Weapon) keptWorth = EquipmentChoice.Worth(plan.Candidate(current.Entity));
         }
         var tookOffByScripts = plan.RunCount != runsBefore;
         var held = plan.Held;
         var candidates = held.Select(plan.Candidate).ToArray();
-        // ARC-MAGIC-1684: the choice reads the wearer's stats as the earlier steps' scripts left them (a plan whose scripts moved them is not one this call can make).
-        plan.CheckChooser();
+        // ARC-SCRIPT-4022: the original reads the wearer's stats live (0x465170), so the choice reads them as the earlier steps' scripts and this slot's take-off left them.
+        plan.ReadChooser(slot);
         var best = EquipmentChoice.ChooseBest(slot, candidates, i => plan.Eligible(held[i], plan.Facts[held[i]], slot), keptWorth, plan.Wielder, target?.Distance, target?.MagneticInversion ?? false);
         if (best is { } index) plan.Wield(held[index], slot, step);
+        // WB5: with no weapon chosen (a worn one lacking ammunition scores nothing) the weapon slot is emptied at the end.
+        else if (slot == EquipmentSlot.Weapon && plan.Worn.ContainsKey(slot)) plan.TakeOff(slot, step);
         // An unsupported choice leaves the slot as the call found it: an item taken off for it goes back on. A take-off whose scripts ran cannot go back: that item is then wielded no further and the plan starts again (ARC-MAGIC-1684).
         if (step.Unsupported is not null && start is not null && step.TakenOff == start.Entity && tookOffByScripts) throw new BestPlan.ScriptBlocked(start.Entity);
         if (step.Unsupported is not null && start is not null && step.TakenOff == start.Entity)
@@ -193,7 +197,7 @@ public sealed partial class GameSessionOwner
         internal List<string> Held { get; } = [];
         internal List<SessionEquipBestStep> Steps { get; } = [];
         internal EquipmentWearer Wearer { get; } = wearer;
-        internal EquipmentChooser Wielder { get; } = wielder;
+        internal EquipmentChooser Wielder { get; private set; } = wielder;
 
         internal sealed class Refused(GameSessionFailure failure) : Exception
         {
@@ -211,11 +215,12 @@ public sealed partial class GameSessionOwner
         internal sealed class ScriptsRefused : Exception;
 
         // ARC-MAGIC-1684: an NPC's plan with the item event scripts of its moves (IE3-IE6): the runs they make, the NPC as their triggerer, the items whose scripts are not run, the values the choice reads at the start and the item
-        // that ran last. Without the runs an item with a move script is not moved (the hero's plan, and an NPC's whose host gives no script context).
+        // whose scripts moved a value the choice cannot read again. Without the runs an item with a move script is not moved (the hero's plan, and an NPC's whose host gives no script context).
         private ItemScriptRuns? _runs;
         private string _npc = string.Empty;
         private HashSet<string> _blocked = [];
-        private (int DamageBonus, int Aptitude, bool ExtraordinaryIntelligence) _chooserStart;
+        private NpcChooserReads _chooserStart;
+        private readonly EquipmentChooser _wielderStart = wielder;
         private string? _culprit;
         private readonly GlobalFlagVersion _flags = owner._flags.Version;
 
@@ -225,7 +230,7 @@ public sealed partial class GameSessionOwner
         /// <summary>The number of script runs made so far.</summary>
         internal int RunCount => _runs?.Runs.Count ?? 0;
 
-        internal void UseRuns(ItemScriptRuns runs, string npc, HashSet<string> blocked, (int, int, bool) chooser)
+        internal void UseRuns(ItemScriptRuns runs, string npc, HashSet<string> blocked, NpcChooserReads chooser)
         {
             (_runs, _npc, _blocked, _chooserStart) = (runs, npc, blocked, chooser);
         }
@@ -238,8 +243,8 @@ public sealed partial class GameSessionOwner
             _runs!.Run(point, entity, _npc, null);
             Fresh();
             if (_runs.Failure != GameSessionFailure.None) throw new ScriptBlocked(entity);
-            // The first run that moves what the choice reads is the one to give up when a choice follows.
-            if (_culprit is null && _runs.NpcEffectChanges > 0 && (_runs.NpcSkillEffects || _runs.ChooserReads() != _chooserStart)) _culprit = entity;
+            // The first run that moves what a weapon choice cannot read again is the one to give up when a weapon choice follows.
+            if (_culprit is null && _runs.NpcEffectChanges > 0 && (_runs.NpcWeaponSkillEffects || ChooserNow() is null)) _culprit = entity;
         }
 
         // IE3: a removal unwields a worn item (wield off) and then runs remove item; IE4: an insertion wields an item put into a wear slot (wield on) and then runs insert item. Only the points the item carries run.
@@ -257,10 +262,14 @@ public sealed partial class GameSessionOwner
             if (points.Contains(SessionScriptPoint.InsertItem)) Run(SessionScriptPoint.InsertItem, entity);
         }
 
-        /// <summary>The values the best-items choice reads of the wearer, as the earlier scripts left them, against the ones the plan started from.</summary>
-        internal void CheckChooser()
+        private EquipmentChooser? ChooserNow() => _runs!.ChooserReads() is { } reads ? reads.Apply(_wielderStart, _chooserStart) : null;
+
+        /// <summary>ARC-SCRIPT-4022: the chooser of <paramref name="slot"/>'s choice, with the wearer's values as the scripts so far left them. Only a weapon's score reads them; any other slot scores the item's worth alone.</summary>
+        internal void ReadChooser(EquipmentSlot slot)
         {
+            if (_runs is null || slot != EquipmentSlot.Weapon) return;
             if (_culprit is not null) throw new ScriptBlocked(_culprit);
+            if (_runs.NpcEffectChanges > 0) Wielder = ChooserNow()!;
         }
 
         /// <summary>The hero's held items with the host's facts.</summary>
