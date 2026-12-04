@@ -164,6 +164,23 @@ public sealed class AreaHeldFidgetTests
     }
 
     [TestMethod]
+    public void A_fidget_saved_between_its_plays_loads_standing()
+    {
+        // ARC-COMBAT-4099: a far holder waits with the standing art while its frame keeps the last play's index.
+        var (f, host, _) = Setup(at: new CellCoord(5, 60));
+        using var fixture = f;
+        host.EnterCombatMode(f.A);
+        var held = Held(f, f.A)!.Handle;
+        Assert.AreEqual(SessionGoalFailure.None, f.Session.ReplaceGoalFrames(held, [new GoalFrame(GoalType.Fidget) { Node = 3, FrameIndex = Frames - 1, RestMs = 100 }]));
+
+        var (g, loaded, _) = Reload(f);
+        using var __ = g;
+
+        Assert.AreEqual(held, Fidgets(g, g.A).Single().Handle);
+        Assert.IsNull(loaded.ArtOf(g.A));
+    }
+
+    [TestMethod]
     public void A_loaded_auto_animator_holds_exactly_one_fidget()
     {
         // ARC-COMBAT-4099: the load's insert (0x435CE0) meets the restored run and starts no second one.

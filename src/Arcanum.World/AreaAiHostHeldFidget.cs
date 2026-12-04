@@ -120,11 +120,11 @@ public sealed partial class AreaAiHost
         held.Bottom.Goal == GoalType.Fidget && !_session.Rules.Combat.AutoAnimatorNeverWanders && AutoAnimates(id);
 
     // ARC-COMBAT-4099: the original saves the object's art with its animation and frame; here the art is the host's, so a host built over restored runs takes it from the fidget's own frame (the
-    // animation 23 of a fidget under a Wine run among them, which the next play's begin reads). A run that has not begun its first play writes none.
+    // animation 23 of a fidget under a Wine run among them). Only a play under way shows its frame: a run that has not begun, or a far holder waiting between plays, shows the standing art.
     private void RestoreFidgetArts()
     {
         foreach (var run in LiveRuns())
-            if (run.Bottom is { Goal: GoalType.Fidget } frame && (frame.Animation, frame.FrameIndex) != (TimedFidgetRules.StandAnimation, 0))
+            if (run.Bottom is { Goal: GoalType.Fidget } frame && (frame.Flags & GoalFrameFlags.Playing) != 0)
                 ShowArt(run.Owner, frame.Animation, frame.FrameIndex);
     }
 
