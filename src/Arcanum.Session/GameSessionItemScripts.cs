@@ -256,6 +256,11 @@ public sealed partial class GameSessionOwner
         private bool HoldsBack(ScrObjectStateRequest state) => ReadByScripts(state)
             && !(SeenOnlyByQuestions(state, _host) && !IsMoveItem(state.Object));
 
+        private bool DamageWaits { get; set; }
+
+        private int[] ResistanceEntries() => [.. _entries.Where(entry => _definitions.TryGetValue(entry.Number, out var definition)
+            && definition.Changes.Any(change => change.Kind == Arcanum.Data.Characters.EffectAttributeKind.Resistance)).Select(entry => entry.Number).Order()];
+
         private bool HoldsBackQuestions(ScrObjectStateRequest state) => ReadByScripts(state) && !HoldsBack(state);
         // ARC-SCRIPT-2374 (IV18–IV21): the quest writes of the runs, planned over copies of what they touch (the PC's record, the quest's shared state) so the runs' later quest reads see them, and written by the commit without a revision
         // of their own. The experience awards of the move (ARC-SCRIPT-2410, IV20) are planned in order, each over the hero as the one before left it (a level-free award changes the experience only; one that raises a level is the move's last award and is queued for the host at the commit, ARC-SCRIPT-2394).
@@ -534,6 +539,7 @@ public sealed partial class GameSessionOwner
                 return GameSessionOwner.ItemScriptUnsupported(run, "a run after an object-state change the host has not applied yet is not modelled");
             // ARC-SCRIPT-4091 (IHR1): after a damage or a scenery's off toggle only a run that asked about shared state is held back.
             var afterQuestionState = _unappliedQuestionState || _owner.PendingObjectStates.Any(HoldsBackQuestions);
+            DamageWaits = _states.Concat(_owner.PendingObjectStates).Any(state => state.Change == ScrObjectStateChange.Damage);
             if (afterQuestionState && _reads.AskedShared)
                 return GameSessionOwner.ItemScriptUnsupported(run, "a question about shared state after a damage or an off toggle the host has not applied yet is not modelled");
             var slots = new List<ScrWriteback>(effects.SlotWrites);
@@ -663,6 +669,8 @@ public sealed partial class GameSessionOwner
             // ARC-SCRIPT-4022: when the trace places every effect change among the reads, the aptitude is compared at each ratio read, with only the changes made before it (30293 reads between its changes).
             var readAfter = aptitude is null ? null : ChangesBeforeRatioReads(run);
             var changesPlanned = 0;
+            // ARC-SCRIPT-4091 (IHR2): a damage not applied yet reads the wearer's damage resistance, so a later run that leaves it with other resistance effects is held back, except in a rewield, which ends with the effects it began with.
+            var resisting = !Rewielding && DamageWaits ? ResistanceEntries() : null;
             foreach (var change in effects.EffectChanges)
             {
                 var failure = Plan(change);
@@ -674,6 +682,8 @@ public sealed partial class GameSessionOwner
                 var failure = PlanBlessing(run, request);
                 if (failure != GameSessionFailure.None) return failure;
             }
+            if (resisting is not null && !resisting.SequenceEqual(ResistanceEntries()))
+                return GameSessionOwner.ItemScriptUnsupported(run, "a damage resistance change after a damage the host has not applied yet is not modelled");
             // A ratio read after an effect change of the same run (or after a call-ex, whose order the trace does not show) would have
             // read the changed aptitude in the original; the run read the aptitude before the change. A stat read is the same.
             if (readAfter is null && aptitude is { } before && Aptitude() != before) return GameSessionFailure.ItemScriptUnsupported;
@@ -1242,7 +1252,7 @@ public sealed partial class GameSessionOwner
         /// <summary>Whether the run's set may be the whole interpreter set (<see cref="SessionItemScripts.Admission"/>): only with a world service.</summary>
         internal bool AnswersEverything => service is not null;
 
-        /// <summary>ARC-SCRIPT-4091 (IHR1): whether the current run asked about, or planned over, state a damage, an off toggle or a script they raise could change. Not set by what neither can: the
+        /// <summary>ARC-SCRIPT-4091 (IHR1): whether the current run asked about state, or planned a quest over it, that a damage, an off toggle or a script they raise could change (a plain flag or store write is not counted, IHR2). Not set by what neither can: the
         /// clock, a random draw, the PC and object identity, an item's identified flag and rewield mode, a power ratio, the dumb background and the slot of an item of the move.</summary>
         internal bool AskedShared { get; set; }
 

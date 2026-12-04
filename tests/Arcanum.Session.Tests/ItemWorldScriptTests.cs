@@ -366,7 +366,7 @@ public sealed class ItemWorldScriptTests
         public bool IsJilted(ScrObjectRef critter) => false;
         public bool IsPc(ScrObjectRef critter) => critter.Code == SessionEventKinds.PlayerEntity;
         public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, $"line {line}", "test");
-        public SessionEffectDefinition? EffectDefinition(int number) => number == XpEffect ? XpGainEffect : null;
+        public SessionEffectDefinition? EffectDefinition(int number) => number == XpEffect ? XpGainEffect : number == ResistEffect ? ResistanceEffect : null;
 
         public IReadOnlyList<ScrObjectRef>? ContainersInVicinity(ScrObjectRef item)
         {
@@ -648,15 +648,50 @@ public sealed class ItemWorldScriptTests
     [TestMethod]
     [DataRow(false, DisplayName = "a question about shared state")]
     [DataRow(true, DisplayName = "a request that holds later runs back")]
-    public void A_later_run_that_depends_on_state_is_still_refused_after_a_damage(bool request)
+    [DataRow(null, DisplayName = "a global variable read")]
+    public void A_later_run_that_depends_on_state_is_still_refused_after_a_damage(bool? request)
     {
         using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
         var before = owner.Version;
-        var host = AfterDamage(request ? Program(Do(C(ScrCatalogue.Action.Kill, (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)))
-            : Gated(C(ScrCatalogue.Condition.MonsterGenDisabled, N(GeneratorSlot))));
+        var host = AfterDamage(request switch
+        {
+            true => Program(Do(C(ScrCatalogue.Action.Kill, (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+            false => Gated(C(ScrCatalogue.Condition.MonsterGenDisabled, N(GeneratorSlot))),
+            null => Program(Do(C(ScrCatalogue.Action.Assign, (LocalVariable, 0), ((byte)ScrValueKind.GlobalVariable, 1))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
+        });
         var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
         Assert.IsFalse(owner.HasItemScriptHandUps);
+    }
+
+    // IHR2: the damage reads the wearer's damage resistance, which a later run of its move must leave as it was.
+    private const int ResistEffect = 239;
+
+    private static SessionEffectDefinition ResistanceEffect => new(ResistEffect,
+        [new Arcanum.Data.Characters.EffectChange(Arcanum.Data.Characters.EffectAttributeKind.Resistance, 0, Arcanum.Data.Characters.EffectChangeOperator.Add, -5)]);
+
+    [TestMethod]
+    [DataRow(ResistEffect, GameSessionFailure.ItemScriptUnsupported, DisplayName = "a resistance effect")]
+    [DataRow(0, GameSessionFailure.None, DisplayName = "another effect")]
+    public void A_later_run_that_changes_the_damage_resistance_is_refused_after_a_damage(int resistance, GameSessionFailure expected)
+    {
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+        var host = AfterDamage(Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(resistance == 0 ? XpEffect : resistance), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+        Assert.AreEqual(expected, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
+    }
+
+    [TestMethod]
+    public void A_later_move_that_reads_a_variable_before_the_host_applied_a_damage_is_refused()
+    {
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get]);
+        owner.AttachItemScripts(prototype => prototype == 7800 ? [new(SessionScriptPoint.Examine, LaterRun, 0, 0)] : null);
+        var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
+        owner.CreateMadeItem(new(entity, new SessionItemKind(SessionItemType.Armor, 7800, 7801, 7802), SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+        var host = AfterDamage(Program(Do(C(ScrCatalogue.Action.Assign, (LocalVariable, 0), ((byte)ScrValueKind.GlobalVariable, 1))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+        Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.RunItemExamine(owner.Version, entity, host).Failure);
+        owner.TakeItemScriptHandUps();
+        Assert.AreEqual(GameSessionFailure.None, owner.RunItemExamine(owner.Version, entity, host).Failure);
     }
 
     [TestMethod]

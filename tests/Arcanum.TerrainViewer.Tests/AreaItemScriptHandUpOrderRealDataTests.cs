@@ -225,6 +225,8 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
         }
         Assert.AreEqual("", Holding(session, ScrCatalogue.Action.TransferItem, ScrCatalogue.Action.DestroyItemNamed), "refusal (b)");
         Assert.AreEqual("30077", Holding(session, ScrCatalogue.Action.Damage, ScrCatalogue.Action.DamageUnresistable));
+        // 1239 toggles a looped scenery; the other four toggle their own item, which the session plans itself.
+        Assert.AreEqual("1239,2892,3028,3030,3059", Holding(session, ScrCatalogue.Action.ToggleState));
         Assert.AreEqual("", Holding(session, ScrCatalogue.Action.Kill, ScrCatalogue.Action.CastSpell, ScrCatalogue.Action.CastSpellOn, ScrCatalogue.Action.Attack, ScrCatalogue.Action.TransformObject));
         Assert.AreEqual("1022,1343,29017,30008,30300", Holding(thrown, ScrCatalogue.Action.TransformObject), "the thrown transforms of TZ10");
     }
