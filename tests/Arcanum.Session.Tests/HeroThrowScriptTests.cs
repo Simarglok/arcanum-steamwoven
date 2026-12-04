@@ -141,8 +141,8 @@ public sealed class HeroThrowScriptTests
         using var owner = Owner();
         var host = new Host();
         host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 7)), C(ScrCatalogue.Action.ReturnSkipDefault));
-        // A dialog is no command of an item event (SessionItemScripts.Admission).
-        host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.Dialog, (Number, 1)), C(ScrCatalogue.Action.ReturnRunDefault));
+        // An effect the session has no rule for: the run cannot be applied, so nothing of the move is (ARC-SCRIPT-3527: a command outside the set would only fail its line).
+        host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var revision = owner.Version.Revision;
         var before = ReadFlag(owner, 7);
         var result = owner.ThrowHeroItem(owner.Version, At(owner, host, SessionScriptPoint.Throw, SessionScriptPoint.InsertItem));
@@ -240,8 +240,8 @@ public sealed class HeroThrowScriptTests
         using var owner = Owner();
         var host = new Host();
         host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
-        // A dialog is no command of an item event (SessionItemScripts.Admission): the throw script's run is refused, so the removal script's flag write is not applied either.
-        host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.Dialog, (Number, 1)), C(ScrCatalogue.Action.ReturnRunDefault));
+        // An effect the session has no rule for: the run cannot be applied, so nothing of the move is (ARC-SCRIPT-3527: a command outside the set would only fail its line).
+        host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var draws = owner.QueryRandom().Draws;
         var result = owner.ThrowHeroItem(owner.Version, At(owner, host, SessionScriptPoint.RemoveItem, SessionScriptPoint.Throw));
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (result.Disposition, result.Failure, owner.Version.Revision));

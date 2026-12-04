@@ -65,16 +65,17 @@ public sealed class AreaMapConversationOriginalTests
         Console.WriteLine("sounds " + string.Join("; ", sounds.Select(d => $"{d.Key}={d.Value}")));
         Assert.AreEqual(0, sounds.Count, "ARC-SCRIPT-040: no dialog script these talks run reaches a sound action yet");
         // Every speaker gets a typed start; the counts move only when the SCR admission set or the dialog runtime grows
-        // (then this census is updated with them): 131 entries stop at an SCR action, condition, goto or value kind not admitted yet.
+        // (then this census is updated with them). Since ARC-SCRIPT-3527 no entry is refused for a command this bare host lacks: its line fails alone.
         Assert.AreEqual((34, 182), (maps, speakers));
-        Assert.AreEqual("EntryNotAdmitted=131, ScriptEnded=1, Started=50", string.Join(", ", statuses.Select(s => $"{s.Key}={s.Value}")));
+        Assert.AreEqual("ScriptEnded=63, Started=119", string.Join(", ", statuses.Select(s => $"{s.Key}={s.Value}")));
         // ARC-WORLD-043: the ME condition is admitted, so two conversations that stopped at it offer replies (one of them ends);
         // the walk takes no insult, and with it the counts are the same. ARC-WORLD-058: the 35 conversations that stopped at their
         // NPC's g: greeting now greet; 10 more offer replies and end, the other 25 stop later at an operation not admitted yet.
         // Re-pinned in ARC-DEV-194: origin/main already counted 26 stops and 24 offering, 22 ending conversations here (the dialog condition slices since ARC-DEV-179 had not
         // updated this opt-in walk); in and ni change none of these counts, no talk of the walk asks them.
-        Assert.AreEqual((0, 26), (stops.GetValueOrDefault("frontier UnsupportedGeneratedText"), stops.GetValueOrDefault("frontier UnsupportedOperation")));
-        Assert.AreEqual((24, 22), (offered, ended));
+        Assert.AreEqual((0, 42), (stops.GetValueOrDefault("frontier UnsupportedGeneratedText"), stops.GetValueOrDefault("frontier UnsupportedOperation")));
+        // ARC-SCRIPT-3527: with every talk open the walk offers 77 and ends 61; 42 stop at a DLG operation not admitted yet.
+        Assert.AreEqual((77, 61), (offered, ended));
         CollectionAssert.AreEqual(new[] { "scienticians underground lev 2" }, unlisted);
     }
 

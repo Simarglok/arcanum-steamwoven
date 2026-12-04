@@ -75,7 +75,6 @@ public static class AreaSlideScripts
             ?? ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), new Host(content, session), new ScrRunOptions { Admission = ScrAdmissionSet.SlideScripts });
         if (result.Stop is ScrStop.UnreadableScript && narrow) ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, "the script file cannot be read");
         if (result.Stop is ScrStop.MissingScript or ScrStop.UnreadableScript) return AreaSlideScriptResult.None($"script {script} {result.Stop}") with { Effects = applied };
-        if (result.Outcome == ScrOutcome.Refused) return AreaSlideScriptResult.None($"script {script} refused: {result.Refusal?.Code} on line {result.Refusal?.Line}") with { Effects = applied };
         var slides = new List<int>();
         foreach (var request in result.Effects.Slides)
             if (request.Kind == ScrSlideKind.Queue && slides.Count < MaxQueued) slides.Add(request.Slide);

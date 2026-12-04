@@ -1,13 +1,8 @@
-# ARC-SCRIPT-3524 (epic #3523): refused run contexts of the installed scripts, one row per context: host kind, script, start line, first refusal under the set of the host that runs it. The census
-# (ScriptContextCensus) reads every attachment, dialog return line, resume line and call target; slices of #3523 and #2835 remove rows, never add them. MaxRefusedContexts in ScriptTriggerCensusTests is the count.
-call	1370	1	ComputedGoto
-call	1378	0	ComputedGoto
+# ARC-SCRIPT-3524 (epic #3523): run contexts of the installed scripts that reach a line their host's set does not run, one row per context: host kind, script, start line, first such command. No context is
+# refused whole (ARC-SCRIPT-3527): that line fails alone. The census (ScriptContextCensus) reads every attachment, dialog return line, resume line and call target; slices of #3523 and #2835 remove rows, never add them.
+# MaxFailingLineContexts in ScriptTriggerCensusTests is the count. The missing commands are slice #3528's.
 item use	29019	0	focus 22
-point 1	1990	0	ComputedGoto
-point 1	2429	0	ComputedGoto
-point 1	2452	0	ComputedGoto
 point 19	1338	0	action 90
-point 19	1378	0	ComputedGoto
 point 19	2938	0	action 90
 point 19	2954	0	action 90
 point 19	2998	0	action 90
@@ -21,27 +16,3 @@ point 9	1116	22	condition 23
 point 9	1243	23	condition 52
 point 9	1279	7	action 70
 point 9	1605	14	condition 23
-point 9	1620	6	ComputedGoto
-point 9	1726	0	ComputedGoto
-point 9	1726	2	ComputedGoto
-point 9	1757	6	ComputedGoto
-point 9	1821	0	ComputedGoto
-point 9	1952	6	ComputedGoto
-point 9	1956	0	ComputedGoto
-point 9	1956	2	ComputedGoto
-point 9	1956	5	ComputedGoto
-point 9	1960	0	ComputedGoto
-point 9	1960	2	ComputedGoto
-point 9	1960	5	ComputedGoto
-point 9	1966	0	ComputedGoto
-point 9	1966	2	ComputedGoto
-point 9	1966	5	ComputedGoto
-point 9	1996	0	ComputedGoto
-point 9	1996	2	ComputedGoto
-point 9	1996	5	ComputedGoto
-point 9	2017	6	ComputedGoto
-point 9	2098	6	ComputedGoto
-point 9	2357	0	ComputedGoto
-point 9	2357	2	ComputedGoto
-point 9	2357	5	ComputedGoto
-tile	1779	0	ComputedGoto

@@ -127,9 +127,9 @@ public sealed class ScrItemEffectTests
         Assert.AreEqual(new ScrWriteback(ScrSource.Object, Ring, 24, new ScrSlot(700, 1u << 1, 55)), run.Effects.SlotWrites.Single());
         Assert.IsNull(run.Effects.Writeback, "the caller's own slot did not change");
 
-        // A use point refuses the dispatch; a point outside the script array ends it; no slot or script 0 runs nothing (ARC-SCRIPT-047: the
+        // A use point fails the call-ex line (ARC-SCRIPT-3527); a point outside the script array ends it; no slot or script 0 runs nothing (ARC-SCRIPT-047: the
         // dialog point too, which the ring has no slot of).
-        foreach (var (point, outcome, stop) in new[] { (1, ScrOutcome.Refused, ScrStop.Refused), (9, ScrOutcome.RunDefault, ScrStop.ReturnRunDefault),
+        foreach (var (point, outcome, stop) in new[] { (1, ScrOutcome.RunDefault, ScrStop.ReturnRunDefault), (9, ScrOutcome.RunDefault, ScrStop.ReturnRunDefault),
             (31, ScrOutcome.SkipDefault, ScrStop.CallExPoint), (36, ScrOutcome.SkipDefault, ScrStop.CallExPoint), (5, ScrOutcome.RunDefault, ScrStop.ReturnRunDefault) })
         {
             host.Inner.Attach(Ring, 25, 701, Program(Do(C(ScrCatalogue.Action.CallScriptEx, (Attachee, 0), N(point), N(0), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
@@ -164,7 +164,7 @@ public sealed class ScrItemEffectTests
         host.Inner.Attach(Ring, 25, 701, Program(Do(C(ScrCatalogue.Action.CallScriptEx, (Attachee, 0), N(24), N(1), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
         host.Inner.TrapObject = true;
         var run = Wield(host, 25);
-        Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.Refusal?.Code.ToString());
+        Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.FirstFailure()?.Code.ToString());
         Assert.AreEqual(new ScrObjectStateRequest(ScrObjectStateChange.Destroy, Ring), run.Effects.ObjectStates.Single());
         Assert.AreEqual(0, run.Effects.SlotWrites.Count);
     }

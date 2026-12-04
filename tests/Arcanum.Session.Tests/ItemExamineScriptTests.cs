@@ -115,7 +115,7 @@ public sealed class ItemExamineScriptTests
     [TestMethod]
     public void A_run_the_session_cannot_apply_is_refused_and_applies_nothing()
     {
-        var (owner, entity, host) = Setup(Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.Dialog, (Number, 10))));
+        var (owner, entity, host) = Setup(Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5))));
         using var _ = owner;
         var start = owner.Version.Revision;
         var refused = owner.RunItemExamine(owner.Version, entity, host);

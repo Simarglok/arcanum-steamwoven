@@ -83,3 +83,9 @@ internal sealed class FakeHost : IScrHost, IScrTimeQueries
     public bool IsJilted(ScrObjectRef critter) => Jilted.Contains(critter);
     public bool IsPc(ScrObjectRef critter) => Pcs.Contains(critter);
 }
+
+/// <summary>ARC-SCRIPT-3527: the first line of a dispatch that failed alone, in execution order.</summary>
+internal static class ScrFailureAsserts
+{
+    public static ScrRefusal? FirstFailure(this ScrRunResult run) => run.LineFailures.Count > 0 ? run.LineFailures[0].Refusal : null;
+}

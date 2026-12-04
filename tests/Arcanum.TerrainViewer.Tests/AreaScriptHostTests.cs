@@ -99,7 +99,7 @@ public sealed class AreaScriptHostTests
         using var f = Create();
         var npc = f.Host.Object(f.Speaker);
         var run = new FakeEffectsRun(f.Host, npc).Run(Program.Sounds(), new(777, 4, 0x0201));
-        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.Code.ToString());
+        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.Code.ToString());
         Assert.IsTrue(f.Host.Apply(run.Effects));
         Assert.AreEqual((15, 39), (f.Session.QuerySound().State.Slot0, f.Session.QuerySound().State.Slot1), "play sound scheme is the session's request");
         CollectionAssert.AreEqual(new[]
@@ -125,7 +125,7 @@ public sealed class AreaScriptHostTests
         var npc = f.Host.Object(f.Speaker);
         var before = f.Session.QueryClockSnapshot().GameTimestampMs;
         var run = new FakeEffectsRun(f.Host, npc).Run(Program.Fades(), new(777, 4, 0x0201), AreaScriptHost.Admission);
-        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.Code.ToString());
+        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.Code.ToString());
         CollectionAssert.AreEqual(new[] { new ScrFade(30, 1, 4, 0), new ScrFade(0, 7, 0, 2), new ScrFade(5, 0, 0, 0) }, run.Effects.Fades.ToArray());
         Assert.IsTrue(f.Host.Apply(run.Effects));
         Assert.AreEqual(before + 35_000, f.Session.QueryClockSnapshot().GameTimestampMs, "30 s and 5 s, each by its own jump");
@@ -161,7 +161,7 @@ public sealed class AreaScriptHostTests
         var host = new AreaScriptHost(f.Session, f.Map, [f.Speaker], f.State, null, entity => entity == f.Entity ? loaded : null);
         var program = Program.Schemes();
         var run = new FakeEffectsRun(host, npc).Run(program, new(777, 4, 0x0201), AreaScriptHost.Admission);
-        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.Code.ToString());
+        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.Code.ToString());
         CollectionAssert.AreEqual(new[] { new ScrSchemeRequest(host.Pc, 60), new ScrSchemeRequest(npc, 101), new ScrSchemeRequest(npc, 200) },
             run.Effects.Schemes.ToArray());
         var revision = f.Session.Version.Revision;
@@ -193,7 +193,7 @@ public sealed class AreaScriptHostTests
         var npc = f.Host.Object(f.Speaker);
         Assert.IsTrue(AreaScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.StartSchematicUi));
         var run = new FakeEffectsRun(f.Host, npc).Run(Program.Schematics(), new(777, 4, 0x0201), AreaScriptHost.Admission);
-        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.Code.ToString());
+        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.Code.ToString());
         CollectionAssert.AreEqual(new[] { new ScrSchematicRequest(f.Host.Pc), new ScrSchematicRequest(npc) }, run.Effects.Schematics.ToArray());
         var revision = f.Session.Version.Revision;
         Assert.IsTrue(f.Host.Apply(run.Effects));
@@ -219,7 +219,7 @@ public sealed class AreaScriptHostTests
         using var f = Create();
         var npc = f.Host.Object(f.Speaker);
         var run = new FakeEffectsRun(f.Host, npc).Run(Program.Readings(), new(777, 4, 0x0201), AreaScriptHost.Admission);
-        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.Code.ToString());
+        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.Code.ToString());
         Assert.AreEqual(2, run.Effects.Readings.Count, "the absent extra object names none");
         var revision = f.Session.Version.Revision;
         Assert.IsTrue(f.Host.Apply(run.Effects));

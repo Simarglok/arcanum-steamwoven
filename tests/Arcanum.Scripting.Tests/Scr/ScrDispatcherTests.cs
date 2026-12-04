@@ -369,17 +369,38 @@ public sealed class ScrDispatcherTests
     }
 
     [TestMethod]
-    public void A_script_outside_the_admitted_set_is_refused_before_anything_runs()
+    public void A_command_outside_the_admitted_set_fails_only_its_line()
     {
-        var host = With(Program(Do(C(100, N(5))), Do(C(44, (21, 0), N(5001), N(1), N(1))), Do(C(1))));
+        var host = With(Program(Do(C(100, N(5))), Do(C(44, (21, 0), N(5001), N(1), N(1))), Do(C(100, N(6))), Do(C(1))));
         var r = RunNpc(host);
-        Assert.AreEqual((ScrOutcome.Refused, ScrStop.Refused, 100), (r.Outcome, r.Stop, r.Script));
-        Assert.AreEqual((1, ScrRefusalCode.ActionNotAdmitted, 44), (r.Refusal!.Line, r.Refusal.Code, r.Refusal.Type));
-        Assert.IsTrue(r.Effects.IsEmpty);
-        Assert.AreEqual(0, r.Trace.Count);
-        // A narrower set refuses what S2 runs.
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (r.Outcome, r.Stop));
+        Assert.AreEqual((1, ScrRefusalCode.ActionNotAdmitted, 44, 100), (r.LineFailures.Single().Line, r.FirstFailure()!.Code, r.FirstFailure()!.Type, r.LineFailures.Single().Script));
+        CollectionAssert.AreEqual(new[] { 5, 6 }, r.Effects.GlobalFlags.Select(f => f.Index).ToArray(), "the lines before and after run");
+        CollectionAssert.AreEqual(new[] { false, true, false, false }, r.Trace.Select(t => t.Failed).ToArray());
+        // A narrower set fails what S2 runs.
         var s1 = RunNpc(With(Program(Do(C(5)), Do(C(1)))), options: new() { Admission = ScrAdmissionSet.S1 });
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.ActionNotAdmitted), (s1.Outcome, s1.Refusal!.Code));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, ScrRefusalCode.ActionNotAdmitted), (s1.Stop, s1.FirstFailure()!.Code));
+    }
+
+    [TestMethod]
+    public void A_condition_outside_the_set_or_unknown_runs_neither_action_and_a_last_failed_line_falls_off_the_end()
+    {
+        // Line 0's condition is a type the catalogue does not know (E13): neither action runs, and neither does line 1's unknown action.
+        var host = With(Program(L(C(250), C(100, N(7)), C(100, N(8))), Do(C(250)), Do(C(100, N(9)))));
+        var r = RunNpc(host);
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.FellOffEnd), (r.Outcome, r.Stop));
+        CollectionAssert.AreEqual(new[] { 9 }, r.Effects.GlobalFlags.Select(f => f.Index).ToArray());
+        CollectionAssert.AreEqual(new[] { (0, ScrRefusalCode.UnknownCondition), (1, ScrRefusalCode.UnknownAction) }, r.LineFailures.Select(f => (f.Line, f.Refusal.Code)).ToArray());
+        // The untaken branch is not read.
+        var taken = RunNpc(With(Program(L(C(0), C(2), C(250)))));
+        Assert.AreEqual((ScrStop.ReturnRunDefault, 0), (taken.Stop, taken.LineFailures.Count));
+    }
+
+    [TestMethod]
+    public void A_failed_line_counts_against_the_line_budget_and_a_repeated_one_is_listed_once()
+    {
+        var r = RunNpc(With(Program(Do(C(250)), Do(C(3, N(0))))), options: new() { MaxExecutedLines = 6 });
+        Assert.AreEqual((ScrStop.Budget, 1, 6), (r.Stop, r.LineFailures.Count, r.Trace.Count));
     }
 
     [TestMethod]

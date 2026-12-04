@@ -5,8 +5,8 @@ namespace Arcanum.Scripting.Scr;
 /// <summary>
 /// The SCR dispatcher core (ARC-SCRIPT-008, slice S2 of docs/research/scr-event-dispatcher.md): one entry point per
 /// attachment source, each deciding, running and reporting one event. It reads the game through <see cref="IScrHost"/>
-/// and changes nothing: the result carries every change, for the caller to apply as one step. A run executes only an
-/// admitted program, so it never stops half-way on an unsupported command. Contract:
+/// and changes nothing: the result carries every change, for the caller to apply as one step. A command outside the
+/// options' admitted set fails only its own line (ARC-SCRIPT-3527). Contract:
 /// docs/scripting/scr-dispatcher-runtime.md.
 /// </summary>
 public static class ScrDispatcher
@@ -64,7 +64,6 @@ public static class ScrDispatcher
         }
 
         var run = Execute(program, number, own, e.Line, ownFlags, new(e.Triggerer, e.Attachee, e.Extra), host, options, e.Point);
-        if (run.Refusal is not null) return run.Result;
         var after = run.Slot;
         // A mind-controlled run keeps the NPC's own number whatever 2188 did to its own.
         if (number != own.Script) after = after with { Script = own.Script };
@@ -119,7 +118,6 @@ public static class ScrDispatcher
         if (e.Attachee is { } attachee && host.IsMonsterGenerator(attachee)) return Ended(ScrOutcome.RunDefault, ScrStop.MonsterGenerator);
         var run = Execute(program, e.Script, new(e.Script, program.InitialLocalFlags, program.InitialCounters), e.Line, program.FileFlags,
             new(e.Triggerer, e.Attachee, null), host, options, ScrPoint.Use);
-        if (run.Refusal is not null) return run.Result;
         // A call has no attachment, so nothing is written back, with one exception the original has: its dialog action
         // stores the run's flags and counters into the attachee's slot of the run's point (use) before the conversation
         // starts, when they differ (0x447282; flags to flags, X1). The slot keeps its own number. A script this one called stored its
@@ -143,7 +141,6 @@ public static class ScrDispatcher
         var program = lookup.Program!;
         if (IsTrapScript(slot.Script, program)) return Ended(ScrOutcome.SkipDefault, ScrStop.TrapScript);
         var run = Execute(program, slot.Script, slot, 0, program.FileFlags, roles, host, options, ScrPoint.Use);
-        if (run.Refusal is not null) return run.Result;
         return run.With(!discard && run.Slot != slot ? new ScrWriteback(source, null, ScrPoint.Use, run.Slot) : null, null);
     }
 
@@ -159,18 +156,13 @@ public static class ScrDispatcher
         _ => ScrStop.MissingScript,
     };
 
-    private static ScrRunResult Ended(ScrOutcome outcome, ScrStop stop) => new(outcome, stop, null, null, null, Array.Empty<ScrTraceStep>(), ScrEffects.None);
+    private static ScrRunResult Ended(ScrOutcome outcome, ScrStop stop) => new(outcome, stop, null, null, Array.Empty<ScrTraceStep>(), ScrEffects.None);
 
     private static Run Execute(ScrProgram program, int number, ScrSlot slot, int line, uint ownFileFlags, ScrRoles roles, IScrHost host, ScrRunOptions options,
         int point)
     {
-        // Only the lines a run from this line can reach are admitted and read (ARC-SCRIPT-009).
-        var admission = ScrAdmission.AdmitFrom(program, options.Admission, line);
-        Run run;
-        if (!admission.IsAdmitted)
-            run = new(new(ScrOutcome.Refused, ScrStop.Refused, number, null, admission.Refusal, Array.Empty<ScrTraceStep>(), ScrEffects.None), slot, admission.Refusal);
-        else run = new ScrInterpreter(admission.Admitted!, number, slot, ownFileFlags, roles, host, options, point).Run(line);
-        // ARC-SCRIPT-3555: the one run-time record of refused and not-modelled runs.
+        var run = new ScrInterpreter(program, number, slot, ownFileFlags, roles, host, options, point).Run(line);
+        // ARC-SCRIPT-3555: the one run-time record of failed lines and not-modelled runs.
         run.Result.Point = point;
         (options.Record ?? ScrRefusalRecord.Shared).NoteRun(run.Result, point);
         return run;
@@ -180,7 +172,7 @@ public static class ScrDispatcher
     internal readonly record struct ScrRoles(ScrObjectRef? Triggerer, ScrObjectRef? Attachee, ScrObjectRef? Extra);
 
     /// <summary>A finished run before its writeback is decided.</summary>
-    internal sealed record Run(ScrRunResult Result, ScrSlot Slot, ScrRefusal? Refusal, IReadOnlyList<ScrFlagWrite>? Flags = null, int? Story = null, ScrDialogStart? Dialog = null,
+    internal sealed record Run(ScrRunResult Result, ScrSlot Slot, IReadOnlyList<ScrFlagWrite>? Flags = null, int? Story = null, ScrDialogStart? Dialog = null,
         IReadOnlyList<ScrCallRequest>? Calls = null, IReadOnlyList<ScrPrintLine>? Lines = null, IReadOnlyList<ScrSound>? Sounds = null,
         IReadOnlyList<ScrTeleport>? Teleports = null, IReadOnlyList<ScrSchemeRequest>? Schemes = null, IReadOnlyList<ScrSchematicRequest>? Schematics = null,
         IReadOnlyList<ScrReadingRequest>? Readings = null, IReadOnlyList<ScrSkillUse>? SkillUses = null, IReadOnlyList<ScrStateRequest>? States = null,
@@ -189,7 +181,7 @@ public static class ScrDispatcher
         ScrStoreWrites? Stores = null, IReadOnlyList<int>? TownMaps = null, IReadOnlyList<ScrAmmoUse>? AmmoUses = null, IReadOnlyList<ScrFade>? Fades = null,
         IReadOnlyList<ScrWorldRequest>? WorldChanges = null, IReadOnlyList<ScrSlideRequest>? Slides = null, IReadOnlyList<ScrNewspaperRequest>? Newspapers = null)
     {
-        internal ScrRunResult With(ScrWriteback? writeback, ScrObjectRef? destroy) => new(Result.Outcome, Result.Stop, Result.Script, Result.StopLine, null, Result.Trace,
+        internal ScrRunResult With(ScrWriteback? writeback, ScrObjectRef? destroy) => new(Result.Outcome, Result.Stop, Result.Script, Result.StopLine, Result.Trace,
             writeback is null && destroy is null && (Flags?.Count ?? 0) == 0 && Story is null && Dialog is null && (Calls?.Count ?? 0) == 0 && (Lines?.Count ?? 0) == 0
                 && (Sounds?.Count ?? 0) == 0 && (Teleports?.Count ?? 0) == 0 && (Schemes?.Count ?? 0) == 0 && (Schematics?.Count ?? 0) == 0 && (Readings?.Count ?? 0) == 0
                 && (SkillUses?.Count ?? 0) == 0 && (States?.Count ?? 0) == 0 && (EffectChanges?.Count ?? 0) == 0 && (EyeCandies?.Count ?? 0) == 0 && (SlotWrites?.Count ?? 0) == 0
@@ -197,6 +189,6 @@ public static class ScrDispatcher
                 && (TownMaps?.Count ?? 0) == 0 && (AmmoUses?.Count ?? 0) == 0 && (Fades?.Count ?? 0) == 0 && (WorldChanges?.Count ?? 0) == 0 && (Slides?.Count ?? 0) == 0 && (Newspapers?.Count ?? 0) == 0
                 ? ScrEffects.None
                 : new ScrEffects(writeback, destroy, Array.AsReadOnly((Flags ?? Array.Empty<ScrFlagWrite>()).ToArray()), Story, Dialog, Calls, Lines, Sounds, Teleports, Schemes,
-                    Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies, SlotWrites, Creations, ObjectStates, Floats, Stores, TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers)) { Point = Result.Point, StopSite = Result.StopSite };
+                    Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies, SlotWrites, Creations, ObjectStates, Floats, Stores, TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers)) { Point = Result.Point, StopSite = Result.StopSite, LineFailures = Result.LineFailures };
     }
 }

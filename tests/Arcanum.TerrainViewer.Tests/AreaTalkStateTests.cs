@@ -232,7 +232,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 800);
             var run = talk.Run();
-            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
             Assert.AreEqual(1, run.Effects.SlotWrites.Count);
             var attachee = talk.Host.Object(talk.Speaker);
             Assert.AreEqual(5000, talk.Host.Slot(attachee, ScrPoint.Use)!.Value.Script);
@@ -249,7 +249,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 818, hero: true);
             var run = talk.Run();
-            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
             Assert.AreEqual(talk.Use.EffectiveStat(talk.Host.Pc, 0), talk.Host.EffectiveStat(talk.Host.Pc, 0));
             Assert.IsNotNull(talk.Host.EffectiveStat(talk.Host.Pc, 0));
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
@@ -274,7 +274,7 @@ public sealed class AreaTalkStateTests
             else
             {
                 var run = talk.Run();
-                Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, run.Refusal?.ToString());
+                Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, run.FirstFailure()?.ToString());
                 Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             }
             Assert.IsTrue(talk.Session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead);
@@ -305,7 +305,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, dialog);
             var run = talk.Run();
-            Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, run.Refusal?.ToString());
+            Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, run.FirstFailure()?.ToString());
             Assert.IsFalse(talk.Host.Apply(run.Effects));
             StringAssert.Contains(talk.Host.LastRejection, why);
             Assert.IsFalse(talk.Flag, "nothing of the run applied");
@@ -320,7 +320,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 821, hero: true);
             var run = talk.Run();
-            Assert.AreEqual(1, run.Effects.EffectChanges.Count, run.Refusal?.ToString());
+            Assert.AreEqual(1, run.Effects.EffectChanges.Count, run.FirstFailure()?.ToString());
             Assert.IsFalse(talk.Host.Apply(run.Effects));
             Assert.AreEqual(0, talk.Session.QueryHeroEffects()!.Effects.Count(e => e.Number == 5));
         });
@@ -346,7 +346,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 811);
             var run = talk.Run();
-            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
             var attachee = talk.Host.Object(talk.Speaker);
             Assert.AreNotEqual(true, talk.Host.IsInvulnerable(attachee));
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
@@ -364,7 +364,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 812);
             var run = talk.Run();
-            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
             Assert.AreEqual(ScrObjectStateChange.ToggleOff, run.Effects.ObjectStates.Single().Change);
             var attachee = talk.Host.Object(talk.Speaker);
             Assert.AreNotEqual(true, talk.Use.IsSwitchedOff(attachee));
@@ -385,7 +385,7 @@ public sealed class AreaTalkStateTests
             var before = talk.Session.QueryHeroStoredStat(19);
             Assert.IsNotNull(before, "the rig has a hero");
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             Assert.AreEqual(Math.Clamp(before!.Value - 200, -1000, 1000), talk.Session.QueryHeroStoredStat(19));
         });
@@ -406,7 +406,7 @@ public sealed class AreaTalkStateTests
                     ScriptUseItemWithSkill: ai ? (_, _, target, skill, modifier) => { asked.Add((target, skill, modifier)); return "started"; } : null));
                 talk.Host.QueryHost = () => use;
                 var run = talk.Run();
-                Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+                Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
                 Assert.AreEqual(ai, talk.Host.Apply(run.Effects), talk.Host.LastRejection);
                 CollectionAssert.AreEqual(ai ? new[] { (AreaScriptHost.PcCode, 14, 5) } : [], asked);
                 Assert.AreEqual(ai ? "started" : null, talk.Host.LastSkillUse);
@@ -422,7 +422,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 817, type: Arcanum.Data.Combat.CombatFieldReader.TrapType);
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.AreEqual(talk.Host.Object(talk.Speaker), run.Effects.DestroyTrapObject);
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             Assert.AreEqual(SessionObjectCondition.Destroyed, talk.Session.QueryObjectCondition(new SessionMapId(Map), AreaConversationState.EntityId(talk.Speaker.Row), Arcanum.Simulation.Combat.DamageableObjectKind.Trap));
@@ -438,7 +438,7 @@ public sealed class AreaTalkStateTests
             using var talk = Create(content, 814);
             var run = talk.Run();
             var attachee = talk.Host.Object(talk.Speaker);
-            if (run.Outcome == ScrOutcome.Refused) return;   // the interpreter's own dialog gates may stop it first
+            if (run.LineFailures.Count > 0) return;   // the interpreter's own dialog gates may stop it first
             Assert.IsFalse(talk.Host.Apply(run.Effects));
             Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, attachee.Map, attachee.Code));
         });
@@ -452,7 +452,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 813);
             var run = talk.Run();
-            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.Refusal?.ToString());
+            Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop), run.FirstFailure()?.ToString());
             var attachee = talk.Host.Object(talk.Speaker);
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, attachee.Map, attachee.Code), "the speaker is out of the world");
@@ -461,7 +461,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 813, useHost: false);
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.Refused, run.Outcome, "no use host: the destroy is outside the set");
+            Assert.AreEqual(ScrCatalogue.Action.Destroy, run.FirstFailure()!.Type, "no use host: the destroy is outside the set");
         });
     }
 
@@ -509,7 +509,7 @@ public sealed class AreaTalkStateTests
             var made = new List<string>();
             using var talk = Create(content, 801, critter: prototype => prototype == 27368, made: made.Add, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0));
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             Assert.IsTrue(talk.Flag, "the run's other effects apply");
             var critter = talk.Use.LastTransformed ?? throw new AssertFailedException("no critter made");
@@ -529,7 +529,7 @@ public sealed class AreaTalkStateTests
             using var talk = Create(content, 801, critter: prototype => prototype == 27368, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0),
                 facing: entity => { asked.Add(entity); return NeighborDirection.XPlusYMinus; });
             var run = talk.Run();
-            Assert.IsTrue(talk.Host.Apply(run.Effects), run.Refusal?.ToString());
+            Assert.IsTrue(talk.Host.Apply(run.Effects), run.FirstFailure()?.ToString());
             var critter = talk.Use.LastTransformed ?? throw new AssertFailedException("no critter made");
             CollectionAssert.AreEqual(new[] { AreaConversationState.EntityId(talk.Speaker.Row) }, asked, "the old NPC's facing is asked once (ARC-SCRIPT-2519, F2: its rotation goes to the new critter)");
             Assert.AreEqual(new SessionNpcPlace(critter.Entity, new(Map), new(11, 20), NeighborDirection.XPlusYMinus), talk.Session.QueryNpcPlace(critter.Entity), "the critter stands on the old tile in the old facing, and a save keeps it");
@@ -568,7 +568,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 805, critter: prototype => prototype == 27368, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0));
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.IsTrue(ScrTransformedObject.Is(run.Effects.EyeCandies.Single().Object), "the run names the placeholder after the transform");
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             var critter = talk.Use.LastTransformed!;
@@ -591,7 +591,7 @@ public sealed class AreaTalkStateTests
             using (talk)
             {
                 var run = talk.Run();
-                Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+                Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
                 Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects));
                 CollectionAssert.AreEqual(new[] { false }, destroyedAtAttack, "the attack of the old NPC lands while it still stands");
                 Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, Map, AreaConversationState.EntityId(talk.Speaker.Row)));
@@ -696,7 +696,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 808, critter: prototype => prototype == 27368, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0));
             var run = talk.Run();
-            Assert.IsNotNull(run.Effects.Dialog, run.Refusal?.ToString());
+            Assert.IsNotNull(run.Effects.Dialog, run.FirstFailure()?.ToString());
             Assert.IsFalse(talk.Host.Apply(run.Effects));
             Assert.IsNull(talk.Use.LastTransformed, "nothing was made");
         });
@@ -712,7 +712,7 @@ public sealed class AreaTalkStateTests
             using (var talk = Create(content, 801, vitals: Full))
             {
                 var run = talk.Run();
-                Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+                Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
                 Assert.IsFalse(talk.Host.Apply(run.Effects));
                 Assert.IsFalse(talk.Flag, "the flag before the transform was not applied: the run is refused whole");
                 Assert.IsNull(talk.Use.LastTransformed);
@@ -736,7 +736,7 @@ public sealed class AreaTalkStateTests
             }
             // Without the shown map's use host the set does not hold the action at all: the run is refused before it runs.
             using (var talk = Create(content, 801, useHost: false))
-                Assert.AreEqual(ScrCatalogue.Action.TransformObject, talk.Run().Refusal?.Type);
+                Assert.AreEqual(ScrCatalogue.Action.TransformObject, talk.Run().FirstFailure()?.Type);
         });
     }
 
@@ -747,7 +747,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 802);
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.IsFalse(talk.Host.Apply(run.Effects));
             Assert.IsFalse(talk.Flag);
         });
@@ -762,7 +762,7 @@ public sealed class AreaTalkStateTests
             var made = new List<string>();
             using var talk = Create(content, 809, drops: true, critter: prototype => prototype == 27368, made: made.Add);
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects));
             Assert.IsTrue(talk.Flag);
             Assert.AreEqual(1, talk.Session.QueryCreatedObjects(new SessionMapId(Map)).Count);
@@ -773,7 +773,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 809, useHost: false, drops: true, critter: prototype => prototype == 27368);
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.Refused, run.Outcome, "the talk set holds create object only while the shown map's use host answers");
+            Assert.AreEqual(ScrCatalogue.Action.CreateObject, run.FirstFailure()!.Type, "the talk set holds create object only while the shown map's use host answers");
             Assert.IsFalse(talk.Flag);
         });
         WithContent(content =>
@@ -795,7 +795,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 810);
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.AreEqual(2, run.Effects.WorldChanges.Count);
             Assert.IsFalse(talk.Session.QueryGeneratorSlot(7)?.Blocked ?? false);
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects));
@@ -811,7 +811,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 803);
             var run = talk.Run();
-            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             CollectionAssert.AreEqual(new[] { 3 }, talk.Host.TakeFades().Select(f => f.Movie).ToArray());
             Assert.IsTrue(talk.Host.TakeEndGame());
@@ -828,7 +828,7 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(ScrCatalogue.Action.LoopFor, ScrAdmission.Admit(loop, AreaScriptHost.Admission).Refusal?.Type, "the bare set does not");
             using var talk = Create(content, 800, useHost: false);
             Assert.AreSame(AreaScriptHost.Admission, talk.Host.RunAdmission);
-            Assert.AreEqual(ScrCatalogue.Action.ChangeScript, talk.Run().Refusal?.Type);
+            Assert.AreEqual(ScrCatalogue.Action.ChangeScript, talk.Run().FirstFailure()?.Type);
         });
     }
 
@@ -956,7 +956,7 @@ public sealed class AreaTalkStateTests
             using var owned = talk;
             var run = ScrDispatcher.RunCall(new(827, 0, talk.Host.Pc, new ScrObjectRef(Map, entity)), talk.Host,
                 new() { Rules = talk.Session.Rules.Scripts, Admission = talk.Host.CallAdmissionFor(new ScrObjectRef(Map, entity)) });
-            Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             Assert.IsNull(talk.Session.QueryCreatedObject(entity));
         });

@@ -77,7 +77,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     /// <summary>ARC-DEV-081 (MIG5): the set a run on <paramref name="attachee"/> uses: <see cref="RunAdmission"/>, except for a companion carried here
     /// (<see cref="AreaConversationHost.AdmitVisitor"/>), which keeps the narrower set the visitor host of ARC-WORLD-048 ran with
     /// (<see cref="SkillAdmission"/> with a hero, else <see cref="Admission"/>): the shown map's use host holds no row and no seed holder of an
-    /// object of another map, so a query about it would be answered wrongly instead of being refused.</summary>
+    /// object of another map, so a query about it would be answered wrongly instead of failing its line (ARC-SCRIPT-3527).</summary>
     public ScrAdmissionSet AdmissionFor(ScrObjectRef? attachee) =>
         attachee is { } obj && _state.IsCarried(obj.Code) ? (_session.QueryHero() is null ? Admission : SkillAdmission) : RunAdmission;
 

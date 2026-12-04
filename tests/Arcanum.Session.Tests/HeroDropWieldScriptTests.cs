@@ -126,8 +126,8 @@ public sealed class HeroDropWieldScriptTests
         using var owner = Owner(SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem);
         var host = Context(owner);
         host.Programs[WieldOffScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
-        // A dialog is no command of an item event (SessionItemScripts.Admission): the remove-item run is refused, so the wield-off run's flag write is not applied either.
-        host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.Dialog, (Number, 1)), C(ScrCatalogue.Action.ReturnRunDefault));
+        // An effect the session has no rule for: the run cannot be applied, so nothing of the move is (ARC-SCRIPT-3527: a command outside the set would only fail its line).
+        host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var version = owner.Version;
         Assert.AreEqual(SessionCriticalStepOutcome.ScriptUnsupported, Drop(owner));
         Assert.AreEqual((false, true, version), (ReadFlag(owner, 3) ?? false, Worn(owner), owner.Version));

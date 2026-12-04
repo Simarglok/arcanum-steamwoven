@@ -81,11 +81,13 @@ public sealed class AreaObjectBreakHostTests
                 Do(new(ScrCatalogue.Action.SetRumor, N(1100), (Triggerer, 0))), Do(new(ScrCatalogue.Action.AddReputation, (Triggerer, 0), N(1005))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 833 (ARC-SCRIPT-2338, BS2): a script that sets flag 2301 and then destroys its own scenery.
             Write("scr/00833destroy.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(BustFlag))), Do(new(ScrCatalogue.Action.Destroy, (Attachee, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
-            // ARC-SCRIPT-2501 (BS3): destroy point scripts of a scenery: 834 sets flag 2303 and runs the default (the object goes), 835 sets flag 2304 and skips the default (the object stays), 836 holds a command the event set does not admit (transform object).
+            // ARC-SCRIPT-2501 (BS3): destroy point scripts of a scenery: 834 sets flag 2303 and runs the default (the object goes), 835 sets flag 2304 and skips the default (the object stays), 836 is a script file that cannot be read.
             // 837 destroys the neighbour scenery given by the extra object (a use script), 838 destroys its own attachee at its destroy point (the guard).
             Write("scr/00834goes.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2303))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00835stays.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2304))), Do(new(skip))));
-            Write("scr/00836refused.scr", Program(0, Do(new(ScrCatalogue.Action.TransformObject, (1, -1), N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00836unreadable.scr", new byte[10]);
+            // 841 (ARC-SCRIPT-3527): a destroy point with a line outside the event set (an unknown action) that goes on to run the default.
+            Write("scr/00841line.scr", Program(0, Do(new(250)), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00837neighbour.scr", Program(0, Do(new(ScrCatalogue.Action.Destroy, (Extra, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00838itself.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2305))), Do(new(ScrCatalogue.Action.Destroy, (Attachee, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 839: a destroy point that sets a local flag and skips the default (its slot is kept, the object stays); 840: a destroy point that teleports its scenery (a nested effect no host models: the point's own run is not applied).
@@ -322,9 +324,25 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
-    // A destroy point script no set admits refuses the whole run before anything applies (the object's script would not run).
+    // ARC-SCRIPT-3527: a destroy point with a command the set does not run is planned and run; the command's line fails alone.
     [TestMethod]
-    public void A_destroy_point_script_the_set_does_not_admit_refuses_the_destroy_run_whole()
+    public void A_destroy_point_line_outside_the_set_fails_alone_and_the_object_goes_on_its_default()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var statue = Row(1, Scenery, 833, 0, destroy: 841);
+            var (host, _) = Hosts(session, content, new Probe(), true, statue);
+            var ran = host.Run(statue, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(host.GlobalFlag(BustFlag));
+            Assert.IsTrue(Destroyed(session, statue));
+        });
+    }
+
+    // A destroy point script that cannot be read refuses the whole run before anything applies (the object's script would not run).
+    [TestMethod]
+    public void An_unreadable_destroy_point_script_refuses_the_destroy_run_whole()
     {
         WithContent(content =>
         {
@@ -725,7 +743,7 @@ public sealed class AreaObjectBreakHostTests
     }
 
     [TestMethod]
-    public void A_destroy_point_the_set_refuses_keeps_the_object_and_one_that_destroys_itself_leaves_it_destroyed()
+    public void An_unreadable_destroy_point_keeps_the_object_and_one_that_destroys_itself_leaves_it_destroyed()
     {
         var kind = Arcanum.Simulation.Combat.DamageableObjectKind.Scenery;
         WithContent(content =>

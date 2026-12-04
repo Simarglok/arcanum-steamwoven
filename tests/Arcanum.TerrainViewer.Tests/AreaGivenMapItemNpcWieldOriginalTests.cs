@@ -70,7 +70,7 @@ public sealed class AreaGivenMapItemNpcWieldOriginalTests
         var taken = holder is null ? session.PickUpItem(session.Version, item.Entity, accept, inventory.ItemScripts(session))
             : holder.Kind == SessionHolderKind.Container ? session.LootItem(session.Version, holder.Entity, item.Entity, accept, inventory.ItemScripts(session))
             : session.TakeItemFromNpc(session.Version, holder.Entity, item.Entity, accept, inventory.ItemScripts(session), unwield: true, npcWearer: world.NpcWieldScripts(new(map.RuntimeMap), holder.Entity));
-        Assert.AreEqual(GameSessionFailure.None, taken.Failure, $"first take {holder?.Kind} {string.Join(",", taken.Scripts.Select(r => $"{r.Point}:{r.Run.Script}:{r.Run.Outcome}:{r.Run.Refusal}"))}");
+        Assert.AreEqual(GameSessionFailure.None, taken.Failure, $"first take {holder?.Kind} {string.Join(",", taken.Scripts.Select(r => $"{r.Point}:{r.Run.Script}:{r.Run.Outcome}:{r.Run.FirstFailure()}"))}");
         shown.ApplyItemScriptHandUps();
 
         string? wearer = null;

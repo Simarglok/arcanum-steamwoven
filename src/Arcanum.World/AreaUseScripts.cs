@@ -2252,12 +2252,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // ARC-WORLD-2502 (DD2): a junk pile, which the destroy's inventory step (0x4639E0) leaves alone.
     private bool IsJunkPile(ScrObjectRef obj) => Row(obj) is { PrototypeNumber: SessionObjectFacts.JunkPilePrototypeFile };
 
-    // ARC-SCRIPT-2501: why the destroy point of a scenery cannot run (null: it has none, or the program is admitted whole by the destroy-point set).
+    // ARC-SCRIPT-2501: why the destroy point of a scenery cannot run (null: it has none, or its script is readable; ARC-SCRIPT-3527: a command
+    // outside the destroy-point set fails its own line of the run).
     private string? DestroyPointRefusal(ScrObjectRef obj)
     {
         if (Slot(obj, ScrPoint.Destroy) is not { Script: > 0 } own) return null;
-        if (Script(own.Script) is not { Status: ScrScriptStatus.Found, Program: { } program }) return $"destroy of {obj.Code} runs its destroy script {own.Script}, which is unreadable";
-        return ScrAdmission.Admit(program, Admission).IsAdmitted ? null : $"destroy of {obj.Code} runs its destroy script {own.Script}, which the destroy-point set does not admit";
+        return Script(own.Script) is { Status: ScrScriptStatus.Found, Program: not null } ? null : $"destroy of {obj.Code} runs its destroy script {own.Script}, which is unreadable";
     }
 
     /// <summary>
@@ -2435,7 +2435,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>ARC-DEV-326: whether an examine run (<see cref="RunExamine"/>) leaves the object without a description: the dispatcher's
     /// "skip default" (return 0 of 0x441980, 0x57CD9B), which includes a script that runs past its last line. A run that was not applied
-    /// (refused by the admission, effects the viewer cannot apply, an unreadable or changed file, a requested teleport) or an object with no
+    /// (refused, effects the viewer cannot apply, an unreadable or changed file, a requested teleport) or an object with no
     /// script describes as before: the viewer shows the description of an object it cannot examine.</summary>
     public static bool ExamineSkips(AreaScriptedUse ran)
     {
@@ -2603,15 +2603,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         AreaScriptedUse finished;
         try
         {
-            finished = _thrown is null && run.Outcome != ScrOutcome.Refused && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth or ScrStop.NotModelled)
+            finished = _thrown is null && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth or ScrStop.NotModelled)
                 && run.Effects.ObjectStates.Any(request => request.Change == ScrObjectStateChange.Transform)
                     ? FinishTransforming(run, teleportRefusal, write, attachee, takesSlides, takesDialog)
                     : FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);
         }
         finally { _transforming = outer; }
-        // ARC-SCRIPT-3555: a host rejection of a finished run's effects goes to the run-time record with the reason this host knows (a refused dispatch is already there).
+        // ARC-SCRIPT-3555: a host rejection of a finished run's effects goes to the run-time record with the reason this host knows (a not-modelled stop is already there).
         if (finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.ContentUnavailable
-            || finished.Outcome == AreaScriptedUseOutcome.Refused && run.Outcome != ScrOutcome.Refused && run.Stop != ScrStop.NotModelled)
+            || finished.Outcome == AreaScriptedUseOutcome.Refused && run.Stop != ScrStop.NotModelled)
             ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, finished.Detail);
         return finished;
     }
@@ -2676,8 +2676,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private AreaScriptedUse FinishRun(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee, bool takesSlides, bool takesDialog)
     {
-        if (run.Outcome == ScrOutcome.Refused)
-            return new(AreaScriptedUseOutcome.Refused, null, [], run, $"script {run.Script} SCR line {run.Refusal!.Line}: {run.Refusal.Code} type {run.Refusal.Type}");
         // ARC-SCRIPT-018: a call that ended the dispatch (an unreadable callee, the call bound) applied nothing: not a run.
         // ARC-DEV-157: likewise a question the host cannot answer (get stat of an NPC or of a stat the session does not hold, GS3), which the dispatch
         // ends as not modelled with nothing applied: reported as refused, not as a silent default.

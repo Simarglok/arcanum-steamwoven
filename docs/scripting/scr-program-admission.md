@@ -5,9 +5,11 @@
 Work item ARC-SCRIPT-007, slice **S1** of the
 [SCR event dispatcher plan](../research/scr-event-dispatcher.md#10-proposed-implementation-slices).
 It reads an SCR script into an immutable program and decides, before anything
-runs, whether a whole script can run under a given interpreter version; a
-script that cannot is refused with the line, the clause, the type number and,
-for an operand, the slot, kind and value. It runs nothing: there is no
+runs, whether a whole script can run under a given interpreter version; for one
+that cannot it names the line, the clause, the type number and,
+for an operand, the slot, kind and value. Since ARC-SCRIPT-3527 this is a
+diagnostic (census, tools): no run is gated on it, a clause outside the set
+fails its own line ([dispatcher](scr-dispatcher-runtime.md#per-line-failure-and-the-computed-goto-arc-script-3527)). It runs nothing: there is no
 interpreter, event, dispatcher, writeback or world state here (slice S2 and
 later). The first admitted set and its rules come from the
 [ARC-RES-045 census](../research/scr-census.md#proposed-s1-admission-rules-p).
@@ -53,7 +55,7 @@ ScriptEd 1.50 editor data and against every installed script (ARC-RES-045).
 either `Admitted` (an `ScrAdmittedProgram` of the program and the set) or the
 first `ScrRefusal`. It checks **every line** (rule P7), in line order, the
 condition first, then the true action, then the false action; within a clause
-its type, then its operands left to right (slot 0's index, write and goto rules
+its type, then its operands left to right (slot 0's index and write rules
 right after slot 0's kind), and stops at the first refusal. Only `Admit` creates
 an `ScrAdmittedProgram`, so holding one is the proof of admission; a result
 carries exactly one of the program and the refusal.
@@ -66,8 +68,6 @@ carries exactly one of the program and the refusal.
 | `UnknownFocusKind`, `FocusKindNotAdmitted` | P3 | an object slot's kind byte is above 23, or outside the set; since ARC-DEV-100 also a PC variable or PC flag operand (value kind 5 or 6) whose high 16 bits (the focus kind of its object, an arithmetic shift) are no focus kind or one the set does not admit (its low 16 bits are the index, any of 0..65535) |
 | `IndexOutOfRange` | P4 | a literal index outside its store: a counter, local variable, global flag, global variable or local object operand, or the literal flag number of a local-flag (0..31) or global-flag (0..3199) condition or action |
 | `WriteToNumber` | P5 | an assign, add, subtract, multiply, divide or get-story-state action stores into a number literal (operand 0), or a get-skill action (set S11, ARC-SKILLS-009) into one (its operand 2) |
-| `ComputedGoto` | P6 | a goto whose target is not a number literal |
-| `NegativeGoto` | P6 | a literal goto below 0 (the original reads −1..−4 as control codes, ledger X6) |
 | `ScriptNumberOutOfRange` | P4 | a literal change-this-script number outside 0..99999 (ARC-SCRIPT-008) |
 
 Not refused, by design:
@@ -76,6 +76,8 @@ Not refused, by design:
   data leaves editor bytes in nearly every clause.
 - The false action of an always-true condition (type 0) is never run, so it is
   not checked either.
+- Every goto is admitted since ARC-SCRIPT-3527: a computed target and the
+  control codes −1..−4 are evaluated at run time.
 - A literal goto to the line count or beyond it is the end of the script: *skip
   default* without auto-removal (the original clears an auto-removing script
   when a run falls past the last line, not on this goto, F0; census rule P6).

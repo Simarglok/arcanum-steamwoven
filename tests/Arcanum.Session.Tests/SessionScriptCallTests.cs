@@ -323,7 +323,7 @@ public sealed class SessionScriptCallTests
             Last = ScrDispatcher.RunCall(new(call.Script, call.Line, Ref(call.Triggerer), Ref(call.Attachee)), this);
             foreach (var write in Last.Effects.GlobalFlags)
                 Receipts.Add(owner.Flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), owner.Flags.Version, new FlagId(write.Index), write.Value)).Disposition);
-            return Last.Outcome != ScrOutcome.Refused;
+            return true;
         }
     }
 }

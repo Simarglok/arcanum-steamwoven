@@ -33,7 +33,7 @@ public sealed class ScrVirgilEntryRealDataTests
         {
             host.Slots[(Npc, ScrPoint.Dialog)] = new(1324, localFlags, 0);
             var run = ScrDispatcher.RunObject(new(ScrPoint.Dialog, Npc, Pc, null), host);
-            Assert.AreEqual(ScrStop.Dialog, run.Stop, run.Refusal?.ToString());
+            Assert.AreEqual(ScrStop.Dialog, run.Stop, run.FirstFailure()?.ToString());
             var start = run.Effects.Dialog!;
             Assert.AreEqual(new ScrDialogStart(Pc, Npc, 1324, start.Line, start.Node), start);
             Assert.IsTrue(dialog.Document!.TryGetRecord(start.Node, out var record), $"node {start.Node}");

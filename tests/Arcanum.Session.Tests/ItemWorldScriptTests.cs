@@ -1601,10 +1601,11 @@ public sealed class ItemWorldScriptTests
         var passed = owner.PickUpItem(owner.Version, "oid:tome", Accept, WorldHost(program, world));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 1), (passed.Disposition, passed.Failure, world.Asked));
 
+        // ARC-SCRIPT-3527: without a world service the condition is outside the host's set: its line fails alone and the move goes on.
         using var without = Owner();
-        var before = without.Version;
-        var refused = without.PickUpItem(before, "oid:tome", Accept, WorldHost(program, null));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, without.Version));
+        var skipped = without.PickUpItem(without.Version, "oid:tome", Accept, WorldHost(program, null));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, ScrCatalogue.Condition.IsInvisible),
+            (skipped.Disposition, skipped.Failure, skipped.InsertScript!.LineFailures.Single().Refusal.Type));
     }
 
     [TestMethod]

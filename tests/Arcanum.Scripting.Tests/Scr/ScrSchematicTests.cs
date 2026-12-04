@@ -30,8 +30,8 @@ public sealed class ScrSchematicTests
             Do(C(ScrCatalogue.Action.StartSchematicUi, (Attachee, 0))),
             Do(C(ScrCatalogue.Action.ReturnSkipDefault))));
         var refused = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new() { Admission = ScrAdmissionSet.S7 });
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.StartSchematicUi),
-            (refused.Outcome, refused.Refusal!.Code, refused.Refusal.Type));
+        Assert.AreEqual((ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.StartSchematicUi), (refused.FirstFailure()!.Code, refused.FirstFailure()!.Type));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, 0), (refused.Stop, refused.Effects.Schematics.Count));
         var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, S7Schematic);
         Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, "the run goes on after each request");
         CollectionAssert.AreEqual(new[] { new ScrSchematicRequest(Pc), new ScrSchematicRequest(Npc) }, run.Effects.Schematics.ToArray(),

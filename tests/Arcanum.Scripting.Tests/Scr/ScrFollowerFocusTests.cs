@@ -71,7 +71,7 @@ public sealed class ScrFollowerFocusTests
     {
         var host = Host(kind);
         var run = Run(host, Pc);
-        Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, run.Refusal?.ToString());
+        Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, run.FirstFailure()?.ToString());
         CollectionAssert.AreEqual(new[] { new ScrSchemeRequest(A, 7), new ScrSchemeRequest(B, 7), new ScrSchemeRequest(C3, 7) }, run.Effects.Schemes.ToArray());
         CollectionAssert.AreEqual(new[] { Pc }, host.Asked, "the triggerer is the leader asked; the attachee (an NPC with a follower of its own) is not");
     }
@@ -151,12 +151,12 @@ public sealed class ScrFollowerFocusTests
     }
 
     [TestMethod]
-    public void A_condition_that_reads_one_object_refuses_the_follower_kinds()
+    public void A_condition_that_reads_one_object_fails_its_line_over_the_follower_kinds()
     {
         var inner = new FakeHost();
         inner.Attach(Npc, Use, 702, Program(L(C(ScrCatalogue.Condition.FollowingPc, (AnyFollower, 0), (Triggerer, 0)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
         var run = Run(new FollowerHost(inner), Pc);
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.FocusKindNotAdmitted), (run.Outcome, run.Refusal!.Code));
+        Assert.AreEqual(ScrRefusalCode.FocusKindNotAdmitted, run.FirstFailure()!.Code);
     }
 
     [TestMethod]
@@ -169,7 +169,7 @@ public sealed class ScrFollowerFocusTests
         host.Followers[Pc] = [A, B];
         var set = new ScrAdmissionSet("disband-test", Set.Conditions, Set.Actions.Append(ScrCatalogue.Action.CritterDisband), Set.ValueKinds, Set.FocusKinds);
         var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new ScrRunOptions { Admission = set });
-        CollectionAssert.AreEqual(new[] { new ScrSchemeRequest(B, 2) }, run.Effects.Schemes.ToArray(), run.Refusal?.ToString());
+        CollectionAssert.AreEqual(new[] { new ScrSchemeRequest(B, 2) }, run.Effects.Schemes.ToArray(), run.FirstFailure()?.ToString());
     }
 
     [TestMethod]

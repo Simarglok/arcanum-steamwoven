@@ -41,8 +41,8 @@ public sealed class ScrDispatcherRealDataTests
             var steamwoven = ScrDispatcher.RunObject(new(19, Npc, Pc, null), host);
             var original = ScrDispatcher.RunObject(new(19, Npc, Pc, null), host, new() { Rules = ScrRuleProfile.Original });
             if (trap) Assert.AreEqual(ScrStop.TrapScript, steamwoven.Stop, key);
-            else if (!isAdmitted) Assert.AreEqual(ScrStop.Refused, steamwoven.Stop, key);
-            else Assert.IsTrue(steamwoven.Stop is ScrStop.ReturnSkipDefault or ScrStop.ReturnRunDefault or ScrStop.FellOffEnd or ScrStop.LineOutOfRange or ScrStop.Budget or ScrStop.IndexOutOfRange or ScrStop.Dialog or ScrStop.MissingObject, key);
+            else if (isAdmitted) Assert.AreEqual(0, steamwoven.LineFailures.Count, key);
+            if (!trap) Assert.IsTrue(steamwoven.Stop is ScrStop.ReturnSkipDefault or ScrStop.ReturnRunDefault or ScrStop.FellOffEnd or ScrStop.LineOutOfRange or ScrStop.Budget or ScrStop.IndexOutOfRange or ScrStop.Dialog or ScrStop.MissingObject, key);
             // With a host holding no flags, the modes differ only in effects, never in how a run ends.
             Assert.AreEqual((steamwoven.Outcome, steamwoven.Stop, steamwoven.StopLine), (original.Outcome, original.Stop, original.StopLine), key);
             stops[steamwoven.Stop] = stops.GetValueOrDefault(steamwoven.Stop) + 1;
@@ -58,7 +58,7 @@ public sealed class ScrDispatcherRealDataTests
         CollectionAssert.AreEquivalent(new Dictionary<ScrStop, int>
         {
             [ScrStop.TrapScript] = 7, [ScrStop.ReturnSkipDefault] = 67, [ScrStop.ReturnRunDefault] = 101, [ScrStop.LineOutOfRange] = 25,
-            [ScrStop.Dialog] = 185, [ScrStop.Refused] = 2014,
+            [ScrStop.Dialog] = 185,
         }, stops);
     }
 }
