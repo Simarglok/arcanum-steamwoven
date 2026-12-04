@@ -1214,9 +1214,8 @@ tile-sharer rules and the move order read the held run (the stand-in of ARC-AI-3
 Callers that asked for a running animation before still do not count a fidget (a follower's own walk, the speaker's turn to the listener, a window move that forgets a standing
 NPC); under `AutoAnimatorNeverWanders` Steamwoven lets an auto-animator's fidget give way to the wander start and to the NPC-led follower's loyalty step, the Original
 setting refuses both. A technical difference in both settings (ATB14, ATB26): a looping holder farther than 30 tiles from the hero keeps its run, shows the standing art and
-asks again after 1 s, where the original ends and restarts it without pause; the heartbeat's far path ends it either way. NOT READY: of
-concealment's level-5 interrupt only the fidget's end is built (#4101), and the hero's concealment is the only
-one that starts a fidget when cleared.
+asks again after 1 s, where the original ends and restarts it without pause; the heartbeat's far path ends it either way. Concealment's level-5
+interrupt and the fidget of a cleared NPC were left to ARC-COMBAT-4101 (below).
 
 Built (ARC-COMBAT-4099, no new read; ATB34 with SV2 and SV3): the `goals` section writes every fidget run, held or timed, of an NPC or the hero (one frame naming nothing), with
 no schema step, and a load restores it into its slot; the AI host built over the restored table shows the animation and frame the run holds, the Wine run's stun animation among
@@ -1227,3 +1226,15 @@ Built (ARC-COMBAT-4100, one reading, F1, 2026-12-05, the decompiled export; noth
 every right release's interrupt that no run refused, and over a held fidget writes the rotation toward the pointer to the hero's art instead of starting goal 53; the viewer writes
 it when a hero still finishing a step stands. Native smoke stage `fidget` releases over a hero walking in combat mode. A technical difference in both settings: the original's walk
 stops where it is, the viewer's step under way finishes first.
+
+ARC-COMBAT-4101 (one reading, F1, 2026-12-05, the decompiled export and the pushes at one call site in the listing; nothing run):
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| ATB36 | concealment of one critter and of a group (0x45EE90, 0x45EE30; 0x45EFA0, 0x45D790, 0x4B3D50, 0x424070, 0x44E2C0) | After the network gate 0x45EE90 first interrupts the critter at level 5, set or clear, PC or NPC, before any state test, and drops the answer: every run whose current goal has priority 1-4 without the no-interrupt flag ends, a priority-5 goal stops the walk. A set whose crouch art (animation 5, last frame) equals the current art returns without writing. Otherwise the two flags are written, then the art for a critter that can act (set: the crouch; clear: animation 0, frame 0); a clear of a PC or NPC in combat mode then calls the fidget start 0x435BD0 itself, with no round or turn-based test of its own. 0x45EE30 does this for the critter and every critter of its follower tree. Its callers: the skill bar, the right release, the unconceal goal's end node, the attack event, join, leave, dialog start, summoning and the network replay. | Original |
+
+Built (ARC-COMBAT-4101, ATB36): the AI host answers a change of the hero's concealment with 0x45EE90 for the hero and each follower of its tree it holds (level-5 interrupt, the
+NPC's crouch or standing art, the fidget of a cleared critter in combat mode), at its next frame and at once after the attack event's clear; an NPC cleared by any other path gets
+the standing art and, in combat mode, its fidget at the host's next frame. NOT READY: the level-5 interrupt of an NPC changed outside the hero's own change (the unconceal goal's
+end node, a dialog partner outside the hero's tree, join, leave); the change made by the viewer's keys or a dialog's start is taken at the host's frame, after the write, where the
+original interrupts first.

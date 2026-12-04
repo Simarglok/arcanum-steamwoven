@@ -1143,7 +1143,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (plan.TellsAttackerFollowers) TellFollowers(attacker, victim, FollowerSide.Attacker);
         // ARC-AI-1517 (HS14, VBG6, 0x4A9650 → 0x45EE30): the victim's PC leader (or the victim), when concealed, and all its followers stop prowling, whoever attacks:
         // the hero and the followers in its follower list when the victim is the hero or a follower of it (a victim of no PC group holds no concealment here).
-        if (plan.LosesConcealment is not null) _session.EndConcealmentForAttackEvent(_session.Version, Combatant(victim)!);
+        // ARC-COMBAT-4101: the clear's level-5 interrupts (0x45EE90) come before the responses below, so the host takes the change now, not at its next frame.
+        if (plan.LosesConcealment is not null && _session.EndConcealmentForAttackEvent(_session.Version, Combatant(victim)!).Disposition == GameSessionDisposition.Changed) ObserveHeroMode();
         // ARC-MAGIC-1142 (HS14, 0x4A9650 at 0x4A983D): the NPC victim loses the kill-on-sight override (NPC flag 0x800) before the PC victim's response, whoever it was given by (a charm, the data).
         if (plan.ClearsKosOverride) ClearKosOverride(victim);
         // A PC victim responds to its attacker (0x4A9AD0, PcResponds). ARC-COMBAT-3609: the viewer starts the attack once it has applied the notices before this one (the hit's own) and asks again then
