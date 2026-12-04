@@ -59,11 +59,13 @@ public partial class TerrainViewerApp
             await Settle(10);
             // 1. The chain's own event: armed by the frames, due 4 s of real time later.
             var events = _timedFidget.Events;
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
             for (var i = 0; i < 100 && _timedFidget.Events == events; i++) await Settle();
             Require(_timedFidget.Listed > 0, $"the chain's event fell due and listed (events {_timedFidget.Events}, ended {_timedFidget.Ended}, pending {session.QueryRealStep(SessionRealStep.Fidget)})");
             var host = AreaAiHostNow()!;
             bool Running(string who) => session.QueryGoals().RunsOf(who).Any(r => r.Bottom.Goal == GoalType.Fidget);
             string[] Holders() => host.Scene.Npcs.Select(n => n.Entity).Append(AiSchedulerRules.Pc).Where(Running).ToArray();
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
             for (var i = 0; i < 200 && Holders().Length > 0; i++) await Settle();
 
             // The event's own path, asked until it picks a wanted critter (the runs it gives the others are ended again).
@@ -106,6 +108,7 @@ public partial class TerrainViewerApp
                 var drawnBefore = _timedFidgetFrames.Count;
                 var shown = new SortedSet<int> { 0 };
                 await Shot($"npc-{npc[^4..]}-0", npc);
+                // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
                 for (var i = 0; i < 300 && Running(npc); i++)
                 {
                     await Settle();
@@ -122,13 +125,16 @@ public partial class TerrainViewerApp
             // 3. A Wine drinker hero: the stunned art.
             var wine = SpellCasterNow()!.CastByScript(null, TimedFidgetRules.WineSpell, SessionSpellCaster.Hero, free: true, unresistable: true);
             GD.Print($"ARC-COMBAT-3979 fidget wine outcome={wine.Outcome}");
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
             for (var i = 0; i < 60 && !Arcanum.Simulation.Magic.SpellRunRules.UnderInfluence(session.QuerySpellRuns(), AiSchedulerRules.Pc, TimedFidgetRules.WineSpell); i++) await Settle();
             Require(Arcanum.Simulation.Magic.SpellRunRules.UnderInfluence(session.QuerySpellRuns(), AiSchedulerRules.Pc, TimedFidgetRules.WineSpell), "the hero is under the Wine run");
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
             for (var i = 0; i < 300 && Holders().Length > 0; i++) await Settle();
             await Shot("hero-before", AiSchedulerRules.Pc);
             var heroPick = PickUntil(id => id == AiSchedulerRules.Pc);
             Require(heroPick is { UnderWine: true }, $"the hero was picked under the Wine run: {heroPick}");
             var stunned = new SortedSet<int>();
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
             for (var i = 0; i < 300 && Running(AiSchedulerRules.Pc); i++)
             {
                 await Settle();

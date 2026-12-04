@@ -5,13 +5,13 @@ using GamepadLab.Core;
 
 namespace Arcanum.World;
 
-/// <summary>The cells the timed random fidget lists its critters in (0x4B9130): a location rectangle, both ends included.</summary>
+/// <summary>The cells the timed random fidget lists its critters in: a location rectangle, both ends included.</summary>
 public readonly record struct AreaFidgetCells(int MinX, int MinY, int MaxX, int MaxY)
 {
     public bool Contains(CellCoord cell) => cell.X >= MinX && cell.X <= MaxX && cell.Y >= MinY && cell.Y <= MaxY;
 
     /// <summary>
-    /// ARC-COMBAT-3979 (SZ8, 0x4B9130, 0x4B98B0): the world cells of the constant 800 x 400 screen rectangle whose top left corner stands at <paramref name="topLeft"/> in the pixels of a chart whose
+    /// ARC-COMBAT-3979 (ledger SZ8, ATB30): the world cells of the constant 800 x 400 screen rectangle whose top left corner stands at <paramref name="topLeft"/> in the pixels of a chart whose
     /// cell 0, 0 is the world cell <paramref name="originX"/>, <paramref name="originY"/>: the one location rectangle that holds the tiles under its four corners, cut to the map (0 to
     /// <paramref name="mapWidth"/> − 1 and <paramref name="mapHeight"/> − 1). Null when a corner picks
     /// no tile or the cut rectangle is empty or one tile wide on either axis, as the original's conversion fails.
