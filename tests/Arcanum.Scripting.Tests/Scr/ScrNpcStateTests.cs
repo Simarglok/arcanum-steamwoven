@@ -122,7 +122,7 @@ public sealed class ScrNpcStateTests
         var offered = new List<ScrObjectStateRequest>();
         var options = new ScrRunOptions
         {
-            Admission = new("test-npc-immediate", Narrow.Conditions, Narrow.Actions.Append(ScrCatalogue.Action.AddEffect), Narrow.ValueKinds, Narrow.FocusKinds, counterIndexWraps: true),
+            Admission = new("test-npc-immediate", Narrow.Conditions, Narrow.Actions.Append(ScrCatalogue.Action.AddEffect).Append(ScrCatalogue.Action.AddBlessing).Append(ScrCatalogue.Action.MakeFollow), Narrow.ValueKinds, Narrow.FocusKinds, counterIndexWraps: true),
             ApplyAtAction = request => { offered.Add(request); return true; },
         };
         ScrRunResult Offer(params (Clause, Clause, Clause)[] lines)
@@ -142,6 +142,15 @@ public sealed class ScrNpcStateTests
         var afterEffect = Offer(Do(C(ScrCatalogue.Action.AddEffect, (PlayerKind, 0), N(1), N(0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         Assert.AreEqual(0, offered.Count, "the change reads the PC's effects");
         Assert.AreEqual(1, afterEffect.Effects.ObjectStates.Count);
+        var afterBlessing = Offer(Do(C(ScrCatalogue.Action.AddBlessing, N(1), (PlayerKind, 0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(0, offered.Count, "a blessing of the PC changes what the change reads");
+        Assert.AreEqual(1, afterBlessing.Effects.ObjectStates.Count);
+        foreach (var leader in new[] { C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0)), C(ScrCatalogue.Action.MakeFollow, (AttacheeKind, 0), (TriggererKind, 0)) })
+        {
+            var afterLeader = Offer(Do(leader), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+            Assert.AreEqual(0, offered.Count, "the change reads the NPC's leader");
+            Assert.AreEqual(2, afterLeader.Effects.ObjectStates.Count);
+        }
     }
 
     [TestMethod]

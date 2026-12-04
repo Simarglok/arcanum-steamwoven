@@ -1808,10 +1808,11 @@ internal sealed class ScrInterpreter
     // ARC-SCRIPT-4090 (NSC1, IAR2): the host applies the request inside the action, unless an earlier collected request would be passed: an object state that
     // names the NPC, or what the original's change reads of the PC (0x4C0DE0: its effects, its charisma).
     private bool AppliedAtAction(ScrObjectStateRequest request) => request.Change == ScrObjectStateChange.AdjustReaction && _options.ApplyAtAction is { } apply
-        && !_shared.ObjectStates.Any(earlier => earlier.Object == request.Object || earlier.Other == request.Object)
-        && !_shared.EffectChanges.Any(earlier => earlier.Object == request.Other)
-        && !_states.Any(earlier => earlier.Object == request.Other && earlier.Kind is ScrStateKind.AdjustStat or ScrStateKind.AddBlessing or ScrStateKind.RemoveBlessing
-            or ScrStateKind.AddCurse or ScrStateKind.RemoveCurse)
+        && request.Other is { } pc
+        && !_shared.ObjectStates.Any(earlier => _host.SameObject(earlier.Object, request.Object) || earlier.Other is { } other && _host.SameObject(other, request.Object))
+        && !_shared.EffectChanges.Any(earlier => _host.SameObject(earlier.Object, pc))
+        && !_states.Any(earlier => earlier.Object is { } who && _host.SameObject(who, pc) && earlier.Kind is ScrStateKind.AdjustStat or ScrStateKind.AddBlessing
+            or ScrStateKind.RemoveBlessing or ScrStateKind.AddCurse or ScrStateKind.RemoveCurse)
         && apply(request);
 
     private bool IsOpenNow(ScrObjectRef obj, int line) => _shared.OpenStates.TryGetValue(obj, out var open) ? open : WorldObjects.IsOpen(obj) ?? throw new MissingObjectStop(line);
