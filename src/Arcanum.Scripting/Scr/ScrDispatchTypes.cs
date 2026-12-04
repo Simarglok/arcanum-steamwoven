@@ -338,6 +338,19 @@ public interface IScrCritterFieldQueries
 }
 
 /// <summary>
+/// ARC-SCRIPT-3528 (ledger MSC3–MSC6): the questions of get weapon type (70) and get armor coverage (111), <see cref="ScrAdmissionSet.ItemArtActions"/>. A host whose admission set holds one of them implements this interface.
+/// An answer is null when the host does not know it (the dispatch ends not modelled, nothing applied).
+/// </summary>
+public interface IScrItemArtQueries
+{
+    /// <summary>Get weapon type (0x447220 case 0x46): 1 when the object holds no item on the weapon location (1004), else bits 6..9 of that item's use art fragment (field 0x5F), 0 for an art that is no item art.</summary>
+    int? WeaponType(ScrObjectRef obj);
+
+    /// <summary>Get armor coverage (case 0x6F): -1 for an object that is no armour, else bits 14..16 of its inventory art (field 0x5D), 0 for an art that is no item art.</summary>
+    int? ArmorCoverage(ScrObjectRef item);
+}
+
+/// <summary>
 /// ARC-SCRIPT-1661 (ledger CP12): the question of adjust stat (action 137, 0x447220 case 0x89), which the alignment weapon script 30252 runs at the wielder. A host whose admission set holds action 137 implements this interface.
 /// </summary>
 public interface IScrStatAdjustQueries
@@ -1292,6 +1305,10 @@ public sealed record ScrRunOptions
             throw new ArgumentException("A set with a critter-state condition (or bad associates, monster of type) needs a host that implements IScrCritterStateQueries.", nameof(Admission));
         if (host is not IScrCritterFieldQueries && Admission.Actions.Any(a => ScrAdmissionSet.CritterFieldActions.Contains(a) || ScrAdmissionSet.CritterArtActions.Contains(a)))
             throw new ArgumentException("A set with a critter getter (social class, origin, faction, armor) needs a host that implements IScrCritterFieldQueries.", nameof(Admission));
+        if (host is not IScrItemArtQueries && Admission.Actions.Any(ScrAdmissionSet.ItemArtActions.Contains))
+            throw new ArgumentException("A set with get weapon type or get armor coverage needs a host that implements IScrItemArtQueries.", nameof(Admission));
+        if (host is not IScrStatQueries && Admission.Actions.Contains(ScrCatalogue.Action.GetScrollDistance))
+            throw new ArgumentException("A set with get scroll distance needs a host that implements IScrStatQueries.", nameof(Admission));
         if (host is not IScrStatAdjustQueries && Admission.Actions.Contains(ScrCatalogue.Action.AdjustStat))
             throw new ArgumentException("A set with adjust stat needs a host that implements IScrStatAdjustQueries.", nameof(Admission));
         if (host is not IScrMagickTechQueries && Admission.Actions.Contains(ScrCatalogue.Action.GetMagickTechAdjustment))

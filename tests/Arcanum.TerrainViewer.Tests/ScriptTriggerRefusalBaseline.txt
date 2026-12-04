@@ -1,18 +1,9 @@
 # ARC-SCRIPT-3524 (epic #3523): run contexts of the installed scripts that reach a line their host's set does not run, one row per context: host kind, script, start line, first such command. No context is
 # refused whole (ARC-SCRIPT-3527): that line fails alone. The census (ScriptContextCensus) reads every attachment, dialog return line, resume line and call target; slices of #3523 and #2835 remove rows, never add them.
-# MaxFailingLineContexts in ScriptTriggerCensusTests is the count. The missing commands are slice #3528's.
+# MaxFailingLineContexts in ScriptTriggerCensusTests is the count. The missing commands are #3528's: combat readings built (ARC-SCRIPT-3528), the rest in its follow-up slices.
 item use	29019	0	focus 22
-point 19	1338	0	action 90
-point 19	2938	0	action 90
-point 19	2954	0	action 90
-point 19	2998	0	action 90
-point 19	3066	0	action 90
-point 19	3072	0	action 90
-point 26	3080	0	action 70
-point 32	2146	0	action 111
 point 9	1000	75	condition 2
 point 9	1047	48	condition 23
 point 9	1116	22	condition 23
 point 9	1243	23	condition 52
-point 9	1279	7	action 70
 point 9	1605	14	condition 23

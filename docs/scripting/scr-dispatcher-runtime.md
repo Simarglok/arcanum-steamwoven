@@ -54,8 +54,8 @@ original applies them as it goes.
 
 ### The admission chain (ARC-SCRIPT-1881)
 
-The numbered sets `ScrAdmissionSet.S1` .. `S65` are one linear chain: each set is built on the one before it (`S4` follows `S7`, `S40` follows `S38`, `S58` follows `S56`; numbers that never landed are gaps) and holds every type and kind of it.
-`ScrAdmissionSet.Latest` names the top of the chain (now `S65`): it is the one maximum the interpreter runs (`ScrRunOptions` refuses any set outside it) and the one the host-set tests check against.
+The numbered sets `ScrAdmissionSet.S1` .. `S66` are one linear chain: each set is built on the one before it (`S4` follows `S7`, `S40` follows `S38`, `S58` follows `S56`; numbers that never landed are gaps) and holds every type and kind of it.
+`ScrAdmissionSet.Latest` names the top of the chain (now `S66`): it is the one maximum the interpreter runs (`ScrRunOptions` refuses any set outside it) and the one the host-set tests check against.
 A later slice builds its set on `Latest` and moves that one property, and the sentences "the interpreter runs at most Sn" below are the maximum as each slice left it, not the current one.
 `ScrAdmissionChainTests` finds the sets by reflection and fails when the chain forks or `Latest` is not the top.
 
@@ -952,6 +952,15 @@ Slice 4 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3
 | dialog and deferred calls (a carried companion's narrower set included) | the same; a conversation the run asks for is opened |
 | item events (session; without a world service its own narrower set) | the move commits with the other lines' effects; an effect a move cannot apply refuses the move whole |
 | thrown item, slide scripts | the same as the use host |
+
+## Combat readings (ARC-SCRIPT-3528, set S66)
+
+`ScrAdmissionSet.S66` is S65 plus get weapon type (action 70), get scroll distance (90) and get armor coverage (111), [ledger MSC1–MSC7](../research/ledger/scripts.md#combat-readings-weapon-type-scroll-distance-armour-coverage-arc-script-3528).
+
+- Get weapon type and get armor coverage store into operand 1 and ask the host through `IScrItemArtQueries`. Weapon type: 1 with nothing on the weapon location, else bits 6..9 of the weapon's use art; the use-script host answers the hero and an NPC of the shown map, and an item move refuses it. Armor coverage: -1 for no object, no item and no armour, else bits 14..16 of the inventory art (an item's own row, or a made or kit item's prototype).
+- Get scroll distance stores the player's perception / 2 + 3 into operand 0 (0 without a player), through the stat question.
+- Slide and thrown-item sets are unchanged; the dialog host's narrower sets (without the shown map's use host, a carried companion) do not hold them.
+- Not built: the commands no installed run reaches ([ledger MSC8](../research/ledger/scripts.md#combat-readings-weapon-type-scroll-distance-armour-coverage-arc-script-3528)); gold, followers and the item vicinity are the next slices of #3528 (MSC9–MSC12).
 
 ## Checks
 

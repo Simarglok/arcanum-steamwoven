@@ -260,6 +260,8 @@ public sealed class AreaItemScriptBlessingTests
     }
 
     // The eleven placed altars: map, location, transfer script, and the blessing the offering of the item its script names gives (0: the script's own lines turn it down, as for any other item).
+    // Script 2146 asks the offered armour's coverage instead (get armor coverage, ARC-SCRIPT-3528): it takes a ring (coverage 5) for blessing 61 and turns other armour down.
+    private const int RingAltar = 2146, RingBlessing = 61, InventoryArtSlot = 42;
     private static readonly (string Map, long X, long Y, int Script, int Blessing)[] Altars =
     [
         ("arcanum1-024-fixed", 104174, 35979, 2140, 55), ("arcanum1-024-fixed", 75470, 20076, 2141, 56), ("wheel clan", 574, 169, 2142, 57), ("arcanum1-024-fixed", 76114, 48117, 2143, 58),
@@ -283,6 +285,7 @@ public sealed class AreaItemScriptBlessingTests
                 .Any(type => type is ScrCatalogue.Action.AddEffect or ScrCatalogue.Action.RemoveEffect), $"script {number}");
         }
         var blessed = new List<int>();
+        var ringsTaken = 0;
         foreach (var altar in Altars)
         {
             var result = LoadAt(root, altar.Map, altar.X, altar.Y);
@@ -298,10 +301,13 @@ public sealed class AreaItemScriptBlessingTests
             var program = content.Script(altar.Script).Program!;
             // The name numbers the script asks the offered item about, and a name none of them is.
             var names = Enumerable.Range(0, program.Count).Select(n => program.Lines[n].Condition).Where(c => c.Type == ScrCatalogue.Condition.IsNamed).Select(c => c.Value(1)).Distinct().Order().Append(999999).ToArray();
-            foreach (var name in names)
+            // The ring altar is offered the same row twice per name: with its own inventory art and as a ring.
+            foreach (var (name, ring) in names.SelectMany(name => altar.Script == RingAltar ? new[] { (name, false), (name, true) } : [(name, false)]))
             {
                 var fields = CombatFieldReader.Read(source).Fields!;
-                var offered = source with { EffectiveFields = [.. source.EffectiveFields.Where(f => f.Slot is not (21 or 31)), new AreaFieldValue(21, AreaPresence.Value, AreaValueOrigin.Instance, name, [], null)] };
+                // An empty script array (field 31), so the offered row reads whole (get armor coverage of script 2146 reads it).
+                var offered = source with { EffectiveFields = [.. source.EffectiveFields.Where(f => f.Slot is not (21 or 31)), new AreaFieldValue(21, AreaPresence.Value, AreaValueOrigin.Instance, name, [], null), new AreaFieldValue(31, AreaPresence.Empty, AreaValueOrigin.Instance, null, [], null)] };
+                if (ring) offered = offered with { EffectiveFields = [.. offered.EffectiveFields.Select(f => f.Slot == InventoryArtSlot ? f with { Number = (6L << 28) | (5L << 14) } : f)] };
                 var entity = AreaUseScriptHost.EntityId(offered);
                 var facts = new SessionItemFacts(new((SessionItemType)offered.Type, offered.PrototypeNumber, name, fields.Object.Description), 1, 0, 0, null, []);
                 var map = new AreaInventoryMap(snapshot.RuntimeMap, new([holder with { Items = [] }], [new SessionSeedItem(entity, facts, new CellCoord(10, 20))]),
@@ -314,28 +320,30 @@ public sealed class AreaItemScriptBlessingTests
                 Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, entity).Disposition);
                 var given = session.GiveItemToContainer(session.Version, holder.Entity, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session));
                 var at = $"altar {altar.Script}, item name {name}: {given.Failure}";
-                // Script 2146 also asks action 111, which the interpreter does not model (#3528): that line fails alone (ARC-SCRIPT-3527) and the run's own return
-                // declines every offering here with nothing applied.
-                if (altar.Script == 2146)
-                {
-                    Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionFailure.None, SessionScriptPoint.Transfer), (given.Disposition, given.Failure, given.DeclinedBy), at);
-                    continue;
-                }
                 var granted = Held(session, SessionBlessingKind.Blessing);
                 if (given.Disposition == GameSessionDisposition.Changed)
                 {
                     shown.ApplyItemScriptHandUps();
+                    if (altar.Script == RingAltar)
+                    {
+                        Assert.IsTrue(ring, at);
+                        CollectionAssert.AreEqual(new[] { RingBlessing }, Held(session, SessionBlessingKind.Blessing), at);
+                        ringsTaken++;
+                        continue;
+                    }
                     CollectionAssert.AreEqual(new[] { altar.Blessing }, granted, at);
                     Assert.AreEqual(1, Effects(session).Count(effect => effect.Cause == EffectCause.Bless), at);
                     blessed.Add(altar.Script);
                 }
                 else
                 {
+                    Assert.IsFalse(ring, at);
                     Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionFailure.None, (int?)SessionScriptPoint.Transfer), (given.Disposition, given.Failure, given.DeclinedBy), at);
                     Assert.AreEqual(0, granted.Length + Held(session, SessionBlessingKind.Curse).Length, at);
                 }
             }
         }
         CollectionAssert.AreEqual(Altars.Where(altar => altar.Blessing != 0).Select(altar => altar.Script).ToArray(), blessed);
+        Assert.IsTrue(ringsTaken > 0, "the ring altar takes a ring");
     }
 }

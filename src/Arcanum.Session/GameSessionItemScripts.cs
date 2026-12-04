@@ -1339,6 +1339,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-3893: what an object holds or wields is what the move is changing: not modelled, the move is refused (no installed item script asks).
         public override bool HoldsItemNamed(ScrObjectRef obj, int name) { MidMoveQuestion = true; return false; }
         public override int? WieldedItemName(ScrObjectRef obj, int location) { MidMoveQuestion = true; return null; }
+        // ARC-SCRIPT-3528: the wielded weapon is what a wear move changes; an item's armour coverage is its own field and is answered by the world service.
+        public override int? WeaponType(ScrObjectRef obj) { MidMoveQuestion = true; return null; }
         public override IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre) { MidMoveQuestion = true; return []; }
         // An object the host reads no row for ends the run as an absent object would; the session refuses the move (UnknownObject).
         public override int? ObjectType(ScrObjectRef obj)

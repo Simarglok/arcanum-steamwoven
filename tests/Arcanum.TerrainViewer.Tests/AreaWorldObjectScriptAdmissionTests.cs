@@ -35,6 +35,7 @@ public sealed class AreaWorldObjectScriptAdmissionTests
         // Ledger WO13, WO18: 117 installed scripts use one of the 13 commands; S37 admits 84 whole, the use host's one set (ARC-SCRIPT-3914; with transform object, ARC-SCRIPT-3915, scripts 1105 and 2909 too) 113 (the rest hold a command of another slice).
         Assert.AreEqual(0, counts["S36"], "S36 refuses every one of them by construction");
         Assert.IsTrue(withCommand >= counts["S37"]);
-        Assert.AreEqual((117, 84, 113), (withCommand, counts["S37"], counts["use host"]));
+        // ARC-SCRIPT-3528: with the combat readings (get weapon type, get armor coverage) the whole-interpreter sets admit the script that held one of them.
+        Assert.AreEqual((117, 84, 114), (withCommand, counts["S37"], counts["use host"]));
     }
 }

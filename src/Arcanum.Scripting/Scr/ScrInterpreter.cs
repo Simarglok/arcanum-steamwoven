@@ -771,6 +771,27 @@ internal sealed class ScrInterpreter
                 Set(a, 1, value, line);
                 return (Step.Next, 0);
             }
+            case ScrCatalogue.Action.GetWeaponType:
+            {
+                // MSC3 (0x447220 case 0x46): the first object of operand 0 and the store of operand 1. An absent object stops the run (the original reads an inventory of none, open); an unknown answer ends the dispatch.
+                var value = ItemArt.WeaponType(Object(a, 0, line)) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
+                Set(a, 1, value, line);
+                return (Step.Next, 0);
+            }
+            case ScrCatalogue.Action.GetArmorCoverage:
+            {
+                // MSC5 (case 0x6F): no object, an object that is no item and an item that is no armour all store -1.
+                var value = OptionalObject(a, 0) is { } item ? ItemArt.ArmorCoverage((ScrObjectRef)item) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled) : -1;
+                Set(a, 1, value, line);
+                return (Step.Next, 0);
+            }
+            case ScrCatalogue.Action.GetScrollDistance:
+            {
+                // MSC1, MSC2 (case 0x5A, 0x40E8B0): the installed game's scroll distance switch is on (the command-line option, 10 when absent), so the value is the player's perception / 2 + 3, truncating toward zero; 0 without a player.
+                var value = _host.Player() is { } player ? (Stats.EffectiveStat(player, PerceptionStat) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled)) / 2 + 3 : 0;
+                Set(a, 0, value, line);
+                return (Step.Next, 0);
+            }
             case ScrCatalogue.Action.ToggleInvulnerability:
             {
                 // CQ4 (case 0x39): each object of operand 0 in list order (0x44B4E0); the flag 0x400000 is flipped at once in the original, so a later invulnerable test of the run reads the flipped state through the parity set. An empty list does nothing.
@@ -1642,6 +1663,11 @@ internal sealed class ScrInterpreter
 
     private IScrCritterStateQueries CritterStates => _host as IScrCritterStateQueries
         ?? throw new InvalidOperationException("SCR_CRITTER_STATE_QUERIES_REQUIRED: the admission set holds a critter-state condition and the host cannot answer it.");
+
+    private const int PerceptionStat = 5;
+
+    private IScrItemArtQueries ItemArt => _host as IScrItemArtQueries
+        ?? throw new InvalidOperationException("SCR_ITEM_ART_QUERIES_REQUIRED: the admission set holds get weapon type or get armor coverage and the host cannot answer it.");
 
     private IScrCritterFieldQueries CritterFields => _host as IScrCritterFieldQueries
         ?? throw new InvalidOperationException("SCR_CRITTER_FIELD_QUERIES_REQUIRED: the admission set holds a critter getter (social class, origin, faction) and the host cannot answer it.");
