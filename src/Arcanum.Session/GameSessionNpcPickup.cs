@@ -64,7 +64,7 @@ public sealed partial class GameSessionOwner
             facts = _inventory.WithAmmo(item, InventoryDomain.MadeFacts(placed.Kind, _inventory.PlacedComplexity(placed)));
             // The scripts of a placed item are its origin seed row's (and, below, the slots a kit or made item kept or inherits).
             if (placed.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var originSeed) && originSeed.Items.TryGetValue(item, out var listed) &&
-                (listed.Facts.HasScript(SessionScriptPoint.Get) || listed.Facts.HasScript(SessionScriptPoint.InsertItem)))
+                (HasLiveScript(item, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(item, listed.Facts, SessionScriptPoint.InsertItem)))
             {
                 // The script host answers for the shown map's rows (ARC-DEV-087): an item whose script row is another map's is not run, so it is refused.
                 if (origin != _actor.Map) return RejectItem(GameSessionFailure.ItemScriptUnsupported);

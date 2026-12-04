@@ -2170,9 +2170,9 @@ public sealed partial class GameSessionOwner : IDisposable
     // owner from either (a transfer, a placement, a new seed) makes this transfer stale instead of committing over the
     // changed state.
     // ARC-WORLD-059: a placed item back to the list it came from (a kit item at its number's place). A world item whose attached origin
-    // seed shows a get or insert-item script is refused (ItemScriptUnsupported). ARC-SCRIPT-4002 (IE1, IF10): the get and insert-item
-    // scripts a made or kit item kept or inherits run as a loose item's pickup does (0x4617F0, 0x461810), through the host; without one
-    // such an item is refused.
+    // seed of another map shows a get or insert-item script is refused (ItemScriptUnsupported). ARC-SCRIPT-4002 (IE1, IF10), ARC-SCRIPT-4011:
+    // the get and insert-item scripts of the shown map's row, and those a made or kit item kept or inherits, run as a loose item's pickup does
+    // (0x4617F0, 0x461810), through the host; without one such an item is refused.
     // With <paramref name="pile"/> the item comes out of that junk pile, which is a transfer from a holder (0x461CA0, ledger JP6, IE2, IE3): the recipient's transfer script instead of get, then the removal's remove-item
     // script with the pile as the triggerer, then insert item.
     private InventoryMutationResult TakePlaced(SessionPlacedItem placed, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts, string? pile = null)
@@ -2182,7 +2182,9 @@ public sealed partial class GameSessionOwner : IDisposable
         if (placed.Kind.Type == SessionItemType.Gold) return TakePlacedGold(placed);
         var listed = placed.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var seed) && seed.Items.TryGetValue(placed.Entity, out var item)
             ? item : null;
-        if (listed is not null && (listed.Facts.HasScript(SessionScriptPoint.Get) || listed.Facts.HasScript(SessionScriptPoint.InsertItem)))
+        // ARC-SCRIPT-4011: the get and insert-item scripts of the shown map's row run below; a row of another map is not run, so it is refused.
+        if (listed is not null && placed.Origin != _actor.Map &&
+            (HasLiveScript(placed.Entity, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(placed.Entity, listed.Facts, SessionScriptPoint.InsertItem)))
             return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // ARC-WORLD-066: a placed ammunition stack merges into the hero's stack of the same prototype when it holds one.
         var into = placed.Kind.Type == SessionItemType.Ammo ? HeroStackOfPrototype(placed.Kind.Prototype) : null;
