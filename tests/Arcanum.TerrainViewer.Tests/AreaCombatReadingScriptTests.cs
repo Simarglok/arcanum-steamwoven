@@ -109,4 +109,21 @@ public sealed class AreaCombatReadingScriptTests
         Assert.IsNull(host.ArmorCoverage(new ScrObjectRef(1, "oid:nobody")));
         Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.GetArmorCoverage) && AreaScriptHost.SkillTalkAdmission.Actions.Contains(ScrCatalogue.Action.GetWeaponType));
     }
+
+    [TestMethod]
+    public void Get_armor_coverage_of_an_item_carried_from_another_map_reads_its_home_row()
+    {
+        var ring = Armour(0, 5);
+        var entity = "oid:" + ring.Key.ObjectIdSha256;
+        var facts = new SessionItemFacts(new(SessionItemType.Armor, 15199, 1, 1), 1, 0, 0, null, []);
+        var home = new AreaInventoryMap(1, new([], [new SessionSeedItem(entity, facts, new Arcanum.Simulation.Movement.CellCoord(16, 20))]), new Dictionary<string, AreaObjectRecord> { [entity] = ring });
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        var inventory = new AreaInventoryHost([home]);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, entity).Disposition);
+        var item = new ScrObjectRef(2, entity);
+        Assert.IsNull(new AreaUseScriptHost(session, 2, [], [], null, null).ArmorCoverage(item), "no reader of the other map: not modelled");
+        var host = new AreaUseScriptHost(session, 2, [], [], null, null) { OtherMapRow = obj => home.TryGetRow(obj.Code, out var row) ? row : null };
+        Assert.AreEqual(5, host.ArmorCoverage(item));
+    }
 }

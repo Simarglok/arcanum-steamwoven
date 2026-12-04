@@ -551,7 +551,7 @@ public sealed class ScrAdmissionSet
     public static IReadOnlyList<int> ItemArtActions { get; } = [ScrCatalogue.Action.GetWeaponType, ScrCatalogue.Action.GetArmorCoverage];
 
     /// <summary>
-    /// The combat readings set (ARC-SCRIPT-3528, ledger MC1–MC8): <see cref="S65"/> plus get weapon type (70) and get armor coverage (111), which a host answers through <see cref="IScrItemArtQueries"/> (<see cref="ItemArtActions"/>),
+    /// The combat readings set (ARC-SCRIPT-3528, ledger MSC1–MSC7): <see cref="S65"/> plus get weapon type (70) and get armor coverage (111), which a host answers through <see cref="IScrItemArtQueries"/> (<see cref="ItemArtActions"/>),
     /// and get scroll distance (90), computed from the player's perception (a host that answers the stat questions). The interpreter runs at most <see cref="Latest"/>, which is this set now.
     /// </summary>
     public static ScrAdmissionSet S66 { get; } = new("S66", S65.Conditions, S65.Actions.Concat(ItemArtActions).Append(ScrCatalogue.Action.GetScrollDistance), S65.ValueKinds, S65.FocusKinds, counterIndexWraps: true);
@@ -845,7 +845,7 @@ public static class ScrAdmission
             if (!condition && type is ScrCatalogue.Action.GetSocialClass or ScrCatalogue.Action.GetOrigin or ScrCatalogue.Action.GetFaction && slot == 1 && (ScrValueKind)kind == ScrValueKind.Number) return Refuse(ScrRefusalCode.WriteToNumber);
             // Get armor stores into its number operand 1 (ARC-SCRIPT-2326, AR1).
             if (!condition && type == ScrCatalogue.Action.GetArmor && slot == 1 && (ScrValueKind)kind == ScrValueKind.Number) return Refuse(ScrRefusalCode.WriteToNumber);
-            // Get weapon type and get armor coverage store into their number operand 1 (ARC-SCRIPT-3528, MC3, MC5).
+            // Get weapon type and get armor coverage store into their number operand 1 (ARC-SCRIPT-3528, MSC3, MSC5).
             if (!condition && type is ScrCatalogue.Action.GetWeaponType or ScrCatalogue.Action.GetArmorCoverage && slot == 1 && (ScrValueKind)kind == ScrValueKind.Number) return Refuse(ScrRefusalCode.WriteToNumber);
             // Get area stores into its number operand 1 (ARC-SCRIPT-050, GA1).
             if (!condition && type == ScrCatalogue.Action.GetArea && slot == 1 && (ScrValueKind)kind == ScrValueKind.Number) return Refuse(ScrRefusalCode.WriteToNumber);

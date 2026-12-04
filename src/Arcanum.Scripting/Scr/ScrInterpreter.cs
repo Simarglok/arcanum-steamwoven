@@ -773,21 +773,21 @@ internal sealed class ScrInterpreter
             }
             case ScrCatalogue.Action.GetWeaponType:
             {
-                // MC3 (0x447220 case 0x46): the first object of operand 0 and the store of operand 1. An absent object stops the run (the original reads an inventory of none, open); an unknown answer ends the dispatch.
+                // MSC3 (0x447220 case 0x46): the first object of operand 0 and the store of operand 1. An absent object stops the run (the original reads an inventory of none, open); an unknown answer ends the dispatch.
                 var value = ItemArt.WeaponType(Object(a, 0, line)) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled);
                 Set(a, 1, value, line);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetArmorCoverage:
             {
-                // MC5 (case 0x6F): no object, an object that is no item and an item that is no armour all store -1.
+                // MSC5 (case 0x6F): no object, an object that is no item and an item that is no armour all store -1.
                 var value = OptionalObject(a, 0) is { } item ? ItemArt.ArmorCoverage((ScrObjectRef)item) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled) : -1;
                 Set(a, 1, value, line);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetScrollDistance:
             {
-                // MC1, MC2 (case 0x5A, 0x40E8B0): the installed game's scroll distance switch is on (the command-line option, 10 when absent), so the value is the player's perception / 2 + 3, truncating toward zero; 0 without a player.
+                // MSC1, MSC2 (case 0x5A, 0x40E8B0): the installed game's scroll distance switch is on (the command-line option, 10 when absent), so the value is the player's perception / 2 + 3, truncating toward zero; 0 without a player.
                 var value = _host.Player() is { } player ? (Stats.EffectiveStat(player, PerceptionStat) ?? throw new CallRefusedStop(_number, ScrStop.NotModelled)) / 2 + 3 : 0;
                 Set(a, 0, value, line);
                 return (Step.Next, 0);

@@ -338,7 +338,7 @@ public interface IScrCritterFieldQueries
 }
 
 /// <summary>
-/// ARC-SCRIPT-3528 (ledger MC3–MC6): the questions of get weapon type (70) and get armor coverage (111), <see cref="ScrAdmissionSet.ItemArtActions"/>. A host whose admission set holds one of them implements this interface.
+/// ARC-SCRIPT-3528 (ledger MSC3–MSC6): the questions of get weapon type (70) and get armor coverage (111), <see cref="ScrAdmissionSet.ItemArtActions"/>. A host whose admission set holds one of them implements this interface.
 /// An answer is null when the host does not know it (the dispatch ends not modelled, nothing applied).
 /// </summary>
 public interface IScrItemArtQueries

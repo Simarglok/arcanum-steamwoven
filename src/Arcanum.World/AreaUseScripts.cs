@@ -62,7 +62,7 @@ namespace Arcanum.World;
 /// ARC-SCRIPT-2519 (TI5c, F2, 0x502880, 0x502930): <see cref="NpcFacing"/> answers the facing an NPC of the shown map stands in now (its mover's, else its map art's rotation) so the made critter of a transform takes it; without it (or for an NPC it does not know) the made critter keeps its prototype's art facing.
 /// ARC-SCRIPT-3598, ARC-SCRIPT-3602 (TT20): <see cref="HeroTeleportRefusal"/> and <see cref="RequestHeroTeleport"/> take the hero's teleport of a handed-up item run and of the host's own item use (<see cref="AreaUseScriptHost.RunItemUse"/>) as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>,
 /// <see cref="AreaMapTransfers.QueueScriptTeleport"/>); without them an item move or item use whose script teleports the hero is refused.
-/// ARC-SCRIPT-3528 (MC3): <see cref="HeroWeaponUseArt"/> answers the use art of the weapon the hero wears and <see cref="NpcWeapon"/> what an NPC of the shown map holds on the weapon location; without them get weapon type of an armed hero, or of any NPC, stops the run.
+/// ARC-SCRIPT-3528 (MSC3): <see cref="HeroWeaponUseArt"/> answers the use art of the weapon the hero wears and <see cref="NpcWeapon"/> what an NPC of the shown map holds on the weapon location; without them get weapon type of an armed hero, or of any NPC, stops the run.
 /// ARC-SCRIPT-3717 (WE1): <see cref="NpcEffectTarget"/> answers the life target of an NPC of the shown map, whose effect list a script's add effect and remove effect change; without it (or its answer) such a run on an NPC is refused.
 /// </summary>
 public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRecord, bool> Gone, Func<int, AreaPrototypeItem?> Item, Func<IDropMap?> DropMap,
@@ -84,7 +84,7 @@ public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRec
     Func<string, AreaScriptNpcStats?>? NpcStats = null, Func<CellCoord, int>? SectorAptitude = null,
     Func<uint?>? HeroWeaponUseArt = null, Func<string, AreaScriptWielded?>? NpcWeapon = null);
 
-/// <summary>ARC-SCRIPT-3528 (ledger MC3): what an NPC holds on the weapon location (1004): whether an item is there and its use art (item field 0x5F, null when not read).</summary>
+/// <summary>ARC-SCRIPT-3528 (ledger MSC3): what an NPC holds on the weapon location (1004): whether an item is there and its use art (item field 0x5F, null when not read).</summary>
 public sealed record AreaScriptWielded(bool Wields, uint? UseArt);
 
 /// <summary>ARC-SCRIPT-3894: what get stat reads of an NPC: its life target (its effect list and life) and its stored stats (the 28 of the field, what a spell wrote laid over them).</summary>
@@ -1005,7 +1005,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     /// <summary>
-    /// ARC-SCRIPT-3528 (ledger MC3, MC4): get weapon type (70). The item on the weapon location of the PC (the session's worn weapon, its use art as <see cref="AreaScriptWorld.HeroWeaponUseArt"/> reads it) or of an NPC of the
+    /// ARC-SCRIPT-3528 (ledger MSC3, MSC4): get weapon type (70). The item on the weapon location of the PC (the session's worn weapon, its use art as <see cref="AreaScriptWorld.HeroWeaponUseArt"/> reads it) or of an NPC of the
     /// shown map (<see cref="AreaScriptWorld.NpcWeapon"/>): 1 with none, else bits 6..9 of the use art fragment. Null (not modelled) for any other object, an NPC the world does not know and a weapon whose use art is not read.
     /// </summary>
     public int? WeaponType(ScrObjectRef obj)
@@ -1028,17 +1028,18 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private const int ArmorType = (int)SessionItemType.Armor;
 
-    /// <summary>The weapon type of a critter that holds nothing on the weapon location (the original's unarmed, ledger MC3).</summary>
+    /// <summary>The weapon type of a critter that holds nothing on the weapon location (the original's unarmed, ledger MSC3).</summary>
     private const int NoItemWeaponType = 1;
 
     /// <summary>
-    /// ARC-SCRIPT-3528 (ledger MC5, MC6): get armor coverage (111): -1 for the PC, an object that is no item and an item that is no armour, else bits 14..16 of its inventory art. An item with a row reads it; one that stands on a
+    /// ARC-SCRIPT-3528 (ledger MSC5, MSC6): get armor coverage (111): -1 for the PC, an object that is no item and an item that is no armour, else bits 14..16 of its inventory art. An item with a row (a held map's, or its home map's when carried here) reads it; one that stands on a
     /// prototype of the session (made or kit) reads the prototype's. Null (not modelled) for an object this host has no row or kind of, or armour whose inventory art is not read.
     /// </summary>
     public int? ArmorCoverage(ScrObjectRef item)
     {
         if (IsPc(item)) return -1;
-        if (Row(item) is { } row)
+        // An item carried here from another map reads the row of its home map, as the item field actions do (CarriedItemRow).
+        if ((Row(item) ?? CarriedItemRow(item)) is { } row)
         {
             if (row.Type != ArmorType) return -1;
             return Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields?.Item is { } stored ? Arcanum.Data.Combat.CombatItemArt.Coverage(stored.InventoryArt) : null;

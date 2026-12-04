@@ -6,7 +6,7 @@ using static Arcanum.Scripting.Tests.Scr.ScrTestPrograms;
 namespace Arcanum.Scripting.Tests.Scr;
 
 /// <summary>
-/// ARC-SCRIPT-3528 (ledger MSC1–MSC8): the combat readings get weapon type (70), get scroll distance (90) and get armor coverage (111) of set S66. Programs, objects and answers are invented.
+/// ARC-SCRIPT-3528 (ledger MSC1–MSC7): the combat readings get weapon type (70), get scroll distance (90) and get armor coverage (111) of set S66. Programs, objects and answers are invented.
 /// </summary>
 [TestClass]
 public sealed class ScrCombatReadingTests
