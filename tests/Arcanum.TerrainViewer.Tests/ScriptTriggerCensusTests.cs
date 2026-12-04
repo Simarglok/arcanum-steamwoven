@@ -140,7 +140,7 @@ public sealed class ScriptTriggerCensusTests
 
     /// <summary>The number of run contexts in <c>ScriptTriggerRefusalBaseline.txt</c>: those that reach a line their host's set does not run (ARC-SCRIPT-3527: the line fails alone; no
     /// context is refused whole). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
-    private const int MaxFailingLineContexts = 1;
+    private const int MaxFailingLineContexts = 0;
 
     /// <summary>
     /// ARC-DEV-2816 and ARC-SCRIPT-3524 (epic #3523, docs/research/script-trigger-conditions.md): the guard on what the installed scripts reach that no set runs. Over all installed data (every prototype, every map's own sectors and mobiles,

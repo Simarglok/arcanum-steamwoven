@@ -486,7 +486,7 @@ public sealed class AreaObjectBreakHostTests
             var (host, _) = Hosts(session, content, new Probe(), true, door);
             var ran = host.Run(door, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
-            StringAssert.Contains(ran.Detail, "is not modelled (only an NPC, a scenery, a container or a trap object of the shown map)");
+            StringAssert.Contains(ran.Detail, "is not modelled (only an NPC, a scenery, a container, a trap object or a lying item of the shown map)");
             Assert.IsFalse(host.GlobalFlag(BustFlag), "nothing of the refused run applied");
         });
     }
