@@ -101,9 +101,9 @@ public sealed partial class AreaAiHost
         if (!Active(npc)) return "cannot act";
         var request = new GoalStartRequest(npc, GoalStarters.Generic, new GoalFrame(goal, tile: new CellCoord((int)tether.X, (int)tether.Y), range: NpcRouteRules.WanderRadius));
         if (!StartGatePasses(request)) return "refused by the round gate";
-        if (_session.QueryGoals().MainRunOf(npc) is not null) return "already runs a goal";
-        // ARC-AI-3976 (ATB27): in the original an auto-animating critter holds its looping fidget, a main run (CombatAnomalyProfile.AutoAnimatorNeverWanders).
-        if (_session.Rules.Combat.AutoAnimatorNeverWanders && AutoAnimates(npc) && HoldsIdleFidget(npc)) return "holds its auto-animation fidget";
+        // ARC-AI-3976 (ATB27): an auto-animating critter holds its looping fidget, a main run (CombatAnomalyProfile.AutoAnimatorNeverWanders: in Steamwoven it gives way to the wander).
+        if (_session.QueryGoals().MainRunOf(npc) is { } held && !AutoFidgetGivesWay(npc, held))
+            return held.Bottom.Goal == GoalType.Fidget && AutoAnimates(npc) ? "holds its auto-animation fidget" : "already runs a goal";
         if (AiTileSharerRules.AskBlocker(this, npc)) return "shares its tile: the other is asked to move";
         var started = _session.StartGoal(request, _startPorts ??= new StartPorts(this));
         foreach (var end in started.Ended) EndNodes(end);

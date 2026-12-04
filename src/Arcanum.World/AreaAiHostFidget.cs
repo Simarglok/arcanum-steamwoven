@@ -48,10 +48,10 @@ public sealed partial class AreaAiHost
         return Fields(id) is not { } fields || (ObjectFlagsOf(id, fields.Object.Flags) & FidgetUnlistedObject) == 0;
     }
 
-    // ATB21 over the session. The runs the original holds and this table does not count: an auto-animator's and an idle combat-mode critter's fidget (HoldsIdleFidget, ARC-AI-3976), an NPC
+    // ATB21 over the session. The runs the original holds and this table does not count: an NPC
     // still stepping, and for the hero what the viewer holds outside the table (a followed route, a swing, a spell).
     private bool IsFidgetCandidate(string id) => TimedFidgetRules.IsCandidate(new(
-        HasMainRun: _session.QueryGoals().MainRunOf(id) is not null || HoldsIdleFidget(id) || Movers.Of(id)?.Stepping(_nowMs) == true || id == Pc && _scene.HeroIdle?.Invoke() == false,
+        HasMainRun: _session.QueryGoals().MainRunOf(id) is not null || Movers.Of(id)?.Stepping(_nowMs) == true || id == Pc && _scene.HeroIdle?.Invoke() == false,
         InCombatMode: _session.QueryCombatMode(id == Pc ? SessionCombatant.Hero : SessionCombatant.Critter(id)),
         CanAct: Active(id),
         IsPc: id == Pc,

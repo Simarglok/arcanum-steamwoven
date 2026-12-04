@@ -197,31 +197,115 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertFalse((self.output / "logs" / "daily").exists())
 
-    def test_a_day_with_nothing_to_package_still_installs_the_kit_and_a_failure_is_retried(self) -> None:  # ARC-DEV-3475
+    def commit_kit(self) -> str:
         tool = self.repo / package.KIT_TOOL
         tool.parent.mkdir(parents=True)
         tool.write_text("# stub\n")
         for arguments in (["add", str(package.KIT_TOOL)], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "kit"],
                           ["update-ref", "refs/remotes/origin/main", "HEAD"]):
             subprocess.run(["git", *arguments], cwd=self.repo, check=True, capture_output=True)
-        commit = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        return subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+
+    def test_a_day_with_nothing_to_package_still_installs_the_kit_and_a_failure_is_retried(self) -> None:  # ARC-DEV-3475
+        commit = self.commit_kit()
         self.write_build("macos", commit)
         self.write_build("windows", commit)
         with mock.patch.object(package, "say"):
             self.assertEqual(self.run_daily(dry_run=True), daily.PASS)
             self.assertEqual(self.names(), [])
+            self.assertFalse((self.output / "logs" / "daily").exists())
             self.assertEqual(self.run_daily(), daily.PASS)
             self.assertEqual(self.names(), ["kit"])
             self.codes["kit"] = 1
             self.assertEqual(self.run_daily(), daily.FAIL)
             self.assertEqual(self.run_daily(), daily.FAIL)
         self.assertEqual(self.names(), ["kit"] * 3)
-        self.assertFalse((self.output / "logs" / "daily").exists(), "no report: the commit is not marked as failed")
+        self.assertIsNone(daily.failed_attempt(self.output / "logs" / "daily"), "the commit is not marked as failed")
         self.codes["kit"] = 0
         self.write_build("macos", "0" * 40)
         with mock.patch.object(daily, "failed_attempt", return_value=commit):
             self.assertEqual(self.run_daily(), daily.FAIL)
         self.assertEqual(self.names(), ["kit"] * 4, "a day that already failed on the commit still installs the kit")
+
+    def test_the_report_of_a_day_without_a_build_names_a_failed_kit_and_its_log(self) -> None:  # ARC-DEV-4102
+        commit = self.commit_kit()
+        self.write_build("macos", commit)
+        self.write_build("windows", commit)
+        logs = self.output / "logs" / "daily"
+        logs.mkdir(parents=True)
+        earlier = f"daily package build\n{daily.FAILED_COMMIT}{commit}\nRESULT FAIL x"
+        (logs / "report.txt").write_text(earlier)
+        self.texts["kit"] = ("WARN x.png: not a part\nERROR plate.a: not baked (1x)\n"
+                             "KIT install FAIL: 2 of 5 accepted parts are missing from the baked sets: plate.a, plate.b\n")
+        self.codes["kit"] = 1
+        with mock.patch.object(package, "say"):
+            self.assertEqual(self.run_daily(), daily.FAIL)
+        report = self.report()
+        self.assertTrue(report.startswith(earlier + "\n"))
+        self.assertIn("\nkit FAIL: 2 of 5 accepted parts are missing from the baked sets: plate.a, plate.b "
+                      f"(log {self.output / 'logs' / 'kit' / 'kit.log'}) {daily.KIT_CHECK} 2026-10-29T04:00:00Z, "
+                      f"commit {commit[:10]}]\n", report)
+        self.assertEqual(daily.failed_attempt(logs), commit)
+        # The next such day passes the kit: its one line replaces the earlier kit line.
+        self.texts["kit"] = "KIT install PASS: 5 accepted parts in each of 1x, 2x under /baked, 0 step files baked now\n"
+        self.codes["kit"] = 0
+        with mock.patch.object(package, "say"):
+            self.assertEqual(self.run_daily(), daily.PASS)
+        report = self.report()
+        self.assertEqual([line for line in report.splitlines() if line.startswith("kit ")],
+                         [f"kit PASS: 5 accepted parts in each of 1x, 2x under /baked, 0 step files baked now "
+                          f"{daily.KIT_CHECK} 2026-10-29T04:00:00Z, commit {commit[:10]}]"])
+        self.assertTrue(report.startswith(earlier + "\n"))
+
+    def test_a_kit_check_that_gives_no_verdict_is_a_fail_line_and_an_earlier_log_is_not_read(self) -> None:  # ARC-DEV-4102
+        commit = self.commit_kit()
+        self.write_build("macos", commit)
+        self.write_build("windows", commit)
+        self.codes["kit"] = 1
+        with mock.patch.object(package, "say"):
+            self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertIn("kit FAIL: the kit step gave no verdict line (log ", self.report())
+        (self.output / "logs" / "kit" / "kit.log").write_text("KIT install PASS: 5 accepted parts\n")
+        with mock.patch.object(package, "say"), \
+                mock.patch.object(package, "extract", side_effect=package.PackageError("could not extract x")):
+            self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertIn("kit FAIL: the kit step did not run: could not extract x ", self.report())
+        self.assertNotIn("kit PASS", self.report())
+
+    def test_a_day_that_builds_names_the_kit_result_of_each_package_from_its_raw_kit_log(self) -> None:  # ARC-DEV-4102
+        missing = ", ".join(f"plate.part_{number:03}" for number in range(60))  # longer than a quiet summary keeps
+        verdicts = {"package-mac": "KIT install PASS: 5 accepted parts in each of 1x under /baked, 2 step files baked now\n",
+                    "package-win": f"KIT install FAIL: 60 of 65 accepted parts are missing from the baked sets: {missing}\n"}
+
+        def with_kit_log(command, cwd, environment, log, minutes) -> int:
+            if log.stem in verdicts:  # as ./arcanum package: its own raw kit.log; the step's output is a quiet summary
+                folder = self.output / "logs" / package.PLATFORMS[log.stem.removeprefix("package-")].folder
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / "kit.log").write_text(verdicts[log.stem])
+            return self.runner(command, cwd, environment, log, minutes)
+
+        self.texts = {"package-mac": "PASS exit=0 ran=60s lines=90 log=/q/x.log\n", "package-win": "FAIL exit=1 ran=2s\n"}
+        self.codes["package-win"] = 1
+        self.assertEqual(daily.daily(root=self.repo, output=self.output, fetch=False, force=False, keep_work=False,
+                                     dry_run=False, runner=with_kit_log, environ=self.environ,
+                                     now=lambda: datetime(2026, 10, 29, 4, 0, tzinfo=timezone.utc)), daily.FAIL)
+        report = self.report()
+        self.assertIn("\nkit PASS: 5 accepted parts in each of 1x under /baked, 2 step files baked now [package-mac]\n", report)
+        self.assertIn(f"\nkit FAIL: 60 of 65 accepted parts are missing from the baked sets: {missing} "
+                      f"(log {self.output / 'logs' / 'windows' / 'kit.log'}) [package-win]\n", report)
+        self.assertIn("RESULT FAIL package win failed", report)
+        # Package steps that end before their kit step leave the earlier logs: those are not this day's result.
+        self.assertEqual(self.run_daily(force=True), daily.FAIL)
+        self.assertNotIn("\nkit ", self.report())
+
+    def test_a_kit_line_without_a_verdict_or_after_a_failed_step_is_a_fail(self) -> None:  # ARC-DEV-4102
+        log = Path("/l/kit.log")
+        self.assertEqual(daily.kit_line("KIT install SKIP: no kit on this machine\n", log, False),
+                         "kit SKIP: no kit on this machine")
+        self.assertEqual(daily.kit_line("Traceback\n", log, False),
+                         "kit FAIL: the kit step gave no verdict line (log /l/kit.log)")
+        self.assertIn("kit FAIL: the kit step failed after its verdict PASS: ok",
+                      daily.kit_line("KIT install PASS: ok\n", log, True))
 
     def test_the_owner_playing_skips_the_day_even_with_force_and_records_nothing(self) -> None:  # ARC-DEV-2272
         with mock.patch.object(daily.run_queue, "playing_state", return_value={"since": 1.0, "until": None}):

@@ -519,7 +519,6 @@ src/Arcanum.World/AreaAiHost.cs,HeroMayAttackBack,exempt,host
 src/Arcanum.World/AreaAiHost.cs,HitEffect,pending,
 src/Arcanum.World/AreaAiHost.cs,HitObjectFocus,exempt,reference
 src/Arcanum.World/AreaAiHost.cs,HitReached,pending,
-src/Arcanum.World/AreaAiHost.cs,HoldsIdleFidget,exempt,host
 src/Arcanum.World/AreaAiHost.cs,HostileToHero,pending,
 src/Arcanum.World/AreaAiHost.cs,Hurt,exempt,host
 src/Arcanum.World/AreaAiHost.cs,IdleRestart,pending,

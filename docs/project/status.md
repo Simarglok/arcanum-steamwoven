@@ -160,6 +160,7 @@ One line per component; the full row (merged scope, implementation and contract 
 | NPC AI followers in combat | [NPC AI, reaction and companions](status/npc.md) | ARC-WORLD-091, ARC-WORLD-080, ARC-WORLD-046 |
 | NPC AI viewer host | [NPC AI, reaction and companions](status/npc.md) | ARC-WORLD-092, ARC-WORLD-086, ARC-WORLD-084 |
 | Timed random fidget | [NPC AI, reaction and companions](status/npc.md) | ARC-COMBAT-3979, ARC-COMBAT-3861 |
+| Held fidget runs | [NPC AI, reaction and companions](status/npc.md) | ARC-COMBAT-4061, ARC-AI-3976 |
 | NPC awareness rules | [NPC AI, reaction and companions](status/npc.md) | ARC-WORLD-078, ARC-COMBAT-012, ARC-SKILLS-008 |
 | Function oracle | [Verification and tools](status/tools.md) | ARC-DEV-007, ARC-WORLD-033, ARC-SKILLS-001 |
 | Executable interpreter | [Verification and tools](status/tools.md) | ARC-DEV-067 |
