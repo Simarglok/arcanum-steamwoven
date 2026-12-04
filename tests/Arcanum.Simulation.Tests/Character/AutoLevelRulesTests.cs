@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Simulation.Tests.Character;
@@ -112,6 +113,15 @@ public sealed class AutoLevelRulesTests
         }, melee.Purchases.ToArray());
         Assert.AreEqual((2, 9, 2), (melee.Sheet.BasicSkills[2], melee.Sheet.Stats[1], melee.Sheet.UnspentPoints));
         Assert.AreEqual(8, AutoLevelRules.BasicSkillLevel(melee.Sheet, AdvancementModifiers.None, 2));
+        // ARC-SCRIPT-4042: the level before the key stat's cap, under the same skill effects.
+        var clumsy = melee.Sheet with { Stats = melee.Sheet.Stats.SetItem(1, 8) };
+        var boost = AdvancementModifiers.None with { BasicSkills = [new(2, StatModifierOperator.Add, 1)] };
+        Assert.AreEqual((7, 8, 9), (AutoLevelRules.BasicSkillLevel(clumsy, boost, 2), AutoLevelRules.UncappedSkillLevel(clumsy, AdvancementModifiers.None, Skill.Melee),
+            AutoLevelRules.UncappedSkillLevel(clumsy, boost, Skill.Melee)));
+        // A monstrous critter's melee is 20 before the cap; a tech skill has no monstrous case.
+        var beast = clumsy with { Monstrous = true, TechSkills = clumsy.TechSkills.SetItem(1, 3) };
+        Assert.AreEqual((20, 12), (AutoLevelRules.UncappedSkillLevel(beast, AdvancementModifiers.None, Skill.Melee),
+            AutoLevelRules.UncappedSkillLevel(beast, AdvancementModifiers.None, Skill.Firearms)));
 
         // Training bits stay; a monstrous critter's melee is 20 already; a skill effect counts in levels.
         var trained = Sheet(5) with { BasicSkills = [.. new[] { 0x41 }.Concat(new int[11])] };

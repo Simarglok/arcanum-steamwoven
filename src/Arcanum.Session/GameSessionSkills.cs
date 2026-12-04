@@ -38,11 +38,16 @@ public sealed record SessionSkillTrainingResult(GameSessionDisposition Dispositi
 /// <summary>A critter's sixteen skills in <see cref="Skill"/> order (ARC-SKILLS-002).</summary>
 public sealed class SessionSkills
 {
-    private SessionSkills(ImmutableArray<SessionSkill> all) => All = all;
+    private readonly ImmutableArray<int> _uncapped;
+
+    private SessionSkills(ImmutableArray<SessionSkill> all, ImmutableArray<int> uncapped) => (All, _uncapped) = (all, uncapped);
 
     public ImmutableArray<SessionSkill> All { get; }
 
     public SessionSkill this[Skill skill] => All[(int)skill];
+
+    /// <summary>ARC-SCRIPT-4042: the skill's level before its key stat's cap (<see cref="SkillRules.UncappedLevel"/>).</summary>
+    public int Uncapped(Skill skill) => _uncapped[(int)skill];
 
     /// <summary>
     /// The skills of a sheet under its modifiers: each level through <see cref="SkillRules.Level"/> with the effective key stat and
@@ -54,6 +59,7 @@ public sealed class SessionSkills
     {
         var melee = AutoLevelRules.BasicSkillLevel(sheet, modifiers, (int)Skill.Melee);
         var skills = ImmutableArray.CreateBuilder<SessionSkill>(SkillRules.Count);
+        var uncapped = ImmutableArray.CreateBuilder<int>(SkillRules.Count);
         for (var skill = Skill.Bow; skill <= Skill.DisarmTraps; skill++)
         {
             var tech = SkillRules.IsTech(skill);
@@ -61,8 +67,9 @@ public sealed class SessionSkills
             var stored = tech ? sheet.TechSkills[index] : sheet.BasicSkills[index];
             var level = tech ? AutoLevelRules.TechSkillLevel(sheet, modifiers, index) : AutoLevelRules.BasicSkillLevel(sheet, modifiers, index);
             skills.Add(new(skill, stored, SkillRules.Points(stored), level, SkillRules.Training(skill, stored, sheet.Monstrous, melee, sheet.Level)));
+            uncapped.Add(AutoLevelRules.UncappedSkillLevel(sheet, modifiers, skill));
         }
-        return new(skills.MoveToImmutable());
+        return new(skills.MoveToImmutable(), uncapped.MoveToImmutable());
     }
 }
 

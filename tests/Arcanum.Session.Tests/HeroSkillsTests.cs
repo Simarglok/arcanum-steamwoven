@@ -228,6 +228,9 @@ public sealed class HeroSkillsTests
         Assert.AreEqual(GameSessionFailure.None, owner.LevelFollower(owner.Version, follower, AdvancementModifiers.None, new(1, 4)).Failure);
         var sheet = owner.QueryNpcAdvancement("follower")!.Sheet;
         var defending = map.WithSheet(sheet);
+        // ARC-SCRIPT-4042: a levelled follower's choice carries its sheet's weapon levels before the cap of the sheet's dexterity 9 (11 at most).
+        var armed = map.WithSheet(sheet with { BasicSkills = sheet.BasicSkills.SetItem((int)Skill.Melee, 5) }).Chooser(new LifeState(0, 0, 0, LifeConditions.None, 0));
+        Assert.AreEqual((11, 20), (armed.MeleeLevel, armed.Uncapped!.Value.Melee));
         var state = new LifeState(0, 0, 0, LifeConditions.None, 0);
         Assert.AreEqual(0, map.Combatant(LifeRules.Evaluate(state, map.Facts), state, owner.Rules.Combat).DodgeLevel, "the map data: no dodge");
         Assert.AreEqual((8, sheet.Level), (defending.Combatant(LifeRules.Evaluate(state, defending.Facts), state, owner.Rules.Combat).DodgeLevel, defending.Level),
