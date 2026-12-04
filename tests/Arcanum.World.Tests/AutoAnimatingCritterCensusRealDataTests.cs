@@ -14,7 +14,7 @@ namespace Arcanum.World.Tests;
 public sealed class AutoAnimatingCritterCensusRealDataTests
 {
     private const int ObjectFlagsSlot = 18, CritterFlags2Slot = 37, NpcFlagsSlot = 69, NpcType = AreaNpcRouteReader.NpcType;
-    private const uint AutoAnimates = 0x2, OffOrDestroyed = 0x102, Wanders = 0x1000, WandersInDark = 0x2000;
+    private const uint AutoAnimates = 0x2, OffOrNotDrawn = 0x102, Wanders = 0x1000, WandersInDark = 0x2000;
 
     [TestMethod, TestCategory("RealData")]
     public void The_placed_npc_rows_with_the_auto_animate_bit_are_counted()
@@ -58,13 +58,13 @@ public sealed class AutoAnimatingCritterCensusRealDataTests
                 if (wanders) wanderers++;
                 if ((Flags(item, CritterFlags2Slot) & AutoAnimates) == 0) continue;
                 auto++; autoMaps.Add(map.Name); autoPrototypes.Add(item.PrototypeNumber ?? -1);
-                if ((Flags(item, ObjectFlagsSlot) & OffOrDestroyed) != 0) off++;
+                if ((Flags(item, ObjectFlagsSlot) & OffOrNotDrawn) != 0) off++;
                 if (wanders) autoWanderers++;
                 if ((npcFlags & WandersInDark) != 0) autoDarkWanderers++;
             }
         }
         Console.WriteLine($"ARC-AI-3976 auto-animate census maps={maps} mobile-issues={issues} refused-sectors={refused} npc-rows={npcs} wanderers={wanderers} auto-animate={auto} " +
-            $"auto-off-or-destroyed={off} auto-wanderers={autoWanderers} auto-wanderers-in-dark={autoDarkWanderers} auto-maps={autoMaps.Count} auto-prototypes={autoPrototypes.Count}");
+            $"auto-off-or-not-drawn={off} auto-wanderers={autoWanderers} auto-wanderers-in-dark={autoDarkWanderers} auto-maps={autoMaps.Count} auto-prototypes={autoPrototypes.Count}");
         Console.WriteLine($"ARC-AI-3976 maps with auto-animating NPCs: {string.Join(", ", autoMaps)}");
         Assert.AreEqual((81, 0, 0), (maps, issues, refused), "a map, a mobile aggregate or a sector file was not read: the census would be short");
         Assert.AreEqual((3792, 98, 1, 82, 1), (npcs, auto, off, autoWanderers, autoDarkWanderers), "the installed data's auto-animating NPC rows changed (ledger ATB28)");
