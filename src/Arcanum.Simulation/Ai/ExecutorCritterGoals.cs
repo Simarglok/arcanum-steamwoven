@@ -78,6 +78,7 @@ public static partial class AiExecutorRules
     }
 
     // ---- the fidget (goal 2, ARC-COMBAT-3979) ----
+    private const int FidgetFarRecheckMs = 1000;
     // Nodes (descriptor 0x5A5DD0): 1 (playing: 2, else 3), 2 the frame step 0x42CF40 (done: 5), 3 the begin 0x42CDF0 (refused: 4), 4 the round's charge and the end, 5 the continue test 0x4298D0
     // (true: 3 in the same pass). The begin takes the art as it is (animation 0, or the stunned 23 the timed random fidget wrote under a Wine run) and sets frame 0; every frame is shown for one
     // delay, the last included. In combat mode, or auto-animating strictly under 30 tiles from the local PC, the play starts again.
@@ -102,8 +103,15 @@ public static partial class AiExecutorRules
             }
             case 3:
             {
-                if (world.Tile(owner) is not { } at || world.Tile(AiSchedulerRules.Pc) is not { } pc || Distance(at, pc) > TimedFidgetRules.BeginRange
-                    || world.Stoned(owner) || world.Mover(owner).CannotTurn) return Next(4);
+                if (world.Stoned(owner) || world.Mover(owner).CannotTurn) return Next(4);
+                if (world.Tile(owner) is not { } at || world.Tile(AiSchedulerRules.Pc) is not { } pc || Distance(at, pc) > TimedFidgetRules.BeginRange)
+                {
+                    // ATB14, ATB26 (technical bug, both settings): a run that would loop ends here in the original and the idle restart starts the next one at once, for as long as the holder is that far.
+                    // It keeps its run, shows the standing art and asks again later instead.
+                    if (!world.InCombatMode(owner) && !world.AutoAnimates(owner)) return Next(4);
+                    world.ShowArt(owner, StandingAnimation(world, owner), 0);
+                    return new(Move.Restart, Delay: FidgetFarRecheckMs);
+                }
                 var animation = world.ShownAnimation(owner);
                 var begun = StartAnimation(owner, goal with { Animation = animation }, world);
                 return new(Move.Restart, Delay: Math.Max(begun.RestMs, 0), Top: begun);

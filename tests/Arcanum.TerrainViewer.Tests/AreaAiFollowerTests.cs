@@ -206,19 +206,21 @@ public sealed class AreaAiFollowerTests
         return new(session, host, walks, Entity(0), Entity(1)) { Combat = combat };
     }
 
-    // Steps the host frame by frame (50 ms) until the run of the NPC ends; the notices it gave.
+    // Steps the host frame by frame (50 ms) until the run of the NPC ends (a fidget run it then holds in combat mode counts as ended, ARC-COMBAT-4061); the notices it gave.
     private static List<AreaAiNotice> Run(AreaAiHost host, string npc)
     {
         var notices = new List<AreaAiNotice>();
         var now = 0L;
-        for (var frame = 0; frame < 400 && (frame == 0 || host.RunOf(npc) is not null); frame++)
+        for (var frame = 0; frame < 400 && (frame == 0 || ActsOn(host, npc)); frame++)
         {
             host.Frames().AdvanceHost(50); now += 50;
             notices.AddRange(host.DrainNotices());
         }
-        Assert.IsNull(host.RunOf(npc), $"the run of {npc} ended: {host.TraceOf(npc)?.Step}");
+        Assert.IsFalse(ActsOn(host, npc), $"the run of {npc} ended: {host.TraceOf(npc)?.Step}");
         return notices;
     }
+
+    private static bool ActsOn(AreaAiHost host, string npc) => host.RunOf(npc) is { Bottom.Goal: not Arcanum.Simulation.Goals.GoalType.Fidget };
 
     [TestMethod]
     public void Out_of_danger_a_companion_heals_the_hurt_hero_with_its_healing_item_through_the_heal_skill()

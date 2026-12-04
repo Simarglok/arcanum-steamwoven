@@ -184,7 +184,8 @@ public partial class TerrainViewerApp
             {
                 var named = touched.Where(id => id != SessionSpellCaster.Hero).ToArray();
                 EndRuns(); DestroyMade(); CalmWithoutDemaintain(named);
-                for (var idle = 0; idle < 900 && (host!.RunOf(entity) is not null || _spellGoal is not null || _spellMissiles.Count > 0); idle++) Frame();
+                // ARC-COMBAT-4061: a held fidget run is idle (it never ends by itself).
+                for (var idle = 0; idle < 900 && (host!.RunOf(entity) is { Bottom.Goal: not Arcanum.Simulation.Goals.GoalType.Fidget } || _spellGoal is not null || _spellMissiles.Count > 0); idle++) Frame();
                 EndRuns();
                 foreach (var id in named.Append(SessionSpellCaster.Hero)) RestoreFlags(id);
                 session.Heal(session.Version, npcLife, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });

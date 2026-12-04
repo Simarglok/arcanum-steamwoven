@@ -217,7 +217,13 @@ public sealed class ExecutorRulesTests
         public bool HasSkillArt(string npc) => true;
         public bool NpcPickupsOn => true;
         public bool BoomerangInFlight(string npc) => Boomerang;
-        public bool InterruptLowerAnimations(string id) => !InterruptFails;
+        public bool InterruptLowerAnimations(string id)
+        {
+            // A fidget run the interrupt ends frees its holder.
+            if (!InterruptFails && FidgetHolder == id) for (var i = 0; i < Sharers.Count; i++) if (Sharers[i].Id == id) Sharers[i] = Sharers[i] with { Busy = false };
+            return !InterruptFails;
+        }
+        public string? FidgetHolder { get; set; }
         // ARC-AI-1315: the critters on the tile (the finder and the step apart read them) and the please-move start.
         public readonly List<AiTileCritter> Sharers = [];
         public IReadOnlyList<AiTileCritter> TileCritters(string id) => Sharers;
@@ -1090,20 +1096,21 @@ public sealed class ExecutorRulesTests
     }
 
     [TestMethod]
-    public void AnAttackerBusyOnlyThroughItsFidgetFindsNoSharerAndIsFreeAfterItsInterrupt()
+    public void AnAttackerBusyThroughItsFidgetFindsNoSharerAndIsFreeAfterItsInterrupt()
     {
         var world = Arena(1);
-        var attacker = new AiTileCritter(Npc, false, true, true, 1, FidgetOnly: true);
+        var attacker = new AiTileCritter(Npc, false, true, true, 1);
+        world.FidgetHolder = Npc;
         world.Sharers.AddRange([attacker, Critter("oid:a", 2), Critter("oid:b", 3)]);
         Assert.IsNull(AiTileSharerRules.Find(Npc, world.Sharers));
+        // Without the interrupt (a refusal before it) the attacker still holds the fidget: it is left out.
+        Assert.AreEqual(1, AiTileSharerRules.StepApart(world, Npc));
+        CollectionAssert.AreEqual(new[] { "please move oid:b from oid:a" }, world.Calls);
         // A refusal behind the interrupt (the boomerang): the fidget has ended, so the attacker is counted and, with the smallest handle, stays.
+        world.Calls.Clear();
         world.Boomerang = true;
         Assert.AreEqual(AiStartRefusal.BoomerangInFlight, AiExecutorRules.StartAttack(world, Npc, Foe, null, null).Refusal);
         CollectionAssert.AreEqual(new[] { "please move oid:b from " + Npc, "please move oid:a from " + Npc }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
-        // Without the interrupt (a refusal before it) the attacker still holds the fidget: it is left out.
-        world.Calls.Clear();
-        Assert.AreEqual(1, AiTileSharerRules.StepApart(world, Npc));
-        CollectionAssert.AreEqual(new[] { "please move oid:b from oid:a" }, world.Calls);
     }
 
     [TestMethod]

@@ -117,7 +117,6 @@ public static partial class AiExecutorRules
     /// started a run in its subturn hook or ended its subturn there, and the gate refuses every other critter.
     /// </summary>
     [OriginalFunction(0x4B4320, OriginalFunctionScope.Partial)]
-    [OriginalFunction(0x435BD0, OriginalFunctionScope.Partial)]
     public static bool FidgetAfterRun(IAiPerformWorld world, string id, bool combatMode, bool autoAnimates, bool animating, bool artAllows)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -280,7 +279,7 @@ public static partial class AiExecutorRules
         if (refusal == AiStartRefusal.None && world.BoomerangInFlight(attacker)) refusal = AiStartRefusal.BoomerangInFlight;
         if (refusal != AiStartRefusal.None)
         {
-            AiTileSharerRules.StepApart(world, attacker, ownFidgetEnded: refusal == AiStartRefusal.BoomerangInFlight);
+            AiTileSharerRules.StepApart(world, attacker);
             return new(AiPerformKind.Attack, current, refusal);
         }
         var mover = world.Mover(attacker);
