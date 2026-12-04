@@ -5,9 +5,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 import tempfile
+import textwrap
+import time
 import unittest
+from unittest.mock import patch
 from tools.local_dev import gamepad_export_gates as gates
 
 HEAD = 'a' * 40
@@ -154,6 +159,79 @@ class GamepadGateTests(unittest.TestCase):
                    status='passed', isolatedTestStorage=True, legacyUnchanged=True, operations=[])
         (self.evidence / 'source-preset-persistence.json').write_text(json.dumps(row))
         with self.assertRaisesRegex(ValueError, 'restart'): gates.validate_persistence(self.evidence, 'source', HEAD)
+
+
+# Bounded sleeps, so even a broken gate leaves no lasting process behind.
+GRANDCHILD = textwrap.dedent("""
+    import os, signal, sys, time
+    if sys.argv[2] == 'stubborn': signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    with open(sys.argv[1] + '.new', 'w') as stream: stream.write(str(os.getpid()))
+    os.rename(sys.argv[1] + '.new', sys.argv[1])
+    time.sleep(40)
+""")
+CHILD = textwrap.dedent("""
+    import os, signal, subprocess, sys, time
+    subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[2], sys.argv[3]])
+    while not os.path.exists(sys.argv[2]): time.sleep(0.01)
+    if sys.argv[4] == 'killed': os.kill(os.getpid(), signal.SIGKILL)
+    if sys.argv[4] == 'sleeps': time.sleep(40)
+    raise SystemExit(int(sys.argv[4]))
+""")
+
+
+class GamepadGateProcessGroupTests(unittest.TestCase):
+    """ARC-DEV-4051: a gate returns only after every process of its command's group has ended."""
+    def setUp(self):
+        self.work = tempfile.TemporaryDirectory(prefix='gamepad-gate-group-', dir=os.environ.get('TMPDIR'))
+        self.addCleanup(self.work.cleanup)
+        self.evidence = Path(self.work.name).resolve()
+        self.marker = self.evidence / 'grandchild.pid'
+        patcher = patch.object(gates, 'GATE_GRACE_SECONDS', 1.0); patcher.start(); self.addCleanup(patcher.stop)
+
+    def command(self, ending, grandchild='plain'):
+        return [sys.executable, '-c', CHILD, GRANDCHILD, str(self.marker), grandchild, ending]
+
+    def assert_ended(self):
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(self.marker.read_text()), 0)
+
+    def gate(self, ending, grandchild='plain'):
+        code = gates.run_gate(self.evidence, HEAD, 'sdk-info.log', self.command(ending, grandchild))
+        self.assert_ended()
+        receipt = json.loads((self.evidence / 'sdk-info.log.result.json').read_text())
+        log = (self.evidence / 'sdk-info.log').read_bytes()
+        self.assertEqual((receipt['exitCode'], receipt['logSha256']), (code, hashlib.sha256(log).hexdigest()))
+        return code, log
+
+    def test_timed_out_gate_ends_the_grandchild(self):
+        with patch.object(gates, 'GATE_BUDGET_SECONDS', 5):
+            code, log = self.gate('sleeps')
+        self.assertEqual(code, 124)
+        self.assertIn(b'GAMEPAD_GATE_TIMEOUT_5s', log)
+
+    def test_killed_child_gate_ends_the_grandchild(self):
+        self.assertEqual(self.gate('killed')[0], -signal.SIGKILL)
+
+    def test_failed_child_gate_ends_a_grandchild_that_ignores_sigterm(self):
+        code, log = self.gate('3', 'stubborn')
+        self.assertEqual(code, 3)
+        self.assertIn(b'GAMEPAD_GATE_LEFTOVER_PROCESSES_STOPPED', log)
+
+    def test_stopped_runner_ends_the_gate_group_and_leaves_no_receipt(self):
+        runner = subprocess.Popen([sys.executable, '-B', '-m', 'tools.local_dev.gamepad_export_gates',
+                                   '--evidence', str(self.evidence), '--head', HEAD, '--log', 'sdk-info.log', '--',
+                                   *self.command('sleeps')], cwd=Path(__file__).resolve().parents[2])
+        try:
+            deadline = time.monotonic() + 20
+            while not self.marker.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            runner.send_signal(signal.SIGTERM)
+            self.assertEqual(runner.wait(30), -signal.SIGTERM)
+        finally:
+            if runner.poll() is None:
+                runner.kill(); runner.wait()
+        self.assert_ended()
+        self.assertFalse((self.evidence / 'sdk-info.log.result.json').exists())
 
 
 if __name__ == '__main__': unittest.main()

@@ -8,14 +8,21 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import struct
 import subprocess
+import time
 import zlib
 from . import config
+from . import run_queue
 from . import gamepad_matrix_authority as matrix_authority
 from . import gamepad_export_locks
 
 TASK = 'ARC-GPAD-005'
+GATE_BUDGET_SECONDS = 180
+GATE_GRACE_SECONDS = 5.0  # SIGTERM to SIGKILL; under the launch queue's own grace, so a queue stop ends the gate first
+GATE_POLL_SECONDS = 0.05
+STOP_SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 GATES = {
     'sdk-info': 'sdk-info.log', 'locked-restore': 'locked-restore.log',
     'locked-tests-restore': 'locked-tests-restore.log', 'release-build': 'release-build.log',
@@ -253,6 +260,65 @@ def validate_reports(evidence: Path, head: str) -> set[str]:
     return required
 
 
+def _group_ended(child: subprocess.Popen, seconds: float | None) -> bool:
+    """Wait up to `seconds` (None: without limit) for the gate's command and every member of its group to end."""
+    deadline = None if seconds is None else time.monotonic() + seconds
+    while child.poll() is None or run_queue._signal_started_group(child.pid, 0):
+        if deadline is not None and time.monotonic() >= deadline:
+            return False
+        time.sleep(GATE_POLL_SECONDS)
+    return True
+
+
+def _end_group(child: subprocess.Popen) -> bool:
+    """ARC-DEV-4051: nothing of the gate's process group outlives it. True when something was left to stop. After
+    SIGKILL the wait has no limit: a returned status would let `clean` take the step as ended."""
+    if _group_ended(child, 0):
+        return False
+    run_queue._signal_started_group(child.pid, signal.SIGTERM)
+    if not _group_ended(child, GATE_GRACE_SECONDS):
+        run_queue._signal_started_group(child.pid, signal.SIGKILL)
+        _group_ended(child, None)
+    return True
+
+
+def run_command(command: list[str], stream, budget: float, environment: dict[str, str]) -> int:
+    """Run one gate command as the leader of its own process group and return only when the whole group has ended,
+    whatever ended the command: its own exit, a signal or the budget (124). A stop signal to this process, which no
+    longer reaches the command by itself, ends the group first and is then raised again."""
+    stops: list[int] = []
+    previous = {number: signal.getsignal(number) for number in STOP_SIGNALS}
+    for number, handler in previous.items():
+        if handler != signal.SIG_IGN:
+            signal.signal(number, lambda received, _frame: stops.append(received))
+    child = None
+    timed_out = left = False
+    try:
+        child = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+                                 env=environment, start_new_session=True)
+        deadline = time.monotonic() + budget
+        while child.poll() is None and not stops:
+            if time.monotonic() >= deadline:
+                timed_out = True
+                break
+            time.sleep(GATE_POLL_SECONDS)
+    finally:
+        if child is not None:
+            left = _end_group(child)
+        for number, handler in previous.items():
+            if handler != signal.SIG_IGN:
+                signal.signal(number, handler)
+        if stops:
+            signal.raise_signal(stops[0])
+            raise KeyboardInterrupt  # a caller's handler that returns still gets no ordinary status
+    if timed_out:
+        stream.write(('\nGAMEPAD_GATE_TIMEOUT_%ds\n' % budget).encode())
+        return 124
+    if left:
+        stream.write(b'\nGAMEPAD_GATE_LEFTOVER_PROCESSES_STOPPED\n')
+    return child.returncode
+
+
 def run_gate(evidence: Path, head: str, name: str, command: list[str]) -> int:
     if not re.fullmatch(r'[0-9a-f]{40}', head) or name not in GATES.values() or not command:
         raise ValueError('unsupported exact-head gamepad gate')
@@ -277,15 +343,11 @@ def run_gate(evidence: Path, head: str, name: str, command: list[str]) -> int:
         binding = context['binding']
         environment.update(ARCANUM_GAMEPAD_MATRIX_NONCE=binding['nonce'], ARCANUM_GAMEPAD_INPUT_MAP_SHA256=binding['inputMapSha256'],
             ARCANUM_GAMEPAD_BUILD_RECEIPT_SHA256=binding['buildReceiptSha256'], ARCANUM_GAMEPAD_RUNTIME_SHA256=binding['runtimeInventorySha256'])
-    budget = matrix_authority.MATRIX_BUDGET_SECONDS if name in ('source-preset-matrix.log', 'exported-preset-matrix.log') else 180
+    # The frame-paced 54-tuple matrix shares its finite budget with the
+    # runtime receipt check; every other gate keeps 180 s.
+    budget = matrix_authority.MATRIX_BUDGET_SECONDS if name in ('source-preset-matrix.log', 'exported-preset-matrix.log') else GATE_BUDGET_SECONDS
     with log_path.open('xb') as stream:
-        try:
-            # The frame-paced 54-tuple matrix shares its finite budget with the
-            # runtime receipt check; every other gate keeps 180 s.
-            result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, timeout=budget, check=False, env=environment)
-            code = result.returncode
-        except subprocess.TimeoutExpired:
-            stream.write(('\nGAMEPAD_GATE_TIMEOUT_%ds\n' % budget).encode()); code = 124
+        code = run_command(command, stream, budget, environment)
     if export_locks is not None:
         # Retain the actual child MSBuild output that Godot otherwise puts in
         # overwritten per-configuration logs. Never manufacture absent lines.
