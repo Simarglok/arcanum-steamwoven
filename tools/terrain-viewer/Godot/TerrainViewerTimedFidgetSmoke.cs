@@ -59,6 +59,8 @@ public partial class TerrainViewerApp
             for (long until = 0; (AreaAiHostNow() is null || SpellCasterNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaAiHostNow() is not null && SpellCasterNow() is not null, "the AI host and the cast host are built");
             await Settle(10);
+            // First, while nothing around the hero fights yet.
+            await ObserveRightReleaseFidgetAsync(session, Settle, Shot, Require);
             await ObserveAutoAnimatorFidgetAsync(session, Settle, Shot, Require);
             // 1. The chain's own event: armed by the frames, due 4 s of real time later.
             var events = _timedFidget.Events;
@@ -179,7 +181,6 @@ public partial class TerrainViewerApp
                 $"the hero's fidget asked for sound {expected} (asked {_heroFidgetSounds - heroSounds}, last {_heroFidgetSoundId})");
             await Settle(4);
             Require(_worldActor.DownPose is null, "the hero is drawn standing again");
-            await ObserveRightReleaseFidgetAsync(session, Settle, Require);
             GD.Print("ARC-COMBAT-3979 native-smoke fidget PASS " + System.Text.Json.JsonSerializer.Serialize(new
             {
                 events = _timedFidget.Events, starts = _timedFidgetStarts, sounds = _timedFidgetSounds, npcFrames = played, heroStunFrames = stunned,
@@ -196,15 +197,17 @@ public partial class TerrainViewerApp
 
     // ARC-COMBAT-4100 (ATB32, ATB35): the right release of a hero walking in combat mode keeps the mode, ends the walk and leaves a held fidget with the hero facing the pointer's tile;
     // the next release, over that fidget, leaves combat mode and holds none.
-    private async Task ObserveRightReleaseFidgetAsync(GameSessionOwner session, Func<int, Task> settle, Action<bool, string> require)
+    private async Task ObserveRightReleaseFidgetAsync(GameSessionOwner session, Func<int, Task> settle, Func<string, string, Task> shot, Action<bool, string> require)
     {
         const string pc = AiSchedulerRules.Pc;
         bool Holds() => session.QueryGoals().MainRunOf(pc) is { Bottom.Goal: GoalType.Fidget };
         if (_worldActor.Session is not AreaGridSession) { require(false, "the hero has no grid"); return; }
+        string State() => $"combat={HeroInCombatMode} round={session.QueryCombatRound() is not null} runs={string.Join(",", session.QueryGoals().RunsOf(pc).Select(r => $"{r.Bottom.Goal}"))} art={AreaAiHostNow()?.ArtOf(pc)} concealed={HeroConcealed} idle={HeroIdleForRound()} active={HeroActing(session)} notice={_combatModeNotice}";
+        GD.Print("ARC-COMBAT-4100 fidget right-release before " + State());
         if (!HeroInCombatMode) ToggleCombatMode();
         require(HeroInCombatMode, "the hero entered combat mode: " + _combatModeNotice);
         await settle(2);
-        require(Holds(), "the entry gave the hero a held fidget");
+        require(Holds(), "the entry gave the hero a held fidget: " + State());
         CellCoord Cell() => ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
         bool Settled() => ((AreaGridSession)_worldActor.Session!).State.Phase == MovementPhase.Settled;
         var from = Cell();
@@ -232,6 +235,17 @@ public partial class TerrainViewerApp
         for (var i = 0; i < 100 && !Settled(); i++) await settle(1);
         await settle(2);
         require(Settled() && Holds() && _worldActor.StandingFacing == rotation, $"the standing hero holds the fidget and faces the pointer (facing {_worldActor.StandingFacing}, wanted {rotation})");
+        // The standing hero's fidget keeps the written facing while it plays its frames.
+        var seen = new SortedSet<int>();
+        // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+        for (var i = 0; i < 60 && seen.Count < 4; i++)
+        {
+            var frame = AreaAiHostNow()?.ArtOf(pc)?.Frame ?? 0;
+            if (seen.Add(frame)) await shot($"release-{frame}", pc);
+            require(_worldActor.StandingFacing == rotation, $"the playing fidget keeps the facing (frame {frame}, facing {_worldActor.StandingFacing})");
+            await settle(1);
+        }
+        require(seen.Count > 1, "the held fidget played after the release: " + string.Join(",", seen));
         WorldRightRelease(screen);
         await settle(2);
         require(!HeroInCombatMode && !Holds(), "the release over the held fidget left combat mode and holds none");
