@@ -217,6 +217,7 @@ public partial class AreaMessageLogView : Control
             label.AddThemeFontSizeOverride("font_size", text.Font == AreaMessageFont.Title ? TitleFontSize : text.Font == AreaMessageFont.Number ? TitleFontSize : TextFontSize);
             label.Modulate = Colour(text.Colour);
             label.HorizontalAlignment = text.Right ? HorizontalAlignment.Right : text.Centre ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            label.VerticalAlignment = text.Middle ? VerticalAlignment.Center : VerticalAlignment.Top;
             label.Position = Local(text.Rect.X, text.Rect.Y);
             label.Text = text.Text;
             // A rectangle at least one of the viewer's lines high: Godot draws no line taller than the label (the original's fonts
@@ -258,7 +259,9 @@ public partial class AreaMessageLogView : Control
         {
             var (face, lineHeight) = (fonts.Face(text.Font), fonts.LineHeight(text.Font));
             var shown = text.Text;
-            var placed = AreaTextFontLayout.Place(face.Font, lineHeight, text.Rect, shown, text.Right, text.Centre);
+            // A text centred both ways is one line (as a pane's hover name, 0x5509C0).
+            var placed = text.Middle ? AreaTextFontLayout.Centred(face.Font, lineHeight, text.Rect, shown)
+                : AreaTextFontLayout.Place(face.Font, lineHeight, text.Rect, shown, text.Right, text.Centre);
             while (text.Truncate && shown.Length > 0 && !placed.Fits)
             {
                 shown = shown[..^1];

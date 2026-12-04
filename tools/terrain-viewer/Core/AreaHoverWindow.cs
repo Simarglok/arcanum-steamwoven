@@ -9,7 +9,7 @@ using Arcanum.World;
 namespace Arcanum.TerrainViewer.Core;
 
 /// <summary>Which of the message window's hovered-object windows an object type gets (0x553BE0's dispatch, OH5): an item's window, a
-/// portal's, a container's, a scenery's, a critter's panel, a trap's name as a hover text, or nothing (a wall, a projectile).</summary>
+/// portal's, a container's, a scenery's, a critter's panel, a trap's name alone, or nothing (a wall, a projectile).</summary>
 public enum AreaHoverWindowKind { None, Item, Portal, Container, Scenery, Critter, Trap }
 
 /// <summary>

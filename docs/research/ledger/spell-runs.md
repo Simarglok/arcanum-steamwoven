@@ -714,7 +714,7 @@ stays inside `.text`.
 (0x550150, 0x5507E0, 0x5508C0, 0x5529C0 cases 7–9, 0x57CCF0 → 0x554F10's first part, 0x573C74: F1, implemented). Left at F0: the weapon
 and armour lines 0x555910 and 0x555B50 (with 0x555780), the getters 0x465CF0, 0x4614A0, 0x461700, 0x461370, 0x462410, 0x463110 and
 0x5045A0 the item window reads, the action-point preview 0x4B7790, the window-mode extras 0x578330, 0x5786C0 and 0x578760, and the hook
-0x64C6D4 (set once at the game's init, 0x541552).
+0x64C6D4 (settled by ARC-UI-4004, [OH23](ui-audio.md#hovered-object-arc-ui-057): its only store, through 0x541552, writes 0).
 
 ## Maintain bar (ARC-MAGIC-026)
 
