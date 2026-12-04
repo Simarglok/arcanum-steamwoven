@@ -269,8 +269,8 @@ public sealed class HeroStackThrowScriptTests
     {
         using var owner = Hero();
         var host = new Host();
-        // A dialog is no command of an item event: the run is refused and nothing of it is applied.
-        host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.Dialog, (Number, 1)), C(ScrCatalogue.Action.ReturnRunDefault));
+        // An effect the session has no rule for: the run cannot be applied, so nothing of the move is (ARC-SCRIPT-3527: a command outside the set would only fail its line).
+        host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var revision = owner.Version.Revision;
         var result = owner.ThrowHeroItem(owner.Version, Ammo(owner, host, 12));
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (result.Disposition, result.Failure, owner.Version.Revision));

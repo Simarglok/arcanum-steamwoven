@@ -211,6 +211,7 @@ public sealed class ScrNpcStateTests
         var host = new FakeHost();
         host.Attach(Npc, ScrPoint.Heartbeat, Script, program);
         var run = ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null), host, new() { Admission = new("test-without", Narrow.Conditions, Narrow.Actions.Except(ScrAdmissionSet.NpcStateActions), Narrow.ValueKinds, Narrow.FocusKinds, counterIndexWraps: true) });
-        Assert.AreEqual(ScrOutcome.Refused, run.Outcome);
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, ScrCatalogue.Action.CritterDisband), (run.Stop, run.FirstFailure()!.Type));
+        Assert.IsTrue(run.Effects.IsEmpty);
     }
 }

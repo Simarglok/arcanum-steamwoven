@@ -314,10 +314,11 @@ public sealed class AreaItemScriptBlessingTests
                 Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, entity).Disposition);
                 var given = session.GiveItemToContainer(session.Version, holder.Entity, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session));
                 var at = $"altar {altar.Script}, item name {name}: {given.Failure}";
-                // Script 2146 also asks action 111, which the interpreter does not model (#3528): every offering to it stays refused.
+                // Script 2146 also asks action 111, which the interpreter does not model (#3528): that line fails alone (ARC-SCRIPT-3527) and the run's own return
+                // declines every offering here with nothing applied.
                 if (altar.Script == 2146)
                 {
-                    Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (given.Disposition, given.Failure), at);
+                    Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionFailure.None, SessionScriptPoint.Transfer), (given.Disposition, given.Failure, given.DeclinedBy), at);
                     continue;
                 }
                 var granted = Held(session, SessionBlessingKind.Blessing);

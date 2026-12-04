@@ -360,7 +360,7 @@ public sealed partial class GameSessionOwner
         /// <summary>ARC-SCRIPT-2880: the map changes the runs plan (the change art number actions), which the commit writes; the caller that writes changes of its own checks that both fit together.</summary>
         internal IReadOnlyList<MapChangeEdit> PlannedArtEdits => _artEdits.AsReadOnly();
         /// <summary>ARC-MAGIC-1830: the eye candy requests (<see cref="ScrEffects.EyeCandies"/>) of the runs so far, in run and action order, for the host to show as it shows the lines (<see cref="Messages"/>) once the runs are applied; a run the session refused has none.</summary>
-        internal IReadOnlyList<ScrEyeCandy> EyeCandies => _runs.Where(run => run.Run.Outcome != ScrOutcome.Refused).SelectMany(run => run.Run.Effects.EyeCandies).ToArray();
+        internal IReadOnlyList<ScrEyeCandy> EyeCandies => _runs.SelectMany(run => run.Run.Effects.EyeCandies).ToArray();
         /// <summary>Whether committing changes the session: a flag write, a script store cell that differs from the session's (ARC-DEV-152),
         /// a slot or an effect change, a deferred call to schedule or one to remove that is pending (ARC-MAGIC-041).</summary>
         internal bool Changes => _writes.Count > 0 || _slots.Count > 0 || _steps.Count > 0 || _npcOps.Count > 0 || RecipientChanges || _owner.EffectiveChanges(_artEdits).Length > 0 || _owner.ScriptCallsChange(_calls) || _reads.StoreChanges || _questRecords.Count > 0 || _questShared.Count > 0 || _questGains.Count > 0 || GeneratorChanges
@@ -690,6 +690,8 @@ public sealed partial class GameSessionOwner
             var lastAward = -1; var firstChange = int.MaxValue; var callEx = false;
             for (var i = 0; i < trace.Count; i++)
             {
+                // A failed line ran no action (ARC-SCRIPT-3527).
+                if (trace[i].Failed) continue;
                 var action = trace[i].Action;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.SetPcQuestState or Arcanum.Data.Scripts.ScrCatalogue.Action.GiveQuestExperience) lastAward = i;
                 if (IsEffectAction(action)) firstChange = Math.Min(firstChange, i);
@@ -711,6 +713,7 @@ public sealed partial class GameSessionOwner
             var lastAward = -1; var firstScheme = int.MaxValue; var callEx = false;
             for (var i = 0; i < trace.Count; i++)
             {
+                if (trace[i].Failed) continue;
                 var action = trace[i].Action;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.SetPcQuestState or Arcanum.Data.Scripts.ScrCatalogue.Action.GiveQuestExperience) lastAward = i;
                 if (action == Arcanum.Data.Scripts.ScrCatalogue.Action.SetAutoLevelScheme) firstScheme = Math.Min(firstScheme, i);
@@ -785,6 +788,7 @@ public sealed partial class GameSessionOwner
             var lastRead = -1; var firstAward = int.MaxValue; var callEx = false;
             for (var i = 0; i < trace.Count; i++)
             {
+                if (trace[i].Failed) continue;
                 var action = trace[i].Action;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.GetStat or Arcanum.Data.Scripts.ScrCatalogue.Action.MagickTechAdjustment) lastRead = i;
                 if (action is Arcanum.Data.Scripts.ScrCatalogue.Action.SetPcQuestState or Arcanum.Data.Scripts.ScrCatalogue.Action.GiveQuestExperience) firstAward = Math.Min(firstAward, i);
@@ -801,6 +805,7 @@ public sealed partial class GameSessionOwner
             var lastRead = -1; var firstChange = int.MaxValue; var callEx = false;
             for (var i = 0; i < trace.Count; i++)
             {
+                if (trace[i].Failed) continue;
                 var action = trace[i].Action;
                 if (action == readAction) lastRead = i;
                 if (IsEffectAction(action)) firstChange = Math.Min(firstChange, i);
@@ -816,6 +821,7 @@ public sealed partial class GameSessionOwner
             var made = 0;
             foreach (var step in run.Trace)
             {
+                if (step.Failed) continue;
                 if (IsCall(step.Action)) return null;
                 if (step.Action is Arcanum.Data.Scripts.ScrCatalogue.Action.AddEffect or Arcanum.Data.Scripts.ScrCatalogue.Action.RemoveEffect) made++;
                 else if (IsEffectAction(step.Action)) return null;
@@ -1076,13 +1082,13 @@ public sealed partial class GameSessionOwner
     }
 
     // What the session applies from an item script run: global flags, printed lines and (ARC-SCRIPT-042) effect changes, slots and eye
-    // candy, which ItemScriptRuns checks. A script outside the admitted set, a trap object to destroy and anything else refuse the move; a
+    // candy, which ItemScriptRuns checks. A trap object to destroy and anything else refuse the move (a command outside the set only fails its line, ARC-SCRIPT-3527); a
     // flag outside the session's domain and a line the host cannot show do too. Host reads only.
     private GameSessionFailure ItemScriptEffects(ScrRunResult run, ISessionItemScriptHost scripts, List<SessionScriptMessage> messages, bool npcTriggerer)
     {
         // A script file that exists but cannot be read is not the original's missing file: refused, not skipped. ARC-DEV-366: a question the
         // session cannot answer (get stat of a stat it does not hold, GS3) ends the dispatch as not modelled with nothing applied: refused too.
-        if (run.Outcome == ScrOutcome.Refused || run.Stop is ScrStop.NotModelled) return GameSessionFailure.ItemScriptUnsupported;   // recorded by the dispatcher
+        if (run.Stop is ScrStop.NotModelled) return GameSessionFailure.ItemScriptUnsupported;   // recorded by the dispatcher
         if (run.Stop == ScrStop.UnreadableScript) return ItemScriptUnsupported(run, "a script file that cannot be read");
         var effects = run.Effects;
         // ARC-MAGIC-041: the deferred calls are the session's now (the move puts them in the event queue as it commits).

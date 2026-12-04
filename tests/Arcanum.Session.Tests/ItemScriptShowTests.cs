@@ -75,7 +75,7 @@ public sealed class ItemScriptShowTests
     [TestMethod]
     public void A_refused_run_hands_nothing_up()
     {
-        var (owner, entity, host) = Setup(C(ScrCatalogue.Action.PlaySoundScheme, (Number, 15), (Number, 39)), C(ScrCatalogue.Action.Dialog, (Number, 10)));
+        var (owner, entity, host) = Setup(C(ScrCatalogue.Action.PlaySoundScheme, (Number, 15), (Number, 39)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)));
         using var _ = owner;
         var ran = owner.RunItemExamine(owner.Version, entity, host);
         Assert.AreEqual(GameSessionDisposition.Rejected, ran.Disposition);

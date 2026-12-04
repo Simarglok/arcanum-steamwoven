@@ -190,7 +190,7 @@ public sealed class AreaEventsTests
             // 793: remove the pending call of script 791 for the attachee; 794: start a dialog (the viewer does not run it).
             File.WriteAllBytes(Path.Combine(root.FullName, "scr", "00793remove.scr"), Program((125, [(3, 791), (1, 0)]), (1, [])));
             File.WriteAllBytes(Path.Combine(root.FullName, "scr", "00794talk.scr"), Program((4, [(3, 1), (0, 0)]), (1, [])));
-            // 792: a float line, which the viewer's set does not admit.
+            // 792: a float line, which the viewer's set without a use host does not admit.
             File.WriteAllBytes(Path.Combine(root.FullName, "scr", "00792float.scr"), Program((23, [(3, 1), (1, 0)]), (1, [])));
             using var content = AreaContentRoot.OpenScripts(Path.Combine(root.FullName, "modules", "Syn.dat")).Content!;
             using var source = new AreaOwnerFixture(motionBodies: true);
@@ -226,11 +226,15 @@ public sealed class AreaEventsTests
             Assert.IsTrue(Flag(session, 9));
             Assert.AreEqual(0, session.QueryScriptCalls().Count);
 
-            // A call the viewer cannot run is consumed and its reason kept.
+            // ARC-SCRIPT-3527: a call with a line outside the set runs; the line fails alone.
             Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleScriptCall(session.Version, new(792, 0, pc, null), 1_000).Disposition);
+            var floated = new FrameStep(session, world).AdvanceGame(1_000);
+            Assert.AreEqual((1, 1, ScrCatalogue.Action.FloatLine), (floated.ScriptCalls, floated.ScriptCallsRun, host.LastCall!.LineFailures.Single().Refusal.Type));
+            // A call the viewer cannot run is consumed and its reason kept.
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleScriptCall(session.Version, new(794, 0, pc, null), 1_000).Disposition);
             var missing = new FrameStep(session, world).AdvanceGame(1_000);
             Assert.AreEqual((1, 0), (missing.ScriptCalls, missing.ScriptCallsRun));
-            StringAssert.Contains(world.LastCallRefusal, "ActionNotAdmitted");
+            StringAssert.Contains(world.LastCallRefusal, "no dialog NPC here");
             Assert.IsFalse(new AreaEventWorld(() => null, () => null).RunScriptCall(new(791, 0, pc, null)));
         }
         finally { root.Delete(true); }

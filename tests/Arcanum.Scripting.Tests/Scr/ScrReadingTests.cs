@@ -30,7 +30,8 @@ public sealed class ScrReadingTests
             Do(C(ScrCatalogue.Action.ShowPlaque, N(1500), (Attachee, 0))),
             Do(C(ScrCatalogue.Action.ReturnSkipDefault))));
         var refused = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new() { Admission = ScrAdmissionSet.S7 });
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.ShowBook), (refused.Outcome, refused.Refusal!.Code, refused.Refusal.Type));
+        Assert.AreEqual((ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.ShowBook, 3), (refused.FirstFailure()!.Code, refused.FirstFailure()!.Type, refused.LineFailures.Count));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, 0), (refused.Stop, refused.Effects.Readings.Count), "each line fails alone and the run goes on");
         var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, S7Reading);
         Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, "the run goes on after each request");
         CollectionAssert.AreEqual(new[] { new ScrReadingRequest(ScrReadingKind.Book, 1020, Pc), new ScrReadingRequest(ScrReadingKind.Plaque, 1500, Npc) },

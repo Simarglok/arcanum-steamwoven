@@ -138,24 +138,26 @@ public sealed class ScriptTriggerCensusTests
         Assert.IsTrue(admitted[ScrPoint.Hit] >= 26 && admitted[ScrPoint.CritterHits] == 18 && admitted[ScrPoint.CriticalHit] >= 4, $"{admitted[ScrPoint.Hit]}, {admitted[ScrPoint.CritterHits]}, {admitted[ScrPoint.CriticalHit]}");
     }
 
-    /// <summary>The number of refused run contexts in <c>ScriptTriggerRefusalBaseline.txt</c> (ARC-SCRIPT-3524). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
-    private const int MaxRefusedContexts = 45;
+    /// <summary>The number of run contexts in <c>ScriptTriggerRefusalBaseline.txt</c>: those that reach a line their host's set does not run (ARC-SCRIPT-3527: the line fails alone; no
+    /// context is refused whole). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
+    private const int MaxFailingLineContexts = 15;
 
     /// <summary>
-    /// ARC-DEV-2816 and ARC-SCRIPT-3524 (epic #3523, docs/research/script-trigger-conditions.md): the guard on the refusals of the installed scripts. Over all installed data (every prototype, every map's own sectors and mobiles,
+    /// ARC-DEV-2816 and ARC-SCRIPT-3524 (epic #3523, docs/research/script-trigger-conditions.md): the guard on what the installed scripts reach that no set runs. Over all installed data (every prototype, every map's own sectors and mobiles,
     /// the terrain templates, every dialog file and the three slide scripts) every way a script is entered is a run context (<see cref="ScriptContextCensus"/>): line 0 of each attachment, each dialog return line, the line after each
-    /// dialog action, and the targets of call script, call in, call at and change script. A context is admitted from its line under the set of the host that runs it; the refused ones are pinned in
-    /// <c>ScriptTriggerRefusalBaseline.txt</c> (kind, script, line, first refusal) and counted. A context refused that the baseline lacks fails the test, and so does a baseline row that is admitted now, so the count only falls.
+    /// dialog action, and the targets of call script, call in, call at and change script. Each context is read from its line against the set of the host that runs it; those that reach a line outside it are pinned in
+    /// <c>ScriptTriggerRefusalBaseline.txt</c> (kind, script, line, first such command) and counted. Such a context that the baseline lacks fails the test, and so does a baseline row whose set runs it whole now, so the count only falls.
+    /// A computed goto is no gap: its target is evaluated at run time and every line is reached (ARC-SCRIPT-3527).
     /// Opt-in: <c>DAT_ROOT</c>; <c>ARC_SCRIPT_REFUSAL_BASELINE_WRITE</c>, when set, names the file the current rows are written to (to refresh the baseline); <c>ARC_SCRIPT_CONTEXT_CENSUS</c>, when set, names a JSON file the numbers are written to (numbers only).
     /// </summary>
     [TestMethod, TestCategory("RealData")]
-    public void Refused_installed_script_contexts_match_the_pinned_baseline()
+    public void Installed_script_contexts_with_a_line_outside_the_set_match_the_pinned_baseline()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
         var data = InstalledScriptRoots.Read(root);
         var census = data.Census;
         var contexts = census.Walk();
-        var refused = contexts.Select(c => (Context: c, Refusal: census.Refusal(c))).Where(r => r.Refusal is not null).ToArray();
+        var failing = contexts.Select(c => (Context: c, Command: census.FailingLine(c))).Where(r => r.Command is not null).ToArray();
         // ARC-SCRIPT-3526 (ledger TZ37): the talk set admits print line and queue slide, which the dialog host cannot apply; no installed dialog or deferred-call run reaches either.
         var unapplied = contexts.Where(c => c.Kind is ScriptContextCensus.DialogKind or ScriptContextCensus.CallKind && census.Reaches(c, ScrCatalogue.Action.PrintLine, ScrCatalogue.Action.QueueSlide)).ToArray();
         Assert.AreEqual(0, unapplied.Length, "a dialog or deferred-call run reaches print line or queue slide: " + string.Join("; ", unapplied.Take(10)));
@@ -165,27 +167,27 @@ public sealed class ScriptTriggerCensusTests
                 ScrCatalogue.Action.FloatNewspaperHeadline, ScrCatalogue.Action.QueueSlide, ScrCatalogue.Action.StopScriptEyeCandy, ScrCatalogue.Action.Dialog)
             || census.Tests(c, ScrCatalogue.Condition.HasItemNamed, ScrCatalogue.Condition.IsWieldingItem) || census.Focuses(c, ScrFocusKind.EveryPortalInVicinity, ScrFocusKind.AnyPortalInVicinity)).ToArray();
         Assert.AreEqual(0, unanswered.Length, "an item-event run reaches what its host does not do: " + string.Join("; ", unanswered.Take(10)));
-        var rows = refused.Select(r => FormattableString.Invariant($"{r.Context.Kind}\t{r.Context.Script}\t{r.Context.Line}\t{r.Refusal}")).ToArray();
+        var rows = failing.Select(r => FormattableString.Invariant($"{r.Context.Kind}\t{r.Context.Script}\t{r.Context.Line}\t{r.Command}")).ToArray();
         if (Environment.GetEnvironmentVariable("ARC_SCRIPT_REFUSAL_BASELINE_WRITE") is { Length: > 0 } output) File.WriteAllLines(output, rows);
         if (Environment.GetEnvironmentVariable("ARC_SCRIPT_CONTEXT_CENSUS") is { Length: > 0 } json)
             File.WriteAllText(json, JsonSerializer.Serialize(new
             {
-                contexts = contexts.Count, refused = refused.Length, refused_scripts = refused.Select(r => r.Context.Script).Distinct().Count(),
+                contexts = contexts.Count, failing_line_contexts = failing.Length, failing_line_scripts = failing.Select(r => r.Context.Script).Distinct().Count(),
                 distinct_script_line = contexts.Select(c => (c.Script, c.Line)).Distinct().Count(),
-                refused_script_line = refused.Select(r => (r.Context.Script, r.Context.Line)).Distinct().Count(),
+                failing_line_script_line = failing.Select(r => (r.Context.Script, r.Context.Line)).Distinct().Count(),
                 data.Attachments, data.PrototypeAttachments, data.DialogReturnLines, data.UnreadRecords,
                 absent = census.Absent, traps = census.Traps, unfollowed_clauses = census.Unfollowed.Count, call_ex_clauses = census.CallEx.Count, unhosted_points = census.UnhostedPoints,
-                by_kind = contexts.GroupBy(c => c.Kind).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => new { kind = g.Key, contexts = g.Count(), refused = refused.Count(r => r.Context.Kind == g.Key) }),
-                top_refusals = refused.GroupBy(r => r.Refusal).OrderByDescending(g => g.Select(r => r.Context.Script).Distinct().Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
-                    .Select(g => new { refusal = g.Key, contexts = g.Count(), scripts = g.Select(r => r.Context.Script).Distinct().Count() }),
+                by_kind = contexts.GroupBy(c => c.Kind).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => new { kind = g.Key, contexts = g.Count(), failing = failing.Count(r => r.Context.Kind == g.Key) }),
+                top_commands = failing.GroupBy(r => r.Command).OrderByDescending(g => g.Select(r => r.Context.Script).Distinct().Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+                    .Select(g => new { command = g.Key, contexts = g.Count(), scripts = g.Select(r => r.Context.Script).Distinct().Count() }),
             }, new JsonSerializerOptions { WriteIndented = true }));
         var baseline = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "ScriptTriggerRefusalBaseline.txt")).Where(l => l.Length > 0 && l[0] != '#')
             .Select(l => l.Split('\t')).Select(c => new ScriptContext(c[0], int.Parse(c[1], System.Globalization.CultureInfo.InvariantCulture), int.Parse(c[2], System.Globalization.CultureInfo.InvariantCulture))).ToHashSet();
-        var added = refused.Where(r => !baseline.Contains(r.Context)).Select(r => $"script {r.Context.Script} line {r.Context.Line} at {r.Context.Kind} is refused ({r.Refusal})").ToArray();
-        var gone = baseline.Except(refused.Select(r => r.Context)).Select(c => $"script {c.Script} line {c.Line} at {c.Kind} is admitted now").ToArray();
-        Assert.AreEqual(0, added.Length, "new refusals (fix the host or, when the gap is filed, add the row to the baseline): " + string.Join("; ", added.Take(40)));
-        Assert.AreEqual(0, gone.Length, "the baseline is stale (remove the rows and lower MaxRefusedContexts): " + string.Join("; ", gone.Take(40)));
-        Assert.AreEqual(MaxRefusedContexts, refused.Length, "lower MaxRefusedContexts to the new count");
+        var added = failing.Where(r => !baseline.Contains(r.Context)).Select(r => $"script {r.Context.Script} line {r.Context.Line} at {r.Context.Kind} reaches a line its set does not run ({r.Command})").ToArray();
+        var gone = baseline.Except(failing.Select(r => r.Context)).Select(c => $"script {c.Script} line {c.Line} at {c.Kind} runs whole now").ToArray();
+        Assert.AreEqual(0, added.Length, "new failing lines (fix the host or, when the gap is filed, add the row to the baseline): " + string.Join("; ", added.Take(40)));
+        Assert.AreEqual(0, gone.Length, "the baseline is stale (remove the rows and lower MaxFailingLineContexts): " + string.Join("; ", gone.Take(40)));
+        Assert.AreEqual(MaxFailingLineContexts, failing.Length, "lower MaxFailingLineContexts to the new count");
     }
 
     /// <summary>

@@ -31,7 +31,8 @@ public sealed class ScrPrintLineTests
         var host = new FakeHost();
         host.Attach(Item, InsertItem, 1341, Amulet());
         var refused = ScrDispatcher.RunObject(new(InsertItem, Item, Pc, null), host);
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.ActionNotAdmitted, PrintLine), (refused.Outcome, refused.Refusal!.Code, refused.Refusal.Type));
+        Assert.AreEqual((ScrRefusalCode.ActionNotAdmitted, PrintLine), (refused.FirstFailure()!.Code, refused.FirstFailure()!.Type));
+        Assert.AreEqual(0, refused.Effects.Lines.Count, "the failed lines hand nothing over");
 
         var run = ScrDispatcher.RunObject(new(InsertItem, Item, Pc, null), host, S6);
         Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault), (run.Outcome, run.Stop));

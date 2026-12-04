@@ -103,10 +103,10 @@ public sealed class ScrStoryTimeTests
     }
 
     [TestMethod]
-    public void A_clock_action_with_a_literal_store_is_refused_by_admission()
+    public void A_clock_action_with_a_literal_store_fails_its_line()
     {
         var host = Host(Program(Do(C(ScrCatalogue.Action.GetCurrentHour, N(0))), Do(C(ScrCatalogue.Action.ReturnSkipDefault))));
-        Assert.AreEqual(ScrOutcome.Refused, Beat(host).Outcome);
+        Assert.AreEqual(ScrRefusalCode.WriteToNumber, Beat(host).FirstFailure()!.Code);
     }
 
     [TestMethod]

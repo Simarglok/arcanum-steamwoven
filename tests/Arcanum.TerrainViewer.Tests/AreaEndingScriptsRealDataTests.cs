@@ -132,7 +132,8 @@ public sealed class AreaEndingScriptsRealDataTests
             Assert.IsTrue(admission.IsAdmitted, $"1105 is admitted whole: {admission.Refusal}");
             var run = ScrDispatcher.RunObject(new(ScrPoint.Dialog, host.Object(speaker), host.Pc, null, line), host, new() { Rules = session.Rules.Scripts, Admission = host.RunAdmission });
             Console.WriteLine($"1105 from line {line}: {run.Outcome}/{run.Stop}, fades {string.Join(",", run.Effects.Fades.Select(f => $"movie {f.Movie} seconds {f.Seconds}"))}, slides {run.Effects.Slides.Count}");
-            Assert.AreNotEqual(ScrOutcome.Refused, run.Outcome, run.Refusal?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count, run.FirstFailure()?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
             Assert.IsTrue(host.Apply(run.Effects), $"line {line}: the host applies the run");
             CollectionAssert.AreEqual(new[] { movie }, host.TakeFades().Select(f => f.Movie).ToArray(), $"line {line}: the movie");
             Assert.IsTrue(host.TakeEndGame(), $"line {line}: the end of the game");
@@ -187,7 +188,8 @@ public sealed class AreaEndingScriptsRealDataTests
         using var scene = Stage(content);
         var run = scene.Run(80);
         Console.WriteLine($"1105 from line 80: {run.Outcome}/{run.Stop}, eye candies {run.Effects.EyeCandies.Count}, calls {run.Effects.Calls.Count}, states {string.Join(",", run.Effects.ObjectStates.Select(r => r.Change))}");
-        Assert.AreNotEqual(ScrOutcome.Refused, run.Outcome, run.Refusal?.ToString());
+        Assert.AreEqual(0, run.LineFailures.Count, run.FirstFailure()?.ToString());
+        Assert.AreEqual(0, run.LineFailures.Count);
         Assert.IsTrue(scene.Host.Apply(run.Effects), "the host applies the run");
         var critter = scene.Use.LastTransformed ?? throw new AssertFailedException("no critter made");
         CollectionAssert.AreEqual(new[] { critter.Entity }, scene.Made);
@@ -208,8 +210,9 @@ public sealed class AreaEndingScriptsRealDataTests
         using var content = ConversationSessionFixture.Scripts(root);
         using var scene = Stage(content, 6411, 6426, 6557, 6617);
         var run = scene.Run(53);
-        Console.WriteLine($"1105 from line 53: {run.Outcome}/{run.Stop}, refusal {run.Refusal}, states {string.Join(",", run.Effects.ObjectStates.Select(r => r.Change))}, floats {run.Effects.Floats.Count}, eye candies {run.Effects.EyeCandies.Count}");
-        Assert.AreNotEqual(ScrOutcome.Refused, run.Outcome, run.Refusal?.ToString());
+        Console.WriteLine($"1105 from line 53: {run.Outcome}/{run.Stop}, refusal {run.FirstFailure()}, states {string.Join(",", run.Effects.ObjectStates.Select(r => r.Change))}, floats {run.Effects.Floats.Count}, eye candies {run.Effects.EyeCandies.Count}");
+        Assert.AreEqual(0, run.LineFailures.Count, run.FirstFailure()?.ToString());
+        Assert.AreEqual(0, run.LineFailures.Count);
         Assert.IsTrue(run.Effects.ObjectStates.Count > 0, "the callee's loops reached the NPCs of the vicinity");
         Assert.IsTrue(scene.Host.Apply(run.Effects), "the host applies the run");
         Console.WriteLine($"attacks {scene.Attacks.Count}");
@@ -228,7 +231,7 @@ public sealed class AreaEndingScriptsRealDataTests
         {
             using var scene = Stage(content, 6411, 6426, 6557, 6617);
             var run = scene.Run(line);
-            if (run.Outcome == ScrOutcome.Refused || run.Stop is ScrStop.Refused or ScrStop.NotModelled) { failures.Add($"line {line}: {run.Outcome}/{run.Stop} {run.Refusal} stop line {run.StopLine} trace {string.Join(" ", run.Trace.Select(t => $"{t.Line}:c{t.Condition}/a{t.Action}"))}"); continue; }
+            if (run.LineFailures.Count > 0 || run.Stop is ScrStop.NotModelled) { failures.Add($"line {line}: {run.Outcome}/{run.Stop} {run.FirstFailure()} stop line {run.StopLine} trace {string.Join(" ", run.Trace.Select(t => $"{t.Line}:c{t.Condition}/a{t.Action}"))}"); continue; }
             if (!scene.Host.Apply(run.Effects)) failures.Add($"line {line}: the host refused the run ({scene.Use.TalkStateRefusal(run.Effects)})");
         }
         // Line 57 (a loop over the vicinity that reads each critter's reaction, action 29) reads an NPC that is no dialog speaker through the use host (ARC-SCRIPT-2505, #2505): nothing refuses.

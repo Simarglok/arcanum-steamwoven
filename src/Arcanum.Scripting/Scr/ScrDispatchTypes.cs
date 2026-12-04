@@ -743,9 +743,20 @@ public sealed record ScrTeleport(ScrObjectRef Object, int CatalogueMap, int X, i
     public int RuntimeMap => unchecked(CatalogueMap - 4999);
 }
 
-/// <summary>What the caller does after the event: its normal behaviour, not, or nothing ran because the script is
-/// outside the admitted set (the caller states its own reaction to a refusal).</summary>
-public enum ScrOutcome { RunDefault, SkipDefault, Refused }
+/// <summary>What the caller does after the event: its normal behaviour, or not.</summary>
+public enum ScrOutcome { RunDefault, SkipDefault }
+
+/// <summary>
+/// ARC-SCRIPT-3527: a line of a run that failed alone: the interpreter did not run its refused clause (a command, value or focus kind
+/// outside the admitted set, or a case it does not model) and went on with the next line, as the original does for a type it has no
+/// case for (0x4451B0, 0x447220). Neither action runs when the condition is the refused clause.
+/// </summary>
+public sealed record ScrLineFailure(int Script, ScrRefusal Refusal)
+{
+    public int Line => Refusal.Line;
+    /// <summary>"condition 12" or "action 52".</summary>
+    public string Command => (Refusal.Side == ScrClauseSide.Condition ? "condition " : "action ") + Refusal.Type;
+}
 
 /// <summary>Why a dispatch ended.</summary>
 public enum ScrStop
@@ -771,6 +782,8 @@ public enum ScrStop
     ReturnSkipDefault,
     /// <summary>A return-and-run-default action (E8).</summary>
     ReturnRunDefault,
+    /// <summary>ARC-SCRIPT-3527: a goto whose target is −4 (run default without auto-removal, X6).</summary>
+    GotoRunDefaultKept,
     /// <summary>The last line continued past the end (skip default, auto-removal applies, E7).</summary>
     FellOffEnd,
     /// <summary>A goto to exactly the line count, or a start line outside the script: the line cannot be read
@@ -788,8 +801,6 @@ public enum ScrStop
     /// <summary>A computed global flag number outside 0..3199, which the original would access outside its flag store
     /// (both fixed); the run stops with skip default.</summary>
     IndexOutOfRange,
-    /// <summary>The script is outside the admitted set; nothing ran.</summary>
-    Refused,
     /// <summary>The event itself is not valid (a point outside 0..35, the dialog-override slot, a negative line).</summary>
     InvalidEvent,
     /// <summary>ARC-SCRIPT-018: a call script would nest deeper than <see cref="ScrRunOptions.MaxCallDepth"/>, or the dispatch's
@@ -1200,15 +1211,15 @@ public sealed class ScrEffects
 
 /// <summary>One executed line: the condition, whether it held, the action of the branch taken and where the run went
 /// next (null when the line ended the run).</summary>
-public readonly record struct ScrTraceStep(int Line, int Condition, bool Held, int Action, int? Next);
+public readonly record struct ScrTraceStep(int Line, int Condition, bool Held, int Action, int? Next, bool Failed = false);
 
 /// <summary>The result of one dispatch. <see cref="Script"/> is the number that ran (2188 for a mind-controlled NPC's
 /// dialog), or null when nothing ran.</summary>
 public sealed class ScrRunResult
 {
-    internal ScrRunResult(ScrOutcome outcome, ScrStop stop, int? script, int? stopLine, ScrRefusal? refusal, IReadOnlyList<ScrTraceStep> trace, ScrEffects effects, ScrStopSite? stopSite = null)
+    internal ScrRunResult(ScrOutcome outcome, ScrStop stop, int? script, int? stopLine, IReadOnlyList<ScrTraceStep> trace, ScrEffects effects, ScrStopSite? stopSite = null)
     {
-        StopSite = stopSite; Outcome = outcome; Stop = stop; Script = script; StopLine = stopLine; Refusal = refusal; Trace = trace; Effects = effects;
+        StopSite = stopSite; Outcome = outcome; Stop = stop; Script = script; StopLine = stopLine; Trace = trace; Effects = effects;
     }
 
     public ScrOutcome Outcome { get; }
@@ -1216,8 +1227,10 @@ public sealed class ScrRunResult
     public int? Script { get; }
     /// <summary>The line that ended the run, when one did.</summary>
     public int? StopLine { get; }
-    public ScrRefusal? Refusal { get; }
-    /// <summary>ARC-SCRIPT-3555: the command a refused or not-modelled stop came from (innermost script, line, side, type); null for other stops.</summary>
+    /// <summary>ARC-SCRIPT-3527: the lines of the dispatch (called scripts included) that failed alone, each clause once; empty when every
+    /// executed line ran.</summary>
+    public IReadOnlyList<ScrLineFailure> LineFailures { get; internal set; } = Array.Empty<ScrLineFailure>();
+    /// <summary>ARC-SCRIPT-3555: the command a not-modelled, nesting or unreadable stop came from (innermost script, line, side, type); null for other stops.</summary>
     public ScrStopSite? StopSite { get; internal set; }
     /// <summary>ARC-SCRIPT-3555: the attachment point the run was dispatched from (null when it never reached the interpreter).</summary>
     public int? Point { get; internal set; }
@@ -1228,12 +1241,12 @@ public sealed class ScrRunResult
     public ScrRunResult WithEffects(ScrEffects effects)
     {
         ArgumentNullException.ThrowIfNull(effects);
-        return new(Outcome, Stop, Script, StopLine, Refusal, Trace, effects, StopSite) { Point = Point };
+        return new(Outcome, Stop, Script, StopLine, Trace, effects, StopSite) { Point = Point, LineFailures = LineFailures };
     }
 }
 
 /// <summary>How a dispatch runs: the rule mode's script switches, the admitted set (default <see cref="ScrAdmissionSet.S5"/>,
-/// at most <see cref="ScrAdmissionSet.Latest"/>, admitted for the lines reachable from the event's line), the executed-line
+/// at most <see cref="ScrAdmissionSet.Latest"/>; a clause outside it fails its own line), the executed-line
 /// budget and the call depth.</summary>
 public sealed record ScrRunOptions
 {

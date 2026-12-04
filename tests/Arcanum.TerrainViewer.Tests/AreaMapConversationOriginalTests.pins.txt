@@ -5,14 +5,12 @@
 # The test's use host wires no critter prototypes, vitals, reaction or attack port (map mode wires all four), so a run that transforms an NPC,
 # sets a reaction or orders an attack is left unapplied here (#3209: with stand-ins for the four ports no run was left unapplied).
 dialog NPCs|182
-status EntryNotAdmitted|16
+status EntryNotAdmitted|4
 status GenericGreeting|1
 status ScriptEffectsRejected|25
-status ScriptEnded|30
-status Started|110
-refused entry ActionNotAdmitted type 33|8
-refused entry ActionNotAdmitted type 47|5
-refused entry ComputedGoto type 3|3
+status ScriptEnded|31
+status Started|121
+refused entry NotModelled at action 33 (a question the host cannot answer)|4
 unapplied script 1092 (Attack): a script damage, heal, cast or attack the shown map's use host cannot apply|1
 unapplied script 1937 (Attack): a script damage, heal, cast or attack the shown map's use host cannot apply|1
 unapplied script 2690 (SetReaction): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|1

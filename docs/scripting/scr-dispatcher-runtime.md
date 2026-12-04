@@ -6,8 +6,10 @@ Work item ARC-SCRIPT-008, slice **S2** of the
 [SCR event dispatcher plan](../research/scr-event-dispatcher.md#10-proposed-implementation-slices).
 `Arcanum.Scripting.Scr.ScrDispatcher` decides, runs and reports one script event:
 an object's slot for an attachment point, a tile script, or a sector script. It
-runs only programs that the [static admission](scr-program-admission.md) admits
-for `ScrAdmissionSet.S2`. It reads the game through a host port and changes
+runs a script line by line; a command outside the run's admitted set fails its own
+line ([per-line failure](#per-line-failure-and-the-computed-goto-arc-script-3527)),
+so wherever a section below says a script is refused or not run for such a
+command, only that line is. It reads the game through a host port and changes
 nothing itself: the result carries every change, for the caller to apply as one
 step. Godot-free, net8.0, synchronous. No session binding, no engine event fires
 it yet (see [Not ready](#not-ready)).
@@ -37,18 +39,18 @@ each call), `Admission` (default `S2`; a set the interpreter cannot run is an
 `ArgumentException`) and `MaxExecutedLines` (1..1,000, default the original's
 1,000). Invalid options throw; an event never does.
 
-`ScrRunResult`: `Outcome` (`RunDefault`, `SkipDefault`, or `Refused` when the
-script is outside the admitted set and nothing ran), `Stop` (why it ended),
-`Script` (the number that ran, 2188 for a mind-controlled NPC), `StopLine`,
-`Refusal`, `Trace` (one `ScrTraceStep` per executed line: line, condition, held,
-action, next line or null) and `Effects`.
+`ScrRunResult`: `Outcome` (`RunDefault` or `SkipDefault`), `Stop` (why it
+ended), `Script` (the number that ran, 2188 for a mind-controlled NPC),
+`StopLine`, `LineFailures` (the clauses that failed alone, each once, with the
+script and the `ScrRefusal`), `Trace` (one `ScrTraceStep` per executed line:
+line, condition, held, action, next line or null, failed) and `Effects`.
 
 `ScrEffects`: the slot `Writeback` (source, attachee or null, point, new slot)
 or `DestroyTrapObject`, the changed `GlobalFlags` (final values, ascending, only
 those that differ from the host's), the new `StoryState`, the conversation to start (`Dialog`), the deferred `Calls`
 the printed `Lines` (S6), the `Sounds` (S7) and the `Teleports` (S4). A run reads its
 own writes back from an overlay. Effects made before a stop are kept, as the
-original applies them as it goes; a refused script has none.
+original applies them as it goes.
 
 ### The admission chain (ARC-SCRIPT-1881)
 
@@ -82,8 +84,7 @@ dispatch 0x441980 and script executor 0x4449B0):
    surrendered without the surrender-speech flag: `RunDefault`; then
    mind-controlled: script 2188 runs on the NPC's slot instead, its own number is
    kept afterwards, and a missing 2188 gives `RunDefault` (X5).
-8. Admission for the set; a refusal is `Refused` with the `ScrRefusal`.
-9. The run, then the writeback (E3).
+8. The run, then the writeback (E3).
 
 ## The run
 
@@ -97,7 +98,8 @@ action. Read in the original at 0x444B8E–0x444C4D:
 | return and skip default (1) | `ReturnSkipDefault` | skip | yes |
 | return and run default (2) | `ReturnRunDefault` | run | yes |
 | the last line continues | `FellOffEnd` | skip | yes |
-| a line outside the script: a goto to the line count or beyond it (admitted since ARC-SCRIPT-3005), a start line outside it, an empty script | `LineOutOfRange` | skip | no |
+| a goto to −4 | `GotoRunDefaultKept` | run | no |
+| a line outside the script: a goto to the line count, beyond it or below −4, a start line outside it, an empty script | `LineOutOfRange` | skip | no |
 | 1,000 executed lines (or the option's lower budget) | `Budget` | skip | no |
 | a computed global flag number outside 0..3199 | `IndexOutOfRange` | skip | no |
 
@@ -126,7 +128,7 @@ raises it (original 0x4450A0).
 | X10 global-flag write (and the hero's PC flag write, GV4) | clears the flag, ORs the whole value shifted to its bit into the 32-flag word (2 sets the next flag, a negative value every higher one) | the value's low bit into the flag only (D2 fix) | `GlobalFlagWriteSpills` |
 | X3 tile writeback | the unmodified tile record is stored back | changes persist, as for objects and sectors (D2 fix) | `TileScriptChangesDiscarded` |
 | X3 sector writeback | number, flags and counters persist (ledger X3 sector) | as the original | as the original |
-| X6 negative goto | −1..−4 are control codes | refused by admission (project strictness; no installed script uses one) | refused |
+| X6 negative goto | −1..−4 are control codes | as the original (ARC-SCRIPT-3527) | as the original |
 | global flag number outside 0..3199 | reads or writes outside the flag store | `IndexOutOfRange` stop (both fixed: out of bounds) | the same stop |
 
 Set and clear global flag (100, 101) write 1 and 0 and never spill. The D2 fixes
@@ -135,16 +137,11 @@ above are recorded by this slice; `ScrRuleProfile` is part of
 
 ## Dialogue (ARC-SCRIPT-009, slice S3)
 
-- **Region admission.** The dispatcher admits, for each event, only the lines a
-  run from the event's line can reach (`ScrAdmission.AdmitFrom`): it follows a
-  literal goto, the next line, and ends a path at a return or a dialog action;
-  both actions of a conditional line are followed, the dead false action of an
-  always-true line is not. A run of an admitted region can only reach lines
-  inside it, so it still never stops half-way on an unsupported command, and
-  lines outside it are never read. The whole-script `Admit` stays for the census
-  and tools. This lets Virgil talk: his entry lines 0..4 and the dialog lines
-  they reach are inside the set, while later lines (float line, calls, loops) are
-  not reached by the talk.
+- **Region admission** (`ScrAdmission.AdmitFrom`, a diagnostic since
+  ARC-SCRIPT-3527): the lines a run from an entry line can reach (the next line,
+  a goto's target, every line for a computed goto; a path ends at a return or a
+  dialog action) checked against a set. The whole-script `Admit` stays for the
+  census and tools.
 - **`ScrAdmissionSet.S3`** (the default of `ScrRunOptions`) is S2 plus condition
   18 (the first object's leader is the second object) and 39 (a jilted NPC),
   action 4 (dialog) and the single-object focus kinds triggerer, attachee,
@@ -172,7 +169,7 @@ loaded one clears its key where the record sits); global flags are the session's
 following speaker. It runs `S3` (until ARC-SCRIPT-019 without the story-state actions, which
 now read and raise the session's story-state number). Run default is the original's generic greeting (ARC-DEV-324: the greeting builder's line floated over the NPC, no window;
 `AreaConversationStart.GreetingLine`); a skip default without a dialog action ends the talk; a
-refusal is `EntryNotAdmitted` with the line, code and type. The session applies
+not-modelled stop is `EntryNotAdmitted`. The session applies
 global flags and the slot as separate steps (it has no transaction across its
 flag owner and its map changes); a refused step stops the later ones and is
 reported as `ScriptEffectsRejected`. Since ARC-SCRIPT-011 the scripts and the
@@ -939,13 +936,30 @@ Since ARC-SCRIPT-3942 the hero's generic item in use is transformed into a gener
 (`DestroyTransformedItem`), then the new one is inserted as a created item (weight and first free place, else the hero's tile)
 ([ledger TZ58–TZ61](../research/ledger/scripts.md#a-transform-of-the-item-in-use-arc-script-3942)).
 
+## Per-line failure and the computed goto (ARC-SCRIPT-3527)
+
+Slice 4 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3523), [ledger SLL1–SLL6](../research/ledger/scripts.md#the-line-loop-per-line-failure-and-the-computed-goto-arc-script-3527).
+
+- No dispatch is refused for a command. A clause outside the run's set fails its own line (a failed condition runs neither action); the run goes on with the next line, which on the last line is the end past it. `ScrRunResult.LineFailures` lists the failed clauses and `ScrRefusalRecord` records each (`LineFailed`) with script, line, point, command, host and reason.
+- Goto reads its target like any number. −1 is the next line, −2 skip default and −3 run default (both clear an auto-removing script), −4 run default without clearing; any other line outside the script ends the run with skip default. The 1,000-line budget counts every executed line.
+- A failed loop for (no loop running) goes on after its loop end, as over an empty list.
+- Project limits that fail their line: call script ex at the use point, and a second conversation in one dispatch (the action still ends its run).
+- What still ends a dispatch with nothing applied: a question the host cannot answer (`NotModelled`), an unreadable callee, the call bounds.
+
+| Host | A failed line |
+| --- | --- |
+| use, heartbeat, tile, sector, dying, new sector, combat point, destroy point, item use (use host) | the other lines' effects apply under the host's apply-time checks; one it cannot apply leaves the run unapplied |
+| dialog and deferred calls (a carried companion's narrower set included) | the same; a conversation the run asks for is opened |
+| item events (session; without a world service its own narrower set) | the move commits with the other lines' effects; an effect a move cannot apply refuses the move whole |
+| thrown item, slide scripts | the same as the use host |
+
 ## Checks
 
 - `tests/Arcanum.Scripting.Tests/Scr/ScrDispatcherTests.cs`: every step of the
   decision order, every end of a run with and without auto-removal, remove and
   change, writeback only on change, fresh locals, trap object destruction, X7,
   X8 and X10 in both modes, the own-write overlay, story state, computed-index
-  stops, tile and sector writeback per mode, refusal, invalid events and
+  stops, tile and sector writeback per mode, per-line failure, invalid events and
   options, the trace, the profile.
 - `tests/Arcanum.Session.Tests/RuleModeTests.cs`: `GameRules.Scripts` per mode.
 - `tests/Arcanum.Scripting.Tests/Scr/ScrObjectStateTests.cs` (ARC-WORLD-114): toggle state and kill on the pre-made heroes' script

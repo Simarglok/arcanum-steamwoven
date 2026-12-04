@@ -12,8 +12,9 @@ public sealed class ScriptContextCensusTests
     private const int Unknown = 250;
     private static readonly byte Number = (byte)ScrValueKind.Number;
 
-    private sealed record Line(int Condition, int Action, int[] Operands, int Other = 0)
+    private sealed record Line(int Condition, int Action, int[] Operands, int Other = 0, ScrValueKind First = ScrValueKind.Number)
     {
+        public static Line Computed(int action, ScrValueKind kind, int index) => new(ScrCatalogue.Condition.True, action, [index], First: kind);
         public static Line Do(int action, params int[] operands) => new(ScrCatalogue.Condition.True, action, operands);
     }
 
@@ -29,7 +30,7 @@ public sealed class ScriptContextCensusTests
             System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(at + 44), lines[i].Action);
             for (var k = 0; k < lines[i].Operands.Length; k++)
             {
-                bytes[at + 44 + 4 + k] = Number;
+                bytes[at + 44 + 4 + k] = k == 0 ? (byte)lines[i].First : Number;
                 System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(at + 44 + 12 + 4 * k), lines[i].Operands[k]);
             }
         }
@@ -92,17 +93,20 @@ public sealed class ScriptContextCensusTests
     }
 
     [TestMethod]
-    public void A_computed_goto_ends_a_path_and_an_unknown_command_is_a_refusal()
+    public void A_computed_goto_reaches_every_line_and_an_unknown_command_is_a_failing_line()
     {
         var program = Program(Line.Do(ScrCatalogue.Action.Goto, 2), Line.Do(Unknown), Line.Do(ScrCatalogue.Action.ReturnSkipDefault));
         CollectionAssert.AreEqual(new[] { 0, 2 }, ScrAdmission.ReachableLines(program, 0).ToArray());
+        // ARC-SCRIPT-3527: a target kept in a counter can be any line.
+        var computed = Program(Line.Computed(ScrCatalogue.Action.Goto, ScrValueKind.Counter, 0), Line.Do(ScrCatalogue.Action.ReturnSkipDefault), Line.Do(ScrCatalogue.Action.ReturnSkipDefault));
+        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, ScrAdmission.ReachableLines(computed, 0).ToArray());
         Assert.AreEqual(0, ScrAdmission.ReachableLines(program, 9).Count);
         var census = Census(new() { [1] = program, [2] = Program(Line.Do(Unknown)) });
         census.Attachment(ScrPoint.Use, 1, null, 1);
         census.Attachment(ScrPoint.Use, 1, null, 2);
         census.Walk();
-        Assert.IsNull(census.Refusal(new("point 1", 1, 0)), "the unknown command is on a line the run never reaches");
-        Assert.AreEqual("UnknownAction", census.Refusal(new("point 1", 2, 0)));
-        Assert.AreEqual("unreadable", census.Refusal(new("point 1", 77, 0)));
+        Assert.IsNull(census.FailingLine(new("point 1", 1, 0)), "the unknown command is on a line the run never reaches");
+        Assert.AreEqual("UnknownAction", census.FailingLine(new("point 1", 2, 0)));
+        Assert.AreEqual("unreadable", census.FailingLine(new("point 1", 77, 0)));
     }
 }

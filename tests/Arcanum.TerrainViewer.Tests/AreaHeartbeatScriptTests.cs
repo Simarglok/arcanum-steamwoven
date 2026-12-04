@@ -332,9 +332,10 @@ public sealed class AreaHeartbeatScriptTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, on.Outcome, on.Detail);
             Assert.IsFalse(AreaUseScriptHost.SwitchedOff(session, 1, Entity(2)));
             Assert.IsFalse(AreaUseScriptHost.NpcOff(session, 1, Entity(2), 0x2));
-            // A script outside the heartbeat set, and a row that is no NPC.
+            // A line outside the heartbeat set fails alone (ARC-SCRIPT-3527); a row that is no NPC is refused.
             var talker = Row(3, 16, 783);
-            Assert.AreEqual(AreaScriptedUseOutcome.Refused, Host(session, content, null, talker).RunHeartbeat(talker, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
+            var talked = Host(session, content, null, talker).RunHeartbeat(talker, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrCatalogue.Action.Dialog), (talked.Outcome, talked.Run!.LineFailures.Single().Refusal.Type), talked.Detail);
             var scenery = Row(4, 3, 782);
             Assert.AreEqual(AreaScriptedUseOutcome.Refused, Host(session, content, null, scenery).RunHeartbeat(scenery, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             Assert.Throws<ArgumentOutOfRangeException>(() => Host(session, content, null, npc).RunHeartbeat(npc, ScrPoint.Use, session.Rules.Scripts));

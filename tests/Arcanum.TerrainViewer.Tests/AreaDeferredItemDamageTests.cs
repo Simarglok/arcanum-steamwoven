@@ -222,15 +222,16 @@ public sealed class AreaDeferredItemDamageTests
     }
 
     [TestMethod]
-    public void Without_a_use_host_that_gives_damage_a_damaging_script_is_refused_and_the_set_follows_the_use_host()
+    public void Without_a_use_host_that_gives_damage_the_damage_lines_fail_and_the_set_follows_the_use_host()
     {
         With(UseHost.None, complexity: 0, (host, _, pc, ring, hits) =>
         {
             var set = host.Scripts.CallAdmissionFor(null);
             Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.MagickTechAdjustment) && set.Actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy));
             Assert.IsFalse(set.Actions.Contains(ScrCatalogue.Action.Damage), "the talk set holds damage only while the shown map's use host answers");
-            Assert.IsFalse(host.RunCall(new SessionScriptCall(Healer, 0, pc, ring), out var detail));
-            StringAssert.Contains(detail, "ActionNotAdmitted");
+            // ARC-SCRIPT-3527: the damage and heal lines fail alone; the call runs to its return.
+            Assert.IsTrue(host.RunCall(new SessionScriptCall(Healer, 0, pc, ring), out var detail), detail);
+            CollectionAssert.AreEqual(new[] { ScrCatalogue.Action.Damage, ScrCatalogue.Action.HealHitPoints }, host.LastCall!.LineFailures.Select(line => line.Refusal.Type).ToArray());
             Assert.AreEqual(0, hits.Damage.Count);
         });
         // A use host whose world gives no damage admits the actions and refuses the run whole before anything applies (ARC-SCRIPT-1563).

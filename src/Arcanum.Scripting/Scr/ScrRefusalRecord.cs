@@ -5,8 +5,8 @@ namespace Arcanum.Scripting.Scr;
 /// <summary>What a run-time record entry is (ARC-SCRIPT-3555).</summary>
 public enum ScrRecordKind
 {
-    /// <summary>The dispatcher refused a script (a command outside the host's admission set, or a refused callee).</summary>
-    Refused,
+    /// <summary>ARC-SCRIPT-3527: a line failed alone (a command outside the host's admission set, or a case the interpreter does not model).</summary>
+    LineFailed,
     /// <summary>A run stopped on a command the host cannot answer (<see cref="ScrStop.NotModelled"/>) and applied nothing.</summary>
     NotModelled,
     /// <summary>The run finished, but the host could not apply its effects, and says why.</summary>
@@ -30,7 +30,7 @@ public sealed record ScrRefusalEntry(ScrRecordKind Kind, int Script, int? Line, 
 }
 
 /// <summary>
-/// The one run-time record of script refusals (ARC-SCRIPT-3555, epic #3523): every refused dispatch, every
+/// The one run-time record of script refusals (ARC-SCRIPT-3555, epic #3523): every failed line, every
 /// <see cref="ScrStop.NotModelled"/> stop and every host rejection of a run's effects, once per distinct entry with a count.
 /// The record is bounded (<see cref="MaxEntries"/>); an entry past the bound only counts in <see cref="Dropped"/>.
 /// The dispatcher writes the first two itself; a host names itself with <see cref="ForHost"/> around its calls and notes the
@@ -75,17 +75,22 @@ public sealed class ScrRefusalRecord
         public void Dispose() { if (_done) return; _done = true; _host = before; }
     }
 
-    /// <summary>Notes a refused or not-modelled run of the dispatcher.</summary>
+    /// <summary>Notes the failed lines and a not-modelled stop of a dispatcher run; the first entry that is new, if any.</summary>
     public ScrRefusalEntry? NoteRun(ScrRunResult result, int point)
     {
         ArgumentNullException.ThrowIfNull(result);
-        if (result.Outcome == ScrOutcome.Refused && result.Refusal is { } r)
+        ScrRefusalEntry? first = null;
+        foreach (var failure in result.LineFailures)
         {
-            return Note(ScrRecordKind.Refused, result.Script ?? 0, r.Line, point, (r.Side == ScrClauseSide.Condition ? "condition " : "action ") + r.Type, r.Code.ToString());
+            var added = Note(ScrRecordKind.LineFailed, failure.Script, failure.Line, point, failure.Command, failure.Refusal.Code.ToString());
+            first ??= added;
         }
         if (result.Stop == ScrStop.NotModelled)
-            return Note(ScrRecordKind.NotModelled, result.StopSite?.Script ?? result.Script ?? 0, result.StopSite?.Line ?? result.StopLine, point, result.StopSite?.Command, "the host cannot answer it");
-        return null;
+        {
+            var added = Note(ScrRecordKind.NotModelled, result.StopSite?.Script ?? result.Script ?? 0, result.StopSite?.Line ?? result.StopLine, point, result.StopSite?.Command, "the host cannot answer it");
+            first ??= added;
+        }
+        return first;
     }
 
     /// <summary>Notes that a host could not apply the effects of a finished run, with the reason it knows.</summary>

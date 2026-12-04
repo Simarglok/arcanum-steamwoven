@@ -29,7 +29,8 @@ public sealed class ScrSoundTests
         var host = new FakeHost();
         host.Attach(Chest, Use, 500, Sounds());
         var refused = ScrDispatcher.RunObject(new(Use, Chest, Pc, null), host, new() { Admission = ScrAdmissionSet.S6 });
-        Assert.AreEqual((ScrOutcome.Refused, ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.PlaySound), (refused.Outcome, refused.Refusal!.Code, refused.Refusal.Type));
+        Assert.AreEqual((ScrRefusalCode.ActionNotAdmitted, ScrCatalogue.Action.PlaySound), (refused.FirstFailure()!.Code, refused.FirstFailure()!.Type));
+        Assert.AreEqual((ScrStop.ReturnSkipDefault, 0), (refused.Stop, refused.Effects.Sounds.Count));
 
         var run = ScrDispatcher.RunObject(new(Use, Chest, Pc, null), host, S7);
         Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop);
@@ -52,6 +53,6 @@ public sealed class ScrSoundTests
         CollectionAssert.AreEqual(new[] { new ScrSound(ScrSoundKind.Scheme, 0, 0) }, run.Effects.Sounds.ToArray(), "0/0 silences both slots");
         Assert.IsFalse(run.Effects.IsEmpty);
         Assert.IsTrue(ScrAdmissionSet.S6.IsSubsetOf(ScrAdmissionSet.S7));
-        Assert.IsTrue(ScrDispatcher.RunObject(new(Use, Chest, Pc, null), host, new() { Admission = ScrAdmissionSet.S6 }).Outcome == ScrOutcome.Refused);
+        Assert.AreEqual(1, ScrDispatcher.RunObject(new(Use, Chest, Pc, null), host, new() { Admission = ScrAdmissionSet.S6 }).LineFailures.Count);
     }
 }
