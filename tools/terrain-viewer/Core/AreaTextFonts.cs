@@ -64,13 +64,16 @@ public static class AreaTextFontLayout
     /// hover name, HK21; a text written straight into the message window, OH23, OH24). Narrower than the rectangle measured as one line:
     /// one line starting at the free width halved, its top at the free height halved (both toward zero). As wide or wider: broken at the
     /// width (MW26), every line from the left, the block of lines (at most the rectangle's height) centred vertically, drawn while the
-    /// height takes one more line (at least one, as <see cref="Place"/>); a word too wide to break leaves nothing drawn.</summary>
-    public static AreaArtTextPlacement Centred(AreaArtFont font, int lineHeight, (int X, int Y, int Width, int Height) rect, string text)
+    /// height takes one more line (at least one, as <see cref="Place"/>). A word too wide to break leaves nothing drawn with
+    /// <paramref name="wideWordBlanks"/> (the original; the Original rules, <c>InterfaceRuleProfile.WideWordBlanksWrittenText</c>), else it is
+    /// broken by characters at the width.</summary>
+    public static AreaArtTextPlacement Centred(AreaArtFont font, int lineHeight, (int X, int Y, int Width, int Height) rect, string text,
+        bool wideWordBlanks = false)
     {
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(lineHeight);
-        var wrapped = AreaPremadeBrowserArtLayout.Wrap(font, text, rect.Width, out var complete);
+        var wrapped = AreaPremadeBrowserArtLayout.Wrap(font, text, rect.Width, !wideWordBlanks, out var complete);
         var width = font.Measure(text).Width;
         if (width < rect.Width)
         {

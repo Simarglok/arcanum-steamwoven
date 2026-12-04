@@ -49,6 +49,10 @@ public sealed class AreaMessageLog
     public IReadOnlyList<AreaMessageEntry> History =>
         Enumerable.Range(0, _count).Select(i => _ring[(_head - _count + 1 + i + Capacity) % Capacity]!).ToArray();
 
+    /// <summary>ARC-UI-4072 (OH24): whether the active rules leave a centred written text with a word wider than its area undrawn
+    /// (the Original rules); read at each draw, false (Steamwoven) when not set.</summary>
+    public Func<bool>? WideWordBlanks { get; set; }
+
     /// <summary>The sound the drawing of an entry plays (ML5): 3005 a level-up entry, 3006 the poison notice, 3003 a curse, 3002 a blessing,
     /// 3004 a message; none for the others (ARC-SCRIPT-1118: types 1 to 3 added).</summary>
     public static int? Sound(AreaMessageKind kind) => kind switch

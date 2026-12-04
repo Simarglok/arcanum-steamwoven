@@ -123,7 +123,12 @@ public static class AreaPremadeBrowserArtLayout
 
     /// <summary><see cref="Wrap(AreaArtFont, string, int)"/> that also says whether every character was placed (<paramref name="complete"/>
     /// false: a scan that passed the width with no break stopped the draw, MW26).</summary>
-    public static IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> Wrap(AreaArtFont font, string text, int width, out bool complete)
+    public static IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> Wrap(AreaArtFont font, string text, int width, out bool complete) =>
+        Wrap(font, text, width, false, out complete);
+
+    /// <summary>With <paramref name="breakWords"/> (ARC-UI-4072, Steamwoven, OH24) a word with no break that passes the width is broken
+    /// after the last character that fits (at least one character a line), so every character is placed.</summary>
+    public static IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> Wrap(AreaArtFont font, string text, int width, bool breakWords, out bool complete)
     {
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(text);
@@ -131,16 +136,20 @@ public static class AreaPremadeBrowserArtLayout
         var lines = new List<IReadOnlyList<(int, AreaArtGlyph)>>();
         complete = true;
         foreach (var part in text.Split("\\n", StringSplitOptions.None))
-            complete &= Lines(font, part.Replace("\\t", "     ", StringComparison.Ordinal), width, lines);
+            complete &= Lines(font, part.Replace("\\t", "     ", StringComparison.Ordinal), width, breakWords, lines);
         return lines;
     }
 
-    private static bool Lines(AreaArtFont font, string text, int width, List<IReadOnlyList<(int, AreaArtGlyph)>> lines)
+    private static bool Lines(AreaArtFont font, string text, int width, bool breakWords, List<IReadOnlyList<(int, AreaArtGlyph)>> lines)
     {
         for (var start = 0; start < text.Length;)
         {
             var end = Break(font, text, start, width);
-            if (end < 0) return false;
+            if (end < 0)
+            {
+                if (!breakWords) return false;
+                end = LastFitting(font, text, start, width);
+            }
             var line = new List<(int, AreaArtGlyph)>();
             var x = 0;
             for (var i = start; i <= end && i < text.Length; i++)
@@ -172,6 +181,20 @@ public static class AreaPremadeBrowserArtLayout
             if (character == '-') candidate = i;
         }
         return text.Length;
+    }
+
+    /// <summary>The last character of a word broken by characters from <paramref name="start"/> whose glyph still ends inside the width;
+    /// <paramref name="start"/> itself when not even one fits.</summary>
+    private static int LastFitting(AreaArtFont font, string text, int start, int width)
+    {
+        var x = 0;
+        for (var i = start; i < text.Length; i++)
+        {
+            var (advance, glyphWidth, _) = Metrics(font, text[i]);
+            if (x + glyphWidth > width) return Math.Max(start, i - 1);
+            x += advance;
+        }
+        return text.Length - 1;
     }
 
     private static (int Advance, int Width, AreaArtGlyph? Glyph) Metrics(AreaArtFont font, char character) =>

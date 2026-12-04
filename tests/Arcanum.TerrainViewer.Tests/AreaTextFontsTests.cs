@@ -1,3 +1,4 @@
+using Arcanum.Session;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -143,10 +144,26 @@ public sealed class AreaTextFontsTests
         var cut = AreaTextFontLayout.Centred(font, 12, (0, 0, 20, 30), "abcd efgh ijkl");
         Assert.IsFalse(cut.Fits);
         CollectionAssert.AreEqual(new[] { 0, 12 }, cut.Lines.Select(line => line.Y).ToArray());
-        // A word with no break point that is wider than the area leaves nothing drawn, the lines before it too.
-        var stopped = AreaTextFontLayout.Centred(font, 12, (0, 0, 20, 82), "ab abcdefgh");
-        Assert.IsFalse(stopped.Fits);
-        Assert.AreEqual(0, stopped.Lines.Count);
+    }
+
+    [TestMethod]
+    public void A_word_wider_than_the_area_blanks_the_text_in_the_original_and_is_broken_by_characters_in_steamwoven()
+    {
+        // ARC-UI-4072 (OH24, owner decision 2026-12-04).
+        var (font, _) = Font();
+        Assert.IsTrue(InterfaceRuleProfile.Original.WideWordBlanksWrittenText);
+        Assert.IsFalse(InterfaceRuleProfile.Steamwoven.WideWordBlanksWrittenText);
+        // Original: a word with no break point that is wider than the area leaves nothing drawn, the lines before it too.
+        var original = AreaTextFontLayout.Centred(font, 12, (0, 0, 20, 82), "ab abcdefgh", wideWordBlanks: true);
+        Assert.IsFalse(original.Fits);
+        Assert.AreEqual(0, original.Lines.Count);
+        // Steamwoven: "ab ", then "abcd" (4 characters are 17 wide, 5 are 21) and "efgh": 36 rows, centred from (82 - 36) / 2.
+        var steamwoven = AreaTextFontLayout.Centred(font, 12, (0, 0, 20, 82), "ab abcdefgh");
+        Assert.IsTrue(steamwoven.Fits);
+        CollectionAssert.AreEqual(new[] { (0, 23), (0, 35), (0, 47) }, steamwoven.Lines.Select(line => (line.X, line.Y)).ToArray());
+        CollectionAssert.AreEqual(new[] { 3, 4, 4 }, steamwoven.Lines.Select(line => line.Glyphs.Count).ToArray());
+        // An area narrower than one glyph still takes a character a line.
+        Assert.AreEqual(2, AreaTextFontLayout.Centred(font, 12, (0, 0, 3, 82), "ab").Lines.Count);
     }
 
     [TestMethod]

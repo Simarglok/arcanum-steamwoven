@@ -156,6 +156,9 @@ public partial class AreaMessageLogView : Control
         Render();
     }
 
+    /// <summary>ARC-UI-4072: the rule of the active mode at this draw.</summary>
+    private bool WideWordBlanks => _log.WideWordBlanks?.Invoke() == true;
+
     private Texture2D? Art(int number) => _art.TryGetValue(number, out var frames) && frames.Length > 0 ? frames[0] : null;
 
     /// <summary>Redraws the window from the log.</summary>
@@ -181,7 +184,7 @@ public partial class AreaMessageLogView : Control
             _paneName.Text = _paneText = pane.Name;
             if (_fonts is { } fonts)
             {
-                var placed = AreaTextFontLayout.Centred(fonts.Text.Font, fonts.TextLineHeight, (px, py, pw, ph), pane.Name);
+                var placed = AreaTextFontLayout.Centred(fonts.Text.Font, fonts.TextLineHeight, (px, py, pw, ph), pane.Name, WideWordBlanks);
                 var at = Local(px, py);
                 items.Add(new(fonts.Text, fonts.TextLineHeight, placed.Lines, (int)at.X, (int)at.Y, ColourBytes(AreaMessageColour.White)));
             }
@@ -260,7 +263,7 @@ public partial class AreaMessageLogView : Control
             var (face, lineHeight) = (fonts.Face(text.Font), fonts.LineHeight(text.Font));
             var shown = text.Text;
             // A text centred both ways is placed as 0x5509C0 writes it (a pane's hover name, a written text).
-            var placed = text.Middle ? AreaTextFontLayout.Centred(face.Font, lineHeight, text.Rect, shown)
+            var placed = text.Middle ? AreaTextFontLayout.Centred(face.Font, lineHeight, text.Rect, shown, WideWordBlanks)
                 : AreaTextFontLayout.Place(face.Font, lineHeight, text.Rect, shown, text.Right, text.Centre);
             while (text.Truncate && shown.Length > 0 && !placed.Fits)
             {

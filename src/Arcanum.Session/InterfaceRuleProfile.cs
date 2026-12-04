@@ -40,11 +40,18 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool DialogReplyRowsDrift { get; init; }
 
+    /// <summary>
+    /// Ledger OH24 (ARC-UI-4072): a text written centred into the message window (0x550A10 with flags 0xC) that holds one word wider
+    /// than the area, with no space or hyphen to break at, is not drawn at all, so a typed map note of that kind vanishes. Steamwoven
+    /// breaks the word by characters at the area's width (a gameplay bug of the original, owner decision 2026-12-04); Original draws nothing.
+    /// </summary>
+    public bool WideWordBlanksWrittenText { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

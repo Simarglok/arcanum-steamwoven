@@ -83,6 +83,8 @@ public partial class TerrainViewerApp
             _gameBarModule = module;
             _gameBarContent = SelfTestBootstrap || module is null ? AreaGameBarContent.Empty("self-test: no game folder") : AreaGameBarContent.Load(module);
             GD.Print($"ARC-UI-018 bars art ready={_gameBarContent.ArtReady} texts fromGame={_gameBarContent.Texts.FromGame} {_gameBarContent.Detail}");
+            // ARC-UI-4072 (OH24): the active rules say whether a written text with a word too wide to break stays undrawn.
+            _messageLog.WideWordBlanks = () => _areaSession?.Rules.Interface.WideWordBlanksWrittenText == true;
             _gameBarPanel.Bind(GameBarTextures(_gameBarContent), _gameBar, _messageLog);
             // The window's sky pieces have the widths the art says (the original reads them from arts 207 and 208 at the interface init).
             _gameClock = new(ClockArtWidth(_gameBarContent, AreaClockLayout.StripArt, AreaClockLayout.StripWidth), ClockArtWidth(_gameBarContent, AreaClockLayout.FirstMoonArt, AreaClockLayout.MoonWidth));
