@@ -635,6 +635,9 @@ public partial class AreaWorldMapArtView : Control
         DescriptionRequested?.Invoke(hit >= 0 ? _map!.Data.Areas.Areas[hit].Description : worldNote >= 0 ? ActiveNotes!.Items[worldNote].Text : null);
     }
 
+    /// <summary>ARC-UI-4072 (smoke): asks for a description as a marker under the pointer does.</summary>
+    internal void DescribeForSelfTest(string? text) => DescriptionRequested?.Invoke(text);
+
     private void ClearDescription()
     {
         if (_hoverArea < 0 && _hoverNote < 0) return;

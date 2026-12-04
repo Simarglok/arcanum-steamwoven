@@ -302,17 +302,22 @@ public sealed class AreaWorldMapArtTests
     [TestMethod]
     public void A_marker_description_is_written_at_once_and_a_pane_refuses_it()
     {
-        // WM60: 0x550770 replaces the message area directly: no 3 s quiet time, not stored.
+        // WM60: 0x550770 replaces the message area directly: no 3 s quiet time, not stored. ARC-UI-4072 (OH23): the text alone, no icon,
+        // in the text font, centred both ways in the text area.
         var log = new AreaMessageLog();
         log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "stored"), 1000);
-        var description = AreaMessageEntry.Text(AreaMessageKind.Hover, "Synthetic Place");
-        Assert.IsFalse(log.Post(description, 1100).Shown, "a hover entry waits out the quiet time");
-        Assert.IsTrue(log.ShowTransient(description));
+        var description = AreaMessageEntry.Written("Synthetic Place");
+        Assert.IsFalse(description.Stored);
+        Assert.IsTrue(log.ShowItem(description));
         Assert.AreEqual(description, log.Shown);
+        var draw = AreaMessageLayout.Draw(description);
+        Assert.IsNull(draw.Icon);
+        Assert.AreEqual(new AreaMessageText(AreaMessageLayout.Window, AreaMessageFont.Text, "Synthetic Place", false, Centre: true, Middle: true), draw.Texts.Single());
+        Assert.AreEqual("", AreaMessageEntry.Written("").Title, "an empty description leaves the area blank");
         log.ClearHover();
         Assert.AreNotEqual(description, log.Shown);
         log.EnterPane();
-        Assert.IsFalse(log.ShowTransient(description), "a pane owns the window");
+        Assert.IsFalse(log.ShowItem(description), "a pane owns the window");
     }
 
     // ARC-UI-2993 (stopgap of #2992): under the HD option the map picture is drawn at 1:1 device pixels while the window lies at the composition's scale s, so a window unit is s picture

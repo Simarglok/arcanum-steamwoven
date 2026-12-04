@@ -44,12 +44,16 @@ public sealed record AreaMessageEntry(AreaMessageKind Kind, string Title, string
         kind is AreaMessageKind.LevelUp or AreaMessageKind.PoisonAbsorbed or AreaMessageKind.SkillHint or AreaMessageKind.SpellHint or AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines
             ? throw new ArgumentException("a level-up entry, a poison notice, a hint and an item or object window have lines", nameof(kind)) : new(kind, text ?? throw new ArgumentNullException(nameof(text)));
 
-    /// <summary>ARC-UI-4004 (OH5, OH23): a hovered trap's name as 0x553BE0 draws it in the message mode (0x550770, whose hover hook is
-    /// never set, then 0x5509C0): written at once, centred in the text area, never stored. Null for an empty name.</summary>
+    /// <summary>ARC-UI-4004, ARC-UI-4072 (OH23, WM60): a text as 0x550770 shows it in the message mode (its hover hook is never set, then
+    /// 0x5509C0): written at once, centred in the text area without an icon, never stored. An empty text leaves the area blank. A
+    /// world or town map marker's description or note (WM59).</summary>
     [OriginalFunction(0x550770, OriginalFunctionScope.Partial)]
-    public static AreaMessageEntry? TrapName(string? name) => string.IsNullOrEmpty(name) ? null : Text(AreaMessageKind.Name, name);
+    public static AreaMessageEntry Written(string text) => Text(AreaMessageKind.Name, text);
 
-    /// <summary>Hover texts and hints are shown, never stored (the original's types 6–12, ML2), and so are the item window and a trap's name; the types 0 to 5 are
+    /// <summary>ARC-UI-4004 (OH5): a hovered trap's name as 0x553BE0 draws it (<see cref="Written"/>). Null for an empty name.</summary>
+    public static AreaMessageEntry? TrapName(string? name) => string.IsNullOrEmpty(name) ? null : Written(name);
+
+    /// <summary>Hover texts and hints are shown, never stored (the original's types 6–12, ML2), and so are the item window and a text written straight into the window; the types 0 to 5 are
     /// (ML1).</summary>
     public bool Stored => Kind is AreaMessageKind.LevelUp or AreaMessageKind.PoisonAbsorbed or AreaMessageKind.Curse or AreaMessageKind.Blessing
         or AreaMessageKind.Message or AreaMessageKind.Plain;
