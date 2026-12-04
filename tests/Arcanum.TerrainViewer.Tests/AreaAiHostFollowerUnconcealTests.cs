@@ -18,9 +18,11 @@ public sealed class AreaAiHostFollowerUnconcealTests
     {
         var f = AreaAiHostRebindTests.Open();
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.B).Disposition);
-        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new(40, 10))]) with { Timing = GaitTiming.HumanFixed };
-        return (f, f.Build(scene));
+        return (f, Build(f));
     }
+
+    private static AreaAiHost Build(AreaAiHostRebindTests.Fixture f) =>
+        f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new(40, 10))]) with { Timing = GaitTiming.HumanFixed });
 
     [TestMethod]
     public void A_follower_of_the_sneaking_hero_shows_the_crouch_and_the_hero_never_does()
@@ -81,12 +83,12 @@ public sealed class AreaAiHostFollowerUnconcealTests
     [TestMethod]
     public void The_unconceal_of_a_concealed_follower_whose_hero_is_not_concealed_ends_its_concealment()
     {
-        var (f, host) = Setup();
-        using var _ = f;
-        f.Session.ToggleHeroConcealment(f.Session.Version);
-        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WaitParty(f.Session.Version, f.B).Disposition);
-        f.Session.ToggleHeroConcealment(f.Session.Version);
-        Assert.IsTrue(f.Session.IsConcealed(SessionCombatant.Critter(f.B)), "a waiting NPC keeps its own state");
+        var (before, _) = Setup();
+        using var saved = before;
+        Assert.AreEqual(GameSessionDisposition.Changed, before.Session.WaitParty(before.Session.Version, before.B).Disposition);
+        using var f = before.Reload(snapshot => AreaAiHostRebindTests.WithConcealedNpc(snapshot, before.B));
+        var host = Build(f);
+        Assert.IsTrue(f.Session.IsConcealed(SessionCombatant.Critter(f.B)), "setup: a waiting NPC a save holds concealed");
         Assert.IsTrue(host.Mover(f.B).Concealed);
         var revision = f.Session.Version.Revision;
         host.Unconceal(f.B);

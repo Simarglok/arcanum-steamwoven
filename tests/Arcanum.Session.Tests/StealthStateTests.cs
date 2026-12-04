@@ -1,4 +1,5 @@
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Reaction;
 using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -18,6 +19,68 @@ public sealed class StealthStateTests
         var owner = CreateWith(HalfElf());
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Pal).Disposition);
         return owner;
+    }
+
+    // The session restored from its own save with one more concealed NPC: a state a save may hold.
+    private static GameSessionOwner ConcealedFromSave(GameSessionOwner from, string npc)
+    {
+        var saved = from.Capture();
+        return Restore(new(saved.SchemaVersion, saved.Identity, saved.Revision, saved.Clock, saved.Flags, saved.Actor, saved.Maps.ToArray(), saved.Story, saved.Party,
+            saved.Hero, saved.Inventory, saved.Equipment, saved.Durability, saved.Schematics, saved.Effects, saved.Experience, saved.Advancement,
+            saved.Random, saved.Life, saved.Reactions, saved.Combat, saved.CombatMode, new SessionConcealmentState(false, [npc]), saved.Danger, saved.Events, saved.Lighting, saved.Sound));
+    }
+
+    // ARC-COMBAT-4116 (ledger ATB37): the wait of a hero's follower is a leave (0x4AA7A0 → 0x45E040): the interrupt, then 0x45EE30 with 0 on a concealed waiter and its follower tree.
+    [TestMethod]
+    public void TheWaitOfTheHerosFollowerInterruptsItAndEndsAConcealedOnesConcealmentWithItsFollowers()
+    {
+        using var owner = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Summon, Pal).Disposition);
+        owner.ToggleHeroConcealment(owner.Version);
+        var told = new List<string>();
+        owner.ConcealmentNotice = calls => told.AddRange(calls.Select(c => $"{c.Entity}:{c.Concealed?.ToString() ?? "interrupt"}"));
+        var revision = owner.Version.Revision;
+
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Pal).Disposition);
+
+        CollectionAssert.AreEqual(new[] { $"{Pal}:interrupt", $"{Pal}:False", $"{Summon}:False" }, told);
+        Assert.AreEqual(revision + 1, owner.Version.Revision);
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Hero));
+        Assert.IsFalse(owner.IsConcealed(SessionCombatant.Critter(Pal)));
+        Assert.IsFalse(owner.IsConcealed(SessionCombatant.Critter(Summon)));
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual(0, restored.QueryConcealment().Npcs.Count);
+    }
+
+    // The change of place orders an unconscious follower to wait with the same 0x4AA7A0 (ledger social FM2).
+    [TestMethod]
+    public void TheChangeOfPlacesWaitOrderEndsTheWaitersConcealmentToo()
+    {
+        using var owner = Owner();
+        owner.ToggleHeroConcealment(owner.Version);
+        var list = owner.QueryTransferMoveList(new() { NoFatigue = entity => entity == Pal });
+        Assert.AreEqual(Pal, list.Waiting.Single().Entity, "setup: the follower is ordered to wait");
+        var told = new List<string>();
+        owner.ConcealmentNotice = calls => told.AddRange(calls.Select(c => $"{c.Entity}:{c.Concealed?.ToString() ?? "interrupt"}"));
+
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, new(Cave, new(10, 20), NeighborDirection.XPlus), [], list).Disposition);
+
+        CollectionAssert.AreEqual(new[] { $"{Pal}:interrupt", $"{Pal}:False" }, told);
+        Assert.IsFalse(owner.IsConcealed(SessionCombatant.Critter(Pal)));
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Hero));
+    }
+
+    [TestMethod]
+    public void TheWaitOfAnUnconcealedFollowerOfTheHeroOnlyInterruptsIt()
+    {
+        using var owner = Owner();
+        var told = new List<string>();
+        owner.ConcealmentNotice = calls => told.AddRange(calls.Select(c => $"{c.Entity}:{c.Concealed?.ToString() ?? "interrupt"}"));
+
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Pal).Disposition);
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.WaitParty(owner.Version, Pal).Disposition);
+
+        CollectionAssert.AreEqual(new[] { $"{Pal}:interrupt" }, told, "an NPC already waiting leaves nobody");
     }
 
     [TestMethod]
@@ -260,12 +323,12 @@ public sealed class StealthStateTests
     [TestMethod]
     public void TheUnconcealEndNodeEndsAnNpcConcealmentWhoseLeaderIsNotConcealedAndRefusesAStaleVersionAndABadId()
     {
-        using var owner = Owner();
-        // A waiting NPC keeps its leader and its own flag while the hero's toggle passes it by: concealed under a calm hero.
+        using var calm = Owner();
+        // A waiting NPC keeps its leader and the hero's toggle passes it by. Concealed under a calm hero, which since ARC-COMBAT-4116 only a save holds.
+        Assert.AreEqual(GameSessionDisposition.Changed, calm.WaitParty(calm.Version, Pal).Disposition);
+        using var owner = ConcealedFromSave(calm, Pal);
+        var stale = new GameSessionVersion(owner.Identity, owner.Version.Revision - 1);
         owner.ToggleHeroConcealment(owner.Version);
-        var stale = owner.Version;
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Pal).Disposition);
-        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Critter(Pal)), "waiting keeps the flag it had");
         owner.ToggleHeroConcealment(owner.Version);
         Assert.IsTrue(owner.IsConcealed(SessionCombatant.Critter(Pal)), "the hero's toggle leaves a waiting NPC's own state");
         Assert.AreEqual(GameSessionFailure.StaleVersion, owner.EndNpcConcealmentForUnconceal(stale, Pal).Failure);

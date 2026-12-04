@@ -997,7 +997,7 @@ public sealed partial class GameSessionOwner : IDisposable
 
     /// <summary>
     /// Wait (C11; the source's dialog WA action (ARC-DEV-195, run through the dialog companion port), the wait order and the
-    /// script wait): a follower leaves the array (forced cleared) and keeps the PC as leader. Already waiting is NoChange; a free NPC gets the flag below.
+    /// script wait): a follower leaves the array (forced cleared) and keeps the PC as leader, with the leave's level-5 interrupt and concealment end (ARC-COMBAT-4116). Already waiting is NoChange; a free NPC gets the flag below.
     /// With <paramref name="timer"/> (ARC-WORLD-045, OL23) the original's wait timer is scheduled on the actor's map when the
     /// leader's charisma is not extraordinary, the NPC is not mind controlled and its wait index (one step higher with any
     /// leader Persuasion training) is below 6; when it comes due the NPC stops waiting, jilted (<see cref="SessionEventKinds.PartyWait"/>).
@@ -1033,19 +1033,24 @@ public sealed partial class GameSessionOwner : IDisposable
         if (npcLed)
         {
             _party.Put(current with { WaitFlag = true }, false);
-            // The leave inside the wait cleared the Tempus Fugit flag, interrupted the waiter at level 5 and ended a concealed one's concealment, its followers' with it (0x45E040,
-            // 0x459EA0, 0x45EE30; ledger ATB37); the restored handle gives neither back.
-            ClearTempusFugitOnLeave(entity);
-            NoteConcealment(entity, null);
-            if (_combat.Concealed.Contains(entity)) SetConcealment(entity, false);
+            LeaveInsideWait(entity);
             if (delay is { } npcWait) ScheduleWaitTimer(entity, npcWait, charisma);
             return Changed();
         }
         _party.Put(current with { Standing = CompanionStanding.Waiting, Forced = false }, false);
-        // ARC-MAGIC-1190 (TF3): the wait (0x4AA7A0) leaves the leader through 0x45DFC0 and takes it back after, so the waiter loses the Tempus Fugit flag.
-        ClearTempusFugitOnLeave(entity);
+        LeaveInsideWait(entity);
         if (delay is { } wait) ScheduleWaitTimer(entity, wait, charisma);
         return Changed();
+    }
+
+    // ARC-COMBAT-4116 (ledger ATB37, FO20): the wait (0x4AA7A0) leaves any leader, the hero or an NPC, through 0x45DFC0 and 0x45E040 and takes the handle back after, which gives nothing back: the
+    // waiter loses the Tempus Fugit flag (ARC-MAGIC-1190, TF3), its runs are interrupted at level 5 and a concealed one stops being so, its follower tree with it (0x45EE30). An unconcealed waiter's
+    // followers keep their own state.
+    private void LeaveInsideWait(string entity)
+    {
+        ClearTempusFugitOnLeave(entity);
+        NoteConcealment(entity, null);
+        if (_combat.Concealed.Contains(entity)) SetConcealment(entity, false);
     }
 
     /// <summary>
