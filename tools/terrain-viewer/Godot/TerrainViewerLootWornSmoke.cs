@@ -130,12 +130,14 @@ public partial class TerrainViewerApp
         var row = found.Row;
         uint? Wanted(GameSessionOwner now) => AreaNpcWornArt.Changed(row, entity, now, item => _combatHost!.HeldItemFields(now, found.Map.RuntimeMap, entity, item)?.Item?.UseArtFragment);
         if (Wanted(session) is not { } aid) return "worn-body not driven (the body's armour or art did not change)";
+        // A corpse of the map data lies in the stored art's own dead pose (the redressed body itself); only a body the session killed is drawn from a fallen pose.
+        var mapDead = found.Map.Seed.Holders.Any(holder => holder.Entity == entity && holder.Dead);
         async Task<uint> DrawnAsync()
         {
             for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(_fallenBodies.TryGetValue(row.Key, out var fallen), "the looted body lies drawn");
             require(NpcT0Body(row.Key) is { } stand && TryBodyVisual(stand.Visual, out var visual) && visual.RawArt == aid, $"the body's art is 0x{aid:X8}");
-            require(TryBodyVisual(fallen!.Visual, out var lying) && lying.RawArt == aid, "the fallen pose is read from that art");
+            require(AreaMovingCommands()?.FirstOrDefault(command => command.Identity == row.Key) is { } drawn && TryBodyVisual(drawn.Visual, out var shown) && shown.RawArt == aid, "the body drawn is of that art");
+            require(mapDead || _fallenBodies.ContainsKey(row.Key), "a body the session killed lies in its fallen pose");
             return aid;
         }
         await DrawnAsync();

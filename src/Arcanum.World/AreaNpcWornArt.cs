@@ -23,8 +23,9 @@ public static class AreaNpcWornArt
     public static uint? Changed(AreaObjectRecord row, string entity, GameSessionOwner session, Func<string, uint?> useArt)
     {
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(useArt);
-        if (row.Type != NpcType || Number(row, CurrentArtSlot) is not { } stored) return null;
-        if (session.QueryNpcBodyArmorChange(entity) is not { } change || session.QueryTraitArt(entity) is not null) return null;
+        // The session first: almost every NPC answers "unchanged", and the drawing asks for each of them at every session revision.
+        if (row.Type != NpcType || session.QueryNpcBodyArmorChange(entity) is not { } change || session.QueryTraitArt(entity) is not null) return null;
+        if (Number(row, CurrentArtSlot) is not { } stored) return null;
         var baseArt = Number(row, BaseArtSlot) ?? stored;
         uint? use = null;
         if (change.Item is { } item && (use = useArt(item)) is null) return null;

@@ -190,8 +190,10 @@ ARTs do not read is drawn bare; companions keep their body's art; the viewer's a
 alive or dead, whose body-armour slot no longer holds what its map data wears (`QueryNpcBodyArmorChange`: looted, stolen, broken, given
 or dressed by the session) is drawn with `BodyArmorArtRules.WornArt` over its stored art (`AreaNpcWornArt`): bare with the base art's
 palette, or the new item's part and palette; its fallen, walk and armed poses are read from that art, and a lying body keeps its pose and
-frame. The same item worn there keeps the map art (BA10). The session saves no art, so a loaded game derives it again. Not ready: a
-companion's body (its template is not redrawn), and an art whose file is missing keeps the old body (the original's missing-art repair is
+frame. The same item worn there keeps the map art (BA10). The session saves no art, so a loaded game derives it again. Not ready: the
+session keeps no history of the slot, so where an NPC's map art disagrees with its map data (an armour part with no body armour listed,
+or one its listed item does not give), a wear and removal that restores the data's slot shows the map art again, where the original
+leaves what its hooks wrote (#4176); a companion's body (its template is not redrawn), and an art whose file is missing keeps the old body (the original's missing-art repair is
 not run for it). Tests: `AreaNpcSessionWearTests`; native smoke `loot-worn` (`ARC-RENDER-4167`, also after a quick save and load).
 
 ## Backgrounds (ARC-WORLD-069)

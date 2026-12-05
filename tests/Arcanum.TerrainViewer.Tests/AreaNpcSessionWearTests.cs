@@ -195,6 +195,11 @@ public sealed class AreaNpcSessionWearTests
         var wear = host.WornItems(session, 1, guard)!;
         Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(3), wear[EquipmentSlot.Armor].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
         Assert.IsNull(host.WornArmorEntity(session, 1, guard), "a broken armour is taken off");
+        // ARC-RENDER-4167: the living NPC's body art follows: bare while the armour is broken.
+        const uint Stored = (2u << 28) | (3u << 20);
+        var body = Npc(0) with { EffectiveFields = [.. Npc(0).EffectiveFields.Select(f => f.Slot == 0 ? f with { Number = Stored } : f)] };
+        Assert.IsNull(session.QueryNpcBodyArmorChange(guard)!.Item);
+        Assert.AreEqual(2u << 28, AreaNpcWornArt.Changed(body, guard, session, _ => null));
         Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleRestock(session.Version, guard, hasSource: true).Disposition);
         Assert.AreEqual(ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, RestockRules.MaxDelayMs).Disposition);
         var done = session.ProcessEvents(new ArmourWorld()).Restocks.Single().Regenerations.Single();
@@ -203,6 +208,11 @@ public sealed class AreaNpcSessionWearTests
         Assert.AreEqual(EquipmentSlot.Armor, made.Slot);
         Assert.IsTrue(made.Item.StartsWith("made:", StringComparison.Ordinal), made.Item);
 
+        // ARC-RENDER-4167 (BA2, BA6): the dressed record answers: the new item's part and palette; an unread use art keeps the map art; a part the art cannot hold leaves it bare.
+        Assert.AreEqual(made.Item, session.QueryNpcBodyArmorChange(guard)!.Item);
+        Assert.AreEqual((2u << 28) | (2u << 20) | (1u << 4), AreaNpcWornArt.Changed(body, guard, session, _ => (6u << 28) | (2u << 6) | (1u << 4)));
+        Assert.IsNull(AreaNpcWornArt.Changed(body, guard, session, _ => null));
+        Assert.AreEqual(2u << 28, AreaNpcWornArt.Changed(body, guard, session, _ => (6u << 28) | (12u << 6)));
         Assert.AreEqual(made.Item, host.WornArmorEntity(session, 1, guard), "a made armour is named by its entity");
         Assert.AreEqual(made.Item, host.WornArmorEntity(session, guard));
         Assert.IsNull(host.WornArmor(session, 1, guard), "it has no row: the row reader still knows none");
