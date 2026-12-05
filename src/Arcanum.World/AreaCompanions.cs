@@ -162,7 +162,9 @@ public static class AreaVisitors
             {
                 var home = Arcanum.World.EntityHomes.HomeOf(session, entity) ?? map.RuntimeMap;
                 return new AreaVisitor(entity, home, AreaCompanionPlacement.HomeCell(session, new(home), entity));
-            }).ToArray();
+            })
+            // ARC-SCRIPT-4119: a destroyed visitor's body is not read.
+            .Where(visitor => !AreaUseScriptHost.Destroyed(session, visitor.HomeMap, visitor.Entity)).ToArray();
     }
 
     /// <summary>The stored cell to read <paramref name="map"/>'s window around when the map opens only as a window and the viewer holds
@@ -281,6 +283,12 @@ public sealed class AreaCompanionGroup
         foreach (var template in templates)
         {
             var entity = template.Entity;
+            // ARC-SCRIPT-4119: a companion a script destroyed is in no world, wherever it was recorded.
+            if (AreaUseScriptHost.Destroyed(session, template.Home.RuntimeMap, entity))
+            {
+                if (map == template.Home) absent.Add(template.Key);
+                continue;
+            }
             var where = AreaCompanionPlacement.Where(session, template.Home, entity);
             if (where.Map != map)
             {
@@ -586,9 +594,21 @@ public sealed class AreaCompanionGroup
     {
         ArgumentNullException.ThrowIfNull(session);
         // ARC-MAGIC-050: a created critter the session destroyed since the group was built has no placement to record.
-        var result = session.ApplyChanges(session.Version, null, _companions.Where(c => !c.Template.Created || session.QueryCreatedObject(c.Entity) is not null).SelectMany(Stay).ToArray());
+        // ARC-SCRIPT-4119: neither has one a script destroyed (a created one the session removed reads as destroyed too).
+        var result = session.ApplyChanges(session.Version, null, _companions.Where(c => !Destroyed(session, c)).SelectMany(Stay).ToArray());
         return result.Disposition == GameSessionDisposition.Rejected ? result.Failure : GameSessionFailure.None;
     }
+
+    /// <summary>ARC-SCRIPT-4119: whether a script destroyed one of the group's companions since it was built, so the host builds the group again.</summary>
+    public bool HoldsDestroyed(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        foreach (var companion in _companions)
+            if (Destroyed(session, companion)) return true;
+        return false;
+    }
+
+    private static bool Destroyed(GameSessionOwner session, AreaCompanion companion) => AreaUseScriptHost.Destroyed(session, companion.Template.Home.RuntimeMap, companion.Entity);
 
     private IReadOnlyList<MapChangeEdit> Stay(AreaCompanion companion)
     {

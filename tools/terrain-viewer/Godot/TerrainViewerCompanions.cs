@@ -277,10 +277,18 @@ public partial class TerrainViewerApp
         return false;
     }
 
+    // ARC-SCRIPT-4119: a companion a script destroyed leaves the group, its body and its portrait with it; the others keep where they stand.
+    private void SyncDestroyedCompanions(GameSessionOwner session)
+    {
+        if (_readyMapName is null || _areaCompanions is not { } group || !group.HoldsDestroyed(session)) return;
+        RecordAreaCompanions("a companion was destroyed");
+        BindAreaCompanions();
+    }
+
     /// <summary>One frame after the PC's advance to <paramref name="frontier"/>: every following companion drives to it.</summary>
     private void DriveAreaCompanions(IGridSession session, SimulationTime frontier)
     {
-        if (_areaSession is { } created) { SyncCreatedCompanions(created); SyncLedMapNpcCompanions(created); }
+        if (_areaSession is { } created) { SyncCreatedCompanions(created); SyncLedMapNpcCompanions(created); SyncDestroyedCompanions(created); }
         if (_areaCompanions is not { } group || _areaSession is not { } owner || session is not AreaGridSession pc) return;
         // ARC-COMBAT-020: in a turn-based round a companion moves only on its own subturn, by its AI (ARC-WORLD-115: the steps the AI
         // host gives the companion it holds); the others stand.

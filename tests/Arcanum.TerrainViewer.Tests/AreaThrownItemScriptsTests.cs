@@ -112,7 +112,7 @@ public sealed class AreaThrownItemScriptsTests
             Write($"scr/{SelfDestroyScript:D5}destroy.scr", Script((ScrCatalogue.Action.SetLocalFlag, [(Number, 2)]), (ScrCatalogue.Action.PlaySoundOn, [(Number, 2902), Self]),
                 (ScrCatalogue.Action.PlayScriptEyeCandy, [(Number, 4), Self]), (ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{DestroyThenTransformScript:D5}destroytransform.scr", Script((ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
-            // ARC-SCRIPT-3657: later actions that name the attachee after the transform: effects and a kill; a follow, then a destroy the use host cannot apply to a follower, then a toggle; a toggle of everyone in the vicinity.
+            // ARC-SCRIPT-3657: later actions that name the attachee after the transform: effects and a kill; a follow, then the follower's destroy (ARC-SCRIPT-4119), a toggle the use host cannot apply to the destroyed critter; a toggle of everyone in the vicinity.
             Write($"scr/{MadeEffectsScript:D5}made.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.PlaySoundOn, [(Number, 2903), Self]),
                 (ScrCatalogue.Action.PlayScriptEyeCandy, [(Number, 4), Self]), (ScrCatalogue.Action.Kill, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{MadeLeftOutScript:D5}leftout.scr", Script((ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.MakeFollow, [Self, Hero]),
@@ -484,10 +484,10 @@ public sealed class AreaThrownItemScriptsTests
         {
             var ran = rig.Run();
             Assert.AreEqual(AreaThrownItemOutcome.Stopped, ran.Outcome, ran.Detail);
-            StringAssert.Contains(ran.Detail, "a follower of the PC");
+            StringAssert.Contains(ran.Detail, "toggle invulnerability of");
             Assert.IsTrue(ran.Followed);
-            Assert.IsFalse(session.IsItemDestroyed(ran.Critter!));
-            Assert.AreEqual(true, rig.Use!.IsInvulnerable(new(Map, ran.Critter!)), "the request after the left-out one");
+            Assert.IsNull(session.QueryCreatedObject(ran.Critter!), "the follower's destroy took it (0x43CCA0, 0x45E180)");
+            Assert.AreEqual(0, session.QueryFollowers(SessionEventKinds.PlayerEntity).Count);
             return 0;
         });
     }

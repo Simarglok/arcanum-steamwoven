@@ -1084,6 +1084,21 @@ public sealed partial class GameSessionOwner : IDisposable
         return Changed();
     }
 
+    // ARC-SCRIPT-4119 (0x45E180: the forced unwait 0x4AA8C0 with 1, then the removal 0x45E040, no follow check, reaction or script): the leave of a destroyed follower of the hero. A waiting one is joined again and removed, so it loses the jilted flag too (the forced
+    // join clears it); the wait timer goes with it. The caller's revision covers the writes; false when the hero neither leads it nor waits for it.
+    [OriginalFunction(0x45E180, OriginalFunctionScope.Partial)]
+    private bool DisbandHeroFollower(string entity)
+    {
+        var current = _party.Get(entity);
+        if (current.Standing == CompanionStanding.Free) return false;
+        _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, WaitFlag = false, Jilted = current.Standing != CompanionStanding.Waiting && current.Jilted }, false);
+        LeaveConcealment(entity);
+        ClearNoAttackOnLeave(entity);
+        ClearTempusFugitOnLeave(entity);
+        if (current.WaitBit) CancelWaitTimers(entity);
+        return true;
+    }
+
     /// <summary>Dialog SO / SC (C1): sets or clears the NPC's spread-out flag in any standing.</summary>
     [OriginalFunction(0x45F600, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x45F5C0, OriginalFunctionScope.Full)]

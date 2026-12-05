@@ -87,7 +87,7 @@ resolver finds his record there, so the AI no longer keeps him out of its rules 
 `AreaScriptWorld.Companions` gives the use-script host the companions the party holds on the shown map, each with the record of its home map (`AreaScriptCompanion`; ledger [XM1–XM5](../research/ledger/scripts.md#scripts-of-a-companion-carried-from-another-map-arc-script-3530)).
 The host reads such an object like one of the shown map's under either map's number: rows, held items (the viewer attaches the home seed when it binds the companions), the vicinity lists, its live cell, and its
 heartbeat, will-KOS, catching-thief, combat and other event points. Its recorded state (script slots, off, faction, standpoints, name, art) is written on the home map. The viewer's script combat reads of a companion go
-by identity. Not built: the destroy or transform of a companion carried from another map (the run is left unapplied), and the held items of a companion whose home is another window of the shown map number (the resolver's extra windows are not attached).
+by identity. A script's destroy of a companion is applied on the map that keeps its record, its items dropped where it stands, and it leaves the party (ARC-SCRIPT-4119, ledger [CC1–CC6](../research/ledger/scripts.md#destroy-of-the-heros-companion-arc-script-4119)). Not built: the transform of a companion carried from another map (the run is left unapplied), and the held items of a companion whose home is another window of the shown map number (the resolver's extra windows are not attached).
 
 ## Not ready
 
