@@ -1761,7 +1761,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// <summary>
     /// ARC-SCRIPT-010: removes the first pending deferred call (in queue order) of <paramref name="script"/> whose
     /// attachee is the object <paramref name="attachee"/> names, by entity id whatever map either stores (the original
-    /// compares the object handle; an absent attachee matches a call stored without one), as remove script call does;
+    /// compares the object handle; an absent attachee matches a call stored without one), among the calls of the actor's map, as remove script call does;
     /// <see cref="GameSessionDisposition.NoChange"/> when there is none.
     /// </summary>
     [OriginalFunction(0x44AFF0, OriginalFunctionScope.Partial)]
@@ -1770,14 +1770,18 @@ public sealed partial class GameSessionOwner : IDisposable
         ThrowIfDisposed();
         if (!ValidRole(attachee)) return Reject(GameSessionFailure.InvalidEvents);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        bool Match(GameEvent e) => SessionEventKinds.Call(e.Payload) is var call && call.Script == script && call.Attachee?.Entity == attachee?.Entity;
+        bool Match(GameEvent e) => RemovableCall(e, script, attachee?.Entity);
         if (!_events.QueryPending().Any(e => e.Kind == SessionEventKinds.ScriptCall && Match(e))) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         _events.RemoveFirst(SessionEventKinds.ScriptCall, Match);
         return Changed();
     }
 
-    /// <summary>The pending deferred SCR calls in queue order.</summary>
+    // ARC-SCRIPT-4120 (ledger PC3): remove script call finds only the calls in memory (0x45BE40), so one parked with another map stays.
+    private bool RemovableCall(GameEvent e, int script, string? attachee) =>
+        e.ScopeMap == _actor.Map.RuntimeMap && SessionEventKinds.Call(e.Payload) is var call && call.Script == script && call.Attachee?.Entity == attachee;
+
+    /// <summary>The pending deferred SCR calls in queue order, the ones parked with another map too.</summary>
     public IReadOnlyList<SessionPendingScriptCall> QueryScriptCalls()
     {
         ThrowIfDisposed();
@@ -1907,13 +1911,12 @@ public sealed partial class GameSessionOwner : IDisposable
         var followers = (travelling ?? _party.Order).ToHashSet(StringComparer.Ordinal);
         // ARC-MAGIC-2400 (BC10, TL33): the recharge events of the items that travel with the PC go too; the others stay parked on the map left.
         var items = TravellingRechargeItems(followers);
-        var failure = _events.Relocate(_actor.Map.RuntimeMap, to.RuntimeMap, entity => followers.Contains(entity.Code) || items.Contains(entity.Code)).Failure;
-        // ARC-SCRIPT-010: a deferred call's player and follower roles travel one by one (the original keeps their handles
-        // across maps), its other roles stay where they were. Both steps refuse only during a pass, which the first one
-        // already reports, so the rewrite cannot fail after the relocation moved anything.
+        var failure = _events.Relocate(_actor.Map.RuntimeMap, to.RuntimeMap, entity => followers.Contains(entity.Code) || items.Contains(entity.Code), SessionEventKinds.MovesWithNpc).Failure;
+        // ARC-SCRIPT-4120 (ledger PC1; park 0x45C500, carry 0x45C720): a deferred call travels only when both its roles do, each the PC, a travelling follower or an item one of them holds (an absent role does not);
+        // any other stays with the map left and fires on the return to it. Both steps refuse only during a pass, which the first one already reports, and a call has no unique key, so the second cannot fail.
         if (failure == GameEventFailure.None)
-            failure = _events.RelocateEntities(SessionEventKinds.ScriptCall, _actor.Map.RuntimeMap, to.RuntimeMap,
-                entity => entity.Code == SessionEventKinds.PlayerEntity || followers.Contains(entity.Code)).Failure;
+            failure = _events.Relocate(_actor.Map.RuntimeMap, to.RuntimeMap, entity => entity.Code == SessionEventKinds.PlayerEntity || followers.Contains(entity.Code) || HeldByTravellers(entity.Code, followers),
+                kind => kind == SessionEventKinds.ScriptCall).Failure;
         // ARC-WORLD-084: the AI ticks of the map left go (the followers' too, which the relocation carried); the host's sector
         // fold wakes the new map's NPCs. So do the danger records that hold only the gate's check bits: the fold's wake-up sets
         // "check wield" again, whose full re-wield covers "check weapon" too, so dropping them changes nothing an NPC does and
@@ -2923,7 +2926,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // All refusals precede the commit; the timers fit, so scheduling cannot fail.
         _random = rolls.Trial;
         foreach (var from in stray)
-            if (_events.Relocate(from, map, entity => entity.Code == target.Entity).Failure != GameEventFailure.None)
+            if (_events.Relocate(from, map, entity => entity.Code == target.Entity, SessionEventKinds.MovesWithNpc).Failure != GameEventFailure.None)
                 throw new InvalidOperationException("Timer relocation failed after admission.");
         foreach (var (kind, payload) in timers)
         {
@@ -3100,7 +3103,9 @@ public sealed partial class GameSessionOwner : IDisposable
                 if (pending.Entities.Length != 2 || pending.Values[0] < 0 || pending.Values[0] > clockMs ||
                     pending.Values[1] is < 1 or > SessionEventKinds.MaxScriptCallDelayMs || pending.DeadlineMs != pending.Values[0] + pending.Values[1] ||
                     !pending.Entities.All(e => e.Map >= 1 && SessionValidation.Entity(e.Code))) return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, 0, new(pending.Entities, pending.Values)));
+                var park = SessionEventKinds.ScriptCallMap(pending.Entities, actorMap);
+                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, park,
+                    new(pending.Entities.Select(e => e with { Map = park }).ToImmutableArray(), pending.Values)));
                 continue;
             }
             if (pending.Kind == SessionEventKinds.HeroEncumbrance)

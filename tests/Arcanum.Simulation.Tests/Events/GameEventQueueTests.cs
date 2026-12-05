@@ -323,20 +323,6 @@ public sealed class GameEventQueueTests
     }
 
     [TestMethod]
-    public void EntityRelocationIsOnlyForGlobalAnyNumberKinds()
-    {
-        var queue = Queue(new Recorder());
-        Added(queue.ScheduleAt(Pair, GameEventPayload.Of([Npc("virgil"), Npc("wolf")]), 30));
-        // Scoped or keyed kinds keep the whole-event rule of Relocate (ARC-SCRIPT-010 uses it for its global call kind,
-        // tested with the session).
-        foreach (var kind in new[] { Pair, Call, Tick, Recharge, "missing" })
-            Assert.AreEqual(GameEventFailure.UnknownKind, queue.RelocateEntities(kind, 1, 2, _ => true).Failure, kind);
-        Assert.AreEqual(GameEventFailure.InvalidScope, queue.RelocateEntities(Global, 0, 2, _ => true).Failure);
-        Assert.AreEqual((GameEventFailure.None, 0), (queue.RelocateEntities(Global, 1, 2, _ => true).Failure, queue.RelocateEntities(Global, 1, 2, _ => true).Moved.Length));
-        Assert.ThrowsExactly<ArgumentNullException>(() => queue.RelocateEntities(Global, 1, 2, null!));
-    }
-
-    [TestMethod]
     public void RelocationMovesOnlyEventsWhoseEntitiesAllTravel()
     {
         var recorder = new Recorder();
@@ -361,6 +347,11 @@ public sealed class GameEventQueueTests
         // The key index follows: the moved tick replaces on its new map, a new one on the old map is added.
         Assert.AreEqual(GameEventScheduleDisposition.Replaced, queue.ScheduleAt(Tick, GameEventPayload.Of([Npc("virgil", 2)]), 1).Disposition);
         Assert.AreEqual(GameEventScheduleDisposition.Added, queue.ScheduleAt(Tick, GameEventPayload.Of([Npc("virgil")]), 1).Disposition);
+
+        // ARC-SCRIPT-4120: a kind filter limits the move to the events it accepts.
+        var moved = Added(queue.ScheduleAt(Call, With(Npc("virgil", 2), 1), 60));
+        CollectionAssert.AreEqual(new[] { moved.Sequence }, queue.Relocate(2, 3, _ => true, kind => kind == Call).Moved.Select(e => e.Sequence).ToArray());
+        queue.RemoveFirst(Call, e => e.Sequence == moved.Sequence);
 
         // A collision moves nothing.
         var before = queue.QueryPending();

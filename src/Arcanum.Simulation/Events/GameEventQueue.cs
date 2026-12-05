@@ -118,14 +118,15 @@ public sealed class GameEventQueue
     /// (<see cref="GameEventFailure.DuplicateKey"/>). Maps below 1 are <see cref="GameEventFailure.InvalidScope"/>; a call from
     /// a handler is <see cref="GameEventFailure.PassInProgress"/>. Returns the moved events as they now are, in queue order.
     /// </summary>
+    /// <remarks>ARC-SCRIPT-4120: <paramref name="kinds"/> limits the move to the events of the kinds it accepts (null: every kind), for a kind whose travellers differ.</remarks>
     [OriginalFunction(0x45C500, OriginalFunctionScope.Partial)]
-    public GameEventRelocateResult Relocate(int fromMap, int toMap, Func<GameEventEntity, bool> travels)
+    public GameEventRelocateResult Relocate(int fromMap, int toMap, Func<GameEventEntity, bool> travels, Func<string, bool>? kinds = null)
     {
         ArgumentNullException.ThrowIfNull(travels);
         if (_passing) return new(GameEventFailure.PassInProgress, ImmutableArray<GameEvent>.Empty);
         if (fromMap < 1 || toMap < 1) return new(GameEventFailure.InvalidScope, ImmutableArray<GameEvent>.Empty);
         if (fromMap == toMap) return new(GameEventFailure.None, ImmutableArray<GameEvent>.Empty);
-        var moving = QueryPending().Where(e => e.Payload.Entities.Length > 0 &&
+        var moving = QueryPending().Where(e => (kinds is null || kinds(e.Kind)) && e.Payload.Entities.Length > 0 &&
             e.Payload.Entities.All(entity => entity.Map == fromMap && travels(entity))).ToArray();
         var moved = moving.Select(e =>
         {
@@ -135,39 +136,14 @@ public sealed class GameEventQueue
         var freed = new HashSet<string>(StringComparer.Ordinal);
         var taken = new HashSet<string>(StringComparer.Ordinal);
         foreach (var e in moving)
-            if (Kind(e.Kind) is { Uniqueness: not GameEventUniqueness.Many } kind) freed.Add(Key(kind, e.Payload));
+            if (Kind(e.Kind) is { Uniqueness: not GameEventUniqueness.Many } keyed) freed.Add(Key(keyed, e.Payload));
         foreach (var e in moved)
         {
-            if (Kind(e.Kind) is not { Uniqueness: not GameEventUniqueness.Many } kind) continue;
-            var key = Key(kind, e.Payload);
+            if (Kind(e.Kind) is not { Uniqueness: not GameEventUniqueness.Many } keyed) continue;
+            var key = Key(keyed, e.Payload);
             if (!taken.Add(key) || (_byKey.ContainsKey(key) && !freed.Contains(key)))
                 return new(GameEventFailure.DuplicateKey, ImmutableArray<GameEvent>.Empty);
         }
-        foreach (var e in moving) Remove(e);
-        foreach (var e in moved) Insert(e);
-        return new(GameEventFailure.None, moved.ToImmutableArray());
-    }
-
-    /// <summary>
-    /// Moves single entities of a global, any-number kind (ARC-SCRIPT-010): every entity of a pending <paramref name="kind"/>
-    /// event that is on <paramref name="fromMap"/> and <paramref name="travels"/> moves to <paramref name="toMap"/>, the
-    /// event's other entities stay. Deadline and sequence are kept. Refused during a pass, for a kind that is not global
-    /// and <see cref="GameEventUniqueness.Many"/>, or for a map below 1; returns the rewritten events.
-    /// </summary>
-    public GameEventRelocateResult RelocateEntities(string kind, int fromMap, int toMap, Func<GameEventEntity, bool> travels)
-    {
-        ArgumentNullException.ThrowIfNull(travels);
-        if (_passing) return new(GameEventFailure.PassInProgress, ImmutableArray<GameEvent>.Empty);
-        if (!Registry.TryGet(kind, out var definition) || definition is not { Uniqueness: GameEventUniqueness.Many, Scope: GameEventScopeRule.Global })
-            return new(GameEventFailure.UnknownKind, ImmutableArray<GameEvent>.Empty);
-        if (fromMap < 1 || toMap < 1) return new(GameEventFailure.InvalidScope, ImmutableArray<GameEvent>.Empty);
-        if (fromMap == toMap) return new(GameEventFailure.None, ImmutableArray<GameEvent>.Empty);
-        bool Moves(GameEventEntity entity) => entity.Map == fromMap && travels(entity);
-        var moving = QueryPending().Where(e => e.Kind == kind && e.Payload.Entities.Any(Moves)).ToArray();
-        var moved = moving.Select(e => e with
-        {
-            Payload = e.Payload with { Entities = e.Payload.Entities.Select(entity => Moves(entity) ? entity with { Map = toMap } : entity).ToImmutableArray() },
-        }).ToArray();
         foreach (var e in moving) Remove(e);
         foreach (var e in moved) Insert(e);
         return new(GameEventFailure.None, moved.ToImmutableArray());

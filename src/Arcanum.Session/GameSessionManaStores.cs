@@ -95,13 +95,15 @@ public sealed partial class GameSessionOwner
         foreach (var pending in _events.QueryPending(SessionEventKinds.ItemRecharge))
         {
             var item = pending.Payload.Entities[0].Code;
-            if (Locate(item) is not { } entry) continue;
-            if (entry.Place is SessionObjectPlace.HeroPack or SessionObjectPlace.HeroWorn ||
-                (entry.Place is SessionObjectPlace.NpcList or SessionObjectPlace.SeedHolder && entry.Holder is { } holder && followers.Contains(holder)))
-                items.Add(item);
+            if (HeldByTravellers(item, followers)) items.Add(item);
         }
         return items;
     }
+
+    // An item the PC or a travelling follower holds goes with it (0x4D3760 lists the travellers' inventories).
+    private bool HeldByTravellers(string item, IReadOnlySet<string> followers) => Locate(item) is { } entry &&
+        (entry.Place is SessionObjectPlace.HeroPack or SessionObjectPlace.HeroWorn ||
+         entry.Place is SessionObjectPlace.NpcList or SessionObjectPlace.SeedHolder && entry.Holder is { } holder && followers.Contains(holder));
 
     // The recharge event (kind 0x17; 0x459680): units = elapsed game seconds / 120 (at least 1), restored = min(pending, 2 × units) added to the store with no cap at the prototype's value,
     // the rest scheduled again without merging. An item the session deleted, or one whose store it never changed (a pending 0 only), has nothing to restore and the event ends.
