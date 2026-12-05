@@ -120,9 +120,12 @@ public sealed class AreaCarriedCompanionScriptTests
             var self = new ScrObjectRef(Home.RuntimeMap, template.Entity);
             Assert.IsFalse(((IScrObjectQueries)uses).HoldsItemNamed(self, ItemName), "the shown window's seed lists no list of him");
 
+            var combat = new AreaCombatHost(inventory, session: () => session);
+            Assert.IsNull(combat.Holder(session, template.Entity));
             var revision = session.Version.Revision;
             inventory.AttachCompanionHome(session, template.Entity, Home.RuntimeMap);
             Assert.AreEqual(revision, session.Version.Revision, "a seed is not session state");
+            Assert.IsNotNull(combat.Holder(session, template.Entity), "the combat host's kept answer is dropped by the attach");
             var ran = uses.RunHeartbeat(companion, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(Flag(session, RanFlag), "holds");

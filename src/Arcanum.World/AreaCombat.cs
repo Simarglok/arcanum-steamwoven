@@ -47,7 +47,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
     // The NPC holders of one map as the session last showed them, and the NPC holding each of their items (ARC-UI-031), rebuilt when
     // the session or its revision changes.
     // ARC-DEV-072: one entry per map (a visiting companion's holder lies on its home map, the shown map's NPCs on the shown one).
-    private (GameSessionOwner Session, long Revision)? _holdersStamp;
+    private (GameSessionOwner Session, long Revision, long Seeds)? _holdersStamp;
     private int _holdersCreated;
     private readonly HashSet<int> _refusedAttach = [];
     private readonly Dictionary<int, (Dictionary<string, SessionHolderInventory> Holders, Dictionary<string, string> NpcItems)> _holders = [];
@@ -175,12 +175,13 @@ public sealed class AreaCombatHost : IAreaEventObjects
 
     private void DropStaleHolders(GameSessionOwner session)
     {
-        if (_holdersStamp is { } stamp && ReferenceEquals(stamp.Session, session) && stamp.Revision == session.Version.Revision && _holdersCreated == _resolver.CreatedVersion) return;
+        if (_holdersStamp is { } stamp && ReferenceEquals(stamp.Session, session) && stamp.Revision == session.Version.Revision && stamp.Seeds == session.QueryInventorySeedGeneration() && _holdersCreated == _resolver.CreatedVersion) return;
         _holders.Clear();
         _holderNow.Clear();
         _attachTried.Clear();
         _containerItems.Clear();
-        _holdersStamp = (session, session.Version.Revision);
+        // ARC-SCRIPT-4121: an attach moves no revision and may add an NPC of another window to a seed.
+        _holdersStamp = (session, session.Version.Revision, session.QueryInventorySeedGeneration());
         _holdersCreated = _resolver.CreatedVersion;
     }
 
