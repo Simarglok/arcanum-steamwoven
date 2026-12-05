@@ -53,6 +53,8 @@ public sealed record AreaAiScene
     public Action? SectorsTouched { get; init; }
     /// <summary>The NPCs the host runs (companions are left out: ARC-WORLD-115 runs the hero's through <see cref="Followers"/>).</summary>
     public required IReadOnlyList<AreaAiNpc> Npcs { get; init; }
+    /// <summary>ARC-COMBAT-4127: the hero's followers (following or waiting) outside the companion group; <see cref="Npcs"/> leaves them out and the host runs none of them.</summary>
+    public IReadOnlyCollection<string> LedOut { get; init; } = [];
     public required AreaCombatHost Combat { get; init; }
     /// <summary>ARC-DEV-137 (MIG13 S6): the ART of an NPC's animation (frames and rate) for the critter-state goals' timing; null (the provider, or its answer) when the header does not read or
     /// the viewer cannot read that animation (the stun's 23 is not read yet: the stun then ends at once, GT26).</summary>
@@ -456,6 +458,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _npcs = scene.Npcs.ToDictionary(n => n.Entity, StringComparer.Ordinal);
         _followers = (scene.Followers?.Npcs ?? []).Where(n => !_npcs.ContainsKey(n.Entity)).ToDictionary(n => n.Entity, StringComparer.Ordinal);
         _led = _followers.Keys.Where(f => _session.QueryCompanion(f).LedByPc).ToHashSet(StringComparer.Ordinal);
+        _ledOut.UnionWith(scene.LedOut);
         // ARC-WORLD-1840: the NPCs of the map with a leader (an NPC summoner's summon, a script's group) at the first look.
         foreach (var npc in _npcs.Keys) if (_session.QueryLeader(npc) is { } leader) _npcLeaders[npc] = leader;
         RestoreMovers();
@@ -1066,6 +1069,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _led.RemoveWhere(entity => !_followers.ContainsKey(entity));
         foreach (var gone in _npcLeaders.Keys.Where(entity => !_npcs.ContainsKey(entity)).ToArray()) _npcLeaders.Remove(gone);
         _scene = scene with { Npcs = [.. _npcs.Values] };
+        // ARC-COMBAT-4127: the followers outside the group are the new scene's too.
+        added.UnionWith(TakeLedOut(scene.Npcs, scene.LedOut));
         // A row the host did not hold stands where the session recorded the NPC, as in a host built for it (the first step would overwrite the place).
         if (added.Count > 0) RestorePlaces(added);
         _listCache = AiListCache.Empty; _shown.Clear(); _shownRevision = -1;
@@ -1394,6 +1399,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// </summary>
     public IReadOnlyList<string> ObserveLeaves()
     {
+        // ARC-COMBAT-4127: a follower outside the group whose run outlived its join leaves the NPCs once that run is over.
+        DropLedOut();
         foreach (var companion in _followers.Keys)
         {
             var led = _session.QueryCompanion(companion).LedByPc;

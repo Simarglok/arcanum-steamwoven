@@ -1264,7 +1264,8 @@ ARC-COMBAT-4118 (one reading, F1, 2026-12-05, the decompiled export; nothing run
 
 Built (ARC-COMBAT-4118, ATB38): the session tells the host a handle cleared without a leave in the order of its concealment calls (`SessionConcealmentCall.LeaderCleared`: the expiry under the hero or an NPC leader
 and the unwait under an NPC leader whose join refuses), and the AI host forgets the leader it saw, so its look at the leaves ends no run of the former waiter (the wait itself stays a leave).
-NOT READY: the viewer still rebuilds its AI host, dropping every run, when the wait of a hero follower outside its companion group runs out (#4127).
+Since ARC-COMBAT-4127 the viewer keeps its AI host and every other critter's run when a hero follower outside its companion group joins, leaves or ends a wait ([AI host](../../world/ai-host.md), `AreaAiHost.Reroster`).
+NOT READY: a change of the companion group's own list still rebuilds the host (#4135).
 Verdict: in the original; the host's interrupt was a reconstruction slip, fixed in both modes.
 
 ARC-COMBAT-4126 (one reading, F1, 2026-12-05, the decompiled export; nothing run):
