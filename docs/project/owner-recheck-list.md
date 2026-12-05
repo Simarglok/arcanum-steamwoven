@@ -1689,3 +1689,12 @@ Replay of the owner's play check of epic #3523 under Steamwoven rules ([ledger D
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | In Shrouded Hills by day, with Virgil, agree to Doc Roberts' bank job in his house and do not talk to him again. | He leaves the house and walks to the bank at once, past you or Virgil when you stand on the only way out; where there is room he walks around the party. | open |
+
+## ARC-SCRIPT-4142 — Virgil's line on the first entry into Shrouded Hills (2026-12-05)
+
+Replay of the owner's play check of epic #3523 ([ledger FVL1–FVL5](../research/ledger/scripts.md#virgils-line-on-the-first-entry-into-shrouded-hills-arc-script-4142)). A save made after an
+earlier first entry on an older build holds neither the script nor the queued call: start from a save made before the town, or a new game.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | With Virgil in the party, travel to Shrouded Hills for the first time and wait a few seconds after arriving. | Virgil says over his head that Joachim is staying at the inn by the bank; he does not say it again on a later arrival. | open |

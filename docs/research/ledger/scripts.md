@@ -1985,3 +1985,17 @@ Sources: the installed dialog 1280 and scripts 1280 and 1342 (read through the c
 Checks: `./arcanum smoke pr --stages doc-bank` (the owner's data, opt-in: the town, the hero on cell (90214, 84152), the first talk alone, the doctor reaches the
 bank; it fails without DW3) and the synthetic corridor test `AreaAiRouteTests`.
 
+## Virgil's line on the first entry into Shrouded Hills (ARC-SCRIPT-4142)
+
+Sources: the installed scripts 1324, 1568 and 1569, dialog 1324 and the game-area table (read through the content stack, only numbers and action codes kept), the owner's play log of
+2026-12-05 (local, not kept) on the owner's build (`557dc4a8a6`), the opt-in check `AreaVirgilTownEntryLineRealDataTests` and the port's code. No new executable read: the rules used
+are TQ7 (point 27 of the followers), GA1–GA4 (get area), TE1 and TE9 (call script in) and FL1 (float line).
+
+| ID | Subject | Finding | Verdict |
+| --- | --- | --- | --- |
+| FVL1 | what says the line | Virgil's new-sector script (point 27) is script 1568. It reads the area of the triggerer (the PC) with get area; unless it is area 1 (Shrouded Hills) it only skips default. In area 1 it queues script 1324 at line 18 after 2 seconds, the PC as the triggerer and Virgil as the attachee (call script in), and removes itself. Line 18 of script 1324 floats line 380 of dialog 1324 over Virgil, which says that Joachim lodges at the inn beside the bank. No tile script, sector script, heartbeat or flag of the town takes part. | Original data |
+| FVL2 | why once | The script removes itself in the run that queues the call, so only the first sector entry of the hero in the town with Virgil following queues it. The inn's line (381) is another script, tile script 1569, which calls line 20 of script 1324 at once. | Original data |
+| FVL3 | why Steamwoven said nothing (port slip) | On the owner's build the new-sector run on the arrival from the world map queued the call and removed the script, but the call never ran: Virgil came from another window of the main map, he had a life record, and the event pass asked his life facts by the shown map's number, got none and dropped the call as one of a missing object. This is the slip of [VR3](#virgil-in-the-bank-robbery-arc-script-4145), which dropped his AI tick; the inn's line ran because its call is immediate. | Steamwoven slip, fixed by ARC-SCRIPT-4145 |
+| FVL4 | the build now | With the ARC-SCRIPT-4145 reading by identity the installed chain runs whole: the arrival queues the call, the pass runs it and line 380 floats over Virgil. The opt-in check fails with the owner's build's combat host (the call is dropped). | Checked on installed data |
+| FVL5 | saves made after the arrival | A save written after the first entry on a build without the fix holds neither script 1568 on Virgil nor a queued call, so it never says the line (the original does not repeat it either). No migration and no save schema change; the line is replayed from a save made before the town, or in a new game. | Project limit |
+
