@@ -274,7 +274,10 @@ Since ARC-WORLD-3899 a refused step under goal 8 of those approaches plans again
 
 Since ARC-AI-3997 the AI host follows LR14 under the Original switch `NavigationRuleProfile.NpcPlanPassesCritters` ([AI executor](../../world/ai-executor.md)):
 an NPC out of combat mode plans, walks and tests the attack's possibility past living critters, the attack's approach and the back-off excepted.
-Steamwoven plans an NPC's walk around them, as before; the owner decision "NPCs on the way" covers the PC's walks. Not modelled: the flight's and
+Steamwoven plans an NPC's walk around them; the owner decision "NPCs on the way" covers the PC's walks. Since ARC-SCRIPT-4144 a Steamwoven NPC's walk
+to a tile or near an object that has no way around is planned past them instead, and its steps pass them while the stored path's end has no way around (the
+last step and a flight still refuse a living critter; followers, movers in combat mode and the attack's approach never fall back): a hero or companion in a
+doorway no longer holds an NPC indoors for good. Not modelled: the flight's and
 the goal 33 starter's preset 0x78, and the flags 0x200 and 0x400 of LR9.
 
 Anomalies. Since ARC-WORLD-073 (owner decision "Port it", 2026-10-21) the click route is this walk, on the one path request

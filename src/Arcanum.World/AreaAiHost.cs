@@ -2144,6 +2144,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (goal is not { } to) return null;
         if (touch) TouchPath(from, to);
         var passes = asksPassing && PlansPastCritters(id);
+        var path = PlanRoute(id, request, from, to, passes);
+        // ARC-SCRIPT-4144 (Steamwoven): a walk with no way around the living critters is planned past them, as the original plans it.
+        if (path is null && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true);
+        return path;
+    }
+
+    private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes)
+    {
         var source = new AreaRouteSource(Steps, _scene.Chart, () => Occupancy(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord);
         RoutePlan plan;
         switch (request.Kind)
@@ -2188,7 +2196,15 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <inheritdoc />
     [OriginalFunction(0x440700, OriginalFunctionScope.Partial)]
-    public string? ClosedDoorOn(string id, CellCoord next) => Tile(id) is { } from ? ClosedDoorBetween(from, next, PlansPastCritters(id)) : null;
+    public string? ClosedDoorOn(string id, CellCoord next)
+    {
+        if (Tile(id) is not { } from) return null;
+        var passes = PlansPastCritters(id);
+        var door = ClosedDoorBetween(from, next, passes);
+        // ARC-SCRIPT-4144: asked at every step, so the route question comes last: only for a door that a critter of the map data alone hides.
+        if (door is null && !passes && MayPassWithoutWayAround(id) && ClosedDoorBetween(from, next, passesCritters: true) is { } past && NoWayAround(id, next)) door = past;
+        return door;
+    }
 
     /// <summary>ARC-DEV-209: the closed, idle door the open step from <paramref name="from"/> to the neighbour <paramref name="next"/> crosses (its entity), or null: the step is not a
     /// neighbour step, is not open at T0, crosses no door or only doors that are open or busy.</summary>
@@ -2224,13 +2240,18 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-DEV-302 (GT148): the step start refuses a paralysed or stoned mover; the walk waits in place and goes on when the hold ends.
         if (Paralysed(id) || Stoned(id)) return AiStepBlock.Held;
         var untested = !flight && !lastOfPath && PassesMiddleCritters;
-        if (!untested && LivingCritterOn(next, id)) return AiStepBlock.Occupied;
+        bool? stranded = null;
+        bool Stranded() => stranded ??= !flight && NoWayAround(id, next);
+        if (!untested && LivingCritterOn(next, id) && (lastOfPath || !Stranded())) return AiStepBlock.Occupied;
         var chart = ToChart(from);
         if (AiExecutorRules.Distance(from, next) != 1) return AiStepBlock.CannotStart;
         var direction = RoutePlanner.Toward(chart, ToChart(next));
         // ARC-AI-3997: a walker whose plan passes critters has the terrain test pass them too (a corner of a diagonal step; the cell stepped onto is LivingCritterOn's), or a route it plans is refused step by step.
         var passing = untested || PlansPastCritters(id);
         var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => passing).Assess(chart, direction) == RouteStepVerdict.Open;
+        // ARC-SCRIPT-4144: a stranded walk's terrain test passes the critters of the map data too, as the plan past them does; the route question is asked only where passing them would open the step.
+        if (!open && !passing && MayPassWithoutWayAround(id) && new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open)
+            open = Stranded();
         // ARC-MAGIC-1189 (TT10): on a step that can start, a trap the walker spots on the next tile blocks it, which ends the walk as a step that cannot start does (EX20);
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
         if (open && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
@@ -2417,6 +2438,25 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     [OriginalFunction(0x425BF0, OriginalFunctionScope.Partial)]
     private bool PlansPastCritters(string id) =>
         id != Pc && _session.Rules.Navigation.NpcPlanPassesCritters && !_session.QueryCombatMode(SessionCombatant.Critter(id));
+
+    // ARC-SCRIPT-4144: the Steamwoven NPC that plans around living critters out of combat mode; the PC, a follower (its steps are the group's walk) and a mover in combat mode never fall back.
+    private bool MayPassWithoutWayAround(string id) =>
+        id != Pc && !_followers.ContainsKey(id) && !_session.Rules.Navigation.NpcPlanPassesCritters && !_session.QueryCombatMode(SessionCombatant.Critter(id));
+
+    // ARC-SCRIPT-4144 (Steamwoven): true when the walk of the NPC whose stored path holds the step onto <paramref name="next"/> has no route to that path's end around the living critters: it was planned past them
+    // (PlanPath's fall back) and its steps pass them. Asked only for a step something holds, and nothing is kept: a way that opens makes the next held step wait and plan around again.
+    private bool NoWayAround(string id, CellCoord next)
+    {
+        if (!MayPassWithoutWayAround(id) || Tile(id) is not { } from) return false;
+        foreach (var run in RunsOf(id))
+        {
+            var path = run.Top.Path;
+            if (path.IsDefaultOrEmpty || !path.Contains(next)) continue;
+            var end = path[^1];
+            return PlanRoute(id, new AiPathRequest(AiPathKind.ToTile, null, end, 0, false, false), from, end, passes: false) is null;
+        }
+        return false;
+    }
 
     // A dead map NPC's record does not refuse a goal a passing plan walks to (DC2).
     private bool DeadRecord(Arcanum.Data.Area.AreaObjectKey key)
