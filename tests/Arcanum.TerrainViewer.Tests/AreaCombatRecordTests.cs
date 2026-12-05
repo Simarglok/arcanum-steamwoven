@@ -3,6 +3,7 @@ using Arcanum.Data.Traversal;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
@@ -362,6 +363,36 @@ public sealed class AreaCombatRecordTests
         CollectionAssert.AreEqual(new[] { 1 }, source.AskedAround, "the window was read once");
         Assert.AreEqual(0, source.Asked.Count, "never as the whole map");
         Assert.IsNotNull(combat.Record(Entity(1, 5)), "the shown window answers its own NPCs");
+    }
+
+    // ARC-SCRIPT-4145: the event pass asks the same companion whether it exists before it fires its AI tick; a "no" drops the tick, and nothing queues a follower another one.
+    [TestMethod]
+    public void The_AI_tick_of_a_companion_from_another_window_of_the_shown_map_fires_after_a_miss_by_map_number()
+    {
+        var town = new AreaInventoryMap(1, new([new SessionSeedHolder(Entity(1, 5), SessionHolderKind.Npc, false, false, [], [])], []),
+            new Dictionary<string, AreaObjectRecord> { [Entity(1, 5)] = Npc(1, 5) });
+        var inventory = new AreaInventoryHost([town], records: new Source(Home()) { Around = Home() });
+        var session = Session(inventory, travelled: false);
+        var virgil = Entity(1, 0);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, new(1), AreaCompanionPlacement.HomeKey(virgil),
+            AreaCompanionPlacement.Encode(new CellCoord(40, 41), NeighborDirection.XPlus)).Disposition);
+        var combat = new AreaCombatHost(inventory, session: () => session);
+
+        Assert.IsNull(combat.Facts(1, virgil), "the shown window does not list him");
+        Assert.IsNull(combat.Critter(1, virgil));
+        Assert.IsNotNull(combat.Critter(virgil), "the miss by map number is not kept for the window that lists him");
+        var facts = combat.Facts(virgil);
+        Assert.IsNotNull(facts, "his life facts by identity");
+        SameFacts(combat.Build(session, virgil).Combat!.Facts, facts);
+
+        // With a life record the pass asks the host for those facts before it fires the tick.
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, combat.Critter(virgil)!.Target, new LifeDamage { HitPoints = 1 }).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleAiTick(session.Version,
+            new SessionAiTickRequest { Entity = virgil, Start = SessionAiTickStart.Immediate }).Disposition);
+        Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, 10).Disposition);
+        var pass = session.ProcessEvents(new AreaEventWorld(() => combat, () => null));
+        Assert.AreEqual(GameSessionFailure.None, pass.Failure);
+        Assert.AreEqual(1, pass.AiTicks.Count(tick => tick.Entity == virgil), "the tick reached its handler");
     }
 
     [TestMethod]

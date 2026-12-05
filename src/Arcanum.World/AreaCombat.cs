@@ -86,13 +86,12 @@ public sealed class AreaCombatHost : IAreaEventObjects
         (_session?.Invoke() is { } session ? Build(session, runtimeMap, entity).Combat?.Facts : null) ?? Build(runtimeMap, entity).Combat?.Facts;
 
     /// <summary>ARC-DEV-076 (MIG3): <see cref="Facts(int, string)"/> by identity: the NPC's life facts wherever it stands (a companion on a
-    /// map other than its home map answers as on its home map), or null without a record.</summary>
+    /// map other than its home map answers as on its home map), or null without a record. ARC-SCRIPT-4145: they are read from the rows of the
+    /// record itself, never by the home map's number: a companion from another window of the shown map and a created critter (ARC-WORLD-1158,
+    /// its one-row map) have no row in the map held under that number, and a null answer drops their AI tick and life timers.</summary>
     public LifeFacts? Facts(string entity) =>
         Record(entity ?? throw new ArgumentNullException(nameof(entity))) is { } found
-            // ARC-WORLD-1158: a created critter's row lives in its one-row map, not in the shown map the home number names, so that map answers (its life timers and its body's decay event found no object before); every other NPC is asked as before.
-            ? SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter
-                ? (_session?.Invoke() is { } created ? Build(created, found.Map, entity).Combat?.Facts : null) ?? Build(found.Map, entity).Combat?.Facts
-                : Facts(found.HomeMap, entity)
+            ? (_session?.Invoke() is { } session ? Build(session, found.Map, entity).Combat?.Facts : null) ?? Build(found.Map, entity).Combat?.Facts
             : null;
 
     /// <summary>ARC-DEV-076 (MIG3): whether any reachable map's stored objects hold this entity (a deferred call's role), wherever the
@@ -724,6 +723,8 @@ public sealed class AreaCombatHost : IAreaEventObjects
 
     private SessionCritterCombatBuild Build(AreaInventoryMap map, string entity, GameSessionOwner? session = null)
     {
+        // ARC-SCRIPT-4145: a miss of a map that does not list the entity is not kept: the builds are keyed by the map's number, which another window of the same map shares.
+        if (!map.TryGetRow(entity, out _)) return new(SessionCritterCombatFailure.NotAnNpc, null);
         // ARC-MAGIC-1475: the base stats and resistances a spell wrote into the NPC lie over its stored fields here too (and name the cached build).
         var written = Written(session, entity);
         if (_builds.TryGetValue((map.RuntimeMap, entity), out var cached) && cached.Written == written.Signature) return cached.Build;
