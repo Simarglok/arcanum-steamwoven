@@ -137,6 +137,11 @@ public enum AiPathKind
 public sealed record AiPathRequest(AiPathKind Kind, string? Target, CellCoord? Tile, int Range, bool Straight, bool Running)
 {
     public bool NearOccupied { get; init; }
+    /// <summary>ARC-SCRIPT-4159: the walk is a script's (<see cref="GoalFrameFlags.ScriptWalk"/>): the path is planned as the original plans it, in both rule modes.</summary>
+    public bool Scripted { get; init; }
+    /// <summary>ARC-SCRIPT-4159 (ledger SW3): the second path request of goals 7 and 55 (0x427730, request flag 0x1): the tile's gate is skipped, the step onto it is untested and the route ends on the tile before it;
+    /// a walker already beside the tile gets none. Asked of an <see cref="AiPathKind.ToTile"/> request that found no path.</summary>
+    public bool StopsShort { get; init; }
 }
 
 /// <summary>
@@ -399,6 +404,11 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <paramref name="next"/> crosses, or null when it crosses none (an open door, a door with a run of its own, a step that crosses no portal). The default answers none, as a world with no doors.
     /// </summary>
     string? ClosedDoorOn(string id, CellCoord next) => null;
+    /// <summary>ARC-SCRIPT-4159: <see cref="StepBlocked(string, CellCoord, bool, bool)"/> for a step of a walk a script commands (<paramref name="scripted"/>): the original's tests alone, in both rule modes.
+    /// By default the origin makes no difference.</summary>
+    AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath, bool scripted) => StepBlocked(id, next, flight, lastOfPath);
+    /// <summary>ARC-SCRIPT-4159: <see cref="ClosedDoorOn(string, CellCoord)"/> for a step of a walk a script commands. By default the origin makes no difference.</summary>
+    string? ClosedDoorOn(string id, CellCoord next, bool scripted) => ClosedDoorOn(id, next);
     /// <summary>ARC-DEV-209: the door ports the opener goals 11, 12, 49 and 50 of this world's objects run over (the walker's pushed goals); null when the world has no doors, which ends such a run.</summary>
     IAiDoorWorld? Doors => null;
     /// <summary>Starts the step to <paramref name="next"/> (doors, windows and the gait are the walker's): the game milliseconds it
@@ -407,6 +417,8 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <summary>ARC-AI-3908 (ledger LR12): <see cref="BeginStep"/> for a walk step on which the original's step check tests no living critter: not the stored path's last and not of a flight
     /// (run flag 0x400). Whether the movement then passes one is the host's rule switch; by default the step is given as any other.</summary>
     int BeginCritterUntestedStep(string id, CellCoord next, bool running) => BeginStep(id, next, running);
+    /// <summary>ARC-SCRIPT-4159: <see cref="BeginCritterUntestedStep(string, CellCoord, bool)"/> for a step of a walk a script commands. By default the origin makes no difference.</summary>
+    int BeginCritterUntestedStep(string id, CellCoord next, bool running, bool scripted) => BeginCritterUntestedStep(id, next, running);
     /// <summary>
     /// ARC-WORLD-1469 (ledger TT9, 0x4305D0 → 0x441980): the walker's step onto <paramref name="next"/> meets the first trap object there with the walker as the triggerer; true when the trap
     /// was spotted or went off, which ends the walk on that tile (the path index becomes the path's length, as the original's step function does). Asked right after <see cref="BeginStep"/> for the

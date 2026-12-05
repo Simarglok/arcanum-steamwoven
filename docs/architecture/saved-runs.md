@@ -157,6 +157,9 @@ animation and frame index (`AreaAiHost.RestoreFidgetArts`), the §3.3 rule for `
 
 ### Overlay runs (ARC-MAGIC-1280)
 
+**ARC-SCRIPT-4159 (FR-SCRIPT-002; no schema step).** A frame of a saved run may carry one more flag, `ScriptWalk` (0x20000), on the bottom goal of a walk a script commands
+([ledger SW2](../research/ledger/scripts.md#script-walks-plan-as-the-original-arc-script-4159)); a walk saved without it loads as an ordinary walk.
+
 **ARC-MAGIC-1280 (FR-LIGHT-011, FR-MAGIC-007; no schema step, tail of ARC-MAGIC-1229).** The overlay runs (eye candy 45–48, 58, 59, 75, 76 and the hover 44) are part of the `goals` section: the codec already writes every
 `GoalFrame` field, the eye candy's art, entry, tag, source and both frames among them, and an older save has no such run, so the schema stays at 92. A maintained Illuminate therefore survives a save and a load with its looping
 eye candy on the hero, a map critter or a created critter (the original writes the live light back into the object's fields at the save and rebuilds it at the sector load, LT3, LT4, LT11 of ARC-RES-1109).

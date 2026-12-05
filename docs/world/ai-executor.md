@@ -60,6 +60,10 @@ stored path's last step and a flight still refuse a living critter. Nothing is s
 ([ledger DW2, DW3](../research/ledger/scripts.md#the-doctors-walk-to-the-bank-arc-script-4144)). A companion's own
 follow walk passes them outside combat mode in both modes (ARC-WORLD-075).
 
+**A script's walk (ARC-SCRIPT-4159, [ledger SW1-SW5](../research/ledger/scripts.md#script-walks-plan-as-the-original-arc-script-4159)).** A walk that a script's walk to (69) or run to (74) commands (frame flag
+`ScriptWalk` on the run's bottom goal, saved) plans and steps as the original in both rule modes: `NpcPlanPassesCritters` and `MiddleStepPassesCritters` read as in Original, with or without a way around.
+When the tile it walks to is held, the second path request of goals 7 and 55 takes it to the tile before, and the run ends about a second later. Another starter's new destination makes it an ordinary walk again.
+
 **No way.** A planner without a path (and the attack goal adjacent but out of reach) pushes the pause in real time, so the run
 ends a second later and the next AI pass decides again; in a round the run ends at once, and a planner's failure ends a non-PC's
 subturn (0x4B7C90).

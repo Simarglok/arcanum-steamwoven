@@ -634,7 +634,9 @@ public static partial class AiExecutorRules
         var flight = (flags & GoalRunFlags.Flight) != 0;
         // ARC-AI-3908 (ledger EX20, LR12): the original tests the tile of a living critter only on the stored path's last step (0x427110), unless run flag 0x400 (flight) is set.
         var lastOfPath = goal.PathIndex == goal.Path.Length - 1;
-        switch (world.StepBlocked(owner, next, flight, lastOfPath))
+        // ARC-SCRIPT-4159: whose walk this is stands on the run's bottom goal.
+        var scripted = (frames[0].Flags & GoalFrameFlags.ScriptWalk) != 0;
+        switch (world.StepBlocked(owner, next, flight, lastOfPath, scripted))
         {
             case AiStepBlock.Occupied:
                 // The step's wait, which ends the step even when it draws 0 (the run goes on in the next frame). A critter on the step is tested before the door (0x4270B0, GT49 nodes 4 to 6 precede node 7).
@@ -654,13 +656,13 @@ public static partial class AiExecutorRules
         }
         // GT49 nodes 7 and 8, at the start of each tile step: a closed idle door on the step is opened by the walker's push of goal 11 (the same goals 11 → 12 → 70 as the hero's use), the walk
         // resuming at node 1 when 12 pops; the push comes back after 50 ms.
-        if (world.ClosedDoorOn(owner, next) is { } door) return new(Move.Push, Frame: OpenDoorFrame(door), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
+        if (world.ClosedDoorOn(owner, next, scripted) is { } door) return new(Move.Push, Frame: OpenDoorFrame(door), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
         var mover = world.Mover(owner);
         var running = Running(world, owner, flags);
         var cost = TurnBasedRules.StepCost(running, mover.Fatigue);
         if (!Check(world, owner, cost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
         Consume(world, owner, cost);
-        var ms = lastOfPath || flight ? world.BeginStep(owner, next, running) : world.BeginCritterUntestedStep(owner, next, running);
+        var ms = lastOfPath || flight ? world.BeginStep(owner, next, running) : world.BeginCritterUntestedStep(owner, next, running, scripted);
         // ARC-WORLD-1469 (TT9): a trap object on the tile the step started onto is met at once; a spotted or fired trap ends the walk on that tile (the original's path index := its length).
         var trapped = world.StepMeetsTrap(owner, next);
         return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = trapped ? goal.Path.Length : goal.PathIndex + 1 });
@@ -726,11 +728,15 @@ public static partial class AiExecutorRules
     // Goal 55 (ARC-DEV-231, the script run to, GT161: inferred to have the nodes of goal 7, as goal 7 has those of goal 3). Goal 7 has the nodes of goal 3 (exact arrival, plan, walk the segment, plan again); its planner 0x427730 also lets the path end on an occupied destination, which the step
     // check then waits out. Its run has no running flag unless a retarget kept a run's: a plain walk.
 
+    [OriginalFunction(0x427730, OriginalFunctionScope.Partial)]
     private static Transition RunToTileNode(string owner, GoalFrame goal, GoalRunFlags flags, IAiGoalWorld world)
     {
         if (goal.Tile is not { } tile || world.Tile(owner) is not { } at) return End(AiExecutorReason.ObjectGone);
         if (at == tile) return new(Move.Pop, Reason: AiExecutorReason.RunToTile);
-        var path = Plan(world, owner, new(AiPathKind.ToTile, null, tile, 0, false, Running(world, owner, flags)));
+        var request = new AiPathRequest(AiPathKind.ToTile, null, tile, 0, false, Running(world, owner, flags)) { Scripted = (goal.Flags & GoalFrameFlags.ScriptWalk) != 0 };
+        var path = Plan(world, owner, request);
+        // ARC-SCRIPT-4159 (0x427730): a script's walk to a held tile goes up to it. Only goals 7 and 55 plan twice; a run of goal 4 a script retargeted keeps its own planner.
+        if (path is null && request.Scripted && goal.Goal is GoalType.MoveNearTile or GoalType.RunNearTile) path = Plan(world, owner, request with { StopsShort = true });
         if (path is null) return NoPath(owner, world, AiExecutorReason.NoPath);
         return new(Move.Push, Frame: Child(GoalType.AttemptMove, goal) with { Path = path.Steps }, Reason: AiExecutorReason.RunToTile);
     }
