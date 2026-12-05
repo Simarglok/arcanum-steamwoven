@@ -19,7 +19,7 @@ public static partial class GameSessionSnapshotCodec
     private const int RunFlagMask = (int)(GoalRunFlags.ActionFrameReached | GoalRunFlags.ActionFrameHandled | GoalRunFlags.Running | GoalRunFlags.NoWalk | GoalRunFlags.Flight | GoalRunFlags.NearOccupied);
     private const int PathFlagMask = (int)GoalPathFlags.Replan;
     private const int FrameFlagMask = (int)(GoalFrameFlags.Plant | GoalFrameFlags.NotCounted | GoalFrameFlags.Follow | GoalFrameFlags.Playing | GoalFrameFlags.ActionReached | GoalFrameFlags.ActionHandled | GoalFrameFlags.Raised
-        | GoalFrameFlags.Begun | GoalFrameFlags.RandomStart | GoalFrameFlags.OverlaysFound | GoalFrameFlags.NormalDamage);
+        | GoalFrameFlags.Begun | GoalFrameFlags.RandomStart | GoalFrameFlags.OverlaysFound | GoalFrameFlags.NormalDamage | GoalFrameFlags.ScriptWalk);
     // The cell range of a saved cell: a map is 2000 x 2000 sectors of 64 cells.
     private const int MaxCell = 2000 * 64;
 

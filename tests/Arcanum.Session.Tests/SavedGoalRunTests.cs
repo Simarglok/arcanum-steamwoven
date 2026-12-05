@@ -53,6 +53,16 @@ public sealed class SavedGoalRunTests
 
     private static GameSessionOwner Reload(GameSessionOwner owner) => Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
 
+    // ARC-SCRIPT-4159: a script walk in flight stays the script's after a save and a load (no schema step: one more frame flag).
+    [TestMethod]
+    public void A_script_walks_mark_survives_a_save_and_a_load()
+    {
+        using var owner = Create();
+        var handle = Started(owner, A, new GoalFrame(GoalType.MoveNearTile, tile: new CellCoord(110, 205), range: 3) { Flags = GoalFrameFlags.ScriptWalk });
+        using var restored = Reload(owner);
+        Assert.AreEqual(GoalFrameFlags.ScriptWalk, restored.QueryGoals()[handle.Slot]!.Bottom.Flags);
+    }
+
     [TestMethod]
     public void A_run_with_its_goal_stack_survives_a_save_and_a_load_and_its_step_returns_at_the_saved_due_time()
     {

@@ -277,13 +277,13 @@ public sealed partial class GameSessionOwner
     /// a new one overwrites the bottom goal's destination and sets the path flag "replan"; the run keeps its handle, its stack and its pending step. Refused (nothing changed): no such run, the run being stepped (its
     /// step's answer would overwrite the change), a run whose bottom goal walks to no tile, the spell-run rules holding the queue.
     /// </summary>
-    public SessionGoalRetarget RetargetGoal(GoalHandle handle, CellCoord destination)
+    public SessionGoalRetarget RetargetGoal(GoalHandle handle, CellCoord destination, bool script = false)
     {
         ThrowIfDisposed();
         if (TableBusy()) return new(SessionGoalFailure.PassInProgress, null);
         if (!_goals.TryGet(handle, out var run) || run.Done) return new(SessionGoalFailure.NoRun, null);
         if (_goals.SteppingSlot == handle.Slot) return new(SessionGoalFailure.InvalidRequest, null);
-        var result = _goals.RetargetDestination(handle, destination);
+        var result = _goals.RetargetDestination(handle, destination, script);
         if (result.Outcome == GoalRetargetOutcome.NoRun) return new(SessionGoalFailure.NoRun, null);
         _goals = result.Table;
         return new(SessionGoalFailure.None, result.Outcome);

@@ -7,6 +7,7 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.ChangeOfPlace;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
@@ -177,6 +178,76 @@ public sealed class AreaAiRouteTests
         var original = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => inTheWay, rules: RuleMode.Original, corridor: true);
         CollectionAssert.Contains(original.Host.PlanPath(original.Npc, new(AiPathKind.ToTile, null, goal, 0, false, false))!.Steps.ToArray(), inTheWay, "Original plans past it with or without a way around");
     }
+
+    // ARC-SCRIPT-4159 (owner decision 2026-12-05): a walk a script commands plans and steps as the original in both rule modes: past the living hero with or without a way around it.
+    [TestMethod]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void A_script_walk_passes_the_hero_in_both_rule_modes(RuleMode rules, bool corridor)
+    {
+        CellCoord inTheWay = new(NpcCell.X + 2, NpcCell.Y), goal = new(NpcCell.X + 5, NpcCell.Y);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => inTheWay, rules: rules, corridor: corridor);
+        Assert.AreEqual("started", scene.Host.ScriptWalk(scene.Npc, goal, run: false));
+        Walk(scene, () => scene.Host.RunOf(scene.Npc)?.Frames.Length > 1);
+        var planned = scene.Host.RunOf(scene.Npc)!.Top.Path;
+        CollectionAssert.Contains(planned.ToArray(), inTheWay, "the plan passes the hero, a way around or not");
+        Walk(scene, () => scene.Host.RunOf(scene.Npc) is null);
+        Assert.AreEqual(goal, Cell(scene), scene.Host.TraceOf(scene.Npc)?.Step);
+    }
+
+    // ARC-SCRIPT-4159: any other walk keeps ARC-SCRIPT-4144's rule in Steamwoven: around the hero when a way around exists.
+    [TestMethod]
+    public void Another_walk_goes_around_the_hero_in_Steamwoven_until_a_script_commands_it()
+    {
+        CellCoord inTheWay = new(NpcCell.X + 2, NpcCell.Y), goal = new(NpcCell.X + 5, NpcCell.Y), other = new(NpcCell.X + 6, NpcCell.Y);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => inTheWay);
+        Assert.AreEqual("started", scene.Host.OrderWalk(scene.Npc, goal));
+        Walk(scene, () => scene.Host.RunOf(scene.Npc)?.Frames.Length > 1);
+        CollectionAssert.DoesNotContain(scene.Host.RunOf(scene.Npc)!.Top.Path.ToArray(), inTheWay, "the routine's walk goes around");
+        Assert.IsFalse(Scripted(scene));
+        Assert.AreEqual("already walking there", scene.Host.ScriptWalk(scene.Npc, goal, run: false));
+        Assert.IsTrue(Scripted(scene), "a script's walk to the same tile commands the running walk");
+        Assert.AreEqual("already walking there", scene.Host.OrderWalk(scene.Npc, goal));
+        Assert.IsTrue(Scripted(scene), "another starter's same tile keeps the script's destination");
+        Assert.AreEqual("retargeted", scene.Host.OrderWalk(scene.Npc, other));
+        Assert.IsFalse(Scripted(scene), "another starter's new destination is its own");
+        Assert.AreEqual("retargeted", scene.Host.ScriptWalk(scene.Npc, goal, run: false));
+        Assert.IsTrue(Scripted(scene));
+    }
+
+    // ARC-SCRIPT-4159 (LR14): the mover's own combat mode still blocks the plan, as in the original.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void A_script_walk_of_an_npc_in_combat_mode_does_not_pass_the_hero(RuleMode rules)
+    {
+        CellCoord inTheWay = new(NpcCell.X + 2, NpcCell.Y), goal = new(NpcCell.X + 5, NpcCell.Y);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => inTheWay, rules: rules, corridor: true);
+        var request = new AiPathRequest(AiPathKind.ToTile, null, goal, 0, false, false) { Scripted = true };
+        Assert.IsNotNull(scene.Host.PlanPath(scene.Npc, request));
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.SetCombatMode(scene.Session.Version, SessionCombatant.Critter(scene.Npc), true, new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } }).Disposition);
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, request));
+        Assert.AreEqual(AiStepBlock.Clear, scene.Host.StepBlocked(scene.Npc, inTheWay with { X = NpcCell.X + 1 }, false, lastOfPath: false, scripted: true));
+        Assert.AreEqual(AiStepBlock.Occupied, scene.Host.StepBlocked(scene.Npc, inTheWay, false, lastOfPath: true, scripted: true), "the last step tests the critter");
+    }
+
+    // ARC-SCRIPT-4159 (0x427730, ledger SW3): the tile a script walks to is held: the second request takes the NPC to the tile before it, where it waits a second and the walk ends.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void A_script_walk_to_the_heros_tile_ends_on_the_tile_before_it(RuleMode rules)
+    {
+        CellCoord held = new(NpcCell.X + 5, NpcCell.Y);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => held, rules: rules, corridor: true);
+        Assert.AreEqual("started", scene.Host.ScriptWalk(scene.Npc, held, run: false));
+        Walk(scene, () => scene.Host.RunOf(scene.Npc) is null);
+        Assert.IsNull(scene.Host.RunOf(scene.Npc));
+        Assert.AreEqual(held with { X = held.X - 1 }, Cell(scene), scene.Host.TraceOf(scene.Npc)?.Step);
+    }
+
+    private static bool Scripted(Scene scene) => (scene.Host.RunOf(scene.Npc)!.Bottom.Flags & GoalFrameFlags.ScriptWalk) != 0;
 
     private sealed class OpenGate : IGoalStartPorts
     {

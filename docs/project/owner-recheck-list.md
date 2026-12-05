@@ -1684,11 +1684,11 @@ Tooling, no original behaviour to compare. Build with `./arcanum package mac --p
 
 ## ARC-SCRIPT-4144 — Doc Roberts walks to the bank after the first talk (2026-12-05)
 
-Replay of the owner's play check of epic #3523 under Steamwoven rules ([ledger DW1–DW3](../research/ledger/scripts.md#the-doctors-walk-to-the-bank-arc-script-4144)).
+Replay of the owner's play check of epic #3523 under Steamwoven rules ([ledger DW1–DW3](../research/ledger/scripts.md#the-doctors-walk-to-the-bank-arc-script-4144)); the expected route changed with ARC-SCRIPT-4159 ([SW1](../research/ledger/scripts.md#script-walks-plan-as-the-original-arc-script-4159)).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | In Shrouded Hills by day, with Virgil, agree to Doc Roberts' bank job in his house and do not talk to him again. | He leaves the house and walks to the bank at once, past you or Virgil when you stand on the only way out; where there is room he walks around the party. | open |
+| 1 | In Shrouded Hills by day, with Virgil, agree to Doc Roberts' bank job in his house and do not talk to him again. | He leaves the house and walks to the bank at once by the original's route: straight through you or Virgil where the shortest way leads there, with room around or not. | open |
 
 ## ARC-SCRIPT-4142 — Virgil's line on the first entry into Shrouded Hills (2026-12-05)
 

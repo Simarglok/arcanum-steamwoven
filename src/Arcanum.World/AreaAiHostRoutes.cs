@@ -166,13 +166,13 @@ public sealed partial class AreaAiHost
         if (!_npcs.ContainsKey(npc)) return "not an NPC of this host";
         if (_followers.ContainsKey(npc)) return "a follower walks by the party's drive";
         if (cell.X < 0 || cell.Y < 0) return "outside the cell range";
-        var request = new GoalStartRequest(npc, GoalStarters.Generic, new GoalFrame(run ? GoalType.RunNearTile : GoalType.MoveNearTile, tile: cell, range: ScriptWalkRange));
+        var request = new GoalStartRequest(npc, GoalStarters.Generic, new GoalFrame(run ? GoalType.RunNearTile : GoalType.MoveNearTile, tile: cell, range: ScriptWalkRange) { Flags = GoalFrameFlags.ScriptWalk });
         if (!StartGatePasses(request)) return "refused by the movement gate";
         var turnsRun = run && AiExecutorRules.RunPermitted(Mover(npc));
         if (_session.QueryGoals().RunRunningGoal(npc, GoalType.RunToTile) is { } running)
         {
             if (turnsRun && (running.Flags & GoalRunFlags.Running) == 0) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
-            return _session.RetargetGoal(running.Handle, cell).Outcome switch
+            return _session.RetargetGoal(running.Handle, cell, script: true).Outcome switch
             {
                 GoalRetargetOutcome.Retargeted => "retargeted",
                 GoalRetargetOutcome.Unchanged => "already walking there",

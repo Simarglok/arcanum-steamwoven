@@ -32,6 +32,9 @@ public enum GoalFrameFlags
     NormalDamage = 0x4000,
     /// <summary>0x10000 (Steamwoven, not the original's): the hero's walk goal hands its destination to the viewer's route follower (a far or corridor goal: ARC-DEV-149, S10b-2b); the goal waits while the route follows it.</summary>
     RouteFollow = 0x10000,
+    /// <summary>0x20000 (Steamwoven, not the original's): a script's walk to (69) or run to (74) commands this walk's destination (ARC-SCRIPT-4159, ledger SW1), so the run plans and steps as the original in both rule
+    /// modes. Kept on the bottom frame; a script's retarget sets it and another starter's new destination clears it. A save writes it.</summary>
+    ScriptWalk = 0x20000,
 }
 
 /// <summary>

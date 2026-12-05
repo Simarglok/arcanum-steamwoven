@@ -169,13 +169,16 @@ public sealed partial class GoalRunTable
     /// with no such run it starts one. The move-near starter 0x4341C0 does the same (F1 in GS14, not read again here).
     /// </summary>
     [OriginalFunction(0x433640, OriginalFunctionScope.Partial)]
-    public GoalRetargetResult RetargetDestination(GoalHandle handle, CellCoord destination)
+    public GoalRetargetResult RetargetDestination(GoalHandle handle, CellCoord destination, bool script = false)
     {
         if (!TryGet(handle, out var run)) return new(this, GoalRetargetOutcome.NoRun, null);
         if (run.Bottom.Goal is not (GoalType.MoveToTile or GoalType.RunToTile or GoalType.MoveNearTile or GoalType.RunNearTile))
             return new(this, GoalRetargetOutcome.NotAWalk, handle);
-        if (run.Bottom.Tile == destination) return new(this, GoalRetargetOutcome.Unchanged, handle);
-        var changed = run.WithFrames(run.Frames.SetItem(0, run.Bottom with { Tile = destination })) with { PathFlags = run.PathFlags | GoalPathFlags.Replan };
+        // ARC-SCRIPT-4159: whose destination the walk now has: a script's retarget marks it (the same tile too), another starter's new destination unmarks it, its same tile keeps the mark.
+        var marked = script ? run.Bottom.Flags | GoalFrameFlags.ScriptWalk : run.Bottom.Tile == destination ? run.Bottom.Flags : run.Bottom.Flags & ~GoalFrameFlags.ScriptWalk;
+        if (run.Bottom.Tile == destination)
+            return new(marked == run.Bottom.Flags ? this : WithRun(run.WithFrames(run.Frames.SetItem(0, run.Bottom with { Flags = marked }))), GoalRetargetOutcome.Unchanged, handle);
+        var changed = run.WithFrames(run.Frames.SetItem(0, run.Bottom with { Tile = destination, Flags = marked })) with { PathFlags = run.PathFlags | GoalPathFlags.Replan };
         return new(WithRun(changed), GoalRetargetOutcome.Retargeted, handle);
     }
 

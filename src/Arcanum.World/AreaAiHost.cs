@@ -2143,10 +2143,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var goal = request.Tile ?? (request.Target is { } target ? Tile(target) : null);
         if (goal is not { } to) return null;
         if (touch) TouchPath(from, to);
-        var passes = asksPassing && PlansPastCritters(id);
+        var passes = asksPassing && PlansPastCritters(id, request.Scripted);
         var path = PlanRoute(id, request, from, to, passes);
         // ARC-SCRIPT-4144 (Steamwoven): a walk with no way around the living critters is planned past them, as the original plans it.
-        if (path is null && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true);
+        if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true);
         return path;
     }
 
@@ -2173,6 +2173,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
                 }
                 return new([.. cells]);
             case AiPathKind.Escape when request.Straight: return Straight(from, to);
+            case AiPathKind.ToTile when request.StopsShort: plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to)); break;
             default: plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to)); break;
         }
         return plan.Outcome == RouteOutcome.Found ? new([.. plan.Cells.Select(ToWorld)]) : null;
@@ -2195,11 +2196,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public IAiDoorWorld? Doors => _scene.DoorWorld?.Invoke();
 
     /// <inheritdoc />
+    public string? ClosedDoorOn(string id, CellCoord next) => ClosedDoorOn(id, next, scripted: false);
+
+    /// <inheritdoc />
     [OriginalFunction(0x440700, OriginalFunctionScope.Partial)]
-    public string? ClosedDoorOn(string id, CellCoord next)
+    public string? ClosedDoorOn(string id, CellCoord next, bool scripted)
     {
         if (Tile(id) is not { } from) return null;
-        var passes = PlansPastCritters(id);
+        var passes = PlansPastCritters(id, scripted);
         var door = ClosedDoorBetween(from, next, passes);
         // ARC-SCRIPT-4144: asked at every step, so the route question comes last: only for a door that a critter of the map data alone hides.
         if (door is null && !passes && MayPassWithoutWayAround(id) && ClosedDoorBetween(from, next, passesCritters: true) is { } past && NoWayAround(id, next)) door = past;
@@ -2230,16 +2234,19 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     public AiStepBlock StepBlocked(string id, CellCoord next, bool flight) => StepBlocked(id, next, flight, lastOfPath: true);
 
+    /// <inheritdoc />
+    public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath) => StepBlocked(id, next, flight, lastOfPath, scripted: false);
+
     /// <summary>ARC-AI-3908 (ledger EX20, LR12): the step check of a walk step by its place in the stored path. A living critter on <paramref name="next"/> refuses it, except where the
     /// original's check tests none (a step that is not the path's last, no flight) and the switch <see cref="NavigationRuleProfile.MiddleStepPassesCritters"/> keeps that (Original):
     /// then neither the live critters nor a critter of the map data on the tile holds the step.</summary>
     [OriginalFunction(0x427110, OriginalFunctionScope.Partial)]
-    public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath)
+    public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath, bool scripted)
     {
         if (Tile(id) is not { } from) return AiStepBlock.CannotStart;
         // ARC-DEV-302 (GT148): the step start refuses a paralysed or stoned mover; the walk waits in place and goes on when the hold ends.
         if (Paralysed(id) || Stoned(id)) return AiStepBlock.Held;
-        var untested = !flight && !lastOfPath && PassesMiddleCritters;
+        var untested = !flight && !lastOfPath && PassesMiddleCritters(scripted);
         bool? stranded = null;
         bool Stranded() => stranded ??= !flight && NoWayAround(id, next);
         if (!untested && LivingCritterOn(next, id) && (lastOfPath || !Stranded())) return AiStepBlock.Occupied;
@@ -2247,7 +2254,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (AiExecutorRules.Distance(from, next) != 1) return AiStepBlock.CannotStart;
         var direction = RoutePlanner.Toward(chart, ToChart(next));
         // ARC-AI-3997: a walker whose plan passes critters has the terrain test pass them too (a corner of a diagonal step; the cell stepped onto is LivingCritterOn's), or a route it plans is refused step by step.
-        var passing = untested || PlansPastCritters(id);
+        var passing = untested || PlansPastCritters(id, scripted);
         var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => passing).Assess(chart, direction) == RouteStepVerdict.Open;
         // ARC-SCRIPT-4144: a stranded walk's terrain test passes the critters of the map data too, as the plan past them does; the route question is asked only where passing them would open the step.
         if (!open && !passing && MayPassWithoutWayAround(id) && new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open)
@@ -2432,12 +2439,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// round's action points, so a step off its turn is a defect; the ai-turn-based smoke requires none).</summary>
     public int OffTurnSteps { get; private set; }
 
-    private bool PassesMiddleCritters => _session.Rules.Navigation.MiddleStepPassesCritters;
+    // ARC-SCRIPT-4159: a script's walk takes the original's side of both NPC walk switches (owner decision 2026-12-05).
+    private bool PassesMiddleCritters(bool scripted) => scripted || _session.Rules.Navigation.MiddleStepPassesCritters;
 
     // ARC-AI-3997 (0x425BF0, 0x4B3D50; ledger LR14): the mover's own combat mode decides, not the hero's and not a round; the switch NpcPlanPassesCritters keeps it (Original).
     [OriginalFunction(0x425BF0, OriginalFunctionScope.Partial)]
-    private bool PlansPastCritters(string id) =>
-        id != Pc && _session.Rules.Navigation.NpcPlanPassesCritters && !_session.QueryCombatMode(SessionCombatant.Critter(id));
+    private bool PlansPastCritters(string id, bool scripted) =>
+        id != Pc && (scripted || _session.Rules.Navigation.NpcPlanPassesCritters) && !_session.QueryCombatMode(SessionCombatant.Critter(id));
 
     // ARC-SCRIPT-4144: the Steamwoven NPC that plans around living critters out of combat mode; the PC, a follower (its steps are the group's walk) and a mover in combat mode never fall back.
     private bool MayPassWithoutWayAround(string id) =>
@@ -2469,7 +2477,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public int BeginStep(string id, CellCoord next, bool running) => BeginStep(id, next, running, passesCritters: false);
 
     /// <inheritdoc />
-    public int BeginCritterUntestedStep(string id, CellCoord next, bool running) => BeginStep(id, next, running, PassesMiddleCritters);
+    public int BeginCritterUntestedStep(string id, CellCoord next, bool running) => BeginCritterUntestedStep(id, next, running, scripted: false);
+
+    /// <inheritdoc />
+    public int BeginCritterUntestedStep(string id, CellCoord next, bool running, bool scripted) => BeginStep(id, next, running, PassesMiddleCritters(scripted));
 
     private int BeginStep(string id, CellCoord next, bool running, bool passesCritters)
     {

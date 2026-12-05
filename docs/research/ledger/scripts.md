@@ -1985,6 +1985,18 @@ Sources: the installed dialog 1280 and scripts 1280 and 1342 (read through the c
 Checks: `./arcanum smoke pr --stages doc-bank` (the owner's data, opt-in: the town, the hero on cell (90214, 84152), the first talk alone, the doctor reaches the
 bank; it fails without DW3) and the synthetic corridor test `AreaAiRouteTests`.
 
+## Script walks plan as the original (ARC-SCRIPT-4159)
+
+Sources: owner decision 2026-12-05 (amendment on #4144), the exports of the executable (one Opus reader, decompiled C and the goal descriptors; no disassembly, no oracle run: F1), GT124, GT158-GT161, LR12 and LR14, and the port's code.
+
+| ID | Subject | Finding | Verdict |
+| --- | --- | --- | --- |
+| SW1 | the rule | A walk that a script's walk to (69) or run to (74) commands plans and steps as the original in both rule modes: an NPC that is not itself in combat mode plans past living PCs and NPCs (LR14), only the original's tests apply to its steps (LR12), a closed door behind a critter of the map data is found, with or without a way around. Every other NPC walk keeps its rule mode, in Steamwoven DW3's fall back. | Owner decision |
+| SW2 | whose walk it is | The origin is the frame flag `ScriptWalk` (Steamwoven's own, 0x20000) on the run's bottom goal. A script's start and a script's retarget set it, the same tile included; another starter's new destination clears it and its same tile keeps it. A save writes it (one more allowed flag bit, no schema step); a script walk saved by an earlier build loads as an ordinary walk. | Port design |
+| SW3 | the held tile (0x427730; goal 55 uses the same node) | Goals 7 and 55 plan twice: request flag 0, then, with no path, flag 1, both with the walker's flags of 0x425BF0. Flag 1 skips the whole gate of the destination (terrain, containers, scenery, PCs and NPCs) and every test of the step onto it, and the route ends one step short; beside the tile it gives none. So a walk to a held tile goes up to it, the next plans fail, goal 6 waits 1000 ms outside a round and the run ends. Goal 55's descriptor has goal 7's seven nodes behind one node that turns the run flag on below encumbrance 4. This corrects GT124's "a path may end on an occupied tile" and GT161's inference. Built for script walks; the routine's and the wander's walks of goal 7 still plan once (#4161). | In the original |
+| SW4 | the walk that ends | A critter on the last stored step refuses it and the run ends (goal 5 node 10, LR13), also on a tile that was free when planned. | In the original |
+| SW5 | not modelled | A run of goal 4 that a script retargets keeps goal 4's planner (no second request), as in the original; the skip of the first request under run flag 0x4000 is not modelled; an NPC's walk segment under way is walked to its end after a retarget (#4162). | Project limit |
+
 ## Virgil's line on the first entry into Shrouded Hills (ARC-SCRIPT-4142)
 
 Sources: the installed scripts 1324, 1568 and 1569, dialog 1324 and the game-area table (read through the content stack, only numbers and action codes kept), the owner's play log of
