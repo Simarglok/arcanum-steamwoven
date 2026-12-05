@@ -78,11 +78,13 @@ public sealed class AreaVirgilTownEntryLineRealDataTests
             CritterCell: _ => arrival, MapArea: () => area, StartMapAreaAt: cell => AreaStartMapAreas.AreaAt(worldMap.Data, town.Sectors, cell),
             Companions: () => [new(virgil, record, 1)]));
         var entered = uses.RunNewSector(new ScrObjectRef(1, virgil), session.Rules.Scripts);
-        Console.WriteLine($"ARC-SCRIPT-4142 new-sector script={entered.Run?.Script} outcome={entered.Outcome} area={entry.Area} detail={entered.Detail}");
+        Console.WriteLine($"ARC-SCRIPT-4142 new-sector script={entered.Run?.Script} outcome={entered.Outcome} list-area={entry.Area} start-map-area={AreaStartMapAreas.AreaAt(worldMap.Data, town.Sectors, arrival)} detail={entered.Detail}");
         Assert.AreEqual(SectorScript, entered.Run!.Script);
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, entered.Outcome, entered.Detail);
         var queued = session.QueryScriptCalls().Single();
-        Assert.AreEqual((VirgilDialog, CallLine, virgil), (queued.Call.Script, queued.Call.Line, queued.Call.Attachee!.Value.Entity));
+        Assert.AreEqual((VirgilDialog, CallLine, SessionEventKinds.PlayerEntity, virgil), (queued.Call.Script, queued.Call.Line, queued.Call.Triggerer!.Value.Entity, queued.Call.Attachee!.Value.Entity));
+        // 2 seconds of the call are 16,000 ms of game time (ledger TE1).
+        Assert.AreEqual(session.QueryClockSnapshot().GameTimestampMs + 16_000, queued.DeadlineMs);
         Assert.AreEqual("no script at the point", uses.RunNewSector(new ScrObjectRef(1, virgil), session.Rules.Scripts).Detail, "the script removed itself: the first entry only");
 
         var talk = new AreaConversationHost(town, content, session, inventory: inventory, party: true);
