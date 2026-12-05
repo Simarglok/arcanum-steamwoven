@@ -784,7 +784,7 @@ public partial class TerrainViewerApp
         Arcanum.Scripting.Scr.ScrObjectRef? killer = request.Killer is null ? null : new(CurrentAreaMap, ScriptCodeOfCast(request.Killer));
         var ran = EventRun(host, host.RunDying(request.Victim, killer, owner.Rules.Scripts));
         // GT34 step 3: a victim the script destroyed returns before any death processing, as skip default does.
-        var stops = AreaUseScriptHost.DyingStops(ran) || AreaUseScriptHost.Destroyed(owner, CurrentAreaMap, request.Victim);
+        var stops = AreaUseScriptHost.DyingStops(ran) || host.DestroyedHere(request.Victim);
         if (ran.Run is not null)
             GD.Print($"ARC-DEV-312 dying victim={request.Victim} killer={request.Killer ?? "-"} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} stops-death={stops} detail={ran.Detail}");
         return !stops;

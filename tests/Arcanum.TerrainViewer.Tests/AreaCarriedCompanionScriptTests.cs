@@ -146,18 +146,55 @@ public sealed class AreaCarriedCompanionScriptTests
     }
 
     [TestMethod]
-    public void A_destroy_of_a_companion_carried_from_another_map_leaves_the_run_unapplied()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_script_destroys_a_companion_carried_from_another_map_on_the_map_that_keeps_its_record(bool joined)
     {
         WithContent(content =>
         {
             var (template, _) = AreaVisitorTalkTests.Load();
             using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(Home, HomeSeed(template.Entity)).Disposition);
+            if (joined) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+            // The away record a visitor's body is read by.
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null,
+                AreaCompanionPlacement.Edits(template, Visited, new(13, 20), Arcanum.Simulation.Movement.NeighborDirection.XPlus)).Disposition);
+            Assert.AreEqual(1, AreaVisitors.Here(session, Visited, []).Count);
             var record = Record(template, script: 924);
             var uses = Uses(session, content, template, record);
             var ran = uses.RunHeartbeat(record, ScrPoint.Heartbeat, session.Rules.Scripts);
-            Assert.AreNotEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome);
-            StringAssert.Contains(ran.Detail, "carried from another map");
-            Assert.IsFalse(AreaUseScriptHost.Destroyed(session, Visited.RuntimeMap, template.Entity));
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(session, Home.RuntimeMap, template.Entity));
+            Assert.AreEqual(CompanionStanding.Free, session.QueryCompanion(template.Entity).Standing);
+            var lying = session.QueryPlacedItems().Single();
+            Assert.AreEqual(("relic", Home, Visited, new CellCoord(13, 20)), (lying.Entity, lying.Origin!.Value, lying.Map, lying.Cell));
+            Assert.AreEqual(0, AreaVisitors.Here(session, Visited, []).Count, "no body of it is read again");
+            CollectionAssert.DoesNotContain(uses.CrittersInVicinity(uses.Pc).ToArray(), new ScrObjectRef(Visited.RuntimeMap, template.Entity));
         });
     }
+
+    [TestMethod]
+    public void A_script_destroys_a_follower_of_the_PC_on_its_own_map()
+    {
+        WithContent(content =>
+        {
+            var (template, _) = AreaVisitorTalkTests.Load();
+            using var session = ConversationSessionFixture.CreateWithHero(Home.RuntimeMap);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(Home, HomeSeed(template.Entity)).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+            var record = Record(template, script: 924);
+            var uses = new AreaUseScriptHost(session, Home.RuntimeMap, [], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null,
+                CritterCell: _ => new(13, 20), Companions: () => [new(template.Entity, record, Home.RuntimeMap)]));
+            var ran = uses.RunHeartbeat(record, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(session, Home.RuntimeMap, template.Entity));
+            Assert.AreEqual(0, session.QueryFollowers(SessionEventKinds.PlayerEntity).Count);
+            Assert.IsNotNull(session.QueryMapChange(Home, MapChangeKey.ForEntity("relic", GameSessionOwner.ItemDroppedProperty)));
+        });
+    }
+
+    // The companion's home seed: it holds one item with object flag 0x400000 (invented facts).
+    private static SessionMapInventorySeed HomeSeed(string entity) => new(
+        [new SessionSeedHolder(entity, SessionHolderKind.Npc, false, false, [], ["relic"])],
+        [new SessionSeedItem("relic", new SessionItemFacts(new(SessionItemType.Food, 4601, 3601, 33601), 5, 0, 0, null, []) { Invulnerable = true }, null)]);
 }

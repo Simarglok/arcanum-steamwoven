@@ -116,6 +116,26 @@ public sealed class AreaCompanionTests
         CollectionAssert.AreEquivalent(new[] { removedKey }, empty.OccupancyForPc().Moved.ToArray());
     }
 
+    [TestMethod]
+    public void ADestroyedCompanionLeavesTheGroupAndNoPlacementOfItIsRecorded()
+    {
+        // ARC-SCRIPT-4119: the group built before the destroy says so and records nothing of it; the next one does not hold it, and its T0 body does not stand in on its home map.
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create(Templates(f), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var entity = group.Companions.Single().Entity;
+        Assert.IsFalse(group.HoldsDestroyed(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null,
+            [new(new SessionMapId(1), MapChangeKey.ForEntity(entity, AreaUseScriptHost.DestroyedProperty), 1)]).Disposition);
+        Assert.IsTrue(group.HoldsDestroyed(session));
+        var before = session.Version;
+        Assert.AreEqual(GameSessionFailure.None, group.Record(session));
+        Assert.AreEqual(before, session.Version, "nothing to record");
+        var next = AreaCompanionGroup.Create(Templates(f), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        Assert.AreEqual(0, next.Companions.Count);
+        CollectionAssert.AreEqual(new[] { f.Scenery }, next.Absent.ToArray());
+    }
+
     // ARC-AI-3908 (LR12): the AI host's middle step of a companion in combat mode, onto the PC's tile: given as it is it is walked, an ordinary one is refused.
     [TestMethod]
     [DataRow(false)]

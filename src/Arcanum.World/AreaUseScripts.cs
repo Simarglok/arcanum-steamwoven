@@ -1353,8 +1353,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // ARC-SCRIPT-3530: the map whose records keep the object's state: a companion's home map wherever it stands (as its dialog state, ARC-DEV-081), else the object's own.
     private int StateMap(ScrObjectRef obj) => Companion(obj)?.HomeMap ?? obj.Map;
 
-    // ARC-SCRIPT-3530: a companion carried here from another map, whose destroy and transform (which lay things on the shown map's cells) are not modelled.
+    // ARC-SCRIPT-3530: a companion carried here from another map, whose transform (which lays things on the shown map's cells) is not modelled.
     private bool CarriedFromAway(ScrObjectRef obj) => Companion(obj) is { } carried && carried.HomeMap != _shownMap;
+
+    // ARC-SCRIPT-4119: the map the destroy of a carried companion lays its items on (null: the map that keeps its record).
+    private SessionMapId? DropMapOfCarried(ScrObjectRef obj) => CarriedFromAway(obj) ? new SessionMapId(_shownMap) : null;
 
     private AreaObjectRecord? Row(ScrObjectRef obj)
     {
@@ -2452,7 +2455,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-3941 (ledger TZ51; 0x4B4390): whether the damage step the taking-damage run <paramref name="ran"/> of <paramref name="victim"/> was asked for is lost: the script skipped the default (<see cref="TakingDamageVetoes"/>), or it destroyed the
     /// victim (a transform), after which the damage apply returns on the destroyed flag, whatever the script returned.
     /// </summary>
-    public bool TakingDamageStops(AreaScriptedUse ran, string victim) => TakingDamageVetoes(ran) || ran.Run is not null && Destroyed(_session, _shownMap, victim);
+    public bool TakingDamageStops(AreaScriptedUse ran, string victim) => TakingDamageVetoes(ran) || ran.Run is not null && DestroyedHere(victim);
+
+    /// <summary>ARC-SCRIPT-4119: whether a script destroyed <paramref name="entity"/> of the shown map, a companion carried here read on the map that keeps its record.</summary>
+    public bool DestroyedHere(string entity) => Destroyed(_session, StateMap(new(_shownMap, entity)), entity);
 
     /// <summary>
     /// ARC-DEV-326 (B18, ledger HK22, OH1): the examine script (attachment point 0) of <paramref name="row"/>, which the original runs
@@ -3043,12 +3049,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             // ARC-SCRIPT-3941: a created critter goes by the session's removal of it (installed: the first heartbeat 1525 of the critter 1528 makes, the heartbeat 1338).
             if (CreatedCritter(request.Object)) return RemoveCreatedCritter(request.Object, Place(request.Object));
             // ARC-WORLD-2493 (0x43CCA0 → 0x4639E0): the NPC's invulnerable items are dropped on its cell with the destroy; an NPC with no cell of its own is destroyed with its list.
+            // ARC-SCRIPT-4119: a companion carried from another map is destroyed on the map that keeps its record, its items dropped where it stands.
+            var kept = new SessionMapId(StateMap(request.Object));
+            var away = CarriedFromAway(request.Object);
             var destroyed = Place(request.Object) is { } cell
-                ? NotedRemoval(_session.DestroyMapNpc(_session.Version, new SessionMapId(request.Object.Map), request.Object.Code, cell, scripts: ItemScripts))
+                ? NotedRemoval(_session.DestroyMapNpc(_session.Version, kept, request.Object.Code, cell, scripts: ItemScripts, dropMap: DropMapOfCarried(request.Object)))
                 : _session.ApplyChanges(_session.Version, null,
-                    [new(new SessionMapId(request.Object.Map), MapChangeKey.ForEntity(request.Object.Code, DestroyedProperty), 1)]);
+                    [new(kept, MapChangeKey.ForEntity(request.Object.Code, DestroyedProperty), 1)]);
             if (destroyed.Disposition == GameSessionDisposition.Rejected) return false;
-            NpcDestroyed(request.Object);
+            NpcDestroyed(away ? new(_shownMap, request.Object.Code) : request.Object);
             return true;
         }
         if (request.Change == ScrObjectStateChange.StopAttacking) { if (!StopAttacking(request.Object)) return false; return true; }
@@ -3544,7 +3553,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             || row.Type == Arcanum.Data.Combat.CombatFieldReader.SceneryType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Destroyed
             || row.Type == Arcanum.Data.Combat.CombatFieldReader.TrapType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Trap) == SessionObjectCondition.Destroyed
             || row.Type == Arcanum.Data.Combat.CombatFieldReader.ContainerType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Container) == SessionObjectCondition.Destroyed)
-        || Destroyed(_session, obj.Map, obj.Code);
+        || Destroyed(_session, StateMap(obj), obj.Code);
 
     // ARC-SCRIPT-052 (TD3): the NPCs a stop attacking of the object reaches (the PC's whole follower tree for the PC (0x4AA4A0, ARC-WORLD-2119)) with the world's facts for each.
     private Dictionary<string, SessionPeaceFacts> StopFacts(ScrObjectRef obj)
@@ -3670,15 +3679,24 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                         return $"destroy of {request.Object.Code} is refused by the session ({containerWhy})";
                     continue;
                 }
-                if (CarriedFromAway(request.Object)) return $"destroy of {request.Object.Code}, a companion carried from another map, is not modelled";
-                if (request.Object.Map != _shownMap || IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } npc)
+                var carriedHere = CarriedFromAway(request.Object);
+                if (request.Object.Map != _shownMap && !carriedHere || IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } npc)
                     return $"destroy of {request.Object.Code} is not modelled (only an NPC, a scenery, a container, a trap object or a lying item of the shown map)";
                 // TD2: one destroyed in its map data, or by an earlier run, is left as it is.
                 if (AlreadyDestroyed(request.Object)) continue;
                 // ARC-WORLD-2493: the destroy drops the NPC's invulnerable items (0x4639E0), which the session's budgets may refuse; checked before any effect applies.
-                if (!CreatedCritter(request.Object) && Place(request.Object) is { } dropCell && _session.DestroyMapNpcRefusal(new SessionMapId(request.Object.Map), request.Object.Code, dropCell, ItemScripts) is { } dropWhy)
-                    return $"destroy of {request.Object.Code} is refused by the session ({dropWhy})";
-                if (FollowsPc(request.Object)) return $"destroy of {request.Object.Code}, a follower of the PC, is not modelled";
+                if (CreatedCritter(request.Object) && carriedHere) return $"destroy of {request.Object.Code}, a created critter carried from another map, is not modelled";
+                if (!CreatedCritter(request.Object))
+                {
+                    // ARC-SCRIPT-4119 (0x45E180): a follower leaves the party with its destroy; with no tile its items could not be laid down.
+                    if (Place(request.Object) is { } dropCell)
+                    {
+                        if (_session.DestroyMapNpcRefusal(new SessionMapId(StateMap(request.Object)), request.Object.Code, dropCell, ItemScripts, DropMapOfCarried(request.Object)) is { } dropWhy)
+                            return $"destroy of {request.Object.Code} is refused by the session ({dropWhy})";
+                    }
+                    else if (carriedHere || _session.QueryCompanion(request.Object.Code).Standing != CompanionStanding.Free)
+                        return $"destroy of {request.Object.Code}, a companion with no tile, is not modelled";
+                }
                 // ARC-SCRIPT-3941: the session's removal of a created critter drops and unlinks it itself, so below only its destroy script is asked.
                 if (CreatedCritter(request.Object))
                 {
@@ -3688,7 +3706,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                     continue;
                 }
                 // ARC-SCRIPT-1842: the map change does not reach the session's destroy (which unlinks, 0x45E180), so a leader or follower of an NPC is left as it is.
-                if (_session.QueryLeader(request.Object.Code) is not null || _session.QueryFollowers(request.Object.Code).Count > 0)
+                if (_session.QueryLeader(request.Object.Code) is { } leader && leader != SessionEventKinds.PlayerEntity || _session.QueryFollowers(request.Object.Code).Count > 0)
                     return $"destroy of {request.Object.Code}, which leads or follows an NPC, is not modelled";
                 if (LoadedSlot(npc, ScrPoint.Destroy) is { Script: not 0 } own) return $"destroy of {request.Object.Code} runs its destroy script {own.Script}, which is not modelled";
                 continue;
