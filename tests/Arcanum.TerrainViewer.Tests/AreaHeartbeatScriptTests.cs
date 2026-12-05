@@ -85,6 +85,8 @@ public sealed class AreaHeartbeatScriptTests
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 782: toggles its attachee and runs the default (twice switches it back on).
             Write("scr/00782toggle.scr", Program(Do(new(ScrCatalogue.Action.ToggleState, (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // ARC-SCRIPT-4146: 880 destroys its attachee and runs the default.
+            Write("scr/00880destroy.scr", Program(Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 783: a dialog, outside the heartbeat set.
             Write("scr/00783talk.scr", Program(Do(new(ScrCatalogue.Action.Dialog, (Attachee, -1), N(1))), Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             // ARC-SCRIPT-047: 784 is the opening talk's heartbeat (1100's shape): for everyone in the vicinity, a looped PC gets a call-ex of
@@ -208,6 +210,59 @@ public sealed class AreaHeartbeatScriptTests
     }
 
     // ARC-WORLD-2038 (ledger TT20): a heartbeat's teleport of its attachee (script 1385's shape) is a request the script records after the run applied; the hero's is not modelled (no heartbeat script asks for it), nor is one that moves the hero and the NPC together.
+    // ARC-SCRIPT-4146: the installed 2749's and 1338's shape: the heartbeat destroys its NPC and runs the default.
+    [TestMethod]
+    public void A_heartbeat_that_destroys_its_npc_ends_its_tick_chain_also_after_a_load()
+    {
+        WithContent(content =>
+        {
+            using var f = AreaAiHostRebindTests.Open();
+            var row = f.RowA with
+            {
+                EffectiveFields = [.. f.RowA.EffectiveFields.Select(x => x.Slot == 31
+                    ? new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(ScrPoint.Heartbeat, [0, 0, 880])], null) : x)],
+            };
+            var runs = 0;
+            AreaAiScene Scene(AreaAiHostRebindTests.Fixture g) => g.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(g, row)]) with
+            {
+                Heartbeat = (point, _) =>
+                {
+                    if (point != Arcanum.Simulation.Ai.AiScriptPoint.Heartbeat) return true;
+                    runs++;
+                    var ran = new AreaUseScriptHost(g.Session, 1, [row], [], content,
+                        new AreaScriptWorld(() => null, _ => false, _ => null, () => null, _ => false, _ => false)).RunHeartbeat(row, ScrPoint.Heartbeat, g.Session.Rules.Scripts);
+                    Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+                    return ran.Run!.Outcome == ScrOutcome.RunDefault;
+                },
+            };
+            void Pump(AreaAiHostRebindTests.Fixture g)
+            {
+                for (var frame = 0; frame < 20; frame++)
+                {
+                    Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, g.Session.JumpClocks(g.Session.QueryClockSnapshot().Token, 6000).Disposition);
+                    Assert.AreEqual(GameSessionFailure.None, g.Session.ProcessEvents(g.Events!).Failure);
+                }
+            }
+
+            Assert.AreEqual(0, f.Build(Scene(f)).ScheduleTicks());
+            Assert.IsNotNull(f.Session.QueryAiTick(f.A));
+            Pump(f);
+            Assert.AreEqual(1, runs, "the destroyed NPC's heartbeat fired once");
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(f.Session, 1, f.A));
+            Assert.IsNull(f.Session.QueryAiTick(f.A), "no next tick");
+
+            // A load: the host starts chains again; a destroyed NPC's due tick (also the one an older save holds) is dropped without running.
+            using var loaded = f.Reload();
+            var host = loaded.Build(Scene(loaded));
+            Assert.IsNull(loaded.Session.QueryAiTick(f.A), "the save holds no tick of it");
+            host.ScheduleTicks();
+            Assert.AreEqual(GameSessionDisposition.Changed, loaded.Session.ScheduleAiTick(loaded.Session.Version, new() { Entity = f.A, Start = SessionAiTickStart.Immediate }).Disposition);
+            Pump(loaded);
+            Assert.AreEqual(1, runs, "no heartbeat of it after the load");
+            Assert.IsNull(loaded.Session.QueryAiTick(f.A));
+        });
+    }
+
     [TestMethod]
     public void A_heartbeat_teleport_of_its_attachee_is_a_request_recorded_after_the_run_applied()
     {

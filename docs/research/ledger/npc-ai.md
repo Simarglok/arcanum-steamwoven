@@ -1277,3 +1277,27 @@ ARC-COMBAT-4126 (one reading, F1, 2026-12-05, the decompiled export; nothing run
 Built (ARC-COMBAT-4126, ATB39): the hero's expiry no longer drops the concealment of the former waiter and its follower tree and no longer clears its Tempus Fugit flag (reconstruction slips, fixed in
 both modes). The clear of NO_ATTACK stays as the Steamwoven fix of FO7 (Original keeps the order). The restore asks no party link of a concealed NPC, and a destroyed object leaves the concealed set.
 
+## The AI tick of a destroyed object (ARC-SCRIPT-4146)
+
+A heartbeat that destroys its own NPC (installed 2749 and 1338, both seen in play on 2026-12-05) ran again on every AI tick in the viewer: 746 and 288 asks in one session. Read 2026-12-05 by an Opus reader in the decompiled C of the
+retail 1.0.7.4 executable (one reading, F1), over TD2, TI5d, CL7 and [Q6](../game-event-queue.md).
+
+| ID | Address | Fact | Verdict |
+| --- | --- | --- | --- |
+| DT1 | 0x43CCA0, 0x4AD7D0 | The object destroy removes the object's pending AI event (TD2, TI5d). Inside the object's own tick it finds none: the ping (0x45B370) unlinked the running event before the handler. | in the original |
+| DT2 | 0x4AD200, 0x4AD420, 0x4AD700, 0x4AD730 | The tick tests the destroyed flag (field 0x13, 0x1) nowhere: after script 10 the near test asks death, combat mode and distance only and script 19 runs, the pass may run (its gate 0x4A8570 masks field 0x13 with 0x102), and the next event is scheduled for the destroyed object too. | in the original |
+| DT3 | 0x45B370, 0x45B610, 0x45B620 | A due event runs its handler only if every object slot revalidates; a slot whose object holds flag 0x1 fails it, so the next tick of a destroyed NPC is dropped: no heartbeat of it fires again. | in the original |
+| DT4 | 0x441980, 0x4449B0 | Neither script entry refuses a destroyed attachee, so a tick whose first-heartbeat script (10) destroys its NPC still runs script 19 in that same tick. | in the original |
+| DT5 | 0x4B7010 | The subturn hook has no destroyed test either; each round's scan leaves destroyed objects out (TI5d, X3). | in the original |
+| DT6 | 0x4F1CD0, 0x441FC0, 0x4B58C0 | The sector fold's wake scheduler (0x441FC0) refuses an object with flag 0x1. The resurrection's callers and the save-load path were not traced. | in the original; open |
+
+Built (both modes): every destroy of an NPC removes its AI tick (the script destroy of a placed NPC, a transform's included, the removal of a created critter, the body decay); a tick that destroyed its own NPC schedules no next one
+(observably DT2 + DT3); a due tick of a destroyed object is dropped without running, which also ends the chains a save made before this holds. No save schema change. DT4 is kept. The original's pass on a destroyed living NPC
+in the same tick (DT2) stays stopped by our gate (the host answers it hidden), a technical bug fixed in both modes. Other event kinds of a destroyed object are not dropped yet (#4154).
+
+Cause of the `runs-ended=False` line of ARC-SCRIPT-2514 (#4146): the session's destroy (`DestroyMapNpc`, `EndGoalsOfDestroyed`) has already killed the object's goal runs when the viewer's hook asks, so the hook finds none. The
+heartbeat is no goal run but the AI tick event, which no destroy path removed.
+
+Cost of one repeated run before the fix (synthetic one-NPC loop, release build, solo, 3 passes of 5,000 ticks): 1 script run, 1 session revision, about 68 KB allocated and 0.13-0.19 ms; after it 0 runs, 0 revisions and the 2.4 KB an empty
+pump allocates. No AI host was rebuilt by a repeat (the destroy hook is told once). At the log's rate (about 6.6 asks a second) this does not explain the freezes of the owner's report: the 30 s windows with the most asks have the lowest
+gen1 GC rate. Their cause is open (#4153).
