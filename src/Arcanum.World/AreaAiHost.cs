@@ -2146,7 +2146,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var passes = asksPassing && PlansPastCritters(id, request.Scripted);
         var path = PlanRoute(id, request, from, to, passes);
         // ARC-SCRIPT-4144 (Steamwoven): a walk with no way around the living critters is planned past them, as the original plans it.
-        if (path is null && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true);
+        if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true);
         return path;
     }
 
@@ -2196,10 +2196,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public IAiDoorWorld? Doors => _scene.DoorWorld?.Invoke();
 
     /// <inheritdoc />
-    [OriginalFunction(0x440700, OriginalFunctionScope.Partial)]
     public string? ClosedDoorOn(string id, CellCoord next) => ClosedDoorOn(id, next, scripted: false);
 
     /// <inheritdoc />
+    [OriginalFunction(0x440700, OriginalFunctionScope.Partial)]
     public string? ClosedDoorOn(string id, CellCoord next, bool scripted)
     {
         if (Tile(id) is not { } from) return null;
@@ -2234,12 +2234,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     public AiStepBlock StepBlocked(string id, CellCoord next, bool flight) => StepBlocked(id, next, flight, lastOfPath: true);
 
+    /// <inheritdoc />
+    public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath) => StepBlocked(id, next, flight, lastOfPath, scripted: false);
+
     /// <summary>ARC-AI-3908 (ledger EX20, LR12): the step check of a walk step by its place in the stored path. A living critter on <paramref name="next"/> refuses it, except where the
     /// original's check tests none (a step that is not the path's last, no flight) and the switch <see cref="NavigationRuleProfile.MiddleStepPassesCritters"/> keeps that (Original):
     /// then neither the live critters nor a critter of the map data on the tile holds the step.</summary>
-    public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath) => StepBlocked(id, next, flight, lastOfPath, scripted: false);
-
-    /// <inheritdoc />
     [OriginalFunction(0x427110, OriginalFunctionScope.Partial)]
     public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath, bool scripted)
     {
