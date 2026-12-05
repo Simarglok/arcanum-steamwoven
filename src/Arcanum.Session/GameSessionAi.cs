@@ -310,7 +310,7 @@ public sealed partial class GameSessionOwner
         var danger = _danger.Get(npc);
         var bits = (danger.Flags & ~AiCritterFlags.CritterBits) | (flags.Danger & AiCritterFlags.CritterBits);
         var combat = _combat.Critters.Contains(npc) != flags.CombatMode;
-        var conceal = _combat.Concealed.Contains(npc) != flags.Concealed && (!flags.Concealed || PcLeads(npc));
+        var conceal = _combat.Concealed.Contains(npc) != flags.Concealed && (!flags.Concealed || PcLeads(npc) && ConcealedHasRoom(npc));
         if (!lifeChanges && bits == danger.Flags && !combat && !conceal) return GameSessionFailure.None;
         if (lifeChanges && !recorded && _life.Critters.Count >= _limits.MaxLifeRecords) return GameSessionFailure.BudgetExceeded;
         var next = danger with { Flags = bits };
