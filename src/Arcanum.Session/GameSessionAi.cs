@@ -302,7 +302,7 @@ public sealed partial class GameSessionOwner
     }
 
     // The gate's critter-flags write (CL5) in one revision: the life conditions, the danger bits of the word, combat mode and
-    // concealment. Concealment is held only for the critters the hero leads (its followers and theirs: ARC-WORLD-2118), so a set bit for another NPC is not stored.
+    // concealment. Concealment is added only for the critters the hero leads (its followers and theirs: ARC-WORLD-2118), so a set bit for another NPC is not stored.
     private GameSessionFailure WriteAiCritterFlags(string npc, AiCritterFlags flags, (LifeState State, LifeFacts Facts, SessionLifeTarget Target)? life)
     {
         var recorded = _life.Critters.TryGetValue(npc, out var record);

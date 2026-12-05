@@ -279,7 +279,7 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }
 
-    // ARC-WORLD-2118: 0x45EE30 (critter, state): the state on the critter (0x45EE90) and on every critter of its recursive follower list (0x441260). The session holds a concealment only for the critters
+    // ARC-WORLD-2118: 0x45EE30 (critter, state): the state on the critter (0x45EE90) and on every critter of its recursive follower list (0x441260). The session adds a concealment only to the critters
     // whose chain of leaders reaches the hero, so a critter outside the chain is never added.
     private void SetConcealment(string critter, bool on)
     {
