@@ -204,6 +204,8 @@ public sealed partial class GameSessionOwner
             _party.Put(_party.Get(entity) with { WaitFlag = false }, false);
             CancelWaitTimers(entity);
             _party.RemoveNpcLed(entity);
+            // ARC-COMBAT-4118 (ledger ATB38): the join refuses before any leave, so the former waiter's runs go on.
+            NoteLeaderCleared(entity);
         }
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, second, new(_identity, _revision));
