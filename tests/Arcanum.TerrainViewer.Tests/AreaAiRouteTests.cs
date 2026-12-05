@@ -172,6 +172,10 @@ public sealed class AreaAiRouteTests
         var around = open.Host.PlanPath(open.Npc, new(AiPathKind.ToTile, null, goal, 0, false, false));
         Assert.IsNotNull(around);
         CollectionAssert.DoesNotContain(around.Steps.ToArray(), inTheWay, "with a way around the plan goes around");
+        var follower = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => inTheWay, companion: true, corridor: true);
+        Assert.IsNull(follower.Host.PlanPath(follower.Npc, new(AiPathKind.ToTile, null, goal, 0, false, false)), "a follower never falls back");
+        var original = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => inTheWay, rules: RuleMode.Original, corridor: true);
+        CollectionAssert.Contains(original.Host.PlanPath(original.Npc, new(AiPathKind.ToTile, null, goal, 0, false, false))!.Steps.ToArray(), inTheWay, "Original plans past it with or without a way around");
     }
 
     private sealed class OpenGate : IGoalStartPorts

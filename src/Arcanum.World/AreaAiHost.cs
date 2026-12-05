@@ -2196,7 +2196,15 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <inheritdoc />
     [OriginalFunction(0x440700, OriginalFunctionScope.Partial)]
-    public string? ClosedDoorOn(string id, CellCoord next) => Tile(id) is { } from ? ClosedDoorBetween(from, next, PlansPastCritters(id) || NoWayAround(id, next)) : null;
+    public string? ClosedDoorOn(string id, CellCoord next)
+    {
+        if (Tile(id) is not { } from) return null;
+        var passes = PlansPastCritters(id);
+        var door = ClosedDoorBetween(from, next, passes);
+        // ARC-SCRIPT-4144: asked at every step, so the route question comes last: only for a door that a critter of the map data alone hides.
+        if (door is null && !passes && MayPassWithoutWayAround(id) && ClosedDoorBetween(from, next, passesCritters: true) is { } past && NoWayAround(id, next)) door = past;
+        return door;
+    }
 
     /// <summary>ARC-DEV-209: the closed, idle door the open step from <paramref name="from"/> to the neighbour <paramref name="next"/> crosses (its entity), or null: the step is not a
     /// neighbour step, is not open at T0, crosses no door or only doors that are open or busy.</summary>
@@ -2241,8 +2249,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-AI-3997: a walker whose plan passes critters has the terrain test pass them too (a corner of a diagonal step; the cell stepped onto is LivingCritterOn's), or a route it plans is refused step by step.
         var passing = untested || PlansPastCritters(id);
         var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => passing).Assess(chart, direction) == RouteStepVerdict.Open;
-        // ARC-SCRIPT-4144: a stranded walk's terrain test passes the critters of the map data too, as the plan past them does.
-        if (!open && !passing && Stranded()) open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open;
+        // ARC-SCRIPT-4144: a stranded walk's terrain test passes the critters of the map data too, as the plan past them does; the route question is asked only where passing them would open the step.
+        if (!open && !passing && MayPassWithoutWayAround(id) && new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open)
+            open = Stranded();
         // ARC-MAGIC-1189 (TT10): on a step that can start, a trap the walker spots on the next tile blocks it, which ends the walk as a step that cannot start does (EX20);
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
         if (open && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
