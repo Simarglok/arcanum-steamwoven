@@ -222,6 +222,8 @@ public sealed partial class GameSessionOwner
             if (_revision == long.MaxValue) return GameEventHandlerOutcome.Refused;
             _party.RemoveNpcLed(entity.Code);
             _party.Put(current with { WaitFlag = false, Jilted = true }, false);
+            // ARC-COMBAT-4118 (ledger ATB38): no leave, so the waiter's runs go on.
+            NoteLeaderCleared(entity.Code);
             Revise();
             _passWaits?.Add(new(e, entity.Code, (int)e.Payload.Values[2], null, GameSessionFailure.None));
             return GameEventHandlerOutcome.Completed;
@@ -259,7 +261,9 @@ public sealed partial class GameSessionOwner
             else _reactions.Records[write.Entity] = write;
         }
         _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, Jilted = true, Loyalty = loyalty }, false);
-        // ARC-SKILLS-008 (ST2): the waiting follower that leaves is no longer concealed. The expiry (0x4AA990) is no 0x45E040 leave, so no call is told (#4118).
+        // ARC-COMBAT-4118 (ledger ATB38): no leave, so the waiter's runs go on.
+        NoteLeaderCleared(current.Entity);
+        // ARC-SKILLS-008 (ST2): the waiting follower that leaves is no longer concealed. The expiry (0x4AA990) is no 0x45E040 leave, so no call is told.
         DropConcealmentOfSubtree(current.Entity);
         ClearNoAttackOnLeave(current.Entity);
         ClearTempusFugitOnLeave(current.Entity);

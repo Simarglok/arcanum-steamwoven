@@ -499,6 +499,43 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(0, session.QueryGoals().RunsOf(enemy).Length);
     }
 
+    // ARC-COMBAT-4118 (ledger ATB38; 0x4AA990, and 0x4AA8C0 → 0x45DE90 refusing at its own check): a leader handle cleared without a leave interrupts nothing, so the host's look at the leaves ends no run of the
+    // former waiter: a wait that runs out under the hero or under an NPC leader, and an unwait under an NPC leader whose join refuses.
+    [TestMethod]
+    public void A_wait_that_runs_out_and_a_refused_unwait_end_no_run_of_the_former_waiter()
+    {
+        foreach (var way in new[] { "hero expiry", "NPC leader expiry", "refused join" })
+        {
+            var scene = Open(enemyAt: new(4, 20), companionCharisma: 12, table: ParameterAt(8, 0));
+            var (session, host, enemy, companion) = (scene.Session, scene.Host, scene.Enemy, scene.Companion);
+            var waiter = way == "hero expiry" ? companion : enemy;
+            if (waiter == enemy) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, enemy, companion).Disposition, way);
+            host.ObserveLeaves();
+            // Wait index 0: the timer is due at once.
+            Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, waiter, new PartyWaitFacts(0, PersuasionTraining.None, 10, false)).Disposition, way);
+            host.ObserveLeaves();
+            var run = Leftover(host, waiter, GoalType.AttemptSpell);
+            if (way == "refused join")
+            {
+                // The unwait's own check passes by mind control; the join checks again without it and the level gate (0) refuses.
+                var facts = host.LeaderUnwaitFacts(enemy) ?? throw new AssertFailedException("no unwait facts");
+                var result = session.UnwaitNpcLed(session.Version, enemy, facts with { MindControlAccepted = true, MindControlAcceptedAfterUnlink = false });
+                Assert.AreEqual((GameSessionDisposition.Changed, (FollowConsent?)FollowConsent.LowLevel), (result.Disposition, result.Consent), way);
+            }
+            else
+            {
+                Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, 10).Disposition, way);
+                var pass = session.ProcessEvents(host);
+                Assert.AreEqual(GameSessionFailure.None, pass.Failure, way);
+                Assert.AreEqual(waiter, pass.Waits.Single().Entity, way);
+            }
+            Assert.IsTrue(session.QueryCompanion(waiter) is { WaitFlag: false, Standing: CompanionStanding.Free }, way);
+            Assert.IsNull(host.Leader(waiter), way);
+            Assert.AreEqual(0, host.ObserveLeaves().Count, $"{way}: no leave");
+            Assert.IsTrue(Alive(host, run), $"{way}: {host.TraceOf(waiter)?.Event}; {host.TraceOf(waiter)?.Step}");
+        }
+    }
+
     // ARC-WORLD-2116 (0x4AD4D0 → 0x43E770): an NPC of the map led through the hero's companion, more than thirty tiles from the hero, is moved onto the hero's cell (the chain's PC, not its immediate leader), and a
     // waiting leader does not hold it back; a waiting NPC-led follower (the flag) stays where it waits.
     [TestMethod]
