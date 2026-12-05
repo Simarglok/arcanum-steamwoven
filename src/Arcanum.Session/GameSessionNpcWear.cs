@@ -10,6 +10,9 @@ public readonly record struct SessionNpcWornItem(EquipmentSlot Slot, string Item
 /// <summary>ARC-WORLD-103: the worn items of an NPC the session dressed, in slot order (empty: it wears nothing).</summary>
 public sealed record SessionNpcWear(string Npc, IReadOnlyList<SessionNpcWornItem> Worn);
 
+/// <summary>ARC-RENDER-4167: the body armour (slot 1006) of an NPC that is no longer the one its map data wears: the item it wears there now, or null for none.</summary>
+public sealed record SessionNpcBodyArmorChange(string? Item);
+
 /// <summary>ARC-WORLD-103: the host's wear facts of one item of an NPC's list (its entity and facts as the session's list shows them): null
 /// for an item that is worn nowhere. The answer must not call back into the owner.</summary>
 public delegate SessionWearableItem? SessionNpcWearableLookup(SessionInventoryItem item);
@@ -78,6 +81,27 @@ public sealed partial class GameSessionOwner
         if (data.Count == 0) return false;
         var now = _inventory.Current(seed, row, entry => DroppedCell(map, seed, entry)).Where(entry => entry.Facts.InventoryLocation == (int)EquipmentSlot.Armor).Select(entry => entry.Entity).ToHashSet(StringComparer.Ordinal);
         return data.Any(entity => !now.Contains(entity) || _durability.Records.TryGetValue(entity, out var condition) && condition.Broken);
+    }
+
+    /// <summary>
+    /// ARC-RENDER-4167 (ledger BA1): whether the item in the body-armour slot (1006) of an NPC differs from its map data's, so its body art is no longer the stored one: the original's insert and removal of that slot rewrite the art,
+    /// of a dead holder too, and nothing else does. For a dressed NPC (<see cref="QueryNpcWorn"/>) its record answers; else the map data's body armour is gone once it left the list or was broken (<see cref="QueryNpcBodyArmorTakenOff"/>).
+    /// Null when the same item is worn there as in the map data (or none in both), and for an NPC no attached seed lists. Read per frame by the drawing, so it builds no list. Throws for an invalid entity id.
+    /// </summary>
+    public SessionNpcBodyArmorChange? QueryNpcBodyArmorChange(string npc)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
+        if (!NpcHolderSeed(npc, out var map, out var seed, out var row)) return null;
+        string? data = null;
+        foreach (var entity in row.Items)
+            if (seed.Items[entity].Facts.InventoryLocation == (int)EquipmentSlot.Armor) { data = entity; break; }
+        string? now;
+        if (_inventory.NpcWorn.TryGetValue(npc, out var worn))
+            now = worn.TryGetValue(EquipmentSlot.Armor, out var item) && (_inventory.NpcOf(item) == npc || SeedListing(npc, item) is not null) ? item : null;
+        else now = data is not null && !_inventory.Taken.Contains(data) && DroppedCell(map, seed, data) is null ? data : null;
+        if (now is not null && _durability.Records.TryGetValue(now, out var condition) && condition.Broken) now = null;
+        return string.Equals(data, now, StringComparison.Ordinal) ? null : new(now);
     }
 
     // ARC-WORLD-103: whether an item of the NPC's list is worn, as the session's lists show it (a dressed NPC's record, else the map data).

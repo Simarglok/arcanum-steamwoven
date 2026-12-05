@@ -1340,6 +1340,7 @@ public partial class TerrainViewerApp
                 area.Plan.Commands.Where(c => c.Identity is not null).GroupBy(c => c.Identity!.Value).ToDictionary(g => g.Key, g => g.First()),
                 area.Snapshot.Visuals.ToDictionary(v => v.Key));
             _fallenBodies = []; _fallenStamp = null;
+            RetireWornBodies();
             // ARC-WORLD-111: the move ARTs drawn into the old overlay go with it.
             ResetBodyMoves();
         }
@@ -1359,7 +1360,7 @@ public partial class TerrainViewerApp
         if (AiMoverCommands() is { Count: > 0 } walked)
             companions = [.. companions ?? [], .. walked.Where(c => companions?.Any(o => o.Identity == c.Identity) != true)];
         if ((_fallenBodies.Count == 0 && _portalBodies.Count == 0 && _groundBodies.Count == 0 && _projectileBodies.Count == 0 && _eyeCandyBodies.Count == 0
-            && _spellMissileBodies.Count == 0 && _sceneryBodies.Count == 0 && _traitBodies.Count == 0)
+            && _spellMissileBodies.Count == 0 && _sceneryBodies.Count == 0 && _traitBodies.Count == 0 && _wornBodies.Count == 0)
             || _readyArea is null || _areaOverlay?.Area != _readyArea) return companions;
         var moving = companions?.ToList() ?? [];
         var taken = moving.Select(c => c.Identity).ToHashSet();
@@ -1369,6 +1370,9 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-046: the transformed NPCs that stand where the plan draws them, in their monster body (a fallen body or an AI mover of the same NPC wins).
         moving.AddRange(_traitBodies.Values.Where(c => !taken.Contains(c.Identity)));
         foreach (var monster in _traitBodies.Values) taken.Add(monster.Identity);
+        // ARC-RENDER-4167: the redressed NPCs that stand where the plan draws them (a fallen, transformed or AI-moved body of the same NPC wins).
+        moving.AddRange(_wornBodies.Values.Where(c => !taken.Contains(c.Identity)));
+        foreach (var worn in _wornBodies.Values) taken.Add(worn.Identity);
         // ARC-WORLD-051: doors and windows off their T0 frame.
         moving.AddRange(_portalBodies.Values);
         // ARC-RENDER-035: animated scenery off its T0 frame (a busted scenery's ground body wins).
@@ -1409,7 +1413,10 @@ public partial class TerrainViewerApp
         if (firstSight) { _lyingBaseline = (area, session); _lyingShows.Clear(); _dyingBarked.Clear(); }
         var lying = new HashSet<(int Map, string Entity)>();
         // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
-        foreach (var (map, holder) in map0.Seed.Holders.Select(h => (map0, h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (m, h)))))
+        var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
+        // ARC-RENDER-4167: first the bodies redressed for what their NPCs wear now, which the fallen poses are read from.
+        SyncWornBodies(area, session, holders);
+        foreach (var (map, holder) in holders)
         {
             if (holder.Kind != SessionHolderKind.Npc || holder.Dead || session.QueryLifeRecord(holder.Entity) is null) continue;
             if (_combatHost.Build(session, map.RuntimeMap, holder.Entity).Combat is not { } combat || session.QueryLife(combat.Target).View is not { } life) continue;

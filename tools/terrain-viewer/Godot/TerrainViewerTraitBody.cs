@@ -29,6 +29,7 @@ public partial class TerrainViewerApp
     {
         foreach (var key in _traitBodies.Keys) _bodyCycles.Remove(key);
         _traitBodies = []; _traitBodiesFrom = []; _traitBodiesFor = default; _traitArtLoads.Clear();
+        RetireWornBodies();
     }
     private readonly Dictionary<uint, AreaCreatedCritterArtLoad> _traitArtLoads = [];
 

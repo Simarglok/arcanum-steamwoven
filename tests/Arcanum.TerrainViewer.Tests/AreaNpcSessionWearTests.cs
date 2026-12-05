@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
+using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
@@ -268,6 +269,36 @@ public sealed class AreaNpcSessionWearTests
     private sealed record Rig(GameSessionOwner Session, AreaCombatHost Host, AreaUseScriptHost Scripts) : IDisposable
     {
         public void Dispose() => Session.Dispose();
+    }
+
+    // ARC-RENDER-4167 (ledger BA1, BA2): the body of an NPC, dead or alive, shows the bare art with its base art's palette once its map-data body armour is taken, derived again after a save and load; another item changes nothing.
+    [TestMethod]
+    public void A_body_looted_of_its_armour_shows_the_bare_art_also_after_a_load()
+    {
+        const uint Stored = (2u << 28) | (3u << 20) | (1u << 11) | (7u << 6) | (2u << 4), Base = (2u << 28) | (3u << 20) | (1u << 4);
+        var row = Npc(0);
+        row = row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == 0 ? f with { Number = Stored } : f), Field(23, Base)] };
+        var guard = Entity(0);
+        SessionInsertCheck accept = _ => SessionInsertVerdict.Accepted;
+        static uint? Use(string _) => null;
+
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        var (_, inventory) = Host(null, dead: true);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.IsNull(AreaNpcWornArt.Changed(row, guard, session, Use), "nothing taken yet: the map art stands");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.LootItem(session.Version, guard, Entity(1), accept).Disposition);
+        Assert.IsNull(AreaNpcWornArt.Changed(row, guard, session, Use), "another worn item taken: the body keeps its art");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.LootItem(session.Version, guard, Entity(3), accept).Disposition);
+        var bare = (Stored & 0xFF0FFFCFu) | (1u << 4);
+        Assert.AreEqual(bare, AreaNpcWornArt.Changed(row, guard, session, Use), "part 0, the base art's palette; animation and facing stay");
+        Assert.IsNull(AreaNpcWornArt.Changed(row, Entity(5), session, Use), "an entity no seed lists");
+
+        var decoded = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(session.Capture()));
+        var snapshot = decoded.Snapshot!;
+        using var restored = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner!;
+        var (_, again) = Host(null, dead: true);
+        Assert.AreEqual(GameSessionFailure.None, again.Attach(restored));
+        Assert.AreEqual(bare, AreaNpcWornArt.Changed(row, guard, restored, Use), "derived again after a load");
     }
 
     // ARC-SCRIPT-2351 (AR8): get armor of an NPC the session never dressed whose map-data body armour was taken off since. The removal's wield-off hook sets the art's armour part to 0 (AR2), so the stored part no longer stands;

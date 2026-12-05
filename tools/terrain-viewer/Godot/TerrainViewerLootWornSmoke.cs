@@ -32,7 +32,9 @@ public partial class TerrainViewerApp
                 (h.Dead || session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free))
             .OrderBy(h => h.Entity, StringComparer.Ordinal).ToArray();
         if (wearers.Length == 0) { GD.Print($"ARC-DEV-202 native-smoke loot-worn NONE map={map.RuntimeMap} (no NPC wears an item)"); return; }
-        var body = wearers.FirstOrDefault(h => h.Dead) ?? wearers[0];
+        // ARC-RENDER-4167: a wearer of body armour first, so the loot's redrawn body is observed where the window has one.
+        static bool Armoured(SessionHolderInventory h) => h.Items.Any(item => item.Facts.InventoryLocation == (int)Arcanum.Simulation.Equipment.EquipmentSlot.Armor && Admitted(item));
+        var body = wearers.FirstOrDefault(h => h.Dead && Armoured(h)) ?? wearers.FirstOrDefault(Armoured) ?? wearers.FirstOrDefault(h => h.Dead) ?? wearers[0];
         if (!body.Dead && !session.QueryNpcKilled(body.Entity))
         {
             var build = combat.Build(session, map.RuntimeMap, body.Entity);
@@ -117,6 +119,32 @@ public partial class TerrainViewerApp
         Require(!taken.Any(after.Contains), "the body's list lost the moved items");
         Require(heroWorn.SequenceEqual(session.QueryEquipment().Worn.Select(item => (item.Slot, item.Entity))), "nothing the hero wears changed");
         GD.Print($"ARC-DEV-202 loot-worn body={body.Entity} doll={(dragged is null ? "not-driven" : "driven")} dragged={dragged ?? "-"} items={listed.Items.Count} worn={worn.Length} moved={taken.Count} wornMoved={worn.Count(taken.Contains)} left=[{string.Join(" ", left)}]");
+        GD.Print($"ARC-RENDER-4167 loot-worn {await LootedBodyArtStepAsync(session, body.Entity, Require)}");
         GD.Print("ARC-DEV-202 native-smoke loot-worn PASS");
+    }
+
+    // ARC-RENDER-4167: the looted body is drawn with the art its NPC wears now (the fallen pose read from it), also after a quick save and load.
+    private async Task<string> LootedBodyArtStepAsync(GameSessionOwner session, string entity, Action<bool, string> require)
+    {
+        if (_readyArea is not { } area || NpcRowOf(area, entity) is not { } found) return "worn-body not driven (no row of the body)";
+        var row = found.Row;
+        uint? Wanted(GameSessionOwner now) => AreaNpcWornArt.Changed(row, entity, now, item => _combatHost!.HeldItemFields(now, found.Map.RuntimeMap, entity, item)?.Item?.UseArtFragment);
+        if (Wanted(session) is not { } aid) return "worn-body not driven (the body's armour or art did not change)";
+        async Task<uint> DrawnAsync()
+        {
+            for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(_fallenBodies.TryGetValue(row.Key, out var fallen), "the looted body lies drawn");
+            require(NpcT0Body(row.Key) is { } stand && TryBodyVisual(stand.Visual, out var visual) && visual.RawArt == aid, $"the body's art is 0x{aid:X8}");
+            require(TryBodyVisual(fallen!.Visual, out var lying) && lying.RawArt == aid, "the fallen pose is read from that art");
+            return aid;
+        }
+        await DrawnAsync();
+        QuickSave();
+        QuickLoad();
+        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(_areaSession is { } loaded && !ReferenceEquals(loaded, session), "the quick load gave a new session");
+        require(Wanted(_areaSession!) == aid, "the loaded session derives the same art");
+        await DrawnAsync();
+        return $"worn-body entity={entity} art=0x{aid:X8} drawn, also after a quick save and load";
     }
 }
