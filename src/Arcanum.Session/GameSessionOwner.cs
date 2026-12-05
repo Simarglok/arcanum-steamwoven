@@ -1187,6 +1187,30 @@ public sealed partial class GameSessionOwner : IDisposable
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, new(_identity, _revision));
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4121: adds one NPC of another window of a window map (the main world map: one runtime map, many windows) to the map's attached seed, with the items
+    /// <paramref name="window"/> lists in its list, so a companion standing on the shown window keeps its own list (the original's follower is the same object wherever its window
+    /// is, ledger XM1). The grown seed passes <see cref="AttachMapInventory"/> whole. Not session state, as any seed: the host adds it again after the next attach of the map.
+    /// No attached seed is <see cref="GameSessionFailure.InventoryUnavailable"/>, a seed that is no window or a window that lists no such NPC is
+    /// <see cref="GameSessionFailure.InvalidInventorySeed"/>; an NPC the attached seed already lists is unchanged.
+    /// </summary>
+    public GameSessionMutationResult AttachWindowHolder(SessionMapId map, SessionMapInventorySeed window, string holder)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(holder);
+        if (!_inventory.Seeds.TryGetValue(map, out var attached)) return Reject(GameSessionFailure.InventoryUnavailable);
+        if (attached.Holders.ContainsKey(holder)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, new(_identity, _revision));
+        if (!attached.Source.Window || !window.Window || window.Holders.FirstOrDefault(listed => listed?.Entity == holder) is not { Kind: SessionHolderKind.Npc, Items: { } list } added)
+            return Reject(GameSessionFailure.InvalidInventorySeed);
+        var own = list.ToHashSet(StringComparer.Ordinal);
+        return AttachMapInventory(map, attached.Source with
+        {
+            Holders = Array.AsReadOnly([.. attached.Source.Holders, added]),
+            Items = Array.AsReadOnly([.. attached.Source.Items, .. window.Items.Where(item => item is not null && own.Contains(item.Entity))]),
+        });
+    }
+
     /// <summary>The current inventory of an attached map (its seed without the items the PC took), or null when no seed
     /// is attached.</summary>
     public SessionMapInventory? QueryMapInventory(SessionMapId map)

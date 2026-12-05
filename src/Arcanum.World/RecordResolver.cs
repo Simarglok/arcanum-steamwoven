@@ -161,6 +161,13 @@ public sealed class RecordResolver
         return _index.TryGetValue(entity, out var map) ? map : null;
     }
 
+    /// <summary>ARC-SCRIPT-4121: the extra window of a held map number (<see cref="IMapRecordSource.LoadAround"/>) that lists the entity, or null; it reads nothing.</summary>
+    public AreaInventoryMap? Window(string entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return _windowIndex.GetValueOrDefault(entity);
+    }
+
     /// <summary>
     /// The entity's base record. It is found among the held maps first; otherwise, with <paramref name="home"/> (the map the session
     /// names as the entity's home) the resolver reads that map from its source, holds it, and looks the entity up in it.

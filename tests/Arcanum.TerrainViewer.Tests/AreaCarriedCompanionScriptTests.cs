@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer.Tests;
 public sealed class AreaCarriedCompanionScriptTests
 {
     private const byte Number = 3, GlobalFlag = 4, Local = 2, AttacheeRole = 1;
-    private const int RanFlag = 2371, NpcType = 16;
+    private const int RanFlag = 2371, WieldsFlag = 2372, ItemName = 6000, NpcType = 16, WornLocation = 1004;
     private static readonly SessionMapId Home = new(1), Visited = new(2);
 
     private readonly record struct Clause(int Type, params (byte Kind, int Value)[] Operands);
@@ -64,6 +64,10 @@ public sealed class AreaCarriedCompanionScriptTests
             Write("scr/00923toggle.scr", Program(Do(new(ScrCatalogue.Action.ToggleState, (AttacheeRole, 0)))));
             // 924: destroys the attachee.
             Write("scr/00924destroy.scr", Program(Do(new(ScrCatalogue.Action.Destroy, (AttacheeRole, 0)))));
+            // 925: ARC-SCRIPT-4121: the attachee holds an item named 6000 sets global flag 2371, and one it wields sets 2372.
+            Write("scr/00925items.scr", Program(
+                If(new(ScrCatalogue.Condition.HasItemNamed, (AttacheeRole, 0), N(ItemName)), new(ScrCatalogue.Action.Assign, (GlobalFlag, RanFlag), N(1)), new(ScrCatalogue.Action.DoNothing)),
+                If(new(ScrCatalogue.Condition.IsWieldingItem, (AttacheeRole, 0), N(ItemName)), new(ScrCatalogue.Action.Assign, (GlobalFlag, WieldsFlag), N(1)), new(ScrCatalogue.Action.DoNothing))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -87,6 +91,59 @@ public sealed class AreaCarriedCompanionScriptTests
         new(session, Visited.RuntimeMap, [], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null,
             CritterCell: obj => obj.Map == Home.RuntimeMap && obj.Code == template.Entity ? new(13, 20) : null,
             Companions: () => record is null ? [] : [new(template.Entity, record, Home.RuntimeMap)]));
+
+    private sealed class OtherWindow(AreaInventoryMap window) : IMapRecordSource
+    {
+        public MapRecordsLoad Load(int runtimeMap, CancellationToken token) => new(null, "the shown map is given");
+        public MapRecordsLoad LoadAround(int runtimeMap, string entity, CancellationToken token) => new(window, string.Empty);
+    }
+
+    [TestMethod]
+    public void A_companion_of_another_window_of_the_shown_map_answers_holds_and_wields_from_its_own_list()
+    {
+        // ARC-SCRIPT-4121: one map number, two windows; the shown window does not list the companion, its own window does.
+        WithContent(content =>
+        {
+            var (template, _) = AreaVisitorTalkTests.Load();
+            var companion = Record(template, script: 925);
+            var item = "oid:" + new string('d', 64);
+            var itemRow = companion with { Key = companion.Key with { ObjectIdSha256 = new string('d', 64) }, Type = 5 };
+            var shown = new AreaInventoryMap(Home.RuntimeMap, new([], []) { Window = true }, new Dictionary<string, AreaObjectRecord>());
+            var own = new AreaInventoryMap(Home.RuntimeMap, new([new SessionSeedHolder(template.Entity, SessionHolderKind.Npc, false, false, [], [item])],
+                    [new SessionSeedItem(item, new(new(SessionItemType.Weapon, 8000, ItemName, ItemName), 1, 0, WornLocation, null, []), null)]) { Window = true },
+                new Dictionary<string, AreaObjectRecord> { [template.Entity] = companion, [item] = itemRow });
+            using var session = ConversationSessionFixture.CreateWithHero(Home.RuntimeMap);
+            var inventory = new AreaInventoryHost([shown], records: new OtherWindow(own));
+            Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+            var uses = new AreaUseScriptHost(session, Home.RuntimeMap, [], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null,
+                CritterCell: _ => new(13, 20), Companions: () => [new(template.Entity, companion, Home.RuntimeMap)]));
+            var self = new ScrObjectRef(Home.RuntimeMap, template.Entity);
+            Assert.IsFalse(((IScrObjectQueries)uses).HoldsItemNamed(self, ItemName), "the shown window's seed lists no list of him");
+
+            var combat = new AreaCombatHost(inventory, session: () => session);
+            Assert.IsNull(combat.Holder(session, template.Entity));
+            var revision = session.Version.Revision;
+            inventory.AttachCompanionHome(session, template.Entity, Home.RuntimeMap);
+            Assert.AreEqual(revision, session.Version.Revision, "a seed is not session state");
+            Assert.IsNotNull(combat.Holder(session, template.Entity), "the combat host's kept answer is dropped by the attach");
+            var ran = uses.RunHeartbeat(companion, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(Flag(session, RanFlag), "holds");
+            Assert.IsTrue(Flag(session, WieldsFlag), "wields");
+            Assert.IsNotNull(inventory.KnownRow(item), "the item's row names it");
+
+            // A window move attaches the shown window again; the next binding of the companions adds the list again.
+            Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+            Assert.IsNull(session.QueryMapHolder(Home, template.Entity));
+            inventory.AttachCompanionHome(session, template.Entity, Home.RuntimeMap);
+            CollectionAssert.AreEqual(new[] { item }, session.QueryMapHolder(Home, template.Entity)!.Items.Select(listed => listed.Entity).ToArray());
+
+            // What the session refuses.
+            Assert.AreEqual(GameSessionFailure.InventoryUnavailable, session.AttachWindowHolder(Visited, own.Seed, template.Entity).Failure);
+            Assert.AreEqual(GameSessionFailure.InvalidInventorySeed, session.AttachWindowHolder(Home, own.Seed, "oid:" + new string('e', 64)).Failure);
+            Assert.AreEqual(GameSessionDisposition.NoChange, session.AttachWindowHolder(Home, own.Seed, template.Entity).Disposition);
+        });
+    }
 
     [TestMethod]
     public void A_carried_companions_deferred_call_runs_a_command_of_the_whole_set_over_its_home_record()

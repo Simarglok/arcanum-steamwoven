@@ -347,15 +347,30 @@ public sealed class AreaInventoryHost
 
     /// <summary>ARC-DEV-087 (MIG6e): attaches the seed of the map that lists <paramref name="entity"/> when the resolver read it on demand and the
     /// session holds none yet, so an item moves between the object and the hero's list (the negative IN of a companion carried here from its
-    /// home map). A refusal is named in the log; the move then finds no holder and is refused as before.</summary>
+    /// home map). ARC-SCRIPT-4121: an NPC the session's seed of that map number does not list, because another window of the map lists it (the resolver's
+    /// extra window, or the window it read for a number the session already holds), is added to that seed (<see cref="GameSessionOwner.AttachWindowHolder"/>).
+    /// A refusal is named in the log; the move then finds no holder and is refused as before.</summary>
     public void AttachHolderMap(GameSessionOwner session, string entity)
     {
-        if (_resolver.HeldHome(entity) is { } map && AttachReadMap(session, map) is { } refused)
-            Console.WriteLine($"ARC-DEV-087 holder-map-attach refused map={map} failure={refused}");
+        ArgumentNullException.ThrowIfNull(session);
+        if ((_resolver.HeldHome(entity) is { } held ? _resolver.Held(held) : _resolver.Window(entity)) is not { } listing) return;
+        var map = new SessionMapId(listing.RuntimeMap);
+        if (AttachReadMap(session, listing.RuntimeMap) is { } refused)
+            Console.WriteLine($"ARC-DEV-087 holder-map-attach refused map={listing.RuntimeMap} failure={refused}");
+        else if (listing.Seed.Window && session.HasMapInventory(map) && session.QueryMapHolder(map, entity) is null &&
+                 listing.Seed.Holders.FirstOrDefault(holder => holder.Entity == entity && holder.Kind == SessionHolderKind.Npc) is { } added)
+        {
+            if (session.AttachWindowHolder(map, listing.Seed, entity) is { Disposition: GameSessionDisposition.Rejected } rejected)
+                Console.WriteLine($"ARC-SCRIPT-4121 window-holder-attach refused map={listing.RuntimeMap} failure={rejected.Failure}");
+            else
+                foreach (var listed in added.Items.Append(entity))
+                    if (listing.TryGetRow(listed, out var row)) _added[listed] = row;
+        }
     }
 
-    /// <summary>ARC-SCRIPT-3530: reads the home map of a companion carried here (<paramref name="home"/>) through the resolver, when nothing has resolved it yet (after a restore on another
-    /// map), and attaches its seed (<see cref="AttachHolderMap"/>), so a script's item questions find its list before any other read of it.</summary>
+    /// <summary>ARC-SCRIPT-3530: reads the record of a companion of the shown map's group (its home map <paramref name="home"/>, ARC-SCRIPT-4121: the shown map's number too, for a
+    /// companion of another window of it) through the resolver, when nothing has resolved it yet (after a restore on another map or window), and attaches its list
+    /// (<see cref="AttachHolderMap"/>), so a script's item questions find it before any other read of it.</summary>
     public void AttachCompanionHome(GameSessionOwner session, string entity, int home)
     {
         _resolver.Resolve(entity, home);
@@ -557,15 +572,18 @@ public sealed class AreaInventoryHost
         return session.QueryItemOff(new(runtimeMap), entity, dataOff);
     }
 
-    /// <summary>The row of an entity among the held maps, else among the rows of items the hero carried out of a window of the same map (<see cref="Retain"/>).</summary>
+    /// <summary>The row of an entity among the held maps, else among the rows of items the hero carried out of a window of the same map (<see cref="Retain"/>), else of an added NPC of another window.</summary>
     private AreaObjectRecord? RowOf(string entity)
     {
         foreach (var map in _maps.Values)
             if (map.TryGetRow(entity, out var row)) return row;
         // ARC-DEV-386: a created critter's row, so its loot window and name read it as a map NPC's.
         if (_resolver.CreatedMap(entity) is { } created && created.TryGetRow(entity, out var made)) return made;
-        return _held.TryGetValue(entity, out var held) ? held.Row : null;
+        return _held.TryGetValue(entity, out var held) ? held.Row : _added.GetValueOrDefault(entity);
     }
+
+    // ARC-SCRIPT-4121: the rows of the NPCs of another window this host added to the session's seed, and of their items, so their windows name them.
+    private readonly Dictionary<string, AreaObjectRecord> _added = new(StringComparer.Ordinal);
 
     /// <summary>
     /// ARC-DEV-314 (B01): the rows and weights of the items the hero holds that this host can read now (the held maps' rows, or those it was given by

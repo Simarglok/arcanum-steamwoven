@@ -87,7 +87,8 @@ resolver finds his record there, so the AI no longer keeps him out of its rules 
 `AreaScriptWorld.Companions` gives the use-script host the companions the party holds on the shown map, each with the record of its home map (`AreaScriptCompanion`; ledger [XM1–XM5](../research/ledger/scripts.md#scripts-of-a-companion-carried-from-another-map-arc-script-3530)).
 The host reads such an object like one of the shown map's under either map's number: rows, held items (the viewer attaches the home seed when it binds the companions), the vicinity lists, its live cell, and its
 heartbeat, will-KOS, catching-thief, combat and other event points. Its recorded state (script slots, off, faction, standpoints, name, art) is written on the home map. The viewer's script combat reads of a companion go
-by identity. A script's destroy of a companion is applied on the map that keeps its record, its items dropped where it stands, and it leaves the party (ARC-SCRIPT-4119, ledger [CC1–CC6](../research/ledger/scripts.md#destroy-of-the-heros-companion-arc-script-4119)). Not built: the transform of a companion carried from another map (the run is left unapplied), and the held items of a companion whose home is another window of the shown map number (the resolver's extra windows are not attached).
+by identity. A script's destroy of a companion is applied on the map that keeps its record, its items dropped where it stands, and it leaves the party (ARC-SCRIPT-4119, ledger [CC1–CC6](../research/ledger/scripts.md#destroy-of-the-heros-companion-arc-script-4119)). A companion whose home is another window of the shown map number (the main map) has its list added to the shown window's seed from its own window (`AttachHolderMap`,
+`GameSessionOwner.AttachWindowHolder`; ARC-SCRIPT-4121, ledger [CW1–CW4](../research/ledger/scripts.md#held-items-of-a-companion-of-another-main-map-window-arc-script-4121)). Not built: the transform of a companion carried from another map (the run is left unapplied).
 
 ## Not ready
 
@@ -102,8 +103,8 @@ by identity. A script's destroy of a companion is applied on the map that keeps 
   that reads whole maps answers none). The resolver keeps up to four such windows beside the held maps (not in `Maps`, not counted in the limits; the least
   recently read leaves first), and a read that found nothing is asked again after 32 more asks of the same companion, since his stored cell may be written
   meanwhile. The home map comes from the away change or, for a companion that stands on its home map's number, from his stored cell
-  (`EntityHomes.RecordedHomeOf`). The extra windows are not held maps: `AttachHolderMap` (the negative IN of a companion carried here, ARC-DEV-087) does not
-  attach them, so such a companion's item moves still find no holder (NOT READY). A failure the resolver meets (no stored cell yet) is kept by it for the
+  (`EntityHomes.RecordedHomeOf`). The extra windows are not held maps and their seeds are never attached whole: `AttachHolderMap` (the negative IN of a companion carried here, ARC-DEV-087)
+  adds the one NPC asked about, with its items, to the session's seed of the number (ARC-SCRIPT-4121). A failure the resolver meets (no stored cell yet) is kept by it for the
   scene. MIG9 (residency) reads such windows through the sector model.
 - ARC-DEV-354 does the same for the items the hero carries. An item has no `npc.home`: when the record source has no cell recorded for the entity,
   `AreaMapRecords.LoadAround` centres the window on the cell the map's mobile aggregate gives the object (`AreaMobileCells`: the aggregate read once per
