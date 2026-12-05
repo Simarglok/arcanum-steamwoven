@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Goals;
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Scripting.GlobalFlags;
@@ -70,7 +71,7 @@ public sealed class AreaAiRouteTests
     // ARC-DEV-116: with companion the NPC is a companion of the shown map (a free one unless led), run as the host runs followers.
     internal static Scene Open(AreaObjectRecord row, Func<CellCoord?>? hero = null, RuleMode rules = RuleMode.Steamwoven, bool companion = false, bool led = false,
         Func<int, bool>? mapListed = null, IAreaHeroPush? heroPush = null, AreaAiBeds? beds = null, Func<string, string?, bool>? takingDamage = null,
-        Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null)
+        Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var heroDefinition = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -88,8 +89,10 @@ public sealed class AreaAiRouteTests
         }
         var combat = new AreaCombatHost(inventory, session: () => session);
         var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
+        // A corridor: only the NPC's row is open, so no route leaves it.
         for (var x = 0; x < 32; x++) for (var y = 0; y < 32; y++)
-            terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
+            terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, corridor && y != NpcCell.Y ? CardinalTraversalDisposition.Blocked : CardinalTraversalDisposition.Open,
+                AreaStepTerrainSource.TileName, "TEST");
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
         var walks = new Walks(new(Entity(0), row, NpcCell));
@@ -147,6 +150,35 @@ public sealed class AreaAiRouteTests
         Assert.IsFalse(companion.Walks.LastPassed, "an ordinary step of a companion's walk");
         companion.Host.BeginCritterUntestedStep(companion.Npc, next, false);
         Assert.AreEqual(passes, companion.Walks.LastPassed, "a middle step of a companion's walk");
+    }
+
+    // ARC-SCRIPT-4144 (Steamwoven): a living critter (the hero) in a corridor leaves an NPC's walk no way around, so the walk is planned and stepped past it, as the original's; the last step and a flight still refuse it,
+    // and a walk with a way around goes around as before.
+    [TestMethod]
+    public void A_walk_with_no_way_around_the_hero_is_planned_and_stepped_past_it_in_Steamwoven()
+    {
+        CellCoord inTheWay = new(NpcCell.X + 1, NpcCell.Y), goal = new(NpcCell.X + 4, NpcCell.Y);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => inTheWay, corridor: true);
+        var path = scene.Host.PlanPath(scene.Npc, new(AiPathKind.ToTile, null, goal, 0, false, false));
+        Assert.IsNotNull(path, "no way around: the plan passes the hero");
+        CollectionAssert.Contains(path.Steps.ToArray(), inTheWay);
+        Assert.AreEqual(AiStepBlock.Occupied, scene.Host.StepBlocked(scene.Npc, inTheWay, false, lastOfPath: false), "no walk holds a path across the step");
+        var started = scene.Session.StartGoal(new(scene.Npc, GoalStarters.NoInterrupt, new GoalFrame(GoalType.MoveToTile, tile: goal) { Path = path.Steps }), new OpenGate());
+        Assert.IsTrue(started.Started, $"{started.Failure} {started.Outcome}");
+        Assert.AreEqual(AiStepBlock.Clear, scene.Host.StepBlocked(scene.Npc, inTheWay, false, lastOfPath: false), "a middle step of the stranded walk passes");
+        Assert.AreEqual(AiStepBlock.Occupied, scene.Host.StepBlocked(scene.Npc, inTheWay, false, lastOfPath: true), "the walk does not end on the hero");
+        Assert.AreEqual(AiStepBlock.Occupied, scene.Host.StepBlocked(scene.Npc, inTheWay, true, lastOfPath: false), "a flight tests every step");
+        var open = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => inTheWay);
+        var around = open.Host.PlanPath(open.Npc, new(AiPathKind.ToTile, null, goal, 0, false, false));
+        Assert.IsNotNull(around);
+        CollectionAssert.DoesNotContain(around.Steps.ToArray(), inTheWay, "with a way around the plan goes around");
+    }
+
+    private sealed class OpenGate : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
     }
 
     private static CellCoord Cell(Scene scene) => scene.Host.Tile(scene.Npc)!.Value;

@@ -1681,3 +1681,11 @@ Tooling, no original behaviour to compare. Build with `./arcanum package mac --p
 | --- | --- | --- | --- |
 | 1 | Start the Godot editor with the debug server on the empty project, then the profiling game with `--remote-debug`. Open **Monitors**, then **Visual Profiler** and press **Start**. | Monitors draws graphs of FPS and memory that move; the Visual Profiler lists CPU and GPU time per render step. | open |
 | 2 | With the profiling game running, record **Allocations** in Instruments (the `xctrace` command of that page, or the Instruments app attached to the process). | It records and opens, and no administrator password is asked for. | open |
+
+## ARC-SCRIPT-4144 — Doc Roberts walks to the bank after the first talk (2026-12-05)
+
+Replay of the owner's play check of epic #3523 under Steamwoven rules ([ledger DW1–DW3](../research/ledger/scripts.md#the-doctors-walk-to-the-bank-arc-script-4144)).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | In Shrouded Hills by day, with Virgil, agree to Doc Roberts' bank job in his house and do not talk to him again. | He leaves the house and walks to the bank at once, past you or Virgil when you stand on the only way out; where there is room he walks around the party. | open |

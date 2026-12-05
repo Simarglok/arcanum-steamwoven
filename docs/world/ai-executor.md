@@ -53,7 +53,11 @@ milliseconds (0: the next frame), how it ended and the last reason code (`AiExec
 ARC-AI-3997) an NPC that is not itself in combat mode (the hero's combat mode and a round do not matter) plans past living PCs and NPCs: every
 walk and the attack-possible test, but not the attack's approach (0x4280D0) nor the back-off's away line, which block on them in both modes. A
 living critter on the tile a plan walks to still refuses it; the step's terrain test and its door search pass critters too, and the cell stepped
-onto is tested as before (LR12). Steamwoven plans an NPC's walk around living critters in and out of combat mode, as before. A companion's own
+onto is tested as before (LR12). Steamwoven plans an NPC's walk around living critters in and out of combat mode. Since ARC-SCRIPT-4144 one case falls back to the original's plan:
+the walk to a tile or near an object (not the attack's approach or an escape) of an NPC that is no follower and not in combat mode, when no route
+around the critters exists. It is planned past them, and a step something holds passes them while the stored path's end has no route around; the
+stored path's last step and a flight still refuse a living critter. Nothing is saved: the question is asked again at each held step
+([ledger DW2, DW3](../research/ledger/scripts.md#the-doctors-walk-to-the-bank-arc-script-4144)). A companion's own
 follow walk passes them outside combat mode in both modes (ARC-WORLD-075).
 
 **No way.** A planner without a path (and the attack goal adjacent but out of reach) pushes the pause in real time, so the run
