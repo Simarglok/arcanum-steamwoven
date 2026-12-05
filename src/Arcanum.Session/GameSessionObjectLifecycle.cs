@@ -145,6 +145,8 @@ public sealed partial class GameSessionOwner
     {
         // ARC-WORLD-1840, ARC-MAGIC-1841: whatever the object, the critters it led lose their leader (a mind control's parent need not be a critter); a critter also leaves its own leader.
         DisbandNpcLinks(entity);
+        // ARC-COMBAT-4126: a critter outside the hero's chain may still be concealed; the bit goes with the object.
+        _combat.Concealed.Remove(entity);
         switch (ObjectOriginOf(entity))
         {
             case SessionObjectOrigin.JunkPile:

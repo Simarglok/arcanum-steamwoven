@@ -20,7 +20,7 @@ Snapshot schema 35. Requirements: [FR-AI-002](../requirements/story-social-ai.md
 | Rule | Behaviour (original) | API |
 | --- | --- | --- |
 | Toggle (ST1) | The hero's concealment turns to the opposite and every follower in the follower list takes the new state; a waiting NPC has left that list and is not touched (HK2); no check, action points, fate or experience; refused for a dead or unconscious hero. | `ToggleHeroConcealment` |
-| Join, leave (ST2) | A new or unwaited follower takes the hero's state; one that leaves (dismissed, by wait expiry or by loyalty) or begins waiting (the wait is a leave, ARC-COMBAT-4116) loses it, a waiter with its follower tree. | `JoinParty`, `ForceJoinParty`, `UnwaitParty`, `LeaveParty` |
+| Join, leave (ST2) | A new or unwaited follower takes the hero's state; one that leaves (dismissed or by loyalty) or begins waiting (the wait is a leave, ARC-COMBAT-4116) loses it, a waiter with its follower tree. A wait that runs out writes nothing (ARC-COMBAT-4126). | `JoinParty`, `ForceJoinParty`, `UnwaitParty`, `LeaveParty` |
 | End (ST4) | A dialog's start ends the hero's and that NPC's; an attack on the hero or on an NPC the hero leads (following or waiting) ends the hero's and the follower list's, even when it misses; a waiting victim's stays, and so does an attacker outside the victim's party (the hero attacking its own follower is in it and loses its own). Nothing else ends it (not a map change or a load). | `BeginReactionConversation`, `AttackCritter` |
 | Gait (ST3) | Below expert the stealth walk and no run; an expert the ordinary walk and no run; a master runs while it has fatigue. | `StealthRules.Gait` |
 | Margin (AW4, ST5) | Per observer at each check: `clamp(E − D, 0, 100)` of the shared check's prowling effectiveness (opposed by the observer's perception) and difficulty (sight or hearing); the observer's perception falls by `P × M / 100`. 0 while the hero is not concealed. | `HeroProwlingMargin`, `StealthRules.Margin`, `PerceptionAfterMargin`; the AI host asks it for each sight and hearing check of a hero ([AI awareness](ai-awareness.md), ARC-AI-1518); the session adds the hero's carried light and worn armour's silent-move adjustments |
@@ -29,7 +29,8 @@ Snapshot schema 35. Requirements: [FR-AI-002](../requirements/story-social-ai.md
 
 `"concealment":{"hero":bool,"npcs":[entity]}`: the hero's flag (false without a hero) and its concealed followers in strictly
 ascending ordinal order. The decoder refuses a missing or unknown field, a repeated or unordered entity (`NotCanonical`); Restore
-refuses the hero's flag without a hero, a concealed NPC without a hero, and an entity the hero does not lead (following or waiting: a wait ends the concealment, ARC-COMBAT-4116, but a saved waiting entry is accepted) (`InvalidConcealment`). Schema
+refuses the hero's flag without a hero and a concealed NPC without a hero (`InvalidConcealment`). It asks for no party link (ARC-COMBAT-4126): a leader handle
+cleared without a leave keeps the bit on a critter nobody leads. Schema
 34 is refused, not migrated ([game session](game-session-runtime.md#snapshot-schema-62)).
 
 ## Viewer

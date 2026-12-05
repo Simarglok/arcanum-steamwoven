@@ -159,6 +159,50 @@ public sealed class CompanionLoyaltyStateTests
     }
 
     [TestMethod]
+    public void The_wait_expiry_writes_neither_concealment_nor_the_tempus_fugit_flag()
+    {
+        // ARC-COMBAT-4126 (ATB39, 0x4AA990): both are writes of the wait's leave (0x45E040), so what the waiter and its followers hold after the wait stays when it runs out.
+        const string Imp = "oid:imp";
+        const int TempusFugit = 0x4000000;
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Imp, Npc).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Npc).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Npc, Wait(0)).Disposition);
+        // After the wait: the flag written on the waiter again, and the waiter and its follower concealed (a save holds it).
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteObjectFlag(owner.Version, Npc, SessionObjectFlagField.Spell, TempusFugit, true).Disposition);
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        StringAssert.Contains(text, "\"concealment\":{\"hero\":false,\"npcs\":[]}");
+        using var waiting = Restore(Decode(text.Replace("\"concealment\":{\"hero\":false,\"npcs\":[]}", "\"concealment\":{\"hero\":false,\"npcs\":[\"oid:imp\",\"oid:sogg\"]}")));
+        Advance(waiting, 1);
+        Assert.AreEqual(Npc, waiting.ProcessEvents(new World()).Waits.Single().Entity);
+        Assert.IsNull(waiting.QueryLeader(Npc));
+        Assert.IsTrue(waiting.IsConcealed(SessionCombatant.Critter(Npc)));
+        Assert.IsTrue(waiting.IsConcealed(SessionCombatant.Critter(Imp)));
+        Assert.AreNotEqual(0, waiting.QueryObjectFlags(Npc).Spell(0) & TempusFugit);
+        // The former waiter leads its follower outside the hero's chain, and that save loads.
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(waiting.Capture())));
+        Assert.IsTrue(restored.IsConcealed(SessionCombatant.Critter(Npc)) && restored.IsConcealed(SessionCombatant.Critter(Imp)));
+    }
+
+    [TestMethod]
+    public void The_original_setting_keeps_the_no_attack_order_when_the_wait_runs_out()
+    {
+        // ARC-COMBAT-4126: 0x4AA990 leaves NO_ATTACK (FO7); clearing it is the Steamwoven fix.
+        foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+        {
+            using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+            owner.SelectRules(mode);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Npc).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.StopAttacking(owner.Version, new() { Combatant = SessionCombatant.Critter(Npc) }).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Npc, Wait(0)).Disposition);
+            Assert.IsTrue(owner.QueryDanger(Npc).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.NoAttack), "the wait keeps it");
+            Advance(owner, 1);
+            Assert.AreEqual(Npc, owner.ProcessEvents(new World()).Waits.Single().Entity);
+            Assert.AreEqual(mode == RuleMode.Original, owner.QueryDanger(Npc).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.NoAttack), mode.ToString());
+        }
+    }
+
+    [TestMethod]
     public void A_zero_index_timer_jilts_at_the_next_pass()
     {
         using var owner = Waiting(Wait(0), out _);

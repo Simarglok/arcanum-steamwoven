@@ -300,8 +300,8 @@ public sealed partial class GameSessionOwner
         var leader => _combat.Concealed.Contains(leader),
     };
 
-    // A critter leaves its leader or loses it (0x45E040: a concealed leaver is revealed with 0x45EE30, its followers with it). The session holds a concealment only for the hero's chain, so the leaver's
-    // whole follower tree drops it, concealed or not (the original leaves a follower of a leaver concealed that has stood up on its own; it is no longer in the hero's chain). Call before the links change.
+    // A critter leaves its leader or loses it (0x45E040: a concealed leaver is revealed with 0x45EE30, its followers with it). The session adds a concealment only in the hero's chain, so a leave drops the
+    // leaver's whole follower tree, concealed or not (the original leaves a follower of a leaver concealed that has stood up on its own). Call before the links change.
     private void DropConcealmentOfSubtree(string critter)
     {
         _combat.Concealed.Remove(critter);
@@ -320,28 +320,15 @@ public sealed partial class GameSessionOwner
     private SessionConcealmentState CaptureConcealment() =>
         new(_hero is not null && _combat.HeroConcealed, _combat.Concealed.ToArray());
 
-    // Whether the critter's chain of leaders reaches the hero (the import's PcLeads: the session is not built yet).
-    private static bool ChainReachesHero(PartyDomain party, string critter)
-    {
-        var at = critter;
-        for (var step = 0; step <= party.NpcLed.Count + 1; step++)
-        {
-            if (party.Records.TryGetValue(at, out var record) && record.LedByPc) return true;
-            if (!party.NpcLed.TryGetValue(at, out var led)) return false;
-            at = led.Leader;
-        }
-        return false;
-    }
-
-    // The hero's flag needs a hero; NPC ids are valid, unique, in ordinal order, and followers of the hero's chain (following or waiting, or led by such a follower: ARC-WORLD-2118).
-    private static GameSessionFailure ImportConcealment(SessionConcealmentState? saved, bool hero, PartyDomain party, CombatDomain combat)
+    // The hero's flag needs a hero; NPC ids are valid, unique and in ordinal order. No party link is asked (ARC-COMBAT-4126): a leader handle cleared without a leave (ATB38) keeps the critter's and
+    // its followers' bit, and such a critter may hold no party record at all.
+    private static GameSessionFailure ImportConcealment(SessionConcealmentState? saved, bool hero, CombatDomain combat)
     {
         if (saved?.Npcs is not { } npcs) return GameSessionFailure.InvalidSnapshot;
         if ((saved.Hero || npcs.Count > 0) && !hero) return GameSessionFailure.InvalidConcealment;
         if (npcs.Count > SessionConcealmentState.MaxNpcs) return GameSessionFailure.BudgetExceeded;
         for (var i = 0; i < npcs.Count; i++)
-            if (!SessionValidation.Entity(npcs[i]) || i > 0 && string.CompareOrdinal(npcs[i - 1], npcs[i]) >= 0 ||
-                !(party.Records.TryGetValue(npcs[i], out var record) && record.Standing is CompanionStanding.Following or CompanionStanding.Waiting || ChainReachesHero(party, npcs[i])))
+            if (!SessionValidation.Entity(npcs[i]) || i > 0 && string.CompareOrdinal(npcs[i - 1], npcs[i]) >= 0)
                 return GameSessionFailure.InvalidConcealment;
         combat.HeroConcealed = saved.Hero;
         foreach (var entity in npcs) combat.Concealed.Add(entity);
