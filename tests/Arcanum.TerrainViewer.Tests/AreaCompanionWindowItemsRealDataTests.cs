@@ -7,6 +7,7 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
@@ -120,5 +121,52 @@ public sealed class AreaCompanionWindowItemsRealDataTests
         Assert.IsTrue(names.All(name => ((IScrObjectQueries)uses).HoldsItemNamed(self, name)));
         foreach (var item in worn) Assert.AreEqual(item.Facts.Kind.Name, ((IScrObjectQueries)uses).WieldedItemName(self, item.Facts.InventoryLocation));
         Console.WriteLine($"ARC-SCRIPT-4121 dialog={Dialog} items={names.Length} worn={worn.Length} wields-asked={worn.Any(item => item.Facts.Kind.Name == AskedName)} invulnerable={items.Count(item => item.Facts.Invulnerable)}");
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_dead_or_destroyed_joinable_npc_of_another_main_map_window_keeps_its_dropped_item_listed(bool destroyed)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var catalog = WorldCatalog.Open(stack);
+        var main = catalog.Maps.Single(map => map.Name.Equals("arcanum1-024-fixed", StringComparison.OrdinalIgnoreCase));
+        CellCoord Cell(int dialog)
+        {
+            var found = MainObjects(catalog, main).First(placed => placed.Fields.TryGetValue(ScriptsField, out var scripts) && scripts.Elements.Any(e => e.Words.Count == 3 && e.Key == ScrPoint.Dialog && e.Words[2] == (uint)dialog));
+            var location = found.Fields[LocationField].Number!.Value;
+            return new((int)(location & 0xFFFFFFFF), (int)(location >> 32));
+        }
+        var at = Cell(Dialog);
+        var away = Cell(1645);
+        var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"),
+            "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", "Arcanum1-024-fixed"]);
+        var own = new AreaMapRecords(launch, near: _ => at).Load(1, CancellationToken.None).Map!;
+        var shown = new AreaMapRecords(launch, near: _ => away).Load(1, CancellationToken.None).Map!;
+        var held = own.Seed.Holders.Single(holder => own.Row(holder.Entity) is { Type: 16 } row && row.WorldX == at.X && row.WorldY == at.Y);
+        var worn = held.Items.Select(item => own.Seed.Items.Single(listed => listed.Entity == item)).First(item => item.Facts.Kind.Name == AskedName);
+
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        AreaInventoryHost Host() => new([shown], records: new AreaMapRecords(launch, nearEntity: (_, _) => at));
+        var inventory = Host();
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null,
+            AreaCompanionPlacement.Edits(held.Entity, new(1), at, new(1), away, NeighborDirection.XPlus)).Disposition);
+        inventory.AttachCompanionHome(session, held.Entity, 1);
+        if (destroyed) Assert.AreEqual(GameSessionDisposition.Changed, session.DestroyMapNpc(session.Version, new(1), held.Entity, away).Disposition);
+        else Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(held.Entity, new LifeFacts(), LifeState.Unharmed)).Disposition);
+        // What a critical miss's weapon drop writes (a destroy writes the same key for an invulnerable item; this NPC holds none).
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null,
+            [new(new(1), MapChangeKey.ForEntity(worn.Entity, GameSessionOwner.ItemDroppedProperty), GameSessionOwner.ItemDroppedValue(away))]).Disposition);
+
+        using var loaded = ConversationSessionFixture.SaveAndLoad(session);
+        var next = Host();
+        Assert.AreEqual(GameSessionFailure.None, next.Attach(loaded));
+        Assert.IsFalse(loaded.QueryMapInventory(new(1))!.Ground.Any(ground => ground.Item.Entity == worn.Entity), "before the list is attached");
+        next.AttachFallenWindowHolders(loaded, 1);
+        Assert.AreEqual(away, loaded.QueryMapInventory(new(1))!.Ground.Single(ground => ground.Item.Entity == worn.Entity).Cell);
+        Assert.AreEqual(held.Items.Count - 1, loaded.QueryMapHolder(new(1), held.Entity)!.Items.Count);
+        Console.WriteLine($"ARC-SCRIPT-4131 dialog={Dialog} destroyed={destroyed} listed={held.Items.Count}");
     }
 }

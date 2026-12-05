@@ -5,6 +5,7 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
@@ -143,6 +144,59 @@ public sealed class AreaCarriedCompanionScriptTests
             Assert.AreEqual(GameSessionFailure.InvalidInventorySeed, session.AttachWindowHolder(Home, own.Seed, "oid:" + new string('e', 64)).Failure);
             Assert.AreEqual(GameSessionDisposition.NoChange, session.AttachWindowHolder(Home, own.Seed, template.Entity).Disposition);
         });
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_list_of_a_dead_or_destroyed_npc_of_another_window_is_attached_again_after_a_window_move_and_a_load(bool destroyed)
+    {
+        // ARC-SCRIPT-4131: a companion of another window dies or is destroyed on the shown window; its dropped item must stay listed.
+        var (template, _) = AreaVisitorTalkTests.Load();
+        var companion = Record(template);
+        var item = "oid:" + new string('d', 64);
+        var kept = "oid:" + new string('f', 64);
+        AreaObjectRecord Row(char id) => companion with { Key = companion.Key with { ObjectIdSha256 = new string(id, 64) }, Type = 5 };
+        SessionSeedItem Item(string entity, bool invulnerable) => new(entity,
+            new SessionItemFacts(new(SessionItemType.Food, 4601, 3601, 33601), 5, 0, 0, null, []) { Invulnerable = invulnerable }, null);
+        var shown = new AreaInventoryMap(Home.RuntimeMap, new([], []) { Window = true }, new Dictionary<string, AreaObjectRecord>());
+        var own = new AreaInventoryMap(Home.RuntimeMap, new([new SessionSeedHolder(template.Entity, SessionHolderKind.Npc, false, false, [], [item, kept])],
+                [Item(item, true), Item(kept, false)]) { Window = true },
+            new Dictionary<string, AreaObjectRecord> { [template.Entity] = companion, [item] = Row('d'), [kept] = Row('f') });
+        var stands = new CellCoord(13, 20);
+        using var first = ConversationSessionFixture.CreateWithHero(Home.RuntimeMap);
+        var inventory = new AreaInventoryHost([shown], records: new OtherWindow(own));
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(first));
+        // It stands away from its stored place, as a follower brought to the shown window does.
+        Assert.AreEqual(GameSessionDisposition.Changed, first.ApplyChanges(first.Version, null,
+            AreaCompanionPlacement.Edits(template, Home, stands, Arcanum.Simulation.Movement.NeighborDirection.XPlus)).Disposition);
+        inventory.AttachCompanionHome(first, template.Entity, Home.RuntimeMap);
+        inventory.AttachFallenWindowHolders(first, Home.RuntimeMap);
+        if (destroyed) Assert.AreEqual(GameSessionDisposition.Changed, first.DestroyMapNpc(first.Version, Home, template.Entity, stands).Disposition);
+        else
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, first.Kill(first.Version, SessionLifeTarget.Critter(template.Entity, new LifeFacts(), LifeState.Unharmed)).Disposition);
+            // What a critical miss's weapon drop writes.
+            Assert.AreEqual(GameSessionDisposition.Changed, first.ApplyChanges(first.Version, null,
+                [new(Home, MapChangeKey.ForEntity(item, GameSessionOwner.ItemDroppedProperty), GameSessionOwner.ItemDroppedValue(stands))]).Disposition);
+        }
+
+        void Check(GameSessionOwner session)
+        {
+            var host = new AreaInventoryHost([shown], records: new OtherWindow(own));
+            Assert.AreEqual(GameSessionFailure.None, host.Attach(session));
+            Assert.IsNull(session.QueryMapHolder(Home, template.Entity), "the attached shown window lists no list of it");
+            host.AttachFallenWindowHolders(session, Home.RuntimeMap);
+            var view = session.QueryMapInventory(Home)!;
+            Assert.AreEqual((item, stands), view.Ground.Select(ground => (ground.Item.Entity, ground.Cell)).Single());
+            CollectionAssert.AreEqual(new[] { kept }, view.Holders.Single(holder => holder.Entity == template.Entity).Items.Select(listed => listed.Entity).ToArray());
+            Assert.IsNotNull(host.KnownRow(item), "the item's row names it");
+        }
+
+        // A window move (a new host over the shown window), then a quick load.
+        Check(first);
+        using var loaded = ConversationSessionFixture.SaveAndLoad(first);
+        Check(loaded);
     }
 
     [TestMethod]
