@@ -185,8 +185,7 @@ public sealed partial class GameSessionOwner
     private string? _firingAiTick;
     private bool _firingAiTickDestroyed;
 
-    // ARC-SCRIPT-4146 (ledger TD2, TI5d: the object destroy 0x43CCA0 removes the object's AI timer, 0x4AD7D0): every destroy of an NPC comes here. No revision (the destroy's own change).
-    [OriginalFunction(0x4AD7D0, OriginalFunctionScope.Partial)]
+    // ARC-SCRIPT-4146 (ledger TD2, TI5d, DT1: the object destroy 0x43CCA0 removes the object's AI timer, 0x4AD7D0): every destroy of an NPC comes here. No revision (the destroy's own change).
     private void EndAiTicksOfDestroyed(string entity)
     {
         _events.RemoveAll(SessionEventKinds.AiTick, e => SessionEventKinds.NamesNpc(e, entity));

@@ -209,7 +209,6 @@ public sealed class AreaHeartbeatScriptTests
             flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), flags.Version, new FlagId(flag), true)).Disposition);
     }
 
-    // ARC-WORLD-2038 (ledger TT20): a heartbeat's teleport of its attachee (script 1385's shape) is a request the script records after the run applied; the hero's is not modelled (no heartbeat script asks for it), nor is one that moves the hero and the NPC together.
     // ARC-SCRIPT-4146: the installed 2749's and 1338's shape: the heartbeat destroys its NPC and runs the default.
     [TestMethod]
     public void A_heartbeat_that_destroys_its_npc_ends_its_tick_chain_also_after_a_load()
@@ -263,6 +262,7 @@ public sealed class AreaHeartbeatScriptTests
         });
     }
 
+    // ARC-WORLD-2038 (ledger TT20): a heartbeat's teleport of its attachee (script 1385's shape) is a request the script records after the run applied; the hero's is not modelled (no heartbeat script asks for it), nor is one that moves the hero and the NPC together.
     [TestMethod]
     public void A_heartbeat_teleport_of_its_attachee_is_a_request_recorded_after_the_run_applied()
     {

@@ -1292,7 +1292,8 @@ retail 1.0.7.4 executable (one reading, F1), over TD2, TI5d, CL7 and [Q6](../gam
 | DT6 | 0x4F1CD0, 0x441FC0, 0x4B58C0 | The sector fold's wake scheduler (0x441FC0) refuses an object with flag 0x1. The resurrection's callers and the save-load path were not traced. | in the original; open |
 
 Built (both modes): every destroy of an NPC removes its AI tick (the script destroy of a placed NPC, a transform's included, the removal of a created critter, the body decay); a tick that destroyed its own NPC schedules no next one
-(observably DT2 + DT3); a due tick of a destroyed object is dropped without running, which also ends the chains a save made before this holds. No save schema change. DT4 is kept. The original's pass on a destroyed living NPC
+(observably DT2 + DT3); a due tick of a destroyed object is dropped without running, which also ends the chains a save made before this holds (not one of a companion destroyed away from its home map: its map change is on the
+home map; the companion has left the party, so no script runs for it). No save schema change. DT4 is kept. The original's pass on a destroyed living NPC
 in the same tick (DT2) stays stopped by our gate (the host answers it hidden), a technical bug fixed in both modes. Other event kinds of a destroyed object are not dropped yet (#4154).
 
 Cause of the `runs-ended=False` line of ARC-SCRIPT-2514 (#4146): the session's destroy (`DestroyMapNpc`, `EndGoalsOfDestroyed`) has already killed the object's goal runs when the viewer's hook asks, so the hook finds none. The
