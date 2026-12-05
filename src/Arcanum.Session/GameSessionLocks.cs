@@ -92,20 +92,24 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// The open attempt of the player for the object (ledger LK7, LK8) with its current flags at the session's hour.
+    /// The open attempt for the object (ledger LK7, LK8) with its current flags at the session's hour, as the player asks it unless
+    /// <paramref name="walker"/> says otherwise (ARC-AI-4169: <see cref="OpenAttemptWalker.FreeNpc"/> passes every portal that is not
+    /// always locked, and the party's keys are not its own; an always locked one it would open with a key of its own, which is not read).
     /// <paramref name="scriptRefused"/> is the host's result of the object's unlock script (SAP 3); <paramref name="leaving"/>
     /// whether a portal step leaves a building as both of the original's attempts see it (ledger LV5). ARC-WORLD-123: the party's keys
     /// are the hero's key list (<see cref="QueryHeroKeys"/>, ledger LK9); a key item the original's PC carries loose and the keys of
     /// followers are not modelled.
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x463370, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    public OpenAttempt AttemptOpen(SessionOpenable openable, SessionOpenableBaseline baseline, bool scriptRefused, bool leaving = false)
+    public OpenAttempt AttemptOpen(SessionOpenable openable, SessionOpenableBaseline baseline, bool scriptRefused, bool leaving = false,
+        OpenAttemptWalker walker = OpenAttemptWalker.Player)
     {
         ThrowIfDisposed();
         if (!ValidOpenable(openable, baseline)) throw new ArgumentException("Invalid openable object or baseline.", nameof(openable));
         var (flags, _) = Current(openable, baseline);
-        return LockRules.Attempt(new(baseline.Kind, flags, _clock.QueryClockSnapshot().Hour, OpenAttemptWalker.Player, scriptRefused,
-            baseline.LockKey, HeroHoldsKeyRing ? _story.HeroKeys.ToArray() : Array.Empty<int>(), leaving, baseline.JunkPile));
+        var keys = walker == OpenAttemptWalker.Player && HeroHoldsKeyRing ? _story.HeroKeys.ToArray() : Array.Empty<int>();
+        return LockRules.Attempt(new(baseline.Kind, flags, _clock.QueryClockSnapshot().Hour, walker, scriptRefused,
+            baseline.LockKey, keys, leaving, baseline.JunkPile));
     }
 
     /// <summary>The ART id's frame bits (14..18) hold 0..31.</summary>

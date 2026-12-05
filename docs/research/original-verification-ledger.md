@@ -313,6 +313,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="sector-eviction-history-arc-dev-106"></a>[Sector eviction history (ARC-DEV-106)](ledger/world.md#sector-eviction-history-arc-dev-106) | [World, maps and movement](ledger/world.md) | CX10, CX11 |
 | <a id="same-tile-draw-order-arc-dev-173"></a>[Same-tile draw order (ARC-DEV-173)](ledger/world.md#same-tile-draw-order-arc-dev-173) | [World, maps and movement](ledger/world.md) | SO1–SO3 |
 | <a id="sleep-wait-and-beds-arc-res-1102"></a>[Sleep, wait and beds (ARC-RES-1102)](ledger/world.md#sleep-wait-and-beds-arc-res-1102) | [World, maps and movement](ledger/world.md) | SWB1–SWB22 |
+| <a id="npc-walks-through-doors-arc-ai-4169"></a>[NPC walks through doors (ARC-AI-4169)](ledger/world.md#npc-walks-through-doors-arc-ai-4169) | [World, maps and movement](ledger/world.md) | DN1–DN3 |
 | <a id="world-map-window-arc-ui-073"></a>[World map window (ARC-UI-073)](ledger/ui-audio.md#world-map-window-arc-ui-073) | [Interface windows and audio](ledger/ui-audio.md) | WM1–WM139 |
 | <a id="right-button-in-the-game-view-arc-res-1109"></a>[Right button in the game view (ARC-RES-1109)](ledger/ui-audio.md#right-button-in-the-game-view-arc-res-1109) | [Interface windows and audio](ledger/ui-audio.md) | RB1–RB5 |
 | <a id="screen-size-and-layout-arc-res-093"></a>[Screen size and layout (ARC-RES-093)](ledger/ui-audio.md#screen-size-and-layout-arc-res-093) | [Interface windows and audio](ledger/ui-audio.md) | SZ1–SZ14 |

@@ -70,6 +70,9 @@ public partial class TerrainViewerApp
         _areaCompanions.ProwlingTraining = entity => AreaFollowerSheet(entity) is { } sheet
             ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Prowling].Training : Arcanum.Simulation.Combat.SkillTraining.None;
         _areaCompanions.Extra = AiMoversOverlay;
+        // ARC-AI-4169: a follower plans and steps over the live doors, and opens the closed ones on its way.
+        _areaCompanions.Passages = entity => _areaPortals is { } portals && _areaSession is { } shown ? portals.Passages(shown, entity) : null;
+        _areaCompanions.StepDoors = OpenCompanionDoors;
         // ARC-MAGIC-1189 (TT10, SP2): a companion on its own follow walk checks each next tile for a trap with its own spot attempt, as the AI host's walkers do.
         _areaCompanions.StepTrap = (entity, cell) => _aiHost?.TrapSpottedOn(entity, cell) == true;
         if (_readyMapName is not null) AdoptVisitorFrames(_areaCompanions);

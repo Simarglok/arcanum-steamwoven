@@ -312,16 +312,24 @@ public sealed class AreaCompanionGroup
             AreaOccupancy Planning() => group!.WithExtra(group.OccupancyFor(index, leader: false));
             // ARC-WORLD-075: its plan and its steps pass living critters while it is not in combat mode (read at each drive).
             bool Passes() => group!._companions[index].PassesCritters;
+            // ARC-AI-4169: the plan and the steps ask the live passage of every door and window as this follower asks it (read at each use).
+            IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages() => group!.Passages?.Invoke(template.Entity);
             var grid = new AreaGridSession(steps, time, chart: chart, start: start, facing: facing,
-                actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing };
-            var source = new AreaRouteSource(steps, chart, Planning, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true);
+                actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing, Portals = Passages };
+            var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true);
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
             // ARC-RENDER-2564 (0x42EDC0): a concealed follower below prowling expert steps the stealth walk (a run wanted ignored), one below master never runs; the flags come from the AI host's step or, for a companion it does not hold, from the group's drive.
             grid.Gait = () => companion.AiSneaking ? MovementGait.Sneak : companion.LastUpdate.Action == FollowAction.Run && !companion.RunRefused ? MovementGait.Run : MovementGait.Walk;
             // ARC-MAGIC-1189 (ledger TT10, SP2): the walk check before each of its steps (0x427110): a trap the companion spots on the next tile refuses the step.
             var entityId = companion.Entity;
             // A companion the AI host holds takes the host's steps, whose own walk check (AreaAiHost.StepBlocked) already rolled for this step.
-            grid.StepCharge = (key, _) => group!.HeldByAi?.Invoke(entityId) != true && group.StepTrap?.Invoke(entityId, WorldCell(chart, key.To)) == true ? TrapSpottedReason : null;
+            grid.StepCharge = (key, _) =>
+            {
+                if (group!.HeldByAi?.Invoke(entityId) == true) return null;
+                if (group.StepTrap?.Invoke(entityId, WorldCell(chart, key.To)) == true) return TrapSpottedReason;
+                // ARC-AI-4169 (ledger DN3, 0x440700): then the closed door on the step's way is opened by this follower, or refuses the step.
+                return group.StepDoors?.Invoke(entityId, companion.Grid.Assess(key.From, key.To, key.Direction)) == false ? DoorRefusedReason : null;
+            };
             grid.StepPassesCritters = (from, to) => companion.Follow.Route.GivenStepPassesCritters(from, to);
             list.Add(companion);
         }
@@ -333,6 +341,16 @@ public sealed class AreaCompanionGroup
     /// <summary>ARC-WORLD-065: the T0 records of the objects the session destroyed or switched off (read at every overlay; the same
     /// set while nothing changed); every overlay moves them. Null is none.</summary>
     public Func<IReadOnlySet<AreaObjectKey>>? Removed { get; set; }
+
+    /// <summary>ARC-AI-4169: the live passage of the shown map's doors and windows as the follower (its session entity) asks it; null, or a null answer, keeps their T0 rules.</summary>
+    public Func<string, IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? Passages { get; set; }
+
+    /// <summary>ARC-AI-4169 (ledger DN3, goals 11, 12 and 70): asked as a follower's own walk starts a step: the host opens every closed door the step crosses for the follower; false refuses the
+    /// step (<see cref="DoorRefusedReason"/>). Null: no door is opened.</summary>
+    public Func<string, AreaStepAssessment, bool>? StepDoors { get; set; }
+
+    /// <summary>ARC-AI-4169: the reason a companion's step gives when the door on its way refuses the use (a trap met, the door's use script).</summary>
+    public const string DoorRefusedReason = "DOOR_USE_REFUSED";
 
     /// <summary>ARC-MAGIC-1189: the reason a companion's step gives when it spots a trap on its next tile (<see cref="StepTrap"/>).</summary>
     public const string TrapSpottedReason = "TRAP_SPOTTED";
@@ -402,9 +420,7 @@ public sealed class AreaCompanionGroup
         if (state.Phase != MovementPhase.Settled || state.CommittedCell == toward) return;
         var facing = RoutePlanner.Toward(state.CommittedCell, toward);
         if (facing == state.Facing) return;
-        companion.Grid = new AreaGridSession(_steps, state.Time, chart: _chart, start: state.CommittedCell, facing: facing,
-            actorId: state.Binding.ActorId, capabilities: Capabilities)
-            { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
+        companion.Grid = Rebuilt(grid, state.Time, state.CommittedCell, facing);
     }
 
     /// <summary>ARC-DEV-105 (MIG9 S5, the follower catch-up 0x4AD4D0, which ends in the move 0x43E770): the AI host's move of the companion
@@ -415,9 +431,7 @@ public sealed class AreaCompanionGroup
         if (_companions.FirstOrDefault(c => c.Entity == entity) is not { } companion || !Admitted(_steps, _chart, cell)) return false;
         var grid = companion.Grid;
         companion.Follow.Interrupt(grid.State.Time);
-        companion.Grid = new AreaGridSession(_steps, grid.State.Time, chart: _chart, start: cell, facing: grid.State.Facing,
-            actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
-            { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
+        companion.Grid = Rebuilt(grid, grid.State.Time, cell, grid.State.Facing);
         companion.Jumps++;
         return true;
     }
@@ -550,9 +564,7 @@ public sealed class AreaCompanionGroup
             if (update.JumpTo is { } jump)
             {
                 if (!Admitted(_steps, _chart, jump)) continue;
-                companion.Grid = new AreaGridSession(_steps, frontier, chart: _chart, start: jump, facing: grid.State.Facing,
-                    actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
-                    { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
+                companion.Grid = Rebuilt(grid, frontier, jump, grid.State.Facing);
                 companion.Jumps++;
                 continue;
             }
@@ -807,6 +819,14 @@ public sealed class AreaCompanionGroup
     }
 
     private static CellCoord Chart(AreaChart chart, long worldX, long worldY) => chart.ToChart(new AreaStepCell(worldX, worldY));
+
+    // A follower's actor stood anew (a turn, a jump) keeps every hook of the one before, its live doors among them (ARC-AI-4169).
+    private AreaGridSession Rebuilt(AreaGridSession grid, SimulationTime time, CellCoord cell, NeighborDirection facing) =>
+        new(_steps, time, chart: _chart, start: cell, facing: facing, actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
+        {
+            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing,
+            Gait = grid.Gait, StepCharge = grid.StepCharge, Portals = grid.Portals,
+        };
 
     private static bool Admitted(AreaStepSnapshot steps, AreaChart chart, CellCoord cell) =>
         chart.Contains(cell) && steps.IsAdmitted(chart.ToWorld(cell));

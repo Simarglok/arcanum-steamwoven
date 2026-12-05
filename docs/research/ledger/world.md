@@ -548,3 +548,24 @@ palette has an explicit "+1 hour" wait (`LifeRules.RestHeal`, `LifeRules.Resting
 event 29 and no random-encounter event. The follow-ups carry these rows: the sleep window and rest action [#1160](https://github.com/Simarglok/arcanum-steamwoven/issues/1160)
 (SWB1 to SWB13), the NPC day [#1162](https://github.com/Simarglok/arcanum-steamwoven/issues/1162) (SWB14 to SWB21), the spell-run endings on rest
 [#1161](https://github.com/Simarglok/arcanum-steamwoven/issues/1161) (SWB8: the sleeper's own spells only; built, ARC-MAGIC-1161).
+
+## NPC walks through doors (ARC-AI-4169)
+
+Source: issue #4169 (the owner's Shrouded Hills replay of 2026-12-05). Question: does an NPC's walk pass closed and locked doors, who opens them and
+when. Read on 2026-12-05 in the decompiled C of the retail 1.0.7.4 executable's export: 0x45F550, 0x4AEB10, 0x4AAA60, 0x425BF0, 0x426560, 0x41F570,
+0x41F3C0, 0x43FE00, 0x4AEB70, 0x45DDA0, 0x4272E0, 0x440700, 0x428690, 0x428750, 0x428550, 0x428A10, 0x4B7CD0, with the planners 0x427730, 0x427990,
+0x4280D0, 0x426A80, 0x425930 and 0x425D60 scanned for the path flags they pass. One reader (F1); DN2 and DN3 agree with the earlier readings
+[LK7](#doors-containers-and-locks-arc-res-065), [LV1-LV5](#leaving-a-building-through-a-locked-portal-arc-res-049) and GT38-GT51 (F2). The inner
+searches 0x41F840, 0x41F9F0 and 0x43FDC0 were not read again.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| DN1 | `critter_can_open_portals` (0x45F550 → 0x4AEB10, 0x4AAA60), path request set-up (0x425BF0, 0x426560) | A player character always may handle portals, an NPC when slot 16 of its AI parameter row is set, nothing else may. A walker that may not gets path flag 0x2 on every request (walk, script walk, follow, combat approach, move away, wander), and its traversal meets every closed, unbusted portal as a wall. | Original |
+| DN2 | `object_calc_traversal_cost_func` (0x43FE00), `ai_attempt_open_portal` (0x4AEB70, 0x45DDA0) | Otherwise a closed portal on a step passes, at no extra cost, when the open attempt answers 0 for this walker: an NPC with no player character at the top of its leader chain passes every portal that is not always locked (jammed, magically held and the unlock script still refuse); the player character and its followers need it unlocked at the hour, the leaving case, or a key of the party. | Original |
+| DN3 | walker nodes (0x4272E0, 0x440700), goals 11 (0x428750), 12 (0x428690, 0x428A10, 0x428550) and 70-72 | Before each tile step the walk finds the closed portal on the next edge and pushes goal 11: the attempt, the use node (2 action points of the current participant, the door's use script) and the door's own opening run; the walker goes on without waiting, and the door closes itself later (goals 72, 71), never relocking. Followers and free NPCs walk the same nodes; a refusal ends the walk. | Original |
+
+Ours before ARC-AI-4169 (reconstruction slip): every NPC asked a lock as the hero does, so a free NPC could not pass its own locked room door (the
+Shrouded Hills townsmen at their night standpoints); the follower's walk kept the doors' rules of the map data, so a door locked by night held a
+follower outside by day (the bank robbery, the shops) and opened none; the opener's push asked the map data's rules too; slot 16 was read by nothing.
+Since ARC-AI-4169 both rule modes follow DN1-DN3. Not modelled: a free NPC's own keys for an always locked portal, the leaving case in the hero's own
+door click, and a follower's own walk as a goal run (its door is used and opened as the step starts, no action points outside a round).

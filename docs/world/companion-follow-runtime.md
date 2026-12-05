@@ -240,6 +240,14 @@ viewer (exterior, cave and map mode):
   failure=…`. The HUD's companion line names the same ranges or `wait ended for <entity>: jilted (reaction −24)`. No line text is
   loaded.
 
+## Doors on a follower's walk (ARC-AI-4169)
+
+A follower plans and steps over the live passage of every door as it asks it (`AreaCompanionGroup.Passages`: `AreaPortals.Passages(session, entity)`,
+ledger [DN1-DN3](../research/ledger/world.md#npc-walks-through-doors-arc-ai-4169)): it needs a door unlocked at the hour, the leaving case or a party
+key, as the hero does, and an AI row that lets it handle portals. As a step of its own walk starts, every closed door the step crosses is used (the
+door's trap and use script) and starts its own opening run (`StepDoors`); a use that refuses holds the step (`DOOR_USE_REFUSED`). A follower the AI
+host holds takes the host's goal walk and its door goals instead. Both rule modes.
+
 ## Tests
 
 - `tests/Arcanum.Simulation.Tests/Party/CompanionFollowTests.cs`: the distance table, approach to range 2 through the

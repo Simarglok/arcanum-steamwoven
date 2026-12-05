@@ -706,7 +706,9 @@ src/Arcanum.World/AreaNpcSheet.cs,Mark,pending,
 src/Arcanum.World/AreaObjectBreakHost.cs,Interrupts,exempt,reference
 src/Arcanum.World/AreaOpeningShop.cs,Make,pending,
 src/Arcanum.World/AreaPickPocket.cs,Start,pending,
+src/Arcanum.World/AreaPortals.cs,MayHandle,exempt,host
 src/Arcanum.World/AreaPortals.cs,Passages,exempt,host
+src/Arcanum.World/AreaPortals.cs,WalkerKind,exempt,host
 src/Arcanum.World/AreaProjectileHost.cs,Finish,pending,
 src/Arcanum.World/AreaRest.cs,BedScriptRefusal,exempt,reference
 src/Arcanum.World/AreaRestock.cs,GeneratedOnceFacts,pending,
@@ -1002,6 +1004,7 @@ tools/terrain-viewer/Godot/TerrainViewerAreaPickPocket.cs,PickPocketOn,exempt,re
 tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs,DoorUseScriptStops,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs,HeroDoorScript,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs,HeroDoorUse,pending,
+tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs,OpenCompanionDoors,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs,OpenerDoorScript,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs,PortalUnlockScript,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaQuickSave.cs,RouteQuickSaveOverWindow,pending,
