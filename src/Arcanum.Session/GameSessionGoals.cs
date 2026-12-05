@@ -495,11 +495,14 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-SCRIPT-3959 (ledger TZ64, 0x43CCA0 → 0x423FF0 → 0x44E160): the object destroy ends every run the destroyed object owns, with no rule and no level, each with its end nodes; the run being stepped is only marked done
     /// and its step's close ends it. Runs of other objects that name it stay. The end nodes are unclaimed ends (<see cref="DrainGoalEnds"/>): the owners' host runs them. The spell runs are the caller's host's.
+    /// ARC-SCRIPT-4146: so is its AI tick (0x4AD7D0), so no heartbeat of it fires again.
     /// </summary>
     public void EndGoalsOfDestroyed(string entity)
     {
         ThrowIfDisposed();
-        if (SessionValidation.Entity(entity)) KillOwnerUnclaimed(entity);
+        if (!SessionValidation.Entity(entity)) return;
+        KillOwnerUnclaimed(entity);
+        EndAiTicksOfDestroyed(entity);
     }
 
     // The kill of every run an owner holds, its steps removed wherever they are and the end nodes left unclaimed: a destroyed object (EndGoalsOfDestroyed) and, ARC-DEV-132, an NPC

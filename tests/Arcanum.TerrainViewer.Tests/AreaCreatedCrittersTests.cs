@@ -205,7 +205,9 @@ public sealed class AreaCreatedCrittersTests
         CollectionAssert.AreEqual(new[] { encounter.Entity }, host.TakeDestroyedCreated().ToArray(), "queued once, a map NPC's destroy is not the session's to do");
         Assert.AreEqual(0, host.TakeDestroyedCreated().Count);
         // The viewer destroys it in the session; the next sync drops it.
+        Assert.IsNotNull(f.Session.QueryAiTick(encounter.Entity));
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, encounter.Entity).Disposition);
+        Assert.IsNull(f.Session.QueryAiTick(encounter.Entity), "ARC-SCRIPT-4146: the destroy takes the AI tick with it");
         host.SyncCreated(created.Npcs(new(Map)));
         Assert.IsNull(host.Tile(encounter.Entity));
         Assert.IsFalse(host.IsEncounterCreature(encounter.Entity));

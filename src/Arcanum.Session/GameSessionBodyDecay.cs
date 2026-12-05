@@ -163,6 +163,8 @@ public sealed partial class GameSessionOwner
         // 0x43CCA0: the object's runs end; the created critter's records go with the destroy (what is left of its list is destroyed with it).
         PassWorldAs<ISessionAiWorld>()?.Destroy(at.Code);
         if (created is not null) DestroyObject(at.Code);
+        // ARC-SCRIPT-4146 (0x4AD7D0): a map NPC's body takes its AI tick with it, as a created one's does.
+        else EndAiTicksOfDestroyed(at.Code);
         CancelBodyDecay(at.Code);
         Revise();
         _passBodyDecays?.Add(Report(SessionBodyDecayOutcome.Removed, held2.Count - destroyedItems.Length, destroyedItems.Length) with { Removals = removals.Result });
