@@ -15,11 +15,11 @@ namespace Arcanum.Session.Tests;
 public sealed class SessionScriptCallTests
 {
     private const long T0 = 54_000_000;
-    private static readonly SessionScriptRole Pc = new(new(1), "pc"), Npc = new(new(1), "oid:npc");
+    private static readonly SessionScriptRole Pc = new(Exterior, "pc"), Npc = new(Exterior, "oid:npc");
 
     private sealed class Scripts : ISessionScriptWorld
     {
-        public HashSet<(int, string)> Objects { get; } = [(1, "pc"), (1, "oid:npc")];
+        public HashSet<(int, string)> Objects { get; } = [(79, "pc"), (79, "oid:npc")];
         public List<SessionScriptCall> Ran { get; } = [];
         public bool Accept { get; set; } = true;
         public Func<SessionScriptCall, bool>? During { get; set; }
@@ -188,8 +188,9 @@ public sealed class SessionScriptCallTests
         }
     }
 
+    // ARC-SCRIPT-4120 (ledger PC1, PC2): a call travels with the PC only when both its roles do; any other waits for the return to its map.
     [TestMethod]
-    public void Player_and_follower_roles_travel_with_the_actor_and_other_roles_stay()
+    public void A_call_travels_only_when_both_roles_do()
     {
         using var owner = Session();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
@@ -197,20 +198,62 @@ public sealed class SessionScriptCallTests
         SessionScriptRole Pcr = new(exterior, SessionEventKinds.PlayerEntity), Virgil = new(exterior, "virgil"), Wolf = new(exterior, "oid:wolf");
         Schedule(owner, new(1, 0, Pcr, Virgil), 10);
         Schedule(owner, new(2, 0, Virgil, Wolf), 10);
-        Schedule(owner, new(3, 0, null, Wolf), 10);
-        // A follower role stored on a third map is not on the map being left, so it stays there.
-        Schedule(owner, new(4, 0, null, Virgil with { Map = new(5) }), 10);
+        Schedule(owner, new(3, 0, null, Pcr), 10);
+        Schedule(owner, new(4, 0, Pcr, Pcr), 10);
+        // Whatever map a role was read under, the call belongs to the map it is scheduled on.
+        Schedule(owner, new(5, 0, Pcr, Virgil with { Map = new(5) }), 10);
+        // An item the hero holds goes with him; an absent role never travels.
+        SessionScriptRole Held = new(exterior, "kit:1");
+        Schedule(owner, new(6, 0, Pcr, Held), 10);
+        Schedule(owner, new(7, 0, null, Held), 10);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, new(Cave, new(5, 5), Start.Facing)).Disposition);
         CollectionAssert.AreEqual(new[]
         {
             new SessionScriptCall(1, 0, Pcr with { Map = Cave }, Virgil with { Map = Cave }),
-            new SessionScriptCall(2, 0, Virgil with { Map = Cave }, Wolf),
-            new SessionScriptCall(3, 0, null, Wolf),
-            new SessionScriptCall(4, 0, null, Virgil with { Map = new(5) }),
-        }, owner.QueryScriptCalls().Select(c => c.Call).ToArray());
-        // Remove matches the attachee by entity id, whatever map either stores.
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.RemoveScriptCall(owner.Version, 1, new(exterior, "virgil")).Disposition);
-        CollectionAssert.AreEqual(new[] { 2, 3, 4 }, owner.QueryScriptCalls().Select(c => c.Call.Script).ToArray());
+            new SessionScriptCall(2, 0, Virgil, Wolf),
+            new SessionScriptCall(3, 0, null, Pcr),
+            new SessionScriptCall(4, 0, Pcr with { Map = Cave }, Pcr with { Map = Cave }),
+            new SessionScriptCall(5, 0, Pcr with { Map = Cave }, Virgil with { Map = Cave }),
+            new SessionScriptCall(6, 0, Pcr with { Map = Cave }, Held with { Map = Cave }),
+            new SessionScriptCall(7, 0, null, Held),
+        }, owner.QueryScriptCalls().OrderBy(c => c.Call.Script).Select(c => c.Call).ToArray());
+    }
+
+    [TestMethod]
+    public void A_parked_call_waits_for_the_return_survives_a_save_and_is_not_found_by_remove()
+    {
+        using var owner = Session();
+        var exterior = owner.QueryActor().Map;
+        var back = owner.QueryActor();
+        Schedule(owner, new(2023, 4, Pc, Npc), 1000);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, new(Cave, new(5, 5), Start.Facing)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.RemoveScriptCall(owner.Version, 2023, Npc).Disposition);
+        Advance(owner, 5000);
+        var world = new Scripts();
+        owner.ProcessEvents(world);
+        Assert.AreEqual((0, 1), (world.Ran.Count, owner.QueryScriptCalls().Count), "due, but its map is not open");
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        using var restored = Restore(Decode(text));
+        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
+        restored.ProcessEvents(world);
+        Assert.AreEqual(0, world.Ran.Count);
+        Assert.AreEqual(GameSessionDisposition.Changed, restored.PlaceActor(restored.Version, back).Disposition);
+        restored.ProcessEvents(world);
+        Assert.AreEqual(new SessionScriptCall(2023, 4, Pc with { Map = exterior }, Npc with { Map = exterior }), world.Ran.Single());
+    }
+
+    // An earlier build moved the player's slot with the actor and left the other one, so a save may hold two maps.
+    [TestMethod]
+    public void A_saved_call_with_two_maps_belongs_to_the_map_of_the_slot_that_stayed()
+    {
+        using var owner = Session();
+        Schedule(owner, new(2023, 4, Pc, Npc), 80_000);
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        var mixed = text.Replace("{\"map\":79,\"entity\":\"oid:npc\"}", "{\"map\":7,\"entity\":\"oid:npc\"}");
+        Assert.AreNotEqual(text, mixed, "the edit applies");
+        using var restored = Restore(Decode(mixed));
+        var call = restored.QueryScriptCalls().Single().Call;
+        Assert.AreEqual((7, 7), (call.Triggerer!.Value.Map.RuntimeMap, call.Attachee!.Value.Map.RuntimeMap));
     }
 
     [TestMethod]
@@ -245,7 +288,7 @@ public sealed class SessionScriptCallTests
         using var owner = Session();
         Schedule(owner, new(2023, 4, Pc, Npc), 80_000);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        foreach (var bad in new[] { text.Replace("{\"map\":1,\"entity\":\"oid:npc\"}", "{\"map\":0,\"entity\":\"oid:npc\"}"),
+        foreach (var bad in new[] { text.Replace("{\"map\":79,\"entity\":\"oid:npc\"}", "{\"map\":0,\"entity\":\"oid:npc\"}"),
                                     text.Replace("\"entity\":\"oid:npc\"", "\"entity\":\"a b\"") })
         {
             Assert.AreNotEqual(text, bad, "the edit applies");

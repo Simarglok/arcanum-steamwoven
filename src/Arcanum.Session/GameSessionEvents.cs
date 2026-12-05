@@ -17,7 +17,7 @@ public interface ISessionEventWorld
     ISessionItemScriptHost? ItemScriptHost => null;
 }
 
-/// <summary>An object a deferred script call names (ARC-SCRIPT-010): the runtime map and the session entity id.</summary>
+/// <summary>An object a deferred script call names (ARC-SCRIPT-010): the runtime map and the session entity id. A scheduled call's roles both read the map the call belongs to (ARC-SCRIPT-4120).</summary>
 public readonly record struct SessionScriptRole(SessionMapId Map, string Entity);
 
 /// <summary>A deferred SCR call (call script in): the script, the line it starts at and the stored roles, either absent.</summary>
@@ -32,8 +32,7 @@ public interface ISessionScriptWorld : ISessionEventWorld
     /// <summary>
     /// Whether an object a call names still exists (an NPC with a life record is asked through
     /// <see cref="ISessionEventWorld.CritterFacts"/> instead); a call naming a missing object is dropped. The map is the
-    /// object's map: when the actor changes map, a call's <see cref="SessionEventKinds.PlayerEntity"/> and follower
-    /// roles move with it (the original keeps their handles across maps) and other roles keep the map they had.
+    /// map the call belongs to (ARC-SCRIPT-4120): a call waits while the actor is on another map, and moves with the actor only when both its roles travel.
     /// </summary>
     bool ObjectExists(SessionMapId map, string entity);
     /// <summary>Runs the call through the host's SCR dispatcher and applies its effects; false when it could not.</summary>
@@ -405,7 +404,7 @@ public static class SessionEventKinds
             Npc(NpcPoisonRecovery, LifeTimer.PoisonRecovery), Npc(NpcResting, LifeTimer.Resting),
             new(NpcEncumbrance, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.KeepExisting, GameEventScopeRule.EntityMap, 1, 1, 1, 0,
                 new NpcEncumbranceDrainHandler(owner), Validate: payload => payload.Values[0] >= 0 && AiTickNpc(payload.Entities[0].Code)),
-            new(ScriptCall, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.Many, GameEventScopeRule.Global, 2, 4, 0, 0,
+            new(ScriptCall, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.Many, GameEventScopeRule.EntityMap, 2, 4, 0, 0,
                 new ScriptCallHandler(owner), Validate: ScriptCallPayload),
             new(LockReset, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.Many, GameEventScopeRule.EntityMap, 1, 1, 0, 0,
                 new LockResetHandler(owner), Validate: payload => payload.Values[0] >= 0),
@@ -503,9 +502,18 @@ public static class SessionEventKinds
 
     internal static GameEventPayload Payload(SessionScriptCall call, long scheduledAt, long delayMs, int currentMap)
     {
-        GameEventEntity Role(SessionScriptRole? role) => role is { } r ? new(r.Map.RuntimeMap, r.Entity) : new(currentMap, AbsentRole);
+        // ARC-SCRIPT-4120 (ledger PC2): the call belongs to the map it is scheduled on, which every slot names (an absent role too), whatever map a role was read under.
+        GameEventEntity Role(SessionScriptRole? role) => new(currentMap, role?.Entity ?? AbsentRole);
         return GameEventPayload.Of([Role(call.Triggerer), Role(call.Attachee)], scheduledAt, delayMs, call.Script, call.Line);
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-4120: the map a saved call belongs to. Every call a session schedules names one map in both slots; a save of an earlier build may hold two (that build moved the player's and a follower's slots
+    /// with the actor alone), and then the call belongs to the map of the slot that stayed, which the original parks it with.
+    /// </summary>
+    internal static int ScriptCallMap(ImmutableArray<GameEventEntity> slots, int actorMap) =>
+        slots.FirstOrDefault(e => e.Code != PlayerEntity && e.Map != actorMap) is { Code: not null } stayed ? stayed.Map
+        : slots.Any(e => e.Map == actorMap) ? actorMap : slots[0].Map;
 
     internal static SessionScriptCall Call(GameEventPayload payload)
     {

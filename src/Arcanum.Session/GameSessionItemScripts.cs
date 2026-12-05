@@ -1147,8 +1147,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>ARC-MAGIC-041: whether applying these call requests would change the queue: any schedule, or a removal of a call that is pending now.</summary>
     private bool ScriptCallsChange(IReadOnlyList<ScrCallRequest> calls) => calls.Any(call => call.Kind == ScrCallKind.Schedule ||
-        _events.QueryPending().Any(e => e.Kind == SessionEventKinds.ScriptCall && SessionEventKinds.Call(e.Payload) is var pending && pending.Script == call.Script &&
-            pending.Attachee?.Entity == RoleOf(call.Attachee)?.Entity));
+        _events.QueryPending().Any(e => e.Kind == SessionEventKinds.ScriptCall && RemovableCall(e, call.Script, RoleOf(call.Attachee)?.Entity)));
 
     private static SessionScriptRole? RoleOf(ScrObjectRef? obj) => obj is { } o ? new SessionScriptRole(new SessionMapId(o.Map), o.Code) : null;
 
@@ -1186,7 +1185,7 @@ public sealed partial class GameSessionOwner
             var attachee = RoleOf(call.Attachee);
             if (call.Kind == ScrCallKind.Remove)
             {
-                _events.RemoveFirst(SessionEventKinds.ScriptCall, e => SessionEventKinds.Call(e.Payload) is var pending && pending.Script == call.Script && pending.Attachee?.Entity == attachee?.Entity);
+                _events.RemoveFirst(SessionEventKinds.ScriptCall, e => RemovableCall(e, call.Script, attachee?.Entity));
                 continue;
             }
             var now = _clock.QueryClockSnapshot().GameTimestampMs;
