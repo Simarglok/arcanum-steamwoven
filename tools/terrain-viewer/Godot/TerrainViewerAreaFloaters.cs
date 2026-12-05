@@ -138,11 +138,15 @@ public partial class TerrainViewerApp
     {
         if (speaker == listener) return false;
         if (speaker != HeroFloater) return AreaAiHostNow()?.FaceListener(speaker, listener) ?? false;
-        if (FloaterCell(listener) is not { } at) return false;
-        var result = HeroRequests.Apply(new FaceRequest(new(checked((int)at.X), checked((int)at.Y))));
+        if (FloaterCell(listener) is not { } at || _worldActor.Session is not AreaGridSession grid) return false;
+        var result = HeroRequests.Apply(FaceRequest.TowardWorld(grid.Chart, at.X, at.Y));
+        _heroFaceListenerForSelfTest = result;
         GD.Print($"ARC-UI-2055 hero speaker faces its listener={listener} outcome={result.Outcome} rotation={result.Rotation?.ToString() ?? "-"}");
         return result.Rotation is not null;
     }
+
+    // ARC-UI-4173: the answer of the last turn of the speaking hero toward its listener; read by the floaters smoke.
+    private HeroRequestResult? _heroFaceListenerForSelfTest;
 
     /// <summary>The bubble owner a float line's listener names: the hero's, or the object's entity code; null when the line has no listener.</summary>
     private static string? ListenerOwner(ScrObjectRef? listener) => listener is not { } object_ ? null : object_.Code == AreaScriptHost.PcCode ? HeroFloater : object_.Code;

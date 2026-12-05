@@ -520,7 +520,9 @@ public partial class TerrainViewerApp
         if (_conversationSpeaker is not { } speaker || !SpeakerPresent(speaker) || ShownHeroRunsHost is not { } runs) return;
         if (interrupt) runs.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.OrdinaryActions, "DIALOG_START");
         var (x, y) = SpeakerCell?.Invoke(speaker) ?? (speaker.WorldX, speaker.WorldY);
-        var result = HeroRequests.Apply(new FaceRequest(new(checked((int)x), checked((int)y))));
+        if (_worldActor.Session is not AreaGridSession grid) return;
+        var result = HeroRequests.Apply(FaceRequest.TowardWorld(grid.Chart, x, y));
+        _heroFaceSpeakerForSelfTest = result;
         GD.Print($"ARC-UI-2029 hero faces the dialog speaker outcome={result.Outcome} rotation={result.Rotation?.ToString() ?? "-"} interrupt={interrupt}");
     }
 
@@ -534,6 +536,9 @@ public partial class TerrainViewerApp
         var turned = ai.FaceListener(owner, Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
         GD.Print($"ARC-UI-2029 dialog speaker faces the hero turned={turned}");
     }
+
+    // ARC-UI-4173: the answer of the last turn of the hero toward the dialog's speaker; read by the talk smoke.
+    private HeroRequestResult? _heroFaceSpeakerForSelfTest;
 
     // ARC-UI-2049: how many times the dialog's speech display asked its speaker to face the hero (every NPC line of a dialog, the last line included); read by the talk smoke.
     private int _speakerFaceCallsForSelfTest;

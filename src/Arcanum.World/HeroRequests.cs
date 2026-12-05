@@ -34,8 +34,16 @@ public sealed record ReleaseWalkRequest : HeroRequest;
 /// </summary>
 public sealed record ObjectClickRequest(string Target, bool Alt = false, bool Shift = false) : HeroRequest;
 
-/// <summary>The hero turns toward a tile through the rotate starter 0x433440 (goal 53).</summary>
-public sealed record FaceRequest(CellCoord Toward) : HeroRequest;
+/// <summary>The hero turns toward a tile through the rotate starter 0x433440 (goal 53). <paramref name="Toward"/> is a cell of the shown map's chart, as the hero's own cell in
+/// <see cref="HeroFacts"/>; a caller that holds a world cell (a speaker, a float line's listener) builds the request with <see cref="TowardWorld"/> (ARC-UI-4173).</summary>
+public sealed record FaceRequest(CellCoord Toward) : HeroRequest
+{
+    public static FaceRequest TowardWorld(AreaChart chart, long x, long y)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        return new(chart.ToChart(new(x, y)));
+    }
+}
 
 /// <summary>ARC-DEV-182: the press in the game view with an item on the cursor (TT2, TT6): the hero throws <paramref name="Item"/> at <paramref name="Tile"/> (goal 37, no approach).</summary>
 public sealed record ThrowRequest(string Item, CellCoord Tile) : HeroRequest;
