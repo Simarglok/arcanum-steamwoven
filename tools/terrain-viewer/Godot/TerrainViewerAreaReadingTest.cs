@@ -182,6 +182,12 @@ public partial class TerrainViewerApp
             Require(ConversationOpen && WindowPanelsMatchStack, "a dialog opened over a dialog is refused");
             _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
             Require(!ConversationOpen && !WorldModal, "the dialog closed");
+            // ARC-SCRIPT-4143: a talk whose dialog script skipped default opens no window, even for the talk goal that replaces one; the open window stays.
+            InventoryKey(Key.I);
+            PresentTalkStart(_conversationHost!, _selfTestStandInSpeaker, new(AreaConversationStartStatus.ScriptEnded, null, _selfTestStandInSpeaker, "synthetic skip default"), replaceWindows: true);
+            Require(InventoryOpen && !ConversationOpen && WindowPanelsMatchStack && StackText() == "Game>Inventory", "a skip default talk opens no dialog and leaves the inventory: " + StackText());
+            InventoryKey(Key.I);
+            Require(!InventoryOpen && !WorldModal, "the inventory closed");
             // ARC-UI-1467: the reading opener pops the dialog too (0x56BC00 pops the top mode, whose leave case 0x5678D0 ends the dialog; nothing resumes): a script's
             // plaque asked for while a dialog is open ends the dialog and opens at once; the dialog opener keeps refusing over a dialog.
             BeginConversation(_selfTestStandInSpeaker, replaceWindows: true);

@@ -168,7 +168,8 @@ identity and saved in `objects.state`, schema 66; a value equal to the
 loaded one clears its key where the record sits); global flags are the session's; the PC leads a
 following speaker. It runs `S3` (until ARC-SCRIPT-019 without the story-state actions, which
 now read and raise the session's story-state number). Run default is the original's generic greeting (ARC-DEV-324: the greeting builder's line floated over the NPC, no window;
-`AreaConversationStart.GreetingLine`); a skip default without a dialog action ends the talk. The session applies
+`AreaConversationStart.GreetingLine`); a skip default without a dialog action ends the talk (since ARC-SCRIPT-4143 the viewer opens
+no window for it and leaves an open one, as the talk callback 0x57CC70 does, ledger SU15; the run's floating line is what shows). The session applies
 global flags and the slot as separate steps (it has no transaction across its
 flag owner and its map changes); a refused step stops the later ones and is
 reported as `ScriptEffectsRejected`. Since ARC-SCRIPT-011 the scripts and the
