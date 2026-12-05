@@ -365,7 +365,7 @@ public sealed class AreaCombatRecordTests
         Assert.IsNotNull(combat.Record(Entity(1, 5)), "the shown window answers its own NPCs");
     }
 
-    // ARC-SCRIPT-4145: the event pass asks the same companion whether it exists before it fires its AI tick; a "no" drops the tick, and nothing queues a follower another one.
+    // ARC-SCRIPT-4145: the event pass asks the same companion whether it exists before it fires its AI tick; a "no" drops the tick, and the follower gets no other until the AI host queues one again.
     [TestMethod]
     public void The_AI_tick_of_a_companion_from_another_window_of_the_shown_map_fires_after_a_miss_by_map_number()
     {

@@ -83,7 +83,8 @@ public partial class TerrainViewerApp
         var critter = unchecked((uint)written.Critter(unchecked((int)(fields?.Critter?.Flags ?? 0))));
         var spell = unchecked((uint)written.Spell(unchecked((int)(fields?.Object.SpellFlags ?? 0))));
         var objectFlags = unchecked((uint)written.Object(unchecked((int)(fields?.Object.Flags ?? 0))));
-        var unconscious = _combatHost?.Build(session, CurrentAreaMap, entity).Combat is { } combat && session.QueryLife(combat.Target).View is { } view && view.Status.IsUnconscious;
+        // ARC-SCRIPT-4145: by identity, so a companion from another window of the shown map, which that map's rows do not list, is read too.
+        var unconscious = _combatHost?.Build(session, entity).Combat is { } combat && session.QueryLife(combat.Target).View is { } view && view.Status.IsUnconscious;
         return new CanSpeakFacts(Destroyed: (objectFlags & 0x3) != 0, StunnedParalysedOrMute: (critter & 0x2060) != 0, Asleep: (critter & 0x1000) != 0,
             Spell58: AreaAiHostNow()?.UnderInfluence(entity, CanSpeakRules.MuteSpell) == true, Stoned: (spell & 0x10000) != 0,
             Dead: SpeakerDead(speaker), SpokenWithDead: (spell & unchecked((uint)SessionSpellCaster.SpokenWithDeadSpellFlag)) != 0, Unconscious: unconscious);
@@ -111,7 +112,7 @@ public partial class TerrainViewerApp
     private FollowerComment? FollowerHurt(string id, LifeOutcome? life)
     {
         if (life is null || id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc || _areaSession is not { } session || _aiHost is not { } host || !session.QueryCompanion(id).LedByPc
-            || _combatHost?.Build(session, CurrentAreaMap, id).Combat is not { } combat || session.QueryLife(combat.Target).View is not { } view) return null;
+            || _combatHost?.Build(session, id).Combat is not { } combat || session.QueryLife(combat.Target).View is not { } view) return null;
         // ARC-AI-1638: the hit points before and after are the outcome's own (maximum minus the state's damage), so a second step queued in the same frame does not skew the first one's ratios.
         var max = view.Status.MaxHitPoints;
         return host.Hurt(id, max - life.Before.HitPointDamage, max - life.After.HitPointDamage, max, life.Events.HasFlag(LifeEvents.Died));

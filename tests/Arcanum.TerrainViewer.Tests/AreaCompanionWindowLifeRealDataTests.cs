@@ -54,6 +54,7 @@ public sealed class AreaCompanionWindowLifeRealDataTests
         Assert.IsNotNull(combat.Facts(virgil), "his life facts by identity");
         Assert.IsNotNull(combat.StoredStats(virgil));
         Assert.IsNotNull(combat.Critter(virgil), "a script's get stat reads him");
+        Assert.IsNotNull(combat.Build(session, virgil).Combat, "the can-speak head and the near-death line read him");
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, combat.Critter(virgil)!.Target, new LifeDamage { HitPoints = 1 }).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleAiTick(session.Version,
             new SessionAiTickRequest { Entity = virgil, Start = SessionAiTickStart.Immediate }).Disposition);
