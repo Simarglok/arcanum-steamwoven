@@ -182,10 +182,19 @@ The file the id names is the art owner's rule N1 (plate parts 4 and 6 draw the s
 installed observation: the body armour in every pre-made hero's kit loads (clothes, part 8, for most; the robe 8114, part 5 palette
 2, for the human man and the elf woman). Not ready: a made item's use art is not read, nor a taken item's whose map rows the inventory
 host no longer holds (after a transition to another map or a load there); the hero is drawn bare in it. A worn body whose
-ARTs do not read is drawn bare; NPCs and companions keep their map art (the session's NPC wear, ARC-WORLD-103/106, does not redraw
-them); the viewer's art check still answers yes, so an item whose armour art is missing is worn and drawn bare. Tests:
+ARTs do not read is drawn bare; companions keep their body's art; the viewer's art check still answers yes, so an item whose armour art is missing is worn and drawn bare. Tests:
 `BodyArmorArtRulesTests`, `HeroBodyArtTests`, `EquipmentStateTests`; native smoke `ARC-WORLD-112 native-smoke body armour PASS`
 (the hero smoke takes the body armour off and wears it again and checks the drawn frame each time).
+
+**NPC bodies (ARC-RENDER-4167, ledger [BA7–BA10](../research/ledger/items.md#a-looted-body-arc-render-4167)).** An NPC of the shown map,
+alive or dead, whose body-armour slot no longer holds what its map data wears (`QueryNpcBodyArmorChange`: looted, stolen, broken, given
+or dressed by the session) is drawn with `BodyArmorArtRules.WornArt` over its stored art (`AreaNpcWornArt`): bare with the base art's
+palette, or the new item's part and palette; its fallen, walk and armed poses are read from that art, and a lying body keeps its pose and
+frame. The same item worn there keeps the map art (BA10). The session saves no art, so a loaded game derives it again. Not ready: the
+session keeps no history of the slot, so where an NPC's map art disagrees with its map data (an armour part with no body armour listed,
+or one its listed item does not give), a wear and removal that restores the data's slot shows the map art again, where the original
+leaves what its hooks wrote (#4176); a companion's body (its template is not redrawn), and an art whose file is missing keeps the old body (the original's missing-art repair is
+not run for it). Tests: `AreaNpcSessionWearTests`; native smoke `loot-worn` (`ARC-RENDER-4167`, also after a quick save and load).
 
 ## Backgrounds (ARC-WORLD-069)
 
