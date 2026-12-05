@@ -113,12 +113,14 @@ public partial class TerrainViewerApp
                         // ARC-UI-2049 (TB26): the first NPC line of the open dialog asked its speaker to face the hero (the display turns an idle living speaker; a busy one stays, so only the ask is required).
                         Require(_conversationPanel!.Conversation is not { NpcLine.Text.Length: > 0 } || _speakerFaceCallsForSelfTest > faceCalls, $"script {speaker.ScriptId}: the NPC's dialog line asked its speaker to face the hero");
                         // ARC-UI-4173 (TB26): the dialog start turned the hero toward the speaker: 0x4B8D50 from the hero's world cell to the speaker's.
-                        if (_worldActor.Session is AreaGridSession talking && SpeakerCell(speaker) is var speakerAt && _heroFaceSpeakerForSelfTest is { } faced)
+                        if (_voiceStart is { Status: AreaConversationStartStatus.Started })
                         {
+                            Require(_worldActor.Session is AreaGridSession && _heroFaceSpeakerForSelfTest is not null, $"script {speaker.ScriptId}: the dialog start asked the hero to turn to the speaker");
+                            var talking = (AreaGridSession)_worldActor.Session!; var speakerAt = SpeakerCell(speaker); var faced = _heroFaceSpeakerForSelfTest!;
                             var heroAt = talking.Chart.ToWorld(talking.State.CommittedCell);
                             var toward = Arcanum.Simulation.Combat.LineOfFireRules.Rotation(new(checked((int)heroAt.X), checked((int)heroAt.Y)), new(checked((int)speakerAt.X), checked((int)speakerAt.Y)));
                             var correct = faced.Outcome == HeroRequestOutcome.Done ? faced.Rotation == toward
-                                : faced.Verdict != Arcanum.Simulation.Goals.RotateStartVerdict.AlreadyFacing || _worldActor.State.Facing == toward;
+                                : faced.Verdict == Arcanum.Simulation.Goals.RotateStartVerdict.AlreadyFacing && _worldActor.State.Facing == toward;
                             GD.Print($"ARC-UI-4173 native-smoke talk hero-faces-speaker script={speaker.ScriptId} hero={heroAt.X},{heroAt.Y} speaker={speakerAt.X},{speakerAt.Y} toward={toward} outcome={faced.Outcome} rotation={faced.Rotation?.ToString() ?? "-"}");
                             Require(correct, $"script {speaker.ScriptId}: the dialog start turned the hero to {faced.Rotation?.ToString() ?? "-"}, the speaker is at {toward}");
                         }

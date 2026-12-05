@@ -257,6 +257,18 @@ public partial class TerrainViewerApp
             Require(Bubble(HeroFloater, heroSays) && Bubble(entity, "Hello"), "bubbles over the hero and the NPC were made");
             Require(layer.Bubbles.Of(HeroFloater) is { Color: BubbleColor.Green, LifeMs: 6000, Persistent: false } && layer.Bubbles.Of(entity) is { Color: BubbleColor.White, LifeMs: 6000 },
                 "the PC's bubble is green, the NPC's white, both live the default 6 s");
+            // ARC-UI-4173: the speaking hero turns toward its listener's world cell: 0x4B8D50 from the hero's cell to the listener's.
+            HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.OrdinaryActions, "SMOKE_FACE_LISTENER");
+            _heroFaceListenerForSelfTest = null;
+            FaceListenerOf(HeroFloater, entity);
+            var heroAt = FloaterCell(HeroFloater); var listenerAt = FloaterCell(entity);
+            Require(heroAt is not null && listenerAt is not null && _heroFaceListenerForSelfTest is not null, "the hero and its listener have cells and the turn was asked");
+            var toListener = Arcanum.Simulation.Combat.LineOfFireRules.Rotation(new(checked((int)heroAt!.Value.X), checked((int)heroAt.Value.Y)), new(checked((int)listenerAt!.Value.X), checked((int)listenerAt.Value.Y)));
+            var listening = _heroFaceListenerForSelfTest!;
+            GD.Print($"ARC-UI-4173 native-smoke floaters hero-faces-listener hero={heroAt} listener={listenerAt} toward={toListener} outcome={listening.Outcome} verdict={listening.Verdict} rotation={listening.Rotation?.ToString() ?? "-"}");
+            Require(listening.Outcome == HeroRequestOutcome.Done && listening.Rotation == toListener
+                || listening.Verdict == Arcanum.Simulation.Goals.RotateStartVerdict.AlreadyFacing && _worldActor.State.Facing == toListener,
+                $"the speaking hero turned to {listening.Rotation?.ToString() ?? "-"}, its listener is at {toListener}");
             var bubbles = layer.LayOutBubbles();
             Require(bubbles.Count == 2 && bubbles.Any(b => b.Owner == HeroFloater), $"both bubbles draw ({bubbles.Count} bubbles)");
             var heroBubble = bubbles.First(b => b.Owner == HeroFloater);
