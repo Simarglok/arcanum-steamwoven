@@ -1698,3 +1698,11 @@ earlier first entry on an older build holds neither the script nor the queued ca
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | With Virgil in the party, travel to Shrouded Hills for the first time and wait a few seconds after arriving. | Virgil says over his head that Joachim is staying at the inn by the bank; he does not say it again on a later arrival. | open |
+
+## ARC-UI-4173 — the hero faces the dialog speaker (2026-12-06)
+
+On the exterior the hero turned to the same side at every dialog start, whichever side the speaker stood on ([ledger TB26](../research/ledger/ui-audio.md)).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Start a talk with several NPCs, standing on a different side of each (above, below, left, right on the screen), and pick a reply. | At the dialog start, and after the picked reply, the hero looks at the speaker, and an idle speaker looks at the hero. | open |
