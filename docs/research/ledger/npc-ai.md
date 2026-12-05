@@ -1266,3 +1266,13 @@ Built (ARC-COMBAT-4118, ATB38): the session tells the host a handle cleared with
 and the unwait under an NPC leader whose join refuses), and the AI host forgets the leader it saw, so its look at the leaves ends no run of the former waiter (the wait itself stays a leave).
 NOT READY: the viewer still rebuilds its AI host, dropping every run, when the wait of a hero follower outside its companion group runs out (#4127).
 Verdict: in the original; the host's interrupt was a reconstruction slip, fixed in both modes.
+
+ARC-COMBAT-4126 (one reading, F1, 2026-12-05, the decompiled export; nothing run):
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| ATB39 | what a wait that runs out leaves alone, and where the wait wrote it (0x4AA990, 0x4AA7A0, 0x45E040, 0x459EA0, 0x4AA4A0, 0x4AA580) | The expiry writes the wait and jilted bits, the reaction slots (and the marks and mood bits of the reaction change) and the leader handle. It writes neither the concealment bits (field 0xDA) nor the Tempus Fugit bit (field 0x14, 0x04000000) nor NO_ATTACK (field 0x118, 0x20000000). The wait's removal 0x45E040 clears Tempus Fugit first (0x459EA0) and, for a concealed waiter only, calls 0x45EE30 with 0; restoring the handle gives neither back. No leave path clears NO_ATTACK (FO7). | Original |
+
+Built (ARC-COMBAT-4126, ATB39): the hero's expiry no longer drops the concealment of the former waiter and its follower tree and no longer clears its Tempus Fugit flag (reconstruction slips, fixed in
+both modes). The clear of NO_ATTACK stays as the Steamwoven fix of FO7 (Original keeps the order). The restore asks no party link of a concealed NPC, and a destroyed object leaves the concealed set.
+

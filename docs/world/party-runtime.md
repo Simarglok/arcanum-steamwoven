@@ -113,9 +113,9 @@ while an NPC leads it.
   tested) by the host's mover placement, as a companion is by the follower source ([NLD1, NLD2](../research/ledger/npc-ai.md#npc-leaders-in-the-ai-host-built-arc-world-2116)).
 - Concealment of NPC-led followers (ARC-WORLD-2118, read in the executable): 0x45EE30 forces the state on a critter and on its recursive follower list (0x441260), so the hero's toggle, the attack event's end and the
   unconceal goal's end (unless the leader is concealed: the hero's flag or an NPC leader's entry) reach the followers of followers. The join 0x45DE90 gives the joiner and its own followers the state of the leader it joins (0x45EDE0 on the
-  leader), and a leave 0x45E040 reveals a concealed leaver with its followers. The session holds a concealment only for the critters whose chain of leaders reaches the hero (`Concealed`, saved in `concealment.npcs`: a follower of the
-  hero, or an NPC led by one), so an NPC leader outside the chain conceals no one and a leaver, a destroyed leader or a cut link drops the whole subtree's entry (the original leaves a follower that stood up alone concealed;
-  the session cannot, being outside the chain).
+  leader), and a leave 0x45E040 reveals a concealed leaver with its followers. The session adds a concealment only to the critters whose chain of leaders reaches the hero (`Concealed`, saved in `concealment.npcs`: a follower of the
+  hero, or an NPC led by one), so an NPC leader outside the chain conceals no one and a leave or a destroyed leader drops the whole subtree's entry (the original leaves a follower of a leaver that stood up alone concealed).
+  A leader handle cleared without a leave keeps the entries, outside the chain too (ARC-COMBAT-4126).
 - Travel of followers of followers (ARC-WORLD-2118, GR14): the move list walk (0x4D3760) lists a follower's own followers before it; the session's `FollowersOf` fact answers them. The viewer names the followers it can move: a created
   critter (the session moves the whole object with its events) and a critter of the shown companion group (it arrives with the group's placement edits). ARC-WORLD-2132: a map NPC (no dialog) that a companion of the
   hero leads is in the hero's follower tree, so the viewer gives it a body template of its map row as a map NPC the hero leads has (`AreaLedMapNpcs.HeroTree`, `AreaCompanionTemplate.ForLedMapNpcs`) and it is a companion of
@@ -216,7 +216,9 @@ fires). No room for the timer (`SessionEventKinds.MaxWaitTimers` = 64, or the qu
 
 **Expiry** (OL24). In one revision: the reaction change `2 × (charisma − 20)` (the hero's effective charisma, else the one saved
 in the event: without a hero the leader is not re-read, a documented deviation from OL23) through the ordinary reaction rules while the PC still leads the NPC, so a negative change arms its marks (OL22); then
-the NPC is free and jilted, forced cleared, its marks kept. The reaction facts are the host's: a pass host that implements
+the NPC is free and jilted, forced cleared, its marks kept. The expiry is no leave (ARC-COMBAT-4126, ledger
+[ATB39](../research/ledger/npc-ai.md)): concealment and the Tempus Fugit flag are written by the wait and left alone here; the
+no-attack order is cleared by the Steamwoven fix FO7 only. The reaction facts are the host's: a pass host that implements
 `ISessionPartyEventWorld` gives the NPC's (and without a hero the PC's) `Reaction…Facts`; without them, or when the stored
 value would leave its bounds or no reaction record is left, the NPC is jilted without the change and `SessionWaitFiring.ReactionFailure`
 says why. No line, animation or script. A pass result lists the firings in `SessionEventPassResult.Waits`.

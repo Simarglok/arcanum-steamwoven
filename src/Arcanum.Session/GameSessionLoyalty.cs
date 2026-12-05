@@ -208,7 +208,7 @@ public sealed partial class GameSessionOwner
 
     // A wait timer came due (OL24, OL26: it fires on the NPC's map, also overdue at the first pass after the PC returns). The
     // reaction change runs while the PC still leads the NPC, so a negative one arms its marks (OL22); then the NPC is free and
-    // jilted. One revision. The reaction part needs the host's facts: without them the NPC is jilted alone and the firing says so.
+    // jilted, with NO_ATTACK cleared in the Steamwoven setting (FO7). One revision. The reaction part needs the host's facts: without them the NPC is jilted alone and the firing says so.
     [OriginalFunction(0x4AA990, OriginalFunctionScope.Partial)]
     internal GameEventHandlerOutcome FireWaitTimer(GameEventFiring firing)
     {
@@ -263,10 +263,9 @@ public sealed partial class GameSessionOwner
         _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, Jilted = true, Loyalty = loyalty }, false);
         // ARC-COMBAT-4118 (ledger ATB38): no leave, so the waiter's runs go on.
         NoteLeaderCleared(current.Entity);
-        // ARC-SKILLS-008 (ST2): the waiting follower that leaves is no longer concealed. The expiry (0x4AA990) is no 0x45E040 leave, so no call is told.
-        DropConcealmentOfSubtree(current.Entity);
+        // ARC-COMBAT-4126 (ATB39): 0x4AA990 is no 0x45E040 leave, so concealment and the Tempus Fugit flag stay as they are (the wait's own leave wrote both). NO_ATTACK is the one write beyond it:
+        // the Steamwoven fix of the original bug FO7, which the Original setting leaves out.
         ClearNoAttackOnLeave(current.Entity);
-        ClearTempusFugitOnLeave(current.Entity);
         Revise();
         _passWaits?.Add(new(e, entity.Code, charisma, failure == GameSessionFailure.None ? adjustment : null, failure));
         return GameEventHandlerOutcome.Completed;

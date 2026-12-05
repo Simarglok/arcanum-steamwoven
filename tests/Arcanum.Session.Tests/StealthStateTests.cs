@@ -1,5 +1,7 @@
+using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Party;
 using Arcanum.Simulation.Reaction;
 using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -226,8 +228,9 @@ public sealed class StealthStateTests
         StringAssert.Contains(text, "\"concealment\":{\"hero\":true,\"npcs\":[\"oid:pal\"]}");
         using var restored = Restore(Decode(text));
         Assert.IsTrue(restored.IsConcealed(SessionCombatant.Critter(Pal)) && restored.IsConcealed(SessionCombatant.Hero));
-        var stranger = GameSessionOwner.Restore(Decode(text.Replace("\"npcs\":[\"oid:pal\"]", "\"npcs\":[\"oid:stranger\"]")), RestoreOptions());
-        Assert.AreEqual(GameSessionFailure.InvalidConcealment, stranger.Failure, "only a follower can be concealed");
+        // ARC-COMBAT-4126: no party link is asked: a handle cleared without a leave keeps the bit on a critter nobody leads.
+        using var stranger = Restore(Decode(text.Replace("\"npcs\":[\"oid:pal\"]", "\"npcs\":[\"oid:stranger\"]")));
+        Assert.IsTrue(stranger.IsConcealed(SessionCombatant.Critter("oid:stranger")));
         Assert.AreEqual(SnapshotDecodeFailure.NotCanonical,
             GameSessionSnapshotCodec.TryDecode(text.Replace("\"npcs\":[\"oid:pal\"]", "\"npcs\":[\"oid:pal\",\"oid:pal\"]")).Failure);
     }
@@ -387,11 +390,29 @@ public sealed class StealthStateTests
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
         using var restored = Restore(Decode(text));
         Assert.IsTrue(restored.IsConcealed(SessionCombatant.Critter(Summon)));
-        // A concealed critter that nobody of the hero's chain leads is refused by the restore.
-        var free = GameSessionOwner.Restore(Decode(text.Replace("\"npcs\":[\"oid:critter:7\",\"oid:pal\"]", "\"npcs\":[\"oid:critter:7\",\"oid:pal\",\"oid:stranger\"]")), RestoreOptions());
-        Assert.AreEqual(GameSessionFailure.InvalidConcealment, free.Failure);
         owner.ToggleHeroConcealment(owner.Version);
         Assert.IsFalse(owner.IsConcealed(SessionCombatant.Critter(Summon)));
+    }
+
+    private sealed class NoFacts : ISessionEventWorld
+    {
+        public Arcanum.Simulation.Combat.LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
+    }
+
+    [TestMethod]
+    public void AWaitUnderANpcLeaderThatRunsOutKeepsTheConcealmentAndTheSaveLoads()
+    {
+        // ARC-COMBAT-4126: the former waiter is outside the hero's chain with its bit still set (here saved while it waits).
+        using var owner = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Summon, Pal).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Summon, new PartyWaitFacts(0, PersuasionTraining.None, 10, false)).Disposition);
+        using var waiting = ConcealedFromSave(owner, Summon);
+        Assert.AreEqual(ClockMutationDisposition.Changed, waiting.AdvanceGameTime(waiting.QueryClockSnapshot().Token, 1, ClockAdvanceReason.OrdinaryAdvance).Disposition);
+        Assert.AreEqual(Summon, waiting.ProcessEvents(new NoFacts()).Waits.Single().Entity);
+        Assert.IsNull(waiting.QueryLeader(Summon));
+        Assert.IsTrue(waiting.IsConcealed(SessionCombatant.Critter(Summon)));
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(waiting.Capture())));
+        Assert.IsTrue(restored.IsConcealed(SessionCombatant.Critter(Summon)));
     }
 
     [TestMethod]
