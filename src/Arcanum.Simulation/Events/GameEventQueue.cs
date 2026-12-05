@@ -118,15 +118,15 @@ public sealed class GameEventQueue
     /// (<see cref="GameEventFailure.DuplicateKey"/>). Maps below 1 are <see cref="GameEventFailure.InvalidScope"/>; a call from
     /// a handler is <see cref="GameEventFailure.PassInProgress"/>. Returns the moved events as they now are, in queue order.
     /// </summary>
-    /// <remarks>ARC-SCRIPT-4120: <paramref name="kind"/> limits the move to the events of one kind (null: every kind), for a kind whose travellers differ.</remarks>
+    /// <remarks>ARC-SCRIPT-4120: <paramref name="kinds"/> limits the move to the events of the kinds it accepts (null: every kind), for a kind whose travellers differ.</remarks>
     [OriginalFunction(0x45C500, OriginalFunctionScope.Partial)]
-    public GameEventRelocateResult Relocate(int fromMap, int toMap, Func<GameEventEntity, bool> travels, string? kind = null)
+    public GameEventRelocateResult Relocate(int fromMap, int toMap, Func<GameEventEntity, bool> travels, Func<string, bool>? kinds = null)
     {
         ArgumentNullException.ThrowIfNull(travels);
         if (_passing) return new(GameEventFailure.PassInProgress, ImmutableArray<GameEvent>.Empty);
         if (fromMap < 1 || toMap < 1) return new(GameEventFailure.InvalidScope, ImmutableArray<GameEvent>.Empty);
         if (fromMap == toMap) return new(GameEventFailure.None, ImmutableArray<GameEvent>.Empty);
-        var moving = QueryPending().Where(e => (kind is null || e.Kind == kind) && e.Payload.Entities.Length > 0 &&
+        var moving = QueryPending().Where(e => (kinds is null || kinds(e.Kind)) && e.Payload.Entities.Length > 0 &&
             e.Payload.Entities.All(entity => entity.Map == fromMap && travels(entity))).ToArray();
         var moved = moving.Select(e =>
         {

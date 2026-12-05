@@ -1911,12 +1911,12 @@ public sealed partial class GameSessionOwner : IDisposable
         var followers = (travelling ?? _party.Order).ToHashSet(StringComparer.Ordinal);
         // ARC-MAGIC-2400 (BC10, TL33): the recharge events of the items that travel with the PC go too; the others stay parked on the map left.
         var items = TravellingRechargeItems(followers);
-        var failure = _events.Relocate(_actor.Map.RuntimeMap, to.RuntimeMap, entity => followers.Contains(entity.Code) || items.Contains(entity.Code)).Failure;
+        var failure = _events.Relocate(_actor.Map.RuntimeMap, to.RuntimeMap, entity => followers.Contains(entity.Code) || items.Contains(entity.Code), SessionEventKinds.MovesWithNpc).Failure;
         // ARC-SCRIPT-4120 (ledger PC1; park 0x45C500, carry 0x45C720): a deferred call travels only when both its roles do, each the PC, a travelling follower or an item one of them holds (an absent role does not);
         // any other stays with the map left and fires on the return to it. Both steps refuse only during a pass, which the first one already reports, and a call has no unique key, so the second cannot fail.
         if (failure == GameEventFailure.None)
             failure = _events.Relocate(_actor.Map.RuntimeMap, to.RuntimeMap, entity => entity.Code == SessionEventKinds.PlayerEntity || followers.Contains(entity.Code) || HeldByTravellers(entity.Code, followers),
-                SessionEventKinds.ScriptCall).Failure;
+                kind => kind == SessionEventKinds.ScriptCall).Failure;
         // ARC-WORLD-084: the AI ticks of the map left go (the followers' too, which the relocation carried); the host's sector
         // fold wakes the new map's NPCs. So do the danger records that hold only the gate's check bits: the fold's wake-up sets
         // "check wield" again, whose full re-wield covers "check weapon" too, so dropping them changes nothing an NPC does and
@@ -2926,7 +2926,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // All refusals precede the commit; the timers fit, so scheduling cannot fail.
         _random = rolls.Trial;
         foreach (var from in stray)
-            if (_events.Relocate(from, map, entity => entity.Code == target.Entity).Failure != GameEventFailure.None)
+            if (_events.Relocate(from, map, entity => entity.Code == target.Entity, SessionEventKinds.MovesWithNpc).Failure != GameEventFailure.None)
                 throw new InvalidOperationException("Timer relocation failed after admission.");
         foreach (var (kind, payload) in timers)
         {

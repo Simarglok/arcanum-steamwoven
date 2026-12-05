@@ -298,9 +298,17 @@ public sealed class SessionEventTests
         var world = new World { Present = { [(79, "oid:wolf")] = Wolf, [(80, "oid:fox")] = Wolf } };
 
         // The fox (not a follower) turns up in the cave: a step there takes its pending timer along, one per kind.
+        var foxRole = new SessionScriptRole(Exterior, "oid:fox");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ScheduleScriptCall(owner.Version, new(1, 0, foxRole, foxRole), 100_000_000).Disposition);
         var revision = owner.Version.Revision;
         Changed(owner.PlaceActor(owner.Version, new(Cave, new(5, 5), Start.Facing)), owner, revision + 1);
         Damage(owner, Npc("oid:fox"), new LifeDamage { Fatigue = 5 });
+        // ARC-SCRIPT-4120: a queued call that names it stays with the map it was queued on.
+        Assert.AreEqual(Exterior, owner.QueryScriptCalls().Single().Call.Attachee!.Value.Map);
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.RemoveScriptCall(owner.Version, 1, foxRole).Disposition, "parked: not found from the cave");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, Start).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RemoveScriptCall(owner.Version, 1, foxRole).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, new(Cave, new(5, 5), Start.Facing)).Disposition);
         CollectionAssert.AreEqual(new[] { $"life.npc.fatigue@{T0 + 80_000}:79/oid:wolf", $"life.npc.fatigue@{T0 + 80_000}:80/oid:fox",
             $"combat.focus.wipe@{T0 + 600_000}:79/oid:wolf", $"life.npc.resting@{T0 + 3_600_000}:79/oid:wolf", $"body.decay@{T0 + 86_400_000}:79/oid:wolf" }, Pending(owner));
 

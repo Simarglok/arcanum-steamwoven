@@ -128,7 +128,7 @@ public sealed partial class GameSessionOwner
         if (_passWorld is not null) return GameSessionFailure.InvalidEventPass;
         foreach (var from in plan.From)
         {
-            var moved = _events.Relocate(from, plan.Departure.DestinationMap, e => e.Code == entity).Failure;
+            var moved = _events.Relocate(from, plan.Departure.DestinationMap, e => e.Code == entity, SessionEventKinds.MovesWithNpc).Failure;
             if (moved == GameEventFailure.PassInProgress) return GameSessionFailure.InvalidEventPass;
             if (moved != GameEventFailure.None) return GameSessionFailure.EventConflict;
         }

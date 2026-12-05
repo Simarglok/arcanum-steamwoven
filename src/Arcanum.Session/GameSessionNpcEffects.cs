@@ -307,7 +307,7 @@ public sealed partial class GameSessionOwner
         var next2 = new SessionLifeRecord(state, life.DeathTimeMs);
         if (lifeChanged) _life.Critters[entity] = next2;
         foreach (var from in stray)
-            if (_events.Relocate(from, map, e => e.Code == entity).Failure != GameEventFailure.None)
+            if (_events.Relocate(from, map, e => e.Code == entity, SessionEventKinds.MovesWithNpc).Failure != GameEventFailure.None)
                 throw new InvalidOperationException("Timer relocation failed after admission.");
         foreach (var (kind, payload) in timers)
             if (_events.ScheduleAfter(kind, payload, SessionEventKinds.Delay(TimerOf(kind)), EventClocks(now)).Disposition != GameEventScheduleDisposition.Added)

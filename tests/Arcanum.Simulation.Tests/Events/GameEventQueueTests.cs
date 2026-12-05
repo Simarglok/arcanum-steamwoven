@@ -348,9 +348,10 @@ public sealed class GameEventQueueTests
         Assert.AreEqual(GameEventScheduleDisposition.Replaced, queue.ScheduleAt(Tick, GameEventPayload.Of([Npc("virgil", 2)]), 1).Disposition);
         Assert.AreEqual(GameEventScheduleDisposition.Added, queue.ScheduleAt(Tick, GameEventPayload.Of([Npc("virgil")]), 1).Disposition);
 
-        // ARC-SCRIPT-4120: a kind limits the move to its events.
-        CollectionAssert.AreEqual(new[] { Call }, queue.Relocate(2, 3, _ => true, Call).Moved.Select(e => e.Kind).Distinct().DefaultIfEmpty(Call).ToArray());
-        queue.Relocate(3, 2, _ => true, Call);
+        // ARC-SCRIPT-4120: a kind filter limits the move to the events it accepts.
+        var moved = Added(queue.ScheduleAt(Call, With(Npc("virgil", 2), 1), 60));
+        CollectionAssert.AreEqual(new[] { moved.Sequence }, queue.Relocate(2, 3, _ => true, kind => kind == Call).Moved.Select(e => e.Sequence).ToArray());
+        queue.RemoveFirst(Call, e => e.Sequence == moved.Sequence);
 
         // A collision moves nothing.
         var before = queue.QueryPending();

@@ -515,6 +515,9 @@ public static class SessionEventKinds
         slots.FirstOrDefault(e => e.Code != PlayerEntity && e.Map != actorMap) is { Code: not null } stayed ? stayed.Map
         : slots.Any(e => e.Map == actorMap) ? actorMap : slots[0].Map;
 
+    /// <summary>ARC-SCRIPT-4120: every kind but the deferred call, which only the actor's own change of map moves (an NPC that leaves or turns up alone leaves its calls where they are).</summary>
+    internal static bool MovesWithNpc(string kind) => kind != ScriptCall;
+
     internal static SessionScriptCall Call(GameEventPayload payload)
     {
         SessionScriptRole? Role(GameEventEntity e) => e.Code == AbsentRole ? null : new(new(e.Map), e.Code);
