@@ -117,6 +117,8 @@ public partial class TerrainViewerApp
                     // ARC-UI-2049 (TB26): the speech display of that line also asked the speaker to face the hero.
                     if (_finalLineStartsForSelfTest != finalLineStarts) { Require(_speakerFaceCallsForSelfTest > faceCalls, $"script {speaker.ScriptId}: the last line at the dialog start asked its speaker to face the hero"); walkStopped = "the dialog starts on the NPC's last line: it floats, no window"; break; }
                     if (_voiceStart is { Status: AreaConversationStartStatus.GenericGreeting }) { walkStopped = "the dialog point ran default: the generic greeting floats, no window"; break; }
+                    // ARC-SCRIPT-4143: a speaker whose dialog point answered skip default opens no window either.
+                    if (_voiceStart is { Status: AreaConversationStartStatus.ScriptEnded }) { walkStopped = "the dialog point skipped default: no window"; break; }
                     Require(from is not null, $"script {speaker.ScriptId}: a click within reach opened the conversation ({_conversationNotice})");
                     walkStopped = _conversationNotice ?? "the walk did not open it";
                     CancelTalkApproach("smoke retry"); StopWorldRoute("ROUTE_REPLACED_BY_TALK");
