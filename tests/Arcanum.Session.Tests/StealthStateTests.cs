@@ -23,13 +23,48 @@ public sealed class StealthStateTests
         return owner;
     }
 
-    // The session restored from its own save with one more concealed NPC: a state a save may hold.
-    private static GameSessionOwner ConcealedFromSave(GameSessionOwner from, string npc)
+    // The session restored from its own save with these concealed NPCs: a state a save may hold.
+    private static GameSessionOwner ConcealedFromSave(GameSessionOwner from, params string[] npcs) => Restore(WithConcealed(from, npcs));
+
+    private static GameSessionSnapshot WithConcealed(GameSessionOwner from, string[] npcs)
     {
         var saved = from.Capture();
-        return Restore(new(saved.SchemaVersion, saved.Identity, saved.Revision, saved.Clock, saved.Flags, saved.Actor, saved.Maps.ToArray(), saved.Story, saved.Party,
+        return new(saved.SchemaVersion, saved.Identity, saved.Revision, saved.Clock, saved.Flags, saved.Actor, saved.Maps.ToArray(), saved.Story, saved.Party,
             saved.Hero, saved.Inventory, saved.Equipment, saved.Durability, saved.Schematics, saved.Effects, saved.Experience, saved.Advancement,
-            saved.Random, saved.Life, saved.Reactions, saved.Combat, saved.CombatMode, new SessionConcealmentState(false, [npc]), saved.Danger, saved.Events, saved.Lighting, saved.Sound));
+            saved.Random, saved.Life, saved.Reactions, saved.Combat, saved.CombatMode, new SessionConcealmentState(false, npcs), saved.Danger, saved.Events, saved.Lighting, saved.Sound);
+    }
+
+    // ARC-COMBAT-4129: the set is not bounded by the party's 64 records: the followers of an NPC follower are in the hero's chain.
+    [TestMethod]
+    public void AConcealedSetAboveThePartysBoundSavesAndRestores()
+    {
+        using var owner = Owner();
+        owner.ToggleHeroConcealment(owner.Version);
+        for (var i = 0; i < GameSessionLimits.PolicyMaxCompanions; i++)
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, $"oid:led{i:D3}", Pal).Disposition);
+        Assert.AreEqual(GameSessionLimits.PolicyMaxCompanions + 1, owner.QueryConcealment().Npcs.Count);
+
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+
+        CollectionAssert.AreEqual(owner.QueryConcealment().Npcs.ToArray(), restored.QueryConcealment().Npcs.ToArray());
+    }
+
+    // ARC-COMBAT-4129: a full set takes no further NPC, so the save the session writes still restores; one entry more is refused.
+    [TestMethod]
+    public void AFullConcealedSetTakesNoMoreAndItsSaveRestores()
+    {
+        using var owner = Owner();
+        var others = Enumerable.Range(0, SessionConcealmentState.MaxNpcs).Select(i => $"oid:waiter{i:D5}").ToArray();
+        using var full = ConcealedFromSave(owner, others);
+
+        Assert.AreEqual(GameSessionDisposition.Changed, full.ToggleHeroConcealment(full.Version).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, full.ForceJoinLeader(full.Version, Summon, Pal).Disposition);
+
+        Assert.AreEqual(SessionConcealmentState.MaxNpcs, full.QueryConcealment().Npcs.Count);
+        Assert.IsFalse(full.IsConcealed(SessionCombatant.Critter(Pal)));
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(full.Capture())));
+        Assert.AreEqual(SessionConcealmentState.MaxNpcs, restored.QueryConcealment().Npcs.Count);
+        Assert.AreEqual(GameSessionFailure.BudgetExceeded, GameSessionOwner.Restore(WithConcealed(owner, [.. others, "oid:zz"]), RestoreOptions()).Failure);
     }
 
     // ARC-COMBAT-4116 (ledger ATB37): the wait of a hero's follower is a leave (0x4AA7A0 → 0x45E040): the interrupt, then 0x45EE30 with 0 on a concealed waiter and its follower tree.

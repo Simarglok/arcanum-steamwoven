@@ -30,7 +30,9 @@ Snapshot schema 35. Requirements: [FR-AI-002](../requirements/story-social-ai.md
 `"concealment":{"hero":bool,"npcs":[entity]}`: the hero's flag (false without a hero) and its concealed followers in strictly
 ascending ordinal order. The decoder refuses a missing or unknown field, a repeated or unordered entity (`NotCanonical`); Restore
 refuses the hero's flag without a hero and a concealed NPC without a hero (`InvalidConcealment`). It asks for no party link (ARC-COMBAT-4126): a leader handle
-cleared without a leave keeps the bit on a critter nobody leads. Schema
+cleared without a leave keeps the bit on a critter nobody leads. At most 8,192 NPCs are concealed
+(`SessionConcealmentState.MaxNpcs`, ARC-COMBAT-4129), far above the party's 64 records: the session adds no NPC to a full set, and
+the decoder and Restore refuse a longer list (`BudgetExceeded`). Schema
 34 is refused, not migrated ([game session](game-session-runtime.md#snapshot-schema-62)).
 
 ## Viewer
