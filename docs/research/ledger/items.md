@@ -451,6 +451,20 @@ inside `.text`.
 No anomaly. The file the art id names (race and gender body; plate parts 4 and 6 drawn with the sexless art, elf as human and halfling
 as dwarf) follows the art names already recorded (N1, [whole-map art gaps](../whole-map-art-gaps.md)).
 
+### A looted body (ARC-RENDER-4167)
+
+Question: is a dead holder's art rewritten when its body armour is taken? Read on 2026-12-05 by this task alone (one reading, F1) from
+the exports of the same executable: the item remove 0x467860, its callers (0x466E00, 0x465760, 0x464AE0, 0x464C80, 0x461AB0, the
+inventory window's 0x573850, 0x5788C0, 0x578EA0), the wield-off hook 0x467CB0, the art setter 0x43EB30, the death handler 0x45DA20, the AI
+gate 0x4A8570 and the callers of 0x465AE0.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| BA7 | item remove 0x467860, wield-off hook 0x467CB0, art setter 0x43EB30 | The wield-off hook's one caller is the item remove, which the read ways out of a holder reach (the window's transfers among them) and which runs it for a location 1000..1008. No dead, unconscious, object-type or art-type test lies between the removal and the art write; the setter writes nothing only for a destroyed object (object flag 0x1). So a corpse is rewritten as a living wearer is. | Original |
+| BA8 | 0x465AE0 without an item | Only the armour part and the palette change (the palette from the base art, field 0x18): a lying body keeps its animation, frame and rotation. Neither the hook nor the setter tests that the new art's file exists (0x502220 is used at the wear check only). | Original |
+| BA9 | death 0x45DA20, AI gate 0x4A8570 | Death neither takes off nor redresses armour (it writes weapon part 0, WA11). The remove sets the NPC's check-wield bit, but the gate that acts on it returns for a dead NPC before the best-items wield 0x4654F0. | Original |
+| BA10 | callers of 0x465AE0 | Only the wield-on hook, the wield-off hook and the wear check: nothing at load or first sight rebuilds the current art from the worn items, so the map data's art stands until a wear change. | Original |
+
 ## Weapon art (ARC-RENDER-037)
 
 Source: [hero attack runtime](../../world/hero-attack-runtime.md#weapon-art-arc-render-037). Question: which weapon does a critter show,
