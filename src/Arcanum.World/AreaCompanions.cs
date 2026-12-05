@@ -420,9 +420,7 @@ public sealed class AreaCompanionGroup
         if (state.Phase != MovementPhase.Settled || state.CommittedCell == toward) return;
         var facing = RoutePlanner.Toward(state.CommittedCell, toward);
         if (facing == state.Facing) return;
-        companion.Grid = new AreaGridSession(_steps, state.Time, chart: _chart, start: state.CommittedCell, facing: facing,
-            actorId: state.Binding.ActorId, capabilities: Capabilities)
-            { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge, Portals = grid.Portals };
+        companion.Grid = Rebuilt(grid, state.Time, state.CommittedCell, facing);
     }
 
     /// <summary>ARC-DEV-105 (MIG9 S5, the follower catch-up 0x4AD4D0, which ends in the move 0x43E770): the AI host's move of the companion
@@ -433,9 +431,7 @@ public sealed class AreaCompanionGroup
         if (_companions.FirstOrDefault(c => c.Entity == entity) is not { } companion || !Admitted(_steps, _chart, cell)) return false;
         var grid = companion.Grid;
         companion.Follow.Interrupt(grid.State.Time);
-        companion.Grid = new AreaGridSession(_steps, grid.State.Time, chart: _chart, start: cell, facing: grid.State.Facing,
-            actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
-            { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
+        companion.Grid = Rebuilt(grid, grid.State.Time, cell, grid.State.Facing);
         companion.Jumps++;
         return true;
     }
@@ -568,9 +564,7 @@ public sealed class AreaCompanionGroup
             if (update.JumpTo is { } jump)
             {
                 if (!Admitted(_steps, _chart, jump)) continue;
-                companion.Grid = new AreaGridSession(_steps, frontier, chart: _chart, start: jump, facing: grid.State.Facing,
-                    actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
-                    { Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing, Gait = grid.Gait, StepCharge = grid.StepCharge };
+                companion.Grid = Rebuilt(grid, frontier, jump, grid.State.Facing);
                 companion.Jumps++;
                 continue;
             }
@@ -825,6 +819,14 @@ public sealed class AreaCompanionGroup
     }
 
     private static CellCoord Chart(AreaChart chart, long worldX, long worldY) => chart.ToChart(new AreaStepCell(worldX, worldY));
+
+    // A follower's actor stood anew (a turn, a jump) keeps every hook of the one before, its live doors among them (ARC-AI-4169).
+    private AreaGridSession Rebuilt(AreaGridSession grid, SimulationTime time, CellCoord cell, NeighborDirection facing) =>
+        new(_steps, time, chart: _chart, start: cell, facing: facing, actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
+        {
+            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing,
+            Gait = grid.Gait, StepCharge = grid.StepCharge, Portals = grid.Portals,
+        };
 
     private static bool Admitted(AreaStepSnapshot steps, AreaChart chart, CellCoord cell) =>
         chart.Contains(cell) && steps.IsAdmitted(chart.ToWorld(cell));

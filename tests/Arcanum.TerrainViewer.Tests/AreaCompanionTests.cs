@@ -359,6 +359,21 @@ public sealed class AreaCompanionTests
         pc = new AreaGridSession(f.Steps, SimulationTime.At(time, 4), Step, start: new(20, 1)) { Occupancy = group.OccupancyForPc };
         Frames(40);
         Assert.AreNotEqual(origin, companion.Grid.State.CommittedCell, group.Status());
+
+        // A follower stood anew (the host's catch-up jump, the follow's own jump) goes on asking its own doors.
+        void AsksItsOwnDoors()
+        {
+            asked.Clear();
+            _ = companion.Grid.Portals!();
+            CollectionAssert.AreEqual(new[] { companion.Entity }, asked);
+        }
+        Assert.IsTrue(group.JumpTo(companion.Entity, origin));
+        AsksItsOwnDoors();
+        var jumps = companion.Jumps;
+        pc = new AreaGridSession(f.Steps, SimulationTime.At(time, 4), Step, start: new(50, 20)) { Occupancy = group.OccupancyForPc };
+        Frames(4);
+        Assert.AreEqual(jumps + 1, companion.Jumps, group.Status());
+        AsksItsOwnDoors();
     }
 
     [TestMethod]

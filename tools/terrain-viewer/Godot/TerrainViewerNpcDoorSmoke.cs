@@ -81,7 +81,7 @@ public partial class TerrainViewerApp
                 }
                 return "did not arrive";
             }
-            var tried = 0;
+            var tried = 0; var passed = "";
             // One walk of npc from the near cell across the door; true when the pair proved the door walk (and its PASS line is printed), false to try the next pair.
             bool Walks(string npc, AreaPortal door, CellCoord from, CellCoord to, string stage, int count)
             {
@@ -108,7 +108,7 @@ public partial class TerrainViewerApp
                 Require(arrived, $"{npc} walked on across the door to {to.X},{to.Y}");
                 Require(openAtEntry, $"the door {door.Entity} was open or opening when {npc} stepped across it");
                 Require(doorOpen, $"the door {door.Entity} ended open");
-                GD.Print($"ARC-DEV-209 native-smoke {stage} PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Npc = npc, Door = door.Entity, Candidates = count, Tried = tried }));
+                passed = System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Npc = npc, Door = door.Entity, Candidates = count, Tried = tried });
                 return true;
             }
             var open = false;
@@ -123,7 +123,8 @@ public partial class TerrainViewerApp
                 }
                 if (open) break;
             }
-            if (!open) GD.Print($"ARC-DEV-209 native-smoke npc-door NONE map={_readyMapName} (no free NPC crossed any of the first 6 doors: {tried} walks tried)");
+            if (!open) { GD.Print($"ARC-DEV-209 native-smoke npc-door NONE map={_readyMapName} (no free NPC crossed any of the first 6 doors: {tried} walks tried)"); return; }
+            var unlocked = passed;
             // ARC-AI-4169 (ledger DN2): a free NPC passes a door that is locked to the hero (not always locked): the same walk across it.
             var locked = portals.All.Where(p => p.OpenFrame != 0 && !p.UnlockScript && portals.Frame(session, p) == 0 && doors.GoalOf(p) is null
                 && portals.Decide(session, p) == AreaPortalUse.Locked && (session.QueryOpenable(portals.Openable(p), p.Baseline).Flags & Arcanum.Simulation.Locks.LockRules.AlwaysLockedBit) == 0)
@@ -142,7 +143,11 @@ public partial class TerrainViewerApp
                     {
                         if (Settle(npc, near, 1500) is not null) continue;
                         if (portals.Frame(session, door) != 0 || doors.GoalOf(door) is not null) break;
-                        if (Walks(npc, door, near, far, "npc-door-locked", pairs.Length)) return;
+                        if (!Walks(npc, door, near, far, "npc-door-locked", pairs.Length)) continue;
+                        // The stage's pass line is printed only after both walks, so a window with no locked walk does not pass it.
+                        GD.Print("ARC-DEV-209 native-smoke npc-door-locked PASS " + passed);
+                        GD.Print("ARC-DEV-209 native-smoke npc-door PASS " + unlocked);
+                        return;
                     }
                 }
             }

@@ -134,10 +134,11 @@ public partial class TerrainViewerApp
     private bool OpenCompanionDoors(string entity, Arcanum.Data.Traversal.AreaStepAssessment step)
     {
         if (_areaPortals is not { } portals || _areaSession is not { } session || _areaDoors is not { } doors) return true;
-        foreach (var portal in portals.CrossedClosed(session, step, open: true))
+        var crossed = portals.CrossedClosed(session, step, open: true).Where(portal => !doors.DoorBusy(portal.Entity)).ToArray();
+        // Every use first, so a step that a second door refuses leaves the first one shut.
+        if (!crossed.All(portal => doors.UseDoor(entity, portal.Entity))) return false;
+        foreach (var portal in crossed)
         {
-            if (doors.DoorBusy(portal.Entity)) continue;
-            if (!doors.UseDoor(entity, portal.Entity)) return false;
             var started = doors.Open(portal, entity);
             if (!started) doors.OpenNow(portal);
             GD.Print($"ARC-AI-4169 follower-door entity={entity} portal={portal.Entity} run={started}");
