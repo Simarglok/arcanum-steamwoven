@@ -5,6 +5,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Party;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -184,6 +185,75 @@ public sealed class AreaAiHostRebindTests
         Assert.AreEqual(Key(5), host.Movers.Of(f.A)!.Key, "the T0 record the overlay hides is the new window's");
         Assert.AreEqual(new CellCoord(40, 40), host.Tile(f.A), "where the NPC stands is the host's");
         Assert.IsTrue(host.Movers.Moved.Contains(Key(5)));
+    }
+
+    // ARC-COMBAT-4127: the hero's follower outside the companion group joins, waits and is free again while the host goes on.
+    [TestMethod]
+    public void A_follower_outside_the_group_joins_and_its_wait_runs_out_without_ending_another_npcs_run()
+    {
+        using var f = Open(standpointA: (40, 40));
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f), NpcB(f)]));
+        host.RunStandpoints(f.A);
+        host.PerformAttack(f.B, AiSchedulerRules.Pc);
+        var run = host.RunOf(f.B);
+        Assert.IsNotNull(run, host.TraceOf(f.B)?.Perform);
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        Assert.AreEqual(0, host.Reroster([NpcB(f)], [f.A]));
+        CollectionAssert.AreEqual(new[] { f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray(), "the host runs no led follower outside the group");
+        Assert.AreSame(run, host.RunOf(f.B), "the other NPC's run goes on");
+        Assert.AreEqual(new CellCoord(40, 40), host.Movers.Of(f.A)!.Cell, "the follower stays where the host walked it");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WaitParty(f.Session.Version, f.A, new PartyWaitFacts(0, PersuasionTraining.None, 10, false)).Disposition);
+        host.ObserveLeaves();
+        Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, f.Session.JumpClocks(f.Session.QueryClockSnapshot().Token, 10).Disposition);
+        var pass = f.Session.ProcessEvents(host);
+        Assert.AreEqual(f.A, pass.Waits.Single().Entity, $"{pass.Failure}");
+        run = host.RunOf(f.B);
+        Assert.IsNotNull(run, host.TraceOf(f.B)?.Step);
+
+        Assert.AreEqual(1, host.Reroster([NpcA(f), NpcB(f)], []));
+        Assert.AreSame(run, host.RunOf(f.B), "a wait that runs out ends no run on the map");
+        CollectionAssert.AreEquivalent(new[] { f.A, f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
+        Assert.AreEqual(new CellCoord(40, 40), host.Tile(f.A), "the freed NPC is the host's again, where it stands");
+    }
+
+    [TestMethod]
+    public void A_follower_outside_the_group_keeps_a_run_that_outlived_its_join_until_the_run_is_over()
+    {
+        using var f = Open();
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f), NpcB(f)]));
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        host.ObserveLeaves();
+        host.PerformAttack(f.A, AiSchedulerRules.Pc);
+        var run = host.RunOf(f.A);
+        Assert.IsNotNull(run, host.TraceOf(f.A)?.Perform);
+
+        host.Reroster([NpcB(f)], [f.A]);
+        Assert.AreSame(run, host.RunOf(f.A), "the roster ends no run");
+        Assert.AreEqual(2, host.Scene.Npcs.Count);
+
+        host.ApplyStop(new SessionPeaceStep(f.A) { Interrupted = true });
+        Assert.IsNull(host.RunOf(f.A));
+        host.ObserveLeaves();
+        CollectionAssert.AreEqual(new[] { f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray(), "taken out once it runs nothing");
+    }
+
+    [TestMethod]
+    public void A_walked_follower_outside_the_group_that_leaves_after_a_window_move_is_the_hosts_again_where_it_stands()
+    {
+        using var f = Open(standpointA: (40, 40));
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f)]));
+        host.RunStandpoints(f.A);
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        host.Reroster([], [f.A]);
+
+        host.Rebind(f.Scene(64, AreaStepSnapshot.Union([Sector(1, 0), Sector(2, 0)]), [NpcB(f)]) with { LedOut = [f.A] });
+        CollectionAssert.AreEqual(new[] { f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.LeaveParty(f.Session.Version, f.A, new PartyLeave(Force: true)).Disposition);
+        Assert.AreEqual(1, host.Reroster([NpcB(f)], []));
+        Assert.AreEqual(new CellCoord(40, 40), host.Tile(f.A), "the window holds no row of it: the host kept the one it had");
     }
 
     [TestMethod]

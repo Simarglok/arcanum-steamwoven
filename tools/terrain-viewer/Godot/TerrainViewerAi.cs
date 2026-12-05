@@ -27,7 +27,9 @@ public partial class TerrainViewerApp
 {
     private AreaAiHost? _aiHost;
     // ARC-DEV-119 (MIG9 S5c): the stamp carries no area for a map shown as windows (a window move keeps the host); _aiHostArea is the area its scene was built for.
-    private (GameSessionOwner Session, int Map, AreaLoadResult? Area, string Party, string Companions)? _aiHostStamp;
+    private (GameSessionOwner Session, int Map, AreaLoadResult? Area, string Companions)? _aiHostStamp;
+    // ARC-COMBAT-4127: the hero's followers outside the group the host was last told of.
+    private string _aiHostLedOut = "";
     private AreaLoadResult? _aiHostArea;
     // True while a window move publishes the next window of the same session: the unbinding it runs keeps the host (its casting runs end).
     private bool _aiKeepAcrossWindowMove;
@@ -90,25 +92,35 @@ public partial class TerrainViewerApp
             if (_aiHost is not null) { RetireAiHost(); _aiHostStamp = null; _aiPcOccupancy = null; }
             return null;
         }
-        // A follower joining or leaving changes who the host runs; ARC-WORLD-115: so do the companions standing here (a rebuilt group
-        // with the same ones keeps the host: their walks are read from the group of the moment). ARC-WORLD-119: the host runs the group's
-        // companions whether they follow or not, so only the joins and leaves of other NPCs rebuild it; a group companion's leave ends
-        // its own run in the host (AreaAiHost.ObserveLeaves), the other NPCs' runs go on.
+        // ARC-WORLD-115: the companions standing here change who the host runs (a rebuilt group with the same ones keeps the host: their
+        // walks are read from the group of the moment). ARC-WORLD-119: the host runs the group's companions whether they follow or not,
+        // and a group companion's leave ends its own run in the host (AreaAiHost.ObserveLeaves). ARC-COMBAT-4127: the hero's followers
+        // outside the group join and leave the host's NPCs while it goes on (AreaAiHost.Reroster).
         var companions = (_areaCompanions?.Companions.Select(c => c.Key) ?? []).Concat(_areaCompanions?.Absent ?? new HashSet<AreaObjectKey>()).ToHashSet();
-        // A visitor from another home map has no row here: the group's entities count too.
-        var groupEntities = (_areaCompanions?.Companions.Select(c => c.Entity) ?? []).ToHashSet(StringComparer.Ordinal);
+        var ledOut = AiLedOut(session, map, companions);
+        var ledOutNow = string.Join(",", ledOut);
         var windowed = area.Snapshot.Window is not null;
         var stamp = (session, CurrentAreaMap, windowed ? null : area,
-            string.Join(",", session.QueryParty().Followers.Select(f => f.Entity)
-                .Where(f => !groupEntities.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key)))),
             string.Join(",", _areaCompanions?.Companions.Select(c => c.Entity) ?? []));
         if (_aiHost is { } kept && Equals(stamp, _aiHostStamp))
         {
-            if (ReferenceEquals(area, _aiHostArea)) { SyncCreatedCritters(session, kept); return kept; }
+            if (ReferenceEquals(area, _aiHostArea))
+            {
+                if (ledOutNow != _aiHostLedOut)
+                {
+                    _aiHostLedOut = ledOutNow;
+                    var now = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
+                    var back = kept.Reroster(now.Npcs, now.LedOut);
+                    _aiPcOccupancy = null; _aiLineOfFire = null;
+                    var asked = back > 0 ? kept.ScheduleTicks() : 0;
+                    GD.Print($"ARC-COMBAT-4127 ai-host reroster map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} back={back} ticks-refused={asked}");
+                }
+                SyncCreatedCritters(session, kept); return kept;
+            }
             // ARC-DEV-119: the map's window moved; the host goes on over the scene the new window gives.
-            var rebound = BuildAiScene(session, area, grid, map, combat, companions, () => _aiHost);
+            var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
             kept.Rebind(rebound);
-            _aiHostArea = area; _aiPcOccupancy = null; _aiLineOfFire = null; _aiHostRebinds++;
+            _aiHostArea = area; _aiHostLedOut = ledOutNow; _aiPcOccupancy = null; _aiLineOfFire = null; _aiHostRebinds++;
             if (windowed) StartSectorChart(session, CurrentAreaMap, area, grid);
             var late = kept.ScheduleTicks();
             GD.Print($"ARC-DEV-119 ai-host rebound map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} window-npcs={rebound.Npcs.Count} companions={kept.RunCompanions.Count} ticks-refused={late}");
@@ -116,10 +128,10 @@ public partial class TerrainViewerApp
             return kept;
         }
         RetireAiHost();
-        var scene = BuildAiScene(session, area, grid, map, combat, companions, () => _aiHost);
+        var scene = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
         var mapNumber = CurrentAreaMap;
         var host = new AreaAiHost(session, scene, AreaEvents, AreaCombatWorldNow());
-        _aiHost = host; _aiHostStamp = stamp; _aiHostArea = area; _aiPcOccupancy = null; _aiHostBuilds++;
+        _aiHost = host; _aiHostStamp = stamp; _aiHostLedOut = ledOutNow; _aiHostArea = area; _aiPcOccupancy = null; _aiHostBuilds++;
         host.ViolenceFilter = _gameSettings.ViolenceFilter; // ARC-UI-1737: the dying goal's art node reads it
         host.DoorEnds = DoorRunEnded;
         host.MissileEnds = MissileRunEnded;
@@ -158,10 +170,20 @@ public partial class TerrainViewerApp
         foreach (var entry in AreaScriptMessages.Entries(lines.Select(message => new AreaPrintedLine(message.Kind, message.Text)))) PostMessage(entry, "script line");
     }
 
+    // ARC-COMBAT-4127: the hero's followers, following or waiting, that are no group companion here (nor a companion row of the shown map).
+    private string[] AiLedOut(GameSessionOwner session, AreaInventoryMap map, IReadOnlySet<AreaObjectKey> companions)
+    {
+        // A visitor from another home map has no row here: the group's entities count too.
+        var group = (_areaCompanions?.Companions.Select(c => c.Entity) ?? []).ToHashSet(StringComparer.Ordinal);
+        var party = session.QueryParty();
+        return [.. party.Followers.Concat(party.Others.Where(o => o.LedByPc)).Select(f => f.Entity)
+            .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key))).Order(StringComparer.Ordinal)];
+    }
+
     /// <summary>The scene the shown window gives the AI host: its chart and evidence, the rows its map data holds (the companions and the NPCs the party leads
     /// left out) and the viewer's live providers. <paramref name="host"/> is the host the scene belongs to, for the line of fire's frame cache.</summary>
     private AreaAiScene BuildAiScene(GameSessionOwner session, AreaLoadResult area, AreaGridSession grid, AreaInventoryMap map, AreaCombatHost combat,
-        IReadOnlySet<AreaObjectKey> companions, Func<AreaAiHost?> host)
+        IReadOnlySet<AreaObjectKey> companions, IReadOnlyCollection<string> ledOut, Func<AreaAiHost?> host)
     {
         var npcs = new List<AreaAiNpc>();
         foreach (var holder in map.Seed.Holders)
@@ -174,7 +196,7 @@ public partial class TerrainViewerApp
         var mapNumber = CurrentAreaMap;
         return new AreaAiScene
         {
-            RuntimeMap = mapNumber, Chart = chart, Steps = grid.Snapshot, Npcs = npcs, Combat = combat,
+            RuntimeMap = mapNumber, Chart = chart, Steps = grid.Snapshot, Npcs = npcs, LedOut = ledOut, Combat = combat,
             // ARC-DEV-137 (MIG13 S6): the critter-state goals time the fall, the get-up and the dying animation by the NPC's ART.
             AnimationClip = NpcAnimationClip,
             // ARC-DEV-118 (MIG9 S5b): a window of the main map reads the sectors its session's cache has loaded, not the window.
