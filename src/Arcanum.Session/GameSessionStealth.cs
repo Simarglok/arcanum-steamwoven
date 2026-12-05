@@ -12,8 +12,9 @@ namespace Arcanum.Session;
 /// </summary>
 public sealed class SessionConcealmentState
 {
-    /// <summary>At most this many concealed NPCs: the party's bound.</summary>
-    public const int MaxNpcs = GameSessionLimits.PolicyMaxCompanions;
+    /// <summary>At most this many concealed NPCs, at the write and at restore (ARC-COMBAT-4129): the life records' bound, room for every installed NPC (3,792). The party's bound is no
+    /// bound of the set: it holds the followers of NPC leaders and critters whose leader handle was cleared without a leave (ATB38).</summary>
+    public const int MaxNpcs = GameSessionLimits.PolicyMaxLifeRecords;
 
     internal SessionConcealmentState(bool hero, string[] npcs)
     {
@@ -121,7 +122,7 @@ public sealed partial class GameSessionOwner
         _combat.HeroConcealed = on;
         // 0x45EE30 forces the state on the PC and its recursive follower list (0x441260): the followers of followers too (ARC-WORLD-2118).
         foreach (var follower in FollowerTreeOf(SessionEventKinds.PlayerEntity))
-            if (on) _combat.Concealed.Add(follower); else _combat.Concealed.Remove(follower);
+            if (on) AddConcealed(follower); else _combat.Concealed.Remove(follower);
         NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, on);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
@@ -284,8 +285,16 @@ public sealed partial class GameSessionOwner
     private void SetConcealment(string critter, bool on)
     {
         foreach (var entity in FollowerTreeOf(critter).Prepend(critter))
-            if (on && PcLeads(entity)) _combat.Concealed.Add(entity); else _combat.Concealed.Remove(entity);
+            if (on && PcLeads(entity)) AddConcealed(entity); else _combat.Concealed.Remove(entity);
         NoteConcealmentOfGroup(critter, on);
+    }
+
+    // ARC-COMBAT-4129: whether the set takes the NPC: it never grows past what restore accepts. A full set leaves the NPC unconcealed.
+    private bool ConcealedHasRoom(string npc) => _combat.Concealed.Contains(npc) || _combat.Concealed.Count < SessionConcealmentState.MaxNpcs;
+
+    private void AddConcealed(string npc)
+    {
+        if (ConcealedHasRoom(npc)) _combat.Concealed.Add(npc);
     }
 
     // The join's concealment (0x45DE90 → 0x45EE30 with the leader's 0x45EDE0 answer): the joiner and its own followers take the state of the leader they join; the hero's is its flag, an NPC's the set.
