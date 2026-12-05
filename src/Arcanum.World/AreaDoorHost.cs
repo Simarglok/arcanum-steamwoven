@@ -58,6 +58,12 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
     /// </summary>
     public Func<AreaPortal, bool>? HeroScript { get; set; }
 
+    /// <summary>ARC-AI-4169 (ledger LV4, DN2): whether an opener other than the hero stands where its open attempt on the portal counts as leaving a building. Null: never.</summary>
+    public Func<string, AreaPortal, bool>? Leaving { get; set; }
+
+    /// <inheritdoc />
+    public bool DoorOpenerCapable(string opener) => _portals.MayHandle(opener);
+
     /// <summary>The session this host's doors belong to.</summary>
     public GameSessionOwner Session => _session;
 
@@ -162,7 +168,8 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
     {
         if (Portal(door) is not { } portal) return true;
         // A portal with no open frame (a one-frame ART) cannot open: the attempt refuses it, as the viewer's open decision did (AreaPortals.Decide), so nothing is charged and nothing starts.
-        var refusal = _portals.OpenRefusal(_session, portal, opener) ?? (portal.OpenFrame == 0 ? AreaPortalUse.CannotOpen : null);
+        var leaving = opener != AreaHeroRunsHost.Hero && Leaving?.Invoke(opener, portal) == true;
+        var refusal = _portals.OpenRefusal(_session, portal, opener, leaving) ?? (portal.OpenFrame == 0 ? AreaPortalUse.CannotOpen : null);
         if (refusal is { } why && opener == AreaHeroRunsHost.Hero) HeroNotice?.Invoke(portal, why);
         return refusal is not null;
     }

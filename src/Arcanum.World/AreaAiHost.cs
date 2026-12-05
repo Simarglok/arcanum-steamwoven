@@ -42,7 +42,7 @@ public sealed record AreaAiScene
     public Func<AreaStepSnapshot?>? LoadedSteps { get; init; }
     /// <summary>ARC-DEV-209 (MIG14 S3, GT49): the door ports the walkers' opener goals run over (the shown map's door host), or null while the map has none.</summary>
     public Func<IAiDoorWorld?>? DoorWorld { get; init; }
-    /// <summary>ARC-DEV-209: the closed portals a step crosses, from the step's T0 assessment (the shown map's portals read in the session); the host keeps the first that is closed and idle.</summary>
+    /// <summary>ARC-DEV-209: the closed portals a step the walker may take crosses (ARC-AI-4169: asked with the walker's live passages; the shown map's portals read in the session); the host keeps the first that is closed and idle.</summary>
     public Func<AreaStepAssessment, IReadOnlyList<string>>? ClosedPortalsOf { get; init; }
     /// <summary>ARC-DEV-209: the live passage of every door and window of the shown map (<see cref="AreaPortals.Passages"/>), which the planners and the step tests read in place of the T0 edge rules; null: T0.</summary>
     public Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? Passages { get; init; }
@@ -2204,9 +2204,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (Tile(id) is not { } from) return null;
         var passes = PlansPastCritters(id, scripted);
-        var door = ClosedDoorBetween(from, next, passes);
+        var door = ClosedDoorBetween(from, next, passes, PassagesFor(id));
         // ARC-SCRIPT-4144: asked at every step, so the route question comes last: only for a door that a critter of the map data alone hides.
-        if (door is null && !passes && MayPassWithoutWayAround(id) && ClosedDoorBetween(from, next, passesCritters: true) is { } past && NoWayAround(id, next)) door = past;
+        if (door is null && !passes && MayPassWithoutWayAround(id) && ClosedDoorBetween(from, next, passesCritters: true, PassagesFor(id)) is { } past && NoWayAround(id, next)) door = past;
         return door;
     }
 
@@ -2214,14 +2214,18 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// neighbour step, is not open at T0, crosses no door or only doors that are open or busy.</summary>
     public string? ClosedDoorBetween(CellCoord from, CellCoord next) => ClosedDoorBetween(from, next, passesCritters: false);
 
-    private string? ClosedDoorBetween(CellCoord from, CellCoord next, bool passesCritters)
+    /// <summary>ARC-AI-4169: <see cref="ClosedDoorBetween(CellCoord, CellCoord)"/> as <paramref name="walker"/> asks the doors: with its live passages, so a locked door it passes is found.</summary>
+    public string? ClosedDoorBetween(string walker, CellCoord from, CellCoord next) => ClosedDoorBetween(from, next, passesCritters: false, PassagesFor(walker));
+
+    private string? ClosedDoorBetween(CellCoord from, CellCoord next, bool passesCritters, Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? passages = null)
     {
         if (_scene.ClosedPortalsOf is not { } portalsOf || _scene.DoorWorld?.Invoke() is not { } doors) return null;
         if (AiExecutorRules.Distance(from, next) != 1) return null;
         var source = new AreaRouteSource(Steps, _scene.Chart, MovedRecords);
         var chart = ToChart(from);
         var direction = RoutePlanner.Toward(chart, ToChart(next));
-        var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), null);
+        // ARC-AI-4169: with the walker's live passages the step through a door that is locked on the map but opens for this walker names it too.
+        var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), passages?.Invoke());
         // ARC-AI-3997: a walker whose plan passes critters finds the door of a step that only a critter of the map data would otherwise close.
         var open = passesCritters
             ? AreaOccupancyRules.ApplyPassingCritters(assessment, chart, direction, MovedRecords()).Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open
@@ -4874,6 +4878,18 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (Build(id) is not { } build || Status(id) is not { } status || LifeState(id) is not { } state) return null;
         try { return build.AttackValues(status, state, _session.Rules.Combat, _scene.Combat.WornItems(_session, id)?.Keys); }
         catch (ArgumentException) { return null; }
+    }
+
+    /// <summary>ARC-AI-4169 (ledger DN1, 0x45F550 → 0x4AEB10): whether the NPC may handle portals: slot 16 of its AI parameter row; an NPC whose row is not readable here may.</summary>
+    [OriginalFunction(0x4AEB10, OriginalFunctionScope.Partial)]
+    public bool MayHandlePortals(string npc) => Row(npc) is not { } row || row.OpensPortals != 0;
+
+    /// <summary>ARC-AI-4169 (ledger LV4): whether the NPC's open attempt on the portal, from the tile it stands on, counts as leaving a building.</summary>
+    public bool LeavingThrough(string npc, Arcanum.Data.Area.AreaObjectKey portal)
+    {
+        if (Tile(npc) is not { } tile) return false;
+        var chart = _scene.Chart ?? AreaChart.Exterior;
+        return Steps.LeavesThroughPortal(portal, chart.ToWorld(ToChart(tile)));
     }
 
     private AiParameterRow? Row(string npc) =>

@@ -149,11 +149,15 @@ public sealed class AreaPortals
 
     /// <summary>ARC-DEV-138 (MIG13 S7): the closed portals a started step crosses and may pass, in the order the step lists them; nothing is written. The caller starts each
     /// portal's own run (<see cref="AreaDoorHost.Open"/>), whose steps open it in the session. A portal that cannot open (one frame) is not listed.</summary>
-    public IReadOnlyList<AreaPortal> CrossedClosed(GameSessionOwner session, AreaStepAssessment step)
+    public IReadOnlyList<AreaPortal> CrossedClosed(GameSessionOwner session, AreaStepAssessment step) =>
+        CrossedClosed(session, step, step?.Disposition == CardinalTraversalDisposition.Open);
+
+    /// <summary>ARC-AI-4169: the same for a step the walker's own verdict <paramref name="open"/> lets through, which may differ from the assessment's (a walk past a critter of the map data).</summary>
+    public IReadOnlyList<AreaPortal> CrossedClosed(GameSessionOwner session, AreaStepAssessment step, bool open)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(step);
         var closed = new List<AreaPortal>();
-        if (step.Disposition != CardinalTraversalDisposition.Open) return closed;
+        if (!open) return closed;
         foreach (var key in step.Portals)
             if (_portals.TryGetValue(key, out var portal) && Frame(session, portal) == 0 && portal.OpenFrame != 0) closed.Add(portal);
         return closed;
@@ -191,9 +195,23 @@ public sealed class AreaPortals
         return OpenRefusal(session, portal, AreaHeroRunsHost.Hero) ?? (portal.OpenFrame == 0 ? AreaPortalUse.CannotOpen : AreaPortalUse.Opened);
     }
 
+    /// <summary>ARC-AI-4169 (ledger DN1, 0x45F550): whether a walker other than the hero may handle portals at all (an NPC whose AI parameter row's slot 16 is set); null admits every walker.</summary>
+    public Func<string, bool>? WalkerHandlesPortals { get; set; }
+
+    /// <summary>ARC-AI-4169 (0x45F550): the hero always may; another walker as <see cref="WalkerHandlesPortals"/> answers.</summary>
+    public bool MayHandle(string walker) => walker == AreaHeroRunsHost.Hero || WalkerHandlesPortals?.Invoke(walker) != false;
+
+    /// <summary>ARC-AI-4169 (ledger DN2, 0x45DDA0): the walker's side of the open attempt. The hero and every critter whose leader chain ends at the hero obey locks and keys as the
+    /// player does; any other NPC is a free one.</summary>
+    public static OpenAttemptWalker WalkerKind(GameSessionOwner session, string walker)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(walker);
+        return walker == AreaHeroRunsHost.Hero || session.QueryPcLeader(walker) is not null ? OpenAttemptWalker.Player : OpenAttemptWalker.FreeNpc;
+    }
+
     /// <summary>The open attempt's refusal for <paramref name="opener"/> (ledger LK7), null when the portal opens: a busted portal opens before the unlock script is asked; otherwise the unlock script (point 3) runs before the lock test, so also for an unlocked portal
     /// (ARC-SCRIPT-2860, TQ11: <see cref="UnlockScripts"/>; 0 refuses with <see cref="AreaPortalUse.ScriptRefused"/>, a run that did not finish or no host leaves <see cref="AreaPortalUse.ScriptGuarded"/>).</summary>
-    public AreaPortalUse? OpenRefusal(GameSessionOwner session, AreaPortal portal, string opener = AreaHeroRunsHost.Hero)
+    public AreaPortalUse? OpenRefusal(GameSessionOwner session, AreaPortal portal, string opener = AreaHeroRunsHost.Hero, bool leaving = false)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(portal); ArgumentNullException.ThrowIfNull(opener);
         var openable = Openable(portal);
@@ -203,7 +221,7 @@ public sealed class AreaPortals
                 case true: return AreaPortalUse.ScriptRefused;
                 case null: return AreaPortalUse.ScriptGuarded;
             }
-        return session.AttemptOpen(openable, portal.Baseline, scriptRefused: false) switch
+        return session.AttemptOpen(openable, portal.Baseline, scriptRefused: false, leaving, WalkerKind(session, opener)) switch
         {
             OpenAttempt.Opens => null,
             OpenAttempt.Locked => AreaPortalUse.Locked,
@@ -232,6 +250,8 @@ public sealed class AreaPortals
         if (state.Open || (state.Flags & LockRules.BustedBit) != 0 ||
             session.QueryObjectCondition(Map, portal.Entity, Arcanum.Simulation.Combat.DamageableObjectKind.Portal) == SessionObjectCondition.Destroyed)
             return AreaPortalPassage.Open;
+        // ARC-AI-4169 (ledger DN1): a walker that cannot handle portals meets every closed one as a wall (path flag 0x2, 0x43FE00 mode 0x1).
+        if (!MayHandle(walker)) return AreaPortalPassage.Blocked;
         // ARC-SCRIPT-2860 (UL3): the step test asks the unlock script for the walker before the lock test; 0 blocks the step, a run that did not finish (or no host) leaves the portal's T0 rule.
         if (portal.UnlockScript)
             switch (UnlockScripts?.Invoke(portal.Entity, walker))
@@ -239,7 +259,7 @@ public sealed class AreaPortals
                 case true: return AreaPortalPassage.Blocked;
                 case null: return AreaPortalPassage.Unresolved;
             }
-        return session.AttemptOpen(Openable(portal), portal.Baseline, scriptRefused: false) switch
+        return session.AttemptOpen(Openable(portal), portal.Baseline, scriptRefused: false, walker: WalkerKind(session, walker)) switch
         {
             OpenAttempt.Opens => AreaPortalPassage.Open,
             OpenAttempt.Locked => (state.Flags & LockRules.AlwaysLockedBit) != 0 ? AreaPortalPassage.Blocked : AreaPortalPassage.LeavingOnly,

@@ -251,17 +251,34 @@ public sealed class AreaStepSnapshot
             ? (portalIndoor, otherIndoor) : null;
     }
 
+    /// <summary>ARC-AI-4169 (ledger LV1, LV4): whether the open attempt of a walker standing on <paramref name="walker"/>, the portal's tile or a neighbour of it, counts as leaving a
+    /// building through <paramref name="portal"/>; false when the portal has no edge here or its tiles are unresolved.</summary>
+    public bool LeavesThroughPortal(AreaObjectKey portal, AreaStepCell walker)
+    {
+        foreach (var edge in _walls.Values.SelectMany(edges => edges))
+        {
+            if (edge.Key != portal || LeavingTiles(edge) is not var (portalIndoor, otherIndoor)) continue;
+            if (Math.Max(Math.Abs(edge.Cell.X - walker.X), Math.Abs(edge.Cell.Y - walker.Y)) > 1) return false;
+            return Leaves(edge.RawRotation, DirectionTo(walker, edge.Cell), portalIndoor, otherIndoor);
+        }
+        return false;
+    }
+
+    private static int DirectionTo(AreaStepCell walker, AreaStepCell portal) =>
+        walker == portal ? 5 : Array.IndexOf(Deltas, (Math.Sign(portal.X - walker.X), Math.Sign(portal.Y - walker.Y)));
+
+    private static bool Leaves(int rotation, int direction, bool portalIndoor, bool otherIndoor) =>
+        (direction + 4) % 8 == rotation || (direction + 5) % 8 == rotation || (direction + 3) % 8 == rotation
+            ? otherIndoor && !portalIndoor
+            : portalIndoor && !otherIndoor;
+
     private bool? LeavingStepOpens(AreaStepWallEdge portal, bool legStartsOnPortal, AreaStepCell walker)
     {
         var rotation = portal.RawRotation;
         if (LeavingTiles(portal) is not var (portalIndoor, otherIndoor)) return null;
-        bool Leaves(int direction) =>
-            (direction + 4) % 8 == rotation || (direction + 5) % 8 == rotation || (direction + 3) % 8 == rotation
-                ? otherIndoor && !portalIndoor
-                : portalIndoor && !otherIndoor;
-        var traversal = Leaves(legStartsOnPortal ? portal.Edge : (portal.Edge + 4) % 8);
+        var traversal = Leaves(rotation, legStartsOnPortal ? portal.Edge : (portal.Edge + 4) % 8, portalIndoor, otherIndoor);
         // The walker stands on the step's source, the portal's tile or one of its neighbours (every leg touches it).
-        var goal = Leaves(walker == portal.Cell ? 5 : Array.IndexOf(Deltas, (Math.Sign(portal.Cell.X - walker.X), Math.Sign(portal.Cell.Y - walker.Y))));
+        var goal = Leaves(rotation, DirectionTo(walker, portal.Cell), portalIndoor, otherIndoor);
         return traversal && goal;
     }
 

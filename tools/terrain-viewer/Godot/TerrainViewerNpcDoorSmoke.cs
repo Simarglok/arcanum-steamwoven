@@ -82,6 +82,36 @@ public partial class TerrainViewerApp
                 return "did not arrive";
             }
             var tried = 0;
+            // One walk of npc from the near cell across the door; true when the pair proved the door walk (and its PASS line is printed), false to try the next pair.
+            bool Walks(string npc, AreaPortal door, CellCoord from, CellCoord to, string stage, int count)
+            {
+                var order = host.OrderWalk(npc, to);
+                if (order is not ("started" or "retargeted")) return false;
+                tried++;
+                var pushed = false; var runSeen = false; var openAtEntry = true; var entered = false;
+                for (var frame = 0; frame < 600; frame++)
+                {
+                    Frames(1);
+                    if (host.RunOf(npc) is { } run && run.Frames.Any(f => f.Goal is GoalType.OpenDoor or GoalType.AttemptOpenDoor && f.Target == door.Entity)) pushed = true;
+                    if (doors.GoalOf(door) is not null) runSeen = true;
+                    if (!entered && host.Tile(npc) == to) { entered = true; openAtEntry = portals.Frame(session, door) != 0 || doors.GoalOf(door) is not null; }
+                    if (host.Tile(npc) == to && host.RunOf(npc) is null) break;
+                }
+                var arrived = host.Tile(npc) == to;
+                // GT49: the walk resumes as soon as goal 12 pops, so the NPC steps in while the door's own run still opens it; the run ends with the door open.
+                for (var frame = 0; frame < 200 && portals.Frame(session, door) == 0; frame++) Frames(1);
+                var doorOpen = portals.Frame(session, door) != 0;
+                GD.Print($"ARC-DEV-209 {stage} walk npc={npc} door={door.Entity} pushed={pushed} doorRun={runSeen} entered={entered} openAtEntry={openAtEntry} arrived={arrived} doorOpen={doorOpen}");
+                if (!pushed && !entered) return false;   // the planner went round the door: try the next pair
+                Require(pushed, $"{npc} pushed the opener goals at the closed door {door.Entity}");
+                Require(runSeen, $"the door {door.Entity} got its own opening run");
+                Require(arrived, $"{npc} walked on across the door to {to.X},{to.Y}");
+                Require(openAtEntry, $"the door {door.Entity} was open or opening when {npc} stepped across it");
+                Require(doorOpen, $"the door {door.Entity} ended open");
+                GD.Print($"ARC-DEV-209 native-smoke {stage} PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Npc = npc, Door = door.Entity, Candidates = count, Tried = tried }));
+                return true;
+            }
+            var open = false;
             foreach (var (door, from, to) in candidates.OrderBy(c => AiExecutorRules.Distance(c.From, heroCell)).Take(6))
             {
                 foreach (var npc in npcs.OrderBy(n => AiExecutorRules.Distance(host.Tile(n)!.Value, from)).Take(4))
@@ -89,34 +119,34 @@ public partial class TerrainViewerApp
                     if (Settle(npc, from, 1500) is not null) continue;
                     // Next to the door on the near side, the door still shut: the order across it.
                     if (portals.Frame(session, door) != 0 || doors.GoalOf(door) is not null) break;
-                    var order = host.OrderWalk(npc, to);
-                    if (order is not ("started" or "retargeted")) continue;
-                    tried++;
-                    var pushed = false; var runSeen = false; var openAtEntry = true; var entered = false;
-                    for (var frame = 0; frame < 600; frame++)
+                    if (open = Walks(npc, door, from, to, "npc-door", candidates.Count)) break;
+                }
+                if (open) break;
+            }
+            if (!open) GD.Print($"ARC-DEV-209 native-smoke npc-door NONE map={_readyMapName} (no free NPC crossed any of the first 6 doors: {tried} walks tried)");
+            // ARC-AI-4169 (ledger DN2): a free NPC passes a door that is locked to the hero (not always locked): the same walk across it.
+            var locked = portals.All.Where(p => p.OpenFrame != 0 && !p.UnlockScript && portals.Frame(session, p) == 0 && doors.GoalOf(p) is null
+                && portals.Decide(session, p) == AreaPortalUse.Locked && (session.QueryOpenable(portals.Openable(p), p.Baseline).Flags & Arcanum.Simulation.Locks.LockRules.AlwaysLockedBit) == 0)
+                .OrderBy(p => AiExecutorRules.Distance(new((int)p.Cell.X, (int)p.Cell.Y), heroCell)).Take(8).ToArray();
+            foreach (var door in locked)
+            {
+                var at = new CellCoord(checked((int)door.Cell.X), checked((int)door.Cell.Y));
+                foreach (var npc in npcs.Where(n => host.Tile(n) is not null).OrderBy(n => AiExecutorRules.Distance(host.Tile(n)!.Value, at)).Take(4))
+                {
+                    var pairs = (from dx in Enumerable.Range(-2, 5) from dy in Enumerable.Range(-2, 5) from direction in Enum.GetValues<NeighborDirection>()
+                                 let near = new CellCoord(at.X + dx, at.Y + dy)
+                                 let far = Arcanum.Simulation.Navigation.RoutePlanner.Neighbor(near, direction)
+                                 where host.ClosedDoorBetween(npc, near, far) == door.Entity
+                                 select (Near: near, Far: far)).ToArray();
+                    foreach (var (near, far) in pairs.Take(3))
                     {
-                        Frames(1);
-                        if (host.RunOf(npc) is { } run && run.Frames.Any(f => f.Goal is GoalType.OpenDoor or GoalType.AttemptOpenDoor && f.Target == door.Entity)) pushed = true;
-                        if (doors.GoalOf(door) is not null) runSeen = true;
-                        if (!entered && host.Tile(npc) == to) { entered = true; openAtEntry = portals.Frame(session, door) != 0 || doors.GoalOf(door) is not null; }
-                        if (host.Tile(npc) == to && host.RunOf(npc) is null) break;
+                        if (Settle(npc, near, 1500) is not null) continue;
+                        if (portals.Frame(session, door) != 0 || doors.GoalOf(door) is not null) break;
+                        if (Walks(npc, door, near, far, "npc-door-locked", pairs.Length)) return;
                     }
-                    var arrived = host.Tile(npc) == to;
-                    // GT49: the walk resumes as soon as goal 12 pops, so the NPC steps in while the door's own run still opens it; the run ends with the door open.
-                    for (var frame = 0; frame < 200 && portals.Frame(session, door) == 0; frame++) Frames(1);
-                    var doorOpen = portals.Frame(session, door) != 0;
-                    GD.Print($"ARC-DEV-209 npc-door walk npc={npc} door={door.Entity} pushed={pushed} doorRun={runSeen} entered={entered} openAtEntry={openAtEntry} arrived={arrived} doorOpen={doorOpen}");
-                    if (!pushed && !entered) continue;   // the planner went round the door: try the next pair
-                    Require(pushed, $"{npc} pushed the opener goals at the closed door {door.Entity}");
-                    Require(runSeen, $"the door {door.Entity} got its own opening run");
-                    Require(arrived, $"{npc} walked on across the door to {to.X},{to.Y}");
-                    Require(openAtEntry, $"the door {door.Entity} was open or opening when {npc} stepped across it");
-                    Require(doorOpen, $"the door {door.Entity} ended open");
-                    GD.Print("ARC-DEV-209 native-smoke npc-door PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Npc = npc, Door = door.Entity, Candidates = candidates.Count }));
-                    return;
                 }
             }
-            GD.Print($"ARC-DEV-209 native-smoke npc-door NONE map={_readyMapName} (no free NPC crossed any of the first 6 doors: {tried} walks tried)");
+            GD.Print($"ARC-AI-4169 native-smoke npc-door-locked NONE map={_readyMapName} (no free NPC crossed any of {locked.Length} locked doors)");
         }
         finally
         {

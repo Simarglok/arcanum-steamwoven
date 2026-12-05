@@ -328,6 +328,39 @@ public sealed class AreaCompanionTests
         CollectionAssert.Contains(cleared, GaitTiming.RunProvenance);
     }
 
+    // ARC-AI-4169: a follower plans and steps over the doors as it asks them, and the door on a step's way is opened by it, or refuses the step; in both rule modes.
+    [TestMethod]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven)]
+    [DataRow(Arcanum.Session.RuleMode.Original)]
+    public void AFollowersWalkAsksItsOwnDoorsAndAsksForTheDoorOfEachStepItStarts(Arcanum.Session.RuleMode mode)
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        session.SelectRules(mode);
+        var group = AreaCompanionGroup.Create(Templates(f), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var companion = group.Companions[0];
+        var asked = new List<string>(); var steps = new List<string>(); var refuse = true;
+        group.Passages = entity => { asked.Add(entity); return null; };
+        group.StepDoors = (entity, step) => { steps.Add(entity); return !refuse; };
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, companion.Entity).Disposition);
+        var pc = new AreaGridSession(f.Steps, SimulationTime.At(0), Step, start: new(14, 1)) { Occupancy = group.OccupancyForPc };
+        var time = 0;
+        void Frames(int count)
+        {
+            for (var i = 0; i < count; i++) { var frontier = SimulationTime.At(++time, 4); pc.Advance(frontier, []); group.Drive(session, pc.State, frontier); }
+        }
+        var origin = companion.Grid.State.CommittedCell;
+        Frames(8);
+        Assert.AreEqual(origin, companion.Grid.State.CommittedCell, "a refused door holds the step");
+        Assert.IsTrue(steps.Count > 0 && steps.All(e => e == companion.Entity));
+        Assert.IsTrue(asked.Count > 0 && asked.All(e => e == companion.Entity), "the plan and the steps ask the follower's own passages");
+        // The refusal ended that walk (as the original's walk run ends, GT39); a new order of the follow, after the PC moved, passes the open door.
+        refuse = false;
+        pc = new AreaGridSession(f.Steps, SimulationTime.At(time, 4), Step, start: new(20, 1)) { Occupancy = group.OccupancyForPc };
+        Frames(40);
+        Assert.AreNotEqual(origin, companion.Grid.State.CommittedCell, group.Status());
+    }
+
     [TestMethod]
     public void ThePlacementIsSessionStateThatSurvivesASaveAndRestoresTheCompanion()
     {

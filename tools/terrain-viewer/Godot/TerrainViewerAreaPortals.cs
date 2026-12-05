@@ -61,7 +61,10 @@ public partial class TerrainViewerApp
             _areaPortalsStamp = stamp; _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
             if (_areaDoors is not null) { _retiredDoors = _areaDoors; _retiredDoorsAge = 0; }
             _areaPortals.UnlockScripts = PortalUnlockScript;
-            _areaDoors = new(session, _areaPortals, DoorCritterCells, PlayDoorSound) { HeroUse = HeroDoorUse, HeroScript = HeroDoorScript, HeroNotice = HeroDoorNotice, OpenerScript = OpenerDoorScript };
+            // ARC-AI-4169: an NPC handles doors as its AI parameter row says; without the AI host every walker may.
+            _areaPortals.WalkerHandlesPortals = walker => _aiHost?.MayHandlePortals(walker) != false;
+            _areaDoors = new(session, _areaPortals, DoorCritterCells, PlayDoorSound) { HeroUse = HeroDoorUse, HeroScript = HeroDoorScript, HeroNotice = HeroDoorNotice, OpenerScript = OpenerDoorScript,
+                Leaving = (opener, portal) => _aiHost?.LeavingThrough(opener, portal.Key) == true };
             DisarmLockpicks();
             GD.Print($"ARC-WORLD-051 portals bound map={_readyMapName} portals={_areaPortals.All.Count} multi-frame={_areaPortals.All.Count(p => p.Frames.Count > 1)}");
         }
@@ -124,6 +127,22 @@ public partial class TerrainViewerApp
                 GD.Print($"ARC-WORLD-051 portal opened by step entity={portal.Entity} frame={portal.OpenFrame} run={started}");
             }
         }
+    }
+
+    /// <summary>ARC-AI-4169 (ledger DN3): a follower's own walk starts a step: each closed door the step crosses is used by the follower (the door's trap and use script, 0x428A10) and starts
+    /// its opening run, as an NPC's opener goals do; false when a use refuses, so the step does not go. A door already running is left to its run.</summary>
+    private bool OpenCompanionDoors(string entity, Arcanum.Data.Traversal.AreaStepAssessment step)
+    {
+        if (_areaPortals is not { } portals || _areaSession is not { } session || _areaDoors is not { } doors) return true;
+        foreach (var portal in portals.CrossedClosed(session, step, open: true))
+        {
+            if (doors.DoorBusy(portal.Entity)) continue;
+            if (!doors.UseDoor(entity, portal.Entity)) return false;
+            var started = doors.Open(portal, entity);
+            if (!started) doors.OpenNow(portal);
+            GD.Print($"ARC-AI-4169 follower-door entity={entity} portal={portal.Entity} run={started}");
+        }
+        return true;
     }
 
     /// <summary>
