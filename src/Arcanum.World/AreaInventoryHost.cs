@@ -377,6 +377,27 @@ public sealed class AreaInventoryHost
         AttachHolderMap(session, entity);
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4131 (ledger CW5, CW6): an NPC of another window of the shown main-map window's number that died, or that a script destroyed, is no companion any more, yet what lies
+    /// where it dropped it, and its list, are still its own (the original keeps the object and its items wherever its window is, XM1). Adds each such NPC the session recorded a stored cell for
+    /// (<see cref="AreaCompanionPlacement.HomeProperty"/>: it has left its stored place), that stands on this map and that the attached seed does not list, as <see cref="AttachCompanionHome"/>
+    /// does for a companion. For the caller after every attach of a map and before the companions' own, whose windows are then the ones the resolver read last. Costs a window read for each
+    /// such NPC the resolver holds no window of; none when there is none.
+    /// </summary>
+    public void AttachFallenWindowHolders(GameSessionOwner session, int runtimeMap)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var map = new SessionMapId(runtimeMap);
+        if (!_maps.TryGetValue(runtimeMap, out var shown) || !shown.Seed.Window) return;
+        foreach (var entity in AreaCompanionPlacement.HomeCells(session, map).Keys)
+        {
+            // An NPC that stands on another map left nothing here by its own list.
+            if (session.QueryMapChange(map, AreaCompanionPlacement.MapKey(entity)) is not null) continue;
+            if (!session.QueryNpcKilled(entity) && !AreaUseScriptHost.Destroyed(session, runtimeMap, entity)) continue;
+            if (session.HasMapInventory(map) && session.QueryMapHolder(map, entity) is null) AttachCompanionHome(session, entity, runtimeMap);
+        }
+    }
+
     /// <summary>The ground item, dead NPC or (ARC-WORLD-101) standing container a press on <paramref name="key"/> acts on; null for
     /// anything else (a taken item, a living NPC, a broken container, an object of a map without a seed). A ground item the session will
     /// refuse (gold, ammunition, a key ring, a pickup or insert script) is still a target: the click reports the refusal, as a locked container's

@@ -88,7 +88,7 @@ resolver finds his record there, so the AI no longer keeps him out of its rules 
 The host reads such an object like one of the shown map's under either map's number: rows, held items (the viewer attaches the home seed when it binds the companions), the vicinity lists, its live cell, and its
 heartbeat, will-KOS, catching-thief, combat and other event points. Its recorded state (script slots, off, faction, standpoints, name, art) is written on the home map. The viewer's script combat reads of a companion go
 by identity. A script's destroy of a companion is applied on the map that keeps its record, its items dropped where it stands, and it leaves the party (ARC-SCRIPT-4119, ledger [CC1–CC6](../research/ledger/scripts.md#destroy-of-the-heros-companion-arc-script-4119)). A companion whose home is another window of the shown map number (the main map) has its list added to the shown window's seed from its own window (`AttachHolderMap`,
-`GameSessionOwner.AttachWindowHolder`; ARC-SCRIPT-4121, ledger [CW1–CW4](../research/ledger/scripts.md#held-items-of-a-companion-of-another-main-map-window-arc-script-4121)). Not built: the transform of a companion carried from another map (the run is left unapplied).
+`GameSessionOwner.AttachWindowHolder`; ARC-SCRIPT-4121, ledger [CW1–CW7](../research/ledger/scripts.md#held-items-of-a-companion-of-another-main-map-window-arc-script-4121)). Such an NPC that died or was destroyed is added the same way after every attach of the window (`AttachFallenWindowHolders`, ARC-SCRIPT-4131). Not built: the transform of a companion carried from another map (the run is left unapplied).
 
 ## Not ready
 

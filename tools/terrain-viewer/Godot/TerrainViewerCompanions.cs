@@ -55,6 +55,8 @@ public partial class TerrainViewerApp
         _areaCompanions = AreaCompanionGroup.Create(templates, grid.Snapshot, grid.Chart, session, new(CurrentAreaMap), grid.State.Time,
             // ARC-UI-039: the companions keep the human timing, not the hero body's.
             grid.Timing is null ? null : GaitTiming.HumanFixed);
+        // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
+        _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap);
         // ARC-SCRIPT-3530: a companion carried from another map, and (ARC-SCRIPT-4121) one of another window of the shown map number, has its list read and attached, so a script's item questions find it.
         foreach (var companion in _areaCompanions.Companions)
             _inventoryHost?.AttachCompanionHome(session, companion.Entity, companion.Template.Home.RuntimeMap);
