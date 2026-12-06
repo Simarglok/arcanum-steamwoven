@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
     {
         // ARC-WORLD-051: the portals are bound with the same session and grid.
         BindAreaPortals();
-        _areaCompanions = null; _unreadVisitors = [];
+        _areaCompanions = null; ForgetWornCompanions(); _unreadVisitors = [];
         CancelPendingOrder("the companions were rebuilt");
         RefreshFollowerPortraits();
         if (_areaSession is not { } session || _conversationHost is not { PartyWired: true } || _worldActor.Session is not AreaGridSession grid) return;
@@ -87,7 +87,7 @@ public partial class TerrainViewerApp
 
     private void UnbindAreaCompanions()
     {
-        _areaCompanions = null; _companionNotice = null; _unreadVisitors = []; _visitorFrames.Clear(); if (_pendingOrder is not null) CloseTargetMode(Arcanum.World.InterfaceMode.FollowerOrder);
+        _areaCompanions = null; ForgetWornCompanions(); _companionNotice = null; _unreadVisitors = []; _visitorFrames.Clear(); if (_pendingOrder is not null) CloseTargetMode(Arcanum.World.InterfaceMode.FollowerOrder);
         RefreshFollowerPortraits();
     }
 

@@ -15,6 +15,9 @@ public partial class TerrainViewerApp
     private readonly Dictionary<string, WornCompanion> _wornCompanions = [];
     private (GameSessionOwner Session, long Revision, AreaLoadResult Area, AreaCompanionGroup Group, int Count)? _wornCompanionsStamp;
 
+    /// <summary>Drops the redressed bodies and the stamp, which holds the session, the map load and the group: a retired map generation is not kept alive by them.</summary>
+    private void ForgetWornCompanions() { _wornCompanions.Clear(); _wornCompanionsStamp = null; }
+
     /// <summary>Brings the redressed companion bodies up to date with what the group's companions wear. Cheap while nothing changed: nothing is asked unless the session revision, the map or the group changed.</summary>
     private void RefreshWornCompanions(AreaCompanionGroup group)
     {
@@ -68,13 +71,17 @@ public partial class TerrainViewerApp
     {
         if (_inventoryHost is not { } inventory || session.QueryNpcHolder(entity) is not { } holder
             || holder.Holder.Items.FirstOrDefault(item => item.Facts.InventoryLocation == (int)Arcanum.Simulation.Equipment.EquipmentSlot.Armor) is not { } armour)
-            return "worn-companion not driven (no body armour on him in the map data)";
+        {
+            require(false, "the follow stage's companion wears body armour in his map data (the real data's Virgil does)");
+            return "";
+        }
         uint? Wanted(GameSessionOwner now) => _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion && _combatHost is { } combat
             ? AreaNpcWornArt.Changed(companion.Speaker.Row, entity, now, item => combat.HeldItemFields(now, entity, item)?.Item?.UseArtFragment) : null;
         require(Wanted(session) is null, "he wears what his map data wears: the template draws him");
         var taken = session.TakeItemFromNpc(session.Version, entity, armour.Entity, inventory.InsertCheck, inventory.ItemScripts(session), unwield: true);
         require(taken.Failure == GameSessionFailure.None, $"the hero took his body armour: {taken.Failure}");
-        if (Wanted(session) is not { } aid) return "worn-companion not driven (the armour taken changed no art)";
+        var aid = Wanted(session) ?? 0u;
+        require(aid != 0, "the armour taken changed his art");
         async Task DrawnAsync()
         {
             for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

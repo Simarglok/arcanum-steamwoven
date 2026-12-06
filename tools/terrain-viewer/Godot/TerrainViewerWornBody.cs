@@ -19,7 +19,7 @@ public partial class TerrainViewerApp
     private void RetireWornBodies()
     {
         foreach (var key in _wornBodies.Keys) _bodyCycles.Remove(key);
-        _wornBodies = []; _wornBodiesFrom.Clear(); _wornArtLoads.Clear();
+        _wornBodies = []; _wornBodiesFrom.Clear(); _wornArtLoads.Clear(); ForgetWornCompanions();
     }
 
     /// <summary>The plan's body of an NPC of the shown map (a created critter's: its ground body), before any other layer.</summary>
