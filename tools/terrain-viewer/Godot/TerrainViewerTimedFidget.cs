@@ -92,6 +92,6 @@ public partial class TerrainViewerApp
     {
         if (NpcRowOf(area, entity) is { } found && NpcT0Body(found.Row.Key) is { } command && TryBodyVisual(command.Visual, out var own)) return own;
         return _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion
-            && companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated) ? templated : null;
+            && companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated) ? CompanionBodyVisual(companion, templated) : null;
     }
 }

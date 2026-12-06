@@ -311,6 +311,34 @@ public sealed class AreaNpcSessionWearTests
         Assert.AreEqual(bare, AreaNpcWornArt.Changed(row, guard, restored, Use), "derived again after a load");
     }
 
+    // ARC-RENDER-4174: a companion is an NPC of the session, so the same rule gives the art its body shows when the hero takes its body armour (BA1, BA7: the hooks rewrite a follower's art as any critter's) and after a load.
+    [TestMethod]
+    public void A_companion_that_is_taken_its_body_armour_shows_the_bare_art_also_after_a_load()
+    {
+        const uint Stored = (2u << 28) | (3u << 20) | (1u << 11) | (7u << 6) | (2u << 4), Base = (2u << 28) | (3u << 20) | (1u << 4);
+        var row = Npc(0);
+        row = row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == 0 ? f with { Number = Stored } : f), Field(23, Base)] };
+        var follower = Entity(0);
+        static uint? Use(string _) => null;
+
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        var (_, inventory) = Host(null);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, follower).Disposition);
+        Assert.IsNull(AreaNpcWornArt.Changed(row, follower, session, Use), "a follower wearing what its map data wears keeps its art");
+        var taken = session.TakeItemFromNpc(session.Version, follower, Entity(3), inventory.InsertCheck, inventory.ItemScripts(session), unwield: true);
+        Assert.AreEqual(GameSessionFailure.None, taken.Failure);
+        var bare = (Stored & 0xFF0FFFCFu) | (1u << 4);
+        Assert.AreEqual(bare, AreaNpcWornArt.Changed(row, follower, session, Use), "taken: part 0, the base art's palette");
+
+        var decoded = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(session.Capture()));
+        var snapshot = decoded.Snapshot!;
+        using var restored = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner!;
+        var (_, again) = Host(null);
+        Assert.AreEqual(GameSessionFailure.None, again.Attach(restored));
+        Assert.AreEqual(bare, AreaNpcWornArt.Changed(row, follower, restored, Use), "derived again after a load");
+    }
+
     // ARC-SCRIPT-2351 (AR8): get armor of an NPC the session never dressed whose map-data body armour was taken off since. The removal's wield-off hook sets the art's armour part to 0 (AR2), so the stored part no longer stands;
     // an NPC whose data never listed body armour keeps the stored part (its art may show armour its data does not list), and so does one that lost another item.
     [TestMethod]

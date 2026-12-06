@@ -50,10 +50,13 @@ public partial class TerrainViewerApp
         // ARC-RENDER-1544: a companion shows the weapon part and shield of 0x465020 (AreaAiHost.ShownWeapon) over the weapon letter of its map art, stand and walk, as an AI-moved NPC does.
         var host = !_weaponArtOldDrawing && _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai : null;
         var drawn = new List<AreaDrawCommand>(commands.Count);
-        foreach (var command in commands)
+        // ARC-RENDER-4174: the companions whose body armour is not the one their map data wears are drawn with the art they wear now.
+        RefreshWornCompanions(group);
+        foreach (var listed in commands)
         {
-            if (group.Companions.FirstOrDefault(c => c.Key == command.Identity) is not { } companion
-                || !companion.Template.Visuals.TryGetValue(command.Visual, out var visual)) { drawn.Add(command); continue; }
+            if (group.Companions.FirstOrDefault(c => c.Key == listed.Identity) is not { } companion
+                || !companion.Template.Visuals.TryGetValue(listed.Visual, out var templated)) { drawn.Add(listed); continue; }
+            var (command, visual) = DressedCompanion(companion, listed, templated) ?? (listed, templated);
             var state = DiagnosticGridActor.RenderState(companion.Grid.State);
             var companionGrid = companion.Grid;
             // A companion that has not moved keeps the facing of its map art (as AnimateBody keeps its T0 frame); one swinging at a target stands turned to it (the host's FaceTo, ARC-COMBAT-2769).
@@ -244,7 +247,7 @@ public partial class TerrainViewerApp
         if (NpcT0Body(npc.Row.Key) is { } command && TryBodyVisual(command.Visual, out var own)) visual = own;
         // ARC-COMBAT-2769: a companion's body is its template's (a visitor of another home map has none among the shown map's), as the drawing reads it (AnimateCompanions).
         else if (_areaCompanions?.Companions.FirstOrDefault(c => c.Entity == npc.Entity) is { } companion
-            && companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated)) visual = templated;
+            && companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated)) visual = CompanionBodyVisual(companion, templated);
         if (visual is null) return null;
         var load = ArmedArt(area, visual, npc.Entity, wanted.Animation, wanted.Weapon, wanted.Shield);
         // ARC-COMBAT-1932: a file that exists nowhere (after the repair and the fallbacks) fails the attack's start; an unreadable one keeps the fixed timing.

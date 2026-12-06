@@ -19,7 +19,7 @@ public partial class TerrainViewerApp
     private void RetireWornBodies()
     {
         foreach (var key in _wornBodies.Keys) _bodyCycles.Remove(key);
-        _wornBodies = []; _wornBodiesFrom.Clear(); _wornArtLoads.Clear();
+        _wornBodies = []; _wornBodiesFrom.Clear(); _wornArtLoads.Clear(); ForgetWornCompanions();
     }
 
     /// <summary>The plan's body of an NPC of the shown map (a created critter's: its ground body), before any other layer.</summary>
@@ -48,7 +48,7 @@ public partial class TerrainViewerApp
             if (load.Visual is not { } visual || load.Pose is not { } pose) { found.Remove(row.Key); continue; }
             ((AreaFrameOverlay)AreaFrames()).Add(pose.Key, pose.Frame);
             _extraVisuals[visual.Key] = visual;
-            _wornBodies[row.Key] = AreaScenePlan.Repose(command, row, was, pose.Key, pose.Frame.Width, pose.Frame.Height, visual.HotX, visual.HotY) with { Visual = visual.Key };
+            _wornBodies[row.Key] = AreaScenePlan.Repose(command, row, was, pose.Key, pose.Frame.Width, pose.Frame.Height, visual.HotX, visual.HotY) with { Visual = visual.Key, FlipX = command.FlipX ^ was.Mirrored ^ visual.Mirrored };
             _wornBodiesFrom[row.Key] = (aid, command);
             RedrawBody(area, map.RuntimeMap, holder.Entity, row.Key);
             GD.Print($"ARC-RENDER-4167 worn-body entity={holder.Entity} art=0x{was.RawArt:X8} -> 0x{aid:X8}");
