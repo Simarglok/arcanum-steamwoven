@@ -140,8 +140,9 @@ steps, minus the card) that runs `steamwoven-hd`
 - **Look review.** `steamwoven-look-reviewer` on every new composite; apply its
   fixes yourself.
 - **Composite and OK.** Save, show and announce the composite as in
-  [Orca, Images](../workflow/orca.md#images); the owner's OK reaches the worker
-  only through the coordinator.
+  [Orca, Images](../workflow/orca.md#images); the owner's OK on the latest composite
+  reaches the worker only through the coordinator, which carries the owner's
+  answers ([coordinator and workers](../workflow/orca.md#coordinator-and-workers)).
 - **Measuring.** `tools/steamwoven_ui/pngio.py` or ImageMagick `magick`, scratch
   output in `mktemp -d`.
 

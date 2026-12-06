@@ -30,8 +30,8 @@ can decide.
   stroke share of a dome or well, shadow darkening. Use short `python3` scripts
   that write only to a scratch folder (`mktemp -d`, never a worktree or the main
   checkout). The system `python3` has no Pillow: read and write PNG with
-  `tools/steamwoven_ui/pngio.py` (pure Python) or ImageMagick `magick`. Original behaviour (which frame a state
-  shows, when a control is visible) comes from the executable exports; when the
+  `tools/steamwoven_ui/pngio.py` (pure Python) or ImageMagick `magick`.
+  Original behaviour (which frame a state shows, when a control is visible) comes from the executable exports; when the
   issue needs a reading you cannot settle in a few functions, return and ask the
   caller to run `arc-exe-reader`; the caller continues you with `SendMessage`
   (a fresh start loses your measurements).
