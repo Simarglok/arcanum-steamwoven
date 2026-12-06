@@ -20,6 +20,8 @@ and its workers are threads that have a coordinator
 - Skills for the task flow: `/arc-task` (start), `/arc-finish` (checks, review,
   merge, report), `/arc-playtest-triage` (after the owner played). Subagents:
   `arc-reviewer` (the independent review), `arc-exe-reader` (readings of the
-  original executable).
+  original executable), `steamwoven-hd` (one HD epic issue up to the owner
+  composite) and `steamwoven-look-reviewer` (strict review of an HD look); both
+  HD subagents follow the [HD playbook](../../docs/ui/steamwoven-hd-playbook.md).
 - Facts about the owner's machine and current priorities are in local memory and
   never in git.

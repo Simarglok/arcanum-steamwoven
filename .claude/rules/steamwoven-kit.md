@@ -8,8 +8,10 @@ paths:
 # Steamwoven interface kit work
 
 The rules of the kit are in the
-[interface TRD](../../docs/ui/steamwoven-interface-trd.md). Lessons that apply
-on top of it:
+[interface TRD](../../docs/ui/steamwoven-interface-trd.md); how the HD epics are
+worked (order of work, look approval, review checklist) is the
+[HD playbook](../../docs/ui/steamwoven-hd-playbook.md). Lessons that apply on top
+of them:
 
 - Judge a part only on a real-size row (2560x1440) beside the original, in every
   state and at its real place; measure the original's per-state pixel shift,

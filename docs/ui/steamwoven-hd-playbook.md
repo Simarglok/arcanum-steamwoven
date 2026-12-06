@@ -1,0 +1,139 @@
+# Steamwoven HD playbook: how the HD epics are worked
+
+Working practice for the HD epics, written 2026-12-06 (ARC-DEV-4194,
+[#4194](https://github.com/Simarglok/arcanum-steamwoven/issues/4194)) from the owner's review
+thread of 2026-11-25 to 2026-12-04. The rules themselves live in the
+[TRD](steamwoven-interface-trd.md); where this page and the TRD differ, the TRD wins and this page
+is fixed. This page adds what the TRD does not hold: the map of the epics, the order of work, how a
+look is approved, the review checklist and the lessons. Used by the subagents
+[`steamwoven-hd`](../../.claude/agents/steamwoven-hd.md) and
+[`steamwoven-look-reviewer`](../../.claude/agents/steamwoven-look-reviewer.md).
+
+## The HD epics
+
+| Epic | Scope | Parts |
+| --- | --- | --- |
+| [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446) Steamwoven interface | The HD option's interface: a 4K kit on the centred 4:3 composition | Window backgrounds #2928 to #2935; buttons, hardware and shadows: sub-epic [#3544](https://github.com/Simarglok/arcanum-steamwoven/issues/3544) (batch trackers #2481, #2482); every window drawn from the kit, install and fallback path: sub-epic [#3545](https://github.com/Simarglok/arcanum-steamwoven/issues/3545); kit checks and image tooling: sub-epic [#3546](https://github.com/Simarglok/arcanum-steamwoven/issues/3546); pictures #3315, #3152 then #2486; fonts #2202, #2203 |
+| [#3538](https://github.com/Simarglok/arcanum-steamwoven/issues/3538) World drawing in HD | Relit look, HD terrain, HD town maps of the single-player game | Relit and terrain #2208, #3451, #3452, #3454; town maps #3179, #3180, #3086, #3080. Vormantown (multiplayer module) is #3176 under #3868 |
+| [#3542](https://github.com/Simarglok/arcanum-steamwoven/issues/3542) Packages and install | HD pack tooling section only | #2362 (ARC-DEV-003, deferred by the owner), #3509 |
+
+Animation art (stealth walk, armed walk) and script sounds are not HD work: they sit in #4049 and #3535.
+
+## What the HD option is
+
+- HD on is the Steamwoven interface ([#3142](https://github.com/Simarglok/arcanum-steamwoven/issues/3142));
+  HD off is the Original look in the same composition (#2936).
+- One centred 4:3 composition, scale `s = min(W/800, H/600)`; the sides show the world (play screen,
+  in-play windows) or black (full-screen menus). The full-width layout is gone (#2892, #2926).
+- A missing kit part draws the HD pack's frame of the original art, then the Legacy frame
+  (SWI-RUN-3, [#3143](https://github.com/Simarglok/arcanum-steamwoven/issues/3143)). There is no
+  generated chrome.
+- A window's kit background is whole or absent: a missing or wrong-sized piece makes the whole
+  background missing ([Bake and runtime](steamwoven-interface-trd.md#bake-and-runtime), SWI-BDR-2), and the
+  window's fixtures, fields and many of its parts are drawn only over the kit background. So accepted parts
+  of a window without its background stay invisible in the game (#3341, #3358): plan by window, not by
+  batch of parts.
+- An accepted master reaches the game only when it is installed into the baked set (`kit_install.py`,
+  run by `./arcanum package`; the viewer's start-up `kit:` line and its per-part skip lines,
+  ARC-DEV-3475).
+
+## Where a part comes from
+
+In this order (TRD [Asset kit](steamwoven-interface-trd.md#asset-kit) and
+[Generation pipeline](steamwoven-interface-trd.md#generation-pipeline)):
+
+1. **Rule P, pack first** (owner 2026-11-25, #3206): a good frame of the old HD pack, cut with an
+   analytic alpha, plus the shared runtime shadow. Generate only where the frame is missing or poor.
+2. **Codex where the pack fails.** On a pack frame Codex redraws the symbol only (dome, ring and
+   texture stay), one symbol for all states. Parts under about 40 units are generated large and scaled
+   down (#3272). Simple geometry is drawn by rule (the triangles 757/758).
+3. **Rule E, repeat the original** (owner 2026-11-26, #3269, #3270): cells inside a lit sign only where
+   the original's frames show them (wells 359/360, arts 9/10, 299, the pilot glyphs); a sign solid in the
+   original stays solid (the plus and minus 23/24/770/771, the triangles 757/758); signs at rest are
+   solid; lamps carry a fine lattice; a sign keeps the original's share of its dome or well.
+4. **Method A for surfaces** (SWI-GEN-5): wood by Codex, metal, text and runtime zones from the original
+   by mask; seam target 1.8, gate 1.5.
+5. **Difference cut from the old HD frame** for labels and fixtures on a surface (#3299, #3321): inpaint
+   the ground under the part and take the difference (lighter = fill with alpha, darker = a translucent
+   shadow layer).
+6. **Backgrounds carry no parts.** Sockets, grids, rings, count fields, pits, doll corners and covers are
+   kit parts; under them the ground is what the original shows (black cells, #3342, #3360). The lens
+   ring is one part, `hardware.lens_ring` (#3296).
+7. **Rings.** A part has no ring of its own where the socket draws one (757/758 and 145 to 148, #3347);
+   centre it on the socket first, then compare diameters.
+8. **Shadows.** The shared soft shadow (#3249); it grows with the part's diameter (#3348). Thin parts lying
+   on a surface (needles, pointers) get a close sharp shadow whose strength is measured on the original
+   (the alignment needle: 0.49, #3321).
+
+Codex runs through the `steamwoven-codex-images` skill only (pinned model). Small parts: show the
+real-size row before anything else.
+
+## How a look is approved
+
+- **One composite per question**: original | before | after, every alternative labelled; a real-size row at
+  2560x1440 (viewed at 100 %); every state (idle, hover, pressed, lit frames); the part at its real place
+  in the game for any wiring change. Backgrounds also at 1920x1080 and 1024x768; filter or cell questions
+  also at a fractional scale (1920x1080, 1366x768).
+- **Measure before you change, and show the numbers** beside the picture: socket centre offset in
+  original units (target 0.00; accepted so far up to 0.05), mean colour of a region (RGB), stroke share of
+  the dome, shadow darkening in percent, per-state pixel shift.
+- **The owner's OK on the latest composite** before any merge of a look change. A regeneration after the
+  OK needs a new OK (#3204 was merged four minutes after a regeneration; never again).
+- **Image archive** (SWI-PRV-6, #3277): every image goes in with `image_archive.py add`; the accepted one is
+  `mark ... final`; a part later replaced is marked `intermediate` with a note naming the replacing task;
+  files taken from a "refused" Codex run are noted as such.
+- **Decisions** go to the owner as options with the recommendation first; meanwhile only work that does
+  not depend on the answer.
+- **Instructions are checked against the original.** A reviewer's or the owner's visual instruction is
+  measured against the original's pixels before it is carried out; when it contradicts the original, show
+  the measurement and do not carry it out. Cases where this saved a wrong change: the alpha of 568 that
+  would have cut away its stone button, the bottom grid line of the pack (present in art 221), the plus and
+  minus stroke ("twice as thick" against a measured 0.08 of the dome versus the original's 0.09).
+
+## Review checklist
+
+1. **The composite itself.** Labels, the same scale in every column, a real-size row, all states, a real
+   background (a draft one is labelled), the capture path really draws the part (a smoke that hid the
+   quantity pane showed its text fallback instead, #2615).
+2. **Geometry.** Centred on the socket; per-state shift as the original (the whole button moves, not one
+   layer); lines only where the original has them and reaching the frame; nothing crossing digits or text;
+   two rings usually mean an offset, not a size.
+3. **Material and tone.** Brass to the accepted tone (#3259, #3260); mean colour of parchment and stone
+   against the original; no flat plastic stone; no baked grain or dot grid from an upscale (dome 357,
+   #3365); concave where the original is concave (the wells 358 to 360 are recesses, not glass domes).
+4. **States.** Hover as subtle as the original's; pressed glow is a narrow halo at the sign, the dome
+   stays dark; a pressed button sinks as a whole.
+5. **Symbols.** Share of the dome or well; stroke judged at real size (the original's big pixels read
+   bolder: about 1.5 times the measured stroke reads like it); rule E cells; no Codex inventions (a frowning
+   skull, a lamp-post tree, a broken gear).
+6. **Shadows.** Present, of the right kind, strength matched to the original (a needle shadow must not read
+   as a second needle).
+7. **Runtime.** All-or-nothing per window; missing-part log lines; no nearest filter at a fractional scale
+   (uneven cells: prefer the kit's smoothing with compensated cell brightness, decided in #3352).
+8. **Scope.** A defect outside the task is a new issue, not a wider PR; a fix that changes an accepted part
+   marks the old `final/` image as superseded.
+
+## Order of work
+
+1. The kit in the packaged game: the owner's look check of #3473; #3475 is merged.
+2. **By window**, each = its background, the missing parts from #3544, the wiring from #3545, the smoke and
+   the owner's OK on an in-game capture; one task per thread, the background first:
+   inventory family (#3296, #2928, then #3338, #3358, #3301; #3370 any time) → character sheet (#2929,
+   #3364) → schematic window (#3152 pilot and decision, #2933, #3352) → logbook (#2930, #3309, #3310) →
+   world map (#2932, #3112) → reading (#2931, #3034) → menus (#2934, #2935, #3169, #3373, #3182).
+   Shared by all windows: #3335, then #3042 and #3189 after the first background; #3085 then #3095 last.
+3. **World HD in parallel**: #3451 and #3452, then #2208, then the owner's call on #3454; town maps #3179,
+   then #3180, #3086, #3080.
+4. **Tooling only when it blocks** (#3351, #3350, #3368).
+5. At most two or three kit threads and one world thread at a time: the owner's composite checks are the
+   bottleneck, so composites are batched into one or two review windows a day.
+
+## Open owner decisions
+
+| Issue | Decision |
+| --- | --- |
+| #3152 | Schematic records as a constructor: object style and source (pilot first); gates #2486 and #2933 |
+| #3454 | Relit shader rework: decide after #3451 and #3452 |
+| #2202 | The owner's own check of the fonts in the game |
+| #3072 to #3075 | Fit tool improvements: defer or close (little use under rule P) |
+| #2362 | HD pack build and import tooling: deferred by the owner |
