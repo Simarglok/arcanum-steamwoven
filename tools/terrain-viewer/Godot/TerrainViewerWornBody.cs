@@ -48,7 +48,7 @@ public partial class TerrainViewerApp
             if (load.Visual is not { } visual || load.Pose is not { } pose) { found.Remove(row.Key); continue; }
             ((AreaFrameOverlay)AreaFrames()).Add(pose.Key, pose.Frame);
             _extraVisuals[visual.Key] = visual;
-            _wornBodies[row.Key] = AreaScenePlan.Repose(command, row, was, pose.Key, pose.Frame.Width, pose.Frame.Height, visual.HotX, visual.HotY) with { Visual = visual.Key };
+            _wornBodies[row.Key] = AreaScenePlan.Repose(command, row, was, pose.Key, pose.Frame.Width, pose.Frame.Height, visual.HotX, visual.HotY) with { Visual = visual.Key, FlipX = command.FlipX ^ was.Mirrored ^ visual.Mirrored };
             _wornBodiesFrom[row.Key] = (aid, command);
             RedrawBody(area, map.RuntimeMap, holder.Entity, row.Key);
             GD.Print($"ARC-RENDER-4167 worn-body entity={holder.Entity} art=0x{was.RawArt:X8} -> 0x{aid:X8}");

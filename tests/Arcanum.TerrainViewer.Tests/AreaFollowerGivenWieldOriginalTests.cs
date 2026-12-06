@@ -73,8 +73,10 @@ public sealed class AreaFollowerGivenWieldOriginalTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, new(1), AreaCompanionPlacement.HomeKey(virgil),
             AreaCompanionPlacement.Encode(at, NeighborDirection.XPlus)).Disposition);
         inventory.AttachCompanionHome(session, virgil, 1);
-        var combat = new AreaCombatHost(inventory, session: () => session);
-        var restock = new AreaRestockHost(session, inventory, AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!, new Screen());
+        var barter = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!;
+        // The viewer's combat host reads an item the session made from its prototype's stored fields (CombatPrototype).
+        var combat = new AreaCombatHost(inventory, barter.Prototype, () => session);
+        var restock = new AreaRestockHost(session, inventory, barter, new Screen());
         var world = new World(restock, combat, () => inventory.ItemScripts(session)!);
         session.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
         session.AttachItemWeights(prototype => prototypes.Item(prototype)?.Weight);
@@ -101,5 +103,11 @@ public sealed class AreaFollowerGivenWieldOriginalTests
         Assert.AreEqual(GameSessionFailure.None, wield.Failure, "wield");
         var wearing = session.QueryNpcWorn(virgil)?.Worn.Select(worn => worn.Item).ToArray() ?? [];
         CollectionAssert.IsSubsetOf(given, wearing, "both given items are worn");
+
+        // ARC-RENDER-4174 (BA1, BA7): his body shows the art of the armour he wears now, in his own window and in another one (the row is his home map's, the session answers by identity).
+        var row = own.Row(virgil)!;
+        var art = AreaNpcWornArt.Changed(row, virgil, session, item => combat.HeldItemFields(session, virgil, item)?.Item?.UseArtFragment);
+        Assert.IsNotNull(art, "his body art follows the armour he was given");
+        Console.WriteLine($"ARC-RENDER-4174 virgil worn art 0x{art:X8} (away window {awayWindow})");
     }
 }

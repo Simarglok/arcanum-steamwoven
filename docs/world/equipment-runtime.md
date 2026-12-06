@@ -193,8 +193,10 @@ palette, or the new item's part and palette; its fallen, walk and armed poses ar
 frame. The same item worn there keeps the map art (BA10). The session saves no art, so a loaded game derives it again. Not ready: the
 session keeps no history of the slot, so where an NPC's map art disagrees with its map data (an armour part with no body armour listed,
 or one its listed item does not give), a wear and removal that restores the data's slot shows the map art again, where the original
-leaves what its hooks wrote (#4176); a companion's body (its template is not redrawn), and an art whose file is missing keeps the old body (the original's missing-art repair is
+leaves what its hooks wrote (#4176), and an art whose file is missing keeps the old body (the original's missing-art repair is
 not run for it). Tests: `AreaNpcSessionWearTests`; native smoke `loot-worn` (`ARC-RENDER-4167`, also after a quick save and load).
+
+**Companion bodies (ARC-RENDER-4174, ledger BA1, BA7).** A companion is drawn from its template (the T0 body of its home map), so the same rule (`AreaNpcWornArt`, no second art rule) gives the art its body shows once the hero takes, gives or breaks its body armour: the viewer substitutes the template's body and visual at the drawing (`RefreshWornCompanions`, once per session revision, map and group), so the stand, walk, armed, fidget and attack art are read from the worn art. A companion of the shown window and a visitor of another window go through the same rule (the session answers by identity from the home map's seed). The session saves no art, so a loaded game or a new map derives it again. Not ready: the fallen pose of a companion (its own command wins over a fallen body; by code reading a down companion is not drawn lying, #4181). Tests: `AreaNpcSessionWearTests`, opt-in `AreaFollowerGivenWieldOriginalTests` (Virgil, both windows); native smoke `follow` (`ARC-RENDER-4174`, also after a quick save and load).
 
 ## Backgrounds (ARC-WORLD-069)
 

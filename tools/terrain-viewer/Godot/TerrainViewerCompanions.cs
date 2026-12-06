@@ -717,6 +717,8 @@ public partial class TerrainViewerApp
                 "out of combat mode Virgil's walk is set to pass critters");
             GD.Print("ARC-WORLD-075 native-smoke companion pass PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Script = speaker.ScriptId, PassesCritters = "wired", PcSide = PartySideLabel(), Parity = "NOT_VERIFIED" }));
+            // ARC-RENDER-4174: the hero takes his body armour; his drawn body shows the art he wears now, also after a quick save and load.
+            GD.Print($"ARC-RENDER-4174 follow {await WornCompanionStepAsync(_areaSession, companion.Entity, Require)}");
             GD.Print("ARC-WORLD-016 native-smoke follow PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Origin = new { speaker.WorldX, speaker.WorldY }, Pc = map.Chart.ToWorld(pc), Followed = world, Distance = FollowDistanceRules.Distance(cell, pc),
                 Plans = plans, Session = revision, Parity = "NOT_VERIFIED" }));
