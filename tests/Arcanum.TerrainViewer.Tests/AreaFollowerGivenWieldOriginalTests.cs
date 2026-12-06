@@ -94,7 +94,7 @@ public sealed class AreaFollowerGivenWieldOriginalTests
             Assert.AreEqual(GameSessionFailure.None, session.GiveItemToNpc(session.Version, virgil, made.Item!, inventory.InsertCheck, scripts: inventory.ItemScripts(session)).Failure, "give");
             given.Add(made.Item!);
         }
-        // The receipt only marks the NPC (flag 0x40, ledger FW2); its next AI gate does the wield.
+        // The receipt only marks the NPC (flag 0x40, ledger FG2); its next AI gate does the wield.
         Assert.IsTrue(session.QueryDanger(virgil).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.CheckWield), "the gift marked the follower for a re-wield");
         var wield = session.RewieldNpc(session.Version, virgil, allSlots: true, world);
         Console.WriteLine($"ARC-WORLD-4166 wield {wield.Disposition} {wield.Failure} " + string.Join("; ", wield.Steps.Select(step => $"{step.Slot} on={step.Wielded}")));

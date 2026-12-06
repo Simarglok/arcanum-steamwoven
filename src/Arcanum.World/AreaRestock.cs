@@ -274,7 +274,7 @@ public sealed class AreaRestockHost
             ? (map, holder)
             : _inventory.Resolver.CreatedMap(entity) is { } created && created.RuntimeMap == runtimeMap && created.Seed.Holders.FirstOrDefault(holder => holder.Entity == entity) is { } made
                 ? (created, made)
-                // ARC-WORLD-4166: an NPC that stands in another window of the map than the shown one (a follower the hero walked away from its home window with) is listed by the window the resolver kept for it.
+                // ARC-WORLD-4166: an NPC that stands in another window of the map than the shown one (a follower the hero walked away from its home window with) is listed by the window the resolver kept for it (read first by the combat host's identity lookup, which names the home map; this one reads nothing).
                 : _inventory.Resolver.Resolve(entity).Record is { } kept && kept.Map.RuntimeMap == runtimeMap && kept.Map.Seed.Holders.FirstOrDefault(holder => holder.Entity == entity) is { } windowed
                     ? (kept.Map, windowed) : null;
 
