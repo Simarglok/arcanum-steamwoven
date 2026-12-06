@@ -24,6 +24,11 @@ of them:
   (`bake.py bake --dry-run` first, or `kit_install.py`, which `./arcanum package`
   runs); the runtime falls back to the HD pack, so check the viewer's start-up
   `ARC-DEV-3475 kit:` line (part counts) and its per-part skip lines.
+- Every game or smoke run of an HD task passes `ARC_STEAMWOVEN_KIT`: from an Orca
+  workspace the viewer's climb never reaches the main checkout's baked folder.
+  Use that folder, or for unaccepted masters the task's own
+  `local/steamwoven-ui/work/<TASK>/baked`
+  ([playbook](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)).
 - A Codex batch name carries the task number; check that
   `local/steamwoven-ui/inbox/<name>/` does not exist before writing it, since
   all tasks share that folder.

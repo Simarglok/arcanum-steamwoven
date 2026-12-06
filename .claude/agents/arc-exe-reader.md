@@ -16,11 +16,16 @@ levels F0-F4).
   width, signedness, wrap); disassembly goes into the scratchpad or an ignored
   folder, never into tracked files. Reading in the main checkout is allowed,
   writing there is not.
+- Before reading, when `orca` is available, search earlier sessions
+  ([Earlier sessions](../../docs/workflow/orca.md#earlier-sessions)); a hit is a
+  lead, never a fact.
 - No source reconstruction of the original is used. Only free tools with free
   licences.
 - Run-time behaviour needs the function oracle (`./arcanum oracle`): say so and
   give the address instead of guessing.
-- At most 20 functions per call; list what remains.
+- At most 20 functions per call; list what remains. Return at most 40 lines plus
+  what remains. Called from an HD task, you answer the caller, which continues its
+  `steamwoven-hd` itself.
 
 Return prose only, no bytes, listings or decompiled text: per question the
 function address, the behaviour, the verdict ("reconstruction slip" or "in the

@@ -117,6 +117,34 @@ real-size row before anything else.
 8. **Scope.** A defect outside the task is a new issue, not a wider PR; a fix that changes an accepted part
    marks the old `final/` image as superseded.
 
+## Running an HD task in Orca
+
+For the calling session (an Orca task worker; a CLI session follows the same
+steps, minus the card) that runs `steamwoven-hd`
+([Orca](../workflow/orca.md)):
+
+- **Kit folder.** The workspace lives outside the main checkout, so the viewer's
+  climb to `local/steamwoven-ui/baked` fails
+  ([TRD SWI-PRV-4](steamwoven-interface-trd.md)) and a capture would silently
+  draw the pack. Every game or smoke run passes `ARC_STEAMWOVEN_KIT`: the main
+  checkout's `local/steamwoven-ui/baked`, or for masters the owner has not
+  accepted the task's own `local/steamwoven-ui/work/<TASK>/baked`, baked with
+  `kit_install.py --masters ... --out ...` from a copy of the accepted `masters/`
+  plus the task's candidates; candidates never reach the shared `masters/` and
+  `baked/`. The start-up `ARC-DEV-3475 kit:` line confirms the folder.
+- **Foreground.** Run `steamwoven-hd` with `run_in_background: false`, so the
+  worker does not sit idle with an open dispatch; continue it with `SendMessage`.
+- **Executable readings.** When it returns needing one, run `arc-exe-reader`
+  yourself, then continue the same `steamwoven-hd` with `SendMessage` (a fresh
+  start loses its measurements).
+- **Look review.** `steamwoven-look-reviewer` on every new composite; apply its
+  fixes yourself.
+- **Composite and OK.** Save, show and announce the composite as in
+  [Orca, Images](../workflow/orca.md#images); the owner's OK reaches the worker
+  only through the coordinator.
+- **Measuring.** `tools/steamwoven_ui/pngio.py` or ImageMagick `magick`, scratch
+  output in `mktemp -d`.
+
 ## Order of work
 
 1. The kit in the packaged game: the owner's look check of #3473; #3475 is merged.

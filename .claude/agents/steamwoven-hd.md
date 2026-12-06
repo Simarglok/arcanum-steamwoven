@@ -1,6 +1,6 @@
 ---
 name: steamwoven-hd
-description: HD specialist for one issue of the HD epics - Steamwoven interface kit (#2446 and its sub-epics #3544, #3545, #3546: kit parts, window backgrounds, wiring into the viewer, install) and world drawing in HD (#3538: relit look, HD terrain, HD town maps). Use it when a session works on such an issue: it measures the original, builds or wires the change in the session's worktree, runs the task's checks and produces the owner composite, then returns before any PR or merge. Give it the issue number, the worktree path, what is already done and any owner decision already taken.
+description: "HD specialist for one issue of the HD epics - Steamwoven interface kit (#2446 and its sub-epics #3544, #3545, #3546: kit parts, window backgrounds, wiring into the viewer, install) and world drawing in HD (#3538: relit look, HD terrain, HD town maps). Use it when a session works on such an issue: it measures the original, builds or wires the change in the session's worktree, runs the task's checks and produces the owner composite, then returns before any PR or merge. Give it the issue number, the worktree path, what is already done and any owner decision already taken."
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 ---
@@ -28,10 +28,13 @@ can decide.
 - **Measure the original first** and keep the numbers: positions and socket
   centres in original units, per-state pixel shift, mean colour of each region,
   stroke share of a dome or well, shadow darkening. Use short `python3` scripts
-  that write only to a scratch folder. Original behaviour (which frame a state
+  that write only to a scratch folder (`mktemp -d`, never a worktree or the main
+  checkout). The system `python3` has no Pillow: read and write PNG with
+  `tools/steamwoven_ui/pngio.py` (pure Python) or ImageMagick `magick`. Original behaviour (which frame a state
   shows, when a control is visible) comes from the executable exports; when the
   issue needs a reading you cannot settle in a few functions, return and ask the
-  caller to run `arc-exe-reader`.
+  caller to run `arc-exe-reader`; the caller continues you with `SendMessage`
+  (a fresh start loses your measurements).
 - **Pick the source by the playbook's order** (rule P pack first, Codex only where
   the pack fails, rule E, method A, difference cut, rules for rings and shadows)
   and state in the report why that source.
@@ -41,7 +44,16 @@ can decide.
 - **Kit parts**: `tools/steamwoven_ui/` tools, a `kit.json` row, `kit_check.py`,
   unit tests beside the tool. A part reaches the game only after install
   (`kit_install.py`, or `bake.py bake --dry-run` first); confirm it in the
-  viewer's start-up `kit:` line and its skip lines.
+  viewer's start-up `kit:` line and its skip lines. **Every game or smoke run
+  passes `ARC_STEAMWOVEN_KIT`**: from an Orca workspace the viewer's climb never
+  reaches the main checkout's baked folder
+  ([TRD SWI-PRV-4](../../docs/ui/steamwoven-interface-trd.md)). Use the main
+  checkout's `local/steamwoven-ui/baked` for accepted masters, or for masters
+  the owner has not accepted the task's own set
+  `local/steamwoven-ui/work/<TASK>/baked` (`kit_install.py --masters ... --out ...`
+  from a copy of the accepted `masters/` plus the candidates), so candidates
+  never reach the shared `masters/` and `baked/`. Check the `kit:` line names it
+  ([playbook](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)).
 - **Runs** go through the launch queue, blocking, one command per batch of checks:
   `./arcanum run --kind ... -- COMMAND`; smoke with `./arcanum smoke pr --auto`
   (plus `--stages map` and `./arcanum smoke self-test` when click or walk handling
