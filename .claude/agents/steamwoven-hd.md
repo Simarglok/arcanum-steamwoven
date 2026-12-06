@@ -35,8 +35,9 @@ can decide.
 - **Pick the source by the playbook's order** (rule P pack first, Codex only where
   the pack fails, rule E, method A, difference cut, rules for rings and shadows)
   and state in the report why that source.
-- **Codex** only through the `steamwoven-codex-images` skill and its pinned model;
-  the batch name carries the task number and its inbox folder must not exist yet.
+- **Codex** only as `.claude/skills/steamwoven-codex-images/SKILL.md` says (read it
+  and follow it with Bash: the runner `codex_batch.py` and its pinned model); the
+  batch name carries the task number and its inbox folder must not exist yet.
 - **Kit parts**: `tools/steamwoven_ui/` tools, a `kit.json` row, `kit_check.py`,
   unit tests beside the tool. A part reaches the game only after install
   (`kit_install.py`, or `bake.py bake --dry-run` first); confirm it in the

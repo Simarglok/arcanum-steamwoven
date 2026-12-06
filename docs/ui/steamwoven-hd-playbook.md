@@ -29,7 +29,7 @@ Animation art (stealth walk, armed walk) and script sounds are not HD work: they
   (SWI-RUN-3, [#3143](https://github.com/Simarglok/arcanum-steamwoven/issues/3143)). There is no
   generated chrome.
 - A window's kit background is whole or absent: a missing or wrong-sized piece makes the whole
-  background missing ([Bake and runtime](steamwoven-interface-trd.md#bake-and-runtime), SWI-BDR-2), and the
+  background missing ([the kit runtime](steamwoven-interface-trd.md#the-kit-runtime-arc-ui-2461)), and the
   window's fixtures, fields and many of its parts are drawn only over the kit background. So accepted parts
   of a window without its background stay invisible in the game (#3341, #3358): plan by window, not by
   batch of parts.
@@ -44,21 +44,25 @@ In this order (TRD [Asset kit](steamwoven-interface-trd.md#asset-kit) and
 
 1. **Rule P, pack first** (owner 2026-11-25, #3206): a good frame of the old HD pack, cut with an
    analytic alpha, plus the shared runtime shadow. Generate only where the frame is missing or poor.
-2. **Codex where the pack fails.** On a pack frame Codex redraws the symbol only (dome, ring and
-   texture stay), one symbol for all states. Parts under about 40 units are generated large and scaled
-   down (#3272). Simple geometry is drawn by rule (the triangles 757/758).
+2. **Codex where the pack fails.** A good pack frame keeps its own symbol (not recomputed, redrawn or
+   recoloured); Codex makes the part where the frame is missing or poor, with the neighbouring pack frames
+   as the style sample. The one exception is a symbol the pack reads wrongly, named by the owner (arts 74,
+   56, 86): Codex redraws only that symbol on the pack frame, one symbol for all states. Parts under about
+   40 units are made by Codex, generated large and scaled down (#3272). Simple geometry is drawn by rule
+   (the triangles 757/758).
 3. **Rule E, repeat the original** (owner 2026-11-26, #3269, #3270): cells inside a lit sign only where
    the original's frames show them (wells 359/360, arts 9/10, 299, the pilot glyphs); a sign solid in the
    original stays solid (the plus and minus 23/24/770/771, the triangles 757/758); signs at rest are
    solid; lamps carry a fine lattice; a sign keeps the original's share of its dome or well.
 4. **Method A for surfaces** (SWI-GEN-5): wood by Codex, metal, text and runtime zones from the original
-   by mask; seam target 1.8, gate 1.5.
+   by mask; seam target at most 1.8 (SWI-GEN-5), kit joins gated at 1.5 (SWI-VER-5).
 5. **Difference cut from the old HD frame** for labels and fixtures on a surface (#3299, #3321): inpaint
    the ground under the part and take the difference (lighter = fill with alpha, darker = a translucent
    shadow layer).
 6. **Backgrounds carry no parts.** Sockets, grids, rings, count fields, pits, doll corners and covers are
-   kit parts; under them the ground is what the original shows (black cells, #3342, #3360). The lens
-   ring is one part, `hardware.lens_ring` (#3296).
+   kit parts (some are still drawn as plain stand-ins until their part exists, see the kit runtime in the
+   TRD); under them the ground is what the original shows (black cells, #3342, #3360). The lens ring is
+   one part, `hardware.lens_ring` (#3296).
 7. **Rings.** A part has no ring of its own where the socket draws one (757/758 and 145 to 148, #3347);
    centre it on the socket first, then compare diameters.
 8. **Shadows.** The shared soft shadow (#3249); it grows with the part's diameter (#3348). Thin parts lying
