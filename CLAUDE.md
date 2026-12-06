@@ -21,7 +21,8 @@ how Claude works here and what the project is.
   as the CLI; [interface kit work](.claude/rules/steamwoven-kit.md)), skills in
   `.claude/skills/` (`/arc-task`, `/arc-finish`, `/arc-playtest-triage`,
   `/steamwoven-codex-images`) and subagents in `.claude/agents/`
-  (`arc-reviewer`, `arc-exe-reader`). `.claude/settings.json`,
+  (`arc-reviewer`, `arc-exe-reader`, and for the HD epics `steamwoven-hd` and
+  `steamwoven-look-reviewer`). `.claude/settings.json`,
   `.claude/settings.local.json` and `CLAUDE.local.md` are local and ignored;
   machine paths and personal notes go there or into local memory, never into git
   (a `CLAUDE.local.md` exists only in the checkout where it was made; local memory
