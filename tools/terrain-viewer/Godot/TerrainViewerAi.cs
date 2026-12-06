@@ -309,8 +309,10 @@ public partial class TerrainViewerApp
     /// <summary>ARC-DEV-126: the entity of the NPC the hero is talking or bartering with, or null. The original's dialog is suspended under a barter with the partner kept (GT139), and here the barter holds the merchant, so the merchant is a partner too.</summary>
     private string? ConversationPartnerEntity()
     {
-        if (ConversationOpen && _conversationSpeaker is { } speaker) return AreaConversationState.EntityId(speaker.Row);
-        return BarterOpen && _barter is { } barter ? barter.Merchant.Entity : ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null;
+        // ARC-WORLD-4183 (FG6, FG9): a follower's exchange window holds nobody, so the follower wields what it is given while the window is open.
+        var speaker = ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null;
+        var merchant = BarterOpen && _barter is { } barter ? barter.Merchant : null;
+        return AreaAiPartnerRules.Partner(speaker, merchant?.Entity, merchant?.Follower == true, ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null);
     }
 
     /// <summary>ARC-WORLD-115: the companions of the shown map the AI host runs (ARC-WORLD-119: every one standing here, following,
