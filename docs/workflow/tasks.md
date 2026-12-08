@@ -133,7 +133,9 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   merges a blocker lists the issues it unblocks in its report, and the
   coordinator moves them to `status:ready` (the nightly
   [backlog walk](orca.md#backlog-walk) does the same for one it finds left over,
-  and sets a missing `status:*` to `ready` when no blocker is open). An epic is a parent issue
+  and also repairs missing labels and parent epics, closes issues a merge
+  resolved, returns abandoned work to `ready` and turns text blockers into
+  relations; it leaves a written reason and anything in doubt alone). An epic is a parent issue
   (`--parent`, label `epic`) of its slices; the parent carries no code of its own
   and no PR.
 - **Life of an issue.** The coordinator creates it (labels `type:*`, `area:*`,
