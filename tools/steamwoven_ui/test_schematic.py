@@ -223,6 +223,47 @@ class Recolour(unittest.TestCase):
         self.assertEqual(layer[0, :, 0].tolist(), [255, 51, 153])
 
 
+class MirroredRing(unittest.TestCase):
+    REGION = {"left": 10.0, "right": 30.0, "bottom": 50.0, "fade": 1.5}
+
+    def cut_out(self) -> np.ndarray:
+        """In the region a slanted bar whose left part is dark and right part light; outside it, noise."""
+        rgba = np.random.default_rng(1).uniform(0, 255, (core.MH, core.MW, 4))
+        rgba[:184, 20:140] = 0                          # the region and all it can be read from
+        for y in range(40, 184):
+            x = 50 + (y - 40) // 8
+            rgba[y, x:x + 20] = (40, 40, 40, 255)
+            rgba[y, x + 20:x + 30] = (200, 200, 200, 255)
+        return rgba
+
+    def test_each_row_of_the_region_is_mirrored_about_its_own_centre(self):
+        before = self.cut_out()
+        after = core.mirror_rows(before, self.REGION)
+        for y in (60, 100, 150):                        # away from the faded bottom
+            x = 50 + (y - 40) // 8
+            self.assertTrue((after[y, x + 1:x + 9, 0] > 180).all(), y)      # the light part is on the left now
+            self.assertTrue((after[y, x + 12:x + 29, 0] < 60).all(), y)
+            opaque = np.flatnonzero(after[y, 30:116, 3] > 127) + 30
+            self.assertAlmostEqual((opaque[0] + opaque[-1]) / 2, x + 14.5, delta=1.0)   # the outline stays (the slant is kept)
+
+    def test_nothing_changes_outside_the_region(self):
+        before = self.cut_out()
+        kept = before.copy()
+        after = core.mirror_rows(before, self.REGION)
+        np.testing.assert_array_equal(before, kept)     # the input is not written
+        inside = np.zeros(before.shape[:2], bool)
+        inside[:180, 36:109] = True                     # units 10..30 and above 50 at 3.6 px
+        np.testing.assert_array_equal(after[~inside], before[~inside])
+        self.assertTrue((after[inside] != before[inside]).any())
+
+    def test_a_region_without_an_object_is_refused(self):
+        with self.assertRaises(core.InputError):
+            core.mirror_rows(np.zeros((core.MH, core.MW, 4)), self.REGION)
+
+    def test_only_the_rifle_record_has_the_rule(self):
+        self.assertEqual(set(core.MIRRORED_RINGS), {537})
+
+
 class ShapeBounds(unittest.TestCase):
     GOOD = {"iou": 0.85, "outline_recall": 0.75, "contour_recall": 0.85, "shift": [0.5, -0.5]}
 
