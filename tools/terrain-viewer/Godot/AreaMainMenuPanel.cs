@@ -103,6 +103,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
     internal AreaKitBackdrop? ShopKitBackdrop => _shopArt.KitBackdrop;
     /// <summary>ARC-UI-3296: the lens ring the editor's sheet takes over the kit's body, or null.</summary>
     internal Texture2D? ShopKitLensRing => _shopArt.KitLensRing;
+    internal Vector2? ShopKitLensCentre => _shopArt.KitLensCentre;
     /// <summary>ARC-UI-3041: the kit's body of the shop or the editor began, stopped or changed variant.</summary>
     internal event Action? ShopKitChanged;
     /// <summary>ARC-UI-3041: the merchant background art of the shop's barter window (235 or 825), which picks the kit piece of its side.</summary>

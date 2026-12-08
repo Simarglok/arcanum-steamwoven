@@ -50,12 +50,12 @@ public sealed class AreaLensPlaceTests
         {
             var corner = AreaKitLens.CornerOf(window) ?? throw new AssertFailedException(window.ToString());
             using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "tools", "steamwoven_ui", "zone_specs", spec + ".json")));
-            var lens = document.RootElement.GetProperty("lens_holes").EnumerateArray().Single().EnumerateArray().Select(value => value.GetInt32()).ToArray();
-            Assert.AreEqual((corner.X + AreaLensPlace.Side / 2.0) * SteamwovenKitTable.MasterPerUnit, lens[4], 1.0, spec + " centre x");
-            Assert.AreEqual((corner.Y + AreaLensPlace.Side / 2.0) * SteamwovenKitTable.MasterPerUnit + AreaKitLens.SurfaceTop, lens[5], 1.0, spec + " centre y");
+            var lens = document.RootElement.GetProperty("lens_holes").EnumerateArray().Single().EnumerateArray().Select(value => value.GetDouble()).ToArray();
+            Assert.AreEqual((corner.X + AreaLensPlace.Side / 2.0) * SteamwovenKitTable.MasterPerUnit, lens[4], 0.001, spec + " centre x");
+            Assert.AreEqual((corner.Y + AreaLensPlace.Side / 2.0) * SteamwovenKitTable.MasterPerUnit + AreaKitLens.SurfaceTop, lens[5], 0.001, spec + " centre y");
             // The opening is the ring's inner circle: 5 units of band lie between it and the ring's outer edge, and the ring part holds the whole of it.
-            Assert.AreEqual(159, lens[6], spec);
-            Assert.AreEqual(AreaKitLens.RingMaster / 2, lens[7], spec);
+            Assert.AreEqual(159.0, lens[6], spec);
+            Assert.AreEqual(AreaKitLens.RingMaster / 2.0, lens[7], spec);
         }
         // The loot, barter and map backgrounds and no kit have no composed surface.
         foreach (var window in new SteamwovenKitWindow?[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.WorldMap, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower, null }) Assert.IsNull(AreaKitLens.CornerOf(window), window.ToString());

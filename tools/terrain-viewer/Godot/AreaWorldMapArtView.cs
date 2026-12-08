@@ -229,7 +229,7 @@ public partial class AreaWorldMapArtView : Control
 
     private void RedrawForKit() => Redraw();
 
-    /// <summary>ARC-UI-3036 (census G13, G14: the map view, the continent view and the town map are the one window, interface mode 5): the kit's <c>backdrop.mapmain</c> shows under this window (the bar panel drew it), so the window draws no frame art of its own (art 138); the view, the buttons, the compass, the lens art and the cover over the view stay.</summary>
+    /// <summary>ARC-UI-3036 (census G13, G14: the map view, the continent view and the town map are the one window, interface mode 5): the kit's <c>backdrop.mapmain</c> shows under this window (the bar panel drew it), so the window draws no frame art of its own (art 138); the view, the buttons, the compass, the lens (the kit ring when the set holds it, ARC-UI-3296, else the lens art) and the cover over the view stay.</summary>
     internal bool KitBackgroundShown => AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.WorldMap;
 
     public override void _ExitTree()

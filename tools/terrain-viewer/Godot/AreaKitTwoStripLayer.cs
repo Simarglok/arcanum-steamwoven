@@ -1,5 +1,6 @@
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.TerrainViewer.Core;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -32,11 +33,14 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     /// <summary>ARC-UI-3296: the lens ring of the body's window while the kit is the screen's backdrop and the set holds it, else null.</summary>
     internal Texture2D? LensRing { get; private set; }
 
+    /// <summary>The centre of the lens on the drawn body piece, in canvas coordinates, with <see cref="LensRing"/>.</summary>
+    internal Vector2? LensCentre { get; private set; }
+
     /// <summary>The screen is closed or draws its own art: the body part is no longer held. <paramref name="loaded"/> is the set a failed composition had already loaded parts of (a part that did not load after the body did leaves the body
     /// unowned unless it is released here).</summary>
     internal void Release(SteamwovenKitSet? loaded = null)
     {
-        _parts = null; _backdrop = null; LensRing = null;
+        _parts = null; _backdrop = null; LensRing = null; LensCentre = null;
         _sampled.Clear();
         if ((loaded ?? _held) is { } held) SteamwovenKitStore.Retain(owner, held, []);
         _held = null;
@@ -68,11 +72,20 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
             backdrop = new(loadedOverlays.GetValueOrDefault(SteamwovenKitTable.BarterDoll.Part), loadedOverlays.GetValueOrDefault(SteamwovenKitTable.HeroDollCover.Part));
         }
         // ARC-UI-3296: a body that is a composed window surface with a lens (the creation editor's sheet) carries no ring: the window over it takes the kit's ring part.
+        // The ring stands on the lens of the body piece as drawn (whole device pixels), which at a fractional scale is not where the window over it stands.
         Texture2D? ring = null;
-        if (AreaKitLens.CornerOf(SteamwovenKitTable.Screens[screen].BodyWindow is { } own ? bodyWindow ?? own : null) is not null &&
-            SteamwovenKitComposer.LensRing(set, AreaKitLens.RingPart) is { } ringPart && SteamwovenKitStore.Texture(set, ringPart.Id) is { } ringTexture) { ring = ringTexture; held.Add(ringPart.Id); }
+        Vector2? centre = null;
+        if (AreaKitLens.CornerOf(SteamwovenKitTable.Screens[screen].BodyWindow is { } own ? bodyWindow ?? own : null) is { } corner &&
+            SteamwovenKitComposer.LensRing(set, AreaKitLens.RingPart) is { } ringPart && SteamwovenKitStore.Texture(set, ringPart.Id) is { } ringTexture)
+        {
+            ring = ringTexture;
+            held.Add(ringPart.Id);
+            var body = composed.BodyPieces[0].Rect;
+            var half = AreaLensPlace.Side / 2f;
+            centre = new Vector2(body.X + (corner.X + half) * body.Width / (float)AreaShopArtLayout.Window.Width, body.Y + (corner.Y + half) * body.Height / (float)AreaShopArtLayout.Window.Height);
+        }
         SteamwovenKitStore.Retain(owner, set, held);
-        _held = set; _backdrop = backdrop; LensRing = ring;
+        _held = set; _backdrop = backdrop; LensRing = ring; LensCentre = centre;
         // The sampled copies follow the textures drawn now (a rebaked set or another step gives new ones).
         foreach (var stale in _sampled.Keys.Where(key => loaded.All(item => !ReferenceEquals(item.Item1, key.Texture))).ToList()) _sampled.Remove(stale);
         _parts = loaded;

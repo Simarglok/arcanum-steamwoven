@@ -316,6 +316,14 @@ public partial class AreaCharacterSheetArtView : Control
         set { if (ReferenceEquals(_kitBodyLensRing, value)) return; _kitBodyLensRing = value; QueueRedraw(); }
     }
     private Texture2D? _kitBodyLensRing;
+
+    /// <summary>The centre of the kit body's lens in canvas coordinates.</summary>
+    public Vector2? KitBodyLensCentre
+    {
+        get => _kitBodyLensCentre;
+        set { if (_kitBodyLensCentre == value) return; _kitBodyLensCentre = value; QueueRedraw(); }
+    }
+    private Vector2? _kitBodyLensCentre;
     private readonly AreaKitLensRingView _lensRing = new();
 
     public override void _Draw()
@@ -356,7 +364,7 @@ public partial class AreaCharacterSheetArtView : Control
         // ARC-UI-2694: the lens's cover art over the round view (0x51DA80 after the mode's copy, as in the logbook), when it reads.
         // ARC-UI-3296: the kit's ring part replaces the lens art where the set holds it. The creation editor draws no lens art over its own art 22, but its kit body (the same composed surface) carries no ring, so it takes the ring here.
         var (lensX, lensY) = MenuScreen ? AreaKitLens.CornerOf(SteamwovenKitWindow.Character)!.Value : (AreaCharacterSheetArtLayout.Lens.X, AreaCharacterSheetArtLayout.Lens.Y);
-        var ringShown = (!MenuScreen || (_kitBody && KitBodyLensRing is not null)) && _lensRing.Show(AreaCharacterSheetArtLayout.LensArt, lensX, lensY, texture: MenuScreen ? KitBodyLensRing : null);
+        var ringShown = (!MenuScreen || (_kitBody && KitBodyLensRing is not null)) && _lensRing.Show(AreaCharacterSheetArtLayout.LensArt, lensX, lensY, texture: MenuScreen ? KitBodyLensRing : null, centre: MenuScreen ? KitBodyLensCentre : null);
         if (!ringShown) _lensRing.Clear();
         if (!ringShown && (!MenuScreen || _kitBody) && Art(AreaCharacterSheetArtLayout.LensArt) is { } lens)
         {

@@ -52,6 +52,9 @@ public partial class AreaShopArtView : Control
 
     /// <summary>ARC-UI-3296: the lens ring of the kit body's window, or null.</summary>
     internal Texture2D? KitLensRing { get; private set; }
+
+    /// <summary>The centre of that lens on the drawn body, in canvas coordinates.</summary>
+    internal Vector2? KitLensCentre { get; private set; }
     private AreaKitTwoStripLayer Kit => _editor ? _kitEditor : _kitShop;
     /// <summary>ARC-UI-3041: the kit's draws of the screen as of the last draw (top strip, body piece or pieces, bottom strip), null while the screen draws its own art.</summary>
     internal IReadOnlyList<SteamwovenKitDraw>? KitScreenForSelfTest => Kit.DrawsForSelfTest;
@@ -123,13 +126,13 @@ public partial class AreaShopArtView : Control
     {
         _kitShop.Release(); _kitEditor.Release();
         _ownBackdropDrawn = [];
-        PublishKitBody(null, null, null);
+        PublishKitBody(null, null, null, null);
     }
 
-    private void PublishKitBody(SteamwovenKitWindow? window, AreaKitBackdrop? backdrop, Texture2D? lensRing)
+    private void PublishKitBody(SteamwovenKitWindow? window, AreaKitBackdrop? backdrop, Texture2D? lensRing, Vector2? lensCentre)
     {
-        if (_kitBodyWindow == window && _kitBackdrop == backdrop && ReferenceEquals(KitLensRing, lensRing)) return;
-        (_kitBodyWindow, _kitBackdrop, KitLensRing) = (window, backdrop, lensRing);
+        if (_kitBodyWindow == window && _kitBackdrop == backdrop && ReferenceEquals(KitLensRing, lensRing) && KitLensCentre == lensCentre) return;
+        (_kitBodyWindow, _kitBackdrop, KitLensRing, KitLensCentre) = (window, backdrop, lensRing, lensCentre);
         KitBodyChanged?.Invoke();
     }
 
@@ -169,7 +172,7 @@ public partial class AreaShopArtView : Control
         var kit = Kit;
         kit.Compose(_zoned, GetViewportRect().Size, window);
         _ownBackdropDrawn = AreaCharacterArtDraw.Window(this, _art, -1, (kit, Position, Scale));
-        PublishKitBody(kit.Active ? window : null, kit.Backdrop, kit.LensRing);
+        PublishKitBody(kit.Active ? window : null, kit.Backdrop, kit.LensRing, kit.LensCentre);
         foreach (var button in AllButtons)
         {
             var (art, x, y) = AreaShopArtLayout.Button(button);

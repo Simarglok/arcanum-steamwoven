@@ -130,7 +130,7 @@ class ZoneSpec:
     halo_boxes: tuple[tuple[int, int, int, int], ...] = ()       # ARC-UI-3101: boxes round a part with a dark halo (a gear, an oval): the wood weight is 1 outside the part's own light shape
     part_boxes: tuple[tuple[int, ...], ...] = ()                 # ARC-UI-3248: (x0, y0, x1, y1[, close]): a part that is no ellipse and must stay whole (the name plate with its scrolls, the schematic's bar button): wood outside its light shape, the original's pixels inside it
     disc_boxes: tuple[tuple[int, int, int, int, int, int, int, int], ...] = ()   # ARC-UI-3101: (x0, y0, x1, y1, dx0, dy0, dx1, dy1): the wood weight is 1 in the box outside the ellipse of the disc box (a lens, a round button), 0 inside
-    lens_holes: tuple[tuple[int, int, int, int, int, int, int, int], ...] = ()   # ARC-UI-3296: (x0, y0, x1, y1, cx, cy, hole_r, ring_r): a lens whose ring is a kit part: wood in the box everywhere outside the open circle (cx, cy, hole_r), the ring's shadow (radius ring_r) on it
+    lens_holes: tuple[tuple[int, int, int, int, int, int, int, int], ...] = ()   # ARC-UI-3296: (x0, y0, x1, y1, cx, cy, hole_r, ring_r; the centre may be a fraction of a pixel): a lens whose ring is a kit part: wood in the box everywhere outside the open circle (cx, cy, hole_r), the ring's shadow (radius ring_r) on it
     lens_donor: tuple[int, int] | None = None                    # ARC-UI-3296: the top left corner, in the donor image (`--donor`), of a square of clean wood of side 2 * LENS_FILL that replaces the generated ring round each lens
     dot_bands: tuple[tuple[int, int], ...] | None = None         # ARC-UI-3164: rows (top, bottom) where the ORIGINAL's rows of dots are kept; None = everywhere
     wood_boxes: tuple[tuple[int, int, int, int], ...] = ()       # ARC-UI-3165: master-pixel boxes where the Codex wood shows whole: the letters baked into the wood go
@@ -188,7 +188,7 @@ def load_spec(path: Path) -> ZoneSpec:
             raise ComposeError(f"spec {path}: lens_holes is a list")
         out = []
         for d in value:
-            if not (isinstance(d, list) and len(d) == 8 and all(_is_int(v) for v in d) and 0 < d[6] < d[7] and 0 <= d[0] <= d[4] - d[7] and d[4] + d[7] <= d[2] and 0 <= d[1] <= d[5] - d[7] and d[5] + d[7] <= d[3]):
+            if not (isinstance(d, list) and len(d) == 8 and all(_is_int(v) for v in d[:4] + d[6:]) and all(_is_int(v) or isinstance(v, float) for v in d[4:6]) and 0 < d[6] < d[7] and 0 <= d[0] <= d[4] - d[7] and d[4] + d[7] <= d[2] and 0 <= d[1] <= d[5] - d[7] and d[5] + d[7] <= d[3]):
                 raise ComposeError(f"spec {path}: lens_holes entries are [x0, y0, x1, y1, cx, cy, hole_r, ring_r]: the ring's circle (ring_r larger than hole_r) lies inside the box")
             out.append(tuple(d))
         return tuple(out)
@@ -874,8 +874,8 @@ def fill_lens_wood(image: pngio.Image, donor: pngio.Image, lenses: tuple, origin
     for _x0, _y0, _x1, _y1, cx, cy, hole, _ring in lenses:
         samples = [[[], [], []] for _ in range(LENS_SECTORS)]
         inner, outer = LENS_SAMPLE
-        for y in range(max(rows[0], cy - outer), min(rows[1], cy + outer + 1)):
-            for x in range(max(0, cx - outer), min(image.w, cx + outer + 1)):
+        for y in range(max(rows[0], int(cy - outer)), min(rows[1], int(cy + outer) + 2)):
+            for x in range(max(0, int(cx - outer)), min(image.w, int(cx + outer) + 2)):
                 if wood[y * image.w + x] < 250 or not inner <= math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= outer:
                     continue
                 sector = int((math.atan2(y + 0.5 - cy, x + 0.5 - cx) / (2 * math.pi) % 1.0) * LENS_SECTORS) % LENS_SECTORS
@@ -886,8 +886,9 @@ def fill_lens_wood(image: pngio.Image, donor: pngio.Image, lenses: tuple, origin
             raise ComposeError(f"no wood round the lens at {(cx, cy)} to take the donor's level from")
         near = lambda i: min(known, key=lambda k: min((k - i) % LENS_SECTORS, (i - k) % LENS_SECTORS))
         shift = [[middle(samples[near(i)][c]) - donor_level[c] for c in range(3)] for i in range(LENS_SECTORS)]
-        for y in range(max(rows[0], cy - LENS_FILL), min(rows[1], cy + LENS_FILL)):
-            for x in range(max(0, cx - LENS_FILL), min(image.w, cx + LENS_FILL)):
+        left, top = int(round(cx)) - LENS_FILL, int(round(cy)) - LENS_FILL
+        for y in range(max(rows[0], top), min(rows[1], top + side)):
+            for x in range(max(0, left), min(image.w, left + side)):
                 dx, dy = x + 0.5 - cx, y + 0.5 - cy
                 distance = math.hypot(dx, dy)
                 weight = min(1.0, (LENS_FILL - distance) / LENS_FILL_FEATHER, distance - hole + 1.0)
@@ -895,7 +896,7 @@ def fill_lens_wood(image: pngio.Image, donor: pngio.Image, lenses: tuple, origin
                     continue
                 turn = (math.atan2(dy, dx) / (2 * math.pi) % 1.0) * LENS_SECTORS - 0.5
                 low, part = int(math.floor(turn)), turn - math.floor(turn)
-                source = donor.pixel(ox + x - (cx - LENS_FILL), oy + y - (cy - LENS_FILL))
+                source = donor.pixel(ox + x - left, oy + y - top)
                 i = (y * image.w + x) * 4
                 for c in range(3):
                     level = shift[low % LENS_SECTORS][c] * (1 - part) + shift[(low + 1) % LENS_SECTORS][c] * part

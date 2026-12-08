@@ -392,13 +392,14 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
     public void SetPortrait(Texture2D? portrait) => _portrait = portrait;
 
     /// <summary>ARC-UI-3041: the creation editor's screen draws the kit's character window background under this sheet (or stopped doing so): the sheet's art view skips its own art 22 exactly then.</summary>
-    internal void SetKitBody(bool shown, Texture2D? lensRing) { if (_artView is not null) { _artView.KitBody = shown; _artView.KitBodyLensRing = lensRing; } _kitBodyShown = shown; _kitBodyLensRing = lensRing; }
+    internal void SetKitBody(bool shown, Texture2D? lensRing, Vector2? lensCentre) { if (_artView is not null) { _artView.KitBody = shown; _artView.KitBodyLensRing = lensRing; _artView.KitBodyLensCentre = lensCentre; } (_kitBodyShown, _kitBodyLensRing, _kitBodyLensCentre) = (shown, lensRing, lensCentre); }
     private bool _kitBodyShown;
     private Texture2D? _kitBodyLensRing;
+    private Vector2? _kitBodyLensCentre;
 
     private void BuildArtView()
     {
-        _artView = new AreaCharacterSheetArtView { MenuScreen = _creation, KitBody = _kitBodyShown, KitBodyLensRing = _kitBodyLensRing };
+        _artView = new AreaCharacterSheetArtView { MenuScreen = _creation, KitBody = _kitBodyShown, KitBodyLensRing = _kitBodyLensRing, KitBodyLensCentre = _kitBodyLensCentre };
         AddChild(_artView);
         if (!_creation) { _roundView = new AreaRoundView(); AddChild(_roundView); }
         var (px, py, pw, ph) = AreaCharacterSheetArtLayout.Panel;
