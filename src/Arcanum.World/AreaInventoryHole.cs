@@ -55,7 +55,7 @@ public static class AreaInventoryHole
     public static bool Contains(AreaInventoryMode mode, float x, float y)
     {
         var (left, top) = Corner(mode);
-        var side = AreaLensPlace.Side; // ARC-UI-3101: 92 over a kit surface with a ring
+        const int side = AreaLensPlace.Side;
         return x >= left && x < left + side && y >= top && y < top + side;
     }
 

@@ -27,12 +27,14 @@ public partial class TerrainViewerApp
         KitFixture = new(0.95f, 0.95f, 0.2f), KitSheetButton = new(0.1f, 0.85f, 0.9f), KitHardware = new(0.5f, 0.45f, 0.3f),
         KitRound = new(0.1f, 0.9f, 0.6f), KitRoundPressed = new(0.9f, 0.1f, 0.9f), KitRoundHover = new(0.6f, 0.95f, 0.9f),
         KitFace = new(0.05f, 0.55f, 0.95f), KitFacePressed = new(0.95f, 0.35f, 0.05f), KitFaceHover = new(0.55f, 0.05f, 0.65f),
+        KitLensRingColour = new(0.95f, 0.6f, 0.75f),
         KitRing = new(0.4f, 0.95f, 0.05f), KitRingPressed = new(0.95f, 0.05f, 0.2f), KitRingHover = new(0.05f, 0.95f, 0.3f);
 
     /// <summary>The synthetic kit: part, master size and colour. The strips are the manifest's provisional 150 and 570 px; the caps are 120 px wide.</summary>
     private static IReadOnlyList<(string Id, int Width, int Height, Color Colour)> SyntheticKitParts { get; } =
     [
         ("board.inttop", 2880, 150, KitTop), ("board.intbotom", 2880, 570, KitBottom),
+        (AreaKitLens.RingPart, AreaKitLens.RingMaster, AreaKitLens.RingMaster, KitLensRingColour), (AreaKitLens.FilledRingPart, AreaKitLens.RingMaster, AreaKitLens.RingMaster, KitLensRingColour),
         ("cap.top_strip_left", 120, 150, KitCapLeft), ("cap.top_strip_right", 120, 150, KitCapRight),
         ("cap.bottom_strip_left", 120, 570, KitCapLeft), ("cap.bottom_strip_right", 120, 570, KitCapRight),
         // ARC-UI-2481: the hardware layers of the two HUD strips (master sizes of tools/steamwoven_ui/hardware_build.py; the smoke lays them at the table's places and checks they stay inside the strip).
@@ -117,6 +119,16 @@ public partial class TerrainViewerApp
                 {
                     image.Fill(new Color(0, 0, 0, 0));
                     image.FillRect(new Rect2I(baked / 4, bakedHeight / 4, baked / 2, bakedHeight / 2), colour);
+                }
+                else if (id == AreaKitLens.RingPart || id == AreaKitLens.FilledRingPart)  // ARC-UI-3296: a ring of the part's shape (radii 159 to 177 of 354 px), open inside and outside
+                {
+                    image.Fill(new Color(0, 0, 0, 0));
+                    for (var py = 0; py < bakedHeight; py++)
+                        for (var px = 0; px < baked; px++)
+                        {
+                            var distance = new Vector2(px + 0.5f - baked / 2f, py + 0.5f - bakedHeight / 2f).Length() * AreaKitLens.RingMaster / baked;
+                            if (distance is >= 159f and <= 177f) image.SetPixel(px, py, colour);
+                        }
                 }
                 else image.Fill(colour);
                 if (image.SavePng(System.IO.Path.Combine(directory, id + ".png")) != Error.Ok) throw new InvalidOperationException("ARC-UI-2461 synthetic kit part not saved: " + id);
@@ -338,6 +350,9 @@ public partial class TerrainViewerApp
         require(drawn is not null && composed is not null && drawn.SequenceEqual(composed.AllDraws), $"[{tag}] the {art.Name} screen draws the composer's plan (got {(drawn is null ? "none" : string.Join(" ", drawn.Select(draw => draw.PartId + draw.Rect)))})");
         require(art.OwnDrawn().Count == 0, $"[{tag}] over the kit the screen draws none of its own strip arts (drew {string.Join(",", art.OwnDrawn())})");
         require(!art.FrameOwnArt(), $"[{tag}] the window over the {art.Name} body draws none of its own backdrop art");
+        // ARC-UI-3296: the creation editor's body is the character surface, which carries no ring: the sheet over it shows the kit's ring part once.
+        if (SteamwovenKitTable.Screens[art.Screen].BodyWindow == SteamwovenKitWindow.Character)
+            require(AreaKitLensRing.ShownForSelfTest.SequenceEqual([AreaKitLens.RingPart]), $"[{tag}] the creation editor's sheet shows the kit's ring once (got {string.Join(",", AreaKitLensRing.ShownForSelfTest)})");
         if (composed is null || drawn is null) return;
         for (var i = 0; i < drawn.Count; i++)
             require(art.Nearest(i) == drawn[i].Exact, $"[{tag}] part {drawn[i].PartId} is sampled {(drawn[i].Exact ? "nearest" : "linear")} as its draw is {(drawn[i].Exact ? "exact" : "scaled")}");
@@ -443,6 +458,7 @@ public partial class TerrainViewerApp
         var zone = SteamwovenWindowZone.ZoneOf(plan);
         require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.WorldMap && panel.KitForSelfTest.Background.Count == 1 && view.KitBackgroundShown, $"[{tag}] the open world map takes the kit's map background (window {AreaGameBarPanel.KitBackgroundWindow}, pieces {panel.KitForSelfTest.Background.Count})");
         require(AreaLensPlace.Unified, $"[{tag}] with the kit's map background published the lenses stand at the kit's common place (ARC-UI-2714, ARC-UI-3143)");
+        RequireOneLensRing(tag, "world map", true, require);
         var piece = panel.KitForSelfTest.Background.Single();
         require(piece.Rect.X == zone.X && piece.Rect.Right == zone.Right && piece.Rect.Y == zone.Y && piece.Rect.Bottom == zone.Bottom, $"[{tag}] the map background tiles the zone {zone}, got {piece.Rect}");
         // Where each probe stands: a bare piece of the frame (left of the zoom button, clear of the buttons and the lens) is the kit's colour; the centre of the map view and of the lens are not (the view draws its own black and picture, the lens the game's view).
@@ -490,6 +506,33 @@ public partial class TerrainViewerApp
         CloseWorldMapByPlayer(); await frames(3);
         restore();
         panel.Relayout(); await frames(4);
+    }
+
+    /// <summary>
+    /// ARC-UI-3296 (AC1): the open window shows its lens ring exactly once. With <paramref name="kitRing"/> one view draws the kit's part (read back by pixel on its band, nothing of it inside the lens) and no lens art is drawn;
+    /// without, no ring view shows and the old lens art's ring is drawn.
+    /// </summary>
+    private void RequireOneLensRing(string tag, string name, bool kitRing, Action<bool, string> require)
+    {
+        var shown = AreaKitLensRing.ShownForSelfTest;
+        if (!kitRing)
+        {
+            require(shown.Count == 0 && AreaKitLensRing.ArtRingsForSelfTest > 0, $"[{tag}] the {name} window draws the old lens art's ring and no kit ring (kit rings {shown.Count}, art draws {AreaKitLensRing.ArtRingsForSelfTest})");
+            return;
+        }
+        require(shown.SequenceEqual([AreaKitLens.RingPart]) && AreaKitLensRing.ArtRingsForSelfTest == 0, $"[{tag}] the {name} window shows one ring, the kit's part (kit rings {string.Join(",", shown)}, art draws {AreaKitLensRing.ArtRingsForSelfTest})");
+        var lenses = AreaRoundView.VisibleRects();
+        if (KitLookCapture || lenses.Count != 1) return;
+        using var image = GetViewport().GetTexture().GetImage();
+        var ratio = new Vector2(image.GetWidth(), image.GetHeight()) / GetViewport().GetVisibleRect().Size;
+        var centre = lenses[0].GetCenter();
+        Color At(float radius, Vector2 direction) { var point = (centre + direction * radius) * ratio; return image.GetPixel(Math.Clamp((int)point.X, 0, image.GetWidth() - 1), Math.Clamp((int)point.Y, 0, image.GetHeight() - 1)); }
+        var unit = lenses[0].Size.X / AreaLensPlace.Side;
+        foreach (var direction in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
+        {
+            var (band, inside) = (At(46.7f * unit, direction), At(40f * unit, direction));
+            require(Near(band, KitLensRingColour) && !Near(inside, KitLensRingColour), $"[{tag}] the {name} window's ring lies round the lens circle at {direction} (band {band}, inside {inside})");
+        }
     }
 
     private static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) < 0.02f && Math.Abs(a.G - b.G) < 0.02f && Math.Abs(a.B - b.B) < 0.02f;
@@ -564,6 +607,7 @@ public partial class TerrainViewerApp
                 // The hero's doll cover shows on a pile too (only the body's doll view needs a body), so it is asserted positively.
                 require(!area.HeroDoll || covers.Contains(341), $"[{tag}] the hero's doll cover is the kit's when its view is on (kit covers {string.Join(",", covers)})");
                 require(covers.Contains(349) == area.BodyDoll && covers.Contains(341) == area.HeroDoll, $"[{tag}] the doll covers it draws are the kit's (kit covers {string.Join(",", covers)}, body doll {area.BodyDoll}, hero doll {area.HeroDoll})");
+                RequireOneLensRing(tag, "loot", true, require);
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open", frames);
                 EndInventory();
                 await frames(3);
@@ -656,7 +700,7 @@ public partial class TerrainViewerApp
     /// of the zone's pixels (sampled) that are the window's kit colours says which one shows: most of the zone with the kit, none without (<paramref name="kit"/> false: the set lacks each window's backdrop, the
     /// window's own art stands). The window's controls, text and holes are drawn either way. The identify and repair windows are the inventory's draw path (<c>WindowOf</c> is unit-tested).
     /// </summary>
-    private async Task CheckKitWindowBackgroundsAsync(AreaGameBarPanel panel, SteamwovenHudPlan plan, string tag, Func<int, Task> frames, Action<bool, string> require, bool kit, bool fixtures = true, bool sheetComplete = true)
+    private async Task CheckKitWindowBackgroundsAsync(AreaGameBarPanel panel, SteamwovenHudPlan plan, string tag, Func<int, Task> frames, Action<bool, string> require, bool kit, bool fixtures = true, bool sheetComplete = true, bool lensRing = true)
     {
         var zone = SteamwovenWindowZone.ZoneOf(plan);
         (string Name, Action Open, Func<bool> IsOpen, Action Close, SteamwovenKitWindow Window, Color[] Colours)[] windows =
@@ -686,10 +730,11 @@ public partial class TerrainViewerApp
             var expectedFixtures = kitHere && fixtures ? SteamwovenKitTable.PartsOf(window).Order().ToArray() : [];
             require(AreaKitFixtures.ShownForSelfTest.SequenceEqual(expectedFixtures), $"[{tag}] the {name} window shows {(expectedFixtures.Length > 0 ? "its fixtures" : "no fixture")} from the kit (got {string.Join(", ", AreaKitFixtures.ShownForSelfTest)})");
             require(expectedFixtures.Where(id => !id.EndsWith("_hover", StringComparison.Ordinal) && !id.EndsWith("_pressed", StringComparison.Ordinal)).All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)) && (expectedFixtures.Length > 0 || AreaKitFixtures.DrawnForSelfTest.Count == 0), $"[{tag}] the {name} window draws every fixture the kit has (drawn {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
-            // ARC-UI-3101: a surface that carries its lens ring puts the lens at the circle inside it (92 units, its own place), no ring art over it; without the surface the original's 89 units.
+            // ARC-UI-3101, ARC-UI-3296: a composed surface puts the lens at its own place; the lens is 89 units either way, and its ring is drawn once.
             require(AreaLensPlace.Surface == (kitHere ? AreaKitLens.CornerOf(window) : null), $"[{tag}] the {name} window's lens place is {(kitHere ? "the surface's" : "its own")} (got {AreaLensPlace.Surface})");
             var lensUnit = SteamwovenWindowZone.UnitScale(plan);
-            foreach (var lens in AreaRoundView.VisibleRects()) require(Math.Abs(lens.Size.X - (kitHere ? AreaLensPlace.SurfaceSide : 89) * lensUnit) <= 1, $"[{tag}] the {name} lens is {(kitHere ? AreaLensPlace.SurfaceSide : 89)} units wide ({lens.Size.X / lensUnit:F2})");
+            foreach (var lens in AreaRoundView.VisibleRects()) require(Math.Abs(lens.Size.X - AreaLensPlace.Side * lensUnit) <= 1, $"[{tag}] the {name} lens is {AreaLensPlace.Side} units wide ({lens.Size.X / lensUnit:F2})");
+            RequireOneLensRing(tag, name, kitHere && lensRing, require);
             using (var shot = GetViewport().GetTexture().GetImage())
             {
                 var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
@@ -732,7 +777,7 @@ public partial class TerrainViewerApp
                         require(KitLookCapture || Math.Abs(probe.R - kitColour.R) < .12f && Math.Abs(probe.G - kitColour.G) < .12f && Math.Abs(probe.B - kitColour.B) < .12f, $"[{tag}] the sheet's {what} is drawn from the kit part at ({wx}, {wy}) (got {probe})");
                     }
             }
-            await CaptureHudAsync("steamwoven-" + tag + "-" + name + (kit ? (fixtures ? (sheetComplete ? "-kit" : "-kit-incomplete") : "-kit-standin") : "-own"), frames);
+            await CaptureHudAsync("steamwoven-" + tag + "-" + name + (!lensRing ? "-kit-lensless" : kit ? (fixtures ? (sheetComplete ? "-kit" : "-kit-incomplete") : "-kit-standin") : "-own"), frames);
             close();
             await frames(4);
             require(!isOpen() && AreaGameBarPanel.KitBackgroundWindow is null, $"[{tag}] the {name} window's kit background goes with it");
@@ -964,6 +1009,7 @@ public partial class TerrainViewerApp
         var noGlyphRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-noglyph-").FullName;
         var ringlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-ringless-").FullName;
         var roundlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-roundless-").FullName;
+        var lenslessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-lensless-").FullName;
         var socketlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-socketless-").FullName;
         var savedHd = _gameSettings.HdInterface;
         var done = new HashSet<(string, SteamwovenStep)>();
@@ -1100,6 +1146,7 @@ public partial class TerrainViewerApp
                     var frame = _barterPanel?.GridAreaForSelfTest;
                     require(BarterOpen && _barterPanel is { KitState.InZone: true } && frame is { KitBackdrop: not null, BarterLook: true } && frame.KitDrawForSelfTest is { Background: false, Pack: false }, $"[{tag}] the open barter window takes the kit background and its frame draws no background art (frame {frame?.KitDrawForSelfTest}, kit {frame?.KitBackdrop is not null})");
                     require(panel.KitForSelfTest.Background.Count == 2 && panel.KitForSelfTest.Background[0].PartId is "backdrop.barter" or "backdrop.barter_follower", $"[{tag}] the barter window's kit background is the merchant piece and the inventory piece");
+                    RequireOneLensRing(tag, "barter", true, require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
                     CloseBarterByPlayer(); await frames(3);
                     require(!BarterOpen && frame!.KitBackdrop is null, $"[{tag}] closing the barter window drops the kit background from its frame");
@@ -1150,6 +1197,12 @@ public partial class TerrainViewerApp
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowBackgroundsAsync(panel, plan, tag, frames, require, kit: true);
+                // ARC-UI-3296: a set without the lens ring part keeps the kit's background and every window draws the old lens art's ring.
+                Ensure("lensless", lenslessRoot, step, AreaKitLens.RingPart);
+                SteamwovenKitStore.UseRoot(lenslessRoot);
+                panel.Relayout();
+                await frames(4);
+                await CheckKitWindowBackgroundsAsync(panel, plan, tag, frames, require, kit: true, lensRing: false);
                 // ARC-UI-3098: a set without the fixtures keeps the kit's background and every window draws its stand-ins for them (no fixture shown); ARC-UI-3321: the character window keeps its own art instead.
                 Ensure("fixtureless", fixturelessRoot, step, [.. SteamwovenKitTable.FixtureUnits.Keys]);
                 SteamwovenKitStore.UseRoot(fixturelessRoot);
@@ -1240,7 +1293,7 @@ public partial class TerrainViewerApp
             SyncInterfaceHd();
             panel.Relayout();
             await frames(3);
-            foreach (var folder in new[] { root, fallbackRoot, sheetlessRoot, roundlessRoot, noMapRoot, backdroplessRoot, noGlyphRoot, fixturelessRoot, socketlessRoot, ringlessRoot, facelessRoot })
+            foreach (var folder in new[] { root, fallbackRoot, sheetlessRoot, roundlessRoot, noMapRoot, backdroplessRoot, noGlyphRoot, fixturelessRoot, socketlessRoot, ringlessRoot, facelessRoot, lenslessRoot })
                 try { System.IO.Directory.Delete(folder, true); } catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException) { GD.Print("ARC-UI-2461 synthetic kit not removed: " + folder); }
         }
     }

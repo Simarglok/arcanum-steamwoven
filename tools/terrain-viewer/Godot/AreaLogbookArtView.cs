@@ -68,6 +68,8 @@ public partial class AreaLogbookArtView : Control
 
     private static bool KitBackgroundShown => AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Logbook;
 
+    private readonly AreaKitLensRingView _lensRing = new();
+
     public override void _Ready()
     {
         Name = "LogbookArt";
@@ -75,6 +77,7 @@ public partial class AreaLogbookArtView : Control
         MouseFilter = MouseFilterEnum.Stop;
         TextureFilter = TextureFilterEnum.Nearest;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_lensRing);
         Visible = false;
     }
 
@@ -229,8 +232,12 @@ public partial class AreaLogbookArtView : Control
             if (Texture(art, TabFrame(i)) is { } texture) DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
         }
         // ARC-UI-098: the lens's art over the copy of the game view (0x51DA80 after the mode's copy, LB23), drawn when it reads.
-        if (!AreaLensPlace.SurfaceRing && Texture(AreaLogbookArtLayout.LensArt) is { } lens) // ARC-UI-3101: the kit surface carries the ring
+        // ARC-UI-3296: the kit's ring part replaces the lens art where the set holds it.
+        if (!_lensRing.Show(AreaLogbookArtLayout.LensArt, AreaLogbookArtLayout.Lens.X, AreaLogbookArtLayout.Lens.Y) && Texture(AreaLogbookArtLayout.LensArt) is { } lens)
+        {
+            _lensRing.UseArt();
             DrawTextureRect(lens, new Rect2(AreaLogbookArtLayout.Lens.X, AreaLogbookArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
+        }
         if (HasPrevious && Texture(AreaLogbookArtLayout.PreviousArt, PageFrame(-1, AreaLogbookArtLayout.PreviousArt)) is { } previous)
             DrawTextureRect(previous, new Rect2(AreaLogbookArtLayout.PreviousCorner.X, AreaLogbookArtLayout.PreviousCorner.Y, previous.GetWidth(), previous.GetHeight()), false);
         if (HasNext && Texture(AreaLogbookArtLayout.NextArt, PageFrame(1, AreaLogbookArtLayout.NextArt)) is { } next)

@@ -619,6 +619,9 @@ public static class SteamwovenKitComposer
     public static SteamwovenKitPart? Fixture(SteamwovenKitSet set, string id) =>
         SteamwovenKitTable.PartUnits(id) is { } units ? Held(set, id, SteamwovenKitTable.MasterOf(units.Width), SteamwovenKitTable.MasterOf(units.Height)) : null;
 
+    /// <summary>ARC-UI-3296: the lens ring part <paramref name="id"/> (<see cref="AreaKitLens"/>) when the set holds it at the ring's size at the step, else null (the window draws the old lens art).</summary>
+    public static SteamwovenKitPart? LensRing(SteamwovenKitSet set, string id) => Held(set, id, AreaKitLens.RingMaster, AreaKitLens.RingMaster);
+
     /// <summary>The size of a cover in original units: its master size over 3.6 master px per unit.</summary>
     public static (double Width, double Height) CoverUnits(SteamwovenKitCover cover) => (cover.MasterWidth / SteamwovenKitTable.MasterPerUnit, cover.MasterHeight / SteamwovenKitTable.MasterPerUnit);
 

@@ -29,11 +29,14 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     /// kit is not the screen's backdrop or the body window has no overlays (a screen with a body part of its own).</summary>
     internal AreaKitBackdrop? Backdrop => _parts is not null ? _backdrop : null;
 
+    /// <summary>ARC-UI-3296: the lens ring of the body's window while the kit is the screen's backdrop and the set holds it, else null.</summary>
+    internal Texture2D? LensRing { get; private set; }
+
     /// <summary>The screen is closed or draws its own art: the body part is no longer held. <paramref name="loaded"/> is the set a failed composition had already loaded parts of (a part that did not load after the body did leaves the body
     /// unowned unless it is released here).</summary>
     internal void Release(SteamwovenKitSet? loaded = null)
     {
-        _parts = null; _backdrop = null;
+        _parts = null; _backdrop = null; LensRing = null;
         _sampled.Clear();
         if ((loaded ?? _held) is { } held) SteamwovenKitStore.Retain(owner, held, []);
         _held = null;
@@ -64,8 +67,12 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
                 if (SteamwovenKitComposer.Overlay(set, overlay) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { loadedOverlays[overlay.Part] = new(texture, overlay.UnitWidth, overlay.UnitHeight); held.Add(part.Id); }
             backdrop = new(loadedOverlays.GetValueOrDefault(SteamwovenKitTable.BarterDoll.Part), loadedOverlays.GetValueOrDefault(SteamwovenKitTable.HeroDollCover.Part));
         }
+        // ARC-UI-3296: a body that is a composed window surface with a lens (the creation editor's sheet) carries no ring: the window over it takes the kit's ring part.
+        Texture2D? ring = null;
+        if (AreaKitLens.CornerOf(SteamwovenKitTable.Screens[screen].BodyWindow is { } own ? bodyWindow ?? own : null) is not null &&
+            SteamwovenKitComposer.LensRing(set, AreaKitLens.RingPart) is { } ringPart && SteamwovenKitStore.Texture(set, ringPart.Id) is { } ringTexture) { ring = ringTexture; held.Add(ringPart.Id); }
         SteamwovenKitStore.Retain(owner, set, held);
-        _held = set; _backdrop = backdrop;
+        _held = set; _backdrop = backdrop; LensRing = ring;
         // The sampled copies follow the textures drawn now (a rebaked set or another step gives new ones).
         foreach (var stale in _sampled.Keys.Where(key => loaded.All(item => !ReferenceEquals(item.Item1, key.Texture))).ToList()) _sampled.Remove(stale);
         _parts = loaded;

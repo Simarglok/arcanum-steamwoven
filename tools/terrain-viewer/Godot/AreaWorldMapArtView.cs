@@ -219,6 +219,7 @@ public partial class AreaWorldMapArtView : Control
         AddChild(_canvas);
         AddChild(_note);
         AddChild(_chrome);
+        _chrome.AddChild(_lensRing); // ARC-UI-3296: over the chrome's own draws (the frozen lens's fill)
         GetViewport().SizeChanged += Place;
         AreaGameBarPanel.InsetsChanged += Place;
         Visible = false;
@@ -394,6 +395,7 @@ public partial class AreaWorldMapArtView : Control
 
     // ARC-UI-134 (WM141): the lens state the chrome was last drawn with.
     private bool _lensFrozenDrawn;
+    private readonly AreaKitLensRingView _lensRing = new();
 
     /// <summary>ARC-UI-134 (WM141): the lens shows no game view while a journey runs: the executable's travel state (0x5615D0(2)) turns the view-window mode to its
     /// second kind (0x550DA0(2)), which fills the lens's rectangle black and draws art 198 over it; the end of the journey turns the live view on again.</summary>
@@ -1180,8 +1182,15 @@ public partial class AreaWorldMapArtView : Control
         // and art 198 is drawn over the square in both states.
         var (lensX, lensY, lensSide) = AreaWorldMapArtLayout.Lens;
         _lensFrozenDrawn = LensFrozen;
-        if (_lensFrozenDrawn) canvas.DrawRect(new Rect2(lensX, lensY, lensSide, lensSide), Colors.Black);
-        if (_look.Art.TryGetValue(AreaWorldMapArtLayout.LensArt, out var lens) && lens.Length > 0) canvas.DrawTexture(lens[0], new Vector2(lensX, lensY));
+        // ARC-UI-3296: the kit's ring part replaces art 198 where the set holds it; the ring has no wood corners, so the frozen lens is then filled as a circle, not the square.
+        var ringShown = _lensRing.Show(AreaWorldMapArtLayout.LensArt, lensX, lensY);
+        if (_lensFrozenDrawn && ringShown) canvas.DrawCircle(new Vector2(lensX + lensSide / 2f, lensY + lensSide / 2f), lensSide / 2f, Colors.Black, true, -1, true);
+        else if (_lensFrozenDrawn) canvas.DrawRect(new Rect2(lensX, lensY, lensSide, lensSide), Colors.Black);
+        if (!ringShown && _look.Art.TryGetValue(AreaWorldMapArtLayout.LensArt, out var lens) && lens.Length > 0)
+        {
+            _lensRing.UseArt();
+            canvas.DrawTexture(lens[0], new Vector2(lensX, lensY));
+        }
         foreach (var button in Enum.GetValues<AreaWorldMapArtButton>())
         {
             if (!Shown(button)) continue;

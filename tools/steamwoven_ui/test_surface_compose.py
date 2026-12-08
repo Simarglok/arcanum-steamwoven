@@ -386,6 +386,64 @@ class SurfaceComposeTests(unittest.TestCase):
                 with self.assertRaises(surface_compose.ComposeError, msg=str(bad)):
                     surface_compose.load_spec(path)
 
+    def test_load_spec_reads_lens_holes_and_refuses_a_ring_outside_its_box(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "spec.json"
+            path.write_text(json.dumps({"id": "ctx-x", "screen": "ctx-x", "lens_holes": [[0, 0, 200, 200, 100, 100, 60, 70]], "lens_donor": [1, 2]}), encoding="utf-8")
+            spec = surface_compose.load_spec(path)
+            self.assertEqual(spec.lens_holes, ((0, 0, 200, 200, 100, 100, 60, 70),))
+            self.assertEqual(surface_compose.lens_discs(spec.lens_holes, 6), ((0, 0, 200, 200, 40, 40, 160, 160),))
+            self.assertEqual(surface_compose.lens_discs(spec.lens_holes, 7), ((0, 0, 200, 200, 30, 30, 170, 170),))
+            for bad in ([[0, 0, 200, 200, 100, 100, 70, 60]], [[0, 0, 200, 200, 60, 100, 60, 70]], [[0, 0, 200, 200, 100, 100, 60]], "x"):
+                path.write_text(json.dumps({"id": "ctx-x", "screen": "ctx-x", "lens_holes": bad, "lens_donor": [1, 2]}), encoding="utf-8")
+                with self.assertRaises(surface_compose.ComposeError, msg=str(bad)):
+                    surface_compose.load_spec(path)
+
+    @unittest.skipUnless(shutil.which("magick"), "ImageMagick is needed")
+    def test_a_lens_hole_is_open_and_the_ring_band_is_wood(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            orig, solid = Path(tmp) / "o.png", Path(tmp) / "s.png"
+            subprocess.run(["magick", "-size", "200x200", "xc:gray(30)", str(orig)], check=True)
+            subprocess.run(["magick", "-size", "200x200", "xc:black", str(solid)], check=True)
+            surface_compose.apply_box_fills(orig, solid, surface_compose.ZoneSpec(id="z", lens_holes=((0, 0, 200, 200, 100, 100, 60, 80),)), 200, 200)
+            data = surface_compose.gray_bytes(solid)
+        self.assertLess(data[100 * 200 + 100], 40)       # the open circle keeps the original
+        self.assertGreater(data[100 * 200 + 170], 200)   # radius 70, where the old ring stood: wood
+        self.assertGreater(data[10 * 200 + 10], 200)     # the box's corner: wood
+
+    def test_a_lens_needs_its_donor_and_the_donor_needs_a_lens(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "spec.json"
+            for extra in ({"lens_holes": [[0, 0, 200, 200, 100, 100, 60, 70]]}, {"lens_donor": [0, 0]}, {"lens_holes": [[0, 0, 200, 200, 100, 100, 60, 70]], "lens_donor": [-1, 0]}):
+                path.write_text(json.dumps({"id": "ctx-x", "screen": "ctx-x", **extra}), encoding="utf-8")
+                with self.assertRaises(surface_compose.ComposeError, msg=str(extra)):
+                    surface_compose.load_spec(path)
+
+    def test_the_donor_wood_replaces_the_generated_ring_and_takes_the_surface_level(self):
+        side = 2 * surface_compose.LENS_FILL
+        image = pngio.Image(600, 600, bytearray(bytes((40, 30, 20, 255)) * (600 * 600)))
+        for y in range(600):                                   # a generated ring from radius 160 to 185 round (300, 300)
+            for x in range(600):
+                if 160 <= ((x + 0.5 - 300) ** 2 + (y + 0.5 - 300) ** 2) ** 0.5 <= 185:
+                    image.data[(y * 600 + x) * 4:(y * 600 + x) * 4 + 3] = bytes((200, 160, 40))
+        donor = pngio.Image(side, side, bytearray(bytes((90, 90, 90, 255)) * (side * side)))
+        written = surface_compose.fill_lens_wood(image, donor, ((0, 0, 600, 600, 300, 300, 159, 177),), (0, 0), bytes([255]) * (600 * 600), (0, 600))
+        self.assertGreater(written, 0)
+        self.assertEqual(image.pixel(300 + 170, 300)[:3], (40, 30, 20))      # the ring is gone: wood at the surface's own level
+        self.assertEqual(image.pixel(300, 300 - 172)[:3], (40, 30, 20))
+        self.assertEqual(image.pixel(300, 300)[:3], (40, 30, 20))            # the open circle is not written
+        with self.assertRaises(surface_compose.ComposeError):
+            surface_compose.fill_lens_wood(image, donor, ((0, 0, 600, 600, 300, 300, 159, 177),), (1, 0), bytes(600 * 600), (0, 600))
+
+    def test_the_five_surfaces_open_one_lens_each_and_carry_no_ring_disc(self):
+        for name in ("character", "inventory", "logbook", "reading", "schematic"):
+            spec = surface_compose.load_spec(Path(__file__).parent / "zone_specs" / f"ctx-{name}.json")
+            self.assertEqual(len(spec.lens_holes), 1, name)
+            _x0, _y0, _x1, _y1, cx, cy, hole, ring = spec.lens_holes[0]
+            self.assertEqual((hole, ring), (159, 177), name)                       # hardware.lens_ring: the 354 px part, its band from radius 159 to 177
+            for d in spec.disc_boxes:                                              # no other disc is the lens's
+                self.assertFalse(d[4] < cx < d[6] and d[5] < cy < d[7], (name, d))
+
     def test_a_spec_with_the_retired_plate_boxes_is_refused(self):
         """ARC-UI-3205: the inventory ovals are kit parts now (`plate.use_box_off`, `plate.drop_off`, laid by `kit_parts`), the analytic triangles of #3290 are gone."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -397,7 +455,7 @@ class SurfaceComposeTests(unittest.TestCase):
     def test_the_committed_specs_load_and_their_discs_lie_in_the_master(self):
         for path in sorted((Path(__file__).parent / "zone_specs").glob("ctx-*.json")):
             spec = surface_compose.load_spec(path)
-            for box in spec.halo_boxes + tuple(p[:4] for p in spec.part_boxes) + tuple(d[:4] for d in spec.disc_boxes):
+            for box in spec.halo_boxes + tuple(p[:4] for p in spec.part_boxes) + tuple(d[:4] for d in spec.disc_boxes + spec.lens_holes):
                 self.assertTrue(box[2] <= 2880 and box[3] <= 2160, msg=f"{path.name} {box}")
 
     @unittest.skipUnless(shutil.which("magick"), "ImageMagick is needed")

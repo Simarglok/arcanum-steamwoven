@@ -3,23 +3,43 @@ using Arcanum.World;
 namespace Arcanum.TerrainViewer.Core;
 
 /// <summary>
-/// ARC-UI-3101: where the lens of a kit window surface stands. The five surfaces (<c>disc_boxes</c> of <c>tools/steamwoven_ui/zone_specs</c>) keep the original's lens ring pixels where the ring was measured on each, so the ring is part of the
-/// kit's background and the window draws no ring art over it (one ring, until the kit's lens ring part replaces it). The circle inside the ring is measured on the built surfaces: the inner edge of the ring's gold (red at least 70, red minus
-/// blue at least 50, a least-squares circle through the first gold pixel of 360 rays, outliers beyond 5 master pixels dropped) is a circle of 46.3 units radius on all five (the window's unit is 3.6 master pixels, the master's top 150 rows are
-/// the bevel band), centred at (55.87, 51.62) in the inventory, (56.71, 52.61) in the character sheet, (69.83, 66.80) in the logbook and (94.79, 68.78) in the schematic window. The lens is the circle of 46 units round
-/// the centre, rounded to whole units: its square is <see cref="AreaLensPlace.SurfaceSide"/> units, at the corners below. The game view fills the circle and the background leaves the circle out, not the square (the square's corners are the
-/// surface's own wood). Godot-free.
+/// ARC-UI-3101, ARC-UI-3296: the lens of the kit windows. The window surfaces carry wood and the open circle only; the ring is one kit part, <see cref="RingPart"/> (<see cref="FilledRingPart"/> for the dark-filled lens of art 367),
+/// which the viewer lays once over the game view, centred on the lens circle (the circle inscribed in the original's 89-unit square, <see cref="AreaLensPlace.Side"/>). A set without the part keeps the old lens art's ring.
+/// <see cref="CornerOf"/> is where the circle of a window with a composed surface stands: the specs <c>tools/steamwoven_ui/zone_specs/ctx-*.json</c> (<c>lens_holes</c>) open the surface and cast the ring's shadow at the same place
+/// (master px = 3.6 per unit, the window zone's piece starts at master row <see cref="SurfaceTop"/>). Godot-free.
 /// </summary>
 public static class AreaKitLens
 {
+    /// <summary>The ring over a lens that shows the game view, and the one with art 367's dark fill.</summary>
+    public const string RingPart = "hardware.lens_ring", FilledRingPart = "hardware.lens_ring_filled";
+
+    /// <summary>The side of both ring parts in master pixels: the lens art's 318 px square plus 18 px on every side (<c>hardware_kit.py</c> LENS_WHOLE).</summary>
+    public const int RingMaster = 354;
+
+    /// <summary>The master row of a composed surface at which the window zone's piece starts.</summary>
+    public const int SurfaceTop = 150;
+
+    /// <summary>The ring's side in window units: the master drawn at the kit's 3.6 master px a unit, so it is 1:1 at the exact steps. Its inner circle (44.17 units) lies just under the lens circle (44.5).</summary>
+    public static double RingSide => RingMaster / SteamwovenKitTable.MasterPerUnit;
+
     private static readonly Dictionary<SteamwovenKitWindow, (int X, int Y)> Corners = new()
     {
-        [SteamwovenKitWindow.Inventory] = (10, 6),
-        [SteamwovenKitWindow.Character] = (11, 7),
-        [SteamwovenKitWindow.Logbook] = (24, 21),
-        [SteamwovenKitWindow.Schematic] = (49, 23),
+        [SteamwovenKitWindow.Inventory] = (11, 7),
+        [SteamwovenKitWindow.Character] = (12, 8),
+        [SteamwovenKitWindow.Logbook] = (25, 22),
+        [SteamwovenKitWindow.Schematic] = (50, 24),
     };
 
-    /// <summary>The corner of the lens square of the surface of <paramref name="window"/>, or null (no surface with a ring: the loot, barter and map backgrounds, or no kit).</summary>
+    /// <summary>The corner of the lens square of the surface of <paramref name="window"/>, or null (no composed surface: the loot, barter and map backgrounds take the common place, or no kit).</summary>
     public static (int X, int Y)? CornerOf(SteamwovenKitWindow? window) => window is { } known && Corners.TryGetValue(known, out var corner) ? corner : null;
+
+    /// <summary>The kit part that replaces the ring of the lens art <paramref name="art"/>.</summary>
+    public static string RingPartOf(int art) => art == 367 ? FilledRingPart : RingPart;
+
+    /// <summary>The ring's square (corner and side, window units) over the lens whose square has its corner at (<paramref name="x"/>, <paramref name="y"/>): both squares share one centre.</summary>
+    public static (double X, double Y, double Side) RingRect(double x, double y)
+    {
+        var shift = (AreaLensPlace.Side - RingSide) / 2.0;
+        return (x + shift, y + shift, RingSide);
+    }
 }
