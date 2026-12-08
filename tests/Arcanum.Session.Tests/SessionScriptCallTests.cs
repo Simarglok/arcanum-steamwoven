@@ -66,6 +66,79 @@ public sealed class SessionScriptCallTests
         Assert.AreEqual(0, owner.QueryScriptCalls().Count);
     }
 
+    private static void Record(GameSessionOwner owner, SessionMapId map, string entity, string property, long value) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, null, [new(map, MapChangeKey.ForEntity(entity, property), value)]).Disposition);
+
+    // ARC-SCRIPT-4154 (ledger Q6): the host's rows still list a destroyed object; the session's records decide.
+    [TestMethod]
+    [DataRow("oid:npc", "obj.destroyed", 1L)]
+    [DataRow("sector:5:1", "obj.destroyed", 1L)]
+    [DataRow("oid:box", "object.condition", (long)SessionObjectCondition.Destroyed)]
+    [DataRow("sector:5:2", "object.condition", (long)SessionObjectCondition.Destroyed | 1L << 8)]
+    public void A_call_naming_a_destroyed_object_is_dropped_though_the_host_still_lists_it(string entity, string property, long value)
+    {
+        using var owner = Session();
+        var world = new Scripts();
+        world.Objects.Add((79, entity));
+        var gone = new SessionScriptRole(Exterior, entity);
+        Schedule(owner, new(7, 0, Pc, gone), 1);
+        Schedule(owner, new(8, 0, gone, Pc), 1);
+        Schedule(owner, new(9, 0, Pc, null), 1);
+        Record(owner, Exterior, entity, property, value);
+        Advance(owner, 1);
+        var revision = owner.Version.Revision;
+        var pass = owner.ProcessEvents(world);
+        CollectionAssert.AreEqual(new[] { 9 }, world.Ran.Select(c => c.Script).ToArray());
+        Assert.AreEqual(2, pass.Pass!.Outcomes.Count(o => o.Kind == GameEventOutcomeKind.EntityMissing));
+        Assert.IsTrue(owner.Version.Revision > revision);
+        Assert.AreEqual(0, owner.QueryScriptCalls().Count);
+    }
+
+    [TestMethod]
+    [DataRow((long)SessionObjectCondition.Busted)]
+    [DataRow((long)SessionObjectCondition.Off)]
+    public void A_call_naming_a_busted_or_switched_off_object_still_runs(long condition)
+    {
+        using var owner = Session();
+        var world = new Scripts();
+        Schedule(owner, new(7, 0, Pc, Npc), 1);
+        Record(owner, Exterior, "oid:npc", "object.condition", condition);
+        Record(owner, Exterior, "oid:npc", "obj.off", 1);
+        Advance(owner, 1);
+        owner.ProcessEvents(world);
+        Assert.AreEqual(7, world.Ran.Single().Script);
+    }
+
+    // A companion's destroy is recorded on its home map (a mobile object's record, found by identity); a static's identity holds its map.
+    [TestMethod]
+    public void A_destroy_recorded_on_another_map_ends_a_mobile_objects_call_and_not_a_statics()
+    {
+        using var owner = Session();
+        var world = new Scripts();
+        world.Objects.Add((79, "sector:5:1"));
+        Schedule(owner, new(7, 0, Pc, Npc), 1);
+        Schedule(owner, new(8, 0, Pc, new(Exterior, "sector:5:1")), 1);
+        var home = new SessionMapId(2);
+        Record(owner, home, "oid:npc", "obj.destroyed", 1);
+        Record(owner, home, "sector:5:1", "obj.destroyed", 1);
+        Advance(owner, 1);
+        owner.ProcessEvents(world);
+        Assert.AreEqual(8, world.Ran.Single().Script);
+    }
+
+    [TestMethod]
+    public void A_call_that_destroys_its_object_drops_the_later_calls_of_the_same_pass()
+    {
+        using var owner = Session();
+        var world = new Scripts { During = _ => { Record(owner, Exterior, "oid:npc", "obj.destroyed", 1); return true; } };
+        Schedule(owner, new(2885, 0, Npc, Pc), 1);
+        Schedule(owner, new(2885, 1, Npc, Pc), 1);
+        Advance(owner, 1);
+        owner.ProcessEvents(world);
+        Assert.AreEqual(1, world.Ran.Count);
+        Assert.AreEqual(0, owner.QueryScriptCalls().Count);
+    }
+
     [TestMethod]
     public void Absent_roles_are_kept_and_a_call_naming_a_missing_object_is_dropped()
     {
