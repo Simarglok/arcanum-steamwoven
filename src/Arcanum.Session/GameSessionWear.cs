@@ -210,12 +210,14 @@ public sealed partial class GameSessionOwner
         if (wearer.Life is null || Resolve(wearer.Life, out _, out _, out _) != GameSessionFailure.None || !ValidSideItems(wearer)) return RejectAttackWear(GameSessionFailure.InvalidWear);
         if (!IsCurrent(expected)) return RejectAttackWear(GameSessionFailure.StaleVersion);
         var wear = new AttackWear(DamageRecipient.Target, true, EquipmentSlot.Armor, CombatWearRules.ArmorWear, 0, false, false, AttackerWearKind.None, 0, false);
-        return WearSteps(wear, wearer, wearer, false);
+        return WearSteps(wear, wearer, wearer, false, breaker: null);
     }
 
-    private SessionAttackWearResult WearSteps(SessionAttackWear request) => WearSteps(request.Resolution.Wear, request.Attacker, request.Target, request.TargetBroken);
+    // ARC-SCRIPT-4206 (0x4B4390, 0x4B5580): every break of the attack's wear names the attack's attacker, also a critical self-hit's (the wearer itself then).
+    private SessionAttackWearResult WearSteps(SessionAttackWear request) => WearSteps(request.Resolution.Wear, request.Attacker, request.Target, request.TargetBroken,
+        request.Attacker.Life is { } life ? LifeEntity(life) : null);
 
-    private SessionAttackWearResult WearSteps(AttackWear? asked, SessionWearSide attacker, SessionWearSide target, bool targetBroken)
+    private SessionAttackWearResult WearSteps(AttackWear? asked, SessionWearSide attacker, SessionWearSide target, bool targetBroken, string? breaker)
     {
         var steps = new List<SessionWearStep>();
         if (asked is not { Any: true } wear)
@@ -249,10 +251,10 @@ public sealed partial class GameSessionOwner
         var proceed = true;
         if (wear.ArmorDamage > 0)
             proceed = Item(SessionWearStepKind.Armor, wear.Wearer, wearer, wear.ArmorSlot, wear.ArmorDamage, testInvulnerable: false,
-                (entity, baseline) => DamageItem(Version, entity, baseline, wear.ArmorDamage, destroyPoint: true));
+                (entity, baseline) => DamageItem(Version, entity, baseline, wear.ArmorDamage, destroyPoint: true, new HeldItemBreak(breaker)));
         if (proceed && wear.WeaponDamage > 0)
             proceed = Item(SessionWearStepKind.WeaponDamage, wear.Wearer, wearer, EquipmentSlot.Weapon, wear.WeaponDamage, testInvulnerable: true,
-                (entity, baseline) => DamageItem(Version, entity, baseline, wear.WeaponDamage, destroyPoint: true));
+                (entity, baseline) => DamageItem(Version, entity, baseline, wear.WeaponDamage, destroyPoint: true, new HeldItemBreak(breaker)));
         if (proceed && wear.DestroyWeapon)
             proceed = Item(SessionWearStepKind.WeaponDestroy, wear.Wearer, wearer, EquipmentSlot.Weapon, 0, testInvulnerable: true,
                 (entity, baseline) => DestroyItem(Version, entity, baseline, destroyPoint: true));
@@ -265,7 +267,7 @@ public sealed partial class GameSessionOwner
                     wear.AttackerWearAmount, SessionWearSkip.TargetBroken, null, null));
             else if (kind == SessionWearStepKind.AttackerWeapon)
                 Item(kind, DamageRecipient.Attacker, attacker, EquipmentSlot.Weapon, wear.AttackerWearAmount, testInvulnerable: false,
-                    (entity, baseline) => DamageItem(Version, entity, baseline, wear.AttackerWearAmount, destroyPoint: true));
+                    (entity, baseline) => DamageItem(Version, entity, baseline, wear.AttackerWearAmount, destroyPoint: true, new HeldItemBreak(breaker)));
             else
             {
                 var amount = wear.AttackerWearAmount;

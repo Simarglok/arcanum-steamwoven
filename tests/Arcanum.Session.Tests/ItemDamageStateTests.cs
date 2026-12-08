@@ -71,6 +71,21 @@ public sealed class ItemDamageStateTests
     }
 
     // ARC-SCRIPT-2722 (ledger OD12, TD2): the deleting break calls the object destroy (0x43CCA0), whose destroy point (2) can answer 0: the item stays as it is.
+    // ARC-SCRIPT-4206 (OD16, OD15): a carried item the damage breaks has its BUST point run by the session's hook with the damage's attacker, so the host owes only the sound; an item on the ground keeps the host step.
+    [TestMethod]
+    public void ACarriedItemsBreakAsksItsBustRunAndAGroundItemsDoesNot()
+    {
+        using var owner = Owner();
+        var asked = new List<(string, string?)>();
+        owner.AttachHeldItemBust((item, breaker) => asked.Add((item, breaker)));
+        var knife = new SessionWearItem("knife", new ItemCondition(10, 0, 0, false));
+        var broke = owner.DamageItemUnattacked(owner.Version, knife, Glass, 10, onGround: false, attacker: SessionEventKinds.PlayerEntity);
+        Assert.AreEqual((ItemBreakStep.Broken, SessionObjectHostSteps.BustSound), (broke.Item!.Value.Break, broke.Host));
+        Assert.AreEqual(ItemBreakStep.Deleted, owner.DamageItemUnattacked(owner.Version, knife, Glass, 10, onGround: false).Item!.Value.Break, "the second break deletes with no BUST");
+        Assert.AreEqual(ItemBreakStep.Broken, owner.DamageItemUnattacked(owner.Version, Vase, Glass, 10, onGround: true).Item!.Value.Break);
+        CollectionAssert.AreEqual(new (string, string?)[] { ("knife", SessionEventKinds.PlayerEntity) }, asked);
+    }
+
     [TestMethod]
     public void ADeletingBreakAsksTheItemDestroyGateAndAnAnswerOfNoKeepsTheItem()
     {

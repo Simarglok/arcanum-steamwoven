@@ -134,7 +134,7 @@ attacker's weapon wear by the struck material, and `DestroyItem` for the "destro
 - Area damage and script action 60 do not reach the session yet; armour and weapon wear (ARC-COMBAT-007) and the hero's hit on
   an item on the ground (ARC-COMBAT-008) do, but the viewer passes no item baselines yet.
 - No trade, price function, repair window or payment; the Repair skill's run is ARC-SKILLS-007.
-- The bust and destroy sounds and the BUST script are reported to the host, not played or run here.
+- The bust and destroy sounds are reported to the host, not played here. The BUST script of a lying item is a host step; a worn or held item's runs through the hook the host attaches (`AttachHeldItemBust`, ARC-SCRIPT-4206, ledger [IBS2–IBS5](../research/ledger/scripts.md#held-item-break-script-arc-script-4206)), once, right after the first break took it off, with the attack's attacker as breaker (none for an attacker-less wear).
 - Breaking walls (a branch of 0x43F1C0 no attack reaches) is not implemented; portals, containers, scenery and traps break in
   the [object damage](object-damage-runtime.md) domain (ARC-COMBAT-008).
 - The viewer shows an item's condition in text and in its effects: the item window prints the session's current/maximum hit points of a
