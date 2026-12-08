@@ -135,6 +135,13 @@ class FitToOriginal(unittest.TestCase):
     def test_a_drawing_that_needs_more_than_the_bounds_is_reported(self):
         self.assertFalse(self.fitted((8, 0))["within_bounds"])
 
+    def test_a_drawing_that_needs_more_than_the_scale_bound_is_reported(self):
+        mask = blob()
+        scaled = core.warp(master_of(mask), (1.07, 1.07, 0, 0))
+        fitted = core.register(scaled, core.original_ink(original(mask), template()), mask)
+        self.assertLess(fitted["sx"], 0.97)
+        self.assertFalse(fitted["within_bounds"])
+
     def test_warp_moves_and_remaining_shift_reads_it_back(self):
         mask = blob()
         moved = core.warp(master_of(mask), (1, 1, 2.0, 1.0))
@@ -306,14 +313,19 @@ class Command(unittest.TestCase):
             pngio.write(source, drawing(mask))
             few = {n: arts[n] for n in sorted(arts)[:schematic_run.MIN_RECORDS + 2]}
             full, schematic_run.schematic_arts = schematic_run.schematic_arts, lambda: few
+            square = root / "square.png"
+            pngio.write(square, drawing(mask, 450, 450))
+            other = sorted(few)[1]
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
-                    code = schematic_run.build([(art, source)], root, root / "out", root / "no-pack", "border", {art: "a known deviation"})
+                    code = schematic_run.build([(other, square), (art, source)], root, root / "out", root / "no-pack", "border", {art: "a known deviation"})
             finally:
                 schematic_run.schematic_arts = full
             metrics = json.loads((root / "out" / "metrics.json").read_text())
             record = metrics["records"][str(art)]
-            self.assertEqual((code, record["failures"]), (0, []))
+            self.assertEqual((code, record["failures"]), (1, []))      # the 1:1 drawing is refused, the other record is still built
+            self.assertIn("not 4:3", metrics["records"][str(other)]["failures"][0])
+            self.assertFalse((root / "out" / str(other)).exists())
             self.assertEqual((record["drawing"], record["note"]), ("drawing.png", "a known deviation"))
             ink = np.asarray(Image.open(root / "out" / str(art) / "ink.png"))
             self.assertEqual(ink.shape, (core.MH, core.MW, 3))

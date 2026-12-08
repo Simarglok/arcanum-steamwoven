@@ -18,6 +18,7 @@ NOTES = ("C = the generated drawing cut, fitted and recoloured into the original
 CROP = 40                                              # units, side of an edge crop
 MASTER_ZOOM = 3                                        # whole zoom of the master crops (128 master px, the middle of the crop)
 CHANGED_SPOTS = 3                                      # crops where the despill changed most
+OVERVIEW_ROWS = 10                                     # records per overview page
 
 
 def font(size: float):
@@ -36,8 +37,8 @@ def sample_linear(a: np.ndarray, source_scale: float, scale: float, w: int, h: i
     return np.stack([ndi.map_coordinates(a[..., c], at, order=1, mode="nearest") for c in range(3)], -1)
 
 
-def cells(record: dict, window: np.ndarray, page: core.Page, scale: float) -> list[tuple[str, Image.Image]]:
-    """The record picture's rectangle as original, HD pack (over the window's page) and constructor, at `scale` px per unit."""
+def cells(record: dict, scale: float) -> list[tuple[str, Image.Image]]:
+    """The record picture's rectangle as original, HD pack (over the original) and constructor, at `scale` px per unit."""
     w, h = round(core.UW * scale), round(core.UH * scale)
     original = to_image(record["picture"]).resize((w, h), Image.NEAREST)
     if record["pack"] is None:
@@ -47,8 +48,7 @@ def cells(record: dict, window: np.ndarray, page: core.Page, scale: float) -> li
         under = to_image(record["picture"]).resize(record["pack"].size, Image.NEAREST).convert("RGBA")
         under.alpha_composite(record["pack"])
         pack = to_image(sample_linear(np.asarray(under.convert("RGB"), float), record["pack"].width / core.UW, scale, w, h))
-    top, left = page.record_at
-    new = to_image(sample_linear(record["canvas"][top:top + core.MH, left:left + core.MW], core.K, scale, w, h))
+    new = to_image(sample_linear(record["rect"].astype(float), core.K, scale, w, h))
     return [("ORIGINAL (nearest)", original), ("HD PACK today", pack), ("C  constructor", new)]
 
 
@@ -98,8 +98,8 @@ def with_notes(image: Image.Image, notes=NOTES) -> Image.Image:
     return out
 
 
-def record_sheet(record: dict, window: np.ndarray, page: core.Page, scale: float, size: str) -> Image.Image:
-    made = cells(record, window, page, scale)
+def record_sheet(record: dict, scale: float, size: str) -> Image.Image:
+    made = cells(record, scale)
     w, h = made[0][1].size
     bar, gap = round(14 * scale), 8
     out = Image.new("RGB", (4 * w + 5 * gap, h + bar + 2 * gap), BACK)
@@ -147,9 +147,9 @@ def edge_spots(cutout: np.ndarray, plain: np.ndarray) -> list[tuple[str, int, in
     return spots
 
 
-def edge_sheet(record: dict, window: np.ndarray, page: core.Page, scale: float = 2.4, zoom: int = 4) -> Image.Image:
+def edge_sheet(record: dict, scale: float = 2.4, zoom: int = 4) -> Image.Image:
     """Crops at whole-number zooms: original and result as the screen shows them (`zoom` x), and the cut-out on grey before and after the despill (master pixels)."""
-    made = cells(record, window, page, scale)
+    made = cells(record, scale)
     screen_side = round(CROP * scale)
     side = screen_side * zoom
     master_side = side // MASTER_ZOOM
@@ -181,14 +181,14 @@ def edge_sheet(record: dict, window: np.ndarray, page: core.Page, scale: float =
     return with_notes(out, record_notes([record]) + ("Look for key colour left on the edge and for art repainted by the despill (copper, leather, rust or red wood beside brass on a magenta ground).",))
 
 
-def overview(results: list[dict], window: np.ndarray, page: core.Page, scale: float, size: str) -> Image.Image:
+def overview(results: list[dict], scale: float, size: str) -> Image.Image:
     w, h = round(core.UW * scale), round(core.UH * scale)
     bar, gap = 40, 8
     out = Image.new("RGB", (3 * w + 4 * gap, len(results) * (h + bar + gap) + gap), BACK)
     draw = ImageDraw.Draw(out)
     for row, record in enumerate(results):
         y = gap + row * (h + bar + gap)
-        made = cells(record, window, page, scale)
+        made = cells(record, scale)
         failed = record["numbers"]["failures"]
         for i, (label, image) in enumerate(made):
             x = gap + i * (w + gap)
@@ -201,18 +201,23 @@ def overview(results: list[dict], window: np.ndarray, page: core.Page, scale: fl
     return with_notes(out, record_notes(results) + NOTES)
 
 
-def write_sheets(results: list[dict], window: np.ndarray, page: core.Page, folder: Path) -> list[Path]:
+def _save(image: Image.Image, folder: Path, name: str) -> int:
     folder.mkdir(parents=True, exist_ok=True)
-    written = []
+    image.save(folder / name)
+    return 1
 
-    def save(image: Image.Image, name: str):
-        image.save(folder / name)
-        written.append(folder / name)
 
+def write_record_sheets(record: dict, folder: Path) -> int:
+    """One record's sheets (both screen sizes and the edges); returns how many were written."""
+    written = sum(_save(record_sheet(record, scale, size), folder, f"{record['art']}-{size}.png") for scale, size in SCREENS)
+    return written + _save(edge_sheet(record), folder, f"{record['art']}-edges-x4.png")
+
+
+def write_overviews(results: list[dict], folder: Path) -> int:
+    pages = [results[i:i + OVERVIEW_ROWS] for i in range(0, len(results), OVERVIEW_ROWS)]
+    written = 0
     for scale, size in SCREENS:
-        save(overview(results, window, page, scale, size), f"overview-{size}.png")
-        for record in results:
-            save(record_sheet(record, window, page, scale, size), f"{record['art']}-{size}.png")
-    for record in results:
-        save(edge_sheet(record, window, page), f"{record['art']}-edges-x4.png")
+        for number, rows in enumerate(pages, 1):
+            name = f"overview-{size}.png" if len(pages) == 1 else f"overview-{size}-p{number:02d}.png"
+            written += _save(overview(rows, scale, size), folder, name)
     return written

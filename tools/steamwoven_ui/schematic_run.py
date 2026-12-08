@@ -80,7 +80,7 @@ def build_record(art: int, drawing: Path, picture: np.ndarray, template: np.ndar
                "cut": {k: report[k] for k in ("key", "despill", "spill", "halo_final", "specks_removed_px") if k in report},
                "failures": failures}
     return {"cutout": np.clip(np.rint(cutout), 0, 255).astype(np.uint8), "plain": np.clip(np.rint(plain), 0, 255).astype(np.uint8),
-            "ink": layer, "canvas": canvas, "mask": mask, "numbers": numbers}
+            "ink": layer, "rect": np.rint(page.rectangle(canvas)).astype(np.uint8), "preview": np.rint(page.record(canvas)).astype(np.uint8), "numbers": numbers}
 
 
 def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Path, key: str, notes: dict[int, str] | None = None) -> int:
@@ -94,25 +94,35 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Pa
     page = core.Page(window, template)
     out.mkdir(parents=True, exist_ok=True)
     Image.fromarray(template.astype(np.uint8)).save(out / "paper-and-grid.png")
-    results, failed = [], 0
+    results, refused, written, failed = [], {}, 0, 0
     for art, drawing in records:
         started = time.monotonic()
-        picture = load_rgb(frame_path(local_root, art, arts[art]))
-        made = build_record(art, drawing, picture, template, page, key)
-        made.update(art=art, name=arts[art], picture=picture, pack=pack_frame(pack, arts[art]), drawing=drawing.name, note=(notes or {}).get(art))
         folder = out / str(art)
+        try:
+            picture = load_rgb(frame_path(local_root, art, arts[art]))
+            made = build_record(art, drawing, picture, template, page, key)
+        except (InputError, OSError) as error:        # one bad input does not stop the others
+            refused[str(art)] = {"name": arts[art], "drawing": drawing.name, "failures": [f"not built: {error}"]}
+            failed += 1
+            print(f"{art} {arts[art]}: FAIL (not built)\n    {error}", flush=True)
+            continue
+        made.update(art=art, name=arts[art], picture=picture, pack=pack_frame(pack, arts[art]), drawing=drawing.name, note=(notes or {}).get(art))
         folder.mkdir(exist_ok=True)
         Image.fromarray(made["cutout"], "RGBA").save(folder / "cutout.png")
         Image.fromarray(made["ink"], "RGB").save(folder / "ink.png")
-        Image.fromarray(np.rint(page.record(made["canvas"])).astype(np.uint8)).save(folder / "preview.png")
+        Image.fromarray(made["preview"]).save(folder / "preview.png")
+        written += sheet.write_record_sheets(made, out / "sheets")
+        for large in ("cutout", "plain", "ink", "preview"):
+            del made[large]                           # a batch of every record must not hold them all
         failures = made["numbers"]["failures"]
         failed += bool(failures)
         print(f"{art} {arts[art]}: {'FAIL' if failures else 'PASS'} ({time.monotonic() - started:.0f} s)", flush=True)
         for reason in failures:
             print(f"    {reason}")
         results.append(made)
-    metrics = {"template_records": used, "bounds": core.BOUNDS, "records": {str(r["art"]): {"name": r["name"], "drawing": r["drawing"], "note": r["note"], **r["numbers"]} for r in results}}
+    built = {str(r["art"]): {"name": r["name"], "drawing": r["drawing"], "note": r["note"], **r["numbers"]} for r in results}
+    metrics = {"template_records": used, "bounds": core.BOUNDS, "records": {**built, **refused}}
     (out / "metrics.json").write_text(json.dumps(metrics, indent=1) + "\n")
-    sheets = sheet.write_sheets(results, window, page, out / "sheets")
-    print(f"wrote {len(results)} records, metrics.json and {len(sheets)} sheets into {out}")
+    written += sheet.write_overviews(results, out / "sheets")
+    print(f"wrote {len(results)} of {len(records)} records, metrics.json and {written} sheets into {out}")
     return 1 if failed else 0

@@ -381,10 +381,14 @@ class Page:
         canvas[top:top + MH, left:left + MW] *= layer / 255
         return np.clip(canvas - self.grid, 0, 255)
 
-    def record(self, canvas: np.ndarray) -> np.ndarray:
-        """The picture's rectangle of a composed page at 295 x 225."""
+    def rectangle(self, canvas: np.ndarray) -> np.ndarray:
+        """The picture's rectangle of a composed page, at the master scale."""
         top, left = self.record_at
-        return box(canvas[top:top + MH, left:left + MW], UW, UH)
+        return canvas[top:top + MH, left:left + MW]
+
+    def record(self, canvas: np.ndarray) -> np.ndarray:
+        """The same at 295 x 225."""
+        return box(self.rectangle(canvas), UW, UH)
 
 
 def outline_recall(original: np.ndarray, cutout: np.ndarray, units: int = 2) -> float:
