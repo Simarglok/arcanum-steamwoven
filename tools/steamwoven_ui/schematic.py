@@ -1,0 +1,133 @@
+"""ARC-UI-4229: the schematic record constructor (TRD "Schematic record constructor (ARC-UI-3152)").
+
+    python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--note ART=TEXT ...]
+    python3 -B tools/steamwoven_ui/schematic.py self-test
+
+`build` takes the generated drawing of each record (a painted object on a flat key ground, magenta or green, 4:3 over the picture plus 2.5 units on each side) and writes,
+only into an ignored `local/` folder: per record the cut-out (`<art>/cutout.png`), the ink layer (`<art>/ink.png`, a multiply layer, white = nothing) and a preview, plus
+`metrics.json` and the review sheets (`sheets/`). Exit 0 = every record passes every gate, 1 = a record failed one (everything is still written, with the reason), 2 = an
+input could not be used. numpy, scipy and Pillow run in a private venv from `schematic.requirements.lock`, made on first use.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+import venv
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+LOCK = HERE / "schematic.requirements.lock"
+IN_VENV = "ARCANUM_SCHEMATIC_IN_VENV"
+VENV_MARKER = ".schematic-venv"
+
+sys.path.insert(0, str(HERE))
+import prompt_library  # noqa: E402
+
+
+def replaceable_venv(environment: Path) -> bool:
+    """Only an absent folder or a venv this tool made (it carries the marker) may be (re)created."""
+    return not environment.exists() and not environment.is_symlink() or (environment / VENV_MARKER).is_file()
+
+
+def _deps_ready() -> bool:
+    try:
+        import numpy, scipy, PIL  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def ensure_venv(argv: list[str]) -> None:
+    """Continue inside the private venv with the locked dependencies, else make it from the lock and re-run there. The host's own packages are never used."""
+    if os.environ.get(IN_VENV):
+        if _deps_ready():
+            return
+        raise SystemExit(f"schematic: the locked dependencies are not importable in {sys.prefix}")
+    environment = Path(os.environ.get("ARCANUM_SCHEMATIC_VENV") or prompt_library.default_local_root() / "schematic-venv")
+    python = environment / "bin" / "python3"
+    stamp = environment / "lock.sha256"
+    lock_sha = hashlib.sha256(LOCK.read_bytes()).hexdigest()
+    if not python.exists() or not stamp.exists() or stamp.read_text().strip() != lock_sha:
+        if not replaceable_venv(environment):
+            raise SystemExit(f"schematic: {environment} exists and was not made by this tool (no {VENV_MARKER}); refusing to replace it")
+        print(f"schematic: installing the locked dependencies into {environment}", flush=True)
+        if environment.exists():
+            shutil.rmtree(environment)  # only a folder with this tool's marker gets here
+        environment.mkdir(parents=True)
+        (environment / VENV_MARKER).write_text("made by tools/steamwoven_ui/schematic.py\n")  # first, so an interrupted install stays replaceable
+        venv.EnvBuilder(clear=False, with_pip=True).create(environment)
+        install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
+                   "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(LOCK)]
+        if subprocess.call(install) != 0:
+            raise SystemExit("schematic: installing the locked dependencies failed (network or an unsupported platform)")
+        stamp.write_text(lock_sha + "\n")
+    os.execve(str(python), [str(python), "-B", str(Path(__file__).resolve()), *argv], dict(os.environ, **{IN_VENV: "1"}))
+
+
+def checked_out_dir(path: Path) -> Path:
+    """The output folder must lie below `<checkout>/local/` (a checkout is a folder holding `.git`; `local/` is ignored): everything written is made from the player's data."""
+    resolved = path.expanduser().resolve()
+    parts = resolved.parts
+    for index, part in enumerate(parts[:-1]):
+        if part == "local" and (Path(*parts[:index]) / ".git").exists():
+            return resolved
+    raise ValueError(f"--out {path} is not inside a checkout's ignored local/ folder")
+
+
+def parse_record(text: str) -> tuple[int, Path]:
+    art, sep, path = text.partition("=")
+    if not sep or not art.isdigit() or not path:
+        raise ValueError(f"--record {text!r}: give ART=DRAWING.png")
+    return int(art), Path(path).expanduser()
+
+
+def parse_note(text: str) -> tuple[int, str]:
+    art, sep, note = text.partition("=")
+    if not sep or not art.isdigit() or not note.strip():
+        raise ValueError(f"--note {text!r}: give ART=TEXT")
+    return int(art), note.strip()
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    build = sub.add_parser("build")
+    build.add_argument("--record", action="append", required=True, help="ART=DRAWING.png (repeat per record)")
+    build.add_argument("--out", help="default: <local root>/work/schematic")
+    build.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui (census frames)")
+    build.add_argument("--pack", help="an installed HD pack folder, only for the review sheets (default: the player's installed one, if present)")
+    build.add_argument("--key", default="border", help="the drawing's ground: border (default) or #RRGGBB")
+    build.add_argument("--note", action="append", default=[], help="ART=TEXT: a known deviation of a record, written on its sheets and the overview")
+    sub.add_parser("self-test")
+    args = parser.parse_args(argv)
+    ensure_venv(argv)
+    if args.command == "self-test":
+        suite = unittest.defaultTestLoader.discover(str(HERE), pattern="test_schematic.py", top_level_dir=str(HERE))
+        result = unittest.TextTestRunner(verbosity=1).run(suite)
+        return 0 if result.wasSuccessful() and result.testsRun else 1
+    import schematic_run
+    try:
+        local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
+        out = checked_out_dir(Path(args.out) if args.out else local_root / "work" / "schematic")
+        records = [parse_record(r) for r in args.record]
+        if len({art for art, _ in records}) != len(records):
+            raise ValueError("--record names an art twice")
+        notes = dict(parse_note(n) for n in args.note)
+        if set(notes) - {art for art, _ in records}:
+            raise ValueError("--note names an art no --record builds")
+        pack = Path(args.pack).expanduser() if args.pack else schematic_run.DEFAULT_PACK
+        return schematic_run.build(records, local_root, out, pack, args.key, notes)
+    except (ValueError, OSError, schematic_run.InputError) as error:
+        print(f"schematic: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
