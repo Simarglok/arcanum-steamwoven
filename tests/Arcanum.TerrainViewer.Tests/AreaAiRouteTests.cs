@@ -273,6 +273,95 @@ public sealed class AreaAiRouteTests
         }
     }
 
+    // ARC-SCRIPT-4225: a companion the hero no longer leads is any NPC to every entry point that asks for an NPC; its body is the group's (the walks), not a map row of the host.
+    [TestMethod]
+    public void A_disbanded_companion_takes_a_scripts_animation_prone_and_steal()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true);
+        using var session = scene.Session;
+        Assert.AreEqual("started", scene.Host.ScriptAnimate(scene.Npc, 13));
+        Assert.AreEqual(13, scene.Host.RunOf(scene.Npc)!.Bottom.Animation);
+        Assert.AreEqual("lying", scene.Host.ScriptProne(scene.Npc));
+        StringAssert.Contains(scene.Host.ScriptSteal(scene.Npc, scene.Npc), "fewer than 100", "a companion body is a victim the host holds");
+        StringAssert.Contains(scene.Host.ScriptSteal(scene.Npc, "pc"), "fewer than 100", "and a thief");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.GiveGoldToHero(session.Version, 150).Disposition);
+        Assert.AreEqual("started", scene.Host.ScriptSteal(scene.Npc, "pc"));
+        Assert.AreEqual(Arcanum.Simulation.Goals.GoalType.UseSkill, scene.Host.RunOf(scene.Npc)!.Bottom.Goal);
+        StringAssert.Contains(scene.Host.ScriptSteal(Entity(7), "pc"), "not an NPC");
+        StringAssert.Contains(scene.Host.ScriptSteal(scene.Npc, Entity(7)), "victim is not an NPC");
+    }
+
+    [TestMethod]
+    public void A_led_companion_animates_too_but_keeps_its_walks_to_the_party()
+    {
+        var scene = Open(Npc(Wanders, [], 0, (10, 20), (10, 20)), companion: true, led: true);
+        using var session = scene.Session;
+        Assert.AreEqual("started", scene.Host.ScriptAnimate(scene.Npc, 13), "the action has no leader test");
+        Assert.AreEqual("a follower walks by the party's drive", scene.Host.OrderWalk(scene.Npc, new(12, 20)));
+        Assert.AreEqual("a follower walks by the party's drive", scene.Host.OrderWander(scene.Npc, NpcCell));
+        scene.Host.RunStandpoints(scene.Npc);
+        Assert.IsFalse(scene.Host.TraceOf(scene.Npc)?.Route?.Contains("[wander:") == true, "a led NPC has no standpoint step of its own");
+    }
+
+    [TestMethod]
+    [DataRow(NpcRouteFlags.Wanders, Arcanum.Simulation.Goals.GoalType.Wander)]
+    [DataRow(NpcRouteFlags.WandersInDark, Arcanum.Simulation.Goals.GoalType.WanderSeekDarkness)]
+    public void A_disbanded_companion_at_its_standpoint_starts_its_wander(uint flags, Arcanum.Simulation.Goals.GoalType goal)
+    {
+        var scene = Open(Npc(flags, [], 0, (10, 20), (10, 20)), companion: true);
+        using var session = scene.Session;
+        scene.Host.RunStandpoints(scene.Npc);
+        Assert.AreEqual(goal, scene.Host.RunOf(scene.Npc)?.Bottom.Goal, scene.Host.TraceOf(scene.Npc)?.Route);
+        Assert.AreEqual(NpcCell, scene.Host.RunOf(scene.Npc)!.Bottom.Tile, "the tether is the standpoint");
+        Walk(scene, () => scene.Walks.Cells[scene.Npc] != NpcCell);
+        Assert.AreNotEqual(NpcCell, scene.Walks.Cells[scene.Npc], "the wander steps the companion's own body: " + scene.Host.TraceOf(scene.Npc)?.Step);
+    }
+
+    [TestMethod]
+    public void A_disbanded_companion_takes_the_smokes_walk_and_wander_orders()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true);
+        using var session = scene.Session;
+        Assert.AreEqual("started", scene.Host.OrderWalk(scene.Npc, new(14, 22)));
+        var other = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true);
+        using var second = other.Session;
+        Assert.AreEqual("started goal 65", other.Host.OrderWander(other.Npc, NpcCell));
+    }
+
+    [TestMethod]
+    public void A_scripts_teleport_of_a_disbanded_companion_stands_its_body_on_the_cell()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, mapListed: map => map is Map or 9);
+        using var session = scene.Session;
+        var target = new CellCoord(20, 20);
+        Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, target));
+        Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, 9, new(5, 5)), "another listed map too");
+        Assert.IsNull(scene.Host.ScriptDepartureEdits(scene.Npc, new(9), new(5, 5)), "its departure is the companion group's, not the host's");
+        Assert.AreEqual("queued", scene.Host.RequestScriptTeleport(scene.Npc, target, ChangeOfPlaceFlags.None, 0));
+        Assert.IsTrue(scene.Host.FlushHomecomings());
+        Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, session.ProcessChangeOfPlace(new SameMapPing()).Status);
+        scene.Host.DrainNotices();
+        StringAssert.Contains(scene.Host.PlaceTeleported(scene.Npc, target), "->");
+        Assert.AreEqual(target, scene.Walks.Cells[scene.Npc]);
+        Assert.IsTrue(scene.Host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Entered && n.Npc == scene.Npc && n.Cell == target), "the tile's script is told");
+    }
+
+    [TestMethod]
+    public void A_disbanded_companion_that_fights_the_hero_is_a_threat_of_the_combat_exit_gate()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true);
+        using var session = scene.Session;
+        Assert.AreEqual(0, scene.Host.CombatThreats().Count);
+        var fights = session.SetDangerState(session.Version, new SessionDangerRequest
+        {
+            Entity = scene.Npc, State = DangerState.CombatFocus, Target = SessionCombatant.Hero,
+            CombatMode = new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new Arcanum.Simulation.Combat.LifeFacts() } },
+            Reaction = new(new Arcanum.Simulation.Reaction.ReactionNpcFacts(50, CharacterRace.Human, false, false), session.QueryHeroReactionFacts(0, 0)!, 30),
+        });
+        Assert.AreEqual(DangerState.CombatFocus, session.QueryDanger(scene.Npc).State, $"setup: {fights.Disposition} {fights.Failure}");
+        Assert.IsTrue(scene.Host.CombatThreats().Any(t => t.Focus.IsHero && t.Fighting));
+    }
+
     private static AiPathRequest To(CellCoord tile, bool scripted = true) => new(AiPathKind.ToTile, null, tile, 0, false, false) { Scripted = scripted };
 
     [TestMethod]
