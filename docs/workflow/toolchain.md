@@ -2118,3 +2118,15 @@ Example, with `DAT_ROOT` already set locally:
 ```
 
 A solution-wide `TestCategory=RealData` run selects all these input families; `DAT_ROOT` alone is insufficient. Viewers also require their documented explicit arguments and original-data fingerprint gates. Synthetic tests, original-data structural checks, graphical readback, human visual observations and physical device evidence are separate results. Headless dummy rendering cannot establish graphical pixel readback. Documentation refreshes validate links/configuration, not runtime behavior.
+
+## Steamwoven in-game centring of kit parts (ARC-DEV-4216)
+
+Where the viewer draws each socketed kit part against the original art's socket ([TRD SWI-VER-10](../ui/steamwoven-interface-trd.md#verification)). Two smoke runs write one JSON file per window and size into an **empty** local folder (rectangles only, no image); the measure reads it. `<kit>` is the main checkout's `local/steamwoven-ui/baked`, `<pack>` the installed HD pack:
+
+```sh
+./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_CENTRING=<dir>
+./arcanum smoke pr --stages menu --env ARC_AREA_MENU_COLUMN=1 --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_CENTRING=<dir>
+python3 -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --out <table.md>
+```
+
+The first run captures the play screen, the inventory, loot and barter windows, the sheet's four pages, the logbook, the schematics, and the quantity pane, map note entry and dialog box (those three as views bound with the original's arts and stood at the bars' scale); the second the new character screen. The world map has a kit background but draws no socketed part and is not captured. Each window is read twice through the source overlay's walk: over the kit (`<kit>`'s parts, flat stand-ins for the parts it lacks, in a temporary folder the smoke removes) and with no kit. Exit 0 = pass, 1 = a part failed, a socketed art had no kit part over it or a window or size is missing, 2 = an input could not be used. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_centring_check`.

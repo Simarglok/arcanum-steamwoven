@@ -1230,6 +1230,8 @@ public partial class TerrainViewerApp
                     panel.Relayout();
                     await frames(4);
                 }
+                // ARC-DEV-4216: after the checks of the size, the centring capture over the real kit.
+                if (CentringFolder is not null) await DumpPlayCentringAsync(size, plan, root, frames, require);
                 GD.Print($"ARC-UI-2461 steamwoven {tag} step={step} exact={plan.Layout.ExactStep} runtime={plan.Layout.RuntimeScale.ToDouble():F4} top={column.TopStrip} bottom={column.BottomStrip} zone={zone}");
             }
             // AC2 (SWI-RUN-4): with the HD option off the kit is not read and nothing of it shows.
@@ -1249,6 +1251,7 @@ public partial class TerrainViewerApp
             SyncInterfaceHd();
             panel.Relayout();
             await frames(3);
+            DeleteCentringKits();
             foreach (var folder in new[] { root, fallbackRoot, sheetlessRoot, roundlessRoot, noMapRoot, backdroplessRoot, noGlyphRoot, fixturelessRoot, socketlessRoot, ringlessRoot, facelessRoot, sourcesRoot, noDollRoot })
                 try { System.IO.Directory.Delete(folder, true); } catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException) { GD.Print("ARC-UI-2461 synthetic kit not removed: " + folder); }
         }
