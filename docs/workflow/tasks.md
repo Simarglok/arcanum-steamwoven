@@ -123,7 +123,12 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   task issue, the one the need was found in included (name that one in the body).
   `gh issue list --label epic --limit 100` lists them.
   GitHub takes at most 100 sub-issues per parent: for a full epic (#3523) take
-  its sub-epic (#2814) or another that fits.
+  another open epic that fits, its sub-epic first.
+  No open issue stays under a closed epic: it moves to an open epic of its topic
+  or to a continuation epic, which names the closed one in its title
+  (`continuation of #X`) and a body line `Continuation of #X` (owner decision
+  2026-12-08; the nightly [backlog walk](orca.md#backlog-walk) does this for what
+  is left over and may create that epic).
 - **Dependencies** are GitHub relations, not only text:
   `gh issue edit N --add-blocked-by M` (needs a gh with `--add-blocked-by`, 2.103 is checked, on the owner's Mac). A
   cloud session (older `gh`, the GitHub MCP has no tool for it) sets the same
