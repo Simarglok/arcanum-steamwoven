@@ -155,6 +155,35 @@ class DespillTest(unittest.TestCase):
         red = block(salmon, salmon)
         self.assertEqual((fit.key_spill(red, MAGENTA)["edge_tinted"], fit.despill(red, MAGENTA)["pixels"]), (0, 0))
 
+    def test_art_of_its_own_colour_beside_brass_is_left(self) -> None:
+        for other in ((10, 10, 12), (20, 20, 30), (20, 18, 20), (170, 20, 20), (170, 20, 22), (140, 145, 155), (100, 100, 100)):
+            image = solid(32, 32, (0, 0, 0, 0))
+            for y in range(4, 28):
+                for x in range(4, 28):
+                    image.data[(y * 32 + x) * 4:(y * 32 + x) * 4 + 4] = bytes((*((160, 128, 72) if x < 16 else other), 255))
+            before = bytes(image.data)
+            self.assertEqual((fit.despill(image, MAGENTA)["pixels"], bytes(image.data) == before), (0, True), other)
+            self.assertEqual(fit.spill_failures(fit.key_spill(image, MAGENTA)), [], other)
+
+    def test_a_fringe_deeper_than_the_despill_fails_the_gate(self) -> None:
+        image = solid(120, 120, (0, 0, 0, 0))
+        for y in range(10, 110):
+            for x in range(10, 110):
+                deep = min(x - 10, 109 - x, y - 10, 109 - y)
+                image.data[(y * 120 + x) * 4:(y * 120 + x) * 4 + 4] = bytes((200, 20, 200, 255) if deep < fit.EDGE_RADIUS + 1 else (160, 128, 72, 255))
+        fit.despill(image, MAGENTA)
+        spill = fit.key_spill(image, MAGENTA)
+        self.assertEqual((spill["edge_tinted"], spill["interior_share"] < fit.SPILL_INTERIOR_MAX_SHARE * 3), (0, True))
+        self.assertTrue(any("just behind the edge" in f for f in fit.spill_failures(spill)))
+
+    def test_nearly_opaque_art_is_a_reference_and_an_empty_image_fails(self) -> None:
+        image = solid(24, 24, (0, 0, 0, 0))
+        for y in range(6, 18):
+            for x in range(6, 18):
+                image.data[(y * 24 + x) * 4:(y * 24 + x) * 4 + 4] = bytes((160, 128, 72, 253) if x < 17 else (190, 105, 108, 253))
+        self.assertEqual(fit.despill(image, MAGENTA)["pixels"], 12)
+        self.assertTrue(fit.spill_failures(fit.key_spill(solid(12, 12, (0, 0, 0, 0)), MAGENTA)))
+
     def test_a_faint_key_haze_away_from_the_art_is_removed(self) -> None:
         image = solid(32, 32, (0, 0, 0, 0))
         for y in range(4, 14):
