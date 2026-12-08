@@ -2240,7 +2240,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private ScrRuleProfile? _lastRules;
 
     /// <summary>
-    /// ARC-SCRIPT-2501 (ledger TD2, BS3): the destroy point (2) of <paramref name="victim"/>, a scenery of the shown map that a script's destroy (68, 0x43CCA0) is about to remove: the object is the triggerer and the attachee, no extra
+    /// ARC-SCRIPT-2501 (ledger TD2, BS3, BD8): the destroy point (2) of <paramref name="victim"/>, an object of the shown map that an object destroy (0x43CCA0) is about to remove: the object is the triggerer and the attachee, no extra
     /// object, line 0 (0x441980 at 0x43CD0E), under <see cref="Admission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>, keys scr2.*, no schema step). The caller reads <see cref="DyingStops"/> (return 0 keeps the object). An object that is not a
     /// row of the shown map, or has no script at the point, runs nothing.
     /// </summary>
@@ -2341,6 +2341,21 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (carried is not null) _clicked = (obj.Code, carried);
         try { return RunDestroyPointGate(obj, true) == DestroyPointFate.Proceed; }
         finally { _clicked = previous; }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4203 (ledger BD8): the engine's own destroy of an NPC of the shown map (a decayed body, 0x45EB50 → 0x43CCA0): its destroy point (2) runs first, the NPC as the triggerer and the attachee, line 0.
+    /// False: the NPC stays (the point answered 0, or its run did not apply). True for an NPC with no destroy point, an object that is no NPC of the shown map, or a host without script content. The run is kept for
+    /// the viewer (<see cref="TakeDestroyPointRuns"/>).
+    /// </summary>
+    public bool DestroyPointAllows(string entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var obj = new ScrObjectRef(_shownMap, entity);
+        if (_content is null || Row(obj) is not { Type: NpcType } row) return true;
+        obj = new ScrObjectRef(_shownMap, EntityId(row));
+        if (_nesting.IsRunning(ScrPoint.Destroy, obj.Code)) return true;
+        return RunDestroyPointGate(obj, true) == DestroyPointFate.Proceed;
     }
 
     /// <summary>

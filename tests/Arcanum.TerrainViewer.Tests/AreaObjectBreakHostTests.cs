@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer.Tests;
 public sealed class AreaObjectBreakHostTests
 {
     private const byte Attachee = 1, Number = 3, Triggerer = 0, Extra = 12;
-    private const int Scenery = 3, Container = 4, ContainerType = 2, BustFlag = 2301, TrapUse = 1, BustPoint = ScrPoint.Bust;
+    private const int Npc = 16, Scenery = 3, Container = 4, ContainerType = 2, BustFlag = 2301, TrapUse = 1, BustPoint = ScrPoint.Bust;
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
 
@@ -195,6 +195,33 @@ public sealed class AreaObjectBreakHostTests
     }
 
     private static ScrProgram Read(ScriptContent content, int number) => content.Script(number).Program!;
+
+    // ARC-SCRIPT-4203 (ledger BD8): the engine's destroy of an NPC (a decayed body) asks its destroy point: run default lets it go, skip default and a run that does not apply keep it, no point asks nothing.
+    [TestMethod]
+    public void A_decaying_npcs_destroy_point_decides_whether_it_goes()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            AreaObjectRecord goes = Row(1, Npc, 0, 0, 834), stays = Row(2, Npc, 0, 0, 835), plain = Row(3, Npc, 0, 0), broken = Row(4, Npc, 0, 0, 836), statue = Row(5, Scenery, 0, 0, 835);
+            var (host, _) = Hosts(session, content, new Probe(), true, goes, stays, plain, broken, statue);
+            Assert.IsTrue(host.DestroyPointAllows(AreaUseScriptHost.EntityId(goes)));
+            Assert.IsTrue(host.GlobalFlag(2303), "the script ran before the answer");
+            Assert.IsFalse(host.DestroyPointAllows(AreaUseScriptHost.EntityId(stays)));
+            Assert.IsTrue(host.GlobalFlag(2304));
+            var runs = host.TakeDestroyPointRuns();
+            CollectionAssert.AreEqual(new[] { 834, 835 }, runs.Select(run => run.Run!.Script).ToArray(), "the runs are kept for the viewer");
+            Assert.IsTrue(host.DestroyPointAllows(AreaUseScriptHost.EntityId(plain)), "no script at the point");
+            Assert.AreEqual(0, host.TakeDestroyPointRuns().Count);
+            Assert.IsFalse(host.DestroyPointAllows(AreaUseScriptHost.EntityId(broken)), "a run that did not apply destroys nothing on a guess");
+            Assert.IsTrue(host.DestroyPointAllows(AreaUseScriptHost.EntityId(statue)), "no NPC");
+            Assert.IsTrue(host.DestroyPointAllows("oid:nobody"));
+            // The event world forwards to the host, and destroys without one.
+            var world = new AreaEventWorld(() => null, () => null, bodyMayDestroy: (_, entity) => host.DestroyPointAllows(entity));
+            Assert.IsFalse(world.BodyMayDestroy(new SessionMapId(1), AreaUseScriptHost.EntityId(stays)));
+            Assert.IsTrue(new AreaEventWorld(() => null, () => null).BodyMayDestroy(new SessionMapId(1), "oid:nobody"));
+        });
+    }
 
     private static bool Destroyed(GameSessionOwner session, AreaObjectRecord row) =>
         session.QueryObjectCondition(new SessionMapId(1), AreaUseScriptHost.EntityId(row), Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Destroyed;
