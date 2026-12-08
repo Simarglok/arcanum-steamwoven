@@ -53,6 +53,25 @@ public sealed class AreaAiBedTests
         StringAssert.Contains(Route(scene), "moved 10,20 -> 11,21");
     }
 
+    // ARC-SCRIPT-4225: a disbanded companion's body is seated, moved off the bed's tile by its own walk and seated again by a host built later.
+    [TestMethod]
+    public void A_disbanded_companion_lies_down_off_the_beds_tile_and_a_rebuilt_host_seats_it_again()
+    {
+        var occupancy = new AreaBedOccupancy();
+        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (DayStand.X, DayStand.Y), (NightStand.X, NightStand.Y)),
+            beds: new AreaAiBeds(occupancy, () => [(BedKey, NightStand)]), companion: true);
+        using var session = scene.Session;
+        JumpToHour(scene, 3);
+        scene.Host.RunStandpoints(scene.Npc);
+        StringAssert.Contains(Route(scene), "moved 10,20 -> 11,21");
+        Assert.AreEqual(new CellCoord(11, 21), scene.Walks.Cells[scene.Npc]);
+        Assert.IsTrue(scene.Host.Arrived.Contains(scene.Npc));
+        occupancy.Unseat(BedKey, scene.Npc);
+        var rebuilt = scene.Rebuild();
+        rebuilt.RunStandpoints(scene.Npc);
+        Assert.AreEqual(scene.Npc, occupancy.Occupant(BedKey), rebuilt.TraceOf(scene.Npc)?.Route);
+    }
+
     [TestMethod]
     public void A_seated_npc_answers_on_every_later_step_without_moving_or_asking_again()
     {

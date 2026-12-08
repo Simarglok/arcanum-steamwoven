@@ -96,7 +96,7 @@ public sealed partial class AreaAiHost
     [OriginalFunction(0x436040, OriginalFunctionScope.Partial)]
     private string StartWander(string npc, GoalType goal, RouteLocation tether)
     {
-        if (!_npcs.ContainsKey(npc)) return "not an NPC of this host";
+        if (MoveRefusal(npc) is { } refused) return refused;
         if (tether.X > int.MaxValue || tether.Y > int.MaxValue) return $"tether {tether.X},{tether.Y} outside the cell range";
         if (!Active(npc)) return "cannot act";
         var request = new GoalStartRequest(npc, GoalStarters.Generic, new GoalFrame(goal, tile: new CellCoord((int)tether.X, (int)tether.Y), range: NpcRouteRules.WanderRadius));
@@ -134,24 +134,22 @@ public sealed partial class AreaAiHost
 
     /// <summary>
     /// ARC-AI-1313 (the smoke's order): the standpoint step's wander start (<see cref="StartWander"/>) for <paramref name="npc"/> tethered to <paramref name="tether"/>, as the step does for a wanderer at its standpoint; the dark wander
-    /// (goal 66) when <paramref name="dark"/>. The text says what happened ("started goal 65", or why not). A follower is the party's and is refused.
+    /// (goal 66) when <paramref name="dark"/>. The text says what happened ("started goal 65", or why not). A follower the hero leads is the party's and is refused.
     /// </summary>
     public string OrderWander(string npc, CellCoord tether, bool dark = false)
     {
-        if (!_npcs.ContainsKey(npc)) return "not an NPC of this host";
-        if (_followers.ContainsKey(npc)) return "a follower walks by the party's drive";
+        if (MoveRefusal(npc) is { } refused) return refused;
         if (tether.X < 0 || tether.Y < 0) return "outside the cell range";
         return StartWander(npc, dark ? GoalType.WanderSeekDarkness : GoalType.Wander, new RouteLocation((uint)tether.X, (uint)tether.Y));
     }
 
     /// <summary>
     /// ARC-DEV-206 (the smoke's order): the routine's own walk starter (<see cref="StartRouteWalk"/>, goal 7 through the generic starter, an existing walk retargeted) from where the NPC stands to
-    /// <paramref name="cell"/>; the text says what happened ("started", "retargeted", or why not). A follower is the party's to order and is refused.
+    /// <paramref name="cell"/>; the text says what happened ("started", "retargeted", or why not). A follower the hero leads is the party's to order and is refused.
     /// </summary>
     public string OrderWalk(string npc, CellCoord cell)
     {
-        if (!_npcs.ContainsKey(npc)) return "not an NPC of this host";
-        if (_followers.ContainsKey(npc)) return "a follower walks by the party's drive";
+        if (MoveRefusal(npc) is { } refused) return refused;
         if (cell.X < 0 || cell.Y < 0) return "outside the cell range";
         return StartRouteWalk(npc, new RouteLocation((uint)cell.X, (uint)cell.Y), 0);
     }
@@ -163,9 +161,8 @@ public sealed partial class AreaAiHost
     /// </summary>
     public string ScriptWalk(string npc, CellCoord cell, bool run)
     {
-        if (!Walks(npc)) return "not an NPC of this host";
         // ARC-SCRIPT-4165: a companion the host runs is the party's only while the hero leads it; one a script has just disbanded takes the walk (ledger DOC3).
-        if (_followers.ContainsKey(npc) && PcLeader(npc) is not null) return "a follower walks by the party's drive";
+        if (MoveRefusal(npc) is { } refused) return refused;
         if (cell.X < 0 || cell.Y < 0) return "outside the cell range";
         var request = new GoalStartRequest(npc, GoalStarters.Generic, new GoalFrame(run ? GoalType.RunNearTile : GoalType.MoveNearTile, tile: cell, range: ScriptWalkRange) { Flags = GoalFrameFlags.ScriptWalk });
         if (!StartGatePasses(request)) return "refused by the movement gate";
@@ -194,7 +191,8 @@ public sealed partial class AreaAiHost
     /// </summary>
     public string ScriptAnimate(string npc, int animation)
     {
-        if (!_npcs.ContainsKey(npc)) return "not an NPC of this host";
+        // ARC-SCRIPT-4225 (GT155: no gate): a companion body, led or not, animates as any NPC.
+        if (!Runs(npc)) return "not an NPC of this host";
         if (AiExecutorRules.PerformAnimationFrame(animation, critter: true) is not { } frame) return $"animation {animation} outside 0..{AiExecutorRules.AnimationCount - 1}";
         var started = _session.StartGoal(new GoalStartRequest(npc, GoalStarters.Generic, frame), _startPorts ??= new StartPorts(this));
         foreach (var end in started.Ended) EndNodes(end);
@@ -207,7 +205,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     public string ScriptProne(string npc)
     {
-        if (!Walks(npc)) return "not an NPC of this host";
+        if (!Runs(npc)) return "not an NPC of this host";
         var (_, succeeded, _) = InterruptOwner(npc, ScriptProneLevel);
         if (!succeeded) return "refused by a run of the NPC";
         var last = Math.Max((Clip(npc, DyingAnimationRules.FallDown)?.Frames ?? 1) - 1, 0);
@@ -268,8 +266,9 @@ public sealed partial class AreaAiHost
     /// </summary>
     public string ScriptSteal(string thief, string victim)
     {
-        if (!_npcs.ContainsKey(thief)) return "not an NPC of this host";
-        if (victim != Pc && !_npcs.ContainsKey(victim)) return "the victim is not an NPC of this host";
+        // ARC-SCRIPT-4225 (GT164: neither side has a leader test): a companion body steals and is stolen from as any NPC.
+        if (!Runs(thief)) return "not an NPC of this host";
+        if (victim != Pc && !Runs(victim)) return "the victim is not an NPC of this host";
         var coins = victim == Pc ? _session.QueryGold() : _session.QueryNpcGold(victim) ?? 0;
         if (coins < ScriptStealMinimumCoins) return $"the victim holds {coins} coins, fewer than {ScriptStealMinimumCoins}";
         var current = RunOf(thief);
@@ -366,7 +365,7 @@ public sealed partial class AreaAiHost
 
     /// <summary>
     /// ARC-WORLD-1837 (ledger TT20, FM1): why a script's teleport of <paramref name="npc"/> to <paramref name="cell"/> of the shown map cannot be requested, or null. The NPC must be one this host runs on its own: the hero's followers go with the party's transfer
-    /// (the session refuses a party member as a mover, GR15), so they are not modelled here; the shown map must hold the cell (as a route's relocation requires, <see cref="Relocate"/>).
+    /// (the session refuses a party member as a mover, GR15), so they are not modelled here (a companion body the hero no longer leads is teleported as any NPC, ARC-SCRIPT-4225); the shown map must hold the cell (as a route's relocation requires, <see cref="Relocate"/>).
     /// </summary>
     public string? ScriptTeleportRefusal(string npc, CellCoord cell) => ScriptTeleportRefusal(npc, _scene.RuntimeMap, cell);
 
@@ -379,7 +378,7 @@ public sealed partial class AreaAiHost
     {
         ArgumentException.ThrowIfNullOrEmpty(npc);
         if (map == -1) map = _scene.RuntimeMap;
-        if (!_npcs.ContainsKey(npc)) return _followers.ContainsKey(npc) ? $"{npc} follows the hero: a follower's teleport by a script is not modelled" : $"{npc} is not an NPC the AI host runs here";
+        if (!Runs(npc)) return $"{npc} is not an NPC the AI host runs here";
         if (PcLeader(npc) is not null) return $"{npc} follows the hero: a follower's teleport by a script is not modelled";
         if (cell.X < 0 || cell.Y < 0) return $"target {cell.X},{cell.Y} outside the cell range";
         // An NPC a script already sent to another map no longer stands here (review of ARC-WORLD-2039: a second move would clear the wrong map's placement); its record moves again only when its own map's host runs it.
@@ -412,7 +411,8 @@ public sealed partial class AreaAiHost
     /// <summary>
     /// ARC-WORLD-2039 (ledger TT20, FM1, FM3): the session changes that record a free NPC of the shown map standing on <paramref name="destination"/> at <paramref name="arrival"/> after a script's teleport to another map: its placement on the shown map cleared, the
     /// destination cell, its home map's stored cell and its away change (the shown map is its home), and the original's teleported mark on the destination cell (<see cref="AreaCompanionGroup.Arrive(string, SessionMapId, CellCoord, SessionMapId, SessionMapId, CellCoord, NeighborDirection)"/>,
-    /// as a former follower sent home alone or a follower that travels). Null for an NPC the host does not hold or one without a stored cell.
+    /// as a former follower sent home alone or a follower that travels). Null for an NPC the host's map rows do not hold or one without a stored cell; a companion body's departure is the companion group's
+    /// (<see cref="AreaCompanionGroup.Arrive(AreaCompanionTemplate, SessionMapId, SessionMapId, CellCoord, NeighborDirection)"/>).
     /// </summary>
     public IReadOnlyList<MapChangeEdit>? ScriptDepartureEdits(string npc, SessionMapId destination, CellCoord arrival)
     {
@@ -426,10 +426,10 @@ public sealed partial class AreaAiHost
     public string PlaceTeleported(string npc, CellCoord cell)
     {
         ArgumentException.ThrowIfNullOrEmpty(npc);
-        if (!_npcs.TryGetValue(npc, out var row)) return $"{npc} is not an NPC the AI host runs here";
+        if (!Runs(npc)) return $"{npc} is not an NPC the AI host runs here";
         // The NPC may have died or been removed between the request and the ping: a body is not stood up, and no tile's script is told for it.
         if (Gone(npc) || DeadCritter(npc)) return $"{npc} is gone or dead";
-        return PlaceAt(npc, row, cell);
+        return PlaceAt(npc, cell);
     }
 
     /// <summary>
@@ -454,9 +454,7 @@ public sealed partial class AreaAiHost
         var cell = new CellCoord((int)target.X, (int)target.Y);
         if (Tile(npc) == cell) return $"already on {cell.X},{cell.Y}";
         if (!PlaceHeld(cell)) return $"target {cell.X},{cell.Y} not held by the shown map";
-        if (_scene.Followers is not { } followers || !followers.Jump(npc, cell)) return "the companion's walk refused the jump";
-        // ARC-DEV-328 (B25, GR12): the waypoint's relocation (0x4ACBB0, 0x43E770) notifies like any move, so the cell's tile script runs for the companion (ledger TG2, TG9).
-        _notices.Add(new(AreaAiNoticeKind.Entered, npc, null) { Cell = cell });
+        if (!Stand(npc, cell)) return "the companion's walk refused the jump";
         return $"{facts.Location.X},{facts.Location.Y} -> {cell.X},{cell.Y}";
     }
 
@@ -501,14 +499,27 @@ public sealed partial class AreaAiHost
         return $"{facts.Location.X},{facts.Location.Y} -> {cell.X},{cell.Y}";
     }
 
-    private string PlaceAt(string npc, AreaAiNpc row, CellCoord cell)
+    private string PlaceAt(string npc, CellCoord cell)
     {
         InterruptRuns(npc, FarPathLevel);
         if (Tile(npc) is not { } from) return "no tile";
         if (from == cell) return $"already on {cell.X},{cell.Y}";
         if (!PlaceHeld(cell)) return $"target {cell.X},{cell.Y} not held by the shown map";
-        Place(npc, row, cell);
+        if (!Stand(npc, cell)) return "the companion's walk refused the jump";
         return $"{from.X},{from.Y} -> {cell.X},{cell.Y}";
+    }
+
+    // ARC-SCRIPT-4225: stands either kind of body on a cell: a map NPC by its mover, a companion body by its own walk's jump. Both notify like any move, so the cell's tile script runs (0x4ACBB0, 0x43E770; ARC-DEV-328, ledger TG2, TG9).
+    private bool Stand(string npc, CellCoord cell)
+    {
+        if (!_followers.ContainsKey(npc))
+        {
+            Place(npc, _npcs[npc], cell);
+            return true;
+        }
+        if (_scene.Followers is not { } followers || !followers.Jump(npc, cell)) return false;
+        _notices.Add(new(AreaAiNoticeKind.Entered, npc, null) { Cell = cell });
+        return true;
     }
 
     private void Place(string npc, AreaAiNpc row, CellCoord cell)
