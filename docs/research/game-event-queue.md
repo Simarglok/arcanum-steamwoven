@@ -252,7 +252,7 @@ run a script that does (8 calls come from one). The other kinds are judged from 
 
 | Kind | Can a destroyed object have one pending? | Evidence |
 | --- | --- | --- |
-| `scr.call` | yes | scripts 2140-2150, 2205, 2978 and 3047 queue script 2885, which destroys its triggerer; 1037 and 1525 call themselves and destroy their attachee; a destroy by anything else (another script, a broken object, a body's decay) leaves a queued call of that object pending |
+| `scr.call` | yes | scripts 1272, 2140-2150, 2205, 2978 and 3047 queue script 2885, which destroys its triggerer; 1037 and 1525 call themselves and destroy their attachee; a destroy by anything else (another script, a broken object, a body's decay) leaves a queued call of that object pending |
 | `life.npc.fatigue`, `life.npc.poison-damage`, `life.npc.poison-recovery`, `life.npc.resting`, `life.npc.encumbrance` | yes | any damaged or loaded NPC may be destroyed by a script; no destroy removes these events |
 | `lock.reset` | yes | an unlocked chest or door may be broken or script-destroyed within the hour; no destroy removes the event |
 | `body.decay` | yes | a script destroys a dead map NPC before its day is over (its handler had its own test, now the shared one; a created critter's destroy removes the event) |
@@ -262,7 +262,7 @@ run a script that does (8 calls come from one). The other kinds are judged from 
 | `object.respawn` | not found | a switched-off scenery cannot be damaged; covered by the shared test, no case built |
 | `party.wait` | no (removed with the destroy) | the follower's destroy and a created critter's removal cancel the wait timers; the shared test covers a destroy with no cell, which does not |
 | `item.decay` | no (removed with the destroy) | the item's destroy cancels its decay |
-| `item.recharge` | yes, harmless | its handler checks its own item and does nothing for a destroyed one |
+| `item.recharge` | no (removed with the destroy) | the item's destroy removes its recharge events; the handler, which checks its own item, would do nothing for a destroyed one |
 | `goal.step` | no | the destroy kills the object's runs |
 | `trap.device` | not an object parameter | its entity only names the map (the marker, or the consumed device); whether the original's event holds the marker as a parameter was not read: no installed way to destroy the marker in its fuse time was looked for |
 
