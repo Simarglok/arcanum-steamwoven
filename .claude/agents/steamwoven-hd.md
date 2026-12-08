@@ -19,7 +19,7 @@ can decide.
    step or a failed run, `docs/workflow/pitfalls.md`.
 2. `gh issue view N`: goal, acceptance criteria, blockers, parent epic. Check the
    playbook's order of work: a task whose predecessor is open (a wiring task before
-   its window background, #2933 before the #3152 decision) is returned as blocked.
+   its window background, #4230 before #4229 and #2933) is returned as blocked.
 3. Work only in the worktree path you were given (`pwd` before every edit and git
    command). Images and masters live under the main checkout's ignored
    `local/steamwoven-ui/`; never write anything else into the main checkout.
