@@ -1,0 +1,341 @@
+"""ARC-UI-4229: synthetic-picture tests of the schematic record constructor. No game byte. Run inside the locked venv: `python3 -B tools/steamwoven_ui/schematic.py self-test`
+(a missing numpy, scipy or Pillow is a failed run, never a skip)."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import fit  # noqa: E402
+import pngio  # noqa: E402
+import schematic  # noqa: E402
+import schematic_core as core  # noqa: E402
+import schematic_run  # noqa: E402
+import schematic_sheet  # noqa: E402
+
+MAGENTA, BROWN = (255, 0, 255), (120, 80, 40)
+PAPER = np.array([230.0, 210.0, 170.0])
+
+
+def template() -> np.ndarray:
+    page = np.tile(PAPER, (core.UH, core.UW, 1))
+    page[core.lines_mask()] -= (4, 30, 80)
+    return page
+
+
+def blob(shift=(0, 0)) -> np.ndarray:
+    """An asymmetric object at 295 x 225: a box with an arm and a disc."""
+    mask = np.zeros((core.UH, core.UW), bool)
+    dx, dy = shift
+    mask[60 + dy:170 + dy, 80 + dx:180 + dx] = True
+    mask[90 + dy:104 + dy, 180 + dx:240 + dx] = True
+    yy, xx = np.mgrid[0:core.UH, 0:core.UW]
+    return mask | ((xx - 110 - dx) ** 2 + (yy - 45 - dy) ** 2 <= 22 ** 2)
+
+
+def original(mask: np.ndarray) -> np.ndarray:
+    """The object as ink darkening the paper, darker to the right; the grid's ink is subtracted over it."""
+    ink = np.tile(np.linspace(0.25, 0.75, core.UW)[None, :, None], (core.UH, 1, 3)) * np.array([1.0, 0.9, 0.7])
+    picture = np.tile(PAPER, (core.UH, core.UW, 1))
+    picture[mask] *= ink[mask]
+    picture[core.lines_mask()] -= (4, 30, 80)
+    return np.clip(picture, 0, 255)
+
+
+def master_of(mask: np.ndarray, colour=BROWN) -> np.ndarray:
+    big = core.box(mask.astype(float) * 255, core.MW, core.MH)
+    rgba = np.zeros((core.MH, core.MW, 4))
+    rgba[..., :3] = colour
+    rgba[..., 3] = big
+    return rgba
+
+
+def drawing(mask: np.ndarray, w: int = 600, h: int = 450, fringe: bool = True) -> pngio.Image:
+    """What a generator returns: the object on magenta, 300 x 225 units (2.5 of ground on each side), its edge mixed with the ground."""
+    canvas = np.zeros((core.UH, core.UW + 5))
+    canvas[:, 2:2 + core.UW] = mask
+    part = core.box(canvas * 255, w, h)[..., None] / 255
+    if fringe:
+        part = ndi.gaussian_filter(part, (0.8, 0.8, 0))
+    shade = np.linspace(0.6, 1.2, h)[:, None, None]
+    rgb = np.array(BROWN) * shade * part + np.array(MAGENTA) * (1 - part)
+    data = np.dstack([np.clip(np.rint(rgb), 0, 255), np.full((h, w), 255)]).astype(np.uint8)
+    return pngio.Image(w, h, bytearray(data.tobytes()), False)
+
+
+class PaperAndSilhouette(unittest.TestCase):
+    def test_template_keeps_the_common_colour_and_falls_back_to_the_light_one(self):
+        records = np.tile(PAPER, (25, 4, 4, 1))
+        records[:10, 1, 1] = (40, 30, 20)            # a minority object: the mode is the paper
+        records[:15, 2, 2] = (40, 30, 20)            # a majority object: the 80th percentile is still the paper
+        np.testing.assert_array_equal(core.template_of(records), np.tile(PAPER, (4, 4, 1)))
+
+    def test_silhouette_ignores_the_grid_and_small_parts(self):
+        mask = blob()
+        picture = original(mask)
+        picture[200:204, 20:24] = 0                  # 16 px: under the smallest part
+        found = core.silhouette(picture, template())
+        self.assertGreater(core.iou(found, mask), 0.96)
+        self.assertFalse(found[195:210, 15:30].any())
+
+    def test_original_ink_cancels_the_grid(self):
+        ink = core.original_ink(original(blob()), template())
+        self.assertLess(ink[20, core.GRID_X[1]], 0.02)
+        self.assertGreater(ink[100, 120], 0.3)
+
+
+class CutAndClean(unittest.TestCase):
+    def test_cut_places_the_object_and_removes_the_key_from_the_edge(self):
+        mask = blob()
+        cutout, report = core.cut(drawing(mask))
+        self.assertEqual(report["gates"], [])
+        self.assertEqual(cutout.shape, (core.MH, core.MW, 4))
+        self.assertGreater(core.iou(core.box(cutout[..., 3], core.UW, core.UH) > 127, mask), 0.97)
+        image = pngio.Image(core.MW, core.MH, bytearray(np.rint(cutout).astype(np.uint8).tobytes()), True)
+        spill = fit.key_spill(image, MAGENTA)
+        self.assertEqual(fit.spill_failures(spill), [])
+        self.assertEqual(spill["edge_tinted"], 0)
+        self.assertGreater(report["despill"]["pixels"] + report["despill"]["haze_removed"], 0)
+
+    def test_a_part_may_touch_the_edge_of_the_drawing(self):
+        mask = blob()
+        mask[100:120, 0:90] = True
+        cutout, report = core.cut(drawing(mask))
+        self.assertEqual(report["gates"], [])
+        self.assertTrue((cutout[110 * 4 - 40, 0:20, 3] > 200).all())
+
+    def test_a_drawing_that_is_not_4_3_is_refused(self):
+        with self.assertRaises(core.InputError):
+            core.cut(drawing(blob(), 600, 600))
+
+
+class FitToOriginal(unittest.TestCase):
+    def fitted(self, shift):
+        mask = blob()
+        return core.register(master_of(blob(shift)), core.original_ink(original(mask), template()), mask)
+
+    def test_a_small_error_is_undone_within_the_bounds(self):
+        fitted = self.fitted((3, -2))
+        self.assertTrue(fitted["within_bounds"])
+        self.assertAlmostEqual(fitted["tx"], -3, delta=0.5)
+        self.assertAlmostEqual(fitted["ty"], 2, delta=0.5)
+        self.assertGreater(fitted["iou_fitted"], 0.97)
+        self.assertGreater(fitted["iou_fitted"], fitted["iou_raw"])
+
+    def test_a_drawing_that_needs_more_than_the_bounds_is_reported(self):
+        self.assertFalse(self.fitted((8, 0))["within_bounds"])
+
+    def test_a_drawing_that_needs_more_than_the_scale_bound_is_reported(self):
+        mask = blob()
+        scaled = core.warp(master_of(mask), (1.07, 1.07, 0, 0))
+        fitted = core.register(scaled, core.original_ink(original(mask), template()), mask)
+        self.assertLess(fitted["sx"], 0.97)
+        self.assertFalse(fitted["within_bounds"])
+
+    def test_warp_moves_and_remaining_shift_reads_it_back(self):
+        mask = blob()
+        moved = core.warp(master_of(mask), (1, 1, 2.0, 1.0))
+        self.assertGreater(core.iou(core.box(moved[..., 3], core.UW, core.UH) > 127, blob((2, 1))), 0.97)
+        dx, dy = core.remaining_shift(moved, core.original_ink(original(mask), template()))
+        self.assertAlmostEqual(dx, 2, delta=0.5)
+        self.assertAlmostEqual(dy, 1, delta=0.5)
+
+
+class Recolour(unittest.TestCase):
+    def setUp(self):
+        self.mask = blob()
+        self.picture = original(self.mask)
+        self.ramp = core.sepia_ramp(self.picture, template(), self.mask)
+
+    def test_step_1_ramp_is_the_originals_transmissions_darkest_first(self):
+        light = self.ramp @ core.LUMW
+        self.assertEqual(self.ramp.shape, (core.RAMP_BINS, 3))
+        self.assertTrue((np.diff(light) >= -1e-9).all())
+        self.assertGreater(self.ramp[:, 0].mean(), self.ramp[:, 2].mean())
+        with self.assertRaises(core.InputError):
+            core.sepia_ramp(self.picture, template(), np.zeros_like(self.mask))
+
+    def test_ramp_reading_scales_down_below_the_darkest_bin(self):
+        darkest = float(self.ramp[0] @ core.LUMW)
+        out = core.read_ramp(np.array([darkest / 2, darkest, 1.0]), self.ramp)
+        np.testing.assert_allclose(out[0], self.ramp[0] / 2, rtol=1e-6)
+        np.testing.assert_allclose(out[1], self.ramp[0], rtol=1e-6)
+        np.testing.assert_allclose(out[2], self.ramp[-1], rtol=1e-6)
+
+    def test_step_2_quantile_map_follows_the_drawings_rank(self):
+        light = np.tile(np.arange(100.0), (4, 1))
+        out = core.quantile_map(light, np.ones_like(light, bool), self.ramp) @ core.LUMW
+        self.assertTrue((np.diff(out[0]) >= -1e-9).all())
+        self.assertAlmostEqual(out[0, 0], float(self.ramp[0] @ core.LUMW), places=6)
+        self.assertGreater(out[0, -1], out[0, 0] + 0.2)
+
+    def test_step_3_broad_shading_comes_from_the_original(self):
+        rgba = master_of(self.mask)
+        alpha = rgba[..., 3] / 255
+        flat = np.tile(core.read_ramp(np.array([float(np.median(self.ramp @ core.LUMW))]), self.ramp), (core.MH, core.MW, 1))
+        out = core.broad_shading(flat, alpha, self.picture, template(), self.mask, self.ramp) @ core.LUMW
+        left, right = out[int(120 * core.K), int(95 * core.K)], out[int(120 * core.K), int(165 * core.K)]
+        self.assertGreater(right, left + 0.08)       # the original's ink gets lighter to the right
+
+    def test_step_4_detail_is_capped_only_above_the_cap(self):
+        opaque = np.zeros((80, 80), bool)
+        opaque[10:70, 10:70] = True
+        noise = np.random.default_rng(1).standard_normal((80, 80))
+        drawing_light = 120 + 5 * noise
+        mild = core.read_ramp(np.clip(0.5 + 5 / 235 * noise, 0, 1), self.ramp)
+        same, ratio = core.cap_detail(mild, drawing_light, opaque, self.ramp)
+        self.assertIs(same, mild)
+        self.assertLess(ratio, core.DETAIL_CAP)
+        harsh = core.read_ramp(np.clip(0.5 + 25 / 235 * noise, 0, 1), self.ramp)
+        capped, ratio = core.cap_detail(harsh, drawing_light, opaque, self.ramp)
+        self.assertGreater(ratio, core.DETAIL_CAP)
+        _, after = core.cap_detail(capped, drawing_light, opaque, self.ramp, cap=99)
+        self.assertLess(after, core.DETAIL_CAP * 1.15)
+
+    def test_step_5_flat_emblem_loses_the_drawings_grain(self):
+        rgba = master_of(self.mask)
+        rgba[..., :3] += np.random.default_rng(2).normal(0, 25, rgba.shape[:2])[..., None]
+        usual, first = core.recolour(rgba, self.picture, template(), self.mask)
+        flat, second = core.recolour(rgba, self.picture, template(), self.mask, flat=True)
+        self.assertEqual((first["flat"], second["flat"]), (False, True))
+        inside = ndi.binary_erosion(rgba[..., 3] > 127, iterations=20)
+
+        def grain(ink):
+            light = ink @ core.LUMW
+            return (light - ndi.gaussian_filter(light, 3))[inside].std()
+
+        self.assertLess(grain(flat), grain(usual) * 0.5)
+
+    def test_multiply_layer_is_white_where_there_is_nothing(self):
+        rgba = np.zeros((1, 3, 4))
+        rgba[0, :, 3] = (0, 255, 127.5)
+        layer = core.multiply_layer(np.full((1, 3, 3), 0.2), rgba)
+        self.assertEqual(layer[0, :, 0].tolist(), [255, 51, 153])
+
+
+class ShapeBounds(unittest.TestCase):
+    GOOD = {"iou": 0.85, "outline_recall": 0.75, "contour_recall": 0.85, "shift": [0.5, -0.5]}
+
+    def test_the_bounds_themselves_pass(self):
+        self.assertEqual(core.shape_check(self.GOOD), [])
+
+    def test_each_bound_fails_alone(self):
+        for key, value, word in (("iou", 0.849, "silhouette"), ("outline_recall", 0.749, "outline"), ("contour_recall", 0.849, "contour"),
+                                 ("shift", [0.75, 0.0], "shift"), ("shift", [0.0, -0.75], "shift")):
+            failures = core.shape_check({**self.GOOD, key: value})
+            self.assertEqual(len(failures), 1, (key, failures))
+            self.assertIn(word, failures[0])
+
+    def test_outline_recall_counts_the_originals_outline_only(self):
+        mask = blob()
+        self.assertEqual(core.outline_recall(mask, mask), 1.0)
+        added = mask.copy()
+        added[190:215, 20:60] = True
+        self.assertEqual(core.outline_recall(mask, added), 1.0)
+        self.assertLess(core.outline_recall(mask, blob((9, 9))), 0.5)
+
+    def test_contour_recall_drops_when_the_edges_move(self):
+        def plain(mask):                             # no grid: its lines are the same edges in both pictures
+            picture = np.tile(PAPER, (core.UH, core.UW, 1))
+            picture[mask] = (90, 60, 30)
+            return picture
+
+        self.assertEqual(core.contour_recall(plain(blob()), plain(blob())), 1.0)
+        self.assertLess(core.contour_recall(plain(blob()), plain(blob((9, 9)))), 0.85)
+
+    def test_measure_flags_a_moved_cut_out(self):
+        mask = blob()
+        picture = original(mask)
+        good = core.measure(master_of(mask), picture, template(), mask, picture)
+        self.assertEqual(good["failures"], [])
+        bad = core.measure(master_of(blob((12, 0))), picture, template(), mask, original(blob((12, 0))))
+        self.assertTrue(bad["failures"])
+
+
+class Command(unittest.TestCase):
+    def test_output_goes_only_below_a_checkouts_local_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            (root / ".git").mkdir()
+            self.assertEqual(schematic.checked_out_dir(root / "local" / "work"), root / "local" / "work")
+            for bad in (root / "work", root / "local", root / "tools" / "local"):
+                with self.assertRaises(ValueError):
+                    schematic.checked_out_dir(bad)
+
+    def test_record_argument(self):
+        self.assertEqual(schematic.parse_record("734=a.png"), (734, Path("a.png")))
+        for bad in ("734", "x=a.png", "734="):
+            with self.assertRaises(ValueError):
+                schematic.parse_record(bad)
+
+    def test_note_argument(self):
+        self.assertEqual(schematic.parse_note("537=first ring = wrong"), (537, "first ring = wrong"))
+        for bad in ("537", "x=text", "537= "):
+            with self.assertRaises(ValueError):
+                schematic.parse_note(bad)
+
+    def test_edge_crops_include_the_places_the_despill_changed(self):
+        plain = master_of(blob())
+        cutout = plain.copy()
+        cutout[int(150 * core.K):int(156 * core.K), int(130 * core.K):int(136 * core.K), :3] = 0
+        spots = schematic_sheet.edge_spots(cutout, plain)
+        self.assertEqual([name for name, _, _ in spots[4:]], ["most despilled"])
+        _, x, y = spots[4]
+        self.assertTrue(x <= 133 < x + schematic_sheet.CROP and y <= 153 < y + schematic_sheet.CROP)
+
+    def test_build_writes_the_layers_numbers_and_sheets(self):
+        arts = schematic_run.schematic_arts()
+        mask = blob()
+        art = min(arts)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            frames = root / "census" / "frames"
+            for i, (number, name) in enumerate(sorted(arts.items())[:schematic_run.MIN_RECORDS + 2]):
+                (frames / f"{number}-{name}").mkdir(parents=True)
+                picture = original(mask) if number == art else template()
+                Image.fromarray(np.rint(picture).astype(np.uint8)).save(frames / f"{number}-{name}" / "f0.png")
+            (frames / "365-window").mkdir()
+            window = np.tile(PAPER, (600, 800, 1))
+            window[22::32] -= (4, 30, 80)
+            window[:, 227 % 32::32] -= (4, 30, 80)
+            Image.fromarray(window.astype(np.uint8)).save(frames / "365-window" / "f0.png")
+            source = root / "drawing.png"
+            pngio.write(source, drawing(mask))
+            few = {n: arts[n] for n in sorted(arts)[:schematic_run.MIN_RECORDS + 2]}
+            full, schematic_run.schematic_arts = schematic_run.schematic_arts, lambda: few
+            square = root / "square.png"
+            pngio.write(square, drawing(mask, 450, 450))
+            other = sorted(few)[1]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = schematic_run.build([(other, square), (art, source)], root, root / "out", root / "no-pack", "border", {art: "a known deviation"})
+            finally:
+                schematic_run.schematic_arts = full
+            metrics = json.loads((root / "out" / "metrics.json").read_text())
+            record = metrics["records"][str(art)]
+            self.assertEqual((code, record["failures"]), (1, []))      # the 1:1 drawing is refused, the other record is still built
+            self.assertIn("not 4:3", metrics["records"][str(other)]["failures"][0])
+            self.assertFalse((root / "out" / str(other)).exists())
+            self.assertEqual((record["drawing"], record["note"]), ("drawing.png", "a known deviation"))
+            ink = np.asarray(Image.open(root / "out" / str(art) / "ink.png"))
+            self.assertEqual(ink.shape, (core.MH, core.MW, 3))
+            self.assertEqual(ink[5, 5].tolist(), [255, 255, 255])
+            self.assertLess(int(ink[int(120 * core.K), int(120 * core.K)].sum()), 600)
+            for name in ("cutout.png", "preview.png"):
+                self.assertTrue((root / "out" / str(art) / name).is_file())
+            self.assertEqual(sorted(p.name for p in (root / "out" / "sheets").iterdir()),
+                             sorted([f"{art}-1920x1080.png", f"{art}-2560x1440.png", f"{art}-edges-x4.png", "overview-1920x1080.png", "overview-2560x1440.png"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
