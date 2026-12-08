@@ -184,7 +184,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-SCRIPT-1279 (WO2): what transfer item would do with the first item of <paramref name="from"/>'s list named <paramref name="name"/> (the hero when null) into <paramref name="to"/>'s (0x4617F0 with no slot, the
     /// first free place). The session moves an item between the hero and an NPC or container (<see cref="GiveItemToNpc"/>, <see cref="TakeItemFromNpc"/>, <see cref="LootItem"/> and the container list), so a pair of
-    /// two holders neither of which is the hero is refused, as is an item the move would run a script for (without <paramref name="itemScripts"/> the session runs no item script here; with it the move runs them, ARC-MAGIC-1823, ARC-MAGIC-2252; a hero's item counts the points of the seed row it came from and of its slot, an item of another map's NPC the points of its row), a worn
+    /// two holders neither of which is the hero moves only from an NPC (ARC-SCRIPT-4187, <c>PlanHolderPair</c>); also refused is an item the move would run a script for (without <paramref name="itemScripts"/> the session runs no item script here; with it the move runs them, ARC-MAGIC-1823, ARC-MAGIC-2252; a hero's item counts the points of the seed row it came from and of its slot, an item of another map's NPC the points of its row), a worn
     /// item leaving an NPC or container or carrying item spells, an item that is the source of a running spell, a new holder with a transfer script (point 32), a container off the actor's map or spilled, a holder no attached
     /// map lists, and for a move to the hero a gold pile or a key the key ring cannot take. The item's insert check and the room and weight tests are answered when the move applies.
     /// ARC-MAGIC-2252: with <paramref name="itemScripts"/> the plan also makes a dry run of the move (the item scripts and the hero's transfer script it would run, read from the host and applied nowhere):
@@ -200,7 +200,7 @@ public sealed partial class GameSessionOwner
         if (from is not null && !SessionValidation.Entity(from) || to is not null && !SessionValidation.Entity(to)) throw new ArgumentException("Invalid entity id.");
         if (from == to) return new(null, null);
         if (QueryNamedItem(from, name) is not { } item) return new(null, null);
-        if (from is not null && to is not null) return new(item, $"transfer item between {from} and {to}, neither the hero, is not modelled", GameSessionFailure.HolderPairUnsupported);
+        if (from is not null && to is not null) return PlanHolderPair(from, to, item, itemScripts, insertCheck);
         var other = from ?? to!;
         if (ListedHolderKind(other) is not { } kind) return new(item, $"transfer item: no attached map lists the holder {other}", GameSessionFailure.UnknownHolder);
         // The container moves are the window's (0x572370): a container of the actor's map that did not spill; a body or an NPC of any attached map.
@@ -252,10 +252,68 @@ public sealed partial class GameSessionOwner
         return new(item, null);
     }
 
+    // ARC-SCRIPT-4187 (WO2, IE2-IE4, NT2, WL3): what the move of an NPC's item to another NPC or a container cannot apply. The installed pairs are the NPC to its shop container (script 1040) and an NPC to
+    // an NPC (1441), both of a plain unworn item; a container as the old holder, a recipient's transfer script (point 32), the item's own move scripts, its running spells and gold or ammunition (they
+    // merge into a held pile, AM1) are reached by no installed script and stay refused.
+    private SessionNamedItemPlan PlanHolderPair(string from, string to, SessionNamedItem item, ISessionItemScriptHost? itemScripts, SessionInsertCheck? insertCheck)
+    {
+        SessionNamedItemPlan No(string why, GameSessionFailure failure) => new(item, $"transfer item of {item.Entity} from {from} to {to}: {why}", failure);
+        if (ListedHolderKind(from) != SessionHolderKind.Npc || !NpcHolderSeed(from, out _, out _, out _)) return No("only an NPC's item moves to a holder that is not the hero", GameSessionFailure.HolderPairUnsupported);
+        if (ListedHolderKind(to) is not { } kind) return No("no attached map lists the new holder", GameSessionFailure.UnknownHolder);
+        if (kind == SessionHolderKind.Container && !ShownContainer(to)) return No("the container is not on the actor's map or has spilled its items", GameSessionFailure.HolderNotLootable);
+        if (item.Worn) return No("a worn item is not modelled", GameSessionFailure.WornItemUnsupported);
+        if (HolderHasScript(to, kind, SessionScriptPoint.Transfer)) return No("the new holder has a transfer script", GameSessionFailure.HolderScriptUnsupported);
+        if (item.ScriptPoints.Any(point => point is SessionScriptPoint.InsertItem or SessionScriptPoint.RemoveItem)) return No("the item has an insert-item or remove-item script", GameSessionFailure.ItemScriptUnsupported);
+        if (HasItemRuns(item.Entity)) return No("the item is the source of a running spell", GameSessionFailure.ItemEffectUnsupported);
+        if (item.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo) return No($"a {item.Kind.Type} pile is not modelled", GameSessionFailure.ItemTypeUnsupported);
+        var dry = DryRunTransfer(from, to, item.Entity, itemScripts, insertCheck);
+        return dry.Disposition == GameSessionDisposition.Rejected && dry.Failure is not (GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused)
+            ? No($"the move cannot be applied ({dry.Failure})", dry.Failure)
+            : new(item, null);
+    }
+
+    // ARC-SCRIPT-4187 (0x4617F0 -> 0x461CA0): the remove check (a no-drop item stays, silently: neither end is the PC, NT2), the insert check, the removal from the old holder's list and the insertion at the
+    // end of the new one's, one revision. The caller planned it (PlanHolderPair), so no script runs here.
+    private InventoryMutationResult MoveBetweenHolders(string from, string to, string item, SessionInsertCheck insertCheck)
+    {
+        if (!NpcHolderSeed(from, out var map, out var seed, out _)) return RejectItem(UnseededHolder());
+        var kind = ListedHolderKind(to)!.Value;
+        var added = _inventory.AddedTo(from).FirstOrDefault(entry => entry.Entity == item);
+        var seeded = added.Entity is null;
+        var facts = seeded ? _inventory.WithAmmo(item, seed.Items[item].Facts) : _inventory.AddedFacts(added);
+        var origin = seeded ? map : _inventory.Hero.GivenOf(item)?.Origin;
+        if (HeroItemNoDrop(item, facts.Kind, origin)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
+        if (_inventory.AddedTo(to).Count + SeedItemCount(to, kind) >= SessionMapInventorySeed.MaxListLength || seeded && _inventory.NpcHeld >= _limits.MaxNpcItems)
+            return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        var (revision, seeds) = (_revision, _inventory.SeedGeneration);
+        var verdict = insertCheck(new SessionInventoryItem(item, facts));
+        ThrowIfDisposed();
+        if (_revision != revision || _inventory.SeedGeneration != seeds) return RejectItem(GameSessionFailure.StaleVersion, verdict);
+        if (verdict != SessionInsertVerdict.Accepted) return RejectItem(GameSessionFailure.InsertRefused, verdict);
+        if (_transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, item, verdict, Version);
+        if (seeded)
+        {
+            // A seed item stays taken (no seed shows it), keeps its weight facts and remembers the map it came from, as an NPC's pickup records it.
+            _inventory.Taken.Add(item);
+            _inventory.SetWeight(item, facts.WeightFacts);
+            _inventory.Hero.SetGiven(new(item, map));
+            added = new SessionMadeItem(item, facts.Kind, 0);
+        }
+        else _inventory.RemoveFromNpc(item);
+        if (kind == SessionHolderKind.Container) _inventory.AddToContainer(to, added);
+        else _inventory.AddToNpc(to, added);
+        StoreInsertPlace(to, item, container: kind == SessionHolderKind.Container);
+        MarkCheckWield(from);
+        if (kind == SessionHolderKind.Npc) MarkCheckWield(to);
+        Revise();
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, verdict, Version);
+    }
+
     // ARC-MAGIC-2252: set while a move is only tried (QueryNamedItemTransfer): the scripts are run and prepared as the move runs them and the move returns before anything applies.
     private bool _transferDryRun;
 
-    private InventoryMutationResult DryRunTransfer(string? from, string? to, string item, ISessionItemScriptHost scripts, SessionInsertCheck? insertCheck)
+    private InventoryMutationResult DryRunTransfer(string? from, string? to, string item, ISessionItemScriptHost? scripts, SessionInsertCheck? insertCheck)
     {
         var before = _transferDryRun;
         _transferDryRun = true;
@@ -266,6 +324,7 @@ public sealed partial class GameSessionOwner
     // The move TransferNamedItem makes of the item the plan found, by the move of the holder pair it is made of.
     private InventoryMutationResult MoveListedItem(GameSessionVersion expected, string? from, string? to, string item, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts)
     {
+        if (from is not null && to is not null) return MoveBetweenHolders(from, to, item, insertCheck);
         if (from is null)
             return ListedHolderKind(to!) == SessionHolderKind.Container ? GiveToContainer(to!, item, insertCheck, scripts) : GiveItemToNpc(expected, to!, item, insertCheck, scripts: scripts);
         return ListedHolderKind(from) == SessionHolderKind.Container ? LootItem(expected, from, item, insertCheck, scripts) : TakeItemFromNpc(expected, from, item, insertCheck, scripts);
@@ -282,7 +341,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-SCRIPT-1279 (WO2, the script action transfer item, case 0x29 → 0x4617F0): the first item of <paramref name="from"/>'s list whose name class is <paramref name="name"/> goes to the end of <paramref name="to"/>'s
     /// list (the hero when null) under the item rules of the moves it is made of: an NPC to the hero is <see cref="TakeItemFromNpc"/>, a container to the hero <see cref="LootItem"/>, the hero to an NPC
-    /// <see cref="GiveItemToNpc"/> and the hero to a container the container list's insert; with <paramref name="scripts"/> each runs the item scripts and the hero's transfer script as the original does (ARC-MAGIC-1823, ARC-MAGIC-2252). No such item changes nothing. Refused before any effect: the version, a pair, item or holder
+    /// <see cref="GiveItemToNpc"/> and the hero to a container the container list's insert, and (ARC-SCRIPT-4187) an NPC to an NPC or container <c>MoveBetweenHolders</c>; with <paramref name="scripts"/> each runs the item scripts and the hero's transfer script as the original does (ARC-MAGIC-1823, ARC-MAGIC-2252). No such item changes nothing. Refused before any effect: the version, a pair, item or holder
     /// <see cref="QueryNamedItemTransfer"/> refuses (<see cref="GameSessionFailure.HolderPairUnsupported"/>, <see cref="GameSessionFailure.ItemScriptUnsupported"/>, <see cref="GameSessionFailure.WornItemUnsupported"/>,
     /// <see cref="GameSessionFailure.UnknownHolder"/>), then each move's own refusals (with <paramref name="scripts"/> the move runs the item's wield-off, remove-item and insert-item scripts, ARC-MAGIC-1823, ARC-MAGIC-2252; the host's insert check as <see cref="GameSessionFailure.InsertRefused"/>, the lists' budgets, the revision). One revision.
     /// </summary>

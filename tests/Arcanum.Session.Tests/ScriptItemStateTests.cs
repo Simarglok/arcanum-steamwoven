@@ -104,6 +104,49 @@ public sealed class ScriptItemStateTests
     }
 
     [TestMethod]
+    public void Transfer_item_moves_an_npcs_item_into_a_container_and_to_another_npc()
+    {
+        using var owner = Hero();
+        var revision = owner.Version.Revision;
+        var plan = owner.QueryNamedItemTransfer("virgil", "chest", 2804);
+        Assert.AreEqual(("ring", (string?)null), (plan.Item!.Entity, plan.Refusal));
+        Assert.AreEqual(revision, owner.Version.Revision, "the plan applies nothing");
+        // A map-data item of the NPC into the container (the installed shop-stock move of script 1040).
+        var boxed = owner.TransferNamedItem(owner.Version, "virgil", "chest", 2804, Accept);
+        Assert.AreEqual((GameSessionDisposition.Changed, "ring", revision + 1), (boxed.Disposition, boxed.Item, boxed.Version.Revision));
+        CollectionAssert.AreEqual(new[] { "ring" }, List(owner, "chest"), "only the first of the name moves");
+        CollectionAssert.AreEqual(new[] { "sword", "vest", "ring-copy" }, List(owner, "virgil"));
+        // An item the hero gave the NPC goes on to the container, then one NPC to another (script 1441).
+        var kit = owner.QueryHeroKit()[0];
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TransferNamedItem(owner.Version, null, "virgil", kit.Kind.Name, Accept).Disposition);
+        var onward = owner.TransferNamedItem(owner.Version, "virgil", "chest", kit.Kind.Name, Accept);
+        Assert.AreEqual((GameSessionDisposition.Changed, kit.Entity), (onward.Disposition, onward.Item), onward.Failure.ToString());
+        CollectionAssert.AreEqual(new[] { "ring", kit.Entity }, List(owner, "chest"), "at the end of the list");
+        var passed = owner.TransferNamedItem(owner.Version, "virgil", "corpse", 2804, Accept);
+        Assert.AreEqual((GameSessionDisposition.Changed, "ring-copy"), (passed.Disposition, passed.Item), passed.Failure.ToString());
+        Assert.AreEqual("ring-copy", List(owner, "corpse")[^1]);
+        CollectionAssert.AreEqual(new[] { "sword", "vest" }, List(owner, "virgil"));
+        // The save keeps the lists, and the moved items still come to the hero.
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        using var restored = Restore(Decode(text));
+        Assert.AreEqual(GameSessionFailure.None, restored.AttachMapInventory(Exterior, Seed()).Failure);
+        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
+        CollectionAssert.AreEqual(new[] { "ring", kit.Entity }, List(restored, "chest"));
+        var back = restored.TransferNamedItem(restored.Version, "chest", null, 2804, Accept);
+        Assert.AreEqual((GameSessionDisposition.Changed, "ring"), (back.Disposition, back.Item), back.Failure.ToString());
+    }
+
+    [TestMethod]
+    public void Transfer_item_between_two_holders_from_a_container_stays_refused()
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TransferNamedItem(owner.Version, "virgil", "chest", 2804, Accept).Disposition);
+        var revision = owner.Version.Revision;
+        var refused = owner.TransferNamedItem(owner.Version, "chest", "virgil", 2804, Accept);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.HolderPairUnsupported, revision), (refused.Disposition, refused.Failure, owner.Version.Revision));
+    }
+
+    [TestMethod]
     public void Transfer_item_does_nothing_without_an_item_and_is_refused_for_what_the_session_cannot_move()
     {
         using var owner = Hero();
@@ -116,7 +159,11 @@ public sealed class ScriptItemStateTests
             Assert.AreEqual((GameSessionDisposition.Rejected, failure), (result.Disposition, result.Failure));
             Assert.AreEqual(revision, owner.Version.Revision);
         }
-        Refused(owner.TransferNamedItem(owner.Version, "virgil", "corpse", 2804, Accept), GameSessionFailure.HolderPairUnsupported);
+        // ARC-SCRIPT-4187: only an NPC's plain unworn item moves between two holders, neither of which is the hero.
+        Refused(owner.TransferNamedItem(owner.Version, "virgil", "corpse", 2800, Accept), GameSessionFailure.WornItemUnsupported);
+        Refused(owner.TransferNamedItem(owner.Version, "corpse", "virgil", 5607, Accept), GameSessionFailure.ItemScriptUnsupported);
+        Refused(owner.TransferNamedItem(owner.Version, "virgil", "nobody", 2804, Accept), GameSessionFailure.UnknownHolder);
+        Refused(owner.TransferNamedItem(owner.Version, "virgil", "chest", 2804, _ => SessionInsertVerdict.NoRoom), GameSessionFailure.InsertRefused);
         Refused(owner.TransferNamedItem(owner.Version, "virgil", null, 2800, Accept), GameSessionFailure.WornItemUnsupported);
         Refused(owner.TransferNamedItem(owner.Version, "corpse", null, 2807, Accept), GameSessionFailure.ItemScriptUnsupported);
         // ARC-MAGIC-1823, ARC-MAGIC-2252: a script host runs the item scripts of the take from a holder as of the hero's give (WieldEventScriptTests); without one they stay refused.
