@@ -26,8 +26,10 @@ found in one.
 
 ## Rules
 
-- The only writes are to the memory files named above, and the line on this
-  workspace's card (last section). No repository file, no `git` command that
+- The only writes are to the `lesson-*.md` files, the index lines about them
+  (`MEMORY.md`, `index-lessons.md`) and the line on this workspace's card (last
+  section). Any other file in a memory folder is an agent's note: name it in the
+  report and leave it and its index line as they are. No repository file, no `git` command that
   changes anything except `git fetch origin main`, no PR, issue, comment, label or
   other GitHub write.
 - In the project memory, every other entry and every other part of `MEMORY.md`
@@ -36,10 +38,14 @@ found in one.
   Read a file again just before you change or delete it.
 - If the first line of the prompt you were given starts with `READ ONLY`, change
   and delete nothing in any memory and report what you would have done.
-- The memories are not in git, so a deletion cannot be undone: the report quotes
-  the whole body of every lesson you delete or merge away. Content a lesson must
-  never hold (from or derived from the original game, secrets, personal data) is
-  removed without quoting it.
+- The memories are not in git, so a change cannot be undone and a run may stop
+  midway: before you delete, merge or rewrite a lesson, print its file name and
+  whole original text in the chat, then change it.
+- Content a lesson must never hold (from or derived from the original game,
+  secrets, personal data such as a personal path) is never quoted: replace only
+  that fragment with `[removed]`, keep the rest of the lesson, and report the file
+  and the kind of content. When you print such a lesson, print `[removed]` there
+  too.
 
 ## The walk
 
@@ -59,11 +65,16 @@ In each memory, and across them:
    (the code or a doc states or prevents it) or contradicts. Name the file and
    line that does. Delete only with such evidence; when unsure, keep it and say so.
 4. **Format and indexes**: complete the frontmatter from what the file says, give
-   every lesson exactly one index line and drop lines of missing lessons.
+   every lesson exactly one index line (agent `MEMORY.md`, or
+   `index-lessons.md`) and drop lines of missing lessons. The line of the
+   project's `## Lessons` section that links `index-lessons.md` always stays.
 5. **Caps**: each agent `MEMORY.md` stays under 200 lines and 25 KB; the
    `## Lessons` section of the project `MEMORY.md` holds at most 25 lines, the
    newest or most important, and the whole file stays under 24 KB by cutting lines
-   of that section only (say so when that is not enough).
+   of that section only. An agent index over its cap is brought under it by
+   shorter lines and by merges and deletions that rules 1 and 3 allow, never by
+   deleting a lesson or its line to make room. When that is not enough, report it
+   and leave the rest.
 6. **Promotion candidates**: list lessons that are stable and project-wide enough
    to move into the repository, each with the target (the HD playbook,
    `docs/workflow/pitfalls.md`, an agent file, another doc). Do not move them.
@@ -76,9 +87,8 @@ Your last message of this chat is the report, in English:
    after (`none` for a missing folder), and `READ ONLY` when that is set.
 2. Every change, one line each: memory, file, `merged`, `rewritten`, `deleted`,
    `index` or `cap`, and why (with the evidence for a deletion).
-3. The bodies of the deleted and merged-away lessons.
-4. Promotion candidates with their targets, or `none`.
-5. What failed or was left unsure.
+3. Promotion candidates with their targets, or `none`.
+4. Other files found in the memory folders, and what failed or was left unsure.
 
 No question: the owner and the coordinator decide.
 
