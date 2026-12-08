@@ -175,6 +175,15 @@ global, does not count). A member name with overloads, or the same name in two t
 
 A new `.cs` file is read from the moment it is tracked (`git add`), like the mark scan above.
 
+## Script call sites
+
+[`script-call-sites.csv`](script-call-sites.csv) (ARC-RES-4148): one row per call site of the original's script entry, interpreter
+and thin wrappers, with the Steamwoven method that runs the point (`file#Method>call`, `;`-separated), its status (`built`,
+`partial`, `missing`, `unreachable`), the issues of a gap and a short note; fields hold no commas. The readings are the
+[ledger section](../research/ledger/scripts.md#script-call-site-census-arc-res-4148). `ScriptCallSiteCensusTests` fails when a
+named method no longer makes its call, or a script is dispatched from a method no row names: a change that adds, moves or removes
+a script run updates the row in the same PR.
+
 ## Rule-mode switches
 
 Every boolean switch of a profile composed in `GameRules` needs a row with a ledger ID (letters and a number) in the
