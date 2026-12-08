@@ -175,6 +175,18 @@ global, does not count). A member name with overloads, or the same name in two t
 
 A new `.cs` file is read from the moment it is tracked (`git add`), like the mark scan above.
 
+## Script call sites
+
+[`script-call-sites.csv`](script-call-sites.csv) (ARC-RES-4148): one row per call site of the original's script entry, interpreter
+and thin wrappers, with the Steamwoven method that runs the point (`file#Method>call`, `;`-separated), its status (`built`,
+`partial`, `missing`, `unreachable`), the issues of a gap and a short note; fields hold no commas. The readings are the
+[ledger section](../research/ledger/scripts.md#script-call-site-census-arc-res-4148). `ScriptCallSiteCensusTests` fails when a
+named method no longer makes its call (a counterpart without `>call` pins only that the method exists), or one of the dispatch
+calls the test lists (the host entry names, `ScrDispatcher.Run*`, `Run(SessionScriptPoint.*`, `host.Run(row`) sits in a method no
+row names; a dispatch under a new name is not seen, so a new host entry is added to the test's list. A call is credited to the
+method that lexically encloses it, so a lambda counts under the method that wires it. A change that adds, moves or removes a
+script run updates the row in the same PR.
+
 ## Rule-mode switches
 
 Every boolean switch of a profile composed in `GameRules` needs a row with a ledger ID (letters and a number) in the
