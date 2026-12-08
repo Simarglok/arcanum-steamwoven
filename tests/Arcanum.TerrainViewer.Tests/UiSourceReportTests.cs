@@ -68,6 +68,8 @@ public sealed class UiSourceReportTests
         skips.Report(pieces[0].Id, SteamwovenStep.One, "the file is not 2880 x 1440");
         var status = UiSourceReport.Window(Plan, Set(pieces), SteamwovenKitWindow.WorldMap, shown: false, skips.ReasonOf);
         Assert.AreEqual($"{pieces[0].Id}: the file is not 2880 x 1440", status.Reason);
+        // A skip at another step is not the cause at this one.
+        Assert.IsNull(skips.ReasonOf(pieces[0].Id, SteamwovenStep.Half));
     }
 
     [TestMethod]

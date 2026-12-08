@@ -55,7 +55,7 @@ public static class UiSourceReport
     /// A covered window's background: shown or not, and why not. <paramref name="shown"/> is what the viewer draws now; the reason is the composer's list of the pieces the set lacks or holds at another size, the character
     /// window's missing fixtures (it is drawn from the kit whole or not at all), and else the reason the runtime logged for a piece that did not load.
     /// </summary>
-    public static UiSourceWindow Window(SteamwovenHudPlan plan, SteamwovenKitSet? set, SteamwovenKitWindow window, bool shown, Func<string, string?>? skipReason = null)
+    public static UiSourceWindow Window(SteamwovenHudPlan plan, SteamwovenKitSet? set, SteamwovenKitWindow window, bool shown, Func<string, SteamwovenStep, string?>? skipReason = null)
     {
         var name = $"{window} window";
         if (shown) return new(name, true);
@@ -64,7 +64,7 @@ public static class UiSourceReport
         if (missing.Count == 0 && SteamwovenKitTable.NeedsEveryPart(window))
             missing = [.. SteamwovenKitTable.PartsOf(window).Where(id => SteamwovenKitComposer.Fixture(set, id) is null)];
         if (missing.Count == 0 && skipReason is not null)
-            missing = [.. SteamwovenKitTable.Windows[window].Pieces.Where(piece => skipReason(piece.Part) is not null).Select(piece => $"{piece.Part} ({skipReason(piece.Part)})")];
+            missing = [.. SteamwovenKitTable.Windows[window].Pieces.Where(piece => skipReason(piece.Part, set.Step) is not null).Select(piece => $"{piece.Part} ({skipReason(piece.Part, set.Step)})")];
         return new(name, false, Reasons(set, missing));
     }
 

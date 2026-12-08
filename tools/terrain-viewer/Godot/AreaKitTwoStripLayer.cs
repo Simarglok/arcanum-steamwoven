@@ -54,7 +54,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
         var loaded = new List<(Texture2D, SteamwovenKitDraw)>(composed.AllDraws.Count);
         foreach (var draw in composed.AllDraws)
         {
-            if (SteamwovenKitStore.Texture(set, draw.PartId) is not { } texture) { _missing = $"{draw.PartId}: {SteamwovenKitStore.SkipReason(draw.PartId) ?? "did not load"}"; Release(set); return false; }
+            if (SteamwovenKitStore.Texture(set, draw.PartId) is not { } texture) { _missing = $"{draw.PartId}: {SteamwovenKitStore.SkipReason(draw.PartId, set.Step) ?? "did not load"}"; Release(set); return false; }
             loaded.Add((texture, draw));
         }
         // ARC-UI-3041: a window body's content draws overlays over it (the doll view, the doll cover); one the set lacks or that does not load is left out and the frame keeps its own art for it.

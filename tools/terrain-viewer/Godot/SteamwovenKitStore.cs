@@ -153,7 +153,7 @@ internal static class SteamwovenKitStore
         texture is CanvasTexture { DiffuseTexture: { } inner } ? PartOf(inner) : texture is ImageTexture image && image.HasMeta(KitPartMeta) ? image.GetMeta(KitPartMeta).AsString() : null;
 
     /// <summary>ARC-UI-4215: why the runtime skipped the part (its ARC-DEV-3475 line), or null.</summary>
-    public static string? SkipReason(string id) => _skips.ReasonOf(id);
+    public static string? SkipReason(string id, SteamwovenStep step) => _skips.ReasonOf(id, step);
 
     /// <summary>How many textures are resident now, for the self-test (SWI-RUN-5).</summary>
     public static IReadOnlyList<string> ResidentForSelfTest => [.. Textures.Where(pair => pair.Value is not null).Select(pair => pair.Key)];

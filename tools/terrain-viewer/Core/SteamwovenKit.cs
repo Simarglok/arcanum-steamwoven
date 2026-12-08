@@ -139,14 +139,16 @@ public sealed class SteamwovenKitSet
 /// </summary>
 public sealed class SteamwovenKitSkips(Action<string> write)
 {
-    private readonly Dictionary<string, string> _seen = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Id, SteamwovenStep Step), string> _reasons = [];
 
-    /// <summary>ARC-UI-4215: the reason the part was first skipped for, or null.</summary>
-    public string? ReasonOf(string id) => _seen.GetValueOrDefault(id);
+    /// <summary>ARC-UI-4215: the reason the part was first skipped for at this step, or null.</summary>
+    public string? ReasonOf(string id, SteamwovenStep step) => _reasons.GetValueOrDefault((id, step));
 
     public void Report(string id, SteamwovenStep step, string reason)
     {
-        if (_seen.TryAdd(id, reason)) write($"ARC-DEV-3475 kit: {id} skipped at {SteamwovenKitSet.FolderName(step)} ({reason}); the HD pack's frame (the Legacy art where the pack lacks it) or the window's stand-in is drawn");
+        _reasons.TryAdd((id, step), reason);
+        if (_seen.Add(id)) write($"ARC-DEV-3475 kit: {id} skipped at {SteamwovenKitSet.FolderName(step)} ({reason}); the HD pack's frame (the Legacy art where the pack lacks it) or the window's stand-in is drawn");
     }
 }
 
