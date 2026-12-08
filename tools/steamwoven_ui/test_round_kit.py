@@ -327,6 +327,66 @@ class GlossTests(unittest.TestCase):
         self.assertTrue(mask[18 * N + 17])
 
 
+class CentreTests(unittest.TestCase):
+    def soft_disc(self, cx: float, cy: float, radius: float = 66.0, size: int = M) -> pngio.Image:
+        image = pngio.Image(size, size, bytearray(size * size * 4))
+        for y in range(size):
+            for x in range(size):
+                alpha = max(0.0, min(1.0, radius - math.hypot(x + 0.5 - cx, y + 0.5 - cy) + 0.5))
+                image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*DOME, int(round(alpha * 255))))
+        return image
+
+    def test_an_off_centre_plate_is_moved_to_the_middle_and_keeps_its_colour_and_size(self):
+        plate = self.soft_disc(M / 2 - 0.2, M / 2 - 0.7)
+        moved, shift = rk.centre_plate(plate)
+        self.assertAlmostEqual(shift[0], 0.2, delta=0.03)
+        self.assertAlmostEqual(shift[1], 0.7, delta=0.03)
+        for offset in rk.alpha_centre(moved):
+            self.assertLessEqual(abs(offset), rk.CENTRE_TOLERANCE)
+        self.assertAlmostEqual(sum(moved.data[3::4]) / sum(plate.data[3::4]), 1.0, delta=0.002)
+        for i in range(0, len(moved.data), 4):
+            if moved.data[i + 3] >= 128:  # no dark edge: premultiplied sampling keeps the one colour
+                self.assertTrue(all(abs(moved.data[i + k] - DOME[k]) <= 1 for k in range(3)), moved.data[i:i + 4])
+
+    def test_a_centred_plate_is_left_as_it_is(self):
+        plate = self.soft_disc(M / 2, M / 2)
+        moved, shift = rk.centre_plate(plate)
+        self.assertEqual(shift, (0.0, 0.0))
+        self.assertEqual(moved.data, plate.data)
+
+    def test_a_move_by_whole_pixels_copies_them_and_nothing_wraps_round_the_canvas(self):
+        image = pngio.Image(6, 6, bytearray(144))
+        image.data[(2 * 6 + 5) * 4:(2 * 6 + 5) * 4 + 4] = bytes((10, 20, 30, 255))
+        self.assertEqual(rk.translated(image, -1.0, 1.0).pixel(4, 3), (10, 20, 30, 255))
+        self.assertEqual(set(rk.translated(image, 1.0, 0.0).data), {0})
+
+    def test_a_badly_off_or_empty_plate_is_refused(self):
+        with self.assertRaises(rk.RoundError):
+            rk.centre_plate(self.soft_disc(M / 2 + 3.0, M / 2, radius=50.0))
+        with self.assertRaises(rk.RoundError):
+            rk.centre_plate(pngio.Image(M, M, bytearray(M * M * 4)))
+
+    def test_the_gloss_command_centres_the_round_plates_only_and_records_the_move(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp)
+            write_frames(local / "census" / "frames")
+            fitted = local / "work" / "B-BUTTONS" / "fitted"
+            fitted.mkdir(parents=True)
+            records = local / "provenance" / "fit"
+            records.mkdir(parents=True)
+            for b in rk.ALL_ROUND:
+                pngio.write(fitted / f"plate.{b.name}.png", self.soft_disc(M / 2, M / 2 - 0.25, radius=68.0))
+            ball = self.soft_disc(rk.BALL_MASTER / 2, rk.BALL_MASTER / 2 - 0.1, radius=40.0, size=rk.BALL_MASTER)
+            pngio.write(fitted / "plate.lilgrnbut.png", ball)
+            (records / "plate.combat_button.json").write_text(json.dumps({"master": {"sha256": "old"}}))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(rk.main(["gloss", "--local-root", str(local)]), 0)
+            for b in rk.ALL_ROUND:
+                self.assertLessEqual(abs(rk.alpha_centre(pngio.read(local / "masters" / f"plate.{b.name}.png"))[1]), 2 * rk.CENTRE_TOLERANCE)
+            self.assertLess(rk.alpha_centre(pngio.read(local / "masters" / "plate.lilgrnbut.png"))[1], -0.05)  # the ball is not moved
+            self.assertAlmostEqual(json.loads((records / "plate.combat_button.json").read_text())["centre"]["shift_px"][1], 0.25, delta=0.03)
+
+
 class ShadeTests(unittest.TestCase):
     """The shade, solid_cell and clip options of `button_kit.render_crisp` that this slice added."""
 
