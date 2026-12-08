@@ -281,6 +281,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="tile-script-actors-arc-script-052"></a>[Tile-script actors (ARC-SCRIPT-052)](ledger/scripts.md#tile-script-actors-arc-script-052) | [Scripts and events](ledger/scripts.md) | TD1–TD3 |
 | <a id="script-stores-arc-dev-100"></a>[Script stores (ARC-DEV-100)](ledger/scripts.md#script-stores-arc-dev-100) | [Scripts and events](ledger/scripts.md) | GV1–GV4 |
 | <a id="virgils-line-on-the-first-entry-into-shrouded-hills-arc-script-4142"></a>[Virgil's line on the first entry into Shrouded Hills (ARC-SCRIPT-4142)](ledger/scripts.md#virgils-line-on-the-first-entry-into-shrouded-hills-arc-script-4142) | [Scripts and events](ledger/scripts.md) | FVL1–FVL5 |
+| <a id="script-call-site-census-arc-res-4148"></a>[Script call-site census (ARC-RES-4148)](ledger/scripts.md#script-call-site-census-arc-res-4148) | [Scripts and events](ledger/scripts.md) | SC1–SC35 |
 | <a id="script-stats-arc-dev-157"></a>[Script stats (ARC-DEV-157)](ledger/scripts.md#script-stats-arc-dev-157) | [Scripts and events](ledger/scripts.md) | GS1–GS4 |
 | <a id="script-reactions-and-start-map-areas-arc-dev-178"></a>[Script reactions and start-map areas (ARC-DEV-178)](ledger/scripts.md#script-reactions-and-start-map-areas-arc-dev-178) | [Scripts and events](ledger/scripts.md) | GR1, GR2, GA4 |
 | <a id="town-map-unfog-arc-dev-205"></a>[Town-map unfog (ARC-DEV-205)](ledger/scripts.md#town-map-unfog-arc-dev-205) | [Scripts and events](ledger/scripts.md) | UF1–UF4 |
