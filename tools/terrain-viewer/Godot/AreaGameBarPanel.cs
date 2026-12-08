@@ -611,6 +611,12 @@ public partial class AreaGameBarPanel : CanvasLayer
         return (new Vector2(ScreenLeft(size, Factor), size.Y - AreaGameBarLayout.ScreenHeight * Factor), Factor);
     }
 
+    /// <summary>ARC-UI-4215: what the panel draws from the kit now, for the source overlay's summary: the Steamwoven plan (null: none, or the bars are hidden), which strips are the kit's, the covered window asked for under an
+    /// open menu (null: none) and whether its kit background shows.</summary>
+    internal (SteamwovenHudPlan? Plan, bool Top, bool Bottom, SteamwovenKitWindow? Window, bool WindowShown) SourceState =>
+        (Visible ? _plan : null, _kitStrips.GetValueOrDefault(AreaBarStrip.Top) is not null, _kitStrips.GetValueOrDefault(AreaBarStrip.Bottom) is not null,
+            _backdropFamily is null ? null : _kitWindow, _backdropLayer.Visible && _kitBackground.Count > 0);
+
     /// <summary>ARC-UI-2452: the plan the panel is laid out by now (null: the original's whole-factor layout).</summary>
     internal SteamwovenHudPlan? PlanForSelfTest => _plan;
     /// <summary>The scale the strips are drawn at, the same in both strips (the whole <see cref="Factor"/> unless the Steamwoven layout is on).</summary>

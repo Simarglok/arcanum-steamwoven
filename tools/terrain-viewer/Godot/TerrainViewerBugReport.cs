@@ -116,6 +116,7 @@ public partial class TerrainViewerApp
     private (byte[]? Png, byte[]? Thumbnail, string? Missing) CaptureBugReportScreen()
     {
         if (DisplayServer.GetName() == "headless") return (null, null, "a headless run draws no frame");
+        using var hidden = HideSourceOverlayForCapture(); // ARC-UI-4215: Ctrl+B and the owner checks capture the game, not the debug overlay
         var image = GetViewport().GetTexture()?.GetImage();
         if (image is null || image.IsEmpty()) return (null, null, "the frame on screen could not be read");
         var png = image.SavePngToBuffer();

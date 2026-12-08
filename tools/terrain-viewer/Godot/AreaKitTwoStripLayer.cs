@@ -14,6 +14,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     private List<(Texture2D Texture, SteamwovenKitDraw Draw)>? _parts;
     private SteamwovenKitSet? _held;
     private AreaKitBackdrop? _backdrop;
+    private string? _missing; // ARC-UI-4215: why the last composition gave no kit screen
     private readonly Dictionary<(Texture2D Texture, bool Exact), CanvasTexture> _sampled = [];
 
     /// <summary>The kit's draws of the screen as of the last <see cref="Compose"/> (top strip, body, bottom strip, then the hardware layers over the strips, ARC-UI-3260); null while the screen draws its own art.</summary>
@@ -46,12 +47,14 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     /// </summary>
     internal bool Compose(bool zoned, Vector2 viewport, SteamwovenKitWindow? bodyWindow = null)
     {
-        if (!zoned || AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set) { Release(); return false; }
-        if (SteamwovenKitComposer.Screen(plan, set, screen, null, bodyWindow).Value is not { } composed) { Release(); return false; }
+        _missing = null;
+        if (!zoned || AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set) { _missing = "no layout or no kit set"; Release(); return false; }
+        var result = SteamwovenKitComposer.Screen(plan, set, screen, null, bodyWindow);
+        if (result.Value is not { } composed) { _missing = UiSourceReport.Reasons(set, result.Missing); Release(); return false; }
         var loaded = new List<(Texture2D, SteamwovenKitDraw)>(composed.AllDraws.Count);
         foreach (var draw in composed.AllDraws)
         {
-            if (SteamwovenKitStore.Texture(set, draw.PartId) is not { } texture) { Release(set); return false; }
+            if (SteamwovenKitStore.Texture(set, draw.PartId) is not { } texture) { _missing = $"{draw.PartId}: {SteamwovenKitStore.SkipReason(draw.PartId) ?? "did not load"}"; Release(set); return false; }
             loaded.Add((texture, draw));
         }
         // ARC-UI-3041: a window body's content draws overlays over it (the doll view, the doll cover); one the set lacks or that does not load is left out and the frame keeps its own art for it.
@@ -76,6 +79,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     /// baked pixels are the device pixels, SWI-LAY-5), else linear.</summary>
     internal void Draw(CanvasItem canvas, Vector2 position, Vector2 scale)
     {
+        if (AreaSourceProbe.On) AreaSourceProbe.Screen(canvas, $"{screen} screen", Active, _missing);
         if (_parts is not { } parts) return;
         foreach (var (texture, draw) in parts)
         {
@@ -87,6 +91,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
             }
             var rect = draw.Rect;
             canvas.DrawTextureRect(sampled, new Rect2((rect.X - position.X) / scale.X, (rect.Y - position.Y) / scale.Y, rect.Width / scale.X, rect.Height / scale.Y), false);
+            if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2((rect.X - position.X) / scale.X, (rect.Y - position.Y) / scale.Y, rect.Width / scale.X, rect.Height / scale.Y), draw.PartId);
         }
     }
 }

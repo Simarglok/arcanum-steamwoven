@@ -34,6 +34,10 @@ internal sealed partial class AreaKitFaceLayer : Control
 
     public override void _Draw()
     {
-        foreach (var item in _items) DrawTextureRect(item.Texture, item.Rect, false);
+        foreach (var item in _items)
+        {
+            DrawTextureRect(item.Texture, item.Rect, false);
+            if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, item.Rect, item.Texture);
+        }
     }
 }

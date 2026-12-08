@@ -20,7 +20,7 @@ public static class PortraitHd
     {
         if (file is not { Status: AreaPortraitStatus.Ready, Bytes: { } bytes }) return null;
         if (file.Path is { } path && HdPortraitKey.TryPath(path, out var key) && PortraitBitmap.Decode(bytes) is { } bitmap)
-            return InterfaceHd.Texture(new AreaInterfaceFrame(bitmap.Width, bitmap.Height, bitmap.Rgba, Hd: HdPortraitKey.Query(key, bitmap.Width, bitmap.Height, bitmap.Rgba)));
+            return InterfaceHd.Texture(UiSourceArtNames.Note(new AreaInterfaceFrame(bitmap.Width, bitmap.Height, bitmap.Rgba, Hd: HdPortraitKey.Query(key, bitmap.Width, bitmap.Height, bitmap.Rgba)), $"portrait {System.IO.Path.GetFileName(path)}"));
         var image = new Image();
         return image.LoadBmpFromBuffer(bytes) == Error.Ok && !image.IsEmpty() ? ImageTexture.CreateFromImage(image) : null;
     }

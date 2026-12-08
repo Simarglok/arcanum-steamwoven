@@ -236,11 +236,13 @@ public partial class AreaMenuArtView : Control
         {
             SteamwovenKitStore.Retain("plate", kit.Set, [kit.Part.Id]);
             DrawTextureRect(KitPlateTexture(kitPlate, kit.Part), new Rect2(0, 0, width, height), false);
+            if (AreaSourceProbe.On) { AreaSourceProbe.Kit(this, new Rect2(0, 0, width, height), kit.Part.Id); AreaSourceProbe.Screen(this, "Menu plate", true, null); }
         }
         else
         {
             if (FullScreenPlan is { } plan && SteamwovenKitStore.SetFor(plan.Layout.Step) is { } held) SteamwovenKitStore.Retain("plate", held, []);
             DrawTextureRect(_background, new Rect2(0, 0, width, height), false);
+            if (AreaSourceProbe.On) AreaSourceProbe.Screen(this, "Menu plate", false, "no kit plate for this background");
         }
         DrawControls();
         for (var i = 0; i < _labels.Count; i++)
