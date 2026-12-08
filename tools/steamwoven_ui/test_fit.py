@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import math
+import random
 import tempfile
 import unittest
 from pathlib import Path
@@ -71,6 +72,192 @@ def mean_lab(image: pngio.Image) -> tuple[float, float, float]:
                 sums[c] += lab[c]
             n += 1
     return tuple(s / n for s in sums)  # type: ignore[return-value]
+
+
+MAGENTA = (255, 0, 255)
+
+
+def spoked_keyed(size: int = 384, background: tuple[int, int, int] = MAGENTA, blur: int = 2) -> pngio.Image:
+    """A thin and textured object on a flat key, with a soft mix wider than the keying's edge zone (as a generator draws it): a toothed ring, 3 px spokes and a hair, no
+    art. No pixel of the art itself leans to magenta or green."""
+    c = (size - 1) / 2
+    cover = []
+    for y in range(size):
+        for x in range(size):
+            r, a = math.hypot(x - c, y - c), math.atan2(y - c, x - c)
+            ring = abs(r - size * 0.30) <= 3.5 + 2 * (math.sin(a * 17) > 0)
+            spoke = r <= size * 0.30 and min(abs(x - c), abs(y - c)) <= 1.5
+            hair = abs(x - y) <= 0 and size * 0.08 <= x <= size * 0.22
+            cover.append(1.0 if ring or spoke or hair or r <= size * 0.09 else 0.0)
+    for _ in range(blur):
+        cover = [sum(cover[yy * size + xx] for yy in range(max(0, y - 1), min(size, y + 2)) for xx in range(max(0, x - 1), min(size, x + 2))) / 9
+                 for y in range(size) for x in range(size)]
+    art = textured(size, size, (160, 128, 72), 30).data
+    data = bytearray()
+    for i, a in enumerate(cover):
+        data += bytes((*(round(a * art[i * 4 + k] + (1 - a) * background[k]) for k in range(3)), 255))
+    return pngio.Image(size, size, data)
+
+
+def pink_pixels(image: pngio.Image) -> int:
+    """The test's own reading of "key-coloured" for magenta, not the tool's: red well over green and blue not far under it, on a pixel that shows (alpha 32 and more)."""
+    return sum(1 for r, g, b, a in zip(*(image.data[k::4] for k in range(4))) if a >= 32 and r > g + 15 and b >= g - 10)
+
+
+class DespillTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.source = spoked_keyed()
+        cls.plain, cls.plain_report = fit.fit_image(cls.source, (192, 192), key="border")
+        cls.clean, cls.report = fit.fit_image(cls.source, (192, 192), key="border", remove_spill=True)
+
+    def test_no_key_coloured_pixel_stays(self) -> None:
+        self.assertGreater(pink_pixels(self.plain), 100)  # the stock fit leaves the key on this shape
+        self.assertEqual(pink_pixels(self.clean), 0)
+        self.assertEqual(self.report["spill"]["edge_tinted"], 0)
+        self.assertGreater(self.report["despill"]["pixels"], 100)
+
+    def test_the_gate_passes_the_cleaned_and_fails_the_uncleaned(self) -> None:
+        self.assertEqual(fit.gates(self.report, (192, 192)), [])
+        failures = fit.spill_failures(fit.key_spill(self.plain, MAGENTA))
+        self.assertTrue(any("edge pixels are key-coloured" in f for f in failures), failures)
+        self.assertTrue(any("edge halo" in f for f in fit.gates(self.plain_report, (192, 192))))  # the stock gate refuses the shape either way
+        self.assertGreater(self.report["halo"]["p95_de"], fit.HALO_P95_DE)
+
+    def test_only_the_edge_changes_and_a_second_run_changes_nothing(self) -> None:
+        after = pngio.Image(192, 192, bytearray(self.plain.data), True)
+        report = fit.despill(after, MAGENTA)
+        edge = fit.edge_pixels(self.plain)
+        for i in range(192 * 192):
+            o = i * 4
+            if i not in edge:
+                self.assertEqual(self.plain.data[o:o + 4], after.data[o:o + 4])
+            elif after.data[o + 3]:
+                self.assertEqual(self.plain.data[o + 3], after.data[o + 3])
+        self.assertEqual(sum(1 for i in range(192 * 192) if self.plain.data[i * 4 + 3] and not after.data[i * 4 + 3]), report["haze_removed"])
+        again = pngio.Image(192, 192, bytearray(after.data), True)
+        second = fit.despill(again, MAGENTA)
+        self.assertEqual((second["pixels"], second["haze_removed"]), (0, 0))
+        self.assertEqual(again.data, after.data)
+
+    def test_a_faint_mix_is_spill_beside_clean_art_and_art_beside_its_own_colour(self) -> None:
+        def block(left: tuple[int, int, int], right: tuple[int, int, int]) -> pngio.Image:
+            image = solid(24, 24, (0, 0, 0, 0))
+            for y in range(6, 18):
+                for x in range(6, 18):
+                    image.data[(y * 24 + x) * 4:(y * 24 + x) * 4 + 4] = bytes((*(left if x < 17 else right), 255))
+            return image
+        salmon = (190, 105, 108)  # brass with a fifth of magenta: min(R, B) - G is only 3
+        mixed = block((160, 128, 72), salmon)
+        self.assertEqual(fit.key_spill(mixed, MAGENTA)["edge_tinted"], 12)
+        self.assertEqual(fit.despill(mixed, MAGENTA)["pixels"], 12)
+        r, g, b = mixed.data[(12 * 24 + 17) * 4:(12 * 24 + 17) * 4 + 3]
+        self.assertTrue(r > g > b, (r, g, b))
+        red = block(salmon, salmon)
+        self.assertEqual((fit.key_spill(red, MAGENTA)["edge_tinted"], fit.despill(red, MAGENTA)["pixels"]), (0, 0))
+
+    def test_art_of_its_own_colour_beside_brass_is_left(self) -> None:
+        for other in ((10, 10, 12), (20, 20, 30), (20, 18, 20), (170, 20, 20), (170, 20, 22), (140, 145, 155), (100, 100, 100)):
+            image = solid(32, 32, (0, 0, 0, 0))
+            for y in range(4, 28):
+                for x in range(4, 28):
+                    image.data[(y * 32 + x) * 4:(y * 32 + x) * 4 + 4] = bytes((*((160, 128, 72) if x < 16 else other), 255))
+            before = bytes(image.data)
+            self.assertEqual((fit.despill(image, MAGENTA)["pixels"], bytes(image.data) == before), (0, True), other)
+            self.assertEqual(fit.spill_failures(fit.key_spill(image, MAGENTA)), [], other)
+
+    def test_a_fringe_deeper_than_the_despill_fails_the_gate(self) -> None:
+        image = solid(120, 120, (0, 0, 0, 0))
+        for y in range(10, 110):
+            for x in range(10, 110):
+                deep = min(x - 10, 109 - x, y - 10, 109 - y)
+                image.data[(y * 120 + x) * 4:(y * 120 + x) * 4 + 4] = bytes((200, 20, 200, 255) if deep < fit.EDGE_RADIUS + 1 else (160, 128, 72, 255))
+        fit.despill(image, MAGENTA)
+        spill = fit.key_spill(image, MAGENTA)
+        self.assertEqual((spill["edge_tinted"], spill["interior_share"] < fit.SPILL_INTERIOR_MAX_SHARE * 3), (0, True))
+        self.assertTrue(any("just behind the edge" in f for f in fit.spill_failures(spill)))
+
+    def test_noise_of_dark_and_grey_art_passes_the_ring(self) -> None:
+        for base in ((30, 28, 30), (90, 88, 90), (40, 40, 40)):
+            image = solid(200, 200, (0, 0, 0, 0))
+            rng = random.Random(4223)
+            for y in range(20, 180):
+                for x in range(20, 180):
+                    luma = rng.randint(-6, 6)
+                    image.data[(y * 200 + x) * 4:(y * 200 + x) * 4 + 4] = bytes((*(max(0, v + luma + rng.randint(-3, 3)) for v in base), 255))
+            fit.despill(image, MAGENTA)
+            spill = fit.key_spill(image, MAGENTA)
+            self.assertEqual(fit.spill_failures(spill), [], (base, spill))
+
+    def test_nearly_opaque_art_is_a_reference_and_an_empty_image_fails(self) -> None:
+        image = solid(24, 24, (0, 0, 0, 0))
+        for y in range(6, 18):
+            for x in range(6, 18):
+                image.data[(y * 24 + x) * 4:(y * 24 + x) * 4 + 4] = bytes((160, 128, 72, 253) if x < 17 else (190, 105, 108, 253))
+        self.assertEqual(fit.despill(image, MAGENTA)["pixels"], 12)
+        self.assertTrue(fit.spill_failures(fit.key_spill(solid(12, 12, (0, 0, 0, 0)), MAGENTA)))
+
+    def test_a_faint_key_haze_away_from_the_art_is_removed(self) -> None:
+        image = solid(32, 32, (0, 0, 0, 0))
+        for y in range(4, 14):
+            for x in range(4, 14):
+                image.data[(y * 32 + x) * 4:(y * 32 + x) * 4 + 4] = bytes((160, 128, 72, 255))
+        image.data[(25 * 32 + 25) * 4:(25 * 32 + 25) * 4 + 4] = bytes((200, 20, 200, 20))
+        image.data[(25 * 32 + 5) * 4:(25 * 32 + 5) * 4 + 4] = bytes((20, 18, 12, 20))  # a faint shadow without the key stays
+        self.assertEqual(fit.despill(image, MAGENTA)["haze_removed"], 1)
+        self.assertEqual(bytes(image.data[(25 * 32 + 25) * 4:(25 * 32 + 25) * 4 + 4]), bytes(4))
+        self.assertEqual(image.data[(25 * 32 + 5) * 4 + 3], 20)
+
+    def test_a_pixel_takes_the_hue_of_the_art_beside_it(self) -> None:
+        image = solid(24, 24, (0, 0, 0, 0))
+        for y in range(6, 18):
+            for x in range(6, 18):
+                image.data[(y * 24 + x) * 4:(y * 24 + x) * 4 + 4] = bytes((160, 120, 60, 255) if x < 16 else (200, 40, 190, 255))
+        report = fit.despill(image, MAGENTA)
+        self.assertEqual((report["pixels"], report["without_clean_art"]), (24, 0))
+        r, g, b = image.data[(12 * 24 + 17) * 4:(12 * 24 + 17) * 4 + 3]
+        self.assertTrue(r > g > b, (r, g, b))
+        self.assertAlmostEqual(g / r, 0.75, delta=0.02)
+
+    def test_a_part_tinted_all_over_loses_the_key_channels(self) -> None:
+        image = solid(16, 16, (0, 0, 0, 0))
+        for x in range(4, 12):
+            image.data[(8 * 16 + x) * 4:(8 * 16 + x) * 4 + 4] = bytes((170, 60, 150, 255))
+        report = fit.despill(image, MAGENTA)
+        self.assertEqual((report["pixels"], report["without_clean_art"]), (8, 8))
+        self.assertEqual(bytes(image.data[(8 * 16 + 6) * 4:(8 * 16 + 6) * 4 + 3]), bytes((60, 60, 60)))
+        self.assertEqual(fit.spill_failures(fit.key_spill(image, MAGENTA)), [])
+
+    def test_key_colour_behind_the_edge_fails_the_gate_and_is_left(self) -> None:
+        image = solid(48, 48, (0, 0, 0, 0))
+        for y in range(4, 44):
+            for x in range(4, 44):
+                image.data[(y * 48 + x) * 4:(y * 48 + x) * 4 + 4] = bytes((180, 40, 180, 255) if 18 <= x < 30 and 18 <= y < 30 else (160, 120, 60, 255))
+        before = bytes(image.data)
+        self.assertEqual(fit.despill(image, MAGENTA)["pixels"], 0)
+        self.assertEqual(bytes(image.data), before)
+        failures = fit.spill_failures(fit.key_spill(image, MAGENTA))
+        self.assertEqual(len(failures), 1)
+        self.assertIn("behind the edge", failures[0])
+
+    def test_a_green_key(self) -> None:
+        green = (0, 255, 0)
+        master, report = fit.fit_image(spoked_keyed(background=green), (192, 192), key="#00FF00", remove_spill=True)
+        self.assertEqual(report["spill"]["edge_tinted"], 0)
+        self.assertEqual(fit.gates(report, (192, 192)), [])
+        self.assertEqual(sum(1 for r, g, b, a in zip(*(master.data[k::4] for k in range(4))) if a and g > max(r, b) + fit.KEY_TINT_MAX), 0)
+
+    def test_real_alpha_takes_the_named_colour_and_bad_inputs_are_refused(self) -> None:
+        cut = naive_keyed(self.source, MAGENTA)
+        _, report = fit.fit_image(cut, (192, 192), key="#FF00FF", remove_spill=True)
+        self.assertEqual((report["alpha"], report["spill"]["edge_tinted"]), ("source", 0))
+        for source, key in ((cut, "none"), (cut, "border"), (textured(96, 96, (90, 60, 40)), "none"), (spoked_keyed(background=(128, 128, 128)), "border")):
+            with self.assertRaises(fit.FitError):
+                fit.fit_image(source, (192, 192), key=key, remove_spill=True)
+
+    def test_without_despill_the_report_is_as_before(self) -> None:
+        self.assertNotIn("despill", self.plain_report)
+        self.assertNotIn("spill", self.plain_report)
 
 
 class ResampleTest(unittest.TestCase):
@@ -457,6 +644,17 @@ class CliTest(unittest.TestCase):
         self.assertEqual(record["source"]["alpha"], "key")
         self.assertEqual(record["tool_version"], fit.TOOL_VERSION)
         self.assertLessEqual(record["halo"]["mean_de"], fit.HALO_MEAN_DE)
+
+    def test_despill_is_reported_recorded_and_excludes_halo_limits(self) -> None:
+        args = ("plate.round", "--source", str(self.source), "--provenance", str(self.record), "--key", "border", "--despill")
+        code, out, err = self.run_cli(*args)
+        self.assertEqual(code, 0, err)
+        self.assertIn("despill #FF00FF", out)
+        record = json.loads((self.local / "provenance" / "fit" / "plate.round.json").read_text())
+        self.assertEqual((record["despill"]["colour"], record["spill"]["edge_tinted"]), ([255, 0, 255], 0))
+        code, _, err = self.run_cli(*args, "--halo-limits", "8,20", "--replace")
+        self.assertEqual(code, 2)
+        self.assertIn("--despill", err)
 
     def test_second_run_gives_the_same_bytes_and_needs_replace(self) -> None:
         args = ("plate.round", "--source", str(self.source), "--provenance", str(self.record), "--key", "border")
