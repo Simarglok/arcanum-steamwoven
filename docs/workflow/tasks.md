@@ -289,6 +289,39 @@ Why: the token audits of 2026-10-21 and 2026-10-29 (see the sections linked
 above) found the cost in long sessions, re-read search and reading output, and
 reviews all on Opus.
 
+### Lessons
+
+Owner request 2026-12-08 (ARC-DEV-4200): an agent that learns from a mistake
+records it where later sessions load it. The memories are local to the owner's
+Mac, never in git, and need Claude Code's auto memory on. A
+[weekly walk](orca.md#lessons-walk) cleans them.
+
+**Write a lesson** after a mistake caught by a reviewer, the owner, a failed
+check or a measurement; when the same failure happens twice; when an instruction
+turned out wrong against the original; when a tool or command misled. **Not** a
+one-off nit, a task fact, anything a repository doc or the code already states,
+anything from or derived from the original game (bytes, listings, decompiled
+text, art), secrets or personal data.
+
+**Format.** One lesson per file `lesson-<slug>.md`, frontmatter `name`,
+`description`, `date`, `source` (issue or PR), `agent`, and a body "What went
+wrong" / "Do instead" / "Why". One index line per lesson. First look for a lesson
+that already covers it and update that one instead of adding a duplicate. Change
+an index with Edit, since other sessions write it too.
+
+- **Subagents** (`arc-reviewer`, `arc-exe-reader`, `steamwoven-hd`,
+  `steamwoven-look-reviewer`) have `memory: user`: the folder
+  `~/.claude/agent-memory/<name>/`, shared by every worktree and workspace, whose
+  `MEMORY.md` (index; the first 200 lines or 25 KB load) is in the subagent's
+  prompt at each call. A caller that catches a subagent's mistake tells it, by
+  `SendMessage` or in the next brief, so that it records the lesson.
+- **Main sessions** (coordinator, task and review workers, CLI sessions) use the
+  project's auto memory, shared by all worktrees and loaded at session start:
+  the lesson file (also `metadata.type: feedback`), a line in the area file
+  `index-lessons.md`, and, for the newest or most important ones, a one-line rule
+  in the `## Lessons` section of `MEMORY.md`, which holds at most 25 lines (drop
+  the least useful line; its lesson stays in the area file).
+
 ### Smoke scope
 
 Owner decisions 2026-10-29 (ARC-DEV-057, token audit of 2026-10-29, item 5;

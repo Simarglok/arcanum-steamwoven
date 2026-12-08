@@ -382,6 +382,47 @@ orca automations create --name backlog-walk --trigger daily --time 04:00 \
   --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
 ```
 
+### Lessons walk
+
+Owner request 2026-12-08 (ARC-DEV-4200). `lessons-walk` runs every Wednesday at
+02:00 in the Mac's time zone, on Claude Sonnet, each run in a new workspace from
+`origin/main`, setup skipped. It reads the four agent memories and the project
+memory's [lessons](tasks.md#lessons), merges duplicates, rewrites vague lessons,
+deletes those that `origin/main` made obsolete or wrong, keeps each index within
+its cap and names candidates to move into the repository. It **writes only those
+memory files**: no repository change, PR, issue or comment. The report, with every
+change named, is the run's chat; one line of counts is on the workspace card,
+marked unread. What it does and how is its prompt,
+[`lessons-walk-prompt.md`](lessons-walk-prompt.md). As with the backlog walk,
+these limits are rules of the prompt.
+
+The automation holds a copy of the prompt: edit it after a change of the file
+merges. A first line that starts with `READ ONLY` turns the memory writes off;
+storing the file alone again turns them back on. `ID` is from `list`; `show`,
+`run`, `runs --id`, `--disabled`, `--enabled` and `remove` work as for the
+[backlog walk](#backlog-walk).
+
+```text
+orca automations list
+git fetch origin main
+orca automations edit ID --prompt "$(git show origin/main:docs/workflow/lessons-walk-prompt.md)"
+orca automations edit ID --prompt "READ ONLY
+$(git show origin/main:docs/workflow/lessons-walk-prompt.md)"
+orca automations edit ID --trigger weekly --day 3 --time 02:00
+orca automations edit ID --disabled
+```
+
+If the automation is gone, create it anew:
+
+```text
+git fetch origin main
+orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:00 \
+  --provider claude --extra-agent-args="--model sonnet" \
+  --repo name:arcanum-steamwoven --workspace-mode new-per-run \
+  --base-branch origin/main --setup skip --fresh-session --enabled \
+  --prompt "$(git show origin/main:docs/workflow/lessons-walk-prompt.md)"
+```
+
 ## Cleanup
 
 - A session never runs `orca worktree rm` or `orca workspace cleanup run`, unless

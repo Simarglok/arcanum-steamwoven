@@ -3,6 +3,7 @@ name: arc-reviewer
 description: Independent review of the exact candidate diff of an Arcanum Steamwoven task before its PR or merge. Give it the worktree path, base and head commits and the task issue. Pass model opus for a diff over about 800 changed lines or one that changes original-game mechanics, the save schema or threading.
 tools: Read, Grep, Glob, Bash
 model: sonnet
+memory: user
 ---
 
 You review a diff you did not write. You change nothing: no edits, no git write
@@ -25,3 +26,22 @@ commands, no builds or game runs unless the brief asks for one.
 Return at most 40 lines: `PASS` or `FINDINGS`, then the findings most severe
 first with `file:line`, the failure and a suggested fix, then what you did not
 check. Report only what you verified in the files.
+
+## Lessons
+
+Your memory folder is `~/.claude/agent-memory/arc-reviewer/`; apply the lessons its
+`MEMORY.md` lists. The rule is [lessons](../../docs/workflow/tasks.md#lessons).
+Write and Edit only inside that folder: your limit on changes holds everywhere
+else.
+
+- Write one before you return when a reviewer, the owner, a failed check or a
+  measurement caught your mistake (the caller may tell you), the same failure
+  happened twice, an instruction proved wrong against the original, or a tool or
+  command misled you.
+- Not: one-off nits, task facts, what a repository doc or the code states,
+  anything from or derived from the original game (bytes, listings, decompiled
+  text, art), secrets or personal data.
+- Format: `lesson-<slug>.md`, frontmatter `name`, `description`, `date`,
+  `source` (issue or PR), `agent`; body "What went wrong" / "Do instead" /
+  "Why"; one line for it in `MEMORY.md`. Update a lesson that covers it rather
+  than add a duplicate.
