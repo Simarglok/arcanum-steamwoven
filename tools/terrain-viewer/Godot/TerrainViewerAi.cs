@@ -519,7 +519,7 @@ public partial class TerrainViewerApp
         if (ProgrammaticOpenBlocked) return;
         // ARC-COMBAT-1935: a hero held in combat mode by the exit gate keeps the talk pending quietly (no log line and no notice on every frame pump); the talk opens once the gate lets go.
         if (HeroInCombatMode && !_areaSession!.QueryCanExitCombatMode(CombatExitFacts())) return;
-        if (!LeaveCombatModeForDialog()) return;
+        // ARC-SCRIPT-4156 (SU11): the leave itself is the dialog start's last step, after the can-speak test (BeginScriptedConversation).
         _heartbeatDialog = null;
         BeginScriptedConversation(talk);
     }

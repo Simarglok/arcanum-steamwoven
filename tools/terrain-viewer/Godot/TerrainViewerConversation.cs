@@ -285,8 +285,9 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// ARC-UI-2030 (0x567460, the head of its refusal chain; the dialog-start callback of a click's talk goal and of a script's dialog action): true, with a notice, when the hero is dead or unconscious or the NPC cannot speak to the
-    /// hero (0x4AD800 at flag 0, <see cref="DialogStartCanSpeak"/>: the NPC's can-speak head, its combat focus or flight, a run that refuses the level-2 interrupt). Nothing is opened, floated or said; the open window stays.
+    /// ARC-UI-2030, ARC-SCRIPT-4156 (0x567460, the dialog-start callback that only a script's dialog action reaches, SU11): true when the start is refused. In order: the hero dead or unconscious, the NPC that cannot speak
+    /// to the hero (<see cref="DialogCannotSpeak"/>), a second dialog (mode 3), then the combat-mode leave (ARC-COMBAT-004: a dialog leaves combat mode first and does not start while the hero is under attack). Every refusal
+    /// is silent: nothing is opened, floated or said and the open window stays. A talk request asks none of this before the NPC's dialog script.
     /// </summary>
     private bool DialogStartRefused(AreaSpeaker speaker)
     {
@@ -296,6 +297,21 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-UI-2030 dialog start refused: hero down script={speaker.ScriptId}");
             return true;
         }
+        if (DialogCannotSpeak(speaker)) return true;
+        if (ConversationOpen)
+        {
+            GD.Print($"ARC-SCRIPT-4156 dialog start refused: a conversation is open script={speaker.ScriptId}");
+            return true;
+        }
+        return !LeaveCombatModeForDialog();
+    }
+
+    /// <summary>
+    /// The can-speak test at flag 0 (0x4AD800, <see cref="DialogStartCanSpeak"/>: the NPC's can-speak head, its combat focus or flight, a run that refuses the level-2 interrupt), asked by the dialog start and by the generic
+    /// greeting (0x4132A0): true, with a notice, when the NPC cannot speak. The interrupt of the NPC's runs happens inside it.
+    /// </summary>
+    private bool DialogCannotSpeak(AreaSpeaker speaker)
+    {
         var answer = DialogStartCanSpeak(speaker);
         if (answer == Arcanum.Simulation.Reaction.CanSpeakRules.Free) return false;
         _conversationNotice = $"no dialog: the NPC cannot speak (answer {answer})";
@@ -337,19 +353,15 @@ public partial class TerrainViewerApp
         if (!replaceWindows && !WindowCanOpen(InterfaceMode.Dialog)) return;
         // ARC-AI-1320 (GT122): the talk goal's call (0x57CC70) runs the speaker's script point 9 before the dialog start's refusals, and a dead NPC without the spoken-with flag opens no window.
         if (replaceWindows && SpeakerDead(speaker) && !SpeakerSpokenWith(speaker)) { BeginDeadTalk(speaker); return; }
-        // ARC-UI-2030 (0x567460): the refusals in the original's order, all silent: the hero dead or unconscious, the NPC that cannot speak (0x4AD800), a second dialog (mode 3), then the combat-mode leave
-        // (ARC-COMBAT-004: a dialog leaves combat mode first and does not start while the hero is under attack). The opener returns before it pops, so an open window stays.
-        if (DialogStartRefused(speaker)) { RefreshReadyStatus(); return; }
-        if (replaceWindows && ConversationOpen) return;
-        if (!LeaveCombatModeForDialog()) { RefreshReadyStatus(); return; }
+        // The viewer holds one conversation: with one open the second start only asks the refusals (the NPC's interrupt stays) and runs no script; the talk goal's dialog is dropped before this (ProcessTalkAfterRoute).
+        if (replaceWindows && ConversationOpen) { DialogStartRefused(speaker); RefreshReadyStatus(); return; }
         QuarantineWorld();
         _conversationNotice = null;
-        // ARC-WORLD-045: talking interrupts the speaker's goals, its follow goal too (OL19).
-        _areaCompanions?.InterruptGoals(speaker.Row.Key);
         AreaConversationStart start;
         if (HostOf(speaker) is not { } host) { _conversationNotice = $"dialog NPC script {speaker.ScriptId} has no host here"; RefreshReadyStatus(); return; }
-        // ARC-SCRIPT-1598: the start callback is asked again after the run's effects (a lethal damage of the same run ends the talk silently, as the original's dialog action calls 0x567460 after its earlier actions).
-        try { start = host.Begin(speaker, startRefused: DialogStartRefused); }
+        // ARC-SCRIPT-4156 (SU15, SU21; 0x57CC70): point 9 runs first with no test. The refusals, the NPC's interrupt and the combat-mode leave are the dialog action's start (0x567460, asked after the run's effects,
+        // ARC-SCRIPT-1598); a run-default talk asks only can-speak, for the greeting; a skip default without a dialog action asks nothing.
+        try { start = host.Begin(speaker, startRefused: DialogStartRefused, greetingRefused: DialogCannotSpeak); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DatException)
         {
             start = new(AreaConversationStartStatus.EntryError, null, speaker, exception.GetType().Name);
@@ -375,8 +387,10 @@ public partial class TerrainViewerApp
         if (start.Status == AreaConversationStartStatus.GenericGreeting)
         {
             _voiceStart = start; // smokes read the status; the voice acts only while a conversation is open
+            // ARC-SCRIPT-4156: a refused can-speak is an empty line: it replaces the NPC's bubble.
+            if (start.EmptyLine && _floaters is { } shown && shown.Bubbles.Remove(AreaConversationState.EntityId(speaker.Row))) shown.Redraw();
             // ARC-UI-2029 (TB26): the greeting is a speech display with the hero as listener (0x5681C0): the NPC turns to it when idle.
-            if (start.GreetingLine is not null) AreaAiHostNow()?.FaceListener(AreaConversationState.EntityId(speaker.Row), Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
+            if (start.GreetingLine is not null || start.EmptyLine) AreaAiHostNow()?.FaceListener(AreaConversationState.EntityId(speaker.Row), Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
             GD.Print($"ARC-DEV-324 generic greeting speaker={speaker.ScriptId} line={start.GreetingLine ?? "none"} detail={start.Detail}");
             RefreshReadyStatus();
             return;
@@ -414,17 +428,9 @@ public partial class TerrainViewerApp
             return;
         }
         if (HostOf(speaker) is not { } host) { _conversationNotice = $"dialog NPC script {speaker.ScriptId} has no host here"; RefreshReadyStatus(); return; }
-        // ARC-DEV-2074 (0x567460): the refusals in the original's order as for a click's talk (BeginConversation): the hero down, the can-speak test (its level-2 interrupt of the NPC stays), then a second dialog (mode 3), then the combat-mode leave.
         if (DialogStartRefused(speaker)) { RefreshReadyStatus(); return; }
-        if (ConversationOpen)
-        {
-            GD.Print($"ARC-SCRIPT-046 scripted conversation not opened script={dialog.Script} node={dialog.Node}: a conversation is open");
-            return;
-        }
-        if (!LeaveCombatModeForDialog()) { RefreshReadyStatus(); return; }
         QuarantineWorld();
         _conversationNotice = null; _talkOpenPending = null; _conversationEndPending = null;
-        _areaCompanions?.InterruptGoals(speaker.Row.Key);
         AreaConversationStart start;
         try { start = host.BeginScripted(speaker, dialog); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DatException)
@@ -643,7 +649,6 @@ public partial class TerrainViewerApp
             if (resumed.Status == AreaConversationStartStatus.Started)
             {
                 var next = resumed.Speaker ?? speaker;
-                if (!ReferenceEquals(next, speaker)) _areaCompanions?.InterruptGoals(next.Row.Key);
                 if (!EndsAtStart(next, resumed, scripted: false)) OpenConversation(next, resumed);
                 RefreshReadyStatus();
                 return;
