@@ -313,8 +313,24 @@ text, art), secrets or personal data.
 **Format.** One lesson per file `lesson-<slug>.md`, frontmatter `name`,
 `description`, `date`, `source` (issue or PR), `agent`, and a body "What went
 wrong" / "Do instead" / "Why". One index line per lesson. First look for a lesson
-that already covers it and update that one instead of adding a duplicate. Change
-an index with Edit, since other sessions write it too.
+that already covers it and update that one instead of adding a duplicate.
+
+**Repeats** (ARC-DEV-4213). When a recorded mistake happens again, its lesson file
+gets one more entry in the frontmatter list `repeats:`, the date and the source;
+`date` and `source` stay those of the first time:
+
+```yaml
+repeats:
+  - "2026-12-09 #1234"
+```
+
+The weekly walk reports these lessons first and proposes moving them into a
+repository doc, an agent file or an automatic check.
+
+**Indexes.** Other sessions write them too. Read the current index from disk right
+before changing it (the copy loaded into the prompt may be old, or from before the
+file existed) and change it only with Edit, one line at a time. Never Write over
+an existing index; Write creates one only when that read finds none.
 
 - **Subagents** (`arc-reviewer`, `arc-exe-reader`, `steamwoven-hd`,
   `steamwoven-look-reviewer`) have `memory: user`: the folder
