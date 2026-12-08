@@ -44,12 +44,11 @@ can decide.
 - **Kit parts**: `tools/steamwoven_ui/` tools, a `kit.json` row, `kit_check.py`,
   unit tests beside the tool. A part reaches the game only after install
   (`kit_install.py`, or `bake.py bake --dry-run` first); confirm it in the
-  viewer's start-up `kit:` line and its skip lines. **Every game or smoke run
-  passes `ARC_STEAMWOVEN_KIT`**: from an Orca workspace the viewer's climb never
-  reaches the main checkout's baked folder
-  ([TRD SWI-PRV-4](../../docs/ui/steamwoven-interface-trd.md)). Use the main
-  checkout's `local/steamwoven-ui/baked` for accepted masters, or for masters
-  the owner has not accepted the task's own set
+  viewer's start-up `kit:` line and its skip lines. **Every smoke run and run
+  from the workspace's source passes `ARC_STEAMWOVEN_KIT`**
+  ([which runs find the kit](../../docs/ui/steamwoven-interface-trd.md#the-kit-runtime-arc-ui-2461)).
+  Use the main checkout's `local/steamwoven-ui/baked` for accepted masters, or,
+  in any run that shows masters the owner has not accepted, the task's own set
   `local/steamwoven-ui/work/<TASK>/baked` (`kit_install.py --masters ... --out ...`
   from a copy of the accepted `masters/` plus the candidates), so candidates
   never reach the shared `masters/` and `baked/`. Check the `kit:` line names it
