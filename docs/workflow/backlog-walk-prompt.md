@@ -240,6 +240,7 @@ The open PRs and pushed branches of an issue (replace `0` with its number; C):
 ```bash
 set -euo pipefail
 n=0
+[ "$n" -gt 0 ]
 gh pr list --repo Simarglok/arcanum-steamwoven --state open --limit 500 --json number,headRefName,body,closingIssuesReferences   | jq -c --argjson n "$n" '{prs: [.[] | select((.headRefName | test("(?i)arc-[a-z]+-\($n)([^0-9]|$)"))
       or any(.closingIssuesReferences[]; .number == $n)
       or ((.body // "") | test("#\($n)([^0-9]|$)"))) | {number, headRefName}]}'
