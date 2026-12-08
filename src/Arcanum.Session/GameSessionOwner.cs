@@ -1693,13 +1693,15 @@ public sealed partial class GameSessionOwner : IDisposable
         _passLocks = locks;
         _passWaits = waits;
         GameEventPassResult pass;
+        var droppedDestroyed = false;
         try
         {
-            // A life timer's NPC must be present with its life record; an object a deferred call names must exist (an
+            // A destroyed object ends every event that names it (ARC-SCRIPT-4154, 0x45B620). Else a life timer's NPC must be present with its life record, and an object a deferred call names must exist (an
             // absent role always does).
             pass = _events.ProcessDue(new(EventClocks(now), _actor.Map.RuntimeMap, budget, entity =>
                 entity.Code == SessionEventKinds.AbsentRole
-                || decaying?.Contains(entity.Code) == true && !_durability.Destroyed.Contains(entity.Code)
+                || !(ObjectDestroyed(new(entity.Map), entity.Code) && (droppedDestroyed = true)) && (
+                decaying?.Contains(entity.Code) == true
                 || restocking?.Contains(entity) == true && !_life.Critters.ContainsKey(entity.Code)
                 || (_life.Critters.ContainsKey(entity.Code)
                     ? world.CritterFacts(new(entity.Map), entity.Code) is not null
@@ -1709,7 +1711,7 @@ public sealed partial class GameSessionOwner : IDisposable
                     // ARC-MAGIC-041: an item the hero holds is an object a deferred call may name (the powered shield's attachee): the host's map
                     // rows do not list the hero's kit and made items.
                     : world is ISessionScriptWorld scripts ? scripts.ObjectExists(new(entity.Map), entity.Code) || HeroHeld().Any(item => item.Entity == entity.Code)
-                    : LockObjectExists(entity) || RespawnObjectExists(entity) || _party.Get(entity.Code).HoldsWaitTimer)));
+                    : LockObjectExists(entity) || RespawnObjectExists(entity) || _party.Get(entity.Code).HoldsWaitTimer))));
         }
         finally
         {
@@ -1729,6 +1731,8 @@ public sealed partial class GameSessionOwner : IDisposable
             _passRealSteps = null;
             _passGoalSteps = null;
         }
+        // ARC-SCRIPT-4154: an event dropped for a destroyed object left the queue with no handler to revise for it.
+        if (droppedDestroyed && _revision < long.MaxValue) Revise();
         // ARC-DEV-104 (K1 §3.4): the first ticks of the folds a touch inside the pass made.
         var (foldTicks, foldTicksRefused) = FlushFoldTicks();
         return new(pass.Failure == GameEventFailure.None ? GameSessionFailure.None : GameSessionFailure.InvalidEventPass, pass,

@@ -142,13 +142,6 @@ public sealed partial class GameSessionOwner
     {
         var entity = firing.Event.Payload.Entities[0];
         var wakeUp = firing.Event.Payload.Values[2] == 1;
-        // ARC-SCRIPT-4146 (0x45B370, ledger Q6): a due event whose object is destroyed is dropped without running. A destroy removes the tick itself (below); this is the
-        // tick a save made before that still holds, or a fold queued for an object its pass destroyed.
-        if (AiOwnerDestroyed(entity.Map, entity.Code))
-        {
-            Revise();
-            return GameEventHandlerOutcome.Completed;
-        }
         if (_passWorld is not ISessionAiWorld world || entity.Map != _actor.Map.RuntimeMap)
         {
             _passAiTicks?.Add(new(firing.Event, entity.Code, wakeUp, null));
@@ -191,11 +184,6 @@ public sealed partial class GameSessionOwner
         _events.RemoveAll(SessionEventKinds.AiTick, e => SessionEventKinds.NamesNpc(e, entity));
         if (_firingAiTick == entity) _firingAiTickDestroyed = true;
     }
-
-    // A destroyed object on the map of its tick: a created critter the session removed, or a placed NPC with the destroy's map change.
-    private bool AiOwnerDestroyed(int map, string entity) => SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter
-        ? _inventory.Objects.CreatedObject(entity) is null
-        : _maps.Get(new SessionMapId(map), MapChangeKey.ForEntity(entity, ObjectDestroyedProperty)) == 1;
 
     private bool AiTickFits(string entity, long now, long delay)
     {

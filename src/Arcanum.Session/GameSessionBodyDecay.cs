@@ -12,8 +12,6 @@ public enum SessionBodyDecayOutcome
     Removed,
     /// <summary>The critter is not dead (healed back to life): the original answers an error line and leaves it; the event is consumed.</summary>
     Alive,
-    /// <summary>The critter was destroyed already (a script's destroy): nothing is left to do.</summary>
-    AlreadyGone,
     /// <summary>The session could not remove the body yet (no place for it from the host, or a budget): the event is scheduled again a minute on.</summary>
     Postponed,
     /// <summary>The session could not remove the body and the event queue had no room to wait: the event is gone and the body stays.</summary>
@@ -73,7 +71,7 @@ public sealed partial class GameSessionOwner
     /// as it is (the original's error line, no further action). A map NPC's destroy is the script destroy's map change (<see cref="ObjectDestroyedProperty"/>); a created critter's is <see cref="DestroyObject"/>'s.
     /// The host's runs of the critter end (<see cref="ISessionAiWorld.Destroy"/>). A revision step for a created critter, two for a map NPC (its destroy is a map change, which revises itself). Limits: the items of a holder in another map's seed than the body's stay with the destroyed critter,
     /// a drop script is not run (the original's flag-1 walk is not read for it; the spill of a container does the same), the hero's death queues no event, a made item's flags read as clear (its prototype is the host's, not the session's), a key or key ring added to the NPC (the ground holds none)
-    /// and, in a session with no hero, a given item, gold pile or ammunition stack (their ground records exist only as a hero's drops) are destroyed with the body (<see cref="AddedBodyItem"/>), and a map NPC's other pending events (a restock, an AI tick) stay queued as after a script's destroy.
+    /// and, in a session with no hero, a given item, gold pile or ammunition stack (their ground records exist only as a hero's drops) are destroyed with the body (<see cref="AddedBodyItem"/>), and a map NPC's other pending events (a restock, a life timer) stay queued, as after a script's destroy, until they are due and the pass drops them (ARC-SCRIPT-4154).
     /// </summary>
     [OriginalFunction(0x463860, OriginalFunctionScope.Partial)]
     internal GameEventHandlerOutcome FireBodyDecay(GameEventFiring firing)
@@ -85,11 +83,6 @@ public sealed partial class GameSessionOwner
         SessionBodyDecayFiring Report(SessionBodyDecayOutcome outcome, int dropped = 0, int destroyed = 0) =>
             new(firing.Event, map, at.Code, outcome) { Dropped = dropped, Destroyed = destroyed };
 
-        if (_inventory.Objects.CreatedObject(at.Code) is null && _maps.Get(map, MapChangeKey.ForEntity(at.Code, ObjectDestroyedProperty)) == 1)
-        {
-            _passBodyDecays?.Add(Report(SessionBodyDecayOutcome.AlreadyGone));
-            return GameEventHandlerOutcome.Completed;
-        }
         var target = SessionLifeTarget.Critter(at.Code, lifeFacts, saved.State);
         if (Resolve(target, out var record, out var facts, out _) != GameSessionFailure.None) return GameEventHandlerOutcome.Refused;
         if (BodyDecayRules.Fire(LifeRules.Evaluate(record.State, facts!).IsDead) == BodyDecayStep.NotDead)
