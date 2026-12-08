@@ -123,12 +123,14 @@ For the calling session (an Orca task worker; a CLI session follows the same
 steps, minus the card) that runs `steamwoven-hd`
 ([Orca](../workflow/orca.md)):
 
-- **Kit folder.** The workspace lives outside the main checkout, so the viewer's
-  climb to `local/steamwoven-ui/baked` fails
-  ([TRD SWI-PRV-4](steamwoven-interface-trd.md)) and a capture would silently
-  draw the pack. Every game or smoke run passes `ARC_STEAMWOVEN_KIT`: the main
-  checkout's `local/steamwoven-ui/baked`, or for masters the owner has not
-  accepted the task's own `local/steamwoven-ui/work/<TASK>/baked`, baked with
+- **Kit folder.** Which runs from a workspace find the main checkout's
+  `local/steamwoven-ui/baked` by themselves is stated in
+  [TRD SWI-PRV-4](steamwoven-interface-trd.md#the-kit-runtime-arc-ui-2461); a run
+  that does not would silently draw the pack. Pass `ARC_STEAMWOVEN_KIT` to every
+  smoke run and every run from the workspace's source (the main checkout's
+  folder for accepted masters), and to any run, a launcher run included, that
+  shows masters the owner has not accepted: the task's own
+  `local/steamwoven-ui/work/<TASK>/baked`, baked with
   `kit_install.py --masters ... --out ...` from a copy of the accepted `masters/`
   plus the task's candidates; candidates never reach the shared `masters/` and
   `baked/`. The start-up `ARC-DEV-3475 kit:` line confirms the folder.
