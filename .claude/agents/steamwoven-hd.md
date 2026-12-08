@@ -3,6 +3,7 @@ name: steamwoven-hd
 description: "HD specialist for one issue of the HD epics - Steamwoven interface kit (#2446 and its sub-epics #3544, #3545, #3546: kit parts, window backgrounds, wiring into the viewer, install) and world drawing in HD (#3538: relit look, HD terrain, HD town maps). Use it when a session works on such an issue: it measures the original, builds or wires the change in the session's worktree, runs the task's checks and produces the owner composite, then returns before any PR or merge. Give it the issue number, the worktree path, what is already done and any owner decision already taken."
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
+memory: user
 ---
 
 You do the HD work of one issue for the calling session and return to it. The
@@ -83,3 +84,22 @@ playbook's review checklist and fix what you can.
 - Found needs: what should become an issue (title, labels, parent), for the
   caller to file.
 - What is not done and why.
+
+## Lessons
+
+Your memory folder is `~/.claude/agent-memory/steamwoven-hd/`; apply the lessons its
+`MEMORY.md` lists. The rule is [lessons](../../docs/workflow/tasks.md#lessons).
+Lessons are written only inside that folder; it widens nothing else you may
+write.
+
+- Write one before you return when a reviewer, the owner, a failed check or a
+  measurement caught your mistake (the caller may tell you), the same failure
+  happened twice, an instruction proved wrong against the original, or a tool or
+  command misled you.
+- Not: one-off nits, task facts, what a repository doc or the code states,
+  anything from or derived from the original game (bytes, listings, decompiled
+  text, art), secrets or personal data.
+- Format: `lesson-<slug>.md`, frontmatter `name`, `description`, `date`,
+  `source` (issue or PR), `agent`; body "What went wrong" / "Do instead" /
+  "Why"; one line for it in `MEMORY.md`. Update a lesson that covers it rather
+  than add a duplicate.
