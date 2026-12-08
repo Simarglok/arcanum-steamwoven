@@ -175,7 +175,7 @@ fixes.
    open_issues() { gh issue list --repo Simarglok/arcanum-steamwoven --state open --limit 3000 --json number,url,createdAt,updatedAt,labels,parent,blockedBy; }
    epics=$(gh issue list --repo Simarglok/arcanum-steamwoven --label epic --state open --limit 1000 --json number --jq '[.[].number]')
    open_issues | jq -c --argjson e "$epics" '[.[] | select(any(.labels[].name; . == "epic") | not)
-     | select(.parent == null or (.parent.number as $p | $e | index($p) | not)) | {n: .number, url, parent: .parent.number}]'
+     | select(.parent == null or (.parent.number as $p | $e | index($p) | not)) | {n: .number, url, parent: .parent.number, parent_state: .parent.state}]'
    ```
 
 5. **Blocked with nothing open**: `status:blocked` and no open blocker relation.
@@ -215,7 +215,7 @@ G; the rest is reported as `over the limit`.
 
 ### What you may read
 
-Only to decide a candidate: the two blocks below, the docs of this workspace
+Only to decide a candidate: the blocks below and in G, the docs of this workspace
 `docs/workflow/tasks.md` (backlog, labels, parent epic),
 `docs/workflow/task-naming.md` and `docs/requirements/coverage.md` (FR groups),
 `gh issue view N` and `gh pr view P` with `--json`, the lists the fixes name, and
@@ -235,10 +235,23 @@ A PR:
 gh pr view 0 --repo Simarglok/arcanum-steamwoven --json number,state,baseRefName,mergedAt,author,title,body,files,comments,reviews
 ```
 
+The open PRs and pushed branches of an issue (replace `0` with its number; C):
+
+```bash
+set -euo pipefail
+n=0
+gh pr list --repo Simarglok/arcanum-steamwoven --state open --limit 500 --json number,headRefName,body,closingIssuesReferences   | jq -c --argjson n "$n" '{prs: [.[] | select((.headRefName | test("(?i)arc-[a-z]+-\($n)([^0-9]|$)"))
+      or any(.closingIssuesReferences[]; .number == $n)
+      or ((.body // "") | test("#\($n)([^0-9]|$)"))) | {number, headRefName}]}'
+gh api graphql --paginate -f query='query($endCursor:String){repository(owner:"Simarglok",name:"arcanum-steamwoven"){refs(refPrefix:"refs/heads/",first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{name target{... on Commit{committedDate}}}}}}' \
+  --jq '.data.repository.refs.nodes[] | {name, date: .target.committedDate}' \
+  | jq -sc --argjson n "$n" '{branches: [.[] | select(.name | test("(?i)arc-[a-z]+-\($n)([^0-9]|$)"))]}'
+```
+
 ### How to write
 
-One `bash` call per issue. It prints the value before the write, then writes; keep
-that output for the report. Replace `0` and the last line with the one command of
+One `bash` call per write. It prints the value before the write, then writes; keep
+that output for the report (the first call of an issue holds its previous value). Replace `0` and the last line with the one command of
 the fix:
 
 ```bash
@@ -256,7 +269,8 @@ issue right before its write.
 
 ### C. Close what a merge resolved
 
-Candidates: check 3. Read the issue and every PR the check names.
+Candidates: check 3. Read the issue, every PR the check names and the issue's
+open PRs and pushed branches.
 
 Close only when all hold:
 
@@ -268,8 +282,8 @@ Close only when all hold:
   acceptance criterion done: nothing is called partial, a slice, not
   implemented, remaining, deferred or a follow-up of this issue;
 - after the merge the issue got no comment and no body edit;
-- no open PR is for the issue and no branch of its code has a commit after the
-  merge.
+- the block of open PRs and pushed branches shows no open PR for or about the
+  issue and no branch of its code with a commit after the merge.
 
 Otherwise report it with the PR and the condition that failed.
 
@@ -285,13 +299,15 @@ days). Read the issue, `git worktree list` and
 
 Move only when all hold:
 
-- not an epic, exactly one `status:*`, no open blocker relation;
+- not an epic, no `owner-decision` or `recheck` label, exactly one `status:*`,
+  no open blocker relation;
 - the current status label was added more than 7 days ago (its last
   `LabeledEvent`; no such event read means leave it);
 - no worktree is on a branch of its code (`arc-<type>-N`, any case) and no local
   branch of its code has a commit in the last 7 days;
-- no comment in the last 7 days, and none that says the work waits, is paused on
-  purpose or goes on somewhere else.
+- no comment in the last 7 days, and neither the body nor any comment says the
+  work waits (for the owner, for a look, for anything), is paused on purpose or
+  goes on somewhere else.
 
 Otherwise report it.
 
@@ -305,7 +321,9 @@ gh issue edit "$n" --repo $repo --remove-label status:in-progress --add-label st
 
 Candidates: from check 5, the listed issues with `blockers: 0` and the
 `naming_issues` of its first element. An issue left by fix A (closed relations)
-is only reported. Read the issue, and each issue it names as a blocker.
+is only reported. Read the issue, each issue it names as a blocker and its parent
+epic. A parent epic that says its issues wait (for the owner's start, for another
+epic) is a deliberate reason: write nothing for such an issue.
 
 Not a candidate for any write: an epic, a second `status:*`, or the label
 `owner-decision` or `recheck`.
@@ -323,7 +341,7 @@ Not a candidate for any write: an epic, a second `status:*`, or the label
    gh issue edit "$n" --repo $repo --add-blocked-by M
    ```
 
-2. **Nothing blocks it.** Move to `status:ready` only when no blocker relation is
+2. **Nothing blocks it.** If any add of step 1 failed, stop here. Move to `status:ready` only when no blocker relation is
    open, every blocker is closed as completed, and either the relations just
    added in step 1 are all of its written blocker, or neither the body nor any
    comment says it waits for anything (`Blocked by` missing, empty, `none` or
@@ -362,6 +380,10 @@ Candidates: check 4. Read the issue and the open epics:
 gh issue list --repo Simarglok/arcanum-steamwoven --label epic --state open --limit 200 --json number,title,body,parent,subIssuesSummary --jq '.[] | {n: .number, title, parent: .parent.number, subIssues: .subIssuesSummary.total, goal: (.body // "")[:600]}'
 ```
 
+The list cuts each goal short: it only narrows the choice. Before the write, read
+the whole body of the chosen epic and of every other epic that could cover the
+issue (`gh issue view E --repo Simarglok/arcanum-steamwoven --json number,title,body`).
+
 Set the parent only when exactly one open epic's goal plainly covers the issue's
 topic. Of an epic and its sub-epic take the narrower one that covers it. A full
 epic (100 sub-issues) is not a choice: take its sub-epic that covers the topic.
@@ -397,8 +419,8 @@ unless the changes alone need more:
    `[#N](url)`, at most 10 links on a line, each with a short reason (the
    condition that failed, `over the limit`, `skipped`). When the lines would pass
    40, cut the longest of these lists and end a cut list with `+K more`.
-   Check 4 items that keep a closed epic as parent are not listed: one line per
-   such parent, `under closed #P: K`.
+   Check 4 items with `parent_state` `CLOSED` are not listed: one line per such
+   parent, `under closed #P: K`.
 
 No advice, no plan and no question: the owner and the coordinator decide.
 
