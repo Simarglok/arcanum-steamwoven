@@ -68,4 +68,22 @@ public sealed class WeaponMissScriptStateTests
             Assert.IsTrue(misses >= 3, $"art {art}, flight {flight}: misses {misses}");
         }
     }
+
+    [TestMethod]
+    public void AnNpcsMissedSwingNamesItsWeapon()
+    {
+        using var owner = Owner();
+        var bow = BowFields();
+        var striker = Combat(Archer, bow with { Weapon = bow.Weapon! with { Skill = CombatWeaponSkill.Melee, Range = 1, MissileArt = CombatWeaponFields.NoMissileArt } });
+        var misses = 0;
+        for (var attempt = 0; attempt < 600 && misses < 3; attempt++)
+        {
+            var heard = new List<SessionHitScriptEvent>();
+            var result = owner.AttackByNpc(owner.Version, new SessionNpcAttack(striker) { Target = Combat(Other), AttackerWorn = Worn(art: false), HitScripts = heard.Add });
+            if (result.Resolution is not { Refusal: AttackRefusal.None, Outcome: AttackOutcome.Miss }) continue;
+            misses++;
+            CollectionAssert.AreEqual(new[] { new SessionHitScriptEvent(Bow, false, false, Miss: true) }, heard);
+        }
+        Assert.IsTrue(misses >= 3, $"misses {misses}");
+    }
 }
