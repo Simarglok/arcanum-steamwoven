@@ -74,6 +74,7 @@ src/Arcanum.Session/GameSessionBarter.cs,BarterSellWorn,exempt,host
 src/Arcanum.Session/GameSessionBarter.cs,PayForStakedItem,exempt,host
 src/Arcanum.Session/GameSessionBarter.cs,QueryHeroHaggle,pending,
 src/Arcanum.Session/GameSessionBloodPools.cs,LeaveBloodPool,pending,
+src/Arcanum.Session/GameSessionBodyDecay.cs,BodyMayDestroy,exempt,reference
 src/Arcanum.Session/GameSessionCarry.cs,HeroFits,pending,
 src/Arcanum.Session/GameSessionChangeOfPlace.cs,CarrySpellRuns,pending,
 src/Arcanum.Session/GameSessionChangeOfPlace.cs,ProcessChangeOfPlace,pending,
@@ -754,6 +755,7 @@ src/Arcanum.World/AreaUseScripts.cs,AttackRefusal,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,BreakMayDestroy,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,CanHear,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,CanSee,exempt,host
+src/Arcanum.World/AreaUseScripts.cs,DestroyPointAllows,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,DestroyScenery,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,DyingStops,pending,
 src/Arcanum.World/AreaUseScripts.cs,ExamineSkips,pending,
