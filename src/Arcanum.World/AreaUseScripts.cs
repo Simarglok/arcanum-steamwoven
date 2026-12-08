@@ -1706,10 +1706,16 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     [OriginalFunction(0x441980, OriginalFunctionScope.Partial)]
     public AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null) => Run(row, rules, teleportRefusal, takesDialog: true);
 
-    private AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog)
+    /// <summary>
+    /// ARC-SCRIPT-4205 (0x57A558, ledger BU4): the use script of a dead target under the pick-pocket cursor, run exactly as <see cref="Run"/> but with the PC as the extra object too; the loot window's own run follows it.
+    /// </summary>
+    public AreaScriptedUse RunPickPocketCursorUse(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null) =>
+        Run(row, rules, teleportRefusal, takesDialog: true, Pc);
+
+    private AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog, ScrObjectRef? extra = null)
     {
         using var _host = ScrRefusalRecord.ForHost("use-script Run");
-        var used = RunUse(row, rules, teleportRefusal, takesDialog, out var trap);
+        var used = RunUse(row, rules, teleportRefusal, takesDialog, extra, out var trap);
         return trap is null ? used : used with { Trap = trap };
     }
 
@@ -1733,7 +1739,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     public Func<AreaObjectRecord, AreaTrapMeeting?>? Traps { get; set; }
 
-    private AreaScriptedUse RunUse(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog, out AreaTrapMeeting? trap)
+    private AreaScriptedUse RunUse(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog, ScrObjectRef? extra, out AreaTrapMeeting? trap)
     {
         trap = null;
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
@@ -1750,7 +1756,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var attachee = new ScrObjectRef(_shownMap, entity);
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, Pc, null), this, ObjectRun(rules));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, Pc, extra), this, ObjectRun(rules));
             return Finish(run, teleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: takesDialog);
         }
         finally { _clicked = null; }
