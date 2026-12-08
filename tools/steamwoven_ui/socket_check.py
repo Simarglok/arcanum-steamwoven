@@ -1,0 +1,286 @@
+"""ARC-DEV-4214: the centre and the alpha edge of every kit face that stands in a socket (TRD SWI-VER-8 and SWI-VER-9).
+
+    python3 -B tools/steamwoven_ui/socket_check.py [--masters DIR] [--only NAME,...] [--ground R,G,B] [--all]
+
+`--masters` names any folder of `<part id>.png` files: the masters (default `local/steamwoven-ui/masters` of the main checkout) or one baked step (`local/steamwoven-ui/baked/<step>`). `kit_check.py` runs the same check;
+`kit_install.py` prints its findings as warnings. Nothing is written and no picture is kept. Exit 0 = pass, 1 = a part failed, 2 = an input could not be used.
+
+The socketed parts and their centres come from the tools and the viewer that place them; there is no table here:
+
+* the arts of `AreaKitRoundParts` (read from the viewer's source, `school_kit.circles`): the centre is the art's circle, which the run time puts on the socket (`SocketShift` moves a socket dome by socket - circle centre, so a
+  face centred on its circle is centred in its socket);
+* the rings of `ring_kit.RINGS` the viewer's table lacks (the plus and minus, standing on the sheet's sockets, #3321);
+* the round buttons and the ball of `round_kit`: the middle of their frame, the centre that tool builds them round.
+
+**Centre.** The alpha-weighted centre of each state's face against that of the expected alpha at the same size (the analytic round cut of the circle, so a disc the art's frame clips on one side is judged as clipped; for the
+parts of `round_kit` the middle of the picture), in original units. A state of a `ring_kit` or `school_kit` part is a whole face; a state of a `round_kit` part is its overlay laid over the plate, as the run time draws it. Only the
+alpha is read: a symbol drawn off the middle inside a rightly cut disc is not seen here.
+
+**Edge.** The partly transparent pixels (alpha `EDGE_LOW` to `SOLID` - 1) against the lightness range of the nearly opaque pixels within `REACH` px, and of the ground when one is given (`--ground`; the masters carry none, so
+without it the interior alone is the reference). The excess outside that range, weighted by the alpha (what shows on screen), is averaged over the edge pixels of a `WINDOW`-px neighbourhood; the worst place above
+`LIGHT_LIMIT` is a light fringe, above `DARK_LIMIT` a dark one. Lightness is the Rec. 601 luma, 0 to 255; a fringe of hue alone is not seen.
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.steamwoven_ui import pngio, ring_kit, round_kit, school_kit  # noqa: E402
+
+CENTRE_LIMIT = 0.05      # original units (the owner's accepted bound, HD playbook "How a look is approved")
+EDGE_LOW = 16            # below this alpha nobody sees the pixel
+SOLID = 224              # from this alpha a pixel is the part's interior (the rings' own dark outline is cut at 232 to 236)
+REACH = 3                # px: how far the interior reference of an edge pixel is looked for
+WINDOW = 3               # px: half the side of the neighbourhood an excess is averaged over (one odd pixel is no fringe)
+LIGHT_LIMIT = 20.0       # luma: accepted parts reach 6.2 (2026-12-08, 555 masters)
+DARK_LIMIT = 40.0        # luma: accepted parts reach 25.6 (the rings' dark outline where the art's frame cuts them)
+STATES = ("idle", "hover", "pressed")
+
+
+@dataclass(frozen=True)
+class Socketed:
+    name: str                              # `plate.<name>`
+    units: tuple[int, int]                 # the art's size in original units
+    circle: school_kit.Circle | None       # None: the middle of the frame
+    overlay: bool                          # True: `_hover` and `_pressed` are layers over the plate
+
+
+@dataclass(frozen=True)
+class Finding:
+    part: str
+    state: str
+    check: str        # `centre`, `light fringe`, `dark fringe` or `input`
+    value: float
+    detail: str
+
+    def line(self) -> str:
+        return f"{self.part} ({self.state}): {self.detail}"
+
+
+@dataclass(frozen=True)
+class Report:
+    findings: list[Finding]
+    parts: int        # socketed parts with at least one face looked at
+    faces: int        # faces looked at (a part's states)
+    absent: int       # socketed parts with no plate in the folder
+
+
+def socketed() -> list[Socketed]:
+    """Every kit face with a known socket, from the sources of the module header. An art of the viewer's table that no tool names is an error, not a silent skip."""
+    viewer = school_kit.circles()
+    out: dict[str, Socketed] = {}
+    named: set[int] = set()
+    for art, name in [(t.art, t.name) for t in school_kit.TABS] + [(r.art, r.name) for r in ring_kit.RINGS]:
+        circle = viewer.get(art) or next(r.circle for r in ring_kit.RINGS if r.art == art)
+        out[name] = Socketed(f"plate.{name}", (circle.width, circle.height), circle, False)
+        named.add(art)
+    unnamed = sorted(set(viewer) - named)
+    if unnamed:
+        raise school_kit.SchoolError(f"AreaKitRoundParts has arts no kit tool names: {unnamed}")
+    for button in (*round_kit.ALL_ROUND, round_kit.BALL):
+        units = round_kit.BALL_UNITS if button == round_kit.BALL else round_kit.ROUND_UNITS
+        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True)
+    return list(out.values())
+
+
+# --- the centre ------------------------------------------------------------------------------------------------------------------
+
+def centroid(alpha: bytes | bytearray, width: int) -> tuple[float, float] | None:
+    """The alpha-weighted centre in px (pixel middles at +0.5), None for an empty alpha."""
+    total = sx = sy = 0
+    for y in range(len(alpha) // width):
+        row = alpha[y * width:(y + 1) * width]
+        weight = sum(row)
+        if weight:
+            total += weight
+            sy += weight * (y + 0.5)
+            sx += sum(v * (x + 0.5) for x, v in enumerate(row))
+    return (sx / total, sy / total) if total else None
+
+
+@lru_cache(maxsize=None)
+def expected_centre(circle: school_kit.Circle | None, size: tuple[int, int]) -> tuple[float, float]:
+    """Where the alpha's centre belongs in a picture of `size`: that of the analytic round cut, or the middle."""
+    if circle is None:
+        return size[0] / 2.0, size[1] / 2.0
+    mask = bytes(round(255 * school_kit.coverage(circle, size, x + 0.5, y + 0.5)) for y in range(size[1]) for x in range(size[0]))
+    found = centroid(mask, size[0])
+    if found is None:
+        raise school_kit.SchoolError(f"the circle {circle} covers nothing of a {size[0]} x {size[1]} picture")
+    return found
+
+
+def centre_offset(part: Socketed, image: pngio.Image) -> tuple[float, float] | None:
+    """(dx, dy) in original units from the socket's centre to the face's, None for an empty face."""
+    found = centroid(image.data[3::4], image.w)
+    if found is None:
+        return None
+    ex, ey = expected_centre(part.circle, (image.w, image.h))
+    return (found[0] - ex) * part.units[0] / image.w, (found[1] - ey) * part.units[1] / image.h
+
+
+# --- the edge --------------------------------------------------------------------------------------------------------------------
+
+def luma(r: int, g: int, b: int) -> float:
+    return (299 * r + 587 * g + 114 * b) / 1000.0
+
+
+def worst_fringe(image: pngio.Image, ground: tuple[int, int, int] | None = None) -> tuple[tuple[float, int, int], tuple[float, int, int]]:
+    """((light excess, x, y), (dark excess, x, y)) of the worst neighbourhood of the alpha edge; an excess of 0 where there is none."""
+    w, h, data = image.w, image.h, image.data
+    alpha = data[3::4]
+    light = [luma(*data[i:i + 3]) for i in range(0, len(data), 4)]
+    base = None if ground is None else luma(*ground)
+    excess: dict[tuple[int, int], float] = {}
+    for i, a in enumerate(alpha):
+        if not EDGE_LOW <= a < SOLID:
+            continue
+        x, y = i % w, i // w
+        near = [light[j] for yy in range(max(0, y - REACH), min(h, y + REACH + 1)) for j in range(yy * w + max(0, x - REACH), yy * w + min(w, x + REACH + 1)) if alpha[j] >= SOLID]
+        if not near:
+            continue
+        if base is not None:
+            near.append(base)
+        value, low, high = light[i], min(near), max(near)
+        excess[(x, y)] = (value - high if value > high else value - low if value < low else 0.0) * a / 255.0
+    best_light, best_dark = (0.0, 0, 0), (0.0, 0, 0)
+    for (x, y), own in excess.items():
+        if not own:
+            continue
+        around = [excess[(xx, yy)] for yy in range(y - WINDOW, y + WINDOW + 1) for xx in range(x - WINDOW, x + WINDOW + 1) if (xx, yy) in excess]
+        up = sum(v for v in around if v > 0) / len(around)
+        down = -sum(v for v in around if v < 0) / len(around)
+        if own > 0 and up > best_light[0]:
+            best_light = (up, x, y)
+        if own < 0 and down > best_dark[0]:
+            best_dark = (down, x, y)
+    return best_light, best_dark
+
+
+# --- a part, a folder -------------------------------------------------------------------------------------------------------------
+
+def check_face(part: Socketed, state: str, image: pngio.Image, ground: tuple[int, int, int] | None = None) -> list[Finding]:
+    offset = centre_offset(part, image)
+    if offset is None:
+        return [Finding(part.name, state, "input", 0.0, "the face has no visible pixel")]
+    found = []
+    distance = math.hypot(*offset)
+    if distance > CENTRE_LIMIT:
+        found.append(Finding(part.name, state, "centre", distance, f"centre {distance:.3f} units off the socket ({offset[0]:+.3f}, {offset[1]:+.3f}), limit {CENTRE_LIMIT}"))
+    for kind, (value, x, y), limit in zip(("light fringe", "dark fringe"), worst_fringe(image, ground), (LIGHT_LIMIT, DARK_LIMIT)):
+        if value > limit:
+            found.append(Finding(part.name, state, kind, value, f"{kind} of {value:.1f} luma on the alpha edge at {x},{y} px, limit {limit:.0f}"))
+    return found
+
+
+def faces(part: Socketed, folder: Path) -> list[tuple[str, pngio.Image | str]]:
+    """(state, the face as drawn, or why it cannot be read) of every state the folder holds; none without the plate."""
+    plate_path = folder / f"{part.name}.png"
+    if not plate_path.is_file():
+        return []
+    out: list[tuple[str, pngio.Image | str]] = []
+    plate: pngio.Image | None = None
+    for state in STATES:
+        path = plate_path if state == "idle" else folder / f"{part.name}_{state}.png"
+        if not path.is_file():
+            continue
+        try:
+            image = pngio.read(path)
+        except (OSError, pngio.PngError) as error:
+            out.append((state, f"{path.name} cannot be read: {error}"))
+            continue
+        if state == "idle":
+            plate = image
+        elif part.overlay:
+            if plate is None:
+                continue  # the unreadable plate is already named
+            if (image.w, image.h) != (plate.w, plate.h):
+                out.append((state, f"{path.name} is {image.w} x {image.h}, its plate {plate.w} x {plate.h}"))
+                continue
+            composed = pngio.Image(plate.w, plate.h, bytearray(plate.data))
+            ring_kit.over(composed, image)
+            image = composed
+        out.append((state, image))
+    return out
+
+
+def check_folder(folder: Path, ids: set[str] | None = None, ground: tuple[int, int, int] | None = None) -> Report:
+    """Every socketed part of `ids` (all when None) that the folder holds."""
+    findings: list[Finding] = []
+    parts = seen = absent = 0
+    for part in socketed():
+        if ids is not None and part.name not in ids:
+            continue
+        states = faces(part, folder)
+        if not states:
+            absent += 1
+            continue
+        parts += 1
+        for state, image in states:
+            if isinstance(image, str):
+                findings.append(Finding(part.name, state, "input", 0.0, image))
+                continue
+            seen += 1
+            findings += check_face(part, state, image, ground)
+    return Report(findings, parts, seen, absent)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--masters", type=Path, help="a folder of <part id>.png: the masters (default) or one baked step")
+    parser.add_argument("--only", help="part names without `plate.`, comma separated")
+    parser.add_argument("--ground", help="R,G,B of the ground under the parts: a colour between the part's and this one is no fringe")
+    parser.add_argument("--all", action="store_true", help="print the numbers of every face, not only the failing ones")
+    args = parser.parse_args(argv)
+    try:
+        ground = None
+        if args.ground:
+            ground = tuple(int(v) for v in args.ground.split(","))
+            if len(ground) != 3 or not all(0 <= v <= 255 for v in ground):
+                raise ValueError("--ground takes R,G,B of 0 to 255")
+        folder = args.masters
+        if folder is None:
+            from tools.steamwoven_ui import fit  # noqa: PLC0415
+            folder = fit.default_local_root() / "masters"
+        if not folder.is_dir():
+            raise ValueError(f"no folder {folder}")
+        ids = None
+        if args.only:
+            ids = {f"plate.{name}" for name in args.only.split(",")}
+            unknown = ids - {part.name for part in socketed()}
+            if unknown:
+                raise ValueError(f"no socketed part {sorted(unknown)}")
+        if args.all:
+            for part in socketed():
+                for state, image in faces(part, folder) if ids is None or part.name in ids else []:
+                    if isinstance(image, str) or (offset := centre_offset(part, image)) is None:
+                        continue
+                    bright, dark = worst_fringe(image, ground)
+                    print(f"{part.name} ({state}): centre {math.hypot(*offset):.3f} units, light {bright[0]:.1f}, dark {dark[0]:.1f}")
+        report = check_folder(folder, ids, ground)
+    except (OSError, ValueError, school_kit.SchoolError) as error:
+        print(f"SOCKET CHECK: {error}")
+        return 2
+    for finding in report.findings:
+        print(finding.line())
+    counted = f"{report.parts} socketed parts, {report.faces} faces looked at ({report.absent} parts not in {folder})"
+    if report.findings:
+        print(f"SOCKET CHECK FAIL: {len(report.findings)} finding(s) on {len({f.part for f in report.findings})} part(s); {counted}")
+        return 1
+    if not report.parts:
+        print(f"SOCKET CHECK: nothing to look at; {counted}")
+        return 2
+    print(f"SOCKET CHECK PASS: {counted}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

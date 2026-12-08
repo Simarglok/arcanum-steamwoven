@@ -1,0 +1,148 @@
+"""ARC-DEV-4214: the centring and edge check of the socketed parts, on synthetic parts only."""
+from __future__ import annotations
+
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.steamwoven_ui import kit_check, kit_install, pngio, school_kit, socket_check
+
+BODY = (120, 120, 120)
+CIRCLE = school_kit.Circle(24, 24, 12.0, 12.0, 10.0, 0.4)
+PART = socket_check.Socketed("plate.synthetic", (24, 24), CIRCLE, False)
+SIZE = 96  # 4 px per unit
+
+
+def disc(shift: float = 0.0, edge: tuple[int, int, int] = BODY, circle: school_kit.Circle = CIRCLE, size: int = SIZE) -> pngio.Image:
+    """A grey disc of `circle` moved right by `shift` units, its partly transparent pixels in the colour `edge`."""
+    moved = school_kit.Circle(circle.width, circle.height, circle.cx + shift, circle.cy, circle.radius, circle.trim)
+    image = pngio.Image.blank(size, size)
+    for y in range(size):
+        for x in range(size):
+            alpha = round(255 * school_kit.coverage(moved, (size, size), x + 0.5, y + 0.5))
+            colour = edge if alpha < socket_check.SOLID else BODY
+            image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*colour, alpha))
+    return image
+
+
+def checks(image: pngio.Image, part: socket_check.Socketed = PART, **kwargs) -> list[str]:
+    return [f.check for f in socket_check.check_face(part, "idle", image, **kwargs)]
+
+
+class FaceTests(unittest.TestCase):
+    def test_a_centred_disc_with_a_clean_edge_passes(self) -> None:
+        self.assertEqual(checks(disc()), [])
+
+    def test_a_disc_off_by_006_units_fails_and_004_passes(self) -> None:
+        found = socket_check.check_face(PART, "idle", disc(0.06))
+        self.assertEqual([f.check for f in found], ["centre"])
+        self.assertAlmostEqual(found[0].value, 0.06, delta=0.005)
+        self.assertEqual(checks(disc(0.04)), [])
+
+    def test_a_disc_the_frame_clips_is_judged_as_clipped(self) -> None:
+        clipped = school_kit.Circle(24, 24, 12.0, 10.0, 11.0, 0.4)
+        part = socket_check.Socketed("plate.synthetic", (24, 24), clipped, False)
+        self.assertEqual(checks(disc(circle=clipped), part), [])
+
+    def test_a_light_and_a_dark_fringe_fail(self) -> None:
+        self.assertEqual(checks(disc(edge=(240, 240, 240))), ["light fringe"])
+        self.assertEqual(checks(disc(edge=(0, 0, 0))), ["dark fringe"])
+
+    def test_an_edge_between_the_part_and_a_given_ground_is_no_fringe(self) -> None:
+        self.assertEqual(checks(disc(edge=(240, 240, 240)), ground=(250, 250, 250)), [])
+        self.assertEqual(checks(disc(edge=(0, 0, 0)), ground=(0, 0, 0)), [])
+        self.assertEqual(checks(disc(edge=(240, 240, 240)), ground=(0, 0, 0)), ["light fringe"])
+
+    def test_the_worst_place_is_on_the_fringe(self) -> None:
+        image = disc()
+        for y in range(SIZE // 2):  # the upper half of the edge only
+            for x in range(SIZE):
+                i = (y * SIZE + x) * 4
+                if 0 < image.data[i + 3] < socket_check.SOLID:
+                    image.data[i:i + 3] = bytes((250, 250, 250))
+        found = socket_check.check_face(PART, "hover", image)
+        self.assertEqual([f.check for f in found], ["light fringe"])
+        self.assertRegex(found[0].line(), r"^plate\.synthetic \(hover\): light fringe of [0-9.]+ luma on the alpha edge at \d+,(\d|[1-4]\d) px")
+
+
+class SourceTests(unittest.TestCase):
+    def test_every_round_art_of_the_viewer_and_the_tools_is_socketed(self) -> None:
+        parts = {p.name: p for p in socket_check.socketed()}
+        circles = school_kit.circles()
+        self.assertEqual({p.circle for p in parts.values() if p.circle in circles.values()}, set(circles.values()))
+        self.assertEqual(parts["plate.s_air"].circle, circles[38])
+        self.assertIsNotNone(parts["plate.char_plus"].circle)  # ring_kit's own: the viewer's table has none
+        self.assertTrue(parts["plate.combat_button"].overlay)
+        self.assertIsNone(parts["plate.lilgrnbut"].circle)
+
+    def test_every_socketed_part_is_in_the_manifest(self) -> None:
+        ids = {p["id"] for p in kit_check.load_manifest()["parts"]}
+        self.assertEqual([p.name for p in socket_check.socketed() if p.name not in ids], [])
+
+
+class FolderTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.part = next(p for p in socket_check.socketed() if p.name == "plate.mmb_note")
+
+    def write(self, name: str, shift: float = 0.0) -> None:
+        pngio.write(self.folder / f"{name}.png", disc(shift, circle=self.part.circle, size=92))
+
+    def run_main(self, module, argv: list[str]) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = module.main(argv)
+        return code, out.getvalue()
+
+    def test_a_state_shifted_alone_fails_by_its_name(self) -> None:
+        self.write("plate.mmb_note")
+        self.write("plate.mmb_note_pressed", 0.2)
+        report = socket_check.check_folder(self.folder)
+        self.assertEqual([(f.part, f.state, f.check) for f in report.findings], [("plate.mmb_note", "pressed", "centre")])
+        self.assertEqual((report.parts, report.faces), (1, 2))
+
+    def test_an_overlay_is_judged_over_its_plate(self) -> None:
+        plate = next(p for p in socket_check.socketed() if p.name == "plate.combat_button")
+        circle = school_kit.Circle(39, 39, 19.5, 19.5, 18.0, 0.4)
+        pngio.write(self.folder / f"{plate.name}.png", disc(circle=circle, size=138))
+        small = school_kit.Circle(39, 39, 25.0, 19.5, 6.0, 0.4)  # a symbol's glow well inside the plate, off the middle
+        pngio.write(self.folder / f"{plate.name}_hover.png", disc(circle=small, size=138))
+        self.assertEqual(socket_check.check_folder(self.folder).findings, [])
+        pngio.write(self.folder / f"{plate.name}_pressed.png", disc(circle=circle, size=96))
+        self.assertEqual([(f.state, f.check) for f in socket_check.check_folder(self.folder).findings], [("pressed", "input")])
+
+    def test_kit_check_fails_with_the_id_the_state_and_the_number(self) -> None:
+        self.write("plate.mmb_note")
+        self.write("plate.mmb_note_pressed", 0.2)
+        code, out = self.run_main(kit_check, ["--masters", str(self.folder)])
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"plate\.mmb_note \(pressed\): centre 0\.(19|20)\d units off the socket")
+        self.assertIn("KIT CHECK FAIL: 1 centring or edge finding(s) on 1 socketed part(s)", out)
+        (self.folder / "plate.mmb_note_pressed.png").unlink()
+        code, out = self.run_main(kit_check, ["--masters", str(self.folder)])
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 socketed parts (1 faces) centred with clean edges", out)
+
+    def test_the_install_warns_and_passes(self) -> None:
+        self.write("plate.mmb_note", 0.2)
+        count, lines = kit_install.socket_warnings(self.folder, {"plate.mmb_note"})
+        self.assertEqual(count, 1)
+        self.assertTrue(lines[0].startswith("WARN plate.mmb_note (idle): centre "), lines)
+        self.assertEqual(kit_install.socket_warnings(self.folder, set()), (0, []))
+
+    def test_the_tool_exits_by_the_result(self) -> None:
+        self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder)])[0], 2)  # nothing to look at
+        self.write("plate.mmb_note")
+        self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder), "--all"])[0], 0)
+        self.write("plate.mmb_note", 0.2)
+        self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder), "--only", "mmb_note"])[0], 1)
+        self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder), "--only", "nothing"])[0], 2)
+        self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder), "--ground", "1,2"])[0], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

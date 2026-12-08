@@ -9,7 +9,7 @@ The accepted parts are the `kit.json` parts that have a master file, and those `
 `icon_rule.py` makes: they go into the HD pack, not the kit). The tool bakes what is missing or older than its master (`bake.py`, only those
 parts) and then compares every step's set with that list: a part that is still missing or stale fails the run (exit 1) and is named. A PNG in
 the masters folder that is not a `kit.json` part is warned about and left alone. With neither a masters folder nor a baked folder the machine
-has no kit and the run says so and passes. `--dry-run` bakes nothing and only compares.
+has no kit and the run says so and passes. `--dry-run` bakes nothing and only compares. The centring and edge check of the socketed masters (`socket_check.py`, ARC-DEV-4214) adds `WARN` lines and never fails the run.
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ if str(ROOT) not in sys.path:
 
 from tools.steamwoven_ui import bake  # noqa: E402
 from tools.steamwoven_ui import prompt_library  # noqa: E402
+from tools.steamwoven_ui import socket_check  # noqa: E402
 
 HD_PACK_ART = "rule:icon_rule:"  # the provenance of a part whose frames go into the HD pack (`pack_plan.py`), never into the masters folder
 INSTALLED = ("master", "baked")
@@ -63,6 +64,17 @@ def compare(ids: list[str], masters: dict[str, Path], out: Path) -> tuple[dict[s
     return missing, gone
 
 
+def socket_warnings(masters_dir: Path, ids: set[str]) -> tuple[int, list[str]]:
+    """ARC-DEV-4214: (failing parts, warning lines) of the accepted masters' centres and edges (`socket_check.py`). A finding never fails the install: the game would lose the other parts' new masters over it; `kit_check.py` is the gate."""
+    if not ids:
+        return 0, []
+    try:
+        report = socket_check.check_folder(masters_dir, ids)
+    except Exception as error:  # noqa: BLE001  (a check that cannot run is said, and the install goes on)
+        return 0, [f"WARN centring and edges not checked: {error}"]
+    return len({f.part for f in report.findings}), [f"WARN {finding.line()}" for finding in report.findings]
+
+
 def install(masters_dir: Path, out: Path, kit: Path = bake.KIT, dry_run: bool = False) -> tuple[bool, list[str]]:
     """(passed, output lines); the last line is the verdict, and a failing one lists every missing part."""
     if not masters_dir.is_dir() and not out.is_dir():
@@ -82,6 +94,8 @@ def install(masters_dir: Path, out: Path, kit: Path = bake.KIT, dry_run: bool = 
         lines += [f"WARN {line}" for line in report.warnings]
         errors = report.errors
     missing, gone = compare(ids, masters, out)
+    flawed, warnings = socket_warnings(masters_dir, set(masters))
+    lines += warnings
     lines += [f"WARN {part_id}: its master file is gone, the baked copy stays" for part_id in gone]
     lines += [f"ERROR {line}" for line in errors]
     lines += [f"ERROR {part_id}: " + "; ".join(f"{reason} ({', '.join(steps)})" for reason, steps in reasons.items())
@@ -92,7 +106,8 @@ def install(masters_dir: Path, out: Path, kit: Path = bake.KIT, dry_run: bool = 
         lines.append(f"KIT install FAIL: the bake reported {len(errors)} error(s), the first: {errors[0]}")
     else:
         lines.append(f"KIT install PASS: {len(ids)} accepted parts in each of {', '.join(bake.STEPS)} under {out}"
-                     + (" (dry run)" if dry_run else f", {baked} step files baked now"))
+                     + (" (dry run)" if dry_run else f", {baked} step files baked now")
+                     + (f"; {flawed} socketed part(s) fail the centring or edge check (warned above)" if flawed else ""))
     return not (missing or errors), lines
 
 

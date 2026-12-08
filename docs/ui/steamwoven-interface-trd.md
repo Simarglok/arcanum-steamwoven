@@ -563,6 +563,16 @@ Agent-checkable (acceptance criteria of the slices):
 - **SWI-VER-6** Smoke captures (local only) at 3840 × 2160, 2560 × 1440, 1920 × 1080, 2560 × 1600, 1920 × 1200,
   1280 × 800, 1366 × 768, 3440 × 1440, 5120 × 1440 (32:9), 1024 × 768 (4:3) and 1280 × 1024 (5:4); the owner's composite shows 16:9, 16:10, 21:9, 4:3 and 5:4.
 - **SWI-VER-7** With the HD option off the Legacy art is drawn unchanged at whole `s` (pixel check against nearest scaling) and the out-of-sight rules are the original's (SWI-RUN-4, SWI-ORG-3).
+- **SWI-VER-8** (ARC-DEV-4214, `tools/steamwoven_ui/socket_check.py`) Socket centre: every state's face of a socketed part has its alpha-weighted centre within **0.05 original units** of the centre it is built and placed on. The socketed parts and
+  centres are read from their sources, not listed again: the arts of the viewer's `AreaKitRoundParts` (whose circle `SocketShift` puts on a socket), `ring_kit.RINGS` for the plus and minus, and the middle of the frame for `round_kit`'s
+  buttons and ball. The expected centre is that of the analytic round cut at the picture's size (a disc clipped by its frame is judged as clipped); a `round_kit` state is its overlay over the plate. Only alpha is read (an off-centre symbol inside a
+  rightly cut disc is not seen), and glyph layers and parts without a socket above stay with the playbook's [by-hand check](steamwoven-hd-playbook.md#centring-and-edges). Basis: the bound the owner has accepted. Tests: `test_socket_check.py`.
+- **SWI-VER-9** (ARC-DEV-4214, same tool) Edge fringe: on the pixels of alpha 16 to 223 the Rec. 601 luma outside the range of the nearly opaque pixels (alpha 224 up) within 3 px, and of the ground when `--ground` names one, weighted by alpha and
+  averaged over the edge pixels of a 7 x 7 neighbourhood, is at most **20** upwards (light fringe) and **40** downwards (dark fringe). Basis, measured on the masters on 2026-12-08: the accepted socketed parts reach 6.2 light and 25.6 dark (the rings' own
+  dark outline where the art's frame cuts them). The masters carry no ground, so `kit_check.py` compares with the interior alone; a fringe of hue alone is not seen.
+
+`kit_check.py` runs both on the masters folder and fails naming id, state and number; `kit_install.py` (the package's kit step) prints the same findings as warnings and does not fail on them; `socket_check.py --masters` takes a baked step too.
+Baseline of 2026-12-08 over the 555 installed masters: 52 socketed parts, 148 faces, no fringe, 10 parts off centre ([#4219](https://github.com/Simarglok/arcanum-steamwoven/issues/4219), [#4220](https://github.com/Simarglok/arcanum-steamwoven/issues/4220)); until they are fixed `kit_check.py` fails on a machine that has these masters.
 
 Owner gates (separate issues, never acceptance criteria): proportions
 [#2453](https://github.com/Simarglok/arcanum-steamwoven/issues/2453), material sheet
