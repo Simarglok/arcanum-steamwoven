@@ -161,7 +161,19 @@ public static partial class TerrainViewerSelfTest
                 canvas.SetAreaAmbient(null); canvas.SetStaticVisibilityForReadback(true); await Settle();
                 views++;
             }
-            canvas.AreaTerrainChunksEnabled=true;
+            // ARC-RENDER-3451: the relit ground takes its normals from the neighbours across a chunk border and a channel-layer border. The reference is the
+            // same ground as one texture with no border inside the view; the chunks, whole and as channel layers, must give its pixels byte for byte.
+            var grain=frames.ToDictionary(pair=>pair.Key,pair=>
+            {
+                // The fixture's frames are flat colours, whose normals are flat anyway: give every opaque texel its own brightness.
+                var rgba=(byte[])pair.Value.Rgba.Clone();
+                for(var at=0;at<rgba.Length;at+=4)
+                    if(rgba[at+3]==255) for(var c=0;c<3;c++) rgba[at+c]=(byte)(60+(at/4*37+at/4/pair.Value.Width*91)%160);
+                return pair.Value with { Rgba=rgba };
+            });
+            var seamViews=await AssertRelitGroundSeamsAsync(viewport,canvas,Settle,plan,grain,actor,cache,channels);
+            views+=seamViews;
+            canvas.AreaTerrainChunksEnabled=true; canvas.SetStaticVisibilityForReadback(true);
             // B's logical center anchor (9,2547) is left of this world view.
             // Its selected canopy still covers the literal sample (20,2540).
             viewport.CanvasTransform=new Transform2D(0,Vector2.One,0,new(-15,-2400));
@@ -172,7 +184,7 @@ public static partial class TerrainViewerSelfTest
             views++;
             if(fixture.Owner.Usage!=usage || fixture.Streams.Values.Any(s=>s.DisposeCount!=1))
                 throw new InvalidOperationException("AREA_OWNER_PAN_REDECODE");
-            GD.Print($"ARC-RENDER-007 owner fixture PASS sectors=4 terrain=16384 bodies=5 commands=16389 frames=2 cpuBytes=94720 views={views} samples={samples} chunkReadbacks={compared} viewport=480x400 mainViewport={host.GetViewport().GetVisibleRect().Size}; disposed-provider pans no re-decode; original parity NOT_VERIFIED");
+            GD.Print($"ARC-RENDER-007 owner fixture PASS sectors=4 terrain=16384 bodies=5 commands=16389 frames=2 cpuBytes=94720 views={views} samples={samples} chunkReadbacks={compared} relitSeamViews={seamViews} viewport=480x400 mainViewport={host.GetViewport().GetVisibleRect().Size}; disposed-provider pans no re-decode; original parity NOT_VERIFIED");
         }
         finally
         {
@@ -180,5 +192,90 @@ public static partial class TerrainViewerSelfTest
             if(cache.CreatedCount!=cache.DisposedCount || cache.AreaCount!=0)
                 throw new InvalidOperationException("AREA_OWNER_TEXTURE_OWNERSHIP");
         }
+    }
+
+    private static async Task<int> AssertRelitGroundSeamsAsync(SubViewport viewport,TerrainCanvas canvas,Func<Task> settle,AreaScenePlan plan,
+        IReadOnlyDictionary<AreaFrameKey,DecodedAreaFrame> frames,SyntheticActor actor,TerrainTextureCache cache,
+        IReadOnlyDictionary<AreaVisualKey,AreaAmbientChannel> channels)
+    {
+        var wasMode=AreaRelight.DeveloperMode; var wasStrength=AreaRelight.Strength; var wasGain=AreaRelight.NormalGain;
+        var lamp=new Arcanum.Data.Lighting.AmbientColor(90,140,230);
+        var same=new Arcanum.Data.Lighting.AmbientPair(lamp,lamp); // both channels one colour, so only the layer border itself could show
+        var mixed=new Dictionary<AreaVisualKey,AreaAmbientChannel>(channels);
+        foreach(var command in plan.Commands.Where(c=>c.Identity is null).Where((_,i)=>i%2==0)) mixed[command.Visual]=AreaAmbientChannel.Outdoor;
+        var chunks=AreaTerrainChunks.TryCreate(plan,frames) ?? throw new InvalidOperationException("AREA_OWNER_RELIT_SEAM_CHUNKS");
+        var views=0;
+        byte[] Read() { using var image=viewport.GetTexture().GetImage(); return image.GetData(); }
+        static int Differing(byte[] a,byte[] b) => Enumerable.Range(0,a.Length/4).Count(i=>!a.AsSpan(i*4,4).SequenceEqual(b.AsSpan(i*4,4)));
+        void Apron(bool on)
+        {
+            foreach(var item in canvas.GetChildren().OfType<AreaDrawItem>().Where(item=>item.Visible && item.TexturePad>0))
+            { ((ShaderMaterial)item.Material).SetShaderParameter("relight_apron",on); item.QueueRedraw(); }
+        }
+        try
+        {
+            canvas.SetStaticVisibilityForReadback(false);
+            AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=true; AreaRelight.Strength=1.6f; AreaRelight.NormalGain=(1f,wasGain.Object,wasGain.Critter);
+            foreach(var (zoom,level) in new[]{(1f,0),(.5f,1)})
+            {
+                var origin=new Vector2(60,100)-new Vector2(0,MathF.Round(2520*zoom));
+                viewport.CanvasTransform=new Transform2D(0,new(zoom,zoom),0,origin);
+                var seen=new Rect2(-origin/zoom,(Vector2)viewport.Size/zoom);
+                AreaRelight.Extra.Clear();
+                AreaRelight.Extra.Add(new AreaRelight.Light(seen.GetCenter().X-150,seen.GetCenter().Y-90,1200f,new Color(1f,.8f,.6f)));
+                AreaRelight.SetMode(AreaRelight.Mode.Add);
+                canvas.AreaTerrainChunksEnabled=true;
+                canvas.SetAreaAmbient(new(same,channels));
+                canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Input,cache); canvas.RefreshRelight(); await settle();
+                if(canvas.AreaChunkCount<2 || canvas.AreaChunkSplit || canvas.AreaChunkLevel!=level) throw new InvalidOperationException("AREA_OWNER_RELIT_SEAM_WHOLE");
+                var whole=Read();
+                canvas.SetAreaAmbient(new(same,mixed)); await settle();
+                if(!canvas.AreaChunkSplit) throw new InvalidOperationException("AREA_OWNER_RELIT_SEAM_LAYERS");
+                var layers=Read();
+                // The control: without the apron the neighbourhood stops at the borders again, and the check below must see it.
+                Apron(false); await settle(); var cut=Read(); Apron(true); await settle();
+                // The reference: the chunks round the view composed into one texture, drawn by one item.
+                int x0=(int)Math.Floor(seen.Position.X/AreaTerrainChunks.ChunkSize)-1,x1=(int)Math.Floor(seen.End.X/AreaTerrainChunks.ChunkSize)+1;
+                int y0=(int)Math.Floor(seen.Position.Y/AreaTerrainChunks.ChunkSize)-1,y1=(int)Math.Floor(seen.End.Y/AreaTerrainChunks.ChunkSize)+1;
+                var side=AreaTerrainChunks.Side(level); int width=(x1-x0+1)*side,height=(y1-y0+1)*side;
+                var rgba=new byte[width*height*4];
+                for(var y=y0;y<=y1;y++)
+                for(var x=x0;x<=x1;x++)
+                {
+                    if(!chunks.Chunks.Contains((x,y))) continue;
+                    var part=chunks.Compose((x,y),level);
+                    for(var row=0;row<side;row++) part.AsSpan(row*side*4,side*4).CopyTo(rgba.AsSpan((((y-y0)*side+row)*width+(x-x0)*side)*4));
+                }
+                using var source=Image.CreateFromData(width,height,false,Image.Format.Rgba8,rgba);
+                using var texture=ImageTexture.CreateFromImage(source);
+                var item=new AreaDrawItem
+                {
+                    TextureFilter=CanvasItem.TextureFilterEnum.Nearest,FrameTexture=texture,RelightKind=AreaRelight.KindGround,
+                    Ambient=new(lamp.R/255f,lamp.G/255f,lamp.B/255f),AmbientRight=new(lamp.R/255f,lamp.G/255f,lamp.B/255f),
+                    Command=AreaTerrainChunks.Command((x0,y0),level) with
+                    {
+                        Source=new(0,0,width,height),
+                        Destination=new(x0*AreaTerrainChunks.ChunkSize,y0*AreaTerrainChunks.ChunkSize,(x1-x0+1)*AreaTerrainChunks.ChunkSize,(y1-y0+1)*AreaTerrainChunks.ChunkSize),
+                    },
+                };
+                canvas.Visible=false; viewport.AddChild(item); await settle();
+                var reference=Read();
+                AreaRelight.SetMode(AreaRelight.Mode.Off); item.QueueRedraw(); await settle(); var unlit=Read();
+                item.Free(); canvas.Visible=true;
+                var opaque=Enumerable.Range(0,reference.Length/4).Count(i=>reference[i*4+3]==255);
+                int lit=Differing(reference,unlit),atChunks=Differing(reference,whole),atLayers=Differing(reference,layers),control=Differing(reference,cut);
+                GD.Print($"ARC-RENDER-3451 relit ground seams zoom={zoom} pixels={opaque} litByRelight={lit} differing chunks={atChunks} layers={atLayers} withoutApron={control}");
+                if(opaque<1000 || lit<1000 || control==0) throw new InvalidOperationException("AREA_OWNER_RELIT_SEAM_VACUOUS");
+                if(atChunks!=0 || atLayers!=0) throw new InvalidOperationException($"AREA_OWNER_RELIT_SEAM zoom {zoom} chunks={atChunks} layers={atLayers}");
+                views++;
+            }
+        }
+        finally
+        {
+            canvas.Visible=true; canvas.SetAreaAmbient(null);
+            AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=false; AreaRelight.Strength=wasStrength; AreaRelight.NormalGain=wasGain; AreaRelight.SetMode(wasMode);
+            canvas.RefreshRelight(); await settle();
+        }
+        return views;
     }
 }

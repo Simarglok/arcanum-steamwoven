@@ -195,7 +195,7 @@ internal static class AreaRelight
 
     // The relit shader text is spliced into the Legacy program only for the relit variants; the Legacy programs are never edited.
     // h and a are 3x3 matrices indexed [x][y] of the neighbourhood: luminance (a transparent neighbour takes the centre's, so a silhouette
-    // is not a cliff) and alpha.
+    // is not a cliff; the ground a padded chunk holds at alpha 0 is not transparent for this, ARC-RENDER-3451) and alpha.
     internal const string Declarations = """
         global uniform sampler2D relight_lights;
         global uniform vec4 relight_params;
@@ -204,6 +204,9 @@ internal static class AreaRelight
         // ARC-RENDER-2298: the ambient the night weight reads: the item's Legacy ambient without the carried lights (the relit term takes those from the light list itself).
         uniform vec3 relight_weight = vec3(1.0);
         uniform int relight_scale = 1;
+        // ARC-RENDER-3451: the bound texture is a padded terrain chunk: past its drawn texels (round the square, and a channel layer's other channel)
+        // a texel with a colour at alpha 0 is ground the neighbourhood reads.
+        uniform bool relight_apron = false;
         float rl_lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
         void rl_taps(sampler2D tex, ivec2 p, vec4 centre, int stride, out mat3 h, out mat3 a) {
             ivec2 size = textureSize(tex, 0);
@@ -214,7 +217,7 @@ internal static class AreaRelight
                 else if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, size))) { h[x][y] = hc; a[x][y] = 0.0; }
                 else {
                     vec4 t = texelFetch(tex, q, 0);
-                    h[x][y] = t.a < 0.5 ? hc : rl_lum(t.rgb);
+                    h[x][y] = t.a < 0.5 && !(relight_apron && any(greaterThan(t.rgb, vec3(0.0)))) ? hc : rl_lum(t.rgb);
                     a[x][y] = t.a;
                 }
                 // An N-times HD frame: the silhouette bevel looks N Legacy-pixel-widths less far than in the 1x look unless the alpha taps reach N texels.

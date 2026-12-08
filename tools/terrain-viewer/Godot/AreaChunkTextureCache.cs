@@ -10,7 +10,8 @@ namespace Arcanum.TerrainViewer;
 internal readonly record struct AreaChunkPart((int X, int Y) Chunk, AreaAmbientChannel Channel, bool Split);
 
 /// <summary>GPU textures of composed terrain chunks, keyed by chunk, decimation level and,
-/// for a split chunk, light channel. Textures of the current submission are never evicted;
+/// for a split chunk, light channel; each is padded (<see cref="AreaTerrainChunks.ComposePadded"/>), so the drawn
+/// texels start <see cref="AreaTerrainChunks.Apron"/> in. Textures of the current submission are never evicted;
 /// others are evicted least recently used first, down to three quarters of the limits, when
 /// a new one would exceed <see cref="MaxBytes"/> or <see cref="MaxChunks"/>. Channel layers
 /// are dropped when a submission brings another channel table.</summary>
@@ -39,11 +40,14 @@ internal sealed class AreaChunkTextureCache : IDisposable
 
     /// <summary>Whether this many textures of one level fit the limits at all.</summary>
     public static bool Fits(int chunks, int level)
-        => chunks <= MaxChunks && (long)chunks * AreaTerrainChunks.Side(level) * AreaTerrainChunks.Side(level) * 4 <= MaxBytes;
+        => chunks <= MaxChunks && chunks * TextureBytes(level) <= MaxBytes;
+
+    /// <summary>The bytes of one texture of a level, the apron included (ARC-RENDER-3451).</summary>
+    private static long TextureBytes(int level) => (long)AreaTerrainChunks.PaddedSide(level) * AreaTerrainChunks.PaddedSide(level) * 4;
 
     /// <summary>Makes every texture of a submission resident. Resident ones are marked used first so
     /// adding cannot evict them; missing ones are composed in parallel (pure CPU over the immutable
-    /// plan, frames and channel table, byte-identical to <see cref="AreaTerrainChunks.Compose"/> one at a time), in
+    /// plan, frames and channel table, byte-identical to <see cref="AreaTerrainChunks.ComposePadded"/> one at a time), in
     /// batches of <see cref="ComposeBatch"/> to bound transient memory, then uploaded in order.
     /// <paramref name="channels"/> is read for split parts only.</summary>
     public void Prepare(AreaTerrainChunks terrain, IReadOnlyList<AreaChunkPart> parts, int level,
@@ -83,9 +87,9 @@ internal sealed class AreaChunkTextureCache : IDisposable
 
     private byte[] Compose(AreaTerrainChunks terrain, AreaChunkPart part, int level)
     {
-        if (!part.Split) return terrain.Compose(part.Chunk, level);
+        if (!part.Split) return terrain.ComposePadded(part.Chunk, level);
         var channels = _layerChannels ?? throw new InvalidOperationException("AREA_TERRAIN_CHUNK_CHANNELS");
-        return terrain.Compose(part.Chunk, level, command => channels[command.Visual] == part.Channel);
+        return terrain.ComposePadded(part.Chunk, level, command => channels[command.Visual] == part.Channel);
     }
 
     private void UseChannels(IReadOnlyDictionary<AreaVisualKey, AreaAmbientChannel>? channels)
@@ -98,7 +102,7 @@ internal sealed class AreaChunkTextureCache : IDisposable
 
     private ImageTexture Add(Key key, byte[] rgba)
     {
-        var side = AreaTerrainChunks.Side(key.Level); var bytes = (long)side * side * 4;
+        var side = AreaTerrainChunks.PaddedSide(key.Level); var bytes = TextureBytes(key.Level);
         if (rgba.Length != bytes) throw new InvalidOperationException("AREA_TERRAIN_CHUNK_SIZE");
         if (Bytes + bytes > MaxBytes || _entries.Count + 1 > MaxChunks)
             EvictUnused(MaxBytes * 3 / 4 - bytes, MaxChunks * 3 / 4 - 1);
