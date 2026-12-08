@@ -128,7 +128,7 @@ public partial class AreaDrawItem : Node2D
     // Everything PrepareMapping reads. An item whose inputs are those of its last full preparation sends nothing to the engine again; only its index row is asked
     // for, so the shared cache keeps it. A frame holds thousands of items, and a walking critter changes only a few of them. ARC-RENDER-3416: the same holds
     // when only the transform differs by a whole-pixel camera move; the carried lattice's place is in the view state, so only its textures are read here.
-    internal readonly record struct Prepared(ImageTexture Frame, int HdScale, bool Actor, TerrainRect Source, TerrainRect Destination, bool FlipX, bool FlipY,
+    internal readonly record struct Prepared(ImageTexture Frame, int HdScale, int Pad, bool Actor, TerrainRect Source, TerrainRect Destination, bool FlipX, bool FlipY,
         bool Additive, bool Multiply, int Alpha, int WadeRows, Color Ambient, Color AmbientRight, Color? Weight, AreaLatticeBinding? Lattice,
         ImageTexture? CarryLighter, ImageTexture? CarryDarker, int RelightKind, Vector4? Corners, AreaWallFade Fade, bool Relit, Transform2D Transform, Vector2I Viewport);
 
@@ -137,7 +137,7 @@ public partial class AreaDrawItem : Node2D
     {
         internal static readonly StringName BodyAlpha = "body_alpha", WadeRows = "wade_rows", WadeAlpha = "wade_alpha", Ambient = "ambient", Fade = "fade",
             FadeWidth = "fade_width", FadeFlip = "fade_flip", FadeScale = "fade_scale", FadeStart = "fade_start", CornerFade = "corner_fade", Corners = "corners",
-            RelightKind = "relight_kind", RelightScale = "relight_scale", RelightWeight = "relight_weight", LightMode = "light_mode", AmbientRight = "ambient_right",
+            RelightKind = "relight_kind", RelightScale = "relight_scale", RelightApron = "relight_apron", RelightWeight = "relight_weight", LightMode = "light_mode", AmbientRight = "ambient_right",
             ViewState = "view_state", ItemRect = "item_rect", LightLighter = "light_lighter", LightDarker = "light_darker", Lattice = "lattice",
             CarryLighter = "carry_lighter", CarryDarker = "carry_darker", Carried = "carried", ScreenStart = "screen_start", ScreenSize = "screen_size",
             IndexRows = "index_rows";
@@ -147,6 +147,9 @@ public partial class AreaDrawItem : Node2D
     /// <summary>ARC-RENDER-014: N when <see cref="FrameTexture"/> is an HD frame (exactly N·w × N·h), 1 for Legacy.
     /// The item samples the crop (N·c, N·m) with the Legacy destination, reflection and every other input unchanged.</summary>
     public int HdScale { get; set; } = 1;
+    /// <summary>ARC-RENDER-3451: the apron of <see cref="FrameTexture"/>: the command's source starts this many texels in, and the relit
+    /// neighbourhood may read the ground held round and between the drawn texels at alpha 0 (a padded terrain chunk; 0 for every other texture).</summary>
+    internal int TexturePad { get; set; }
     public AreaDrawCommand? Command { get; set; }
     public ActorDiagnosticDrawCommand? Actor { get; set; }
     /// <summary>ARC-DEV-064: draws the actor's frame and anchor cross (the canvas's debug-mode guides); off in play.</summary>
@@ -241,7 +244,7 @@ public partial class AreaDrawItem : Node2D
         var relit = AreaRelight.Active && !command.Multiply;
         var view = View;
         if (view is null) { view = _ownView ??= new AreaViewState(); view.Write(transform, size, Carried?.Lattice ?? Vector4I.Zero); }
-        var prepared = new Prepared(FrameTexture!, HdScale, Actor is not null, command.Source, command.Destination, command.FlipX, command.FlipY,
+        var prepared = new Prepared(FrameTexture!, HdScale, TexturePad, Actor is not null, command.Source, command.Destination, command.FlipX, command.FlipY,
             command.Additive, command.Multiply, command.Alpha, command.WadeRows, Ambient, AmbientRight, WeightAmbient, Lattice, Carried?.Lighter, Carried?.Darker,
             RelightKind, RoofCorners, WallFade, relit, transform, size);
         var s = _s;
@@ -260,6 +263,7 @@ public partial class AreaDrawItem : Node2D
             throw new InvalidOperationException("AREA_HD_SCALE_DOMAIN");
         // The Legacy crop: the plan's for bodies and terrain, the whole Legacy frame for the actor.
         var legacy = Actor is null ? command.Source : new TerrainRect(0, 0, FrameTexture.GetWidth() / HdScale, FrameTexture.GetHeight() / HdScale);
+        if (TexturePad != 0) legacy = new(legacy.X + TexturePad, legacy.Y + TexturePad, legacy.Width, legacy.Height);
         var source = HdScale == 1 ? legacy : HdCrop.Scale(legacy, HdScale);
         if (source.X < 0 || source.Y < 0 || (long)source.X + source.Width > FrameTexture!.GetWidth()
             || (long)source.Y + source.Height > FrameTexture.GetHeight())
@@ -271,7 +275,7 @@ public partial class AreaDrawItem : Node2D
             material.Shader = command.Multiply ? MultiplyShader.Value
                 : relit ? (command.Additive ? RelitAddShader.Value : RelitNormalShader.Value)
                 : command.Additive ? AddShader.Value : NormalShader.Value;
-            s.RelitState = (relit, -1, -1);
+            s.RelitState = (relit, -1, -1, false);
             Wear(material);
             material.SetShaderParameter(Uniform.ViewState, view.Texture);
             material.SetShaderParameter(Uniform.BodyAlpha, command.Alpha / 255f);
@@ -304,12 +308,13 @@ public partial class AreaDrawItem : Node2D
             s.CornerState = corners;
         }
         var mode = Lattice is not null || Carried is not null ? 2 : AmbientRight != Ambient ? 1 : 0;
-        if (relit && (s.RelitState?.Kind != RelightKind || s.RelitState?.Scale != HdScale))
+        if (relit && (s.RelitState?.Kind != RelightKind || s.RelitState?.Scale != HdScale || s.RelitState?.Apron != TexturePad > 0))
         {
             material.SetShaderParameter(Uniform.RelightKind, RelightKind);
             // ARC-RENDER-2060: an N-times HD frame has N times the texels over the same drawn size, so its luminance steps are 1/N as big: the gradient gain scales with N.
             material.SetShaderParameter(Uniform.RelightScale, HdScale);
-            s.RelitState = (true, RelightKind, HdScale);
+            material.SetShaderParameter(Uniform.RelightApron, TexturePad > 0);
+            s.RelitState = (true, RelightKind, HdScale, TexturePad > 0);
         }
         if (relit && s.WeightState != (WeightAmbient ?? Ambient))
         {
@@ -479,7 +484,7 @@ internal sealed class AreaItemState
     internal (AreaWallFade Fade, int Width, bool Flip, int Scale, int Start)? FadeState;
     internal (bool On, Vector4 Corners)? CornerState;
     internal (int Mode, Color Right, AreaLatticeBinding? Lattice, ImageTexture? CarryLighter, ImageTexture? CarryDarker, TerrainRect Rect)? LightState;
-    internal (bool Relit, int Kind, int Scale)? RelitState;
+    internal (bool Relit, int Kind, int Scale, bool Apron)? RelitState;
     internal ImageTexture? Mapping;
     internal AreaMappingKey? Key;
     internal (Transform2D Transform, Rect2I Envelope, TerrainRect Source, TerrainRect Destination, bool X, bool Y)? Keyed;

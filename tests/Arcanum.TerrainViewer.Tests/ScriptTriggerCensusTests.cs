@@ -138,6 +138,42 @@ public sealed class ScriptTriggerCensusTests
         Assert.IsTrue(admitted[ScrPoint.Hit] >= 26 && admitted[ScrPoint.CritterHits] == 18 && admitted[ScrPoint.CriticalHit] >= 4, $"{admitted[ScrPoint.Hit]}, {admitted[ScrPoint.CritterHits]}, {admitted[ScrPoint.CriticalHit]}");
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4156 (ledger SU21; AC1): the installed dialog-point scripts of the placed objects by how a talk from line 0 can end: a skip default without a dialog action, run default (a return, or the run goes past the last line from the last line; a goto past the end is not counted), a dialog action.
+    /// Static reachability (<see cref="ScrAdmission.ReachableLines"/>), so an upper bound. Numbers only. Opt-in: <c>DAT_ROOT</c>.
+    /// </summary>
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    public void Every_dialog_point_script_is_counted_by_how_a_talk_can_end()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        using var content = ConversationSessionFixture.Scripts(root);
+        var first = InteriorLoads.Load(root, "crematorium-lev 1")!;
+        var attached = new Dictionary<int, int>();
+        foreach (var destination in first.Destinations!.Values)
+        {
+            if (InteriorLoads.Load(root, destination.Name) is not { } load) continue;
+            foreach (var row in load.Snapshot.Objects.GroupBy(AreaUseScriptHost.EntityId).Select(g => g.First()))
+                if (AreaUseScriptHost.LoadedSlot(row, ScrPoint.Dialog) is { Script: > 0 } slot) attached[slot.Script] = attached.GetValueOrDefault(slot.Script) + 1;
+        }
+        var skip = new List<int>(); var run = new List<int>(); var dialog = new List<int>();
+        foreach (var script in attached.Keys.Order())
+        {
+            if (content.Script(script) is not { Status: ScriptContentStatus.Read, Program: { } program }) continue;
+            var reached = ScrAdmission.ReachableLines(program, 0);
+            var actions = reached.SelectMany(at => program.Lines[at].Condition.Type == ScrCatalogue.Condition.True ? new[] { program.Lines[at].OnTrue } : [program.Lines[at].OnTrue, program.Lines[at].OnFalse]).ToArray();
+            if (actions.Any(a => a.Type == ScrCatalogue.Action.ReturnSkipDefault)) skip.Add(script);
+            // A run past the last line is run default too: a last line that is reached and does not return, go elsewhere or open a dialog.
+            var falls = reached.Contains(program.Count - 1) && (program.Lines[program.Count - 1].Condition.Type == ScrCatalogue.Condition.True
+                    ? new[] { program.Lines[program.Count - 1].OnTrue } : [program.Lines[program.Count - 1].OnTrue, program.Lines[program.Count - 1].OnFalse])
+                .Any(a => a.Type is not (ScrCatalogue.Action.ReturnSkipDefault or ScrCatalogue.Action.ReturnRunDefault or ScrCatalogue.Action.Dialog or ScrCatalogue.Action.Goto));
+            if (falls || actions.Any(a => a.Type == ScrCatalogue.Action.ReturnRunDefault)) run.Add(script);
+            if (actions.Any(a => a.Type == ScrCatalogue.Action.Dialog)) dialog.Add(script);
+        }
+        int Rows(List<int> scripts) => scripts.Sum(s => attached[s]);
+        var counted = $"all {attached.Count}/{attached.Values.Sum()}, skip {skip.Count}/{Rows(skip)}, run {run.Count}/{Rows(run)}, dialog {dialog.Count}/{Rows(dialog)}";
+        Assert.AreEqual("all 122/180, skip 65/107, run 2/2, dialog 114/140", counted);
+    }
+
     /// <summary>The number of run contexts in <c>ScriptTriggerRefusalBaseline.txt</c>: those that reach a line their host's set does not run (ARC-SCRIPT-3527: the line fails alone; no
     /// context is refused whole). The slices of epic #3523 only lower it; raising it needs a named reason in the PR.</summary>
     private const int MaxFailingLineContexts = 0;
