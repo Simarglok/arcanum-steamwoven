@@ -126,7 +126,7 @@ A composite without (a) and (b) is not shown to the owner, and the look reviewer
 
 Before a composite run `python3 -B tools/steamwoven_ui/socket_check.py --masters <the candidate masters>`
 (ARC-DEV-4214, [TRD SWI-VER-8 and 9](steamwoven-interface-trd.md#verification)); it measures the faces of
-socketed parts only, so (a) for other layers and (b) stay by hand.
+socketed parts only, so (a) for other layers (a `round_kit` overlay among them) and (b) stay by hand.
 
 ## Review checklist
 

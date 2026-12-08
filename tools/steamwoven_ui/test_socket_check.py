@@ -6,6 +6,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.steamwoven_ui import kit_check, kit_install, pngio, school_kit, socket_check
 
@@ -129,10 +130,13 @@ class FolderTests(unittest.TestCase):
 
     def test_the_install_warns_and_passes(self) -> None:
         self.write("plate.mmb_note", 0.2)
-        count, lines = kit_install.socket_warnings(self.folder, {"plate.mmb_note"})
-        self.assertEqual(count, 1)
+        note, lines = kit_install.socket_warnings(self.folder, {"plate.mmb_note"})
+        self.assertIn("1 socketed part(s) fail", note)
         self.assertTrue(lines[0].startswith("WARN plate.mmb_note (idle): centre "), lines)
-        self.assertEqual(kit_install.socket_warnings(self.folder, set()), (0, []))
+        self.assertEqual(kit_install.socket_warnings(self.folder, set()), ("", []))
+        with mock.patch.object(socket_check, "check_folder", side_effect=school_kit.SchoolError("no table")):
+            note, lines = kit_install.socket_warnings(self.folder, {"plate.mmb_note"})
+        self.assertEqual((note, lines), ("; centring and edges not checked (warned above)", ["WARN centring and edges not checked: no table"]))
 
     def test_the_tool_exits_by_the_result(self) -> None:
         self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder)])[0], 2)  # nothing to look at

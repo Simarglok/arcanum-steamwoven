@@ -14,7 +14,7 @@ The socketed parts and their centres come from the tools and the viewer that pla
 
 **Centre.** The alpha-weighted centre of each state's face against that of the expected alpha at the same size (the analytic round cut of the circle, so a disc the art's frame clips on one side is judged as clipped; for the
 parts of `round_kit` the middle of the picture), in original units. A state of a `ring_kit` or `school_kit` part is a whole face; a state of a `round_kit` part is its overlay laid over the plate, as the run time draws it. Only the
-alpha is read: a symbol drawn off the middle inside a rightly cut disc is not seen here.
+alpha is read: a symbol drawn off the middle inside a rightly cut disc is not seen here, nor is an overlay moved inside its plate.
 
 **Edge.** The partly transparent pixels (alpha `EDGE_LOW` to `SOLID` - 1) against the lightness range of the nearly opaque pixels within `REACH` px, and of the ground when one is given (`--ground`; the masters carry none, so
 without it the interior alone is the reference). The excess outside that range, weighted by the alpha (what shows on screen), is averaged over the edge pixels of a `WINDOW`-px neighbourhood; the worst place above

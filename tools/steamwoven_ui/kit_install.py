@@ -64,15 +64,17 @@ def compare(ids: list[str], masters: dict[str, Path], out: Path) -> tuple[dict[s
     return missing, gone
 
 
-def socket_warnings(masters_dir: Path, ids: set[str]) -> tuple[int, list[str]]:
-    """ARC-DEV-4214: (failing parts, warning lines) of the accepted masters' centres and edges (`socket_check.py`). A finding never fails the install: the game would lose the other parts' new masters over it; `kit_check.py` is the gate."""
+def socket_warnings(masters_dir: Path, ids: set[str]) -> tuple[str, list[str]]:
+    """ARC-DEV-4214: (what the verdict line adds, warning lines) of the accepted masters' centres and edges (`socket_check.py`). A finding never fails the install: the game would lose the other parts' new masters over it; `kit_check.py` is the gate."""
     if not ids:
-        return 0, []
+        return "", []
     try:
         report = socket_check.check_folder(masters_dir, ids)
     except Exception as error:  # noqa: BLE001  (a check that cannot run is said, and the install goes on)
-        return 0, [f"WARN centring and edges not checked: {error}"]
-    return len({f.part for f in report.findings}), [f"WARN {finding.line()}" for finding in report.findings]
+        return "; centring and edges not checked (warned above)", [f"WARN centring and edges not checked: {error}"]
+    flawed = len({f.part for f in report.findings})
+    note = f"; {flawed} socketed part(s) fail the centring or edge check (warned above)" if flawed else ""
+    return note, [f"WARN {finding.line()}" for finding in report.findings]
 
 
 def install(masters_dir: Path, out: Path, kit: Path = bake.KIT, dry_run: bool = False) -> tuple[bool, list[str]]:
@@ -94,7 +96,7 @@ def install(masters_dir: Path, out: Path, kit: Path = bake.KIT, dry_run: bool = 
         lines += [f"WARN {line}" for line in report.warnings]
         errors = report.errors
     missing, gone = compare(ids, masters, out)
-    flawed, warnings = socket_warnings(masters_dir, set(masters))
+    sockets_note, warnings = socket_warnings(masters_dir, set(masters))
     lines += warnings
     lines += [f"WARN {part_id}: its master file is gone, the baked copy stays" for part_id in gone]
     lines += [f"ERROR {line}" for line in errors]
@@ -107,7 +109,7 @@ def install(masters_dir: Path, out: Path, kit: Path = bake.KIT, dry_run: bool = 
     else:
         lines.append(f"KIT install PASS: {len(ids)} accepted parts in each of {', '.join(bake.STEPS)} under {out}"
                      + (" (dry run)" if dry_run else f", {baked} step files baked now")
-                     + (f"; {flawed} socketed part(s) fail the centring or edge check (warned above)" if flawed else ""))
+                     + sockets_note)
     return not (missing or errors), lines
 
 
