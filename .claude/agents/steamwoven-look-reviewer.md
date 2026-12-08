@@ -21,6 +21,10 @@ Pillow) or ImageMagick `magick`, writing only to a scratch folder (`mktemp -d`).
    (the real-size row above all). Where a judgement rests on a number, measure it:
    socket centre offset, mean colour of a region, stroke share of a dome, shadow
    darkening, per-state shift.
+   For a button or hardware part, first measure the centre offsets and look at the
+   joins yourself, as the playbook's
+   [Centring and edges](../../docs/ui/steamwoven-hd-playbook.md#centring-and-edges)
+   says; a composite without its offsets and join crops is `NOT JUDGED`.
 3. Go through the playbook's review checklist item by item. Look for weak and
    disputed points, not for reasons to accept.
 4. Check every claim the thread makes about the images against the pixels
@@ -34,7 +38,10 @@ Pillow) or ImageMagick `magick`, writing only to a scratch folder (`mktemp -d`).
 
 ## Return (at most 40 lines)
 
-- Verdict: `ACCEPT`, `ACCEPT WITH FIXES` or `REWORK`.
+- Verdict: `ACCEPT`, `ACCEPT WITH FIXES`, `REWORK` or `NOT JUDGED` (with what is
+  missing).
+- For a button or hardware part, next: your centre offsets per layer and state,
+  and what each join shows.
 - Findings, most severe first: where (image, column, row or part), what is wrong,
   the evidence (number or side-by-side), the fix.
 - What is good and stays, in one or two lines.
@@ -62,4 +69,6 @@ else.
 - Format: `lesson-<slug>.md`, frontmatter `name`, `description`, `date`,
   `source` (issue or PR), `agent`; body "What went wrong" / "Do instead" /
   "Why"; one line for it in `MEMORY.md`. Update a lesson that covers it rather
-  than add a duplicate.
+  than add a duplicate; if the mistake happened again, add a `repeats:` entry.
+- Read `MEMORY.md` from disk right before changing it, even when your prompt
+  showed none, and change it only with Edit: never Write over an existing one.

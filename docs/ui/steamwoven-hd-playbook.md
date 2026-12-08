@@ -5,7 +5,8 @@ Working practice for the HD epics, written 2026-12-06 (ARC-DEV-4194,
 thread of 2026-11-25 to 2026-12-04. The rules themselves live in the
 [TRD](steamwoven-interface-trd.md); where this page and the TRD differ, the TRD wins and this page
 is fixed. This page adds what the TRD does not hold: the map of the epics, the order of work, how a
-look is approved, the review checklist and the lessons. Used by the subagents
+look is approved, the centring and edge
+check, the review checklist and the lessons. Used by the subagents
 [`steamwoven-hd`](../../.claude/agents/steamwoven-hd.md) and
 [`steamwoven-look-reviewer`](../../.claude/agents/steamwoven-look-reviewer.md).
 
@@ -81,6 +82,8 @@ real-size row before anything else.
 - **Measure before you change, and show the numbers** beside the picture: socket centre offset in
   original units (target 0.00; accepted so far up to 0.05), mean colour of a region (RGB), stroke share of
   the dome, shadow darkening in percent, per-state pixel shift.
+- **Buttons and hardware parts**: the composite also carries everything in
+  [Centring and edges](#centring-and-edges); without it, it is not shown to the owner.
 - **The owner's OK on the latest composite** before any merge of a look change. A regeneration after the
   OK needs a new OK (#3204 was merged four minutes after a regeneration; never again).
 - **Image archive** (SWI-PRV-6, #3277): every image goes in with `image_archive.py add`; the accepted one is
@@ -94,12 +97,39 @@ real-size row before anything else.
   would have cut away its stone button, the bottom grid line of the pack (present in art 221), the plus and
   minus stroke ("twice as thick" against a measured 0.08 of the dome versus the original's 0.09).
 
+## Centring and edges
+
+Owner remark 2026-12-08 (ARC-DEV-4213,
+[#4213](https://github.com/Simarglok/arcanum-steamwoven/issues/4213)): off-centre button parts and bad
+edges where a part meets something else are a repeated error. Every composite of a button or hardware
+part carries both of these, apart from the other numbers and pictures:
+
+- **(a) Centre offsets.** For each layer of the part (plate, glyph, ring, state overlay) and in each
+  state, the offset of its centre from the centre of the original's socket, x and y, in original units:
+  target 0.00, at most 0.05. The pressed state moves the whole button by the original's shift; measure
+  its offset from the socket centre plus that shift. A part with no socket (a strip plate, a frame) is
+  measured against the centre of its place in the original. Where the TRD places a part on the socket the drawn
+  background has, not the original's
+  ([socket domes, #3347](steamwoven-interface-trd.md#generation-pipeline);
+  [#3373](https://github.com/Simarglok/arcanum-steamwoven/issues/3373)), or keeps a deviation the owner
+  accepted ([the sheet's disc buttons](steamwoven-interface-trd.md#fixtures-the-required-elements-as-kit-parts-arc-ui-3098),
+  #3321), measure against that centre and state its offset from the original's.
+- **(b) Join crops.** 4x crops of every join (part and background, part and socket ring, part and
+  neighbouring part) on the real kit background, at 2560x1440 and at a fractional scale (1920x1080 or
+  1366x768), each beside the original's same join. No gap, light or dark fringe, halo, step, doubled
+  ring or seam of a different tone. This look check is on top of the seam ratio gate of
+  [TRD SWI-VER-5](steamwoven-interface-trd.md#verification) and the fit tool's halo gate (SWI-VER-3)
+  and replaces neither.
+
+A composite without (a) and (b) is not shown to the owner, and the look reviewer marks it
+"not judged".
+
 ## Review checklist
 
 1. **The composite itself.** Labels, the same scale in every column, a real-size row, all states, a real
    background (a draft one is labelled), the capture path really draws the part (a smoke that hid the
    quantity pane showed its text fallback instead, #2615).
-2. **Geometry.** Centred on the socket; per-state shift as the original (the whole button moves, not one
+2. **Geometry.** [Centring and edges](#centring-and-edges) (a) and (b), judged first. Centred on the socket; per-state shift as the original (the whole button moves, not one
    layer); lines only where the original has them and reaching the frame; nothing crossing digits or text;
    two rings usually mean an offset, not a size.
 3. **Material and tone.** Brass to the accepted tone (#3259, #3260); mean colour of parchment and stone
