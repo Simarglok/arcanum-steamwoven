@@ -107,7 +107,7 @@ public partial class TerrainViewerApp
                 }
             }
 
-            // 1. The hero down: the first refusal, silent, before the can-speak test, so the NPC's walk is not interrupted and nothing is said.
+            // 1. The hero down: the first refusal, silent, before the can-speak test, so the NPC's walk is not interrupted and nothing is said. Since ARC-SCRIPT-4156 the refusals come with the dialog action, so the click runs the healer's point 9 first and this relies on that script reaching a dialog action.
             WalkOrder(ai, "hero down");
             hurt = true;
             Require(session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = 1_000_000 }).Disposition == GameSessionDisposition.Changed, "the hero went down");
