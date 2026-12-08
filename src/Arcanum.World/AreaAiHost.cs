@@ -1064,6 +1064,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         foreach (var npc in scene.Npcs) { if (!_npcs.ContainsKey(npc.Entity)) added.Add(npc.Entity); _npcs[npc.Entity] = npc; }
         foreach (var companion in followers.Keys) _npcs.Remove(companion);
         _followers.Clear();
+        _noFarWalk.Clear();
         foreach (var (entity, npc) in followers) _followers[entity] = npc;
         foreach (var npc in scene.Npcs) if (_npcs.ContainsKey(npc.Entity)) Movers.Rekey(npc.Entity, npc.Row.Key, npc.Origin);
         _led.RemoveWhere(entity => !_followers.ContainsKey(entity));
@@ -2176,10 +2177,33 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             case AiPathKind.ToTile when request.StopsShort: plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to)); break;
             default: plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to)); break;
         }
-        // ARC-SCRIPT-4165 (Steamwoven): a script's walk to a tile beyond the request's reach goes along a corridor; Original plans nothing (ledger DOC4). The NPC's own routine walks and wanders keep the original's reach.
-        if (plan.Outcome != RouteOutcome.Found && request is { Kind: AiPathKind.ToTile, Scripted: true, StopsShort: false } && id != Pc && !_session.Rules.Navigation.FarNpcWalkDoesNotStart
-            && RouteCorridor.FarWalk(source, ToChart(from), ToChart(to)) is { } far) plan = far;
+        // ARC-SCRIPT-4165 (Steamwoven): a script's walk, or a walk to the NPC's own standpoint, beyond the request's reach goes along a corridor; Original plans nothing (ledger DOC4). Wanders and waypoints keep the original's reach.
+        if (plan.Outcome != RouteOutcome.Found && request is { Kind: AiPathKind.ToTile, StopsShort: false } && id != Pc && !_session.Rules.Navigation.FarNpcWalkDoesNotStart
+            && (request.Scripted || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes) is { } far) plan = far;
         return plan.Outcome == RouteOutcome.Found ? new([.. plan.Cells.Select(ToWorld)]) : null;
+    }
+
+    /// <summary>ARC-SCRIPT-4165: how long a far walk that found no corridor is not searched again for the same walker, start and target.</summary>
+    public const long FarWalkRetryMs = 30_000;
+
+    // ARC-SCRIPT-4165: the far searches that found nothing (not saved: a rebuilt or rebound host asks again).
+    private readonly Dictionary<(string Id, bool Passes), (CellCoord From, CellCoord To, long Until)> _noFarWalk = [];
+
+    /// <summary>How many corridor searches the far walk made since the host was built.</summary>
+    public int FarWalkSearches { get; private set; }
+
+    private bool ToOwnStandpoint(string id, CellCoord to) =>
+        RouteOf(id) is { } route && (Standpoint(id, route, day: true) == new RouteLocation((uint)to.X, (uint)to.Y) || Standpoint(id, route, day: false) == new RouteLocation((uint)to.X, (uint)to.Y));
+
+    private RoutePlan? FarWalk(AreaRouteSource source, string id, CellCoord from, CellCoord to, bool passes)
+    {
+        if (Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < OriginalPathRequest.DirectLimit) return null;
+        if (_noFarWalk.TryGetValue((id, passes), out var failed) && failed.From == from && failed.To == to && _nowMs < failed.Until) return null;
+        FarWalkSearches++;
+        var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to));
+        if (plan is null) _noFarWalk[(id, passes)] = (from, to, _nowMs + FarWalkRetryMs);
+        else _noFarWalk.Remove((id, passes));
+        return plan;
     }
 
     // A flight's escape line: the straight line of neighbour steps toward the tile, every step accepted, no search.

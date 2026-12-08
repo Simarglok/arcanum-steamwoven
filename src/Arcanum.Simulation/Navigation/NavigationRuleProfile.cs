@@ -48,8 +48,8 @@ public sealed record NavigationRuleProfile
 
     /// <summary>
     /// ARC-SCRIPT-4165 (ledger LR1-LR3, DOC4): the original has no long route for an NPC either: a walk to a tile plans nothing when the straight line is blocked and an axis offset is 32 or more,
-    /// so an NPC a script sends home from there stays until its sector is loaded again. Original keeps it; Steamwoven walks a script's walk (69, 74) along <see cref="RouteCorridor.FarWalk"/>.
-    /// The NPC's own routine walks keep the original's reach in both modes. Read at each plan.
+    /// so an NPC a script sends home from there stays until its sector is loaded again. Original keeps it; Steamwoven walks a script's walk (69, 74) and a walk to the NPC's own day or night
+    /// standpoint along <see cref="RouteCorridor.FarWalk"/> (owner decision on #4165). Wanders and waypoint walks keep the original's reach in both modes. Read at each plan.
     /// </summary>
     public bool FarNpcWalkDoesNotStart { get; init; }
 

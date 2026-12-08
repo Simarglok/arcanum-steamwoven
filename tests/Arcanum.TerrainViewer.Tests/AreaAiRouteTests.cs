@@ -292,9 +292,22 @@ public sealed class AreaAiRouteTests
             Assert.IsNotNull(path);
             Assert.AreEqual(NpcCell.X + 1, path.Steps[0].X);
         }
-        // The NPC's own routine walk keeps the original's reach, and within it every walk plans.
-        Assert.IsNull(scene.Host.PlanPath(scene.Npc, To(new(50, 20), scripted: false)));
+        // The walk home to the NPC's own standpoint too (the retry of the standpoint step); any other unscripted walk keeps the original's reach, and within it every walk plans.
+        Assert.AreEqual(rules == RuleMode.Original, scene.Host.PlanPath(scene.Npc, To(new(50, 20), scripted: false)) is null);
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, To(new(50, 24), scripted: false)));
         Assert.IsNotNull(scene.Host.PlanPath(scene.Npc, To(new(40, 20))));
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_disbanded_companions_wake_up_tick_stands_it_on_its_standpoint_in_both_modes(RuleMode rules)
+    {
+        // ARC-SCRIPT-4165 (ledger DOC5): the reload of its sector brings it home, however far.
+        var scene = Open(Npc(0, [], 0, (50, 20), (50, 20)), rules: rules, companion: true, size: 64);
+        using var session = scene.Session;
+        Assert.IsTrue(WakeUp(scene).HasFlag(AiTickSteps.Standpoints));
+        Assert.AreEqual(new CellCoord(50, 20), scene.Walks.Cells[scene.Npc], scene.Host.TraceOf(scene.Npc)?.Route);
     }
 
     [TestMethod]
@@ -303,6 +316,11 @@ public sealed class AreaAiRouteTests
         var scene = Open(Npc(0, [], 0, (50, 40), (50, 40)), size: 64, corridor: true);
         using var session = scene.Session;
         Assert.IsNull(scene.Host.PlanPath(scene.Npc, To(new(50, 40))));
+        var searches = scene.Host.FarWalkSearches;
+        Assert.IsTrue(searches > 0);
+        // The same walk from the same cell is not searched again at once.
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, To(new(50, 40))));
+        Assert.AreEqual(searches, scene.Host.FarWalkSearches);
     }
 
     [TestMethod]

@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4165 opt-in (<c>DAT_ROOT</c>, the game folder; <c>ARC_DOC_ROBBERY_SAVE</c>, a session save taken after the Shrouded Hills bank robbery's payment talk, only read): the NPC the talk sent
-/// to the clinic stands beyond the original request's reach of it, and the Steamwoven far walk, planned again after every segment as the walk goal does, has a route all the way there. A planner-level check: no AI host or goal runs, and such a save's own script walk has already ended, so the loaded game does not walk it (ledger DOC6). Numbers only.
+/// to the clinic stands beyond the original request's reach of it, and the Steamwoven far walk, planned again after every segment as the walk goal does, has a route all the way there. A planner-level check: no AI host or goal runs; in the loaded game the standpoint step starts that walk again (ledger DOC6). Numbers only.
 /// </summary>
 [TestClass]
 public sealed class AreaFarWalkHomeRealDataTests
