@@ -294,6 +294,8 @@ public partial class TerrainViewerApp
         { _inventoryStatus = _turnBasedNotice; RefreshAreaStatus(); return; }
         // ARC-WORLD-101: a container's window first passes its admission (lock, scripts) and generates it once.
         if (target.Kind == AreaInventoryTargetKind.Container) { OpenContainer(target); return; }
+        // ARC-SCRIPT-4205: a body's window first runs its use script; a junk pile the session made opens directly.
+        if (target.Kind == AreaInventoryTargetKind.DeadNpc) { OpenBody(target); return; }
         if (!pickup) { _containerLootSession = null; OpenInventory(target.Entity); return; }
         var result = _inventoryHost!.PickUp(_areaSession!, target.Entity);
         var name = _inventoryHost.Name(target.Entity, _hoverNames?.Catalog);

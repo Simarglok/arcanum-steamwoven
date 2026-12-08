@@ -63,10 +63,10 @@ site,entry,function,point,status,counterparts,issues,note
 0x004F076E,object,0x004F06E0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,portal bust
 0x004F24A3,object,0x004F2330,27,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#RunFollowersNewSector>RunNewSector,,
 0x005684AA,object,0x00568480,9,built,src/Arcanum.World/AreaConversation.cs#RunCore>ScrDispatcher.RunObject,,dialog resume
-0x00572477,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#ContainerUseScript>host.Run(row,,loot window on a container
-0x005724E5,object,0x00572370,1,missing,,#4205,loot window on a body
+0x00572477,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#LootUseScript>host.Run(row,,loot window on a container
+0x005724E5,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#LootUseScript>host.Run(row,,loot window on a body
 0x00578446,object,0x00578330,17,unreachable,,,barter quote: no installed attachment
-0x0057A558,object,0x0057A320,1,missing,,#4205,pick-pocket cursor on a dead target
+0x0057A558,object,0x0057A320,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaPickPocket.cs#PickPocketCursorUseScript>RunPickPocketCursorUse(,,pick-pocket cursor on a dead target
 0x0057B31F,object,0x0057B180,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaSleep.cs#BedScriptAnswer>RunBed,,bed
 0x0057BB03,object,0x0057BAC0,29,built,tools/terrain-viewer/Godot/TerrainViewerAreaSleep.cs#SleepPressed>RunLeaderSleeping;tools/terrain-viewer/Godot/TerrainViewerAreaSleep.cs#RunLeaderSleeping>RunLeaderSleeping,,no installed attachment
 0x0057CC90,object,0x0057CC70,9,built,src/Arcanum.World/AreaConversation.cs#RunCore>ScrDispatcher.RunObject,,talk request
