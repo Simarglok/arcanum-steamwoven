@@ -340,6 +340,8 @@ and **repairs it without asking**:
   fits its topic, else to the open continuation of that closed epic, and creates
   that continuation epic itself when there is none and no one epic fits (one per
   closed epic, at most 25 moves a night, never over 100 sub-issues per parent).
+  An issue the closed epic says is waiting goes only to a continuation, which
+  keeps that rule.
 
 It makes no other GitHub write (no reopening, other comment, other issue, PR or
 file). Existing epics get no status change, closing or parent. Text by other authors than `Simarglok`
