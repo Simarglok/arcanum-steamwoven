@@ -47,6 +47,9 @@ internal static class AreaSourceProbe
         else if (InterfaceHd.PlainArtOf(texture) is { } name) Add(canvas.GetCanvasItem(), null, null, false, name, rect);
     }
 
+    /// <summary>A picture of the HD pack a view draws by itself (the 16:9 menu plate).</summary>
+    internal static void Pack(CanvasItem canvas, Rect2 rect, string name) => Add(canvas.GetCanvasItem(), null, null, true, name, rect);
+
     /// <summary>A plain stand-in drawn where the kit's part is missing.</summary>
     internal static void StandIn(CanvasItem canvas, Rect2 rect, string name) => Add(canvas.GetCanvasItem(), null, name, false, name, rect);
 
