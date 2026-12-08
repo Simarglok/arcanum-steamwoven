@@ -16,12 +16,15 @@ public partial class TerrainViewerApp
     private static string? CentringFolder => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_CENTRING") is { Length: > 0 } folder ? folder : null;
 
     private readonly Dictionary<SteamwovenStep, string> _centringKits = [];
+    private readonly List<string> _centringRoots = [];   // every folder made, a half-written one too
 
     // The merged sets hold copies of the kit's parts, so they go with the smoke that made them.
     private void DeleteCentringKits()
     {
-        foreach (var root in _centringKits.Values)
-            if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true);
+        foreach (var root in _centringRoots)
+            try { System.IO.Directory.Delete(root, true); }
+            catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException) { GD.Print("ARC-DEV-4216 centring kit not removed: " + exception.Message); }
+        _centringRoots.Clear();
         _centringKits.Clear();
     }
 
@@ -36,6 +39,7 @@ public partial class TerrainViewerApp
         var real = System.IO.Path.Combine(System.Environment.GetEnvironmentVariable(SteamwovenKitRoot.EnvName) ?? "", name);
         require(System.IO.File.Exists(System.IO.Path.Combine(real, "manifest.json")), $"[centring] ARC_STEAMWOVEN_KIT holds the {name} set");
         var root = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-centring-").FullName;
+        _centringRoots.Add(root);
         WriteSyntheticKitSet(root, step);
         var merged = System.IO.Path.Combine(root, name);
         var manifest = JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(real, "manifest.json")))!.AsObject();

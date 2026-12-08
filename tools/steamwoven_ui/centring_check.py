@@ -13,7 +13,8 @@ For one drawn part and state:
 * drawn: the alpha-weighted centre of the state's face of the baked step, placed in the kit's draw rectangle K (the states of a part share the rectangle: the viewer swaps the texture only);
 * offset = drawn - socket, in original units (R's pixels per unit). `placement` is the same with a perfectly centred face: what the runtime's layout, shift, scaling and rounding add on their own. The rest is the face (#4214).
 
-A part is failed when the offset's length is above `socket_check.CENTRE_LIMIT`. A drawn part with no original art to measure against is failed too (`no reference`), never left out.
+A part is failed when the offset's length is above `socket_check.CENTRE_LIMIT`. A drawn part with no original art to measure against is failed too (`no reference`), and so is a socketed art drawn with no kit
+where no kit part stood over the kit (state `missing`; `UNWIRED` names the known ones), so nothing is left out. A run also fails when a window of `WINDOWS` is not captured at both `SIZES`.
 """
 from __future__ import annotations
 
@@ -37,6 +38,13 @@ LIMIT = socket_check.CENTRE_LIMIT
 # The one part the original draws a different art for (TRD "Sheet buttons", owner 2026-11-26): on the sheet's two discs the original draws its 19 x 19 minus and plus (23, 24); the kit's 21 x 21 pair (770, 771)
 # stands at the same corner, which puts its knob in the fixture's socket. For these the socket is the part's own circle measured from that art's corner. {the part's art: (the art drawn there, its size in units)}.
 CORNER_REFERENCE = {770: (23, (19, 19)), 771: (24, (19, 19))}
+
+# What a whole run holds: the windows the two smoke runs capture and the two sizes. A capture that is missing fails the run.
+WINDOWS = ("play", "inventory", "loot", "barter", "sheet-skills", "sheet-tech", "sheet-spells", "sheet-schemes", "logbook", "schematics", "quantity-note", "dialog-box", "new-character")
+SIZES = ("2560x1440", "1920x1080")
+
+# Socketed arts the viewer is known to draw from the original although the kit holds a part, each with its issue.
+UNWIRED = {34: "#4227", 35: "#4227", 36: "#4227"}
 
 
 class CentringError(ValueError):
@@ -150,6 +158,7 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
             drawn[(part.name, round(rect.x, 1), round(rect.y, 1), round(rect.w, 1), round(rect.h, 1))] = part, element
     worst: dict[tuple[str, str], Row] = {}
     count: dict[tuple[str, str], int] = {}
+    used: set[Rect] = set()                   # the originals a kit part stands for
 
     def keep(row: Row) -> None:
         key = row.part, row.state
@@ -167,6 +176,8 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
         kit = _rect(element)
         art = CORNER_REFERENCE.get(part.art, (part.art,))[0]
         original = reference(art, kit, capture["art"])
+        if original is not None:
+            used.add(original)
         for state, image in states:
             if isinstance(image, str):
                 keep(Row(window, part.name, state, size, None, None, image))
@@ -176,7 +187,20 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
                 keep(Row(window, part.name, state, size, None, None, "the face has no visible pixel"))
             else:
                 keep(Row(window, part.name, state, size, *found))
+    # The other way round: a socketed art drawn with no kit where no kit part stood for it over the kit would leave the part out of the table.
+    by_art = {CORNER_REFERENCE.get(part.art, (part.art,))[0]: part for part in sorted(parts.values(), key=lambda p: p.art in CORNER_REFERENCE, reverse=True)}
+    for element in capture["art"]:
+        label = re.fullmatch(r"art (\d+)( #\d+)?", element["label"])
+        part = by_art.get(int(label[1])) if label else None
+        if part is None or part.art in UNWIRED or _rect(element) in used:
+            continue
+        used.add(_rect(element))
+        keep(Row(window, part.name, "missing", size, None, None, f"art {label[1]} is drawn with no kit but no kit part stands for it over the kit"))
     return [Row(row.window, row.part, row.state, row.size, row.offset, row.placement, row.note, count[key]) for key, row in worst.items()]
+
+
+def missing_captures(read: list[str]) -> list[str]:
+    return [f"{window} {size}" for window in WINDOWS for size in SIZES if f"{window} {size}" not in read]
 
 
 def check(captures: Path, kit_root: Path) -> tuple[list[Row], list[str], list[str]]:
@@ -192,7 +216,7 @@ def check(captures: Path, kit_root: Path) -> tuple[list[Row], list[str], list[st
         capture = load(path)
         read.append(f"{capture['window']} {capture['size'][0]}x{capture['size'][1]}")
         rows += rows_of(capture, kit_root, parts, faces)
-    return sorted(rows, key=lambda r: (r.window, r.part, r.size, r.state)), sorted(set(parts) - {row.part for row in rows}), read
+    return sorted(rows, key=lambda r: (r.window, r.part, r.size, r.state)), sorted(set(parts) - {row.part for row in rows if row.state != "missing"}), read
 
 
 def table(rows: list[Row], undrawn: list[str], read: list[str]) -> str:
@@ -223,6 +247,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"CENTRING CHECK: {error}")
         return 2
     failed = [row for row in rows if not row.passed]
+    missing = missing_captures(read)
+    if missing:
+        print("missing captures: " + "; ".join(missing))
     for row in failed:
         where = row.note or f"{row.distance:.3f} units off ({row.offset[0]:+.3f}, {row.offset[1]:+.3f}), placement ({row.placement[0]:+.3f}, {row.placement[1]:+.3f})"
         print(f"{row.window} {row.part} ({row.state}) {row.size}: {where}")
@@ -230,8 +257,9 @@ def main(argv: list[str] | None = None) -> int:
     if not rows:
         print(f"CENTRING CHECK: no socketed kit part in any capture; {counted}")
         return 2
-    print(f"CENTRING CHECK {'FAIL: ' + str(len(failed)) + ' row(s)' if failed else 'PASS'}; {counted}")
-    return 1 if failed else 0
+    verdict = f"FAIL: {len(failed)} row(s), {len(missing)} capture(s) missing" if failed or missing else "PASS"
+    print(f"CENTRING CHECK {verdict}; {counted}")
+    return 1 if failed or missing else 0
 
 
 if __name__ == "__main__":

@@ -130,12 +130,42 @@ class CentringTest(unittest.TestCase):
         self.assertAlmostEqual(0.0, placement[1], places=6)
         self.assertAlmostEqual((42 - ex) / 4, offset[0], places=6)
 
+    def test_a_socketed_art_with_no_kit_part_over_it_fails(self):
+        self.capture(1.0)
+        path = self.root / "captures" / "play.json"
+        capture = json.loads(path.read_text())
+        capture["art"].append({"label": f"art {PART.art}", "x": 500.0, "y": 50.0, "w": 39.0, "h": 39.0})
+        capture["art"].append({"label": "art 34", "x": 700.0, "y": 50.0, "w": 39.0, "h": 39.0})   # known unwired (#4227)
+        path.write_text(json.dumps(capture))
+        rows, _, _ = centring_check.check(self.root / "captures", self.root / "baked")
+        missing = [row for row in rows if row.state == "missing"]
+        self.assertEqual([PART.name], [row.part for row in missing])
+        self.assertFalse(missing[0].passed)
+
+    def test_a_disc_button_is_paired_with_the_art_the_original_draws_there(self):
+        part = next(p for p in socket_check.socketed() if p.art == 771)
+        pngio.write(self.root / "baked" / "x1" / f"{part.name}.png", face(size=84))
+        original = {"label": "art 24", "x": 10.0, "y": 20.0, "w": 38.0, "h": 38.0}
+        kit = {"label": part.name, "x": 10.0, "y": 20.2, "w": 42.0, "h": 42.0}   # 0.1 units low
+        (self.root / "captures" / "sheet.json").write_text(json.dumps({"schema": 1, "window": "sheet", "size": [2560, 1440], "step": "x1", "kit": [kit], "art": [original]}))
+        rows, _, _ = centring_check.check(self.root / "captures", self.root / "baked")
+        self.assertEqual(["idle"], [row.state for row in rows])
+        self.assertAlmostEqual(0.0, rows[0].placement[0], places=6)
+        self.assertAlmostEqual(0.1, rows[0].placement[1], places=6)
+
     def test_main_writes_the_table_and_exits_by_the_result(self):
         arguments = [str(self.root / "captures"), "--kit", str(self.root / "baked"), "--out", str(self.root / "table.md")]
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(2, centring_check.main(arguments))
             self.capture(1.0)
+            self.assertEqual(1, centring_check.main(arguments))   # the other windows and sizes are missing
+            whole = json.loads((self.root / "captures" / "play.json").read_text())
+            for window in centring_check.WINDOWS:
+                for size in centring_check.SIZES:
+                    (self.root / "captures" / f"{window}-{size}.json").write_text(json.dumps({**whole, "window": window, "size": [int(n) for n in size.split("x")]}))
+            (self.root / "captures" / "play.json").unlink()
             self.assertEqual(0, centring_check.main(arguments))
+            (self.root / "captures" / "play-2560x1440.json").unlink()
             self.capture(1.0, kit_dx_units=0.06)
             self.assertEqual(1, centring_check.main(arguments))
         text = (self.root / "table.md").read_text()
