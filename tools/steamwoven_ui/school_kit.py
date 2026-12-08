@@ -24,6 +24,9 @@ manifest row `plate.<name>`):
 The circle is the one `AreaKitRoundParts` holds per art (the circle of the ring's gold measured on the original's frames plus the cut's half unit): read from that source file, so the part's edge and the run-time shadow's hole are one circle. The frame
 is stretched to the master's size (the master is not always the art's aspect: 114 x 114 for a 32 x 31 art), the colour outside the circle is first replaced by the nearest colour inside it, so the smoothed edge takes nothing of the old frame's background.
 
+The analytic alpha is multiplied with the pack frame's own, except for the buttons of `SHORT_ALPHA` (ARC-UI-4219: s_air, s_divination, s_phantasm): their pack frames are transparent in places up to 0.5 units wide inside the circle (s_air on the right; s_divination on the right and at the top; s_phantasm at the top, at the upper left
+from 10 to 11 o'clock and in smaller places on the right and lower left), which left the face off its socket (socket_check.py). `filled` makes those frames opaque over the whole circle first, each missing pixel in the colour of the first opaque one inwards along its radius.
+
 Nothing here holds art: every picture is read from and written to the ignored `local/` (the pack is `local/hd-packs/interface-redraw-4x`, read only). Standard library only (`pngio.py`); ImageMagick for `sheet`.
 Exit 0 = done, 1 = a check failed, 2 = an input could not be used.
 """
@@ -59,6 +62,9 @@ PACK_DIR = "hd-packs/interface-redraw-4x"   # under `local/`
 STATE_FRAMES = {"idle": 0, "hover": 2, "pressed": 1}   # the pack's frame of each state (the original's order: f0 idle, f1 pressed, f2 hover)
 OVERSHOOT = 0.5             # units: how far the cut's circle may lie beyond the art's rectangle (the ring of a few arts touches the frame's edge; the frame cuts it there, as at run time)
 EXTRUDE_PX = 2.0            # source px: the colour inside this far from the circle's edge is carried outwards (the smoothed edge never mixes in the frame's old background)
+SHORT_ALPHA = frozenset({"s_air", "s_divination", "s_phantasm"})   # ARC-UI-4219: these pack frames are transparent in places at the outer edge inside the ring's circle (right; right and top; top, upper left and smaller places elsewhere), so the face sat off the socket; they take the analytic alpha alone
+FILL_REACH_PX = 2.0         # source px beyond the cut's circle that `filled` makes opaque (the analytic edge is half a master pixel wide)
+SOLID_ALPHA = 255           # the alpha a pixel needs to lend its colour to a filled one
 LABEL_FONT = button_kit.LABEL_FONT
 GROUND = (96, 68, 44)       # the wood-like ground of the sheet
 CODEX_BATCH = "B-BUTTONS-FIX"
@@ -248,6 +254,30 @@ def extruded(frame: Image, circle: Circle) -> Image:
     return out
 
 
+def filled(frame: Image, circle: Circle) -> Image:
+    """`frame` made opaque over the whole circle: a pixel there that is not fully opaque takes the colour of the first fully opaque one inwards along its radius (never the colour hidden under the transparency)."""
+    ux, uy = frame.w / circle.width, frame.h / circle.height
+    cx, cy = circle.cx * ux, circle.cy * uy
+    reach_x, reach_y = circle.cut * ux + FILL_REACH_PX, circle.cut * uy + FILL_REACH_PX
+    out = Image(frame.w, frame.h, bytearray(frame.data))
+    for y in range(frame.h):
+        for x in range(frame.w):
+            k = (y * frame.w + x) * 4
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            if frame.data[k + 3] >= SOLID_ALPHA or math.hypot(dx / reach_x, dy / reach_y) > 1.0:
+                continue
+            length = math.hypot(dx, dy)
+            for step in range(1, int(length) + 1):
+                sx, sy = int(x + 0.5 - dx / length * step), int(y + 0.5 - dy / length * step)
+                if 0 <= sx < frame.w and 0 <= sy < frame.h and frame.data[(sy * frame.w + sx) * 4 + 3] >= SOLID_ALPHA:
+                    out.data[k:k + 3] = frame.data[(sy * frame.w + sx) * 4:(sy * frame.w + sx) * 4 + 3]
+                    out.data[k + 3] = 255
+                    break
+            else:
+                raise SchoolError(f"no opaque colour inwards of the pixel {x},{y}: the frame is not a filled disc")
+    return out
+
+
 def resampled(frame: Image, w: int, h: int) -> Image:
     """The frame at w x h by area averaging (the whole of each source pixel's overlap with the target pixel, weighted by its alpha), straight RGBA."""
     out = Image(w, h, bytearray(w * h * 4))
@@ -312,6 +342,8 @@ def tab_parts(local: Path, tab: Tab, local_root: Path | None = None) -> dict[str
     frames = {state: state_frame(local, tab, state, local_root)[0] for state in STATE_FRAMES}
     for state, frame in frames.items():
         check_aspect(tab, frame, state)
+    if tab.name in SHORT_ALPHA:
+        frames = {state: filled(frame, circle) for state, frame in frames.items()}
     return {f"plate.{tab.name}": round_part(frames["idle"], circle, master),
             f"glyph.{tab.name}": empty_layer(master),
             f"plate.{tab.name}_hover": round_part(frames["hover"], circle, master),
@@ -404,9 +436,10 @@ def record_of(local: Path, tab: Tab, ident: str, image_path: Path, image: Image,
                                       "generation_sha256": button_kit.sha256_file(generation) if generation.is_file() else None, "input": "pack frame + original x32 (+ idle sample for hover and pressed)",
                                       "placement": json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.is_file() else None}
     circle = circle_of(tab)
+    filled_alpha = {"filled_alpha": {"reach_px": FILL_REACH_PX, "why": "the pack frame is transparent inside the circle (ARC-UI-4219)"}} if tab.name in SHORT_ALPHA and sources else {}
     return {"part": ident, "rule": "school_kit", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(), "source": source,
             "sources": sources, "empty": not any(image.data[3::4]),
-            "parameters": {"circle_units": {"cx": circle.cx, "cy": circle.cy, "radius": circle.radius, "trim": circle.trim, "art_size": [circle.width, circle.height]}, "extrude_px": EXTRUDE_PX, "master": [image.w, image.h]},
+            "parameters": {"circle_units": {"cx": circle.cx, "cy": circle.cy, "radius": circle.radius, "trim": circle.trim, "art_size": [circle.width, circle.height]}, "extrude_px": EXTRUDE_PX, "master": [image.w, image.h], **filled_alpha},
             "image_sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(), "image_size": [image.w, image.h], "run_by": "agent"}
 
 
