@@ -6,9 +6,11 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from . import pngio
 from . import school_kit as sk
+from . import socket_check
 
 TAB = sk.TABS[0]            # art 11, 24 x 24 units, master 84 x 84
 HD = 96                     # pack pixels (4 per unit)
@@ -133,6 +135,52 @@ class PartTests(unittest.TestCase):
         self.assertFalse(any(parts[f"glyph.{TAB.name}"].data[3::4]))
         for image in parts.values():
             self.assertEqual((image.w, image.h), master)
+
+
+def short_frame() -> pngio.Image:
+    """`pack_frame` with a transparent strip of 4 px on the right inside the circle (garbage colour hidden under it), as the three pack frames of ARC-UI-4219 have."""
+    image = pack_frame()
+    for y in range(HD):
+        for x in range(HD - 4, HD):
+            image.data[(y * HD + x) * 4:(y * HD + x) * 4 + 4] = bytes((0, 0, 255, 0))
+    return image
+
+
+class ShortAlphaTests(unittest.TestCase):
+    def test_the_three_buttons_of_the_task_and_no_other(self):
+        self.assertEqual(sk.SHORT_ALPHA, {"s_air", "s_divination", "s_phantasm"})
+
+    def test_filled_covers_the_circle_with_the_colour_inwards_and_leaves_the_rest(self):
+        circle, frame = sk.circle_of(TAB), short_frame()
+        out = sk.filled(frame, circle)
+        y = round(circle.cy * 4)
+        x = HD - 2
+        self.assertEqual(tuple(out.data[(y * HD + x) * 4:(y * HD + x) * 4 + 4]), (*INSIDE, 255))
+        self.assertEqual(out.data[3], 255)                                        # the synthetic corner is opaque and stays
+        centre = (y * HD + round(circle.cx * 4)) * 4
+        self.assertEqual(out.data[centre:centre + 4], frame.data[centre:centre + 4])
+        self.assertEqual(frame.data[(y * HD + x) * 4 + 3], 0)                     # the input is not changed
+
+    def test_filled_refuses_a_frame_with_nothing_to_take_a_colour_from(self):
+        with self.assertRaises(sk.SchoolError):
+            sk.filled(pngio.Image(HD, HD, bytearray(HD * HD * 4)), sk.circle_of(TAB))
+
+    def test_a_short_pack_frame_is_centred_only_for_a_button_of_the_list(self):
+        circle, master = sk.circle_of(TAB), sk.master_of(TAB.name)
+        part = socket_check.Socketed(f"plate.{TAB.name}", (circle.width, circle.height), circle, False)
+        with tempfile.TemporaryDirectory() as folder:
+            local = tree(folder)
+            for number in (0, 1, 2):
+                pngio.write(local / sk.PACK_DIR / "interface" / f"{TAB.name}-f{number:03d}.png", short_frame())
+            kept = sk.tab_parts(local, TAB)
+            with mock.patch.object(sk, "SHORT_ALPHA", frozenset({TAB.name})):
+                mended = sk.tab_parts(local, TAB)
+        for ident in (f"plate.{TAB.name}", f"plate.{TAB.name}_hover", f"plate.{TAB.name}_pressed"):
+            self.assertGreater(math.hypot(*socket_check.centre_offset(part, kept[ident])), socket_check.CENTRE_LIMIT, ident)
+            self.assertLess(math.hypot(*socket_check.centre_offset(part, mended[ident])), 0.01, ident)
+        got, whole = mended[f"plate.{TAB.name}"].data, sk.round_part(pack_frame(), circle, master).data
+        self.assertEqual(got[3::4], whole[3::4])                                  # the analytic alpha alone
+        self.assertTrue(all(got[k:k + 3] == whole[k:k + 3] for k in range(0, len(got), 4) if got[k + 3]))   # no hidden colour shows
 
 
 class PackTests(unittest.TestCase):
