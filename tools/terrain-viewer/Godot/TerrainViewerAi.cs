@@ -704,6 +704,7 @@ public partial class TerrainViewerApp
     /// object, then the attacker's critter-hits script (26) with the victim as the triggerer. The hero has no script data (no attachment of its own here), so point 26 runs for an NPC attacker only; the hero's thrown item's hit script
     /// is the thrown-item host's (ARC-MAGIC-042). The answers cancel nothing (the original's call sites ignore them); a run that is refused or whose effects the host cannot apply is said and the hit goes on. An attacker or victim that is not on
     /// the shown map runs nothing here.
+    /// ARC-SCRIPT-4204 (0x4B3770, 0x4B2F60, the miss branch): a missed swing or instant shot runs the weapon's miss script (8) only, through the path of the shot ends (<see cref="RunWeaponPoints"/>).
     /// </summary>
     private void RunHitScripts(string attacker, string victim, SessionHitScriptEvent hit)
     {
@@ -724,6 +725,13 @@ public partial class TerrainViewerApp
             // A carried item's row is read by identity from the map the hero took it on; an NPC's weapon is a row of the shown map.
             var weaponMap = IsHero(attacker) && owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is { Entity: not null } carried ? carried.Origin.RuntimeMap : map;
             var weaponRef = new Arcanum.Scripting.Scr.ScrObjectRef(weaponMap, weapon);
+            if (hit.Miss)
+            {
+                var ran = RunWeaponPoints(AreaShotEndScripts.Points(destination: false, critical: false, weapon: true, thrownByHero: false), weaponRef, attackerRef, victimRef,
+                    $"ARC-SCRIPT-4204 weapon-miss-script attacker={attacker} weapon={weapon} target={victim}");
+                if (ran) RefreshAreaStatus();
+                return;
+            }
             if (!(hit.Thrown && IsHero(attacker))) Run(Arcanum.Scripting.Scr.ScrPoint.Hit, weaponRef, attackerRef, victimRef);
             // 0x4B2F60 (CP2): on the projectile path the critical-hit script runs only for a weapon item (object type 5): a thrown potion, ammunition or junk item runs none. An NPC's thrown item is its wielded weapon, but for a generic item (a grenade, ARC-SCRIPT-2724: the event's SessionHitScriptEvent.Generic); the hero's item is read from its list (an item not found counts as the wielded weapon).
             var isWeapon = !IsHero(attacker) || owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is not { Entity: not null } kindHolder || kindHolder.Kind.Type == SessionItemType.Weapon;

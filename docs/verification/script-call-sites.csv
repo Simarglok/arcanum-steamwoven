@@ -35,20 +35,20 @@ site,entry,function,point,status,counterparts,issues,note
 0x004AEBC5,object,0x004AEB70,3,partial,tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs#PortalUnlockScript>RunUnlock,#2888,portal open attempts; the script condition that asks it is used by no installed script
 0x004AEDC4,object,0x004AED80,3,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#ContainerUnlockScript>RunUnlock,,container open; the script condition that asks it is used by no installed script
 0x004AEFCD,object,0x004AEE50,11,built,tools/terrain-viewer/Godot/TerrainViewerGuardWitnesses.cs#AiGuardCatchingThief>RunCatchingThief,,guard witnesses
-0x004B2B7F,object,0x004B2870,7,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunShotEndScripts>RunCombatPoint,,projectile ends on its tile
-0x004B2BAE,object,0x004B2870,34,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunShotEndScripts>RunCombatPoint,,projectile ends on its tile
-0x004B2F06,object,0x004B2870,8,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunShotEndScripts>RunCombatPoint,,projectile past its range
-0x004B2F35,object,0x004B2870,35,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunShotEndScripts>RunCombatPoint,,projectile past its range
+0x004B2B7F,object,0x004B2870,7,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,projectile ends on its tile
+0x004B2BAE,object,0x004B2870,34,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,projectile ends on its tile
+0x004B2F06,object,0x004B2870,8,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,projectile past its range
+0x004B2F35,object,0x004B2870,35,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,projectile past its range
 0x004B2F90,object,0x004B2F60,7,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
 0x004B2FD4,object,0x004B2F60,34,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
 0x004B3003,object,0x004B2F60,26,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
-0x004B311F,object,0x004B2F60,8,missing,,#4204,miss of a swing or an instant shot
-0x004B3163,object,0x004B2F60,35,missing,,#4204,miss of a swing or an instant shot
+0x004B311F,object,0x004B2F60,8,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,miss of an instant shot
+0x004B3163,object,0x004B2F60,35,unreachable,,,dead code: needs the critical flag in the miss branch but every critical miss is a self-hit before it (0x004B6410)
 0x004B37A3,object,0x004B3770,7,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
 0x004B37CD,object,0x004B3770,34,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
 0x004B37FC,object,0x004B3770,26,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
-0x004B3972,object,0x004B3770,8,missing,,#4204,miss of a swing or an instant shot
-0x004B399C,object,0x004B3770,35,missing,,#4204,miss of a swing or an instant shot
+0x004B3972,object,0x004B3770,8,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,miss of a swing
+0x004B399C,object,0x004B3770,35,unreachable,,,dead code: needs the critical flag in the miss branch but every critical miss is a self-hit before it (0x004B6410)
 0x004B3C6A,object,0x004B3C00,6,built,src/Arcanum.Session/GameSessionHeroThrowScripts.cs#RunHeroThrowScripts>Run(SessionScriptPoint.Throw;src/Arcanum.Session/GameSessionNpcThrowScripts.cs#RunNpcThrowScripts>Run(SessionScriptPoint.Throw;src/Arcanum.Session/GameSessionHeroThrow.cs#ThrowHeroItem>RunHeroThrowScripts;src/Arcanum.Session/GameSessionNpcAttack.cs#ThrowByNpc>RunNpcThrowScripts,,no installed attachment
 0x004B446B,object,0x004B4390,23,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#TakingDamageGoesOn>RunTakingDamage,,every damage apply
 0x004B47F8,object,0x004B4390,34,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunArmourScripts>RunArmourCritical;src/Arcanum.World/AreaUseScripts.cs#RunArmourCritical>RunCombatPoint,,worn armour on a critical damage
