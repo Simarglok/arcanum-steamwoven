@@ -332,6 +332,8 @@ public sealed class AreaCarriedCompanionScriptTests
         ["toggle"] = new(ScrCatalogue.Action.ToggleState, Body),
         ["mastery"] = new(ScrCatalogue.Action.GiveSpellMastery, Body, N(1)),
         ["skill use"] = new(ScrCatalogue.Action.UseItemWithSkill, Body, Body, Hero, N(1), N(0)),
+        ["create near"] = new(ScrCatalogue.Action.CreateObject, N(4601), Body),
+        ["dialog"] = new(ScrCatalogue.Action.Dialog, N(1)),
     };
 
     // One tile script of one action on its triggerer, run for the body over a world that records each hook call.
@@ -350,15 +352,17 @@ public sealed class AreaCarriedCompanionScriptTests
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             var (template, _) = AreaVisitorTalkTests.Load();
             using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
-            var record = Record(template);
+            // The record holds the script at the hit point too, for a run with the body as the attachee.
+            var record = Record(template, ScrPoint.Hit, BodyScript);
             var calls = new List<string>();
             string Note(string call) { calls.Add(call); return "done"; }
             string Name(ScrObjectRef obj) => $"{obj.Map}:{(obj.Code == template.Entity ? "body" : obj.Code)}";
             string Id(string? code) => code == template.Entity ? "body" : code ?? "none";
-            var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null,
+            var herb = new AreaPrototypeItem(new(SessionItemType.Food, 10061, 7001, 10061), 0x1234, new(1));
+            var world = new AreaScriptWorld(() => new(12, 20), _ => false, number => number == 4601 ? herb : null, () => new OpenDrop(),
                 Kill: obj => { Note($"kill {Name(obj)}"); return true; }, CanKill: obj => { Note($"can-kill {Name(obj)}"); return true; },
                 CritterCell: obj => stands && obj.Map == Home.RuntimeMap && obj.Code == template.Entity ? new(13, 20) : null,
-                Companions: () => stands ? [new(template.Entity, record, Home.RuntimeMap)] : [],
+                Companions: () => [new(template.Entity, record, Home.RuntimeMap)],
                 ScriptWalk: (npc, cell, run) => Note($"{(run ? "run" : "walk")} {Id(npc)} {cell.X},{cell.Y}"),
                 HealFatigue: (obj, amount) => { Note($"fatigue {Name(obj)} {amount}"); return true; },
                 ScriptAnimate: (npc, animation) => Note($"animate {Id(npc)} {animation}"),
@@ -446,6 +450,32 @@ public sealed class AreaCarriedCompanionScriptTests
     }
 
     [TestMethod]
+    public void A_creation_near_a_body_named_by_its_home_map_lands_on_the_shown_map()
+    {
+        WithBodyAction("create near", (session, _, run, _, _) =>
+        {
+            var ran = run();
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(Visited, session.QueryPlacedItems().Single().Map);
+        });
+    }
+
+    [TestMethod]
+    public void A_body_named_by_its_home_map_opens_its_conversation_and_answers_its_dialog_state()
+    {
+        WithBodyAction("dialog", (session, uses, _, _, entity) =>
+        {
+            var body = new ScrObjectRef(Home.RuntimeMap, entity);
+            var ran = uses.RunCombatPoint(ScrPoint.Hit, body, uses.Pc, null, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(body, ran.Run!.Effects.Dialog!.Npc);
+            Assert.AreEqual(ScrDialogState.Normal, uses.DialogState(body));
+            Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(entity, new LifeFacts(), LifeState.Unharmed)).Disposition);
+            Assert.AreEqual(ScrDialogState.Dead, uses.DialogState(body));
+        });
+    }
+
+    [TestMethod]
     public void The_queries_of_a_body_named_by_its_home_map_answer()
     {
         WithBodyAction("prone", (_, uses, _, calls, entity) =>
@@ -473,6 +503,19 @@ public sealed class AreaCarriedCompanionScriptTests
             Assert.IsNotNull(uses.NpcTeleportRefusedBecause(new(body, 5001, 14, 21)));
             Assert.AreEqual(0, calls.Count);
         }, stands: false);
+    }
+
+    private sealed class OpenDrop : Arcanum.Simulation.Items.IDropMap
+    {
+        private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
+        public CellCoord? Step(CellCoord from, int rotation) => rotation == 8 ? from : new(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y);
+        public Arcanum.Simulation.Items.DropPath Path(CellCoord from, CellCoord to, Arcanum.Simulation.Items.DropOwner who)
+        {
+            var steps = new List<int>();
+            for (var at = from; at != to; at = Step(at, steps[^1])!.Value) steps.Add(Array.IndexOf(Offsets, (Math.Sign(to.X - at.X), Math.Sign(to.Y - at.Y))));
+            return new(steps.Count, 0, steps);
+        }
+        public bool HasCritter(CellCoord cell) => false;
     }
 
     // The companion's home seed: it holds one item with object flag 0x400000 (invented facts).
