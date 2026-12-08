@@ -77,6 +77,66 @@ public sealed class AreaTerrainChunksTests
         Assert.ThrowsExactly<InvalidOperationException>(() => chunks.ChannelsIn(chunks.Chunks.First(), new Dictionary<AreaVisualKey, AreaAmbientChannel>()));
     }
 
+    // ARC-RENDER-3451: the padded texture holds the ground of every texel of the widened square, whichever chunk or channel draws it: opaque exactly where
+    // Compose is opaque (so no drawn pixel changes), and the same colour at alpha 0 round the square and, in a layer, where another channel draws.
+    [TestMethod]
+    public void PaddedChunksHoldTheGroundAcrossChunkAndLayerBorders()
+    {
+        var (commands, frames) = Terrain(new Random(13), 260);
+        // Some opaque black ground, which must not read as no ground at alpha 0.
+        foreach (var frame in frames.Values)
+            for (var at = 0; at < frame.Rgba.Length; at += 4 * 7)
+                if (frame.Rgba[at + 3] == 255) frame.Rgba.AsSpan(at, 3).Clear();
+        commands = commands.Select((c, i) => c with { Visual = new AreaVisualKey(AreaSourceKind.Static, default, i, "v") }).ToArray();
+        var channels = commands.Select((c, i) => (c.Visual, Channel: i % 3 == 0 ? AreaAmbientChannel.Indoor : AreaAmbientChannel.Outdoor))
+            .ToDictionary(pair => pair.Visual, pair => pair.Channel);
+        var chunks = AreaTerrainChunks.TryCreate(commands, frames)!;
+        // The winning command of every world pixel, painted over all commands of the plan (no chunk lists, no clipping).
+        var world = new Dictionary<(int X, int Y), (byte R, byte G, byte B, AreaAmbientChannel Channel)>();
+        foreach (var command in commands)
+        {
+            var d = command.Destination; var s = command.Source; var frame = frames[command.Frame];
+            for (var y = 0; y < d.Height; y++)
+            for (var x = 0; x < d.Width; x++)
+            {
+                var at = ((s.Y + y) * frame.Width + (command.FlipX ? s.X + s.Width - 1 - x : s.X + x)) * 4;
+                if (frame.Rgba[at + 3] == 255) world[(d.X + x, d.Y + y)] = (frame.Rgba[at], frame.Rgba[at + 1], frame.Rgba[at + 2], channels[command.Visual]);
+            }
+        }
+        int across = 0, otherLayer = 0, black = 0;
+        for (var level = 0; level <= AreaTerrainChunks.MaxLevel; level++)
+        foreach (var chunk in chunks.Chunks)
+        {
+            var side = AreaTerrainChunks.PaddedSide(level); var inner = AreaTerrainChunks.Side(level); var step = 1 << level; var phase = level == 0 ? 0 : step >> 1;
+            Assert.AreEqual(inner + 2, side);
+            foreach (AreaAmbientChannel? layer in new AreaAmbientChannel?[] { null }.Concat(chunks.ChannelsIn(chunk, channels).Select(c => (AreaAmbientChannel?)c)))
+            {
+                Func<AreaDrawCommand, bool>? shown = layer is { } only ? c => channels[c.Visual] == only : null;
+                var plain = chunks.Compose(chunk, level, shown);
+                var padded = chunks.ComposePadded(chunk, level, shown);
+                Assert.AreEqual(side * side * 4, padded.Length);
+                var expected = new byte[padded.Length];
+                for (var i = -1; i <= inner; i++)
+                for (var j = -1; j <= inner; j++)
+                {
+                    var key = (chunk.X * AreaTerrainChunks.ChunkSize + j * step + phase, chunk.Y * AreaTerrainChunks.ChunkSize + i * step + phase);
+                    if (!world.TryGetValue(key, out var ground)) continue;
+                    var inside = i >= 0 && j >= 0 && i < inner && j < inner;
+                    var drawn = inside && (layer is null || ground.Channel == layer);
+                    var blue = !drawn && ground is { R: 0, G: 0, B: 0 };
+                    new byte[] { ground.R, ground.G, blue ? (byte)1 : ground.B, drawn ? (byte)255 : (byte)0 }.CopyTo(expected, ((i + 1) * side + j + 1) * 4);
+                    if (!inside) across++; else if (!drawn) otherLayer++;
+                    if (blue) black++;
+                    if (inside) Assert.IsTrue(drawn ? plain.AsSpan((i * inner + j) * 4, 4).SequenceEqual(expected.AsSpan(((i + 1) * side + j + 1) * 4, 4))
+                        : plain[(i * inner + j) * 4 + 3] == 0, "the drawn texels are Compose's");
+                }
+                CollectionAssert.AreEqual(expected, padded, $"chunk {chunk} level {level} layer {layer}");
+            }
+        }
+        Assert.IsTrue(across > 1000 && otherLayer > 1000 && black > 100, $"the fixture reaches past borders: {across} {otherLayer} {black}");
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => chunks.ComposePadded((999, 999), 0));
+    }
+
     // The channel of each kept texel's last opaque command, found texel by texel (independent of Compose's clipping).
     private static AreaAmbientChannel?[] Owners(AreaTerrainChunks chunks, (int X, int Y) chunk, int level,
         Dictionary<AreaFrameKey, DecodedAreaFrame> frames, Dictionary<AreaVisualKey, AreaAmbientChannel> channels)

@@ -19,9 +19,9 @@ public sealed record HdDeviceBudget(long AreaVisibleBytes, int AreaRetainedFrame
     public const int LegacyAreaRetainedFrames = 512;
     public const long LegacyAreaRetainedBytes = 32L * 1024 * 1024;
     public const long LegacyWorldBytes = 256L * 1024 * 1024;
-    /// <summary>The Legacy <c>AreaChunkTextureCache</c> byte limit; at 512² × 4 B it holds
-    /// 192 chunks, so the N² ceiling keeps the same 192 chunks resident (768 MiB at 2×,
-    /// 3 GiB at 4×).</summary>
+    /// <summary>The Legacy <c>AreaChunkTextureCache</c> byte limit; its textures are padded
+    /// to 514² × 4 B, so it holds 190 chunks. The N² ceiling holds 192 unpadded 512² chunks
+    /// (768 MiB at 2×, 3 GiB at 4×).</summary>
     public const long LegacyTerrainBytes = 192L * 1024 * 1024;
 
     /// <summary>The contract ceilings at scale <paramref name="scale"/>: N² × the AREA and

@@ -116,7 +116,8 @@ A talk request whose dialog point ran default (a dead NPC whose script file lack
 said as a floating line over the NPC; no dialog window opens (the slot text is passed only for an NPC that follows the PC, `DialogGreetingFacts.NpcLedByPc`; any other NPC has every slot on). A corpse says an NPC line 1500..1599 (its own override record 12014 first), a
 surrendered NPC 3000..3099, any other NPC the reputation greeting or its reaction line. `DialogGenericGreeting.Say` returns the line (or
 `NoLine`, `FactsUnknown`, `Failed`); `AreaConversationHost` queues it on `AreaScriptHost.TakeFloats` and the viewer floats it. Not modelled: the log
-record, the speech sound and the duration of the original's display 0x568540 (GT223); the can-speak refusal of 0x4132A0 and the surrendered flight of 0x57CC70.
+record, the speech sound and the duration of the original's display 0x568540 (GT223); the surrendered flight of 0x57CC70. The can-speak refusal of 0x4132A0
+is built (ARC-SCRIPT-4156): the empty line replaces the bubble and turns an idle NPC.
 
 ## Census
 
