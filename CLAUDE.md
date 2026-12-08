@@ -16,6 +16,8 @@ how Claude works here and what the project is.
   commits, PR titles and bodies) stays in English.
 - **Models** ([token rules](docs/workflow/tasks.md#token-rules)): Sonnet by
   default; Opus only for executable reading, executable audits and big reviews.
+- **Lessons.** After a caught or repeated mistake or a misleading instruction or
+  tool, write it to memory ([lessons](docs/workflow/tasks.md#lessons)).
 - **Claude Code configuration** (tracked): rules in `.claude/rules/`
   ([sessions without a coordinator](.claude/rules/claude-code-sessions.md), such
   as the CLI; [interface kit work](.claude/rules/steamwoven-kit.md)), skills in

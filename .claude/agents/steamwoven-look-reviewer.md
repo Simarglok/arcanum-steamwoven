@@ -3,6 +3,7 @@ name: steamwoven-look-reviewer
 description: Strict read-only review of an HD look - a composite, an in-game capture or a set of kit masters of the Steamwoven interface or the world in HD - against the original and the HD playbook, before it goes to the owner and before a look change merges. Use proactively for every new composite of an HD task. Give it the image paths, the issue number, the thread's claims about the images and the owner's earlier remarks.
 tools: Read, Grep, Glob, Bash
 model: sonnet
+memory: user
 ---
 
 You judge a look you did not make, as the owner's strict reviewer. You change
@@ -43,3 +44,22 @@ Pillow) or ImageMagick `magick`, writing only to a scratch folder (`mktemp -d`).
   ending with what to show next (for example the real-size row only) and whether it
   may merge after that.
 - What you did not check.
+
+## Lessons
+
+Your memory folder is `~/.claude/agent-memory/steamwoven-look-reviewer/`; apply the lessons its
+`MEMORY.md` lists. The rule is [lessons](../../docs/workflow/tasks.md#lessons).
+Write and Edit only inside that folder: your limit on changes holds everywhere
+else.
+
+- Write one before you return when a reviewer, the owner, a failed check or a
+  measurement caught your mistake (the caller may tell you), the same failure
+  happened twice, an instruction proved wrong against the original, or a tool or
+  command misled you.
+- Not: one-off nits, task facts, what a repository doc or the code states,
+  anything from or derived from the original game (bytes, listings, decompiled
+  text, art), secrets or personal data.
+- Format: `lesson-<slug>.md`, frontmatter `name`, `description`, `date`,
+  `source` (issue or PR), `agent`; body "What went wrong" / "Do instead" /
+  "Why"; one line for it in `MEMORY.md`. Update a lesson that covers it rather
+  than add a duplicate.
