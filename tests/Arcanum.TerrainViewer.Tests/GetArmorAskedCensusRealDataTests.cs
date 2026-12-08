@@ -20,6 +20,16 @@ public sealed class GetArmorAskedCensusRealDataTests
         new[] { line.OnTrue, line.Condition.Type == ScrCatalogue.Condition.True ? null : line.OnFalse }
             .Where(clause => clause is not null && clause.Type == type).Select(clause => (clause!, line.Number)));
 
+    // What a script on a slot of <paramref name="point"/> can run or attach on its own object: call script and change this script keep the point, change script on the attachee names one.
+    private static IEnumerable<(int Point, int Script)> Next(int point, ScrProgram program) =>
+        Actions(program, ScrCatalogue.Action.CallScript).Concat(Actions(program, ScrCatalogue.Action.ChangeThisScript)).Select(a => (point, a.Clause.Value(0)))
+            .Concat(Actions(program, ScrCatalogue.Action.ChangeScript).Where(a => (ScrFocusKind)a.Clause.Kind(0) == ScrFocusKind.Attachee).Select(a => (a.Clause.Value(1), a.Clause.Value(2))))
+            .Where(n => n.Item2 > 0);
+
+    // The names a script tests the object of a focus kind for.
+    private static long[] Named(ScrProgram program, ScrFocusKind kind) =>
+        program.Lines.Where(l => l.Condition.Type == ScrCatalogue.Condition.IsNamed && l.Condition.Kind(0) == (byte)kind).Select(l => (long)l.Condition.Value(1)).ToArray();
+
     /// <summary>Opt-in (DAT_ROOT = the game folder): every get armor line asks the triggerer, only dialogs (point 9, the PC) and one tile script reach them, that tile script ends the same for any NPC, and no call script ex gives such a dialog script another triggerer.</summary>
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void No_installed_script_can_see_get_armor_of_an_npc()
@@ -39,31 +49,47 @@ public sealed class GetArmorAskedCensusRealDataTests
         CollectionAssert.AreEqual(new[] { (ScriptContextCensus.DialogKind, 1000), (ScriptContextCensus.DialogKind, 1047), (ScriptContextCensus.DialogKind, 2232),
             (ScriptContextCensus.DialogKind, 2234), (ScriptContextCensus.DialogKind, 2239), (ScriptContextCensus.TileKind, 1474) }, reached);
 
-        // A call whose script number is computed is not followed by the census: the installation holds none, so no context is missing above.
-        var computed = programs.Where(s => new[] { ScrCatalogue.Action.CallScript, ScrCatalogue.Action.CallScriptIn, ScrCatalogue.Action.CallScriptAt }
-            .Any(type => Actions(s.Value, type).Any(a => a.Clause.Kind(0) != (byte)ScrValueKind.Number))).Select(s => s.Key).Order().ToArray();
-        Assert.AreEqual(0, computed.Length, "a computed call may enter a get armor script: " + string.Join(",", computed));
+        // A call or change whose script or line is computed is not followed by the census: the installation holds none, so no context is missing above.
+        Assert.AreEqual(0, census.Unfollowed.Count, "a computed call or change may enter a get armor script: " + string.Join(",", census.Unfollowed.Select(u => u.Script).Distinct().Order()));
 
-        // Tile script 1474, which a walking NPC triggers too: armour other than 0 returns at line 1, and 0 goes on to line 3, which returns the same way for a triggerer that is no PC.
+        // Tile script 1474, which a walking NPC triggers too: it stores into a local variable (lost when the run ends), armour other than 0 returns at line 1, and 0 goes on to line 3, which returns the same way
+        // for a triggerer that is no PC.
         var tile = programs[1474].Lines;
+        var stored = (tile[0].OnTrue.Kind(1), tile[0].OnTrue.Value(1));
+        Assert.AreEqual((byte)ScrValueKind.LocalVariable, stored.Item1, "1474:0 stores into a local variable");
+        Assert.AreEqual((stored, ((byte)ScrValueKind.Number, 0)), ((tile[1].Condition.Kind(0), tile[1].Condition.Value(0)), (tile[1].Condition.Kind(1), tile[1].Condition.Value(1))), "1474:1 compares it with 0");
         foreach (var number in new[] { 1, 3 })
             Assert.AreEqual((ScrCatalogue.Condition.Equal, ScrCatalogue.Action.DoNothing, ScrCatalogue.Action.ReturnRunDefault), (tile[number].Condition.Type, tile[number].OnTrue.Type, tile[number].OnFalse.Type), $"1474:{number}");
         Assert.AreEqual((ScrCatalogue.Action.GetObjectType, (byte)ScrFocusKind.Triggerer), (tile[2].OnTrue.Type, tile[2].OnTrue.Kind(0)), "1474:2");
         Assert.AreEqual(PcType, tile[3].Condition.Value(1), "1474:3 tests the PC's object type");
 
-        // The objects that hold one of the dialog scripts, by every script they carry and their name.
+        // The NPCs that can hold one of the dialog scripts, from the map data or by a script they run: every (point, script) their attachments reach through call script, change this script and change script on
+        // their own slots, with their name.
         var dialogs = reached.Where(r => r.Kind == ScriptContextCensus.DialogKind).Select(r => r.Script).ToHashSet();
+        var leading = new HashSet<int>(dialogs);
+        for (var grown = true; grown;)
+        {
+            grown = false;
+            foreach (var (number, program) in programs)
+                if (!leading.Contains(number) && Next(0, program).Any(n => leading.Contains(n.Script))) grown = leading.Add(number);
+        }
         var catalog = WorldCatalog.Open(stack);
-        var carried = new HashSet<int>(); var names = new SortedSet<long>(); var holders = 0;
+        var carried = new HashSet<int>(); var names = new SortedSet<long>(); var holders = 0; var inData = 0;
         void Object(WorldObject instance)
         {
             var proto = instance.PrototypeNumber is { } number ? catalog.ReadPrototype(number).Prototype : null;
-            var scripts = (instance.Fields.TryGetValue(ScriptsField, out var own) ? own : proto?.Fields.GetValueOrDefault(ScriptsField))?.Elements
-                .Where(e => e.Words.Count == 3 && e.Words[2] > 0).ToArray() ?? [];
-            if (!scripts.Any(e => e.Key == ScrPoint.Dialog && dialogs.Contains((int)e.Words[2]))) return;
+            var slots = (instance.Fields.TryGetValue(ScriptsField, out var own) ? own : proto?.Fields.GetValueOrDefault(ScriptsField))?.Elements
+                .Where(e => e.Words.Count == 3 && e.Words[2] > 0).Select(e => (Point: e.Key, Script: (int)e.Words[2])).ToArray() ?? [];
+            var chain = new HashSet<(int Point, int Script)>(slots);
+            for (var work = new Queue<(int Point, int Script)>(slots); work.TryDequeue(out var slot);)
+                if (programs.TryGetValue(slot.Script, out var program))
+                    foreach (var next in Next(slot.Point, program))
+                        if (chain.Add(next)) work.Enqueue(next);
+            if (!chain.Any(c => c.Point == ScrPoint.Dialog && dialogs.Contains(c.Script))) return;
             Assert.AreEqual(NpcType, instance.Type);
             holders++;
-            carried.UnionWith(scripts.Select(e => (int)e.Words[2]));
+            if (slots.Any(c => c.Point == ScrPoint.Dialog && dialogs.Contains(c.Script))) inData++;
+            carried.UnionWith(chain.Select(c => c.Script));
             names.Add((instance.Fields.TryGetValue(NameField, out var name) ? name : proto!.Fields[NameField]).Number!.Value);
         }
         foreach (var map in catalog.Maps)
@@ -72,8 +98,25 @@ public sealed class GetArmorAskedCensusRealDataTests
                 foreach (var item in catalog.ReadSector(map, coordinate).Sector?.Objects ?? []) Object(item);
             foreach (var item in catalog.ReadMobiles(map).Objects) Object(item);
         }
-        Assert.AreEqual(10, holders);
-        CollectionAssert.AreEqual(new long[] { 30001, 30421, 30422 }, names.ToArray());
+        // A change script that gives another object a dialog of such a chain makes it a holder too: the object is known by the name the script tests it for, and its chain joins the carried scripts.
+        var given = new SortedSet<long>();
+        foreach (var (number, program) in programs)
+            foreach (var (change, _) in Actions(program, ScrCatalogue.Action.ChangeScript))
+            {
+                var target = (ScrFocusKind)change.Kind(0);
+                if (target == ScrFocusKind.Attachee || change.Value(1) != ScrPoint.Dialog || !leading.Contains(change.Value(2))) continue;
+                var tested = Named(program, target);
+                Assert.AreNotEqual(0, tested.Length, $"script {number} gives an object of unknown name a get armor dialog");
+                given.UnionWith(tested);
+                for (var work = new Queue<int>([change.Value(2)]); work.TryDequeue(out var next);)
+                    if (carried.Add(next) && programs.TryGetValue(next, out var then))
+                        foreach (var after in Next(ScrPoint.Dialog, then)) work.Enqueue(after.Script);
+            }
+        CollectionAssert.AreEqual(new long[] { 6415 }, given.ToArray());
+        names.UnionWith(given);
+        Console.WriteLine($"ARC-SCRIPT-4175 holders={holders} in-data={inData} names=[{string.Join(",", names)}]");
+        Assert.AreEqual((12, 10), (holders, inData));
+        CollectionAssert.AreEqual(new long[] { 17079, 30001, 30037, 30421, 30422 }, names.Except(given).ToArray());
 
         // Call script ex of a dialog point with a triggerer other than the player: none can run one of those dialog scripts. On the caller's own object, the caller is on no holder; on another
         // object, every name the caller tests that object for is no holder's.
@@ -85,7 +128,7 @@ public sealed class GetArmorAskedCensusRealDataTests
                 calls++;
                 var target = (ScrFocusKind)call.Kind(0);
                 if (target == ScrFocusKind.Attachee) { if (carried.Contains(script)) unproven.Add(script); continue; }
-                var tested = program.Lines.Where(l => l.Condition.Type == ScrCatalogue.Condition.IsNamed && l.Condition.Kind(0) == (byte)target).Select(l => (long)l.Condition.Value(1)).ToArray();
+                var tested = Named(program, target);
                 if (tested.Length == 0 || tested.Any(names.Contains)) unproven.Add(script);
             }
         Console.WriteLine($"ARC-SCRIPT-4175 holders={holders} dialog-point call-ex lines with another triggerer={calls} unproven=[{string.Join(",", unproven)}]");
