@@ -181,8 +181,11 @@ A new `.cs` file is read from the moment it is tracked (`git add`), like the mar
 and thin wrappers, with the Steamwoven method that runs the point (`file#Method>call`, `;`-separated), its status (`built`,
 `partial`, `missing`, `unreachable`), the issues of a gap and a short note; fields hold no commas. The readings are the
 [ledger section](../research/ledger/scripts.md#script-call-site-census-arc-res-4148). `ScriptCallSiteCensusTests` fails when a
-named method no longer makes its call, or a script is dispatched from a method no row names: a change that adds, moves or removes
-a script run updates the row in the same PR.
+named method no longer makes its call (a counterpart without `>call` pins only that the method exists), or one of the dispatch
+calls the test lists (the host entry names, `ScrDispatcher.Run*`, `Run(SessionScriptPoint.*`, `host.Run(row`) sits in a method no
+row names; a dispatch under a new name is not seen, so a new host entry is added to the test's list. A call is credited to the
+method that lexically encloses it, so a lambda counts under the method that wires it. A change that adds, moves or removes a
+script run updates the row in the same PR.
 
 ## Rule-mode switches
 

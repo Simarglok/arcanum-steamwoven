@@ -18,6 +18,7 @@ public sealed partial class ScriptCallSiteCensusTests
     private const string Census = "docs/verification/script-call-sites.csv";
     private const string Header = "site,entry,function,point,status,counterparts,issues,note";
     private const string Ledger = "docs/research/ledger/scripts.md", Section = "## Script call-site census (ARC-RES-4148)";
+    private const string UseHost = "src/Arcanum.World/AreaUseScripts.cs";
     private const string ExeSha256 = "9bd80511f8663a41a25a20a701959e394e0065e4ffc68a8dc69fe19c23678d52";
     private const uint ObjectEntry = 0x441980, Interpreter = 0x4449B0;
 
@@ -109,7 +110,7 @@ public sealed partial class ScriptCallSiteCensusTests
                     found.Add($"{source.Path}#{source.Methods[i]}>{token}");
                 }
         // A host entry's own call of the dispatcher is plumbing too: the entry's callers are what the census names.
-        var unnamed = found.Where(f => !named.Contains(f) && !(Split(f) is var (_, method, token) && token == "ScrDispatcher.RunObject" && HostEntries.Contains(method))).ToList();
+        var unnamed = found.Where(f => !named.Contains(f) && !(Split(f) is var (path, method, token) && path == UseHost && token == "ScrDispatcher.RunObject" && HostEntries.Contains(method))).ToList();
         Assert.AreEqual(0, unnamed.Count, $"a script dispatch no row of {Census} names:{Environment.NewLine}{string.Join(Environment.NewLine, unnamed)}");
         var gone = Plumbing.Where(p => !found.Contains(p)).ToList();
         Assert.AreEqual(0, gone.Count, "a plumbing entry that no longer exists: " + string.Join(" ", gone));
