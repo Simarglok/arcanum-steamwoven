@@ -1768,7 +1768,7 @@ python3 -B tools/steamwoven_ui/prompt_library.py inbox B-BUTTONS       # the inb
 python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS            # two items: plate-round-hud, plate-ball-hud (gpt-6.1-sol)
 for n in combat_button schematics_button skills_button spells_button; do python3 -B tools/steamwoven_ui/fit.py fit plate.$n --masters local/steamwoven-ui/work/B-BUTTONS/fitted --source local/steamwoven-ui/outbox/B-BUTTONS/plate-round-hud.png --provenance local/steamwoven-ui/outbox/B-BUTTONS/plate-round-hud.provenance.json; done
 python3 -B tools/steamwoven_ui/fit.py fit plate.lilgrnbut --masters local/steamwoven-ui/work/B-BUTTONS/fitted --source local/steamwoven-ui/outbox/B-BUTTONS/plate-ball-hud.png --provenance local/steamwoven-ui/outbox/B-BUTTONS/plate-ball-hud.provenance.json
-python3 -B tools/steamwoven_ui/round_kit.py gloss [--dry-run]                                        # the original's gloss arc over the five fitted plates -> masters/, noted in each fit record
+python3 -B tools/steamwoven_ui/round_kit.py gloss [--dry-run]                                        # the round plates centred (#4220), the original's gloss arc over the fitted plates -> masters/, noted in each fit record
 python3 -B tools/steamwoven_ui/round_kit.py build [--dry-run] [--only combat_button,...,lilgrnbut]   # glyphs, overlays, the empty ball glyphs -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/round_kit.py sheet --out FILE [--zoom N] [--plate-dir DIR]          # the before / after composite (English labels)
 ```

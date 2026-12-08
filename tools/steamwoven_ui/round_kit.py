@@ -236,6 +236,73 @@ def build_parts(frames: Path, plate_dir: Path | None, only: set[str] | None = No
 GLOSS_MIN_LIGHTER = 8.0  # CIE L above the dome: a template cell this much lighter, on the upper-left side, belongs to the gloss arc
 GLOSS_BIN = 6.0          # degrees: the arc is read along the circle in bins of this width
 GLOSS_SIGMA = (0.40, 0.62)  # cells: the radial Gaussian width of the arc is read from the cells, within these limits (the 1-cell staircase of the original is wider than the line it stands for)
+CENTRE_TOLERANCE = 0.01  # master px: the round plate's alpha centre may lie this far from the canvas middle after `centre_plate`
+CENTRE_MAX_SHIFT = 2.0   # master px: a fitted plate further off than this is a wrong fit, not something to move
+
+
+def alpha_centre(image: Image) -> tuple[float, float]:
+    """The alpha-weighted centre of a picture minus its middle, in px (the measure of TRD SWI-VER-8)."""
+    total = sx = sy = 0
+    for i, a in enumerate(image.data[3::4]):
+        if a:
+            total += a
+            sx += a * (i % image.w + 0.5)
+            sy += a * (i // image.w + 0.5)
+    if not total:
+        raise RoundError("an empty plate has no centre")
+    return sx / total - image.w / 2.0, sy / total - image.h / 2.0
+
+
+def cubic_weights(t: float) -> tuple[float, float, float, float]:
+    """Catmull-Rom weights of the pixels at -1, 0, 1, 2 for a sample at `t` (0 to 1) between pixel 0 and pixel 1."""
+    return (((-0.5 * t + 1.0) * t - 0.5) * t, (1.5 * t - 2.5) * t * t + 1.0, ((-1.5 * t + 2.0) * t + 0.5) * t, (0.5 * t - 0.5) * t * t)
+
+
+def translated(image: Image, dx: float, dy: float) -> Image:
+    """The picture moved by (dx, dy) px, sampled cubically in premultiplied alpha (no dark edge, little blur); what lies outside the canvas is transparent."""
+    w, h, data = image.w, image.h, image.data
+    pre = [[data[i + k] * data[i + 3] / 255.0 for i in range(0, len(data), 4)] for k in range(3)] + [[float(a) for a in data[3::4]]]
+
+    def axis(planes: list[list[float]], shift: float, along_x: bool) -> list[list[float]]:
+        length, lines = (w, h) if along_x else (h, w)
+        step, jump = (1, w) if along_x else (w, 1)
+        first = math.floor(-shift)
+        weights = cubic_weights(-shift - first)
+        out = [[0.0] * (w * h) for _ in planes]
+        for position in range(length):
+            taps = [(position + first - 1 + n, weight) for n, weight in enumerate(weights) if weight and 0 <= position + first - 1 + n < length]
+            for line in range(lines):
+                for plane, target in zip(planes, out):
+                    target[line * jump + position * step] = sum(weight * plane[line * jump + source * step] for source, weight in taps)
+        return out
+
+    pre = axis(axis(pre, dx, True), dy, False)
+    out = Image(w, h, bytearray(w * h * 4))
+    for i in range(w * h):
+        raw = pre[3][i]
+        a = int(round(max(0.0, min(255.0, raw))))
+        if a == 0:
+            continue
+        # the colour is divided by the alpha as sampled, not as clamped: the cubic's overshoot then scales both alike and a flat colour stays itself
+        out.data[i * 4:i * 4 + 4] = bytes((*(max(0, min(255, int(round(pre[k][i] * 255.0 / raw)))) for k in range(3)), a))
+    return out
+
+
+def centre_plate(plate: Image) -> tuple[Image, tuple[float, float]]:
+    """ARC-UI-4220: the plate moved so that its alpha centre is the canvas middle (the middle of the art's frame, the centre the run time draws it on), and the shift (dx, dy) in master px. The move is always made from the
+    given picture (never from a moved one), and what the canvas edge cuts off is made up in the next try."""
+    ox, oy = alpha_centre(plate)
+    if max(abs(ox), abs(oy)) > CENTRE_MAX_SHIFT:
+        raise RoundError(f"the plate lies {ox:+.2f}, {oy:+.2f} px off the middle, more than {CENTRE_MAX_SHIFT}: fit it again")
+    dx = dy = 0.0
+    moved = plate
+    for _ in range(8):
+        if max(abs(ox), abs(oy)) <= CENTRE_TOLERANCE:
+            return moved, (dx, dy)
+        dx, dy = dx - ox, dy - oy
+        moved = translated(plate, dx, dy)
+        ox, oy = alpha_centre(moved)
+    raise RoundError(f"the plate cannot be centred: {ox:+.3f}, {oy:+.3f} px left")
 
 
 def gloss_layer(frame: Image, dome: tuple[int, int, int], pixels: int | tuple[int, int], reach_right: int | None = None, centre: tuple[float, float] | None = None) -> Image:
@@ -403,7 +470,7 @@ def cmd_refs(args: argparse.Namespace) -> int:
 
 
 def cmd_gloss(args: argparse.Namespace) -> int:
-    """The five plates, fitted from the generator's output, get the original's gloss arc laid over them: reads the fitted masters (`fit.py ... --masters DIR`, default `work/B-BUTTONS/fitted`), writes the final plate masters
+    """The plates, fitted from the generator's output, get the original's gloss arc laid over them (the round plate is centred first, `centre_plate`; the ball's, within the limit, stays as fitted): reads the fitted masters (`fit.py ... --masters DIR`, default `work/B-BUTTONS/fitted`), writes the final plate masters
     and records the step in each plate's fit record (`gloss`, the fitted master's hash, the halo gate's relaxed limits)."""
     local = args.local_root
     frames = args.frames or local / "census" / "frames"
@@ -423,12 +490,15 @@ def cmd_gloss(args: argparse.Namespace) -> int:
             raise RoundError(f"{source}: {plate.w} x {plate.h}, the plate master is {pixels} x {pixels}")
         plan.append((name, family, pixels, source, plate))
     for name, family, pixels, source, plate in plan:
+        shift = (0.0, 0.0)
+        if family == "round":
+            plate, shift = centre_plate(plate)  # before the arc, which the rule lays round the canvas middle
         layer = Image(pixels, pixels, bytearray(layers[family].data))
         for i in range(3, len(layer.data), 4):  # the arc never leaves the plate's silhouette
             layer.data[i] = layer.data[i] * plate.data[i] // 255
         final = button_kit.composite(plate, layer)
         covered = sum(1 for i in range(3, len(layer.data), 4) if layer.data[i] > 0) / (pixels * pixels)
-        print(f"plate.{name:20s} gloss covers {covered * 100:4.1f} % of the canvas")
+        print(f"plate.{name:20s} moved {shift[0]:+.3f}, {shift[1]:+.3f} px, gloss covers {covered * 100:4.1f} % of the canvas")
         if args.dry_run:
             continue
         out.mkdir(parents=True, exist_ok=True)
@@ -441,6 +511,7 @@ def cmd_gloss(args: argparse.Namespace) -> int:
             record["master"] = {"file": str(target), "size": [pixels, pixels], "sha256": button_kit.sha256_file(target)}
             record["gloss"] = {"rule": "round_kit gloss", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(), "fitted_master_sha256": button_kit.sha256_file(source),
                                "min_lighter_de": GLOSS_MIN_LIGHTER, "bin_degrees": GLOSS_BIN, "sigma_cells": list(GLOSS_SIGMA), "sources": [f"{b.folder}/f0" for b in ROUND_BUTTONS] if family == "round" else [f"{BALL.folder}/f0"]}
+            record["centre"] = {"rule": "round_kit centre_plate", "shift_px": [round(shift[0], 4), round(shift[1], 4)], "issue": "#4220"}
             record["halo_gate"] = {"relaxed": True, "issue": "#3073", "limits": record.get("limits"), "note": "the gate fails the plate's real rim shading by design; fitted through a wrapper, the repository's limits are unchanged"}
             record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print("ROUND KIT gloss " + ("DRY-RUN " if args.dry_run else "") + "PASS")
