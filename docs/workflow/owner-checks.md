@@ -38,6 +38,8 @@ younger than 72 hours (and dated no more than 1 hour ahead of the clock) and lis
 `./arcanum qa` also writes the list as `local/qa/checks.json` for the overlay of the viewer (Ctrl+Q, on only with
 `./arcanum qa overlay on` or `ARC_OWNER_QA=1`), which records `same` / `differs` / `cannot-test` with a note into
 `local/qa/results.jsonl` and sends a Ctrl+B report tagged with the step. See [the viewer](../rendering/terrain-viewer.md#owner-checks-overlay-arc-dev-2190).
+For a check of the interface's look, **Ctrl+U** shows where each element comes from: judge only kit parts
+([source overlay](../ui/steamwoven-interface-trd.md#source-overlay-arc-ui-4215)).
 
 Known variant of 2026-11-15: a stray second row 4 of ARC-UI-1364 sits after the section's bullets; the parser reads it as
 the next free number of that section (`KNOWN_REPEATS` in the parser) until issue #2193 renumbers it.

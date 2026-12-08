@@ -889,7 +889,11 @@ public partial class AreaInventoryGridArea : Control
             }
             var (x, y, w, h) = AreaInventoryArtLayout.Place(rect, texture.GetWidth(), texture.GetHeight());
             var placed = origin is { } at ? new Rect2(at + new Vector2(x - rect.X, y - rect.Y) * _scale, new Vector2(w, h) * _scale) : Scaled(x, y, w, h);
-            Paint(canvas => canvas.DrawTextureRect(texture, placed, false));
+            Paint(canvas =>
+            {
+                canvas.DrawTextureRect(texture, placed, false);
+                if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, placed, texture);
+            });
         }
         // ARC-UI-3037: over the kit's background (the paper doll and the pack, also of the identify and repair windows) the window draws neither of its own background arts; the view window's art, items and text stay.
         if (AreaGameBarPanel.KitBackgroundWindow != SteamwovenKitWindow.Inventory)
@@ -1011,6 +1015,7 @@ public partial class AreaInventoryGridArea : Control
             if (kit && AreaGameBarPanel.KitCover(number) is { } cover)
             {
                 DrawTextureRect(cover.Texture, Scaled(x, y, (float)cover.Width, (float)cover.Height), false);
+                if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, Scaled(x, y, (float)cover.Width, (float)cover.Height), cover.Texture);
                 coversFromKit.Add(number);
                 return;
             }
@@ -1035,11 +1040,19 @@ public partial class AreaInventoryGridArea : Control
             var (from, to) = (Math.Max(y, clipTop), Math.Min(y + h, clipBottom));
             if (to <= from) return;
             var ratio = texture.GetHeight() / h;
-            Paint(canvas => canvas.DrawTextureRectRegion(texture, Scaled(x, from, w, to - from), new Rect2(0, (from - y) * ratio, texture.GetWidth(), (to - from) * ratio)));
+            Paint(canvas =>
+            {
+                canvas.DrawTextureRectRegion(texture, Scaled(x, from, w, to - from), new Rect2(0, (from - y) * ratio, texture.GetWidth(), (to - from) * ratio));
+                if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, Scaled(x, from, w, to - from), texture);
+            });
         }
         // ARC-UI-3033: over a complete kit background of the barter window the frame's own background art (the merchant's side, and the hero's inventory below) is not drawn; the loot window's kit (ARC-UI-3032) is the bool above.
         var barterKit = _kit;
-        void Overlay(AreaKitOverlay overlay, float x, float y) => DrawTextureRect(overlay.Texture, Scaled(x, y, (float)overlay.UnitWidth, (float)overlay.UnitHeight), false);
+        void Overlay(AreaKitOverlay overlay, float x, float y)
+        {
+            DrawTextureRect(overlay.Texture, Scaled(x, y, (float)overlay.UnitWidth, (float)overlay.UnitHeight), false);
+            if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, Scaled(x, y, (float)overlay.UnitWidth, (float)overlay.UnitHeight), overlay.Texture);
+        }
         _kitDraw = (barterKit is null, barterKit is null, false, false);
         IReadOnlyList<int>? backgrounds = barterKit is not null ? [] : barter is not null ? null : SteamwovenKitComposer.LootBackgroundArts(kit);
         LootDrawForSelfTest = (backgrounds ?? [barter!.Background, AreaInventoryArtLayout.PackArt], coversFromKit);

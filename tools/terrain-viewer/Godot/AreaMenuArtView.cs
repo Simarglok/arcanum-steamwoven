@@ -229,6 +229,11 @@ public partial class AreaMenuArtView : Control
             if (FullScreenPlan is { } shown && SteamwovenKitStore.SetFor(shown.Layout.Step) is { } unused) SteamwovenKitStore.Retain("plate", unused, []);
             var drawnWidth = height * 16 / 9;
             DrawTextureRect(wide, new Rect2((width - drawnWidth) / 2, 0, drawnWidth, height), false);
+            if (AreaSourceProbe.On)
+            {
+                AreaSourceProbe.Pack(this, new Rect2((width - drawnWidth) / 2, 0, drawnWidth, height), "main-menu-16x9");
+                AreaSourceProbe.Screen(this, "Menu plate", false, "the HD pack's 16:9 plate is drawn");
+            }
         }
         // ARC-UI-2461: the kit's plate for this menu's background, when the set has it at the composition's size; the plate is the 800 × 600 composition itself.
         // SWI-LAY-5: the plate is sampled nearest where its baked pixels are the device pixels (a canvas texture of its own, so the labels and controls keep the view's linear sampling), else linear.
@@ -236,11 +241,13 @@ public partial class AreaMenuArtView : Control
         {
             SteamwovenKitStore.Retain("plate", kit.Set, [kit.Part.Id]);
             DrawTextureRect(KitPlateTexture(kitPlate, kit.Part), new Rect2(0, 0, width, height), false);
+            if (AreaSourceProbe.On) { AreaSourceProbe.Kit(this, new Rect2(0, 0, width, height), kit.Part.Id); AreaSourceProbe.Screen(this, "Menu plate", true, null); }
         }
         else
         {
             if (FullScreenPlan is { } plan && SteamwovenKitStore.SetFor(plan.Layout.Step) is { } held) SteamwovenKitStore.Retain("plate", held, []);
             DrawTextureRect(_background, new Rect2(0, 0, width, height), false);
+            if (AreaSourceProbe.On) AreaSourceProbe.Screen(this, "Menu plate", false, "no kit plate for this background");
         }
         DrawControls();
         for (var i = 0; i < _labels.Count; i++)

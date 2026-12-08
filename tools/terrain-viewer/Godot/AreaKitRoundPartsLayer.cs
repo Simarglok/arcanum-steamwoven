@@ -151,7 +151,11 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
         public override void _Draw()
         {
             if (_shadow) DrawRect(_drawn, Colors.White);
-            else if (_texture is not null) DrawTextureRect(_texture, _drawn, false);
+            else if (_texture is not null)
+            {
+                DrawTextureRect(_texture, _drawn, false);
+                if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, _drawn, _texture);
+            }
         }
     }
 }
