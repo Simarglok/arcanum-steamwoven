@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4165 opt-in (<c>DAT_ROOT</c>, the game folder; <c>ARC_DOC_ROBBERY_SAVE</c>, a session save taken after the Shrouded Hills bank robbery's payment talk, only read): the NPC the talk sent
-/// to the clinic stands beyond the original request's reach of it, and the Steamwoven far walk, planned again after every segment as the walk goal does, brings it there. Numbers only.
+/// to the clinic stands beyond the original request's reach of it, and the Steamwoven far walk, planned again after every segment as the walk goal does, has a route all the way there. A planner-level check: no AI host or goal runs, and such a save's own script walk has already ended, so the loaded game does not walk it (ledger DOC6). Numbers only.
 /// </summary>
 [TestClass]
 public sealed class AreaFarWalkHomeRealDataTests
@@ -24,7 +24,7 @@ public sealed class AreaFarWalkHomeRealDataTests
     private static readonly CellCoord Clinic = new(90218, 84155);
 
     [TestMethod, TestCategory("RealData")]
-    public void The_sent_home_npc_of_the_save_reaches_the_clinic_by_the_far_walk()
+    public void The_far_walk_has_a_route_from_the_saves_sent_home_npc_to_the_clinic()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root || Environment.GetEnvironmentVariable("ARC_DOC_ROBBERY_SAVE") is not { Length: > 0 } file)
         { Assert.Inconclusive("DAT_ROOT and ARC_DOC_ROBBERY_SAVE are required for the opt-in check; this is not a synthetic pass."); return; }
