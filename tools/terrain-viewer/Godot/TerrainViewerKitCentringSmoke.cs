@@ -1,0 +1,183 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Steamwoven;
+using Arcanum.TerrainViewer.Core;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class TerrainViewerApp
+{
+    // ARC-DEV-4216: the in-game centring capture of the kit smoke. With ARC_STEAMWOVEN_CENTRING=DIR (and ARC_STEAMWOVEN_KIT naming the baked kit to measure) a window is read twice through the source overlay's walk:
+    // over the kit (where each kit part is drawn; the parts of ARC_STEAMWOVEN_KIT over stand-ins for those it lacks, see CentringKit) and with no kit (where the original art, or the HD pack's redraw of it, is drawn). One JSON file per window and size goes to DIR; tools/steamwoven_ui/centring_check.py
+    // measures them. Nothing is checked on the pixels and no image is written.
+    private static string? CentringFolder => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_CENTRING") is { Length: > 0 } folder ? folder : null;
+
+    private readonly Dictionary<SteamwovenStep, string> _centringKits = [];
+
+    // The merged sets hold copies of the kit's parts, so they go with the smoke that made them.
+    private void DeleteCentringKits()
+    {
+        foreach (var root in _centringKits.Values)
+            if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true);
+        _centringKits.Clear();
+    }
+
+    /// <summary>
+    /// The kit a window is read over: the smoke's synthetic set of the step with every part of ARC_STEAMWOVEN_KIT's set laid over it (its file and its manifest record). A window background the installed kit does
+    /// not hold yet is then a flat stand-in, so the parts that only draw over a kit background (the sheet's) are drawn and measured; a stand-in changes no part's place.
+    /// </summary>
+    private string CentringKit(SteamwovenStep step, Action<bool, string> require)
+    {
+        if (_centringKits.TryGetValue(step, out var made)) return made;
+        var name = SteamwovenKitSet.FolderName(step);
+        var real = System.IO.Path.Combine(System.Environment.GetEnvironmentVariable(SteamwovenKitRoot.EnvName) ?? "", name);
+        require(System.IO.File.Exists(System.IO.Path.Combine(real, "manifest.json")), $"[centring] ARC_STEAMWOVEN_KIT holds the {name} set");
+        var root = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-centring-").FullName;
+        WriteSyntheticKitSet(root, step);
+        var merged = System.IO.Path.Combine(root, name);
+        var manifest = JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(real, "manifest.json")))!.AsObject();
+        var records = manifest["parts"]!.AsArray();
+        var held = records.Select(record => (string)record!["id"]!).ToHashSet(StringComparer.Ordinal);
+        foreach (var file in System.IO.Directory.GetFiles(real, "*.png")) System.IO.File.Copy(file, System.IO.Path.Combine(merged, System.IO.Path.GetFileName(file)), true);
+        foreach (var record in JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(merged, "manifest.json")))!["parts"]!.AsArray())
+            if (!held.Contains((string)record!["id"]!)) records.Add(record.DeepClone());
+        System.IO.File.WriteAllText(System.IO.Path.Combine(merged, "manifest.json"), manifest.ToJsonString());
+        GD.Print($"ARC-DEV-4216 centring kit {name}: {held.Count} parts of ARC_STEAMWOVEN_KIT, {records.Count - held.Count} stand-ins");
+        return _centringKits[step] = root;
+    }
+
+    /// <summary>
+    /// One window, open now. <paramref name="refresh"/> redraws what does not follow the kit folder by itself; <paramref name="restore"/> puts back the kit folder the smoke ran with.
+    /// </summary>
+    private async Task DumpKitCentringAsync(string window, Vector2I size, SteamwovenStep step, Action refresh, Action restore, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var folder = CentringFolder!;
+        var tag = $"centring {window} {size.X}x{size.Y}";
+        require(_sourceOverlay is null, $"[{tag}] the source overlay is off before the capture");
+        async Task<IReadOnlyList<(UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift)>> ReadAsync()
+        {
+            _gameBarPanel?.Relayout();
+            await frames(3);
+            refresh();
+            await frames(4);
+            await WaitFramesResampledAsync(frames);
+            ShowSourceOverlay(true);
+            require(_sourceOverlay is not null, $"[{tag}] the source overlay needs the HD option");
+            var layer = _sourceOverlay!;
+            for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
+            require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the tree");
+            var read = layer.UnroundedForSelfTest.ToList();
+            ShowSourceOverlay(false);
+            return read;
+        }
+        try
+        {
+            SteamwovenKitStore.UseRoot(CentringKit(step, require));
+            require(SteamwovenKitStore.SetFor(step) is not null, $"[{tag}] the {SteamwovenKitSet.FolderName(step)} set is read");
+            var kit = await ReadAsync();
+            SteamwovenKitStore.UseRoot(null);
+            var art = await ReadAsync();
+            static object Row((UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift) e) => new Dictionary<string, object>
+            {
+                ["label"] = e.Label, ["x"] = e.Rect.Position.X, ["y"] = e.Rect.Position.Y, ["w"] = e.Rect.Size.X, ["h"] = e.Rect.Size.Y, ["shift"] = new[] { e.Shift.X, e.Shift.Y },
+            };
+            System.IO.Directory.CreateDirectory(folder);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(folder, $"{window}-{size.X}x{size.Y}.json"), JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["schema"] = 1, ["window"] = window, ["size"] = new[] { size.X, size.Y }, ["step"] = SteamwovenKitSet.FolderName(step),
+                ["kit"] = kit.Where(e => e.Source == UiElementSource.Kit).Select(Row).ToArray(), ["art"] = art.Where(e => e.Source != UiElementSource.Kit).Select(Row).ToArray(),
+            }));
+            GD.Print($"ARC-DEV-4216 {tag} kit={kit.Count(e => e.Source == UiElementSource.Kit)} art={art.Count(e => e.Source != UiElementSource.Kit)}");
+        }
+        finally
+        {
+            if (_sourceOverlay is not null) ShowSourceOverlay(false);
+            restore();
+            _gameBarPanel?.Relayout();
+            await frames(3);
+            refresh();
+            await frames(3);
+        }
+    }
+
+    // The windows of the play screen that draw socketed kit parts, or have a kit background that may come to.
+    private async Task DumpPlayCentringAsync(Vector2I size, SteamwovenHudPlan plan, string root, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var step = plan.Layout.Step;
+        Task Dump(string window, Action? refresh = null) => DumpKitCentringAsync(window, size, step, refresh ?? (() => { }), () => SteamwovenKitStore.UseRoot(root), frames, require);
+        _smokeKitBackdrop = null;
+        await Dump("play");
+
+        OpenInventory(); await frames(5);
+        require(InventoryOpen, "[centring] the inventory opens");
+        await Dump("inventory");
+        EndInventory(); await frames(3);
+
+        // The doll and bag buttons (338, 339) stand in the loot and barter windows only. The loot window is over a pile the size's loot check left on the hero's tile.
+        var pile = _areaSession?.QueryJunkPiles().FirstOrDefault()?.Entity;
+        require(pile is not null, "[centring] the loot check left a pile for the loot window");
+        OpenInventory(pile!); await frames(5);
+        require(InventoryOpen, "[centring] the loot window opens");
+        await Dump("loot");
+        EndInventory(); await frames(3);
+        for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
+        var barter = SteamwovenBarter();
+        require(barter is not null, "[centring] the map has a trading NPC for the barter window");
+        OpenBarterWindow(barter!); await frames(6);
+        require(BarterOpen, "[centring] the barter window opens");
+        await Dump("barter");
+        CloseBarterByPlayer(); await frames(3);
+
+        OpenSheet(); await frames(5);
+        require(SheetOpen, "[centring] the sheet opens");
+        foreach (var (tab, name) in new[] { (AreaSheetTab.Skills, "sheet-skills"), (AreaSheetTab.Tech, "sheet-tech"), (AreaSheetTab.Spells, "sheet-spells"), (AreaSheetTab.Schemes, "sheet-schemes") })
+        {
+            _sheetPanel!.SelectTabForSelfTest(tab);
+            await frames(4);
+            await Dump(name);
+        }
+        EndSheet(); await frames(3);
+
+        OpenLogbook(); await frames(5);
+        require(LogbookOpen, "[centring] the logbook opens");
+        await Dump("logbook");
+        CloseLogbookByPlayer(); await frames(3);
+
+        OpenSchematics(); await frames(5);
+        require(SchematicsOpen, "[centring] the schematics open");
+        await Dump("schematics");
+        CloseSchematicsByPlayer(); await frames(3);
+
+        // The ringed buttons of the quantity pane, the map note entry and the dialog box, each view bound with the original's arts and stood at the bars' scale (the game opens them only over a state the smoke has not).
+        var factor = plan.Column.TopStrip.Width / 800f;
+        var layer = new CanvasLayer { Name = "KitCentringViews", Layer = 60 };
+        AddChild(layer);
+        try
+        {
+            var pane = new AreaQuantityPaneView { Scale = new Vector2(factor, factor) };
+            var note = new AreaMapNoteEntryView { Position = new Vector2(0, 220 * factor), Scale = new Vector2(factor, factor) };
+            layer.AddChild(pane); layer.AddChild(note);
+            // A view takes or drops the kit's face when it is bound, so each reading binds again.
+            void Bind()
+            {
+                pane.Bind(new(null, [.. QuantityPaneRules.Buttons.Select(button => Art(button.Art))], null));
+                note.Bind(new(null, [.. MapNoteEntry.Buttons.Select(b => Art(b.Art))], [.. MapNoteEntry.Markers.Select(m => Art(m.Art))], null!));
+                note.SetState("", 0);
+            }
+            Bind();
+            await Dump("quantity-note", Bind);
+            pane.Visible = note.Visible = false;
+            require(DialogBoxArt() is not null, "[centring] the dialog box art loads");
+            var dialog = new AreaDialogBoxView();
+            layer.AddChild(dialog);
+            dialog.SetArt(DialogBoxArt()!);
+            dialog.Show("?", AreaDialogBoxKind.YesNo, (420, 20));
+            await Dump("dialog-box", dialog.QueueRedraw);
+        }
+        finally { layer.QueueFree(); }
+        await frames(3);
+    }
+}

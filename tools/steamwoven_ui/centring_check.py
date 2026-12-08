@@ -1,0 +1,238 @@
+"""ARC-DEV-4216: where the game draws each socketed kit part against the original art's socket (TRD SWI-VER-10).
+
+    python3 -B tools/steamwoven_ui/centring_check.py CAPTURES --kit BAKED [--out TABLE.md]
+
+`CAPTURES` is the folder the kit smoke wrote with `ARC_STEAMWOVEN_CENTRING` (one JSON file per window and size: the kit parts drawn over the kit, and the original arts drawn with no kit, rectangles in viewport pixels).
+`BAKED` is the folder that run's `ARC_STEAMWOVEN_KIT` named (`x1`, `x1-2`, ...). Nothing in either is changed and no picture is written. Exit 0 = pass, 1 = a part failed, 2 = an input could not be used.
+
+The socketed parts, their centres and the limit are `socket_check`'s (#4214); the shift of a socket dome is the run time's own (`AreaKitRoundParts.SocketShift`), carried in the capture. There is no table here.
+
+For one drawn part and state:
+
+* socket: the original art's rectangle R (the same art drawn with no kit, the nearest of them), at (expected centre of the art's circle + the dome's shift) units of the art;
+* drawn: the alpha-weighted centre of the state's face of the baked step, placed in the kit's draw rectangle K (the states of a part share the rectangle: the viewer swaps the texture only);
+* offset = drawn - socket, in original units (R's pixels per unit). `placement` is the same with a perfectly centred face: what the runtime's layout, shift, scaling and rounding add on their own. The rest is the face (#4214).
+
+A part is failed when the offset's length is above `socket_check.CENTRE_LIMIT`. A drawn part with no original art to measure against is failed too (`no reference`), never left out.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.steamwoven_ui import pngio, school_kit, socket_check  # noqa: E402
+
+LIMIT = socket_check.CENTRE_LIMIT
+
+# The one part the original draws a different art for (TRD "Sheet buttons", owner 2026-11-26): on the sheet's two discs the original draws its 19 x 19 minus and plus (23, 24); the kit's 21 x 21 pair (770, 771)
+# stands at the same corner, which puts its knob in the fixture's socket. For these the socket is the part's own circle measured from that art's corner. {the part's art: (the art drawn there, its size in units)}.
+CORNER_REFERENCE = {770: (23, (19, 19)), 771: (24, (19, 19))}
+
+
+class CentringError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Rect:
+    x: float
+    y: float
+    w: float
+    h: float
+
+    @property
+    def middle(self) -> tuple[float, float]:
+        return self.x + self.w / 2, self.y + self.h / 2
+
+
+@dataclass(frozen=True)
+class Row:
+    window: str
+    part: str
+    state: str
+    size: str                                 # `2560x1440`
+    offset: tuple[float, float] | None        # None: not measured (`note` says why)
+    placement: tuple[float, float] | None
+    note: str = ""
+    count: int = 1                            # instances of the part in the window; the numbers are the worst one's
+
+    @property
+    def distance(self) -> float:
+        return math.inf if self.offset is None else math.hypot(*self.offset)
+
+    @property
+    def passed(self) -> bool:
+        return self.distance <= LIMIT
+
+
+def _rect(element: dict) -> Rect:
+    rect = Rect(float(element["x"]), float(element["y"]), float(element["w"]), float(element["h"]))
+    if rect.w <= 0 or rect.h <= 0:
+        raise CentringError(f"an empty rectangle of {element.get('label')!r}")
+    return rect
+
+
+def reference(art: int, kit: Rect, originals: list[dict]) -> Rect | None:
+    """The original art's rectangle the kit's part stands for: the nearest draw of that art (any frame) whose middle lies within half the art of the part's."""
+    label = re.compile(rf"art {art}( #\d+)?")
+    best, distance = None, math.inf
+    for element in originals:
+        if not label.fullmatch(element["label"]):
+            continue
+        rect = _rect(element)
+        away = math.dist(rect.middle, kit.middle)
+        if away <= max(rect.w, rect.h) / 2 and away < distance:
+            best, distance = rect, away
+    return best
+
+
+@lru_cache(maxsize=None)
+def _expected(circle: school_kit.Circle | None, size: tuple[int, int]) -> tuple[float, float]:
+    """The socket's centre as fractions of the face."""
+    x, y = socket_check.expected_centre(circle, size)
+    return x / size[0], y / size[1]
+
+
+def measure(part: socket_check.Socketed, image: pngio.Image, kit: Rect, original: Rect, shift: tuple[float, float]) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    """(offset, placement) in original units, None for an empty face."""
+    found = socket_check.centroid(image.data[3::4], image.w)
+    if found is None:
+        return None
+    ex, ey = _expected(part.circle, (image.w, image.h))
+    units = CORNER_REFERENCE[part.art][1] if part.art in CORNER_REFERENCE else part.units
+    ppu = original.w / units[0], original.h / units[1]
+    socket = original.x + (ex * part.units[0] + shift[0]) * ppu[0], original.y + (ey * part.units[1] + shift[1]) * ppu[1]
+    drawn = kit.x + found[0] / image.w * kit.w, kit.y + found[1] / image.h * kit.h
+    centred = kit.x + ex * kit.w, kit.y + ey * kit.h
+    return (((drawn[0] - socket[0]) / ppu[0], (drawn[1] - socket[1]) / ppu[1]),
+            ((centred[0] - socket[0]) / ppu[0], (centred[1] - socket[1]) / ppu[1]))
+
+
+def load(path: Path) -> dict:
+    try:
+        capture = json.loads(path.read_text(encoding="utf-8"))
+        if capture["schema"] != 1:
+            raise CentringError(f"{path.name}: schema {capture['schema']}")
+        _ = capture["window"], capture["step"], capture["size"][1], capture["kit"], capture["art"]
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
+        raise CentringError(f"{path.name}: {error!r}") from error
+    return capture
+
+
+def part_of(label: str, parts: dict[str, socket_check.Socketed]) -> socket_check.Socketed | None:
+    """The socketed part a drawn kit id stands for. A part whose states are whole faces is drawn by the shown state's id (a selected button by `_pressed`); an overlay part's `_hover` and `_pressed` lie over its plate, which is read."""
+    if label in parts:
+        return parts[label]
+    base, _, state = label.rpartition("_")
+    part = parts.get(base) if state in socket_check.STATES else None
+    return None if part is None or part.overlay else part
+
+
+def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socketed], faces: dict) -> list[Row]:
+    """The worst instance of every (part, state) of one window and size."""
+    window, size = capture["window"], f"{capture['size'][0]}x{capture['size'][1]}"
+    folder = kit_root / capture["step"]
+    drawn: dict[tuple, tuple[socket_check.Socketed, dict]] = {}
+    for element in capture["kit"]:
+        part = part_of(element["label"], parts)
+        if part is not None:
+            rect = _rect(element)
+            drawn[(part.name, round(rect.x, 1), round(rect.y, 1), round(rect.w, 1), round(rect.h, 1))] = part, element
+    worst: dict[tuple[str, str], Row] = {}
+    count: dict[tuple[str, str], int] = {}
+
+    def keep(row: Row) -> None:
+        key = row.part, row.state
+        count[key] = count.get(key, 0) + 1
+        if key not in worst or row.distance > worst[key].distance:
+            worst[key] = row
+
+    for part, element in drawn.values():
+        if (capture["step"], part.name) not in faces:
+            faces[capture["step"], part.name] = socket_check.faces(part, folder)
+        states = faces[capture["step"], part.name]
+        if not states:
+            keep(Row(window, part.name, "idle", size, None, None, f"no plate in {capture['step']}"))
+            continue
+        kit = _rect(element)
+        art = CORNER_REFERENCE.get(part.art, (part.art,))[0]
+        original = reference(art, kit, capture["art"])
+        for state, image in states:
+            if isinstance(image, str):
+                keep(Row(window, part.name, state, size, None, None, image))
+            elif original is None:
+                keep(Row(window, part.name, state, size, None, None, f"no reference: art {art} is not drawn at its place without the kit"))
+            elif (found := measure(part, image, kit, original, tuple(element.get("shift", (0, 0))))) is None:
+                keep(Row(window, part.name, state, size, None, None, "the face has no visible pixel"))
+            else:
+                keep(Row(window, part.name, state, size, *found))
+    return [Row(row.window, row.part, row.state, row.size, row.offset, row.placement, row.note, count[key]) for key, row in worst.items()]
+
+
+def check(captures: Path, kit_root: Path) -> tuple[list[Row], list[str], list[str]]:
+    """(rows of every capture, socketed parts that no capture draws, `window WxH` of every capture read)."""
+    files = sorted(captures.glob("*.json"))
+    if not files:
+        raise CentringError(f"no capture in {captures}")
+    parts = {part.name: part for part in socket_check.socketed()}
+    faces: dict = {}
+    rows: list[Row] = []
+    read: list[str] = []
+    for path in files:
+        capture = load(path)
+        read.append(f"{capture['window']} {capture['size'][0]}x{capture['size'][1]}")
+        rows += rows_of(capture, kit_root, parts, faces)
+    return sorted(rows, key=lambda r: (r.window, r.part, r.size, r.state)), sorted(set(parts) - {row.part for row in rows}), read
+
+
+def table(rows: list[Row], undrawn: list[str], read: list[str]) -> str:
+    def pair(value: tuple[float, float] | None) -> str:
+        return "-" if value is None else f"{value[0]:+.3f}, {value[1]:+.3f}"
+
+    failed = [row for row in rows if not row.passed]
+    lines = [f"# In-game centring of socketed kit parts (limit {LIMIT} original units)", "",
+             f"{len(rows)} rows (window, part, state, size), {len(failed)} fail; {len({r.part for r in rows})} parts drawn, {len(undrawn)} socketed parts drawn in no capture.", "",
+             f"Captures read ({len(read)}): " + "; ".join(read) + ".", "",
+             "| window | part | state | size | n | offset x, y | placement x, y | result |", "|---|---|---|---|---|---|---|---|"]
+    lines += [f"| {r.window} | {r.part} | {r.state} | {r.size} | {r.count} | {pair(r.offset)} | {pair(r.placement)} | {'pass' if r.passed else 'FAIL'}{' - ' + r.note if r.note else ''} |" for r in rows]
+    lines += ["", "Socketed parts drawn in no capture: " + (", ".join(undrawn) or "none")]
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("captures", type=Path, help="the folder of ARC_STEAMWOVEN_CENTRING")
+    parser.add_argument("--kit", type=Path, required=True, help="the folder ARC_STEAMWOVEN_KIT named in that run")
+    parser.add_argument("--out", type=Path, help="write the whole table here")
+    args = parser.parse_args(argv)
+    try:
+        rows, undrawn, read = check(args.captures, args.kit)
+        if args.out:
+            args.out.write_text(table(rows, undrawn, read), encoding="utf-8")
+    except (OSError, ValueError, KeyError, school_kit.SchoolError) as error:
+        print(f"CENTRING CHECK: {error}")
+        return 2
+    failed = [row for row in rows if not row.passed]
+    for row in failed:
+        where = row.note or f"{row.distance:.3f} units off ({row.offset[0]:+.3f}, {row.offset[1]:+.3f}), placement ({row.placement[0]:+.3f}, {row.placement[1]:+.3f})"
+        print(f"{row.window} {row.part} ({row.state}) {row.size}: {where}")
+    counted = f"{len(read)} captures, {len(rows)} rows, {len({r.part for r in rows})} parts drawn, {len(undrawn)} drawn nowhere"
+    if not rows:
+        print(f"CENTRING CHECK: no socketed kit part in any capture; {counted}")
+        return 2
+    print(f"CENTRING CHECK {'FAIL: ' + str(len(failed)) + ' row(s)' if failed else 'PASS'}; {counted}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
