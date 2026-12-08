@@ -107,7 +107,8 @@ part carries both of these, apart from the other numbers and pictures:
 - **(a) Centre offsets.** For each layer of the part (plate, glyph, ring, state overlay) and in each
   state, the offset of its centre from the centre of the original's socket, x and y, in original units:
   target 0.00, at most 0.05. The pressed state moves the whole button by the original's shift; measure
-  its offset from the socket centre plus that shift. Where the TRD places a part on the socket the drawn
+  its offset from the socket centre plus that shift. A part with no socket (a strip plate, a frame) is
+  measured against the centre of its place in the original. Where the TRD places a part on the socket the drawn
   background has, not the original's
   ([socket domes, #3347](steamwoven-interface-trd.md#generation-pipeline);
   [#3373](https://github.com/Simarglok/arcanum-steamwoven/issues/3373)), or keeps a deviation the owner

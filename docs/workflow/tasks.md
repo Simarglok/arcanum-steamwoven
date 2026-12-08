@@ -317,7 +317,8 @@ that already covers it and update that one instead of adding a duplicate.
 
 **Repeats** (ARC-DEV-4213). When a recorded mistake happens again, its lesson file
 gets one more entry in the frontmatter list `repeats:`, the date and the source;
-`date` and `source` stay those of the first time:
+`date` and `source` stay those of the first time. A repeat is recorded there even
+when a repository doc states the rule by now:
 
 ```yaml
 repeats:

@@ -59,7 +59,8 @@ delete nothing as obsolete and say so.
 In each memory, and across them:
 
 1. **Duplicates**: merge lessons that say the same into one, keeping every source
-   and every `repeats:` entry. A merged lesson that records a later, separate
+   and every `repeats:` entry; the kept lesson takes the earliest `date` and its
+   `source`. A merged lesson that records a later, separate
    occurrence becomes one more `repeats:` entry (its date and source), and so do
    its own entries; two records of one occurrence do not.
    The same lesson in two agents' memories stays in both when both need it.
@@ -69,11 +70,15 @@ In each memory, and across them:
 3. **Obsolete or wrong**: delete a lesson that `origin/main` now makes needless
    (the code or a doc states or prevents it) or contradicts. Name the file and
    line that does. Delete only with such evidence; when unsure, keep it and say so.
+   A lesson that has `repeats:` or says its mistake recurs is not needless because
+   a doc states the rule: delete it only when a check in the code prevents the
+   mistake or `origin/main` contradicts it.
 4. **Format and indexes**: complete the frontmatter from what the file says. Then
    rebuild each index (agent `MEMORY.md`, `index-lessons.md`) from its lesson
-   files, by Edit and not by rewriting the file: list the folder and read the
-   index again, give every lesson file without a line its line back, keep exactly
-   one per lesson and drop a lesson line whose file is gone. A line of the
+   files, by Edit and not by rewriting the file: read the index, then list the
+   folder, give every lesson file without a line its line back and keep exactly
+   one per lesson. Before you drop a lesson line whose file is gone, check right
+   then that the file is still absent, and print the line. A line of the
    project's `## Lessons` section is dropped when its file is gone; the one that
    links `index-lessons.md` always stays.
 5. **Caps**: each agent `MEMORY.md` stays under 200 lines and 25 KB; the
