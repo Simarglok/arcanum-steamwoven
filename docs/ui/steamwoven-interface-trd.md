@@ -586,6 +586,13 @@ Agent-checkable (acceptance criteria of the slices):
 `kit_check.py` runs both on the masters folder and fails naming id, state and number; `kit_install.py` (the package's kit step) prints the same findings as warnings and does not fail on them; `socket_check.py --masters` takes a baked step too.
 Baseline of 2026-12-08 over the 555 installed masters: 52 socketed parts, 148 faces, no fringe, 10 parts off centre ([#4219](https://github.com/Simarglok/arcanum-steamwoven/issues/4219), [#4220](https://github.com/Simarglok/arcanum-steamwoven/issues/4220)); until they are fixed `kit_check.py` fails on a machine that has these masters.
 
+- **SWI-VER-10** (ARC-DEV-4216, `tools/steamwoven_ui/centring_check.py` over the kit smoke's capture) In-game centring: every state of every socketed part the viewer draws has its centre within **0.05 original units** of the original art's socket, at
+  2560 × 1440 and 1920 × 1080. The parts, centres and limit are SWI-VER-8's; a socket dome's shift is the run time's `SocketShift`, carried in the capture. The socket is placed on the rectangle in which the viewer draws the same original art with no kit
+  (on the sheet's two discs: the part's circle from the corner of the 19 x 19 art the original draws there, owner 2026-11-26); the drawn centre is the state face's alpha centre in the kit's draw rectangle, which all states share. A drawn part with
+  no such art fails, so does a socketed art drawn with no kit over which no kit part stood (except the known unwired arts the tool names), and so does a run in which a window is not captured at both sizes. Not seen: symbol layers, parts SWI-VER-8 does not name, a socket the background paints elsewhere than the art stands (a dome's fitted centre is taken as given) ([#4263](https://github.com/Simarglok/arcanum-steamwoven/issues/4263)).
+  The capture reads the installed set with flat stand-ins for the backgrounds it lacks. Command: [toolchain](../workflow/toolchain.md#steamwoven-in-game-centring-of-kit-parts-arc-dev-4216). Baseline of 2026-12-09: 670 rows, 48 of 52 socketed parts drawn, none
+  failed (worst 0.046); not drawn: the three skill-group buttons ([#4227](https://github.com/Simarglok/arcanum-steamwoven/issues/4227)) and `plate.mmb_ques` (art 147, read by no view).
+
 Owner gates (separate issues, never acceptance criteria): proportions
 [#2453](https://github.com/Simarglok/arcanum-steamwoven/issues/2453), material sheet
 [#2456](https://github.com/Simarglok/arcanum-steamwoven/issues/2456), surface method

@@ -19,7 +19,14 @@ internal static class AreaSourceProbe
     private static readonly Dictionary<Rid, List<Note>> Notes = [];
     private static readonly Dictionary<Rid, (string Name, bool Present, string? Reason)> Screens = [];
 
-    internal static void Clear() { Notes.Clear(); Screens.Clear(); }
+    internal static void Clear() { Notes.Clear(); Screens.Clear(); Sockets.Clear(); }
+
+    // ARC-DEV-4216: how far, in original units, the socket a part drawn by this canvas item stands in lies from the art's own circle (AreaKitRoundParts.SocketShift); the centring capture reads it.
+    private static readonly Dictionary<Rid, Vector2> Sockets = [];
+
+    internal static void Socket(CanvasItem canvas, Vector2 shift) => Sockets[canvas.GetCanvasItem()] = shift;
+
+    internal static Vector2 SocketOf(Rid canvasItem) => Sockets.GetValueOrDefault(canvasItem);
 
     internal static IReadOnlyList<Note>? Of(Rid canvasItem) => Notes.GetValueOrDefault(canvasItem);
 

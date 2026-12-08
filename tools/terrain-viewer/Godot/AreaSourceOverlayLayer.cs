@@ -39,6 +39,10 @@ internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
     internal IReadOnlyList<UiSourceElement> ElementsForSelfTest => _painter.Elements;
     internal IReadOnlyList<string> SummaryForSelfTest => _painter.Lines;
 
+    /// <summary>ARC-DEV-4216: every noted element of the last reading with its rectangle unrounded (viewport pixels) and its socket's shift in original units, for the centring capture.</summary>
+    internal IReadOnlyList<(UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift)> UnroundedForSelfTest => _unrounded;
+    private readonly List<(UiElementSource, string, Rect2, Vector2)> _unrounded = [];
+
     /// <summary>How many readings have been taken, so a test can wait for one made after a change.</summary>
     internal int ReadingsForSelfTest { get; private set; }
 
@@ -55,6 +59,7 @@ internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
         var viewport = GetViewport().GetVisibleRect();
         var drawn = new List<(UiSourceElement Element, bool Backdrop, bool InHud)>();
         var screens = new List<UiSourceWindow>();
+        _unrounded.Clear();
         Walk(GetTree().Root, viewport, null, false, false, drawn, screens);
 
         var windows = new List<UiSourceWindow>();
@@ -116,6 +121,7 @@ internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
                     {
                         var rect = (transform * local).Abs();
                         if (rect.Size.X < 1 || rect.Size.Y < 1 || !rect.Intersects(viewport)) return;
+                        _unrounded.Add((source, label, rect, AreaSourceProbe.SocketOf(rid)));
                         drawn.Add((new(source, label, panel ?? "World overlay", Mathf.Round(rect.Position.X), Mathf.Round(rect.Position.Y), Mathf.Round(rect.Size.X), Mathf.Round(rect.Size.Y)), backdrop, inHud && !backdrop));
                     }
                     foreach (var note in AreaSourceProbe.Of(rid) ?? []) Add(note.Source, note.Label, note.Rect);
