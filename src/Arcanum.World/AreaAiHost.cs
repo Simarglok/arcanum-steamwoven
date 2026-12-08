@@ -2176,8 +2176,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             case AiPathKind.ToTile when request.StopsShort: plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to)); break;
             default: plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to)); break;
         }
-        // ARC-SCRIPT-4165 (Steamwoven): a walk to a tile beyond the request's reach goes along a corridor; Original plans nothing (ledger DOC4).
-        if (plan.Outcome != RouteOutcome.Found && request.Kind == AiPathKind.ToTile && !request.StopsShort && id != Pc && !_session.Rules.Navigation.FarNpcWalkDoesNotStart
+        // ARC-SCRIPT-4165 (Steamwoven): a script's walk to a tile beyond the request's reach goes along a corridor; Original plans nothing (ledger DOC4). The NPC's own routine walks and wanders keep the original's reach.
+        if (plan.Outcome != RouteOutcome.Found && request is { Kind: AiPathKind.ToTile, Scripted: true, StopsShort: false } && id != Pc && !_session.Rules.Navigation.FarNpcWalkDoesNotStart
             && RouteCorridor.FarWalk(source, ToChart(from), ToChart(to)) is { } far) plan = far;
         return plan.Outcome == RouteOutcome.Found ? new([.. plan.Cells.Select(ToWorld)]) : null;
     }

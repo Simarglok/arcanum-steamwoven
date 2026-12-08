@@ -273,25 +273,28 @@ public sealed class AreaAiRouteTests
         }
     }
 
+    private static AiPathRequest To(CellCoord tile, bool scripted = true) => new(AiPathKind.ToTile, null, tile, 0, false, false) { Scripted = scripted };
+
     [TestMethod]
     [DataRow(RuleMode.Steamwoven, false)]
     [DataRow(RuleMode.Steamwoven, true)]
     [DataRow(RuleMode.Original, false)]
     [DataRow(RuleMode.Original, true)]
-    public void A_walk_beyond_the_requests_reach_is_planned_in_steamwoven_only(RuleMode rules, bool companion)
+    public void A_scripts_walk_beyond_the_requests_reach_is_planned_in_steamwoven_only(RuleMode rules, bool companion)
     {
         var scene = Open(Npc(0, [], 0, (50, 20), (50, 20)), rules: rules, companion: companion, size: 64);
         using var session = scene.Session;
         // ARC-SCRIPT-4165 (ledger DOC4, DOC6): 40 tiles, beyond the direct attempt's 32 and the search's reach.
-        var path = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, new(50, 20), 0, false, false));
+        var path = scene.Host.PlanPath(scene.Npc, To(new(50, 20)));
         if (rules == RuleMode.Original) Assert.IsNull(path);
         else
         {
             Assert.IsNotNull(path);
             Assert.AreEqual(NpcCell.X + 1, path.Steps[0].X);
         }
-        // Within the reach both modes plan.
-        Assert.IsNotNull(scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, new(40, 20), 0, false, false)));
+        // The NPC's own routine walk keeps the original's reach, and within it every walk plans.
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, To(new(50, 20), scripted: false)));
+        Assert.IsNotNull(scene.Host.PlanPath(scene.Npc, To(new(40, 20))));
     }
 
     [TestMethod]
@@ -299,8 +302,20 @@ public sealed class AreaAiRouteTests
     {
         var scene = Open(Npc(0, [], 0, (50, 40), (50, 40)), size: 64, corridor: true);
         using var session = scene.Session;
-        Assert.IsNull(scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, new(50, 40), 0, false, false)));
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, To(new(50, 40))));
     }
+
+    [TestMethod]
+    public void A_disbanded_companion_walks_a_scripts_far_walk_to_its_end_through_its_own_drive()
+    {
+        var scene = Open(Npc(0, [], 0, (50, 20), (50, 20)), companion: true, led: true, size: 64);
+        using var session = scene.Session;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.LeaveParty(session.Version, scene.Npc, new PartyLeave(Force: true)).Disposition);
+        Assert.AreEqual("started", scene.Host.ScriptWalk(scene.Npc, new(50, 20), run: false));
+        for (var frame = 0; frame < 2000 && scene.Walks.Cells[scene.Npc] != new CellCoord(50, 20); frame++) scene.Host.Frames().AdvanceHost(50);
+        Assert.AreEqual(new CellCoord(50, 20), scene.Walks.Cells[scene.Npc]);
+    }
+
     private static readonly SessionMapId Home = new(9);
 
     [TestMethod]

@@ -48,7 +48,7 @@ public sealed class RouteCorridor
 
     private static readonly NeighborDirection[] Directions = Enum.GetValues<NeighborDirection>();
 
-    /// <summary>The expansions of an NPC's far walk (<see cref="FarWalk"/>): a quarter of the corridor's default, since a walker with no way there asks again at every AI pass.</summary>
+    /// <summary>The expansions of an NPC's far walk (<see cref="FarWalk"/>): a quarter of the corridor's default, since a script may command a walk with no way there again and again.</summary>
     public const int FarWalkExpansions = 16384;
 
     /// <summary>
