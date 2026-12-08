@@ -6,7 +6,8 @@ namespace Arcanum.TerrainViewer.Core;
 /// ARC-UI-3101, ARC-UI-3296: the lens of the kit windows. The window surfaces carry wood and the open circle only; the ring is one kit part, <see cref="RingPart"/> (<see cref="FilledRingPart"/> for the dark-filled lens of art 367),
 /// which the viewer lays once over the game view, centred on the lens circle (the circle inscribed in the original's 89-unit square, <see cref="AreaLensPlace.Side"/>). A set without the part keeps the old lens art's ring.
 /// <see cref="CornerOf"/> is where the circle of a window with a composed surface stands: the specs <c>tools/steamwoven_ui/zone_specs/ctx-*.json</c> (<c>lens_holes</c>) open the surface and cast the ring's shadow at the same place
-/// (master px = 3.6 per unit, the window zone's piece starts at master row <see cref="SurfaceTop"/>). Godot-free.
+/// (master px = 3.6 per unit, the window zone's piece starts at master row <see cref="SurfaceTop"/>). The corners follow the brass ring the original paints in its window arts (PDoll, char_maint, LogBooks_Side, Schematic_Base), which is
+/// centred about 1 unit above the game view's 89-unit square; one concentric ring cannot match both, so the ring stands where the original's ring is and the view is 1 unit above the original's. Godot-free.
 /// </summary>
 public static class AreaKitLens
 {
@@ -24,10 +25,10 @@ public static class AreaKitLens
 
     private static readonly Dictionary<SteamwovenKitWindow, (int X, int Y)> Corners = new()
     {
-        [SteamwovenKitWindow.Inventory] = (11, 7),
-        [SteamwovenKitWindow.Character] = (12, 8),
-        [SteamwovenKitWindow.Logbook] = (25, 22),
-        [SteamwovenKitWindow.Schematic] = (50, 24),
+        [SteamwovenKitWindow.Inventory] = (11, 8),
+        [SteamwovenKitWindow.Character] = (12, 9),
+        [SteamwovenKitWindow.Logbook] = (25, 23),
+        [SteamwovenKitWindow.Schematic] = (50, 25),
     };
 
     /// <summary>The corner of the lens square of the surface of <paramref name="window"/>, or null (no composed surface: the loot, barter and map backgrounds take the common place, or no kit).</summary>

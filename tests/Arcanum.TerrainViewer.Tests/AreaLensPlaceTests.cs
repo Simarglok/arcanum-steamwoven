@@ -62,14 +62,26 @@ public sealed class AreaLensPlaceTests
 
         AreaLensPlace.Unified = true;
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Logbook);
-        Assert.AreEqual((25, 22, 89), AreaLogbookArtLayout.Lens);
+        Assert.AreEqual((25, 23, 89), AreaLogbookArtLayout.Lens);
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Schematic);
-        Assert.AreEqual((50, 24, 89, 89), AreaSchematicWindowLayout.RoundView);
+        Assert.AreEqual((50, 25, 89, 89), AreaSchematicWindowLayout.RoundView);
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Inventory);
         var (left, top) = AreaInventoryHole.Corner(AreaInventoryMode.Own);
         Assert.IsTrue(top + AreaLensPlace.Side <= 107);
         Assert.IsTrue(AreaInventoryHole.Contains(AreaInventoryMode.Own, left + 88, top + 88));
         Assert.IsFalse(AreaInventoryHole.Contains(AreaInventoryMode.Own, left + 89, top));
+    }
+
+    /// <summary>ARC-UI-3296: the lens of a composed surface stands on the ring the original paints in its window art (circle fit of the brass, window units), within 0.15 units.</summary>
+    [TestMethod]
+    public void A_composed_surfaces_lens_stands_on_the_originals_painted_ring()
+    {
+        foreach (var (window, x, y) in new[] { (SteamwovenKitWindow.Inventory, 55.57, 52.60), (SteamwovenKitWindow.Character, 56.48, 53.40), (SteamwovenKitWindow.Logbook, 69.57, 67.58), (SteamwovenKitWindow.Schematic, 94.59, 69.58) })
+        {
+            var corner = AreaKitLens.CornerOf(window) ?? throw new AssertFailedException(window.ToString());
+            Assert.AreEqual(x, corner.X + AreaLensPlace.Side / 2.0, 0.15, window + " x");
+            Assert.AreEqual(y, corner.Y + AreaLensPlace.Side / 2.0, 0.15, window + " y");
+        }
     }
 
     /// <summary>ARC-UI-3296: one ring part for every lens, the filled one for art 367, centred on the lens square and 1:1 at the kit's 3.6 master px a unit.</summary>

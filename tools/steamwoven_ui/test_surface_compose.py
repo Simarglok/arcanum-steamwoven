@@ -435,6 +435,15 @@ class SurfaceComposeTests(unittest.TestCase):
         with self.assertRaises(surface_compose.ComposeError):
             surface_compose.fill_lens_wood(image, donor, ((0, 0, 600, 600, 300, 300, 159, 177),), (1, 0), bytes(600 * 600), (0, 600))
 
+    def test_the_donor_wood_stays_inside_the_lens_box(self):
+        side = 2 * surface_compose.LENS_FILL
+        image = pngio.Image(600, 600, bytearray(bytes((40, 30, 20, 255)) * (600 * 600)))
+        frame = (300 + 481 * 600) * 4                                          # a neighbour's frame at (300, 481), 181 px under the centre
+        image.data[frame:frame + 3] = bytes((200, 160, 40))
+        donor = pngio.Image(side, side, bytearray(bytes((90, 90, 90, 255)) * (side * side)))
+        surface_compose.fill_lens_wood(image, donor, ((100, 100, 500, 480, 300, 300, 159, 177),), (0, 0), bytes([255]) * (600 * 600), (0, 600))
+        self.assertEqual(image.pixel(300, 481)[:3], (200, 160, 40))
+
     def test_the_five_surfaces_open_one_lens_each_and_carry_no_ring_disc(self):
         for name in ("character", "inventory", "logbook", "reading", "schematic"):
             spec = surface_compose.load_spec(Path(__file__).parent / "zone_specs" / f"ctx-{name}.json")

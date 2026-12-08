@@ -56,10 +56,11 @@ ROW_TOLERANCE = 3         # px: dots of one row differ in y by at most this
 ROW_GAP = 40              # px: neighbouring dots of one row are at most this far apart
 ROW_MIN_DOTS = 6
 MASK_FEATHER = 3.0
-LENS_FILL = 192           # px: ARC-UI-3296: the radius round a lens's centre that is filled with donor wood: the generated (method A) result drew its own ring there, out to 187 px
+LENS_FILL = 200           # px: ARC-UI-3296: the radius round a lens's centre that is filled with donor wood: the generated (method A) result drew its own ring there, out to 187 px from a centre up to 4 px above the lens's
 LENS_FILL_FEATHER = 10    # px: ... blended into the surface's own wood over this
-LENS_SAMPLE = (194, 232)  # px: ... the donor's level is taken from the surface's wood at these radii, per sector
+LENS_SAMPLE = (202, 240)  # px: ... the donor's level is taken from the surface's wood at these radii, per sector
 LENS_SECTORS = 16
+LENS_CLIP_FEATHER = 3     # px: ... the fill stays inside the lens's box (a neighbour's frame lies just past it), its weight falling to 0 over this at the box's edges
 JOINS = (148, 1588)       # rows where the strips meet the window zone (surface_study.ZONES); the ORIGINAL's rows are kept there
 JOIN_KEEP = 6             # px each side of a join that are the ORIGINAL's (about 3 px fully, the rest blended by the soft edge)
 JOIN_FEATHER = 2.0
@@ -863,7 +864,7 @@ def lens_discs(lenses: tuple, radius: int) -> tuple:
 def fill_lens_wood(image: pngio.Image, donor: pngio.Image, lenses: tuple, origin: tuple[int, int], wood: bytes, rows: tuple[int, int]) -> int:
     """ARC-UI-3296: the surface carries no lens ring. The generated result drew its own ring round each lens, so between the open circle (`hole_r`) and LENS_FILL the pixels are the donor's clean wood (the square of side
     2 * LENS_FILL at `origin`), its level shifted to the surface's own wood just outside (the median per channel of the wood-class pixels at the radii LENS_SAMPLE, per sector, blended between sectors). Only the
-    window zone's rows `rows` are written; the open circle keeps the original's pixels. Returns the number of pixels written."""
+    window zone's rows `rows` inside the lens's box are written; the open circle keeps the original's pixels. Returns the number of pixels written."""
     ox, oy = origin
     side = 2 * LENS_FILL
     if ox + side > donor.w or oy + side > donor.h:
@@ -871,7 +872,7 @@ def fill_lens_wood(image: pngio.Image, donor: pngio.Image, lenses: tuple, origin
     middle = lambda values: sorted(values)[len(values) // 2]
     donor_level = [middle([donor.pixel(x, y)[c] for y in range(oy, oy + side, 3) for x in range(ox, ox + side, 3)]) for c in range(3)]
     written = 0
-    for _x0, _y0, _x1, _y1, cx, cy, hole, _ring in lenses:
+    for x0, y0, x1, y1, cx, cy, hole, _ring in lenses:
         samples = [[[], [], []] for _ in range(LENS_SECTORS)]
         inner, outer = LENS_SAMPLE
         for y in range(max(rows[0], int(cy - outer)), min(rows[1], int(cy + outer) + 2)):
@@ -887,11 +888,11 @@ def fill_lens_wood(image: pngio.Image, donor: pngio.Image, lenses: tuple, origin
         near = lambda i: min(known, key=lambda k: min((k - i) % LENS_SECTORS, (i - k) % LENS_SECTORS))
         shift = [[middle(samples[near(i)][c]) - donor_level[c] for c in range(3)] for i in range(LENS_SECTORS)]
         left, top = int(round(cx)) - LENS_FILL, int(round(cy)) - LENS_FILL
-        for y in range(max(rows[0], top), min(rows[1], top + side)):
-            for x in range(max(0, left), min(image.w, left + side)):
+        for y in range(max(rows[0], top, y0), min(rows[1], top + side, y1)):
+            for x in range(max(0, left, x0), min(image.w, left + side, x1)):
                 dx, dy = x + 0.5 - cx, y + 0.5 - cy
                 distance = math.hypot(dx, dy)
-                weight = min(1.0, (LENS_FILL - distance) / LENS_FILL_FEATHER, distance - hole + 1.0)
+                weight = min(1.0, (LENS_FILL - distance) / LENS_FILL_FEATHER, distance - hole + 1.0, (min(x - x0, x1 - 1 - x, y - y0, y1 - 1 - y) + 0.5) / LENS_CLIP_FEATHER)
                 if weight <= 0:
                     continue
                 turn = (math.atan2(dy, dx) / (2 * math.pi) % 1.0) * LENS_SECTORS - 0.5
