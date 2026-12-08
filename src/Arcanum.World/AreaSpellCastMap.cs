@@ -459,7 +459,9 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         }
         // ARC-COMBAT-025 (OD1–OD4, OD12): an item takes the same damage through its durability.
         if (ItemTarget(id) is not { } item) return false;
-        var damaged = _session.DamageItemUnattacked(_session.Version, item.Wear, item.Facts, damage.HitPointDamage, item.OnGround);
+        // ARC-SCRIPT-4206 (0x4B4390: the break's breaker is the damage record's attacker): a carried item's BUST point names the caster, by its script entity.
+        var breaker = attacker is null or SessionSpellCaster.Hero ? attacker : _rows.TryGetValue(attacker, out var caster) ? AreaUseScriptHost.EntityId(caster) : attacker;
+        var damaged = _session.DamageItemUnattacked(_session.Version, item.Wear, item.Facts, damage.HitPointDamage, item.OnGround, breaker);
         if (damaged.Item is not { } outcome) return false;
         _itemHits.Add(new(id, outcome, damaged.Host) { Amount = Math.Clamp(damage.HitPointDamage, 0, Arcanum.Simulation.Items.ItemDurabilityLimits.MaxDamageStep) });
         return damaged.Disposition == GameSessionDisposition.Changed;

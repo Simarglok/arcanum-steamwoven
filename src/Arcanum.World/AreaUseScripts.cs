@@ -2226,19 +2226,49 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunBust");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, victim);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Bust) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        using var nested = _nesting.Enter(ScrPoint.Bust, victim);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "bust");
+        // ARC-SCRIPT-4206: an item carried here from another map has no row of the shown map: its origin map's row stands for the run's length (as the item destroy gate reads it).
+        if ((Row(attachee) ?? CarriedItemRow(attachee)) is not { } row) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         var previous = _clicked;
         _clicked = (victim, row);
         try
         {
+            if (Slot(attachee, ScrPoint.Bust) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+            if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+            using var nested = _nesting.Enter(ScrPoint.Bust, victim);
+            if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "bust");
             var run = ScrDispatcher.RunObject(new(ScrPoint.Bust, attachee, breaker, null), this, ObjectRun(rules));
             return Finish(run, _ => "a teleport from a bust script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
         }
         finally { _clicked = previous; }
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-4206 (ledger DU4, OD15, IBS5): the BUST point of an item a critter holds that has just broken, the session's hook (<see cref="GameSessionOwner.AttachHeldItemBust"/>): <see cref="RunBust"/> with the breaker
+    /// the session names (<see cref="SessionEventKinds.PlayerEntity"/>: the PC; another entity: that object of the shown map; null: none). A run is kept for the viewer (<see cref="TakeHeldItemBustRuns"/>); its answer is ignored.
+    /// An item with no row the host reads (a kit or made item) runs nothing: no installed prototype carries the point (ledger IBS1).
+    /// </summary>
+    public AreaScriptedUse RunHeldItemBust(string item, string? breaker, ScrRuleProfile rules)
+    {
+        ArgumentNullException.ThrowIfNull(item); ArgumentNullException.ThrowIfNull(rules);
+        var ran = RunBust(item, breaker is null ? null : breaker == SessionEventKinds.PlayerEntity ? Pc : ObjectRef(breaker), rules);
+        if (ran.Run is not null)
+        {
+            while (_heldItemBustRuns.Count >= MaxPendingDestroyRuns) _heldItemBustRuns.Dequeue();
+            _heldItemBustRuns.Enqueue(ran);
+        }
+        return ran;
+    }
+
+    /// <summary>ARC-SCRIPT-4206: every held-item BUST run since the last take, oldest first; the viewer shows their lines and awards.</summary>
+    public IReadOnlyList<AreaScriptedUse> TakeHeldItemBustRuns()
+    {
+        if (_heldItemBustRuns.Count == 0) return [];
+        var runs = _heldItemBustRuns.ToArray();
+        _heldItemBustRuns.Clear();
+        return runs;
+    }
+
+    private readonly Queue<AreaScriptedUse> _heldItemBustRuns = new();
 
     /// <summary>ARC-SCRIPT-2501: the rules of the latest run this host began, which a destroy point run nested in that run's effects takes (the original has one executor; the rule mode is the session's).</summary>
     private ScrRuleProfile Remember(ScrRuleProfile rules) => _lastRules = rules;

@@ -162,6 +162,51 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
+    // ARC-SCRIPT-4206 (OD15): a held item that broke runs its BUST point through the same host run, with the PC, another object or nobody as the triggerer, and the run is kept for the viewer.
+    [TestMethod]
+    public void A_held_items_bust_runs_with_the_named_breaker_and_is_kept_for_the_viewer()
+    {
+        const int ArmourType = 7;
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var armour = Row(1, ArmourType, 0, 830);
+            var plain = Row(2, ArmourType, 0, 0);
+            var golem = Row(3, Npc, 0, 0);
+            var probe = new Probe();
+            var (host, _) = Hosts(session, content, probe, true, armour, plain, golem);
+            var rules = session.Rules.Scripts;
+            Assert.AreEqual(830, host.RunHeldItemBust(AreaUseScriptHost.EntityId(armour), SessionEventKinds.PlayerEntity, rules).Run?.Script);
+            Assert.IsTrue(host.GlobalFlag(BustFlag));
+            host.RunHeldItemBust(AreaUseScriptHost.EntityId(armour), AreaUseScriptHost.EntityId(golem), rules);
+            CollectionAssert.AreEqual(new[] { $"{Arcanum.Simulation.Ai.AiSchedulerRules.Pc}:4", $"{AreaUseScriptHost.EntityId(golem)}:4" }, probe.Damaged);
+            Assert.AreEqual(2, host.TakeHeldItemBustRuns().Count);
+            Assert.IsNull(host.RunHeldItemBust(AreaUseScriptHost.EntityId(plain), null, rules).Run);
+            Assert.IsNull(host.RunHeldItemBust("kit:1", null, rules).Run, "an item with no row runs nothing");
+            Assert.AreEqual(0, host.TakeHeldItemBustRuns().Count);
+        });
+    }
+
+    // ARC-SCRIPT-4206: an item carried here from another map reads its origin map's row for the run.
+    [TestMethod]
+    public void A_carried_held_items_bust_runs_through_the_row_of_its_origin_map()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(runtimeMap: 2);
+            var row = Row(1, 7, 0, 845);
+            var entity = AreaUseScriptHost.EntityId(row);
+            var seed = new SessionMapInventorySeed([], [new SessionSeedItem(entity, new(new SessionItemKind(SessionItemType.Armor, 2120, 1, 2), 1, 0, 0, null, []), new(10, 10))]);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(2), seed).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItem(session.Version, entity, _ => SessionInsertVerdict.Accepted).Disposition);
+            var (host, _) = Hosts(session, content, new Probe(), true);
+            Assert.IsNull(host.RunHeldItemBust(entity, null, session.Rules.Scripts).Run, "without the origin row the host knows no point");
+            host.OtherMapRow = obj => obj.Map == 2 && obj.Code == entity ? row : null;
+            Assert.AreEqual(845, host.RunHeldItemBust(entity, null, session.Rules.Scripts).Run?.Script);
+            Assert.IsTrue(host.GlobalFlag(BustFlag));
+        });
+    }
+
     // ARC-SCRIPT-2338 (BS1): the bust host applies the story effects of the run as the use host does (the quest, rumor and reputation requests for the PC, a script eye candy for the viewer); the heartbeat set alone refuses them.
     [TestMethod]
     public void A_bust_script_applies_the_quest_rumor_and_reputation_commands_and_the_eye_candy_of_its_run()
