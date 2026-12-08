@@ -105,6 +105,8 @@ public partial class TerrainViewerApp
     private void ShowDestroyPointRuns(AreaUseScriptHost host, string entity)
     {
         foreach (var run in host.TakeDestroyPointRuns()) TakeBreakRunOutput(host, entity, run, "destroy point");
+        // ARC-SCRIPT-4206: and the BUST runs of worn or held items that broke.
+        foreach (var run in host.TakeHeldItemBustRuns()) TakeBreakRunOutput(host, entity, run, "bust script");
     }
 
     /// <summary>

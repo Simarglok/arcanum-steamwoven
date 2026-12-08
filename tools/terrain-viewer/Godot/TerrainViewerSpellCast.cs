@@ -975,8 +975,8 @@ public partial class TerrainViewerApp
     private const int MaxObjectBreakRounds = 8;
 
     /// <summary>ARC-COMBAT-025 (OD1–OD4, OD12): the hits that same damage dealt to items (lying on the ground or worn by a critter since an acid), logged with
-    /// what the host owes: the trap and the BUST script of an item lying on the map run as for any broken object (ARC-DEV-260, <see cref="RunObjectBreakSteps"/>); a worn item has
-    /// no map row, so its BUST script is not run.</summary>
+    /// what the host owes: the trap and the BUST script of an item lying on the map run as for any broken object (ARC-DEV-260, <see cref="RunObjectBreakSteps"/>); a worn item's
+    /// BUST script already ran inside the damage step (ARC-SCRIPT-4206, <see cref="HeldItemBroke"/>).</summary>
     private void LogItemHits()
     {
         // A trap or script of a break is running: the hits its damage queues wait for the loop that runs it.

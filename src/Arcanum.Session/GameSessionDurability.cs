@@ -54,6 +54,9 @@ public static class SessionItemUseLimits
     public const int MaxUses = 1_000_000;
 }
 
+/// <summary>ARC-SCRIPT-4206: the damaged item is held by a critter, and <see cref="Breaker"/> (an entity, null for none) is who a break of it names.</summary>
+internal readonly record struct HeldItemBreak(string? Breaker);
+
 /// <summary>
 /// Outcome of a durability call: the item's condition afterwards (null when it was deleted), the break step it reached, and
 /// the hero's wear slot it left (a first break or a deletion of an item the hero wore). For an item an NPC wears, taking it off on a break is
@@ -148,11 +151,11 @@ public sealed partial class GameSessionOwner
     /// with <paramref name="destroyPoint"/> a deleting break first asks the attached item destroy gate (<see cref="AttachItemDestroyGate"/>), as the original's break does through the object destroy (ARC-SCRIPT-2722, ledger BS3g).
     /// ARC-SCRIPT-2749: the wear paths (<see cref="ApplyAttackWear"/>, <see cref="ApplyArmorWear"/>) ask it too; the plain public overloads (scripts, tests, other callers) do not.
     /// </summary>
-    internal ItemDurabilityResult DamageItem(GameSessionVersion expected, string entity, ItemCondition baseline, int amount, bool destroyPoint)
+    internal ItemDurabilityResult DamageItem(GameSessionVersion expected, string entity, ItemCondition baseline, int amount, bool destroyPoint, HeldItemBreak? heldBy = null)
     {
         ThrowIfDisposed();
         if (amount is < 0 or > ItemDurabilityLimits.MaxDamageStep) return RejectDurability(GameSessionFailure.InvalidItem);
-        return DurabilityWrite(expected, entity, baseline, current => ItemDurabilityRules.AddDamage(current, amount), destroyPoint);
+        return DurabilityWrite(expected, entity, baseline, current => ItemDurabilityRules.AddDamage(current, amount), destroyPoint, heldBy);
     }
 
     /// <summary>Deletes an item the session tracks at once, without a break (the "destroy weapon" critical, combat core C21).
@@ -201,7 +204,7 @@ public sealed partial class GameSessionOwner
     }
 
     private ItemDurabilityResult DurabilityWrite(GameSessionVersion expected, string entity, ItemCondition baseline,
-        Func<ItemCondition, ItemDamageOutcome> rule, bool destroyPoint = false)
+        Func<ItemCondition, ItemDamageOutcome> rule, bool destroyPoint = false, HeldItemBreak? heldBy = null)
     {
         if (!SessionValidation.Entity(entity) || !ItemDurabilityRules.IsValid(baseline)) return RejectDurability(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectDurability(GameSessionFailure.StaleVersion);
@@ -248,7 +251,22 @@ public sealed partial class GameSessionOwner
             else _equipment.Worn[worn] = _equipment.Worn[worn] with { Item = Conditioned(_equipment.Worn[worn].Item, outcome.Condition) };
         }
         Revise();
+        // ARC-SCRIPT-4206 (ledger DU4, OD15, IBS3, IBS5): a first break of an item a critter holds runs the item's BUST point after the take-off. The run may change the session, so the version is read after it.
+        if (outcome.Break == ItemBreakStep.Broken && heldBy is { } broke) _heldItemBust?.Invoke(entity, broke.Breaker);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, outcome.Condition, outcome.Break, unworn, Version);
+    }
+
+    private Action<string, string?>? _heldItemBust;
+
+    /// <summary>
+    /// ARC-SCRIPT-4206: attaches the host's run of the BUST point (30) of an item a critter holds. It is called once, inside the damage step, right after the first break took the item off: by the wear paths (the attack's attacker is the breaker; the armour wear of a damage with no attacker names none) and by
+    /// <see cref="DamageItemUnattacked"/> for a carried item. <paramref name="hook"/> gets the item's entity and the breaker's (<see cref="SessionEventKinds.PlayerEntity"/> for the hero, null for none). An item lying on the map is not asked: its break is the host's steps (<see cref="SessionObjectHostSteps.BustScript"/>).
+    /// Not state: never saved, the host attaches it again after a restore; null detaches it.
+    /// </summary>
+    public void AttachHeldItemBust(Action<string, string?>? hook)
+    {
+        ThrowIfDisposed();
+        _heldItemBust = hook;
     }
 
     /// <summary>An item of the hero's kit, one the PC took or made, a made item added to an NPC (ARC-WORLD-055), or one an attached seed

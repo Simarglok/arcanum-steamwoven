@@ -258,6 +258,43 @@ public sealed class AttackWearStateTests
             attacker: GolemSide(new Dictionary<EquipmentSlot, SessionWearItem>()), target: HeroSide(owner)).Failure, "no weapon to wear");
     }
 
+    // ARC-SCRIPT-4206 (DU4, OD15, IBS3, IBS5): the first break of a held item asks the host's BUST run once, after the take-off, with the attack's attacker.
+    [TestMethod]
+    public void AHerosWornItemThatBreaksAsksItsBustRunOnceAfterTheTakeOff()
+    {
+        using var owner = Owner();
+        var mail = new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium } };
+        Assert.AreEqual(GameSessionFailure.None, owner.Equip(owner.Version, "kit:2", EquipmentSlot.Armor, new(Kit[1].Kind, [], false, mail), (_, _) => true, Accept).Failure);
+        var asked = new List<(string Item, string? Breaker, bool Worn, bool Broken)>();
+        owner.AttachHeldItemBust((item, breaker) => asked.Add((item, breaker, owner.QueryEquipment().Worn.Any(worn => worn.Entity == item), owner.QueryItemCondition(item, new(20, 0, 0, false))!.Value.Broken)));
+        var wear = Wear(slot: EquipmentSlot.Armor, armor: 10);
+        Apply(owner, wear, attacker: GolemSide(), target: HeroSide(owner));
+        Assert.AreEqual(0, asked.Count, "a wear that breaks nothing asks nothing");
+        Assert.AreEqual(ItemBreakStep.Broken, Single(Apply(owner, wear, attacker: GolemSide(), target: HeroSide(owner))).Item!.Value.Break);
+        CollectionAssert.AreEqual(new[] { ("kit:2", (string?)Golem, false, true) }, asked, "once, the attacker the breaker, the item already off and busted");
+    }
+
+    [TestMethod]
+    public void TheAttackersOwnWeaponAndAnNpcsArmourNameTheAttackerAndAnAttackerlessWearNobody()
+    {
+        using var owner = Owner();
+        var asked = new List<(string, string?)>();
+        owner.AttachHeldItemBust((item, breaker) => asked.Add((item, breaker)));
+        // The hero's attack wears the golem's armour and its own side; a golem's own weapon on a hard target names the golem.
+        Apply(owner, Wear(slot: EquipmentSlot.Armor, armor: 15));
+        Apply(owner, Wear(kind: AttackerWearKind.Weapon, amount: 15), attacker: GolemSide(), target: HeroSide(owner));
+        // A critical self-hit: the wearer is the attacker, so the breaker is the item's own holder.
+        Apply(owner, Wear(DamageRecipient.Attacker, slot: EquipmentSlot.Helmet, armor: 15), attacker: GolemSide(), target: HeroSide(owner));
+        // The fire's armour wear has no attacker, and the critical weapon damage names the attack's.
+        owner.ApplyArmorWear(owner.Version, GolemSide(new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Armor] = GolemItems[EquipmentSlot.Boots] }));
+        owner.ApplyArmorWear(owner.Version, GolemSide(new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Armor] = GolemItems[EquipmentSlot.Boots] }));
+        Apply(owner, Wear(weapon: 15));
+        CollectionAssert.AreEqual(new (string, string?)[]
+        {
+            ("golem-vest", SessionEventKinds.PlayerEntity), ("golem-sword", Golem), ("golem-helmet", Golem), ("golem-boots", null),
+        }, asked);
+    }
+
     [TestMethod]
     public void WearValuesComeFromAnItemsStoredFields()
     {

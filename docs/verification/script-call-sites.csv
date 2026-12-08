@@ -6,7 +6,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x0043F30D,object,0x0043F1C0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,respawning scenery; every break
 0x0043F42A,object,0x0043F1C0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,first break of scenery
 0x0043F4C0,object,0x0043F1C0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,trap object
-0x0043F574,object,0x0043F1C0,30,partial,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,#4206,item break: a lying item runs it; a worn or held one does not
+0x0043F574,object,0x0043F1C0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust;src/Arcanum.World/AreaUseScripts.cs#RunHeldItemBust>RunBust,,item break: a lying item from the break steps; a worn or held one from the session's hook after the take-off (ledger IBS5)
 0x0044B1D6,object,0x0044B170,operand,built,src/Arcanum.Scripting/Scr/ScrInterpreter.cs#CallEx,,call script ex: the object slot of the point the operand names
 0x00452EEB,object,0x00452ED0,1,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#UseScriptOfCast>RunUseScript,,spell Use component
 0x0045DA57,object,0x0045DA20,12,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#DyingGoesOn>RunDying,,every death step
