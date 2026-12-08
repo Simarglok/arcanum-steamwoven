@@ -258,7 +258,7 @@ public sealed class AttackWearStateTests
             attacker: GolemSide(new Dictionary<EquipmentSlot, SessionWearItem>()), target: HeroSide(owner)).Failure, "no weapon to wear");
     }
 
-    // ARC-SCRIPT-4206 (DU4, OD15, IB2): the first break of a held item asks the host's BUST run once, after the take-off, with the attack's attacker.
+    // ARC-SCRIPT-4206 (DU4, OD15, IBS3, IBS5): the first break of a held item asks the host's BUST run once, after the take-off, with the attack's attacker.
     [TestMethod]
     public void AHerosWornItemThatBreaksAsksItsBustRunOnceAfterTheTakeOff()
     {

@@ -2243,9 +2243,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     /// <summary>
-    /// ARC-SCRIPT-4206 (ledger DU4, OD15, IB2): the BUST point of an item a critter holds that has just broken, the session's hook (<see cref="GameSessionOwner.AttachHeldItemBust"/>): <see cref="RunBust"/> with the breaker
+    /// ARC-SCRIPT-4206 (ledger DU4, OD15, IBS5): the BUST point of an item a critter holds that has just broken, the session's hook (<see cref="GameSessionOwner.AttachHeldItemBust"/>): <see cref="RunBust"/> with the breaker
     /// the session names (<see cref="SessionEventKinds.PlayerEntity"/>: the PC; another entity: that object of the shown map; null: none). A run is kept for the viewer (<see cref="TakeHeldItemBustRuns"/>); its answer is ignored.
-    /// An item with no row the host reads (a kit or made item) runs nothing: no installed prototype carries the point (ledger IB1).
+    /// An item with no row the host reads (a kit or made item) runs nothing: no installed prototype carries the point (ledger IBS1).
     /// </summary>
     public AreaScriptedUse RunHeldItemBust(string item, string? breaker, ScrRuleProfile rules)
     {

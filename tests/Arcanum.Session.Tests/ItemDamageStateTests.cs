@@ -70,7 +70,6 @@ public sealed class ItemDamageStateTests
         Assert.AreEqual(GameSessionFailure.ObjectUnavailable, owner.DamageItemUnattacked(owner.Version, Vase, Glass, 1, true).Failure, "a deleted item takes nothing");
     }
 
-    // ARC-SCRIPT-2722 (ledger OD12, TD2): the deleting break calls the object destroy (0x43CCA0), whose destroy point (2) can answer 0: the item stays as it is.
     // ARC-SCRIPT-4206 (OD16, OD15): a carried item the damage breaks has its BUST point run by the session's hook with the damage's attacker, so the host owes only the sound; an item on the ground keeps the host step.
     [TestMethod]
     public void ACarriedItemsBreakAsksItsBustRunAndAGroundItemsDoesNot()
@@ -86,6 +85,7 @@ public sealed class ItemDamageStateTests
         CollectionAssert.AreEqual(new (string, string?)[] { ("knife", SessionEventKinds.PlayerEntity) }, asked);
     }
 
+    // ARC-SCRIPT-2722 (ledger OD12, TD2): the deleting break calls the object destroy (0x43CCA0), whose destroy point (2) can answer 0: the item stays as it is.
     [TestMethod]
     public void ADeletingBreakAsksTheItemDestroyGateAndAnAnswerOfNoKeepsTheItem()
     {

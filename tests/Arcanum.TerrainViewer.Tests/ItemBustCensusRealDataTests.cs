@@ -67,7 +67,7 @@ public sealed class ItemBustCensusRealDataTests
         foreach (var (type, prototype, holder) in holders) report.Add($"held by: item type {type} prototype {prototype} holder type {holder}");
         if (Environment.GetEnvironmentVariable("ARC_ITEM_BUST_REPORT") is { Length: > 0 } output) File.WriteAllLines(output, report);
         foreach (var line in report) Console.WriteLine("ITEM-BUST-CENSUS|" + line);
-        // Ledger IB1: no item prototype carries the point; the installed maps hold it on two armour objects (script 1256) and one generic item (script 1808), each in an NPC's pack, and the BUST set admits both scripts.
+        // Ledger IBS1: no item prototype carries the point; the installed maps hold it on two armour objects (script 1256) and one generic item (script 1808), each in an NPC's pack, and the BUST set admits both scripts.
         CollectionAssert.AreEqual(new[] { ("mobile arcanum1-024-fixed", 14, 1808, 1), ("mobile void - arronax's interior", 7, 1256, 2) },
             counts.Where(c => c.Key.Type is >= FirstItemType and <= LastItemType).Select(c => (c.Key.Where, c.Key.Type, c.Key.Script, c.Value)).ToArray());
         CollectionAssert.AreEqual(new[] { (7, 8181, NpcType), (7, 8181, NpcType), (14, 15085, NpcType) }, holders.Order().ToArray());

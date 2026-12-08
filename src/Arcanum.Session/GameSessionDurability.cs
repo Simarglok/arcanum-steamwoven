@@ -251,7 +251,7 @@ public sealed partial class GameSessionOwner
             else _equipment.Worn[worn] = _equipment.Worn[worn] with { Item = Conditioned(_equipment.Worn[worn].Item, outcome.Condition) };
         }
         Revise();
-        // ARC-SCRIPT-4206 (ledger DU4, OD15, IB2): a first break of an item a critter holds runs the item's BUST point after the take-off. The run may change the session, so the version is read after it.
+        // ARC-SCRIPT-4206 (ledger DU4, OD15, IBS3, IBS5): a first break of an item a critter holds runs the item's BUST point after the take-off. The run may change the session, so the version is read after it.
         if (outcome.Break == ItemBreakStep.Broken && heldBy is { } broke) _heldItemBust?.Invoke(entity, broke.Breaker);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, outcome.Condition, outcome.Break, unworn, Version);
     }
