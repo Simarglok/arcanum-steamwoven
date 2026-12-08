@@ -67,6 +67,9 @@ def build_record(art: int, drawing: Path, picture: np.ndarray, template: np.ndar
     fitted = core.register(cutout, core.original_ink(picture, template), mask)
     params = (fitted["sx"], fitted["sy"], fitted["tx"], fitted["ty"])
     cutout, plain = core.warp(cutout, params), core.warp(plain, params)
+    ring = core.MIRRORED_RINGS.get(art)
+    if ring:                                            # after the fit: the region is in units of the picture
+        cutout, plain = core.mirror_rows(cutout, ring), core.mirror_rows(plain, ring)
     ink, colour = core.recolour(cutout, picture, template, mask, art in core.FLAT_EMBLEMS)
     layer = core.multiply_layer(ink, cutout)
     canvas = page.compose(layer)
@@ -76,7 +79,7 @@ def build_record(art: int, drawing: Path, picture: np.ndarray, template: np.ndar
         failures.append(f"fit: needs scale {fitted['sx']}, {fitted['sy']} and shift {fitted['tx']}, {fitted['ty']}, outside "
                         f"{core.MAX_SCALE:.0%} / {core.MAX_SHIFT:g} units: generate again")
     failures += [f"shape: {f}" for f in shape.pop("failures")]
-    numbers = {"fit": fitted, "shape": shape, "recolour": colour,
+    numbers = {"fit": fitted, "shape": shape, "recolour": colour, "mirrored_ring": ring,
                "cut": {k: report[k] for k in ("key", "despill", "spill", "halo_final", "specks_removed_px") if k in report},
                "failures": failures}
     return {"cutout": np.clip(np.rint(cutout), 0, 255).astype(np.uint8), "plain": np.clip(np.rint(plain), 0, 255).astype(np.uint8),
@@ -106,7 +109,7 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Pa
             failed += 1
             print(f"{art} {arts[art]}: FAIL (not built)\n    {error}", flush=True)
             continue
-        made.update(art=art, name=arts[art], picture=picture, pack=pack_frame(pack, arts[art]), drawing=drawing.name, note=(notes or {}).get(art))
+        made.update(art=art, name=arts[art], picture=picture, pack=pack_frame(pack, arts[art]), drawing=drawing.name, note=" ".join(filter(None, [core.RING_NOTE if art in core.MIRRORED_RINGS else None, (notes or {}).get(art)])) or None)
         folder.mkdir(exist_ok=True)
         Image.fromarray(made["cutout"], "RGBA").save(folder / "cutout.png")
         Image.fromarray(made["ink"], "RGB").save(folder / "ink.png")
@@ -117,6 +120,8 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Pa
         failures = made["numbers"]["failures"]
         failed += bool(failures)
         print(f"{art} {arts[art]}: {'FAIL' if failures else 'PASS'} ({time.monotonic() - started:.0f} s)", flush=True)
+        if made["numbers"]["mirrored_ring"]:
+            print(f"    mirrored by rule: {core.MIRRORED_RINGS[art]}")
         for reason in failures:
             print(f"    {reason}")
         results.append(made)
