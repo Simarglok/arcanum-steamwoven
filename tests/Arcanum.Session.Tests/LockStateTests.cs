@@ -58,6 +58,22 @@ public sealed class LockStateTests
         Assert.AreEqual(3, owner.Version.Revision);
     }
 
+    // ARC-SCRIPT-4154 (ledger Q6): the one destroyed test covers every kind that names an object, so a chest broken after its unlock keeps its lock state.
+    [TestMethod]
+    public void A_lock_event_of_a_destroyed_container_is_dropped()
+    {
+        using var owner = Create();
+        Changed(owner.SetOpenableLocked(owner.Version, Chest, Box, false), owner, 1);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, null,
+            [new(Exterior, MapChangeKey.ForEntity(Chest.Entity, "object.condition"), (long)SessionObjectCondition.Destroyed)]).Disposition);
+        Advance(owner, Hour);
+        var pass = owner.ProcessEvents(new World());
+        Assert.AreEqual(0, pass.Locks.Count);
+        Assert.AreEqual(GameEventOutcomeKind.EntityMissing, pass.Pass!.Outcomes.Single().Kind);
+        Assert.AreEqual(0, owner.QueryEvents().Count);
+        Assert.IsFalse(owner.QueryOpenable(Chest, Box).Locked);
+    }
+
     [TestMethod]
     public void A_jam_lasts_a_day_and_its_event_also_locks_an_unlocked_object()
     {

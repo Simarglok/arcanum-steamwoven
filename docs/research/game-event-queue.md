@@ -238,6 +238,36 @@ body decay fire at once and a resting NPC heal for the whole absence.
 Delivered; see the [event queue runtime](../world/game-event-queue-runtime.md) and the [game clock runtime](../world/game-clock-runtime.md).
 The table of the research date (clock and admission delivered, queue absent) is dropped as outdated.
 
+### Events whose object is destroyed (ARC-SCRIPT-4154)
+
+Q6 holds for every kind with an object parameter, and so does the pass: one test of the session's records (`GameSessionOwner.ObjectDestroyed`),
+before the host's existence answer, which reads the map's rows and still lists a destroyed object. Destroyed is the destroy's field or the
+destroyed condition of a map object, a deleted item, or a created object the session no longer holds. A mobile object's record is found by its
+identity, so a companion's destroy recorded on its home map counts. Dead, off and busted objects are not destroyed. A dropped event is
+`EntityMissing`; no save schema change; both modes. Events a save already holds are dropped when they come due.
+
+Reachability on the installed 1.0.7.4 data (owner rule 2026-12-02). The census of deferred calls is the opt-in test
+`ScrDeferredCallObjectCensusRealDataTests`: 305 call-in and call-at clauses in 182 scripts; 81 scripts destroy or transform an object; 53 calls
+run a script that does (8 calls come from one). The other kinds are judged from where our code schedules and cancels them, not from a run.
+
+| Kind | Can a destroyed object have one pending? | Evidence |
+| --- | --- | --- |
+| `scr.call` | yes | scripts 1272, 2140-2150, 2205, 2978 and 3047 queue script 2885, which destroys its triggerer; 1037 and 1525 call themselves and destroy their attachee; a destroy by anything else (another script, a broken object, a body's decay) leaves a queued call of that object pending |
+| `life.npc.fatigue`, `life.npc.poison-damage`, `life.npc.poison-recovery`, `life.npc.resting`, `life.npc.encumbrance` | yes | any damaged or loaded NPC may be destroyed by a script; no destroy removes these events |
+| `lock.reset` | yes | an unlocked chest or door may be broken or script-destroyed within the hour; no destroy removes the event |
+| `body.decay` | yes | a script destroys a dead map NPC before its day is over (its handler had its own test, now the shared one; a created critter's destroy removes the event) |
+| `combat.focus.wipe` | yes | the dead NPC may be destroyed (a script, its body's decay) while the wipe waits for the killer to leave |
+| `inventory.restock` | yes | a merchant may be destroyed, or its body decay, within the 12-24 hours |
+| `ai.tick` | yes | installed heartbeats 2749 and 1338 (ARC-SCRIPT-4146); a destroy removes the tick, and a tick an older save holds is dropped by the shared test |
+| `object.respawn` | not found | a switched-off scenery cannot be damaged; covered by the shared test, no case built |
+| `party.wait` | no (removed with the destroy) | the follower's destroy and a created critter's removal cancel the wait timers; the shared test covers a destroy with no cell, which does not |
+| `item.decay` | no (removed with the destroy) | the item's destroy cancels its decay |
+| `item.recharge` | no (removed with the destroy) | the item's destroy removes its recharge events; the handler, which checks its own item, would do nothing for a destroyed one |
+| `goal.step` | no | the destroy kills the object's runs |
+| `trap.device` | not an object parameter | its entity only names the map (the marker, or the consumed device); whether the original's event holds the marker as a parameter was not read: no installed way to destroy the marker in its fuse time was looked for |
+
+The magic and real-time kinds hold no object parameter; spell runs learn of a destroyed object from their hosts.
+
 ## 7. Anomalies recorded, not adopted
 
 **Original check (ARC-RES-048):** these rows were checked in the retail 1.0.7.4 executable; the verdicts in the [verification ledger](ledger/scripts.md#scripts-event-queue-and-randomness-arc-res-042-arc-res-045-arc-script-007-arc-res-046-arc-world-019) supersede the earlier readings below where they differ.

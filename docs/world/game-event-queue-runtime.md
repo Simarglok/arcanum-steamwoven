@@ -27,7 +27,7 @@ The source behaviour is read in the research note; this component takes these de
 | One queue | All maps share one queue; each event carries a scope map (0 for a global kind, else the map of its entities). An event of a map that is not active stays pending and fires late when the map is active again. | owner decision OQ3 |
 | Same-pass exclusion | Events scheduled while a pass runs (by a handler) are not eligible in that pass, whatever their deadline: the pass admits only sequence numbers below the one it started with. | Q4, Q5 |
 | Budget | A pass takes at most its budget of events off the queue (fired or dropped), one budget for all three domains, and reports whether eligible due events were left. Default limit 500, the source's guard. | Q8, TE5 |
-| Missing entities | One rule at fire time: an event that names an entity the caller reports missing is dropped with outcome `EntityMissing`, and its handler does not run. | Q6, TE6, TE9 |
+| Missing entities | One rule at fire time: an event that names an entity the caller reports missing is dropped with outcome `EntityMissing`, and its handler does not run. The session reports a destroyed object missing from its own records, whatever the host's rows say ([ARC-SCRIPT-4154](../research/game-event-queue.md#events-whose-object-is-destroyed-arc-script-4154)). | Q6, TE6, TE9 |
 | Outcomes | Every event a pass takes is reported: `Fired`, `HandlerRefused` or `EntityMissing`. | Q7, TE7 |
 | Cancellation | By kind and a predicate: any, remove all, and remove first, which removes exactly the first match in queue order. | Q9, TE4 |
 | Uniqueness | Per kind: many, replace, keep existing, merge, over a key made of leading payload slots. | Q10 |
