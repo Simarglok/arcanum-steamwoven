@@ -454,12 +454,15 @@ applies:
 
 1. exactly one open epic that does not continue `#X` plainly covers the issue's
    topic (G's rules: whole bodies read, the narrower of an epic and its sub-epic,
-   a full epic is not a choice): move it there;
+   a full epic is not a choice): move it there. Skip this step when `#X`'s body
+   says the issue waits (for the owner's start, for another epic): only a
+   continuation keeps that rule for fix E;
 2. an open continuation of `#X` with a free place exists: move it there (of
    several, the lowest number);
-3. `#X` has no continuation at all, open or closed, no open epic plainly covers
-   the topic or two or more do, and `#X` is by `Simarglok` with one `type:*` and
-   an `area:*` label: run the block above once with `create=yes`, then move this
+3. `#X` has no continuation at all, open or closed; no open epic plainly covers
+   the topic, two or more do, or step 1 was skipped; `#X` is by `Simarglok` with
+   one `type:*` and an `area:*` label; and at least one of the run's 25 moves is
+   left: run the block above once with `create=yes`, then move this
    and the other such issues of `#X` into the new epic, whose number the command
    printed.
 
