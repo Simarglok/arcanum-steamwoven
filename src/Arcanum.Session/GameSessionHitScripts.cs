@@ -13,8 +13,10 @@ namespace Arcanum.Session;
 /// the victim is the attacker itself, so the host passes the attacker as the extra object of the weapon's points and as the triggerer of its own critter-hits point (26).
 /// ARC-SCRIPT-2724 (0x4B2F60): <see cref="Generic"/> marks a projectile whose parent item is a generic item (an NPC's thrown grenade: no weapon block, <see cref="WeaponKind.ThrownItem"/>), not a weapon item (object type 5):
 /// the projectile path's critical-hit point (34) asks for a weapon item, so the host runs it for no generic item.
+/// ARC-SCRIPT-4204 (ledger WM1–WM6; the miss branch of 0x4B3770 and 0x4B2F60): <see cref="Miss"/> marks a swing or an instant shot that missed (a failed roll, a dodge, a cancelled magick or tech weapon): the host runs the weapon's
+/// miss script (8) only, with the victim as the extra object; no hit, critical or critter-hits point. It is raised only for an attack with a weapon item. The critical-miss point (35) has no event: a critical miss is a self-hit before this step.
 /// </summary>
-public readonly record struct SessionHitScriptEvent(string? Weapon, bool Critical, bool Projectile, bool Thrown = false, bool SelfHit = false, bool Generic = false)
+public readonly record struct SessionHitScriptEvent(string? Weapon, bool Critical, bool Projectile, bool Thrown = false, bool SelfHit = false, bool Generic = false, bool Miss = false)
 {
     /// <summary>
     /// ARC-SCRIPT-2724 (ledger CP2, the projectile path's weapon-item test): whether the weapon's critical-hit script (point 34) runs for the hit: a critical hit runs it; on the projectile path only when the parent item is a weapon item
@@ -45,16 +47,18 @@ public sealed partial class GameSessionOwner
 {
     /// <summary>
     /// ARC-SCRIPT-2841 (0x4B3170 → 0x4B6410 → 0x4B3770, ranged without projectile art 0x4B2F60): the combat-point event of a resolved attack, or null when none runs. A hit or critical hit runs when <paramref name="hitLands"/> (a shot that flies asks at its strike instead);
-    /// a critical miss turned on the attacker runs for its self-hit when <paramref name="selfHitRuns"/>: the original's self-hit has a hit step only where the attack is resolved at once (a swing, a shot with no projectile art); a projectile that flies, a throw included,
-    /// ends at once on the attacker's own tile and runs no hit step at all (ARC-SCRIPT-2841 exe read), so those callers pass false. The event's <see cref="SessionHitScriptEvent.Critical"/> is the self-hit's critical flag (point 34). A plain miss, a dodge and a refusal run nothing here.
+    /// a critical miss turned on the attacker runs for its self-hit when <paramref name="atOnce"/>: the original's self-hit has a hit step only where the attack is resolved at once (a swing, a shot with no projectile art); a projectile that flies, a throw included,
+    /// ends at once on the attacker's own tile and runs no hit step at all (ARC-SCRIPT-2841 exe read), so those callers pass false. The event's <see cref="SessionHitScriptEvent.Critical"/> is the self-hit's critical flag (point 34).
+    /// ARC-SCRIPT-4204: a miss (a dodge included) of a weapon item runs the miss event when <paramref name="atOnce"/> too; a flying shot's miss runs at its range end (<see cref="SessionShotEndScripts"/>). A refusal and a miss with no weapon item run nothing.
     /// </summary>
-    private static SessionHitScriptEvent? HitScriptEventOf(AttackResolution resolution, bool hitLands, bool selfHitRuns, SessionHitScriptEvent hit)
+    private static SessionHitScriptEvent? HitScriptEventOf(AttackResolution resolution, bool hitLands, bool atOnce, SessionHitScriptEvent hit)
     {
         if (resolution.Refusal != AttackRefusal.None) return null;
         return resolution.Outcome switch
         {
             AttackOutcome.Hit or AttackOutcome.CriticalHit when hitLands => hit with { Critical = resolution.Outcome == AttackOutcome.CriticalHit },
-            AttackOutcome.CriticalMiss when selfHitRuns && resolution.Damage is { Recipient: DamageRecipient.Attacker } => hit with { Critical = resolution.CriticalSelfHit, SelfHit = true },
+            AttackOutcome.CriticalMiss when atOnce && resolution.Damage is { Recipient: DamageRecipient.Attacker } => hit with { Critical = resolution.CriticalSelfHit, SelfHit = true },
+            AttackOutcome.Miss when atOnce && hit.Weapon is not null => hit with { Miss = true },
             _ => null,
         };
     }
