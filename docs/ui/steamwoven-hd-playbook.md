@@ -167,7 +167,6 @@ steps, minus the card) that runs `steamwoven-hd`
 
 | Issue | Decision |
 | --- | --- |
-| #3152 | Schematic records as a constructor: object style and source (pilot first); gates #2486 and #2933 |
 | #3454 | Relit shader rework: decide after #3451 and #3452 |
 | #2202 | The owner's own check of the fonts in the game |
 | #3072 to #3075 | Fit tool improvements: defer or close (little use under rule P) |
