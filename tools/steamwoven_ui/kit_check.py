@@ -11,6 +11,8 @@ Masters on disk (ARC-UI-2483): unless `--no-masters`, every part with status mas
 of the main checkout, `--masters DIR` names another) must carry its transparency in the alpha channel alone: a pixel with alpha above 0 that has the colour of the generation
 ground (magenta: red and blue both above 100 and the smaller of them 90 above green; on the outer two lines of the master also the darker violet blends: both above 30 and 40 above green) is a leaked key colour and fails. A master missing from the folder is counted, not failed (the
 masters are local files); a folder that does not exist skips the check and says so.
+
+Socketed parts (ARC-DEV-4214, `socket_check.py`): in the same folder every face that stands in a socket must have its alpha centred on that socket and no light or dark fringe on its alpha edge; each failing face is a line with its id, state and number.
 """
 from __future__ import annotations
 
@@ -431,6 +433,12 @@ def check_masters(manifest: dict, masters: Path) -> tuple[list[str], int, int]:
     return errors, checked, missing
 
 
+def check_sockets(manifest: dict, masters: Path):
+    """ARC-DEV-4214: the centre and the alpha edge of the manifest's socketed parts that are on disk (`socket_check.Report`)."""
+    from tools.steamwoven_ui import socket_check  # noqa: PLC0415  (its tools import this module)
+    return socket_check.check_folder(masters, {part["id"] for part in manifest["parts"]})
+
+
 def load_manifest(path: Path = MANIFEST) -> object:
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
@@ -467,14 +475,23 @@ def main(argv: list[str] | None = None) -> int:
             masters = fit.default_local_root() / "masters"
         if masters.is_dir():
             problems, checked, absent = check_masters(manifest, masters)
+            for line in problems[:60]:
+                print(line)
+            sockets = check_sockets(manifest, masters)
+            for finding in sockets.findings:
+                print(finding.line())
+            failed = []
             if problems:
-                for line in problems[:60]:
-                    print(line)
-                print(f"KIT CHECK FAIL: {len(problems)} master(s) with a leaked ground colour" + (" (first 60 shown)" if len(problems) > 60 else ""))
+                failed.append(f"{len(problems)} master(s) with a leaked ground colour" + (" (first 60 shown)" if len(problems) > 60 else ""))
+            if sockets.findings:
+                failed.append(f"{len(sockets.findings)} centring or edge finding(s) on {len({f.part for f in sockets.findings})} socketed part(s)")
+            if failed:
+                print("KIT CHECK FAIL: " + "; ".join(failed))
                 return 1
-            note = f", masters {checked} looked at for ground colour ({absent} not on disk)"
+            note = (f", masters {checked} looked at for ground colour ({absent} not on disk), "
+                    f"{sockets.parts} socketed parts ({sockets.faces} faces) centred with clean edges")
         else:
-            note = f", masters folder {masters} not found: ground colour not checked"
+            note = f", masters folder {masters} not found: ground colour not checked, centring and edges not checked"
     parts = manifest["parts"]
     kinds: dict[str, int] = {}
     for part in parts:

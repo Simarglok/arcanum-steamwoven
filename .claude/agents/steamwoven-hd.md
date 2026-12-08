@@ -68,7 +68,10 @@ can decide.
 Build the composite the playbook's "How a look is approved" asks for: original |
 before | after (labelled alternatives), a real-size 2560x1440 row, every state,
 the part at its real place in the game for wiring; the measured numbers beside
-it. Labels in English. Save every image with
+it. For a button or hardware part it also carries the per-state centre offsets and
+the 4x join crops of the playbook's
+[Centring and edges](../../docs/ui/steamwoven-hd-playbook.md#centring-and-edges);
+without them it does not go to the owner. Labels in English. Save every image with
 `python3 -B tools/steamwoven_ui/image_archive.py add <TASK> ... --kind composite`
 and give the archived path. Before returning, review it yourself against the
 playbook's review checklist and fix what you can.
@@ -102,4 +105,6 @@ write.
 - Format: `lesson-<slug>.md`, frontmatter `name`, `description`, `date`,
   `source` (issue or PR), `agent`; body "What went wrong" / "Do instead" /
   "Why"; one line for it in `MEMORY.md`. Update a lesson that covers it rather
-  than add a duplicate.
+  than add a duplicate; if the mistake happened again, add a `repeats:` entry.
+- Read `MEMORY.md` from disk right before changing it, even when your prompt
+  showed none, and change it only with Edit: never Write over an existing one.
