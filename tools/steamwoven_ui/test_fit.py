@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import math
+import random
 import tempfile
 import unittest
 from pathlib import Path
@@ -175,6 +176,18 @@ class DespillTest(unittest.TestCase):
         spill = fit.key_spill(image, MAGENTA)
         self.assertEqual((spill["edge_tinted"], spill["interior_share"] < fit.SPILL_INTERIOR_MAX_SHARE * 3), (0, True))
         self.assertTrue(any("just behind the edge" in f for f in fit.spill_failures(spill)))
+
+    def test_noise_of_dark_and_grey_art_passes_the_ring(self) -> None:
+        for base in ((30, 28, 30), (90, 88, 90), (40, 40, 40)):
+            image = solid(200, 200, (0, 0, 0, 0))
+            rng = random.Random(4223)
+            for y in range(20, 180):
+                for x in range(20, 180):
+                    luma = rng.randint(-6, 6)
+                    image.data[(y * 200 + x) * 4:(y * 200 + x) * 4 + 4] = bytes((*(max(0, v + luma + rng.randint(-3, 3)) for v in base), 255))
+            fit.despill(image, MAGENTA)
+            spill = fit.key_spill(image, MAGENTA)
+            self.assertEqual(fit.spill_failures(spill), [], (base, spill))
 
     def test_nearly_opaque_art_is_a_reference_and_an_empty_image_fails(self) -> None:
         image = solid(24, 24, (0, 0, 0, 0))

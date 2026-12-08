@@ -31,9 +31,10 @@ nearest interior colour): last, after the safety net, every key-coloured edge pi
 faint key-coloured haze away from the art is removed, and the dE gate is replaced by the spill gate (`key_spill`, `spill_failures`). "Key-coloured": the key's strong
 channels all exceed its weak ones by more than `KEY_TINT_MAX` (magenta: min(R, B) - G), or the pixel is a faint mix: it reads as the art beside it with the key added
 (`key_mix`, `_key_coloured`). The edge (`edge_pixels`) is every partly transparent pixel and every opaque one within `EDGE_RADIUS` of a pixel under half alpha. The gate: no
-key-coloured edge pixel in the master, no strongly key-coloured one in the ring of the same width behind the edge, and at most `SPILL_INTERIOR_MAX_SHARE` of all opaque
+key-coloured edge pixel in the master, at most `SPILL_RING_MAX_SHARE` of the ring of the same width behind the edge strongly key-coloured, and at most `SPILL_INTERIOR_MAX_SHARE` of all opaque
 pixels behind the edge strongly key-coloured (the despill never touches those: that is key colour in the art itself, or a bad generation; a small patch deep inside
-passes). So the art must not use the key's colour. A faint mix with no clean opaque art connected to it is not seen. A key without a hue (grey, black, white) cannot be despilled. The dE halo numbers stay in the report; the size, empty and texture gates hold as
+passes). So the art must not use the key's colour, nor a colour that is mathematically its neighbour plus the key: on a magenta key, copper, leather, rust and reddish wood
+beside brass or brown read as spill and are repainted on the edge while the gate passes; give such a part a green key. A faint mix with no clean opaque art connected to it is not seen. A key without a hue (grey, black, white) cannot be despilled. The dE halo numbers stay in the report; the size, empty and texture gates hold as
 without it (the texture gate reads the lock, before the despill), and the orphans are counted on the master (the haze is gone by then). The colour is the keyed one; a source with real alpha takes `--key #RRGGBB` as the colour to remove. Without `--despill` nothing here runs. Another tool
 calls `despill(image, colour)` and then `spill_failures(key_spill(image, colour))` on its own cut-out (RGBA `pngio.Image`, alpha 0 where there is no art; alpha
 `ALPHA_HIGH` and more counts as the clean art's colour).
@@ -102,6 +103,7 @@ KEY_MIX_MIN = 0.06               # a faint mix holds at least this much of the k
 KEY_MIX_RESIDUAL = 20.0          # ... and is this close (RGB distance) to "the art beside it, brighter or darker, plus that much key"
 DESPILL_ROUNDS = 16              # a bound only: the pilot's objects settle in a few
 HAZE_ALPHA = 48                  # a key-coloured pixel fainter than this, with no opaque art in reach, is removed by the despill
+SPILL_RING_MAX_SHARE = 0.05      # gate (--despill): the share of the ring behind the edge that may be key-coloured (noise of dark and grey art; a 1 px fringe is a quarter)
 SPILL_INTERIOR_MAX_SHARE = 0.02  # gate (--despill): the share of opaque pixels behind the edge that may be key-coloured
 
 LIMITS = {"halo_mean_de": HALO_MEAN_DE, "halo_p95_de": HALO_P95_DE, "hf_tolerance": HF_TOLERANCE, "keep_de": KEEP_DE, "lock_max_de": LOCK_MAX_DE,
@@ -539,7 +541,7 @@ def key_spill(image: pngio.Image, colour: tuple[int, int, int], radius: int = ED
     ring = edge_pixels(image, 2 * radius) & interior
     inside = len(strong & interior)
     return {"colour": list(colour), "radius": radius, "tint_max": KEY_TINT_MAX, "mix_min": KEY_MIX_MIN, "mix_residual": KEY_MIX_RESIDUAL, "haze_alpha": HAZE_ALPHA,
-            "edge_pixels": len(edge), "edge_tinted": len((strong | weak) & edge), "ring_pixels": len(ring), "ring_tinted": len(strong & ring),
+            "edge_pixels": len(edge), "edge_tinted": len((strong | weak) & edge), "ring_pixels": len(ring), "ring_tinted": len(strong & ring), "ring_max_share": SPILL_RING_MAX_SHARE,
             "interior_pixels": len(interior), "interior_tinted": inside, "interior_share": round(inside / len(interior), 5) if interior else 0.0,
             "interior_max_share": SPILL_INTERIOR_MAX_SHARE}
 
@@ -551,8 +553,8 @@ def spill_failures(spill: dict) -> list[str]:
         failures.append("key spill: the image has no art to judge")
     if spill["edge_tinted"]:
         failures.append(f"key spill: {spill['edge_tinted']} of {spill['edge_pixels']} edge pixels are key-coloured (none allowed)")
-    if spill["ring_tinted"]:
-        failures.append(f"key spill: {spill['ring_tinted']} of {spill['ring_pixels']} pixels just behind the edge are key-coloured (none allowed): the key reaches deeper than the despill cleans")
+    if spill["ring_tinted"] > SPILL_RING_MAX_SHARE * spill["ring_pixels"]:
+        failures.append(f"key spill: {spill['ring_tinted']} of {spill['ring_pixels']} pixels just behind the edge are key-coloured (limit {SPILL_RING_MAX_SHARE:.0%}): the key reaches deeper than the despill cleans")
     if spill["interior_tinted"] > SPILL_INTERIOR_MAX_SHARE * spill["interior_pixels"]:
         failures.append(f"key spill: {spill['interior_tinted']} of {spill['interior_pixels']} pixels behind the edge are key-coloured (limit {SPILL_INTERIOR_MAX_SHARE:.0%}): "
                         "the art uses the key's colour or the generation is tinted")
