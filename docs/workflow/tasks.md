@@ -123,7 +123,12 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   task issue, the one the need was found in included (name that one in the body).
   `gh issue list --label epic --limit 100` lists them.
   GitHub takes at most 100 sub-issues per parent: for a full epic (#3523) take
-  its sub-epic (#2814) or another that fits.
+  another open epic that fits, its sub-epic first.
+  No open issue stays under a closed epic: it moves to an open epic of its topic
+  or to a continuation epic, which names the closed one in its title
+  (`continuation of #X`) and a body line `Continuation of #X` (owner decision
+  2026-12-08; the nightly [backlog walk](orca.md#backlog-walk) does this for what
+  is left over and may create that epic).
 - **Dependencies** are GitHub relations, not only text:
   `gh issue edit N --add-blocked-by M` (needs a gh with `--add-blocked-by`, 2.103 is checked, on the owner's Mac). A
   cloud session (older `gh`, the GitHub MCP has no tool for it) sets the same
@@ -308,8 +313,25 @@ text, art), secrets or personal data.
 **Format.** One lesson per file `lesson-<slug>.md`, frontmatter `name`,
 `description`, `date`, `source` (issue or PR), `agent`, and a body "What went
 wrong" / "Do instead" / "Why". One index line per lesson. First look for a lesson
-that already covers it and update that one instead of adding a duplicate. Change
-an index with Edit, since other sessions write it too.
+that already covers it and update that one instead of adding a duplicate.
+
+**Repeats** (ARC-DEV-4213). When a recorded mistake happens again, its lesson file
+gets one more entry in the frontmatter list `repeats:`, the date and the source;
+`date` and `source` stay those of the first time. A repeat is recorded there even
+when a repository doc states the rule by now:
+
+```yaml
+repeats:
+  - "2026-12-09 #1234"
+```
+
+The weekly walk reports these lessons first and proposes moving them into a
+repository doc, an agent file or an automatic check.
+
+**Indexes.** Other sessions write them too. Read the current index from disk right
+before changing it (the copy loaded into the prompt may be old, or from before the
+file existed) and change it only with Edit, one line at a time. Never Write over
+an existing index; Write creates one only when that read finds none.
 
 - **Subagents** (`arc-reviewer`, `arc-exe-reader`, `steamwoven-hd`,
   `steamwoven-look-reviewer`) have `memory: user`: the folder
