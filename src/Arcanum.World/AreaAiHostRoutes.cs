@@ -159,12 +159,13 @@ public sealed partial class AreaAiHost
     /// <summary>
     /// ARC-DEV-231 (MIG13 S14a, GT158–GT161): a script's walk to (69) or run to (74) of <paramref name="npc"/> to <paramref name="cell"/>, from where the NPC stands: the route walk's starter (movement gate, an existing walk
     /// retargeted in place, else goal 7, or goal 55 for the run, through the generic starter at its own level 2, the 3 in the range slot the nodes never read). The run to turns the run flag on (0x40) on the run it found or
-    /// started when the NPC's encumbrance is below 4, even for the same tile (GT161). The answer of the starter is never seen by the script; the text says what happened. A follower is the party's to order and is refused.
+    /// started when the NPC's encumbrance is below 4, even for the same tile (GT161). The answer of the starter is never seen by the script; the text says what happened. A follower the hero leads is the party's to order and is refused; a companion no longer led walks as any NPC (ARC-SCRIPT-4165).
     /// </summary>
     public string ScriptWalk(string npc, CellCoord cell, bool run)
     {
-        if (!_npcs.ContainsKey(npc)) return "not an NPC of this host";
-        if (_followers.ContainsKey(npc)) return "a follower walks by the party's drive";
+        if (!Walks(npc)) return "not an NPC of this host";
+        // ARC-SCRIPT-4165: a companion the host runs is the party's only while the hero leads it; one a script has just disbanded takes the walk (ledger DOC3).
+        if (_followers.ContainsKey(npc) && PcLeader(npc) is not null) return "a follower walks by the party's drive";
         if (cell.X < 0 || cell.Y < 0) return "outside the cell range";
         var request = new GoalStartRequest(npc, GoalStarters.Generic, new GoalFrame(run ? GoalType.RunNearTile : GoalType.MoveNearTile, tile: cell, range: ScriptWalkRange) { Flags = GoalFrameFlags.ScriptWalk });
         if (!StartGatePasses(request)) return "refused by the movement gate";

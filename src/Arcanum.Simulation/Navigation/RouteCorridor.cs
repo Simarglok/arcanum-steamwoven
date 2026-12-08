@@ -48,6 +48,21 @@ public sealed class RouteCorridor
 
     private static readonly NeighborDirection[] Directions = Enum.GetValues<NeighborDirection>();
 
+    /// <summary>The expansions of an NPC's far walk (<see cref="FarWalk"/>): a quarter of the corridor's default, since a walker with no way there asks again at every AI pass.</summary>
+    public const int FarWalkExpansions = 16384;
+
+    /// <summary>
+    /// ARC-SCRIPT-4165: the plan of an NPC's walk to a tile that the original's request cannot reach by its own bound (an axis offset of
+    /// <see cref="OriginalPathRequest.DirectLimit"/> or more, where its search refuses): the corridor's cells as a walk plan. Null when the target is within that bound (the local
+    /// planner's answer stands) or no corridor of <see cref="FarWalkExpansions"/> expansions reaches it. Project policy, parity NOT_APPLICABLE.
+    /// </summary>
+    public static RoutePlan? FarWalk(IRouteStepSource source, CellCoord from, CellCoord target)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (Math.Max(Math.Abs((long)target.X - from.X), Math.Abs((long)target.Y - from.Y)) < OriginalPathRequest.DirectLimit || !source.Contains(target)) return null;
+        return Plan(source, from, target, new RouteCorridorLimits(expansions: FarWalkExpansions)).WalkPlan();
+    }
+
     /// <summary>
     /// The corridor's own walk (ARC-DEV-2100): its cells from <see cref="From"/> to its end as a found plan, the segment its first steps. The
     /// follower walks it for a leg the local planner cannot find from where the walker stands (the original's request is a bounded search of

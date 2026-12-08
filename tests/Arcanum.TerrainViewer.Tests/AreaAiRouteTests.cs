@@ -72,7 +72,7 @@ public sealed class AreaAiRouteTests
     // ARC-DEV-116: with companion the NPC is a companion of the shown map (a free one unless led), run as the host runs followers.
     internal static Scene Open(AreaObjectRecord row, Func<CellCoord?>? hero = null, RuleMode rules = RuleMode.Steamwoven, bool companion = false, bool led = false,
         Func<int, bool>? mapListed = null, IAreaHeroPush? heroPush = null, AreaAiBeds? beds = null, Func<string, string?, bool>? takingDamage = null,
-        Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false)
+        Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false, int size = 32)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var heroDefinition = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -91,7 +91,7 @@ public sealed class AreaAiRouteTests
         var combat = new AreaCombatHost(inventory, session: () => session);
         var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
         // A corridor: only the NPC's row is open, so no route leaves it.
-        for (var x = 0; x < 32; x++) for (var y = 0; y < 32; y++)
+        for (var x = 0; x < size; x++) for (var y = 0; y < size; y++)
             terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, corridor && y != NpcCell.Y ? CardinalTraversalDisposition.Blocked : CardinalTraversalDisposition.Open,
                 AreaStepTerrainSource.TileName, "TEST");
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
@@ -257,6 +257,50 @@ public sealed class AreaAiRouteTests
     }
 
     private static CellCoord Cell(Scene scene) => scene.Host.Tile(scene.Npc)!.Value;
+
+    [TestMethod]
+    public void A_script_walk_is_refused_to_a_led_companion_and_taken_by_a_disbanded_one()
+    {
+        var row = Npc(0, [], 0, (20, 20), (20, 20));
+        var led = Open(row, companion: true, led: true);
+        using (led.Session)
+        {
+            Assert.AreEqual("a follower walks by the party's drive", led.Host.ScriptWalk(led.Npc, new(20, 20), run: false));
+            Assert.AreEqual(GameSessionDisposition.Changed, led.Session.LeaveParty(led.Session.Version, led.Npc, new PartyLeave(Force: true)).Disposition);
+            // ARC-SCRIPT-4165: the same host, the NPC still its companion body: the walk a talk's return gives after the disband starts.
+            Assert.AreEqual("started", led.Host.ScriptWalk(led.Npc, new(20, 20), run: false));
+            Assert.AreEqual(new CellCoord(20, 20), led.Session.QueryGoals().RunsOf(led.Npc).Single().Bottom.Tile);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Original, true)]
+    public void A_walk_beyond_the_requests_reach_is_planned_in_steamwoven_only(RuleMode rules, bool companion)
+    {
+        var scene = Open(Npc(0, [], 0, (50, 20), (50, 20)), rules: rules, companion: companion, size: 64);
+        using var session = scene.Session;
+        // ARC-SCRIPT-4165 (ledger DOC4, DOC6): 40 tiles, beyond the direct attempt's 32 and the search's reach.
+        var path = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, new(50, 20), 0, false, false));
+        if (rules == RuleMode.Original) Assert.IsNull(path);
+        else
+        {
+            Assert.IsNotNull(path);
+            Assert.AreEqual(NpcCell.X + 1, path.Steps[0].X);
+        }
+        // Within the reach both modes plan.
+        Assert.IsNotNull(scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, new(40, 20), 0, false, false)));
+    }
+
+    [TestMethod]
+    public void A_far_tile_with_no_way_to_it_stays_unplanned()
+    {
+        var scene = Open(Npc(0, [], 0, (50, 40), (50, 40)), size: 64, corridor: true);
+        using var session = scene.Session;
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, new(50, 40), 0, false, false)));
+    }
     private static readonly SessionMapId Home = new(9);
 
     [TestMethod]
