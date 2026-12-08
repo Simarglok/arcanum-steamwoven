@@ -274,7 +274,12 @@ public static class InterfaceHd
     /// <summary>A grey copy that keeps the active HD source, pack changes, alpha and Legacy layout size.</summary>
     public static Texture2D Greyed(Texture2D texture)
     {
-        if (texture is not HdInterfaceTexture hd) return ImageTexture.CreateFromImage(GreyImage(texture.GetImage()));
+        if (texture is not HdInterfaceTexture hd)
+        {
+            var plain = ImageTexture.CreateFromImage(GreyImage(texture.GetImage()));
+            if (PlainArtOf(texture) is { } name) plain.SetMeta(PlainArtMeta, name);
+            return plain;
+        }
         var grey = hd.Greyed();
         lock (Textures) Textures.Add(new(grey));
         return grey;
@@ -292,6 +297,11 @@ public static class InterfaceHd
         return image;
     }
 
+    private static readonly StringName PlainArtMeta = "arc_plain_art";
+
+    /// <summary>ARC-UI-4215: the name of a texture made from a frame with no HD question, or null.</summary>
+    internal static string? PlainArtOf(Texture2D texture) => texture is ImageTexture image && image.HasMeta(PlainArtMeta) ? image.GetMeta(PlainArtMeta).AsString() : null;
+
     /// <summary>The texture of an interface frame on an ordinary straight-alpha canvas, retaining Legacy size.</summary>
     public static Texture2D Texture(AreaInterfaceFrame frame) => Texture(frame, false);
 
@@ -300,7 +310,8 @@ public static class InterfaceHd
     {
         ArgumentNullException.ThrowIfNull(frame);
         var legacy = ImageTexture.CreateFromImage(Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, frame.Rgba));
-        if (frame.Hd is null) return legacy;
+        // ARC-UI-4215: a frame with no HD question (an item's picture) is Legacy for good; the source overlay knows it by this name.
+        if (frame.Hd is null) { legacy.SetMeta(PlainArtMeta, UiSourceArtNames.Of(frame)); return legacy; }
         var texture = new HdInterfaceTexture(legacy, frame, premultipliedAlpha: premultipliedAlpha);
         lock (Textures)
         {
@@ -598,15 +609,22 @@ public partial class HdInterfaceTexture : Texture2D
     public override bool _IsPixelOpaque(int x, int y) => _frame is not null && x >= 0 && y >= 0 && x < _frame.Width && y < _frame.Height && _frame.Rgba[(y * _frame.Width + x) * 4 + 3] > 0;
 
     public override void _Draw(Rid toCanvasItem, Vector2 pos, Color modulate, bool transpose)
-        => RenderingServer.CanvasItemAddTextureRect(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), Source().GetRid(), false, modulate, transpose);
+    {
+        RenderingServer.CanvasItemAddTextureRect(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), Source().GetRid(), false, modulate, transpose);
+        if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), _frame, Active() is not null, modulate);
+    }
 
     public override void _DrawRect(Rid toCanvasItem, Rect2 rect, bool tile, Color modulate, bool transpose)
-        => RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Source()).GetRid(), tile, modulate, transpose);
+    {
+        RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Source()).GetRid(), tile, modulate, transpose);
+        if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, !tile && Active() is not null, modulate);
+    }
 
     public override void _DrawRectRegion(Rid toCanvasItem, Rect2 rect, Rect2 srcRect, Color modulate, bool transpose, bool clipUv)
     {
         var hd = Active();
         var source = hd is null ? srcRect : new Rect2(srcRect.Position * _activeRatio, srcRect.Size * _activeRatio);
         RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, rect, (hd is null ? _legacy : (Texture2D)hd).GetRid(), source, modulate, transpose, clipUv);
+        if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, hd is not null, modulate);
     }
 }

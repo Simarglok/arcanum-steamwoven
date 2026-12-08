@@ -1089,6 +1089,8 @@ public partial class TerrainViewerApp
         if (RouteOwnerQaInput(input)) return;
         // ARC-DEV-3389: Ctrl+F shows or hides the performance overlay; the diagnostic's key reaches nothing in the game.
         if (RoutePerfOverlayInput(input)) return;
+        // ARC-UI-4215: Ctrl+U shows or hides the interface source overlay (HD option on only).
+        if (RouteSourceOverlayInput(input)) return;
         // ARC-RENDER-1170: a movie owns every event while it plays; a key press ends it.
         if (HandleMovieInput(input)) { GetViewport().SetInputAsHandled(); return; }
         // ARC-UI-026: the death screen owns every key and mouse button while it covers the game.

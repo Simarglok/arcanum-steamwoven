@@ -114,6 +114,7 @@ public partial class TerrainViewerApp
         // The frame is read before the screen goes up, so it holds the window the load was chosen in.
         if (picture == AreaLoadPicture.FrozenWindow)
         {
+            using var hidden = HideSourceOverlayForCapture(); // ARC-UI-4215: the still holds the game, not the debug overlay
             using var frame = DisplayServer.GetName() == "headless" ? null : GetViewport().GetTexture()?.GetImage();
             TransitionPanel().SetStill(frame);
         }

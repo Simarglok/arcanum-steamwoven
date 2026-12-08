@@ -285,7 +285,7 @@ public sealed class AreaItemIcons : IDisposable
             var options = new ArtDecoderOptions { MaxInputBytes = _limits.MaxFileBytes, MaxEncodedFrameBytes = _limits.MaxFileBytes, AllowTrailingBytes = true };
             var decoded = ArtDecoder.Decode(bytes, new ArtFrameSelection(selection.Group, selection.Frame, selection.Palette), options);
             if (_rgbaBytes + decoded.Rgba.Count > _limits.MaxRgbaBytes) return (null, $"{selection.Path}: more than {_limits.MaxRgbaBytes} bytes of pixels");
-            return (new(decoded.Width, decoded.Height, [.. decoded.Rgba]), $"{selection.Path} {decoded.Width}×{decoded.Height}");
+            return (UiSourceArtNames.Note(new(decoded.Width, decoded.Height, [.. decoded.Rgba]), "item " + selection.Path[(selection.Path.LastIndexOf('/') + 1)..]), $"{selection.Path} {decoded.Width}×{decoded.Height}");
         }
         catch (Exception error) when (error is ArtException or ArgumentException)
         {
