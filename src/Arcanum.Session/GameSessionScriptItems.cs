@@ -265,27 +265,32 @@ public sealed partial class GameSessionOwner
         if (HolderHasScript(to, kind, SessionScriptPoint.Transfer)) return No("the new holder has a transfer script", GameSessionFailure.HolderScriptUnsupported);
         if (item.ScriptPoints.Any(point => point is SessionScriptPoint.InsertItem or SessionScriptPoint.RemoveItem)) return No("the item has an insert-item or remove-item script", GameSessionFailure.ItemScriptUnsupported);
         if (HasItemRuns(item.Entity)) return No("the item is the source of a running spell", GameSessionFailure.ItemEffectUnsupported);
-        if (item.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo) return No($"a {item.Kind.Type} pile is not modelled", GameSessionFailure.ItemTypeUnsupported);
+        // A key or key ring that enters an NPC's list folds into its ring (KY2, 0x466A00, 0x466AA0), which is not modelled; a container's list takes it as any item.
+        if (item.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo || kind == SessionHolderKind.Npc && item.Kind.Type is SessionItemType.Key or SessionItemType.KeyRing)
+            return No($"a {item.Kind.Type} is not modelled", GameSessionFailure.ItemTypeUnsupported);
         var dry = DryRunTransfer(from, to, item.Entity, itemScripts, insertCheck);
         return dry.Disposition == GameSessionDisposition.Rejected && dry.Failure is not (GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused)
             ? No($"the move cannot be applied ({dry.Failure})", dry.Failure)
             : new(item, null);
     }
 
-    // ARC-SCRIPT-4187 (0x4617F0 -> 0x461CA0): the remove check (a no-drop item stays, silently: neither end is the PC, NT2), the insert check, the removal from the old holder's list and the insertion at the
-    // end of the new one's, one revision. The caller planned it (PlanHolderPair), so no script runs here.
+    // ARC-SCRIPT-4187 (0x4617F0 -> 0x461CA0): the remove check (a no-drop item stays, silently: neither end is the PC, NT2), the room test of the new holder's grid and the host's insert check (the new
+    // holder's carry weight is the host's to answer, and the script host's accepts), the removal from the old holder's list and the insertion at the end of the new one's, one revision. The caller planned it (PlanHolderPair), so no script runs here.
     private InventoryMutationResult MoveBetweenHolders(string from, string to, string item, SessionInsertCheck insertCheck)
     {
         if (!NpcHolderSeed(from, out var map, out var seed, out _)) return RejectItem(UnseededHolder());
         var kind = ListedHolderKind(to)!.Value;
         var added = _inventory.AddedTo(from).FirstOrDefault(entry => entry.Entity == item);
         var seeded = added.Entity is null;
-        var facts = seeded ? _inventory.WithAmmo(item, seed.Items[item].Facts) : _inventory.AddedFacts(added);
-        var origin = seeded ? map : _inventory.Hero.GivenOf(item)?.Origin;
-        if (HeroItemNoDrop(item, facts.Kind, origin)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
+        var facts = _inventory.Worn(from, item, seeded ? _inventory.WithAmmo(item, seed.Items[item].Facts) : _inventory.AddedFacts(added));
+        // The row that holds the item's flag: the giver's seed, or for an item given or moved to it the map it came from.
+        var rows = !seeded && _inventory.Hero.GivenOf(item)?.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var came) ? came : seed;
+        if (HolderItemNoDrop(rows, new(item, facts))) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (_inventory.AddedTo(to).Count + SeedItemCount(to, kind) >= SessionMapInventorySeed.MaxListLength || seeded && _inventory.NpcHeld >= _limits.MaxNpcItems)
             return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        // 0x466510 refuses a holder with no free place for the item: it stays where it is and the script goes on.
+        if (!QueryHolderRoom(to, new(item, facts))) return RejectItem(GameSessionFailure.InsertRefused, SessionInsertVerdict.NoRoom);
         var (revision, seeds) = (_revision, _inventory.SeedGeneration);
         var verdict = insertCheck(new SessionInventoryItem(item, facts));
         ThrowIfDisposed();

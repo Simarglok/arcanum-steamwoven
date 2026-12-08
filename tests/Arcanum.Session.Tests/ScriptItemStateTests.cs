@@ -136,6 +136,46 @@ public sealed class ScriptItemStateTests
         Assert.AreEqual((GameSessionDisposition.Changed, "ring"), (back.Disposition, back.Item), back.Failure.ToString());
     }
 
+    // ARC-SCRIPT-4187 (NT2, KY2): two living NPCs (a giver with a no-drop token, a key and a trinket, a taker whose 120 grid cells are full) and an empty one.
+    private static GameSessionOwner Pair()
+    {
+        var filler = Enumerable.Range(0, 120).Select(i => $"filler{i}").ToArray();
+        SessionSeedItem Held(string entity, SessionItemType type, int name, int location, bool noDrop = false) =>
+            new(entity, Facts(type, name, location: location) with { NoDrop = noDrop }, null);
+        var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(
+            [
+                new("giver", SessionHolderKind.Npc, false, false, [], ["token", "key", "trinket"]),
+                new("full", SessionHolderKind.Npc, false, false, [], filler),
+                new("empty", SessionHolderKind.Npc, false, false, [], []),
+            ],
+            [
+                Held("token", SessionItemType.Generic, 5001, 0, noDrop: true), Held("key", SessionItemType.Key, 5002, 1), Held("trinket", SessionItemType.Generic, 5003, 2),
+                .. filler.Select((entity, i) => Held(entity, SessionItemType.Generic, 5100, i)),
+            ])).Failure);
+        return owner;
+    }
+
+    [TestMethod]
+    public void Transfer_item_between_npcs_keeps_a_no_drop_item_a_full_pack_and_a_key()
+    {
+        using var owner = Pair();
+        var revision = owner.Version.Revision;
+        var kept = owner.TransferNamedItem(owner.Version, "giver", "empty", 5001, Accept);
+        Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionFailure.None), (kept.Disposition, kept.Failure), "no-drop: nothing moves and the script goes on");
+        Assert.IsNull(owner.QueryNamedItemTransfer("giver", "empty", 5001).Refusal);
+        var full = owner.TransferNamedItem(owner.Version, "giver", "full", 5003, Accept);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused), (full.Disposition, full.Failure));
+        Assert.IsNull(owner.QueryNamedItemTransfer("giver", "full", 5003).Refusal, "a full pack refuses the item, not the run");
+        var key = owner.TransferNamedItem(owner.Version, "giver", "empty", 5002, Accept);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemTypeUnsupported), (key.Disposition, key.Failure));
+        Assert.AreEqual(revision, owner.Version.Revision);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TransferNamedItem(owner.Version, "giver", "empty", 5003, Accept).Disposition);
+        CollectionAssert.AreEqual(new[] { "trinket" }, List(owner, "empty"));
+        foreach (var npc in new[] { "giver", "empty" })
+            Assert.IsTrue(owner.QueryDanger(npc).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.CheckWield), $"{npc} re-wields");
+    }
+
     [TestMethod]
     public void Transfer_item_between_two_holders_from_a_container_stays_refused()
     {
