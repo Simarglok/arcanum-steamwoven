@@ -2,7 +2,7 @@
 
     python3 -B tools/steamwoven_ui/fit.py fit PART_ID (--batch B --prompt ID | --source FILE [--provenance FILE | --no-provenance]) [--size WxH] [--crop X,Y,W,H]
                                              [--key none|border|#RRGGBB] [--material wood,brass] [--lock-strength S] [--force-lock] [--min-speck N] [--soft-shadow] [--halo-limits MEAN,P95]
-                                             [--date D] [--local-root DIR] [--masters DIR] [--replace] [--dry-run] [--json]
+                                             [--despill] [--date D] [--local-root DIR] [--masters DIR] [--replace] [--dry-run] [--json]
     python3 -B tools/steamwoven_ui/fit.py self-test
 
 `--dry-run` does the whole fit and prints the report and the plan; it writes nothing (run it first). Standard library only (`pngio.py`); the same inputs give the same bytes.
@@ -25,6 +25,17 @@ The steps (each is a function below):
   7. checks (the gates; a master is written only when every one holds): the size; the halo metric (below), measured on what the steps above made, before the safety net of step 3
      is run again on the master (the final value after it is reported as `halo_final`, it cannot fail by construction); the orphans (at most `ORPHAN_MAX_SHARE` of the edge
      pixels without an opaque pixel in reach: art too faint or thin for a clean edge); a master with at least `MIN_OPAQUE_SHARE` opaque pixels; the high-frequency energy of the lock within `HF_TOLERANCE`.
+
+Despill (`--despill`, ARC-UI-4223), for a keyed cut-out of a thin or textured object, whose edge the halo metric below cannot judge (the texture itself is far from the
+nearest interior colour): last, after the safety net, every key-coloured edge pixel takes the hue of the nearest clean opaque art and keeps (half of) its own brightness, a
+faint key-coloured haze away from the art is removed, and the dE gate is replaced by the spill gate (`key_spill`, `spill_failures`). "Key-coloured": the key's strong
+channels all exceed its weak ones by more than `KEY_TINT_MAX` (magenta: min(R, B) - G), or the pixel is a faint mix that leans to the key far more than the art beside
+it (`_key_coloured`). The edge (`edge_pixels`) is every partly transparent pixel and every opaque one within `EDGE_RADIUS` of a pixel under half alpha. The gate: no
+key-coloured edge pixel in the master, and at most `SPILL_INTERIOR_MAX_SHARE` of the opaque pixels behind the edge strongly key-coloured (the despill never touches
+those: that is key colour in the art itself, or a bad generation). So the art must not use the key's colour, and its edge must not use a colour leaning to it beside art
+that does not. A key without a hue (grey, black, white) cannot be despilled. The dE halo numbers stay in the report; the size, empty and texture gates hold as
+without it, and the orphans are counted on the master (the haze is gone by then). The colour is the keyed one; a source with real alpha takes `--key #RRGGBB` as the colour to remove. Without `--despill` nothing here runs. Another tool
+calls `despill(image, colour)` and then `spill_failures(key_spill(image, colour))` on its own cut-out (RGBA `pngio.Image`, alpha 0 where there is no art).
 
 The halo metric (`edge_halo`): in the semi-transparent edge band (alpha 1..254) the mean CIE76 colour difference to the mean of the nearest opaque pixels (the first
 ring, up to `EDGE_RADIUS`, that holds any) must be at most `HALO_MEAN_DE` and its 95th percentile at most `HALO_P95_DE`; a band pixel with no opaque pixel in reach is an
@@ -83,6 +94,13 @@ KEY_SPREAD_MAX = 40.0            # the 99th percentile of the border's distance 
 KEY_LOW_MIN, KEY_SOFT = 6.0, 36.0
 KEY_EDGE_ZONE = 2                # px at the source: the width of the mixed edge of a keyed part
 WHOLE_IMAGE_PIXELS = 1_500_000   # up to this many pixels the hf check reads the whole image
+KEY_HUE_MIN = 128                # a key whose channels differ by less has no hue to despill
+KEY_TINT_MAX = 6                 # byte levels: more of the key's channel excess than this is key-coloured
+KEY_LEAN_SHARE = 0.08            # of the brightest channel: what makes a pixel a suspect of a faint mix
+KEY_RISE_SHARE = 0.12            # a suspect this much further to the key than the art beside it is key-coloured
+DESPILL_ROUNDS = 16              # a bound only: the pilot's objects settle in a few
+HAZE_ALPHA = 48                  # a key-coloured pixel fainter than this, with no opaque art in reach, is removed by the despill
+SPILL_INTERIOR_MAX_SHARE = 0.02  # gate (--despill): the share of opaque pixels behind the edge that may be key-coloured
 
 LIMITS = {"halo_mean_de": HALO_MEAN_DE, "halo_p95_de": HALO_P95_DE, "hf_tolerance": HF_TOLERANCE, "keep_de": KEEP_DE, "lock_max_de": LOCK_MAX_DE,
           "edge_radius": EDGE_RADIUS, "orphan_max_share": ORPHAN_MAX_SHARE, "min_opaque_share": MIN_OPAQUE_SHARE, "alpha_low": ALPHA_LOW, "alpha_high": ALPHA_HIGH, "min_speck": MIN_SPECK, "aspect_tolerance": ASPECT_TOLERANCE}
@@ -374,6 +392,147 @@ def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool =
     return {"band_pixels": len(diffs) + orphans, "measured": len(diffs), "orphans": orphans, "shadow_pixels": shadow,
             "mean_de": round(sum(diffs) / len(diffs), 3) if diffs else 0.0, "p95_de": round(percentile(diffs, 0.95), 3),
             "max_de": round(max(diffs), 3) if diffs else 0.0}
+
+
+# --- despill and the spill gate (ARC-UI-4223) ---------------------------------------------------------------------------------------------
+
+def key_channels(colour: tuple[int, int, int]) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """The strong and the weak channels of a key colour; a colour without a hue is refused."""
+    low, high = min(colour), max(colour)
+    if high - low < KEY_HUE_MIN:
+        raise FitError(f"the key colour #{colour[0]:02X}{colour[1]:02X}{colour[2]:02X} has no hue to despill (its channels differ by less than {KEY_HUE_MIN})")
+    middle = (low + high) / 2
+    return tuple(c for c in range(3) if colour[c] > middle), tuple(c for c in range(3) if colour[c] <= middle)
+
+
+def key_tint(rgb, channels: tuple[tuple[int, ...], tuple[int, ...]]) -> float:
+    """How far a colour leans to the key: its weakest strong channel minus its strongest weak one (magenta: min(R, B) - G). At most 0 = no key in it."""
+    strong, weak = channels
+    return min(rgb[c] for c in strong) - max(rgb[c] for c in weak)
+
+
+def edge_pixels(image: pngio.Image, radius: int = EDGE_RADIUS) -> set[int]:
+    """The pixel indexes of the edge: alpha 1..254, and alpha 255 within `radius` (Chebyshev) of a pixel under half alpha (a faint haze does not move the edge)."""
+    alpha = image.data[3::4]
+    edge = {i for i in _edge_zone(image.w, image.h, bytearray(1 if a < 128 else 0 for a in alpha), radius) if alpha[i]}
+    edge.update(i for i, a in enumerate(alpha) if 0 < a < 255)
+    return edge
+
+
+def _neighbours(i: int, w: int, h: int):
+    y, x = divmod(i, w)
+    for yy in range(max(0, y - 1), min(h, y + 2)):
+        for xx in range(max(0, x - 1), min(w, x + 2)):
+            j = yy * w + xx
+            if j != i:
+                yield j
+
+
+def _key_coloured(image: pngio.Image, channels) -> tuple[set[int], set[int], dict[int, tuple[float, ...]]]:
+    """(strong, weak, reference): the key-coloured pixels among those with any alpha, and for each pixel that may be one the colour of the clean opaque art nearest to it
+    through such pixels. Strong: `key_tint` above `KEY_TINT_MAX`. Weak (a faint mix of the key into warm art): the strongest key channel leads the weak ones and the tint
+    is near zero (both by `KEY_LEAN_SHARE` of the brightest channel), and the tint, as a share of the brightest channel, is `KEY_RISE_SHARE` above that of the art beside it."""
+    data, w, h = image.data, image.w, image.h
+    strong_channels, weak_channels = channels
+    strong, suspect = set(), set()
+    for i, (a, rgb) in enumerate(zip(data[3::4], zip(data[0::4], data[1::4], data[2::4]))):
+        if not a:
+            continue
+        tint = key_tint(rgb, channels)
+        if tint > KEY_TINT_MAX:
+            strong.add(i)
+        else:
+            margin = KEY_LEAN_SHARE * max(rgb)
+            if tint > -margin and max(rgb[c] for c in strong_channels) - max(rgb[c] for c in weak_channels) > margin:
+                suspect.add(i)
+    pending = strong | suspect
+    reference: dict[int, tuple[float, ...]] = {}
+    frontier = pending
+    while frontier:  # one ring a round, read before it is stored: the result does not depend on the order inside a ring
+        found = {}
+        for i in frontier:
+            near = [reference[j] if j in reference else tuple(data[j * 4:j * 4 + 3])
+                    for j in _neighbours(i, w, h) if j in reference or (j not in pending and data[j * 4 + 3] == 255)]
+            if near:
+                found[i] = tuple(sum(v[c] for v in near) / len(near) for c in range(3))
+        reference.update(found)
+        frontier = {j for i in found for j in _neighbours(i, w, h) if j in pending and j not in reference}
+
+    def share(rgb) -> float:
+        return key_tint(rgb, channels) / max(max(rgb), 1)
+
+    weak = {i for i in suspect if i in reference and share(data[i * 4:i * 4 + 3]) > share(reference[i]) + KEY_RISE_SHARE}
+    return strong, weak, reference
+
+
+def _luma(rgb) -> float:
+    return 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+
+
+def _haze(image: pngio.Image, tinted: set[int], radius: int) -> set[int]:
+    """Faint key-coloured pixels (alpha under `HAZE_ALPHA`) with no opaque pixel within `radius`: noise of the backdrop, not art."""
+    data, w, h = image.data, image.w, image.h
+    return {i for i in tinted if data[i * 4 + 3] < HAZE_ALPHA and nearest_opaque(data, w, h, i % w, i // w, 255, radius) is None}
+
+
+def despill(image: pngio.Image, colour: tuple[int, int, int], radius: int = EDGE_RADIUS) -> dict:
+    """Remove the key colour from the edge (in place). A key-coloured edge pixel takes the hue of the clean opaque art nearest to it at a brightness half way from its own
+    to that art's (the key is in its own too). Where no clean art is connected (a hair-thin part tinted all over) the key's strong channels are
+    capped at the strongest weak one instead. Cleaned pixels are clean art to their neighbours, so it repeats until nothing on the edge is key-coloured (at most `DESPILL_ROUNDS` times). Alpha stays,
+    except that a faint key-coloured haze away from any opaque art becomes transparent."""
+    channels = key_channels(colour)
+    data = image.data
+    cleaned: set[int] = set()
+    unreferenced: set[int] = set()
+    removed = rounds = 0
+    while rounds < DESPILL_ROUNDS:
+        strong, weak, reference = _key_coloured(image, channels)
+        haze = _haze(image, strong, radius)
+        for i in haze:
+            data[i * 4:i * 4 + 4] = bytes(4)
+        removed += len(haze)
+        targets = ((strong | weak) - haze) & edge_pixels(image, radius)
+        if not targets and not haze:
+            break
+        rounds += 1
+        for i in targets:
+            o = i * 4
+            own = tuple(data[o:o + 3])
+            ref = reference.get(i)
+            if ref is None:
+                unreferenced.add(i)
+            else:
+                scale = (_luma(own) + _luma(ref)) / 2 / max(_luma(ref), 1.0)
+                scale = min(scale, 255 / max(max(ref), 1.0))  # the hue stays: no channel is clipped
+                own = tuple(max(0, min(255, round(v * scale))) for v in ref)
+            if ref is None or key_tint(own, channels) > KEY_TINT_MAX:  # no key channel is left leading
+                top = max(own[c] for c in channels[1])
+                own = tuple(min(v, top) if c in channels[0] else v for c, v in enumerate(own))
+            data[o:o + 3] = bytes(own)
+        cleaned |= targets
+    return {"colour": list(colour), "radius": radius, "pixels": len(cleaned), "without_clean_art": len(unreferenced), "haze_removed": removed, "rounds": rounds}
+
+
+def key_spill(image: pngio.Image, colour: tuple[int, int, int], radius: int = EDGE_RADIUS) -> dict:
+    """The spill metric of a cut-out: the key-coloured pixels on the edge (strong and weak) and behind it (the opaque pixels that are not edge; strong only)."""
+    strong, weak, _ = _key_coloured(image, key_channels(colour))
+    edge = edge_pixels(image, radius)
+    interior = {i for i, a in enumerate(image.data[3::4]) if a == 255} - edge
+    inside = len(strong & interior)
+    return {"colour": list(colour), "radius": radius, "tint_max": KEY_TINT_MAX, "edge_pixels": len(edge), "edge_tinted": len((strong | weak) & edge),
+            "interior_pixels": len(interior), "interior_tinted": inside, "interior_share": round(inside / len(interior), 5) if interior else 0.0,
+            "interior_max_share": SPILL_INTERIOR_MAX_SHARE}
+
+
+def spill_failures(spill: dict) -> list[str]:
+    """The spill gate on a `key_spill` metric; an empty list passes."""
+    failures = []
+    if spill["edge_tinted"]:
+        failures.append(f"key spill: {spill['edge_tinted']} of {spill['edge_pixels']} edge pixels are key-coloured (none allowed)")
+    if spill["interior_tinted"] > SPILL_INTERIOR_MAX_SHARE * spill["interior_pixels"]:
+        failures.append(f"key spill: {spill['interior_tinted']} of {spill['interior_pixels']} pixels behind the edge are key-coloured (limit {SPILL_INTERIOR_MAX_SHARE:.0%}): "
+                        "the art uses the key's colour or the generation is tinted")
+    return failures
 
 
 # --- resample (premultiplied, linear light) ----------------------------------------------------------------------------------------------
@@ -698,7 +857,7 @@ def hf_check(before: dict, after: dict) -> dict:
 
 def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, int, int] | None = None, key: str = "none",
               reference: dict | None = None, strength: float = 1.0, force_lock: bool = False, min_speck: int = MIN_SPECK,
-              soft_shadow: bool = False) -> tuple[pngio.Image, dict]:
+              soft_shadow: bool = False, remove_spill: bool = False) -> tuple[pngio.Image, dict]:
     """The whole pipeline on pixels; returns the master image and the report (no file is touched). Raises FitError; the gates are checked by `gates`."""
     report: dict = {}
     rect = source_rect(source.w, source.h, want, crop)
@@ -712,6 +871,18 @@ def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, 
         report["key"] = key_background(work, colour, spread)
     else:
         report["alpha"] = "opaque"
+    spill_colour = None
+    if remove_spill:
+        if report["alpha"] == "opaque":
+            raise FitError("--despill needs a cut-out: key the source (--key) or give one with real alpha")
+        if report["alpha"] == "key":
+            spill_colour = tuple(report["key"]["colour"])
+        else:
+            match = re.fullmatch(r"#([0-9A-Fa-f]{6})", key)
+            if not match:
+                raise FitError("--despill on a source with real alpha needs the colour to remove: --key #RRGGBB")
+            spill_colour = tuple(int(match.group(1)[i:i + 2], 16) for i in (0, 2, 4))
+        key_channels(spill_colour)  # refuse a key without a hue before the work
     if report["alpha"] != "opaque":
         crush_alpha(work)  # alpha 252..254 is opaque to every later step, so it is cleaned as opaque, not left as a contaminated "interior"
         report["source_decontaminated"] = 0 if soft_shadow else decontaminate(work, 255, SOURCE_EDGE_RADIUS)  # a designed shadow is semi-transparent by intent: its colour is not contamination
@@ -724,7 +895,11 @@ def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, 
         report["hf"] = hf_check(before, hf_energy(master))
     report["halo"] = edge_halo(master, soft_shadow=soft_shadow)  # what the pipeline made: the gate (the safety net below can only make the final edge better)
     report["master_decontaminated"] = 0 if soft_shadow else decontaminate(master, 255, EDGE_RADIUS)
+    if spill_colour is not None:
+        report["despill"] = despill(master, spill_colour)  # last: the safety net takes its colours from opaque art that may still carry the key
     report["halo_final"] = edge_halo(master, soft_shadow=soft_shadow)
+    if spill_colour is not None:
+        report["spill"] = key_spill(master, spill_colour)  # of the master as written
     report["opaque_share"] = round(sum(1 for a in master.data[3::4] if a == 255) / (master.w * master.h), 5)
     report["size"] = [master.w, master.h]
     return master, report
@@ -739,8 +914,12 @@ def gates(report: dict, want: tuple[int, int], halo_limits: tuple[float, float] 
         failures.append(f"size {report['size']} is not the master size {list(want)}")
     halo = report["halo"]
     limit_mean, limit_p95 = halo_limits or (HALO_MEAN_DE, HALO_P95_DE)
-    if halo["mean_de"] > limit_mean or halo["p95_de"] > limit_p95:
+    if "spill" in report:  # a despilled cut-out: the dE of a thin or textured edge says nothing, the key colour left does
+        failures.extend(spill_failures(report["spill"]))
+    elif halo["mean_de"] > limit_mean or halo["p95_de"] > limit_p95:
         failures.append(f"edge halo: mean dE {halo['mean_de']} (limit {limit_mean}), 95th percentile {halo['p95_de']} (limit {limit_p95})")
+    if "spill" in report:
+        halo = report["halo_final"]  # the despill removes the key haze, which is not art: count the orphans of the master
     if halo["band_pixels"] and halo["orphans"] / halo["band_pixels"] > ORPHAN_MAX_SHARE:
         failures.append(f"{halo['orphans']} of {halo['band_pixels']} edge pixels have no opaque pixel within {EDGE_RADIUS} px (limit {ORPHAN_MAX_SHARE:.0%}): "
                         "the art is too faint or too thin for a clean edge")
@@ -790,7 +969,7 @@ def provenance_record(part: dict, source_path: Path, source: pngio.Image, genera
                     "source": {"file": shown, "sha256": sha256_bytes(source_path.read_bytes()), "size": [source.w, source.h], "crop": report["crop"],
                               "alpha": report["alpha"], "key": key if report["alpha"] == "key" else "none"},
                     "generator": generator, "limits": LIMITS}
-    for k in ("key", "lock", "hf", "halo", "halo_final", "opaque_share", "alpha_crushed", "specks_removed_px", "source_decontaminated", "master_decontaminated"):
+    for k in ("key", "despill", "spill", "lock", "hf", "halo", "halo_final", "opaque_share", "alpha_crushed", "specks_removed_px", "source_decontaminated", "master_decontaminated"):
         if k in report:
             record["keying" if k == "key" else k] = report[k]
     return record
@@ -811,7 +990,10 @@ def run_fit(args: argparse.Namespace) -> dict:
         raise FitError(f"--lock-strength {args.lock_strength} must be between 0 and 1")
     materials = [m for m in args.material.split(",") if m] if args.material else []
     reference = sheet_reference(local_root, materials) if materials else None
-    master, report = fit_image(source, want, crop, args.key, reference, args.lock_strength, args.force_lock, args.min_speck, args.soft_shadow)  # type: ignore[arg-type]
+    remove_spill = getattr(args, "despill", False)
+    if remove_spill and getattr(args, "halo_limits", None):
+        raise FitError("--halo-limits does not go with --despill: the spill gate replaces the halo limits")
+    master, report = fit_image(source, want, crop, args.key, reference, args.lock_strength, args.force_lock, args.min_speck, args.soft_shadow, remove_spill)  # type: ignore[arg-type]
     halo_limits = tuple(float(v) for v in args.halo_limits.split(",")) if getattr(args, "halo_limits", None) else None
     if halo_limits is not None:
         if len(halo_limits) != 2 or not all(math.isfinite(v) and 0 < v for v in halo_limits):
@@ -853,7 +1035,12 @@ def describe(report: dict) -> str:
     halo = report["halo"]
     lines = [f"{'DRY-RUN ' if report.get('dry_run') else ''}fit {report['part']} -> {report['size'][0]}x{report['size'][1]}  {report['gates']}",
              f"  alpha: {report['alpha']}  crop {report['crop']}  specks removed {report['specks_removed_px']} px  alpha crushed {report['alpha_crushed']}",
-             f"  halo: {halo['measured']} edge pixels, mean dE {halo['mean_de']} (limit {HALO_MEAN_DE}), p95 {halo['p95_de']} (limit {HALO_P95_DE}), orphans {halo['orphans']}; after the safety net p95 {report['halo_final']['p95_de']}"]
+             f"  halo: {halo['measured']} edge pixels, mean dE {halo['mean_de']} (limit {HALO_MEAN_DE}), p95 {halo['p95_de']} (limit {HALO_P95_DE}), orphans {halo['orphans']}; after the safety net p95 {report['halo_final']['p95_de']}"
+             + (f" (dE not gated: --despill; orphans of the master {report['halo_final']['orphans']})" if "spill" in report else "")]
+    if "spill" in report:
+        spill = report["spill"]
+        lines.append(f"  despill #{''.join(f'{v:02X}' for v in spill['colour'])}: {report['despill']['pixels']} edge pixels cleaned ({report['despill']['without_clean_art']} without clean art), {report['despill']['haze_removed']} haze pixels removed; "
+                     f"key-coloured after: edge {spill['edge_tinted']} of {spill['edge_pixels']}, behind it {spill['interior_tinted']} of {spill['interior_pixels']}")
     if "lock" in report:
         for m in report["lock"]["materials"]:
             lines.append(f"  lock {m['material']}: shift L*a*b* {m['shift']} (dE {m['shift_de']}), {m['blocks']} blocks")
@@ -913,6 +1100,7 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--lock-strength", type=float, default=1.0)
     f.add_argument("--force-lock", action="store_true")
     f.add_argument("--halo-limits", help="MEAN,P95: a recorded override of the halo gate for a textured or hair-thin cut-out (capped; the safety net still recolours the band)")
+    f.add_argument("--despill", action="store_true", help="a keyed cut-out of a thin or textured object: remove the key colour from the edge and gate the colour left instead of the halo dE")
     f.add_argument("--soft-shadow", action="store_true", help="the part carries a designed soft shadow (an end cap): shadow pixels away from the art are not orphans")
     f.add_argument("--min-speck", type=int, default=MIN_SPECK)
     f.add_argument("--date")
