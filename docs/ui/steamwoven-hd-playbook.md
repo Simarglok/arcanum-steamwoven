@@ -154,7 +154,7 @@ steps, minus the card) that runs `steamwoven-hd`
 2. **By window**, each = its background, the missing parts from #3544, the wiring from #3545, the smoke and
    the owner's OK on an in-game capture; one task per thread, the background first:
    inventory family (#3296, #2928, then #3338, #3358, #3301; #3370 any time) → character sheet (#2929,
-   #3364) → schematic window (#3152 pilot and decision, #2933, #3352) → logbook (#2930, #3309, #3310) →
+   #3364) → schematic window (#4229 constructor tool, #2933, #4230, #3352) → logbook (#2930, #3309, #3310) →
    world map (#2932, #3112) → reading (#2931, #3034) → menus (#2934, #2935, #3169, #3373, #3182).
    Shared by all windows: #3335, then #3042 and #3189 after the first background; #3085 then #3095 last.
 3. **World HD in parallel**: #3451 and #3452, then #2208, then the owner's call on #3454; town maps #3179,
