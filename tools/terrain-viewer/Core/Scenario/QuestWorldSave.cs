@@ -47,7 +47,7 @@ public sealed partial class QuestWorld
         var directory = Directory.CreateTempSubdirectory("quest-save-").FullName;
         try
         {
-            _kit.Group?.Record(Session);
+            _bodies.Group?.Record(Session);
             var waiting = AreaQuickSave.SettleHeldWork(Session, () => Frames(1), () => _ai is { NpcChangeOfPlaceWaits: true } ? AreaQuickSave.NpcTeleportWaiting : _ai is { HasEnteredNotices: true } ? AreaQuickSave.TileScriptWaiting : null);
             if (waiting is not null) throw new InvalidOperationException("QUEST_SAVE_WAITING " + waiting);
             var cell = HeroCell;

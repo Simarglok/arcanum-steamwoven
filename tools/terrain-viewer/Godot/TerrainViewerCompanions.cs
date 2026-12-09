@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
@@ -21,27 +22,23 @@ namespace Arcanum.TerrainViewer;
 // talked to where it stands there; on the exterior its T0 body is not in the world while it is away.
 public partial class TerrainViewerApp
 {
-    private AreaCompanionGroup? _areaCompanions;
+    // ARC-SCRIPT-4328: the group and its bind/drive are the shared AreaCompanionBodies (Arcanum.World; the headless quest kit uses it too); this class is its live side (CompanionLive below).
+    private AreaCompanionBodies? _companionBodies;
+    private AreaCompanionBodies CompanionBodies => _companionBodies ??= new(new CompanionLive(this));
+    private AreaCompanionGroup? _areaCompanions => _companionBodies?.Group;
     private string? _companionNotice;
     // ARC-WORLD-017: the roster companions' home T0 data (exterior), set with the area session.
     private IReadOnlyList<AreaCompanionTemplate> _companionTemplates = [];
 
     // ARC-SCRIPT-3530: the companions as the use-script host reads them, built once per group: a script asks for them for every object it places.
-    private (AreaCompanionGroup? Group, AreaScriptCompanion[] List) _scriptCompanions = (null, []);
-
-    private IReadOnlyList<AreaScriptCompanion> ScriptCompanions()
-    {
-        if (!ReferenceEquals(_scriptCompanions.Group, _areaCompanions))
-            _scriptCompanions = (_areaCompanions, _areaCompanions?.Companions.Select(c => new AreaScriptCompanion(c.Entity, c.Template.Speaker.Row, c.Template.Home.RuntimeMap)).ToArray() ?? []);
-        return _scriptCompanions.List;
-    }
+    private IReadOnlyList<AreaScriptCompanion> ScriptCompanions() => CompanionBodies.ScriptRows();
 
     /// <summary>Rebuilds the companions of the shown map from the session (placement and standing), at the PC's time.</summary>
     private void BindAreaCompanions()
     {
         // ARC-WORLD-051: the portals are bound with the same session and grid.
         BindAreaPortals();
-        _areaCompanions = null; ForgetWornCompanions(); _unreadVisitors = [];
+        CompanionBodies.Unbind(); ForgetWornCompanions(); _unreadVisitors = [];
         CancelPendingOrder("the companions were rebuilt");
         RefreshFollowerPortraits();
         if (_areaSession is not { } session || _conversationHost is not { PartyWired: true } || _worldActor.Session is not AreaGridSession grid) return;
@@ -50,44 +47,25 @@ public partial class TerrainViewerApp
         // ARC-WORLD-049: a dead NPC is a corpse where it lies, never a moving companion.
         // ARC-DEV-079 (MIG4): a companion standing here whose body the shown scene does not draw is read from its home map's data.
         if (_readyMapName is not null) RefreshVisitorBodies(session, grid);
-        var templates = _readyMapName is null ? _companionTemplates
-            : _companionTemplates.Where(t => CompanionIncluded(session, t) && !SpeakerDead(t.Speaker)).ToArray();
-        _areaCompanions = AreaCompanionGroup.Create(templates, grid.Snapshot, grid.Chart, session, new(CurrentAreaMap), grid.State.Time,
+        var templates = _readyMapName is null ? _companionTemplates : AreaCompanionBodies.Included(session, _companionTemplates, SpeakerDead);
+        var group = CompanionBodies.Bind(templates, session, grid, new(CurrentAreaMap),
             // ARC-UI-039: the companions keep the human timing, not the hero body's.
-            grid.Timing is null ? null : GaitTiming.HumanFixed);
-        // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
-        _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap);
-        // ARC-SCRIPT-3530: a companion carried from another map, and (ARC-SCRIPT-4121) one of another window of the shown map number, has its list read and attached, so a script's item questions find it.
-        foreach (var companion in _areaCompanions.Companions)
-            _inventoryHost?.AttachCompanionHome(session, companion.Entity, companion.Template.Home.RuntimeMap);
-        // ARC-WORLD-065: the companions step over what the session destroyed or switched off, as the PC does.
-        _areaCompanions.Removed = AreaRemovedObjects;
-        // ARC-WORLD-075: outside combat mode they walk through living critters; the dead are not checked on a goal or a segment end.
-        _areaCompanions.Dead = AreaCritterDeadNow;
-        // ARC-WORLD-115: a companion the AI host holds while it fights walks only the host's steps.
-        _areaCompanions.HeldByAi = entity => _aiHost?.Holds(entity) == true;
-        // ARC-RENDER-2564 (0x42EDC0): a concealed follower the host does not hold steps the stealth walk below prowling expert; its training is its own sheet's, none reads as untrained.
-        _areaCompanions.ProwlingTraining = entity => AreaFollowerSheet(entity) is { } sheet
-            ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Prowling].Training : Arcanum.Simulation.Combat.SkillTraining.None;
-        _areaCompanions.Extra = AiMoversOverlay;
-        // ARC-AI-4169: a follower plans and steps over the live doors, and opens the closed ones on its way.
-        _areaCompanions.Passages = entity => _areaPortals is { } portals && _areaSession is { } shown ? portals.Passages(shown, entity) : null;
-        _areaCompanions.StepDoors = OpenCompanionDoors;
-        // ARC-MAGIC-1189 (TT10, SP2): a companion on its own follow walk checks each next tile for a trap with its own spot attempt, as the AI host's walkers do.
-        _areaCompanions.StepTrap = (entity, cell) => _aiHost?.TrapSpottedOn(entity, cell) == true;
-        if (_readyMapName is not null) AdoptVisitorFrames(_areaCompanions);
-        foreach (var skipped in _areaCompanions.Skipped) GD.Print("ARC-WORLD-016 companion skipped " + skipped);
+            grid.Timing is null ? null : GaitTiming.HumanFixed,
+            // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
+            () => _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap));
+        if (_readyMapName is not null) AdoptVisitorFrames(group);
+        foreach (var skipped in group.Skipped) GD.Print("ARC-WORLD-016 companion skipped " + skipped);
         // ARC-WORLD-047: a waiting follower whose map data this run can read now gets the level steps it missed.
         ApplyMissedAreaLevels();
         RefreshFollowerPortraits();
-        GD.Print("ARC-WORLD-016 companions bound " + System.Text.Json.JsonSerializer.Serialize(_areaCompanions.Companions.Select(c => new {
+        GD.Print("ARC-WORLD-016 companions bound " + System.Text.Json.JsonSerializer.Serialize(group.Companions.Select(c => new {
             c.Speaker.ScriptId, Standing = c.Standing.ToString(), Cell = grid.Chart.ToWorld(c.Grid.State.CommittedCell), Visiting = c.Template.Home.RuntimeMap != CurrentAreaMap }).ToArray())
-            + " map=" + CurrentAreaMap + " absent=" + _areaCompanions.Absent.Count);
+            + " map=" + CurrentAreaMap + " absent=" + group.Absent.Count);
     }
 
     private void UnbindAreaCompanions()
     {
-        _areaCompanions = null; ForgetWornCompanions(); _companionNotice = null; _unreadVisitors = []; _visitorFrames.Clear(); if (_pendingOrder is not null) CloseTargetMode(Arcanum.World.InterfaceMode.FollowerOrder);
+        CompanionBodies.Unbind(); ForgetWornCompanions(); _companionNotice = null; _unreadVisitors = []; _visitorFrames.Clear(); if (_pendingOrder is not null) CloseTargetMode(Arcanum.World.InterfaceMode.FollowerOrder);
         RefreshFollowerPortraits();
     }
 
@@ -150,26 +128,11 @@ public partial class TerrainViewerApp
         _visitorFrames.Clear(); _unreadVisitors = [];
         // ARC-AI-1622: the shown map's own NPCs without a dialog that the hero leads (a Dominate Will target) are companions with a body of the shown scene.
         var led = LedMapNpcTemplates(session);
-        var visitors = AreaVisitors.Here(session, new(CurrentAreaMap), [.. _ownCompanionTemplates, .. led],
-            world => grid.Chart.Contains(grid.Chart.ToChart(new(world.X, world.Y))));
-        var bodies = new List<AreaCompanionTemplate>(); var unread = new List<string>();
-        // ARC-AI-1646: one home read builds the bodies of every NPC the party holds that no dialog template covers.
-        _homes?.Lead(visitors.Select(v => v.Entity));
-        // ARC-MAGIC-050: a created critter has no home map to read (its body is its own, below).
-        foreach (var visitor in visitors.Where(v => SessionCreatedObject.KindOf(v.Entity) != SessionCreatedKind.Critter))
-        {
-            var (template, frames, detail) = _homes?.Body(visitor.Entity, visitor.HomeMap, visitor.HomeCell)
-                ?? (null, new Dictionary<AreaFrameKey, DecodedAreaFrame>(), "no home map reader");
-            if (template is null)
-            {
-                unread.Add($"{visitor.Entity} ({detail})");
-                GD.Print($"ARC-DEV-079 visitor body unread entity={visitor.Entity} home={visitor.HomeMap} stored={visitor.HomeCell} reason={detail}");
-                continue;
-            }
-            bodies.Add(template); _visitorFrames[visitor.Entity] = frames;
-            GD.Print($"ARC-DEV-079 visitor body entity={visitor.Entity} home={visitor.HomeMap} script={template.Speaker.ScriptId} frames={frames.Count}");
-        }
-        _unreadVisitors = unread;
+        var visitors = AreaCompanionBodies.VisitorsHere(session, new(CurrentAreaMap), _ownCompanionTemplates, led, world => grid.Chart.Contains(grid.Chart.ToChart(new(world.X, world.Y))), _homes);
+        foreach (var line in visitors.Log) GD.Print(line);
+        var bodies = new List<AreaCompanionTemplate>(visitors.Bodies);
+        foreach (var (entity, frames) in visitors.Frames) _visitorFrames[entity] = frames;
+        _unreadVisitors = visitors.Unread;
         // ARC-MAGIC-050: the created critters in the party stand here with a body of their own (they have no home map).
         var created = CreatedCompanionTemplates(session, grid);
         foreach (var (template, frames) in created) { bodies.Add(template); _visitorFrames[template.Entity] = frames; }
@@ -291,12 +254,11 @@ public partial class TerrainViewerApp
     private void DriveAreaCompanions(IGridSession session, SimulationTime frontier)
     {
         if (_areaSession is { } created) { SyncCreatedCompanions(created); SyncLedMapNpcCompanions(created); SyncDestroyedCompanions(created); }
-        if (_areaCompanions is not { } group || _areaSession is not { } owner || session is not AreaGridSession pc) return;
-        // ARC-COMBAT-020: in a turn-based round a companion moves only on its own subturn, by its AI (ARC-WORLD-115: the steps the AI
-        // host gives the companion it holds); the others stand.
-        var round = owner.QueryCombatRound() is not null;
-        // ARC-SCRIPT-4298: the drive and the tiles its steps entered are the shared AreaCompanionFrame's (the headless quest kit calls it too).
-        var driven = AreaCompanionFrame.Drive(group, owner, pc.State, frontier, round, _mapTransfers?.Map.Chart);
+        if (_areaCompanions is null || _areaSession is not { } owner || session is not AreaGridSession pc) return;
+        // ARC-COMBAT-020 / ARC-SCRIPT-4298 / ARC-SCRIPT-4328: the drive (in a round only the companions the AI holds), the tiles its steps entered and the loyalty pass are the shared AreaCompanionBodies'
+        // (the headless quest kit calls it too); the logs, the notice, the tile scripts and traps are this side's.
+        if (CompanionBodies.Drive(owner, pc.State, frontier, _mapTransfers?.Map.Chart, _conversationHost?.State, _aiHost) is not { } frame) return;
+        var driven = frame.Driven;
         var entered = driven.Entered.ToList();
         var stepped = driven.Stepped.ToList();
         foreach (var (companion, advance) in driven.Advances)
@@ -306,10 +268,25 @@ public partial class TerrainViewerApp
                         + (advance.AreaEvidence.LastOrDefault(e => e.Key == item.Key) is { } evidence ? $" step={evidence.Live?.ReasonCode ?? evidence.Assessment.ReasonCode}" : ""));
         foreach (var companion in driven.Jumped)
             GD.Print($"ARC-WORLD-016 companion script={companion.Speaker.ScriptId} jumped onto its leader's cell (the PC stands on {pc.State.CommittedCell})");
-        if (!round) RunCompanionLoyalty(group, owner, pc, frontier);
+        ReportCompanionLoyalty(frame.Loyalty);
         RunCompanionTileScripts(entered);
         RunCompanionTraps(stepped);
         RefreshFollowerPortraits();
+    }
+
+    /// <summary>ARC-SCRIPT-4328: the viewer's side of the companion bodies: the live reads and overlays the group's callbacks need (the AI host, the object targets, the doors, the inventory host).</summary>
+    private sealed class CompanionLive(TerrainViewerApp app) : ICompanionBodiesLive
+    {
+        public IReadOnlySet<AreaObjectKey> Removed() => app.AreaRemovedObjects();
+        public bool CritterDead(AreaObjectKey key) => app.AreaCritterDeadNow(key);
+        public bool HeldByAi(string entity) => app._aiHost?.Holds(entity) == true;
+        public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => app._areaSession is { } session && app.AreaFollowerSheet(entity) is { } sheet
+            ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Prowling].Training : Arcanum.Simulation.Combat.SkillTraining.None;
+        public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => app.AiMoversOverlay(occupancy);
+        public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages(string entity) => app._areaPortals is { } portals && app._areaSession is { } shown ? portals.Passages(shown, entity) : null;
+        public bool StepDoors(string entity, AreaStepAssessment step) => app.OpenCompanionDoors(entity, step);
+        public bool TrapSpottedOn(string entity, CellCoord cell) => app._aiHost?.TrapSpottedOn(entity, cell) == true;
+        public void AttachHome(GameSessionOwner session, string entity, int homeMap) => app._inventoryHost?.AttachCompanionHome(session, entity, homeMap);
     }
 
     // ARC-SCRIPT-046: the original runs a tile's script for an NPC that moved onto it too (ledger TR3), with the NPC as the triggerer: each
@@ -318,13 +295,11 @@ public partial class TerrainViewerApp
     // nothing. Runs that did nothing are not logged.
     private void RunCompanionTileScripts(List<(AreaCompanion Companion, Arcanum.Data.Traversal.AreaStepCell Cell)> entered) => CompanionTileScripts.Run(_mapTransfers, entered, TileScripts);
 
-    // ARC-WORLD-045: each following companion's AI tick runs the loyalty step (the original's non-combat pass, so none while a
-    // turn-based round runs) with the shown area's conversation state as the PC side; a step that changed the session or was
-    // refused is logged, and its line range shown on the HUD.
-    private void RunCompanionLoyalty(AreaCompanionGroup group, GameSessionOwner owner, AreaGridSession pc, SimulationTime now)
+    // ARC-WORLD-045: each following companion's AI tick runs the loyalty step (the original's non-combat pass, so none while a turn-based round runs) with the shown area's conversation state as the PC side
+    // (AreaCompanionBodies.Drive); a step that changed the session or was refused is logged, and its line range shown on the HUD.
+    private void ReportCompanionLoyalty(IReadOnlyList<(AreaCompanion Companion, SessionLoyaltyResult Result)> changed)
     {
-        if (_conversationHost is not { } host) return;
-        foreach (var (companion, result) in AreaCompanionFrame.Loyalty(group, owner, pc.State, now, host.State, _aiHost))
+        foreach (var (companion, result) in changed)
         {
             GD.Print(AreaCompanionLoyalty.Log(companion, result));
             if (result.Step is { } step && AreaCompanionLoyalty.Shown(step) is { } shown) _companionNotice = $"companion script {companion.Speaker.ScriptId}: {shown}";
