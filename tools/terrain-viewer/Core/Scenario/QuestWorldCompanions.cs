@@ -41,15 +41,14 @@ public sealed partial class QuestWorld
         }
     }
 
-    // The kit's live side: a follower never meets a destroyed object, a trap, a dead critter or an AI mover on its way (the neutral answers); it plans over the doors of the map and opens the closed ones.
+    // The kit's live side: a follower meets the destroyed objects, the dead critters and the AI movers on its way as in the viewer (the shared overlay, ARC-SCRIPT-4325); a trap it never spots (the neutral answer); it plans over the doors of the map and opens the closed ones.
     private sealed class CompanionLive(QuestWorld world) : ICompanionBodiesLive
     {
-        private static readonly IReadOnlySet<AreaObjectKey> None = new HashSet<AreaObjectKey>();
-        public IReadOnlySet<AreaObjectKey> Removed() => None;
-        public bool CritterDead(AreaObjectKey key) => false;
+        public IReadOnlySet<AreaObjectKey> Removed() => world.PcOverlay.Removed();
+        public bool CritterDead(AreaObjectKey key) => world.PcOverlay.CritterDead(key);
         public bool HeldByAi(string entity) => world._ai?.Holds(entity) == true;
         public SkillTraining ProwlingTraining(string entity) => SkillTraining.None;
-        public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => occupancy;
+        public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => world.PcOverlay.ForCompanion(occupancy);
         public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages(string entity) => world._portals.Passages(world.Session, entity);
         public bool StepDoors(string entity, AreaStepAssessment step) => AreaPortalSteps.OpenForFollower(world._portals, world.Session, world._doors, entity, step).Allowed;
         public bool TrapSpottedOn(string entity, CellCoord cell) => false;

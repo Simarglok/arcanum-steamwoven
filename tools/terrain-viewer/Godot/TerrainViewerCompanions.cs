@@ -280,7 +280,7 @@ public partial class TerrainViewerApp
         public bool HeldByAi(string entity) => app._aiHost?.Holds(entity) == true;
         public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => app._areaSession is { } session && app.AreaFollowerSheet(entity) is { } sheet
             ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Prowling].Training : Arcanum.Simulation.Combat.SkillTraining.None;
-        public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => app.AiMoversOverlay(occupancy);
+        public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => app.PcOverlay.ForCompanion(occupancy);
         public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages(string entity) => app._areaPortals is { } portals && app._areaSession is { } shown ? portals.Passages(shown, entity) : null;
         public bool StepDoors(string entity, AreaStepAssessment step) => app.OpenCompanionDoors(entity, step);
         public bool TrapSpottedOn(string entity, CellCoord cell) => app._aiHost?.TrapSpottedOn(entity, cell) == true;

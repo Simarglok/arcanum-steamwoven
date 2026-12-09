@@ -481,7 +481,7 @@ public partial class TerrainViewerApp
         if (_conversationHost is not null && talk is null) throw new InvalidOperationException("AREA_CONVERSATION_REBIND_REQUIRED");
         RebindAreaAmbient(session);
         // ARC-WORLD-092: the AI host belongs to the replaced session; the next frame builds the new one's.
-        _aiHost = null; _aiHostStamp = null; _aiPcOccupancy = null;
+        _aiHost = null; _aiHostStamp = null; _pcOverlay = null;
         var previous = _areaSession;
         _areaSession = session;
         // ARC-DEV-354: the carried items this host has no row for (taken in a window of the main map it never showed) are read once the session is the
