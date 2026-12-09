@@ -106,11 +106,12 @@ public sealed partial class QuestWorld : IDisposable
         var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
         if (inventory.Attach(session) != GameSessionFailure.None) throw new InvalidOperationException("QUEST_INVENTORY");
         var combat = WorldAssembly.Combat(inventory, () => session);
-        var hero = new DiagnosticGridActor();
+        QuestWorld? self = null;
+        // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
+        var hero = new DiagnosticGridActor { AreaOccupancy = () => self?.PcOverlay.Pc() };
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
         var data = AreaCompanionData.Open(module);
         var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true, companions: speaker => data.Data?.Facts(speaker, out _));
-        QuestWorld? self = null;
         // The delegates the viewer wires from its live hosts: the hero's live cell, the cell the AI walked a critter to, the script walk of the AI host.
         var worldMap = AreaWorldMap.LoadData(module);
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
@@ -160,7 +161,7 @@ public sealed partial class QuestWorld : IDisposable
         var portals = made._portals;
         WorldAssembly.BindHeroPassages((AreaGridSession)hero.Session!, portals, session);
         made.Dialog = new QuestDialogLive(made);
-        made.Actions = new QuestHeroLive(session, hero, entity => made.CellOf(entity),
+        made.Actions = new QuestHeroLive(session, hero, entity => made.CellOf(entity), made.PcOverlay.CritterDead,
             // The viewer's NoteMapPortals after the hero's advance: the closed doors its steps cross open.
             advance =>
             {
@@ -205,6 +206,23 @@ public sealed partial class QuestWorld : IDisposable
     }
 
     internal AreaAiHost? AiOrNull => _ai;
+
+    /// <summary>ARC-SCRIPT-4325: the hero's occupancy overlay (the viewer's too, <see cref="AreaPcOverlay"/>) over this world's hosts.</summary>
+    internal AreaPcOverlay PcOverlay => _pcOverlay ??= new(new PcOccupancyLive(this));
+    private AreaPcOverlay? _pcOverlay;
+    private AreaObjectTargets? _objectTargets;
+
+    // The kit's side of the overlay: this world's session, hero grid, object targets (the viewer's ObjectTargets over the shown map's portals and inventory map), AI host, companions and combat host.
+    private sealed class PcOccupancyLive(QuestWorld world) : IPcOccupancyLive
+    {
+        public GameSessionOwner? Session => world.Session;
+        public AreaGridSession? Grid => world.Hero.Session as AreaGridSession;
+        public int Map => world.Area.Snapshot.RuntimeMap;
+        public AreaObjectTargets? ObjectTargets() => world._portals is null ? null : world._objectTargets ??= AreaObjectTargets.From(world.Area.Snapshot, world._portals, world.Map);
+        public AreaAiHost? Ai => world._ai;
+        public AreaCompanionGroup? Companions => world._bodies?.Group;
+        public AreaCombatHost? Combat => world.Combat;
+    }
     internal AreaPortals Portals => _portals;
     internal AreaDoorHost Doors => _doors;
 

@@ -50,9 +50,6 @@ public partial class TerrainViewerApp
     private string? _aiNotice;
     // The line of fire the AI reads, rebuilt once per frame.
     private (ulong Frame, GameSessionOwner? Owner, AreaLineOfFire? Map)? _aiLineOfFire;
-    // The hero's overlay with the moved NPCs, while neither changed.
-    private (AreaOccupancy? Base, long Version, AreaOccupancy Value)? _aiPcOccupancy;
-
     // ARC-DEV-118 (MIG9 S5b): the main map's host chart over the loaded sectors, built with the map's sector cache (a window move keeps it).
     private AreaSectorChart? _sectorChart;
     private (GameSessionOwner Session, int Map)? _sectorChartKey;
@@ -89,7 +86,7 @@ public partial class TerrainViewerApp
         if (!AiEnabled || _areaSession is not { } session || session.QueryHero() is null || _combatHost is not { } combat || _readyArea is not { } area
             || _worldActor.Session is not AreaGridSession grid || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map)
         {
-            if (_aiHost is not null) { RetireAiHost(); _aiHostStamp = null; _aiPcOccupancy = null; }
+            if (_aiHost is not null) { RetireAiHost(); _aiHostStamp = null; _pcOverlay = null; }
             return null;
         }
         // ARC-WORLD-115: the companions standing here change who the host runs (a rebuilt group with the same ones keeps the host: their
@@ -111,7 +108,7 @@ public partial class TerrainViewerApp
                     _aiHostLedOut = ledOutNow;
                     var now = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
                     var back = kept.Reroster(now.Npcs, now.LedOut);
-                    _aiPcOccupancy = null; _aiLineOfFire = null;
+                    _pcOverlay = null; _aiLineOfFire = null;
                     var asked = back > 0 ? kept.ScheduleTicks() : 0;
                     GD.Print($"ARC-COMBAT-4127 ai-host reroster map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} back={back} ticks-refused={asked}");
                 }
@@ -120,7 +117,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-119: the map's window moved; the host goes on over the scene the new window gives.
             var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
             kept.Rebind(rebound);
-            _aiHostArea = area; _aiHostLedOut = ledOutNow; _aiPcOccupancy = null; _aiLineOfFire = null; _aiHostRebinds++;
+            _aiHostArea = area; _aiHostLedOut = ledOutNow; _pcOverlay = null; _aiLineOfFire = null; _aiHostRebinds++;
             if (windowed) StartSectorChart(session, CurrentAreaMap, area, grid);
             var late = kept.ScheduleTicks();
             GD.Print($"ARC-DEV-119 ai-host rebound map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} window-npcs={rebound.Npcs.Count} companions={kept.RunCompanions.Count} ticks-refused={late}");
@@ -131,7 +128,7 @@ public partial class TerrainViewerApp
         var scene = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
         var mapNumber = CurrentAreaMap;
         var host = new AreaAiHost(session, scene, AreaEvents, AreaCombatWorldNow());
-        _aiHost = host; _aiHostStamp = stamp; _aiHostLedOut = ledOutNow; _aiHostArea = area; _aiPcOccupancy = null; _aiHostBuilds++;
+        _aiHost = host; _aiHostStamp = stamp; _aiHostLedOut = ledOutNow; _aiHostArea = area; _pcOverlay = null; _aiHostBuilds++;
         host.ViolenceFilter = _gameSettings.ViolenceFilter; // ARC-UI-1737: the dying goal's art node reads it
         host.DoorEnds = DoorRunEnded;
         host.MissileEnds = MissileRunEnded;
@@ -217,7 +214,7 @@ public partial class TerrainViewerApp
                 ? AreaCompanionLoyalty.Facts(session, companion, conversation.State) : null,
             Removed = AreaRemovedObjects,
             IsRemoved = AreaIsRemoved,
-            SwitchedOn = AreaSwitchedOnNpcs,
+            SwitchedOn = PcOverlay.SwitchedOnNpcs,
             LineOfFire = () => AiLineOfFire(host()),
             DropMap = AreaDropMapNow,
             // ARC-WORLD-1157 (SZ6): a generator's off-screen option reads the game window and the generator's drawn rectangle.
@@ -884,7 +881,7 @@ public partial class TerrainViewerApp
         if (_aiHost is { } host && ReferenceEquals(host.Session, _areaSession)) { host.Retire(); _areaSession!.KillNotice = null; }
         _aiHost = null; _aiHostArea = null;
         // ARC-DEV-1426: the caches built over the retired map (its line of fire holds the map's rows and steps) go with the host.
-        _aiLineOfFire = null; _aiPcOccupancy = null;
+        _aiLineOfFire = null; _pcOverlay = null;
         _heartbeatDialog = null;
         _npcTilePending.Clear();
     }
@@ -1278,64 +1275,6 @@ public partial class TerrainViewerApp
         var walked = host.Movers.All.Count == 0 ? [] : AnimateAiMovers(host, host.Movers.Commands(key => _fallenBodies.TryGetValue(key, out var fallen) ? fallen : NpcT0Body(key), now), now);
         // ARC-RENDER-1544: the re-wielded NPCs the AI never moved stand with the weapon they show.
         return UnmovedArmedBodies(host, now) is { Count: > 0 } standing ? [.. walked, .. standing] : walked;
-    }
-
-    /// <summary>The hero's overlay with the NPCs the AI moved: their T0 records moved and the cells they hold blocking.</summary>
-    // ARC-WORLD-115: the AI's moved NPCs on a companion's overlay, one value per base overlay while the movers do not change (a planner
-    // asks at every step it assesses).
-    private readonly Dictionary<AreaOccupancy, AreaOccupancy> _aiCompanionOccupancy = new(ReferenceEqualityComparer.Instance);
-    private long _aiCompanionOccupancyVersion = -1;
-
-    /// <summary>ARC-WORLD-1436: the NPCs the map data stores off that the session switched on, with their data cells (none without object targets or a session).</summary>
-    private IReadOnlyList<(AreaObjectKey Key, string Entity, CellCoord World)> AreaSwitchedOnNpcs() =>
-        _areaSession is { } session && ObjectTargets() is { } targets ? targets.SwitchedOn(session) : [];
-
-    private readonly Dictionary<object, AreaOccupancy?> _switchedOnOccupancy = new(ReferenceEqualityComparer.Instance);
-    private (object List, object? Host, long Moved)? _switchedOnStamp;
-    private static readonly object NoBase = new();
-
-    /// <summary>ARC-WORLD-1436: the overlay with the cells of the NPCs switched on from the map data's off flag held (the T0 evidence lists no blocker for them); the ones the AI walked off their cell are its movers', and a companion (which the AI host
-    /// does not run) has left its data cell.</summary>
-    private AreaOccupancy? WithSwitchedOn(AreaOccupancy? occupancy)
-    {
-        if (_worldActor.Session is not AreaGridSession grid || AreaSwitchedOnNpcs() is not { Count: > 0 } list) return occupancy;
-        var stamp = (List: (object)list, Host: (object?)_aiHost, Moved: _aiHost?.Movers.Version ?? -1);
-        if (_switchedOnStamp != stamp) { _switchedOnStamp = stamp; _switchedOnOccupancy.Clear(); }
-        var key = (object?)occupancy ?? NoBase;
-        if (_switchedOnOccupancy.TryGetValue(key, out var known)) return known;
-        var cells = list.Where(n => _aiHost is { } host ? host.Scene.Npcs.Any(m => m.Entity == n.Entity) && !host.Movers.IsMoved(n.Entity) : _areaCompanions?.Companions.Any(c => c.Entity == n.Entity) != true)
-            .Select(n => grid.Chart.ToChart(new(n.World.X, n.World.Y))).ToArray();
-        var value = cells.Length == 0 ? occupancy : (occupancy ?? AreaOccupancy.None).WithHeld(cells);
-        _switchedOnOccupancy[key] = value;
-        return value;
-    }
-
-    private AreaOccupancy AiMoversOverlay(AreaOccupancy occupancy) => WithSwitchedOn(AiMoversMoved(occupancy)) ?? occupancy;
-
-    private AreaOccupancy AiMoversMoved(AreaOccupancy occupancy)
-    {
-        if (_aiHost is not { } host || host.Movers.All.Count == 0 || _worldActor.Session is not AreaGridSession grid) return occupancy;
-        if (_aiCompanionOccupancyVersion != host.Movers.Version || _aiCompanionOccupancy.Count > 64)
-        {
-            _aiCompanionOccupancy.Clear();
-            _aiCompanionOccupancyVersion = host.Movers.Version;
-        }
-        if (_aiCompanionOccupancy.TryGetValue(occupancy, out var known)) return known;
-        var value = new AreaOccupancy(occupancy.Moved.Concat(host.Movers.Moved),
-            occupancy.Occupied.Concat(host.Movers.Held().Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y)))));
-        _aiCompanionOccupancy[occupancy] = value;
-        return value;
-    }
-
-    private AreaOccupancy? WithAiMovers(AreaOccupancy? occupancy)
-    {
-        if (_aiHost is not { } host || host.Movers.All.Count == 0 || _worldActor.Session is not AreaGridSession grid) return occupancy;
-        if (_aiPcOccupancy is { } known && ReferenceEquals(known.Base, occupancy) && known.Version == host.Movers.Version) return known.Value;
-        var moved = (occupancy?.Moved ?? new HashSet<AreaObjectKey>()).Concat(host.Movers.Moved);
-        var held = (occupancy?.Occupied ?? new HashSet<CellCoord>()).Concat(host.Movers.Held().Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y))));
-        var value = new AreaOccupancy(moved, held);
-        _aiPcOccupancy = (occupancy, host.Movers.Version, value);
-        return value;
     }
 
     /// <summary>The overlay of the AI: each NPC with a run or a danger state, its target and the run's last reason.</summary>
