@@ -1,6 +1,7 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core.Scenario;
+using System.Runtime.CompilerServices;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
@@ -24,7 +25,6 @@ public sealed class QuestScenarioHalflingRealDataTests
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
-        QuestWorld? loaded = null;
         try
         {
             world.WatchHeartbeat(Heartbeat);
@@ -54,8 +54,9 @@ public sealed class QuestScenarioHalflingRealDataTests
                     w.ProbeAiTick(Heartbeat);
                 }, [new("!heartbeat-run", "2749"), new("destroyed", "2749", "yes"), new("ai-tick", "2749", "none")]),
             ]);
-            loaded = world.SaveAndLoad();
-            var after = QuestRunner.Run(loaded,
+            var runsBefore = world.Log.Of("heartbeat-run").Count;
+            world.SaveAndLoad(); // ARC-SCRIPT-4351: the world is kept, its hosts move to the loaded session
+            var after = QuestRunner.Run(world,
             [
                 new("#4146 after a save and a load the destroyed NPC is still destroyed and no heartbeat of it runs", w =>
                 {
@@ -65,11 +66,53 @@ public sealed class QuestScenarioHalflingRealDataTests
                     w.ProbeDestroyed(Heartbeat);
                 }, [new("destroyed", "2749", "yes"), new("!heartbeat-run", "2749"), new("destroyed", "2749", "yes")]),
             ]);
-            Console.WriteLine("ARC-SCRIPT-4294 halfling scenario\n" + QuestRunner.Report(before.Concat(after)) + "\nheartbeat runs: " + world.Log.Of("heartbeat-run").Count + " before the load, " + loaded.Log.Of("heartbeat-run").Count + " after it\nlog:\n" + string.Join("\n", world.Log.Events.Where(e => e.Event.Kind != "heartbeat-run" && e.Event.Kind != "tile-script").Select(e => $"  [{e.Frame}] {e.Event}")));
+            Console.WriteLine("ARC-SCRIPT-4294 halfling scenario\n" + QuestRunner.Report(before.Concat(after)) + "\nheartbeat runs: " + runsBefore + " before the load, " + (world.Log.Of("heartbeat-run").Count - runsBefore) + " after it\nlog:\n" + string.Join("\n", world.Log.Events.Where(e => e.Event.Kind != "heartbeat-run" && e.Event.Kind != "tile-script").Select(e => $"  [{e.Frame}] {e.Event}")));
             var failed = before.Concat(after).Where(r => r.Failed).ToArray();
             Assert.AreEqual(0, failed.Length, "scenario steps failed:\n" + QuestRunner.Report(failed));
         }
-        finally { loaded?.Dispose(); world.Dispose(); }
+        finally { world.Dispose(); }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4351 (AC1): a save and a load keeps the world and moves every host to the loaded session, so no host holds the replaced one: after the load, the AI host's start and some frames, the replaced session is
+    /// collectable (the viewer's smoke checks the same with RETIRED_GENERATION_ALIVE). Opt-in with <c>DAT_ROOT</c>.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_load_keeps_the_world_and_leaves_no_host_holding_the_replaced_session()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        try
+        {
+            world.StartAi();
+            world.Wait(40);
+            var replaced = LoadAndWatch(world);
+            var kept = world.Session;
+            Assert.IsTrue(Collected(replaced), "RETIRED_GENERATION_ALIVE: a host holds the replaced session right after the load");
+            world.StartAi();
+            world.Wait(40);
+            Assert.AreSame(kept, world.Session, "the world keeps the loaded session");
+            Assert.AreSame(kept, world.Driver.Session, "the frame driver is over the loaded session");
+            Assert.AreSame(kept, world.Ai.Session, "the AI host is over the loaded session");
+            Assert.IsTrue(Collected(replaced), "RETIRED_GENERATION_ALIVE: a host holds the replaced session after the AI host's start");
+        }
+        finally { world.Dispose(); }
+    }
+
+    private static bool Collected(WeakReference replaced) => !replaced.IsAlive || CollectOnce(replaced);
+
+    private static bool CollectOnce(WeakReference replaced)
+    {
+        for (var attempt = 0; attempt < 3 && replaced.IsAlive; attempt++) { GC.Collect(); GC.WaitForPendingFinalizers(); }
+        return !replaced.IsAlive;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference LoadAndWatch(QuestWorld world)
+    {
+        var replaced = new WeakReference(world.Session);
+        world.SaveAndLoad();
+        return replaced;
     }
 
     private const int FirstHeartbeat = 1330, SecondHeartbeat = 1338;
@@ -89,7 +132,6 @@ public sealed class QuestScenarioHalflingRealDataTests
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
-        QuestWorld? loaded = null;
         try
         {
             world.WatchHeartbeat(SecondHeartbeat, FirstHeartbeat);
@@ -117,8 +159,9 @@ public sealed class QuestScenarioHalflingRealDataTests
                     w.ProbeAiTick(SecondHeartbeat);
                 }, [new("!heartbeat-run", "1338"), new("destroyed", "1338", "yes"), new("ai-tick", "1338", "none")]),
             ]);
-            loaded = world.SaveAndLoad();
-            var after = QuestRunner.Run(loaded,
+            var runsBefore = world.Log.Of("heartbeat-run").Count;
+            world.SaveAndLoad(); // ARC-SCRIPT-4351: the world is kept, its hosts move to the loaded session
+            var after = QuestRunner.Run(world,
             [
                 new("#4146 after a save and a load the destroyed NPC is still destroyed and no heartbeat of it runs", w =>
                 {
@@ -128,10 +171,10 @@ public sealed class QuestScenarioHalflingRealDataTests
                     w.ProbeDestroyed(SecondHeartbeat);
                 }, [new("destroyed", "1338", "yes"), new("!heartbeat-run", "1338"), new("destroyed", "1338", "yes")]),
             ]);
-            Console.WriteLine("ARC-SCRIPT-4312 heartbeat 1338 scenario\n" + QuestRunner.Report(before.Concat(after)) + "\nheartbeat runs: " + world.Log.Of("heartbeat-run").Count + " before the load, " + loaded.Log.Of("heartbeat-run").Count + " after it");
+            Console.WriteLine("ARC-SCRIPT-4312 heartbeat 1338 scenario\n" + QuestRunner.Report(before.Concat(after)) + "\nheartbeat runs: " + runsBefore + " before the load, " + (world.Log.Of("heartbeat-run").Count - runsBefore) + " after it");
             var failed = before.Concat(after).Where(r => r.Failed).ToArray();
             Assert.AreEqual(0, failed.Length, "scenario steps failed:\n" + QuestRunner.Report(failed));
         }
-        finally { loaded?.Dispose(); world.Dispose(); }
+        finally { world.Dispose(); }
     }
 }
