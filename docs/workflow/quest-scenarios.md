@@ -59,7 +59,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 | The edge of the far-walk rule (ARC-SCRIPT-4310) | DOC4, DOC6: Doc put one tile nearer (31 in x) and a script's walk (`WalkNpc`) to the clinic tile: both modes plan it. Steamwoven arrives; Original's walk is one planned run that ends part way, so the step checks that Doc left his cell (within 30 of the tile) | `at 1280` within 1 (Steamwoven) or within 30 (Original) of 90218,84155 |
 | After the fight | #4145: Virgil follows the hero and a talk click on him opens his dialog; the talk asks the can-speak test, so with the #4145 fix reverted (its AreaCombat.cs hunk reversed locally) the step fails with no event (ARC-SCRIPT-4308) | `dialog-open 1324` |
 
-Not in this slice: the halfling of #4146 (script 2749 is the scenario below; script 1338, #4312) and the herbalist's dialog 1040 (#4187, also below).
+Not in this slice: the halfling of #4146 (scripts 2749 and 1338 are the scenario below) and the herbalist's dialog 1040 (#4187, also below).
 The Doc Roberts steps before the robbery used to end at his post (90218, 84155), which is where script 1342 sends him after the first talk; without the NPC tile scripts the kit never ran script 1654, which is
 what moves him on to the bank front in the viewer (the owner's play of 2026-12-05 had the hero talk to him there).
 
@@ -90,13 +90,34 @@ the saved and loaded session.
 
 The set-up and why: the quest is botched by a call, not by the script that botches it. The only script that writes Botched for quest 1059 is his dying script 2072, so he would be dead, and a dead NPC has no heartbeat (the near test of the AI tick,
 0x4AD420, asks that it is alive), so the destroy of the owner's log cannot come from a dead one; how the owner's run botched the quest with him alive is not known (the log has no line for it). The step covers what #4146 fixed: the destroy by the NPC's own heartbeat,
-its AI tick and the dropped due tick, in the same run and after a load. Script 1338's NPC is not in the shown window (an instance scan of the window, of the town map's sector files and of its mobile aggregate found no attachment): #4312.
+its AI tick and the dropped due tick, in the same run and after a load. Script 1338 is the second block below.
 
 Reverted locally (never committed): the #4146 fix is reverted in `GameSessionAi.cs` (`EndAiTicksOfDestroyed` removes no tick) and the due-event drop of the destroyed object (`GameSessionOwner.cs`, ARC-SCRIPT-4154, which would drop the stale tick too) is off.
 Then the step "his own heartbeat destroys him" fails on `ai-tick 2749 pending` (the destroyed NPC keeps its tick), and the two steps after it fail with a `heartbeat-run 2749` on every tick (60 s of frames in the run, again after the load).
 
 Reverted locally (never committed): PR #4222 (`TransferNamedItem`, `GameSessionScriptItems.cs`): all four hand-over steps fail with `refused 1040 ... transfer item between ... neither the hero, is not modelled`, `resumed ... ScriptEffectsRejected`, the item still with him and the
 quest `Accepted`; the steps before them pass.
+
+### The NPC with heartbeat 1338 (ARC-SCRIPT-4312)
+
+Where it stands (AC1, read from the owner's report 2026-12-05 21-12-57 and the installed data): script 1338 is **not attached in the map data**. The NPC is a placed NPC of the shown Shrouded Hills window (mobile object, prototype 17190, the
+window's cell around 90219,84164) whose **first heartbeat is script 1330** (point 19) and whose dialog is script 1329, the greeting that opens on the way to Doc Roberts (step "a heartbeat talk on the way to Doc" above). The heartbeat 1330 calls the
+dialog 1329 (line 4 of 1329) once the hero is near, and its line 11 changes the NPC's own script to 1338 (action 6, "change this script"); the session then holds the attachment as the object field `scr19.script` = 1338, which is why the earlier scans of the map data
+found none. Script 1338 reads the scroll distance to the player in its first lines and destroys the NPC (line 6, action 68) when the hero is far. The log of the owner's play shows the destroy at 17:11:07, the hero walking at 90238,84176 and the NPC (its saved place) at
+90219,84164, 7 s after the heartbeat talk's fidget. (The earlier instance scan of #4294 looked for an attachment of 1338; the scenario finds the NPC by its first script, `WatchHeartbeat(1338, startsAs: 1330)`.)
+
+| Step | What it covers | Events (ids) |
+| --- | --- | --- |
+| The hero walks towards Doc, the NPC asks for its greeting | the click on Doc walks past the NPC; its heartbeat 1330 asks for the talk 1329:4, the replies 2, 14, 18, 39 end it, and the heartbeat is now 1338 | `heartbeat-talk 1338` 1329:4, `dialog-open 1329`, the replies, `dialog-end 1329`, `destroyed 1338 no` |
+| The hero walks away, the heartbeat destroys the NPC | `WalkTo` the bank side (90238,84176, where the owner was); the heartbeat 1338 runs on its ticks (the kit's runs: about 40) until the hero is far, then destroys it; the destroy takes its AI tick | `destroyed 1338 yes`, `ai-tick 1338 none` |
+| No heartbeat again in the same run | 1200 frames | no `heartbeat-run 1338`, `destroyed 1338 yes`, `ai-tick 1338 none` |
+| After a save and a load | `SaveAndLoad()`, the new world's AI host runs 1200 frames | `destroyed 1338 yes`, no `heartbeat-run 1338` |
+
+Set-up: none. The NPC is reached as the game does (the chain's own talk click and a walk away); the heartbeat changes itself, and the destroy needs only the hero's distance. `WatchHeartbeat(script, startsAs)` (the kit, `QuestWorldSave.cs`) names an NPC whose heartbeat
+changes during the run by the script it starts with, and the watched script is the one logged.
+
+Reverted locally (never committed): the same revert as for 2749 (`EndAiTicksOfDestroyed` removes no tick, and the due-event drop of a destroyed object in `GameSessionOwner.cs` is off): the destroy step fails on `ai-tick 1338 pending`, the step after it and
+the step after the load fail with a `heartbeat-run 1338` on every tick (190 runs before the load, 147 after it).
 
 Each fix was reverted locally, one at a time, and the scenario failed on exactly its step: #4142 by reversing the `AreaCombat.Facts(entity)` change of PR #4152 (ARC-SCRIPT-4298: with it reversed the robbery fight step fails too, Virgil never hits a robber: his AI tick is dropped), #4143 by making `AreaTalkPresentation`
 show a window for `ScriptEnded`, #4144 by dropping the `ScriptWalk` flag of the script walk and the Steamwoven fall back of `MayPassWithoutWayAround` (the step "Doc leaves the house at once" fails: he stands still).

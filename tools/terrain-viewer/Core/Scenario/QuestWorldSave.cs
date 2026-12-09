@@ -11,18 +11,19 @@ namespace Arcanum.TerrainViewer.Core.Scenario;
 /// </summary>
 public sealed partial class QuestWorld
 {
-    private readonly HashSet<int> _watchedHeartbeats = [];
+    // The watched heartbeat scripts, each with the script its NPC starts with in the map data (ARC-SCRIPT-4312: an NPC whose heartbeat is changed to another script by its own first one is found by the first).
+    private readonly Dictionary<int, int> _watchedHeartbeats = [];
 
     /// <summary>The runs of the heartbeat script <paramref name="script"/> are logged from now on as <c>heartbeat-run</c> events, and the NPC that has it is named by the script in the events (a heartbeat that runs on every tick is thousands of events, so only the watched scripts are).</summary>
-    public void WatchHeartbeat(int script)
+    public void WatchHeartbeat(int script, int? startsAs = null)
     {
-        _watchedHeartbeats.Add(script);
+        _watchedHeartbeats[script] = startsAs ?? script;
         Name(HeartbeatNpc(script), script.ToString());
     }
 
     /// <summary>The entity of the shown map's NPC whose heartbeat script (the map data's) is <paramref name="script"/>.</summary>
     public string HeartbeatNpc(int script) => Map.Seed.Holders
-        .Where(h => h.Kind == SessionHolderKind.Npc && Map.TryGetRow(h.Entity, out var row) && AreaUseScriptHost.LoadedSlot(row, ScrPoint.Heartbeat)?.Script == script)
+        .Where(h => h.Kind == SessionHolderKind.Npc && Map.TryGetRow(h.Entity, out var row) && AreaUseScriptHost.LoadedSlot(row, ScrPoint.Heartbeat)?.Script == (_watchedHeartbeats.TryGetValue(script, out var start) ? start : script))
         .Select(h => h.Entity).FirstOrDefault() ?? throw new InvalidOperationException("QUEST_NO_HEARTBEAT_NPC " + script);
 
     /// <summary>Whether the session holds the NPC with the heartbeat <paramref name="script"/> as destroyed.</summary>
@@ -57,7 +58,7 @@ public sealed partial class QuestWorld
             var loaded = AreaQuickSave.Load(slot, Session, _ => null);
             var owner = loaded.Owner ?? throw new InvalidOperationException("QUEST_LOAD " + loaded.Status);
             var world = Open(_root, Launch.AreaMapName!, cell, loaded: owner);
-            foreach (var script in _watchedHeartbeats) world.WatchHeartbeat(script);
+            foreach (var (script, start) in _watchedHeartbeats) world.WatchHeartbeat(script, start);
             world.Note(new("loaded", "session", $"map {owner.QueryActor().Map.RuntimeMap}"));
             return world;
         }
