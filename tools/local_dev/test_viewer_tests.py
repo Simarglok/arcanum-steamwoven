@@ -1,0 +1,118 @@
+"""ARC-DEV-4303: the terrain viewer tests as a `smoke verify-pr` requirement (tools/local_dev/viewer_tests.py)."""
+from __future__ import annotations
+
+import argparse
+from contextlib import redirect_stdout
+import io
+from pathlib import Path
+import unittest
+from unittest import mock
+
+from tools.local_dev import smoke, smoke_history, smoke_verify, smoke_zones, viewer_tests
+
+CHECKOUT = "mine"
+KNOWN = ("map", "resources", "cast", "ai")
+SMOKE_RUN = {"seq": 1, "step": "stages-main", "checkout": CHECKOUT, "asked": list(KNOWN), "exit": 0, "tree": "T1"}
+
+
+def viewer(seq: int = 2, exit: int = 0, tree: str | None = "T1", checkout: str = CHECKOUT) -> dict:
+    return {"seq": seq, "step": "viewer-tests", "kind": "dotnet", "checkout": checkout, "asked": [], "exit": exit, "tree": tree}
+
+
+class GateTests(unittest.TestCase):
+    def test_the_named_paths_gate_and_others_do_not(self) -> None:
+        for path in ("src/Arcanum.World/A.cs", "src/Arcanum.Session/B.cs", "tools/terrain-viewer/C.cs",
+                     "tests/Arcanum.TerrainViewer.Tests/D.cs"):
+            self.assertEqual(viewer_tests.gated_files([path]), (path,), path)
+        for path in ("NOTES-x.txt", "src/Arcanum.Data/A.cs", "src/Arcanum.WorldX/A.cs", "tests/Arcanum.World.Tests/A.cs"):
+            self.assertEqual(viewer_tests.gated_files([path]), (), path)
+
+    def test_the_command_runs_the_project_without_real_data(self) -> None:
+        command = viewer_tests.command()
+        self.assertIn("tests/Arcanum.TerrainViewer.Tests", command)
+        self.assertEqual(command[command.index("--filter") + 1], "TestCategory!=RealData")
+
+
+class VerifyTests(unittest.TestCase):
+    FILES = ["src/Arcanum.World/AreaScriptFloat.cs"]
+
+    def verify(self, files, entries, tree="T1", moved=None):
+        selection = smoke_zones.select_zones(files)
+        moved = moved or {}
+        return smoke_verify.verify(selection, KNOWN, entries, CHECKOUT, tree, lambda a, b: moved.get((a, b)), files)
+
+    def status(self, report) -> str:
+        return {r.need.name: r.status for r in report.results}["viewer-tests"]
+
+    def test_a_touching_diff_without_a_run_fails(self) -> None:
+        report = self.verify(self.FILES, [SMOKE_RUN])
+        self.assertFalse(report.ok)
+        self.assertEqual(self.status(report), "missing")
+
+    def test_a_passing_run_on_these_files_passes(self) -> None:
+        self.assertTrue(self.verify(self.FILES, [SMOKE_RUN, viewer()]).ok)
+
+    def test_a_failed_run_or_another_checkout_does_not_count_and_a_known_failure_list_does_not_apply(self) -> None:
+        for entries in ([viewer(exit=1)], [viewer(checkout="other")], [dict(viewer(exit=1), knownOnly=True)]):
+            self.assertEqual(self.status(self.verify(self.FILES, [SMOKE_RUN, *entries])), "missing")
+
+    def test_a_run_before_a_change_of_a_gated_file_is_stale(self) -> None:
+        report = self.verify(self.FILES, [SMOKE_RUN, viewer(tree="T0")], moved={("T0", "T1"): {self.FILES[0]}})
+        self.assertEqual(self.status(report), "stale")
+
+    def test_a_run_before_a_change_of_a_document_still_counts(self) -> None:
+        report = self.verify(self.FILES, [SMOKE_RUN, viewer(tree="T0")], moved={("T0", "T1"): {"NOTES.md"}})
+        self.assertEqual(self.status(report), "ok")
+
+    def test_a_diff_that_touches_no_gated_path_does_not_need_it(self) -> None:
+        report = self.verify(["src/Arcanum.Simulation/X.cs"], [SMOKE_RUN])
+        self.assertTrue(report.ok)
+        self.assertNotIn("viewer-tests", {r.need.name for r in report.results})
+
+
+class RunTests(unittest.TestCase):
+    def go(self, files, entries):
+        out = io.StringIO()
+        with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", tuple(files))), \
+                mock.patch.object(smoke_zones, "changed_lines", return_value=[]), \
+                mock.patch.object(smoke, "map_stages", return_value=KNOWN), \
+                mock.patch.object(smoke_history, "recent", return_value=entries), \
+                mock.patch.object(smoke_history, "work_tree", return_value="T1"), \
+                mock.patch.object(smoke, "ROOT", Path("/x") / CHECKOUT), redirect_stdout(out):
+            code = smoke.run(argparse.Namespace(target="verify-pr", base=None))
+        return code, out.getvalue()
+
+    def test_verify_pr_fails_naming_the_command_and_passes_after_the_run(self) -> None:
+        code, text = self.go(["tools/terrain-viewer/Core/X.cs"], [SMOKE_RUN])
+        self.assertEqual(code, 1)
+        self.assertIn("./arcanum smoke viewer-tests", text)
+        code, text = self.go(["tools/terrain-viewer/Core/X.cs"], [SMOKE_RUN, viewer()])
+        self.assertEqual(code, 0, text)
+
+    def test_the_target_is_in_the_parser(self) -> None:
+        parser = argparse.ArgumentParser()
+        smoke.configure(parser)
+        self.assertEqual(parser.parse_args(["viewer-tests"]).target, "viewer-tests")
+
+
+class ExecuteTests(unittest.TestCase):
+    def test_a_run_is_recorded_with_its_exit_and_the_start_tree(self) -> None:
+        seen = []
+        log = Path("/q/run-7-dotnet.log")
+
+        def runner(kind, command, **kw):
+            self.assertEqual(kind, "dotnet")
+            kw["log_sink"](log)
+            return 1
+
+        with mock.patch.object(smoke_history, "entry_of", side_effect=lambda *a, **k: {"step": a[0], "exit": a[3], "tree": k["tree"]()}), \
+                mock.patch.object(smoke_history, "append", side_effect=seen.append):
+            out = []
+            code = viewer_tests.execute(runner, out.append, tree=lambda: "T9")
+        self.assertEqual(code, 1)
+        self.assertEqual(seen, [{"step": "viewer-tests", "exit": 1, "tree": "T9", "custom": False}])
+        self.assertIn("VIEWER-TESTS FAIL exit=1", out[-1])
+
+
+if __name__ == "__main__":
+    unittest.main()

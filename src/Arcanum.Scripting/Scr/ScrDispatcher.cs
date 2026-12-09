@@ -181,6 +181,9 @@ public static class ScrDispatcher
         ScrStoreWrites? Stores = null, IReadOnlyList<int>? TownMaps = null, IReadOnlyList<ScrAmmoUse>? AmmoUses = null, IReadOnlyList<ScrFade>? Fades = null,
         IReadOnlyList<ScrWorldRequest>? WorldChanges = null, IReadOnlyList<ScrSlideRequest>? Slides = null, IReadOnlyList<ScrNewspaperRequest>? Newspapers = null)
     {
+        /// <summary>ARC-SCRIPT-4217: the lines behind the collected requests.</summary>
+        public IReadOnlyDictionary<object, ScrRequestOrigin>? Origins { get; init; }
+
         internal ScrRunResult With(ScrWriteback? writeback, ScrObjectRef? destroy) => new(Result.Outcome, Result.Stop, Result.Script, Result.StopLine, Result.Trace,
             writeback is null && destroy is null && (Flags?.Count ?? 0) == 0 && Story is null && Dialog is null && (Calls?.Count ?? 0) == 0 && (Lines?.Count ?? 0) == 0
                 && (Sounds?.Count ?? 0) == 0 && (Teleports?.Count ?? 0) == 0 && (Schemes?.Count ?? 0) == 0 && (Schematics?.Count ?? 0) == 0 && (Readings?.Count ?? 0) == 0
@@ -189,6 +192,6 @@ public static class ScrDispatcher
                 && (TownMaps?.Count ?? 0) == 0 && (AmmoUses?.Count ?? 0) == 0 && (Fades?.Count ?? 0) == 0 && (WorldChanges?.Count ?? 0) == 0 && (Slides?.Count ?? 0) == 0 && (Newspapers?.Count ?? 0) == 0
                 ? ScrEffects.None
                 : new ScrEffects(writeback, destroy, Array.AsReadOnly((Flags ?? Array.Empty<ScrFlagWrite>()).ToArray()), Story, Dialog, Calls, Lines, Sounds, Teleports, Schemes,
-                    Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies, SlotWrites, Creations, ObjectStates, Floats, Stores, TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers)) { Point = Result.Point, LineFailures = Result.LineFailures };
+                    Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies, SlotWrites, Creations, ObjectStates, Floats, Stores, TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers) { Origins = Origins }) { Point = Result.Point, LineFailures = Result.LineFailures };
     }
 }

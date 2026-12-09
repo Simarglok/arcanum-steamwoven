@@ -10,6 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
+// ARC-SCRIPT-4321: the feet and the starts of the hero's goals are the shared HeroAdapter (Arcanum.World); the ports below are the viewer's own (attack, cast, targets, doors, the body states).
 // ARC-DEV-146 (MIG13 S10b): the hero's walk is a run of the goal table (goal 3, or 4 when the always-run rule makes the hero a runner; owner pc), and so is its turn (goal 53). The tile click's walk starter and the right release's interrupt
 // go through the table (AreaHeroRunsHost); the frame step hands the run to the hero host through the router; the run's end node stops the route, whose feet (the route follower and the grid actor) still take the
 // steps (goal-table.md S10b: the stepper does not walk the hero yet).
@@ -26,7 +27,6 @@ public partial class TerrainViewerApp
         && !life.Record.State.Conditions.HasFlag(Arcanum.Simulation.Combat.LifeConditions.Stunned) && HeroHolds() is var holds && (holds.Stoned || holds.Paralysed);
 
     private AreaHeroRunsHost? _heroRunsHost;
-    private int _heroWalkRunStarts, _heroWalkRunRetargets, _heroStepsGiven;
 
     /// <summary>ARC-DEV-149: the hero walks: a run of its walk is on the table (the table plans and gives the route its steps), or the route follows a goal of its own (an approach).</summary>
     internal bool HeroWalking => _worldRoute is { Status: RouteFollowStatus.Following } || HeroRunsHost()?.WalkRun is not null;
@@ -48,21 +48,11 @@ public partial class TerrainViewerApp
         }
         if (_heroRunsHost is { } host && ReferenceEquals(host.Session, session)) return host;
         _heroRunsHost?.LoseAll("the session changed");
-        return _heroRunsHost = new(session, new ViewerHeroRuns(this)) { KnockbackEnds = KnockbackRunEnded };
+        return _heroRunsHost = new(session, HeroAdapter) { KnockbackEnds = KnockbackRunEnded };
     }
 
     // The end nodes of a hero walk run the session ended by itself (a round's start sweep, a map's close); the shown host answers for them.
     private void HeroRunEnded(GoalRunEnd end) => ShownHeroRunsHost?.EndNodes(end);
-
-    /// <summary>The walk starter for a tile click on the table (the chart cell of the click, the gait the always-run rule chose); the table's answer. <paramref name="held"/>: a repeat of a held input (the stick, ARC-DEV-147).</summary>
-    private HeroWalkRunResult? StartHeroWalkRun(CellCoord chartTile, bool run, bool held = false)
-    {
-        if (HeroRunsHost() is not { } host || _worldActor.Session is not AreaGridSession grid) return null;
-        var result = host.Walk(WorldTile(grid, chartTile), run, held);
-        if (result == HeroWalkRunResult.Started) _heroWalkRunStarts++;
-        else if (result == HeroWalkRunResult.Retargeted) _heroWalkRunRetargets++;
-        return result;
-    }
 
     private static CellCoord WorldTile(AreaGridSession grid, CellCoord chartTile)
     {
@@ -70,28 +60,9 @@ public partial class TerrainViewerApp
         return new(checked((int)world.X), checked((int)world.Y));
     }
 
-    private sealed class ViewerHeroRuns(TerrainViewerApp app) : IAreaHeroRunsViewer
+    private sealed class ViewerHeroPorts(TerrainViewerApp app) : IHeroPorts
     {
-        // The movement gate (0x4339A0): the hero can act and, in a round, holds the turn.
-        public bool MayStart()
-        {
-            if (app._areaSession is not { } session) return false;
-            var active = app.HeroActing(session);
-            var round = session.QueryCombatRound();
-            return active && (!(app.CombatModeActive && round is not null) || round!.Actor.IsHero);
-        }
-
-        // The route is the walk's feet: it follows the run's destination (a goal of the window the walk moved on to counts when the far goal was handed on to it; a route that arrived at the cell
-        // toward a far goal while the next window loads is still that walk, the hand-off resumes it).
-        public bool Walking(CellCoord destination)
-        {
-            if (app._worldRoute is not { Target: { } target } route || route.Status is not (RouteFollowStatus.Following or RouteFollowStatus.Arrived)
-                || !ReferenceEquals(app._worldRouteSession, app._worldActor.Session) || app._worldActor.Session is not AreaGridSession grid) return false;
-            var at = WorldTile(grid, target);
-            var far = app._mapFarGoal is { } handed && handed.Goal == new AreaStepCell(destination.X, destination.Y) && handed.Toward == new AreaStepCell(at.X, at.Y);
-            if (route.Status == RouteFollowStatus.Arrived) return far;
-            return at == destination || far;
-        }
+        private AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
 
         public void HeroStunEnds() => app.HeroStunEnded();
         public SessionGoalStepAnswer? StepHeroStun(GoalRun run) => app._aiHost?.StepHeroStun(run);
@@ -103,116 +74,9 @@ public partial class TerrainViewerApp
         public bool HeroStateMayWait(bool getUp) => app.HeroStateMayWait(getUp);
         public void HeroDyingEnded() => app.SpellCasterNow()?.DyingAnimationEnded(Arcanum.Session.SessionSpellCaster.Hero);
 
-        // The route is the walk's feet: a step the walk gave it (ARC-DEV-149), or a far goal it follows, stops with the run.
+
         public void IdleRestart(GoalHandle ending) => app._aiHost?.IdleRestart(AiSchedulerRules.Pc, ending);
 
-        public void StopWalking(CellCoord destination, string why)
-        {
-            if (Walking(destination) || app._worldRoute is { Given: true, Status: RouteFollowStatus.Following } && ReferenceEquals(app._worldRouteSession, app._worldActor.Session)) app.StopWorldRouteOnly(why);
-        }
-
-        // ---- ARC-DEV-149 (MIG13 S10b-2b): the hero ports of the table's walk ----
-
-        private AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
-
-        private (RouteFollower Route, AreaGridSession Grid)? Feet() => Grid is { } grid && app.WorldRoute(grid) is { } route ? (route, grid) : null;
-
-        private static CellCoord Chart(AreaGridSession grid, CellCoord world) => grid.Chart.ToChart(new AreaStepCell(world.X, world.Y));
-
-        // The cell the hero stands on, or the cell its step under way enters (the follower's step is never cancelled, so the table plans from where the body will be).
-        public CellCoord? HeroTile
-        {
-            get
-            {
-                if (Grid is not { } grid) return null;
-                var state = grid.State;
-                var cell = state.Segment is { } segment ? state.Phase == MovementPhase.Returning ? segment.From : segment.To : state.CommittedCell;
-                return WorldTile(grid, cell);
-            }
-        }
-
-        public int HeroEncumbrance => app._areaSession?.QueryHeroCarry()?.Level ?? 0;
-
-        public bool HeroDown => app._areaSession is not { } session || !app.HeroActing(session);
-
-        // ARC-DEV-302 (GT148): a hero that cannot act only because a hold (paralysis, stone) is on it: its walk stays and waits at the step start (the attack and talk goals still end).
-        public bool HeroHeldOnly => app._areaSession is { } session && app.HeroOnlyHeld(session);
-
-        public bool HeroSettled => Grid is { } grid && grid.State.Phase == MovementPhase.Settled && !app.HeroLyingDown;
-
-        public bool InRound => app.CombatModeActive && app._areaSession?.QueryCombatRound() is not null;
-
-        public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight)
-        {
-            if (Feet() is not { } feet || HeroTile is not { } here) return new(AiHeroPlanOutcome.NoPath);
-            // ARC-DEV-302 (GT149): the path request set-up refuses an entangled PC (both settings): a new walk ends at the no-path node.
-            if (app.HeroHolds().Entangled) return new(AiHeroPlanOutcome.NoPath);
-            var result = feet.Route.PlanWalk(Chart(feet.Grid, here), Chart(feet.Grid, destination), straight);
-            if (result.Far) return new(AiHeroPlanOutcome.Far);
-            if (result.Plan.Outcome != RouteOutcome.Found) return new(AiHeroPlanOutcome.NoPath);
-            return new(AiHeroPlanOutcome.Found, [.. result.Plan.Cells.Select(cell => WorldTile(feet.Grid, cell))], result.Straight);
-        }
-
-        // The grid refuses what the terrain, the occupants and the round's action points refuse; the Original setting also ends a walk before a segment's last step onto a living critter (LR5).
-        public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment)
-        {
-            if (app.HeroStepsHeld()) return AiStepBlock.Held;
-            if (!lastOfSegment || Grid is not { } grid || app._areaSession?.Rules.Navigation.SegmentEndCritterEndsWalk != true) return AiStepBlock.Clear;
-            var chartFrom = Chart(grid, from);
-            var chartNext = Chart(grid, next);
-            if (AiExecutorRules.Distance(chartFrom, chartNext) != 1) return AiStepBlock.CannotStart;
-            return app.RouteSourceFor(grid).StepEntersCritter(chartFrom, RoutePlanner.Toward(chartFrom, chartNext)) ? AiStepBlock.Occupied : AiStepBlock.Clear;
-        }
-
-        public int BeginStep(CellCoord from, CellCoord next, bool running) => GiveHeroStep(from, next, passesCritters: false);
-
-        // ARC-WORLD-3897 (ledger LR12): the Original setting admits this step past living critters (outside combat mode every step passes them already).
-        public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) =>
-            GiveHeroStep(from, next, app._areaSession?.Rules.Navigation.MiddleStepPassesCritters == true);
-
-        private int GiveHeroStep(CellCoord from, CellCoord next, bool passesCritters)
-        {
-            if (Feet() is not { } feet) return 0;
-            // A route that follows a goal of its own (an approach to an object that replaced the walk) is not the walk's feet: no step is given over it.
-            if (feet.Route is { Status: RouteFollowStatus.Following, Given: false }) return 0;
-            var chartFrom = Chart(feet.Grid, from);
-            var chartNext = Chart(feet.Grid, next);
-            app._heroStepUnpaid = false;
-            if (!feet.Route.GiveStep(chartFrom, chartNext, app.WorldTime, passesCritters)) return 0;
-            app._heroStepsGiven++;
-            var duration = app._worldActor.AreaGaitTiming?.For(app.StepGait(), RoutePlanner.Toward(chartFrom, chartNext)) ?? DiagnosticGridSession.LiveDuration;
-            return (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
-        }
-
-        // ARC-DEV-163: the follower holds the given step until the body's step under way ends (it issues the step at that exact end, in the advance that crosses it); the table's next call waits for it.
-        public bool StepPending(CellCoord from, CellCoord to)
-        {
-            if (Feet() is not { } feet) return false;
-            var cell = Chart(feet.Grid, to);
-            if (feet.Route.GivenStepPending(Chart(feet.Grid, from), cell)) return true;
-            // ARC-DEV-181: the follower replanned the given step around a companion standing in it (ARC-WORLD-016): it now follows a route of its own to the very cell, which is the step still on its way, not a refusal.
-            return feet.Route is { Status: RouteFollowStatus.Following, Target: { } target } && target == cell;
-        }
-
-        public bool StepUnpaid => app._heroStepUnpaid;
-
-        // A far goal beyond the planner's reach: the route follower (its corridor) walks the whole goal, as before the table walked the hero.
-        public bool FollowRoute(CellCoord destination)
-        {
-            if (Feet() is not { } feet) return false;
-            app._mapFarGoal = null;
-            feet.Route.SetTarget(Chart(feet.Grid, destination), app.WorldTime);
-            return feet.Route.Status == RouteFollowStatus.Following;
-        }
-
-        // ARC-DEV-148: goal 53 is stepped by the table (30 ms a 45-degree step, GT102); the viewer holds the art's rotation and draws it.
-        public int HeroFacing => app._worldActor.State.Facing;
-
-        public bool TurnHolds => app.HeroTurnHolds();
-
-        public void ShowFacing(int rotation) => app.ShowHeroFacing(rotation);
-
-        public void SnapFacing(int rotation) => app.SnapHeroFacing(rotation);
 
         // ---- ARC-DEV-169 (MIG13 S11a): the hero's talk goal 21 and its approach 8 ----
 

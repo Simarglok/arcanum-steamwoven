@@ -1,8 +1,7 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
-using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.World;
 
 /// <summary>
 /// ARC-DEV-124 (MIG12 S5): the frame source of a map that is drawn unlit. The ambient driver (<see cref="AreaAmbientDriver"/>) owns the frame step

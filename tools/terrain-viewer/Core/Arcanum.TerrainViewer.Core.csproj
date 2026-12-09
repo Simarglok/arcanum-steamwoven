@@ -4,6 +4,10 @@
     <RootNamespace>Arcanum.TerrainViewer.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- ARC-DEV-4315: the log watchdog's rules, shared with tools/local_dev/log_watchdog.py -->
+    <EmbeddedResource Include="../../local_dev/log_watchdog_rules.json" LogicalName="log_watchdog_rules.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../../src/Arcanum.Data/Arcanum.Data.csproj" />
     <ProjectReference Include="../../../src/Arcanum.Presentation/Arcanum.Presentation.csproj" />
     <ProjectReference Include="../../../src/Arcanum.Input/Arcanum.Input.csproj" />

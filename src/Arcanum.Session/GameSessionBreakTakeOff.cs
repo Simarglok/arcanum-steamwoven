@@ -15,7 +15,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-SCRIPT-4264 (ledger IB2, IBS3, BTO1–BTO6; the item branch of the break, 0x43F1C0): a first break of a worn item takes it off before the BUST point. The unwield (0x464C80) is the normal
-    /// take-off: the no-drop and insert checks, wield-off item spells, then points 25, 28 and 21 with the holder as triggerer and no answer read. When it is refused the item is dropped on the
+    /// take-off: the no-drop and insert checks, wield-off item spells (before the points, ARC-SCRIPT-4273), then points 25, 28 and 21 with the holder as triggerer and no answer read. When it is refused the item is dropped on the
     /// holder's tile (0x461A70, distance 0: point 5 first, then the no-drop check, then the removal's 25 and 28; no 21). The hero's goes through <see cref="Unequip"/> and <see cref="DropHeroItem"/>;
     /// an NPC's through <see cref="NpcWearerScripts"/> and the critical's drop, without which context nothing moves.
     /// </summary>
@@ -76,6 +76,10 @@ public sealed partial class GameSessionOwner
             // A drop refused (point 5, the no-drop flag) or one the session cannot make leaves the item with the NPC.
             return;
         }
+        // ARC-SCRIPT-4273 (BTO4): the unwear executor comes before points 25, 28 and 21, as the hero's take-off (<see cref="Unequip"/>) runs it.
+        triggers?.Withdraw(ItemSpellTriggerRules.Unwear, entity, holder);
+        // What the executor ran could have moved the item: it must still be the NPC's worn item.
+        if (triggers is not null && QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { Facts.Worn: true }) return;
         var facts = WithWieldScripts(entity, item.Facts, wearer.Host);
         var points = EquipmentDomain.MovePoints(facts.ScriptPoints);
         ItemScriptRuns? runs = null;
@@ -99,7 +103,6 @@ public sealed partial class GameSessionOwner
         StoreInsertPlace(holder, entity);
         MarkCheckWield(holder);
         if (_revision != long.MaxValue) Revise();
-        triggers?.Withdraw(ItemSpellTriggerRules.Unwear, entity, holder);
         if (runs is null) return;
         try { ItemRunOutput?.Invoke(runs.Messages, runs.EyeCandies); }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
