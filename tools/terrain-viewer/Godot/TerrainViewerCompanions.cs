@@ -137,12 +137,7 @@ public partial class TerrainViewerApp
             new(area.Snapshot.RuntimeMap), MapCompanionFacts);
     }
 
-    private static bool CompanionIncluded(GameSessionOwner session, AreaCompanionTemplate template)
-    {
-        if (session.QueryCompanion(template.Entity).Standing != Arcanum.Session.CompanionStanding.Free) return true;
-        var where = AreaCompanionPlacement.Where(session, template.Home, template.Entity);
-        return where.Map != template.Home || where.Placement is not null || where.Error is not null;
-    }
+    private static bool CompanionIncluded(GameSessionOwner session, AreaCompanionTemplate template) => AreaCompanionPlacement.Included(session, template);
 
     /// <summary>
     /// ARC-DEV-079 (MIG4): the companions standing on the shown map whose body its own scene does not draw (<see cref="AreaVisitors.Here"/>)

@@ -28,21 +28,13 @@ internal sealed class QuestCompanions(QuestWorld world, AreaHomeDirectory homes,
     {
         var session = world.Session; var map = world.Area.Snapshot.RuntimeMap;
         var grid = (AreaGridSession)world.Hero.Session!;
-        var included = own.Where(t => Included(session, t) && !world.Inventory.IsDeadNpc(session, map, t.Speaker.Row.Key)).ToList();
+        var included = own.Where(t => AreaCompanionPlacement.Included(session, t) && !world.Inventory.IsDeadNpc(session, map, t.Speaker.Row.Key)).ToList();
         var led = Array.Empty<AreaCompanionTemplate>();
         var visitors = AreaVisitors.Here(session, new(map), [.. own, .. led], cell => grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))));
         homes.Lead(visitors.Select(v => v.Entity));
         foreach (var visitor in visitors.Where(v => SessionCreatedObject.KindOf(v.Entity) != SessionCreatedKind.Critter))
             if (homes.Body(visitor.Entity, visitor.HomeMap, visitor.HomeCell).Template is { } template) included.Add(template);
         return included;
-    }
-
-    // The viewer's CompanionIncluded: a follower or a waiting one is in the group, a free one only when it stands elsewhere than at its home.
-    private static bool Included(GameSessionOwner session, AreaCompanionTemplate template)
-    {
-        if (session.QueryCompanion(template.Entity).Standing != CompanionStanding.Free) return true;
-        var where = AreaCompanionPlacement.Where(session, template.Home, template.Entity);
-        return where.Map != template.Home || where.Placement is not null || where.Error is not null;
     }
 
     /// <summary>Builds the group over the session as it is now (the viewer's <c>BindAreaCompanions</c>); true when the set of companions changed since the last bind.</summary>
