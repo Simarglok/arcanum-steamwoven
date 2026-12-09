@@ -1,5 +1,6 @@
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
+using Arcanum.Session.Launcher;
 using Arcanum.TerrainViewer.Core;
 using Godot;
 
@@ -39,6 +40,8 @@ public partial class LauncherPanel : CanvasLayer
     private CheckBox _skipStartupMovies = null!;
     private HBoxContainer _hd1 = null!;
     private HBoxContainer _hdZoom = null!;
+    private OptionButton _hdTextFont = null!;
+    private Label _hdTextFontLabel = null!;
     private HBoxContainer _hdPack = null!;
     private Label _hdNote = null!;
     private LauncherHdLines _hd = new(false, HdPackSourceMode.Auto, "");
@@ -67,6 +70,8 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<HdPackSourceMode>? HdPackRequested;
     /// <summary>ARC-UI-3059: the Steamwoven world zoom row asked for 0 (auto) or a whole step.</summary>
     public event Action<int>? HdWorldZoomRequested;
+    /// <summary>ARC-UI-4332: the HD text font line asked for a face (stored by Play, used from that start on).</summary>
+    public event Action<HdTextFontChoice>? HdTextFontRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
     public event Action? InstallRequested;
     /// <summary>The installer file and the empty folder to unpack into were picked.</summary>
@@ -101,7 +106,10 @@ public partial class LauncherPanel : CanvasLayer
         "Skip start-up movies: " + (_skipStartupMovies.ButtonPressed ? "on" : "off"),
         // ARC-DEV-3515: appended, so the numbers above stay.
         "Steam steps: " + (_steamGuide.Visible ? "shown" : "hidden"),
+        // ARC-UI-4332: appended, so the numbers above stay; shown only with HD On.
+        "HD text font: " + (_hdTextFont.Visible ? _hdTextFont.GetItemText(_hdTextFont.Selected) : "hidden"),
     ];
+    internal void HdTextFontForSelfTest(HdTextFontChoice choice) => HdTextFontRequested?.Invoke(choice);
     private static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button.ButtonPressed)?.Text ?? "none";
     internal bool HdEnabledForSelfTest => !_hd1.GetChildren().OfType<Button>().First().Disabled;
     internal void HdWorldZoomForSelfTest(int step) => HdWorldZoomRequested?.Invoke(step);
@@ -194,6 +202,16 @@ public partial class LauncherPanel : CanvasLayer
         _hd1 = MakeChoiceRow("Hd", "HD:", dark, ["Off", "On"], index => HdRequested?.Invoke(index == 1));
         _hdPack = MakeChoiceRow("HdPack", "HD pack:", dark, ["Auto", "Game", "Custom"], index => HdPackRequested?.Invoke((HdPackSourceMode)index));
         _hdZoom = MakeChoiceRow("HdWorldZoom", "World zoom:", dark, ["Auto", "1x", "2x", "3x", "4x"], index => HdWorldZoomRequested?.Invoke(index));
+        // ARC-UI-4332: the face of the HD interface's text of the original's Flare12 (art 229), a drop-down at the end of the HD pack row (a row of its own, or six buttons, did not fit 1280x800 with HD On);
+        // its items are the choices in HdTextFontChoice's order, and both children show only with HD On.
+        var fontChoices = Enum.GetValues<HdTextFontChoice>();
+        _hdTextFontLabel = new Label { Text = "HD text font:", Modulate = dark, CustomMinimumSize = new Vector2(110, 30), VerticalAlignment = VerticalAlignment.Center };
+        _hdTextFont = new OptionButton { Name = "HdTextFont", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(220, 30), TooltipText = "The face of the HD interface's text; applies from the next start." };
+        foreach (var choice in fontChoices) _hdTextFont.AddItem(HdTextFontChoices.Label(choice));
+        _hdTextFont.ItemSelected += index => { if (!_rendering) HdTextFontRequested?.Invoke(fontChoices[(int)index]); };
+        _hdPack.AddThemeConstantOverride("separation", 4);
+        _hdPack.AddChild(new Control { Name = "HdTextFontGap", CustomMinimumSize = new Vector2(32, 0) });
+        _hdPack.AddChild(_hdTextFontLabel); _hdPack.AddChild(_hdTextFont);
         _hdNote = Line(new Color(.3f, .3f, .3f));
         // ARC-UI-3453: the two start options share one row, so the screen still fits 1280x800 with HD On (ARC-UI-3432).
         var startRow = new HBoxContainer { Name = "StartRow" };
@@ -276,7 +294,7 @@ public partial class LauncherPanel : CanvasLayer
         var was = _rendering; _rendering = true;
         try
         {
-            void Mark(HBoxContainer row, int chosen) { var i = 0; foreach (var button in row.GetChildren().OfType<Button>()) { button.ButtonPressed = i++ == chosen; button.Disabled = _busy; } }
+            void Mark(HBoxContainer row, int chosen) { var i = 0; foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is not OptionButton)) { button.ButtonPressed = i++ == chosen; button.Disabled = _busy; } }
             Mark(_hd1, _hd.Hd ? 1 : 0);
             Mark(_hdPack, (int)_hd.Pack);
             // ARC-UI-3059, ARC-UI-3142: the world zoom is read only with HD On (the Steamwoven interface), so its row shows only then; the steps above the window's cap are not offered (Auto is index 0, step n is index n).
@@ -284,6 +302,8 @@ public partial class LauncherPanel : CanvasLayer
             Mark(_hdZoom, Math.Clamp(_hd.WorldZoom, 0, SteamwovenWorldZoom.MaxStep));
             var zoomIndex = 0;
             foreach (var button in _hdZoom.GetChildren().OfType<Button>()) { button.Disabled |= zoomIndex > _hd.WorldZoomCap; zoomIndex++; }
+            // ARC-UI-4332: the text font is read only with HD On; the choice itself comes from the settings (Render).
+            _hdTextFont.Visible = _hdTextFontLabel.Visible = _hd.Hd;
             _hdNote.Text = _hd.Note;
             _hdNote.Visible = _hd.Note.Length > 0;
         }
@@ -325,6 +345,7 @@ public partial class LauncherPanel : CanvasLayer
             _holdToQuit.ButtonPressed = screen.Settings.HoldToQuit;
             _renderThread.ButtonPressed = screen.Settings.SeparateRenderThread;
             _skipStartupMovies.ButtonPressed = screen.Settings.SkipStartupMovies;
+            _hdTextFont.Select((int)screen.Settings.HdTextFont); _hdTextFont.Disabled = screen.Busy;
             _debugMode.ButtonPressed = screen.Settings.DebugMode;
             _busy = screen.Busy;
             _play.Disabled = !screen.CanPlay;

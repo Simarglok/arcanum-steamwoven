@@ -114,6 +114,8 @@ public partial class TerrainViewerApp
         Require(Lines()[13] == "Skip start-up movies: off", "the start-up movies play by default: " + Lines()[13]);
         _launcherPanel.SkipStartupMoviesForSelfTest(true);
         Require(Lines()[13] == "Skip start-up movies: on", "the start-up movies option is ticked: " + Lines()[13]);
+        // ARC-UI-4332: the HD text font is Alegreya SemiBold until chosen; Play stores the choice.
+        _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.YrsaSemiBold);
         var skipBefore = _startupMoviesSkip;
         var debugBefore = DebugMode;
         Require(_launcherPanel.PlayEnabledForSelfTest && Lines()[3] == "Rules: Steamwoven [Original]" && Lines()[4] == "Show at every start: on"
@@ -121,6 +123,7 @@ public partial class TerrainViewerApp
         await Play();
         Require(DebugMode && Stored().DebugMode, "Play stored the debug mode and turned it on");
         Require(Stored().SeparateRenderThread, "Play stored the separate rendering thread");
+        Require(Stored().HdTextFont == HdTextFontChoice.YrsaSemiBold, "Play stored the HD text font: " + Stored().HdTextFont);
         DebugMode = debugBefore;
         Require(Stored().SkipStartupMovies && _startupMoviesSkip == "launcher settings", "Play stored the skip of the start-up movies and applied it");
         _startupMoviesSkip = skipBefore;
@@ -301,9 +304,13 @@ public partial class TerrainViewerApp
             await Start(true);
             Require(HdLines().SequenceEqual(["HD: Off", "HD pack: Auto"]) && _launcherPanel.HdEnabledForSelfTest && Lines()[11] == "World zoom: hidden",
                 "the HD lines default to Off, Auto and the world zoom row is hidden while HD is Off (an old visual profile line alone does not turn HD on): " + string.Join(" | ", HdLines()) + " | " + Lines()[11]);
-            Require(Lines().Length == 15 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
+            Require(Lines().Length == 16 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
+            Require(Lines()[15] == "HD text font: hidden", "the HD text font row is hidden while HD is Off: " + Lines()[15]);
             _launcherPanel.HdForSelfTest(true);
+            Require(Lines()[15].StartsWith("HD text font: ", StringComparison.Ordinal) && Lines()[15] != "HD text font: hidden", "the HD text font row shows with HD On: " + Lines()[15]);
+            _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.GrenzeSemiBold);
+            Require(Lines()[15] == "HD text font: Grenze SemiBold", "the choice shows: " + Lines()[15]);
             _launcherPanel.HdPackForSelfTest(HdPackSourceMode.GameFolder);
             Require(HdLines().SequenceEqual(["HD: On", "HD pack: Game"]) && Lines()[11] == "World zoom: Auto", "the choices show and the world zoom row appears with HD On: " + string.Join(" | ", HdLines()) + " | " + Lines()[11]);
             await Layout("HD On with the world zoom row");
