@@ -278,8 +278,8 @@ that damage with no attacker dealt (`LogObjectHits`):
   ranged attack (a projectile that lands, ODA4) and for damage with no attacker (`AreaTrapEffects.ApplyWithoutTriggerer`). An ordinary trap script (no native run)
   runs as the use point (`AreaUseScriptHost.RunTrapScript`) with the same triggerer. A native trap with no cast host is not met (not consumed).
 - **BUST script (`AreaUseScriptHost.RunBust`, `ScrPoint.Bust` = 30).** The object is the attachee, the breaker the triggerer: the hero for any attack of the
-  hero, ranged or not; for other damage the damage record's attacker (a spell's caster, a trap shot's shooter object; ARC-SCRIPT-4265, ledger
-  [SBK1–SBK2](../research/ledger/scripts.md#spell-break-breaker-arc-script-4265)), for an object and a lying item alike (`AreaObjectHit.Breaker`, `AreaItemHit.Breaker`); none for damage with no attacker. It runs under the heartbeat admission set; its answer is ignored (as the original's break
+  hero, ranged or not; for other damage the damage record's attacker (a spell run's parent, not its other object; a trap shot's shooter object; ARC-SCRIPT-4265, ledger
+  [SBK1–SBK3](../research/ledger/scripts.md#spell-break-breaker-arc-script-4265)), for an object and a lying item alike (`AreaObjectHit.Breaker`, `AreaItemHit.Breaker`); none for damage with no attacker. It runs under the heartbeat admission set; its answer is ignored (as the original's break
   ignores it); its slot is kept as map changes (`scr30.*`). A door, a container and every destroyed-instead branch (a scenery or trap already busted or
   with no destroyed ART, an item deleted) run none.
 - **Differences from the original.** The session applies the break in one revision, so the trap and the BUST script run after it, not as the original

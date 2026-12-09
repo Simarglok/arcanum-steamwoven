@@ -23,10 +23,16 @@ public sealed class SessionItemSpellTests
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
     private static readonly SessionWearArtCheck Drawn = (_, _) => true;
 
+    private const string Barrel = "barrel", Brute = "brute", Amulet = "kit:4";
+    private const int Scenery = 3;
+    private const uint ParentHitAtOther = ItemSpellTriggerRules.ParentHit | ItemSpellTriggerRules.Other;
+
     private sealed class Map(GameSessionOwner owner) : ISpellCastMap
     {
+        public List<(string Id, string? Attacker, string? Source)> Struck { get; } = [];
         public SpellTargetObject? Object(string id) =>
-            id == SessionSpellCaster.Hero ? new(id, SpellTargetObject.Pc, HeroTile, HitPoints: owner.QueryHeroLife()!.Status.HitPoints) : null;
+            id == SessionSpellCaster.Hero ? new(id, SpellTargetObject.Pc, HeroTile, HitPoints: owner.QueryHeroLife()!.Status.HitPoints)
+            : id == Barrel ? new(id, Scenery, HeroTile, HitPoints: 1) : id == Brute ? new(id, SpellTargetObject.Npc, HeroTile, HitPoints: 1) : null;
         public IReadOnlyList<SpellTargetObject> ObjectsInSquare(SpellLocation centre, int radius, int typeMask) => [];
         public IReadOnlyList<SpellTargetObject> ObjectsAt(SpellLocation tile, int typeMask) => [];
         public bool TileBlocked(SpellLocation tile) => false;
@@ -38,8 +44,13 @@ public sealed class SessionItemSpellTests
         public SpellCastCritter? Critter(string entity) => null;
         public CombatWeapon WieldedWeapon(string entity) => CombatWeapon.Unarmed();
         public IReadOnlyList<SpellAcidItem> WornItems(string entity) => [];
-        public (Combatant Combatant, AttackTargetKind Kind)? ObjectCombat(string id) => null;
+        public (Combatant Combatant, AttackTargetKind Kind)? ObjectCombat(string id) => id == Barrel ? (new Combatant(), AttackTargetKind.OtherObject) : null;
         public bool DamageObject(string id, AttackDamage damage) => false;
+        public bool DamageObject(string id, AttackDamage damage, string? attacker, string? source)
+        {
+            Struck.Add((id, attacker, source));
+            return true;
+        }
     }
 
     private sealed class Events : ISessionEventWorld
@@ -103,6 +114,22 @@ public sealed class SessionItemSpellTests
         Assert.AreEqual(ClockMutationDisposition.Changed,
             owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 80_000, ClockAdvanceReason.OrdinaryAdvance).Disposition);
         Assert.IsTrue(caster.ProcessEvents().SpellRuns.Any(f => f.Ran), "a maintenance tick ran");
+    }
+
+    [TestMethod]
+    public void An_objects_spell_damage_names_the_runs_parent_as_the_attacker_and_its_other_object_as_the_source()
+    {
+        // ARC-SCRIPT-4265 (0x4518D0, 0x4B4390, DH1): the context's attacker is the run's parent; the run's other object is only the damage source the witnesses read.
+        var spell = SessionSpellRecords.Translate(Record(number: 152, beginTargets: 0x4, info: SpellInfo.Friendly, technology: true,
+                components: [new(SpellAction.Begin, SpellComponentType.Damage, new(0x4, 0, 0, 0, -1), 0, 0, new DamageData(0, 2, 2, 0))])
+            with { Areas = [.. Enumerable.Repeat(new SpellArea(0x4, 0, 0, 0, -1), 5)], Cost = 0, DurationSeconds = 0, DurationStat = -1, DurationTriggerCount = 0, ResistStat = -1,
+                NoStack = 0, DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, ItemTriggers = ParentHitAtOther });
+        using var owner = CreateWith(HalfElf());
+        var map = new Map(owner);
+        var caster = new SessionSpellCaster(owner, n => n == 152 ? spell : null, map, new Events(),
+            id => id == Amulet ? new SessionItemSpells(Amulet, SessionSpellCaster.Hero, 7, [152, 10000, 10000, 10000, 10000], -1, -20) : null);
+        new SessionItemTriggers(caster, new NoCombat()).Fire(ItemSpellTriggerRules.ParentHit, Amulet, SessionSpellCaster.Hero, other: Barrel, runOther: Brute);
+        CollectionAssert.AreEqual(new[] { (Barrel, (string?)SessionSpellCaster.Hero, (string?)Brute) }, map.Struck);
     }
 
     [TestMethod]

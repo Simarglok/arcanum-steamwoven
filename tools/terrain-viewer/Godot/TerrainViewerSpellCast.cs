@@ -957,7 +957,7 @@ public partial class TerrainViewerApp
                 FloatObjectDamage(hit.Id, _spellCastMap?.Row(hit.Id), AreaCombatFloaters.Of(hit));
                 if (_spellCastMap?.Row(hit.Id) is { } row)
                 {
-                    // ARC-SCRIPT-4265 (OD15): the hit's attacker (a spell's caster, a trap shot's shooter) is the BUST breaker.
+                    // ARC-SCRIPT-4265 (OD15): the hit's attacker (a spell run's parent, a trap shot's shooter) is the BUST breaker.
                     RunObjectBreakSteps(row, hit.Host, false, false, hit.Breaker);
                     // ARC-AI-2112 (GW10, 0x4B4390 → 0x4AEE50): after the break, the guards see or hear the caster's spell damage on a portal, container or scenery (the host's gate admits the hero and a player character's follower).
                     if (hit.Actor is { } caster) WitnessesOfObjectHit(hit.Id, row, hit.Host, caster == SessionSpellCaster.Hero ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : caster);

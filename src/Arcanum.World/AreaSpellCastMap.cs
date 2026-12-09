@@ -433,28 +433,28 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         return element is { Words: [var word] } && word is >= 0 and <= uint.MaxValue ? unchecked((int)(uint)word) : 0;
     }
 
-    public bool DamageObject(string id, AttackDamage damage) => DamageObject(id, damage, null);
+    public bool DamageObject(string id, AttackDamage damage) => DamageObject(id, damage, null, null);
 
-    /// <summary>ARC-AI-2112 (GW10): as above, with the attacker of the damage record (a spell's caster): the hit keeps it as <see cref="AreaObjectHit.Actor"/> and carries the witness steps (<see cref="SessionObjectHostSteps.WitnessesHearBreak"/> or
+    /// <summary>ARC-AI-2112 (GW10): as above, with the damage record's attacker (<see cref="AreaObjectHit.Breaker"/>) and its source, which the hit keeps as <see cref="AreaObjectHit.Actor"/> with the witness steps (<see cref="SessionObjectHostSteps.WitnessesHearBreak"/> or
     /// <see cref="SessionObjectHostSteps.WitnessesHearAttack"/>), which the host's guard witness call reads after the break.</summary>
-    public bool DamageObject(string id, AttackDamage damage, string? attacker)
+    public bool DamageObject(string id, AttackDamage damage, string? attacker, string? source)
     {
         ArgumentNullException.ThrowIfNull(damage);
         if (ObjectTarget(id) is { } target)
         {
-            var result = _session.DamageObject(_session.Version, target, damage.HitPointDamage, attacker is not null);
+            var result = _session.DamageObject(_session.Version, target, damage.HitPointDamage, source is not null);
             if (result.Hit is not { } hit)
             {
                 // ARC-AI-2123 (GW1, GW8): a hit of 0 on an object that stays whole changes nothing and shows no damage, but the damage end still calls the witnesses (mode 1) for an attacker: queue a hit only they read.
-                if (attacker is not null && (result.Host & SessionObjectHostSteps.WitnessesHearAttack) != 0)
+                if (source is not null && (result.Host & SessionObjectHostSteps.WitnessesHearAttack) != 0)
                 {
-                    _objectHits.Add(new(id, new ObjectHitOutcome(0, 0, false, ObjectBreak.None, 0), result.Host) { Actor = attacker, WitnessOnly = true });
+                    _objectHits.Add(new(id, new ObjectHitOutcome(0, 0, false, ObjectBreak.None, 0), result.Host) { Actor = source, WitnessOnly = true });
                     ObjectHitMade?.Invoke();
                 }
                 return false;
             }
-            _objectHits.Add(new(id, hit, result.Host) { Breaker = BreakerEntity(id, attacker), Actor = attacker });
-            if (attacker is not null) ObjectHitMade?.Invoke();
+            _objectHits.Add(new(id, hit, result.Host) { Breaker = BreakerEntity(id, attacker), Actor = source });
+            if (source is not null) ObjectHitMade?.Invoke();
             return result.Disposition == GameSessionDisposition.Changed;
         }
         // ARC-COMBAT-025 (OD1–OD4, OD12): an item takes the same damage through its durability.
@@ -466,7 +466,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         return damaged.Disposition == GameSessionDisposition.Changed;
     }
 
-    // ARC-SCRIPT-4265 (0x4B4390 -> 0x43F1C0, ledger OD15, IBS2): the BUST breaker of a break by this damage is the damage record's attacker, by its script entity (the hero stays SessionSpellCaster.Hero); a strike that names its own attacker
+    // ARC-SCRIPT-4265 (0x4B4390 -> 0x43F1C0, ledger OD15, IBS2): the BUST breaker of a break by this damage is the damage record's attacker (a spell's run parent, not the damage source), by its script entity (the hero stays SessionSpellCaster.Hero); a strike that names its own attacker
     // for this target (DamageSource, a trap's shot) comes first. Read when the damage lands, for an object, a lying item and a carried item alike. Null: no attacker.
     private string? BreakerEntity(string target, string? attacker)
     {
@@ -584,10 +584,10 @@ public sealed class AreaSpellCastMap : ISpellCastMap
 /// <summary>ARC-DEV-255: one hit that reached a door, window, container, scenery or trap: its cast id, the outcome and the host's steps.</summary>
 public sealed record AreaObjectHit(string Id, ObjectHitOutcome Hit, SessionObjectHostSteps Host)
 {
-    /// <summary>ARC-SCRIPT-4265 (OD15): the script entity of the BUST script's breaker, the hit's attacker (a spell's caster; a trap's shot: the shooter object; <see cref="SessionSpellCaster.Hero"/> for the hero); null: no attacker.</summary>
+    /// <summary>ARC-SCRIPT-4265 (OD15): the script entity of the BUST script's breaker, the hit's attacker (a spell run's parent; a trap's shot: the shooter object; <see cref="SessionSpellCaster.Hero"/> for the hero); null: no attacker.</summary>
     public string? Breaker { get; init; }
 
-    /// <summary>ARC-AI-2112 (GW10): the attacker of the damage record (a spell's caster, its other object first) the damage end's guard witnesses read; null: a record with no attacker (script, burn, trap damage).</summary>
+    /// <summary>ARC-AI-2112 (GW10): the source of the damage record (a spell's other object, else its caster) the damage end's guard witnesses read; null: a record with none (script, burn, trap damage).</summary>
     public string? Actor { get; init; }
 
     /// <summary>ARC-AI-2123 (GW8): a hit of 0 that left the object whole and changed nothing: it has no damage to log, float or run a break for; only the guard witnesses (mode 1, loud) read it. <see cref="Hit"/> is then an empty outcome.</summary>
