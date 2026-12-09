@@ -50,8 +50,6 @@ public partial class TerrainViewerApp
     private string? _aiNotice;
     // The line of fire the AI reads, rebuilt once per frame.
     private (ulong Frame, GameSessionOwner? Owner, AreaLineOfFire? Map)? _aiLineOfFire;
-    // The hero's overlay with the moved NPCs, while neither changed.
-
     // ARC-DEV-118 (MIG9 S5b): the main map's host chart over the loaded sectors, built with the map's sector cache (a window move keeps it).
     private AreaSectorChart? _sectorChart;
     private (GameSessionOwner Session, int Map)? _sectorChartKey;
