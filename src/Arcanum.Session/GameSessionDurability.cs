@@ -246,13 +246,21 @@ public sealed partial class GameSessionOwner
         if (slot is { } worn)
         {
             // A first break takes the item off (into the hero's inventory, where it already counts); otherwise the worn record
-            // follows the condition.
-            if (outcome.Break == ItemBreakStep.Broken) { _equipment.Worn.Remove(worn); unworn = worn; }
-            else _equipment.Worn[worn] = _equipment.Worn[worn] with { Item = Conditioned(_equipment.Worn[worn].Item, outcome.Condition) };
+            // follows the condition. ARC-SCRIPT-4264: a break of a held item takes it off after the revision, as the original's unwield does.
+            if (outcome.Break != ItemBreakStep.Broken) _equipment.Worn[worn] = _equipment.Worn[worn] with { Item = Conditioned(_equipment.Worn[worn].Item, outcome.Condition) };
+            else
+            {
+                unworn = worn;
+                if (heldBy is null) _equipment.Worn.Remove(worn);
+            }
         }
         Revise();
-        // ARC-SCRIPT-4206 (ledger DU4, OD15, IBS3, IBS5): a first break of an item a critter holds runs the item's BUST point after the take-off. The run may change the session, so the version is read after it.
-        if (outcome.Break == ItemBreakStep.Broken && heldBy is { } broke) _heldItemBust?.Invoke(entity, broke.Breaker);
+        // ARC-SCRIPT-4206, 4264 (ledger DU4, OD15, IBS3, IBS5): a first break of an item a critter holds takes it off, then runs its BUST point. Both may change the session, so the version is read after them.
+        if (outcome.Break == ItemBreakStep.Broken && heldBy is { } broke)
+        {
+            TakeOffBroken(entity, outcome.Condition);
+            _heldItemBust?.Invoke(entity, broke.Breaker);
+        }
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, outcome.Condition, outcome.Break, unworn, Version);
     }
 

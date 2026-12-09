@@ -1,0 +1,111 @@
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Magic;
+
+namespace Arcanum.Session;
+
+public sealed partial class GameSessionOwner
+{
+    /// <summary>
+    /// ARC-SCRIPT-4264: the item spell executors of the host, which the take-off of a worn item that breaks needs for its wield-off item spells (<see cref="ISessionItemTriggers.Withdraw"/>); null
+    /// when the host has none, and then an item that needs them leaves its slot with no events. Never saved.
+    /// </summary>
+    public Func<ISessionItemTriggers?>? StandingItemTriggers { get; set; }
+
+    /// <summary>
+    /// ARC-SCRIPT-4264 (ledger IB2, IBS3, BTO1–BTO6; the item branch of the break, 0x43F1C0): a first break of a worn item takes it off before the BUST point. The unwield (0x464C80) is the normal
+    /// take-off: the no-drop and insert checks, wield-off item spells, then points 25, 28 and 21 with the holder as triggerer and no answer read. When it is refused the item is dropped on the
+    /// holder's tile (0x461A70, distance 0: point 5 first, then the no-drop check, then the removal's 25 and 28; no 21). The hero's goes through <see cref="Unequip"/> and <see cref="DropHeroItem"/>;
+    /// an NPC's through <see cref="NpcWearerScripts"/> and the critical's drop, without which context nothing moves.
+    /// </summary>
+    private void TakeOffBroken(string entity, ItemCondition condition)
+    {
+        if (_equipment.SlotOf(entity) is { } slot) TakeOffBrokenHero(slot, entity);
+        else TakeOffBrokenNpc(entity, condition);
+    }
+
+    private void TakeOffBrokenHero(EquipmentSlot slot, string entity)
+    {
+        var worn = _equipment.Worn[slot];
+        var scripts = Asked(HeroWearerScripts);
+        var triggers = Asked(StandingItemTriggers);
+        var off = Unequip(Version, slot, _ => SessionInsertVerdict.Accepted, scripts, triggers);
+        // Only the original's refusals lead to the drop: a refusal of the session's own (no script or spell host, a run it cannot apply) does not.
+        if (off.Failure is GameSessionFailure.WearRefused or GameSessionFailure.InsertRefused && HeldKind(entity) is { } kind)
+            DropHeroItem(Version, entity, new SessionGridMoveItem(kind, worn.Item.NoDrop, worn.ScriptPoints), scripts, triggers);
+        // The worn record never holds a broken item (the restore refuses one): what neither step moved leaves the slot with no events. The original keeps a no-drop item worn (BTO3), which no
+        // installed wearable is (BTO1).
+        if (_equipment.Worn.TryGetValue(slot, out var left) && left.Entity == entity)
+        {
+            _equipment.Worn.Remove(slot);
+            if (_revision != long.MaxValue) Revise();
+        }
+    }
+
+    private void TakeOffBrokenNpc(string entity, ItemCondition condition)
+    {
+        // A companion carried from another map holds its items in that map's seed.
+        var holder = _inventory.NpcOf(entity) ?? _inventory.Seeds.Values.Select(listing => listing.HolderOf.GetValueOrDefault(entity)).FirstOrDefault(of => of is not null);
+        if (holder is null || QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { } item || !item.Facts.Worn ||
+            Asked(() => NpcWearerScripts?.Invoke(holder)) is not { } wearer || !NpcHolderSeed(holder, out var map, out var seed, out _)) return;
+        var slot = (EquipmentSlot)item.Facts.InventoryLocation;
+        var noDrop = HolderItemNoDrop(seed, item);
+        // The insert check (0x466510) of the NPC's own pack: its whole load against its carry weight, then a free place.
+        var refused = noDrop || (wearer.Stored.Count > 0 && QueryNpcCarry(map, wearer.Target, wearer.Stored, wearer.Stored[0]) is { } carry && carry.Weight > carry.CarryWeight) ||
+            HolderFreeSlotFor(holder, item with { Facts = item.Facts with { InventoryLocation = -1 } }, container: false) < 0;
+        var triggers = Asked(StandingItemTriggers);
+        if (refused)
+        {
+            var side = new SessionWearSide
+            {
+                Life = wearer.Target,
+                Worn = new Dictionary<EquipmentSlot, SessionWearItem> { [slot] = new(entity, condition) { NoDrop = noDrop } },
+            };
+            var steps = new List<SessionCriticalStep>();
+            var failure = GameSessionFailure.None;
+            Drop(SessionCriticalStepKind.DropWeapon, DamageRecipient.Target, side, slot, _holderCells?.Invoke(holder), null, steps, ref failure);
+            if (steps.Any(step => step.Outcome == SessionCriticalStepOutcome.Dropped))
+            {
+                // The removal's spell steps, as the hero's drop makes them.
+                triggers?.Withdraw(ItemSpellTriggerRules.Unwear, entity, holder);
+                triggers?.Remove(entity, holder);
+            }
+            // A drop refused (point 5, the no-drop flag) or one the session cannot make leaves the item with the NPC.
+            return;
+        }
+        var facts = WithWieldScripts(entity, item.Facts, wearer.Host);
+        var points = EquipmentDomain.MovePoints(facts.ScriptPoints);
+        ItemScriptRuns? runs = null;
+        if (points.Count > 0 && _revision < long.MaxValue - 2)
+        {
+            var (revision, shownMap, seeds, flagVersion) = (_revision, _actor.Map, _inventory.SeedGeneration, _flags.Version);
+            runs = new ItemScriptRuns(this, wearer.Host, shownMap.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = facts.Complexity },
+                new NpcWearer(holder, wearer.Target, NpcStatsOverSheet(holder, wearer.Stored))) { NpcTriggerer = true };
+            RemovalRuns(runs, entity, points, worn: true, holder);
+            InsertionRuns(runs, entity, points, wield: false, holder);
+            ThrowIfDisposed();
+            if (_revision != revision || _actor.Map != shownMap || _inventory.SeedGeneration != seeds || _flags.Version != flagVersion) runs = null;
+            else
+            {
+                runs.Prepare();
+                if (runs.Failure != GameSessionFailure.None) runs = null;
+            }
+            runs?.Commit();
+        }
+        UnwearNpcItem(holder, entity);
+        StoreInsertPlace(holder, entity);
+        MarkCheckWield(holder);
+        if (_revision != long.MaxValue) Revise();
+        triggers?.Withdraw(ItemSpellTriggerRules.Unwear, entity, holder);
+        if (runs is null) return;
+        try { ItemRunOutput?.Invoke(runs.Messages, runs.EyeCandies); }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+    }
+
+    private static T? Asked<T>(Func<T?>? ask) where T : class
+    {
+        try { return ask?.Invoke(); }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return null; }
+    }
+}

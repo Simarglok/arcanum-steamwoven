@@ -1,0 +1,182 @@
+using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Scr;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Magic;
+using Arcanum.Simulation.Movement;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static Arcanum.Session.Tests.EquipmentStateTests;
+using static Arcanum.Session.Tests.HeroStateTests;
+using static Arcanum.Session.Tests.InsertItemScriptTests;
+using static Arcanum.Session.Tests.SessionFixtures;
+
+namespace Arcanum.Session.Tests;
+
+// ARC-SCRIPT-4264 (ledger IB2, IBS3, BTO1–BTO6; 0x43F1C0 → 0x464C80, else 0x461A70): the first break of a worn item takes it off as the unwield does (wield-off item spells, then points 25, 28 and 21, the holder as
+// triggerer) before the BUST run; a refused unwield drops it on the holder's tile (point 5, then 25 and 28). Scripts, numbers and items are invented.
+[TestClass]
+public sealed class BreakTakeOffTests
+{
+    // An NPC's carry weight is read only for a map object's entity (the object state's prefix).
+    private static readonly string Golem = ObjectStateVocabulary.EntityPrefix + "golem";
+    private const string Vest = "golem-vest";
+    private static readonly int[] Points = [SessionScriptPoint.InsertItem, SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem];
+    private static readonly ItemCondition Thin = new(5, 0, 0, false);
+
+    private static readonly EquipmentItem Mail = new() { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium } };
+
+    // Every point of every item has a script that runs the default; the log keeps the points asked, with the spell steps and the BUST run between them.
+    private sealed class Host(List<string> log) : ISessionItemScriptHost, ISessionItemTriggers
+    {
+        public ScrSlot? Slot(ScrObjectRef attachee, int point) { log.Add($"point {point}"); return new ScrSlot(900, 0, 0); }
+        public ScrScriptLookup Script(int number) => ScrScriptLookup.Of(Program(C(ScrCatalogue.Action.ReturnRunDefault)));
+        public bool GlobalFlag(int index) => throw new InvalidOperationException("the session reads flags itself");
+        public int StoryState() => throw new InvalidOperationException("not admitted");
+        public bool IsMonsterGenerator(ScrObjectRef attachee) => false;
+        public ScrDialogState DialogState(ScrObjectRef attachee) => ScrDialogState.Normal;
+        public ScrTrapCheck CheckTrapBeforeUse(ScrObjectRef triggerer, ScrObjectRef attachee) => ScrTrapCheck.NoTrap;
+        public bool IsTrapObject(ScrObjectRef attachee) => false;
+        public ScrObjectRef? Player() => new ScrObjectRef(Exterior.RuntimeMap, SessionEventKinds.PlayerEntity);
+        public ScrObjectRef? Leader(ScrObjectRef critter) => null;
+        public bool IsJilted(ScrObjectRef critter) => false;
+        public bool IsPc(ScrObjectRef critter) => critter.Code == SessionEventKinds.PlayerEntity;
+        public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, "line", "test");
+        public bool Supports(string item) => true;
+        public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null) => SessionItemTriggerResult.None;
+        public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) { log.Add($"unwear {item} {holder} {eventMask == ItemSpellTriggerRules.Unwear}"); return SessionItemTriggerResult.None; }
+        public SessionItemTriggerResult Remove(string item, string holder) { log.Add($"removal spells {item}"); return SessionItemTriggerResult.None; }
+    }
+
+    private static SessionWearSide HeroSide(GameSessionOwner owner) => new()
+    {
+        Life = SessionLifeTarget.Hero,
+        Worn = owner.QueryEquipment().Worn.ToDictionary(worn => worn.Slot, worn => new SessionWearItem(worn.Entity, Thin)),
+    };
+
+    private static void Break(GameSessionOwner owner, SessionWearSide side)
+    {
+        var result = owner.ApplyArmorWear(owner.Version, side);
+        Assert.AreEqual((GameSessionDisposition.Changed, ItemBreakStep.Broken), (result.Disposition, result.Steps.Single().Item!.Value.Break));
+    }
+
+    private static GameSessionOwner Wearing(List<string> log, out Host host)
+    {
+        var owner = CreateWith(HalfElf());
+        host = new Host(log);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Equip(owner.Version, "kit:2", EquipmentSlot.Armor, Wearable(2, Mail, Points, spells: true), Drawn, Accept, host, host).Disposition);
+        log.Clear();
+        owner.AttachHeldItemBust((_, _) => log.Add("bust"));
+        return owner;
+    }
+
+    private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
+
+    [TestMethod]
+    public void TheHerosBrokenWornItemRunsTheUnwieldsPointsAndSpellsBeforeBust()
+    {
+        var log = new List<string>();
+        using var owner = Wearing(log, out var host);
+        owner.HeroWearerScripts = () => host;
+        owner.StandingItemTriggers = () => host;
+        Break(owner, HeroSide(owner));
+        CollectionAssert.AreEqual(new[]
+        {
+            $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"point {SessionScriptPoint.InsertItem}", "unwear kit:2 PLAYER True", "bust",
+        }.Select(line => line.Replace("PLAYER", SessionEventKinds.PlayerEntity)).ToArray(), log);
+        Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
+        Assert.IsTrue(owner.QueryHeroKit().Any(item => item.Entity == "kit:2"), "in the hero's pack");
+        Assert.AreEqual(0, owner.QueryPlacedItems().Count);
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual(0, restored.QueryEquipment().Worn.Count);
+    }
+
+    [TestMethod]
+    public void WithoutAScriptOrSpellHostTheBrokenItemOnlyLeavesItsSlot()
+    {
+        var log = new List<string>();
+        using var owner = Wearing(log, out _);
+        Break(owner, HeroSide(owner));
+        CollectionAssert.AreEqual(new[] { "bust" }, log);
+        Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
+        Assert.AreEqual(0, owner.QueryPlacedItems().Count);
+    }
+
+    [TestMethod]
+    public void ARefusedUnwieldDropsTheHerosBrokenItemOnItsTile()
+    {
+        // The technophobe's insert check refuses the unwield of a technological item (BTO2).
+        var log = new List<string>();
+        using var owner = CreateWith(HalfElf() with { Background = SessionBackgrounds.Technophobia });
+        var gear = Mail with { MagickTechComplexity = -10 };
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.EquipBest(owner.Version, entity => entity == "kit:2" ? new(Kit[1].Kind, [], false, gear) : null, Drawn, Accept).Disposition);
+        var host = new Host(log);
+        owner.HeroWearerScripts = () => host;
+        owner.StandingItemTriggers = () => host;
+        owner.AttachHeldItemBust((_, _) => log.Add("bust"));
+        var cell = owner.QueryActor().Cell;
+        Break(owner, HeroSide(owner));
+        Assert.AreEqual(("kit:2", cell), owner.QueryPlacedItems().Select(item => (item.Entity, item.Cell)).Single());
+        Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
+        CollectionAssert.AreEqual(new[] { "unwear kit:2 " + SessionEventKinds.PlayerEntity + " True", "removal spells kit:2", "bust" }, log, "no insert-item run on the drop");
+    }
+
+    private static SessionCritterCombat GolemCombat() => SessionCritterCombat.From(Golem, AttackStateTests.Npc(material: 0, hpAdjustment: 5000, critterFlags: 0)).Combat!;
+
+    private static GameSessionOwner Npc(List<string> log, int weight, out Host host, out SessionWearSide side)
+    {
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        var facts = InventoryStateTests.Facts(SessionItemType.Armor, 2900, (int)EquipmentSlot.Armor, 0, null, Points) with { Weight = weight };
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([new(Golem, SessionHolderKind.Npc, false, false, [], [Vest])], [new SessionSeedItem(Vest, facts, null)])).Failure);
+        host = new Host(log);
+        var context = new SessionNpcWieldScripts(host, GolemCombat().Target, AttackStateTests.Npc(material: 0, hpAdjustment: 5000, critterFlags: 0).Critter!.BaseStats.ToArray());
+        var held = host;
+        owner.NpcWearerScripts = npc => npc == Golem ? context : null;
+        owner.StandingItemTriggers = () => held;
+        owner.AttachHeldItemBust((_, _) => log.Add("bust"));
+        side = new() { Life = GolemCombat().Target, Worn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Armor] = new(Vest, Thin) } };
+        return owner;
+    }
+
+    private static SessionItemFacts Listed(GameSessionOwner owner) => owner.QueryMapInventory(Exterior)!.Holders.Single(h => h.Entity == Golem).Items.Single(i => i.Entity == Vest).Facts;
+
+    [TestMethod]
+    public void AnNpcsBrokenWornItemGoesToItsPackWithTheUnwieldsPointsAndSpells()
+    {
+        var log = new List<string>();
+        using var owner = Npc(log, weight: 0, out _, out var side);
+        Break(owner, side);
+        CollectionAssert.AreEqual(new[]
+        {
+            $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"point {SessionScriptPoint.InsertItem}", $"unwear {Vest} {Golem} True", "bust",
+        }, log);
+        Assert.IsFalse(Listed(owner).Worn);
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual(0, restored.QueryNpcWorn(Golem)!.Worn.Count);
+    }
+
+    [TestMethod]
+    public void ARefusedUnwieldDropsAnNpcsBrokenItemOnItsTile()
+    {
+        // A load above the NPC's carry weight refuses the unwield (BTO2).
+        var log = new List<string>();
+        using var owner = Npc(log, weight: 30_000, out _, out var side);
+        var cell = new CellCoord(101, 200);
+        owner.AttachHolderCells(holder => holder == Golem ? cell : null);
+        Break(owner, side);
+        Assert.AreEqual(cell, owner.QueryDroppedItem(Vest)?.Cell);
+        CollectionAssert.AreEqual(new[] { $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"unwear {Vest} {Golem} True", $"removal spells {Vest}", "bust" }, log);
+        Assert.AreEqual(Arcanum.Simulation.Ai.DangerFlags.LookForArmor, owner.QueryDanger(Golem).Flags & Arcanum.Simulation.Ai.DangerFlags.LookForArmor);
+    }
+
+    [TestMethod]
+    public void WithoutTheNpcsContextNothingMovesAndBustStillRuns()
+    {
+        var log = new List<string>();
+        using var owner = Npc(log, weight: 0, out _, out var side);
+        owner.NpcWearerScripts = null;
+        Break(owner, side);
+        CollectionAssert.AreEqual(new[] { "bust" }, log);
+        Assert.IsTrue(Listed(owner).Worn);
+    }
+}

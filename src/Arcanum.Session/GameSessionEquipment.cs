@@ -474,16 +474,16 @@ public sealed partial class GameSessionOwner
     // IE3: a removal from the hero's inventory unwields a worn item first (wield off, 0x467CB0), then runs remove item; IE4: an insertion
     // wields an item put into a wear slot (wield on, 0x4677B0) and then runs insert item. The hero is the triggerer of each, the item the
     // attachee. Only the points the item carries run.
-    private static void RemovalRuns(ItemScriptRuns runs, string entity, IReadOnlyList<int> points, bool worn)
+    private static void RemovalRuns(ItemScriptRuns runs, string entity, IReadOnlyList<int> points, bool worn, string triggerer = SessionEventKinds.PlayerEntity)
     {
-        if (worn && points.Contains(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, entity, SessionEventKinds.PlayerEntity, null);
-        if (points.Contains(SessionScriptPoint.RemoveItem)) runs.Run(SessionScriptPoint.RemoveItem, entity, SessionEventKinds.PlayerEntity, null);
+        if (worn && points.Contains(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, entity, triggerer, null);
+        if (points.Contains(SessionScriptPoint.RemoveItem)) runs.Run(SessionScriptPoint.RemoveItem, entity, triggerer, null);
     }
 
-    private static void InsertionRuns(ItemScriptRuns runs, string entity, IReadOnlyList<int> points, bool wield)
+    private static void InsertionRuns(ItemScriptRuns runs, string entity, IReadOnlyList<int> points, bool wield, string triggerer = SessionEventKinds.PlayerEntity)
     {
-        if (wield && points.Contains(SessionScriptPoint.WieldOn)) runs.Run(SessionScriptPoint.WieldOn, entity, SessionEventKinds.PlayerEntity, null);
-        if (points.Contains(SessionScriptPoint.InsertItem)) runs.Run(SessionScriptPoint.InsertItem, entity, SessionEventKinds.PlayerEntity, null);
+        if (wield && points.Contains(SessionScriptPoint.WieldOn)) runs.Run(SessionScriptPoint.WieldOn, entity, triggerer, null);
+        if (points.Contains(SessionScriptPoint.InsertItem)) runs.Run(SessionScriptPoint.InsertItem, entity, triggerer, null);
     }
 
     /// <summary>
