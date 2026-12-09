@@ -48,4 +48,11 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
             () => host?.ReadDanger(entity) is DangerState.CombatFocus or DangerState.Flee,
             () => { interruptGoals?.Invoke(speaker.Row.Key); return host?.InterruptForTalk(entity) == false; }, otherPartner: false);
     }
+
+    /// <summary>ARC-DEV-304 (GT216): the spoken-with-dead spell flag (0x2000000) of an NPC now: the spells' writes over the stored fields' spell flags.</summary>
+    public bool SpokenWithDead(string entity) =>
+        session() is { } owner && (owner.QueryObjectFlags(entity).Spell(unchecked((int)(combat()?.Fields(entity)?.Object.SpellFlags ?? 0))) & SessionSpellCaster.SpokenWithDeadSpellFlag) != 0;
+
+    /// <summary>ARC-COMBAT-005, ARC-AI-1320: a dead speaker without the spoken-with-dead flag: looted, not talked to; the talk goal runs only its dialog script for it.</summary>
+    public bool SilentDead(AreaSpeaker speaker) => dead(speaker) && !CanSpeakRules.DeadMayTalk(SpokenWithDead(AreaConversationState.EntityId(speaker.Row)));
 }

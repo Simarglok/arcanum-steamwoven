@@ -14,17 +14,8 @@ public sealed partial class QuestWorld
 {
     private readonly HashSet<string> _heartbeatTalks = new(StringComparer.Ordinal);
 
-    private ScrDialogStart? _heartbeatDialog;
-
-    // The viewer's OpenHeartbeatConversation (ARC-SCRIPT-047) after the frame that ran the tick: the conversation a heartbeat asked for opens as a scripted start (BeginScriptedConversation). No panel guard,
-    // no combat-mode exit gate (the kit has no combat mode of the hero), no smoke hold; a talk for an NPC that is no speaker here, or an open conversation, drops it.
-    private void OpenHeartbeatTalk()
-    {
-        if (_heartbeatDialog is not { } talk) return;
-        _heartbeatDialog = null;
-        if (talk.Npc is not { } npc || npc.Map != MapNumber || Dialog.Open is not null) return;
-        if (Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == npc.Code) is { } speaker) Dialog.RequestScripted(speaker, talk);
-    }
+    // The viewer's OpenHeartbeatConversation (ARC-SCRIPT-047) after the frame that ran the tick: the shared flow opens the conversation a heartbeat asked for as a scripted start (AreaDialogFlow.OpenHeartbeatConversation).
+    private void OpenHeartbeatTalk() => Dialog.Flow.OpenHeartbeatConversation();
 
     private int MapNumber => Area.Snapshot.RuntimeMap;
 
@@ -45,7 +36,7 @@ public sealed partial class QuestWorld
         {
             if (_heartbeatTalks.Add($"{npc}|{talk.Script}")) Note(new("heartbeat-talk", ScriptOf(npc), $"{talk.Script}:{talk.Line}"));
             // ARC-SCRIPT-2760: a dialog start while a conversation is open returns silently (dropped, not kept); else the talk waits for OpenHeartbeatTalk.
-            if (Dialog.Open is null) _heartbeatDialog ??= talk;
+            if (!Dialog.ConversationOpen) Dialog.Flow.HeartbeatDialog ??= talk;
         }
         return ran.Run!.Outcome == ScrOutcome.RunDefault;
     }
