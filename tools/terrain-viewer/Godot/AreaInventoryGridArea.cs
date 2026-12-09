@@ -227,6 +227,7 @@ public partial class AreaInventoryGridArea : Control
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.None;
         AddChild(_rings);
+        AddChild(_lensRing);
         AddChild(_heldLayer);
         _textLayer = new TextLayer { Name = "Texts" };
         AddChild(_textLayer);
@@ -857,6 +858,7 @@ public partial class AreaInventoryGridArea : Control
     {
         _runs.Clear();
         _ringItems.Clear(); _heldPaints.Clear(); _holding = false;
+        _lensRing.Clear();
         DrawFrame();
         _rings.Show(_ringItems);
         _heldLayer.Set(_heldPaints);
@@ -868,6 +870,7 @@ public partial class AreaInventoryGridArea : Control
 
     // ARC-UI-3347: the small ringed buttons draw from the kit through the round-part layer (their cut and shadow); the item on the cursor then goes to a layer over it, so a button never covers it.
     private readonly AreaKitRoundPartsLayer _rings = new();
+    private readonly AreaKitLensRingView _lensRing = new();
     private readonly PaintLayer _heldLayer = new() { Name = "Held" };
     private readonly List<AreaKitRoundPartsLayer.Item> _ringItems = [];
     private readonly List<Action<CanvasItem>> _heldPaints = [];
@@ -884,10 +887,18 @@ public partial class AreaInventoryGridArea : Control
         return true;
     }
 
+    /// <summary>ARC-UI-3296: the lens's ring over the round view: the kit's part once, else the lens art.</summary>
+    private void LensRing(int art, float x, float y, Action<int, float, float> drawArt)
+    {
+        if (_lensRing.Show(art, x, y, _scale)) return;
+        _lensRing.UseArt();
+        drawArt(art, x, y);
+    }
+
     // A draw of the frame, or of the held item over the ringed buttons while any of them is the kit's.
     private void Paint(Action<CanvasItem> paint)
     {
-        if (_holding && _ringItems.Count > 0) _heldPaints.Add(paint);
+        if (_holding && (_ringItems.Count > 0 || _lensRing.Part is not null)) _heldPaints.Add(paint);
         else paint(this);
     }
 
@@ -1015,7 +1026,7 @@ public partial class AreaInventoryGridArea : Control
         else AreaKitStandIns.Inventory(this, _scale);
         // ARC-UI-054: the view window's art over the round view (0x551080 draws it after the copy, IW33).
         var (holeX, holeY) = AreaInventoryHole.Corner(AreaInventoryMode.Own);
-        if (!AreaLensPlace.SurfaceRing) Art(AreaInventoryHole.Art(AreaInventoryMode.Own), holeX, holeY); // ARC-UI-3101: the kit surface carries the ring
+        LensRing(AreaInventoryHole.Art(AreaInventoryMode.Own), holeX, holeY, Art);
         var fonts = look.Fonts;
         if (_view is null) return;
         // ARC-UI-1765 (0x576520 modes 5 and 6): the NPC's image at half its size, then its quote line in its rectangle; the weight lines are mode 0's alone (IW24) and the boxes are not made (IW19).
@@ -1170,7 +1181,7 @@ public partial class AreaInventoryGridArea : Control
         if (barterKit is not null) KitFields(barter is not null);
         else if (backgrounds is null || backgrounds.Contains(AreaLootArtLayout.LootArt)) Background(look, barter?.Background ?? AreaLootArtLayout.LootArt, LookMode);
         var (holeX, holeY) = AreaInventoryHole.Corner(LookMode);
-        if (!_menuUp) Art(AreaInventoryHole.Art(LookMode), holeX, holeY);
+        if (!_menuUp) LensRing(AreaInventoryHole.Art(LookMode), holeX, holeY, Art);
         // ARC-UI-1908 (0x576520 modes 1-4, IW27): a portrait the image function answers is drawn at its own size at the image's corner by 0x4CE470; PROJECT: a portrait file that
         // did not read leaves the flag-and-race art in its place, so the window is not empty.
         if (view.HolderPortrait is { } portraitId && PortraitTextures?.Invoke(portraitId) is { } portrait)

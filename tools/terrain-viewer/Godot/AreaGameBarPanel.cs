@@ -60,13 +60,14 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// <summary>ARC-UI-3032: the kit background or its covers changed; the windows over it redraw.</summary>
     internal static event Action? KitBackgroundChanged;
 
-    private static void PublishKitBackground(SteamwovenKitWindow? window, IReadOnlyDictionary<int, Texture2D>? covers, IReadOnlyDictionary<string, Texture2D>? fixtures = null)
+    private static void PublishKitBackground(SteamwovenKitWindow? window, IReadOnlyDictionary<int, Texture2D>? covers, IReadOnlyDictionary<string, Texture2D>? fixtures = null, IReadOnlyDictionary<string, Texture2D>? lensRings = null)
     {
-        var same = s_kitWindowShown == window && KitCovers.Count == (covers?.Count ?? 0) && (covers is null || covers.All(pair => KitCovers.TryGetValue(pair.Key, out var held) && ReferenceEquals(held, pair.Value))) && AreaKitFixtures.Same(fixtures);
+        var same = s_kitWindowShown == window && KitCovers.Count == (covers?.Count ?? 0) && (covers is null || covers.All(pair => KitCovers.TryGetValue(pair.Key, out var held) && ReferenceEquals(held, pair.Value))) && AreaKitFixtures.Same(fixtures) && AreaKitLensRing.Same(lensRings);
         if (same) return;
         // ARC-UI-2714, ARC-UI-3143: the kit's window backgrounds carry the lens at the one common place; a window drawn from the pack's art keeps its own (the art's) place.
         AreaLensPlace.Unified = window is not null;
-        AreaLensPlace.Surface = AreaKitLens.CornerOf(window); // ARC-UI-3101: a surface that carries its lens ring puts the lens at its own place and the window draws no ring art
+        AreaLensPlace.Surface = AreaKitLens.CornerOf(window); // ARC-UI-3101: a composed surface puts the lens at its own place
+        AreaKitLensRing.Publish(lensRings); // ARC-UI-3296: the lens ring parts go out with the background, before the windows redraw
         AreaKitFixtures.Publish(fixtures); // ARC-UI-3098: the window's fixtures (the baked pits, dials, signs) go out with its background, before the windows redraw
         s_kitWindowShown = window; KitCovers.Clear();
         if (covers is not null) foreach (var pair in covers) KitCovers[pair.Key] = pair.Value;
@@ -774,7 +775,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         List<(Texture2D Texture, SteamwovenKitDraw Draw)>? loaded = null;
         Dictionary<int, Texture2D>? covers = null, sheets = null;
         Dictionary<int, Texture2D[]>? rounds = null, faces = null;
-        Dictionary<string, Texture2D>? fixtures = null;
+        Dictionary<string, Texture2D>? fixtures = null, lensRings = null;
         var held = new List<string>();
         if (_kitWindow is { } window && _backdropFamily is not null && Visible && middleHeight > 0 && SteamwovenKitComposer.Background(plan, set, window).Value is { } draws)
         {
@@ -805,17 +806,20 @@ public partial class AreaGameBarPanel : CanvasLayer
                 // ARC-UI-3098: the window's fixtures (pits, fields, signs, dials, the ruler, gears, cell wells) that the set holds at the table's size; one missing or not loading is left out and the window draws its stand-in for it.
                 foreach (var id in SteamwovenKitTable.PartsOf(window))
                     if (SteamwovenKitComposer.Fixture(set, id) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { (fixtures ??= [])[id] = texture; held.Add(part.Id); }
+                // ARC-UI-3296: the lens ring parts the set holds; without one the window draws its old lens art.
+                foreach (var id in new[] { AreaKitLens.RingPart, AreaKitLens.FilledRingPart })
+                    if (SteamwovenKitComposer.LensRing(set, id) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { (lensRings ??= [])[id] = texture; held.Add(part.Id); }
                 // ARC-UI-3321: the character window is drawn from the kit whole or not at all: with one of its fixtures or sheet button layers missing, its old art stands (no sheet half cut, half stand-in).
                 if (SteamwovenKitTable.NeedsEveryPart(window) && SteamwovenKitTable.PartsOf(window).Where(id => fixtures?.ContainsKey(id) != true).ToArray() is { Length: > 0 } missing)
                 {
                     SteamwovenKitStore.PrintOnce($"Steamwoven kit: the {window} window keeps its original art, the set lacks {string.Join(", ", missing)}");
-                    (loaded, fixtures, covers, sheets, rounds) = (null, null, null, null, null);
+                    (loaded, fixtures, covers, sheets, rounds, lensRings) = (null, null, null, null, null, null);
                     _kitBackground = []; _kitOverlays.Clear(); held.Clear();
                 }
             }
         }
         SteamwovenKitStore.Retain("window", set, held);
-        PublishKitBackground(loaded is not null ? _kitWindow : null, covers, loaded is not null ? fixtures : null);
+        PublishKitBackground(loaded is not null ? _kitWindow : null, covers, loaded is not null ? fixtures : null, loaded is not null ? lensRings : null);
         AreaKitSheets.Publish(loaded is not null ? sheets : null, loaded is not null ? rounds : null, loaded is not null ? faces : null);
         return loaded;
     }
