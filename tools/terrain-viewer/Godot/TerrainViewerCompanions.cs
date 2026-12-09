@@ -115,8 +115,6 @@ public partial class TerrainViewerApp
             new(area.Snapshot.RuntimeMap), MapCompanionFacts);
     }
 
-    private static bool CompanionIncluded(GameSessionOwner session, AreaCompanionTemplate template) => AreaCompanionPlacement.Included(session, template);
-
     /// <summary>
     /// ARC-DEV-079 (MIG4): the companions standing on the shown map whose body its own scene does not draw (<see cref="AreaVisitors.Here"/>)
     /// get their body, and the frames it draws, from their home map's data through <see cref="AreaHomeDirectory.Body"/> (the home map the
