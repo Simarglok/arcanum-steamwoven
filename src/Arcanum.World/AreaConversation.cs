@@ -163,9 +163,10 @@ public sealed class AreaConversationHost
     /// <summary>Test seam (ARC-DEV-081): the given speakers listed on <paramref name="shown"/>, a map other than the snapshot's when a test needs
     /// a companion carried to another map, with the party wired as the viewer wires it in map mode.</summary>
     internal AreaConversationHost(AreaSnapshot snapshot, SessionMapId shown, IReadOnlyList<AreaSpeaker> speakers, ScriptContent? content, GameSessionOwner session,
-        bool party, AreaInventoryHost? inventory = null)
+        bool party, AreaInventoryHost? inventory = null, Func<string, SessionNpcAdvancement?>? npcAdvancement = null,
+        Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? npcSheet = null)
         : this(snapshot ?? throw new ArgumentNullException(nameof(snapshot)), shown, speakers ?? throw new ArgumentNullException(nameof(speakers)), content, session,
-            null, inventory, party, "no script content", null, null)
+            null, inventory, party, "no script content", null, npcAdvancement, npcSheet)
     {
     }
 

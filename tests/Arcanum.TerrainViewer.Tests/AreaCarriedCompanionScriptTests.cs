@@ -505,6 +505,102 @@ public sealed class AreaCarriedCompanionScriptTests
         }, stands: false);
     }
 
+    // ARC-SCRIPT-4269: the talk host asks the same resolver. The body is not listed as a speaker, so a deferred call's role keeps its home map.
+    private const int TalkSkillScript = 950, TalkMasteryScript = 951, FireCollege = 12, MeleeSkill = (int)Arcanum.Simulation.Skills.Skill.Melee;
+
+    // A human of level 1 with melee 3 and five ranks of the fire college, which mastery needs; the stat block is invented.
+    private static (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers) TalkSheet(string entity)
+    {
+        var basic = new int[12]; basic[MeleeSkill] = 3;
+        var colleges = new int[16]; colleges[FireCollege] = 5;
+        return (new SessionNpcAdvancement(entity, new(Arcanum.Simulation.Character.CharacterRace.Human, false, [.. Enumerable.Repeat(8, 8)], 0, 0, 1, 0,
+            [.. basic], [.. new int[4]], [.. colleges], [.. new int[8]], 1, 2, 0, 0), 62), Arcanum.Simulation.Character.AdvancementModifiers.None);
+    }
+
+    private static int MeleeLevel => Arcanum.Simulation.Skills.SkillRules.Level(Arcanum.Simulation.Skills.Skill.Melee, 3, 8, false);
+
+    private static void WithTalk(bool stands, Action<GameSessionOwner, AreaConversationHost, AreaCompanionTemplate> test, bool useHost = true)
+    {
+        var root = Directory.CreateTempSubdirectory("arc-script-4269-");
+        try
+        {
+            foreach (var (relative, bytes) in new[] { ("tig.dat", AreaOwnerFixture.Dat()), ("modules/Syn.dat", AreaOwnerFixture.Dat()),
+                // 950: get skill melee of the triggerer; global flag 2371 when it is the sheet's level.
+                ($"scr/00{TalkSkillScript}skill.scr", Program(
+                    Do(new(ScrCatalogue.Action.GetSkill, N(MeleeSkill), (TriggererRole, 0), (Local, 0))),
+                    If(new(ScrCatalogue.Condition.Equal, (Local, 0), N(MeleeLevel)), new(ScrCatalogue.Action.Assign, (GlobalFlag, RanFlag), N(1)), new(ScrCatalogue.Action.DoNothing)))),
+                ($"scr/00{TalkMasteryScript}master.scr", Program(Do(new(ScrCatalogue.Action.GiveSpellMastery, (TriggererRole, 0), N(FireCollege))))) })
+            {
+                var path = Path.Combine(root.FullName, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, bytes);
+            }
+            using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
+            var (template, area) = AreaVisitorTalkTests.Load();
+            using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+            var talk = new AreaConversationHost(area, Visited, [], content, session, party: true, null,
+                npcAdvancement: entity => entity == template.Entity ? TalkSheet(entity).Loaded : null, npcSheet: entity => entity == template.Entity ? TalkSheet(entity) : null);
+            var uses = Uses(session, content, template, stands ? Record(template) : null);
+            if (useHost) talk.Scripts.QueryHost = () => uses;
+            test(session, talk, template);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public void A_talk_run_reads_the_skill_of_a_body_named_by_its_home_map_that_stands_here(bool stands, bool useHost)
+    {
+        WithTalk(stands, (session, talk, template) =>
+        {
+            Assert.IsTrue(MeleeLevel > 0);
+            var body = new SessionScriptRole(Home, template.Entity);
+            Assert.IsTrue(talk.RunCall(new(TalkSkillScript, 0, body, body), out var detail), detail);
+            Assert.AreEqual(stands && useHost, Flag(session, RanFlag));
+            Assert.AreEqual(stands && useHost ? MeleeLevel : 0, talk.Scripts.SkillLevel(new(Home.RuntimeMap, template.Entity), MeleeSkill));
+        }, useHost);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_talk_run_gives_spell_mastery_to_a_body_named_by_its_home_map_that_stands_here(bool stands)
+    {
+        WithTalk(stands, (session, talk, template) =>
+        {
+            var body = new SessionScriptRole(Home, template.Entity);
+            Assert.IsTrue(talk.RunCall(new(TalkMasteryScript, 0, body, body), out var detail), detail);
+            Assert.AreEqual(stands ? FireCollege : null, session.QueryNpcSpellBook(template.Entity)?.MasteredCollege);
+        });
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void The_talk_hosts_speaker_lookup_takes_a_listed_body_named_by_its_home_map(bool stands)
+    {
+        WithTalk(stands, (session, talk, template) =>
+        {
+            var speaker = talk.AdmitVisitor(template, out var refusal)!;
+            Assert.IsNull(refusal);
+            var shown = talk.Scripts.Object(speaker);
+            var home = new ScrObjectRef(Home.RuntimeMap, shown.Code);
+            Assert.AreEqual(stands ? speaker : null, talk.Scripts.SpeakerOf(home));
+            Assert.AreEqual(speaker, talk.Scripts.SpeakerOf(shown));
+            if (!stands) return;
+            Assert.AreEqual(talk.Scripts.ReactionOf(shown, talk.Scripts.Pc), talk.Scripts.ReactionOf(home, talk.Scripts.Pc));
+            Assert.AreEqual(talk.Scripts.Slot(shown, ScrPoint.Dialog), talk.Scripts.Slot(home, ScrPoint.Dialog));
+            // An NPC leader is named on the shown map, where the speaker stands.
+            const string leader = "oid:leader";
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, shown.Code, leader).Disposition);
+            Assert.AreEqual(new ScrObjectRef(Visited.RuntimeMap, leader), talk.Scripts.Leader(home));
+            Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(shown.Code, new LifeFacts(), LifeState.Unharmed)).Disposition);
+            Assert.AreEqual(ScrDialogState.Dead, talk.Scripts.DialogState(home) & ScrDialogState.Dead);
+        });
+    }
+
     private sealed class OpenDrop : Arcanum.Simulation.Items.IDropMap
     {
         private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
