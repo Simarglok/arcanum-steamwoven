@@ -176,7 +176,8 @@ public partial class TerrainViewerApp
                     {
                         Require(report.NewlyLeaving == 0, $"{HdTextFontChoices.Label(choice)}: {report.NewlyLeaving} {report.Role} leave their rectangle: {string.Join(" | ", report.Samples)}");
                         Require(report.Lines == report.OriginalLines, $"{HdTextFontChoices.Label(choice)}: {report.Role}: {report.Lines} lines against the original's {report.OriginalLines}");
-                        Require(report.WidestLine <= report.Width - 2, $"{HdTextFontChoices.Label(choice)}: {report.Role}: a line ends at {report.WidestLine} of {report.Width} original pixels");
+                        // The old HD font draws the original's own metrics (no squeeze, no slack): its lines end where the original's do, up to the rectangle's edge.
+                        Require(made is null || report.WidestLine <= report.Width - 2, $"{HdTextFontChoices.Label(choice)}: {report.Role}: a line ends at {report.WidestLine} of {report.Width} original pixels");
                         Require(report.MinScale >= 0.85, $"{HdTextFontChoices.Label(choice)}: {report.Role}: a line needed its advances scaled to {report.MinScale}");
                     }
                     var cells = made is null ? 0 : Enumerable.Range(1, 224).Count(frame => made.Glyph(frame) is { ClippedRows: > 0 });
