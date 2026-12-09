@@ -82,7 +82,8 @@ public sealed partial class QuestWorld : IDisposable
     public CellCoord HeroCell => Chart.ToWorld(((AreaGridSession)Hero.Session!).State.CommittedCell) is var cell ? new(checked((int)cell.X), checked((int)cell.Y)) : default;
 
     /// <summary>Opens the shown map <paramref name="mapName"/> of the installed game in <paramref name="root"/> around the world cell <paramref name="arrival"/> and puts the hero there.</summary>
-    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8)
+    /// <param name="loaded">ARC-SCRIPT-4294: a session the real load restored (<see cref="SaveAndLoad"/>) that the world is built over, as the viewer builds its hosts over a loaded session; null starts the invented hero's.</param>
+    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null)
     {
         var module = Path.Combine(root, "modules", "Arcanum.dat");
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
@@ -95,7 +96,7 @@ public sealed partial class QuestWorld : IDisposable
         var content = ScriptContent.Over(stack);
         var records = new AreaMapRecords(launch, near: _ => arrival).Load(area.Snapshot.RuntimeMap, CancellationToken.None).Map
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
-        var session = QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence);
+        var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence);
         var near = new EntityNear(arrival);
         var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
         if (inventory.Attach(session) != GameSessionFailure.None) throw new InvalidOperationException("QUEST_INVENTORY");

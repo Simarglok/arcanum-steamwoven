@@ -80,6 +80,17 @@ public static class QuestActions
             .Select(AreaUseScriptHost.EntityId).FirstOrDefault(id => world.Session.QueryHolderItems(id) is { Count: > 10 });
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4294, a set-up: the hero's quest <paramref name="quest"/> is written to <paramref name="state"/> through the session (<c>SetQuestState</c>, the call a script's action and a dialog's reply end in). A scenario uses it where
+    /// the script that would write the state cannot run in the kit's world (a dead NPC's dying script, a blow the kit's hero does not make), and names why.
+    /// </summary>
+    public static void SetQuest(this QuestWorld world, int quest, SessionQuestState state)
+    {
+        var written = world.Session.SetQuestState(world.Session.Version, quest, state);
+        if (written.Disposition == GameSessionDisposition.Rejected) throw new InvalidOperationException($"QUEST_SET_QUEST {quest} {state} {written.Failure}");
+        world.Note(new("quest-set", quest.ToString(), state.ToString()));
+    }
+
     public static void Place(this QuestWorld world, CellCoord cell)
     {
         if (!world.Actions.Place(cell)) throw new InvalidOperationException($"QUEST_PLACE {cell}");
