@@ -64,7 +64,7 @@ public sealed partial class QuestWorld : IDisposable
     public AreaFrameDriver Driver { get; }
     public DiagnosticGridActor Hero { get; }
     /// <summary>The hero's request boundary and runs (the headless twin of the viewer's hero adapter).</summary>
-    public QuestHero Actions { get; private set; } = null!;
+    public QuestHeroLive Actions { get; private set; } = null!;
     public TerrainViewerArguments Launch { get; }
     public ScriptContent Content => _content;
 
@@ -158,7 +158,7 @@ public sealed partial class QuestWorld : IDisposable
         var portals = made._portals;
         WorldAssembly.BindHeroPassages((AreaGridSession)hero.Session!, portals, session);
         made.Dialog = new QuestTalk(made);
-        made.Actions = new QuestHero(session, hero, entity => made.CellOf(entity), () => made._ai,
+        made.Actions = new QuestHeroLive(session, hero, entity => made.CellOf(entity),
             // The viewer's NoteMapPortals after the hero's advance: the closed doors its steps cross open.
             advance =>
             {
