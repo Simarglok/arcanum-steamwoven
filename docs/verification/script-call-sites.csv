@@ -78,7 +78,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x004C09F5,runner,0x004C0980,tile,built,src/Arcanum.World/AreaUseScripts.cs#RunPlaced>ScrDispatcher.RunTile,,tile script runner
 0x004F2432,runner,0x004F2330,sector,built,src/Arcanum.World/AreaUseScripts.cs#RunPlaced>ScrDispatcher.RunSector,,sector script runner
 0x00569765,runner,0x00569720,slide,built,src/Arcanum.World/AreaUseScripts.cs#RunSlideScript>ScrDispatcher.RunCall;src/Arcanum.World/AreaSlideScripts.cs#Run>ScrDispatcher.RunCall;src/Arcanum.World/AreaSlideScripts.cs#Run>RunSlideScript,,end slides
-0x0044440D,wrapper,0x004C0980,tile,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#StartMapTransfers>RunPlaced;src/Arcanum.World/AreaMapTransfers.cs#Enter>RunPlaced;tools/terrain-viewer/Core/Scenario/QuestWorld.cs#Open>RunPlaced,,every location change of a PC or NPC
+0x0044440D,wrapper,0x004C0980,tile,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#StartMapTransfers>RunPlaced;src/Arcanum.World/AreaMapTransfers.cs#Enter>RunPlaced;tools/terrain-viewer/Core/Scenario/QuestWorld.cs#BindSession>RunPlaced,,every location change of a PC or NPC
 0x004444BD,wrapper,0x004F2330,sector,partial,src/Arcanum.World/AreaMapTransfers.cs#EnterSector>RunPlaced,#2850,local PC changes sector
 0x0044738F,wrapper,0x0044B030,call,built,src/Arcanum.Scripting/Scr/ScrInterpreter.cs#Call,,action call script
 0x004493EC,wrapper,0x0044B170,operand,built,src/Arcanum.Scripting/Scr/ScrInterpreter.cs#CallEx,,action call script ex
