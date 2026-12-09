@@ -786,6 +786,8 @@ public partial class TerrainViewerApp
         session.NpcWearerScripts = npc => AreaEvents.NpcWieldScripts(session.QueryActor().Map, npc);
         // ARC-SCRIPT-2886: the same scripts of the worn item the hero's critical drop takes off it, over the hero's item script host.
         session.HeroWearerScripts = () => _inventoryHost?.ItemScripts(session);
+        // ARC-SCRIPT-4264: and the item spell executors, for the wield-off spells of a worn item that breaks.
+        session.StandingItemTriggers = () => ReferenceEquals(_areaSession, session) ? ItemTriggersNow() : null;
         session.ItemRunOutput = (lines, candies) => { PostScriptLines(lines); QueueScriptEyeCandies(candies); };
         // ARC-SCRIPT-4036: a rewield after a point write of the hero (auto-level, sheet click) that cannot run is logged; the write stands.
         session.HeroRewieldRefused = failure => GD.Print($"ARC-SCRIPT-4036 hero-rewield refused={failure}");
