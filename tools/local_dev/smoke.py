@@ -1058,6 +1058,9 @@ def run(args: argparse.Namespace) -> int:
     if args.target == "verify-pr":  # ARC-DEV-2223: reads git and the journal; no smoke, no queue place
         from . import smoke_verify
         return smoke_verify.run(args)
+    if args.target == "viewer-tests":  # ARC-DEV-4303: the terrain viewer unit tests, recorded for verify-pr
+        from . import viewer_tests
+        return viewer_tests.run(args)
     note = red_on_main_note(args)
     if note:
         print(note, flush=True)
@@ -1182,6 +1185,9 @@ def configure(command: argparse.ArgumentParser) -> None:
                                 "the diff against --base (and the self-test and the map stage for click or walk changes) has a "
                                 "passing run of this checkout on the files as they are; runs no smoke, exit 1 when one is missing")
     verify.add_argument("--base", help="the ref the diff is taken against (default origin/main; fetch it first)")
+    targets.add_parser("viewer-tests", help="the terrain viewer's unit tests (tests/Arcanum.TerrainViewer.Tests, no real data, about 40 s) "
+                       "through the dotnet queue, recorded so verify-pr can require them for a diff that touches Arcanum.World, "
+                       "Arcanum.Session or the viewer (ARC-DEV-4303)")
     test = targets.add_parser("self-test", help="the viewer's synthetic --self-test (no game data)")
     test.add_argument("--headless", action="store_true", help="Godot --headless (default: with a window)")
     test.add_argument("--env", action="append", metavar="NAME=VALUE", help="one more variable for the viewer; repeatable")
