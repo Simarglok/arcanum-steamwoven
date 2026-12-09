@@ -80,6 +80,13 @@ public partial class TerrainViewerApp
         {
             OpenInventory(body.Entity);
             Require(InventoryOpen && InventoryActive, "the window on the body opens");
+            // ARC-UI-3370: with the game's art the body window's Take all (three frames) and arrange (two) buttons show the frame of their state; the walk releases away, so nothing is taken.
+            if (_inventoryPanel is { ArtMode: true, GridAreaForSelfTest: { LootLook: true } lootArea })
+            {
+                var frames = await ButtonFrameStatesAsync(lootArea, AreaWindowButton.TakeAll, AreaWindowButton.Arrange);
+                Require(frames == "PASS arts=808:3,340:2", "the frame counts of the body window's buttons: " + frames);
+                GD.Print($"ARC-UI-3370 native-smoke button-frames loot {frames}");
+            }
             // ARC-UI-1194: with ARC_AREA_WINDOW_ART the body window's doll view (the loot doll 349 over the loot art) is checked in the window-art mode under test and captured.
             if (WindowArtSmokeRequested)
             {

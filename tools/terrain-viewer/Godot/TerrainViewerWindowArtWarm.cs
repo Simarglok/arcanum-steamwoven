@@ -203,7 +203,7 @@ public partial class TerrainViewerApp
         {
             case 0:
                 var inventory = slots.Inventory.Value;
-                frames = inventory.ArtReady ? InventoryLookLoads(inventory).Select(load => (load.Frames[0], false)) : [];
+                frames = inventory.ArtReady ? InventoryLookLoads(inventory).SelectMany(load => (Arcanum.World.AreaArtButtonFrames.ButtonArts.Contains(load.Number) ? load.Frames : load.Frames.Take(1)).Select(frame => (frame, false))) : [];
                 break;
             case 1:
                 var sheet = slots.Sheet.Value;
