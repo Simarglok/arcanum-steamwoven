@@ -515,7 +515,7 @@ public sealed partial class GameSessionOwner
         return UnequipMove(expected, slot, insertCheck, scripts, triggers, gridSlot);
     }
 
-    // The most revisions the unwear executor can make (an interrupt and a start for each of the item's spell slots), kept free before it runs.
+    // A margin of revisions kept free before the unwear executor runs (its interrupts, starts and goals revise the session); a later check refuses a move that used it up.
     private const long ExecutorRevisions = 64;
 
     private EquipmentMutationResult UnequipMove(GameSessionVersion expected, EquipmentSlot slot, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts,
@@ -555,6 +555,9 @@ public sealed partial class GameSessionOwner
         }
         EquipmentMutationResult Done(EquipmentMutationResult result) => result with { ItemSpells = unwear, Version = Version };
         if (_revision >= long.MaxValue) return Done(RejectWear(GameSessionFailure.RevisionExhausted, verdict: verdict));
+        // What the executor ran could have moved the item: it must still be worn in the slot it was checked in.
+        if (triggers is not null && (_hero is null || !_equipment.Worn.TryGetValue(slot, out var still) || still.Entity != current.Entity))
+            return Done(RejectWear(GameSessionFailure.StaleVersion, verdict: verdict));
         if (scripts is not null && current.ScriptPoints.Count > 0)
         {
             var (map, flagVersion) = (_actor.Map, _flags.Version);

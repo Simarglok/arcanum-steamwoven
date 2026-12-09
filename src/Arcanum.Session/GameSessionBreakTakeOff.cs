@@ -78,6 +78,8 @@ public sealed partial class GameSessionOwner
         }
         // ARC-SCRIPT-4273 (BTO4): the unwear executor comes before points 25, 28 and 21, as the hero's take-off (<see cref="Unequip"/>) runs it.
         triggers?.Withdraw(ItemSpellTriggerRules.Unwear, entity, holder);
+        // What the executor ran could have moved the item: it must still be the NPC's worn item.
+        if (triggers is not null && QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { Facts.Worn: true }) return;
         var facts = WithWieldScripts(entity, item.Facts, wearer.Host);
         var points = EquipmentDomain.MovePoints(facts.ScriptPoints);
         ItemScriptRuns? runs = null;
