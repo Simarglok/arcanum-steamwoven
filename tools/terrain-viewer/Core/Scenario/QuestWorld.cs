@@ -104,7 +104,7 @@ public sealed partial class QuestWorld : IDisposable
         var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence);
         var near = new EntityNear(arrival);
         var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
-        if (inventory.Attach(session) != GameSessionFailure.None) throw new InvalidOperationException("QUEST_INVENTORY");
+        if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
         var combat = WorldAssembly.Combat(inventory, () => session);
         QuestWorld? self = null;
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
@@ -242,26 +242,31 @@ public sealed partial class QuestWorld : IDisposable
     /// <summary>The viewer's AI host build (AreaAiHostNow/BuildAiScene): the map's NPCs the party does not lead and no companion of the group is, the group's companions as followers; built again when the companions change.</summary>
     private void BuildAi()
     {
-        var group = _bodies.Group;
-        var held = group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
+        var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
-        var scene = new AreaAiScene
-        {
-            RuntimeMap = Area.Snapshot.RuntimeMap, Chart = Chart, Steps = Steps, Npcs = npcs, LedOut = [], Combat = Combat,
-            HeroCell = () => HeroCell, Timing = GaitTiming.HumanFixed, Parameters = _companions?.Table,
-            Companions = () => _bodies.Group?.Companions.Select(c => (c.Entity, c.Key, new CellCoord(checked((int)Chart.ToWorld(c.Grid.State.CommittedCell).X), checked((int)Chart.ToWorld(c.Grid.State.CommittedCell).Y)))).ToArray() ?? [],
-            FollowFacts = entity => _bodies.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion ? AreaCompanionLoyalty.Facts(Session, companion, Talk.State) : null,
-            DoorWorld = () => _doors, Passages = () => _portals.Passages(Session), PassagesOf = walker => _portals.Passages(Session, walker),
-            ClosedPortalsOf = step => [.. _portals.CrossedClosed(Session, step, open: true).Select(p => p.Entity)],
-            Followers = group is null ? null : new AreaAiFollowers(group, () => _bodies.Group, Chart),
-            Heartbeat = AiHeartbeat, CombatScript = AiCombatScript, NpcSheet = _npcSheet,
-        };
+        // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
+        var scene = AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat);
         _ai?.Retire();
-        var host = _ai = new AreaAiHost(Session, scene, Events, new AreaCombatWorld(Area.Snapshot.RuntimeMap, () => [], _ => null));
         var map = Area.Snapshot.RuntimeMap;
+        // The host is the world's before its first ticks are scheduled, as the old build had it.
+        var host = _ai = AreaAiAssembly.Host(Session, scene, Events, new AreaCombatWorld(map, () => [], _ => null), map);
         host.DoorEnds = end => _doors.EndNodes(end);
-        WorldAssembly.BindKillNotice(Session, host, map);
         host.ScheduleTicks();
+    }
+
+    private sealed class KitAiSceneLive(QuestWorld world) : IAiSceneLive
+    {
+        public GameSessionOwner? Session => world.Session;
+        public AreaDoorHost? Doors => world._doors;
+        public AreaPortals? Portals => world._portals;
+        public AreaCompanionGroup? Group => world._bodies.Group;
+        public AreaConversationState? TalkState => world.Talk.State;
+        public CellCoord? HeroCell() => world.HeroCell;
+        public AreaPcOverlay Overlay => world.PcOverlay;
+        public Arcanum.Data.Characters.AiParameterTable? Parameters => world._companions?.Table;
+        public bool HumanTiming => true;
+        public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet => world._npcSheet;
+        public AreaScriptHooks Hooks => world.ScriptHooks;
     }
 
     private long _hostMs = 31_000_000L;

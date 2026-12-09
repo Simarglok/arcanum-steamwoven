@@ -179,16 +179,7 @@ public partial class TerrainViewerApp
     /// ARC-SCRIPT-2860 (TQ11, 0x4AEB70 → 0x441980 point 3): the portal's unlock script through the shown map's use-script host, the opener (the hero is "pc") the triggerer; its effects are applied as a use's are (awards, floats, the printed lines to the message window).
     /// True when the script answered 0 (the open attempt refuses), false when it has none or answered "run default", null when the run did not finish (<see cref="AreaUseScriptHost.UnlockRefused"/>): the portal then keeps its old refusal.
     /// </summary>
-    private bool? PortalUnlockScript(string entity, string opener)
-    {
-        if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host) return null;
-        var who = opener == AreaHeroRunsHost.Hero ? host.Pc : new Arcanum.Scripting.Scr.ScrObjectRef(CompanionHomeMap(opener) ?? CurrentAreaMap, opener);
-        var ran = Awarded(host, host.RunUnlock(entity, who, session.Rules.Scripts));
-        if (ran.Run is not null)
-            GD.Print($"ARC-SCRIPT-2860 unlock-script entity={entity} opener={opener} outcome={ran.Outcome} run={ran.Run.Outcome} detail={ran.Detail}");
-        foreach (var line in ScriptLineEntries(ran.Printed)) PostMessage(line, "unlock script line");
-        return AreaUseScriptHost.UnlockRefused(ran);
-    }
+    private bool? PortalUnlockScript(string entity, string opener) => ScriptHooks.Unlock(entity, opener);
 
     /// <summary>ARC-WORLD-1469, ARC-WORLD-1668 (TT18, TT7): the use node of goal 12 for an NPC or a companion opener (0x428A10 → 0x441980, the opener the triggerer and the extra object): the door's trap meets the opener first (it is the trap's triggerer),
     /// then the door's own use script runs (<see cref="DoorUseScriptStops"/>); true when the use stops and the opener's run ends.</summary>
@@ -196,7 +187,7 @@ public partial class TerrainViewerApp
     {
         if (_aiHost is not { } host || _readyArea is not { } area) return false;
         var row = area.Snapshot.Objects.FirstOrDefault(o => o.Key == portal.Key);
-        return row is not null && (host.TrapMetByUse(opener, row) || DoorUseScriptStops(area, row, new(CompanionHomeMap(opener) ?? CurrentAreaMap, opener)));
+        return row is not null && (host.TrapMetByUse(opener, row) || DoorUseScriptStops(row, new(CompanionHomeMap(opener) ?? CurrentAreaMap, opener)));
     }
 
     /// <summary>ARC-WORLD-1581, ARC-WORLD-1668 (TT18, TT7): the use node of goal 12 for the hero runs the door's use script (0x428A10 → 0x441980, the hero the triggerer and the extra object; the viewer asks it after the 2 action points of <see cref="HeroDoorUse"/>, which the node charges first): the door's trap meets the hero as a trapped container's does
@@ -210,33 +201,14 @@ public partial class TerrainViewerApp
             NoteTrapMeeting(met);
             if (met.Cancels) return true;
         }
-        return UseScriptHost(area.Snapshot) is { } host && DoorUseScriptStops(area, row, host.Pc, hero: true);
+        return UseScriptHost(area.Snapshot) is { } host && DoorUseScriptStops(row, host.Pc, hero: true);
     }
 
     /// <summary>ARC-WORLD-1668 (TT18): the door's use script (point 1) through the object entry point (<see cref="AreaUseScriptHost.RunUseScript"/>: the opener as the triggerer and the extra object; the trap meeting was asked before), its effects applied as a
     /// use's are (awards, floats, creations, the printed lines to the message window). ARC-WORLD-1805 (TT20): the hero's run takes a teleport of the hero (the installed doors that teleport do so unconditionally and answer "run default"): the script only records the request
     /// (0x447220 case 0x2C → 0x4D3380), so the transfer is queued here and the door opens as the answer says; it is applied at the frame's next safe point. ARC-WORLD-1837: a free NPC opener's teleport of itself to a cell of the shown map is a request in the session's slot (the use host's NPC hooks, carried out at the ping); a follower's, another map's and a mixed run's is not modelled (the run is then not applied and the use goes on).
     /// ARC-SCRIPT-3914: a conversation a door's script asks for (the door scripts 1459, 1523 and 1527 call an NPC's dialog point) opens at the next safe point (<see cref="QueueScriptTalk"/>). True when the answer is "skip default" (<see cref="AreaUseScriptHost.UseStops"/>).</summary>
-    private bool DoorUseScriptStops(AreaLoadResult area, AreaObjectRecord row, Arcanum.Scripting.Scr.ScrObjectRef opener, bool hero = false)
-    {
-        if (_areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host) return false;
-        var transfers = hero ? _mapTransfers : null;
-        var ran = Awarded(host, host.RunUseScript(AreaUseScriptHost.EntityId(row), opener, opener, session.Rules.Scripts, transfers is null ? null : teleport => transfers.DoorTeleportRefusal(row, teleport)));
-        if (ran.Run is null && ran.Outcome == AreaScriptedUseOutcome.NoTeleport) return false;
-        var stops = AreaUseScriptHost.UseStops(ran);
-        GD.Print($"ARC-WORLD-1668 door-use-script entity={AreaUseScriptHost.EntityId(row)} opener={opener.Code} outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} stops={stops} detail={ran.Detail}");
-        foreach (var entry in ScriptLineEntries(ran.Printed)) PostMessage(entry, "door script line");
-        QueueScriptTalk(ran);
-        if (transfers is not null && ran.Outcome == AreaScriptedUseOutcome.TeleportRefused)
-        { _areaUseStatus = $"door script teleport refused: {ran.Detail}"; RefreshAreaStatus(); }
-        if (transfers is not null && ran.Outcome == AreaScriptedUseOutcome.Teleport && ran.Teleport is { } asked)
-        {
-            var queued = transfers.QueueDoorTeleport(row, ran.Run!.Script ?? 0, asked);
-            GD.Print($"ARC-WORLD-1805 door-teleport entity={AreaUseScriptHost.EntityId(row)} outcome={queued.Outcome} to={queued.Site?.DestinationCatalogue} arrival={queued.Site?.Arrival} reason={queued.Reason}");
-            if (queued.Outcome == AreaUseOutcome.Accepted) { _areaUseStatus = $"door script teleport queued to ({queued.Site!.Arrival.X},{queued.Site.Arrival.Y})"; RefreshAreaStatus(); }
-        }
-        return stops;
-    }
+    private bool DoorUseScriptStops(AreaObjectRecord row, Arcanum.Scripting.Scr.ScrObjectRef opener, bool hero = false) => ScriptHooks.DoorUseStops(row, opener, hero);
 
     /// <summary>ARC-DEV-176: the use node of goal 12 for the hero (0x428A10): the open that got through the attempt costs 2 action points in a turn-based round (ledger CT3, GT40); false ends the run (nothing is charged for a refused open).</summary>
     private bool HeroDoorUse(AreaPortal portal)
