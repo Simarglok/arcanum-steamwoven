@@ -175,7 +175,7 @@ public partial class TerrainViewerApp
     private static AreaInventoryArtLook SyntheticBarterLook()
     {
         static Texture2D Blank(int width, int height) => ImageTexture.CreateFromImage(Image.CreateEmpty(width, height, false, Image.Format.Rgba8));
-        return new(AreaInventoryArtContent.Numbers.ToDictionary(number => number, number => number switch
+        var art = AreaInventoryArtContent.Numbers.ToDictionary(number => number, number => number switch
         {
             AreaBarterArtLayout.BarterArt or AreaBarterArtLayout.FollowerArt or AreaInventoryArtLayout.DollArt or AreaLootArtLayout.LootArt => Blank(358, 400),
             AreaInventoryArtLayout.PackArt => Blank(442, 400),
@@ -184,7 +184,12 @@ public partial class TerrainViewerApp
             AreaLootArtLayout.DollViewArt => Blank(358, 266),
             AreaLootArtLayout.DollButtonArt or AreaLootArtLayout.BagButtonArt => Blank(30, 20),
             _ => Blank(80, 43),
-        }), _ => null, AreaInventoryTexts.Project("self-test")) { LootReady = true, BarterReady = true };
+        });
+        // ARC-UI-3370: the buttons' frames as the original counts them (two for the arrange, doll and bag buttons, three for the others).
+        var buttons = Arcanum.World.AreaArtButtonFrames.ButtonArts.ToDictionary(number => number, number => (IReadOnlyList<Texture2D>)Enumerable
+            .Range(0, number is AreaInventoryArtLayout.ArrangeArt or AreaLootArtLayout.DollButtonArt or AreaLootArtLayout.BagButtonArt ? 2 : 3)
+            .Select(frame => frame == 0 ? art[number] : Blank(art[number].GetWidth(), art[number].GetHeight())).ToArray());
+        return new(art, _ => null, AreaInventoryTexts.Project("self-test")) { LootReady = true, BarterReady = true, ButtonFrames = buttons };
     }
 
     /// <summary>
@@ -457,6 +462,18 @@ public partial class TerrainViewerApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(cycles.SequenceEqual([1, 0]), "a release over the pressed button cycles (next, then previous); a release elsewhere does not: " + string.Join(",", cycles));
             Require(buttonSounds.Count(id => id == AreaGameBarLayout.PressSound) == 3 && buttonSounds.Count(id => id == AreaGameBarLayout.ReleaseSound) == 2, "press and release sounds: " + string.Join(",", buttonSounds));
+            // ARC-UI-3370 (IW48): the cycle and arrange buttons' frames by state.
+            var frameStates = await ButtonFrameStatesAsync(area, AreaWindowButton.CycleLeft, AreaWindowButton.CycleRight, AreaWindowButton.Arrange);
+            Require(frameStates == "PASS arts=757:3,758:3,340:2", frameStates);
+            GD.Print($"ARC-UI-3370 self-test button-frames barter {frameStates}");
+            area.PressAt(right); area.ReleaseAt(right);
+            Require(area.ButtonFrame(AreaWindowButton.CycleRight) == 2, "released on itself the button shows the hover frame");
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            area.Blocked = true;
+            Require(area.ButtonFrame(AreaWindowButton.CycleRight) == 0, "a blocked window shows no hover");
+            area.Blocked = false;
+            area._Notification((int)Control.NotificationMouseExit);
+            Require(area.ButtonFrame(AreaWindowButton.CycleRight) == 0, "the pointer leaving the frame ends the hover");
             area.SetBarter(plain);
             Require(!area.CycleShown, "the merchant background takes the buttons away");
 
@@ -465,10 +482,15 @@ public partial class TerrainViewerApp
             Require(area.TogglesShown && !area.BodyDoll, "the doll and bag buttons are shown and the grid view is on first");
             Require(area.ToggleAt(dollPoint) == true && area.ToggleAt(bagPoint) == false && area.ToggleAt(new(AreaLootArtLayout.DollButton.X + 5, AreaLootArtLayout.DollButton.Y + 5)) is null,
                 "the buttons are at the barter window's places, not the loot window's");
+            // ARC-UI-3370 (IW48): a radio pair: the bag button is down at the open, the press itself switches, and the pointer changes neither frame.
+            Require((area.ButtonFrame(AreaWindowButton.PartnerDoll), area.ButtonFrame(AreaWindowButton.PartnerBag)) == (0, 1), "the bag button is down at the open");
+            area.MoveAt(dollPoint);
+            Require(area.ButtonFrame(AreaWindowButton.PartnerDoll) == 0, "a button of the pair has no hover look");
             area.PressAt(dollPoint);
             Require(area.Held is null, "a press on a toggle picks nothing up");
+            Require(area.BodyDoll && (area.ButtonFrame(AreaWindowButton.PartnerDoll), area.ButtonFrame(AreaWindowButton.PartnerBag)) == (1, 0), "the press switches the pair and the view");
             area.ReleaseAt(new(dollPoint.X + 100, dollPoint.Y));
-            Require(!area.BodyDoll, "a release away from the pressed button does nothing");
+            Require(area.BodyDoll, "the release does nothing, wherever it is");
             area.PressAt(dollPoint); area.ReleaseAt(dollPoint);
             Require(area.BodyDoll && area.Held is null, "the doll button shows the doll view");
             var worn = panel.ArtView!.BodyDoll.Where(slot => slot.Entity is not null).ToArray();
@@ -1245,9 +1267,9 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-1918 (IW26, IW30, IW45): the hero's own doll toggle of a window of modes 1 to 4 over the synthetic art set. Both buttons are shown at (713, 37) and (751, 37) with the toggle
-    /// clear; a press and release on the doll button sets it, so no cell of the hero's grid is hit and the slot of its worn item is, which lifts the item with its slot; a release on the same slot puts it back
-    /// and the bag button clears the toggle, the grid being hit again. A press on a button alone does nothing until its release over it. <paramref name="picks"/> false is the See Contents window (mode 4), which
-    /// lifts nothing (the left press skips mode 4, XR16) while its toggle buttons, the button system's, work. Returns a line for the log.
+    /// clear; a press on the doll button sets it, so no cell of the hero's grid is hit and the slot of its worn item is, which lifts the item with its slot; a release on the same slot puts it back
+    /// and the bag button clears the toggle, the grid being hit again. <paramref name="picks"/> false is the See Contents window (mode 4), which
+    /// lifts nothing (the left press skips mode 4, XR16) while its toggle buttons, the button system's, work. Returns a line for the log. ARC-UI-3370: the press itself sets the toggle.
     /// </summary>
     private static string HeroDollToggleForSelfTest(AreaInventoryGridArea area, AreaInventoryView view, string window, bool picks = true)
     {
@@ -1262,12 +1284,13 @@ public partial class TerrainViewerApp
         area.SoundRequested += Heard;
         try
         {
+            Require((area.ButtonFrame(AreaWindowButton.HeroDoll), area.ButtonFrame(AreaWindowButton.HeroBag)) == (0, 1), "the bag button is down at the open");
             area.PressAt(dollPoint);
-            Require(!area.HeroDoll, "a press alone does not set the toggle");
+            Require(area.HeroDoll && (area.ButtonFrame(AreaWindowButton.HeroDoll), area.ButtonFrame(AreaWindowButton.HeroBag)) == (1, 0), "the press sets the toggle and swaps the frames");
             area.ReleaseAt(new(100, 100));
-            Require(!area.HeroDoll, "a release away from the button does not either");
+            Require(area.HeroDoll, "a release away from the button changes nothing");
             area.PressAt(dollPoint); area.ReleaseAt(dollPoint);
-            Require(area.HeroDoll && area.Held is null, "the doll button sets the toggle");
+            Require(area.HeroDoll && area.Held is null, "a press on the chosen button does nothing more");
             Require(sounds.Count == 3, "each press on a button and a release over it is a sound request (two presses, one release over it): " + sounds.Count);
             // With the toggle set no cell of the hero's grid is hit.
             if (view.Grid.Count > 0)

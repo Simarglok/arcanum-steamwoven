@@ -77,7 +77,7 @@ public sealed partial class QuestWorld : IDisposable
     public QuestLog Log { get; } = new();
 
     /// <summary>The dialog flow (the headless twin of the viewer's).</summary>
-    public QuestTalk Dialog { get; private set; } = null!;
+    public QuestDialogLive Dialog { get; private set; } = null!;
 
     internal void Note(QuestEvent @event) => Log.Add(FrameCount, @event);
 
@@ -159,7 +159,7 @@ public sealed partial class QuestWorld : IDisposable
         });
         var portals = made._portals;
         WorldAssembly.BindHeroPassages((AreaGridSession)hero.Session!, portals, session);
-        made.Dialog = new QuestTalk(made);
+        made.Dialog = new QuestDialogLive(made);
         made.Actions = new QuestHeroLive(session, hero, entity => made.CellOf(entity),
             // The viewer's NoteMapPortals after the hero's advance: the closed doors its steps cross open.
             advance =>
@@ -288,7 +288,7 @@ public sealed partial class QuestWorld : IDisposable
     // What the AI host tells the viewer, as events: the first hit of each attacker on each target (named as the events name them), which a fight scenario compares (every blow would be hundreds of events).
     private void DrainNotices()
     {
-        if (_ai is not { } ai || Dialog.Open is not null) return;
+        if (_ai is not { } ai || Dialog.ConversationOpen) return;
         foreach (var notice in ai.DrainNotices())
             if (notice.Kind == AreaAiNoticeKind.Hit && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
     }
@@ -304,7 +304,7 @@ public sealed partial class QuestWorld : IDisposable
 
     private sealed class KitTileScripts(QuestWorld world) : ITileScriptLive
     {
-        public bool ConversationOpen => world.Dialog.Open is not null;
+        public bool ConversationOpen => world.Dialog.ConversationOpen;
         public void BeforeHeroEntry(MapEntry step) { }
         public void HeroEntered(MapEntry step, AreaMapUseResult entered, bool transferQueued)
         {

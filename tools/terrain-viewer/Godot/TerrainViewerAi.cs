@@ -469,38 +469,8 @@ public partial class TerrainViewerApp
         return AreaUseScriptHost.NpcItemUseGoesOn(ran);
     }
 
-    // ARC-SCRIPT-047: the conversation a heartbeat asked for, opened after the event pump that ran the tick (kept until it can open, except while a conversation is open: dropped, ARC-SCRIPT-2760).
-    private Arcanum.Scripting.Scr.ScrDialogStart? _heartbeatDialog;
-
-    /// <summary>ARC-SCRIPT-047: opens the conversation a heartbeat script asked for (the NPC's talk with the PC, 1100) after the event
-    /// pump that ran the tick. The run is applied already (the heartbeat removed itself), so a talk asked for while a conversation is open
-    /// is dropped (the original's start callback returns silently in dialog mode, ARC-SCRIPT-2760, audit U5); one that cannot open yet for another reason (a panel outside the stack is open, the hero is under attack)
-    /// stays pending and opens once it can: a project choice, the original's behaviour there is not read. An open window does not hold it (ARC-UI-1125: the dialog opener pops the top mode). One for another map than the shown one, or left when the AI host retires, is dropped.
-    /// ARC-SCRIPT-4156: this only asks whether the hero may leave combat mode; the leave itself is the dialog start's last step (BeginScriptedConversation).</summary>
-    private void OpenHeartbeatConversation()
-    {
-        if (_heartbeatDialog is not { } talk) return;
-        if (talk.Npc?.Map != CurrentAreaMap)
-        {
-            _heartbeatDialog = null;
-            GD.Print($"ARC-SCRIPT-047 heartbeat-talk dropped: the NPC {talk.Npc?.Code} is not on the shown map");
-            return;
-        }
-        // ARC-SCRIPT-2760: a conversation that opened since the talk was asked refuses it as the original's start callback does (mode 3): dropped, never queued behind the open one.
-        if (ConversationOpen)
-        {
-            _heartbeatDialog = null;
-            GD.Print($"ARC-SCRIPT-2760 heartbeat-talk dropped: a conversation is open script={talk.Script}");
-            return;
-        }
-        // ARC-UI-1125: an open window does not hold it any more (the dialog opener replaces it); the panels outside the stack still do.
-        if (ProgrammaticOpenBlocked) return;
-        // ARC-COMBAT-1935: a hero held in combat mode by the exit gate keeps the talk pending quietly (no log line and no notice on every frame pump); the talk opens once the gate lets go.
-        if (HeroInCombatMode && !_areaSession!.QueryCanExitCombatMode(CombatExitFacts())) return;
-        // ARC-SCRIPT-4156 (SU11): the leave itself is the dialog start's last step, after the can-speak test (BeginScriptedConversation).
-        _heartbeatDialog = null;
-        BeginScriptedConversation(talk);
-    }
+    // ARC-SCRIPT-047: the conversation a heartbeat asked for is held by the dialog flow (Arcanum.World, ARC-SCRIPT-4327) and opens after the event pump that ran the tick.
+    private void OpenHeartbeatConversation() => DialogFlow.OpenHeartbeatConversation();
 
     /// <summary>ARC-SCRIPT-047: an NPC's live cell for a script's vicinity: where the AI walked it, a companion's committed cell; null for
     /// an NPC that stands where its map data puts it.</summary>

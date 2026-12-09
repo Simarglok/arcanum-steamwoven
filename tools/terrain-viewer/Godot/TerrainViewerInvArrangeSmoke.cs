@@ -56,6 +56,13 @@ public partial class TerrainViewerApp
         Require((art.GetWidth(), art.GetHeight()) == (28, 27), $"the arrange art is 28 x 27, was {art.GetWidth()} x {art.GetHeight()}");
         var centre = new Vector2(AreaInventoryArtLayout.ArrangeButton.X + art.GetWidth() / 2f, AreaInventoryArtLayout.ArrangeButton.Y + art.GetHeight() / 2f);
         Require(grid.ArrangeAt(centre) && !grid.ArrangeAt(new Vector2(AreaInventoryArtLayout.ArrangeButton.X - 1, centre.Y)) && !grid.ArrangeAt(Vector2.Zero), "the button's rectangle is the art's");
+        // ARC-UI-3370: the game's own arts have these frames (340 two, 676 and 677 three), and each button shows the frame of its state; a stat button released on itself shows the hover.
+        var frames = await ButtonFrameStatesAsync(grid, AreaWindowButton.Arrange, AreaWindowButton.StatWeapon, AreaWindowButton.StatArmour);
+        Require(frames == "PASS arts=340:2,676:3,677:3", "the frame counts of the window's buttons: " + frames);
+        var statCentre = grid.ButtonCentreForSelfTest(AreaWindowButton.StatWeapon);
+        grid.PressAt(statCentre); grid.ReleaseAt(statCentre);
+        Require(grid.ButtonFrame(AreaWindowButton.StatWeapon) == 2, "released on itself the button shows the hover frame");
+        GD.Print($"ARC-UI-3370 native-smoke button-frames inventory {frames}");
         var sounds = new List<int>();
         panel.SoundRequested += sounds.Add;
         async Task<(IReadOnlyList<SessionHeroGridItem> Items, long Revision)> Press()
@@ -92,5 +99,39 @@ public partial class TerrainViewerApp
         EndInventory();
         GD.Print($"ARC-DEV-339 native-smoke inv-arrange PASS map={_readyMapName} items={rows.Count} rows=[{string.Join(' ', rows.OrderBy(i => i.Slot).Select(i => $"{i.Slot}:{i.Width}x{i.Height}"))}] " +
             $"columns=[{string.Join(' ', columns.OrderBy(i => i.Slot).Select(i => $"{i.Slot}:{i.Width}x{i.Height}"))}]");
+    }
+
+    /// <summary>
+    /// ARC-UI-3370 (IW48): the frame each of <paramref name="buttons"/> shows and draws in each state: at rest, under the pointer (frame 2 where the art has three, else 0), held (1), held with the pointer moved
+    /// off (0, and the other button takes no hover), back on it (1) and released away (0, no action). No button is released on itself, so nothing acts. Returns a line for the log.
+    /// </summary>
+    private async Task<string> ButtonFrameStatesAsync(AreaInventoryGridArea area, params AreaWindowButton[] buttons)
+    {
+        static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-3370 button frames: " + why); }
+        var away = new Vector2(-40, -40);
+        var counts = new List<string>();
+        async Task Shows(AreaWindowButton button, int frame, string state)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(area.ButtonFrame(button) == frame && area.ButtonsDrawnForSelfTest.TryGetValue(button, out var drawn) && drawn == frame,
+                $"{button} {state}: frame {area.ButtonFrame(button)}, drawn {(area.ButtonsDrawnForSelfTest.TryGetValue(button, out var got) ? got : -1)}, expected {frame}");
+        }
+        foreach (var button in buttons)
+        {
+            var count = area.Look!.ButtonFrames.GetValueOrDefault(AreaInventoryGridArea.ArtOf(button))?.Count ?? 1;
+            var (hover, down) = (count > 2 ? 2 : 0, count > 1 ? 1 : 0);
+            counts.Add($"{AreaInventoryGridArea.ArtOf(button)}:{count}");
+            var centre = area.ButtonCentreForSelfTest(button);
+            Require(area.PushButtonAt(centre) == button, $"{button} is under its art's centre");
+            area.MoveAt(away); await Shows(button, 0, "at rest");
+            area.MoveAt(centre); await Shows(button, hover, "under the pointer");
+            area.PressAt(centre); await Shows(button, down, "held");
+            area.MoveAt(away); await Shows(button, 0, "held, pointer away");
+            if (buttons.Where(other => other != button).Cast<AreaWindowButton?>().FirstOrDefault() is { } next) { area.MoveAt(area.ButtonCentreForSelfTest(next)); await Shows(next, 0, $"while {button} is held"); await Shows(button, 0, "held, pointer on another"); }
+            area.MoveAt(centre); await Shows(button, down, "held, pointer back");
+            area.ReleaseAt(away); await Shows(button, 0, "released away");
+        }
+        return "PASS arts=" + string.Join(',', counts);
     }
 }

@@ -183,8 +183,10 @@ steps, minus the card) that runs `steamwoven-hd`
   fixes yourself.
 - **Composite and OK.** Save, show and announce the composite as in
   [Orca, Images](../workflow/orca.md#images); the owner's OK on the latest composite
-  reaches the worker only through the coordinator, which carries the owner's
-  answers ([coordinator and workers](../workflow/orca.md#coordinator-and-workers)).
+  reaches the worker through the coordinator, which relays the owner's words
+  verbatim and counts as the owner's word
+  ([relayed owner answers](../workflow/orca.md#relayed-owner-answers)); the worker
+  records it as "owner, relayed by the coordinator".
 - **Measuring.** `tools/steamwoven_ui/pngio.py` or ImageMagick `magick`, scratch
   output in `mktemp -d`.
 

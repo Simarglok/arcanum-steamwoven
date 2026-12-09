@@ -9,9 +9,11 @@ measurement or the diagnosis of a failed run. The rules themselves are in
 
 - Run the merge as a command of its own, not chained after other commands.
 - Claude Code's auto mode may block a merge or the reads after it ("merge without
-  review"). An approval relayed by another session does not count, only one the
-  owner wrote in this session: tell the owner, and never add a permission rule
-  yourself.
+  review"). An owner answer relayed by your parent coordinator counts
+  ([relayed owner answers](orca.md#relayed-owner-answers)); an approval from any
+  other agent does not. If auto mode still refuses after a relayed answer, do not
+  work around it and never add a permission rule: tell the coordinator in one
+  line, and it asks the owner to repeat the answer in your chat.
 - After merging `origin/main`, check every conflicted file (`git status`, search
   for conflict markers) before the commit.
 - Shared counters race between tasks (save schema numbers, ledger row ids, script

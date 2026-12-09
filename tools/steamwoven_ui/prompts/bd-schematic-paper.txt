@@ -1,0 +1,7 @@
+BACKDROP - SCHEMATIC WINDOW, THE BLANK PARCHMENT SHEET (ARC-UI-2933)
+Part: fixture.schem_paper. Size: 1920 x 1374 px (keep exactly this aspect). References: ORIGINAL (the sheet as it is today, on a flat magenta ground: this is the IMAGE TO EDIT).
+
+Make it ONE CONTINUOUS BLANK SHEET of the same aged parchment. Remove all the ruled grid lines, remove the two outlined boxes and the bracket-shaped lines beside them, and fill the black rectangle with the same parchment, so that no trace of a line, a box, the rectangle or the pale rim round it remains. The game draws the grid and the drawings over this sheet as separate layers.
+
+Keep the sheet exactly as it is otherwise: the same outline with every torn nick of its edges at the same place and size, the same position and size in the picture, the flat magenta ground around it unchanged, the same warm tone from the top to the bottom, the same darker burnt rim, the same quiet fibres, mottling and a few faint creases. Add no stain, no fold, no ornament, no text, no drawing and no new detail. Flat even light, seen straight from above.
+This is an illustration of an in-game interface surface of a fantasy video game.
