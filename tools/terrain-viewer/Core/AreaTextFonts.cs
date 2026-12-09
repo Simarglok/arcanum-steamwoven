@@ -54,7 +54,7 @@ public static class AreaTextFontLayout
         // At least one line, as the viewer's labels always drew one (a font taller than the rectangle must not blank the window).
         var room = Math.Max(1, rect.Height / lineHeight);
         var x = 0;
-        if ((right || centre) && wrapped.Count == 1 && wrapped[0] is { Count: > 0 } only && only[^1].X + only[^1].Glyph.Width is var width && width < rect.Width)
+        if ((right || centre) && wrapped.Count == 1 && wrapped[0] is { Count: > 0 } only && only[^1].Glyph.Right(only[^1].X) is var width && width < rect.Width)
             x = right ? rect.Width - width : (rect.Width - width) / 2;
         var lines = wrapped.Take(room).Select((line, index) => new AreaArtTextLine(x, index * lineHeight, line)).ToArray();
         return new(lines, complete && wrapped.Count <= room);

@@ -97,10 +97,13 @@ public partial class AreaFloaterLayer : CanvasLayer
     /// <summary>The width of a bubble's text in the layer's font.</summary>
     public int MeasureText(string text) => _face is { } face ? face.Font.Measure(text).Width : text.Length * NominalAdvance;
 
+    /// <summary>ARC-UI-4283: a bubble breaks its lines with the original's glyph metrics, so the text breaks where it does with HD off.</summary>
+    private int BreakMeasureText(string text) => _face is { } face ? face.Font.Measure(text, true).Width : text.Length * NominalAdvance;
+
     /// <summary>Makes a bubble over <paramref name="owner"/>: the text wrapped and measured once, as the original renders it.</summary>
     public int AddBubble(string owner, string text, BubbleColor color, long nowMs)
     {
-        var index = Bubbles.Create(owner, text, TextBubbleRules.Layout(text, BubbleLineHeight, MeasureText), color, nowMs);
+        var index = Bubbles.Create(owner, text, TextBubbleRules.Layout(text, BubbleLineHeight, BreakMeasureText), color, nowMs);
         Redraw();
         return index;
     }
@@ -142,8 +145,11 @@ public partial class AreaFloaterLayer : CanvasLayer
             {
                 if (_face is not { } face) continue;
                 // The shadow first at +1,+1 (font flag 0x08), then the line.
-                AreaArtTextDraw.Text(_bubbleSurface, face, text, (int)MathF.Round(position.X) + TextBubbleRules.ShadowOffset, (int)MathF.Round(position.Y) + TextBubbleRules.ShadowOffset, (sr, sg, sb), drawSetScale: factor);
-                AreaArtTextDraw.Text(_bubbleSurface, face, text, (int)MathF.Round(position.X), (int)MathF.Round(position.Y), (r, g, b), drawSetScale: factor);
+                // ARC-UI-4283: the layout centred the line by the original's width; the HD text font's line (fitted into the box) is centred by its own.
+                var (originalWidth, hdWidth) = (face.Font.Measure(text, true).Width, face.Font.Measure(text).Width);
+                var at = originalWidth == hdWidth ? position : position + new Vector2((originalWidth - Math.Min(hdWidth, TextBubbleRules.BoxSize - 2)) / 2f, 0);
+                AreaArtTextDraw.Text(_bubbleSurface, face, text, (int)MathF.Round(at.X) + TextBubbleRules.ShadowOffset, (int)MathF.Round(at.Y) + TextBubbleRules.ShadowOffset, (sr, sg, sb), drawSetScale: factor, fitWidth: TextBubbleRules.BoxSize);
+                AreaArtTextDraw.Text(_bubbleSurface, face, text, (int)MathF.Round(at.X), (int)MathF.Round(at.Y), (r, g, b), drawSetScale: factor, fitWidth: TextBubbleRules.BoxSize);
             }
         }
     }

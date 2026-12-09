@@ -122,18 +122,22 @@ public static class AreaReadingFlow
         {
             var character = text[i];
             if (character == '\n') return (i, x);
-            var (advance, glyphWidth) = Metrics(font, character);
+            var (advance, glyphWidth) = BreakMetrics(font, character);
             if (character == ' ') { candidate = i; candidateWidth = x; }
-            if (x + (i + 1 < text.Length ? advance : glyphWidth) > maxWidth) return (candidate, candidateWidth);
+            if (x + (i + 1 < text.Length ? advance : glyphWidth) > maxWidth * AreaArtGlyph.Fine) return (candidate, candidateWidth);
             x += advance;
             if (character == '-') { candidate = i; candidateWidth = x; }
         }
         return (text.Length, x);
     }
 
+    // ARC-UI-4283: breaks are the original's (original glyph metrics), as the premade browser's.
+    private static (int Advance, int Width) BreakMetrics(AreaArtFont font, char character) =>
+        character == '\t' ? (AreaPremadeBrowserArtLayout.TabAdvance * AreaArtGlyph.Fine, 0) : font.Glyph(character, true) is { } glyph ? (glyph.AdvanceU, glyph.WidthU) : (0, 0);
+
     // PROJECT (as the premade browser's, MW26): a tab byte advances 20 with no width; a character without a glyph is skipped.
     private static (int Advance, int Width) Metrics(AreaArtFont font, char character) =>
-        character == '\t' ? (AreaPremadeBrowserArtLayout.TabAdvance, 0) : font.Glyph(character) is { } glyph ? (glyph.Advance, glyph.Width) : (0, 0);
+        character == '\t' ? (AreaPremadeBrowserArtLayout.TabAdvance * AreaArtGlyph.Fine, 0) : font.Glyph(character) is { } glyph ? (glyph.AdvanceU, glyph.WidthU) : (0, 0);
 
     /// <summary>0x535390 with a width: the height of the text broken at <paramref name="width"/>, its lines at the font's line height; a text that ends in a line feed counts one more (empty) line;
     /// an empty text, a font with no line height or a word wider than the width gives 0.</summary>
@@ -170,16 +174,18 @@ public static class AreaReadingFlow
         {
             var (end, width) = Break(font, text, start, rect.Width);
             if (end < 0) break;
-            var glyphs = new List<(int, AreaArtGlyph)>();
+            var fine = new List<(int FineX, AreaArtGlyph Glyph)>();
             var x = 0;
             for (var i = start; i <= end && i < text.Length; i++)
             {
-                if (text[i] == '\t') { x += AreaPremadeBrowserArtLayout.TabAdvance; continue; }
+                if (text[i] == '\t') { x += AreaPremadeBrowserArtLayout.TabAdvance * AreaArtGlyph.Fine; continue; }
                 if (font.Glyph(text[i]) is not { } glyph) continue;
-                glyphs.Add((x, glyph));
-                x += glyph.Advance;
+                fine.Add((x, glyph));
+                x += glyph.AdvanceU;
             }
-            lines.Add(new(fontArt, rect.X + (centred ? (rect.Width - width) / 2 : 0), rect.Y + lines.Count * height, glyphs));
+            AreaArtGlyphs.Squeeze(fine, rect.Width);
+            var glyphs = fine.Select(placed => AreaArtGlyphs.At(placed.FineX, placed.Glyph)).ToList();
+            lines.Add(new(fontArt, rect.X + (centred ? (rect.Width - width / AreaArtGlyph.Fine) / 2 : 0), rect.Y + lines.Count * height, glyphs));
             start = end + 1;
         }
         return lines;
