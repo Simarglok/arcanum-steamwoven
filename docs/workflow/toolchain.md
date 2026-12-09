@@ -462,6 +462,16 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   is named in the output of both `pr --auto` and `verify-pr`. Exit 0 prints `SMOKE verify-pr PASS`; exit 1 lists the missing or stale units
   (first twelve) and what to run; exit 2 is a git or stage-list error. Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
 
+#### Viewer tests gate (ARC-DEV-4303)
+
+`./arcanum smoke viewer-tests` (`tools/local_dev/viewer_tests.py`) runs `dotnet test tests/Arcanum.TerrainViewer.Tests --filter
+"TestCategory!=RealData"` through the `dotnet` queue (about 40 s, build included) and writes one line to the same journal as the smoke
+steps (step `viewer-tests`, with the working-tree hash it started on). `smoke verify-pr` then also requires, for a diff that touches
+`src/Arcanum.World/`, `src/Arcanum.Session/`, `tools/terrain-viewer/` or `tests/Arcanum.TerrainViewer.Tests/`, a passing line of this
+checkout on the files as they are (a run stands when no file of the diff changed since, like a smoke run; a failed run never counts
+and the known-failure list does not apply). The cost per PR is that one run, only when those paths change. Why: five viewer tests
+failed on main after a change to `AreaScriptFloat` because the project is outside the root solution (#4301, #4303).
+
 Tests: `python3 -B -m unittest tools.local_dev.test_smoke` (the stage names from the viewer, the per-PR and full plans,
 the settings folders and dropped variables, the start lines, the chain going on after a failure and ending on a failed
 build or a stopped run, the stage table, the grouping and the early error, the known failures file, the launcher command) and
@@ -1385,6 +1395,10 @@ root check in `run_tests.py`, fails for a tracked script without its tracked `.u
 malformed or repeated id. `experiments/gamepad-lab` ignores its `.uid` files and is left out.
 
 ## Root solution synthetic checks
+
+The terrain viewer tests (`tests/Arcanum.TerrainViewer.Tests`) are not in the root solution; for a diff that touches
+`src/Arcanum.World`, `src/Arcanum.Session` or `tools/terrain-viewer` they join the root check set through
+[the viewer tests gate](#viewer-tests-gate-arc-dev-4303).
 
 ARC-WORLD-001 uses the terrain endpoint with
 `ARCANUM_TERRAIN_EXPORT_TASK=ARC-WORLD-001`, a separate configured ignored
