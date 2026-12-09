@@ -14,7 +14,6 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private readonly DialogVoicePlayer _dialogVoice = new();
-    private AreaConversationStart? _voiceStart;
     private ViewerAudioHandle? _voiceHandle;
     private string? _voiceNotice;
     private int _voicesPlayed;
