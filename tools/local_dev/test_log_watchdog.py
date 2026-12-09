@@ -1,0 +1,179 @@
+"""ARC-DEV-4150: the log watchdog rules on synthetic logs shaped like the owner's log of 2026-12-05 (no game text)."""
+from __future__ import annotations
+
+import io
+from contextlib import redirect_stdout
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+from tools.local_dev import log_watchdog, smoke
+
+OBJ = "oid:" + "a1" * 32
+OTHER = "oid:" + "b2" * 32
+STAMP = "2026-12-05T17:11:06.145Z -110.864 s log   "
+
+
+def destroyed(obj: str = OBJ) -> str:
+    return f"{STAMP}ARC-SCRIPT-2514 object-destroyed object={obj} runs-ended=False spell-runs-told=True"
+
+
+def heartbeat(npc: str = OBJ, states: str | None = None, script: int = 2749) -> str:
+    return f"{STAMP}ARC-WORLD-114 heartbeat npc={npc} point=19 script={script} outcome=RunDefault states={states or f'Destroy:{npc}'}"
+
+
+def refused(script: int = 1324, answer: int = 2) -> str:
+    return f"{STAMP}ARC-UI-2030 dialog start refused: can-speak answer={answer} script={script}"
+
+
+def opened(phase: str) -> str:
+    return f"{STAMP}ARC-SCRIPT-005 conversation status=Started detail=script 9 SCR line 3 -> DLG node 1 phase={phase}"
+
+
+def names(lines: list[str]) -> list[tuple[str, str]]:
+    return [(hit.rule, hit.severity) for hit in log_watchdog.check(lines, warn_only={})]
+
+
+class RuleTests(unittest.TestCase):
+    def test_a_clean_log_has_no_hit(self):
+        lines = [destroyed(), heartbeat(), heartbeat(OTHER, "ToggleOff:" + OTHER), refused(), refused(), opened("AwaitingSelection"),
+                 f"{STAMP}ARC-SCRIPT-005 conversation status=Started detail=x phase="]
+        self.assertEqual(names(lines), [])
+        self.assertEqual(log_watchdog.summary([]), ["WATCHDOG clean"])
+
+    def test_the_heartbeat_of_a_destroyed_object_is_a_failure(self):  # #4146
+        lines = [destroyed()] + [heartbeat() for _ in range(40)]
+        hits = log_watchdog.check(lines, warn_only={})
+        self.assertIn(("heartbeat-after-destroy", "fail"), [(h.rule, h.severity) for h in hits])
+        self.assertEqual(next(h for h in hits if h.rule == "heartbeat-after-destroy").count, 40)
+        self.assertTrue(log_watchdog.failing(hits))
+
+    def test_the_destroying_heartbeat_itself_and_another_object_are_not_a_hit(self):
+        self.assertEqual(names([destroyed(), heartbeat()]), [])
+        self.assertEqual(names([destroyed(), heartbeat(OTHER), heartbeat(OTHER)]), [])
+        self.assertEqual(names([heartbeat(), heartbeat(), destroyed()]), [])
+
+    def test_a_process_start_forgets_the_destroyed_objects(self):
+        start = f"{STAMP}ARC-DEV-047 build abc user=/x"
+        self.assertEqual(names([destroyed(), start, heartbeat(), heartbeat()]), [])
+
+    def test_a_built_ai_host_is_a_fresh_world(self):
+        # a smoke process runs many stages: the stage's world has the object alive again, its script kills it again
+        host = f"{STAMP}ARC-WORLD-092 ai-host map=1 npcs=66 companions=2 ticks-refused=0 table=True"
+        self.assertEqual(names([heartbeat(), host] * 6), [])
+        self.assertEqual(names([destroyed(), host, heartbeat(), heartbeat()]), [])
+
+    def test_the_same_destroy_asked_again_and_again_is_a_failure(self):
+        self.assertEqual(names([heartbeat(), heartbeat()]), [])
+        self.assertIn(("repeated-destroy", "fail"), names([heartbeat() for _ in range(3)]))
+        self.assertIn(("repeated-destroy", "fail"), names([destroyed() for _ in range(3)]))
+
+    def test_other_askers_killing_one_target_are_not_a_repeat(self):
+        lines = [heartbeat(npc, f"Kill:{OTHER},Attack:{npc}", 1310) for npc in (OBJ, "oid:c3", "oid:d4", "oid:e5")]
+        self.assertEqual([n for n in names(lines) if n[0] == "repeated-destroy"], [])
+        again = [heartbeat(OBJ, f"Kill:{OTHER}", 1310) for _ in range(3)]
+        self.assertIn(("repeated-destroy", "fail"), names(again))
+
+    def test_repeated_refused_talks_warn(self):  # #4145
+        self.assertEqual(names([refused(), refused()]), [])
+        hits = log_watchdog.check([refused() for _ in range(13)], warn_only={})
+        self.assertEqual([(h.rule, h.severity, h.count) for h in hits], [("repeated-refused-talk", "warn", 13)])
+        self.assertFalse(log_watchdog.failing(hits))
+        self.assertEqual(names([refused(1), refused(2), refused(3), refused(1, 3)]), [])  # different scripts or reasons
+
+    def test_a_dialog_window_for_an_ended_run_is_a_failure(self):
+        self.assertIn(("dialog-without-node", "fail"), names([opened("Ended")]))
+        self.assertIn(("dialog-without-node", "fail"), names([opened("Failed")]))
+        self.assertEqual(names([opened("Failed").replace("status=Started", "status=Failed")]), [])
+        self.assertEqual(names([opened("AwaitingSelection"), opened("AtFrontier")]), [])
+
+    def test_the_log_is_read_with_or_without_the_report_stamp(self):
+        bare = [line.removeprefix(STAMP) for line in [destroyed(), heartbeat(), heartbeat()]]
+        self.assertIn(("heartbeat-after-destroy", "fail"), names(bare))
+
+    def test_warn_only_lowers_a_failing_rule(self):
+        hits = log_watchdog.check([opened("Ended")], warn_only={"dialog-without-node": "#1"})
+        self.assertEqual([(h.rule, h.severity) for h in hits], [("dialog-without-node", "warn")])
+        self.assertFalse(log_watchdog.failing(hits))
+
+    def test_every_rule_states_its_threshold_and_severity_in_its_docstring(self):
+        for rule in log_watchdog.RULES:
+            self.assertIn(f"({rule.severity}, threshold {rule.threshold})", rule.check.__doc__)
+
+
+class CommandTests(unittest.TestCase):
+    def run_on(self, lines: list[str]) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "log.txt"
+            path.write_text("\n".join(lines))
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = log_watchdog.run(mock.Mock(log=[str(path)], rules=False))
+        return code, out.getvalue()
+
+    def test_the_command_exits_one_on_a_fail_rule_and_zero_on_a_warning(self):
+        code, out = self.run_on([destroyed()] + [heartbeat() for _ in range(5)])
+        self.assertEqual(code, 1)
+        self.assertIn("WATCHDOG FAIL", out)
+        code, out = self.run_on([refused() for _ in range(4)])
+        self.assertEqual(code, 0)
+        self.assertIn("WATCHDOG WARN repeated-refused-talk=1", out)
+        self.assertEqual(self.run_on(["nothing"])[0], 0)
+
+    def test_the_rules_list_names_every_rule(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(log_watchdog.run(mock.Mock(log=[], rules=True)), 0)
+        for rule in log_watchdog.RULES:
+            self.assertIn(rule.name, out.getvalue())
+
+
+class SmokeTests(unittest.TestCase):
+    def setUp(self):
+        self.records: list[dict] = []
+
+    def execute(self, lines: list[str], requires: tuple[str, ...] = (), pass_line: str = "") -> tuple[int, list[str]]:
+        said: list[str] = []
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "run-000000000001-window.log"
+            log.write_text("\n".join(lines + ([pass_line] if pass_line else [])))
+
+            def runner(kind, command, **options):
+                options["log_sink"](log)
+                return 0
+
+            step = smoke.Step(name="core", kind="headless", command=("true",), timeout=1.0, requires=requires)
+            with mock.patch.object(smoke.smoke_history, "append", side_effect=self.records.append):
+                code = smoke.execute([step], runner=runner, say=said.append, known=())
+        return code, said
+
+    def test_a_fail_hit_fails_the_stage_and_is_named_in_the_summary(self):
+        code, said = self.execute([destroyed()] + [heartbeat() for _ in range(5)])
+        self.assertEqual(code, 1)
+        self.assertTrue(any("watchdog: core: FAIL heartbeat-after-destroy" in line for line in said))
+        self.assertTrue(said[-1].startswith("SMOKE FAIL"))
+        self.assertIn("log watchdog: heartbeat-after-destroy", said[-1])
+
+    def test_a_watchdog_failure_credits_no_stage_to_verify_pr(self):
+        stage = next(iter(smoke.STAGE_PASS))
+        code, said = self.execute([destroyed()] + [heartbeat() for _ in range(5)], (stage,), smoke.STAGE_PASS[stage])
+        self.assertEqual(code, 1)
+        record = self.records[-1]
+        self.assertEqual(record["exit"], smoke.WATCHDOG_FAIL)
+        self.assertNotIn("passed", record)
+
+    def test_a_missing_stage_stays_exit_three_with_a_watchdog_hit(self):
+        stage = next(iter(smoke.STAGE_PASS))
+        self.execute([destroyed()] + [heartbeat() for _ in range(5)], (stage,))
+        self.assertEqual(self.records[-1]["exit"], smoke.STAGE_NOT_RUN)
+
+    def test_a_warn_hit_is_named_and_passes(self):
+        code, said = self.execute([refused() for _ in range(4)])
+        self.assertEqual(code, 0)
+        self.assertTrue(any("watchdog: core: WARN repeated-refused-talk" in line for line in said))
+        self.assertTrue(said[-1].startswith("SMOKE PASS"))
+
+
+if __name__ == "__main__":
+    unittest.main()
