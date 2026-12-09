@@ -30,7 +30,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x004AAE29,object,0x004AABE0,13,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunDangerHook>RunDangerPoint,,danger setter
 0x004AAF32,object,0x004AABE0,14,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunDangerHook>RunDangerPoint,,danger setter
 0x004AD2B2,object,0x004AD200,10,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiHeartbeat>RunHeartbeat,,first tick after a wake-up
-0x004AD2E1,object,0x004AD200,19,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiHeartbeat>RunHeartbeat,,real-time AI tick
+0x004AD2E1,object,0x004AD200,19,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiHeartbeat>RunHeartbeat;tools/terrain-viewer/Core/Scenario/QuestWorld.cs#AddCompanion>RunHeartbeat,,real-time AI tick
 0x004AE179,object,0x004AE120,22,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiWillKos>RunWillKos,,
 0x004AEBC5,object,0x004AEB70,3,partial,tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs#PortalUnlockScript>RunUnlock,#2888,portal open attempts; the script condition that asks it is used by no installed script
 0x004AEDC4,object,0x004AED80,3,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#ContainerUnlockScript>RunUnlock,,container open; the script condition that asks it is used by no installed script
