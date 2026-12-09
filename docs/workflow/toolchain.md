@@ -852,6 +852,27 @@ display and reads the queue's own files, so it works from whichever checkout sta
 Tests: `python3 -B -m unittest tools.local_dev.test_menubar tools.local_dev.test_run_queue` (the pause tests are in the latter); the app itself is checked
 by running it (`./arcanum queue --app`, then a queued run and a screenshot of the menu); `ArcanumQueue --set-pause` / `--clear-pause` / `--set-playing` / `--clear-playing` / `--set-lanes` / `--set-max-load` do what its menu items do and exit, to check that the flag it writes is the one the queue reads.
 
+### Log watchdog (ARC-DEV-4150)
+
+`tools/local_dev/log_watchdog.py` reads a run log for script and world patterns that point to a defect and were found only
+by hand before (#4146: a destroyed NPC's heartbeat ran 1,034 times; #4145: 13 refused talks). Each rule has a threshold and a
+severity in its docstring; `fail` fails, `warn` is named only:
+
+| Rule | Severity | Threshold | Pattern |
+| --- | --- | --- | --- |
+| `heartbeat-after-destroy` | fail | 2 | heartbeat lines of an object after its `object-destroyed` line |
+| `repeated-destroy` | fail | 3 | the same object in `object-destroyed` lines, or one NPC's heartbeat asking the same Destroy/Kill of one object |
+| `repeated-refused-talk` | warn | 3 | the same `dialog start refused` reason for one script |
+| `dialog-without-node` | fail | 1 | a dialog window opened with phase Ended or Failed |
+
+    ./arcanum watchdog [LOG ...]    # default: the newest Ctrl+B report log of the player package; exit 1 on a fail hit
+    ./arcanum watchdog --rules      # the rules, thresholds and severities
+
+The smoke runner applies the rules to the log of every step: each hit is printed as `watchdog: STEP: ...` after the step and
+again in the summary, and a fail hit turns a passed step into a failure (exit 4, reason `log watchdog: RULE xN`). A rule that
+hits on clean main is lowered to `warn` in `WARN_ONLY` with its issue until the defect is fixed. The playtest triage runs it
+on every owner log ([triage](owner-checks.md#triage-both-channels-together)). Tests: `python3 -B -m unittest tools.local_dev.test_log_watchdog`.
+
 ### Owner QA page (ARC-DEV-2187)
 
 `./arcanum qa` is the owner's local check page (slice 2a of epic #2185; `tools/local_dev/qa.py` and `qa_page.html`, Python standard

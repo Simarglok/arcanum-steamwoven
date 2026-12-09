@@ -14,6 +14,8 @@ beyond a description in your own words.
 
 1. Read the answers of `local/qa/results.jsonl` (with `checks.json`) and every
    unhandled report folder: `report.md`, the screenshot, `log.txt` from its end.
+   Run `./arcanum watchdog PATH/log.txt ...` on those logs (and on the game's
+   `godot.log`): each hit (rule name, count, log lines) is a lead for step 3.
 2. Match them by the `Check:` line, the step id and the time.
 3. For each item: search the issues (also by report folder name), classify
    against the original (`arc-exe-reader` when behaviour is in question), file
