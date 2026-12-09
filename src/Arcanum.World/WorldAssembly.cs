@@ -135,4 +135,31 @@ public static class WorldAssembly
         try { return new(LoadRefusal.None, GameSessionFailure.None, talk?.Rebind(loaded)); }
         catch (ArgumentException) { return new(LoadRefusal.DialogUnreadable, GameSessionFailure.None, null); }
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-4351: the end of a load's rebinding, once every host has been moved to the loaded session: the hooks the world set on the replaced session are dropped (they close over the world's hosts, which must not stay
+    /// reachable from a session nobody uses) and the replaced session is disposed. The AI host of the replaced session is not retired (the viewer does not at a load either: its runs belong to the session that goes). The
+    /// viewer's <c>ReplaceAreaSession</c> and the quest kit's load both end with it.
+    /// </summary>
+    public static void ReleaseReplaced(GameSessionOwner? previous)
+    {
+        if (previous is null) return;
+        previous.KillNotice = null; previous.DyingScript = null; previous.DangerHookScript = null;
+        previous.Dispose();
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4351: a load that keeps the world's hosts and moves them to a restored session, as one piece: <see cref="AdoptLoaded"/> with its refusals first (nothing changes on a refusal, the caller disposes
+    /// <paramref name="loaded"/>), then <paramref name="rebind"/> (the caller's own hosts: it swaps in <see cref="LoadedHosts.Talk"/> and builds the hosts that take the session in their constructors over
+    /// <paramref name="loaded"/>), then <see cref="ReleaseReplaced"/> for <paramref name="previous"/> (an AI host of the replaced session is simply dropped by the caller, as the viewer drops it).
+    /// </summary>
+    public static LoadedHosts ReplaceSession(GameSessionOwner? previous, GameSessionOwner loaded, AreaInventoryHost? inventory, AreaConversationHost? talk, Action<LoadedHosts> rebind)
+    {
+        ArgumentNullException.ThrowIfNull(rebind);
+        var adopted = AdoptLoaded(inventory, talk, loaded);
+        if (adopted.Refusal != LoadRefusal.None) return adopted;
+        rebind(adopted);
+        ReleaseReplaced(previous);
+        return adopted;
+    }
 }

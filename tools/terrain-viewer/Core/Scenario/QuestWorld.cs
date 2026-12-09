@@ -28,8 +28,8 @@ public sealed partial class QuestWorld : IDisposable
     private AreaCompanionData? _companions;
     private EntityNear _near = null!;
     private string _module = "", _root = "";
-    private readonly MapEntryPass _heroEntries = new();
-    private readonly NpcTileScripts _npcTiles = new();
+    private MapEntryPass _heroEntries = new();
+    private NpcTileScripts _npcTiles = new();
     private KitTileScripts? _tileScripts;
     private AreaCompanionBodies _bodies = null!; private AreaHomeDirectory _homes = null!; private IReadOnlyList<AreaCompanionTemplate> _ownTemplates = [];
     private AreaPortals _portals = null!;
@@ -39,10 +39,10 @@ public sealed partial class QuestWorld : IDisposable
     private sealed class EntityNear(CellCoord cell) { public CellCoord Cell = cell; }
 
     private QuestWorld(ContentStack stack, ScriptContent content, GameSessionOwner session, AreaLoadResult area, AreaStepSnapshot steps, AreaInventoryMap map, AreaInventoryHost inventory,
-        AreaCombatHost combat, AreaConversationHost talk, AreaUseScriptHost use, AreaEventWorld events, AreaFrameDriver driver, DiagnosticGridActor hero, TerrainViewerArguments launch)
+        AreaCombatHost combat, AreaConversationHost talk, AreaEventWorld events, DiagnosticGridActor hero, TerrainViewerArguments launch)
     {
-        _stack = stack; _content = content; Session = session; Area = area; Steps = steps; Map = map; Inventory = inventory; Combat = combat; Talk = talk; Use = use;
-        Events = events; Driver = driver; Hero = hero; Launch = launch;
+        _stack = stack; _content = content; Session = session; Area = area; Steps = steps; Map = map; Inventory = inventory; Combat = combat; Talk = talk;
+        Events = events; Hero = hero; Launch = launch;
         // ARC-SCRIPT-4300: a refused run names its reason in the step's events (the record the viewer's log and bug report read, ARC-SCRIPT-4217).
         _refused = entry => Note(new("refused", entry.Script.ToString(), entry.Format()));
         ScrRefusalRecord.Shared.Clear(); // the record dedups by reason: an earlier world's entry would hide this one's
@@ -51,19 +51,20 @@ public sealed partial class QuestWorld : IDisposable
 
     private readonly Action<ScrRefusalEntry> _refused;
 
-    public GameSessionOwner Session { get; }
+    /// <summary>The session the world runs on: the one it was opened over, then the loaded one after <see cref="SaveAndLoad"/> (ARC-SCRIPT-4351; the hosts read it at use time or are built over it again at the load).</summary>
+    public GameSessionOwner Session { get; private set; }
     public AreaLoadResult Area { get; }
     public AreaStepSnapshot Steps { get; }
     public AreaInventoryMap Map { get; }
     public AreaInventoryHost Inventory { get; }
     public AreaCombatHost Combat { get; }
-    public AreaConversationHost Talk { get; }
+    public AreaConversationHost Talk { get; private set; }
     /// <summary>ARC-SCRIPT-4308: the can-speak test the viewer asks before it opens a talk (the shared <see cref="AreaCanSpeak"/>), over this world's session, hosts and companions.</summary>
     public AreaCanSpeak CanSpeak => _canSpeak ??= new(() => Session, () => Combat, () => _ai, speaker => Inventory.IsDeadNpc(Session, MapNumber, speaker.Row.Key), key => _bodies?.Group?.InterruptGoals(key));
     private AreaCanSpeak? _canSpeak;
-    public AreaUseScriptHost Use { get; }
+    public AreaUseScriptHost Use { get; private set; } = null!;
     public AreaEventWorld Events { get; }
-    public AreaFrameDriver Driver { get; }
+    public AreaFrameDriver Driver { get; private set; } = null!;
     public DiagnosticGridActor Hero { get; }
     /// <summary>The hero's request boundary and runs (the headless twin of the viewer's hero adapter).</summary>
     public QuestHeroLive Actions { get; private set; } = null!;
@@ -105,8 +106,9 @@ public sealed partial class QuestWorld : IDisposable
         var near = new EntityNear(arrival);
         var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
         if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
-        var combat = WorldAssembly.Combat(inventory, () => session);
         QuestWorld? self = null;
+        // ARC-SCRIPT-4351: the combat host reads the world's session at each use, as the viewer's reads its area session.
+        var combat = WorldAssembly.Combat(inventory, () => self!.Session);
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
         var hero = new DiagnosticGridActor { AreaOccupancy = () => self?.PcOverlay.Pc() };
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
@@ -116,68 +118,85 @@ public sealed partial class QuestWorld : IDisposable
         var worldMap = AreaWorldMap.LoadData(module);
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
         var mapArea = entry is null ? ((int, bool)?)null : (entry.Area, MapList.Read(stack).OfType(MapListType.Start)?.Runtime == entry.Runtime);
-        var map = area.Snapshot.RuntimeMap;
-        var aiHooks = WorldAssembly.ScriptAi(() => self?._ai); // ARC-SCRIPT-4292: the viewer's own AI-forwarding hooks
-        var world = new AreaScriptWorld(() => self?.HeroCell ?? arrival, _ => false, _ => null, () => null,
-            // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything (the viewer's KillByScript, CanKillByScript): a death with no killer through the session's life domain.
-            Kill: obj => WorldAssembly.Killed(WorldAssembly.KillByScript(session, map, obj, self!.ScriptKillBuild(combat, session))),
-            CanKill: obj => WorldAssembly.CanKillByScript(map, obj, self!.ScriptKillBuild(combat, session)),
-            MapArea: () => mapArea, StartMapAreaAt: cell => worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(worldMap.Data, area.Snapshot.Sectors, cell),
-            Companions: () => self?._bodies?.ScriptRows() ?? [],
-            CritterCell: critter => self?.CellOf(critter.Code),
-            ScriptWalk: (npc, cell, run) =>
-            {
-                var result = aiHooks.Walk(npc, cell, run);
-                self?.Note(new("script-walk", self.ScriptOf(npc), $"{cell.X},{cell.Y} {result}"));
-                return result;
-            },
-            // The script actions that start a goal in the AI host, as the viewer wires them (UseScriptHost, TerrainViewerAreaMapTransfer.cs).
-            ScriptAnimate: aiHooks.Animate,
-            ScriptAttack: (attacker, victim) => self?._ai is { } ai ? $"{ai.ScriptAttack(attacker, victim)}" : "no AI host",
-            ScriptReaction: aiHooks.Reaction,
-            CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
-        var use = new AreaUseScriptHost(session, area.Snapshot.RuntimeMap, area.Snapshot.Objects, [records], content, world);
-        WorldAssembly.LinkTalkScripts(talk, () => use);
-        WorldAssembly.LinkInventoryScripts(inventory, () => use);
-        session.DyingScript = request => self?.DyingGoesOn(request) ?? true;
-        session.DangerHookScript = hook => self?.RunDangerHook(hook);
-        var events = new AreaEventWorld(() => combat, () => talk, ai: () => self?._ai);
-        var driver = AreaFrameDriver.Create(session, events);
+        var events = new AreaEventWorld(() => combat, () => self!.Talk, ai: () => self?._ai);
         // The tile scripts an AI-host mover enters run with it as the triggerer, as the viewer's StartMapTransfers wires them (ARC-SCRIPT-046): Doc Roberts' own exit tiles send him to the bank.
         var transfers = load.MapTransitions is { } transitions && load.MapDestinations is { } destinations
             ? new AreaMapTransfers(new(area.Snapshot, steps, area.Plan.Chart), transitions, destinations, load.MapTemplateScripts) : null;
-        // ARC-SCRIPT-017: every tile and sector script the hero enters runs on the session the same way.
-        if (transfers is not null) transfers.PlacedRunner = (placed, refusal) => use.RunPlaced(placed, session.Rules.Scripts, refusal);
-        if (transfers is not null) transfers.CritterTileRunner = (placed, critter) => use.RunPlaced(placed, session.Rules.Scripts, _ => "a teleport from a tile an NPC entered is not modelled", critter);
-        // The viewer's BindAreaPortals: the shown map's doors and windows, the door host the hero's and the NPCs' opener goals run on, and the hero's passages.
-        var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, use, events, driver, hero, launch);
-        self = made; made._transfers = transfers;
-        (made._portals, made._doors) = WorldAssembly.Doors(session, area.Snapshot, area.Plan, () => made._ai, made.CritterTiles, (_, _) => { }, (portals, doors) =>
-        {
-            portals.UnlockScripts = (entity, opener) => made.UnlockRefused(entity, opener);
-            doors.HeroUse = _ => true; doors.HeroScript = portal => made.DoorUseStops(portal, made.Use.Pc); doors.HeroNotice = (portal, use) => made.Note(new("door", portal.Entity, use.ToString()));
-            doors.OpenerScript = (opener, portal) => made.DoorUseStops(portal, new(made.CompanionHomeMap(opener) ?? made.MapNumber, opener));
-        });
-        var portals = made._portals;
-        WorldAssembly.BindHeroPassages((AreaGridSession)hero.Session!, portals, session);
+        var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, events, hero, launch);
+        self = made; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records;
         made.Dialog = new QuestDialogLive(made);
-        made.Actions = new QuestHeroLive(session, hero, entity => made.CellOf(entity), made.PcOverlay.CritterDead,
-            // The viewer's NoteMapPortals after the hero's advance: the closed doors its steps cross open.
-            advance =>
-            {
-                foreach (var (portal, started) in AreaPortalSteps.OpenCrossed(portals, session, made._doors, advance)) made.Note(new("door-open", portal.Entity, started ? "run" : "at once"));
-                // The viewer's NoteMapEntries (the shared pass): every step the hero started into a tile, for the tile script check of the frame; the kit runs the tile scripts only.
-                made._heroEntries.Note(transfers, advance, tileScriptOnly: true);
-            });
+        made.BindSession();
         // The viewer's NPC sheet (AreaFollowerSheet): an NPC's advancement from its fields and the module's effect rules, which the heal and the plain skills of the AI host need (the invented hero keeps its own definition).
         var effects = AreaStartingHero.Load(module, AreaStartingHero.Find("half-elf-male")!).Effects;
         made._npcSheet = entity => effects is not null && combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, effects) : null;
         made._companions = data.Data; made._near = near; made._module = module; made._root = root;
         // The viewer's companion templates and home directory (MapCompanionTemplates, AreaHomeDirectory): the shown map's own speakers with follow facts, the other windows' bodies read from their home data.
-        var facts = (AreaSpeaker speaker) => data.Data?.Facts(speaker, out _, session);
+        var facts = (AreaSpeaker speaker) => data.Data?.Facts(speaker, out _, made.Session);
         var own = data.Data is null ? [] : AreaCompanionTemplate.From(AreaConversationHost.FindSpeakers(area.Snapshot), area.Plan, area.Snapshot.Visuals, area.Plan.Chart, new(area.Snapshot.RuntimeMap), facts);
         made._homes = new AreaHomeDirectory(new AreaMapHomes(launch, facts)); made._ownTemplates = own; made._bodies = new AreaCompanionBodies(new CompanionLive(made));
         return made;
+    }
+
+    private AreaWorldMapDataLoad _worldMap = null!;
+    private (int Area, bool Start)? _mapArea;
+    private AreaInventoryMap _records = null!;
+
+    /// <summary>
+    /// ARC-SCRIPT-4351: the hosts that take the session in their constructors, built over <see cref="Session"/>: the use-script host (with the script world's delegates the viewer wires from its live hosts), the frame driver, the
+    /// door host and the hero's passages, the hero's live side. The world opens with it and a load builds them again over the loaded session, as the viewer builds its use-script host (the cached one dropped at a replace),
+    /// its door host (the stamp's session) and its frame driver (the session held) afresh; everything they call back reads the world at use time. The session's own hooks (the dying and danger scripts) are set here too.
+    /// </summary>
+    private void BindSession()
+    {
+        var session = Session; var map = Area.Snapshot.RuntimeMap;
+        var aiHooks = WorldAssembly.ScriptAi(() => _ai); // ARC-SCRIPT-4292: the viewer's own AI-forwarding hooks
+        var world = new AreaScriptWorld(() => HeroCell, _ => false, _ => null, () => null,
+            // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything (the viewer's KillByScript, CanKillByScript): a death with no killer through the session's life domain.
+            Kill: obj => WorldAssembly.Killed(WorldAssembly.KillByScript(Session, map, obj, ScriptKillBuild(Combat, Session))),
+            CanKill: obj => WorldAssembly.CanKillByScript(map, obj, ScriptKillBuild(Combat, Session)),
+            MapArea: () => _mapArea, StartMapAreaAt: cell => _worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(_worldMap.Data, Area.Snapshot.Sectors, cell),
+            Companions: () => _bodies?.ScriptRows() ?? [],
+            CritterCell: critter => CellOf(critter.Code),
+            ScriptWalk: (npc, cell, run) =>
+            {
+                var result = aiHooks.Walk(npc, cell, run);
+                Note(new("script-walk", ScriptOf(npc), $"{cell.X},{cell.Y} {result}"));
+                return result;
+            },
+            // The script actions that start a goal in the AI host, as the viewer wires them (UseScriptHost, TerrainViewerAreaMapTransfer.cs).
+            ScriptAnimate: aiHooks.Animate,
+            ScriptAttack: (attacker, victim) => _ai is { } ai ? $"{ai.ScriptAttack(attacker, victim)}" : "no AI host",
+            ScriptReaction: aiHooks.Reaction,
+            CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
+        var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world);
+        WorldAssembly.LinkTalkScripts(Talk, () => Use);
+        WorldAssembly.LinkInventoryScripts(Inventory, () => Use);
+        session.DyingScript = request => DyingGoesOn(request);
+        session.DangerHookScript = hook => RunDangerHook(hook);
+        Driver = AreaFrameDriver.Create(session, Events);
+        // ARC-SCRIPT-017: every tile and sector script the hero enters runs on the session the same way.
+        if (_transfers is { } transfers)
+        {
+            transfers.PlacedRunner = (placed, refusal) => Use.RunPlaced(placed, Session.Rules.Scripts, refusal);
+            transfers.CritterTileRunner = (placed, critter) => Use.RunPlaced(placed, Session.Rules.Scripts, _ => "a teleport from a tile an NPC entered is not modelled", critter);
+        }
+        // The viewer's BindAreaPortals: the shown map's doors and windows, the door host the hero's and the NPCs' opener goals run on, and the hero's passages.
+        (_portals, _doors) = WorldAssembly.Doors(session, Area.Snapshot, Area.Plan, () => _ai, CritterTiles, (_, _) => { }, (portals, doors) =>
+        {
+            portals.UnlockScripts = (entity, opener) => UnlockRefused(entity, opener);
+            doors.HeroUse = _ => true; doors.HeroScript = portal => DoorUseStops(portal, Use.Pc); doors.HeroNotice = (portal, used) => Note(new("door", portal.Entity, used.ToString()));
+            doors.OpenerScript = (opener, portal) => DoorUseStops(portal, new(CompanionHomeMap(opener) ?? MapNumber, opener));
+        });
+        var heroPortals = _portals; var heroDoors = _doors;
+        WorldAssembly.BindHeroPassages((AreaGridSession)Hero.Session!, heroPortals, session);
+        Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key),
+            // The viewer's NoteMapPortals after the hero's advance: the closed doors its steps cross open.
+            advance =>
+            {
+                foreach (var (portal, started) in AreaPortalSteps.OpenCrossed(heroPortals, session, heroDoors, advance)) Note(new("door-open", portal.Entity, started ? "run" : "at once"));
+                // The viewer's NoteMapEntries (the shared pass): every step the hero started into a tile, for the tile script check of the frame; the kit runs the tile scripts only.
+                _heroEntries.Note(_transfers, advance, tileScriptOnly: true);
+            });
     }
 
     // The viewer's ScriptNpcBuild: a companion of the group is read by identity through the record resolver, any other NPC as the shown map's.

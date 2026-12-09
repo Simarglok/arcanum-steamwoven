@@ -498,7 +498,8 @@ public partial class TerrainViewerApp
         _useScriptHost = null;
         // ARC-COMBAT-016: the replaced session's flights end while it still lives.
         ClearAreaProjectiles("session replaced");
-        previous?.Dispose();
+        // ARC-SCRIPT-4351: the end of the rebinding is the shared one (the quest kit's load ends with it too).
+        WorldAssembly.ReleaseReplaced(previous);
     }
 
     private void SetQuickStatus(string status)

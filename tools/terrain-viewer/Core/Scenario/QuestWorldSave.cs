@@ -1,5 +1,6 @@
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
 namespace Arcanum.TerrainViewer.Core.Scenario;
@@ -7,7 +8,7 @@ namespace Arcanum.TerrainViewer.Core.Scenario;
 /// <summary>
 /// ARC-SCRIPT-4294: what a scenario needs to follow one NPC's heartbeat and to save and load the game: the heartbeats it watches (an event for each run of a watched script, by script id), the probes of
 /// an NPC found by its heartbeat script (destroyed, its AI tick pending), and <see cref="SaveAndLoad"/>, which goes through the real quick save and quick load of the session (<see cref="AreaQuickSave"/>:
-/// the snapshot codec and <c>GameSessionOwner.Restore</c>) and builds a new world over the loaded session, as the viewer builds its hosts over it. Listed in docs/workflow/quest-scenarios.md.
+/// the snapshot codec and <c>GameSessionOwner.Restore</c>) and keeps the world, moving its hosts to the loaded session as the viewer's load does (ARC-SCRIPT-4351). Listed in docs/workflow/quest-scenarios.md.
 /// </summary>
 public sealed partial class QuestWorld
 {
@@ -39,10 +40,11 @@ public sealed partial class QuestWorld
 
     /// <summary>
     /// A save and a load of the game: the held work of the frame settles (the viewer's <c>SettleScriptWorkForSave</c>, for the AI host's queues), the companions' places are recorded, the session is written to a
-    /// quick-save slot in a temporary folder and read back by <see cref="AreaQuickSave.Load"/>, and a new world is opened over the restored session at the hero's saved cell with the same watched heartbeats. The
-    /// session of this world is not used again. The new world has no AI host until <see cref="StartAi"/> (the viewer builds the loaded session's on its next frame).
+    /// quick-save slot in a temporary folder and read back by <see cref="AreaQuickSave.Load"/>, and the world moves to the restored session as the viewer's load moves its hosts (ARC-SCRIPT-4351: the inventory
+    /// attach and the dialog host's rebind are the shared <see cref="WorldAssembly.ReplaceSession"/>, the hosts that take the session in their constructors are built over it again, the AI host is built on
+    /// <see cref="StartAi"/> as the viewer builds the loaded session's on its next frame). The world keeps its log, its frames and its watched heartbeats; the replaced session is disposed.
     /// </summary>
-    public QuestWorld SaveAndLoad()
+    public void SaveAndLoad()
     {
         var directory = Directory.CreateTempSubdirectory("quest-save-").FullName;
         try
@@ -57,11 +59,39 @@ public sealed partial class QuestWorld
             if (!saved.Saved) throw new InvalidOperationException("QUEST_SAVE " + saved.Status);
             var loaded = AreaQuickSave.Load(slot, Session, _ => null);
             var owner = loaded.Owner ?? throw new InvalidOperationException("QUEST_LOAD " + loaded.Status);
-            var world = Open(_root, Launch.AreaMapName!, cell, loaded: owner);
-            foreach (var (script, start) in _watchedHeartbeats) world.WatchHeartbeat(script, start);
-            world.Note(new("loaded", "session", $"map {owner.QueryActor().Map.RuntimeMap}"));
-            return world;
+            AdoptLoaded(owner, cell);
+            Note(new("loaded", "session", $"map {owner.QueryActor().Map.RuntimeMap}"));
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    // The viewer's AdoptLoadedSession / ReplaceAreaSession for the kit's hosts: the shared replace (refusals first, then this world's rebind, then the replaced session released), with the hero placed at its saved cell.
+    private void AdoptLoaded(GameSessionOwner loaded, CellCoord cell)
+    {
+        var adopted = WorldAssembly.ReplaceSession(Session, loaded, Inventory, Talk, hosts =>
+        {
+            Talk = hosts.Talk!;
+            Session = loaded;
+            ForgetSessionState();
+            Hero.Configure(Steps, SimulationTime.At(FrameCount, 20), chart: Chart, start: Chart.ToChart(new(cell.X, cell.Y)));
+            BindSession();
+        });
+        if (adopted.Refusal != WorldAssembly.LoadRefusal.None) { loaded.Dispose(); throw new InvalidOperationException("QUEST_LOAD_ADOPT " + adopted.Refusal); }
+    }
+
+    // What the replaced session's world state was: the AI host (built again on StartAi), the residency, the overlay and caches over the replaced hosts, the pending tile-script passes, the group of followers (bound again at StartAi),
+    // the heartbeat talks asked and the hits seen. The names, the watched heartbeats, the log and the frames are the world's and stay.
+    private void ForgetSessionState()
+    {
+        _ai = null; _aiStale = false;
+        _residencyWanted = _residencyOpened = false; _viewAt = null;
+        _pcOverlay = null; _objectTargets = null; _scriptHooks = null; _tileScripts = null; _canSpeak = null;
+        _heroEntries = new(); _npcTiles = new();
+        _hitPairs.Clear(); _heartbeatTalks.Clear();
+        _transfers?.Clear(); // the viewer's load drops the queued transfer (ARC-WORLD-038)
+        ScrRefusalRecord.Shared.Clear(); // the record dedups by reason: an entry from before the load would hide the same refusal after it, as a new world's open cleared it
+        _bodies = new AreaCompanionBodies(new CompanionLive(this)); _bodiesStamp = "";
+        _scriptOf.Clear();
+        foreach (var script in _watchedHeartbeats.Keys) Name(HeartbeatNpc(script), script.ToString());
     }
 }
