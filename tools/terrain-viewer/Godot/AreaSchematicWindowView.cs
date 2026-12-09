@@ -82,6 +82,7 @@ public partial class AreaSchematicWindowView : Control
     internal (int? Hovered, int? Held) PointerArtsForSelfTest => (_hovered is { Kind: not Kind.Slot } hit ? Place(hit).Art : null, _pressed is { } held ? Place(held).Art : null);
 
     private readonly AreaKitFaceLayer _kitFaces = new();
+    private readonly AreaKitLensRingView _lensRing = new();
 
     /// <summary>ARC-UI-3341: the kit faces the window's page arrows show now (the native smoke).</summary>
     internal IReadOnlyList<AreaKitFaceLayer.Item> KitFacesForSelfTest => _kitFaces.ShownForSelfTest;
@@ -114,6 +115,7 @@ public partial class AreaSchematicWindowView : Control
         Visible = false;
         AreaArtTextDraw.Prepare(this);
         AddChild(_kitFaces);
+        AddChild(_lensRing);
     }
 
     public void SetArt(IReadOnlyDictionary<int, Texture2D[]> art, AreaSchematicWindowFonts fonts)
@@ -295,10 +297,12 @@ public partial class AreaSchematicWindowView : Control
         // The assemble button's art and its face by state (0x56DDC0: the face is the page draw's, the button the build's).
         DrawArt(AreaSchematicWindowLayout.AssembleArt, AreaSchematicWindowLayout.Assemble, Frame(AreaSchematicWindowLayout.AssembleArt, new(Kind.Assemble, 0)));
         DrawArt(AreaSchematicWindowLayout.FaceArt(view.Button), AreaSchematicWindowLayout.AssembleFaceAt);
-        if (!AreaLensPlace.SurfaceRing && Art(AreaSchematicWindowLayout.RoundViewArt) is { } lens) // ARC-UI-3101: the kit surface carries the ring
+        // ARC-UI-3296: the kit's ring part replaces the lens art where the set holds it.
+        var (lensX, lensY, _, _) = AreaSchematicWindowLayout.RoundView;
+        if (!_lensRing.Show(AreaSchematicWindowLayout.RoundViewArt, lensX, lensY) && Art(AreaSchematicWindowLayout.RoundViewArt) is { } lens)
         {
-            var (x, y, _, _) = AreaSchematicWindowLayout.RoundView;
-            DrawTextureRect(lens, new Rect2(x, y, lens.GetWidth(), lens.GetHeight()), false);
+            _lensRing.UseArt();
+            DrawTextureRect(lens, new Rect2(lensX, lensY, lens.GetWidth(), lens.GetHeight()), false);
         }
     }
 
