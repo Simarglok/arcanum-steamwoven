@@ -13,7 +13,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 
 ## Parts (`tools/terrain-viewer/Core/Scenario/`, Godot-free)
 
-- `QuestWorld`: loads the shown map with the viewer's load operation (`AreaLoadOperation`), builds the hosts the viewer builds over it (inventory, combat, script use, conversation, AI) and the frame driver
+- `QuestWorld`: loads the shown map with the viewer's load operation (`AreaLoadOperation`), builds the hosts the viewer builds over it (the wiring between them is the shared `WorldAssembly`) (inventory, combat, script use, conversation, AI) and the frame driver
   (`AreaFrameDriver` with the AI frame participant and the goal-step router). `AddCompanion` joins a follower of another window of the main map (Virgil), `Arrive` runs the followers' new-sector scripts.
 - `QuestCompanions` (ARC-SCRIPT-4298): the followers' bodies. It binds the group of the shown map (`AreaCompanionGroup`: the map's own companion speakers, the visitors' bodies read from their home data through
   `AreaHomeDirectory`), admits each to the conversation host and drives it every frame after the hero. A changed set of companions (Doc joining) builds the AI host again, as the viewer's `AreaAiHostNow` does. The
@@ -125,6 +125,14 @@ The reverts are never committed. ARC-SCRIPT-4299: the Steamwoven walk step fails
 fails with the disbanded body's script walk reversed (DOC3: `ScriptWalk` answers "a follower walks by the party's drive"). ARC-SCRIPT-4310: with `AreaAiHost.RunStandpoints` made empty (no forced standpoint step) the reload step fails with Doc standing at 90250,84179 after his sector folded.
 
 ## Where the headless twin can drift from the viewer
+
+**Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)
+and both the viewer and `QuestWorld` call it: the combat host over the inventory, the two links of the shown map's use host (the talk's `QueryHost`, the inventory's `ShownScripts`), the portals and the door host with the AI-host
+hooks (`Doors`) and the hero's passages, the AI host's NPC roster (`AiRoster`), its death notice (`BindKillNotice`), a script's kill (`KillByScript`, `CanKillByScript`, with the companion-or-map combat read `ScriptNpcBuild`) and the
+script world's AI-forwarding hooks (`ScriptAi`: walk, animation, reaction, sight, hearing, standard reaction). **Twins gone:** the kit's copies of those eight pieces (its own door host wiring, roster loop, kill lambdas, AI hooks, kill notice
+and links); the kit's kill read now asks for a companion by identity as the viewer's does. **Twins that remain** (each a slice of the same refactor, issues under #4147): the hero adapter `QuestHero` (feet, request boundary), the
+companion bodies and the dialog flow (`QuestCompanions`, `QuestTalk`), the tile-script entry passes, the script hooks of `QuestWorldHooks.cs`, and the composition that is not wiring (the load and the lifecycle of the AI host build
+and its scene, `StartAi`/`BuildAi`). The drift list below still applies to them.
 
 The viewer implements `IHeroActions` (`ViewerHeroActions`, `TerrainViewerHeroRequests.cs`) and `IAreaHeroRunsViewer` (`ViewerHeroRuns`, `TerrainViewerHeroRuns.cs`) over its application object; `QuestHero` supplies
 the same things (feet, positions, targets) and decides nothing. A change to either side must be checked against the other until ARC-SCRIPT-4292 moves the viewer's adapter and composition into

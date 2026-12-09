@@ -57,19 +57,19 @@ public partial class TerrainViewerApp
         var stamp = (area, session);
         if (!Equals(stamp, _areaPortalsStamp))
         {
-            _areaPortals = AreaPortals.From(area.Snapshot, area.Plan);
             _areaPortalsStamp = stamp; _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
             if (_areaDoors is not null) { _retiredDoors = _areaDoors; _retiredDoorsAge = 0; }
-            _areaPortals.UnlockScripts = PortalUnlockScript;
-            // ARC-AI-4169: an NPC handles doors as its AI parameter row says; without the AI host every walker may.
-            _areaPortals.WalkerHandlesPortals = walker => _aiHost?.MayHandlePortals(walker) != false;
-            _areaDoors = new(session, _areaPortals, DoorCritterCells, PlayDoorSound) { HeroUse = HeroDoorUse, HeroScript = HeroDoorScript, HeroNotice = HeroDoorNotice, OpenerScript = OpenerDoorScript,
-                Leaving = (opener, portal) => _aiHost?.LeavingThrough(opener, portal.Key) == true };
+            // ARC-SCRIPT-4292: the portals, the door host and its AI-host hooks are the shared assembly's; the hero's and the openers' sides are the viewer's.
+            (_areaPortals, _areaDoors) = WorldAssembly.Doors(session, area.Snapshot, area.Plan, () => _aiHost, DoorCritterCells, PlayDoorSound, (portals, doors) =>
+            {
+                portals.UnlockScripts = PortalUnlockScript;
+                doors.HeroUse = HeroDoorUse; doors.HeroScript = HeroDoorScript; doors.HeroNotice = HeroDoorNotice; doors.OpenerScript = OpenerDoorScript;
+            });
             DisarmLockpicks();
             GD.Print($"ARC-WORLD-051 portals bound map={_readyMapName} portals={_areaPortals.All.Count} multi-frame={_areaPortals.All.Count(p => p.Frames.Count > 1)}");
         }
         var portals = _areaPortals!;
-        grid.Portals = () => portals.Passages(session);
+        WorldAssembly.BindHeroPassages(grid, portals, session);
         if (_aiHost is { } ai) { ai.DoorEnds = DoorRunEnded; ai.MissileEnds = MissileRunEnded; ai.ProjectileEnds = ProjectileRunEnded; ai.KnockbackEnds = KnockbackRunEnded; ai.HeroEnds = HeroRunEnded; }
     }
 

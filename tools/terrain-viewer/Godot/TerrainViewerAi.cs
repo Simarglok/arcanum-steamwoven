@@ -140,7 +140,7 @@ public partial class TerrainViewerApp
         host.HeroEnds = HeroRunEnded;
         host.FollowerSpeaks = SayFollowerLine;
         host.AiBarks = (entity, lines, listener) => SayLine(entity, lines, listener, refusesFightOrFlee: false);
-        session.KillNotice = request => { if (request.Map == mapNumber) host.NoticeKill(request.Victim, request.Killer); };
+        WorldAssembly.BindKillNotice(session, host, mapNumber);
         // ARC-DEV-104 (MIG9 S4): a whole map opens its residency and sector cache once per map open; the arrival pre-cache folds the 3 × 3
         // sectors around the hero, whose NPCs get their first tick there. The delayed ticks below go only to NPCs without one.
         if (AreaResidency.Open(session, area, map, scene.HeroCell()) is { } opened)
@@ -185,13 +185,7 @@ public partial class TerrainViewerApp
     private AreaAiScene BuildAiScene(GameSessionOwner session, AreaLoadResult area, AreaGridSession grid, AreaInventoryMap map, AreaCombatHost combat,
         IReadOnlySet<AreaObjectKey> companions, IReadOnlyCollection<string> ledOut, Func<AreaAiHost?> host)
     {
-        var npcs = new List<AreaAiNpc>();
-        foreach (var holder in map.Seed.Holders)
-        {
-            if (holder.Kind != SessionHolderKind.Npc || !map.TryGetRow(holder.Entity, out var row) || companions.Contains(row.Key)
-                || session.QueryCompanion(holder.Entity).LedByPc || row.WorldX is not { } x || row.WorldY is not { } y) continue;
-            npcs.Add(new(holder.Entity, row, new(checked((int)x), checked((int)y))));
-        }
+        var npcs = WorldAssembly.AiRoster(session, map, companions);
         var chart = grid.Chart;
         var mapNumber = CurrentAreaMap;
         return new AreaAiScene
@@ -529,15 +523,15 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-WORLD-114: whether a script's kill can be applied: an NPC of the shown map whose combat values read.</summary>
     private bool CanKillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaSession is { } session && _combatHost is not null
-        && obj.Map == CurrentAreaMap && ScriptNpcBuild(_combatHost, session, obj.Code).Combat is not null;
+        && WorldAssembly.CanKillByScript(CurrentAreaMap, obj, ScriptKillBuild(_combatHost, session));
+
+    private Func<string, SessionCritterCombat?> ScriptKillBuild(AreaCombatHost combat, GameSessionOwner session) => npc => ScriptNpcBuild(combat, session, npc).Combat;
 
     /// <summary>ARC-WORLD-114: a script's kill (58) of an NPC of the shown map: a death with no killer through the session's life domain
     /// (no experience, no killer's notification), drawn with the plain fall; false when it has no combat values or the session refuses.</summary>
     private bool KillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj)
     {
-        if (_areaSession is not { } session || _combatHost is null || obj.Map != CurrentAreaMap
-            || ScriptNpcBuild(_combatHost, session, obj.Code).Combat is not { } combat) return false;
-        var killed = session.Kill(session.Version, combat.Target);
+        if (_areaSession is not { } session || _combatHost is null || WorldAssembly.KillByScript(session, CurrentAreaMap, obj, ScriptKillBuild(_combatHost, session)) is not { } killed) return false;
         GD.Print($"ARC-WORLD-114 script-kill npc={obj.Code} disposition={killed.Disposition} failure={killed.Failure} events={killed.Outcome?.Events}");
         if (killed.Outcome is { } outcome && outcome.Events.HasFlag(LifeEvents.Died)) _deathAnimations[(obj.Map, obj.Code)] = DeathAnimationOf(outcome.Death);
         return killed.Disposition != GameSessionDisposition.Rejected;
@@ -876,7 +870,7 @@ public partial class TerrainViewerApp
 
     // ARC-SCRIPT-3530: a script's combat read of an NPC: a companion's by identity through the record resolver, any other NPC's as the shown map's.
     private SessionCritterCombatBuild ScriptNpcBuild(AreaCombatHost combat, GameSessionOwner session, string npc) =>
-        CompanionRow(npc) is null ? combat.Build(session, CurrentAreaMap, npc) : combat.Build(session, npc);
+        WorldAssembly.ScriptNpcBuild(combat, session, CurrentAreaMap, npc, CompanionRow(npc) is not null);
 
     // ARC-SCRIPT-3717: the life target of an NPC of the shown map, whose effect list a script's add effect and remove effect change.
     private SessionLifeTarget? ScriptEffectTarget(string npc) => _areaSession is { } session ? (_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, npc).Combat)?.Target : null;
