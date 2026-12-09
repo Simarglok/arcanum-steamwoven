@@ -106,10 +106,12 @@ local/font-pilot/venv/bin/python -B -m unittest tools.font_pilot.test_font_pilot
 ## Owner's choice
 
 **B, Alegreya SemiBold** (version 2.009, weight axis 600, lining figures; SIL OFL 1.1, no Reserved Font Name, complete cp1252 and Russian
-Cyrillic). The owner chose it over the recommendation (2026-12-08, written in Russian to the Orca coordinator and passed on: "font B, Alegreya SemiBold").
+Cyrillic). The owner chose it over the recommendation (2026-12-08 through the Orca coordinator; confirmed by the owner in the task chat on 2026-12-09).
 What the pilot's numbers say about it, for the wiring: its flat feet vary more than the current HD font's (0.38 against 0.16 original px,
 mostly the dropped foot of `N`), its x tops and gap spread are steadier (0.12 and 0.16 against 0.53 and 0.21).
 
-**Scope: open.** Whether every text drawn with ART 229 takes the font or only the dialog, logbook and schematic descriptions is not yet answered.
+**Scope: every text drawn with ART 229** — dialog, logbook, schematic descriptions, messages, tooltips, floating lines and the rest (owner,
+2026-12-09, in the task chat: "B: Alegreya SemiBold, everywhere it is used"). ART 230 (the combat hit chance) and the other fonts are not part of it.
+Wiring: [#4283](https://github.com/Simarglok/arcanum-steamwoven/issues/4283).
 
 No font file is committed in this slice; the wiring adds the file together with its `OFL.txt`.
