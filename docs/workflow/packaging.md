@@ -298,6 +298,11 @@ replaced while they played: `RESULT SKIP`);
   It is not the developer launcher's home `~/Library/Application Support/Arcanum Steamwoven`
   ([launcher research](../project/status/session.md)), and source runs and the endpoint exports keep Godot's
   default `app_userdata/Arcanum Terrain Viewer`.
+- **HD text font** (ARC-UI-4283): the build copies `assets/fonts/alegreya/` (the Alegreya variable font as
+  `alegreya-wght.bin`, so Godot does not import it, and `OFL.txt`) into the extracted project's `hd-text/`, and both
+  package presets export that folder (`include_filter`), so the licence ships with the font in every package. The
+  viewer reads `res://hd-text/alegreya-wght.bin` and, in a source run, the file under `assets/`; with neither, HD text
+  falls back to the bitmap font. A commit without the folder builds without it; one with the font but no licence fails.
 - **App icon** (ARC-DEV-3457): `project.godot` sets `config/icon.steamwoven_package="res://app-icon.png"`. The build
   copies `assets/app-icon/steamwoven-icon-1024.png` of the packaged commit to that name inside the extracted project
   only (the checkout gets no second copy), and fails if the commit sets the icon but lacks the picture; a commit from
