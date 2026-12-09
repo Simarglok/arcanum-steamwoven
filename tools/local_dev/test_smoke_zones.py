@@ -111,7 +111,7 @@ class SelectionTests(unittest.TestCase):
     def test_shared_data_save_schema_render_and_project_files_select_the_complete_run(self) -> None:
         for path in ("src/Arcanum.Data/Area/AreaBuilder.cs", "src/Arcanum.Session/GameSessionSnapshotCodec.cs",
                      "src/Arcanum.Session/GameSaveLibrary.cs", "tools/terrain-viewer/Godot/TerrainCanvas.cs",
-                     "tools/terrain-viewer/Core/AreaFrameDriver.cs", "Directory.Packages.props", "global.json",
+                     "src/Arcanum.World/AreaFrameDriver.cs", "Directory.Packages.props", "global.json",
                      "tools/terrain-viewer/Godot/Arcanum.TerrainViewer.csproj", "src/Arcanum.Data/packages.lock.json",
                      "tools/terrain-viewer/Godot/Main.tscn"):
             self.assertEqual(self.select(path, "docs/a.md").zones, (COMPLETE,), path)

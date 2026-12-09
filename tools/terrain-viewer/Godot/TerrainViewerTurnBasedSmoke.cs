@@ -137,7 +137,7 @@ public partial class TerrainViewerApp
             // The hero is mid-step when the release comes.
             FramesUntil(() => _worldActor.Session!.State.Phase != MovementPhase.Settled, 30);
             Require(_worldActor.Session!.State.Phase != MovementPhase.Settled && HeroWalking, "the hero is mid-step on its route");
-            var turnsBefore = _heroTurnStarts;
+            var turnsBefore = HeroAdapter.TurnStarts;
             // A pointer well to the side of the walk (rotation 3 or 5, not the walking facing), so the release has a turn to start.
             var walking = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
             var sideFacing = _worldActor.State.Facing == 3 ? 5 : 3;
@@ -149,10 +149,10 @@ public partial class TerrainViewerApp
             FramesUntil(() => !HeroWalking && _worldActor.Session!.State.Phase == MovementPhase.Settled);
             // The turn the release asked for waits for the hero to stand and is then drawn (it must not be lost to the step in flight).
             FramesUntil(() => !HeroTurning, 20);
-            Require(_heroTurnStarts > turnsBefore && _heroTurnTarget == sideFacing, $"the release of a walking hero started a turn toward {sideFacing}: starts {_heroTurnStarts - turnsBefore}, target {_heroTurnTarget}");
-            Require(_worldActor.TurnedFacing?.Octant == _heroTurnTarget && _worldActor.State.Facing == _heroTurnTarget,
-                    $"the walking hero turned toward the pointer after it stood: facing {_worldActor.State.Facing}, target {_heroTurnTarget}, turned {_worldActor.TurnedFacing}");
-            GD.Print($"ARC-DEV-145 walking-release turns={_heroTurnStarts - turnsBefore} facing={_worldActor.State.Facing}");
+            Require(HeroAdapter.TurnStarts > turnsBefore && HeroAdapter.TurnTarget == sideFacing, $"the release of a walking hero started a turn toward {sideFacing}: starts {HeroAdapter.TurnStarts - turnsBefore}, target {HeroAdapter.TurnTarget}");
+            Require(_worldActor.TurnedFacing?.Octant == HeroAdapter.TurnTarget && _worldActor.State.Facing == HeroAdapter.TurnTarget,
+                    $"the walking hero turned toward the pointer after it stood: facing {_worldActor.State.Facing}, target {HeroAdapter.TurnTarget}, turned {_worldActor.TurnedFacing}");
+            GD.Print($"ARC-DEV-145 walking-release turns={HeroAdapter.TurnStarts - turnsBefore} facing={_worldActor.State.Facing}");
             // The standing hero's release leaves combat mode and then turns the hero toward the pointer (goal 53, 30 ms a step): a tile in another direction.
             var standing = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
             var facingBefore = _worldActor.State.Facing;

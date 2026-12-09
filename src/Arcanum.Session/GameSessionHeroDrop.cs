@@ -21,7 +21,7 @@ public sealed partial class GameSessionOwner
     /// (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), an item that is the source of a spell run or a worn item with the item
     /// spells mark without <paramref name="triggers"/> (<see cref="GameSessionFailure.ItemEffectUnsupported"/>), the revision. A worn
     /// item's facts are the session's own worn record's (its no-drop flag and script points); <paramref name="item"/> gives a listed
-    /// item's. With <paramref name="triggers"/>, after the move a worn item's unwear executor runs (0x4CBFC0), then the removal's spell
+    /// item's. With <paramref name="triggers"/>, after the move (not before the points, as the unwield's: [#4286]) a worn item's unwear executor runs (0x4CBFC0), then the removal's spell
     /// steps (<see cref="ISessionItemTriggers.Remove"/>: its runs ended, the drop withdrawal; ledger IU9). One revision for the move.
     /// The caller places the actor on the hero's current tile first.
     /// </summary>

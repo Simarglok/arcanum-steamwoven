@@ -30,7 +30,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x004AAE29,object,0x004AABE0,13,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunDangerHook>RunDangerPoint,,danger setter
 0x004AAF32,object,0x004AABE0,14,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunDangerHook>RunDangerPoint,,danger setter
 0x004AD2B2,object,0x004AD200,10,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiHeartbeat>RunHeartbeat,,first tick after a wake-up
-0x004AD2E1,object,0x004AD200,19,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiHeartbeat>RunHeartbeat,,real-time AI tick
+0x004AD2E1,object,0x004AD200,19,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiHeartbeat>RunHeartbeat;tools/terrain-viewer/Core/Scenario/QuestWorld.cs#AddCompanion>RunHeartbeat,,real-time AI tick
 0x004AE179,object,0x004AE120,22,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiWillKos>RunWillKos,,
 0x004AEBC5,object,0x004AEB70,3,partial,tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs#PortalUnlockScript>RunUnlock,#2888,portal open attempts; the script condition that asks it is used by no installed script
 0x004AEDC4,object,0x004AED80,3,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#ContainerUnlockScript>RunUnlock,,container open; the script condition that asks it is used by no installed script
@@ -61,7 +61,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x004C78E9,object,0x004C7160,33,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiCaughtThief>RunCaughtThief,,noticed steal or plant; NPC thief (the hero has no script)
 0x004C7900,object,0x004C7160,11,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiCatchingThief>RunCatchingThief;tools/terrain-viewer/Godot/TerrainViewerAreaPickPocket.cs#CatchingThiefScript>RunCatchingThief,,noticed steal or plant
 0x004F076E,object,0x004F06E0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,portal bust
-0x004F24A3,object,0x004F2330,27,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#RunFollowersNewSector>RunNewSector,,
+0x004F24A3,object,0x004F2330,27,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#RunFollowersNewSector>RunNewSector;tools/terrain-viewer/Core/Scenario/QuestWorld.cs#Arrive>RunNewSector,,
 0x005684AA,object,0x00568480,9,built,src/Arcanum.World/AreaConversation.cs#RunCore>ScrDispatcher.RunObject,,dialog resume
 0x00572477,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#LootUseScript>host.Run(row,,loot window on a container
 0x005724E5,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#LootUseScript>host.Run(row,,loot window on a body
@@ -78,7 +78,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x004C09F5,runner,0x004C0980,tile,built,src/Arcanum.World/AreaUseScripts.cs#RunPlaced>ScrDispatcher.RunTile,,tile script runner
 0x004F2432,runner,0x004F2330,sector,built,src/Arcanum.World/AreaUseScripts.cs#RunPlaced>ScrDispatcher.RunSector,,sector script runner
 0x00569765,runner,0x00569720,slide,built,src/Arcanum.World/AreaUseScripts.cs#RunSlideScript>ScrDispatcher.RunCall;src/Arcanum.World/AreaSlideScripts.cs#Run>ScrDispatcher.RunCall;src/Arcanum.World/AreaSlideScripts.cs#Run>RunSlideScript,,end slides
-0x0044440D,wrapper,0x004C0980,tile,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#StartMapTransfers>RunPlaced;src/Arcanum.World/AreaMapTransfers.cs#Enter>RunPlaced,,every location change of a PC or NPC
+0x0044440D,wrapper,0x004C0980,tile,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#StartMapTransfers>RunPlaced;src/Arcanum.World/AreaMapTransfers.cs#Enter>RunPlaced;tools/terrain-viewer/Core/Scenario/QuestWorld.cs#Open>RunPlaced,,every location change of a PC or NPC
 0x004444BD,wrapper,0x004F2330,sector,partial,src/Arcanum.World/AreaMapTransfers.cs#EnterSector>RunPlaced,#2850,local PC changes sector
 0x0044738F,wrapper,0x0044B030,call,built,src/Arcanum.Scripting/Scr/ScrInterpreter.cs#Call,,action call script
 0x004493EC,wrapper,0x0044B170,operand,built,src/Arcanum.Scripting/Scr/ScrInterpreter.cs#CallEx,,action call script ex

@@ -415,6 +415,16 @@ class LauncherSyncTests(unittest.TestCase):
         for flag in ("--check", "--dry-run", "--no-open", "--no-fetch", "--data-dir", "--reports-dir", "qa sync"):
             self.assertIn(flag, toolchain)
 
+    def test_the_watchdog_command_matches_its_module_and_docs(self):
+        # ARC-DEV-4150: `./arcanum watchdog` is wired to tools/local_dev/log_watchdog.py and documented.
+        project = runpy.run_path(str(REPO / "arcanum"), run_name="arcanum_module")
+        arguments = project["parser"]().parse_args(["watchdog", "--rules"])
+        self.assertEqual((arguments.func, arguments.rules), (project["log_watchdog"].run, True))
+        toolchain = (REPO / "docs/workflow/toolchain.md").read_text()
+        self.assertIn("### Log watchdog (ARC-DEV-4150)", toolchain)
+        for rule in project["log_watchdog"].RULES:
+            self.assertIn(f"`{rule.name}`", toolchain)
+
     def test_write_inputs_fails_closed_without_the_map_roles(self):
         home = self.root / "home"; home.mkdir(); game = self.root / "empty-game"; game.mkdir()
         env = dict(os.environ, ARCANUM_LOCAL_HOME=str(home))

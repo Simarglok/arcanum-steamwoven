@@ -156,7 +156,7 @@ public partial class TerrainViewerApp
             Require(petFirst == far, $"pet: it stands on the recorded cell ({petFirst.X},{petFirst.Y} wanted {far!.Value.X},{far.Value.Y})");
             for (var frames = 0; frames < 800; frames++) Frame();
             var petLater = PetCell();
-            Require(!_npcTilePending.Any(n => n.Npc == petRun.Critter), "pet: the creation notice was taken by the AI frame");
+            Require(!_npcTilePending.Pending.Any(n => n.Npc == petRun.Critter), "pet: the creation notice was taken by the AI frame");
             var hero = LiveCell((AreaGridSession)_worldActor.Session!) ?? standAt;
             GD.Print($"ARC-MAGIC-050 creature-item pet-drive status={_areaCompanions?.Status()} held={AreaAiHostNow()?.Holds(petRun.Critter!)} danger={session.QueryDanger(petRun.Critter!).State} last={petCompanion!.LastUpdate.Action} goal={petCompanion.FollowGoal} time={petCompanion.Grid.State.Time.Value} pcTime={((AreaGridSession)_worldActor.Session!).State.Time.Value} heroCell={((AreaGridSession)_worldActor.Session!).State.CommittedCell} standAt={standAt.X},{standAt.Y}");
             Require(Math.Max(Math.Abs(petLater.X - hero.X), Math.Abs(petLater.Y - hero.Y)) <= 6, $"pet: the pet stands near the hero after the follow ({petLater.X},{petLater.Y} hero {hero.X},{hero.Y})");
