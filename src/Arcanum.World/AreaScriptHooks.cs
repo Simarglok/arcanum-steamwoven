@@ -60,6 +60,21 @@ public interface IScriptHooksLive
 
     /// <summary>A danger hook's script ran.</summary>
     void DangerHookRan(SessionDangerHook hook, int point, AreaScriptedUse ran);
+
+    /// <summary>What a live side takes of a run that prints nothing of its own: the awards, float lines and creations (<see cref="Taken"/> without the printed lines).</summary>
+    AreaScriptedUse Awarded(AreaUseScriptHost host, AreaScriptedUse ran);
+
+    /// <summary>The home map of a companion opener carried from another map (null: the opener is of the shown map).</summary>
+    int? HomeMapOf(string opener);
+
+    /// <summary>A portal's unlock script ran or was refused (called whether it ran or not; the run is null-safe through <see cref="AreaScriptedUse.Run"/>).</summary>
+    void UnlockRan(string entity, string opener, AreaScriptedUse ran);
+
+    /// <summary>The refusal a hero's door script gives to a teleport it asks for (null: the opener is not the hero, or the live side takes none).</summary>
+    Func<ScrTeleport, string?>? DoorTeleportRefusal(Arcanum.Data.Area.AreaObjectRecord door, bool hero);
+
+    /// <summary>A door's use script ran (<paramref name="stops"/>: it stops the use); the live side takes its printed lines, talk, teleport and notes.</summary>
+    void DoorScriptRan(Arcanum.Data.Area.AreaObjectRecord door, ScrObjectRef opener, bool hero, AreaScriptedUse ran, bool stops);
 }
 
 /// <summary>
@@ -124,5 +139,26 @@ public sealed class AreaScriptHooks(IScriptHooksLive live)
         ScrObjectRef? triggerer = hook.Triggerer is not { } target ? null : target.IsHero ? host.Pc : new(live.Map, target.Entity!);
         var ran = live.Taken(host, host.RunDangerPoint(point, hook.Attachee, triggerer, owner.Rules.Scripts));
         if (ran.Run is not null) live.DangerHookRan(hook, point, ran);
+    }
+
+    /// <summary>A portal's unlock script (point 3) through the shown map's use-script host, the opener (the hero is "pc") the triggerer. True when the script answered 0 (the open attempt refuses), false when it has none or answered "run default", null when the run did not finish.</summary>
+    public bool? Unlock(string entity, string opener)
+    {
+        if (live.Session is not { } session || live.Use is not { } host) return null;
+        var who = opener == AreaHeroRunsHost.Hero ? host.Pc : new ScrObjectRef(live.HomeMapOf(opener) ?? live.Map, opener);
+        var ran = live.Awarded(host, host.RunUnlock(entity, who, session.Rules.Scripts));
+        live.UnlockRan(entity, opener, ran);
+        return AreaUseScriptHost.UnlockRefused(ran);
+    }
+
+    /// <summary>A door's use script (point 1) through the object entry point: the opener the triggerer and the extra object (the trap meeting was asked before). True when the answer is "skip default" (the use stops).</summary>
+    public bool DoorUseStops(Arcanum.Data.Area.AreaObjectRecord door, ScrObjectRef opener, bool hero = false)
+    {
+        if (live.Session is not { } session || live.Use is not { } host) return false;
+        var ran = live.Awarded(host, host.RunUseScript(AreaUseScriptHost.EntityId(door), opener, opener, session.Rules.Scripts, live.DoorTeleportRefusal(door, hero)));
+        if (ran.Run is null && ran.Outcome == AreaScriptedUseOutcome.NoTeleport) return false;
+        var stops = AreaUseScriptHost.UseStops(ran);
+        live.DoorScriptRan(door, opener, hero, ran, stops);
+        return stops;
     }
 }

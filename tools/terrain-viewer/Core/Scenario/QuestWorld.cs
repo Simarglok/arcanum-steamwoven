@@ -104,7 +104,7 @@ public sealed partial class QuestWorld : IDisposable
         var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence);
         var near = new EntityNear(arrival);
         var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
-        if (inventory.Attach(session) != GameSessionFailure.None) throw new InvalidOperationException("QUEST_INVENTORY");
+        if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
         var combat = WorldAssembly.Combat(inventory, () => session);
         QuestWorld? self = null;
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).

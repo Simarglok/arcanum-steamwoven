@@ -58,23 +58,17 @@ public sealed partial class QuestWorld
         public void HeartbeatSkipped(string npc, int point, AreaScriptedUse ran) { }
         public void CombatScriptRan(string npc, int point, AreaScriptedUse ran) { }
         public void DyingRan(SessionDyingRequest request, AreaScriptedUse ran, bool stops) => world.Note(new("dying", world.ScriptOf(request.Victim), $"{ran.Run!.Script} {ran.Run.Outcome}"));
+        public AreaScriptedUse Awarded(AreaUseScriptHost host, AreaScriptedUse ran) => ran;
+        public int? HomeMapOf(string opener) => world.CompanionHomeMap(opener);
+        public void UnlockRan(string entity, string opener, AreaScriptedUse ran) { }
+        public Func<ScrTeleport, string?>? DoorTeleportRefusal(Arcanum.Data.Area.AreaObjectRecord door, bool hero) => null;
+        public void DoorScriptRan(Arcanum.Data.Area.AreaObjectRecord door, ScrObjectRef opener, bool hero, AreaScriptedUse ran, bool stops) =>
+            world.Note(new("door-script", AreaUseScriptHost.EntityId(door), $"{ran.Run?.Script} {ran.Outcome}"));
         public void DangerHookRan(SessionDangerHook hook, int point, AreaScriptedUse ran) => world.Note(new("danger-hook", world.ScriptOf(hook.Attachee), $"{point} {ran.Run!.Outcome}"));
     }
 
-    // The viewer's PortalUnlockScript (ARC-SCRIPT-2860): the portal's unlock script with the opener as the triggerer; null when the run did not finish.
-    private bool? UnlockRefused(string entity, string opener)
-    {
-        var who = opener == AreaHeroRunsHost.Hero ? Use.Pc : new ScrObjectRef(CompanionHomeMap(opener) ?? MapNumber, opener);
-        return AreaUseScriptHost.UnlockRefused(Use.RunUnlock(entity, who, Session.Rules.Scripts));
-    }
-
-    // The viewer's DoorUseScriptStops (ARC-WORLD-1668, TT18) without the door trap (the kit has no trap host): the door's use script, the opener the triggerer and the extra object; true when the use stops.
-    private bool DoorUseStops(AreaPortal portal, ScrObjectRef opener)
-    {
-        if (Area.Snapshot.Objects.FirstOrDefault(o => o.Key == portal.Key) is not { } row) return false;
-        var ran = Use.RunUseScript(AreaUseScriptHost.EntityId(row), opener, opener, Session.Rules.Scripts);
-        if (ran.Run is null && ran.Outcome == AreaScriptedUseOutcome.NoTeleport) return false;
-        Note(new("door-script", portal.Entity, $"{ran.Run?.Script} {ran.Outcome}"));
-        return AreaUseScriptHost.UseStops(ran);
-    }
+    // The portal's unlock script and a door's use script are the shared hooks too (AreaScriptHooks.Unlock, DoorUseStops); the kit's live side notes the door script as an event.
+    private bool? UnlockRefused(string entity, string opener) => ScriptHooks.Unlock(entity, opener);
+    private bool DoorUseStops(AreaPortal portal, ScrObjectRef opener) =>
+        Area.Snapshot.Objects.FirstOrDefault(o => o.Key == portal.Key) is { } row && ScriptHooks.DoorUseStops(row, opener);
 }

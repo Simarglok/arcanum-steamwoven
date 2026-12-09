@@ -72,6 +72,35 @@ public partial class TerrainViewerApp
         public void DyingRan(SessionDyingRequest request, AreaScriptedUse ran, bool stops) =>
             GD.Print($"ARC-DEV-312 dying victim={request.Victim} killer={request.Killer ?? "-"} outcome={ran.Outcome} run={ran.Run!.Outcome} stop={ran.Run.Stop} stops-death={stops} detail={ran.Detail}");
 
+        public AreaScriptedUse Awarded(AreaUseScriptHost host, AreaScriptedUse ran) => app.Awarded(host, ran);
+        public int? HomeMapOf(string opener) => app.CompanionHomeMap(opener);
+
+        public void UnlockRan(string entity, string opener, AreaScriptedUse ran)
+        {
+            if (ran.Run is not null)
+                GD.Print($"ARC-SCRIPT-2860 unlock-script entity={entity} opener={opener} outcome={ran.Outcome} run={ran.Run.Outcome} detail={ran.Detail}");
+            foreach (var line in app.ScriptLineEntries(ran.Printed)) app.PostMessage(line, "unlock script line");
+        }
+
+        public Func<ScrTeleport, string?>? DoorTeleportRefusal(Arcanum.Data.Area.AreaObjectRecord door, bool hero) =>
+            hero && app._mapTransfers is { } transfers ? teleport => transfers.DoorTeleportRefusal(door, teleport) : null;
+
+        public void DoorScriptRan(Arcanum.Data.Area.AreaObjectRecord row, ScrObjectRef opener, bool hero, AreaScriptedUse ran, bool stops)
+        {
+            var transfers = hero ? app._mapTransfers : null;
+            GD.Print($"ARC-WORLD-1668 door-use-script entity={AreaUseScriptHost.EntityId(row)} opener={opener.Code} outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} stops={stops} detail={ran.Detail}");
+            foreach (var entry in app.ScriptLineEntries(ran.Printed)) app.PostMessage(entry, "door script line");
+            app.QueueScriptTalk(ran);
+            if (transfers is not null && ran.Outcome == AreaScriptedUseOutcome.TeleportRefused)
+            { app._areaUseStatus = $"door script teleport refused: {ran.Detail}"; app.RefreshAreaStatus(); }
+            if (transfers is not null && ran.Outcome == AreaScriptedUseOutcome.Teleport && ran.Teleport is { } asked)
+            {
+                var queued = transfers.QueueDoorTeleport(row, ran.Run!.Script ?? 0, asked);
+                GD.Print($"ARC-WORLD-1805 door-teleport entity={AreaUseScriptHost.EntityId(row)} outcome={queued.Outcome} to={queued.Site?.DestinationCatalogue} arrival={queued.Site?.Arrival} reason={queued.Reason}");
+                if (queued.Outcome == AreaUseOutcome.Accepted) { app._areaUseStatus = $"door script teleport queued to ({queued.Site!.Arrival.X},{queued.Site.Arrival.Y})"; app.RefreshAreaStatus(); }
+            }
+        }
+
         public void DangerHookRan(SessionDangerHook hook, int point, AreaScriptedUse ran) =>
             GD.Print($"ARC-AI-1530 danger-hook npc={hook.Attachee} point={point} target={(hook.Triggerer is { } who ? (who.IsHero ? "pc" : who.Entity) : "-")} outcome={ran.Outcome} run={ran.Run!.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
     }

@@ -117,4 +117,22 @@ public static class WorldAssembly
         (observer, target) => ai()?.ScriptCanSee(observer, target),
         (listener, source) => ai()?.ScriptCanHear(listener, source),
         npc => ai()?.StandardReaction(npc));
+
+    /// <summary>What a load that moves the shown map's hosts to a restored session found: nothing wrong (<see cref="Refusal"/> None), the inventory seeds disagreeing with the save's taken items, or dialog state the host cannot read.</summary>
+    public sealed record LoadedHosts(LoadRefusal Refusal, GameSessionFailure Inventory, AreaConversationHost? Talk);
+
+    public enum LoadRefusal { None, InventoryMismatch, DialogUnreadable }
+
+    /// <summary>
+    /// ARC-SCRIPT-4323: the load's rebinding of the hosts that borrow the session, with both refusals checked before anything changes: the inventory host attaches the restored session (a save whose taken items disagree with the
+    /// loaded maps' seeds is refused, the item would be lost or duplicated, ARC-UI-004), and the dialog host reads its state from it (ARC-SCRIPT-006: a session whose dialog values it cannot read is refused). The caller disposes
+    /// the restored session on a refusal and swaps in <see cref="LoadedHosts.Talk"/>; the hosts that are built over the session again (the use-script host, the AI host) it resets itself.
+    /// </summary>
+    public static LoadedHosts AdoptLoaded(AreaInventoryHost? inventory, AreaConversationHost? talk, GameSessionOwner loaded)
+    {
+        ArgumentNullException.ThrowIfNull(loaded);
+        if (inventory?.Attach(loaded) is { } attached && attached != GameSessionFailure.None) return new(LoadRefusal.InventoryMismatch, attached, null);
+        try { return new(LoadRefusal.None, GameSessionFailure.None, talk?.Rebind(loaded)); }
+        catch (ArgumentException) { return new(LoadRefusal.DialogUnreadable, GameSessionFailure.None, null); }
+    }
 }

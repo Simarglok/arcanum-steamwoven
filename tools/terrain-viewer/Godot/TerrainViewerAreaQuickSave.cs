@@ -368,24 +368,19 @@ public partial class TerrainViewerApp
         if (result.Owner is null) { SetQuickStatus(prefix + result.Status); PostLoadMessages(false, messages); return false; }
         // ARC-UI-004: the loaded maps' inventory seeds are attached to the restored session before anything changes; a
         // save whose taken items disagree with them is refused (the item would be lost or duplicated).
-        if (_inventoryHost?.Attach(result.Owner) is { } attached && attached != GameSessionFailure.None)
+        // ARC-SCRIPT-006: the dialog host reads its state from the session, so it moves to the loaded one; a session whose dialog values it cannot read is refused here, before anything changes.
+        // ARC-SCRIPT-4323: both steps are the shared adoption of Arcanum.World (the kit's load attaches its inventory through it too).
+        var adopted = WorldAssembly.AdoptLoaded(_inventoryHost, _conversationHost, result.Owner);
+        if (adopted.Refusal != WorldAssembly.LoadRefusal.None)
         {
             result.Owner.Dispose();
-            SetQuickStatus($"{prefix}quick load REFUSED: the save's inventory does not match the loaded maps ({attached})");
+            SetQuickStatus(adopted.Refusal == WorldAssembly.LoadRefusal.InventoryMismatch
+                ? $"{prefix}quick load REFUSED: the save's inventory does not match the loaded maps ({adopted.Inventory})"
+                : prefix + "quick load REFUSED: the save's dialog state is not readable");
             PostLoadMessages(false, messages);
             return false;
         }
-        // ARC-SCRIPT-006: the dialog host reads its state from the session, so it moves to the loaded one; a session
-        // whose dialog values it cannot read is refused here, before anything changes.
-        AreaConversationHost? talk = null;
-        try { talk = _conversationHost?.Rebind(result.Owner); }
-        catch (ArgumentException)
-        {
-            result.Owner.Dispose();
-            SetQuickStatus(prefix + "quick load REFUSED: the save's dialog state is not readable");
-            PostLoadMessages(false, messages);
-            return false;
-        }
+        var talk = adopted.Talk;
         // The shown map's seeds and dialog state are checked above; the other map binds its own when it is published.
         var from = " from " + System.IO.Path.GetFileNameWithoutExtension(slot.Path);
         if (heroTables is not null) AdoptHeroTables(LoadedMenuHero(result.Owner));
