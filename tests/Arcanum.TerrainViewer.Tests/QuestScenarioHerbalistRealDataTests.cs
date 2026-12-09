@@ -52,7 +52,7 @@ public sealed class QuestScenarioHerbalistRealDataTests
             world.Converse(v.Hand);
             foreach (var name in new[] { Boot, Camera }) world.ProbeItem(Herbalist, name);
             world.ProbeQuest(Quest);
-        }, [new("resumed", "1040", $"line {v.Line} Started"), new("dialog-open", "1040"), new("!refused", ""),
+        }, [new("resumed", "1040", $"line {v.Line} Started"), new("dialog-open", "1040"), new("!refused", "1040"),
             .. v.ExitLine is { } exit ? [new QuestEvent("resumed", "1040", $"line {exit} ScriptEnded")] : Array.Empty<QuestEvent>(),
             .. new[] { Boot, Camera }.Select(name => new QuestEvent("item", name.ToString(), v.Moved.Contains(name) ? "stock" : v.Given.Contains(name) ? "hero" : "none")), new("quest", "1037", "Completed")]),
     ];
