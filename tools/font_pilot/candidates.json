@@ -6,31 +6,31 @@
   "candidates": [
     {
       "id": "alegreya", "name": "Alegreya SemiBold", "path": "ofl/alegreya/Alegreya[wght].ttf", "weight": 600, "lining_digits": true,
-      "version": "2.009", "license": "OFL-1.1", "license_file": "ofl/alegreya/OFL.txt", "reserved_names": [],
+      "version": "2.009", "license": "OFL-1.1", "license_file": "ofl/alegreya/OFL.txt", "license_sha256": "f6f60d5d4cf4f4b1fc4e41353c897a2f5a16e6396c0cd8fa8bdfd2f4586a9a68", "reserved_names": [],
       "copyright": "Copyright 2011 The Alegreya Project Authors",
       "sha256": "ba5564634b93a8f8ba57b48cd4f1ae7417d2b4656fbac779028679b00de3cf12"
     },
     {
       "id": "yrsa", "name": "Yrsa SemiBold", "path": "ofl/yrsa/Yrsa[wght].ttf", "weight": 600, "lining_digits": true,
-      "version": "2.004", "license": "OFL-1.1", "license_file": "ofl/yrsa/OFL.txt", "reserved_names": [],
+      "version": "2.004", "license": "OFL-1.1", "license_file": "ofl/yrsa/OFL.txt", "license_sha256": "27d2d3c15cded787be66c6f51c4b24bea99863f4f162961b5088e4521c2e2bd5", "reserved_names": [],
       "copyright": "Copyright 2015 The Yrsa-Rasa Project Authors",
       "sha256": "d853a1fb40e077537a7fd5c447638aa001621fe572d32dd5f633e8e5f58e4e19"
     },
     {
       "id": "cantora", "name": "Cantora One", "path": "ofl/cantoraone/CantoraOne-Regular.ttf", "weight": null, "lining_digits": false,
-      "version": "1.002", "license": "OFL-1.1", "license_file": "ofl/cantoraone/OFL.txt", "reserved_names": ["Cantora"],
+      "version": "1.002", "license": "OFL-1.1", "license_file": "ofl/cantoraone/OFL.txt", "license_sha256": "867b506cb023eae20c1accde77b2e0abf7d8a9e2620da8dbebac9f7b1117ca0b", "reserved_names": ["Cantora"],
       "copyright": "Copyright (c) 2011 Pablo Impallari, Rodrigo Fuenzalida",
       "sha256": "78e9174f67db3e0c1efbe0b570c3546bc805ed43a0fb2dbec4aca7831caf1f15"
     },
     {
       "id": "gentium", "name": "Gentium Book Plus Bold", "path": "ofl/gentiumbookplus/GentiumBookPlus-Bold.ttf", "weight": null, "lining_digits": false,
-      "version": "6.101", "license": "OFL-1.1", "license_file": "ofl/gentiumbookplus/OFL.txt", "reserved_names": ["Gentium", "SIL"],
+      "version": "6.101", "license": "OFL-1.1", "license_file": "ofl/gentiumbookplus/OFL.txt", "license_sha256": "c309a440be606e283ccacc746662d714b9c5b5a7a0a10dd2514b90206b55ddfe", "reserved_names": ["Gentium", "SIL"],
       "copyright": "Copyright (c) 2003-2022 SIL International",
       "sha256": "b39c3fb12e2e15e2336f2ec6d051c778618ec25f7360bc4765bfe755b408c011"
     },
     {
       "id": "grenze", "name": "Grenze SemiBold", "path": "ofl/grenze/Grenze[wght].ttf", "weight": 600, "lining_digits": true,
-      "version": "1.003", "license": "OFL-1.1", "license_file": "ofl/grenze/OFL.txt", "reserved_names": [],
+      "version": "1.003", "license": "OFL-1.1", "license_file": "ofl/grenze/OFL.txt", "license_sha256": "55a21d1fcebfa5e02100db3ae4dcff2658e9ba63e0b64149203bf6a9d645db86", "reserved_names": [],
       "copyright": "Copyright 2019 The Grenze Project Authors",
       "sha256": "04afa4836bcd41e1ff9867a0dc27d628d31ddec618ec67715c526ebc3cae92f4"
     }

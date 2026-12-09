@@ -70,7 +70,8 @@ class PilotTests(unittest.TestCase):
 
     def test_a_disallowed_licence_or_a_loose_path_is_refused(self) -> None:
         good = json.loads((Path(font_pilot.HERE) / "candidates.json").read_text(encoding="utf-8"))
-        for change in ({"license": "Personal-Use"}, {"path": "ofl/../x.ttf"}, {"sha256": "0"}):
+        for change in ({"license": "Personal-Use"}, {"path": "ofl/../x.ttf"}, {"sha256": "0"}, {"license_sha256": ""},
+                       {"license_file": "ofl/../OFL.txt"}):
             bad = json.loads(json.dumps(good))
             bad["candidates"][0].update(change)
             with tempfile.TemporaryDirectory() as folder:
@@ -79,10 +80,14 @@ class PilotTests(unittest.TestCase):
                 with self.assertRaises(font_pilot.PilotError):
                     font_pilot.load_candidates(path)
 
-    def test_composites_only_go_under_a_local_folder(self) -> None:
+    def test_composites_only_go_under_a_checkouts_local_folder(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
+            for refused in ("out", "local/out", "docs/local/out"):
+                with self.assertRaises(font_pilot.PilotError):
+                    font_pilot.local_out(str(Path(folder) / refused))
+            (Path(folder) / ".git").mkdir()
             with self.assertRaises(font_pilot.PilotError):
-                font_pilot.local_out(str(Path(folder) / "out"))
+                font_pilot.local_out(str(Path(folder) / "docs" / "local" / "out"))
             self.assertTrue(font_pilot.local_out(str(Path(folder) / "local" / "out")).is_dir())
 
     def test_bitmap_frames_are_chosen_by_cp1252_byte(self) -> None:

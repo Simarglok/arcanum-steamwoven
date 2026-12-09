@@ -74,7 +74,7 @@ free stand-in for Albertus (which the original's `Flare` faces resemble, a judge
 | | Feet | x tops | Gap sd | Gap error | x-height | Size (original px per em) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | current HD | 0.16 | 0.53 | 0.21 | 0.67 | 107 % | |
-| A | 0.16 | 0.19 | 0.08 | 0.75 | 105 % | 12.3 |
+| A | 0.16 | 0.19 | 0.08 | 0.74 | 105 % | 12.3 |
 | B | 0.38 | 0.12 | 0.16 | 1.04 | 97 % | 12.4 |
 | C | 0.06 | 0.12 | 0.07 | 1.02 | 91 % | 12.8 |
 | D | 0.16 | 0.19 | 0.09 | 0.95 | 89 % | 11.4 |
@@ -106,7 +106,7 @@ local/font-pilot/venv/bin/python -B -m unittest tools.font_pilot.test_font_pilot
 ## Owner's choice
 
 **B, Alegreya SemiBold** (version 2.009, weight axis 600, lining figures; SIL OFL 1.1, no Reserved Font Name, complete cp1252 and Russian
-Cyrillic). The owner chose it over the recommendation (2026-12-08, written to the Orca coordinator and passed on verbatim: «Давай шрифт B: Alegreya SemiBold»).
+Cyrillic). The owner chose it over the recommendation (2026-12-08, written in Russian to the Orca coordinator and passed on: "font B, Alegreya SemiBold").
 What the pilot's numbers say about it, for the wiring: its flat feet vary more than the current HD font's (0.38 against 0.16 original px,
 mostly the dropped foot of `N`), its x tops and gap spread are steadier (0.12 and 0.16 against 0.53 and 0.21).
 

@@ -54,10 +54,12 @@ def load_candidates(path: Path = HERE / "candidates.json") -> dict:
     for item in data["candidates"]:
         if item["license"] not in ALLOWED_LICENSES:
             raise PilotError(f"{item['id']}: licence {item['license']} is not allowed")
-        if not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]):
+        if not all(re.fullmatch(r"[0-9a-f]{64}", item.get(key, "")) for key in ("sha256", "license_sha256")):
             raise PilotError(f"{item['id']}: sha256 missing")
         if not re.fullmatch(r"(ofl|apache|cc0)/[a-z0-9]+/[A-Za-z0-9_\[\],-]+\.ttf", item["path"]):
             raise PilotError(f"{item['id']}: unexpected path {item['path']}")
+        if not re.fullmatch(r"(ofl|apache|cc0)/[a-z0-9]+/(OFL|LICENSE)\.txt", item["license_file"]):
+            raise PilotError(f"{item['id']}: unexpected licence file {item['license_file']}")
     return data
 
 
@@ -74,13 +76,13 @@ def fetch() -> None:
     for item in data["candidates"]:
         target = font_file(item)
         target.parent.mkdir(parents=True, exist_ok=True)
-        for source, out, digest in ((item["path"], target, item["sha256"]), (item["license_file"], target.parent / "OFL.txt", None)):
+        for source, out, digest in ((item["path"], target, item["sha256"]), (item["license_file"], target.parent / Path(item["license_file"]).name, item["license_sha256"])):
             request = urllib.request.Request(raw_url(data, source), headers={"User-Agent": "font-pilot"})
             with urllib.request.urlopen(request, timeout=60) as response:
                 body = response.read(MAX_FONT_BYTES + 1)
             if len(body) > MAX_FONT_BYTES:
                 raise PilotError(f"{source}: larger than {MAX_FONT_BYTES} bytes")
-            if digest and hashlib.sha256(body).hexdigest() != digest:
+            if hashlib.sha256(body).hexdigest() != digest:
                 raise PilotError(f"{source}: hash differs from candidates.json")
             out.write_bytes(body)
         print(f"fetched {item['name']} {item['version']} ({item['license']}) -> {target.relative_to(REPO)}")
@@ -545,11 +547,11 @@ def results(data: Data) -> tuple[list[dict], list[tuple[str, object]]]:
 def measure_command(data: Data) -> None:
     rows, _ = results(data)
     print("all values in original pixels (x 2.4 = px at 2560x1440)")
-    print(f"{'face':24} {'base rng/sd':>12} {'xtop rng/sd':>12} {'cap rng/sd':>12} {'gap rng/sd':>12} {'x-h':>5} {'width':>6} {'size':>5}")
+    print(f"{'face':24} {'base rng/sd':>12} {'xtop rng/sd':>12} {'cap rng/sd':>12} {'gap rng/sd':>12} {'x-h':>5} {'width':>6} {'size':>5} {'gap err':>7}")
     for row in rows:
         print(f"{row['name']:24} " + " ".join(f"{row[a]:5.2f}/{row[b]:4.2f}  " for a, b in
               (("baseline_range", "baseline_sd"), ("xtop_range", "xtop_sd"), ("cap_range", "cap_sd"), ("gap_range", "gap_sd")))
-              + f"{row['x_ratio']:4.0%} {row['width_ratio']:5.0%} {row.get('size_units', 0):5.1f}")
+              + f"{row['x_ratio']:4.0%} {row['width_ratio']:5.0%} {row.get('size_units', 0):5.1f} {row['gap_error']:7.2f}")
         if "cp1252_missing" in row:
             print(f"{'':24} cp1252 missing: {[hex(c) for c in row['cp1252_missing']] or 'none'}; Russian Cyrillic: {'yes' if row['cyrillic_complete'] else 'no'}")
     for art in (27, 229, 171, 327, 28, 230, 301, 371, 483):
@@ -563,8 +565,8 @@ def measure_command(data: Data) -> None:
 
 def local_out(path: str) -> Path:
     out = Path(path).resolve()
-    if "local" not in out.parts:
-        raise PilotError("--out must lie under a `local/` folder: the composites hold game art and texts and stay out of git")
+    if not any(folder.name == "local" and (folder.parent / ".git").exists() for folder in (out, *out.parents)):
+        raise PilotError("--out must lie under a checkout's ignored `local/` folder: the composites hold game art and texts and stay out of git")
     out.mkdir(parents=True, exist_ok=True)
     return out
 
