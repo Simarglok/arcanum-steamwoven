@@ -42,18 +42,21 @@ public sealed class BugReportLog
     private readonly Queue<BugReportLine> _lines = new();
     private readonly Func<long> _monotonicMilliseconds;
     private readonly Func<DateTime> _utcNow;
+    private readonly SessionWatchdog? _watchdog;
     private long _chars;
     private long _dropped;
 
-    public BugReportLog(BugReportLogLimits? limits = null, Func<long>? monotonicMilliseconds = null, Func<DateTime>? utcNow = null)
+    public BugReportLog(BugReportLogLimits? limits = null, Func<long>? monotonicMilliseconds = null, Func<DateTime>? utcNow = null,
+        SessionWatchdog? watchdog = null)
     {
+        _watchdog = watchdog;
         Limits = (limits ?? BugReportLogLimits.Default).Validate();
         _monotonicMilliseconds = monotonicMilliseconds ?? (() => Environment.TickCount64);
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
     }
 
     /// <summary>The process's buffer: the viewer's engine logger and its session-event lines write here from the first frame.</summary>
-    public static BugReportLog Process { get; } = new();
+    public static BugReportLog Process { get; } = new(watchdog: SessionWatchdog.Process);
 
     public BugReportLogLimits Limits { get; }
 
@@ -66,6 +69,7 @@ public sealed class BugReportLog
         if (line.Length == 0) return;
         var now = _monotonicMilliseconds();
         var entry = new BugReportLine(_utcNow(), now, kind, line);
+        _watchdog?.Feed(line, entry.AtUtc); // ARC-DEV-4315: the whole session's counters see every line, whatever the window drops
         lock (_gate)
         {
             _lines.Enqueue(entry); _chars += line.Length;
@@ -122,7 +126,7 @@ public sealed record BugReportSave(GameSessionSnapshot Snapshot, GameSaveSummary
 /// </summary>
 public sealed record BugReportContent(string Text, BugReportFacts Facts, IReadOnlyList<BugReportLine> Log, long LogDropped, DateTime TakenUtc,
     DateTime TakenLocal, byte[]? Screenshot, string? ScreenshotMissing, BugReportSave? Save, string? SaveMissing, string? Check = null,
-    IReadOnlyList<ScrRefusalEntry>? ScriptRefusals = null, int ScriptRefusalsDropped = 0);
+    IReadOnlyList<ScrRefusalEntry>? ScriptRefusals = null, int ScriptRefusalsDropped = 0, WatchdogSnapshot? Watchdog = null);
 
 /// <summary>Where a report may go: <see cref="Primary"/> (the <c>reports</c> folder beside the launched game) unless
 /// <see cref="PrimaryRefusal"/> says why it cannot be used, then <see cref="Fallback"/> (the user folder's <c>reports</c>). A run that
@@ -393,6 +397,7 @@ public static class BugReportWriter
         Row("Combat", content.Facts.Combat);
         foreach (var (label, value) in content.Facts.Other) Row(label, value);
         AppendScriptRefusals(builder, content);
+        if (content.Watchdog is { } watchdog) builder.Append(SessionWatchdog.MarkdownSection(watchdog, Cell));
         builder.Append("\n## Files\n\n");
         builder.Append($"- `{LogFile}`: ").Append(written.Contains(LogFile)
             ? string.Create(CultureInfo.InvariantCulture, $"the last {WindowSeconds} s of the game's log and session events, {content.Log.Count} lines.") : "not written.").Append('\n');
@@ -410,7 +415,7 @@ public static class BugReportWriter
             foreach (var failure in failed) builder.Append("- ").Append(failure).Append('\n');
         }
         builder.Append("\n## Reading this report\n\nStart with the player's text and the screenshot, then the game state above, then `log.txt` from its end backwards ")
-            .Append("(the last lines are the moments before the key). The save reproduces the moment. The folder holds the player's original game art and texts: ")
+            .Append("(the last lines are the moments before the key); the log watchdog section, when present, counts patterns over the whole session, beyond that log. The save reproduces the moment. The folder holds the player's original game art and texts: ")
             .Append("never commit or publish it.\n");
         return builder.ToString();
     }

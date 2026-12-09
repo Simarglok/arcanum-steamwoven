@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import io
+import json
+import re
 from contextlib import redirect_stdout
 from pathlib import Path
 import tempfile
@@ -100,6 +102,90 @@ class RuleTests(unittest.TestCase):
     def test_every_rule_states_its_threshold_and_severity_in_its_docstring(self):
         for rule in log_watchdog.RULES:
             self.assertIn(f"({rule.severity}, threshold {rule.threshold})", rule.check.__doc__)
+
+
+class SharedRulesTests(unittest.TestCase):
+    """ARC-DEV-4315: the rules file and the synthetic sessions the viewer's SessionWatchdog is tested on (SessionWatchdogTests.cs)."""
+    def test_the_shared_sessions_are_judged_as_the_game_expects(self):
+        sessions = json.loads((Path(log_watchdog.__file__).with_name("log_watchdog_vectors.json")).read_text())["sessions"]
+        self.assertGreaterEqual(len(sessions), 8)
+        for session in sessions:
+            got = sorted({(h.rule, h.severity, h.count) for h in log_watchdog.check(session["lines"], warn_only={})})
+            expected = sorted((e["rule"], e["severity"], e["count"]) for e in session["expect"])
+            self.assertEqual(got, expected, session["name"])
+
+    def test_every_rule_of_the_file_has_a_check_and_every_pattern_its_prefilter(self):
+        self.assertEqual([r.name for r in log_watchdog.RULES], [r["name"] for r in log_watchdog._SPEC["rules"]])
+        for name, pattern in log_watchdog._SPEC["patterns"].items():
+            self.assertTrue(pattern["contains"], name)
+        for session in json.loads(Path(log_watchdog.__file__).with_name("log_watchdog_vectors.json").read_text())["sessions"]:
+            for line in session["lines"]:  # a line a pattern matches holds one of its prefilter literals (the game matches only those)
+                for name, pattern in log_watchdog._SPEC["patterns"].items():
+                    if re.search(pattern["regex"], line):
+                        self.assertTrue(any(lit in line for lit in pattern["contains"]), (name, line))
+
+
+SECTION = """# Bug report 2026-12-09 12:00:00
+
+## Game state when the report key was pressed
+
+| | |
+| --- | --- |
+| Build | x |
+
+## Log watchdog (whole session)
+
+The log watchdog's rules counted over all 9120 log lines since the game started. 2 hit(s).
+
+| Rule | Severity | Count | Subject | First (UTC) | Last (UTC) |
+| --- | --- | ---: | --- | --- | --- |
+| heartbeat-after-destroy | fail | 1034 | heartbeat of oid:a1a1a1a1a1a1a1a1a1a1... ran 1034 times after its object-destroyed line | 2026-12-05T17:11:06.145Z | 2026-12-05T17:40:01.000Z |
+| repeated-refused-talk | warn | 13 | dialog start refused 13 times (a \\| b) for script 1324 | 2026-12-05T17:12:00.000Z | 2026-12-05T17:13:00.000Z |
+
+## Files
+"""
+
+
+class ReportSectionTests(unittest.TestCase):
+    def test_the_section_rows_are_read_as_hits(self):  # the row text is the one SessionWatchdogTests expects from the viewer
+        hits = log_watchdog.report_section_hits(SECTION, warn_only={})
+        self.assertEqual([(h.rule, h.severity, h.count) for h in hits], [("heartbeat-after-destroy", "fail", 1034), ("repeated-refused-talk", "warn", 13)])
+        self.assertIn("(a | b)", hits[1].what)
+        self.assertIn("whole session, first 2026-12-05T17:11:06.145Z", hits[0].format())
+
+    def test_a_clean_section_is_no_hit_and_no_section_is_none(self):
+        self.assertEqual(log_watchdog.report_section_hits("## Log watchdog (whole session)\n\nNo hit.\n\n## Files\n"), [])
+        self.assertIsNone(log_watchdog.report_section_hits("# Bug report\n\n## Files\n"))
+
+    def test_warn_only_lowers_a_section_hit(self):
+        hits = log_watchdog.report_section_hits(SECTION, warn_only={"heartbeat-after-destroy": "#1"})
+        self.assertEqual(hits[0].severity, "warn")
+
+    def run_on(self, report: str | None, lines: list[str], as_folder: bool = False, log_name: str = "log.txt") -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "log.txt").write_text("\n".join(lines))
+            if report is not None:
+                (Path(folder) / "report.md").write_text(report)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = log_watchdog.run(mock.Mock(log=[folder if as_folder else str(Path(folder) / log_name)], rules=False))
+        return code, out.getvalue()
+
+    def test_a_report_taken_late_fails_on_its_section_though_the_log_slice_is_clean(self):  # AC1/AC2 of #4315
+        for as_folder in (False, True):
+            code, out = self.run_on(SECTION, ["nothing in the last 120 s"], as_folder)
+            self.assertEqual(code, 1)
+            self.assertIn("whole-session section", out)
+            self.assertIn("FAIL heartbeat-after-destroy x1034", out)
+
+    def test_a_report_without_a_section_is_read_from_its_log_and_a_slice_hit_is_not_counted_twice(self):
+        code, out = self.run_on("# Bug report\n", [destroyed()] + [heartbeat() for _ in range(3)])
+        self.assertEqual(code, 1)
+        self.assertNotIn("whole-session", out)
+        code, out = self.run_on(SECTION, [destroyed()] + [heartbeat() for _ in range(3)])
+        self.assertEqual(out.count("heartbeat-after-destroy x"), 1)
+        self.assertIn("x1034", out)
+        self.assertIn("repeated-destroy x", out)  # a rule the section does not name still reads the slice
 
 
 class CommandTests(unittest.TestCase):
