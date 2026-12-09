@@ -1130,7 +1130,7 @@ First part of slice 6 of epic [#3523](https://github.com/Simarglok/arcanum-steam
 Ledger [IAR1–IAR6](../research/ledger/scripts.md#an-effect-applied-inside-its-action-on-the-use-host-arc-script-4090).
 
 - `ScrRunOptions.ApplyAtAction`: the interpreter offers an adjust reaction (31) to the host as its line runs. What the host applies is not among the run's effects; what it declines is collected as before. A request that would pass an earlier collected one (an object state naming the NPC; an effect change, adjust stat, blessing or curse of the PC) is not offered.
-- The use host sets it on its object-point runs, so a later get reaction of the run reads the change (installed: the dying script 2866 through 1961). Heartbeat, item, tile, sector and slide runs and the examine probe do not set it; the dialog and deferred-call runs set it for make follow only (below).
+- The use host sets it on its object-point runs, so a later get reaction of the run reads the change (installed: the dying script 2866 through 1961). Item runs and the examine probe do not set it; the heartbeat, new-sector, tile, sector and slide runs set it with the make follow and fade (ARC-SCRIPT-4093); the dialog and deferred-call runs set it for make follow only (below).
 - A half-applied run: a change applied at its action stays whatever the rest of the run comes to; the collected effects keep their rule (left unapplied whole when the host refuses one).
 - **NOT READY:** every other effect is applied after the run. No installed use-host object-point run sees the difference (IAR4), so it is not built.
 
@@ -1152,7 +1152,8 @@ Ledger [IAD1–IAD4](../research/ledger/scripts.md#effects-applied-inside-their-
 
 ## The tile, sector, heartbeat, new-sector and slide runs (ARC-SCRIPT-4093)
 
-Ledger [IAT1–IAT6](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
+Ledger [IAT1–IAT10](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
 
-- No installed run of these hosts has a later line that sees an effect of an earlier one applied late (a static read, not pinned, within the bounds of IAT3 and IAT4), so nothing was built.
-- **NOT READY:** the heartbeat, tile, sector and slide runs apply every effect after the run; the new-sector run is offered the adjust reaction only.
+- No installed run of these hosts has a later line that sees an effect of an earlier one applied late (a static read, not pinned, within the bounds of IAT3 and IAT4), so the reach check built nothing; the owner ordered the slice anyway (2026-12-09), which offers these runs an adjust reaction, a make follow and a fade at their line (`AreaUseScriptHost.ImmediateRun`, IAT7), as the dialog and deferred-call runs.
+- The engine asserts its frame thread: `ScrEngineThread` is bound by the viewer, and every dispatcher entry throws from another thread (IAT10).
+- **NOT READY:** every other effect of these runs (kill, toggle, destroy, create, item moves, writes, damage) is applied after the run, with the interpreter's overlay sets standing in (IAT8, #4094).
