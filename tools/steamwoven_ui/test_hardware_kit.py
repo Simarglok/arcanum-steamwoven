@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import math
+import tempfile
+from pathlib import Path
 import unittest
 from unittest import mock
 
@@ -102,6 +104,16 @@ class RingTests(unittest.TestCase):
         right = [i for i in solid if i > 177]
         self.assertAlmostEqual(max(right) - min(right) + 1, hk.RING_WIDTH * 318 / 89, delta=3)
         self.assertGreater(sum(row[max(right)][:3]), 90)   # the outermost solid pixel is brass, not a black rim
+
+    def test_a_trial_ring_width_thins_the_band_from_the_outside(self) -> None:
+        """ARC-UI-3296: `rule --ring-width W` builds the ring with a band of W original px: the inner edge stays on the lens circle, the outer edge comes in, the whole stays centred on the canvas."""
+        with mock.patch.object(hk, "RING_WIDTH", 3.4):
+            ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
+        row = [ring.pixel(x, 177) for x in range(354)]
+        right = [i for i, p in enumerate(row) if p[3] > 250 and i > 177]
+        self.assertAlmostEqual(min(right), 177 + 159, delta=2)                              # the inner edge is where the 5 px ring's was
+        self.assertAlmostEqual(max(right) - min(right) + 1, 3.4 * 318 / 89, delta=3)
+        self.assertEqual(hk.main(["rule", "--ring-width", "6", "--dry-run", "--local-root", str(Path(tempfile.gettempdir()) / "no-such-root")]), 1)   # wider than the canvas holds
 
     def test_the_light_closes_the_circle(self) -> None:
         for rho in (0.1, 0.4, 0.9):

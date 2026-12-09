@@ -53,6 +53,7 @@ LABEL_FONT = "/System/Library/Fonts/Supplemental/Arial.ttf"   # the labels of a 
 MANIFEST = HERE / "kit.json"
 
 # the lens ring
+RING_WIDTH_MAX = 5.0          # the widest band the part's canvas holds (LENS_PAD master px round the circle); a trial build (`rule --ring-width`) goes from 1 up to it
 RING_WIDTH = 5.0              # the ring's brass band, original px (the old art's band is about 4 px, its dark rim included)
 LENS_PAD = 18                 # master px added on every side of a lens art's square so the ring is whole (3 grid steps)
 BRASS_ROWS = 18               # the band's width in master px (RING_WIDTH x the lens scale), rows of the brass texture
@@ -618,6 +619,11 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
 
 def cmd_rule(args: argparse.Namespace) -> int:
+    global RING_WIDTH
+    if args.ring_width is not None:        # ARC-UI-3296: a trial of the lens ring's band width (original px; the inner edge stays on the lens circle); the kit's own width is RING_WIDTH
+        if not 1.0 <= args.ring_width <= RING_WIDTH_MAX:
+            raise KitError(f"--ring-width {args.ring_width}: from 1 up to {RING_WIDTH_MAX} original px (the part's canvas holds a band of that width at most)")
+        RING_WIDTH = args.ring_width
     local = args.local_root
     frames = args.frames or local / "census" / "frames"
     masters = local / "masters"
@@ -734,6 +740,7 @@ def main(argv: list[str] | None = None) -> int:
         s.add_argument("--dry-run", action="store_true")
         s.add_argument("--out", type=Path)
         s.add_argument("--zoom", type=int, default=2)
+        s.add_argument("--ring-width", type=float, help="rule only: build the lens rings with a band of this width (original px), for a trial in a local root of its own")
     args = parser.parse_args(argv)
     args.local_root = args.local_root or prompt_library.default_local_root()
     try:
