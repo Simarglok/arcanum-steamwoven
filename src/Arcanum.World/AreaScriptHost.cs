@@ -243,8 +243,12 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         return new((int)element.Words[2], (uint)element.Words[0], (uint)element.Words[1]);
     }
 
+    // ARC-SCRIPT-4269 (FM1): a companion body carried here and named by its home map (a deferred call's role) is an object of this host's map: the use host's one resolver
+    // (AreaUseScriptHost.Here) gives it this map's number; without a use host of this map, and for any other object, the reference stays as it is.
+    private ScrObjectRef Here(ScrObjectRef obj) => obj.Map != _map.RuntimeMap && Queries is { } host ? host.Here(obj) : obj;
+
     private AreaSpeaker? Speaker(ScrObjectRef critter) =>
-        critter.Map == _map.RuntimeMap ? _speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == critter.Code) : null;
+        Here(critter).Map == _map.RuntimeMap ? _speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == critter.Code) : null;
 
     /// <summary>ARC-WORLD-039: a deferred call's role as this host's object. The session moves a call's player and follower
     /// roles with the PC to another map, so the PC and this host's speakers are taken on this host's map by their ids; any
@@ -336,9 +340,9 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     public ScrTrapCheck CheckTrapBeforeUse(ScrObjectRef triggerer, ScrObjectRef attachee) => ScrTrapCheck.NoTrap;
     public bool IsTrapObject(ScrObjectRef attachee) => Queries?.IsTrapObject(attachee) == true;
     public ScrObjectRef? Player() => Pc;
-    // ARC-SCRIPT-1842 (0x45DE00): a speaker of this map follows the PC as the conversation state holds it, else the NPC leader the session holds for it (named on the speaker's map).
+    // ARC-SCRIPT-1842 (0x45DE00): a speaker of this map follows the PC as the conversation state holds it, else the NPC leader the session holds for it (named on this host's map, where the speaker stands).
     public ScrObjectRef? Leader(ScrObjectRef critter) => Speaker(critter) is not { } speaker ? null : _state.Follows(speaker.Index) ? Pc
-        : _session.QueryLeader(critter.Code) is { } leader && leader != PcCode ? new ScrObjectRef(critter.Map, leader) : null;
+        : _session.QueryLeader(critter.Code) is { } leader && leader != PcCode ? new ScrObjectRef(_map.RuntimeMap, leader) : null;
     /// <summary>ARC-SCRIPT-1899: one critter named by two maps is one object (the original keeps it wherever it stands, FM1): the PC and a mobile (its id is the object's own, <see cref="AreaConversationState.EntityId"/>) are told by their id, any other object by the reference.</summary>
     public static bool SameCritter(ScrObjectRef a, ScrObjectRef b) => a == b || a.Code == b.Code && (a.Code == PcCode || a.Code.StartsWith("oid:", StringComparison.Ordinal));
     public bool SameObject(ScrObjectRef a, ScrObjectRef b) => SameCritter(a, b);
@@ -371,13 +375,14 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
 
     /// <summary>ARC-SKILLS-009 (SX1, SX2): the PC's effective level from the session hero (0 without one; the run's set then has no get
     /// skill); an NPC of this host's map whose map data the viewer reads: from the sheet the session saved for it, else that map data,
-    /// with the map data's effects; 0 for any other object (an NPC whose map data is not read, a saved sheet included, or an object that
-    /// names another map, as a deferred call's role can).</summary>
+    /// with the map data's effects; ARC-SCRIPT-4269: a companion body carried here and named by its home map is such an NPC
+    /// (<see cref="Here"/>); 0 for any other object (an NPC whose map data is not read, a saved sheet included, or an object of
+    /// another map).</summary>
     public override int? SkillLevel(ScrObjectRef obj, int skill)
     {
         if (skill is < 0 or >= SkillRules.BasicCount + SkillRules.TechCount) return 0;
         if (obj == Pc) return _session.QueryHeroSkills() is { } hero ? hero[(Skill)skill].Level : 0;
-        return obj.Map == _map.RuntimeMap && _npcSheet?.Invoke(obj.Code) is { } npc ? _session.QueryNpcSkills(npc.Loaded, npc.Modifiers)[(Skill)skill].Level : 0;
+        return Here(obj).Map == _map.RuntimeMap && _npcSheet?.Invoke(obj.Code) is { } npc ? _session.QueryNpcSkills(npc.Loaded, npc.Modifiers)[(Skill)skill].Level : 0;
     }
 
     /// <summary>ARC-WORLD-2038 (ledger TT20): why the hero's teleport a dialog script or a deferred call asked for cannot be queued as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>), or null; null too while a transfer is
@@ -513,7 +518,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             // ARC-SCRIPT-3563 (slice 2d): every other request goes through the use host's one per-request path, as a use run applies it (the planned refusal checked it).
             if (request.Change != ScrObjectStateChange.GiveSpellMastery) return stateHost!.ApplyObjectState(request);
             if (request.Object == Pc) return AreaScriptSpells.GiveMastery(_session, null, request.Value);
-            return request.Object.Map != _map.RuntimeMap || _npcAdvancement?.Invoke(request.Object.Code) is not { } npc || AreaScriptSpells.GiveMastery(_session, npc, request.Value);
+            return Here(request.Object).Map != _map.RuntimeMap || _npcAdvancement?.Invoke(request.Object.Code) is not { } npc || AreaScriptSpells.GiveMastery(_session, npc, request.Value);
         }
         // ARC-SCRIPT-3562: create object and the sector and generator toggles through the use host's shared applier steps (TalkStateRefusal planned them), before the object requests (a transform among them destroys the object a creation may name, so they come first), as in a use run; unlike the use host's, they run before the fades.
         if ((effects.Creations.Count > 0 || effects.WorldChanges.Count > 0) && !stateHost!.ApplyCreationsAndWorldChanges(effects)) return Reject("a creation or a world toggle the session refused");
@@ -547,7 +552,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (ScrEffectApplier.ApplyCalls(_session, effects) is { } callsWhy) return Reject(callsWhy);
         // ARC-SCRIPT-016: the set auto level scheme requests (the shared applier).
         if (ScrEffectApplier.ApplySchemes(_session, effects, IsPc, request => _npcAdvancement?.Invoke(request.Code)) is { } schemeWhy) return Reject(schemeWhy);
-        // ARC-MAGIC-030 (SC5): each give spell mastery request in action order, for the PC or an NPC of this map whose advancement the viewer reads; any other object is ignored (the
+        // ARC-MAGIC-030 (SC5): each give spell mastery request in action order, for the PC or an NPC of this map (ARC-SCRIPT-4269: a carried body named by its home map included) whose advancement the viewer reads; any other object is ignored (the
         // original does nothing for an object that is not a PC or NPC). The spell-book rule decides; a session that cannot take the change stops the later steps.
         // ARC-SCRIPT-1563 (GT194–GT196): a script's damage and heal apply here too, in the action order of the requests: the use host's session path (victim, amount, type, unresistable; the victim's taking-damage script is asked, GT198).
         // The dialog opens after this (X11: the dialog action ends the run), so a talk's damage lands before the window.

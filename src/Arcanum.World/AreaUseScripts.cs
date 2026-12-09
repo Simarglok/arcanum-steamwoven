@@ -3464,7 +3464,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private bool OnShownMap(ScrObjectRef obj) => obj.Map == _shownMap || StandsHere(obj);
 
     // ARC-SCRIPT-4250: the name the world's hooks take a script's NPC by: a carried body named by its home map goes under the shown map's number, where the viewer holds it.
-    private ScrObjectRef Here(ScrObjectRef obj) => obj.Map != _shownMap && StandsHere(obj) ? new(_shownMap, obj.Code) : obj;
+    // ARC-SCRIPT-4269: the talk host names its own objects by it too.
+    internal ScrObjectRef Here(ScrObjectRef obj) => obj.Map != _shownMap && StandsHere(obj) ? new(_shownMap, obj.Code) : obj;
 
     /// <summary>ARC-SCRIPT-1563: whether the world gives the script damage (<see cref="ApplyScriptDamage"/>) this host applies; the dialog host asks before it applies anything, so a run it cannot finish is refused whole.</summary>
     public bool CanApplyScriptDamage => _world?.ScriptDamage is not null;
