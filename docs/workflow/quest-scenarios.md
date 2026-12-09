@@ -24,6 +24,10 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
   (`QuestTalk.RequestScripted`, the viewer's `BeginScriptedConversation`) after the frame. A dialog end binds the companion group again and the AI host follows with the next frame (`QuestWorld.CompanionsChanged`,
   as the viewer's `FinishConversation` and `AreaAiHostNow`). `UseRules(RuleMode)` switches the session's rule mode, `PlaceNpc` stands an NPC on a cell (set-ups).
 - `QuestHero` (headless twin of the viewer's hero adapter, see below) and `QuestTalk` (the dialog flow without its window).
+- Heartbeat watch, quest set-up and save and load (ARC-SCRIPT-4294, `QuestWorldSave.cs`): `WatchHeartbeat(script)` logs each run of a heartbeat script as a `heartbeat-run` event (only watched scripts: a heartbeat runs every
+  few frames) and names its NPC by the script; `ProbeDestroyed` and `ProbeAiTick` record whether the session holds the NPC destroyed and whether it still holds its AI tick; `QuestActions.SetQuest` writes a quest state through the session
+  (a set-up). `QuestWorld.SaveAndLoad()` goes through the **real** quick save and quick load of the session (`AreaQuickSave.Save` / `Load`: snapshot codec and `GameSessionOwner.Restore`, in a temporary folder) and returns a new world built over
+  the loaded session at the hero's saved cell (`QuestWorld.Open(..., loaded:)`); the old world is not used again.
 - `QuestActions`: what the hero does, each through the viewer's request path: `TalkTo` is an `ObjectClickRequest` and `WalkTo` a `WalkRequest` applied by `HeroRequestHost`, which starts the goal runs of
   `AreaHeroRunsHost` (the hero walks to the speaker on the table and the talk goal asks for the dialog); `Converse` chooses replies by response id as the dialog panel does; `Wait`/`WaitUntil` spend host frames
   of 50 ms. `Place` is the one set-up action (the viewer smokes' `AreaSmokePlace`): it stands the hero where the chain needs it.
@@ -52,7 +56,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 | Original: Doc stays | DOC4, DOC5 (`FarNpcWalkDoesNotStart`): the same, after `UseRules(Original)` (second test, rules taken from the payment talk on) | `at 1280` beyond 31 of 90218,84155; the reload of his sector that starts the walk (DOC5) is not run |
 | After the fight | #4145: Virgil follows the hero and a talk click on him opens his dialog | `dialog-open 1324` |
 
-Not in this slice (follow-ups under #4147): the halfling #4146 (#4294). The herbalist's dialog 1040 (#4187) is the scenario below.
+Not in this slice: the halfling of #4146 (script 2749 is the scenario below; script 1338, #4312) and the herbalist's dialog 1040 (#4187, also below).
 The Doc Roberts steps before the robbery used to end at his post (90218, 84155), which is where script 1342 sends him after the first talk; without the NPC tile scripts the kit never ran script 1654, which is
 what moves him on to the bank front in the viewer (the owner's play of 2026-12-05 had the hero talk to him there).
 
@@ -67,6 +71,26 @@ south of him, and walks to him through the shop's doors (`door-open` runs of the
 | The first talk | the replies that accept quest 1037: the hub's replies 2, 17, 33, 105 (set lf10), 205 and 354 (node 357 sets lf13), exit 358 (lf18, quest accepted); the low-intelligence hero's replies 6, 408, 419, 425, 441, 446, 453 | replies, `dialog-end 1040`, `quest 1037 Accepted` |
 | Set-up: the quest items | Bessie's shoe (name 5606) and the camera (name 5607) come from other quests the kit does not reach: they are created for the hero (`QuestActions.GiveItem`, as `AreaDialogShopStockRealDataTests` does) | `item-given` |
 | The second talk and the hand-over | the hub reply 37 (camera, line 8), 38 (shoe, line 16), 39 and node 374's reply 375 (both, camera first, line 8) and, for the low-intelligence hero, reply 422 (both at once, line 24): the hero hands the item over, the script resumes, `TransferNamedItem` moves it from him into his shop container, the follow-up node opens and the quest completes | `resumed 1040 line 8\|16\|24 Started`, `dialog-open 1040`, no `refused` (a refusal shows its reason: script, line, command, as the log and the bug report do, #4217), the item `stock` and the other one still with the hero, `quest 1037 Completed`, the exit's resume (line 15 or 23) |
+
+## The halfling's heartbeat (`QuestScenarioHalflingRealDataTests`, ARC-SCRIPT-4294)
+
+The owner's play check of 2026-12-05 (#4146): an NPC whose heartbeat destroys it kept running that heartbeat, 746 asks of script 2749 and 288 of script 1338 in one session. The NPC with heartbeat 2749 (and dying script 2072) is a placed halfling of the
+shown town window at 90239,84192, whose dialog is script 1278 and whose quest is 1059. The heartbeat's line 0 asks whether quest 1059 is Botched; if so line 1 destroys the NPC. Same shown map and kit as above, one world, then one world built over
+the saved and loaded session.
+
+| Step | What it covers | Events (ids) |
+| --- | --- | --- |
+| The hero walks beside him, talks and accepts quest 1059 | the walk request (the click's own walk does not reach him in the kit, see the drift list) and the replies 2, 31, 48, 52, 58, 61, 73 (the quest is mentioned), 86 (accepted), 91 | `dialog-open 1278`, the replies, `dialog-end 1278`, `quest 1059 Accepted`, `destroyed 2749 no` |
+| Set-up: the quest is botched, his own heartbeat destroys him | `QuestActions.SetQuest` writes Botched through the session; the next tick runs the heartbeat once, it destroys him, the destroy takes his AI tick | `quest-set 1059 Botched`, `heartbeat-run 2749`, `destroyed 2749 yes`, `ai-tick 2749 none` |
+| No heartbeat again in the same run | 1200 frames (60 s of host time) | no `heartbeat-run 2749`, `destroyed 2749 yes`, `ai-tick 2749 none` |
+| After a save and a load | `SaveAndLoad()`: still destroyed; the new world's AI host is built (it schedules a tick for him, which is dropped when due) and runs 1200 frames | `destroyed 2749 yes`, no `heartbeat-run 2749` |
+
+The set-up and why: the quest is botched by a call, not by the script that botches it. The only script that writes Botched for quest 1059 is his dying script 2072, so he would be dead, and a dead NPC has no heartbeat (the near test of the AI tick,
+0x4AD420, asks that it is alive), so the destroy of the owner's log cannot come from a dead one; how the owner's run botched the quest with him alive is not known (the log has no line for it). The step covers what #4146 fixed: the destroy by the NPC's own heartbeat,
+its AI tick and the dropped due tick, in the same run and after a load. Script 1338's NPC is not in the shown window (an instance scan of the window, of the town map's sector files and of its mobile aggregate found no attachment): #4312.
+
+Reverted locally (never committed): the #4146 fix is reverted in `GameSessionAi.cs` (`EndAiTicksOfDestroyed` removes no tick) and the due-event drop of the destroyed object (`GameSessionOwner.cs`, ARC-SCRIPT-4154, which would drop the stale tick too) is off.
+Then the step "his own heartbeat destroys him" fails on `ai-tick 2749 pending` (the destroyed NPC keeps its tick), and the two steps after it fail with a `heartbeat-run 2749` on every tick (60 s of frames in the run, again after the load).
 
 Reverted locally (never committed): PR #4222 (`TransferNamedItem`, `GameSessionScriptItems.cs`): all four hand-over steps fail with `refused 1040 ... transfer item between ... neither the hero, is not modelled`, `resumed ... ScriptEffectsRejected`, the item still with him and the
 quest `Accepted`; the steps before them pass.
@@ -120,5 +144,13 @@ Arcanum.World and retires the twin. The places:
 - **The herbalist (ARC-SCRIPT-4300).** Nothing new was lifted: the click, the door crossing and the talk are the paths above. The kit adds `QuestWorld.Open(..., intelligence)` (the hero's intelligence picks the dialog's reply set), the `refused` event
   (the shared refusal record's entries while a world is open, which clears the record at the open), the set-up `QuestActions.GiveItem` (the viewer's items come from other quests and shops) and `ShopContainer` (the container within ten cells of the NPC that lists wares, as the opt-in shop
   test finds it). The hero talks from the cell the kit's approach picks for a speaker (as the viewer's), and a barter or another window the dialog's replies could open is not opened (the viewer's window ends are not in `QuestTalk`).
+- **Save and load (ARC-SCRIPT-4294).** `QuestWorld.SaveAndLoad` writes and reads the session with the viewer's own `AreaQuickSave` (the codec and the restore are not copied), but what the viewer does around a load is a twin here: it keeps its hosts and
+  rebinds them to the loaded session (`AdoptLoadedSession`, `ReplaceAreaSession`: the inventory attach, the dialog host's `Rebind`, a new use-script host, the AI host built on its next frame), while the kit opens a **whole new world** (new hosts, a new
+  frame driver, a new log) over the loaded session at the hero's saved cell and builds the AI host when the scenario asks (`StartAi`). Host state the viewer would carry across the load (a pending heartbeat talk, the hover and overlay hosts) is not
+  carried; a save is refused as the session refuses it (held work settles first, as `SettleScriptWorkForSave` does for the AI host's queues only: no pick-pocket, lockpick or item-use pending, no bar lights, no hero's cast). The load takes the map's
+  rows again from the game folder; the other maps' carried records are not part of it. The AI scene has no `Removed`/`IsRemoved` set (the viewer's `AreaRemovedObjects`), so the new host schedules a tick even for a destroyed NPC; the session drops it
+  when due (the #4155 guard), which is what the step after the load covers.
+- **The halfling's walk (ARC-SCRIPT-4294).** The click on him (`TalkTo(1278)`) leaves the hero at 90235,84178 with no talk opened in 1200 frames; the plain walk (`WalkTo`) to the cell beside him arrives one cell short of the one named (90239,84189 for 90239,84190).
+  The viewer's own click was not tried, so whether it is a kit-only gap (the hero has no occupancy overlay, `QuestHero` picks the approach cell as for a speaker) is not known; the scenario walks to the cell beside him and clicks from there.
 - **Original mode.** The world is built with Steamwoven rules; the Original test switches the session's rules after the Steamwoven-only steps (the walk out of the house, SW1/DW3). The sector reload that starts the walk in the original (DOC5) is not run.
 - **Clock and session.** A synthetic clock profile and an invented half-elf hero; frames are 50 ms of host time with the frame step's clocks.

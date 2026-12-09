@@ -36,7 +36,9 @@ public sealed partial class QuestWorld
     {
         if (RowOf(npc) is not { } row) return true;
         var scrPoint = point == AiScriptPoint.Heartbeat ? ScrPoint.Heartbeat : ScrPoint.FirstHeartbeat;
-        if (Use.Slot(new(MapNumber, npc), scrPoint) is not { Script: > 0 }) return true;
+        if (Use.Slot(new(MapNumber, npc), scrPoint) is not { Script: > 0 } slot) return true;
+        // ARC-SCRIPT-4294: a run of a watched heartbeat script is an event.
+        if (scrPoint == ScrPoint.Heartbeat && _watchedHeartbeats.Contains(slot.Script)) Note(new("heartbeat-run", slot.Script.ToString()));
         var ran = Use.RunHeartbeat(row, scrPoint, Session.Rules.Scripts);
         if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport) return true;
         if (ran.Dialog is { } talk)
