@@ -109,24 +109,16 @@ public partial class TerrainViewerApp
         PlayPortalSound(portal, sound switch { DoorSound.Open => OpenableSoundAction.Open, DoorSound.Close => OpenableSoundAction.Close, _ => OpenableSoundAction.Locked });
 
     // The opener of the viewer's door starts (the hero's click and step): the hero's goal run is the slices S10 and S11's.
-    private const string DoorOpener = "hero";
+    private const string DoorOpener = AreaPortalSteps.HeroOpener;
 
     /// <summary>Per advance: the closed portals every started step crosses and may pass start their opening run (the open sound plays at its begin). ARC-DEV-138: the original starts the
     /// same goals 11, 12 and 70 for a walker (GT49, Q5 answered); the hero's walk is not a goal run yet (S10), so the viewer starts the door's run for it and charges nothing.</summary>
     private void NoteMapPortals(GridAdvance advance)
     {
         if (_areaPortals is not { } portals || _areaSession is not { } session || _areaDoors is not { } doors) return;
-        foreach (var evidence in advance.AreaEvidence)
-        {
-            if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) != Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) continue;
-            foreach (var portal in portals.CrossedClosed(session, evidence.Assessment))
-            {
-                var started = doors.Open(portal, DoorOpener);
-                // A start the table refuses must not leave the actor crossing a shut portal: the door opens at once instead.
-                if (!started) doors.OpenNow(portal);
-                GD.Print($"ARC-WORLD-051 portal opened by step entity={portal.Entity} frame={portal.OpenFrame} run={started}");
-            }
-        }
+        // ARC-SCRIPT-4298: the doors the steps cross are the shared AreaPortalSteps' (the headless quest kit calls it too).
+        foreach (var (portal, started) in AreaPortalSteps.OpenCrossed(portals, session, doors, advance, DoorOpener))
+            GD.Print($"ARC-WORLD-051 portal opened by step entity={portal.Entity} frame={portal.OpenFrame} run={started}");
     }
 
     /// <summary>ARC-AI-4169 (ledger DN3): a follower's own walk starts a step: each closed door the step crosses is used by the follower (the door's trap and use script, 0x428A10) and starts
@@ -134,16 +126,9 @@ public partial class TerrainViewerApp
     private bool OpenCompanionDoors(string entity, Arcanum.Data.Traversal.AreaStepAssessment step)
     {
         if (_areaPortals is not { } portals || _areaSession is not { } session || _areaDoors is not { } doors) return true;
-        var crossed = portals.CrossedClosed(session, step, open: true).Where(portal => !doors.DoorBusy(portal.Entity)).ToArray();
-        // Every use first, so a step that a second door refuses leaves the first one shut.
-        if (!crossed.All(portal => doors.UseDoor(entity, portal.Entity))) return false;
-        foreach (var portal in crossed)
-        {
-            var started = doors.Open(portal, entity);
-            if (!started) doors.OpenNow(portal);
-            GD.Print($"ARC-AI-4169 follower-door entity={entity} portal={portal.Entity} run={started}");
-        }
-        return true;
+        var (allowed, opened) = AreaPortalSteps.OpenForFollower(portals, session, doors, entity, step);
+        foreach (var (portal, started) in opened) GD.Print($"ARC-AI-4169 follower-door entity={entity} portal={portal.Entity} run={started}");
+        return allowed;
     }
 
     /// <summary>

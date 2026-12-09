@@ -285,7 +285,7 @@ public partial class TerrainViewerApp
             ArmourScripts = RunArmourScripts,
             // ARC-WORLD-115: the hero's companions here fight beside it, stepping and turning through their own walk (ARC-WORLD-119: the
             // free ones act as any NPC through the same walk).
-            Followers = _areaCompanions is { } followerGroup ? new AiFollowers(followerGroup, () => _areaCompanions, chart) : null,
+            Followers = _areaCompanions is { } followerGroup ? new AreaAiFollowers(followerGroup, () => _areaCompanions, chart) : null,
             // ARC-RENDER-038: an NPC's attack plays its body's attack ART for its animation and the weapon it shows.
             AttackArt = NpcAttackArt,
             AlertedSound = AiAlertedSound,
@@ -313,23 +313,6 @@ public partial class TerrainViewerApp
         var speaker = ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null;
         var merchant = BarterOpen && _barter is { } barter ? barter.Merchant : null;
         return AreaAiPartnerRules.Partner(speaker, merchant?.Entity, merchant?.Follower == true, ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null);
-    }
-
-    /// <summary>ARC-WORLD-115: the companions of the shown map the AI host runs (ARC-WORLD-119: every one standing here, following,
-    /// waiting or free), with their home map data's world cell; their steps and turns go to the group's walk (chart cells).</summary>
-    private sealed class AiFollowers(AreaCompanionGroup group, Func<AreaCompanionGroup?> now, AreaChart chart) : IAreaAiFollowers
-    {
-        public IReadOnlyList<AreaAiNpc> Npcs { get; } = group.Companions
-            .Select(c => new AreaAiNpc(c.Entity, c.Speaker.Row, World(chart.ToWorld(c.Origin)))).ToArray();
-
-        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) =>
-            now()?.StepTo(entity, chart.ToChart(new(next.X, next.Y)), running, sneaking, passesCritters) == true;
-
-        public void Face(string entity, CellCoord toward) => now()?.FaceTo(entity, chart.ToChart(new(toward.X, toward.Y)));
-
-        public bool Jump(string entity, CellCoord cell) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y))) == true;
-
-        private static CellCoord World(Arcanum.Data.Traversal.AreaStepCell cell) => new(checked((int)cell.X), checked((int)cell.Y));
     }
 
     /// <summary>

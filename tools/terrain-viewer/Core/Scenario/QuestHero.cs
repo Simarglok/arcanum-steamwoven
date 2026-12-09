@@ -20,14 +20,15 @@ public sealed class QuestHero : IHeroActions, IAreaHeroRunsViewer
     private readonly DiagnosticGridActor _actor;
     private readonly Func<string, CellCoord?> _cellOf;
     private readonly Func<AreaAiHost?> _ai;
+    private readonly Action<GridAdvance> _advanced;
     private readonly GridInputQueue _input = new();
     private RouteFollower? _route;
     private (int Facing, CellCoord Cell)? _turned;
     private int _frame;
 
-    internal QuestHero(GameSessionOwner session, DiagnosticGridActor actor, Func<string, CellCoord?> cellOf, Func<AreaAiHost?> ai)
+    internal QuestHero(GameSessionOwner session, DiagnosticGridActor actor, Func<string, CellCoord?> cellOf, Func<AreaAiHost?> ai, Action<GridAdvance> advanced)
     {
-        _session = session; _actor = actor; _cellOf = cellOf; _ai = ai;
+        _session = session; _actor = actor; _cellOf = cellOf; _ai = ai; _advanced = advanced;
         Requests = new HeroRequestHost(this);
         Runs = new AreaHeroRunsHost(session, this);
     }
@@ -77,6 +78,7 @@ public sealed class QuestHero : IHeroActions, IAreaHeroRunsViewer
             var advance = _actor.Advance(until, input);
             if (advance.Movement.Status != MovementStatus.Completed) throw new InvalidOperationException($"QUEST_GRID_{advance.Movement.Status}_{advance.Movement.Failure?.Kind}");
             WriteLocation(grid);
+            _advanced(advance);
             return advance;
         }
         if (batches.Length > 0 || (route.Status == RouteFollowStatus.Following && _input.HasPending)) route.Observe(Run(frontier, batches).Movement);

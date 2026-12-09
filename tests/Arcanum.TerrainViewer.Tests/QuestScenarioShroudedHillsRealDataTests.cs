@@ -17,6 +17,8 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     private const int Virgil = 1324, Doc = 1280;
     private static readonly CellCoord TownArea = new(90226, 84176), House = new(90208, 84148), BankFront = new(90240, 84183), OnlyWayOut = new(90214, 84152);
     // "At once": the walk out of the house took about 30 frames (1.5 s) and the whole way to the bank front about 600 frames (30 s) when written; the limits leave room for a slower route, not for a second talk.
+    private static readonly CellCoord InTheBank = new(90247, 84175);
+    private static readonly CellCoord[] Robbers = [new(90248, 84172), new(90250, 84174), new(90244, 84174)];
     private const int AtOnce = 300, ToTheBank = 900;
     // The robbery talk: the reply that agrees to throw in (the first of the list the turn offers), then the reply that sets off with no action of its own.
     private static readonly int[] RobberyReplies = [153, 154, 155, 266, 268];
@@ -59,6 +61,16 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
             world.ProbeLeader(Doc);
         }, [new("reply", "1280", "153"), new("dialog-end", "1280"), new("resumed", "1280", "line 16 Started"), new("dialog-open", "1280"), new("reply", "1280", "266"), new("dialog-end", "1280"),
             new("resumed", "1280", "line 21 ScriptEnded"), new("quest", "1060", "Accepted"), new("leader", "1280", "pc")]),
+        new("the robbery fight: the hero passes the bank doors, the robbers come, Virgil fights and their deaths set flag 2108", world =>
+        {
+            foreach (var cell in Robbers) if (world.EntityAt(cell) is { } robber) world.Name(robber, "robber");
+            // Inside the bank the hero steps on the tile of script 1303, which sets flag 2124 (the robbery has begun) before script 1301's timer ends the quest.
+            world.WalkTo(InTheBank, 600);
+            world.WaitUntil(() => world.Flag(2108), 4000);
+            world.ProbeFlag(2108);
+        }, [new("tile-script", "pc", "90248,84177 ScriptEnded"), new("danger-hook", "1324", "13 RunDefault"), new("first-hit", "1324", "robber"), new("dying", "robber", "1323 RunDefault"),
+            new("dying", "robber", "1323 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("flag", "2108", "set")]),
+        new("the fight is over: Virgil follows the hero and can be talked to", world => world.TalkTo(Virgil), [new("dialog-open", "1324")]),
     ];
 
     [TestMethod, TestCategory("RealData")]
