@@ -83,4 +83,20 @@ public static class QuestProbes
         var near = at is { } here && Math.Max(Math.Abs(here.X - cell.X), Math.Abs(here.Y - cell.Y)) <= range;
         world.Note(new("at", dialogScript.ToString(), near ? $"within {range} of {cell.X},{cell.Y}" : $"{at?.X},{at?.Y}"));
     }
+
+    /// <summary>Records whether the NPC of <paramref name="dialogScript"/> stands farther than <paramref name="range"/> cells from <paramref name="cell"/> (an <c>at</c> event naming the cell), or else where it stands.</summary>
+    public static void ProbeBeyond(this QuestWorld world, int dialogScript, CellCoord cell, int range)
+    {
+        var at = world.CellOf(world.EntityOf(dialogScript));
+        var beyond = at is { } here && Math.Max(Math.Abs(here.X - cell.X), Math.Abs(here.Y - cell.Y)) > range;
+        world.Note(new("at", dialogScript.ToString(), beyond ? $"beyond {range} of {cell.X},{cell.Y}" : $"{at?.X},{at?.Y}"));
+    }
+
+    /// <summary>Records whom the NPC of <paramref name="dialogScript"/> follows (a <c>leader</c> event: the leader's name in the session, or none).</summary>
+    public static void ProbeLeader(this QuestWorld world, int dialogScript) =>
+        world.Note(new("leader", dialogScript.ToString(), world.Session.QueryPcLeader(world.EntityOf(dialogScript)) ?? "none"));
+
+    /// <summary>Records the state of the quest <paramref name="quest"/> in the session (a <c>quest</c> event).</summary>
+    public static void ProbeQuest(this QuestWorld world, int quest) =>
+        world.Note(new("quest", quest.ToString(), world.Session.QueryQuest(quest)?.State.ToString() ?? "none"));
 }

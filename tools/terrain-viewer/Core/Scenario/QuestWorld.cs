@@ -24,6 +24,7 @@ public sealed class QuestWorld : IDisposable
     private readonly ContentStack _stack;
     private readonly ScriptContent _content;
     private AreaAiHost? _ai;
+    private AreaMapTransfers? _transfers;
     private AreaCompanionData? _companions;
     private EntityNear _near = null!;
     private string _module = "", _root = "";
@@ -107,8 +108,12 @@ public sealed class QuestWorld : IDisposable
         talk.Scripts.QueryHost = () => use;
         var events = new AreaEventWorld(() => combat, () => talk, ai: () => self?._ai);
         var driver = AreaFrameDriver.Create(session, events);
+        // The tile scripts an AI-host mover enters run with it as the triggerer, as the viewer's StartMapTransfers wires them (ARC-SCRIPT-046): Doc Roberts' own exit tiles send him to the bank.
+        var transfers = load.MapTransitions is { } transitions && load.MapDestinations is { } destinations
+            ? new AreaMapTransfers(new(area.Snapshot, steps, area.Plan.Chart), transitions, destinations, load.MapTemplateScripts) : null;
+        if (transfers is not null) transfers.CritterTileRunner = (placed, critter) => use.RunPlaced(placed, session.Rules.Scripts, _ => "a teleport from a tile an NPC entered is not modelled", critter);
         var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, use, events, driver, hero, launch);
-        self = made;
+        self = made; made._transfers = transfers;
         made.Dialog = new QuestTalk(made);
         made.Actions = new QuestHero(session, hero, entity => made.CellOf(entity), () => made._ai);
         made._companions = data.Data; made._near = near; made._module = module; made._root = root;
@@ -155,7 +160,20 @@ public sealed class QuestWorld : IDisposable
         foreach (var asked in Actions.TalkAsked.ToArray())
             if (Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == asked) is { } speaker) Dialog.Request(speaker);
         Actions.TalkAsked.Clear();
+        RunNpcTileScripts();
         DrainFloats();
+    }
+
+    // The viewer's RunNpcTilePending (TerrainViewerAi.cs): the tile script of the cell an AI-host mover was placed on, run for it; a refused or dead NPC runs nothing. Notices wait while a conversation is open.
+    private void RunNpcTileScripts()
+    {
+        if (_ai is not { } ai || _transfers is null || Dialog.Open is not null) return;
+        foreach (var notice in ai.TakeEnteredNotices())
+        {
+            if (notice.Cell is not { } at || ai.Gone(notice.Npc) || ai.DeadCritter(notice.Npc)) continue;
+            if (_transfers.EnterByCritter(new(at.X, at.Y), notice.Npc) is not { } ran) continue;
+            Note(new("tile-script", ScriptOf(notice.Npc), $"{at.X},{at.Y} {ran.Outcome}"));
+        }
     }
 
     /// <summary>Records the lines the runs applied since the last call as <c>said</c> events (speaker's dialog script, then script and line of the DLG line).</summary>
