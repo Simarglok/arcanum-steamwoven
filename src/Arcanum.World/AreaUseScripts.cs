@@ -1828,8 +1828,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var npc = new ScrObjectRef(_shownMap, entity);
+            var removalFrom = _removalMessages.Count;
             var run = ScrDispatcher.RunObject(new(point, npc, npc, null), this, ImmediateRun(rules));
-            return Finish(run, _ => "a teleport from a heartbeat script is not modelled", writeback => WriteObjectSlot(writeback, npc), npc);
+            return Finish(run, _ => "a teleport from a heartbeat script is not modelled", writeback => WriteObjectSlot(writeback, npc), npc, removalFrom: removalFrom);
         }
         finally { _clicked = null; }
     }
@@ -2005,8 +2006,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (follower.Code, row);
         try
         {
+            var removalFrom = _removalMessages.Count;
             var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, ImmediateRun(rules));
-            return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower);
+            return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower, removalFrom: removalFrom);
         }
         finally { _clicked = previous; }
     }
@@ -2674,8 +2676,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
+        var removalFrom = _removalMessages.Count;
         var run = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), this, ImmediateRun(_session.Rules.Scripts, admission));
-        var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, takesSlides: true);
+        var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, takesSlides: true, removalFrom: removalFrom);
         if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
         return finished;
     }
@@ -2751,11 +2754,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // file seen so far.
         var slot = PlacedSlot(placed);
         var options = ImmediateRun(rules);
+        var removalFrom = _removalMessages.Count;
         var run = placed.Trigger == MapTransitionTrigger.TileEntry
             ? ScrDispatcher.RunTile(new(slot, triggerer ?? Pc), this, options)
             : ScrDispatcher.RunSector(new(slot, Pc), this, options);
         var source = placed.Trigger == MapTransitionTrigger.TileEntry ? ScrSource.Tile : ScrSource.Sector;
-        return Finish(run, teleportRefusal, writeback => WritePlacedSlot(writeback, placed, source));
+        return Finish(run, teleportRefusal, writeback => WritePlacedSlot(writeback, placed, source), removalFrom: removalFrom);
     }
 
     /// <summary>
@@ -2780,8 +2784,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return new(outcome, null, [], null, detail);
     }
 
-    private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null, bool takesSlides = false, bool takesDialog = true)
+    private int? _runRemovalFrom;
+
+    private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null, bool takesSlides = false, bool takesDialog = true, int? removalFrom = null)
     {
+        // ARC-SCRIPT-4357 (IAT11, review): the remove-item lines of a destroy applied at its line join the run's own, so the bracket of FinishRun starts where the dispatch did.
+        _runRemovalFrom = removalFrom;
+        var atLineFailed = removalFrom is null ? null : _atLineFailed;
+        if (removalFrom is not null) _atLineFailed = null;
         // ARC-SCRIPT-3915: a run nested in another's apply (a destroy point, a kill's dying script) is no part of the outer run's transform.
         var outer = _transforming;
         _transforming = null;
@@ -2791,12 +2801,21 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         AreaScriptedUse finished;
         try
         {
+            if (atLineFailed is { } failedAtLine)
+            {
+                // The request applied in part at its line: the rest of the run is left unapplied, as a refused run's.
+                RefusedRequest = failedAtLine;
+                finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {failedAtLine.Change} of {failedAtLine.Object.Code} failed at its line");
+            }
+            else
             finished = _thrown is null && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
                 && run.Effects.ObjectStates.Any(request => request.Change == ScrObjectStateChange.Transform)
                     ? FinishTransforming(run, teleportRefusal, write, attachee, takesSlides, takesDialog)
                     : FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);
         }
-        finally { _transforming = outer; }
+        finally { _transforming = outer; _runRemovalFrom = null; }
+        // A run that ended before its bracket (refused early) leaves no at-line line behind in the long-lived list.
+        if (removalFrom is { } mark && _removalMessages.Count > mark) _removalMessages.RemoveRange(mark, _removalMessages.Count - mark);
         var refusal = new AreaScriptRefusal(_applyRefused, run.Effects.OriginOf(RefusedRequest));
         (RefusedRequest, _applyRefused) = (outerRefused, outerWhy);
         // ARC-SCRIPT-3555: a host rejection of a finished run's effects goes to the run-time record with the reason this host knows 
@@ -2878,6 +2897,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private AreaScriptedUse FinishRun(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee, bool takesSlides, bool takesDialog)
     {
+        var takenRemovalFrom = _runRemovalFrom;
+        _runRemovalFrom = null;
         // ARC-SCRIPT-018: a call that ended the dispatch (an unreadable callee, the call bound) applied nothing: not a run.
         if (run.Stop is ScrStop.UnreadableScript or ScrStop.CallDepth)
             return new(AreaScriptedUseOutcome.Refused, null, [], run, $"script {run.Script}: {run.Stop}");
@@ -2964,7 +2985,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             || Row(owner) is not { } held || !KeepsSlot(held, w.Point) || WriteBaseline(held, owner.Code, w.Point) is null) is { } unkept && (RefusedRequest = unkept) is not null)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: the point {unkept.Point} slot of {unkept.Attachee?.Code ?? "no object"} a callee or a change script wrote is not kept (no loaded element)");
         // ARC-SCRIPT-2881: the lines the used-up item's remove-item script (28) printed with the deletion follow the run's own, also when a later action of the run was refused (the deletion and its 28 are committed by then).
-        var removalFrom = _removalMessages.Count;
+        var removalFrom = Math.Min(_removalMessages.Count, takenRemovalFrom ?? int.MaxValue);
         var applied = Apply(effects, write);
         var removalLines = _removalMessages.GetRange(removalFrom, _removalMessages.Count - removalFrom);
         _removalMessages.RemoveRange(removalFrom, removalLines.Count);
@@ -3098,9 +3119,18 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private bool ApplyAtActionOrFollow(ScrObjectStateRequest request) => request.Change switch
     {
         ScrObjectStateChange.MakeFollow => MakeFollowRefusal(request) is null && ApplyObjectState(request),
-        ScrObjectStateChange.Kill or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Destroy => ObjectStateRefusal([], [request]) is null && ApplyObjectState(request),
+        ScrObjectStateChange.Kill or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Destroy => ObjectStateRefusal([], [request]) is null && ApplyAtLine(request),
         _ => ApplyAtAction(request),
     };
+
+    // A request the host planned but whose apply failed may have run its raised scripts and changed state: it is not collected again (the finish would repeat it), the run is refused at its finish.
+    private ScrObjectStateRequest? _atLineFailed;
+
+    private bool ApplyAtLine(ScrObjectStateRequest request)
+    {
+        if (!ApplyObjectState(request)) _atLineFailed ??= request;
+        return true;
+    }
 
     private bool ApplyAtAction(ScrObjectStateRequest request)
     {
