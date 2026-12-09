@@ -573,7 +573,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (!ScrEffectApplier.ApplyObjectStates(effects, request => { if (ApplyObjectState(request)) return true; failedState = request; return false; }, statesDone))
             return Reject("an object-state change failed", failedState is { } failed ? $"{failed.Change} of {failed.Object.Code} failed" : null, effects.OriginOf(failedState));
         foreach (var write in effects.SlotWrites)
-            if (!stateHost!.WriteObjectSlot(write)) return Reject("the use host refused an object slot write");
+            if (!stateHost!.WriteObjectSlot(write)) return Reject("the use host refused an object slot write", origin: effects.OriginOf(write));
         // ARC-SCRIPT-3565 (SX3): the use item with skill requests start through the use host (TalkStateRefusal planned them), after the run's other object effects, as a use run does.
         ScrEffectApplier.ApplySkillUses(effects, use => LastSkillUse = stateHost!.StartSkillUse(use));
         // ARC-TECHNOLOGY-005: the start schematic UI requests (the shared applier); an NPC that is no speaker still has its session PC leader (the use host's answer), a speaker also the follow state the conversation holds.

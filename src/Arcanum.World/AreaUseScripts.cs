@@ -2829,7 +2829,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             var tail = FinishRun(run.WithEffects(named.Rebind(transforming.Placeholder, made)), teleportRefusal, _ => true, made, takesSlides, takesDialog);
             if (tail.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)
                 own = own with { Lines = [.. own.Lines, .. tail.Lines], Printed = [.. own.Printed, .. tail.Printed], NpcTeleports = [.. own.NpcTeleports, .. tail.NpcTeleports] };
-            else transforming.LeftOut.Add(tail.Detail);
+            else
+            {
+                // ARC-SCRIPT-4217: a failed apply of the tail keeps its reason in the left-out note.
+                transforming.LeftOut.Add(_applyRefused is { } tailWhy ? $"{tail.Detail}: {tailWhy}" : tail.Detail);
+                _applyRefused = null;
+            }
         }
         // A run already rejected is recorded once, by Finish.
         if (transforming.LeftOut.Count == 0 || own.Outcome is not (AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)) return own;
@@ -2949,13 +2954,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 + (dialog.Npc?.Code ?? "no NPC") + (npcTeleports.Count > 0 ? " and a teleport of an NPC" : "") + " is not modelled");
         // ARC-SCRIPT-052: a conversation with an NPC destroyed (before or by this run) is not modelled (the view no longer has him).
         if (effects.Dialog is { Npc: { } talker } && (AlreadyDestroyed(talker)
-            || effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Destroy && r.Object == talker)))
+            || effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Destroy && r.Object == talker))
+            && (RefusedRequest = effects.Dialog) is not null)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: a conversation with the destroyed {talker.Code} is not modelled");
         // A slot a callee's dialog stored, or (ARC-SCRIPT-047) a call-ex run changed, is kept as the object's map changes of that point, which
         // need its loaded element; a point the host does not keep, or an object without the element (the original writes its sparse
         // attachment array; the host makes only an NPC's heartbeat element, CreatesElement), leaves the run unapplied, checked before anything applies.
         if (effects.SlotWrites.FirstOrDefault(w => IsThrownItemSlot(w) ? !CanKeepThrownItemSlot(w) : w.Source != ScrSource.Object || w.Attachee is not { } owner
-            || Row(owner) is not { } held || !KeepsSlot(held, w.Point) || WriteBaseline(held, owner.Code, w.Point) is null) is { } unkept)
+            || Row(owner) is not { } held || !KeepsSlot(held, w.Point) || WriteBaseline(held, owner.Code, w.Point) is null) is { } unkept && (RefusedRequest = unkept) is not null)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: the point {unkept.Point} slot of {unkept.Attachee?.Code ?? "no object"} a callee or a change script wrote is not kept (no loaded element)");
         // ARC-SCRIPT-2881: the lines the used-up item's remove-item script (28) printed with the deletion follow the run's own, also when a later action of the run was refused (the deletion and its 28 are committed by then).
         var removalFrom = _removalMessages.Count;
