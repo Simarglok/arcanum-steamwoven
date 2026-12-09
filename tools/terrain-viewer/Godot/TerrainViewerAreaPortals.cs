@@ -57,14 +57,16 @@ public partial class TerrainViewerApp
         var stamp = (area, session);
         if (!Equals(stamp, _areaPortalsStamp))
         {
-            _areaPortalsStamp = stamp; _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
-            if (_areaDoors is not null) { _retiredDoors = _areaDoors; _retiredDoorsAge = 0; }
-            // ARC-SCRIPT-4292: the portals, the door host and its AI-host hooks are the shared assembly's; the hero's and the openers' sides are the viewer's.
-            (_areaPortals, _areaDoors) = WorldAssembly.Doors(session, area.Snapshot, area.Plan, () => _aiHost, DoorCritterCells, PlayDoorSound, (portals, doors) =>
+            // ARC-SCRIPT-4292: the portals, the door host and its AI-host hooks are the shared assembly's; the hero's and the openers' sides are the viewer's. Built first: a throw leaves the stamp, so the next frame retries.
+            var (builtPortals, builtDoors) = WorldAssembly.Doors(session, area.Snapshot, area.Plan, () => _aiHost, DoorCritterCells, PlayDoorSound, (portals, doors) =>
             {
                 portals.UnlockScripts = PortalUnlockScript;
                 doors.HeroUse = HeroDoorUse; doors.HeroScript = HeroDoorScript; doors.HeroNotice = HeroDoorNotice; doors.OpenerScript = OpenerDoorScript;
             });
+            _areaPortals = builtPortals;
+            _areaPortalsStamp = stamp; _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
+            if (_areaDoors is not null) { _retiredDoors = _areaDoors; _retiredDoorsAge = 0; }
+            _areaDoors = builtDoors;
             DisarmLockpicks();
             GD.Print($"ARC-WORLD-051 portals bound map={_readyMapName} portals={_areaPortals.All.Count} multi-frame={_areaPortals.All.Count(p => p.Frames.Count > 1)}");
         }
