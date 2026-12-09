@@ -1188,3 +1188,6 @@ tools/terrain-viewer/Godot/TerrainViewerWeaponBar.cs,WeaponBarButtonReleased,exe
 tools/terrain-viewer/Godot/TerrainViewerWeaponBar.cs,WeaponBarSlotEntered,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerWeaponBar.cs,WeaponBarSlotReleased,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerWeaponHitSmoke.cs,RunAreaWeaponHitStageAsync,exempt,reference
+src/Arcanum.World/HeroAdapter.cs,ProcessTurn,pending,
+src/Arcanum.World/HeroAdapter.cs,SnapFacing,pending,
+src/Arcanum.World/HeroAdapter.cs,IdleRestart,exempt,reference
