@@ -188,7 +188,7 @@ public partial class TerrainViewerApp
         if (_scriptTeleportQueue is { } teleports && ReferenceEquals(teleports.Session, session) && teleports.Map == CurrentAreaMap && teleports.Queue.Count > 0)
             return AreaQuickSave.NpcTeleportWaiting;
         // An automated run without its AI never runs the notices.
-        if (AiEnabled && (_npcTilePending.Any(n => n.Held) || (_aiHost is { } host && ReferenceEquals(host.Session, session) && host.HasEnteredNotices)))
+        if (AiEnabled && (_npcTilePending.Pending.Any(n => n.Held) || (_aiHost is { } host && ReferenceEquals(host.Session, session) && host.HasEnteredNotices)))
             return AreaQuickSave.TileScriptWaiting;
         return null;
     }

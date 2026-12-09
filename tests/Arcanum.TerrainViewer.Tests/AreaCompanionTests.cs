@@ -158,6 +158,35 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(new CellCoord(passes ? 6 : 5, 1), companion.Grid.State.CommittedCell);
     }
 
+    // ARC-SCRIPT-4298: the drive the viewer and the headless quest kit share names the tiles a companion's steps entered (for its tile scripts); without a chart it names none.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TheFrameDriveNamesTheTilesAHeldCompanionsStepEntered(bool withChart)
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create(Templates(f), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var companion = group.Companions.Single();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetCombatMode(session.Version, SessionCombatant.Critter(companion.Entity), true,
+            new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } }).Disposition);
+        group.HeldByAi = _ => true;
+        var pc = new AreaGridSession(f.Steps, SimulationTime.At(0), Step) { Occupancy = group.OccupancyForPc };
+        group.Drive(session, pc.State, SimulationTime.At(1, 4));
+        Assert.IsTrue(group.StepTo(companion.Entity, new(6, 1), false, passesCritters: true));
+        var entered = new List<AreaStepCell>();
+        var stepped = 0;
+        for (var t = 2; t <= 12; t++)
+        {
+            var driven = AreaCompanionFrame.Drive(group, session, pc.State, SimulationTime.At(t, 4), false, withChart ? AreaChart.Exterior : null);
+            entered.AddRange(driven.Entered.Select(e => e.Cell));
+            stepped += driven.Stepped.Count;
+        }
+        if (withChart) CollectionAssert.Contains(entered, AreaChart.Exterior.ToWorld(new(6, 1)), "the step onto the hero's tile");
+        else Assert.AreEqual(0, entered.Count);
+        Assert.AreEqual(0, stepped, "the AI host held the companion: its own steps were met when it began them");
+    }
+
     // ARC-DEV-105 (MIG9 S5): the AI host's catch-up move of a companion.
     [TestMethod]
     public void TheAiHostsJumpStandsTheCompanionOnTheCellAndEndsItsOrderedGoal()

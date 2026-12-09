@@ -1,0 +1,18 @@
+{
+  "_comment": "ARC-DEV-4315: the one source of the log watchdog's line patterns, thresholds and severities. tools/local_dev/log_watchdog.py (a log file) and the viewer's SessionWatchdog (counters over the whole session, written into a Ctrl+B report) both read it; log_watchdog_vectors.json holds synthetic sessions both must judge the same. A pattern uses only syntax Python re and .NET Regex share (positional groups); 'contains' lists literals of which every line of the pattern holds one (the game's cheap prefilter).",
+  "maxWidth": 220,
+  "destructiveChanges": ["Destroy", "Kill"],
+  "patterns": {
+    "destroyed": { "regex": "ARC-SCRIPT-2514 object-destroyed object=(\\S+)", "contains": ["ARC-SCRIPT-2514"] },
+    "heartbeat": { "regex": "ARC-WORLD-114 heartbeat npc=(\\S+) point=(\\d+) script=(\\d+) outcome=\\S+ states=(\\S*)", "contains": ["ARC-WORLD-114 heartbeat"] },
+    "refusedTalk": { "regex": "(?:ARC-UI-2030|ARC-SCRIPT-4156) dialog start refused: (.*?)(?: script=(\\d+))?\\s*$", "contains": ["dialog start refused"] },
+    "conversationOpened": { "regex": "ARC-SCRIPT-005 conversation status=(\\S+) detail=(.*?) phase=(\\w+)\\s*$", "contains": ["ARC-SCRIPT-005 conversation"] },
+    "processStart": { "regex": "ARC-DEV-047 build |ARC-WORLD-092 ai-host map=", "contains": ["ARC-DEV-047 build ", "ARC-WORLD-092 ai-host map="] }
+  },
+  "rules": [
+    { "name": "heartbeat-after-destroy", "severity": "fail", "threshold": 2, "doc": "heartbeat of a destroyed object (#4146)" },
+    { "name": "repeated-destroy", "severity": "fail", "threshold": 3, "doc": "the same destroy or kill asked again and again (#4146)" },
+    { "name": "repeated-refused-talk", "severity": "warn", "threshold": 3, "doc": "the same refused dialog start again and again (#4145)" },
+    { "name": "dialog-without-node", "severity": "fail", "threshold": 1, "doc": "a dialog window for a run that ended before any node" }
+  ]
+}

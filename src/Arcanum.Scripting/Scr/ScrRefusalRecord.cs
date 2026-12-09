@@ -44,6 +44,10 @@ public sealed class ScrRefusalRecord
     private readonly List<ScrRefusalEntry> _entries = [];
     private readonly Dictionary<(ScrRecordKind, int, int?, int?, string?, string, string), int> _index = [];
     private int _dropped;
+    /// <summary>The longest reason kept (ARC-SCRIPT-4217); the Ctrl+B report's cell takes as much.</summary>
+    public const int MaxReasonChars = 1_000;
+    // ARC-SCRIPT-4217: an object's entity id (a hash) does not make an entry of its own either.
+    private static readonly System.Text.RegularExpressions.Regex EntityIds = new("oid:[0-9a-f]{16,}", System.Text.RegularExpressions.RegexOptions.Compiled);
     private static readonly System.Text.RegularExpressions.Regex Digits = new("[0-9]+", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>Raised once for each new entry (not for a repeat), on the thread that noted it.</summary>
@@ -80,22 +84,23 @@ public sealed class ScrRefusalRecord
         return first;
     }
 
-    /// <summary>Notes that a host could not apply the effects of a finished run, with the reason it knows.</summary>
-    public ScrRefusalEntry? RejectEffects(int script, int? point, string host, string reason)
+    /// <summary>Notes that a host could not apply the effects of a finished run, with the reason it knows and, when it knows which request it
+    /// refused, the line that made it (ARC-SCRIPT-4217; <paramref name="script"/> is then that line's script).</summary>
+    public ScrRefusalEntry? RejectEffects(int script, int? point, string host, string reason, ScrRequestOrigin? origin = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
-        return Note(ScrRecordKind.EffectsRejected, script, null, point, null, reason, host);
+        return Note(ScrRecordKind.EffectsRejected, origin?.Script ?? script, origin?.Line, point, origin?.Command, reason, host);
     }
 
     private ScrRefusalEntry? Note(ScrRecordKind kind, int script, int? line, int? point, string? command, string reason, string? host = null)
     {
         host ??= CurrentHost;
-        reason = reason.Length > 200 ? reason[..200] : reason;
+        reason = reason.Length > MaxReasonChars ? reason[..MaxReasonChars] : reason;
         ScrRefusalEntry? added = null;
         lock (_gate)
         {
-            // Digit runs of the reason (object ids, counts) do not make an entry of their own: the first wording is kept.
-            var key = (kind, script, line, point, command, host, Digits.Replace(reason, "#"));
+            // Entity ids and digit runs of the reason (object ids, counts) do not make an entry of their own: the first wording is kept.
+            var key = (kind, script, line, point, command, host, Digits.Replace(EntityIds.Replace(reason, "oid:#"), "#"));
             if (_index.TryGetValue(key, out var at))
             {
                 _entries[at] = _entries[at] with { Count = _entries[at].Count + 1 };

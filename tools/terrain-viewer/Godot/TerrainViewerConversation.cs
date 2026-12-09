@@ -79,7 +79,7 @@ public partial class TerrainViewerApp
             _conversationHost.SpellName = spell => { AdoptSpellData(); return Arcanum.World.AreaSpellsPage.SpellName(_spellData?.Data, spell); };
             // ARC-SCRIPT-1165 (E5-c): a dialog script's add blessing and add curse take their effect from the module's tables, as a use script's do.
             _conversationHost.Scripts.BlessingEffects = BlessingEffectOf;
-            _conversationHost.Scripts.QueryHost = () => ReferenceEquals(_readyArea?.Snapshot, snapshot) ? UseScriptHost(snapshot) : null;
+            WorldAssembly.LinkTalkScripts(_conversationHost, () => ReferenceEquals(_readyArea?.Snapshot, snapshot) ? UseScriptHost(snapshot) : null);
             // ARC-WORLD-2038 (TT20): the hero's teleport a dialog script or a deferred call asks for is the same request a door's script makes, queued as the map transfer the viewer takes at its next safe point (the original's ping).
             _conversationHost.Scripts.HeroTeleportRefusal = teleport => ReferenceEquals(_readyArea?.Snapshot, snapshot) && _mapTransfers is { } transfers ? transfers.ScriptTeleportRefusal(teleport) : "no map transfers for this map";
             _conversationHost.Scripts.RequestHeroTeleport = teleport =>
@@ -202,7 +202,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// A guarded left press (see <c>WorldRouteClick</c>): true when it hit a dialog NPC and the click rules (GS26) made it a talk. ARC-DEV-169 (MIG13 S11a): the click is an <see cref="ObjectClickRequest"/>; the hero's talk is goal 21 of the
-    /// goal table (<see cref="AreaHeroRunsHost.Talk"/>): its steps test the range, walk the hero next to the NPC (goal 8) and ask for the dialog in the last node (<see cref="ViewerHeroRuns.OpenDialog"/>). There is no walk-to-talk intent any more.
+    /// goal table (<see cref="AreaHeroRunsHost.Talk"/>): its steps test the range, walk the hero next to the NPC (goal 8) and ask for the dialog in the last node (<see cref="ViewerHeroPorts.OpenDialog"/>). There is no walk-to-talk intent any more.
     /// </summary>
     private bool TryAreaTalk(Vector2 screen, bool shift = false) => SpeakerAtScreen(screen) is { } speaker && TryAreaTalk(speaker, shift);
 
@@ -374,7 +374,7 @@ public partial class TerrainViewerApp
     {
         if (start.Status == AreaConversationStartStatus.DialogStartRefused) { RefreshReadyStatus(); return; }
         // ARC-SCRIPT-4143 (SU15, 0x57CC70): a dialog point that answered skip default without a dialog action ends the talk request: no window opens and an open one stays; what the run did (a floating line) is all the player sees.
-        if (start.Status == AreaConversationStartStatus.ScriptEnded)
+        if (AreaTalkPresentation.Of(start) == AreaTalkShows.Nothing)
         {
             GD.Print($"ARC-SCRIPT-005 conversation status={start.Status} detail={start.Detail} phase=");
             // The run's effects may have changed the party, as at any dialog end.
@@ -384,7 +384,7 @@ public partial class TerrainViewerApp
         }
         // ARC-DEV-324 (B24, GT219): a talk whose dialog point ran default shows the generic greeting as a floating line over the NPC (the host queued it on
         // AreaScriptHost.TakeFloats) and opens no window (0x57CC70 calls 0x5681C0 for the text and 0x568540 for the floater).
-        if (start.Status == AreaConversationStartStatus.GenericGreeting)
+        if (AreaTalkPresentation.Of(start) == AreaTalkShows.Greeting)
         {
             _voiceStart = start; // smokes read the status; the voice acts only while a conversation is open
             // ARC-SCRIPT-4156: a refused can-speak is an empty line: it replaces the NPC's bubble.

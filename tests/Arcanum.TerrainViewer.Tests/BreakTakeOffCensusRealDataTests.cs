@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer.Tests;
 public sealed class BreakTakeOffCensusRealDataTests
 {
     private const int ScriptsField = 31, ItemFlagsField = 36, FirstSpellField = 49, SpellSlots = 5, WeaponType = 5, ArmorType = 7;
-    private const uint Unwear = 0x40000000, Wear = 0x20000000, NoDrop = 0x20;
+    private const uint Unwear = 0x40000000, Wear = 0x20000000, DropTrigger = 0x1000000, NoDrop = 0x20;
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Installed_wearables_with_take_off_points_or_unwear_spells()
@@ -47,11 +47,19 @@ public sealed class BreakTakeOffCensusRealDataTests
                     var triggers = spells.Records[(int)spell].ItemTriggers;
                     if ((triggers & Unwear) != 0) Note($"{where} unwear spell {spell} type {instance.Type}");
                     if ((triggers & Wear) != 0) Note($"{where} wear spell {spell} type {instance.Type}");
+                    if ((triggers & (Wear | Unwear)) != 0) Note($"{where} wear/unwear spell {spell} maintain {spells.Records[(int)spell].MaintainPeriod} technology {spells.Records[(int)spell].IsTechnology}");
+                    if ((triggers & DropTrigger) != 0) Note($"{where} drop spell {spell} type {instance.Type}");
                 }
             if (((Field(ItemFlagsField)?.Number ?? 0) & NoDrop) != 0) Note($"{where} no-drop type {instance.Type}");
             // Whether one item carries both an unwear spell and a point the take-off runs (where the order of the two could show).
             if (Enumerable.Range(0, SpellSlots).Any(slot => Field(FirstSpellField + slot)?.Number is { } s && s >= 0 && s < SpellRecord.Count && (spells.Records[(int)s].ItemTriggers & Unwear) != 0) &&
-                (Field(ScriptsField)?.Elements ?? []).Any(e => e.Words.Count == 3 && e.Key is 21 or 25 or 28 && e.Words[2] > 0)) Note($"{where} both type {instance.Type}");
+                (Field(ScriptsField)?.Elements ?? []).Any(e => e.Words.Count == 3 && e.Key is 21 or 25 or 28 && e.Words[2] > 0))
+            {
+                Note($"{where} both type {instance.Type}");
+                var detail = string.Join(",", (Field(ScriptsField)?.Elements ?? []).Where(e => e.Words.Count == 3 && e.Key is 21 or 25 or 28 && e.Words[2] > 0).Select(e => $"{e.Key}:{e.Words[2]}"));
+                var unwear = string.Join(",", Enumerable.Range(0, SpellSlots).Select(slot => Field(FirstSpellField + slot)?.Number).Where(s => s is >= 0 and < SpellRecord.Count && (spells.Records[(int)s].ItemTriggers & Unwear) != 0));
+                Note($"{where} both detail points {detail} unwear spells {unwear} proto {instance.PrototypeNumber}");
+            }
         }
         foreach (var number in catalog.PrototypeNumbers.Order())
             if (Prototype(number) is { } proto) Object("prototype", proto, null);

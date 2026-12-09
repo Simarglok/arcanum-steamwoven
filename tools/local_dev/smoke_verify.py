@@ -28,9 +28,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
-from . import smoke_history, smoke_zones
+from . import smoke_history, smoke_zones, viewer_tests
 
 STAGE, CRASH_SITE_STEP, SELF_TEST = "stage", "crash-site", "self-test"
+VIEWER_TESTS = viewer_tests.STEP  # ARC-DEV-4303
 MAP_STAGE = "map"
 
 
@@ -43,6 +44,13 @@ class Need:
 
     def label(self) -> str:
         return self.name if self.kind == STAGE else f"{self.name} smoke" if self.kind == CRASH_SITE_STEP else self.name
+
+
+def viewer_needs(files: Sequence[str]) -> list[Need]:
+    """ARC-DEV-4303: the terrain viewer tests, required when the diff touches code the viewer compiles against (viewer_tests.GATED)."""
+    hit = viewer_tests.gated_files(files)
+    return [Need(VIEWER_TESTS, VIEWER_TESTS, f"{hit[0]}" + (f" and {len(hit) - 1} more" if len(hit) > 1 else "")
+                 + " (ARC-DEV-4303; run `./arcanum smoke viewer-tests`)")] if hit else []
 
 
 def needs(selection: smoke_zones.Selection, known: Sequence[str]) -> list[Need]:
@@ -76,6 +84,8 @@ def ran(need: Need, entry: Mapping[str, object]) -> bool:
         if isinstance(passed, list) and need.name in passed:
             return True  # a failed process still printed this stage's PASS before it stopped
         return entry.get("knownOnly") is True and isinstance(asked, list) and need.name in asked
+    if need.kind == VIEWER_TESTS:  # no known-failure list: a failing viewer test is the PR's to fix
+        return entry.get("step") == VIEWER_TESTS and exit_code == 0
     return entry.get("step") == need.name and (exit_code == 0 or entry.get("knownOnly") is True)
 
 
@@ -103,14 +113,15 @@ class Report:
 
 
 def verify(selection: smoke_zones.Selection, known: Sequence[str], entries: Sequence[Mapping[str, object]],
-           checkout: str, tree: str | None, differing: Callable[[str, str], set[str] | None]) -> Report:
+           checkout: str, tree: str | None, differing: Callable[[str, str], set[str] | None],
+           files: Sequence[str] = ()) -> Report:
     """Each required unit against the journal. `tree` is the working-tree hash now; `differing(a, b)` the files that differ
     between two recorded trees (None when git cannot tell: the run is then not counted). Only the files that chose a zone
     void a run when they change; a document or a test of the diff does not."""
     mine = [entry for entry in entries if entry.get("checkout") == checkout]
-    touched = {path for paths in selection.because.values() for path in paths}
+    touched = {path for paths in selection.because.values() for path in paths} | set(viewer_tests.gated_files(files))
     results = []
-    for need in needs(selection, known):
+    for need in needs(selection, known) + viewer_needs(files):
         passed = [entry for entry in mine if ran(need, entry)]
         if not passed:
             results.append(Result(need, "missing", f"no passing run in this checkout's journal ({need.why})"))
@@ -176,11 +187,11 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
         return 2
     for line in smoke_zones.describe(selection, mark, base):
         say(line.replace("SMOKE auto:", "SMOKE verify-pr:", 1))
-    if not needs(selection, known):
+    if not needs(selection, known) and not viewer_needs(files):
         say("SMOKE verify-pr PASS: no smoke zone covers this diff, nothing is required")
         return 0
     report = verify(selection, known, smoke_history.recent(smoke_history.FILE_KEEP), smoke.ROOT.name,
-                    smoke_history.work_tree(), tree_differences)
+                    smoke_history.work_tree(), tree_differences, files)
     for line in lines(report):
         say(line)
     if report.ok:
@@ -190,5 +201,6 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
     say(f"SMOKE verify-pr FAIL: {len(bad)} of {len(report.results)} required units have no passing run on these files "
         f"({', '.join(bad[:6])}{', ...' if len(bad) > 6 else ''}); run `./arcanum smoke pr --auto` "
         + ("and `./arcanum smoke self-test` " if any(result.need.kind == SELF_TEST for result in report.results) else "")
+        + ("and `./arcanum smoke viewer-tests` " if any(result.need.kind == VIEWER_TESTS for result in report.results) else "")
         + "and report it again")
     return 1

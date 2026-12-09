@@ -97,7 +97,7 @@ public partial class TerrainViewerApp
 
     private void BindAreaCombat(AreaInventoryHost host)
     {
-        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = new AreaCombatHost(host, CombatPrototype, () => _areaSession); _attackNotice = null; _spellCasterStamp = null;
+        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = WorldAssembly.Combat(host, () => _areaSession, CombatPrototype); _attackNotice = null; _spellCasterStamp = null;
     }
 
     // ARC-WORLD-106: a made item's prototype fields for the NPC combat host, from the barter data (null while it loads).
