@@ -95,6 +95,17 @@ public static class AreaCompanionPlacement
         return Decode(value) is { } placed ? new(map, placed, null) : new(map, null, "placement unreadable");
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4278: whether the session places the NPC on another map than <paramref name="shown"/>: its away change names one, or it still carries the teleported mark on one (a map's open takes the mark off,
+    /// so this holds one sent to its own home map, which keeps no away change). An NPC the session records nowhere else answers false.
+    /// </summary>
+    public static bool StandsElsewhere(GameSessionOwner session, SessionMapId shown, string entity)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(entity);
+        if (session.QueryEntityChanges(entity, SessionTeleportedMark.Property).Any(mark => mark.Map != shown)) return true;
+        return Arcanum.World.EntityHomes.HomeOf(session, entity) is { } home && Where(session, new(home), entity).Map != shown;
+    }
+
     /// <summary>The changes that record a companion standing on <paramref name="map"/> at <paramref name="world"/>: the placement
     /// (<see cref="Edit"/>) and the stored cell of its home map (<see cref="HomeProperty"/>), which is written whenever the placement is
     /// written and cleared when it is cleared (ARC-DEV-079).</summary>
