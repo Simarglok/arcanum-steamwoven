@@ -68,12 +68,12 @@ public sealed partial class QuestWorld
     // The viewer's AdoptLoadedSession / ReplaceAreaSession for the kit's hosts: the shared replace (refusals first, then this world's rebind, then the replaced session released), with the hero placed at its saved cell.
     private void AdoptLoaded(GameSessionOwner loaded, CellCoord cell)
     {
-        var adopted = WorldAssembly.ReplaceSession(Session, loaded, Inventory, Talk, _ai, hosts =>
+        var adopted = WorldAssembly.ReplaceSession(Session, loaded, Inventory, Talk, hosts =>
         {
             Talk = hosts.Talk!;
             Session = loaded;
             ForgetSessionState();
-            Hero.Configure(Steps, SimulationTime.At(0), chart: Chart, start: Chart.ToChart(new(cell.X, cell.Y)));
+            Hero.Configure(Steps, SimulationTime.At(FrameCount, 20), chart: Chart, start: Chart.ToChart(new(cell.X, cell.Y)));
             BindSession();
         });
         if (adopted.Refusal != WorldAssembly.LoadRefusal.None) { loaded.Dispose(); throw new InvalidOperationException("QUEST_LOAD_ADOPT " + adopted.Refusal); }
@@ -88,6 +88,8 @@ public sealed partial class QuestWorld
         _pcOverlay = null; _objectTargets = null; _scriptHooks = null; _tileScripts = null; _canSpeak = null;
         _heroEntries = new(); _npcTiles = new();
         _hitPairs.Clear(); _heartbeatTalks.Clear();
+        _transfers?.Clear(); // the viewer's load drops the queued transfer (ARC-WORLD-038)
+        ScrRefusalRecord.Shared.Clear(); // the record dedups by reason: an entry from before the load would hide the same refusal after it, as a new world's open cleared it
         _bodies = new AreaCompanionBodies(new CompanionLive(this)); _bodiesStamp = "";
         _scriptOf.Clear();
         foreach (var script in _watchedHeartbeats.Keys) Name(HeartbeatNpc(script), script.ToString());

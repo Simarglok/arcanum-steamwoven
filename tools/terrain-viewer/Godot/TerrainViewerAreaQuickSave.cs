@@ -476,7 +476,6 @@ public partial class TerrainViewerApp
         if (_conversationHost is not null && talk is null) throw new InvalidOperationException("AREA_CONVERSATION_REBIND_REQUIRED");
         RebindAreaAmbient(session);
         // ARC-WORLD-092: the AI host belongs to the replaced session; the next frame builds the new one's.
-        var previousAi = _aiHost;
         _aiHost = null; _aiHostStamp = null; _pcOverlay = null;
         var previous = _areaSession;
         _areaSession = session;
@@ -500,7 +499,7 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-016: the replaced session's flights end while it still lives.
         ClearAreaProjectiles("session replaced");
         // ARC-SCRIPT-4351: the end of the rebinding is the shared one (the quest kit's load ends with it too).
-        WorldAssembly.ReleaseReplaced(previous, previousAi);
+        WorldAssembly.ReleaseReplaced(previous);
     }
 
     private void SetQuickStatus(string status)
