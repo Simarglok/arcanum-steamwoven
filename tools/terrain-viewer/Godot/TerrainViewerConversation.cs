@@ -374,7 +374,7 @@ public partial class TerrainViewerApp
     {
         if (start.Status == AreaConversationStartStatus.DialogStartRefused) { RefreshReadyStatus(); return; }
         // ARC-SCRIPT-4143 (SU15, 0x57CC70): a dialog point that answered skip default without a dialog action ends the talk request: no window opens and an open one stays; what the run did (a floating line) is all the player sees.
-        if (start.Status == AreaConversationStartStatus.ScriptEnded)
+        if (AreaTalkPresentation.Of(start) == AreaTalkShows.Nothing)
         {
             GD.Print($"ARC-SCRIPT-005 conversation status={start.Status} detail={start.Detail} phase=");
             // The run's effects may have changed the party, as at any dialog end.
@@ -384,7 +384,7 @@ public partial class TerrainViewerApp
         }
         // ARC-DEV-324 (B24, GT219): a talk whose dialog point ran default shows the generic greeting as a floating line over the NPC (the host queued it on
         // AreaScriptHost.TakeFloats) and opens no window (0x57CC70 calls 0x5681C0 for the text and 0x568540 for the floater).
-        if (start.Status == AreaConversationStartStatus.GenericGreeting)
+        if (AreaTalkPresentation.Of(start) == AreaTalkShows.Greeting)
         {
             _voiceStart = start; // smokes read the status; the voice acts only while a conversation is open
             // ARC-SCRIPT-4156: a refused can-speak is an empty line: it replaces the NPC's bubble.
