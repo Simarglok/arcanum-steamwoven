@@ -1,0 +1,93 @@
+using Arcanum.Data.Maps;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.TerrainViewer.Tests;
+
+/// <summary>ARC-SCRIPT-4093 (ledger IAT7-IAT10): the heartbeat, new-sector, tile, sector and slide runs apply a fade and a make follow inside the action, as the dialog host's do, over an
+/// invented content stack and map (no original data); and the engine asserts its frame thread.</summary>
+[TestClass, DoNotParallelize]
+public sealed class AreaImmediateHostRunTests
+{
+    private const int FadeSeconds = 2000, FadeThenCall = 920, CallThenFade = 921, FollowThenLoop = 922, ChosenFlag = 2350;
+
+    private static AreaUseScriptHost Host(GameSessionOwner session, Arcanum.Data.Scripts.ScriptContent content, params Arcanum.Data.Area.AreaObjectRecord[] shown) =>
+        new(session, 1, shown, [], content, new AreaScriptWorld(() => new CellCoord(12, 20), _ => false, _ => null, () => null));
+
+    private static long Time(GameSessionOwner session) => session.QueryClockSnapshot().GameTimestampMs;
+    private static long Deadline(GameSessionOwner session) => session.QueryEvents().Single(e => e.Kind == SessionEventKinds.ScriptCall).DeadlineMs;
+
+    public enum Kind { Heartbeat, NewSector, Tile, Sector }
+
+    // Runs a script of the given kind and returns (clock before, clock after, the queued call's deadline).
+    private static (long Before, long After, long Deadline) Run(Kind kind, int script)
+    {
+        (long, long, long) result = default;
+        AreaHeartbeatScriptTests.WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var point = kind == Kind.NewSector ? ScrPoint.NewSector : ScrPoint.Heartbeat;
+            var row = AreaHeartbeatScriptTests.Row(1, 16, script, point: point);
+            var host = Host(session, content, row);
+            var before = Time(session);
+            AreaScriptedUse ran = kind switch
+            {
+                Kind.Heartbeat => host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts),
+                Kind.NewSector => host.RunNewSector(new(1, AreaHeartbeatScriptTests.Entity(1)), session.Rules.Scripts),
+                _ => host.RunPlaced(new MapPlacedScript(kind == Kind.Tile ? MapTransitionTrigger.TileEntry : MapTransitionTrigger.SectorEntry, new(0, 0), -1, new(0, 0), 0, 0, script), session.Rules.Scripts),
+            };
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            result = (before, Time(session), Deadline(session));
+        });
+        return result;
+    }
+
+    [TestMethod, DataRow(Kind.Heartbeat), DataRow(Kind.NewSector), DataRow(Kind.Tile), DataRow(Kind.Sector)]
+    public void A_call_script_in_after_a_fade_counts_from_the_jumped_clock_and_one_before_it_from_the_clock_before(Kind kind)
+    {
+        var (before, after, early) = Run(kind, CallThenFade);
+        Assert.AreEqual(before + FadeSeconds * 1000L, after, "the fade jumped the clock");
+        Assert.IsTrue(early > before && early < after, "queued before the jump: overdue at the next ping");
+        var (before2, after2, late) = Run(kind, FadeThenCall);
+        Assert.AreEqual(before2 + FadeSeconds * 1000L, after2);
+        Assert.AreEqual(after2 + (early - before), late, "the delay counts from the jumped clock");
+    }
+
+    // The loop runs over the triggerer's followers: the heartbeat's triggerer is its NPC (a new-sector run's is the PC).
+    [TestMethod]
+    public void A_heartbeat_follower_loop_after_a_make_follow_of_the_run_holds_the_new_follower() => AreaHeartbeatScriptTests.WithContent(content =>
+    {
+        using var session = ConversationSessionFixture.Create();
+        var row = AreaHeartbeatScriptTests.Row(1, 16, FollowThenLoop);
+        var host = Host(session, content, row, AreaHeartbeatScriptTests.Row(2, 16, 0));
+        var ran = host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
+        Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+        Assert.IsTrue(host.GlobalFlag(ChosenFlag), "the loop ran over the new follower");
+    });
+
+    [TestMethod]
+    public void The_engine_refuses_a_dispatch_off_the_bound_frame_thread_and_takes_one_on_it() => AreaHeartbeatScriptTests.WithContent(content =>
+    {
+        using var session = ConversationSessionFixture.Create();
+        var row = AreaHeartbeatScriptTests.Row(1, 16, FadeThenCall);
+        var host = Host(session, content, row);
+        using (ScrEngineThread.BindCurrent())
+        {
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
+            var off = Task.Run(() => Assert.ThrowsExactly<InvalidOperationException>(() => host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts)));
+            StringAssert.Contains(off.GetAwaiter().GetResult().Message, "off the frame thread");
+            // The tile, sector and call entries assert it too (the dialog and deferred-call hosts and the slide run reach the engine through RunCall).
+            foreach (var trigger in new[] { MapTransitionTrigger.TileEntry, MapTransitionTrigger.SectorEntry })
+            {
+                var placed = new MapPlacedScript(trigger, new(0, 0), -1, new(0, 0), 0, 0, FadeThenCall);
+                Task.Run(() => Assert.ThrowsExactly<InvalidOperationException>(() => host.RunPlaced(placed, session.Rules.Scripts))).GetAwaiter().GetResult();
+            }
+            Task.Run(() => Assert.ThrowsExactly<InvalidOperationException>(() => host.RunSlideScript(FadeThenCall, ScrAdmissionSet.SlideScripts))).GetAwaiter().GetResult();
+        }
+        Assert.IsFalse(ScrEngineThread.IsBound);
+        Task.Run(() => host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts)).GetAwaiter().GetResult();
+    });
+}

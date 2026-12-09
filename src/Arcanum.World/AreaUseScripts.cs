@@ -1828,7 +1828,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var npc = new ScrObjectRef(_shownMap, entity);
-            var run = ScrDispatcher.RunObject(new(point, npc, npc, null), this, new() { Rules = Remember(rules), Admission = Admission });
+            var run = ScrDispatcher.RunObject(new(point, npc, npc, null), this, ImmediateRun(rules));
             return Finish(run, _ => "a teleport from a heartbeat script is not modelled", writeback => WriteObjectSlot(writeback, npc), npc);
         }
         finally { _clicked = null; }
@@ -2005,7 +2005,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (follower.Code, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, ObjectRun(rules));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, ImmediateRun(rules));
             return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower);
         }
         finally { _clicked = previous; }
@@ -2674,7 +2674,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
-        var run = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), this, new() { Rules = Remember(_session.Rules.Scripts), Admission = admission });
+        var run = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), this, ImmediateRun(_session.Rules.Scripts, admission));
         var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, takesSlides: true);
         if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
         return finished;
@@ -2750,7 +2750,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // A step runs often: unlike a click it checks only the files this run reads (the check after the run), not every
         // file seen so far.
         var slot = PlacedSlot(placed);
-        var options = new ScrRunOptions { Rules = Remember(rules), Admission = Admission };
+        var options = ImmediateRun(rules);
         var run = placed.Trigger == MapTransitionTrigger.TileEntry
             ? ScrDispatcher.RunTile(new(slot, triggerer ?? Pc), this, options)
             : ScrDispatcher.RunSector(new(slot, Pc), this, options);
@@ -3080,9 +3080,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         LastReaction = _world!.ScriptReaction!(request.Object.Code, request.Value, request.Change == ScrObjectStateChange.SetReaction);
 
     // ARC-SCRIPT-4090 (ledger NSC1, IAR1-IAR3): the options of an object-point run of this host. Its adjust reaction toward the PC applies inside the action, as the
-    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Heartbeat, item use, tile, sector,
-    // slide and deferred-call runs keep every effect collected, as does an examine probe.
+    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Item use and deferred-call
+    // runs keep every effect collected, as does an examine probe; the heartbeat, new-sector, tile, sector and slide runs use ImmediateRun.
     private ScrRunOptions ObjectRun(ScrRuleProfile rules) => new() { Rules = Remember(rules), Admission = Admission, ApplyAtAction = ApplyAtAction };
+
+    // ARC-SCRIPT-4093 (ledger IAT7-IAT10): the options of a heartbeat, tile, sector or new-sector run. As the dialog and deferred-call runs' (ARC-SCRIPT-4092), it also applies a fade (103) and a make follow (21)
+    // inside the action, so a later line reads the jumped clock and the new follower. Every other effect stays collected for Finish. The run is entered from the frame thread only (ScrEngineThread).
+    private ScrRunOptions ImmediateRun(ScrRuleProfile rules, ScrAdmissionSet? admission = null) => new()
+    {
+        Rules = Remember(rules), Admission = admission ?? Admission, ApplyAtAction = ApplyAtActionOrFollow,
+        ApplyFadeAtAction = fade => ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs),
+    };
+
+    private bool ApplyAtActionOrFollow(ScrObjectStateRequest request) =>
+        request.Change == ScrObjectStateChange.MakeFollow ? MakeFollowRefusal(request) is null && ApplyObjectState(request) : ApplyAtAction(request);
 
     private bool ApplyAtAction(ScrObjectStateRequest request)
     {

@@ -187,6 +187,21 @@ public sealed class AreaHeartbeatScriptTests
                 Do(new(ScrCatalogue.Action.GetLocation, (Attachee, -1), (Local, 0), (Local, 1))),
                 Do(new(ScrCatalogue.Action.RunTo, (Attachee, -1), (Local, 0), (Local, 1))),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // ARC-SCRIPT-4093 (ledger IAT7): 920 is a fade then a call script in (785, 5 s); 921 the call then the fade; 922 is a make follow then a follower loop.
+            Write("scr/00920fadecall.scr", Program(Do(new(ScrCatalogue.Action.Fade, N(2000), N(0), N(0), N(0))),
+                Do(new(ScrCatalogue.Action.CallScriptIn, N(785), N(0), (Attachee, -1), (Attachee, -1), N(5))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00921callfade.scr", Program(Do(new(ScrCatalogue.Action.CallScriptIn, N(785), N(0), (Attachee, -1), (Attachee, -1), N(5))),
+                Do(new(ScrCatalogue.Action.Fade, N(2000), N(0), N(0), N(0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 922 (1116's shape): for everyone in the vicinity, an NPC is made to follow the attachee; then a loop over the attachee's followers sets the chosen flag.
+            Write("scr/00922followthenloop.scr", Program(
+                Do(new(ScrCatalogue.Action.LoopFor, (Everyone, 0))),
+                Do(new(ScrCatalogue.Action.GetObjectType, (Looped, 0), (Local, 0))),
+                If(new(ScrCatalogue.Condition.Equal, (Local, 0), N(16)), new(ScrCatalogue.Action.MakeFollow, (Looped, 0), (Attachee, -1)), new(ScrCatalogue.Action.DoNothing)),
+                Do(new(ScrCatalogue.Action.LoopEnd)),
+                Do(new(ScrCatalogue.Action.LoopFor, (2, -1))),
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag))),
+                Do(new(ScrCatalogue.Action.LoopEnd)),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00791offmap.scr", Program(Do(new(ScrCatalogue.Action.WalkTo, (Attachee, -1), N(-3), N(5))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
