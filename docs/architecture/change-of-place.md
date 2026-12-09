@@ -138,8 +138,9 @@ draw or do nothing (NOT READY: presentation, B16; the pre-cache is TM5's). The r
 - **A non-player mover's change** (`ProcessChangeOfPlace` and `Plan` with no player in the list): the steps are the effects of the request, the
   wait orders and the move list, then the payload, then the fade-in when asked; no wall reset, no event carry, no key kept, no flush, close, open, view
   move, pre-cache. The destination is not readied: `IChangeOfPlaceHost.ReadyDestination` is for the hero. The move list is the mover alone with its
-  inventory, which stays with it (the session models no NPC leader, TM10); a host that reports followers of the mover, or a mover that is a member of the hero's party, stops the change before anything
-  moves (`ChangeOfPlaceStopped`, NOT READY: NPC groups and a companion sent alone).
+  inventory, which stays with it (the session models no NPC leader, TM10); a host that reports followers of the mover, or a mover that is a member of the hero's party asked for by anything but a script, stops
+  the change before anything moves (`ChangeOfPlaceStopped`, NOT READY: NPC groups and a companion sent alone by another caller). A script's request moves a
+  party member alone and keeps the link (ARC-SCRIPT-4278, [ledger STF1-STF5](../research/ledger/scripts.md#script-teleport-of-a-follower-arc-script-4278)).
 - The payload (`MoverPayload`, `ApplyChangesCore` with an `NpcDeparture`) is one revision: the host's placement edits for the mover (`Arrive`; the
   cell and the facing of its answer are the host's record, the session writes the edits), the mover's danger links cleared (FM6, both cases) and, on
   **another map only**, the mover leaves combat mode (its target unlocked, as a combat-mode exit does), loses its AI tick (FM6, both settings) and its
