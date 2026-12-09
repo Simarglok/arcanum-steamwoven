@@ -122,7 +122,7 @@ public sealed class AreaLiftedPartsTests
     }
 
     [TestMethod]
-    public void OpenForFollower_leaves_a_busy_door_to_its_run_and_a_refused_start_opens_the_door_at_once()
+    public void OpenForFollower_leaves_a_busy_door_to_its_run_and_lists_none_for_a_step_without_doors()
     {
         using var d = new Doors();
         var step = Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key);
@@ -216,6 +216,8 @@ public sealed class AreaLiftedPartsTests
         var stayed = AreaCompanionFrame.Loyalty(group, session, pc.State, SimulationTime.At(0), state, null).Single();
         Assert.AreEqual((companion, GameSessionDisposition.Changed, LoyaltyStepKind.Stayed), (stayed.Companion, stayed.Result.Disposition, stayed.Result.Step!.Value.Kind));
         Assert.AreEqual(0, AreaCompanionFrame.Loyalty(group, session, pc.State, SimulationTime.At(1, 1000), state, null).Count, "not due yet: the same frame asks nothing");
+        Assert.AreEqual(1, group.Loyalty(session, pc.State, SimulationTime.At(408, 1000), c => AreaCompanionLoyalty.Facts(session, c, state)).Count, "due again: the group runs the step");
+        Assert.AreEqual(0, AreaCompanionFrame.Loyalty(group, session, pc.State, SimulationTime.At(816, 1000), state, null).Count, "due, nothing to settle (NoChange): not reported");
 
         // A hero too disliked: the follower leaves (no AI host here to float the line: the result still comes back).
         var hated = new AreaConversationState(session, new(1), [companion.Entity], -1000);

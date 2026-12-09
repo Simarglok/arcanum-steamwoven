@@ -35,7 +35,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
   main carries `KnownDefect` (the issue number) and must then still differ; a step that starts to match fails until the marker is removed.
 - Shared with the viewer, not copied: the talk request's decision what to show (`AreaTalkPresentation`, ARC-SCRIPT-4143: a script that skips default opens no window), the line ids of floats
   (`AreaScriptFloat.Script`/`Line`), the can-speak test of the talk start (`AreaCanSpeak`, ARC-SCRIPT-4308: `QuestTalk` passes it as the start's and the greeting's refusal, as the viewer's `DialogCannotSpeak` does, so a follower stuck in a
-  combat focus refuses the talk silently here too), the door steps and follower adapter of the frame (`AreaPortalSteps`, `AreaAiFollowers`, `AreaCompanionFrame`; unit tests in `AreaLiftedPartsTests`), and every rule of the hosts above.
+  combat focus refuses the talk silently here too; the viewer's other start refusals, the hero's death, a second open dialog and the combat-mode leave, are not modelled), the door steps and follower adapter of the frame (`AreaPortalSteps`, `AreaAiFollowers`, `AreaCompanionFrame`; unit tests in `AreaLiftedPartsTests`), and every rule of the hosts above.
 
 ## Shrouded Hills (`QuestScenarioShroudedHillsRealDataTests`)
 
@@ -55,7 +55,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 | The payment talk and the walk to the clinic | ledger DOC2, DOC3: the talk's end resumes line 22 and its walk (a disbanded companion body takes it) | replies 187 and 192, `script-walk 1280` to 90218,84155 started, `leader 1280 none` |
 | Steamwoven: Doc walks home | #4165, DOC6: Doc is stood 48 tiles in x from the clinic (a set-up: the owner's save had 32) and the far walk goes along the long-route corridor | `at 1280` within 1 of 90218,84155 |
 | Original: Doc stays | DOC4, DOC5 (`FarNpcWalkDoesNotStart`): the same, after `UseRules(Original)` (second test, rules taken from the payment talk on) | `at 1280` beyond 31 of 90218,84155; the reload of his sector that starts the walk (DOC5) is not run |
-| After the fight | #4145: Virgil follows the hero and a talk click on him opens his dialog; the talk asks the can-speak test, so with the #4145 fix reverted the step fails (ARC-SCRIPT-4308) | `dialog-open 1324` |
+| After the fight | #4145: Virgil follows the hero and a talk click on him opens his dialog; the talk asks the can-speak test, so with the #4145 fix reverted (its AreaCombat.cs hunk reversed locally) the step fails with no event (ARC-SCRIPT-4308) | `dialog-open 1324` |
 
 Not in this slice: the halfling of #4146 (script 2749 is the scenario below; script 1338, #4312) and the herbalist's dialog 1040 (#4187, also below).
 The Doc Roberts steps before the robbery used to end at his post (90218, 84155), which is where script 1342 sends him after the first talk; without the NPC tile scripts the kit never ran script 1654, which is

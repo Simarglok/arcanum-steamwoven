@@ -18,7 +18,7 @@ public sealed class QuestTalk(QuestWorld world)
     /// <summary>A talk request at the speaker (the hero's talk goal reached its dialog node).</summary>
     public void Request(AreaSpeaker speaker)
     {
-        if (Open is not null) return; // the viewer holds one conversation: the second start only asks the refusals
+        if (Open is not null) return; // the viewer holds one conversation: the second start only asks its refusals, which the kit does not model (it ignores the request)
         var start = world.Talk.Begin(speaker, startRefused: CannotSpeak, greetingRefused: CannotSpeak);
         world.DrainFloats();
         Present(speaker, start);
@@ -34,7 +34,7 @@ public sealed class QuestTalk(QuestWorld world)
         Present(speaker, start);
     }
 
-    /// <summary>ARC-SCRIPT-4308: the viewer's DialogCannotSpeak, through the one shared test (<see cref="AreaCanSpeak"/>): a refusal opens nothing and says nothing, as the viewer's silent dialog-start refusal.</summary>
+    /// <summary>ARC-SCRIPT-4308: the viewer's DialogCannotSpeak, through the one shared test (<see cref="AreaCanSpeak"/>): a refusal opens nothing and says nothing, as the viewer's silent dialog-start refusal. The kit asks only this part of the viewer's DialogStartRefused: the hero's death, a second open dialog and the combat-mode leave are not modelled here (docs/workflow/quest-scenarios.md).</summary>
     private bool CannotSpeak(AreaSpeaker speaker) => world.CanSpeak.DialogStart(speaker) != Arcanum.Simulation.Reaction.CanSpeakRules.Free;
 
     private void Present(AreaSpeaker speaker, AreaConversationStart start)
