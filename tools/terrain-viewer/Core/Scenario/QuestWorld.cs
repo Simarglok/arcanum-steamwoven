@@ -103,7 +103,7 @@ public sealed partial class QuestWorld : IDisposable
         var near = new EntityNear(arrival);
         var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
         if (inventory.Attach(session) != GameSessionFailure.None) throw new InvalidOperationException("QUEST_INVENTORY");
-        var combat = new AreaCombatHost(inventory, session: () => session);
+        var combat = WorldAssembly.Combat(inventory, () => session);
         var hero = new DiagnosticGridActor();
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
         var data = AreaCompanionData.Open(module);
@@ -114,29 +114,28 @@ public sealed partial class QuestWorld : IDisposable
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
         var mapArea = entry is null ? ((int, bool)?)null : (entry.Area, MapList.Read(stack).OfType(MapListType.Start)?.Runtime == entry.Runtime);
         var map = area.Snapshot.RuntimeMap;
+        var aiHooks = WorldAssembly.ScriptAi(() => self?._ai); // ARC-SCRIPT-4292: the viewer's own AI-forwarding hooks
         var world = new AreaScriptWorld(() => self?.HeroCell ?? arrival, _ => false, _ => null, () => null,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything (the viewer's KillByScript, CanKillByScript): a death with no killer through the session's life domain.
-            Kill: obj => obj.Map == map && combat.Critter(obj.Code) is { } victim && session.Kill(session.Version, victim.Target).Disposition != GameSessionDisposition.Rejected,
-            CanKill: obj => obj.Map == map && combat.Critter(obj.Code) is not null,
+            Kill: obj => WorldAssembly.Killed(WorldAssembly.KillByScript(session, map, obj, self!.ScriptKillBuild(combat, session))),
+            CanKill: obj => WorldAssembly.CanKillByScript(map, obj, self!.ScriptKillBuild(combat, session)),
             MapArea: () => mapArea, StartMapAreaAt: cell => worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(worldMap.Data, area.Snapshot.Sectors, cell),
             Companions: () => self?._kit?.ScriptRows() ?? [],
             CritterCell: critter => self?.CellOf(critter.Code),
             ScriptWalk: (npc, cell, run) =>
             {
-                var result = self?._ai?.ScriptWalk(npc, cell, run) ?? "no AI host";
+                var result = aiHooks.Walk(npc, cell, run);
                 self?.Note(new("script-walk", self.ScriptOf(npc), $"{cell.X},{cell.Y} {result}"));
                 return result;
             },
             // The script actions that start a goal in the AI host, as the viewer wires them (UseScriptHost, TerrainViewerAreaMapTransfer.cs).
-            ScriptAnimate: (npc, animation) => self?._ai?.ScriptAnimate(npc, animation) ?? "no AI host",
+            ScriptAnimate: aiHooks.Animate,
             ScriptAttack: (attacker, victim) => self?._ai is { } ai ? $"{ai.ScriptAttack(attacker, victim)}" : "no AI host",
-            ScriptReaction: (npc, value, set) => self?._ai?.ScriptReaction(npc, value, set) ?? "no AI host",
-            CanSee: (observer, target) => self?._ai?.ScriptCanSee(observer, target),
-            CanHear: (listener, source) => self?._ai?.ScriptCanHear(listener, source),
-            StandardReaction: npc => self?._ai?.StandardReaction(npc));
+            ScriptReaction: aiHooks.Reaction,
+            CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
         var use = new AreaUseScriptHost(session, area.Snapshot.RuntimeMap, area.Snapshot.Objects, [records], content, world);
-        talk.Scripts.QueryHost = () => use;
-        inventory.ShownScripts = () => use;
+        WorldAssembly.LinkTalkScripts(talk, () => use);
+        WorldAssembly.LinkInventoryScripts(inventory, () => use);
         session.DyingScript = request => self?.DyingGoesOn(request) ?? true;
         session.DangerHookScript = hook => self?.RunDangerHook(hook);
         var events = new AreaEventWorld(() => combat, () => talk, ai: () => self?._ai);
@@ -148,18 +147,16 @@ public sealed partial class QuestWorld : IDisposable
         if (transfers is not null) transfers.PlacedRunner = (placed, refusal) => use.RunPlaced(placed, session.Rules.Scripts, refusal);
         if (transfers is not null) transfers.CritterTileRunner = (placed, critter) => use.RunPlaced(placed, session.Rules.Scripts, _ => "a teleport from a tile an NPC entered is not modelled", critter);
         // The viewer's BindAreaPortals: the shown map's doors and windows, the door host the hero's and the NPCs' opener goals run on, and the hero's passages.
-        var portals = AreaPortals.From(area.Snapshot, area.Plan);
-        ((AreaGridSession)hero.Session!).Portals = () => portals.Passages(session);
         var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, use, events, driver, hero, launch);
-        self = made; made._transfers = transfers; made._portals = portals;
-        portals.UnlockScripts = (entity, opener) => made.UnlockRefused(entity, opener);
-        portals.WalkerHandlesPortals = walker => made._ai?.MayHandlePortals(walker) != false;
-        made._doors = new AreaDoorHost(session, portals, made.CritterTiles, (_, _) => { })
+        self = made; made._transfers = transfers;
+        (made._portals, made._doors) = WorldAssembly.Doors(session, area.Snapshot, area.Plan, () => made._ai, made.CritterTiles, (_, _) => { }, (portals, doors) =>
         {
-            HeroUse = _ => true, HeroScript = portal => made.DoorUseStops(portal, made.Use.Pc), HeroNotice = (portal, use) => made.Note(new("door", portal.Entity, use.ToString())),
-            OpenerScript = (opener, portal) => made.DoorUseStops(portal, new(made.CompanionHomeMap(opener) ?? made.MapNumber, opener)),
-            Leaving = (opener, portal) => made._ai?.LeavingThrough(opener, portal.Key) == true,
-        };
+            portals.UnlockScripts = (entity, opener) => made.UnlockRefused(entity, opener);
+            doors.HeroUse = _ => true; doors.HeroScript = portal => made.DoorUseStops(portal, made.Use.Pc); doors.HeroNotice = (portal, use) => made.Note(new("door", portal.Entity, use.ToString()));
+            doors.OpenerScript = (opener, portal) => made.DoorUseStops(portal, new(made.CompanionHomeMap(opener) ?? made.MapNumber, opener));
+        });
+        var portals = made._portals;
+        WorldAssembly.BindHeroPassages((AreaGridSession)hero.Session!, portals, session);
         made.Dialog = new QuestTalk(made);
         made.Actions = new QuestHero(session, hero, entity => made.CellOf(entity), () => made._ai,
             // The viewer's NoteMapPortals after the hero's advance: the closed doors its steps cross open.
@@ -181,6 +178,10 @@ public sealed partial class QuestWorld : IDisposable
         made._kit = new QuestCompanions(made, new AreaHomeDirectory(new AreaMapHomes(launch, facts)), own);
         return made;
     }
+
+    // The viewer's ScriptNpcBuild: a companion of the group is read by identity through the record resolver, any other NPC as the shown map's.
+    private Func<string, SessionCritterCombat?> ScriptKillBuild(AreaCombatHost combat, GameSessionOwner session) =>
+        npc => WorldAssembly.ScriptNpcBuild(combat, session, Area.Snapshot.RuntimeMap, npc, _kit?.Group?.Companions.Any(c => c.Entity == npc) == true).Combat;
 
     private bool _aiStale;
 
@@ -225,12 +226,7 @@ public sealed partial class QuestWorld : IDisposable
     {
         var group = _kit.Group;
         var held = group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
-        var npcs = new List<AreaAiNpc>();
-        foreach (var holder in Map.Seed.Holders)
-        {
-            if (holder.Kind != SessionHolderKind.Npc || !Map.TryGetRow(holder.Entity, out var row) || held.Contains(row.Key) || Session.QueryCompanion(holder.Entity).LedByPc || row.WorldX is not { } x || row.WorldY is not { } y) continue;
-            npcs.Add(new(holder.Entity, row, new(checked((int)x), checked((int)y))));
-        }
+        var npcs = WorldAssembly.AiRoster(Session, Map, held);
         var scene = new AreaAiScene
         {
             RuntimeMap = Area.Snapshot.RuntimeMap, Chart = Chart, Steps = Steps, Npcs = npcs, LedOut = [], Combat = Combat,
@@ -246,7 +242,7 @@ public sealed partial class QuestWorld : IDisposable
         var host = _ai = new AreaAiHost(Session, scene, Events, new AreaCombatWorld(Area.Snapshot.RuntimeMap, () => [], _ => null));
         var map = Area.Snapshot.RuntimeMap;
         host.DoorEnds = end => _doors.EndNodes(end);
-        Session.KillNotice = request => { if (request.Map == map) host.NoticeKill(request.Victim, request.Killer); };
+        WorldAssembly.BindKillNotice(Session, host, map);
         host.ScheduleTicks();
     }
 
