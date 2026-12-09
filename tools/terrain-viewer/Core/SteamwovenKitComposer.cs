@@ -171,6 +171,8 @@ public static class SteamwovenKitTable
         ["fixture.shield_frame"] = (101, 89), ["fixture.arrange_legend"] = (68, 34), ["fixture.sheet_name_box"] = (390, 102), ["fixture.sheet_derived_box"] = (488, 128), ["fixture.align_needle"] = (245, 105), ["fixture.stat_oval"] = (80, 44),
         ["fixture.align_dial"] = (109, 111), ["fixture.health_disc"] = (87, 68), ["fixture.fatigue_disc"] = (87, 67), ["fixture.mt_ruler"] = (60, 332), ["fixture.sheet_stat_names_l"] = (50, 160), ["fixture.sheet_stat_names_r"] = (55, 160), ["fixture.sheet_dial_letters"] = (65, 25), ["fixture.schem_page"] = (533, 381),
         ["fixture.schem_channel"] = (137, 70), ["fixture.gear_hat"] = (94, 80), ["fixture.gear_scroll"] = (109, 82),
+        // ARC-UI-2933: the schematic window's unruled sheet and its subtracting ruling; sized here, drawn from ARC-UI-4230 on.
+        ["fixture.schem_paper"] = (533, 381), ["grid.schematic"] = (533, 381),
     };
 
     /// <summary>The master pixels of a length in original units: units x 3.6 on the 6 px grid, halves up (the census' rule, <c>kit_check.snap</c>).</summary>

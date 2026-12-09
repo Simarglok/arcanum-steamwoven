@@ -1,0 +1,7 @@
+BACKDROP - SCHEMATIC WINDOW, THE BARE SURFACE (ARC-UI-2933, method A)
+Part: backdrop.schematic_base. Size: 2880 x 1440 px (aspect 2:1). References: ORIGINAL (a picture of the whole window as it was redrawn before: this is the IMAGE TO EDIT), SHEET (the original game's window art at its own tones; its white areas are holes, not objects).
+
+The game now draws every object of this window itself as a separate layer, so this picture must be the BARE SURFACE ONLY. Remove every object from the IMAGE TO EDIT: the round glass view and its brass ring, both round green buttons and their rings, both gears with the cap and the rolled paper, the wide brass button with its arrow wells, the whole large sheet of paper with everything on it, and all the paper tabs at the right edge. In their places draw the same wooden surface that surrounds them, continuing without any interruption: the same dark streaked wood, the same direction, width and spacing of the grain, the same tone, contrast and satin finish as the wood visible in the IMAGE TO EDIT.
+
+The result is one plain wooden surface filling the whole picture edge to edge. No object remains, no outline, no shadow and no stain where an object was, no round or rectangular patch of a different tone, no plank gap, no frame, no border, no knot that draws the eye, nothing repeated like a tile.
+This is an illustration of an in-game interface surface of a fantasy video game.
