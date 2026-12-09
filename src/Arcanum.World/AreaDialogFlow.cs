@@ -201,7 +201,6 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     /// <summary>What a talk request shows after its dialog script ran: nothing (a refused start, a script that skipped default), the generic greeting, or the dialog window.</summary>
     public void PresentTalkStart(AreaConversationHost host, AreaSpeaker speaker, AreaConversationStart start, bool replaceWindows)
     {
-        var id = speaker.ScriptId.ToString();
         if (start.Status == AreaConversationStartStatus.DialogStartRefused) { live.Report("dialog-none", speaker, start.Status.ToString()); live.Refresh(); return; }
         var shows = AreaTalkPresentation.Of(start);
         // ARC-SCRIPT-4143 (SU15, 0x57CC70): a dialog point that answered skip default without a dialog action ends the talk request: no window opens and an open one stays; what the run did (a floating line) is all the player sees.
