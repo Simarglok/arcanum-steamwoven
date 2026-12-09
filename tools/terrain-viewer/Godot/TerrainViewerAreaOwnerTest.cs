@@ -1,5 +1,6 @@
 using System.Reflection;
 using Arcanum.Data.Area;
+using Arcanum.Data.Hd;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.TerrainViewer.Tests;
 using Arcanum.World;
@@ -173,6 +174,8 @@ public static partial class TerrainViewerSelfTest
             });
             var seamViews=await AssertRelitGroundSeamsAsync(viewport,canvas,Settle,plan,grain,actor,cache,channels);
             views+=seamViews;
+            var hdViews=await AssertHdMixedChunksAsync(viewport,canvas,Settle,plan,grain,actor,cache,channels);
+            views+=hdViews;
             canvas.AreaTerrainChunksEnabled=true; canvas.SetStaticVisibilityForReadback(true);
             // B's logical center anchor (9,2547) is left of this world view.
             // Its selected canopy still covers the literal sample (20,2540).
@@ -184,7 +187,7 @@ public static partial class TerrainViewerSelfTest
             views++;
             if(fixture.Owner.Usage!=usage || fixture.Streams.Values.Any(s=>s.DisposeCount!=1))
                 throw new InvalidOperationException("AREA_OWNER_PAN_REDECODE");
-            GD.Print($"ARC-RENDER-007 owner fixture PASS sectors=4 terrain=16384 bodies=5 commands=16389 frames=2 cpuBytes=94720 views={views} samples={samples} chunkReadbacks={compared} relitSeamViews={seamViews} viewport=480x400 mainViewport={host.GetViewport().GetVisibleRect().Size}; disposed-provider pans no re-decode; original parity NOT_VERIFIED");
+            GD.Print($"ARC-RENDER-007 owner fixture PASS sectors=4 terrain=16384 bodies=5 commands=16389 frames=2 cpuBytes=94720 views={views} samples={samples} chunkReadbacks={compared} relitSeamViews={seamViews} hdLayerViews={hdViews} viewport=480x400 mainViewport={host.GetViewport().GetVisibleRect().Size}; disposed-provider pans no re-decode; original parity NOT_VERIFIED");
         }
         finally
         {
@@ -192,6 +195,108 @@ public static partial class TerrainViewerSelfTest
             if(cache.CreatedCount!=cache.DisposedCount || cache.AreaCount!=0)
                 throw new InvalidOperationException("AREA_OWNER_TEXTURE_OWNERSHIP");
         }
+    }
+
+    // ARC-RENDER-3452: a mixed chunk takes the pack's whole HD chunk, one item a channel. With a nearest pack the HD readback is the Legacy
+    // one (each texel in its channel's light); with a pack that differs from Legacy inside the texel and has a soft edge, two channels of
+    // one colour give the bytes of the same ground as uniform chunks, plain and relit.
+    private static async Task<int> AssertHdMixedChunksAsync(SubViewport viewport,TerrainCanvas canvas,Func<Task> settle,AreaScenePlan plan,
+        IReadOnlyDictionary<AreaFrameKey,DecodedAreaFrame> frames,SyntheticActor actor,TerrainTextureCache cache,
+        IReadOnlyDictionary<AreaVisualKey,AreaAmbientChannel> channels)
+    {
+        var terrain=AreaTerrainChunks.TryCreate(plan,frames) ?? throw new InvalidOperationException("AREA_OWNER_HD_CHUNKS");
+        var mixed=new Dictionary<AreaVisualKey,AreaAmbientChannel>(channels);
+        foreach(var command in plan.Commands.Where(c=>c.Identity is null).Where((_,i)=>i%2==0)) mixed[command.Visual]=AreaAmbientChannel.Outdoor;
+        var lamp=new Arcanum.Data.Lighting.AmbientColor(90,140,230);
+        var same=new Arcanum.Data.Lighting.AmbientPair(lamp,lamp);
+        var two=new Arcanum.Data.Lighting.AmbientPair(new(200,180,120),lamp);
+        // The view is on the edge of the ground, where a soft edge lies outside every channel's texels.
+        var edge=default(Vector2?);
+        foreach(var chunk in terrain.Chunks.OrderBy(c=>c.Y).ThenBy(c=>c.X))
+        {
+            var rgba=terrain.Compose(chunk,0); const int side=AreaTerrainChunks.ChunkSize;
+            for(var x=side/4;x<side*3/4 && edge is null;x++)
+            for(var y=side/4;y<side*3/4 && edge is null;y++)
+                if(rgba[(y*side+x)*4+3]==0 && rgba[(y*side+x+1)*4+3]==255) edge=new Vector2(chunk.X*side+x,chunk.Y*side+y);
+            if(edge is not null) break;
+        }
+        if(edge is not { } at) throw new InvalidOperationException("AREA_OWNER_HD_NO_EDGE");
+        var packChunks=terrain.Intersecting(at.X-1500,at.Y-1500,3000,3000).Select(chunk=>HdNearestPack.Chunk(terrain,chunk)).ToArray();
+        var root=System.IO.Directory.CreateTempSubdirectory("arc-hd-layers-").FullName;
+        var sources=new List<HdFrameSource>();
+        var wasMode=AreaRelight.DeveloperMode; var wasStrength=AreaRelight.Strength; var wasSprites=canvas.WorldSpritesFromPack;
+        var budget=HdDeviceBudget.Ceiling(4);
+        var views=0;
+        byte[] Read() { using var image=viewport.GetTexture().GetImage(); return image.GetData(); }
+        static int Differing(byte[] a,byte[] b) => Enumerable.Range(0,a.Length/4).Count(i=>!a.AsSpan(i*4,4).SequenceEqual(b.AsSpan(i*4,4)));
+        HdFrameSource Source(string id,int tintColumn,byte fringe)
+        {
+            var open=HdPack.Open(HdNearestPack.Write(System.IO.Path.Combine(root,id),id,4,packChunks,tintColumn:tintColumn,tint:0x60,fringe:fringe));
+            if(open.Status!=HdPackOpenStatus.Opened) throw new InvalidOperationException("AREA_OWNER_HD_PACK "+open.Status);
+            var source=new HdFrameSource(open.Pack); sources.Add(source); return source;
+        }
+        async Task<byte[]> Hd(HdFrameSource source,AreaAmbientView view,bool split)
+        {
+            canvas.SetAreaAmbient(view); canvas.SetVisualProfile(VisualProfile.Hd,source,budget); await settle();
+            for(var i=0;i<600 && (source.PendingCount>0 || canvas.AreaHdStats[HdFallbackReason.Pending]>0);i++) await settle();
+            await settle();
+            // Every chunk item draws HD; a mixed view has more items than chunks and the same HD chunks.
+            if(canvas.AreaChunkSplit!=split || canvas.AreaHdStats.Fallback!=0 || canvas.AreaHdStats.Hd!=canvas.AreaChunkItemCount
+                || canvas.HdTerrainVisibleCount!=canvas.AreaChunkCount || canvas.AreaChunkCount==0 || split!=(canvas.AreaChunkItemCount>canvas.AreaChunkCount))
+                throw new InvalidOperationException($"AREA_OWNER_HD_LAYER_BINDING split={canvas.AreaChunkSplit} chunks={canvas.AreaChunkCount} items={canvas.AreaChunkItemCount} hdChunks={canvas.HdTerrainVisibleCount} {canvas.AreaHdStats.Format()}");
+            return Read();
+        }
+        async Task<byte[]> Legacy(AreaAmbientView view)
+        {
+            canvas.SetAreaAmbient(view); canvas.SetVisualProfile(VisualProfile.Legacy,null); await settle();
+            return Read();
+        }
+        try
+        {
+            canvas.SetStaticVisibilityForReadback(false); canvas.AreaTerrainChunksEnabled=true; canvas.WorldSpritesFromPack=true;
+            var nearest=Source("nearest",-1,0);
+            // Column 2 of each 4x4 block is the one sampled at zoom 1.
+            var soft=Source("soft",2,100);
+            foreach(var zoom in new[]{1f,1.5f})
+            {
+                viewport.CanvasTransform=new Transform2D(0,new(zoom,zoom),0,((Vector2)viewport.Size/2-at*zoom).Round());
+                canvas.SetAreaAmbient(new(two,mixed)); canvas.PublishArea(plan,frames,actor.Result.ActorPlan!,actor.Input,cache);
+                var legacy=await Legacy(new(two,mixed));
+                var identity=Differing(legacy,await Hd(nearest,new(two,mixed),true));
+                if(identity!=0) throw new InvalidOperationException($"AREA_OWNER_HD_LAYER_IDENTITY zoom {zoom} differing={identity}");
+                if(Differing(legacy,await Legacy(new(two,mixed)))!=0) throw new InvalidOperationException("AREA_OWNER_HD_LAYER_BACK");
+                foreach(var relit in new[]{false,true})
+                {
+                    AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=relit; AreaRelight.Strength=relit?1.6f:wasStrength;
+                    if(relit) AreaRelight.Extra.Add(new AreaRelight.Light(at.X-150,at.Y-90,1200f,new Color(1f,.8f,.6f)));
+                    AreaRelight.SetMode(relit?AreaRelight.Mode.Add:wasMode);
+                    canvas.RefreshRelight();
+                    var uniform=await Hd(soft,new(same,channels),false);
+                    var layers=await Hd(soft,new(same,mixed),true);
+                    var differing=Differing(uniform,layers);
+                    var again=Differing(uniform,await Hd(soft,new(same,channels),false));
+                    // The soft pack is not the Legacy ground, and its edge reaches past it.
+                    var plain=await Legacy(new(same,channels));
+                    var changed=Differing(uniform,plain);
+                    var beyond=Enumerable.Range(0,plain.Length/4).Count(i=>plain[i*4+3]==0 && uniform[i*4+3]!=0);
+                    GD.Print($"ARC-RENDER-3452 HD mixed chunks zoom={zoom} relit={relit} nearestVsLegacy={identity} layersVsUniform={differing} packVsLegacy={changed} softEdgePixels={beyond}");
+                    if(changed<1000 || beyond==0) throw new InvalidOperationException("AREA_OWNER_HD_LAYER_VACUOUS");
+                    if(differing!=0 || again!=0) throw new InvalidOperationException($"AREA_OWNER_HD_LAYER_PIXELS zoom {zoom} relit={relit} layers={differing} again={again}");
+                    views++;
+                }
+                // The nearest identity of the next zoom is plain: HD chunks hold no apron, so relit they differ from Legacy at borders.
+                AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=false; AreaRelight.Strength=wasStrength; AreaRelight.SetMode(wasMode); canvas.RefreshRelight();
+            }
+        }
+        finally
+        {
+            AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=false; AreaRelight.Strength=wasStrength; AreaRelight.SetMode(wasMode);
+            canvas.SetVisualProfile(VisualProfile.Legacy,null); canvas.WorldSpritesFromPack=wasSprites; canvas.SetAreaAmbient(null); canvas.RefreshRelight();
+            foreach(var source in sources) source.Dispose();
+            System.IO.Directory.Delete(root,true);
+            await settle();
+        }
+        return views;
     }
 
     private static async Task<int> AssertRelitGroundSeamsAsync(SubViewport viewport,TerrainCanvas canvas,Func<Task> settle,AreaScenePlan plan,

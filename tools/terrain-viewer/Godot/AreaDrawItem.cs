@@ -100,6 +100,39 @@ public partial class AreaDrawItem : Node2D
             COLOR = BODY_COLOR;
         }
         """;
+    // ARC-RENDER-3452: a channel layer of a mixed chunk drawn from the pack's whole chunk (AreaLayerMask). The layer's Legacy texture holds,
+    // for each Legacy texel of the square (APRON in), alpha 1 where this layer draws, alpha 0 with a colour where another layer's ground is
+    // and 0,0,0,0 where the chunk has no ground. An HD pack's soft edge may reach one texel into the latter: it goes with the ground
+    // beside it, and where both channels are beside it (terrain has two) to the first layer, so no pixel is drawn twice.
+    private const string LayerCode = """
+        uniform sampler2D layer_mask : filter_nearest, repeat_disable;
+        uniform bool layer_first = false;
+        bool layer_draws(ivec2 q) {
+            ivec2 pad = ivec2(APRON);
+            vec4 own_texel = texelFetch(layer_mask, q + pad, 0);
+            if (own_texel.a > 0.5) return true;
+            if (any(greaterThan(own_texel.rgb, vec3(0.0)))) return false;
+            ivec2 square = textureSize(layer_mask, 0) - 2 * pad;
+            bool beside = false;
+            bool other = false;
+            for (int y = -1; y <= 1; y++) {
+                for (int x = -1; x <= 1; x++) {
+                    ivec2 n = q + ivec2(x, y);
+                    if (any(lessThan(n, ivec2(0))) || any(greaterThanEqual(n, square))) continue;
+                    vec4 t = texelFetch(layer_mask, n + pad, 0);
+                    if (t.a > 0.5) beside = true;
+                    else if (any(greaterThan(t.rgb, vec3(0.0)))) other = true;
+                }
+            }
+            return layer_first ? beside || !other : beside && !other;
+        }
+
+        """;
+    private const string TexelFetch = "vec4 texel = texelFetch(TEXTURE, ivec2(sx, sy), 0);";
+    // Added to a program's source only for the layer variants; the other programs' sources stay as they are.
+    private static string Layered(string code) => code.Replace("void fragment()", LayerCode.Replace("APRON",
+            AreaTerrainChunks.Apron.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal) + "void fragment()", StringComparison.Ordinal)
+        .Replace(TexelFetch, "if (!layer_draws(ivec2(sx, sy) / fade_scale)) discard;\n            " + TexelFetch, StringComparison.Ordinal);
     private const string BlendColor = "texel * vec4(light_tint(FRAGCOORD.xy), alpha)";
     // ARC-RENDER-018 multiply (blit 0x40): the destination times the source colour. A transparent texel multiplies by
     // white (HD edges blend toward it), and the output alpha is 1 so the destination alpha is kept. A multiply body
@@ -117,6 +150,8 @@ public partial class AreaDrawItem : Node2D
         .Replace("BODY_COLOR", AreaRelight.BlendColor, StringComparison.Ordinal).Replace("blend_mix", blend, StringComparison.Ordinal);
     private static readonly Lazy<Shader> RelitNormalShader = new(() => { AreaRelight.EnsureRegistered(); return new Shader { Code = RelitCode("blend_mix") }; });
     private static readonly Lazy<Shader> RelitAddShader = new(() => { AreaRelight.EnsureRegistered(); return new Shader { Code = RelitCode("blend_add") }; });
+    private static readonly Lazy<Shader> LayerShader = new(() => new Shader { Code = Layered(Code.Replace("BODY_COLOR", BlendColor, StringComparison.Ordinal)) });
+    private static readonly Lazy<Shader> RelitLayerShader = new(() => { AreaRelight.EnsureRegistered(); return new Shader { Code = Layered(RelitCode("blend_mix")) }; });
     // ARC-RENDER-3416: everything the engine holds for the drawn command; the canvas moves it with the command from node to node.
     private AreaItemState _s = new();
     private AreaMappingCache? _ownMappings;
@@ -128,7 +163,7 @@ public partial class AreaDrawItem : Node2D
     // Everything PrepareMapping reads. An item whose inputs are those of its last full preparation sends nothing to the engine again; only its index row is asked
     // for, so the shared cache keeps it. A frame holds thousands of items, and a walking critter changes only a few of them. ARC-RENDER-3416: the same holds
     // when only the transform differs by a whole-pixel camera move; the carried lattice's place is in the view state, so only its textures are read here.
-    internal readonly record struct Prepared(ImageTexture Frame, int HdScale, int Pad, bool Actor, TerrainRect Source, TerrainRect Destination, bool FlipX, bool FlipY,
+    internal readonly record struct Prepared(ImageTexture Frame, int HdScale, int Pad, AreaLayerMask? Layer, bool Actor, TerrainRect Source, TerrainRect Destination, bool FlipX, bool FlipY,
         bool Additive, bool Multiply, int Alpha, int WadeRows, Color Ambient, Color AmbientRight, Color? Weight, AreaLatticeBinding? Lattice,
         ImageTexture? CarryLighter, ImageTexture? CarryDarker, int RelightKind, Vector4? Corners, AreaWallFade Fade, bool Relit, Transform2D Transform, Vector2I Viewport);
 
@@ -140,7 +175,7 @@ public partial class AreaDrawItem : Node2D
             RelightKind = "relight_kind", RelightScale = "relight_scale", RelightApron = "relight_apron", RelightWeight = "relight_weight", LightMode = "light_mode", AmbientRight = "ambient_right",
             ViewState = "view_state", ItemRect = "item_rect", LightLighter = "light_lighter", LightDarker = "light_darker", Lattice = "lattice",
             CarryLighter = "carry_lighter", CarryDarker = "carry_darker", Carried = "carried", ScreenStart = "screen_start", ScreenSize = "screen_size",
-            IndexRows = "index_rows";
+            IndexRows = "index_rows", LayerMask = "layer_mask", LayerFirst = "layer_first";
     }
 
     public ImageTexture? FrameTexture { get; set; }
@@ -150,6 +185,9 @@ public partial class AreaDrawItem : Node2D
     /// <summary>ARC-RENDER-3451: the apron of <see cref="FrameTexture"/>: the command's source starts this many texels in, and the relit
     /// neighbourhood may read the ground held round and between the drawn texels at alpha 0 (a padded terrain chunk; 0 for every other texture).</summary>
     internal int TexturePad { get; set; }
+    /// <summary>ARC-RENDER-3452: set when <see cref="FrameTexture"/> is the HD frame of a whole mixed chunk and this item is one of its
+    /// channel layers: only the layer's texels are drawn. Null for every other item.</summary>
+    internal AreaLayerMask? LayerMask { get; set; }
     public AreaDrawCommand? Command { get; set; }
     public ActorDiagnosticDrawCommand? Actor { get; set; }
     /// <summary>ARC-DEV-064: draws the actor's frame and anchor cross (the canvas's debug-mode guides); off in play.</summary>
@@ -244,7 +282,7 @@ public partial class AreaDrawItem : Node2D
         var relit = AreaRelight.Active && !command.Multiply;
         var view = View;
         if (view is null) { view = _ownView ??= new AreaViewState(); view.Write(transform, size, Carried?.Lattice ?? Vector4I.Zero); }
-        var prepared = new Prepared(FrameTexture!, HdScale, TexturePad, Actor is not null, command.Source, command.Destination, command.FlipX, command.FlipY,
+        var prepared = new Prepared(FrameTexture!, HdScale, TexturePad, LayerMask, Actor is not null, command.Source, command.Destination, command.FlipX, command.FlipY,
             command.Additive, command.Multiply, command.Alpha, command.WadeRows, Ambient, AmbientRight, WeightAmbient, Lattice, Carried?.Lighter, Carried?.Darker,
             RelightKind, RoofCorners, WallFade, relit, transform, size);
         var s = _s;
@@ -270,11 +308,15 @@ public partial class AreaDrawItem : Node2D
             throw new InvalidOperationException("AREA_NEAREST_SOURCE_CROP_DOMAIN");
         var state = (transform, source, command.Destination, command.FlipX, command.FlipY, size);
         var material = s.Material ??= new ShaderMaterial();
-        if (s.MaterialState != (command.Additive, command.Multiply, command.Alpha, command.WadeRows) || !ReferenceEquals(_worn, material) || s.RelitState?.Relit != relit)
+        // A terrain chunk is never additive or multiplied, so a channel layer has the two blended variants only.
+        var layered = LayerMask is not null && !command.Additive && !command.Multiply;
+        if (s.MaterialState != (command.Additive, command.Multiply, command.Alpha, command.WadeRows) || !ReferenceEquals(_worn, material) || s.RelitState?.Relit != relit
+            || s.Layered != layered)
         {
             material.Shader = command.Multiply ? MultiplyShader.Value
-                : relit ? (command.Additive ? RelitAddShader.Value : RelitNormalShader.Value)
-                : command.Additive ? AddShader.Value : NormalShader.Value;
+                : relit ? (command.Additive ? RelitAddShader.Value : layered ? RelitLayerShader.Value : RelitNormalShader.Value)
+                : command.Additive ? AddShader.Value : layered ? LayerShader.Value : NormalShader.Value;
+            s.Layered = layered;
             s.RelitState = (relit, -1, -1, false);
             Wear(material);
             material.SetShaderParameter(Uniform.ViewState, view.Texture);
@@ -283,6 +325,13 @@ public partial class AreaDrawItem : Node2D
             material.SetShaderParameter(Uniform.WadeAlpha, AreaScenePlan.WadingAlpha / 255f);
             s.MaterialState = (command.Additive, command.Multiply, command.Alpha, command.WadeRows);
             s.AmbientState = null; s.WeightState = null; s.LightState = null; s.FadeState = null; s.CornerState = null; // re-send the per-item uniforms with every shader swap
+        }
+        if (s.LayerState != LayerMask)
+        {
+            // Without a layer the texture of an earlier one is let go.
+            material.SetShaderParameter(Uniform.LayerMask, LayerMask?.Layer ?? default(Variant));
+            if (LayerMask is { } layer) material.SetShaderParameter(Uniform.LayerFirst, layer.First);
+            s.LayerState = LayerMask;
         }
         if (s.AmbientState != Ambient)
         {
@@ -437,6 +486,7 @@ public partial class AreaDrawItem : Node2D
     {
         // An item that never had a material has no row to let go (and the names need an engine).
         if (_s.Material is not null) _s.Material.SetShaderParameter(Uniform.IndexRows, default(Variant));
+        if (_s.LayerState is not null) { _s.Material!.SetShaderParameter(Uniform.LayerMask, default(Variant)); _s.LayerState = null; }
         _s.Mapping = null; _s.Mapped = null; _s.Key = null; _s.Keyed = null; _s.Prepared = null; _drawn = null;
         _ownMappings?.Clear();
     }
@@ -470,6 +520,10 @@ public partial class AreaDrawItem : Node2D
 /// (first column, first row, columns, rows); node (c, r) is at chart screen (40c, 20r).</summary>
 internal sealed record AreaLatticeBinding(ImageTexture Lighter, ImageTexture Darker, Vector4I Lattice);
 
+/// <summary>ARC-RENDER-3452: one channel layer of a mixed chunk drawn from the chunk's HD texture: the layer's own padded Legacy texture,
+/// which says which texels are its own, and whether it is the chunk's first layer.</summary>
+internal readonly record struct AreaLayerMask(ImageTexture Layer, bool First);
+
 /// <summary>ARC-DEV-335, ARC-DEV-353: the carried lights' lattice (lighter and darker sums, in the same node frame as <see cref="AreaLatticeBinding"/>).</summary>
 internal sealed record AreaCarriedBinding(ImageTexture Lighter, ImageTexture Darker, Vector4I Lattice);
 
@@ -485,6 +539,8 @@ internal sealed class AreaItemState
     internal (bool On, Vector4 Corners)? CornerState;
     internal (int Mode, Color Right, AreaLatticeBinding? Lattice, ImageTexture? CarryLighter, ImageTexture? CarryDarker, TerrainRect Rect)? LightState;
     internal (bool Relit, int Kind, int Scale, bool Apron)? RelitState;
+    internal bool Layered;
+    internal AreaLayerMask? LayerState;
     internal ImageTexture? Mapping;
     internal AreaMappingKey? Key;
     internal (Transform2D Transform, Rect2I Envelope, TerrainRect Source, TerrainRect Destination, bool X, bool Y)? Keyed;

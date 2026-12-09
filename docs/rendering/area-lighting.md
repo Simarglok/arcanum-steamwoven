@@ -402,7 +402,7 @@ then counts as dark like the ground round it, not as already lit by its own torc
 light-channel layers of a mixed chunk (ARC-RENDER-3438): each chunk and layer texture is padded and holds the ground it does not draw at alpha 0 (ARC-RENDER-3451;
 the program is told by `relight_apron`, so no sprite reads the colour under its transparent texels). The chunks and layers give, byte for byte, the relit pixels of the same ground as one
 texture (the seam check of the owner self-test, zoom 1 and the first decimated level). Where terrain is drawn per command (a plan that admits no chunks, or textures over the cap) the
-neighbourhood is still the tile frame, and an HD pack terrain chunk, which has no apron, is flat at its own edge (dormant: no world frames are packed). A companion body drawn from another map's plan (the moving-body path) keeps the weight it had: that path does not split out its carried light. The hero's carried light and the map's
+neighbourhood is still the tile frame, and an HD pack terrain chunk, which has no apron, is flat at its own edge (dormant: no world frames are packed); the channel layers of a mixed chunk share its one HD texture (ARC-RENDER-3452), so they add no edge of their own. A companion body drawn from another map's plan (the moving-body path) keeps the weight it had: that path does not split out its carried light. The hero's carried light and the map's
 lights are one list with the view-culling rule above (32 nearest the view's centre). The environment's `ARC_RELIGHT` modes stay as a developer override (when set they win over the look and use
 `ARC_RELIGHT_STRENGTH`). No gameplay luminance, clock or RNG is read or changed (FR-LIGHT-009 and FR-LIGHT-011 untouched).
 
