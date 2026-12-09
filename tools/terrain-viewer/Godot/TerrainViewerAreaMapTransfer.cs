@@ -23,11 +23,11 @@ public partial class TerrainViewerApp
     private AreaMapTransfers? _mapTransfers;
     private MapTransferHandoff? _mapHandoff;
     // Tiles the actor stepped into since the last frame, in order (a frame can complete several steps; ledger TR3 fires on each).
-    private readonly Queue<MapEntry> _mapEntered = new();
+    private readonly MapEntryPass _mapEntered = new();
     // ARC-DEV-351: a tile the hero entered (a step, a push) or was placed on (an arrival). RequestsRefused: the notification of a same-map change of place runs inside it, while the
     // hero's own request is pending, so the jump point and the tile's teleport ask for nothing (ledger TG9, RL21).
     // ARC-MAGIC-036: TileScriptOnly is a tile the spell Movement component's path walk (0x455350) stepped the hero onto: only its tile script runs (0x4C0980), no jump point and no sector entry.
-    private readonly record struct MapEntry(AreaStepCell From, AreaStepCell To, bool RequestsRefused = false, bool TileScriptOnly = false);
+    // (the MapEntry record and the pass that runs the entries are in Arcanum.World: MapEntryPass, ARC-SCRIPT-4322)
     // ARC-DEV-328: the followers that arrived with the actor, whose arrival tile's script has not run yet (entity, home map, the cell).
     private readonly List<(string Entity, int HomeMap, AreaStepCell Cell)> _arrivalTilePending = [];
     private string? _lastPublishedFailure;
@@ -466,50 +466,7 @@ public partial class TerrainViewerApp
     /// The tiles the hero entered, in step order: each one's tile script (and, for a full entry, jump point and the script of the sector it enters) runs through the map-transfer step. ARC-MAGIC-038 runs it
     /// at once for the tiles an immediate relocation walks, before the hero is placed (the original's order, 0x455350 then 0x43E770).
     /// </summary>
-    private void RunMapEnteredSteps()
-    {
-        if (_mapTransfers is null) return;
-        while (!ConversationOpen && _mapEntered.TryDequeue(out var step))
-        {
-            var queued = false;
-            // The status line shows a transfer, a refused exit and a run that printed; refusals and silent runs are logged
-            // only, and nothing replaces an accepted transfer while it is pending. A jump point's line carries the printed
-            // lines of the tile script run with it.
-            void Note(AreaMapUseResult entered)
-            {
-                var trigger = entered.Site!.Trigger;
-                var shown = entered.Outcome is AreaUseOutcome.Accepted or AreaUseOutcome.DestinationUnavailable
-                    || (entered.Outcome == AreaUseOutcome.ScriptEnded && _mapTransfers!.LastScripted is { Lines.Count: > 0 });
-                if (shown && !queued && (_mapTransfers!.Pending is null || entered.Outcome == AreaUseOutcome.Accepted))
-                {
-                    _areaUseStatus = (trigger switch
-                    {
-                        Arcanum.Data.Maps.MapTransitionTrigger.JumpPoint => "jump point: ",
-                        Arcanum.Data.Maps.MapTransitionTrigger.SectorEntry => "sector script: ",
-                        _ => "tile script: ",
-                    }) + (entered.Outcome == AreaUseOutcome.ScriptEnded ? "ran" + ScriptedLines() : DescribeMapUse(entered));
-                    RefreshAreaStatus();
-                }
-                GD.Print("ARC-WORLD-031 enter " + System.Text.Json.JsonSerializer.Serialize(new { Trigger = trigger.ToString(), Cell = step.To,
-                    Outcome = entered.Outcome.ToString(), entered.Reason }));
-                queued |= entered.Outcome == AreaUseOutcome.Accepted;
-            }
-            if (step.From == step.To) GD.Print($"ARC-DEV-351 hero arrival tile {step.To.X},{step.To.Y} requestsRefused={step.RequestsRefused}");
-            foreach (var entered in _mapTransfers.Enter(step.To, step.RequestsRefused, !step.TileScriptOnly)) Note(entered);
-            PostScriptedLines();
-            // ARC-SCRIPT-046: a run that asked for a conversation opens it (a later one is not opened while it is).
-            if (_mapTransfers.LastScripted?.Dialog is { } tileTalk) BeginScriptedConversation(tileTalk);
-            if (!step.TileScriptOnly && _mapTransfers.EnterSector(step.From, step.To) is { } sector)
-            {
-                Note(sector);
-                PostScriptedLines();
-                if (_mapTransfers.LastScripted?.Dialog is { } sectorTalk) BeginScriptedConversation(sectorTalk);
-            }
-            // ARC-SCRIPT-2822 (ledger TQ7, 0x4F2330): inside the same sector entry, after the sector's script (which may be none), every direct follower's new-sector script (point 27) runs; the arrival, teleport and placement are entries too.
-            if (AreaMapTransfers.RunsFollowerNewSector(step.From, step.To, step.TileScriptOnly)) RunFollowersNewSector();
-            if (queued) { StopWorldRoute("ROUTE_REPLACED_BY_TRANSFER"); _mapEntered.Clear(); }
-        }
-    }
+    private void RunMapEnteredSteps() => _mapEntered.Run(_mapTransfers, TileScripts);
 
     private readonly List<(string Follower, int Script, AreaScriptedUseOutcome Outcome, string? Detail)> _newSectorRuns = [];
 
@@ -642,13 +599,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per advance in map mode: every step the actor started into a tile, in order, for the jump point and tile
     /// script check of the next frame.</summary>
-    private void NoteMapEntries(GridAdvance advance)
-    {
-        if (_mapTransfers is null) return;
-        foreach (var evidence in advance.AreaEvidence)
-            if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open)
-                _mapEntered.Enqueue(new(_mapTransfers.Map.Chart.ToWorld(evidence.Key.From), _mapTransfers.Map.Chart.ToWorld(evidence.Key.To)));
-    }
+    private void NoteMapEntries(GridAdvance advance) => _mapEntered.Note(_mapTransfers, advance);
 
     // Native observation (ARC-WORLD-031, map mode, after the resource stages): stand next to an exit object whose
     // destination map mode opens, click an opaque pixel of its sprite through the production ground-click seam, let the

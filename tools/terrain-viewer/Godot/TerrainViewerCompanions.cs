@@ -316,20 +316,7 @@ public partial class TerrainViewerApp
     // step a following companion of the shown map (not a visitor from another map) started into a tile with a script runs it, in step
     // order. A run that asked for a conversation opens it with the dialog's NPC; once one is open the remaining steps of this drive run
     // nothing. Runs that did nothing are not logged.
-    private void RunCompanionTileScripts(List<(AreaCompanion Companion, Arcanum.Data.Traversal.AreaStepCell Cell)> entered)
-    {
-        if (_mapTransfers is not { } transfers) return;
-        foreach (var (companion, cell) in entered)
-        {
-            if (ConversationOpen) break;
-            // ARC-DEV-328: a companion carried here runs it too, named by its home map (the original keeps one object wherever it stands).
-            if (transfers.EnterByCritter(cell, companion.Template.Entity, companion.Template.Home.RuntimeMap) is not { } ran) continue;
-            if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport || ran.Dialog is not null || ran.Lines.Count > 0)
-                GD.Print("ARC-SCRIPT-046 companion-tile " + System.Text.Json.JsonSerializer.Serialize(new { Script = companion.Speaker.ScriptId, Cell = cell,
-                    Outcome = ran.Outcome.ToString(), ran.Detail, Dialog = ran.Dialog?.Script, Node = ran.Dialog?.Node }));
-            if (ran.Dialog is { } dialog) BeginScriptedConversation(dialog);
-        }
-    }
+    private void RunCompanionTileScripts(List<(AreaCompanion Companion, Arcanum.Data.Traversal.AreaStepCell Cell)> entered) => CompanionTileScripts.Run(_mapTransfers, entered, TileScripts);
 
     // ARC-WORLD-045: each following companion's AI tick runs the loyalty step (the original's non-combat pass, so none while a
     // turn-based round runs) with the shown area's conversation state as the PC side; a step that changed the session or was
