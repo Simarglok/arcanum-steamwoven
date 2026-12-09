@@ -1027,7 +1027,7 @@ public partial class TerrainViewerApp
         // script of the tile they were written on, in entity order; one that is gone or dead by the time it is read runs nothing (RunNpcTilePending).
         if (_arrivalTilePending.Count > 0 && _mapTransfers is not null)
         {
-            foreach (var (entity, homeMap, cell) in _arrivalTilePending) _npcTilePending.Enqueue((entity, homeMap, cell, false));
+            foreach (var (entity, homeMap, cell) in _arrivalTilePending) _npcTilePending.Queue(entity, homeMap, cell);
             _arrivalTilePending.Clear();
         }
         // ARC-DEV-206: tile scripts that waited for an open conversation.
@@ -1155,14 +1155,11 @@ public partial class TerrainViewerApp
     // that moved, ledger TR3, RL5, RL6), as a following companion's does (RunCompanionTileScripts). Only for an NPC of the shown window's rows (a refused run, as for a row the window no longer holds,
     // is not logged). A run that asked for a conversation opens it with the dialog's NPC; while one is open the notices wait (in order) and run when it closes. An NPC gone or dead by the time its
     // notice is read runs nothing. True when a run changed the world (a line printed, a dialog, an outcome other than "no teleport" that was not refused), so the bodies are drawn again.
-    private readonly Queue<(string Npc, int? HomeMap, Arcanum.Data.Traversal.AreaStepCell Cell, bool Held)> _npcTilePending = new();
+    // The notices wait in the shared queue (ARC-SCRIPT-4322: NpcTileScripts); the oldest is dropped past 256. Held (ARC-SCRIPT-3613): the notice of a creation or a save's placement, which a save waits for.
+    private readonly NpcTileScripts _npcTilePending = new();
 
-    // The oldest is dropped past 256. Held (ARC-SCRIPT-3613): the notice of a creation or a save's placement, which a save waits for.
-    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false)
-    {
-        if (_npcTilePending.Count >= 256) _npcTilePending.Dequeue();
-        _npcTilePending.Enqueue((npc, homeMap, cell, held));
-    }
+    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false) => _npcTilePending.Queue(npc, homeMap, cell, held);
+
     // The tile scripts AI-host movers ran, for the npc-tile smoke (npc, cell, outcome, detail).
     private readonly List<(string Npc, Arcanum.Data.Traversal.AreaStepCell Cell, AreaScriptedUseOutcome Outcome, string? Detail)> _npcTileRuns = [];
     private static readonly bool NpcTileLogAll = System.Environment.GetEnvironmentVariable("ARC_DEV_206_LOG_ALL") == "1";
@@ -1180,31 +1177,7 @@ public partial class TerrainViewerApp
         return RunNpcTilePending();
     }
 
-    private bool RunNpcTilePending()
-    {
-        var changed = false;
-        // A tile script that creates a critter onto a tile with the same script would queue another notice for each run: at most 64 runs a frame, the rest wait for the next one.
-        var budget = 64;
-        while (_npcTilePending.Count > 0 && !ConversationOpen && budget-- > 0)
-        {
-            var (npc, homeMap, at, _) = _npcTilePending.Dequeue();
-            // A companion carried here is the group's (its record may be unresolved for the host, which then reads as dead): its death is the session's.
-            var carried = homeMap is not null;
-            if (_mapTransfers is not { } transfers || AreaAiHostNow() is not { } host || (carried ? _areaSession?.QueryNpcDead(npc) == true : host.Gone(npc) || host.DeadCritter(npc))) continue;
-            if (transfers.EnterByCritter(at, npc, homeMap) is not { } ran) continue;
-            _npcTileRuns.Add((npc, at, ran.Outcome, ran.Detail));
-            if (_npcTileRuns.Count > 64) _npcTileRuns.RemoveAt(0);
-            var refused = ran.Outcome is AreaScriptedUseOutcome.Refused or AreaScriptedUseOutcome.ContentUnavailable;
-            var did = !refused && (ran.Outcome != AreaScriptedUseOutcome.NoTeleport || ran.Dialog is not null || ran.Lines.Count > 0);
-            if (did || NpcTileLogAll)
-                GD.Print("ARC-DEV-206 npc-tile " + System.Text.Json.JsonSerializer.Serialize(new { Npc = npc, Cell = new { at.X, at.Y },
-                    Outcome = ran.Outcome.ToString(), ran.Detail, Dialog = ran.Dialog?.Script, Node = ran.Dialog?.Node,
-                    Lines = ran.Run is { } run ? string.Join(' ', run.Trace.Select(t => $"{t.Line}:c{t.Condition}{(t.Held ? '+' : '-')}a{t.Action}")) : null }));
-            if (ran.Dialog is { } dialog) BeginScriptedConversation(dialog);
-            changed |= did;
-        }
-        return changed;
-    }
+    private bool RunNpcTilePending() => _npcTilePending.Run(_mapTransfers, TileScripts);
 
     // An NPC's hit: the status line, a stun's end, a killed NPC's fall, the bodies and the inventory.
     private void AiHit(AreaAiNotice notice)
