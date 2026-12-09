@@ -100,19 +100,15 @@ public static class AreaAiAssembly
     }
 
     /// <summary>
-    /// The AI host over <paramref name="scene"/>: the host, then <paramref name="configure"/> (the caller's ends and options), the session's death notice, and <paramref name="beforeTicks"/> (the caller's residency and chart);
-    /// the first ticks are scheduled last. The old host is the caller's to retire before.
+    /// The AI host over <paramref name="scene"/> with the session's death notice bound; the caller sets its ends and options, opens its residency and then schedules the first ticks (<see cref="AreaAiHost.ScheduleTicks"/>).
+    /// The old host is the caller's to retire before. (No callbacks: a lambda in the caller's scope would share its closure with whatever the host keeps and hold the map's area alive.)
     /// </summary>
-    /// <returns>The host and the number of ticks the schedule refused.</returns>
-    public static (AreaAiHost Host, int TicksRefused) Host(GameSessionOwner session, AreaAiScene scene, AreaEventWorld events, AreaCombatWorld combatWorld, int map,
-        Action<AreaAiHost>? configure = null, Action<AreaAiHost>? beforeTicks = null)
+    public static AreaAiHost Host(GameSessionOwner session, AreaAiScene scene, AreaEventWorld events, AreaCombatWorld combatWorld, int map)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(scene);
         var host = new AreaAiHost(session, scene, events, combatWorld);
-        configure?.Invoke(host);
         WorldAssembly.BindKillNotice(session, host, map);
-        beforeTicks?.Invoke(host);
-        return (host, host.ScheduleTicks());
+        return host;
     }
 }

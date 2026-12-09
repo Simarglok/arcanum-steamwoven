@@ -249,7 +249,9 @@ public sealed partial class QuestWorld : IDisposable
         _ai?.Retire();
         var map = Area.Snapshot.RuntimeMap;
         // The host is the world's before its first ticks are scheduled, as the old build had it.
-        AreaAiAssembly.Host(Session, scene, Events, new AreaCombatWorld(map, () => [], _ => null), map, configure: host => { _ai = host; host.DoorEnds = end => _doors.EndNodes(end); });
+        var host = _ai = AreaAiAssembly.Host(Session, scene, Events, new AreaCombatWorld(map, () => [], _ => null), map);
+        host.DoorEnds = end => _doors.EndNodes(end);
+        host.ScheduleTicks();
     }
 
     private sealed class KitAiSceneLive(QuestWorld world) : IAiSceneLive

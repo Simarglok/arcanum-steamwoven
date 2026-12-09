@@ -127,33 +127,33 @@ public partial class TerrainViewerApp
         RetireAiHost();
         var scene = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
         var mapNumber = CurrentAreaMap;
-        // ARC-SCRIPT-4323: the host, its death notice and its first ticks are the shared build (Arcanum.World); the viewer's ends and its residency come in its two callbacks.
-        var (host, refused) = AreaAiAssembly.Host(session, scene, AreaEvents, AreaCombatWorldNow(), mapNumber, configure: built =>
-        {
-            _aiHost = built; _aiHostStamp = stamp; _aiHostLedOut = ledOutNow; _aiHostArea = area; _pcOverlay = null; _aiHostBuilds++;
-            built.ViolenceFilter = _gameSettings.ViolenceFilter; // ARC-UI-1737: the dying goal's art node reads it
-            built.DoorEnds = DoorRunEnded;
-            built.MissileEnds = MissileRunEnded;
-            built.ProjectileEnds = ProjectileRunEnded;
-            built.KnockbackEnds = KnockbackRunEnded;
-            built.HeroEnds = HeroRunEnded;
-            built.FollowerSpeaks = SayFollowerLine;
-            built.AiBarks = (entity, lines, listener) => SayLine(entity, lines, listener, refusesFightOrFlee: false);
-        }, beforeTicks: built =>
-        {
-            // ARC-DEV-104 (MIG9 S4): a whole map opens its residency and sector cache once per map open; the arrival pre-cache folds the 3 × 3
-            // sectors around the hero, whose NPCs get their first tick there. The delayed ticks below go only to NPCs without one.
-            if (AreaResidency.Open(session, area, map, scene.HeroCell()) is { } opened)
-                GD.Print($"ARC-DEV-104 residency map={mapNumber} status={opened.Residency.Status} rows={opened.Residency.Rows} sectors={opened.Sectors?.ToString() ?? "-"}"
-                    + $" extent={opened.Extent.SectorsX}x{opened.Extent.SectorsY} folds={opened.Arrival?.Folds.Count ?? 0}"
-                    + $" ticks={opened.Arrival?.Folds.Sum(f => f.Npcs.Count - f.Refused.Count) ?? 0} failure={opened.Arrival?.Failure.ToString() ?? "-"}"
-                    + (opened.Residency.Detail.Length > 0 ? $" detail={opened.Residency.Detail}" : ""));
-            if (windowed) StartSectorChart(session, mapNumber, area, grid); else DropSectorChart();
-        });
+        // ARC-SCRIPT-4323: the host and its death notice are the shared build (Arcanum.World); the viewer's ends and its residency follow, then the first ticks.
+        var host = AreaAiAssembly.Host(session, scene, AreaEvents, AreaCombatWorldNow(), mapNumber);
+        _aiHost = host; _aiHostStamp = stamp; _aiHostLedOut = ledOutNow; _aiHostArea = area; _pcOverlay = null; _aiHostBuilds++;
+        host.ViolenceFilter = _gameSettings.ViolenceFilter; // ARC-UI-1737: the dying goal's art node reads it
+        host.DoorEnds = DoorRunEnded;
+        host.MissileEnds = MissileRunEnded;
+        host.ProjectileEnds = ProjectileRunEnded;
+        host.KnockbackEnds = KnockbackRunEnded;
+        host.HeroEnds = HeroRunEnded;
+        host.FollowerSpeaks = SayFollowerLine;
+        host.AiBarks = AiBarkSpeaks;
+        // ARC-DEV-104 (MIG9 S4): a whole map opens its residency and sector cache once per map open; the arrival pre-cache folds the 3 × 3
+        // sectors around the hero, whose NPCs get their first tick there. The delayed ticks below go only to NPCs without one.
+        if (AreaResidency.Open(session, area, map, scene.HeroCell()) is { } opened)
+            GD.Print($"ARC-DEV-104 residency map={mapNumber} status={opened.Residency.Status} rows={opened.Residency.Rows} sectors={opened.Sectors?.ToString() ?? "-"}"
+                + $" extent={opened.Extent.SectorsX}x{opened.Extent.SectorsY} folds={opened.Arrival?.Folds.Count ?? 0}"
+                + $" ticks={opened.Arrival?.Folds.Sum(f => f.Npcs.Count - f.Refused.Count) ?? 0} failure={opened.Arrival?.Failure.ToString() ?? "-"}"
+                + (opened.Residency.Detail.Length > 0 ? $" detail={opened.Residency.Detail}" : ""));
+        if (windowed) StartSectorChart(session, mapNumber, area, grid); else DropSectorChart();
+        var refused = host.ScheduleTicks();
         GD.Print($"ARC-WORLD-092 ai-host map={mapNumber} npcs={scene.Npcs.Count} companions={host.RunCompanions.Count} ticks-refused={refused} table={scene.Parameters is not null}");
         SyncCreatedCritters(session, host);
         return host;
     }
+
+    // A method, not a lambda: the barks go to the host and a lambda here would share AreaAiHostNow's closure and keep the map's area alive.
+    private void AiBarkSpeaks(string entity, Arcanum.Simulation.Party.LoyaltyLines lines, string? listener) => SayLine(entity, lines, listener, refusesFightOrFlee: false);
 
     // ARC-WORLD-1162: the beds of the shown map with the world cell each stands on (map mode only: the cave's transitions hold none).
     private IReadOnlyList<(AreaObjectKey Key, CellCoord Cell)> PlacedBeds() =>
