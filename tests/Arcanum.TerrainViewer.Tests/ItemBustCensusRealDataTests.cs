@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4206 opt-in census (DAT_ROOT = the game folder): every installed BUST point (30), over every prototype and every map's own sector files and mobiles, the main map included
-/// (read as <see cref="InstalledScriptRoots"/> reads them: an object without its own script field takes its prototype's), with the holder of each item that carries one and whether the BUST set admits its script. <c>ARC_ITEM_BUST_REPORT</c>, when set, names a text file the rows are written to.
+/// (read as <see cref="InstalledScriptRoots"/> reads them: an object without its own script field takes its prototype's), with the holder of each item that carries one and whether the BUST set admits its script; and, since ARC-SCRIPT-4265, which BUST scripts name the triggerer. <c>ARC_ITEM_BUST_REPORT</c>, when set, names a text file the rows are written to.
 /// </summary>
 [TestClass]
 public sealed class ItemBustCensusRealDataTests
@@ -63,6 +63,22 @@ public sealed class ItemBustCensusRealDataTests
         using (var content = ScriptContent.Over(stack))
             foreach (var script in counts.Keys.Where(k => k.Type is >= FirstItemType and <= LastItemType).Select(k => k.Script).Distinct())
                 admitted[script] = content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } program } && ScrAdmission.Admit(program, AreaUseScriptHost.Admission).IsAdmitted;
+        var triggererReaders = new List<int>();
+        using (var all = ScriptContent.Over(stack))
+            foreach (var script in counts.Keys.Select(k => k.Script).Distinct().Order())
+            {
+                if (all.Script(script) is not { Status: ScriptContentStatus.Read, Program: { } program }) { report.Add($"script {script}: not read"); continue; }
+                var uses = new List<string>();
+                foreach (var line in program.Lines)
+                    foreach (var (side, clause) in new[] { (ScrClauseSide.Condition, line.Condition), (ScrClauseSide.OnTrue, line.OnTrue), (ScrClauseSide.OnFalse, line.OnFalse) })
+                    {
+                        var roles = ScrCatalogue.Signature(side, clause.Type);
+                        var focus = Enumerable.Range(0, ScrClause.Operands).Where(i => roles?[i] == ScrOperandRole.Object).Select(i => ((ScrFocusKind)clause.Kind(i)).ToString());
+                        uses.Add($"{line.Number}:{(side == ScrClauseSide.Condition ? "C" : "A")}{clause.Type}({string.Join(",", focus)})");
+                    }
+                if (uses.Any(u => u.Contains(nameof(ScrFocusKind.Triggerer), StringComparison.Ordinal))) triggererReaders.Add(script);
+                report.Add($"script {script}: admitted {ScrAdmission.Admit(program, AreaUseScriptHost.Admission).IsAdmitted}: {string.Join(" ", uses)}");
+            }
         report.Add($"prototypes {catalog.PrototypeNumbers.Count()} maps {catalog.Maps.Count()}");
         foreach (var (type, prototype, holder) in holders) report.Add($"held by: item type {type} prototype {prototype} holder type {holder}");
         if (Environment.GetEnvironmentVariable("ARC_ITEM_BUST_REPORT") is { Length: > 0 } output) File.WriteAllLines(output, report);
@@ -72,5 +88,8 @@ public sealed class ItemBustCensusRealDataTests
             counts.Where(c => c.Key.Type is >= FirstItemType and <= LastItemType).Select(c => (c.Key.Where, c.Key.Type, c.Key.Script, c.Value)).ToArray());
         CollectionAssert.AreEqual(new[] { (7, 8181, NpcType), (7, 8181, NpcType), (14, 15085, NpcType) }, holders.Order().ToArray());
         CollectionAssert.AreEqual(new[] { (1256, true), (1808, true) }, admitted.Select(a => (a.Key, a.Value)).ToArray());
+        // Ledger SBK1 (ARC-SCRIPT-4265): the installed BUST scripts that name the triggerer, all on scenery and portals of K'na Tha.
+        CollectionAssert.AreEqual(new[] { 2560, 2562, 2563, 2564, 2565, 2566, 2567, 2569, 2570, 2571, 2588, 2589, 2590, 2591, 3046 }, triggererReaders.ToArray());
+        Assert.IsTrue(counts.Keys.Where(k => triggererReaders.Contains(k.Script)).All(k => k.Where == "sector k'na tha" && k.Type is 1 or 3));
     }
 }
