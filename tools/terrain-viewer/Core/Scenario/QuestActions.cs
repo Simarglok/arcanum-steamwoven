@@ -1,3 +1,4 @@
+using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
@@ -99,4 +100,11 @@ public static class QuestProbes
     /// <summary>Records the state of the quest <paramref name="quest"/> in the session (a <c>quest</c> event).</summary>
     public static void ProbeQuest(this QuestWorld world, int quest) =>
         world.Note(new("quest", quest.ToString(), world.Session.QueryQuest(quest)?.State.ToString() ?? "none"));
+
+    /// <summary>The state of the global flag <paramref name="flag"/> as the scripts read it.</summary>
+    public static bool Flag(this QuestWorld world, int flag) =>
+        world.Session.Flags.Read(new(new(Guid.NewGuid()), world.Session.Flags.Version, new(flag))).Value == true;
+
+    /// <summary>Records the global flag <paramref name="flag"/> (a <c>flag</c> event: set or clear).</summary>
+    public static void ProbeFlag(this QuestWorld world, int flag) => world.Note(new("flag", flag.ToString(), world.Flag(flag) ? "set" : "clear"));
 }
