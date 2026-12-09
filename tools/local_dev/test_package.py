@@ -317,6 +317,31 @@ class PackageTests(unittest.TestCase):
         # A preset's own icon would override the project's setting.
         self.assertNotRegex(presets, r'application/(icon|liquid_glass_icon)="[^"]')
 
+    def test_the_text_font_and_its_licence_are_placed_together_in_the_extracted_project(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            place = source / package.TEXT_FONT_FOLDER
+            place.mkdir(parents=True)
+            for name, _ in package.TEXT_FONT_FILES:
+                (place / name).write_bytes(name.encode())
+            package.place_text_font(source)
+            target = source / package.PROJECT / package.TEXT_FONT_TARGET
+            self.assertEqual({file.name for file in target.iterdir()}, {packaged for _, packaged in package.TEXT_FONT_FILES})
+            (place / "OFL.txt").unlink()  # the font must not ship without its licence
+            with self.assertRaisesRegex(package.PackageError, "licence and the font ship together"):
+                package.place_text_font(source)
+
+    def test_a_commit_without_the_font_folder_places_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            package.place_text_font(Path(folder))
+            self.assertFalse((Path(folder) / package.PROJECT / package.TEXT_FONT_TARGET).exists())
+
+    def test_the_repository_exports_the_text_font_folder_in_every_package_preset(self) -> None:
+        presets = (package.ROOT / package.PROJECT / "export_presets.cfg").read_text()
+        self.assertEqual(presets.count(f'include_filter="{package.TEXT_FONT_TARGET}/*"'), 2)
+        for _, name in package.TEXT_FONT_FILES:
+            self.assertFalse(name.endswith((".ttf", ".otf")))  # a font extension would be imported and not exported as a file
+
     def test_the_callers_shell_cannot_turn_a_player_build_into_a_profiling_one(self) -> None:
         self.base["ArcanumProfiling"] = "true"
         self.run_package()

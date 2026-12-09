@@ -260,7 +260,7 @@ public partial class AreaLogbookArtView : Control
                 var y = column.Y + placed.Y + line * lineHeight;
                 AreaArtTextDraw.Glyphs(this, _fonts.Text, glyphs, column.X, y, colour);
                 if (struck && glyphs.Count > 0)
-                    DrawRect(new Rect2(column.X, y + lineHeight / 2, glyphs[^1].X + glyphs[^1].Glyph.Width, 1), new Color(colour.R / 255f, colour.G / 255f, colour.B / 255f));
+                    DrawRect(new Rect2(column.X, y + lineHeight / 2, glyphs[^1].Glyph.Right(glyphs[^1].X), 1), new Color(colour.R / 255f, colour.G / 255f, colour.B / 255f));
             }
         }
     }

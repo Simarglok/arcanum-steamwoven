@@ -10,7 +10,8 @@ namespace Arcanum.TerrainViewer;
 /// the scaled crop and the unchanged destination, anything else draws Legacy with a typed
 /// reason (counted per submission). ARC-RENDER-016 adds walls and the composed level-0 terrain
 /// chunks (tiles and facades) of the AREA; per-command terrain, decimated chunks (zoom below 1)
-/// and WORLD terrain stay Legacy. Plans, picking, routes, light, the wall check and Session never see HD. ARC-UI-006 adds
+/// and WORLD terrain stay Legacy. ARC-RENDER-3452: a chunk drawn as light-channel layers binds the same HD chunk in each layer's
+/// item, which draws only its layer's texels (<see cref="AreaLayerMask"/>). Plans, picking, routes, light, the wall check and Session never see HD. ARC-UI-006 adds
 /// the requested switch with its timed commit (<see cref="RequestVisualProfile"/>).</summary>
 public partial class TerrainCanvas
 {
@@ -193,9 +194,9 @@ public partial class TerrainCanvas
             var command = draw[index];
             if (_areaChunkCommands.TryGetValue(command, out var part))
             {
-                // Decimated chunks (zoom 2^-k with an integer origin) draw Legacy and are not candidates; neither
-                // (ARC-RENDER-3438) is any chunk of a view that has channel layers, whose terrain the pack's whole chunks do not match.
-                if (_areaChunkSplit || AreaChunkLevel != 0) continue;
+                // Decimated chunks (zoom 2^-k with an integer origin) draw Legacy and are not candidates. The layers of a mixed chunk
+                // (ARC-RENDER-3438) ask the whole chunk's one question and take its one texture (ARC-RENDER-3452).
+                if (AreaChunkLevel != 0) continue;
                 var chunk = part.Chunk;
                 if (dormant is { } gated) { draws[index] = gated; continue; }
                 // Without a usable pack or without chunk entries no chunk is composed for a question.

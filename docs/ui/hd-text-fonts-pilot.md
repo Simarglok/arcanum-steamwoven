@@ -114,4 +114,13 @@ mostly the dropped foot of `N`), its x tops and gap spread are steadier (0.12 an
 2026-12-09, in the task chat: "B: Alegreya SemiBold, everywhere it is used"). ART 230 (the combat hit chance) and the other fonts are not part of it.
 Wiring: [#4283](https://github.com/Simarglok/arcanum-steamwoven/issues/4283).
 
+**Wired (ARC-UI-4283).** With HD on, `AreaArtFont` frames of ART 229 (marked in `AreaInterfaceArt.ReadFile`) are drawn from
+the font through Godot's TextServer: weight 600, `lnum` on, `liga`/`clig`/`kern` off, one character at a time, so the
+original's wrap and kerning-free layout stay: every wrap decision (premade/reading `Break`, bubbles) uses the original glyph metrics (`AreaArtFont.Glyph(c, original: true)`), so a text breaks where it does with HD off, and an HD line wider than its box is fitted by scaling its pen positions (`AreaArtGlyphs.Squeeze`, 2 original pixels of slack, a word space never narrower than the original's). Layout is in original pixels with advances in 1/16 px (`AreaArtGlyph.Fine`),
+because rounding to whole pixels gave about 0.29 px rms spacing error; the raster is 10x unhinted, area-averaged to the device
+size. The em is 12.4 original pixels on a 15-row cell with the original's baseline (row 12). HD off keeps the bitmap path
+bit-identical (original glyphs are exactly pixels x 16). A missing font file falls back to the bitmap font; bytes 0x80..0x9F
+map to cp1252 (`AreaHdText.Cp1252`). Layout check (AC4): `AreaHdTextCheck` and the smoke stage `hd-text` lay out the installed
+dialog, logbook, schematic and message texts with the old and new advances and report lines that newly leave their rectangle, the lines squeezed and the smallest scale.
+
 No font file is committed in this slice; the wiring adds the file together with its `OFL.txt`.

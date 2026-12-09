@@ -1484,8 +1484,7 @@ also checks that F8 brings back the PC's items. Not verified: original inventory
 - **What binds.** AREA bodies, walls (art class 1) included since ARC-RENDER-016, the
   controlled actor and, since ARC-RENDER-016, the composed level-0 terrain chunks (tiles and
   facades); WORLD statics and the actor. Decimated chunks (zoom below 1 with an integer
-  origin), every chunk of a view that draws a chunk as light-channel layers (ARC-RENDER-3438),
-  per-command terrain and WORLD terrain stay Legacy and are not candidates. The scene
+  origin), per-command terrain and WORLD terrain stay Legacy and are not candidates. The scene
   plan, picking, routes, passability, the wall check, light and Session read Legacy data only;
   HD is substituted when a texture is bound to an already planned draw.
 - **Terrain chunks (ARC-RENDER-016).** A chunk item at level 0 asks for the chunk's question
@@ -1494,7 +1493,12 @@ also checks that F8 brings back the PC's items. Not verified: original inventory
   request; a chunk requested again after its pixels were released is composed again there, the
   decode stays off the main thread). Without a pack, with a rejected pack or with a pack that has
   no chunk entries nothing is composed (`NoPack`, `PackRejected`, `FrameMissing`). It binds the `N·512` square HD chunk with the
-  scaled crop to the unchanged world square, keeping its ambient channel. Chunks use their own
+  scaled crop to the unchanged world square, keeping its ambient channel. A mixed chunk
+  (ARC-RENDER-3438, one item a light channel) has one question and one HD texture too
+  (ARC-RENDER-3452): its items use a layer variant of the program, which reads the layer's padded
+  Legacy texture (`AreaLayerMask`) and draws only that layer's texels; the other programs are
+  unchanged. The HUD counts draws, so such a chunk counts once a channel; residency and budget
+  count it once. Chunks use their own
   residency under the device's terrain budget (`HdDomainBudget.Terrain`: `TerrainBytes` for
   visible and kept chunks, ceiling `N²·192` MiB, and at most 1,024 kept chunks), not the AREA frame
   limits; the two residencies share the frame source and each drops only its own decoded

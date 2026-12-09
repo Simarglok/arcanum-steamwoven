@@ -49,6 +49,11 @@ INSTRUCTION = Path("docs/player/alpha-build.md")
 # package feature's config/icon names it (res:// cannot reach assets/); Godot converts it to the bundle's and the .exe's icon.
 APP_ICON = Path("assets/app-icon/steamwoven-icon-1024.png")
 PROJECT_ICON = "app-icon.png"
+# ARC-UI-4283: the HD text font and its licence, copied into the extracted project's hd-text/ (res:// cannot reach assets/);
+# the font keeps a non-font extension so Godot does not import it, and the preset's include_filter exports the folder.
+TEXT_FONT_FOLDER = Path("assets/fonts/alegreya")
+TEXT_FONT_FILES = (("Alegreya[wght].ttf", "alegreya-wght.bin"), ("OFL.txt", "OFL.txt"))
+TEXT_FONT_TARGET = "hd-text"
 KIT_TOOL = Path("tools/steamwoven_ui/kit_install.py")  # ARC-DEV-3475
 ICON_SETTING = f'config/icon.{FEATURE}="res://{PROJECT_ICON}"'
 # ARC-DEV-3379: the profiling package's own app name and user folder (the same words) and the page installed beside it.
@@ -205,6 +210,20 @@ def place_app_icon(source: Path) -> None:
     if not icon.is_file():
         raise PackageError(f"project.godot names the app icon, but the commit has no {APP_ICON}")
     shutil.copyfile(icon, source / PROJECT / PROJECT_ICON)
+
+
+def place_text_font(source: Path) -> None:
+    """The commit's HD text font and its OFL licence, copied into the extracted viewer project. A commit without the
+    font folder is older than it and draws the bitmap font only."""
+    folder = source / TEXT_FONT_FOLDER
+    if not folder.is_dir():
+        return
+    target = source / PROJECT / TEXT_FONT_TARGET
+    target.mkdir(parents=True, exist_ok=True)
+    for name, packaged in TEXT_FONT_FILES:
+        if not (folder / name).is_file():
+            raise PackageError(f"the commit has {TEXT_FONT_FOLDER} but no {TEXT_FONT_FOLDER / name}: the licence and the font ship together")
+        shutil.copyfile(folder / name, target / packaged)
 
 
 def check_smoke_log(text: str, commit: str, user_folder: str = USER_FOLDER) -> None:
@@ -406,6 +425,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
                 raise PackageError(f"{commit[:10]} has no export preset {platform.preset!r}: it is older than the profiling package")
             rename_for_profiling(source)
         place_app_icon(source)
+        place_text_font(source)
         kit_step(root, source, environment, logs, runner)  # before the build: a missing kit part fails early
         product = work / "out" / platform.product
         platform.export_target(product).parent.mkdir(parents=True)  # Godot refuses a Windows export path whose folder is missing
