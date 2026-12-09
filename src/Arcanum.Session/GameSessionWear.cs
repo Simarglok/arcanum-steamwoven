@@ -200,7 +200,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-DEV-245 (MIG13 S14i, GT195): the armour wear of a damage that has no attacker (a script's fire damage, GT195: "fire damage wears the torso armour (+10)"): the armour at the torso slot of <paramref name="wearer"/> (a critter, the hero or an NPC)
-    /// loses <see cref="CombatWearRules.ArmorWear"/> through <see cref="DamageItem"/> (a break takes it off the hero's slot; an NPC's broken item is no longer worn, the host's). The host passes the wearer's worn items as for an attack's wear; a wearer
+    /// loses <see cref="CombatWearRules.ArmorWear"/> through <see cref="DamageItem"/> (a break takes it off, or drops it, as <see cref="AttachHeldItemBust"/>'s steps do, ARC-SCRIPT-4264). The host passes the wearer's worn items as for an attack's wear; a wearer
     /// with no items known or no armour is NoChange. Refused like <see cref="ApplyAttackWear"/> (<see cref="GameSessionFailure.InvalidWear"/>, the version).
     /// </summary>
     public SessionAttackWearResult ApplyArmorWear(GameSessionVersion expected, SessionWearSide wearer)

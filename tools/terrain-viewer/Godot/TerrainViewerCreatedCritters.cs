@@ -448,7 +448,7 @@ public partial class TerrainViewerApp
             Require(critters.All(c => Math.Abs(c.Cell.X - hero.Cell.X) <= 3 && Math.Abs(c.Cell.Y - hero.Cell.Y) <= 3), "each critter is within three tiles of the hero (PG12)");
             Require(critters.All(c => session.QueryObjectFlags(c.Entity).CritterSet == SessionCreatedObject.EncounterCritterFlag), "each carries the encounter flag 0x20000 (PG1)");
             // ARC-SCRIPT-3613: a save right after the creating run, before any frame, first generates the critters' inventories and runs their tile notices.
-            Require(_npcTilePending.Count(n => n.Held) >= critters.Length && _createdInventoryPending.Count >= critters.Length, "the creations wait for the frame");
+            Require(_npcTilePending.Pending.Count(n => n.Held) >= critters.Length && _createdInventoryPending.Count >= critters.Length, "the creations wait for the frame");
             var saveFolder = System.IO.Directory.CreateTempSubdirectory("arc-script-3613-").FullName;
             var library = _saveLibraryForSelfTest;
             try

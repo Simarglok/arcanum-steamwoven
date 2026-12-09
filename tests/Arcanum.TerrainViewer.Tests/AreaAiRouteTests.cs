@@ -643,15 +643,60 @@ public sealed class AreaAiRouteTests
     }
 
     [TestMethod]
-    public void A_scripts_teleport_requests_at_once_in_the_Original_setting_and_a_hero_follower_is_not_modelled()
+    public void A_scripts_teleport_requests_at_once_in_the_Original_setting()
     {
         var original = Open(Npc(0, [], 0, (1, 1), (1, 1)), rules: RuleMode.Original);
         Assert.AreEqual("Stored", original.Host.RequestScriptTeleport(original.Npc, new(20, 20), ChangeOfPlaceFlags.FadeOut | ChangeOfPlaceFlags.FadeIn, 0));
         Assert.AreEqual(0, original.Host.PendingScriptTeleports.Count);
         Assert.AreEqual(ChangeOfPlaceCaller.Script, original.Session.QueryChangeOfPlace()!.Caller);
-        // The hero's follower goes with the party's transfer (GR15): refused here.
+    }
+
+    // ARC-SCRIPT-4278 (ledger STF1, STF2): a follower of the hero is moved alone by the same request; the host stands it on the cell at the ping and it stays a follower.
+    [TestMethod]
+    public void A_scripts_teleport_of_a_hero_follower_moves_it_alone_and_it_stays_a_follower()
+    {
         var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true);
-        StringAssert.Contains(led.Host.ScriptTeleportRefusal(led.Npc, new(20, 20))!, "follows the hero");
+        var target = new CellCoord(20, 20);
+        Assert.IsNull(led.Host.ScriptTeleportRefusal(led.Npc, target));
+        Assert.AreEqual("queued", led.Host.RequestScriptTeleport(led.Npc, target, ChangeOfPlaceFlags.None, 0));
+        Assert.IsTrue(led.Host.FlushHomecomings());
+        var run = led.Session.ProcessChangeOfPlace(new SameMapPing());
+        Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, run.Status, run.Failure.ToString());
+        StringAssert.Contains(led.Host.PlaceTeleported(led.Npc, target), "->");
+        Assert.AreEqual(target, led.Walks.Cells[led.Npc]);
+        Assert.AreEqual(SessionEventKinds.PlayerEntity, led.Session.QueryPcLeader(led.Npc));
+    }
+
+    // ARC-SCRIPT-4278 (ledger STF5): the departure the viewer writes for a companion body says it stands elsewhere, its own home map included (which keeps no away change, only the teleported mark).
+    [TestMethod]
+    public void A_follower_sent_to_another_map_stands_elsewhere_until_the_hero_is_there()
+    {
+        var shown = new SessionMapId(Map);
+        foreach (var home in new[] { shown, new SessionMapId(9) })
+        {
+            var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true);
+            Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, shown, led.Npc));
+            var there = new SessionMapId(9);
+            var edits = AreaCompanionGroup.Arrive(led.Npc, home, new((int)NpcCell.X, (int)NpcCell.Y), shown, there, new(5, 5), NeighborDirection.XPlus);
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, led.Session.ApplyChanges(led.Session.Version, null, edits).Disposition);
+            Assert.IsTrue(AreaCompanionPlacement.StandsElsewhere(led.Session, shown, led.Npc), $"home {home.RuntimeMap}");
+            Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, there, led.Npc), $"seen from where it stands, home {home.RuntimeMap}");
+            // Carried on while no open took the mark off (a map with unread transitions): the move takes the old map's mark with it.
+            var third = new SessionMapId(11);
+            var on = AreaCompanionGroup.Arrive(led.Npc, home, new((int)NpcCell.X, (int)NpcCell.Y), there, third, new(6, 6), NeighborDirection.XPlus);
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, led.Session.ApplyChanges(led.Session.Version, null, on).Disposition);
+            Assert.IsNull(led.Session.QueryMapChange(there, SessionTeleportedMark.Key(led.Npc)));
+            Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, third, led.Npc), $"home {home.RuntimeMap}");
+        }
+    }
+
+    // ARC-SCRIPT-4278: a follower that leads followers of its own would take them (not modelled): still refused.
+    [TestMethod]
+    public void A_scripts_teleport_of_a_follower_with_followers_of_its_own_is_refused()
+    {
+        var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, led.Session.ForceJoinLeader(led.Session.Version, Entity(5), led.Npc).Disposition);
+        StringAssert.Contains(led.Host.ScriptTeleportRefusal(led.Npc, new(20, 20))!, "followers of its own");
     }
 
     [TestMethod]

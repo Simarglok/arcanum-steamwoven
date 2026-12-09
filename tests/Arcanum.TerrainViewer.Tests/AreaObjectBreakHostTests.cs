@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaObjectBreakHostTests
 {
-    private const byte Attachee = 1, Number = 3, Triggerer = 0, Extra = 12;
+    private const byte Attachee = 1, Number = 3, Triggerer = 0, Extra = 12, Player = (byte)ScrFocusKind.Player;
     private const int Npc = 16, Scenery = 3, Container = 4, ContainerType = 2, BustFlag = 2301, TrapUse = 1, BustPoint = ScrPoint.Bust;
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
@@ -108,6 +108,9 @@ public sealed class AreaObjectBreakHostTests
             Write("scr/00846autoremove.scr", Program(0x4, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2307))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00847sheet.scr", Program(0, Do(new(ScrCatalogue.Action.StartSchematicUi, (Triggerer, 0))), Do(new(ScrCatalogue.Action.SetAutoLevelScheme, (Triggerer, 0), N(3))),
                 Do(new(ScrCatalogue.Action.UseAmmoUnits, N(1), (Triggerer, 0))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2308))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // ARC-SCRIPT-4275: 848 is a BUST script that sets flag 2309 and teleports its triggerer (the K'na Tha shape); 849 one that teleports the player (the Ruins of Szabo shape). Map and cell are invented.
+            Write("scr/00848busttriggerer.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2309))), Do(new(ScrCatalogue.Action.Teleport, (Triggerer, 0), N(5001), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00849bustplayer.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2309))), Do(new(ScrCatalogue.Action.Teleport, (Player, 0), N(5001), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00831local.scr", Program(0, Do(new(ScrCatalogue.Action.SetLocalFlag, N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
@@ -159,6 +162,77 @@ public sealed class AreaObjectBreakHostTests
             CollectionAssert.AreEqual(new[] { $"{Arcanum.Simulation.Ai.AiSchedulerRules.Pc}:4" }, probe.Damaged, "the breaker is the triggerer of the script's action");
             Assert.AreEqual(0, host.RunBust("oid:nobody", host.Pc, rules).Run?.Script ?? 0, "not a row of the shown map");
             Assert.AreEqual("no script at the point", host.RunBust(AreaUseScriptHost.EntityId(Row(2, Scenery, 0, 0)), host.Pc, rules).Detail);
+        });
+    }
+
+    // ARC-SCRIPT-4275 (BTP2): a bust run's teleport of the hero is checked first and queued after the run applied, through the seams the other hosts use.
+    [TestMethod]
+    public void A_bust_scripts_teleport_of_the_hero_is_queued_after_the_run_applied()
+    {
+        WithContent(content =>
+        {
+            foreach (var (script, byHero) in new[] { (848, true), (849, true), (849, false) })
+            {
+                using var session = ConversationSessionFixture.Create();
+                var statue = Row(1, Scenery, 0, script);
+                var log = new List<string>();
+                AreaUseScriptHost? host = null;
+                host = new AreaUseScriptHost(session, 1, [statue], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
+                    HeroTeleportRefusal: t => { log.Add($"check {t.Object.Code} flag={host!.GlobalFlag(2309)}"); return null; },
+                    RequestHeroTeleport: t => log.Add($"request {t.CatalogueMap} {t.X},{t.Y} flag={host!.GlobalFlag(2309)}")));
+                var broke = AreaObjectBreakHost.Run(host, null, statue, SessionObjectHostSteps.BustScript, byHero, false, session.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.Teleport, broke.Bust!.Outcome, broke.Bust.Detail);
+                CollectionAssert.AreEqual(new[] { $"check {host.Pc.Code} flag=False", "request 5001 30,40 flag=True" }, log, $"{script} by hero {byHero}");
+            }
+        });
+    }
+
+    // ARC-SCRIPT-4275: a bust with no attacker has nobody for the triggerer's teleport (the run applies); a teleport the viewer cannot take, or a host without the seams, leaves the run unapplied.
+    [TestMethod]
+    public void A_bust_teleport_asks_nothing_without_a_breaker_and_a_refused_one_applies_nothing()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var statue = Row(1, Scenery, 0, 848);
+            var entity = AreaUseScriptHost.EntityId(statue);
+            var requests = 0;
+            var host = new AreaUseScriptHost(session, 1, [statue], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
+                HeroTeleportRefusal: _ => "ARRIVAL_NOT_ADMITTED", RequestHeroTeleport: _ => requests++));
+            var refused = host.RunBust(entity, host.Pc, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.TeleportRefused, refused.Outcome, refused.Detail);
+            Assert.IsFalse(host.GlobalFlag(2309));
+            var (bare, _) = Hosts(session, content, new Probe(), true, statue);
+            Assert.AreEqual(AreaScriptedUseOutcome.TeleportRefused, bare.RunBust(entity, bare.Pc, session.Rules.Scripts).Outcome);
+            Assert.IsFalse(bare.GlobalFlag(2309));
+            var nobody = host.RunBust(entity, null, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, nobody.Outcome, nobody.Detail);
+            Assert.IsTrue(host.GlobalFlag(2309));
+            Assert.AreEqual(0, requests);
+        });
+    }
+
+    // ARC-SCRIPT-4275: an NPC breaker (a spell's caster) is the triggerer the script teleports: its request is the NPC's, and one the AI host refuses applies nothing.
+    [TestMethod]
+    public void A_bust_teleport_of_an_npc_breaker_is_the_npcs_request()
+    {
+        WithContent(content =>
+        {
+            foreach (var refusal in new[] { null, "follows the hero" })
+            {
+                using var session = ConversationSessionFixture.Create();
+                var statue = Row(1, Scenery, 0, 848);
+                var caster = Row(2, Npc, 0, 0);
+                var requested = new List<string>();
+                var heroAsked = 0;
+                var host = new AreaUseScriptHost(session, 1, [statue, caster], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
+                    NpcTeleportRefusal: _ => refusal, RequestNpcTeleport: t => requested.Add(t.Object.Code), HeroTeleportRefusal: _ => null, RequestHeroTeleport: _ => heroAsked++));
+                var ran = host.RunBust(AreaUseScriptHost.EntityId(statue), host.BreakerRef(AreaUseScriptHost.EntityId(caster)), session.Rules.Scripts);
+                Assert.AreEqual(refusal is null ? AreaScriptedUseOutcome.NoTeleport : AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+                CollectionAssert.AreEqual(refusal is null ? new[] { AreaUseScriptHost.EntityId(caster) } : [], requested);
+                Assert.AreEqual(refusal is null, host.GlobalFlag(2309));
+                Assert.AreEqual(0, heroAsked);
+            }
         });
     }
 
@@ -675,6 +749,23 @@ public sealed class AreaObjectBreakHostTests
             Assert.IsTrue(host.GlobalFlag(BustFlag));
             CollectionAssert.AreEqual(new[] { "trap-none:30001:bust=False" }, probe.Order, "a ranged context fires the trap with no triggerer");
             CollectionAssert.AreEqual(new[] { shooterEntity + ":4" }, probe.Damaged.ToArray(), "the shooter object is the triggerer of the script's action");
+            Assert.IsNotNull(ran.Bust?.Run);
+        });
+    }
+
+    [TestMethod]
+    public void The_hero_as_the_attacker_of_other_damage_is_the_bust_breaker_and_not_the_traps_triggerer()
+    {
+        // ARC-SCRIPT-4265 (OD15): a spell of the hero is no attack of the hero here; its hit names the hero as the breaker.
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var chest = Row(1, Container, 30001, 830);
+            var probe = new Probe();
+            var (host, traps) = Hosts(session, content, probe, true, chest);
+            var ran = AreaObjectBreakHost.Run(host, traps, chest, Both, byHero: false, ranged: false, session.Rules.Scripts, SessionSpellCaster.Hero);
+            CollectionAssert.AreEqual(new[] { "trap-none:30001:bust=False" }, probe.Order);
+            CollectionAssert.AreEqual(new[] { $"{Arcanum.Simulation.Ai.AiSchedulerRules.Pc}:4" }, probe.Damaged.ToArray(), "the PC is the triggerer of the script's action");
             Assert.IsNotNull(ran.Bust?.Run);
         });
     }

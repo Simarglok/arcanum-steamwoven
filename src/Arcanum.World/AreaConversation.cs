@@ -163,9 +163,10 @@ public sealed class AreaConversationHost
     /// <summary>Test seam (ARC-DEV-081): the given speakers listed on <paramref name="shown"/>, a map other than the snapshot's when a test needs
     /// a companion carried to another map, with the party wired as the viewer wires it in map mode.</summary>
     internal AreaConversationHost(AreaSnapshot snapshot, SessionMapId shown, IReadOnlyList<AreaSpeaker> speakers, ScriptContent? content, GameSessionOwner session,
-        bool party, AreaInventoryHost? inventory = null)
+        bool party, AreaInventoryHost? inventory = null, Func<string, SessionNpcAdvancement?>? npcAdvancement = null,
+        Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? npcSheet = null)
         : this(snapshot ?? throw new ArgumentNullException(nameof(snapshot)), shown, speakers ?? throw new ArgumentNullException(nameof(speakers)), content, session,
-            null, inventory, party, "no script content", null, null)
+            null, inventory, party, "no script content", null, npcAdvancement, npcSheet)
     {
     }
 
@@ -392,7 +393,7 @@ public sealed class AreaConversationHost
         var ok = RunCallCore(call, out detail);
         // ARC-SCRIPT-3555: a rejection is the host's own (the dispatcher records the failed lines itself).
         if (!ok)
-            ScrRefusalRecord.Shared.RejectEffects(call.Script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, detail + (Scripts.LastRejection is { } why ? $" ({why})" : ""));
+            AreaScriptRefusal.Note(call.Script, ScrPoint.Use, detail, Scripts.LastRefusal);
         return ok;
     }
 
@@ -488,7 +489,7 @@ public sealed class AreaConversationHost
         if (start.Status is AreaConversationStartStatus.ScriptEffectsRejected
                 or AreaConversationStartStatus.SourceChanged or AreaConversationStartStatus.ContentUnavailable
             || start.Status == AreaConversationStartStatus.EntryNotAdmitted)
-            ScrRefusalRecord.Shared.RejectEffects(ran?.Script ?? 0, ScrPoint.Dialog, ScrRefusalRecord.CurrentHost, $"{start.Status}: {start.Detail}" + (start.Status == AreaConversationStartStatus.ScriptEffectsRejected && Scripts.LastRejection is { } why ? $" ({why})" : ""));
+            AreaScriptRefusal.Note(ran?.Script ?? 0, ScrPoint.Dialog, $"{start.Status}: {start.Detail}", start.Status == AreaConversationStartStatus.ScriptEffectsRejected ? Scripts.LastRefusal : null);
         return start;
     }
 

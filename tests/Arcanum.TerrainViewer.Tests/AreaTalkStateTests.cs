@@ -755,6 +755,32 @@ public sealed class AreaTalkStateTests
         });
     }
 
+    // ARC-SCRIPT-4217: the use host's entry points name the refused line, its command and the planner's reason in the run-time record.
+    [TestMethod]
+    [DataRow("use-script RunPlaced")]
+    [DataRow("use-script RunHeartbeat")]
+    [DataRow("use-script RunBust")]
+    public void A_refused_run_of_the_use_host_records_the_line_command_and_reason(string hostName)
+    {
+        WithContent(content =>
+        {
+            var point = hostName.EndsWith("Bust", StringComparison.Ordinal) ? ScrPoint.Bust : ScrPoint.Heartbeat;
+            using var talk = Create(content, 802, at: (point, 802));
+            var row = Row(1, 802, type: 16, at: (point, 802));
+            ScrRefusalRecord.Shared.Clear();
+            var ran = hostName switch
+            {
+                "use-script RunPlaced" => talk.Use.RunPlaced(new(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(0, 0), -1, new(12, 20), 0, 0, 802), talk.Session.Rules.Scripts),
+                "use-script RunHeartbeat" => talk.Use.RunHeartbeat(row, point, talk.Session.Rules.Scripts),
+                _ => talk.Use.RunBust(AreaUseScriptHost.EntityId(row), talk.Host.Pc, talk.Session.Rules.Scripts),
+            };
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            var entry = ScrRefusalRecord.Shared.Entries().Single(e => e.Kind == ScrRecordKind.EffectsRejected && e.Script == 802 && e.Host == hostName);
+            Assert.AreEqual((1, "action " + ScrCatalogue.Action.CreateItem), (entry.Line, entry.Command), entry.Reason);
+            Assert.AreEqual(ran.Detail, entry.Reason, "the planner's reason, once");
+        });
+    }
+
     [TestMethod]
     public void A_create_item_without_an_item_prototype_refuses_the_run_whole()
     {

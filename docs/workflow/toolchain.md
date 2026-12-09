@@ -462,6 +462,16 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   is named in the output of both `pr --auto` and `verify-pr`. Exit 0 prints `SMOKE verify-pr PASS`; exit 1 lists the missing or stale units
   (first twelve) and what to run; exit 2 is a git or stage-list error. Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
 
+#### Viewer tests gate (ARC-DEV-4303)
+
+`./arcanum smoke viewer-tests` (`tools/local_dev/viewer_tests.py`) runs `dotnet test tests/Arcanum.TerrainViewer.Tests --filter
+"TestCategory!=RealData"` through the `dotnet` queue (about 40 s, build included) and writes one line to the same journal as the smoke
+steps (step `viewer-tests`, with the working-tree hash it started on). `smoke verify-pr` then also requires, for a diff that touches
+`src/Arcanum.World/`, `src/Arcanum.Session/`, `tools/terrain-viewer/` or `tests/Arcanum.TerrainViewer.Tests/`, a passing line of this
+checkout on the files as they are (a run stands until one of those gated files or a file that chose a smoke zone changes, like a smoke run; a failed run never counts
+and the known-failure list does not apply). The cost per PR is that one run, only when those paths change. Known limit (owner scope of #4303): a change only in `Arcanum.Data`, `Simulation`, `Scripting`, `Presentation` or `Input`, which the viewer also references, does not trigger the gate. Why: five viewer tests
+failed on main after a change to `AreaScriptFloat` because the project is outside the root solution (#4301, #4303).
+
 Tests: `python3 -B -m unittest tools.local_dev.test_smoke` (the stage names from the viewer, the per-PR and full plans,
 the settings folders and dropped variables, the start lines, the chain going on after a failure and ending on a failed
 build or a stopped run, the stage table, the grouping and the early error, the known failures file, the launcher command) and
@@ -841,6 +851,41 @@ display and reads the queue's own files, so it works from whichever checkout sta
 
 Tests: `python3 -B -m unittest tools.local_dev.test_menubar tools.local_dev.test_run_queue` (the pause tests are in the latter); the app itself is checked
 by running it (`./arcanum queue --app`, then a queued run and a screenshot of the menu); `ArcanumQueue --set-pause` / `--clear-pause` / `--set-playing` / `--clear-playing` / `--set-lanes` / `--set-max-load` do what its menu items do and exit, to check that the flag it writes is the one the queue reads.
+
+### Log watchdog (ARC-DEV-4150)
+
+`tools/local_dev/log_watchdog.py` reads a run log for script and world patterns that point to a defect and were found only
+by hand before (#4146: a destroyed NPC's heartbeat ran 1,034 times; #4145: 13 refused talks). Each rule has a threshold and a
+severity in its docstring; `fail` fails, `warn` is named only:
+
+| Rule | Severity | Threshold | Pattern |
+| --- | --- | --- | --- |
+| `heartbeat-after-destroy` | fail | 2 | heartbeat lines of an object after its `object-destroyed` line |
+| `repeated-destroy` | fail | 3 | the same object in `object-destroyed` lines, or one NPC's heartbeat asking the same Destroy/Kill of one object |
+| `repeated-refused-talk` | warn | 3 | the same `dialog start refused` reason for one script |
+| `dialog-without-node` | fail | 1 | a dialog window opened with phase Ended or Failed |
+
+    ./arcanum watchdog [LOG|REPORT_DIR ...]    # a log, a report's log.txt or report.md, or a report folder; default: the newest Ctrl+B report of the player package; exit 1 on a fail hit
+    ./arcanum watchdog --rules      # the rules, thresholds and severities
+
+The smoke runner applies the rules to the log of every step: each hit is printed as `watchdog: STEP: ...` after the step and
+again in the summary, and a fail hit turns a passed step into a failure (exit 4, reason `log watchdog: RULE xN`). A rule that
+hits on clean main is lowered to `warn` in `WARN_ONLY` with its issue until the defect is fixed. The playtest triage runs it
+on every owner log ([triage](owner-checks.md#triage-both-channels-together)). Tests: `python3 -B -m unittest tools.local_dev.test_log_watchdog`.
+
+**Whole-session counters in a report (ARC-DEV-4315).** A Ctrl+B report's `log.txt` holds only the last 120 s, and the full
+`godot.log` rotates away, so a pattern from earlier in the session was invisible to the watchdog. The viewer therefore runs the
+same rules as counters over every log line since the game started (`SessionWatchdog`, fed by `BugReportLog.Add`: a few substring
+tests per line, bounded tables, no lines kept) and writes the hits into `report.md` as the section `## Log watchdog (whole
+session)`: rule, severity, count, subject (object id), first and last UTC time (or `No hit.`; an older report has no section).
+`./arcanum watchdog` on a `log.txt`, `report.md` or report folder reads that section and the log slice, and does not count a rule
+twice. One source of truth: `tools/local_dev/log_watchdog_rules.json` holds the line patterns, thresholds and severities; the
+Python rules read it and the viewer embeds it. Drift is prevented by `log_watchdog_vectors.json` (synthetic sessions with the
+expected rule, severity and count), which `test_log_watchdog.py` and the viewer's `SessionWatchdogTests` both judge, and by a
+test that the section row the viewer writes is the row the Python parser reads. A new rule needs its JSON entry, its Python check
+and its `SessionWatchdog` counter (a test fails for a rule without one) and a vector. The counters reset like the Python rules
+(a process start or a built AI host); a save load does not reset them (the limit above). The vectors compare the set of rule, severity
+and count; the game counts `dialog-without-node` as one row (the first line's detail), the Python rule lists one hit per line.
 
 ### Owner QA page (ARC-DEV-2187)
 
@@ -1385,6 +1430,10 @@ root check in `run_tests.py`, fails for a tracked script without its tracked `.u
 malformed or repeated id. `experiments/gamepad-lab` ignores its `.uid` files and is left out.
 
 ## Root solution synthetic checks
+
+The terrain viewer tests (`tests/Arcanum.TerrainViewer.Tests`) are not in the root solution; for a diff that touches
+`src/Arcanum.World`, `src/Arcanum.Session` or `tools/terrain-viewer` they join the root check set through
+[the viewer tests gate](#viewer-tests-gate-arc-dev-4303).
 
 ARC-WORLD-001 uses the terrain endpoint with
 `ARCANUM_TERRAIN_EXPORT_TASK=ARC-WORLD-001`, a separate configured ignored
@@ -2042,7 +2091,9 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Attack ART census (ARC-COMBAT-1932) | `DAT_ROOT` = the installed game folder | World project, `FullyQualifiedName~AttackArtCensusRealDataTests&TestCategory=RealData` (seconds); the installed critter, monster and unique NPC body ARTs by the attack animations (20, 21, throw 14) their files name, per weapon slot; names only; a failure means the counts changed: update [ledger VCG11](../research/ledger/combat.md) |
 | NPC art armour part census (ARC-SCRIPT-2351) | `DAT_ROOT` = the installed game folder | Terrain viewer tests, `FullyQualifiedName~AreaBodyArmorArtCensusTests&TestCategory=RealData` (about 3 min); the installed NPC rows by the armour part of their stored art against the body armour their map data lists; a failure prints the changed counts to paste into the test; [ledger AR8](../research/ledger/scripts.md#get-armor-and-the-group-in-list-conditions-arc-script-2326) |
 | Script trigger refusal baseline (ARC-DEV-2816, epic [#2814](https://github.com/Simarglok/arcanum-steamwoven/issues/2814); ARC-SCRIPT-3524, epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3523)) | `DAT_ROOT` = the installed game folder; `ARC_SCRIPT_REFUSAL_BASELINE_WRITE` = a file the current rows are written to (to refresh the baseline) | Terrain viewer tests, `FullyQualifiedName~Installed_script_contexts_with_a_line_outside_the_set&TestCategory=RealData` (a few seconds once built); the census of [every run context](../research/script-trigger-conditions.md#7-the-run-context-census-arc-script-3524) of the whole installed data (prototypes, every map's sectors and mobiles, templates, dialog return lines, slides, and the targets of call script, call in, call at and change script), each read from its line against the set of the host that runs it; the contexts refused are pinned in `tests/Arcanum.TerrainViewer.Tests/ScriptTriggerRefusalBaseline.txt` (kind, script, line, first refusal) with their count in `MaxRefusedContexts` ([#2835](https://github.com/Simarglok/arcanum-steamwoven/issues/2835) and the slices of [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3523) lower it); `ARC_SCRIPT_CONTEXT_CENSUS` = a file the numbers are written to; a context refused that the file does not name, or admitted now while the file names it, fails the test: fix the host or add the row with its gap issue, remove rows a fix frees. Its smoke half is the stage `script-triggers` (`./arcanum smoke pr --stages script-triggers`, `--hero` by default, the Crash Site, its own process, about 20 s): Virgil's opening heartbeat and talk, the window's tile scripts the placed set admits (up to twelve scripts for the hero, four of them for one NPC) and the written items' use scripts must run, none Refused, EffectsRejected or ContentUnavailable; [conditions TQ1–TQ28](../research/script-trigger-conditions.md) |
+| Headless quest scenario, Shrouded Hills (ARC-SCRIPT-4149, epic [#4147](https://github.com/Simarglok/arcanum-steamwoven/issues/4147)) | `DAT_ROOT` = the installed game folder | Terrain viewer tests, `FullyQualifiedName~QuestScenarioShroudedHillsRealDataTests&TestCategory=RealData` (about 15 s); [quest scenarios](quest-scenarios.md): ids only, one step per defect of the play check |
 | Item BUST point census (ARC-SCRIPT-4206) | `DAT_ROOT` = the installed game folder; `ARC_ITEM_BUST_REPORT` = a text file the rows are written to (optional) | Terrain viewer tests, `FullyQualifiedName~ItemBustCensusRealData&TestCategory=RealData` (about 10 s); every installed BUST point of prototypes and map objects; a failure means which items carry it changed (update [ledger IBS1](../research/ledger/scripts.md#held-item-break-script-arc-script-4206)) |
+| Broken wearable take-off census (ARC-SCRIPT-4264) | `DAT_ROOT` = the installed game folder; `ARC_BREAK_TAKEOFF_REPORT` = a text file the rows are written to (optional) | Terrain viewer tests, `FullyQualifiedName~BreakTakeOffCensusRealData&TestCategory=RealData` (about 10 s); the take-off points, unwear spells and no-drop flags of installed weapons and armour; a failure means they changed (update [ledger BTO1](../research/ledger/scripts.md#take-off-of-a-broken-worn-item-arc-script-4264)) |
 | Call script at census (ARC-SCRIPT-2824) | `DAT_ROOT` = the installed game folder; `ARC_CALL_AT_REPORT` = a file the rows are written to | Terrain viewer tests, `FullyQualifiedName~CallScriptAtCensusRealDataTests&TestCategory=RealData` (about 20 s); the installed lines of call script at (55; one, script 1405 line 4) and call script in (54; 304); a failure means the counts changed: update [ledger TQ17](../research/ledger/scripts.md) |
 | Transform then dialog census (ARC-SCRIPT-2507) | `DAT_ROOT` = the installed game folder; `ARC_TRANSFORM_DIALOG_REPORT` = a text file the rows are written to (optional) | Terrain viewer tests, `FullyQualifiedName~TransformThenDialogCensusRealData&TestCategory=RealData` (about 10 s); the control flow of every installed script: the 21 scripts with a transform (40), and whether any reaches a dialog action (4) after it in its own lines, through a call script (7) or in a caller after a callee's transform (none); a failure means the counts changed: a script now does it, model the conversation with the made critter (issue #2507) and update [ledger TI5e](../research/ledger/technology.md) |
 | Toggle state census (ARC-SCRIPT-2324) | `DAT_ROOT` = the installed game folder; `ARC_TOGGLE_STATE_REPORT` = a text file the rows are written to (optional) | Terrain viewer tests, `FullyQualifiedName~ToggleStateCensusRealData&TestCategory=RealData` (about 4 min); every installed script that runs toggle state by the focus kind of its object operand, the placed attachments of the 79 maps' windows that run one, and the static rows the map data stores off; [ledger OT8–OT9](../research/ledger/scripts.md#toggle-state-in-the-use-set-arc-script-2248-the-ground-rune-tile-script-2221) |

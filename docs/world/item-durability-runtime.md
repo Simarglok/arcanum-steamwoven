@@ -93,8 +93,10 @@ The session tracks every item it knows: the hero's kit, the items the PC took, a
   refusals are typed (`InvalidItem`, `StaleVersion`, `ItemNotAvailable` for an item the session does not track or deleted,
   `BudgetExceeded` past `GameSessionLimits.MaxDurabilityRecords`, 8,192 by default). The result (`ItemDurabilityResult`) names the condition, the break step and, for
   an item the hero wore, the slot it left.
-- A worn item's values follow its record; a first break takes it off the hero's slot into the inventory, where it already
-  counts. For an item an NPC wears, taking it off is the host's.
+- A worn item's values follow its record. A first break of a held worn item (the wear steps, the unattacked damage) takes it off
+  as the original's unwield does before the BUST hook (ARC-SCRIPT-4264, ledger [BTO1–BTO6](../research/ledger/scripts.md#take-off-of-a-broken-worn-item-arc-script-4264)): points 25, 28, 21 and the
+  wield-off item spells, or, when the unwield is refused, a drop on the holder's tile. The hero's goes through `Unequip` and
+  `DropHeroItem`; an NPC's needs the host's `NpcWearerScripts`. The plain `DamageItem` only empties the hero's slot.
 - A deleted item leaves its wear slot and the PC's lists (a deleted kit item leaves its `kit:n` number out), is hidden
   from every seed view and from pickup and loot, and keeps no record.
 - `Equip` and `EquipBest` read the record's broken bit and hit points over the host's data.

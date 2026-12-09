@@ -139,6 +139,19 @@ public sealed class AreaSpellCastItemDamageTests
     }
 
     [TestMethod]
+    public void ALyingItemsHitNamesTheDamagesAttackerAsTheBustBreaker()
+    {
+        // ARC-SCRIPT-4265 (OD15, IBS2): as an object's hit; the guard's cast id is its script entity here.
+        var f = Create();
+        var vase = f.Map.Id(f.Rows[3]);
+        string? Struck(string? attacker) { Assert.IsTrue(f.Map.DamageObject(vase, Hit(2), attacker, attacker)); return f.Map.TakeItemHits().Single().Breaker; }
+
+        Assert.AreEqual(SessionSpellCaster.Hero, Struck(SessionSpellCaster.Hero));
+        Assert.AreEqual(AreaUseScriptHost.EntityId(f.Rows[0]), Struck(f.Map.Id(f.Rows[0])));
+        Assert.IsNull(Struck(null));
+    }
+
+    [TestMethod]
     public void AnItemInAChestOrAPackIsOutOfReachAndAnNpcRowAnswersNone()
     {
         var f = Create();

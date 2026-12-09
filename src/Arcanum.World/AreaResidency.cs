@@ -51,6 +51,16 @@ public static class AreaResidency
         return [new(left, top), new(right, top), new(left, bottom), new(right, bottom)];
     }
 
+    /// <summary>
+    /// ARC-DEV-104 (MIG9 S4, RL11), ARC-SCRIPT-4310: the frame's touch of the hero's view square (<see cref="ViewCells"/>) in the session's sector cache of
+    /// <paramref name="map"/>: an age bump, or a load and a fold. Null when the map has no sector cache (nothing is touched). The viewer's per-frame touch and the headless scenario kit's are this one call.
+    /// </summary>
+    public static SectorTouchResult? TouchView(GameSessionOwner session, SessionMapId map, CellCoord hero)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return session.QuerySectors(map) is null ? null : session.TouchSectors(session.Version, map, ViewCells(hero));
+    }
+
     /// <summary>Opens the residency and the sector cache of a loaded whole map and pre-caches around the hero; null for a window of the main map or
     /// when the session already holds the map's sector cache.</summary>
     public static AreaResidencyOpen? Open(GameSessionOwner session, AreaSnapshot snapshot, AreaInventoryMap inventory, CellCoord? hero)

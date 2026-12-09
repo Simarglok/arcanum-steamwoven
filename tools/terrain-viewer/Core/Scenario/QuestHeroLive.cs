@@ -1,0 +1,151 @@
+using Arcanum.Data.Traversal;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+using Arcanum.World;
+
+namespace Arcanum.TerrainViewer.Core.Scenario;
+
+/// <summary>
+/// ARC-SCRIPT-4321: the scenario kit's live side of the one hero adapter (<see cref="HeroAdapter"/>, Arcanum.World, which the viewer uses too): the hero's body in the kit (the route follower and the grid actor, driven
+/// once a frame as the viewer's world frame drives them), the cells of the speakers and their approach cells. It decides nothing: the requests, the runs, the feet and the turn are the shared adapter's. Where the kit differs
+/// from the viewer is listed in docs/workflow/quest-scenarios.md.
+/// </summary>
+public sealed class QuestHeroLive : IHeroLive, IHeroPorts
+{
+    private readonly GameSessionOwner _session;
+    private readonly DiagnosticGridActor _actor;
+    private readonly Func<string, CellCoord?> _cellOf;
+    private readonly GridInputQueue _input = new();
+    private readonly Action<GridAdvance> _advanced;
+    private RouteFollower? _route;
+    private int _frame;
+
+    internal QuestHeroLive(GameSessionOwner session, DiagnosticGridActor actor, Func<string, CellCoord?> cellOf, Action<GridAdvance> advanced)
+    {
+        _session = session; _actor = actor; _cellOf = cellOf; _advanced = advanced;
+        Adapter = new HeroAdapter(this);
+        Requests = new HeroRequestHost(Adapter);
+        Runs = new AreaHeroRunsHost(session, Adapter);
+    }
+
+    /// <summary>The shared hero adapter over this body.</summary>
+    public HeroAdapter Adapter { get; }
+
+    /// <summary>The hero request boundary the viewer applies its clicks through.</summary>
+    public HeroRequestHost Requests { get; }
+
+    /// <summary>The hero's runs on the goal table.</summary>
+    public AreaHeroRunsHost Runs { get; }
+
+    /// <summary>The speakers whose talk was asked for at a frame's safe point (the goal's dialog node, <see cref="OpenDialog"/>): the scenario opens them as the viewer's ProcessTalkAfterRoute does.</summary>
+    public List<string> TalkAsked { get; } = [];
+
+    private AreaGridSession Grid => (AreaGridSession)_actor.Session!;
+    private SimulationTime NowTime => SimulationTime.At(_frame, 20);
+
+    private static CellCoord Chart(AreaGridSession grid, CellCoord world) => grid.Chart.ToChart(new AreaStepCell(world.X, world.Y));
+
+    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => true);
+
+    private RouteFollower Route()
+    {
+        if (_route is not null) return _route;
+        var grid = Grid;
+        return _route = new RouteFollower(Source(grid), corridorLimits: new RouteCorridorLimits(), corridorAllowed: () => _session.Rules.Navigation.FarClickDoesNotMove != true, straightRetry: true,
+            segmentEndCritterEndsWalk: () => _session.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true,
+            refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true);
+    }
+
+    /// <summary>One frame of the hero's body, as the viewer's world frame spends it: the route drives the grid actor to the frame's time, and the committed cell is written as the hero's location.</summary>
+    public void Frame(int frame)
+    {
+        _frame = frame;
+        var grid = Grid;
+        Adapter.ProcessTurn();
+        _input.Observe(grid, NowTime, ActorIntent.Neutral);
+        if (_input.CompleteFrontier is not { } frontier) return;
+        var batches = _input.CompleteThrough(frontier);
+        var route = Route();
+        GridAdvance Run(SimulationTime until, ReadOnlySpan<InputBatch> input)
+        {
+            var advance = _actor.Advance(until, input);
+            if (advance.Movement.Status != MovementStatus.Completed) throw new InvalidOperationException($"QUEST_GRID_{advance.Movement.Status}_{advance.Movement.Failure?.Kind}");
+            WriteLocation(grid);
+            _advanced(advance);
+            return advance;
+        }
+        if (batches.Length > 0 || (route.Status == RouteFollowStatus.Following && _input.HasPending)) route.Observe(Run(frontier, batches).Movement);
+        else
+        {
+            var drive = route.Drive(grid.State, frontier, (until, input) => Run(until, input.ToArray()).Movement);
+            if (!drive.Completed) throw new InvalidOperationException("QUEST_GRID_" + drive.FailureCode);
+        }
+        _input.PublishedThrough(frontier);
+    }
+
+    /// <summary>Stands the hero on the world cell <paramref name="cell"/> at once, as the viewer's smokes place it (AreaSmokePlace): the scenario's set-up, no request of the player. The hero's runs end.</summary>
+    public bool Place(CellCoord cell)
+    {
+        Runs.Interrupt(GoalInterruptRules.OrdinaryActions, "scenario placement");
+        StopRoute("scenario placement");
+        if (!_actor.Relocate(Chart(Grid, cell))) return false;
+        WriteLocation(Grid);
+        return true;
+    }
+
+
+    private void WriteLocation(AreaGridSession grid)
+    {
+        var world = grid.Chart.ToWorld(grid.State.CommittedCell);
+        var placement = new ActorPlacement(_session.QueryActor().Map, new(checked((int)world.X), checked((int)world.Y)), grid.State.Facing);
+        if (_session.QueryActor() != placement) _session.PlaceActor(_session.Version, placement);
+    }
+
+    // ---- IHeroLive ----
+
+    public GameSessionOwner? Session => _session;
+    AreaHeroRunsHost? IHeroLive.Runs => Runs;
+    AreaGridSession? IHeroLive.Grid => Grid;
+    public int ActorFacing => _actor.State.Facing;
+    public GaitTiming? GaitTiming => _actor.AreaGaitTiming;
+    public void SetTurnedFacing(int octant, NeighborDirection from) => _actor.TurnedFacing = (octant, from);
+    public SimulationTime Now => NowTime;
+    public MovementGait StepGait => MovementGait.Walk; // every step is a walk (the viewer asks its gait rules)
+    public void NoteGait(bool run, bool held) { }
+    public RouteFollower? RouteOf(AreaGridSession grid) => Route();
+    public RouteFollower? FollowedRoute => _route;
+    public bool RouteFollowing => _route is { Status: RouteFollowStatus.Following };
+    public AreaRouteSource RouteSource(AreaGridSession grid) => Source(grid);
+    public void StopRoute(string reason) { if (Route().Status == RouteFollowStatus.Following) Route().Stop(NowTime, reason); }
+    public void StopRouteOnly(string reason) => StopRoute(reason);
+    public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get; set; }
+    public bool Acting => true;
+    public bool OnlyHeld => false;
+    public bool Lying => false;
+    public bool AreaMode => true;
+    public bool Entangled => false;
+    public bool StepsHeld => false;
+    public bool StickHeld => false;
+    public bool Attacking => false;
+    public bool SpellGoal => false;
+    public bool StepUnpaid { get; set; }
+    public HeroInputOptions Options() => new(false, false);
+    public void Log(string line) { }
+    public void CancelApproaches(string why) { }
+    public void CancelOrdinary(string why) { }
+    public HeroClickFacts ClickFacts(string target, bool alt, bool shift) => new(true, false, false, false, false, _cellOf(target) is null ? HeroClickTarget.Other : HeroClickTarget.Critter, Alt: alt, Shift: shift);
+    public IHeroPorts Ports => this;
+
+    // ---- IHeroPorts: the speakers ----
+
+    public AiHeroTarget? ObjectTarget(string target) => _cellOf(target) is { } cell ? new(cell) : null;
+
+    public CellCoord? ApproachTile(string target, int range) =>
+        _cellOf(target) is { } at && Adapter.ApproachCell(Grid, at.X, at.Y, AiExecutorRules.HeroTalkApproachRange) is { } cell ? HeroAdapter.WorldTile(Grid, cell) : null;
+
+    public void OpenDialog(string target) => TalkAsked.Add(target);
+}

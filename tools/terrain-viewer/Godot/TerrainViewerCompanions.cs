@@ -137,12 +137,7 @@ public partial class TerrainViewerApp
             new(area.Snapshot.RuntimeMap), MapCompanionFacts);
     }
 
-    private static bool CompanionIncluded(GameSessionOwner session, AreaCompanionTemplate template)
-    {
-        if (session.QueryCompanion(template.Entity).Standing != Arcanum.Session.CompanionStanding.Free) return true;
-        var where = AreaCompanionPlacement.Where(session, template.Home, template.Entity);
-        return where.Map != template.Home || where.Placement is not null || where.Error is not null;
-    }
+    private static bool CompanionIncluded(GameSessionOwner session, AreaCompanionTemplate template) => AreaCompanionPlacement.Included(session, template);
 
     /// <summary>
     /// ARC-DEV-079 (MIG4): the companions standing on the shown map whose body its own scene does not draw (<see cref="AreaVisitors.Here"/>)
@@ -214,6 +209,8 @@ public partial class TerrainViewerApp
                 && AreaLife.Unconscious(session, host, entity) == true,
             FollowersOf = leader => session is null ? [] : session.QueryFollowers(leader)
                 .Where(follower => SessionCreatedObject.KindOf(follower) == SessionCreatedKind.Critter || GroupHolds(follower) || BodylessTravels(session, follower)).ToArray(),
+            // ARC-SCRIPT-4278: a direct follower a script's teleport left on another map is not the hero's change's to carry.
+            Elsewhere = entity => session is not null && !GroupHolds(entity) && AreaCompanionPlacement.StandsElsewhere(session, new(CurrentAreaMap), entity),
             WaitFacts = entity => session is not null && _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion
                 ? AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide()) : null,
         };
@@ -298,31 +295,17 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-020: in a turn-based round a companion moves only on its own subturn, by its AI (ARC-WORLD-115: the steps the AI
         // host gives the companion it holds); the others stand.
         var round = owner.QueryCombatRound() is not null;
-        var entered = new List<(AreaCompanion Companion, Arcanum.Data.Traversal.AreaStepCell Cell)>();
-        // ARC-WORLD-1469: the steps of the companions on their own walk (the AI host's own were met when it began them, StepMeetsTrap).
-        var stepped = new List<(AreaCompanion Companion, Arcanum.Data.Traversal.AreaStepCell Cell)>();
-        var jumpsBefore = group.Companions.ToDictionary(c => c, c => c.Jumps);
-        foreach (var (companion, advance) in group.Drive(owner, pc.State, frontier, heldOnly: round))
-        {
-            // The steps it started into a tile, as the player's (NoteMapEntries), for its tile scripts after the drive.
-            if (_mapTransfers is { } transfers)
-                foreach (var evidence in advance.AreaEvidence)
-                    if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open)
-                    {
-                        entered.Add((companion, transfers.Map.Chart.ToWorld(evidence.Key.To)));
-                        if (_aiHost?.Holds(companion.Entity) != true) stepped.Add((companion, transfers.Map.Chart.ToWorld(evidence.Key.To)));
-                    }
-        foreach (var item in advance.Movement.Events)
-            if (item.Kind is MovementEventKind.StepStarted or MovementEventKind.StepRejected or MovementEventKind.CenterArrived)
-                GD.Print($"ARC-WORLD-016 companion script={companion.Speaker.ScriptId} event={item.Kind} {item.Key.From.X},{item.Key.From.Y}->{item.Key.To.X},{item.Key.To.Y} reason={item.Reason}"
-                    + (advance.AreaEvidence.LastOrDefault(e => e.Key == item.Key) is { } evidence ? $" step={evidence.Live?.ReasonCode ?? evidence.Assessment.ReasonCode}" : ""));
-        }
-        foreach (var companion in group.Companions.Where(c => c.LastUpdate.Action == FollowAction.Jump && c.Grid.State.Time == frontier))
-        {
+        // ARC-SCRIPT-4298: the drive and the tiles its steps entered are the shared AreaCompanionFrame's (the headless quest kit calls it too).
+        var driven = AreaCompanionFrame.Drive(group, owner, pc.State, frontier, round, _mapTransfers?.Map.Chart);
+        var entered = driven.Entered.ToList();
+        var stepped = driven.Stepped.ToList();
+        foreach (var (companion, advance) in driven.Advances)
+            foreach (var item in advance.Movement.Events)
+                if (item.Kind is MovementEventKind.StepStarted or MovementEventKind.StepRejected or MovementEventKind.CenterArrived)
+                    GD.Print($"ARC-WORLD-016 companion script={companion.Speaker.ScriptId} event={item.Kind} {item.Key.From.X},{item.Key.From.Y}->{item.Key.To.X},{item.Key.To.Y} reason={item.Reason}"
+                        + (advance.AreaEvidence.LastOrDefault(e => e.Key == item.Key) is { } evidence ? $" step={evidence.Live?.ReasonCode ?? evidence.Assessment.ReasonCode}" : ""));
+        foreach (var companion in driven.Jumped)
             GD.Print($"ARC-WORLD-016 companion script={companion.Speaker.ScriptId} jumped onto its leader's cell (the PC stands on {pc.State.CommittedCell})");
-            // ARC-DEV-328 (B25): the follow jump ends in the relocation 0x43E770, whose notification runs the landing tile's script for the NPC (ledger TG2, TG9).
-            if (_mapTransfers is { } landed && jumpsBefore.GetValueOrDefault(companion) < companion.Jumps) entered.Add((companion, landed.Map.Chart.ToWorld(companion.Grid.State.CommittedCell)));
-        }
         if (!round) RunCompanionLoyalty(group, owner, pc, frontier);
         RunCompanionTileScripts(entered);
         RunCompanionTraps(stepped);
@@ -333,35 +316,17 @@ public partial class TerrainViewerApp
     // step a following companion of the shown map (not a visitor from another map) started into a tile with a script runs it, in step
     // order. A run that asked for a conversation opens it with the dialog's NPC; once one is open the remaining steps of this drive run
     // nothing. Runs that did nothing are not logged.
-    private void RunCompanionTileScripts(List<(AreaCompanion Companion, Arcanum.Data.Traversal.AreaStepCell Cell)> entered)
-    {
-        if (_mapTransfers is not { } transfers) return;
-        foreach (var (companion, cell) in entered)
-        {
-            if (ConversationOpen) break;
-            // ARC-DEV-328: a companion carried here runs it too, named by its home map (the original keeps one object wherever it stands).
-            if (transfers.EnterByCritter(cell, companion.Template.Entity, companion.Template.Home.RuntimeMap) is not { } ran) continue;
-            if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport || ran.Dialog is not null || ran.Lines.Count > 0)
-                GD.Print("ARC-SCRIPT-046 companion-tile " + System.Text.Json.JsonSerializer.Serialize(new { Script = companion.Speaker.ScriptId, Cell = cell,
-                    Outcome = ran.Outcome.ToString(), ran.Detail, Dialog = ran.Dialog?.Script, Node = ran.Dialog?.Node }));
-            if (ran.Dialog is { } dialog) BeginScriptedConversation(dialog);
-        }
-    }
+    private void RunCompanionTileScripts(List<(AreaCompanion Companion, Arcanum.Data.Traversal.AreaStepCell Cell)> entered) => CompanionTileScripts.Run(_mapTransfers, entered, TileScripts);
 
     // ARC-WORLD-045: each following companion's AI tick runs the loyalty step (the original's non-combat pass, so none while a
     // turn-based round runs) with the shown area's conversation state as the PC side; a step that changed the session or was
     // refused is logged, and its line range shown on the HUD.
     private void RunCompanionLoyalty(AreaCompanionGroup group, GameSessionOwner owner, AreaGridSession pc, SimulationTime now)
     {
-        if (_conversationHost is not { } host || owner.QueryCombatRound() is not null) return;
-        foreach (var (companion, result) in group.Loyalty(owner, pc.State, now, c => AreaCompanionLoyalty.Facts(owner, c, host.State)))
+        if (_conversationHost is not { } host) return;
+        foreach (var (companion, result) in AreaCompanionFrame.Loyalty(group, owner, pc.State, now, host.State, _aiHost))
         {
-            if (result.Disposition == GameSessionDisposition.NoChange) continue;
             GD.Print(AreaCompanionLoyalty.Log(companion, result));
-            // ARC-AI-1677 (0x4AC380 → 0x413A90): a follower that left by the loyalty step floats the refusal line of its reason when it can speak (the same speaker as the hit's leave).
-            if (result.Step is { Kind: LoyaltyStepKind.Left } left) _aiHost?.SayLoyaltyLeave(companion.Entity, left);
-            // ARC-AI-1685 (0x4AC380 → 0x414290): a follower that stayed with a leader-check warning floats the warning line (5200-5499) when it can speak.
-            else if (result.Step is { Warning: not LeaderWarning.None } warned) _aiHost?.SayLoyaltyWarning(companion.Entity, warned);
             if (result.Step is { } step && AreaCompanionLoyalty.Shown(step) is { } shown) _companionNotice = $"companion script {companion.Speaker.ScriptId}: {shown}";
             else if (result.Disposition == GameSessionDisposition.Rejected) _companionNotice = $"companion script {companion.Speaker.ScriptId}: loyalty step refused ({result.Failure})";
         }

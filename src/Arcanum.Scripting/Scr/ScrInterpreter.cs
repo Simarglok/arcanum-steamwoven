@@ -24,6 +24,9 @@ internal sealed class ScrInterpreter
     private sealed class Shared
     {
         public ScrDialogStart? Dialog;
+        // ARC-SCRIPT-4217: the line behind each collected request, and how far each growing list has been noted.
+        public readonly Dictionary<object, ScrRequestOrigin> Origins = new();
+        public int NotedStates, NotedEffects, NotedCreations, NotedWorld, NotedSkillUses, NotedTeleports, NotedLines, NotedSlides, NotedFloats;
         // ARC-SCRIPT-2440: the transforms (40) of the dispatch so far, which number the placeholders of the objects they make.
         public int Transforms;
         // ARC-SCRIPT-3658: the basic prototype of the object each placeholder stands for.
@@ -201,6 +204,7 @@ internal sealed class ScrInterpreter
                 // A loop for the run cannot fill goes on as one over an empty list (PG7): its body must not act without a loop, or on an earlier loop's
                 // object. While a loop runs the original ignores a loop for, so such a line just goes on.
                 if (failed && action.Type == ScrCatalogue.Action.LoopFor && _loop is null) { step = Step.Jump; target = ScrAdmission.AfterLoopEnd(_program, line); }
+                NoteOrigins(line, action.Type);
                 executed++;
                 // The original bounds each run, not a chain of calls; the project bounds the dispatch as well.
                 if (++_shared.Executed > _options.MaxCallDepth * _options.MaxExecutedLines) throw new CallRefusedStop(ScrStop.CallDepth);
@@ -253,7 +257,30 @@ internal sealed class ScrInterpreter
             _shared.Fades.Count == 0 ? null : Array.AsReadOnly(_shared.Fades.ToArray()),
             _shared.WorldChanges.Count == 0 ? null : Array.AsReadOnly(_shared.WorldChanges.ToArray()),
             _shared.Slides.Count == 0 ? null : Array.AsReadOnly(_shared.Slides.ToArray()),
-            _shared.Newspapers.Count == 0 ? null : Array.AsReadOnly(_shared.Newspapers.ToArray()));
+            _shared.Newspapers.Count == 0 ? null : Array.AsReadOnly(_shared.Newspapers.ToArray()))
+            { Origins = _shared.Origins.Count == 0 ? null : _shared.Origins };
+    }
+
+    // ARC-SCRIPT-4217: the requests the line's action added are this line's. A called script notes its own first, so its caller's line finds none left.
+    private void NoteOrigins(int line, int action)
+    {
+        var origin = new ScrRequestOrigin(_number, line, action);
+        void Note<T>(List<T> requests, ref int noted) where T : notnull
+        {
+            for (var i = noted; i < requests.Count; i++) _shared.Origins.TryAdd(requests[i], origin);
+            noted = requests.Count;
+        }
+        Note(_shared.ObjectStates, ref _shared.NotedStates);
+        Note(_shared.EffectChanges, ref _shared.NotedEffects);
+        Note(_shared.Creations, ref _shared.NotedCreations);
+        Note(_shared.WorldChanges, ref _shared.NotedWorld);
+        Note(_shared.SkillUses, ref _shared.NotedSkillUses);
+        Note(_shared.Teleports, ref _shared.NotedTeleports);
+        Note(_shared.Lines, ref _shared.NotedLines);
+        Note(_shared.Slides, ref _shared.NotedSlides);
+        Note(_shared.Floats, ref _shared.NotedFloats);
+        // A slot write is replaced in place by a later one of the same object and point, so the list is read whole.
+        foreach (var write in _shared.SlotWrites) _shared.Origins.TryAdd(write, origin);
     }
 
     private bool Condition(ScrClause c, int line) => c.Type switch

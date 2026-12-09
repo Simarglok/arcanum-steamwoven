@@ -51,7 +51,7 @@ public partial class TerrainViewerApp
             // The hero is the PC whatever map the run names; any other object must be of the shown map.
             string owner;
             if (request.Object.Code == AreaScriptHost.PcCode) owner = SessionSpellCaster.Hero;
-            else if (request.Object.Map == CurrentAreaMap) owner = caster.CastIdOf(request.Object.Code);
+            else if (request.Object.Map == CurrentAreaMap || ScriptCarriedHere(request.Object)) owner = caster.CastIdOf(request.Object.Code);
             else { GD.Print($"ARC-SCRIPT-1592 script-eye-candy dropped number={request.Number} object={request.Object.Code} (map {request.Object.Map} is not the shown map)"); continue; }
             // An object the draw has no cell for (an item that is neither a map row nor on the ground, or an object an earlier action of the run destroyed) would hold a run nobody sees: not played (ledger VT9; ARC-SCRIPT-2020: a map item the hero carries or an NPC, a container or a pile holds has none, a moved one plays at its ground cell).
             if (_areaSession is not { } session || EyeCandyCell(session, owner) is not { } cell) { GD.Print($"ARC-SCRIPT-1592 script-eye-candy dropped number={request.Number} object={owner} (no cell to draw on)"); continue; }
@@ -112,7 +112,7 @@ public partial class TerrainViewerApp
         if (caster is null) return;
         string owner;
         if (request.Object.Code == AreaScriptHost.PcCode) owner = SessionSpellCaster.Hero;
-        else if (request.Object.Map == CurrentAreaMap) owner = caster.CastIdOf(request.Object.Code);
+        else if (request.Object.Map == CurrentAreaMap || ScriptCarriedHere(request.Object)) owner = caster.CastIdOf(request.Object.Code);
         else return;
         _scriptEyeCandyStopTaken++;
         // The shown session's eye-candy host only (a play builds it): with none built nothing was played that a stop could take off, and the heartbeat's stops over a map's scenery cost nothing there.

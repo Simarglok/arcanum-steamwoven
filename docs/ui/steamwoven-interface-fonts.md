@@ -18,6 +18,11 @@ the original's frames when it does not. Two consequences are recorded as limits,
 - **Non-original text exists in the viewer today** (the Godot fallback font in a few player-facing places, [list below](#non-original-text-in-the-viewer-today)).
   Each one is outside this note's scope and has its own issue.
 
+**Amendment (owner decision 2026-12-08, [#4246](https://github.com/Simarglok/arcanum-steamwoven/issues/4246)).** For the dialog text and the same text in the schematic
+descriptions, the logbook and other places, a free-licensed font close to the original's style (SIL OFL 1.1, Apache 2.0 or CC0/public domain) may replace the redrawn HD
+bitmap font. Candidates and the choice: [HD text fonts pilot](hd-text-fonts-pilot.md). Until the wiring issue lands, the viewer draws as this note says; the Original look
+keeps the original's fonts.
+
 ## Scale arithmetic
 
 The kit master is 3840 x 2160 and the 4:3 composition is 2880 x 2160 master px for the original's 800 x 600 layout units, so one original

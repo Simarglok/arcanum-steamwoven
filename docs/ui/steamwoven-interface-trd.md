@@ -92,6 +92,8 @@ Why every aspect: in the Steam Hardware Survey of October 2026 (primary display,
 - **SWI-LAY-15** No text is baked into any part; all text is drawn with fonts
   ([#2462](https://github.com/Simarglok/arcanum-steamwoven/issues/2462)): the original's fonts (HD frames in HD), sizes per step in the
   [font note](steamwoven-interface-fonts.md).
+  **Free-licensed text fonts (ARC-UI-4246, owner decision 2026-12-08).** With HD on, a free-licensed font close to the original's style may replace the redrawn bitmap
+  font in the roles the owner approves: **Alegreya SemiBold** replaces every Flare12 (ART 229) text ([pilot](hd-text-fonts-pilot.md)); not wired yet ([#4283](https://github.com/Simarglok/arcanum-steamwoven/issues/4283)).
   **Note text (ARC-UI-3484, [#3484](https://github.com/Simarglok/arcanum-steamwoven/issues/3484), owner decision 2026-11-28).** A whole note (letter), not only its address and signature, is drawn in the
   original's handwriting face Pepper20 (art 497) in both looks; with HD on, the pack's current HD frames of it (thinned by ARC-UI-2779) are drawn. The layout is the original's: the note's 215 x 300 rectangle, line by
   line while the next line fits. ARC-UI-3484 replaces the owner decision of 2026-11-24 (ARC-UI-2765, [#2765](https://github.com/Simarglok/arcanum-steamwoven/issues/2765): a readable serif body between a handwritten

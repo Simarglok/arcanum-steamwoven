@@ -804,6 +804,13 @@ public sealed record ScrLineFailure(int Script, ScrRefusal Refusal)
     public string Command => (Refusal.Side == ScrClauseSide.Condition ? "condition " : "action ") + Refusal.Type;
 }
 
+/// <summary>ARC-SCRIPT-4217: the line that made a collected request: the script (a called one names itself), its line and its action.</summary>
+public readonly record struct ScrRequestOrigin(int Script, int Line, int Action)
+{
+    /// <summary>"action 52", as <see cref="ScrLineFailure.Command"/> names it.</summary>
+    public string Command => "action " + Action;
+}
+
 /// <summary>Why a dispatch ended.</summary>
 public enum ScrStop
 {
@@ -1068,6 +1075,18 @@ public sealed record ScrStateRequest(ScrStateKind Kind, ScrObjectRef? Object, in
 /// </summary>
 public sealed class ScrEffects
 {
+    // ARC-SCRIPT-4217: the line behind each request the interpreter collected, keyed by the request's value (the first asker of equal ones).
+    internal IReadOnlyDictionary<object, ScrRequestOrigin>? Origins { get; init; }
+
+    /// <summary>ARC-SCRIPT-4217: the line that made <paramref name="request"/> (one of this object's requests), or null when it is not known
+    /// (a write-back, the trap object, a request rebound to a made object).</summary>
+    public ScrRequestOrigin? OriginOf(object? request) => request switch
+    {
+        null => null,
+        ScrDialogStart dialog => new(dialog.Script, dialog.Line, ScrCatalogue.Action.Dialog),
+        _ => Origins is { } origins && origins.TryGetValue(request, out var origin) ? origin : null,
+    };
+
     internal ScrEffects(ScrWriteback? writeback, ScrObjectRef? destroyTrapObject, IReadOnlyList<ScrFlagWrite> globalFlags, int? storyState, ScrDialogStart? dialog = null,
         IReadOnlyList<ScrCallRequest>? calls = null, IReadOnlyList<ScrPrintLine>? lines = null, IReadOnlyList<ScrSound>? sounds = null,
         IReadOnlyList<ScrTeleport>? teleports = null, IReadOnlyList<ScrSchemeRequest>? schemes = null, IReadOnlyList<ScrSchematicRequest>? schematics = null,
@@ -1211,9 +1230,9 @@ public sealed class ScrEffects
         var ammoUses = Part(AmmoUses, c => Is(c.Holder));
         var newspapers = Part(Newspapers, c => Is(c.Speaker) || Is(c.Listener));
         var others = new ScrEffects(Writeback, DestroyTrapObject, GlobalFlags, StoryState, Dialog, calls.Others, lines.Others, sounds.Others, teleports.Others, schemes.Others, schematics.Others, readings.Others, skillUses.Others, states.Others,
-            effectChanges.Others, eyeCandies.Others, SlotWrites, creations.Others, ObjectStates, floats.Others, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, ammoUses.Others, Fades, WorldChanges, Slides, newspapers.Others);
+            effectChanges.Others, eyeCandies.Others, SlotWrites, creations.Others, ObjectStates, floats.Others, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, ammoUses.Others, Fades, WorldChanges, Slides, newspapers.Others) { Origins = Origins };
         var named = new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, null, calls.Named, lines.Named, sounds.Named, teleports.Named, schemes.Named, schematics.Named, readings.Named, skillUses.Named, states.Named,
-            effectChanges.Named, eyeCandies.Named, null, creations.Named, null, floats.Named, ammoUses: ammoUses.Named, newspapers: newspapers.Named);
+            effectChanges.Named, eyeCandies.Named, null, creations.Named, null, floats.Named, ammoUses: ammoUses.Named, newspapers: newspapers.Named) { Origins = Origins };
         return (others, named);
     }
 
@@ -1223,7 +1242,7 @@ public sealed class ScrEffects
         var taken = SlotWrites.Where(w => w.Attachee == obj).ToArray();
         if (taken.Length == 0) return (this, taken);
         return (new ScrEffects(Writeback, DestroyTrapObject, GlobalFlags, StoryState, Dialog, Calls, Lines, Sounds, Teleports, Schemes, Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies,
-            SlotWrites.Where(w => w.Attachee != obj).ToArray(), Creations, ObjectStates, Floats, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers), taken);
+            SlotWrites.Where(w => w.Attachee != obj).ToArray(), Creations, ObjectStates, Floats, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers) { Origins = Origins }, taken);
     }
 
     private ScrEffects Rewrite(Func<ScrObjectRef, ScrObjectRef> map, bool build)
@@ -1250,7 +1269,7 @@ public sealed class ScrEffects
         var dialog = Dialog is null ? null : Dialog with { Pc = map(Dialog.Pc), Npc = Opt(Dialog.Npc) };
         if (!build) return this;
         return new ScrEffects(Writeback, DestroyTrapObject, GlobalFlags, StoryState, dialog, calls, lines, sounds, teleports, schemes, schematics, readings, skillUses, states, effectChanges, eyeCandies, slotWrites, creations,
-            objectStates, floats, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, ammoUses, Fades, WorldChanges, Slides, newspapers);
+            objectStates, floats, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, ammoUses, Fades, WorldChanges, Slides, newspapers) { Origins = Origins };
     }
 }
 
