@@ -341,7 +341,9 @@ public partial class AreaInventoryGridArea : Control
     public void Hold(AreaInventoryHeld? held) { Held = held; QueueRedraw(); }
 
     /// <summary>ARC-UI-029: while the quantity window asks, a press on the doll or grid does nothing (the original's mode 13, QW6).</summary>
-    internal bool Blocked { get; set; }
+    private bool _blocked;
+    /// <summary>A modal is open: hover frames drop, so a change redraws.</summary>
+    internal bool Blocked { get => _blocked; set { if (_blocked == value) return; _blocked = value; QueueRedraw(); } }
 
     public override void _GuiInput(InputEvent @event)
     {
@@ -577,7 +579,7 @@ public partial class AreaInventoryGridArea : Control
         if (Held is not null || _view is null) return;
         // ARC-UI-1918 (0x573850): the hero's toggle buttons are the button system's (the button handler), served in every mode that makes them (1 to 4, the See Contents window too); the press takes the press sound.
         // ARC-UI-3370 (IW48): the pair is a radio: the press itself chooses, the release does nothing more.
-        if (HeroToggleAt(frame) is { } heroToggle) { _heroToggleDown = heroToggle; SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.PressSound); SetHeroDoll(heroToggle); return; }
+        if (HeroToggleAt(frame) is { } heroToggle) { _heroToggleDown = heroToggle; if (HeroDoll != heroToggle) SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.PressSound); SetHeroDoll(heroToggle); return; }
         // ARC-UI-1924 (IW46): the stat hot spots are buttons of the button system too (no sound), served in every mode that makes them; the stat lines come on their release.
         if (StatAt(frame) is { } stat) { _statDown = stat; _statArtDown = PushButtonAt(frame) is AreaWindowButton.StatWeapon or AreaWindowButton.StatArmour; return; }
         // ARC-RES-1327 (ledger XR16): the See Contents window (mode 4) is not served by the left press of modes 0 to 3 (0x573850 skips it for modes 4, 5 and 6): nothing is picked, not even by a
