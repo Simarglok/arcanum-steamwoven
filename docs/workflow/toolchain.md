@@ -884,7 +884,8 @@ Python rules read it and the viewer embeds it. Drift is prevented by `log_watchd
 expected rule, severity and count), which `test_log_watchdog.py` and the viewer's `SessionWatchdogTests` both judge, and by a
 test that the section row the viewer writes is the row the Python parser reads. A new rule needs its JSON entry, its Python check
 and its `SessionWatchdog` counter (a test fails for a rule without one) and a vector. The counters reset like the Python rules
-(a process start or a built AI host); a save load does not reset them (the limit above).
+(a process start or a built AI host); a save load does not reset them (the limit above). The vectors compare the set of rule, severity
+and count; the game counts `dialog-without-node` as one row (the first line's detail), the Python rule lists one hit per line.
 
 ### Owner QA page (ARC-DEV-2187)
 

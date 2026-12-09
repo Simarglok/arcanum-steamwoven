@@ -253,6 +253,8 @@ def run(args: argparse.Namespace) -> int:
         log = path if path.name != "report.md" else path.with_name("log.txt")
         section = report_section_hits(report.read_text(encoding="utf-8", errors="replace")) if report.is_file() else None
         hits = combine(section, check_file(log) if log.is_file() else [])
+        if section is not None and (m := re.search(r"\((\d+) keys did not fit the bounded tables\)", report.read_text(encoding="utf-8", errors="replace"))):
+            print(f"WATCHDOG {path}: {m.group(1)} keys or lines did not fit the game's counters: the counts may be too low")
         print(f"WATCHDOG {path}" + (" (whole-session section of the report)" if section is not None else ""))
         for line in summary(hits):
             print("  " + line)

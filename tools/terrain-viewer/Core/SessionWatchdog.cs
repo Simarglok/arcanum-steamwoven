@@ -97,8 +97,15 @@ public sealed class SessionWatchdog
 
     public SessionWatchdog(WatchdogRules? rules = null) => _rules = rules ?? WatchdogRules.Embedded();
 
-    /// <summary>The process's counters, fed by <see cref="BugReportLog.Process"/>.</summary>
-    public static SessionWatchdog Process { get; } = new();
+    /// <summary>The process's counters, fed by <see cref="BugReportLog.Process"/>; null when the rules file could not be read (the report then has no
+    /// section, and the log buffer and Ctrl+B work as before).</summary>
+    public static SessionWatchdog? Process { get; } = TryCreate();
+
+    private static SessionWatchdog? TryCreate()
+    {
+        try { return new SessionWatchdog(); }
+        catch (Exception e) when (e is InvalidOperationException or JsonException or KeyNotFoundException or ArgumentException) { return null; }
+    }
 
     private Tally? Slot<TKey>(Dictionary<TKey, Tally> table, TKey key) where TKey : notnull
     {
@@ -126,7 +133,7 @@ public sealed class SessionWatchdog
             refused = p["refusedTalk"].Match(line);
             opened = p["conversationOpened"].Match(line);
         }
-        catch (RegexMatchTimeoutException) { return; }
+        catch (RegexMatchTimeoutException) { lock (_gate) { _lines++; _overflow++; } return; } // a line that cannot be read is counted as not fitting
         lock (_gate)
         {
             _lines++;

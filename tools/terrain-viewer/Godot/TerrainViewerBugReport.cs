@@ -109,7 +109,7 @@ public partial class TerrainViewerApp
         var facts = BugReportFactsNow();
         var (save, saveMissing) = withSave ? CaptureBugReportSave(thumbnail, takenUtc.ToLocalTime()) : (null, null);
         return new(facts, log, BugReportLog.Process.Dropped, takenUtc, takenUtc.ToLocalTime(), screenshot is null ? null : new(screenshot), screenshotMissing,
-            save, saveMissing, withSave ? null : thumbnail, SessionWatchdog.Process.Snapshot());
+            save, saveMissing, withSave ? null : thumbnail, SessionWatchdog.Process?.Snapshot());
     }
 
     /// <summary>The frame on screen as a PNG and the save list's 468×300 preview of it; a headless run draws no frame.</summary>
