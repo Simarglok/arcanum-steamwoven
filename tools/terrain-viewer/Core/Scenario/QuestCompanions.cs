@@ -59,11 +59,10 @@ internal sealed class QuestCompanions(QuestWorld world, AreaHomeDirectory homes,
         return true;
     }
 
-    /// <summary>One frame after the hero's advance to <paramref name="frontier"/> (the viewer's <c>DriveAreaCompanions</c>): the group is built again when the set changed, every following companion drives to the frontier, the
+    /// <summary>One frame after the hero's advance to <paramref name="frontier"/> (the viewer's <c>DriveAreaCompanions</c>): every following companion drives to the frontier, the
     /// loyalty pass runs and the tile scripts of the steps run.</summary>
     public void Drive(Action<AreaCompanion, AreaStepCell> tileScript)
     {
-        Bind();
         if (Group is not { } group || world.Hero.Session is not AreaGridSession pc) return;
         var round = world.Session.QueryCombatRound() is not null;
         var frontier = pc.State.Time;

@@ -24,6 +24,15 @@ public sealed class QuestTalk(QuestWorld world)
         Present(speaker, start);
     }
 
+    /// <summary>A scripted start (a heartbeat's dialog action, the viewer's BeginScriptedConversation): the DLG opens at the action's node with no dialog script run.</summary>
+    public void RequestScripted(AreaSpeaker speaker, Arcanum.Scripting.Scr.ScrDialogStart dialog)
+    {
+        if (Open is not null) return;
+        var start = world.Talk.BeginScripted(speaker, dialog);
+        world.DrainFloats();
+        Present(speaker, start);
+    }
+
     private void Present(AreaSpeaker speaker, AreaConversationStart start)
     {
         var id = speaker.ScriptId.ToString();
@@ -54,6 +63,8 @@ public sealed class QuestTalk(QuestWorld world)
     private void Finish(AreaSpeaker speaker, DialogConversation? conversation, bool resume)
     {
         world.Talk.EndReaction();
+        // The viewer's FinishConversation: a speaker that joined or left becomes or stops being a companion (BindAreaCompanions) before the script is resumed.
+        world.CompanionsChanged();
         if (resume && conversation?.End is { Kind: DialogEndKind.ReturnToScript, ScriptLine: { } line })
         {
             var resumed = world.Talk.Resume(speaker, line);
