@@ -31,15 +31,18 @@ public static class QuestRunner
         return results;
     }
 
-    /// <summary>Compares the events a step left with its expectation. An expected event whose kind starts with '!' says that no event of that kind may appear in the step; only the kinds the
-    /// expected list names are compared.</summary>
+    /// <summary>Compares the events a step left with its expectation. An expected event whose kind starts with '!' says that no event of that kind may appear in the step; only the events of the kinds and
+    /// subjects the expected list names are compared.</summary>
     public static QuestStepResult Compare(QuestStep step, IEnumerable<QuestEvent> events)
     {
-        var forbidden = step.Expect.Where(e => e.Kind.StartsWith('!')).Select(e => e.Kind[1..]).ToHashSet();
+        // An event of an expected kind counts only when its subject is one the expectation names for that kind (an ambient line of another NPC is not the scenario's); a '!' entry with an empty subject
+        // forbids the kind for every subject.
+        var forbidden = step.Expect.Where(e => e.Kind.StartsWith('!')).Select(e => (Kind: e.Kind[1..], e.Subject)).ToArray();
         var wanted = step.Expect.Where(e => !e.Kind.StartsWith('!')).ToArray();
-        var kinds = wanted.Select(e => e.Kind).Concat(forbidden).ToHashSet();
-        var actual = events.Where(e => kinds.Contains(e.Kind)).ToArray();
-        return new(step, actual, actual.Where(e => !forbidden.Contains(e.Kind)).SequenceEqual(wanted) && !actual.Any(e => forbidden.Contains(e.Kind)));
+        bool Watched(QuestEvent e) => wanted.Any(w => w.Kind == e.Kind && w.Subject == e.Subject) || forbidden.Any(f => f.Kind == e.Kind && (f.Subject.Length == 0 || f.Subject == e.Subject));
+        bool Forbidden(QuestEvent e) => forbidden.Any(f => f.Kind == e.Kind && (f.Subject.Length == 0 || f.Subject == e.Subject));
+        var actual = events.Where(Watched).ToArray();
+        return new(step, actual, actual.Where(e => !Forbidden(e)).SequenceEqual(wanted) && !actual.Any(Forbidden));
     }
 
     public static string Report(IEnumerable<QuestStepResult> results) => string.Join("\n", results.Select(r => r.ToString()));

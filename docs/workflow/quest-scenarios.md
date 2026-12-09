@@ -30,7 +30,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 | --- | --- | --- |
 | Entering the town with Virgil | #4142 (his first-visit line was dropped by the combat host's life-fact lookup, fixed with #4145) | `new-sector` of script 1324 (his script 1568, no teleport), then `said 1324` line 1324:380 |
 | Walking to Doc Roberts and talking | the talk request path | `dialog-open 1280` |
-| First talk to the agreement, the party standing on the only way out | #4144 | replies 2, 53, 58, 64, 79, 91, 98, 113; the talk resumes script 1280 at lines 32 and 30 |
+| First talk to the agreement, the hero standing on the only way out of the house | #4144 | replies 2, 53, 58, 64, 79, 91, 98, 113; the talk resumes script 1280 at lines 32 and 30 |
 | Doc walks to the bank post | #4144 (script walks plan past living critters as the original, SW1/DW3 in the scripts ledger) | `at 1280` within 3 cells of the bank |
 | A second talk | #4143 | `said 1280` line 1280:193, `dialog-none ScriptEnded`, no `dialog-open` |
 
@@ -53,4 +53,7 @@ Arcanum.World and retires the twin. The places:
   companion admission, the voice, the bubbles, the hero's turn to the speaker and the barter, schematic, map and sheet window ends.
 - **World wiring.** `AreaScriptWorld` has the delegates a scenario needs (hero cell, critter cell, script walk, map area, companions); the viewer wires about fifty. The AI scene has the NPCs, the hero cell,
   the companions and the table only. A follower added by `AddCompanion` gets one point of damage so that it has a life record (as the #4142 test did).
+- **Companion bodies.** A follower of another window (Virgil) has no body on the shown map: the #4144 step places the hero on the way out, not a companion, which the owner's play check had (a companion body is
+  a follow-up with the bank robbery, #4293). `QuestHero` times every step as a walk (the viewer asks `StepGait()`), and the step of #4142 covers a companion with a life record only (the one point of damage `AddCompanion`
+  gives it), not an undamaged one.
 - **Clock and session.** A synthetic clock profile and an invented half-elf hero; frames are 50 ms of host time with the frame step's clocks.

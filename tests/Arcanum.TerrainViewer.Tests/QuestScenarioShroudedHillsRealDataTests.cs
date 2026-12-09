@@ -15,6 +15,8 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     private const int Virgil = 1324, Doc = 1280;
     private static readonly CellCoord TownArea = new(90226, 84176), Bank = new(90218, 84155), OnlyWayOut = new(90214, 84152);
     // The replies of Doc's first talk up to the agreement, by response id (the first one a turn offers is chosen).
+    // "At once": the walk took about 90 frames (4.5 s) when written; the limit leaves room for a slower route, not for a second talk.
+    private const int AtOnce = 300;
     private static readonly int[] DocReplies = [2, 53, 55, 58, 64, 385, 361, 79, 91, 98, 100, 113, 115, 118, 120];
 
     internal static QuestStep[] Steps() =>
@@ -24,10 +26,10 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
             world.AddCompanion(Virgil);
             world.StartAi();
             world.Arrive();
-            world.WaitUntil(() => world.Log.Of("said").Count > 0, 600);
+            world.WaitUntil(() => world.Log.Of("said").Any(e => e.Subject == "1324"), 600);
         }, [new("new-sector", "1324", "script 1568 NoTeleport"), new("said", "1324", "1324:380")]),
         new("the hero walks to Doc Roberts and talks: the dialog opens", world => world.TalkTo(Doc), [new("dialog-open", "1280")]),
-        new("#4144 the first talk to the agreement; the party stands on the only way out", world =>
+        new("#4144 the first talk to the agreement; the hero stands on the only way out of the house", world =>
             world.Converse(DocReplies, beforeReply: pick => { if (pick == 113) world.Place(OnlyWayOut); }),
             [new("reply", "1280", "2"), new("reply", "1280", "53"), new("reply", "1280", "58"), new("reply", "1280", "64"), new("reply", "1280", "79"), new("reply", "1280", "91"),
              new("reply", "1280", "98"), new("dialog-end", "1280"), new("resumed", "1280", "line 32 Started"), new("dialog-open", "1280"), new("reply", "1280", "113"),
@@ -35,7 +37,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         new("#4144 Doc walks to the bank post at once", world =>
         {
             // The script's walk goes near the tile (range 3).
-            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - Bank.X), Math.Abs(at.Y - Bank.Y)) <= 3);
+            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - Bank.X), Math.Abs(at.Y - Bank.Y)) <= 3, AtOnce);
             world.ProbeNear(Doc, Bank, 3);
         }, [new("at", "1280", "within 3 of 90218,84155")]),
         new("#4143 a second talk: the script skips default, no window opens", world => world.TalkTo(Doc), [new("said", "1280", "1280:193"), new("dialog-none", "1280", "ScriptEnded"), new("!dialog-open", "")]),

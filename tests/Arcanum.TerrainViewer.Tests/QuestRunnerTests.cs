@@ -19,6 +19,7 @@ public sealed class QuestRunnerTests
         Assert.IsFalse(QuestRunner.Compare(Step(null, said, said), [said]).Matches, "a repeated event is counted");
         var a = new QuestEvent("reply", "1280", "2"); var b = new QuestEvent("reply", "1280", "53");
         Assert.IsFalse(QuestRunner.Compare(Step(null, a, b), [b, a]).Matches, "order counts");
+        Assert.IsTrue(QuestRunner.Compare(Step(null, said), [new("said", "1568", "1568:3"), said]).Matches, "a line of another speaker is not the scenario's");
     }
 
     [TestMethod]

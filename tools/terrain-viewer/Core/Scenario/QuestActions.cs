@@ -34,7 +34,8 @@ public static class QuestActions
         var shown = world.Log.Events.Count;
         var result = world.Actions.Requests.Apply(new ObjectClickRequest(world.EntityOf(dialogScript)));
         if (result.Outcome != HeroRequestOutcome.Done) { world.Note(new("click-refused", dialogScript.ToString(), result.Outcome.ToString())); return false; }
-        return world.WaitUntil(() => world.Dialog.Open is not null || world.Log.Events.Skip(shown).Any(e => e.Event.Kind is "dialog-none"), limit);
+        // A request is answered by a window or none (a window that opened with no conversation counts too).
+        return world.WaitUntil(() => world.Log.Events.Skip(shown).Any(e => e.Event.Kind is "dialog-open" or "dialog-none"), limit);
     }
 
     /// <summary>A click on a ground tile (world cell): the hero walks there; waits until it stands on it.</summary>

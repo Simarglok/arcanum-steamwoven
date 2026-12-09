@@ -77,9 +77,10 @@ public sealed class QuestWorld : IDisposable
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
             "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", mapName]);
         var load = AreaLoadOperation.Execute(1, launch with { AreaMapArrival = new(arrival.X, arrival.Y) }, default);
-        var area = load.Area!;
-        var steps = load.AreaStepSnapshot!;
-        var stack = ContentStack.OpenShared(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var area = load.Area ?? throw new InvalidOperationException("QUEST_NO_AREA");
+        var steps = load.AreaStepSnapshot ?? throw new InvalidOperationException("QUEST_NO_STEPS");
+        var stack = ContentStack.OpenShared(ContentMountPlan.Discover(root).Plan ?? throw new InvalidOperationException("QUEST_NO_MOUNT")).Stack
+            ?? throw new InvalidOperationException("QUEST_NO_STACK");
         var content = ScriptContent.Over(stack);
         var records = new AreaMapRecords(launch, near: _ => arrival).Load(area.Snapshot.RuntimeMap, CancellationToken.None).Map
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
