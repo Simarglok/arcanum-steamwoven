@@ -750,6 +750,14 @@ def shown(command: Sequence[str]) -> str:
                     for part in command)
 
 
+def log_watchdog_hits(log: Path | None) -> list[log_watchdog.Hit]:
+    """ARC-DEV-4150: the watchdog's hits over a step's log; none without a readable log (the step's own checks say that)."""
+    try:
+        return log_watchdog.check_file(log) if log is not None else []
+    except OSError:
+        return []
+
+
 def run_log_crash(log: Path) -> bool:
     """ARC-DEV-2412: whether the step's log ends in the finalizer-thread crash of Godot's .NET runtime."""
     try:
@@ -909,7 +917,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if absent:
                 say(f"  FAIL exit={STAGE_NOT_RUN} not proven: no line {', '.join(map(repr, absent))} in {logs[-1] if logs else 'the log'}")
                 code = STAGE_NOT_RUN
-        hits = log_watchdog.check_file(logs[-1]) if logs else []  # ARC-DEV-4150: warn hits are named, a fail hit fails a passed step
+        hits = log_watchdog_hits(logs[-1] if logs else None)  # ARC-DEV-4150: warn hits are named, a fail hit fails a passed step
         watched.extend((step.name, hit) for hit in hits)
         for hit in hits:
             say(f"  watchdog: {hit.format()}")
@@ -945,7 +953,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
                     record["sleep"] = warning
                 if why:  # ARC-DEV-3170: the log is removed after 200 newer runs, this line stays
                     record["failure"] = why
-                if code != 0 and step.requires:  # the stages a failed process still passed before it stopped (smoke_verify credits them)
+                if code not in (0, WATCHDOG_FAIL) and step.requires:  # a watchdog failure credits no stage (ARC-DEV-4150); the stages a failed process still passed before it stopped (smoke_verify credits them)
                     missing = stages_not_run(logs[-1] if logs else None, step.requires)[0]
                     record["passed"] = [stage for stage in step.requires if stage not in missing]
 

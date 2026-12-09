@@ -85,6 +85,7 @@ class RuleTests(unittest.TestCase):
     def test_a_dialog_window_for_an_ended_run_is_a_failure(self):
         self.assertIn(("dialog-without-node", "fail"), names([opened("Ended")]))
         self.assertIn(("dialog-without-node", "fail"), names([opened("Failed")]))
+        self.assertEqual(names([opened("Failed").replace("status=Started", "status=Failed")]), [])
         self.assertEqual(names([opened("AwaitingSelection"), opened("AtFrontier")]), [])
 
     def test_the_log_is_read_with_or_without_the_report_stamp(self):
@@ -129,18 +130,21 @@ class CommandTests(unittest.TestCase):
 
 
 class SmokeTests(unittest.TestCase):
-    def execute(self, lines: list[str]) -> tuple[int, list[str]]:
+    def setUp(self):
+        self.records: list[dict] = []
+
+    def execute(self, lines: list[str], requires: tuple[str, ...] = (), pass_line: str = "") -> tuple[int, list[str]]:
         said: list[str] = []
         with tempfile.TemporaryDirectory() as folder:
-            log = Path(folder) / "step.log"
-            log.write_text("\n".join(lines))
+            log = Path(folder) / "run-000000000001-window.log"
+            log.write_text("\n".join(lines + ([pass_line] if pass_line else [])))
 
             def runner(kind, command, **options):
                 options["log_sink"](log)
                 return 0
 
-            step = smoke.Step(name="core", kind="headless", command=("true",), timeout=1.0)
-            with mock.patch.object(smoke.smoke_history, "append"):
+            step = smoke.Step(name="core", kind="headless", command=("true",), timeout=1.0, requires=requires)
+            with mock.patch.object(smoke.smoke_history, "append", side_effect=self.records.append):
                 code = smoke.execute([step], runner=runner, say=said.append, known=())
         return code, said
 
@@ -150,6 +154,19 @@ class SmokeTests(unittest.TestCase):
         self.assertTrue(any("watchdog: core: FAIL heartbeat-after-destroy" in line for line in said))
         self.assertTrue(said[-1].startswith("SMOKE FAIL"))
         self.assertIn("log watchdog: heartbeat-after-destroy", said[-1])
+
+    def test_a_watchdog_failure_credits_no_stage_to_verify_pr(self):
+        stage = next(iter(smoke.STAGE_PASS))
+        code, said = self.execute([destroyed()] + [heartbeat() for _ in range(5)], (stage,), smoke.STAGE_PASS[stage])
+        self.assertEqual(code, 1)
+        record = self.records[-1]
+        self.assertEqual(record["exit"], smoke.WATCHDOG_FAIL)
+        self.assertNotIn("passed", record)
+
+    def test_a_missing_stage_stays_exit_three_with_a_watchdog_hit(self):
+        stage = next(iter(smoke.STAGE_PASS))
+        self.execute([destroyed()] + [heartbeat() for _ in range(5)], (stage,))
+        self.assertEqual(self.records[-1]["exit"], smoke.STAGE_NOT_RUN)
 
     def test_a_warn_hit_is_named_and_passes(self):
         code, said = self.execute([refused() for _ in range(4)])

@@ -19,6 +19,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import subprocess
 import sys
 from typing import Callable, Iterable, Sequence
 
@@ -120,8 +121,9 @@ def repeated_refused_talk(lines: Sequence[str], threshold: int, severity: str) -
 def dialog_without_node(lines: Sequence[str], threshold: int, severity: str) -> list[Hit]:
     """Rule `dialog-without-node` (fail, threshold 1): a dialog window opened (the `conversation status=... phase=` line the
     viewer prints after it opens one) for a run whose conversation had ended or failed before it showed any node (phase Ended
-    or Failed): the player sees an empty window. A start that shows nothing prints an empty phase and is not a hit."""
-    found = [(n, m) for n, line in enumerate(lines, 1) if (m := CONVERSATION_OPENED.search(line)) and m.group(3) in ("Ended", "Failed")]
+    or Failed) with the status Started (another status is the viewer's own error panel): the player sees an empty window. The line is
+    also printed when the window could not open (not seen in real logs). A start that shows nothing prints an empty phase and is not a hit."""
+    found = [(n, m) for n, line in enumerate(lines, 1) if (m := CONVERSATION_OPENED.search(line)) and m.group(1) == "Started" and m.group(3) in ("Ended", "Failed")]
     if len(found) < threshold:
         return []
     return [Hit("dialog-without-node", severity, len(found), f"dialog window opened with phase {m.group(3)} ({_short(m.group(2))})", (n,))
@@ -150,10 +152,8 @@ def check(lines: Iterable[str], rules: Sequence[Rule] = RULES, warn_only: dict[s
 
 
 def check_file(path: Path, rules: Sequence[Rule] = RULES) -> list[Hit]:
-    try:
-        return check(path.read_text(encoding="utf-8", errors="replace").splitlines(), rules)
-    except OSError:
-        return []
+    """The hits of a log file; an unreadable log raises OSError (a smoke step without a log has no file to pass)."""
+    return check(path.read_text(encoding="utf-8", errors="replace").splitlines(), rules)
 
 
 def failing(hits: Sequence[Hit]) -> bool:
@@ -177,9 +177,23 @@ def configure(command: argparse.ArgumentParser) -> None:
 
 def newest_report_log() -> Path | None:
     """The newest archived Ctrl+B report log of the macOS player package, if any."""
-    root = Path(__file__).resolve().parents[2] / "artifacts" / "packages" / "macos" / "reports" / "archive"
-    logs = sorted(root.glob("*/log.txt")) if root.is_dir() else []
-    return logs[-1] if logs else None
+    for checkout in (Path(__file__).resolve().parents[2], _main_checkout()):  # a worktree has no artifacts/: the main checkout's
+        root = checkout / "artifacts" / "packages" / "macos" / "reports" / "archive" if checkout else None
+        logs = sorted(root.glob("*/log.txt")) if root is not None and root.is_dir() else []
+        if logs:
+            return logs[-1]
+    return None
+
+
+def _main_checkout() -> Path | None:
+    """The first worktree of `git worktree list`, the owner's main checkout."""
+    try:
+        out = subprocess.run(["git", "-C", str(Path(__file__).resolve().parent), "worktree", "list", "--porcelain"],
+                             capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    first = out.split("\n", 1)[0]
+    return Path(first.removeprefix("worktree ")) if first.startswith("worktree ") else None
 
 
 def run(args: argparse.Namespace) -> int:
@@ -192,11 +206,12 @@ def run(args: argparse.Namespace) -> int:
     if not paths:
         print("WATCHDOG no log given and no report found", file=sys.stderr)
         return 2
+    unreadable = [path for path in paths if not path.is_file()]
+    if unreadable:
+        print("WATCHDOG cannot read " + ", ".join(map(str, unreadable)), file=sys.stderr)
+        return 2
     code = 0
     for path in paths:
-        if not path.is_file():
-            print(f"WATCHDOG cannot read {path}", file=sys.stderr)
-            return 2
         hits = check_file(path)
         print(f"WATCHDOG {path}")
         for line in summary(hits):
