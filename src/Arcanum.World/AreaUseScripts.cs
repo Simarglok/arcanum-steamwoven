@@ -3080,8 +3080,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         LastReaction = _world!.ScriptReaction!(request.Object.Code, request.Value, request.Change == ScrObjectStateChange.SetReaction);
 
     // ARC-SCRIPT-4090 (ledger NSC1, IAR1-IAR3): the options of an object-point run of this host. Its adjust reaction toward the PC applies inside the action, as the
-    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Heartbeat, item use, tile, sector,
-    // slide and deferred-call runs keep every effect collected, as does an examine probe.
+    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Item use and deferred-call
+    // runs keep every effect collected, as does an examine probe; the heartbeat, new-sector, tile, sector and slide runs use ImmediateRun.
     private ScrRunOptions ObjectRun(ScrRuleProfile rules) => new() { Rules = Remember(rules), Admission = Admission, ApplyAtAction = ApplyAtAction };
 
     // ARC-SCRIPT-4093 (ledger IAT7-IAT10): the options of a heartbeat, tile, sector or new-sector run. As the dialog and deferred-call runs' (ARC-SCRIPT-4092), it also applies a fade (103) and a make follow (21)

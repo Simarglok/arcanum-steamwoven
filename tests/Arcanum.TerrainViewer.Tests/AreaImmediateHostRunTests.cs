@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>ARC-SCRIPT-4093 (ledger IAT7-IAT10): the heartbeat, new-sector, tile, sector and slide runs apply a fade and a make follow inside the action, as the dialog host's do, over an
 /// invented content stack and map (no original data); and the engine asserts its frame thread.</summary>
-[TestClass]
+[TestClass, DoNotParallelize]
 public sealed class AreaImmediateHostRunTests
 {
     private const int FadeSeconds = 2000, FadeThenCall = 920, CallThenFade = 921, FollowThenLoop = 922, ChosenFlag = 2350;
@@ -79,6 +79,13 @@ public sealed class AreaImmediateHostRunTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             var off = Task.Run(() => Assert.ThrowsExactly<InvalidOperationException>(() => host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts)));
             StringAssert.Contains(off.GetAwaiter().GetResult().Message, "off the frame thread");
+            // The tile, sector and call entries assert it too (the dialog and deferred-call hosts and the slide run reach the engine through RunCall).
+            foreach (var trigger in new[] { MapTransitionTrigger.TileEntry, MapTransitionTrigger.SectorEntry })
+            {
+                var placed = new MapPlacedScript(trigger, new(0, 0), -1, new(0, 0), 0, 0, FadeThenCall);
+                Task.Run(() => Assert.ThrowsExactly<InvalidOperationException>(() => host.RunPlaced(placed, session.Rules.Scripts))).GetAwaiter().GetResult();
+            }
+            Task.Run(() => Assert.ThrowsExactly<InvalidOperationException>(() => host.RunSlideScript(FadeThenCall, ScrAdmissionSet.SlideScripts))).GetAwaiter().GetResult();
         }
         Assert.IsFalse(ScrEngineThread.IsBound);
         Task.Run(() => host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts)).GetAwaiter().GetResult();
