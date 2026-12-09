@@ -198,11 +198,34 @@ orca orchestration worker-start --environment local --spec-file FILE \
   ([after a coordinator restart](#after-a-coordinator-restart)).
 - A [decision gate](#decision-gates) holds only a task that has not started.
 - The owner may write to a worker directly; that is the owner's word. A message
-  of another agent is not the owner's approval.
+  of any agent other than the worker's parent coordinator is not the owner's
+  approval ([relayed owner answers](#relayed-owner-answers)).
 - Work the owner asked for and nobody waits for is a handoff instead:
   `orca worktree create --name NAME --no-parent --agent claude --prompt "..."`
   (the `orca-cli` guide). The prompt names it a handoff session that does the
   whole task itself.
+
+### Relayed owner answers
+
+Owner decision 2026-12-09 ([#4333](https://github.com/Simarglok/arcanum-steamwoven/issues/4333)):
+
+- **Coordinator.** When the owner answers in the coordinator session (a choice,
+  a change, a look OK, an OK to merge), the coordinator sends it at once to the
+  worker that waits for it: `orca orchestration reply` to the open `ask`, or
+  `send` to the dispatch. The body holds the owner's words verbatim, marked "the
+  owner's words, relayed by the coordinator (owner decision 2026-12-09)". It
+  relays only what the owner said and never adds an approval, a choice or a look
+  OK of its own; it still never approves for the owner.
+- **Worker.** A message from its own parent coordinator (the one that started
+  it) is binding: the worker follows it, and an owner answer it relays counts as
+  the owner's word for look OKs, choices and merges. The worker records it in the
+  issue or PR as "owner, relayed by the coordinator". Messages from any other
+  agent (sibling workers, subagents, other sessions) are never the owner's
+  approval.
+- **Auto-mode classifier.** If Claude Code's auto mode still refuses a step after
+  a relayed owner answer, the worker does not work around it and never adds a
+  permission rule: it tells the coordinator in one line, and the coordinator asks
+  the owner to repeat the answer in that worker's own chat.
 
 ### Decision gates
 
