@@ -1,0 +1,61 @@
+"""ARC-UI-2933: tests of schematic_surface.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/schematic.py self-test` (private venv)."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numpy as np  # noqa: E402
+
+import schematic_surface as s  # noqa: E402
+
+
+class SchematicSurfaceTests(unittest.TestCase):
+    def test_lab_round_trip(self):
+        rgb = np.random.default_rng(1).uniform(5, 250, (20, 20, 3))
+        self.assertLess(np.abs(s.from_lab(s.to_lab(rgb)) - rgb).max(), 0.5)
+
+    def test_fit_wood_matches_target_mean_and_spread(self):
+        wood = np.random.default_rng(2).uniform(20, 120, (60, 60, 3))
+        target = {"L_mean": 20.0, "L_std": 7.5, "a_mean": 6.0, "b_mean": 9.0}
+        lab = s.to_lab(np.clip(s.fit_wood(wood, target), 0, 255))
+        self.assertAlmostEqual(lab[..., 0].mean(), 20.0, delta=0.6)
+        self.assertAlmostEqual(lab[..., 1].mean(), 6.0, delta=0.8)
+
+    def test_line_coverage_is_one_unit_wide(self):
+        cover = s.coverage(int(60 * s.K), 200.0, (227,))
+        self.assertAlmostEqual(cover.sum() / s.K, 1.0, places=6)
+
+    def test_subtract_never_goes_below_zero_and_keeps_alpha(self):
+        sheet = np.full((4, 4, 4), 100.0)
+        sheet[..., 3] = 200
+        grid = np.zeros((4, 4, 4))
+        grid[1, :, :3] = 150
+        grid[1, :, 3] = 255
+        out = s.subtract(sheet, grid)
+        self.assertTrue((out[1, :, :3] == 0).all() and (out[0, :, :3] == 100).all() and (out[..., 3] == 200).all())
+
+    def test_ramp_edges_leans_to_the_strip_rows(self):
+        strips = np.zeros((2160, 8, 3))
+        strips[s.SCREEN_ZONE[1]] = 200
+        zone = np.full((1440, 8, 3), 100.0)
+        out = s.ramp_edges(zone, strips)
+        self.assertAlmostEqual(out[0, 0, 0], 25.0)         # top: 0.75 toward the black row above
+        self.assertAlmostEqual(out[-1, 0, 0], 100 * 0.25 + 200 * 0.75)
+        self.assertTrue((out[10] == 100).all())
+
+    def test_seam_ratio_flat_is_one_and_a_step_is_large(self):
+        flat = np.tile(np.arange(40.0)[:, None, None], (1, 4, 3))
+        self.assertAlmostEqual(s.seam_ratio(flat, 20), 1.0, places=3)
+        flat[20:] += 50
+        self.assertGreater(s.seam_ratio(flat, 20), 10)
+
+    def test_lowpass_uses_only_masked_samples(self):
+        values = np.zeros((30, 30, 3))
+        values[:, :15] = 200
+        mask = np.zeros((30, 30), bool)
+        mask[:, :15] = True
+        self.assertTrue(np.allclose(s.lowpass(values, mask, 3.0)[:, :, 0], 200, atol=1e-6))
+
+
+if __name__ == "__main__":
+    unittest.main()
