@@ -632,6 +632,8 @@ src/Arcanum.World/AreaBarter.cs,Open,pending,
 src/Arcanum.World/AreaBarter.cs,SellOnSlot,exempt,host
 src/Arcanum.World/AreaBeds.cs,IsBedArt,exempt,reference
 src/Arcanum.World/AreaBeds.cs,OccupiedFrame,exempt,host
+src/Arcanum.World/AreaCanSpeak.cs,DialogStart,exempt,host
+src/Arcanum.World/AreaCanSpeak.cs,Facts,exempt,host
 src/Arcanum.World/AreaCharacterSheetIcon.cs,NpcArt,exempt,host
 src/Arcanum.World/AreaCharacterSheetTexts.cs,DerivedName,pending,
 src/Arcanum.World/AreaCharacterSheetTexts.cs,SchemeNumbers,exempt,host
@@ -1065,12 +1067,9 @@ tools/terrain-viewer/Godot/TerrainViewerEyeCandy.cs,PlayEyeCandy,pending,
 tools/terrain-viewer/Godot/TerrainViewerEyeCandy.cs,RemoveEyeCandy,pending,
 tools/terrain-viewer/Godot/TerrainViewerEyeCandy.cs,StartCastEyeCandy,pending,
 tools/terrain-viewer/Godot/TerrainViewerEyeCandy.cs,SyncEyeCandyBodies,pending,
-tools/terrain-viewer/Godot/TerrainViewerFollowerComments.cs,DialogStartCanSpeak,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerFollowerComments.cs,FollowerAttackComments,exempt,host
-tools/terrain-viewer/Godot/TerrainViewerFollowerComments.cs,FollowerCanSpeak,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerFollowerComments.cs,FollowerHurt,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerFollowerComments.cs,SayFollowerLine,exempt,host
-tools/terrain-viewer/Godot/TerrainViewerFollowerComments.cs,SpeakerCanSpeakFacts,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerFollowerSkills.cs,HandOverLockpick,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerHeldMouse.cs,PollHeldMouse,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerHeldThrow.cs,GameCursorPress,pending,

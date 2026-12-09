@@ -19,7 +19,7 @@ public sealed class QuestTalk(QuestWorld world)
     public void Request(AreaSpeaker speaker)
     {
         if (Open is not null) return; // the viewer holds one conversation: the second start only asks the refusals
-        var start = world.Talk.Begin(speaker);
+        var start = world.Talk.Begin(speaker, startRefused: CannotSpeak, greetingRefused: CannotSpeak);
         world.DrainFloats();
         Present(speaker, start);
     }
@@ -28,10 +28,14 @@ public sealed class QuestTalk(QuestWorld world)
     public void RequestScripted(AreaSpeaker speaker, Arcanum.Scripting.Scr.ScrDialogStart dialog)
     {
         if (Open is not null) return;
+        if (CannotSpeak(speaker)) { world.Note(new("dialog-none", speaker.ScriptId.ToString(), AreaConversationStartStatus.DialogStartRefused.ToString())); return; }
         var start = world.Talk.BeginScripted(speaker, dialog);
         world.DrainFloats();
         Present(speaker, start);
     }
+
+    /// <summary>ARC-SCRIPT-4308: the viewer's DialogCannotSpeak, through the one shared test (<see cref="AreaCanSpeak"/>): a refusal opens nothing and says nothing, as the viewer's silent dialog-start refusal.</summary>
+    private bool CannotSpeak(AreaSpeaker speaker) => world.CanSpeak.DialogStart(speaker) != Arcanum.Simulation.Reaction.CanSpeakRules.Free;
 
     private void Present(AreaSpeaker speaker, AreaConversationStart start)
     {
@@ -67,7 +71,7 @@ public sealed class QuestTalk(QuestWorld world)
         world.CompanionsChanged();
         if (resume && conversation?.End is { Kind: DialogEndKind.ReturnToScript, ScriptLine: { } line })
         {
-            var resumed = world.Talk.Resume(speaker, line);
+            var resumed = world.Talk.Resume(speaker, line, startRefused: CannotSpeak);
             world.Note(new("resumed", speaker.ScriptId.ToString(), $"line {line.Value} {resumed.Status}"));
             if (resumed.Status == AreaConversationStartStatus.Started) Present(resumed.Speaker ?? speaker, resumed);
         }
