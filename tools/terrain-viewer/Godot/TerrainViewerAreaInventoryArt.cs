@@ -1,6 +1,7 @@
 using Arcanum.Data.Combat;
 using Arcanum.Session;
 using Arcanum.TerrainViewer.Core;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -39,15 +40,18 @@ public partial class TerrainViewerApp
         {
             InventoryItemIcons();
             var art = InventoryLookLoads(_inventoryArtContent).ToDictionary(load => load.Number, load => (Texture2D)HotkeyTexture(load.Frames[0]));
+            // ARC-UI-3370: the buttons keep every frame.
+            var buttons = InventoryLookLoads(_inventoryArtContent).Where(load => AreaArtButtonFrames.ButtonArts.Contains(load.Number)).ToDictionary(load => load.Number,
+                load => (IReadOnlyList<Texture2D>)load.Frames.Select((frame, i) => i == 0 ? art[load.Number] : HotkeyTexture(frame)).ToArray());
             _inventoryArtLook = new(art, InventoryItemArt, _inventoryArtContent.Texts)
-                { LootReady = _inventoryArtContent.LootArtReady, BarterReady = _inventoryArtContent.BarterArtReady, Fonts = TextFonts() };
+                { ButtonFrames = buttons, LootReady = _inventoryArtContent.LootArtReady, BarterReady = _inventoryArtContent.BarterArtReady, Fonts = TextFonts() };
             GD.Print($"ARC-UI-051 inventory art ready {_inventoryArtContent.Detail}; item art {_inventoryItemIconsDetail}; ARC-UI-052 loot art ready={_inventoryArtContent.LootArtReady}; ARC-UI-064 barter art ready={_inventoryArtContent.BarterArtReady}");
         }
         else GD.Print($"ARC-UI-051 inventory art not ready: {_inventoryArtContent.Detail}");
         return _inventoryArtLook;
     }
 
-    /// <summary>The arts the inventory look turns into textures: those that read, each by its first frame.</summary>
+    /// <summary>The arts the inventory look turns into textures: those that read, each by its first frame (the buttons' by every frame, ARC-UI-3370).</summary>
     private static IEnumerable<AreaInterfaceArtLoad> InventoryLookLoads(AreaInventoryArtContent content) =>
         content.Art.Values.Where(load => load.Status == AreaInterfaceArtStatus.Ready && load.Frames.Count > 0);
 
