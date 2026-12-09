@@ -326,7 +326,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         foreach (var handUp in _session.TakeItemScriptHandUps())
             if (ScrEffectApplier.ApplyItemHandUp(_session, handUp, IsPc, obj => _session.QueryPcLeader(obj.Code) is not null || FollowsPc(obj) ? Pc : null,
-                    obj => ShownNpc(obj) ? AdvancementOf(obj) : null, CreateFromItemRun, ApplyItemObjectStates, ApplyItemSkillUse, ApplyItemTeleports, _outputs) is { } why)
+                    obj => StandsHere(obj) ? AdvancementOf(obj) : null, CreateFromItemRun, ApplyItemObjectStates, ApplyItemSkillUse, ApplyItemTeleports, _outputs) is { } why)
                 ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's handed-up effects: " + why);
     }
 
@@ -725,7 +725,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// identity from the origin map when the item is carried here), whichever map the reference names; any other object is centred on its place when it is of the shown map. Null (an empty scan) for an object without a place, a made or kit item
     /// (the location its creation wrote is not read) and an object of another map.
     /// </summary>
-    private CellCoord? VicinityCentre(ScrObjectRef centre) => !IsPc(centre) && IsItemObject(centre) ? ItemCentre(centre, anyMap: true) : centre.Map == _shownMap ? Place(centre) : null;
+    private CellCoord? VicinityCentre(ScrObjectRef centre) => !IsPc(centre) && IsItemObject(centre) ? ItemCentre(centre, anyMap: true) : OnShownMap(centre) ? Place(centre) : null;
 
     /// <summary>
     /// ARC-SCRIPT-047 (TG4): the shown map's PCs and NPCs within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not
@@ -777,7 +777,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // (GameSessionOwner.QueryNpcScriptStat). The aptitude adds the adjustment of the sector the NPC stands in, so an NPC without a place has none.
     private int? NpcStat(ScrObjectRef obj, int stat)
     {
-        if (obj.Map != _shownMap || _world?.NpcStats?.Invoke(obj.Code) is not { } npc) return null;
+        if (!OnShownMap(obj) || _world?.NpcStats?.Invoke(obj.Code) is not { } npc) return null;
         var sector = 0;
         if (stat == Arcanum.Session.GameSessionOwner.ScriptStatAptitude)
         {
@@ -789,7 +789,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>ARC-SCRIPT-4009: what an item event's run needs of an NPC of the shown map (<see cref="SessionItemCritter"/>); null for another map or without combat values.</summary>
     public SessionItemCritter? ScriptCritter(ScrObjectRef npc) =>
-        npc.Map == _shownMap && _world?.NpcStats?.Invoke(npc.Code) is { } known ? new(known.Target, known.Stats) : null;
+        OnShownMap(npc) && _world?.NpcStats?.Invoke(npc.Code) is { } known ? new(known.Target, known.Stats) : null;
 
     /// <summary>ARC-SCRIPT-1481 (VT5): the stat number of the poison level (24). The getter (0x4B0490) adds the object's effects to the base level and clamps to 0..1000 (the range tables 0x5B5194 and 0x5B5204); no installed effect changes it (ledger PZ6).</summary>
     public const int PoisonStat = 24;
@@ -798,7 +798,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private AreaScriptVitals? Vitals(ScrObjectRef obj)
     {
         if (IsPc(obj)) return _session.QueryHeroLife() is { } life ? new(life.Status.HitPoints, life.Status.MaxHitPoints, life.Status.Fatigue, life.Status.MaxFatigue, life.Record.State.PoisonLevel) : null;
-        return obj.Map == _shownMap && Row(obj) is { Type: NpcType } ? _world?.Vitals?.Invoke(obj.Code) : null;
+        return StandsHere(obj) ? _world?.Vitals?.Invoke(obj.Code) : null;
     }
 
     /// <summary>ARC-SCRIPT-1481 (VT1): get hit points, the current and the maximum of the PC or of an NPC of the shown map; null for another object (not modelled).</summary>
@@ -957,8 +957,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private bool? Perceives(ScrObjectRef from, ScrObjectRef to, Func<string, string, bool?>? check)
     {
-        if (check is null || (!IsPc(from) && (from.Map != _shownMap || Row(from) is not { Type: NpcType }))) return null;
-        if (!IsPc(to) && (to.Map != _shownMap || Row(to) is not { Type: NpcType })) return null;
+        if (check is null || (!IsPc(from) && !StandsHere(from))) return null;
+        if (!IsPc(to) && !StandsHere(to)) return null;
         return check(IsPc(from) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : from.Code, IsPc(to) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : to.Code);
     }
 
@@ -1175,7 +1175,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (IsPc(obj)) return (true, _session.QueryHeroScriptStat(Arcanum.Session.GameSessionOwner.ScriptStatAptitude));
         if (Row(obj) is not { } row) return null;
         if (row.Type != NpcType) return (false, null);
-        return (true, obj.Map == _shownMap ? _world?.Aptitude?.Invoke(obj.Code) : null);
+        return (true, OnShownMap(obj) ? _world?.Aptitude?.Invoke(obj.Code) : null);
     }
 
     // The magick-tech complexity of an item the host has a row for (the item in use is a row of its origin map), else of an item the hero wears (a made or kit item has no row, ARC-SCRIPT-1562); null for any other (not modelled).
@@ -1574,7 +1574,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // The gates are independent, as the dispatcher tests them one after the other. The PC, another map's object and anything that is not an NPC meet none.
     public ScrDialogState DialogState(ScrObjectRef attachee)
     {
-        if (IsPc(attachee) || attachee.Map != _shownMap || Row(attachee) is not { Type: NpcType } row) return ScrDialogState.Normal;
+        if (!StandsHere(attachee) || Row(attachee) is not { } row) return ScrDialogState.Normal;
         var state = ScrDialogState.Normal;
         if (_session.QueryNpcDead(attachee.Code)) state |= ScrDialogState.Dead;
         if (IsSurrendered(attachee) == true) state |= ScrDialogState.Surrendered;
@@ -2758,7 +2758,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         ArgumentNullException.ThrowIfNull(other);
         if (_world?.NpcTeleportRefusal is not { } npcRefusal || _world.RequestNpcTeleport is null) return $"a teleport of {other.Object.Code} is not modelled";
-        if (other.Object.Map != _shownMap || Row(other.Object) is not { Type: NpcType }) return $"a teleport of {other.Object.Code}, which is no NPC of the shown map, is not modelled";
+        if (!StandsHere(other.Object)) return $"a teleport of {other.Object.Code}, which is no NPC of the shown map, is not modelled";
         return npcRefusal(other);
     }
 
@@ -2922,7 +2922,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-046: a conversation goes to an NPC of the shown map; such a run applies nothing and counts as refused, so a tile's unconditional teleport still fires as before (ARC-WORLD-031).
         // ARC-WORLD-2358 (ledger TT20): the hero's teleport of the same run is allowed (the dialog opens inside the run and ends it, the ping takes the request at the next frame), a teleport of an NPC together with the conversation
         // is not (the speaker may be the one that moves): that pair stays refused.
-        if (effects.Dialog is { } dialog && (dialog.Npc is not { } speaker || speaker.Map != _shownMap || Row(speaker) is not { Type: NpcType } || npcTeleports.Count > 0))
+        if (effects.Dialog is { } dialog && (dialog.Npc is not { } speaker || !StandsHere(speaker) || npcTeleports.Count > 0))
             return new(AreaScriptedUseOutcome.Refused, null, lines, run, $"script {run.Script}: a conversation of script {dialog.Script} with "
                 + (dialog.Npc?.Code ?? "no NPC") + (npcTeleports.Count > 0 ? " and a teleport of an NPC" : "") + " is not modelled");
         // ARC-SCRIPT-052: a conversation with an NPC destroyed (before or by this run) is not modelled (the view no longer has him).
@@ -2973,7 +2973,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private SessionEffectDefinition? EffectDefinition(int number) => ItemScripts?.EffectDefinition(number);
 
-    private SessionLifeTarget? NpcEffectTarget(ScrObjectRef obj) => ShownNpc(obj) ? _world?.NpcEffectTarget?.Invoke(obj.Code) : null;
+    private SessionLifeTarget? NpcEffectTarget(ScrObjectRef obj) => StandsHere(obj) ? _world?.NpcEffectTarget?.Invoke(obj.Code) : null;
 
     // ARC-SCRIPT-3717 (ledger TZ24, WE1): why this host cannot apply a run's add effect and remove effect requests, or null: each names the PC or an NPC of the shown map whose life the host reaches, with an effect whose rule the tables hold and a cause the
     // session takes. An effect that changes the magick/tech aptitude (stats 16, 22, 23) is not applied: a power ratio the same run read after it would have to see it (the installed 220..225 change strength, dexterity and constitution).
@@ -3005,7 +3005,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         ScrEffectApplier.ApplySounds(_session, effects, _outputs);
         if (ScrEffectApplier.ApplyCalls(_session, effects) is not null) return false;
         // ARC-SCRIPT-3565: the auto-level schemes (an NPC of the shown map by its own sheet) and the schematic window requests.
-        if (ScrEffectApplier.ApplySchemes(_session, effects, IsPc, obj => ShownNpc(obj) ? AdvancementOf(obj) : null) is not null) return false;
+        if (ScrEffectApplier.ApplySchemes(_session, effects, IsPc, obj => StandsHere(obj) ? AdvancementOf(obj) : null) is not null) return false;
         ScrEffectApplier.ApplySchematics(effects, IsPc, obj => _session.QueryPcLeader(obj.Code) is not null || FollowsPc(obj) ? Pc : null, _outputs);
         // Readings, fades and the end game: the shared applier (ARC-UI-049, ARC-SCRIPT-1241, ARC-RENDER-1171).
         var fadesApplied = ScrEffectApplier.ApplyShow(_session, effects, IsPc, _outputs);
@@ -3032,7 +3032,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return effects.Writeback is not { } writeback || writeSlot(writeback);
     }
 
-    private bool ReactsHere(ScrObjectStateRequest request) => _world?.ScriptReaction is not null && ShownNpc(request.Object) && request.Other is { } who && IsPc(who);
+    private bool ReactsHere(ScrObjectStateRequest request) => _world?.ScriptReaction is not null && StandsHere(request.Object) && request.Other is { } who && IsPc(who);
 
     private void ApplyReaction(ScrObjectStateRequest request) =>
         LastReaction = _world!.ScriptReaction!(request.Object.Code, request.Value, request.Change == ScrObjectStateChange.SetReaction);
@@ -3060,7 +3060,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             return true;
         }
         if (request.Change == ScrObjectStateChange.Kill && IsPc(request.Object)) return ScrEffectApplier.KillHero(_session);
-        if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(request.Object)) return false; return true; }
+        if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(Here(request.Object))) return false; return true; }
         // ARC-SCRIPT-3646 (ledger TZ4, 0x43CCA0): the thrown item that destroys itself leaves the ground and is deleted at the action; the hosts end its goal and spell runs.
         if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
         {
@@ -3115,7 +3115,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (request.Change == ScrObjectStateChange.PerformAnimation)
         {
             // GT155 has no type test and GT173 makes a non-critter art ignore the action; the PC and other maps are not modelled: such a target is left as it is, the run's other effects apply.
-            if (ShownNpc(request.Object)) LastAnimation = _world!.ScriptAnimate!(request.Object.Code, request.Value);
+            if (StandsHere(request.Object)) LastAnimation = _world!.ScriptAnimate!(request.Object.Code, request.Value);
             return true;
         }
         if (request.Change is ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable) { ApplyScriptDamage(request); return true; }
@@ -3125,7 +3125,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             // SC5: the PC, or an NPC of the shown map (ObjectStateRefusal checked its sheet); any other object does nothing in the original. The spell-book rule decides, the run goes on.
             if (IsPc(request.Object) ? !AreaScriptSpells.GiveMastery(_session, null, request.Value)
-                : ShownNpc(request.Object) && AdvancementOf(request.Object) is { } npc && !AreaScriptSpells.GiveMastery(_session, npc, request.Value)) return false;
+                : StandsHere(request.Object) && AdvancementOf(request.Object) is { } npc && !AreaScriptSpells.GiveMastery(_session, npc, request.Value)) return false;
             return true;
         }
         if (request.Change == ScrObjectStateChange.HealHitPoints) { ApplyScriptHeal(request); return true; }
@@ -3134,20 +3134,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             // RM6 (0x4593F0): the PC or any object of the shown map; the lookup finds a run only where one holds the object, and the run goes on whatever it answers.
             LastStopSpell = null;
-            if (IsPc(request.Object) || request.Object.Map == _shownMap)
+            if (IsPc(request.Object) || OnShownMap(request.Object))
                 LastStopSpell = _world!.ScriptStopSpell!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value);
             return true;
         }
         if (request.Change == ScrObjectStateChange.BecomeProne)
         {
             // GT187: an NPC of the shown map; the PC and any other object are left as they are (the run's other effects apply).
-            if (ShownNpc(request.Object)) LastProne = _world!.ScriptProne!(request.Object.Code);
+            if (StandsHere(request.Object)) LastProne = _world!.ScriptProne!(request.Object.Code);
             return true;
         }
         if (request.Change == ScrObjectStateChange.StealCoins)
         {
             // GT164: a thief that is an NPC of the shown map; the victim an NPC of the shown map or the PC; any other pair is left as it is. The thief's type is not checked in the original.
-            if (ShownNpc(request.Object) && request.Other is { } victim && (IsPc(victim) || ShownNpc(victim)))
+            if (StandsHere(request.Object) && request.Other is { } victim && (IsPc(victim) || StandsHere(victim)))
                 LastSteal = _world!.ScriptSteal!(request.Object.Code, IsPc(victim) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : victim.Code);
             return true;
         }
@@ -3156,20 +3156,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             // GT162: a negative amount raises the damage in the original (not modelled); the session's refusal does not stop the run (GT154).
             // ARC-SCRIPT-1481: the PC's fatigue damage falls through the session's life step too (VT2).
             if (request.Value > 0 && IsPc(request.Object)) LastHealLife = _world!.ScriptHealLife!(Arcanum.Simulation.Ai.AiSchedulerRules.Pc, request.Value, 0);
-            else if (request.Value > 0 && ShownNpc(request.Object)) _world!.HealFatigue!(request.Object, request.Value);
+            else if (request.Value > 0 && StandsHere(request.Object)) _world!.HealFatigue!(Here(request.Object), request.Value);
             return true;
         }
         if (request.Change == ScrObjectStateChange.HealPoison)
         {
             // VT3: the PC or an NPC of the shown map; the level falls by the amount to 0 at most through the session's life step (the stat setter's timer event, ledger PZ1, PZ3); a negative amount raises it (ARC-SCRIPT-1593).
-            if (request.Value != 0 && (IsPc(request.Object) || ShownNpc(request.Object) && !AlreadyDestroyed(request.Object)))
+            if (request.Value != 0 && (IsPc(request.Object) || StandsHere(request.Object) && !AlreadyDestroyed(request.Object)))
                 LastHealLife = _world!.ScriptHealLife!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, 0, request.Value);
             return true;
         }
         if (request.Change is ScrObjectStateChange.WalkTo or ScrObjectStateChange.RunTo)
         {
             // GT154: fire and forget. GT158: a negative X gives the original's Y = -1 (an off-map tile) and a negative Y is off the map too: nothing is started (a project choice, the walk's result is never seen).
-            if (request.Value >= 0 && request.Value2 >= 0 && ShownNpc(request.Object))
+            if (request.Value >= 0 && request.Value2 >= 0 && StandsHere(request.Object))
                 LastWalk = _world!.ScriptWalk!(request.Object.Code, new CellCoord(request.Value, request.Value2), request.Change == ScrObjectStateChange.RunTo);
             return true;
         }
@@ -3195,7 +3195,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (request.Change is ScrObjectStateChange.SetDayStandpoint or ScrObjectStateChange.SetNightStandpoint)
         {
             // NS3: an NPC (type 16) of the shown map takes the location as its standpoint (the record is kept even when it equals the row's); any other object is left as it is. The extended actions also write the teleport map.
-            if (!ShownNpc(request.Object)) return true;
+            if (!StandsHere(request.Object)) return true;
             var day = request.Change == ScrObjectStateChange.SetDayStandpoint;
             var packed = SessionNpcStandpoint.Pack(unchecked((uint)request.Value), unchecked((uint)request.Value2));
             var set = _session.SetMapChange(_session.Version, new SessionMapId(StateMap(request.Object)), SessionNpcStandpoint.Key(request.Object.Code, day), packed);
@@ -3452,12 +3452,19 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var free = (request.Value2 & (int)ScrCastFlags.Free) != 0;
         var unresistable = (request.Value2 & (int)ScrCastFlags.Unresistable) != 0;
         // ARC-SCRIPT-2323 (KV4, KV5): a cast with no caster at an item lying on the shown map (the detonator's explosion at each plastique): the cast host's invocation check keeps the item or moves the run to a tile.
-        if ((IsPc(request.Object) || ShownNpc(request.Object) || request.Other is null && LyingScriptItem(request.Object)) && (request.Other is not { } by || IsPc(by) || ShownNpc(by)))
+        if ((IsPc(request.Object) || StandsHere(request.Object) || request.Other is null && LyingScriptItem(request.Object)) && (request.Other is not { } by || IsPc(by) || StandsHere(by)))
             LastCast = _world!.ScriptCast!(request.Other is { } caster ? IsPc(caster) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : caster.Code : null, IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value, free, unresistable);
     }
 
-    // ARC-SCRIPT-1679 (FM1): an NPC standing on the shown map, told by identity: a row of the shown map, or the row of a carried follower named by its home map whose live cell the viewer gives here (the tile script's test of the same).
-    private bool StandsHere(ScrObjectRef obj) => ShownNpc(obj) || obj.Map != _shownMap && !IsPc(obj) && Row(obj) is { Type: NpcType } && _world?.CritterCell?.Invoke(obj) is not null;
+    // ARC-SCRIPT-1679, ARC-SCRIPT-4250 (FM1): the one resolver of a script's NPC: an NPC standing on the shown map, told by identity: a row of the shown map, or the row of a companion body carried here and named by its home map, whose live cell the world
+    // gives here (the tile script's test of the same). Every action and query of an NPC asks it; the PC and any other object are not its.
+    private bool StandsHere(ScrObjectRef obj) => !IsPc(obj) && Row(obj) is { Type: NpcType } && (obj.Map == _shownMap || _world?.CritterCell?.Invoke(obj) is not null);
+
+    // ARC-SCRIPT-4250: an object the shown map holds: one it names, or a carried companion body under its home map's number.
+    private bool OnShownMap(ScrObjectRef obj) => obj.Map == _shownMap || StandsHere(obj);
+
+    // ARC-SCRIPT-4250: the name the world's hooks take a script's NPC by: a carried body named by its home map goes under the shown map's number, where the viewer holds it.
+    private ScrObjectRef Here(ScrObjectRef obj) => obj.Map != _shownMap && StandsHere(obj) ? new(_shownMap, obj.Code) : obj;
 
     /// <summary>ARC-SCRIPT-1563: whether the world gives the script damage (<see cref="ApplyScriptDamage"/>) this host applies; the dialog host asks before it applies anything, so a run it cannot finish is refused whole.</summary>
     public bool CanApplyScriptDamage => _world?.ScriptDamage is not null;
@@ -3472,18 +3479,18 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public void ApplyScriptDamage(ScrObjectStateRequest request)
     {
         LastDamage = null;
-        if (IsPc(request.Object) || (ShownNpc(request.Object) || ShownDamageable(request.Object)) && !AlreadyDestroyed(request.Object))
+        if (IsPc(request.Object) || (StandsHere(request.Object) || ShownDamageable(request.Object)) && !AlreadyDestroyed(request.Object))
             LastDamage = _world!.ScriptDamage!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value, request.Value2,
                 request.Change == ScrObjectStateChange.DamageUnresistable);
         // ARC-DEV-261 (GT198): the taking-damage script comes before the destroyed gate, so a destroyed object is asked all the same (its answer cannot change the outcome: it takes none).
-        else if (ShownNpc(request.Object) || ShownDamageable(request.Object)) _world!.ScriptDamageAsk?.Invoke(request.Object.Code);
+        else if (StandsHere(request.Object) || ShownDamageable(request.Object)) _world!.ScriptDamageAsk?.Invoke(request.Object.Code);
     }
 
     /// <summary>One heal hit points (75) request of a run, applied (GT196: a living PC or NPC of the shown map; any other object does nothing in the original). ARC-SCRIPT-1563: shared by the dialog host.</summary>
     public void ApplyScriptHeal(ScrObjectStateRequest request)
     {
         LastHeal = null;
-        if (IsPc(request.Object) || ShownNpc(request.Object) && !AlreadyDestroyed(request.Object))
+        if (IsPc(request.Object) || StandsHere(request.Object) && !AlreadyDestroyed(request.Object))
             LastHeal = _world!.ScriptHeal!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value);
     }
 
@@ -3591,9 +3598,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return _session.SetOpenableFrame(_session.Version, openable.Openable, openable.Baseline, 0).Disposition != GameSessionDisposition.Rejected;
     }
 
-    // ARC-DEV-233: an NPC of the shown map, the only target the goal-starting actions (62, 69, 74, 76) are applied to; the PC, another map's object and a non-NPC are left as they are.
-    private bool ShownNpc(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && Row(obj) is { Type: NpcType };
-
     // ARC-DEV-255 (GT195): a portal, container, scenery or trap of the shown map, the objects a script's damage reaches besides the PC and an NPC.
     private bool ShownDamageable(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && Row(obj) is { Type: Arcanum.Data.Combat.CombatFieldReader.PortalType or Arcanum.Data.Combat.CombatFieldReader.ContainerType
         or Arcanum.Data.Combat.CombatFieldReader.SceneryType or Arcanum.Data.Combat.CombatFieldReader.TrapType };
@@ -3666,7 +3670,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             if (_world?.ScriptUseItemWithSkill is null) return "use item with skill needs the AI host";
             if (IsPc(use.Source)) return "use item with skill by the hero is not modelled (the hero's goal 40 is the hero host's)";
-            if (!ShownNpc(use.Source)) return $"use item with skill by {use.Source.Code}, which is no NPC of the shown map, is not modelled";
+            if (!StandsHere(use.Source)) return $"use item with skill by {use.Source.Code}, which is no NPC of the shown map, is not modelled";
             if (use.Skill != Arcanum.Simulation.Ai.AiExecutorRules.PickLocksSkill) return $"use item with skill {use.Skill} is not modelled (only pick locks takes the modifier)";
             if (use.Target.Map != _shownMap || _world.Openable?.Invoke(use.Target) is not { Art: not null }) return $"use item with skill on {use.Target.Code}, which is no portal of the shown map, is not modelled";
         }
@@ -3694,7 +3698,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (_transforming?.Owns(request) == true) continue;
             if (request.Change == ScrObjectStateChange.StopAttacking)
             {
-                if (!IsPc(request.Object) && (request.Object.Map != _shownMap || Row(request.Object) is not { Type: NpcType }))
+                if (!IsPc(request.Object) && !StandsHere(request.Object))
                     return $"stop attacking of {request.Object.Code} is not modelled (only the PC or an NPC of the shown map)";
                 if (StopRefusal(request.Object) is { } refused) return refused;
                 continue;
@@ -3797,7 +3801,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 if (IsPc(request.Object)) continue;
                 if (Row(request.Object) is not { } masteryRow) return $"give spell mastery of {request.Object.Code} is not modelled (no loaded row)";
                 if (masteryRow.Type is not (NpcType or PcType)) continue;
-                if (masteryRow.Type == PcType || request.Object.Map != _shownMap) return $"give spell mastery of {request.Object.Code} is not modelled (only the PC or an NPC of the shown map)";
+                if (masteryRow.Type == PcType || !StandsHere(request.Object)) return $"give spell mastery of {request.Object.Code} is not modelled (only the PC or an NPC of the shown map)";
                 if (AdvancementOf(request.Object) is null) return $"give spell mastery of {request.Object.Code} needs its sheet, which its map data does not give";
                 continue;
             }
@@ -3834,7 +3838,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             }
             if (request.Change is ScrObjectStateChange.WalkTo or ScrObjectStateChange.RunTo)
             {
-                // ARC-DEV-231: the walk and the run of an NPC of the shown map that the AI host drives; any other target is left as it is (ShownNpc), the run's other effects apply.
+                // ARC-DEV-231: the walk and the run of an NPC of the shown map that the AI host drives; any other target is left as it is (StandsHere), the run's other effects apply.
                 var walkName = request.Change == ScrObjectStateChange.WalkTo ? "walk to" : "run to";
                 if (_world?.ScriptWalk is null) return $"{walkName} needs the AI host";
                 continue;
@@ -3850,7 +3854,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (request.Change is ScrObjectStateChange.SetDayStandpoint or ScrObjectStateChange.SetNightStandpoint)
             {
                 // The extended actions' teleport map is the catalogue map less 4,999; the session holds maps from 1 (the original stores any value), so a lower one is left unapplied before anything applies.
-                if (ShownNpc(request.Object) && request.Map is { } catalogueMap && unchecked(catalogueMap - 4999) < 1)
+                if (StandsHere(request.Object) && request.Map is { } catalogueMap && unchecked(catalogueMap - 4999) < 1)
                     return $"set standpoint of {request.Object.Code} names the map {catalogueMap}, which the session cannot keep as a teleport map";
                 continue;
             }
@@ -3863,7 +3867,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (request.Change == ScrObjectStateChange.SetFaction)
             {
                 // An object of no loaded row may be an NPC as well: not modelled either.
-                if (!IsPc(request.Object) && Row(request.Object) is null or { Type: NpcType } && request.Object.Map != _shownMap)
+                if (!IsPc(request.Object) && Row(request.Object) is null or { Type: NpcType } && !OnShownMap(request.Object))
                     return $"set faction of {request.Object.Code} is not modelled (only an NPC of the shown map)";
                 if (!IsPc(request.Object) && Row(request.Object) is null)
                     return $"set faction of {request.Object.Code} is not modelled (no loaded row)";
@@ -3935,9 +3939,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             var name = request.Change == ScrObjectStateChange.Kill ? "kill" : "toggle state";
             // ARC-SCRIPT-2324 (OT8): a toggle state of a scenery of the shown map flips its off flag (the view reads it as gone); a destroyed or respawning-off scenery is out of the vicinity lists, so only an object named directly can reach here.
             if (request.Change == ScrObjectStateChange.ToggleOff && ShownScenery(request.Object)) continue;
-            if (request.Object.Map != _shownMap || IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } row)
+            if (!StandsHere(request.Object))
                 return $"{name} of {request.Object.Code} is not modelled (only an NPC of the shown map)";
-            if (request.Change == ScrObjectStateChange.Kill && (_world?.Kill is null || _world.CanKill?.Invoke(request.Object) == false))
+            if (request.Change == ScrObjectStateChange.Kill && (_world?.Kill is null || _world.CanKill?.Invoke(Here(request.Object)) == false))
                 return $"kill of {request.Object.Code} needs its combat values";
         }
         return null;
@@ -3968,7 +3972,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             var item = _world.Item(request.Prototype);
             // ARC-DEV-371: a critter prototype (a file that reads as an NPC's) is created as a critter; any other type stays refused.
             if (item is null && _world.Critter?.Invoke(request.Prototype) != true) return $"{request.Prototype}: no item prototype and no critter prototype";
-            if (request.Near.Map != _shownMap || Place(request.Near) is not { } near) return $"{request.Prototype}: {request.Near.Code} has no place on the shown map";
+            if (!OnShownMap(request.Near) || Place(request.Near) is not { } near) return $"{request.Prototype}: {request.Near.Code} has no place on the shown map";
             var refusal = item is null
                 ? _session.QueryCreateCritterRefusal(request.Prototype + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), near, critters)
                 : _session.QueryCreateGroundItemRefusal(item.Kind, new SessionMapId(_shownMap), near, creations.Count - critters);

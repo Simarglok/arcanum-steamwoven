@@ -541,6 +541,9 @@ public partial class TerrainViewerApp
         return null;
     }
 
+    // ARC-SCRIPT-4250 (FM1): a companion body held here that a script names by its home map.
+    private bool ScriptCarriedHere(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaCompanions?.Companions.Any(c => c.Entity == obj.Code && c.Template.Home.RuntimeMap == obj.Map) == true;
+
     /// <summary>ARC-WORLD-114: whether a script's kill can be applied: an NPC of the shown map whose combat values read.</summary>
     private bool CanKillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaSession is { } session && _combatHost is not null
         && obj.Map == CurrentAreaMap && ScriptNpcBuild(_combatHost, session, obj.Code).Combat is not null;
