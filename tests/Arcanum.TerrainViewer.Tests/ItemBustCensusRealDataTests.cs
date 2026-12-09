@@ -64,10 +64,17 @@ public sealed class ItemBustCensusRealDataTests
             foreach (var script in counts.Keys.Where(k => k.Type is >= FirstItemType and <= LastItemType).Select(k => k.Script).Distinct())
                 admitted[script] = content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } program } && ScrAdmission.Admit(program, AreaUseScriptHost.Admission).IsAdmitted;
         var triggererReaders = new List<int>();
+        var teleports = new SortedSet<(int Script, ScrFocusKind Focus, int Map)>();
         using (var all = ScriptContent.Over(stack))
             foreach (var script in counts.Keys.Select(k => k.Script).Distinct().Order())
             {
                 if (all.Script(script) is not { Status: ScriptContentStatus.Read, Program: { } program }) { report.Add($"script {script}: not read"); continue; }
+                foreach (var action in program.Lines.SelectMany(l => new[] { l.OnTrue, l.OnFalse }))
+                    if (action.Type is ScrCatalogue.Action.Teleport or ScrCatalogue.Action.FadeAndTeleport)
+                    {
+                        var at = action.Type == ScrCatalogue.Action.Teleport ? 0 : 3;
+                        teleports.Add((script, (ScrFocusKind)action.Kind(at), action.Value(at + 1)));
+                    }
                 var uses = new List<string>();
                 foreach (var line in program.Lines)
                     foreach (var (side, clause) in new[] { (ScrClauseSide.Condition, line.Condition), (ScrClauseSide.OnTrue, line.OnTrue), (ScrClauseSide.OnFalse, line.OnFalse) })
@@ -91,5 +98,10 @@ public sealed class ItemBustCensusRealDataTests
         // Ledger SBK1 (ARC-SCRIPT-4265): the installed BUST scripts that name the triggerer, all on scenery and portals of K'na Tha.
         CollectionAssert.AreEqual(new[] { 2560, 2562, 2563, 2564, 2565, 2566, 2567, 2569, 2570, 2571, 2588, 2589, 2590, 2591, 3046 }, triggererReaders.ToArray());
         Assert.IsTrue(counts.Keys.Where(k => triggererReaders.Contains(k.Script)).All(k => k.Where == "sector k'na tha" && k.Type is 1 or 3));
+        // Ledger BTP1 (ARC-SCRIPT-4275): every installed BUST teleport. K'na Tha's name the triggerer (2588 leads to the main map, the others stay); the Ruins of Szabo's four name the player.
+        CollectionAssert.AreEqual(new[] { 2533, 2534, 2562, 2563, 2564, 2565, 2566, 2567, 2569, 2570, 2571, 2588, 2589, 2590, 2591, 2732, 2733, 3046 }, teleports.Select(t => t.Script).ToArray());
+        CollectionAssert.AreEqual(new[] { 2533, 2534, 2732, 2733 }, teleports.Where(t => t.Focus == ScrFocusKind.Player).Select(t => t.Script).ToArray());
+        Assert.IsTrue(teleports.All(t => t.Focus is ScrFocusKind.Player or ScrFocusKind.Triggerer));
+        CollectionAssert.AreEqual(new[] { (2533, 5063), (2534, 5000), (2588, 5000), (2732, 5063), (2733, 5063) }, teleports.Where(t => t.Map != 5067).Select(t => (t.Script, t.Map)).ToArray());
     }
 }
