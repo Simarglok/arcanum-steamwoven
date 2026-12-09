@@ -27,7 +27,7 @@ import sys
 import tempfile
 from typing import Callable, Mapping, Sequence
 
-from . import config, focus_guard, launch, red_flag, run_log, run_queue, smoke_history, smoke_zones, start_check
+from . import config, focus_guard, launch, log_watchdog, red_flag, run_log, run_queue, smoke_history, smoke_zones, start_check
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = Path("tools/terrain-viewer/Godot")
@@ -107,6 +107,7 @@ def estimate(stages: Sequence[str], full: bool = False) -> float:
     return RUN_SECONDS + sum(slow.get(stage, STAGE_SECONDS) for stage in stages)
 
 
+WATCHDOG_FAIL = 4  # a smoke that exited 0 whose log hits a fail rule of the log watchdog (ARC-DEV-4150)
 STAGE_NOT_RUN = 3  # a smoke that exited 0 without the PASS line of a requested stage (ARC-DEV-063)
 # ARC-DEV-063: the line each map smoke stage prints when it ran and passed (the viewer's own markers, checked against its
 # sources by the tests). A whole map battery (no stage list) must show the map and resources stages; its other stages
@@ -750,6 +751,14 @@ def shown(command: Sequence[str]) -> str:
                     for part in command)
 
 
+def log_watchdog_hits(log: Path | None) -> list[log_watchdog.Hit]:
+    """ARC-DEV-4150: the watchdog's hits over a step's log; none without a readable log (the step's own checks say that)."""
+    try:
+        return log_watchdog.check_file(log) if log is not None else []
+    except OSError:
+        return []
+
+
 def run_log_crash(log: Path) -> bool:
     """ARC-DEV-2412: whether the step's log ends in the finalizer-thread crash of Godot's .NET runtime."""
     try:
@@ -876,6 +885,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     reasons_by_step: dict[str, list[str]] = {}  # ARC-DEV-3170: why each failed step failed, for the last line
     timed: list[dict] = []  # ARC-DEV-399: the stage and queue times of each step that ran, for the summary
     slept: list[tuple[str, str]] = []  # ARC-DEV-3777: (step, warning) of each step run that overlapped sleep or dark wake
+    watched: list[tuple[str, log_watchdog.Hit]] = []  # ARC-DEV-4150: (step, hit) of each log watchdog hit, for the summary
 
     def run_step(step: Step) -> tuple[int, Path | None]:
         say(f"SMOKE step {step.name} kind={step.kind}")
@@ -908,7 +918,15 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if absent:
                 say(f"  FAIL exit={STAGE_NOT_RUN} not proven: no line {', '.join(map(repr, absent))} in {logs[-1] if logs else 'the log'}")
                 code = STAGE_NOT_RUN
+        hits = log_watchdog_hits(logs[-1] if logs else None)  # ARC-DEV-4150: warn hits are named, a fail hit fails a passed step
+        watched.extend((step.name, hit) for hit in hits)
+        for hit in hits:
+            say(f"  watchdog: {hit.format()}")
+        if code == 0 and log_watchdog.failing(hits):
+            code = WATCHDOG_FAIL
         why = failure_reason(code, logs[-1] if logs else None, *unproven) if code != 0 else []
+        if code == WATCHDOG_FAIL:
+            why = [run_log.excerpt_line(f"log watchdog: {hit.rule} x{hit.count}") for hit in hits if hit.severity == log_watchdog.FAIL][:run_log.EXCERPT_LINES]
         if absent and not unproven[0]:
             why = [run_log.excerpt_line(f"lines not printed: {', '.join(absent)}")]
         if why:
@@ -936,7 +954,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
                     record["sleep"] = warning
                 if why:  # ARC-DEV-3170: the log is removed after 200 newer runs, this line stays
                     record["failure"] = why
-                if code != 0 and step.requires:  # the stages a failed process still passed before it stopped (smoke_verify credits them)
+                if code not in (0, WATCHDOG_FAIL) and step.requires:  # a watchdog failure credits no stage (ARC-DEV-4150); the stages a failed process still passed before it stopped (smoke_verify credits them)
                     missing = stages_not_run(logs[-1] if logs else None, step.requires)[0]
                     record["passed"] = [stage for stage in step.requires if stage not in missing]
 
@@ -998,6 +1016,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             + ("PASS" if again_code == 0 else f"FAIL exit={again_code}"))
     for name, warning in slept:  # ARC-DEV-3777: said in the summary, it qualifies the step's result and times
         say(f"  sleep: {name}: {warning}")
+    for name, hit in watched:  # ARC-DEV-4150: said in the summary, a warn hit qualifies a PASS
+        say(f"  watchdog: {name}: {hit.format()}")
     for step in steps:  # ARC-DEV-3836: what this run left out, so a PASS is not read as covering it
         if step.skipped:
             say(f"  {step.skipped}")
@@ -1059,6 +1079,9 @@ def run(args: argparse.Namespace) -> int:
     if args.target == "verify-pr":  # ARC-DEV-2223: reads git and the journal; no smoke, no queue place
         from . import smoke_verify
         return smoke_verify.run(args)
+    if args.target == "viewer-tests":  # ARC-DEV-4303: the terrain viewer unit tests, recorded for verify-pr
+        from . import viewer_tests
+        return viewer_tests.run(args)
     note = red_on_main_note(args)
     if note:
         print(note, flush=True)
@@ -1183,6 +1206,9 @@ def configure(command: argparse.ArgumentParser) -> None:
                                 "the diff against --base (and the self-test and the map stage for click or walk changes) has a "
                                 "passing run of this checkout on the files as they are; runs no smoke, exit 1 when one is missing")
     verify.add_argument("--base", help="the ref the diff is taken against (default origin/main; fetch it first)")
+    targets.add_parser("viewer-tests", help="the terrain viewer's unit tests (tests/Arcanum.TerrainViewer.Tests, no real data, about 40 s) "
+                       "through the dotnet queue, recorded so verify-pr can require them for a diff that touches Arcanum.World, "
+                       "Arcanum.Session or the viewer (ARC-DEV-4303)")
     test = targets.add_parser("self-test", help="the viewer's synthetic --self-test (no game data)")
     test.add_argument("--headless", action="store_true", help="Godot --headless (default: with a window)")
     test.add_argument("--env", action="append", metavar="NAME=VALUE", help="one more variable for the viewer; repeatable")

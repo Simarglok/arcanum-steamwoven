@@ -256,7 +256,7 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
 
 | Original | Steamwoven | Switch |
 | --- | --- | --- |
-| The wear and unwear executors run inside the wield and unwield (0x4677B0, 0x467CB0), before the light recalculation and script points 24/25 (IT8). | They run after the move and its scripts. No installed wear item has a move script. | — (order of the session's move) |
+| The wear and unwear executors run inside the wield and unwield (0x4677B0, 0x467CB0), before the light recalculation and script points 24/25 (IT8). | The unwear executor of a take-off (`Unequip`, the break's take-off of a hero's or NPC's item) runs before the item's points 25, 28 and 21 (ARC-SCRIPT-4273, ledger BTO4). The wear executor and the unwear of a swap or a drop still run after the move and its scripts (found: [#4286](https://github.com/Simarglok/arcanum-steamwoven/issues/4286)). Two installed armour objects carry both an unwear spell and a take-off point; neither script reads what the spell changes (BTO7). | — (order of the session's move) |
 | A fired run whose goal 73 refuses at its start stays in its slot, never begun (IT10). | Freed unpaid in both modes. | none (owner decision 2026-10-28: fixed in both modes) |
 | The casting goal's release waits for the caster's eye candy (EC7). | The goals of item spells are released at once. | — (presentation, not ready) |
 | The damage step's executor calls run inside the step, and their goal 73 runs begin after it (IC2). | The stun's and knockdown's calls run before the attack's drops and wear, the others after them, each walk over the items as they were at its point (IC3); each run begins at once, before the next call. | — (order of the session's attack and the goals played at once) |

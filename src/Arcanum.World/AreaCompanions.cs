@@ -106,6 +106,16 @@ public static class AreaCompanionPlacement
         return Arcanum.World.EntityHomes.HomeOf(session, entity) is { } home && Where(session, new(home), entity).Map != shown;
     }
 
+    /// <summary>ARC-SCRIPT-4298 (lifted from the viewer's <c>CompanionIncluded</c>): whether a map's companion template is in the shown map's group: a follower or a waiting one always, a free one only
+    /// when it stands elsewhere than at its home (or its placement cannot be read).</summary>
+    public static bool Included(GameSessionOwner session, AreaCompanionTemplate template)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(template);
+        if (session.QueryCompanion(template.Entity).Standing != CompanionStanding.Free) return true;
+        var where = Where(session, template.Home, template.Entity);
+        return where.Map != template.Home || where.Placement is not null || where.Error is not null;
+    }
+
     /// <summary>The changes that record a companion standing on <paramref name="map"/> at <paramref name="world"/>: the placement
     /// (<see cref="Edit"/>) and the stored cell of its home map (<see cref="HomeProperty"/>), which is written whenever the placement is
     /// written and cleared when it is cleared (ARC-DEV-079).</summary>

@@ -15,7 +15,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, launch, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check  # noqa: E402
+from tools.local_dev import clean, config, daily, launch, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -532,6 +532,12 @@ def parser() -> argparse.ArgumentParser:
                                   "issue at once; `qa sync` sends the ones that failed (ARC-DEV-2187)")
     qa.configure(command)
     command.set_defaults(func=qa.run)
+    # ARC-DEV-4150: the log watchdog on an owner log (docs/workflow/toolchain.md#log-watchdog-arc-dev-4150).
+    command = commands.add_parser("watchdog", help="the log watchdog on an owner's log (default: the newest Ctrl+B report of the player "
+                                  "package): flags a destroyed object's heartbeat, a repeated destroy, repeated refused talks and a "
+                                  "dialog window without a node; exit 1 on a fail rule (ARC-DEV-4150)")
+    log_watchdog.configure(command)
+    command.set_defaults(func=log_watchdog.run)
     command = commands.add_parser("queue", help="show the launch queue: the runs holding a place and the waiters in order; --wait blocks until a run or the queue is done")
     command.add_argument("--history", type=positive, default=0, metavar="N", help="show the last N finished runs instead")
     command.add_argument("--lanes", action="store_true", help="count the finished runs and the red ones per Godot lane, alone and "

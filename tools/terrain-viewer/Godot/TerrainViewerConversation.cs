@@ -31,8 +31,6 @@ public partial class TerrainViewerApp
     private string? _conversationNotice;
     // ARC-DEV-169: the dialog goal 21's last node asked for, opened at the frame's next safe point (ProcessTalkAfterRoute).
     private AreaSpeaker? _talkOpenPending;
-    // ARC-WORLD-016: the session party port of the open conversation, for a refused JO/UW's reason.
-    private Arcanum.Session.SessionDialogPartyPort? _conversationParty;
     private bool ConversationOpen => WindowOpen(InterfaceMode.Dialog);
 
     private void BindAreaConversations(TerrainViewerArguments arguments, AreaLoadResult area)
@@ -79,7 +77,7 @@ public partial class TerrainViewerApp
             _conversationHost.SpellName = spell => { AdoptSpellData(); return Arcanum.World.AreaSpellsPage.SpellName(_spellData?.Data, spell); };
             // ARC-SCRIPT-1165 (E5-c): a dialog script's add blessing and add curse take their effect from the module's tables, as a use script's do.
             _conversationHost.Scripts.BlessingEffects = BlessingEffectOf;
-            _conversationHost.Scripts.QueryHost = () => ReferenceEquals(_readyArea?.Snapshot, snapshot) ? UseScriptHost(snapshot) : null;
+            WorldAssembly.LinkTalkScripts(_conversationHost, () => ReferenceEquals(_readyArea?.Snapshot, snapshot) ? UseScriptHost(snapshot) : null);
             // ARC-WORLD-2038 (TT20): the hero's teleport a dialog script or a deferred call asks for is the same request a door's script makes, queued as the map transfer the viewer takes at its next safe point (the original's ping).
             _conversationHost.Scripts.HeroTeleportRefusal = teleport => ReferenceEquals(_readyArea?.Snapshot, snapshot) && _mapTransfers is { } transfers ? transfers.ScriptTeleportRefusal(teleport) : "no map transfers for this map";
             _conversationHost.Scripts.RequestHeroTeleport = teleport =>
@@ -202,7 +200,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// A guarded left press (see <c>WorldRouteClick</c>): true when it hit a dialog NPC and the click rules (GS26) made it a talk. ARC-DEV-169 (MIG13 S11a): the click is an <see cref="ObjectClickRequest"/>; the hero's talk is goal 21 of the
-    /// goal table (<see cref="AreaHeroRunsHost.Talk"/>): its steps test the range, walk the hero next to the NPC (goal 8) and ask for the dialog in the last node (<see cref="ViewerHeroRuns.OpenDialog"/>). There is no walk-to-talk intent any more.
+    /// goal table (<see cref="AreaHeroRunsHost.Talk"/>): its steps test the range, walk the hero next to the NPC (goal 8) and ask for the dialog in the last node (<see cref="ViewerHeroPorts.OpenDialog"/>). There is no walk-to-talk intent any more.
     /// </summary>
     private bool TryAreaTalk(Vector2 screen, bool shift = false) => SpeakerAtScreen(screen) is { } speaker && TryAreaTalk(speaker, shift);
 
@@ -284,182 +282,27 @@ public partial class TerrainViewerApp
         RefreshReadyStatus();
     }
 
-    /// <summary>
-    /// ARC-UI-2030, ARC-SCRIPT-4156 (0x567460, the dialog-start callback that only a script's dialog action reaches, SU11): true when the start is refused. In order: the hero dead or unconscious, the NPC that cannot speak
-    /// to the hero (<see cref="DialogCannotSpeak"/>), a second dialog (mode 3), then the combat-mode leave (ARC-COMBAT-004: a dialog leaves combat mode first and does not start while the hero is under attack). Every refusal
-    /// is silent: nothing is opened, floated or said and the open window stays. A talk request asks none of this before the NPC's dialog script.
-    /// </summary>
-    private bool DialogStartRefused(AreaSpeaker speaker)
-    {
-        if (WindowRefusedForHero(InterfaceMode.Dialog))
-        {
-            _conversationNotice = "no dialog: the hero is dead or unconscious";
-            GD.Print($"ARC-UI-2030 dialog start refused: hero down script={speaker.ScriptId}");
-            return true;
-        }
-        if (DialogCannotSpeak(speaker)) return true;
-        if (ConversationOpen)
-        {
-            GD.Print($"ARC-SCRIPT-4156 dialog start refused: a conversation is open script={speaker.ScriptId}");
-            return true;
-        }
-        return !LeaveCombatModeForDialog();
-    }
+    /// <summary>ARC-SCRIPT-4327: the dialog flow of the game (Arcanum.World), over this viewer's windows, voice, bubbles and live reads (<see cref="ViewerDialogLive"/>); the quest kit shares it.</summary>
+    private AreaDialogFlow? _dialogFlow;
+    private AreaDialogFlow DialogFlow => _dialogFlow ??= new AreaDialogFlow(new ViewerDialogLive(this));
 
-    /// <summary>
-    /// The can-speak test at flag 0 (0x4AD800, <see cref="DialogStartCanSpeak"/>: the NPC's can-speak head, its combat focus or flight, a run that refuses the level-2 interrupt), asked by the dialog start and by the generic
-    /// greeting (0x4132A0): true, with a notice, when the NPC cannot speak. The interrupt of the NPC's runs happens inside it.
-    /// </summary>
-    private bool DialogCannotSpeak(AreaSpeaker speaker)
-    {
-        var answer = DialogStartCanSpeak(speaker);
-        if (answer == Arcanum.Simulation.Reaction.CanSpeakRules.Free) return false;
-        _conversationNotice = $"no dialog: the NPC cannot speak (answer {answer})";
-        GD.Print($"ARC-UI-2030 dialog start refused: can-speak answer={answer} script={speaker.ScriptId}");
-        return true;
-    }
+    // The flow's state as the viewer and its smokes read it (the names they used before the flow moved to Arcanum.World).
+    private AreaSpeaker? _conversationSpeaker { get => DialogFlow.Speaker; set => DialogFlow.Speaker = value; }
+    private AreaConversationStart? _voiceStart { get => DialogFlow.VoiceStart; set => DialogFlow.VoiceStart = value; }
+    private Arcanum.Session.SessionDialogPartyPort? _conversationParty { get => DialogFlow.Party; set => DialogFlow.Party = value; }
+    private bool _conversationScripted { get => DialogFlow.Scripted; set => DialogFlow.Scripted = value; }
+    private int _finalLineStartsForSelfTest => DialogFlow.FinalLineStarts;
+    private int _deadTalkStarts => DialogFlow.DeadTalkStarts;
+    private AreaConversationStartStatus? _deadTalkStatus => DialogFlow.DeadTalkStatus;
+    private Arcanum.Scripting.Scr.ScrDialogStart? _heartbeatDialog { get => DialogFlow.HeartbeatDialog; set => DialogFlow.HeartbeatDialog = value; }
 
-    /// <summary>
-    /// ARC-AI-1320 (GT122, 0x57CC70 for a body without spell flag 0x2000000): the talk goal reached its last node with the dead NPC: its dialog script (point 9) runs with the hero as the triggerer and its effects apply (0x441980 has no death test).
-    /// A dialog action ends at the start callback 0x567460, which refuses silently (no window, no reaction conversation); a script that runs default makes the generic greeting, which for a body is the empty line: the old bubble of
-    /// the body is replaced by nothing, no sound plays and the body is neither turned nor interrupted. The hero is not turned either.
-    /// </summary>
-    private void BeginDeadTalk(AreaSpeaker speaker)
-    {
-        _conversationNotice = null;
-        if (HostOf(speaker) is not { } host) { _conversationNotice = $"dialog NPC script {speaker.ScriptId} has no host here"; RefreshReadyStatus(); return; }
-        AreaConversationStart start;
-        try { start = host.Begin(speaker, deadTarget: true); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DatException)
-        {
-            start = new(AreaConversationStartStatus.EntryError, null, speaker, exception.GetType().Name);
-        }
-        if (start.Status == AreaConversationStartStatus.GenericGreeting && _floaters is { } layer && layer.Bubbles.Remove(AreaConversationState.EntityId(speaker.Row))) layer.Redraw();
-        _deadTalkStarts++; _deadTalkStatus = start.Status;
-        GD.Print($"ARC-AI-1320 dead target talk status={start.Status} detail={start.Detail} script={speaker.ScriptId}");
-        RefreshReadyStatus();
-    }
+    private void BeginConversation(AreaSpeaker speaker, bool replaceWindows = false) => DialogFlow.BeginConversation(speaker, replaceWindows);
 
-    /// <summary>ARC-AI-1320: how many talk goals ended at a dead NPC's script (the smoke counts it).</summary>
-    private int _deadTalkStarts;
-    private AreaConversationStartStatus? _deadTalkStatus;
+    private void PresentTalkStart(AreaConversationHost host, AreaSpeaker speaker, AreaConversationStart start, bool replaceWindows) => DialogFlow.PresentTalkStart(host, speaker, start, replaceWindows);
 
-    /// <param name="replaceWindows">ARC-UI-1125: a talk the hero's goal 21 asked for (not a click, which the game view's guard keeps out of every window):
-    /// an open window other than a dialog leaves first, as the original's dialog opener pops the top mode and pushes mode 3 (0x553320), after the
-    /// combat tests (0x567460 returns before it pops).</param>
-    private void BeginConversation(AreaSpeaker speaker, bool replaceWindows = false)
-    {
-        if (_conversationHost is null || _conversationPanel is null) return;
-        if (!replaceWindows && !WindowCanOpen(InterfaceMode.Dialog)) return;
-        // ARC-AI-1320 (GT122): the talk goal's call (0x57CC70) runs the speaker's script point 9 before the dialog start's refusals, and a dead NPC without the spoken-with flag opens no window.
-        if (replaceWindows && SpeakerDead(speaker) && !SpeakerSpokenWith(speaker)) { BeginDeadTalk(speaker); return; }
-        // The viewer holds one conversation: with one open the second start only asks the refusals (the NPC's interrupt stays) and runs no script; the talk goal's dialog is dropped before this (ProcessTalkAfterRoute).
-        if (replaceWindows && ConversationOpen) { DialogStartRefused(speaker); RefreshReadyStatus(); return; }
-        QuarantineWorld();
-        _conversationNotice = null;
-        AreaConversationStart start;
-        if (HostOf(speaker) is not { } host) { _conversationNotice = $"dialog NPC script {speaker.ScriptId} has no host here"; RefreshReadyStatus(); return; }
-        // ARC-SCRIPT-4156 (SU15, SU21; 0x57CC70): point 9 runs first with no test. The refusals, the NPC's interrupt and the combat-mode leave are the dialog action's start (0x567460, asked after the run's effects,
-        // ARC-SCRIPT-1598); a run-default talk asks only can-speak, for the greeting; a skip default without a dialog action asks nothing.
-        try { start = host.Begin(speaker, startRefused: DialogStartRefused, greetingRefused: DialogCannotSpeak); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DatException)
-        {
-            start = new(AreaConversationStartStatus.EntryError, null, speaker, exception.GetType().Name);
-        }
-        PresentTalkStart(host, speaker, start, replaceWindows);
-    }
+    private void BeginScriptedConversation(AreaSpeaker speaker, Arcanum.Scripting.Scr.ScrDialogStart dialog) => DialogFlow.BeginScriptedConversation(speaker, dialog);
 
-    /// <summary>What a talk request shows after its dialog script ran: nothing (a refused start, a script that skipped default), the generic greeting, or the dialog window.</summary>
-    private void PresentTalkStart(AreaConversationHost host, AreaSpeaker speaker, AreaConversationStart start, bool replaceWindows)
-    {
-        if (start.Status == AreaConversationStartStatus.DialogStartRefused) { RefreshReadyStatus(); return; }
-        // ARC-SCRIPT-4143 (SU15, 0x57CC70): a dialog point that answered skip default without a dialog action ends the talk request: no window opens and an open one stays; what the run did (a floating line) is all the player sees.
-        if (start.Status == AreaConversationStartStatus.ScriptEnded)
-        {
-            GD.Print($"ARC-SCRIPT-005 conversation status={start.Status} detail={start.Detail} phase=");
-            // The run's effects may have changed the party, as at any dialog end.
-            FinishConversation(null, resume: false);
-            _voiceStart = start; // smokes read the status; the voice acts only while a conversation is open
-            return;
-        }
-        // ARC-DEV-324 (B24, GT219): a talk whose dialog point ran default shows the generic greeting as a floating line over the NPC (the host queued it on
-        // AreaScriptHost.TakeFloats) and opens no window (0x57CC70 calls 0x5681C0 for the text and 0x568540 for the floater).
-        if (start.Status == AreaConversationStartStatus.GenericGreeting)
-        {
-            _voiceStart = start; // smokes read the status; the voice acts only while a conversation is open
-            // ARC-SCRIPT-4156: a refused can-speak is an empty line: it replaces the NPC's bubble.
-            if (start.EmptyLine && _floaters is { } shown && shown.Bubbles.Remove(AreaConversationState.EntityId(speaker.Row))) shown.Redraw();
-            // ARC-UI-2029 (TB26): the greeting is a speech display with the hero as listener (0x5681C0): the NPC turns to it when idle.
-            if (start.GreetingLine is not null || start.EmptyLine) AreaAiHostNow()?.FaceListener(AreaConversationState.EntityId(speaker.Row), Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
-            GD.Print($"ARC-DEV-324 generic greeting speaker={speaker.ScriptId} line={start.GreetingLine ?? "none"} detail={start.Detail}");
-            RefreshReadyStatus();
-            return;
-        }
-        if (EndsAtStart(speaker, start, scripted: false)) { RefreshReadyStatus(); return; }
-        if (replaceWindows && !ClearWindowsForProgrammaticOpen(InterfaceMode.Dialog, "talk goal dialog")) return;
-        OpenConversation(speaker, start);
-        GD.Print($"ARC-SCRIPT-005 conversation status={start.Status} detail={start.Detail} phase={start.Conversation?.Phase}");
-        // ARC-WORLD-058: the greeting texts (read at the host's first conversation) and where the first NPC line came from.
-        if (host.GreetingTexts is { } texts)
-            GD.Print($"ARC-WORLD-058 greeting texts status={texts.Status} detail={texts.Detail} line={start.Conversation?.NpcLine?.Origin?.Kind.ToString() ?? "record"}");
-        RefreshReadyStatus();
-    }
-
-    /// <summary>
-    /// ARC-SCRIPT-046: opens the conversation a tile script (or a script it called) asked for with its dialog action, the PC with
-    /// <paramref name="speaker"/>, as a talk opens (combat mode left first; none while the hero is under attack or a window is modal).
-    /// The run's effects are applied already; the DLG starts at the action's node without a dialog script run. A native smoke holds it
-    /// unless its stage observes scripted conversations (ARC-WORLD-118).
-    /// </summary>
-    private void BeginScriptedConversation(AreaSpeaker speaker, Arcanum.Scripting.Scr.ScrDialogStart dialog)
-    {
-        // ARC-WORLD-118: in a native smoke a conversation a script opens on its own (a companion's or the PC's step onto a script tile,
-        // a sector run) would quarantine the world and stop the smoke's own walk, so only a stage that observes it lets it open; the
-        // script's run stands, the conversation is logged as held.
-        if (_nativeSmoke && !_smokeTakesScriptedConversations)
-        {
-            GD.Print($"ARC-WORLD-118 scripted conversation held by the smoke script={dialog.Script} node={dialog.Node} speaker={speaker.ScriptId}");
-            return;
-        }
-        // ARC-UI-1125: an open window does not stop it (the opener replaces it); a panel outside the stack still does (the original knows none of them, so this guard is the viewer's own).
-        if (_conversationHost is null || _conversationPanel is null || ProgrammaticOpenBlocked)
-        {
-            GD.Print($"ARC-SCRIPT-046 scripted conversation not opened script={dialog.Script} node={dialog.Node}: a panel is open");
-            return;
-        }
-        if (HostOf(speaker) is not { } host) { _conversationNotice = $"dialog NPC script {speaker.ScriptId} has no host here"; RefreshReadyStatus(); return; }
-        if (DialogStartRefused(speaker)) { RefreshReadyStatus(); return; }
-        QuarantineWorld();
-        _conversationNotice = null; _talkOpenPending = null; _conversationEndPending = null;
-        AreaConversationStart start;
-        try { start = host.BeginScripted(speaker, dialog); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DatException)
-        {
-            start = new(AreaConversationStartStatus.EntryError, null, speaker, exception.GetType().Name);
-        }
-        if (EndsAtStart(speaker, start, scripted: dialog.Point != Arcanum.Scripting.Scr.ScrPoint.Dialog)) { RefreshReadyStatus(); return; }
-        if (!ClearWindowsForProgrammaticOpen(InterfaceMode.Dialog, "scripted dialog")) return;
-        OpenConversation(speaker, start);
-        // ARC-SCRIPT-047: tells the smoke stages a start at another point than the dialog point (every start resumes the speaker's dialog slot on "return to script", ARC-SCRIPT-2961).
-        _conversationScripted = dialog.Point != Arcanum.Scripting.Scr.ScrPoint.Dialog;
-        GD.Print($"ARC-SCRIPT-046 scripted conversation status={start.Status} detail={start.Detail} phase={start.Conversation?.Phase}");
-        RefreshReadyStatus();
-    }
-
-    /// <summary>ARC-SCRIPT-046: as above for the conversation a tile or sector run asked for: the speaker is the dialog NPC of the shown
-    /// map whose entity the action's attachee names (the host refused any other); none here is a notice.</summary>
-    private void BeginScriptedConversation(Arcanum.Scripting.Scr.ScrDialogStart dialog)
-    {
-        AdmitCompanionSpeakers();
-        if (_conversationHost?.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == dialog.Npc?.Code) is { } speaker) { BeginScriptedConversation(speaker, dialog); return; }
-        _conversationNotice = $"script {dialog.Script} asked for a conversation with {dialog.Npc?.Code ?? "no NPC"}, which is no dialog NPC here";
-        GD.Print("ARC-SCRIPT-046 scripted conversation not opened: " + _conversationNotice);
-        RefreshReadyStatus();
-    }
-
-    // ARC-SCRIPT-046: the open conversation was started by a script's dialog action at another point than the dialog point (ARC-SCRIPT-2961: its "return to script" end resumes the speaker's dialog slot all the same; the flag
-    // tells the smoke stages which kind of start they saw).
-    private bool _conversationScripted;
+    private void BeginScriptedConversation(Arcanum.Scripting.Scr.ScrDialogStart dialog) => DialogFlow.BeginScriptedConversation(dialog);
 
     // ARC-WORLD-118: set by a native smoke stage that observes scripted conversations (the wreck and opening stages); the others hold them.
     private bool _smokeTakesScriptedConversations;
@@ -478,33 +321,9 @@ public partial class TerrainViewerApp
             foreach (var command in _dialogVoice.Update(conversation, conversation.Turn, start.VoiceIdentity(conversation.NpcLine))) ExecuteVoice(command);
     }
 
-    /// <summary>
-    /// ARC-UI-2028: a dialog that starts on the NPC's last line (a refusal to talk, a script's start at a final node) opens no window (ledger DF2): the line is
-    /// said and the dialog is over at once, its consequences applied as any end applies them. True when it did; the caller opens nothing then.
-    /// </summary>
-    private int _finalLineStartsForSelfTest;
-
-    private bool EndsAtStart(AreaSpeaker speaker, AreaConversationStart start, bool scripted)
+    /// <summary>The window of a conversation that starts (the flow has set its state): the hero turns to the speaker, the panel opens, the speaker is described.</summary>
+    private void OpenConversationWindow(AreaSpeaker speaker, AreaConversationStart start)
     {
-        if (start.Conversation is not { } conversation || !AreaConversationText.EndsWithNpcLine(conversation)) return false;
-        _finalLineStartsForSelfTest++;
-        _conversationScripted = scripted;
-        _conversationParty = start.Party;
-        _conversationSpeaker = speaker;
-        _voiceStart = start;
-        SpeakFinalLine(conversation, bubble: true);
-        GD.Print($"ARC-UI-2028 dialog ended at its start end={conversation.End?.Kind} turns={conversation.Turn} effects={conversation.Effects.Count}");
-        FinishConversation(conversation, resume: true);
-        return true;
-    }
-
-    private void OpenConversation(AreaSpeaker speaker, AreaConversationStart start)
-    {
-        if (!WindowCanOpen(InterfaceMode.Dialog)) return;
-        _conversationScripted = false;
-        _conversationParty = start.Party;
-        _conversationSpeaker = speaker;
-        _voiceStart = start;
         var title = $"Dialog NPC (script {speaker.ScriptId}, prototype {speaker.Row.PrototypeNumber})";
         var barsOn = InterfaceBarsOn;
         // ARC-UI-2029 (TB26): the dialog start's tail (0x567460) stops the hero's runs and turns it to the NPC before the first line; the concealment of both ended already in the session's reaction start (before the turn, where the original unconceals after it: a concealed hero turns at goal 53's speed here, the original's level-5 unconceal snaps it, TB26 F2).
@@ -578,9 +397,6 @@ public partial class TerrainViewerApp
             _conversationPanel.Open(title, conversation, note);
         }, () => _conversationPanel!.CloseView());
 
-    // ARC-SCRIPT-009: the speaker of the open conversation, whose dialog script resumes when the DLG returns to it.
-    private AreaSpeaker? _conversationSpeaker;
-
     private void EndConversation() => EndConversation(resume: false);
 
     private void EndConversation(bool resume)
@@ -588,74 +404,8 @@ public partial class TerrainViewerApp
         if (_conversationPanel is null || !ConversationOpen) return;
         var conversation = _conversationPanel.Conversation;
         GD.Print($"ARC-SCRIPT-005 conversation closed phase={conversation?.Phase} end={conversation?.End?.Kind} turns={conversation?.Turn} effects={conversation?.Effects.Count}");
-        CloseWindowMode(InterfaceMode.Dialog);
-        // ARC-UI-2028: an end with the NPC's last line speaks its voice in the close itself (the panel floated the line, ledger DF1).
-        if (conversation is not null && AreaConversationText.EndsWithNpcLine(conversation)) SpeakFinalLine(conversation, bubble: false);
-        FinishConversation(conversation, resume);
-    }
-
-    /// <summary>The end of a conversation after its window is gone (or never opened): the reaction closes, the speaker's consequences are applied, a follow-up window or script opens.</summary>
-    private void FinishConversation(DialogConversation? conversation, bool resume)
-    {
-        // ARC-WORLD-043: every exit closes the NPC's reaction conversation (the original's dialog end), before a resumed
-        // script may start the next one; the NPC now remembers the PC.
-        if (_conversationHost is { } talk && !talk.EndReaction() && talk.ReactionFailure != Arcanum.Session.GameSessionFailure.None)
-            _conversationNotice = $"the session refused to end the NPC's reaction conversation ({talk.ReactionFailure})";
-        // ARC-UI-045 (ARC-UI-043 voice): the voice plays on after a close, but the conversation must not outlive it: its ports reach the area
-        // host and its snapshot, which a reload or map change would otherwise keep alive.
-        _voiceStart = null; _dialogVoice.Release();
-        // ARC-WORLD-016: a refused follow names its reason (the generated refusal line text is not loaded).
-        if (_conversationParty?.LastRefusal is { } refused) _conversationNotice = $"follow refused: {refused}";
-        _conversationParty = null;
-        if (_areaSession is { } party) _areaCompanions?.Refresh(party);
-        // ARC-WORLD-037: in map mode a speaker that joined (or left) becomes (or stops being) a moving companion.
-        if (_readyMapName is not null && _areaSession is not null && _conversationHost is { PartyWired: true }) { RecordAreaCompanions("dialog"); BindAreaCompanions(); }
-        // ARC-SCRIPT-009: a "return to script" end resumes the speaker's dialog script through the dispatcher; a new
-        // dialog action opens the next conversation, anything else is a notice.
-        var speaker = _conversationSpeaker; _conversationSpeaker = null;
-        // ARC-UI-2027 (0x5678D0 → 0x4D6160 −1): the NPC's line bubble stops being persistent.
-        ExpireDialogLineBubble(speaker);
-        var talkHost = _conversationHost;
-        _conversationScripted = false;
-        // ARC-TECHNOLOGY-006: SU ended the talk; the window opens with the NPC as crafter and the talk does not resume (NC2).
-        if (conversation?.End is { Kind: DialogEndKind.SchematicWindow } && talkHost?.TakeSchematicCrafter() is { } crafter && _areaSession is not null)
-            QueueDialogSchematics(crafter);
-        // ARC-UI-050: b: ended the talk; the barter window opens with the speaker as merchant and the talk does not resume (BT7).
-        if (conversation?.End is { Kind: DialogEndKind.BarterWindow } && talkHost?.TakeBarterMerchant() is { } merchant && _areaSession is not null)
-            QueueDialogBarter(talkHost, merchant);
-        // ARC-SCRIPT-1358: l: ended the talk; the world map opens as for the bar's Map button and the talk does not resume (ledger VA5).
-        if (conversation?.End is { Kind: DialogEndKind.WorldMapWindow } && talkHost?.TakeWorldMapRequest() == true && _areaSession is not null)
-            QueueDialogWorldMap();
-        // ARC-UI-088: c-e ended the talk; the NPC's character sheet opens and the talk does not resume (WN2).
-        if (conversation?.End is { Kind: DialogEndKind.NpcSheetWindow } && talkHost?.TakeNpcSheetSpeaker() is { } sheetSpeaker && _areaSession is not null)
-            QueueDialogNpcSheet(talkHost, sheetSpeaker);
-        // ARC-UI-1731: ii or ri ended the talk; the item identify or repair window opens and the talk does not resume (WN1, WN2).
-        if (conversation?.End is { Kind: DialogEndKind.ItemIdentifyWindow or DialogEndKind.ItemRepairWindow } && talkHost?.TakeItemServiceRequest() is { } serviceRequest && _areaSession is not null)
-            QueueDialogItemService(talkHost, serviceRequest);
-        // ARC-SCRIPT-2961 (ledger TG10, 0x567E30 → 0x568480): the resume is the speaker's dialog point (9) whichever script or point started the talk; a use, tile or call-script start resumes it too.
-        if (resume && conversation?.End is { Kind: DialogEndKind.ReturnToScript, ScriptLine: { } line } && speaker is not null && talkHost is not null)
-        {
-            AreaConversationStart resumed;
-            // ARC-SCRIPT-2760: the resumed script may name a carried companion as the next speaker; admission is on demand (as BeginScriptedConversation's).
-            AdmitCompanionSpeakers();
-            try { resumed = talkHost.Resume(speaker, line, startRefused: DialogStartRefused); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DatException)
-            {
-                resumed = new(AreaConversationStartStatus.EntryError, null, speaker, exception.GetType().Name);
-            }
-            GD.Print($"ARC-SCRIPT-009 script resumed line={line.Value} status={resumed.Status} detail={resumed.Detail}");
-            // ARC-UI-2028: a resumed script that lands on the NPC's last line ends at its start as well (no window).
-            // ARC-SCRIPT-2760: the resumed script may have called another NPC's dialog point (the dialog action's attachee), and the conversation opens with that NPC; its own "return to script" end resumes its slot.
-            if (resumed.Status == AreaConversationStartStatus.Started)
-            {
-                var next = resumed.Speaker ?? speaker;
-                if (!EndsAtStart(next, resumed, scripted: false)) OpenConversation(next, resumed);
-                RefreshReadyStatus();
-                return;
-            }
-            _conversationNotice = $"script continued: {resumed.Status}: {resumed.Detail}";
-        }
-        QuarantineWorld(); RefreshReadyStatus();
+        // The window closes, the NPC's last line speaks, the finish follows (the flow; the close itself is ViewerDialogLive.CloseWindow).
+        DialogFlow.EndConversation(conversation, resume);
     }
 
     /// <summary>While the panel is open it owns every key: none is redirected to a dialog or original action.</summary>
