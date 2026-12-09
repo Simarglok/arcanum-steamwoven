@@ -28,7 +28,9 @@ public sealed partial class QuestWorld : IDisposable
     private AreaCompanionData? _companions;
     private EntityNear _near = null!;
     private string _module = "", _root = "";
-    private readonly Queue<Arcanum.Data.Traversal.AreaStepCell> _heroEntered = new();
+    private readonly MapEntryPass _heroEntries = new();
+    private readonly NpcTileScripts _npcTiles = new();
+    private KitTileScripts? _tileScripts;
     private QuestCompanions _kit = null!;
     private AreaPortals _portals = null!;
     private Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? _npcSheet;
@@ -163,10 +165,8 @@ public sealed partial class QuestWorld : IDisposable
             advance =>
             {
                 foreach (var (portal, started) in AreaPortalSteps.OpenCrossed(portals, session, made._doors, advance)) made.Note(new("door-open", portal.Entity, started ? "run" : "at once"));
-                // The viewer's NoteMapEntries: every step the hero started into a tile, for the tile script check of the frame.
-                if (transfers is not null)
-                    foreach (var evidence in advance.AreaEvidence)
-                        if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) made._heroEntered.Enqueue(transfers.Map.Chart.ToWorld(evidence.Key.To));
+                // The viewer's NoteMapEntries (the shared pass): every step the hero started into a tile, for the tile script check of the frame; the kit runs the tile scripts only.
+                made._heroEntries.Note(transfers, advance, tileScriptOnly: true);
             });
         // The viewer's NPC sheet (AreaFollowerSheet): an NPC's advancement from its fields and the module's effect rules, which the heal and the plain skills of the AI host need (the invented hero keeps its own definition).
         var effects = AreaStartingHero.Load(module, AreaStartingHero.Find("half-elf-male")!).Effects;
@@ -258,7 +258,7 @@ public sealed partial class QuestWorld : IDisposable
             Actions.Frame(++FrameCount);
             // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).
             if (_ai is not null && _aiStale) { _aiStale = false; BuildAi(); }
-            _kit.Drive(RunCompanionTile);
+            _kit.Drive((companion, cell) => CompanionTileScripts.Run(_transfers, [(companion, cell)], TileScripts));
             // The viewer's TouchAreaView: each frame the hero's view square touches its sectors (once the map has a cache).
             if (_residencyOpened) NoteFolds(AreaResidency.TouchView(Session, new(MapNumber), _viewAt ?? HeroCell));
             Observe();
@@ -278,23 +278,10 @@ public sealed partial class QuestWorld : IDisposable
         DrainFloats();
     }
 
-    // The viewer's map entry pass for the hero (RunMapEntered, TerrainViewerAreaMapTransfer.cs): the tile script of every tile its steps started into runs with it as the triggerer; notices wait while a conversation is open.
-    // No jump point, sector script or follower new-sector run, no printed lines or scripted conversation, no transfer it may queue.
-    private void RunHeroTileScripts()
-    {
-        if (_transfers is null) return;
-        while (Dialog.Open is null && _heroEntered.TryDequeue(out var cell))
-            foreach (var entered in _transfers.Enter(cell, false, false))
-                if (entered.Site is not null) Note(new("tile-script", "pc", $"{cell.X},{cell.Y} {entered.Outcome}"));
-    }
+    private ITileScriptLive TileScripts => _tileScripts ??= new KitTileScripts(this);
 
-    // The viewer's RunCompanionTileScripts: the tile script of a cell a following companion stepped into, run for it with its home map named (a companion carried here runs it too).
-    private void RunCompanionTile(AreaCompanion companion, Arcanum.Data.Traversal.AreaStepCell cell)
-    {
-        if (_transfers?.EnterByCritter(cell, companion.Template.Entity, companion.Template.Home.RuntimeMap) is not { } ran) return;
-        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport || ran.Dialog is not null || ran.Lines.Count > 0)
-            Note(new("tile-script", ScriptOf(companion.Entity), $"{cell.X},{cell.Y} {ran.Outcome}"));
-    }
+    // The hero's map entry pass and the NPC notices are the shared passes (MapEntryPass, NpcTileScripts: ARC-SCRIPT-4322); the kit's live side only notes what ran. Tile scripts only: no printed lines or scripted conversation.
+    private void RunHeroTileScripts() => _heroEntries.Run(_transfers, TileScripts);
 
     private readonly HashSet<(string Attacker, string Target)> _hitPairs = [];
 
@@ -306,16 +293,34 @@ public sealed partial class QuestWorld : IDisposable
             if (notice.Kind == AreaAiNoticeKind.Hit && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
     }
 
-    // The viewer's RunNpcTilePending (TerrainViewerAi.cs): the tile script of the cell an AI-host mover was placed on, run for it; a refused or dead NPC runs nothing. Notices wait while a conversation is open.
+    // The entered-cell notices of the AI host wait in the shared queue and run as the viewer's do (a carried companion named by its home map); they wait while a conversation is open.
     private void RunNpcTileScripts()
     {
-        if (_ai is not { } ai || _transfers is null || Dialog.Open is not null) return;
+        if (_ai is not { } ai || _transfers is null) return;
         foreach (var notice in ai.TakeEnteredNotices())
+            if (notice.Cell is { } at) _npcTiles.Queue(notice.Npc, CompanionHomeMap(notice.Npc), new(at.X, at.Y));
+        _npcTiles.Run(_transfers, TileScripts);
+    }
+
+    private sealed class KitTileScripts(QuestWorld world) : ITileScriptLive
+    {
+        public bool ConversationOpen => world.Dialog.Open is not null;
+        public void BeforeHeroEntry(MapEntry step) { }
+        public void HeroEntered(MapEntry step, AreaMapUseResult entered, bool transferQueued)
         {
-            if (notice.Cell is not { } at || ai.Gone(notice.Npc) || ai.DeadCritter(notice.Npc)) continue;
-            if (_transfers.EnterByCritter(new(at.X, at.Y), notice.Npc) is not { } ran) continue;
-            Note(new("tile-script", ScriptOf(notice.Npc), $"{at.X},{at.Y} {ran.Outcome}"));
+            if (entered.Site is not null) world.Note(new("tile-script", "pc", $"{step.To.X},{step.To.Y} {entered.Outcome}"));
         }
+        public void HeroScriptDone(AreaMapTransfers transfers) { }
+        public void HeroSectorEntered(MapEntry step, AreaMapUseResult sector, bool transferQueued) { }
+        public void RunFollowersNewSector() { }
+        public void TransferQueued() { }
+        public void CompanionRan(AreaCompanion companion, AreaStepCell cell, AreaScriptedUse ran)
+        {
+            if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport || ran.Dialog is not null || ran.Lines.Count > 0)
+                world.Note(new("tile-script", world.ScriptOf(companion.Entity), $"{cell.X},{cell.Y} {ran.Outcome}"));
+        }
+        public void NpcRan(string npc, int? homeMap, AreaStepCell at, AreaScriptedUse ran) => world.Note(new("tile-script", world.ScriptOf(npc), $"{at.X},{at.Y} {ran.Outcome}"));
+        public bool NpcGoneOrDead(string npc, bool carried) => world._ai is not { } ai || (carried ? world.Session.QueryNpcDead(npc) : ai.Gone(npc) || ai.DeadCritter(npc));
     }
 
     /// <summary>Records the lines the runs applied since the last call as <c>said</c> events (speaker's dialog script, then script and line of the DLG line).</summary>
