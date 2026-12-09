@@ -671,16 +671,22 @@ public sealed class AreaAiRouteTests
     [TestMethod]
     public void A_follower_sent_to_another_map_stands_elsewhere_until_the_hero_is_there()
     {
-        var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true);
         var shown = new SessionMapId(Map);
-        Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, shown, led.Npc));
         foreach (var home in new[] { shown, new SessionMapId(9) })
         {
+            var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true);
+            Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, shown, led.Npc));
             var there = new SessionMapId(9);
             var edits = AreaCompanionGroup.Arrive(led.Npc, home, new((int)NpcCell.X, (int)NpcCell.Y), shown, there, new(5, 5), NeighborDirection.XPlus);
             Assert.AreNotEqual(GameSessionDisposition.Rejected, led.Session.ApplyChanges(led.Session.Version, null, edits).Disposition);
             Assert.IsTrue(AreaCompanionPlacement.StandsElsewhere(led.Session, shown, led.Npc), $"home {home.RuntimeMap}");
             Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, there, led.Npc), $"seen from where it stands, home {home.RuntimeMap}");
+            // Carried on while no open took the mark off (a map with unread transitions): the move takes the old map's mark with it.
+            var third = new SessionMapId(11);
+            var on = AreaCompanionGroup.Arrive(led.Npc, home, new((int)NpcCell.X, (int)NpcCell.Y), there, third, new(6, 6), NeighborDirection.XPlus);
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, led.Session.ApplyChanges(led.Session.Version, null, on).Disposition);
+            Assert.IsNull(led.Session.QueryMapChange(there, SessionTeleportedMark.Key(led.Npc)));
+            Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, third, led.Npc), $"home {home.RuntimeMap}");
         }
     }
 

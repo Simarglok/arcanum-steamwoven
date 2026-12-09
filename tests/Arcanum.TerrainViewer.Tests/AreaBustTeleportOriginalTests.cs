@@ -78,7 +78,7 @@ public sealed class AreaBustTeleportOriginalTests
             if (script is not (>= 2562 and <= 2571 or 2589 or 2591 or 3046) || outcomes.ContainsKey(script)) continue;
             var ran = host.RunBust(AreaUseScriptHost.EntityId(broken), new ScrObjectRef(snapshot.RuntimeMap, companion), session.Rules.Scripts);
             var done = "";
-            if (requested.Count > outcomes.Count(o => o.Value.Contains("moved")) && ai.FlushHomecomings())
+            if (requested.Count == outcomes.Count + 1 && ai.FlushHomecomings())
             {
                 var run = session.ProcessChangeOfPlace(new Ping());
                 var asked = requested[^1];
@@ -88,7 +88,10 @@ public sealed class AreaBustTeleportOriginalTests
             outcomes[script] = $"{ran.Outcome} {ran.Detail}{done}";
         }
         foreach (var (script, outcome) in outcomes) Console.WriteLine($"BUST-FOLLOWER|{script}|{outcome}");
-        Assert.IsTrue(outcomes.Values.Any(o => o.Contains("moved Completed", StringComparison.Ordinal) && o.Contains("->", StringComparison.Ordinal)), string.Join("; ", outcomes.Select(o => $"{o.Key}: {o.Value}")));
+        var said = string.Join("; ", outcomes.Select(o => $"{o.Key}: {o.Value}"));
+        CollectionAssert.AreEqual(new[] { 2562, 2563, 2564, 2565, 2566, 2567, 2569, 2570, 2571, 2589, 2591, 3046 }, outcomes.Keys.ToArray(), said);
+        // 2569 and 2570 lead to the cell the run before them left the follower on, so the host answers "already on".
+        Assert.IsTrue(outcomes.Values.All(o => o.Contains("moved Completed", StringComparison.Ordinal) && (o.Contains("->", StringComparison.Ordinal) || o.Contains("already on", StringComparison.Ordinal))), said);
         Assert.AreEqual(SessionEventKinds.PlayerEntity, session.QueryPcLeader(companion), "still a follower");
     }
 
