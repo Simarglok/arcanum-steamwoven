@@ -468,8 +468,8 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
 "TestCategory!=RealData"` through the `dotnet` queue (about 40 s, build included) and writes one line to the same journal as the smoke
 steps (step `viewer-tests`, with the working-tree hash it started on). `smoke verify-pr` then also requires, for a diff that touches
 `src/Arcanum.World/`, `src/Arcanum.Session/`, `tools/terrain-viewer/` or `tests/Arcanum.TerrainViewer.Tests/`, a passing line of this
-checkout on the files as they are (a run stands when no file of the diff changed since, like a smoke run; a failed run never counts
-and the known-failure list does not apply). The cost per PR is that one run, only when those paths change. Why: five viewer tests
+checkout on the files as they are (a run stands until one of those gated files or a file that chose a smoke zone changes, like a smoke run; a failed run never counts
+and the known-failure list does not apply). The cost per PR is that one run, only when those paths change. Known limit (owner scope of #4303): a change only in `Arcanum.Data`, `Simulation`, `Scripting`, `Presentation` or `Input`, which the viewer also references, does not trigger the gate. Why: five viewer tests
 failed on main after a change to `AreaScriptFloat` because the project is outside the root solution (#4301, #4303).
 
 Tests: `python3 -B -m unittest tools.local_dev.test_smoke` (the stage names from the viewer, the per-PR and full plans,
