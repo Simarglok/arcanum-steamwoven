@@ -20,6 +20,9 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
   drive of the group (`AreaCompanionFrame.Drive`), its loyalty pass (`AreaCompanionFrame.Loyalty`), the AI host's follower adapter (`AreaAiFollowers`) and the doors a walker's steps cross
   (`AreaPortalSteps`: the hero's walk and a follower's step) are **shared with the viewer**, lifted out of it into Arcanum.World by ARC-SCRIPT-4298 (the viewer calls them too; its smoke stages cover them).
   `QuestWorld` also wires the portals and the door host, the hero's tile scripts and the script hooks a fight needs (`QuestWorldHooks.cs`).
+- Heartbeat talk (ARC-SCRIPT-4299): the AI host's heartbeat runs the NPC's script (`QuestWorld.AiHeartbeat`); a talk it asks for waits as the viewer's `_heartbeatDialog` and opens as a scripted start
+  (`QuestTalk.RequestScripted`, the viewer's `BeginScriptedConversation`) after the frame. A dialog end binds the companion group again and the AI host follows with the next frame (`QuestWorld.CompanionsChanged`,
+  as the viewer's `FinishConversation` and `AreaAiHostNow`). `UseRules(RuleMode)` switches the session's rule mode, `PlaceNpc` stands an NPC on a cell (set-ups).
 - `QuestHero` (headless twin of the viewer's hero adapter, see below) and `QuestTalk` (the dialog flow without its window).
 - `QuestActions`: what the hero does, each through the viewer's request path: `TalkTo` is an `ObjectClickRequest` and `WalkTo` a `WalkRequest` applied by `HeroRequestHost`, which starts the goal runs of
   `AreaHeroRunsHost` (the hero walks to the speaker on the table and the talk goal asks for the dialog); `Converse` chooses replies by response id as the dialog panel does; `Wait`/`WaitUntil` spend host frames
@@ -34,6 +37,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 | Step | Defect it was built from | Events (ids) |
 | --- | --- | --- |
 | Entering the town with Virgil | #4142 (his first-visit line was dropped by the combat host's life-fact lookup, fixed with #4145) | `new-sector` of script 1324 (his script 1568, no teleport), then `said 1324` line 1324:380 |
+| A heartbeat talk on the way to Doc | ARC-SCRIPT-4299, ledger TG6: another NPC's heartbeat (script 1329) calls its dialog once the hero is near; the click's walk goes on | `heartbeat-talk 1329` line 1329:4, `dialog-open 1329`, replies 2, 14, 18, 39 |
 | Walking to Doc Roberts and talking | the talk request path | `dialog-open 1280` |
 | First talk to the agreement, the hero standing on the only way out of the house | #4144 | replies 2, 53, 58, 64, 79, 91, 98, 113; the talk resumes script 1280 at lines 32 and 30 |
 | Doc leaves the house at once | #4144 (script walks plan past living critters as the original, SW1/DW3 in the scripts ledger) | `at 1280` beyond 4 cells of his house cell within 300 frames |
@@ -41,17 +45,21 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 | Doc reaches the bank front | ARC-SCRIPT-4293: the tile script 1654 on his house-exit tiles (run for an NPC that steps on it, ledger TR3) walks him to the front and writes both standpoints there | `at 1280` within 1 cell of (90240, 84183) within 900 frames |
 | The hero talks to him there | the robbery talk opens only when Doc stands within one tile of the front (script 1280 line 6) | `dialog-open 1280`, no `said 1280` |
 | The robbery talk, script 1280 lines 16-21 | ledger DOC1 | replies 153 and 266, the talk resumes at lines 16 and 21; quest 1060 Accepted; Doc follows the hero (`leader 1280 pc`) |
-| The robbery fight (ARC-SCRIPT-4298) | #4145, ledger VR1-VR5, DOC1: the hero passes the bank's doors and steps on the tile of script 1303 (flag 2124: the robbery has begun, before script 1301's timer botches the quest); the three robbers (heartbeat 1310, dying script 1323) come | `tile-script pc 90248,84177`, `danger-hook 1324` (enter combat), `first-hit 1324 robber` (Virgil's AI tick runs and he attacks a robber), three `dying robber 1323`, `flag 2108 set` |
+| The robbery fight (ARC-SCRIPT-4298) | #4145, ledger VR1-VR5, DOC1: the hero passes the bank's doors and steps on the tile of script 1303 (flag 2124: the robbery has begun, before script 1301's timer botches the quest); the three robbers (heartbeat 1310, dying script 1323) come | `tile-script pc 90248,84177`, `danger-hook 1324` (enter combat; a second one comes between the robbers' deaths, its place follows the combat timing), `first-hit 1324 robber` (Virgil's AI tick runs and he attacks a robber), three `dying robber 1323`, `flag 2108 set` |
+| Doc's heartbeat opens the payment talk | ARC-SCRIPT-4299, ledger DOC2: the flag set, his heartbeat (script 1759) disbands him and asks for the talk (script 1280 line 2, node 186) | `heartbeat-talk 1280` line 1280:2, `dialog-open 1280` |
+| The payment talk and the walk to the clinic | ledger DOC2, DOC3: the talk's end resumes line 22 and its walk (a disbanded companion body takes it) | replies 187 and 192, `script-walk 1280` to 90218,84155 started, `leader 1280 none` |
+| Steamwoven: Doc walks home | #4165, DOC6: Doc is stood 48 tiles in x from the clinic (a set-up: the owner's save had 32) and the far walk goes along the long-route corridor | `at 1280` within 1 of 90218,84155 |
+| Original: Doc stays | DOC4, DOC5 (`FarNpcWalkDoesNotStart`): the same, after `UseRules(Original)` (second test, rules taken from the payment talk on) | `at 1280` beyond 31 of 90218,84155; the reload of his sector that starts the walk (DOC5) is not run |
 | After the fight | #4145: Virgil follows the hero and a talk click on him opens his dialog | `dialog-open 1324` |
 
-Not in this slice (follow-ups under #4147): the heartbeat talk and Doc's
-walk home in both rule modes (#4165, [#4299](https://github.com/Simarglok/arcanum-steamwoven/issues/4299)), the herbalist's dialog 1040 (#4187, [#4300](https://github.com/Simarglok/arcanum-steamwoven/issues/4300)) and the halfling #4146 (#4294).
+Not in this slice (follow-ups under #4147): the herbalist's dialog 1040 (#4187, [#4300](https://github.com/Simarglok/arcanum-steamwoven/issues/4300)) and the halfling #4146 (#4294).
 The Doc Roberts steps before the robbery used to end at his post (90218, 84155), which is where script 1342 sends him after the first talk; without the NPC tile scripts the kit never ran script 1654, which is
 what moves him on to the bank front in the viewer (the owner's play of 2026-12-05 had the hero talk to him there).
 
 Each fix was reverted locally, one at a time, and the scenario failed on exactly its step: #4142 by reversing the `AreaCombat.Facts(entity)` change of PR #4152 (ARC-SCRIPT-4298: with it reversed the robbery fight step fails too, Virgil never hits a robber: his AI tick is dropped), #4143 by making `AreaTalkPresentation`
 show a window for `ScriptEnded`, #4144 by dropping the `ScriptWalk` flag of the script walk and the Steamwoven fall back of `MayPassWithoutWayAround` (the step "Doc leaves the house at once" fails: he stands still).
-The reverts are never committed.
+The reverts are never committed. ARC-SCRIPT-4299: the Steamwoven walk step fails with the long-walk rule of PR #4235 reversed (`FarNpcWalkDoesNotStart` read as always set: Doc ends at 90266,84170, where he was stood), and the payment step
+fails with the disbanded body's script walk reversed (DOC3: `ScriptWalk` answers "a follower walks by the party's drive").
 
 ## Where the headless twin can drift from the viewer
 
@@ -86,4 +94,13 @@ Arcanum.World and retires the twin. The places:
   first hit of each pair (`first-hit`), the dying scripts and the flag, not the blows, whose number depends on dice and timing.
 - **Talk refusals.** `QuestTalk` has no can-speak test: a follower in a combat focus that the original refuses (the #4145 talk refusal) is not caught by the "Virgil can be talked to" step; the step covers that the companion is a
   speaker of the conversation host that the hero can walk to and talk to.
+- **Heartbeat talk (ARC-SCRIPT-4299).** `QuestWorld.OpenHeartbeatTalk` follows `OpenHeartbeatConversation` (`TerrainViewerAi.cs`) without its panel guard (`ProgrammaticOpenBlocked`), the combat-mode exit gate (the kit's hero has no
+  combat mode), the smoke hold and the refusal logs; a talk asked while a conversation is open is dropped as in the viewer (ARC-SCRIPT-2760). `QuestTalk.RequestScripted` follows `BeginScriptedConversation` without the can-speak refusal, the quarantine and the hero's turn.
+- **Dialog end and the group (ARC-SCRIPT-4299).** `QuestWorld.CompanionsChanged` follows `FinishConversation` (`RecordAreaCompanions("dialog")`, `BindAreaCompanions`) for the group only; the AI host is built again on the next frame, where the
+  viewer builds it on its next use. The group is no longer bound every frame (`QuestCompanions.Drive` does not bind; `StartAi` and `AddCompanion` bind it and leave the AI host as it is), so a companion added after the AI host was built is not run by it until a dialog ends. It does not test `PartyWired` or call the group's `Refresh`. The other places the viewer binds the group again (map entry, a destroyed companion, a led map NPC, a created critter) are not run.
+- **Set-ups of the payment steps.** The kit's follower has had his opening talk before the chain (`AddCompanion` runs his heartbeat once and drops its talk, ledger TG6); the hero's session has no gold and the payment talk takes none (reply 187's action
+  is an item hand-over, `in -n`, that needs the item script host: `AreaInventoryHost` gets the script content and `ShownScripts` here as the viewer gives them); the AI host gets the NPC sheet of the viewer (`AreaFollowerSheet`) because a hurt
+  Doc heals himself (a heal needs the sheet; without it the failed attempt repeats and the script walk never runs). Doc is stood 48 tiles in x from the clinic by `PlaceNpc` while the talk is open, not 32 as in the owner's save, whose cell the kit does not have;
+  the far walk starts from an offset of 32 and the planner reaches nearer cells (22 tiles: both rule modes walk home).
+- **Original mode.** The world is built with Steamwoven rules; the Original test switches the session's rules after the Steamwoven-only steps (the walk out of the house, SW1/DW3). The sector reload that starts the walk in the original (DOC5) is not run.
 - **Clock and session.** A synthetic clock profile and an invented half-elf hero; frames are 50 ms of host time with the frame step's clocks.

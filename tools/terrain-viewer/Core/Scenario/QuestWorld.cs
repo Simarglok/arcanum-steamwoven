@@ -31,6 +31,7 @@ public sealed partial class QuestWorld : IDisposable
     private readonly Queue<Arcanum.Data.Traversal.AreaStepCell> _heroEntered = new();
     private QuestCompanions _kit = null!;
     private AreaPortals _portals = null!;
+    private Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? _npcSheet;
     private AreaDoorHost _doors = null!;
 
     private sealed class EntityNear(CellCoord cell) { public CellCoord Cell = cell; }
@@ -90,7 +91,7 @@ public sealed partial class QuestWorld : IDisposable
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
         var session = QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y));
         var near = new EntityNear(arrival);
-        var inventory = new AreaInventoryHost([records], records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
+        var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
         if (inventory.Attach(session) != GameSessionFailure.None) throw new InvalidOperationException("QUEST_INVENTORY");
         var combat = new AreaCombatHost(inventory, session: () => session);
         var hero = new DiagnosticGridActor();
@@ -110,7 +111,12 @@ public sealed partial class QuestWorld : IDisposable
             MapArea: () => mapArea, StartMapAreaAt: cell => worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(worldMap.Data, area.Snapshot.Sectors, cell),
             Companions: () => self?._kit?.ScriptRows() ?? [],
             CritterCell: critter => self?.CellOf(critter.Code),
-            ScriptWalk: (npc, cell, run) => self?._ai?.ScriptWalk(npc, cell, run) ?? "no AI host",
+            ScriptWalk: (npc, cell, run) =>
+            {
+                var result = self?._ai?.ScriptWalk(npc, cell, run) ?? "no AI host";
+                self?.Note(new("script-walk", self.ScriptOf(npc), $"{cell.X},{cell.Y} {result}"));
+                return result;
+            },
             // The script actions that start a goal in the AI host, as the viewer wires them (UseScriptHost, TerrainViewerAreaMapTransfer.cs).
             ScriptAnimate: (npc, animation) => self?._ai?.ScriptAnimate(npc, animation) ?? "no AI host",
             ScriptAttack: (attacker, victim) => self?._ai is { } ai ? $"{ai.ScriptAttack(attacker, victim)}" : "no AI host",
@@ -120,6 +126,7 @@ public sealed partial class QuestWorld : IDisposable
             StandardReaction: npc => self?._ai?.StandardReaction(npc));
         var use = new AreaUseScriptHost(session, area.Snapshot.RuntimeMap, area.Snapshot.Objects, [records], content, world);
         talk.Scripts.QueryHost = () => use;
+        inventory.ShownScripts = () => use;
         session.DyingScript = request => self?.DyingGoesOn(request) ?? true;
         session.DangerHookScript = hook => self?.RunDangerHook(hook);
         var events = new AreaEventWorld(() => combat, () => talk, ai: () => self?._ai);
@@ -154,12 +161,26 @@ public sealed partial class QuestWorld : IDisposable
                     foreach (var evidence in advance.AreaEvidence)
                         if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) made._heroEntered.Enqueue(transfers.Map.Chart.ToWorld(evidence.Key.To));
             });
+        // The viewer's NPC sheet (AreaFollowerSheet): an NPC's advancement from its fields and the module's effect rules, which the heal and the plain skills of the AI host need (the invented hero keeps its own definition).
+        var effects = AreaStartingHero.Load(module, AreaStartingHero.Find("half-elf-male")!).Effects;
+        made._npcSheet = entity => effects is not null && combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, effects) : null;
         made._companions = data.Data; made._near = near; made._module = module; made._root = root;
         // The viewer's companion templates and home directory (MapCompanionTemplates, AreaHomeDirectory): the shown map's own speakers with follow facts, the other windows' bodies read from their home data.
         var facts = (AreaSpeaker speaker) => data.Data?.Facts(speaker, out _, session);
         var own = data.Data is null ? [] : AreaCompanionTemplate.From(AreaConversationHost.FindSpeakers(area.Snapshot), area.Plan, area.Snapshot.Visuals, area.Plan.Chart, new(area.Snapshot.RuntimeMap), facts);
         made._kit = new QuestCompanions(made, new AreaHomeDirectory(new AreaMapHomes(launch, facts)), own);
         return made;
+    }
+
+    private bool _aiStale;
+
+    /// <summary>The viewer's <c>BindAreaCompanions</c> at a dialog's end (FinishConversation: a speaker that joined or left becomes or stops being a companion): the group is bound again, and the AI host, which the viewer builds
+    /// again on its next use, follows with the next frame. Until then a script the finished dialog resumes meets the old host, where a companion just disbanded is still a companion body (ledger DOC3).</summary>
+    internal void CompanionsChanged()
+    {
+        // The viewer's RecordAreaCompanions("dialog") first: the group writes where each companion stands, so a companion a script just disbanded stays in the group by its placement (AreaCompanionPlacement.Included).
+        _kit.Group?.Record(Session);
+        if (_kit.Bind()) _aiStale = true;
     }
 
     /// <summary>Builds the shown map's AI host over the map's NPCs and registers it in the frame, as the viewer's AI host build does.</summary>
@@ -208,7 +229,7 @@ public sealed partial class QuestWorld : IDisposable
             DoorWorld = () => _doors, Passages = () => _portals.Passages(Session), PassagesOf = walker => _portals.Passages(Session, walker),
             ClosedPortalsOf = step => [.. _portals.CrossedClosed(Session, step, open: true).Select(p => p.Entity)],
             Followers = group is null ? null : new AreaAiFollowers(group, () => _kit.Group, Chart),
-            Heartbeat = AiHeartbeat, CombatScript = AiCombatScript,
+            Heartbeat = AiHeartbeat, CombatScript = AiCombatScript, NpcSheet = _npcSheet,
         };
         _ai?.Retire();
         var host = _ai = new AreaAiHost(Session, scene, Events, new AreaCombatWorld(Area.Snapshot.RuntimeMap, () => [], _ => null));
@@ -228,8 +249,8 @@ public sealed partial class QuestWorld : IDisposable
             var report = Driver.Tick(_hostMs += 50, menuOpen: false);
             GoalStepsRun += report.GoalSteps.Count; GoalStepsRefused += report.GoalStepsRefused; GoalStepsUnhandled += report.GoalStepsUnhandled;
             Actions.Frame(++FrameCount);
-            // The viewer's DriveAreaCompanions after the hero's advance: a changed set of companions builds the AI host again (AreaAiHostNow's stamp).
-            if (_ai is not null && _kit.Bind()) BuildAi();
+            // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).
+            if (_ai is not null && _aiStale) { _aiStale = false; BuildAi(); }
             _kit.Drive(RunCompanionTile);
             Observe();
         }
@@ -241,6 +262,7 @@ public sealed partial class QuestWorld : IDisposable
         foreach (var asked in Actions.TalkAsked.ToArray())
             if (Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == asked) is { } speaker) Dialog.Request(speaker);
         Actions.TalkAsked.Clear();
+        OpenHeartbeatTalk();
         RunHeroTileScripts();
         RunNpcTileScripts();
         DrainNotices();
@@ -355,8 +377,22 @@ public sealed partial class QuestWorld : IDisposable
         if (damaged.Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("QUEST_COMPANION_LIFE");
         _scriptOf[entity] = dialogScript.ToString();
         _kit.Bind();
+        // Set-up (ARC-SCRIPT-4299): the follower has had its opening talk at the Crash Site already (ledger TG6: his heartbeat 1100 calls the dialog once and removes itself); run it here and drop its talk.
+        if (RowOf(entity) is { } followerRow && Use.Slot(new(MapNumber, entity), ScrPoint.Heartbeat) is { Script: > 0 })
+            Use.RunHeartbeat(followerRow, ScrPoint.Heartbeat, Session.Rules.Scripts);
         return entity;
     }
+
+    /// <summary>Set-up (ARC-SCRIPT-4299): the session's rule mode from here on (the world is built with Steamwoven rules; the hosts read the session's rules at each call).</summary>
+    public void UseRules(RuleMode mode)
+    {
+        if (Session.SelectRules(mode) == GameSessionDisposition.Rejected) throw new InvalidOperationException("QUEST_RULES " + mode);
+        Note(new("rules", "session", mode.ToString()));
+    }
+
+    /// <summary>Set-up (ARC-SCRIPT-4299): the NPC of <paramref name="dialogScript"/> stands on <paramref name="cell"/> (the AI host's placement of a processed script teleport: its run ends and it stands there), as the owner's save had it when the talk ended; the answer is the <c>npc-placed</c> event.</summary>
+    public void PlaceNpc(int dialogScript, CellCoord cell) =>
+        Note(new("npc-placed", dialogScript.ToString(), $"{cell.X},{cell.Y} {(Ai.PlaceTeleported(this.EntityOf(dialogScript), cell) is var answer && answer.Contains("->") ? "placed" : answer)}"));
 
     /// <summary>The hero's arrival on the shown map: the new-sector script of each follower runs, as the viewer's map entry runs it. Returns the outcome of the first.</summary>
     public AreaScriptedUseOutcome? Arrive()
