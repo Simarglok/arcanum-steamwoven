@@ -31,7 +31,7 @@ public sealed partial class QuestWorld : IDisposable
     private readonly MapEntryPass _heroEntries = new();
     private readonly NpcTileScripts _npcTiles = new();
     private KitTileScripts? _tileScripts;
-    private QuestCompanions _kit = null!;
+    private AreaCompanionBodies _bodies = null!; private AreaHomeDirectory _homes = null!; private IReadOnlyList<AreaCompanionTemplate> _ownTemplates = [];
     private AreaPortals _portals = null!;
     private Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? _npcSheet;
     private AreaDoorHost _doors = null!;
@@ -59,7 +59,7 @@ public sealed partial class QuestWorld : IDisposable
     public AreaCombatHost Combat { get; }
     public AreaConversationHost Talk { get; }
     /// <summary>ARC-SCRIPT-4308: the can-speak test the viewer asks before it opens a talk (the shared <see cref="AreaCanSpeak"/>), over this world's session, hosts and companions.</summary>
-    public AreaCanSpeak CanSpeak => _canSpeak ??= new(() => Session, () => Combat, () => _ai, speaker => Inventory.IsDeadNpc(Session, MapNumber, speaker.Row.Key), key => _kit?.Group?.InterruptGoals(key));
+    public AreaCanSpeak CanSpeak => _canSpeak ??= new(() => Session, () => Combat, () => _ai, speaker => Inventory.IsDeadNpc(Session, MapNumber, speaker.Row.Key), key => _bodies?.Group?.InterruptGoals(key));
     private AreaCanSpeak? _canSpeak;
     public AreaUseScriptHost Use { get; }
     public AreaEventWorld Events { get; }
@@ -122,7 +122,7 @@ public sealed partial class QuestWorld : IDisposable
             Kill: obj => WorldAssembly.Killed(WorldAssembly.KillByScript(session, map, obj, self!.ScriptKillBuild(combat, session))),
             CanKill: obj => WorldAssembly.CanKillByScript(map, obj, self!.ScriptKillBuild(combat, session)),
             MapArea: () => mapArea, StartMapAreaAt: cell => worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(worldMap.Data, area.Snapshot.Sectors, cell),
-            Companions: () => self?._kit?.ScriptRows() ?? [],
+            Companions: () => self?._bodies?.ScriptRows() ?? [],
             CritterCell: critter => self?.CellOf(critter.Code),
             ScriptWalk: (npc, cell, run) =>
             {
@@ -175,13 +175,13 @@ public sealed partial class QuestWorld : IDisposable
         // The viewer's companion templates and home directory (MapCompanionTemplates, AreaHomeDirectory): the shown map's own speakers with follow facts, the other windows' bodies read from their home data.
         var facts = (AreaSpeaker speaker) => data.Data?.Facts(speaker, out _, session);
         var own = data.Data is null ? [] : AreaCompanionTemplate.From(AreaConversationHost.FindSpeakers(area.Snapshot), area.Plan, area.Snapshot.Visuals, area.Plan.Chart, new(area.Snapshot.RuntimeMap), facts);
-        made._kit = new QuestCompanions(made, new AreaHomeDirectory(new AreaMapHomes(launch, facts)), own);
+        made._homes = new AreaHomeDirectory(new AreaMapHomes(launch, facts)); made._ownTemplates = own; made._bodies = new AreaCompanionBodies(new CompanionLive(made));
         return made;
     }
 
     // The viewer's ScriptNpcBuild: a companion of the group is read by identity through the record resolver, any other NPC as the shown map's.
     private Func<string, SessionCritterCombat?> ScriptKillBuild(AreaCombatHost combat, GameSessionOwner session) =>
-        npc => WorldAssembly.ScriptNpcBuild(combat, session, Area.Snapshot.RuntimeMap, npc, _kit?.Group?.Companions.Any(c => c.Entity == npc) == true).Combat;
+        npc => WorldAssembly.ScriptNpcBuild(combat, session, Area.Snapshot.RuntimeMap, npc, _bodies?.Group?.Companions.Any(c => c.Entity == npc) == true).Combat;
 
     private bool _aiStale;
 
@@ -190,14 +190,14 @@ public sealed partial class QuestWorld : IDisposable
     internal void CompanionsChanged()
     {
         // The viewer's RecordAreaCompanions("dialog") first: the group writes where each companion stands, so a companion a script just disbanded stays in the group by its placement (AreaCompanionPlacement.Included).
-        _kit.Group?.Record(Session);
-        if (_kit.Bind()) _aiStale = true;
+        _bodies.Group?.Record(Session);
+        if (BindCompanions()) _aiStale = true;
     }
 
     /// <summary>Builds the shown map's AI host over the map's NPCs and registers it in the frame, as the viewer's AI host build does.</summary>
     public void StartAi()
     {
-        _kit.Bind();
+        BindCompanions();
         OpenResidencyOnce();
         BuildAi();
         Driver.Frame.Register(new AreaAiFrameParticipant(() => _ai));
@@ -216,26 +216,26 @@ public sealed partial class QuestWorld : IDisposable
     }
 
     /// <summary>The map the home of the companion <paramref name="opener"/> names (a carried one), else null.</summary>
-    internal int? CompanionHomeMap(string opener) => _kit?.Group?.Companions.FirstOrDefault(c => c.Entity == opener)?.Template.Home.RuntimeMap is { } home && home != MapNumber ? home : null; // as the viewer's: null for a companion of the shown map
+    internal int? CompanionHomeMap(string opener) => _bodies?.Group?.Companions.FirstOrDefault(c => c.Entity == opener)?.Template.Home.RuntimeMap is { } home && home != MapNumber ? home : null; // as the viewer's: null for a companion of the shown map
 
     /// <summary>The group of the hero's companions of the moment.</summary>
-    public AreaCompanionGroup? Group() => _kit.Group;
+    public AreaCompanionGroup? Group() => _bodies.Group;
 
     /// <summary>The viewer's AI host build (AreaAiHostNow/BuildAiScene): the map's NPCs the party does not lead and no companion of the group is, the group's companions as followers; built again when the companions change.</summary>
     private void BuildAi()
     {
-        var group = _kit.Group;
+        var group = _bodies.Group;
         var held = group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         var scene = new AreaAiScene
         {
             RuntimeMap = Area.Snapshot.RuntimeMap, Chart = Chart, Steps = Steps, Npcs = npcs, LedOut = [], Combat = Combat,
             HeroCell = () => HeroCell, Timing = GaitTiming.HumanFixed, Parameters = _companions?.Table,
-            Companions = () => _kit.Group?.Companions.Select(c => (c.Entity, c.Key, new CellCoord(checked((int)Chart.ToWorld(c.Grid.State.CommittedCell).X), checked((int)Chart.ToWorld(c.Grid.State.CommittedCell).Y)))).ToArray() ?? [],
-            FollowFacts = entity => _kit.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion ? AreaCompanionLoyalty.Facts(Session, companion, Talk.State) : null,
+            Companions = () => _bodies.Group?.Companions.Select(c => (c.Entity, c.Key, new CellCoord(checked((int)Chart.ToWorld(c.Grid.State.CommittedCell).X), checked((int)Chart.ToWorld(c.Grid.State.CommittedCell).Y)))).ToArray() ?? [],
+            FollowFacts = entity => _bodies.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion ? AreaCompanionLoyalty.Facts(Session, companion, Talk.State) : null,
             DoorWorld = () => _doors, Passages = () => _portals.Passages(Session), PassagesOf = walker => _portals.Passages(Session, walker),
             ClosedPortalsOf = step => [.. _portals.CrossedClosed(Session, step, open: true).Select(p => p.Entity)],
-            Followers = group is null ? null : new AreaAiFollowers(group, () => _kit.Group, Chart),
+            Followers = group is null ? null : new AreaAiFollowers(group, () => _bodies.Group, Chart),
             Heartbeat = AiHeartbeat, CombatScript = AiCombatScript, NpcSheet = _npcSheet,
         };
         _ai?.Retire();
@@ -258,7 +258,7 @@ public sealed partial class QuestWorld : IDisposable
             Actions.Frame(++FrameCount);
             // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).
             if (_ai is not null && _aiStale) { _aiStale = false; BuildAi(); }
-            _kit.Drive((companion, cell) => CompanionTileScripts.Run(_transfers, [(companion, cell)], TileScripts));
+            DriveCompanions();
             // The viewer's TouchAreaView: each frame the hero's view square touches its sectors (once the map has a cache).
             if (_residencyOpened) NoteFolds(AreaResidency.TouchView(Session, new(MapNumber), _viewAt ?? HeroCell));
             Observe();
@@ -359,7 +359,7 @@ public sealed partial class QuestWorld : IDisposable
     public CellCoord? CellOf(string entity)
     {
         // A companion of the group stands where its own walk put it (the viewer's SpeakerCell: the group's live cell first).
-        if (_kit?.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } follower && Chart.ToWorld(follower.Grid.State.CommittedCell) is var live) return new(checked((int)live.X), checked((int)live.Y));
+        if (_bodies?.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } follower && Chart.ToWorld(follower.Grid.State.CommittedCell) is var live) return new(checked((int)live.X), checked((int)live.Y));
         if (_ai?.Tile(entity) is { } at) return at;
         return Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == entity) is { } speaker ? new(checked((int)speaker.WorldX), checked((int)speaker.WorldY)) : null;
     }
@@ -390,7 +390,7 @@ public sealed partial class QuestWorld : IDisposable
         var damaged = Session.ApplyDamage(Session.Version, new AreaCombatHost(Inventory, session: () => Session).Critter(entity)!.Target, new LifeDamage { HitPoints = 1 });
         if (damaged.Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("QUEST_COMPANION_LIFE");
         _scriptOf[entity] = dialogScript.ToString();
-        _kit.Bind();
+        BindCompanions();
         // Set-up (ARC-SCRIPT-4299): the follower has had its opening talk at the Crash Site already (ledger TG6: his heartbeat 1100 calls the dialog once and removes itself); run it here and drop its talk.
         if (RowOf(entity) is { } followerRow && Use.Slot(new(MapNumber, entity), ScrPoint.Heartbeat) is { Script: > 0 })
             Use.RunHeartbeat(followerRow, ScrPoint.Heartbeat, Session.Rules.Scripts);
@@ -412,7 +412,7 @@ public sealed partial class QuestWorld : IDisposable
     public AreaScriptedUseOutcome? Arrive()
     {
         AreaScriptedUseOutcome? outcome = null;
-        foreach (var companion in _kit.ScriptRows())
+        foreach (var companion in _bodies.ScriptRows())
         {
             var entered = Use.RunNewSector(new ScrObjectRef(companion.HomeMap, companion.Entity), Session.Rules.Scripts);
             Note(new("new-sector", ScriptOf(companion.Entity), $"script {entered.Run?.Script} {entered.Outcome}"));

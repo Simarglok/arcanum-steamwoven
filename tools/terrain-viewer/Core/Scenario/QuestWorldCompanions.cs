@@ -1,0 +1,58 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Traversal;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+
+namespace Arcanum.TerrainViewer.Core.Scenario;
+
+// ARC-SCRIPT-4328: the hero's followers' bodies of a headless scenario are the shared AreaCompanionBodies (the viewer binds and drives the same class): this file is the kit's side of it, which templates are in
+// the group (the shown map's own speakers and the visitors from their home maps; the kit has no led map NPCs or created critters) and the live reads. Nothing here decides a rule.
+public sealed partial class QuestWorld
+{
+    private string _bodiesStamp = "";
+
+    /// <summary>Builds the group over the session as it is now (the viewer's <c>BindAreaCompanions</c>); true when the set of companions changed since the last bind.</summary>
+    private bool BindCompanions()
+    {
+        var map = Area.Snapshot.RuntimeMap; var grid = (AreaGridSession)Hero.Session!;
+        var visitors = AreaCompanionBodies.VisitorsHere(Session, new(map), _ownTemplates, [], cell => grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))), _homes);
+        var templates = AreaCompanionBodies.Included(Session, [.. _ownTemplates, .. visitors.Bodies], speaker => Inventory.IsDeadNpc(Session, map, speaker.Row.Key));
+        var stamp = string.Join(",", templates.Select(t => t.Entity));
+        if (_bodies.Group is not null && stamp == _bodiesStamp) return false;
+        _bodiesStamp = stamp;
+        var group = _bodies.Bind(templates, Session, grid, new(map), GaitTiming.HumanFixed);
+        // The viewer's AdmitCompanionSpeakers (ARC-DEV-081): every companion standing here is a speaker of the one conversation host, so it can be talked to.
+        foreach (var companion in group.Companions) Talk.AdmitVisitor(companion.Template, out _);
+        return true;
+    }
+
+    /// <summary>One frame after the hero's advance (the viewer's <c>DriveAreaCompanions</c>): the group drives to the hero's frontier, the loyalty pass runs and the tile scripts of the steps run (the kit meets no trap).</summary>
+    private void DriveCompanions()
+    {
+        if (Hero.Session is not AreaGridSession pc) return;
+        if (_bodies.Drive(Session, pc.State, pc.State.Time, Area.Plan.Chart, Talk.State, _ai) is not { } frame) return;
+        foreach (var (companion, result) in frame.Loyalty) Note(new("loyalty", ScriptOf(companion.Entity), $"{result.Disposition} {result.Step?.Kind}"));
+        foreach (var (companion, cell) in frame.Driven.Entered)
+        {
+            if (Dialog.Open is not null) break;
+            CompanionTileScripts.Run(_transfers, [(companion, cell)], TileScripts);
+        }
+    }
+
+    // The kit's live side: a follower never meets a destroyed object, a trap, a dead critter or an AI mover on its way (the neutral answers); it plans over the doors of the map and opens the closed ones.
+    private sealed class CompanionLive(QuestWorld world) : ICompanionBodiesLive
+    {
+        private static readonly IReadOnlySet<AreaObjectKey> None = new HashSet<AreaObjectKey>();
+        public IReadOnlySet<AreaObjectKey> Removed() => None;
+        public bool CritterDead(AreaObjectKey key) => false;
+        public bool HeldByAi(string entity) => world._ai?.Holds(entity) == true;
+        public SkillTraining ProwlingTraining(string entity) => SkillTraining.None;
+        public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => occupancy;
+        public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages(string entity) => world._portals.Passages(world.Session, entity);
+        public bool StepDoors(string entity, AreaStepAssessment step) => AreaPortalSteps.OpenForFollower(world._portals, world.Session, world._doors, entity, step).Allowed;
+        public bool TrapSpottedOn(string entity, CellCoord cell) => false;
+        public void AttachHome(GameSessionOwner session, string entity, int homeMap) => world.Inventory.AttachCompanionHome(session, entity, homeMap);
+    }
+}

@@ -20,7 +20,7 @@ public sealed partial class QuestWorld
     private int MapNumber => Area.Snapshot.RuntimeMap;
 
     private Arcanum.Data.Area.AreaObjectRecord? RowOf(string npc) =>
-        Map.TryGetRow(npc, out var held) ? held : _kit.Group?.Companions.FirstOrDefault(c => c.Entity == npc)?.Speaker.Row;
+        Map.TryGetRow(npc, out var held) ? held : _bodies.Group?.Companions.FirstOrDefault(c => c.Entity == npc)?.Speaker.Row;
 
     // The viewer's AiHeartbeat: the NPC's first-heartbeat or heartbeat script; true lets the tick go on.
     private bool AiHeartbeat(AiScriptPoint point, string npc)
