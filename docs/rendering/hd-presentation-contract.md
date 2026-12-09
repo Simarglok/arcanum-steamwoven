@@ -401,11 +401,14 @@ and the [viewer](terrain-viewer.md#hd-render-path-arc-render-014) have the detai
    RGBA and the digest of its ordered tile list (`HdChunkKey`); the HD chunk is exactly
    `N·512 × N·512`, bound with the scaled crop `(0, 0, N·512, N·512)` to the unchanged
    world square, so consequence 4 holds: a nearest `N×` chunk draws the Legacy chunk raster
-   pixel for pixel. Decimated chunks (levels 1..3, zoom below 1 with an integer origin),
-   every chunk of a view that draws a chunk as light-channel layers (ARC-RENDER-3438: indoor
-   and outdoor tiles in one chunk; a pack's chunk is the whole chunk), per-command terrain (a
-   plan that does not admit chunks, or chunk textures over the cap) and WORLD terrain stay
-   Legacy and are not candidates.
+   pixel for pixel. A mixed chunk (ARC-RENDER-3438: indoor and outdoor tiles, drawn as one
+   item a light channel) asks the same one question and binds the same one HD texture
+   (ARC-RENDER-3452): each channel's item draws only the HD texels over the Legacy texels of
+   its own layer, in its channel's light. Where a soft HD edge reaches a Legacy texel with no
+   ground, it goes with the layer beside it (the first of the two when both are), so no pixel
+   is drawn twice. Decimated chunks (levels 1..3, zoom below 1 with an integer origin),
+   per-command terrain (a plan that does not admit chunks, or chunk textures over the cap) and
+   WORLD terrain stay Legacy and are not candidates.
 3. **Binding a chunk.** Entries are matched by coordinates and then by composed Legacy
    frame and tile digest, so two maps may have entries at the same coordinates (separate
    slices). No entry at those coordinates is `FrameMissing`; entries there that all differ
@@ -418,7 +421,7 @@ and the [viewer](terrain-viewer.md#hd-render-path-arc-render-014) have the detai
    shared. Admission, retention, uploads, the toggle protocol and the release rules are
    those of frames. The two residencies share one frame source; each drops only its own
    decoded pixels.
-5. **Unchanged.** Plans, destinations, chunk composition, light (a chunk keeps its single
+5. **Unchanged.** Plans, destinations, chunk composition, light (a chunk item keeps its single
    ambient channel), wall fade, picking, routes, the wall check and Session read Legacy
    data only; Legacy chunk textures stay resident under both profiles.
 

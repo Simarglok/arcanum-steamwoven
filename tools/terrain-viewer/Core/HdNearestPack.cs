@@ -48,21 +48,24 @@ public static class HdNearestPack
 
     /// <summary>Writes a pack to <paramref name="directory"/> (created; must not hold a pack
     /// yet). Duplicate questions are written once. Returns the directory.</summary>
+    /// <param name="fringe">ARC-RENDER-3452: when above 0 the pack has soft alpha, and every texel of a transparent parent beside an
+    /// opaque one takes that one's colour at this alpha (below 128), the soft edge an upscaler may leave.</param>
     /// <param name="parentTint">Optional colour change as a function of the parent Legacy texel
     /// (x, y): the result is then the nearest replica of a recoloured Legacy frame, so a Legacy
     /// draw of that recoloured frame is its exact oracle (it detects a wrong crop even on
     /// uniform frames).</param>
     public static string Write(string directory, string id, int scale, IEnumerable<Frame> frames, HdReviewStatus review = HdReviewStatus.Unreviewed,
-        int tintColumn = -1, byte tint = 0, Func<int, int, byte>? parentTint = null)
+        int tintColumn = -1, byte tint = 0, Func<int, int, byte>? parentTint = null, byte fringe = 0)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(fringe, (byte)127);
         if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z0-9][a-z0-9_-]{0,63}$")) throw new ArgumentException("Not a pack id.", nameof(id));
         ArgumentNullException.ThrowIfNull(frames);
         if (File.Exists(Path.Combine(directory, HdPack.ManifestFile))) throw new IOException("The directory already holds a pack.");
         var list = frames.ToArray();
         if (list.Any(frame => frame.Query.Chunk is not null && frame.Tiles is not { Count: > 0 })) throw new ArgumentException("A terrain chunk frame needs its tiles.", nameof(frames));
         Directory.CreateDirectory(directory);
-        var recipe = Encoding.UTF8.GetBytes(Recipe(id, scale, list.Any(frame => frame.Query.Chunk is not null)));
+        var recipe = Encoding.UTF8.GetBytes(Recipe(id, scale, list.Any(frame => frame.Query.Chunk is not null), fringe != 0));
         WriteFile(directory, "recipe.json", recipe);
         var entries = new JsonArray();
         // Sprites are unique by key (a key twice is a DuplicateKey pack), chunks by their whole question.
@@ -72,7 +75,9 @@ public static class HdNearestPack
             if (!seen.Add(frame.Query.Chunk is null ? frame.Query.Key : frame.Query)) continue;
             var legacy = frame.Query.Legacy;
             if (HdFrameQueries.Sha256(frame.Rgba) != legacy.RgbaSha256) throw new ArgumentException("Legacy RGBA does not hash to its question.", nameof(frames));
-            var png = HdPng.EncodeRgba(legacy.Width * scale, legacy.Height * scale, Replicate(frame.Rgba, legacy.Width, legacy.Height, scale, tintColumn, tint, parentTint));
+            var replica = Replicate(frame.Rgba, legacy.Width, legacy.Height, scale, tintColumn, tint, parentTint);
+            if (fringe != 0) SoftenEdge(replica, frame.Rgba, legacy.Width, legacy.Height, scale, fringe);
+            var png = HdPng.EncodeRgba(legacy.Width * scale, legacy.Height * scale, replica);
             var file = $"frames/{entries.Count / 1000:D4}/{entries.Count % 1000:D3}.png";
             WriteFile(directory, file, png);
             if (frame.Query.Chunk is { } chunk)
@@ -111,11 +116,34 @@ public static class HdNearestPack
     // The recorded padding of a chunk entry (the nearest replica needs no neighbour context).
     private const int ChunkPadding = 32;
 
-    private static string Recipe(string id, int scale, bool terrain) => $$$"""
+    private static void SoftenEdge(byte[] hd, byte[] rgba, int width, int height, int scale, byte alpha)
+    {
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            if (rgba[(y * width + x) * 4 + 3] != 0) continue;
+            var from = -1;
+            for (var dy = -1; dy <= 1 && from < 0; dy++)
+            for (var dx = -1; dx <= 1 && from < 0; dx++)
+            {
+                int nx = x + dx, ny = y + dy;
+                if (nx >= 0 && ny >= 0 && nx < width && ny < height && rgba[(ny * width + nx) * 4 + 3] == 255) from = (ny * width + nx) * 4;
+            }
+            if (from < 0) continue;
+            for (var sy = y * scale; sy < (y + 1) * scale; sy++)
+            for (var sx = x * scale; sx < (x + 1) * scale; sx++)
+            {
+                var to = (sy * width * scale + sx) * 4;
+                rgba.AsSpan(from, 3).CopyTo(hd.AsSpan(to, 3)); hd[to + 3] = alpha;
+            }
+        }
+    }
+
+    private static string Recipe(string id, int scale, bool terrain, bool soft) => $$$"""
         {"schema":1,"kind":"arcanum-steamwoven-hd-recipe","id":"{{{id}}}","scale":{{{scale}}},
          "slices":[{"name":"bodies","map":"any","kinds":["player","critter","npc","scenery","container","item","wall"]}{{{(terrain ? ",{\"name\":\"ground\",\"map\":\"any\",\"kinds\":[\"terrainChunk\"]}" : "")}}}],
          "method":{"kind":"external","tool":"terrain-viewer-nearest","toolVersion":"1","nativeScale":{{{scale}}},"downscale":"none"},
-         "alpha":{"mode":"legacy"}{{{(terrain ? $",\"terrain\":{{\"chunkSize\":{AreaTerrainChunks.ChunkSize},\"padding\":{ChunkPadding}}}" : "")}}}}
+         "alpha":{{{(soft ? "{\"mode\":\"soft\",\"minIoUPermille\":900}" : "{\"mode\":\"legacy\"}")}}}{{{(terrain ? $",\"terrain\":{{\"chunkSize\":{AreaTerrainChunks.ChunkSize},\"padding\":{ChunkPadding}}}" : "")}}}}
         """;
 
     private static string ReviewName(HdReviewStatus review) => review switch
