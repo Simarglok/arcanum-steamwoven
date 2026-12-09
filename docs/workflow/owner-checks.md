@@ -57,8 +57,8 @@ tagged with a step can leave that step `open` in the results).
   `artifacts/packages/macos/reports/`), else in the game's user folder
   ([where a report goes](../player/alpha-build.md#9-reporting-a-bug-ctrlb)): look
   in each. A report's `Check: ARC-TYPE-NNN#k` line answers that step.
-- Run the log watchdog on each unhandled report's `log.txt` (and the game's `godot.log`) first:
-  `./arcanum watchdog PATH...` ([log watchdog](toolchain.md#log-watchdog-arc-dev-4150)). A hit
+- Run the log watchdog on each unhandled report folder (and the game's `godot.log`) first:
+  `./arcanum watchdog PATH...` (a report's `report.md` carries the hits over the whole session, beyond the 120 s of `log.txt`) ([log watchdog](toolchain.md#log-watchdog-arc-dev-4150)). A hit
   (a destroyed object's heartbeat, a repeated destroy, repeated refused talks, a dialog window
   without a node) is a lead to read in the log and cross-match like a report, not a verdict.
 - Link every answer and report to its issue (search the issues for the report's

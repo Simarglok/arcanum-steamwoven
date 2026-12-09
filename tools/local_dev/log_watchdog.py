@@ -15,6 +15,7 @@ start line, `ARC-DEV-047 build`, and at a built AI host line, `ARC-WORLD-092 ai-
 from __future__ import annotations
 
 import argparse
+import json
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,16 +26,15 @@ from typing import Callable, Iterable, Sequence
 
 FAIL, WARN = "fail", "warn"
 MAX_LINES_SHOWN = 3  # the first lines of a hit shown in its report line
-MAX_WIDTH = 220
 
-DESTROYED = re.compile(r"ARC-SCRIPT-2514 object-destroyed object=(\S+)")
-HEARTBEAT = re.compile(r"ARC-WORLD-114 heartbeat npc=(\S+) point=(\d+) script=(\d+) outcome=\S+ states=(\S*)")
-REFUSED_TALK = re.compile(r"(?:ARC-UI-2030|ARC-SCRIPT-4156) dialog start refused: (.*?)(?: script=(\d+))?\s*$")
-CONVERSATION_OPENED = re.compile(r"ARC-SCRIPT-005 conversation status=(\S+) detail=(.*?) phase=(\w+)\s*$")
-# A new world: a process start, or a built AI host (a smoke process runs many stages, each in a fresh world where an object a
-# script killed in the stage before is alive again; an owner log builds one at each map entry).
-PROCESS_START = re.compile(r"ARC-DEV-047 build |ARC-WORLD-092 ai-host map=")
-STATE_DESTRUCTIVE = ("Destroy", "Kill")  # the changes whose repeat for one object is a defect (a toggle may repeat)
+RULES_FILE = Path(__file__).with_name("log_watchdog_rules.json")  # ARC-DEV-4315: shared with the viewer's session counters
+_SPEC = json.loads(RULES_FILE.read_text(encoding="utf-8"))
+MAX_WIDTH = _SPEC["maxWidth"]
+DESTROYED, HEARTBEAT, REFUSED_TALK, CONVERSATION_OPENED, PROCESS_START = (
+    re.compile(_SPEC["patterns"][name]["regex"]) for name in ("destroyed", "heartbeat", "refusedTalk", "conversationOpened", "processStart"))
+# A new world (PROCESS_START): a process start, or a built AI host (a smoke process runs many stages, each in a fresh world where an
+# object a script killed in the stage before is alive again; an owner log builds one at each map entry).
+STATE_DESTRUCTIVE = tuple(_SPEC["destructiveChanges"])  # the changes whose repeat for one object is a defect (a toggle may repeat)
 
 
 @dataclass(frozen=True)
@@ -45,8 +45,11 @@ class Hit:
     count: int
     what: str
     lines: tuple[int, ...]
+    note: str = ""  # a hit read from a report's whole-session section: its first and last time, no log lines
 
     def format(self) -> str:
+        if not self.lines and self.note:
+            return f"{self.severity.upper()} {self.rule} x{self.count}: {self.what} ({self.note})"
         shown = ",".join(str(n) for n in self.lines[:MAX_LINES_SHOWN])
         return f"{self.severity.upper()} {self.rule} x{self.count}: {self.what} (log lines {shown}{',...' if len(self.lines) > MAX_LINES_SHOWN else ''})"
 
@@ -130,12 +133,11 @@ def dialog_without_node(lines: Sequence[str], threshold: int, severity: str) -> 
             for n, m in found]
 
 
-RULES: tuple[Rule, ...] = (
-    Rule("heartbeat-after-destroy", FAIL, 2, heartbeat_after_destroy, "heartbeat of a destroyed object (#4146)"),
-    Rule("repeated-destroy", FAIL, 3, repeated_destroy, "the same destroy or kill asked again and again (#4146)"),
-    Rule("repeated-refused-talk", WARN, 3, repeated_refused_talk, "the same refused dialog start again and again (#4145)"),
-    Rule("dialog-without-node", FAIL, 1, dialog_without_node, "a dialog window for a run that ended before any node"),
-)
+_CHECKS: dict[str, Callable[[Sequence[str], int, str], list[Hit]]] = {
+    "heartbeat-after-destroy": heartbeat_after_destroy, "repeated-destroy": repeated_destroy,
+    "repeated-refused-talk": repeated_refused_talk, "dialog-without-node": dialog_without_node}
+# Severity, threshold and doc of each rule come from the shared rules file; the check of each is the function above.
+RULES: tuple[Rule, ...] = tuple(Rule(r["name"], r["severity"], r["threshold"], _CHECKS[r["name"]], r["doc"]) for r in _SPEC["rules"])
 # Rules lowered from fail to warn because a stage hits them on clean main: rule name -> issue (empty at the start).
 WARN_ONLY: dict[str, str] = {}
 
@@ -154,6 +156,41 @@ def check(lines: Iterable[str], rules: Sequence[Rule] = RULES, warn_only: dict[s
 def check_file(path: Path, rules: Sequence[Rule] = RULES) -> list[Hit]:
     """The hits of a log file; an unreadable log raises OSError (a smoke step without a log has no file to pass)."""
     return check(path.read_text(encoding="utf-8", errors="replace").splitlines(), rules)
+
+
+REPORT_SECTION = "## Log watchdog (whole session)"  # the heading the viewer writes into report.md (BugReportWriter.Markdown)
+_CELL_SPLIT = re.compile(r"(?<!\\)\|")
+
+
+def report_section_hits(report: str, warn_only: dict[str, str] | None = None) -> list[Hit] | None:
+    """ARC-DEV-4315: the hits the game counted over the whole session and wrote into a report's `report.md`, or None for a report
+    without the section (an older build). A clean session has the section with no table rows (an empty list). A row is
+    `| rule | severity | count | subject | first UTC | last UTC |`; the rule's severity is the one in force now (WARN_ONLY)."""
+    warn_only = WARN_ONLY if warn_only is None else warn_only
+    lines = report.splitlines()
+    if REPORT_SECTION not in lines:
+        return None
+    hits: list[Hit] = []
+    for line in lines[lines.index(REPORT_SECTION) + 1:]:
+        if line.startswith("## "):
+            break
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip().replace("\\|", "|").replace("\\\\", "\\") for cell in _CELL_SPLIT.split(line.strip().strip("|"))]
+        if len(cells) != 6 or not cells[2].isdigit():  # the header and its rule line
+            continue
+        rule, severity, count, subject, first, last = cells
+        hits.append(Hit(rule, WARN if rule in warn_only else severity, int(count), subject, (), f"whole session, first {first}, last {last}"))
+    return hits
+
+
+def combine(section: list[Hit] | None, window: list[Hit]) -> list[Hit]:
+    """The whole-session hits of a report, then the hits of the log slice for the rules the section does not name (the slice is
+    a part of the session: a rule the section counts is not counted twice)."""
+    if section is None:
+        return window
+    named = {hit.rule for hit in section}
+    return section + [hit for hit in window if hit.rule not in named]
 
 
 def failing(hits: Sequence[Hit]) -> bool:
@@ -202,18 +239,21 @@ def run(args: argparse.Namespace) -> int:
             print(f"{WARN if rule.name in WARN_ONLY else rule.severity:<4} {rule.name} threshold={rule.threshold}: {rule.doc}")
         return 0
     default = newest_report_log()
-    paths = [Path(p) for p in args.log] or ([default] if default else [])
+    paths = [(Path(p) / "report.md" if Path(p).is_dir() else Path(p)) for p in args.log] or ([default] if default else [])  # a report folder reads as its report.md
     if not paths:
         print("WATCHDOG no log given and no report found", file=sys.stderr)
         return 2
-    unreadable = [path for path in paths if not path.is_file()]
+    unreadable = [path for path in paths if not path.is_file()]  # a report.md without a log.txt is read as its section alone
     if unreadable:
         print("WATCHDOG cannot read " + ", ".join(map(str, unreadable)), file=sys.stderr)
         return 2
     code = 0
     for path in paths:
-        hits = check_file(path)
-        print(f"WATCHDOG {path}")
+        report = path if path.name == "report.md" else path.with_name("report.md")
+        log = path if path.name != "report.md" else path.with_name("log.txt")
+        section = report_section_hits(report.read_text(encoding="utf-8", errors="replace")) if report.is_file() else None
+        hits = combine(section, check_file(log) if log.is_file() else [])
+        print(f"WATCHDOG {path}" + (" (whole-session section of the report)" if section is not None else ""))
         for line in summary(hits):
             print("  " + line)
         code = max(code, 1 if failing(hits) else 0)

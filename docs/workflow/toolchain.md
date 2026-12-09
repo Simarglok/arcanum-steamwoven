@@ -865,13 +865,26 @@ severity in its docstring; `fail` fails, `warn` is named only:
 | `repeated-refused-talk` | warn | 3 | the same `dialog start refused` reason for one script |
 | `dialog-without-node` | fail | 1 | a dialog window opened with phase Ended or Failed |
 
-    ./arcanum watchdog [LOG ...]    # default: the newest Ctrl+B report log of the player package; exit 1 on a fail hit
+    ./arcanum watchdog [LOG|REPORT_DIR ...]    # a log, a report's log.txt or report.md, or a report folder; default: the newest Ctrl+B report of the player package; exit 1 on a fail hit
     ./arcanum watchdog --rules      # the rules, thresholds and severities
 
 The smoke runner applies the rules to the log of every step: each hit is printed as `watchdog: STEP: ...` after the step and
 again in the summary, and a fail hit turns a passed step into a failure (exit 4, reason `log watchdog: RULE xN`). A rule that
 hits on clean main is lowered to `warn` in `WARN_ONLY` with its issue until the defect is fixed. The playtest triage runs it
 on every owner log ([triage](owner-checks.md#triage-both-channels-together)). Tests: `python3 -B -m unittest tools.local_dev.test_log_watchdog`.
+
+**Whole-session counters in a report (ARC-DEV-4315).** A Ctrl+B report's `log.txt` holds only the last 120 s, and the full
+`godot.log` rotates away, so a pattern from earlier in the session was invisible to the watchdog. The viewer therefore runs the
+same rules as counters over every log line since the game started (`SessionWatchdog`, fed by `BugReportLog.Add`: a few substring
+tests per line, bounded tables, no lines kept) and writes the hits into `report.md` as the section `## Log watchdog (whole
+session)`: rule, severity, count, subject (object id), first and last UTC time (or `No hit.`; an older report has no section).
+`./arcanum watchdog` on a `log.txt`, `report.md` or report folder reads that section and the log slice, and does not count a rule
+twice. One source of truth: `tools/local_dev/log_watchdog_rules.json` holds the line patterns, thresholds and severities; the
+Python rules read it and the viewer embeds it. Drift is prevented by `log_watchdog_vectors.json` (synthetic sessions with the
+expected rule, severity and count), which `test_log_watchdog.py` and the viewer's `SessionWatchdogTests` both judge, and by a
+test that the section row the viewer writes is the row the Python parser reads. A new rule needs its JSON entry, its Python check
+and its `SessionWatchdog` counter (a test fails for a rule without one) and a vector. The counters reset like the Python rules
+(a process start or a built AI host); a save load does not reset them (the limit above).
 
 ### Owner QA page (ARC-DEV-2187)
 
