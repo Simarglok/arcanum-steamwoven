@@ -974,7 +974,7 @@ public partial class TerrainViewerApp
         var map = new SessionMapId(CurrentAreaMap);
         if (session.QuerySectors(map) is null) { DropSectorChart(); return; }
         var cell = hero.Chart.ToWorld(hero.State.CommittedCell);
-        var touch = session.TouchSectors(session.Version, map, AreaResidency.ViewCells(new(checked((int)cell.X), checked((int)cell.Y))));
+        var touch = AreaResidency.TouchView(session, map, new(checked((int)cell.X), checked((int)cell.Y)))!;
         foreach (var fold in touch.Folds)
             GD.Print($"ARC-DEV-104 fold map={CurrentAreaMap} sector={fold.Sector.X},{fold.Sector.Y} marked={fold.Marked} npcs={fold.Npcs.Count}"
                 + $" refused={fold.Refused.Count} evicted={(fold.Evicted is { } e ? $"{e.X},{e.Y}" : "-")}");
