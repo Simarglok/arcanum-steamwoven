@@ -312,6 +312,13 @@ public partial class TerrainViewerApp
                 while (Time.GetTicksMsec() - start < 5000 && AreaArtTip.ShownForSelfTest(GetTree()).Length == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await Shot("tooltip");
                 AreaArtTipPopup.Leave(tipButton);
+                // ARC-UI-4332: the characters of the game's text above ASCII (bytes as the viewer decodes them: 0x91/0x92 quotes, 0x93/0x94 double quotes, 0x85 ellipsis, 0x97 dash, then Latin-1 letters) and the digits, drawn through the same tip path.
+                AreaArtTip.Set(tipButton, "0123456789 ABCDEFGH abcdefgh\n\u0091single\u0092 \u0093double\u0094 dash\u0097 ellipsis\u0085\n\u00e9\u00f1\u00fc\u00ef\u00e8\u00e0\u00f6\u00e4 \u00a7 1,204 gold: 35%");
+                AreaArtTipPopup.Enter(tipButton);
+                start = Time.GetTicksMsec();
+                while (Time.GetTicksMsec() - start < 5000 && AreaArtTip.ShownForSelfTest(GetTree()).Length == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await Shot("glyphs");
+                AreaArtTipPopup.Leave(tipButton);
             }
             finally { tipLayer.QueueFree(); }
             // A speaker: the hero is put within reach and its conversation is begun.

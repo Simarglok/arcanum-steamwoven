@@ -307,6 +307,17 @@ public partial class TerrainViewerApp
             Require(Lines().Length == 16 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
             Require(Lines()[15] == "HD text font: hidden", "the HD text font row is hidden while HD is Off: " + Lines()[15]);
+            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } offShot)
+            {
+                var offWindow = (SubViewport)GetViewport();
+                var offWas = offWindow.Size;
+                offWindow.Size = new(1280, 800);
+                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var offImage = offWindow.GetTexture().GetImage();
+                Require(offImage.SavePng(System.IO.Path.ChangeExtension(offShot, null) + "-hd-off.png") == Error.Ok, "the HD Off launcher screenshot was not written");
+                offWindow.Size = offWas;
+            }
             _launcherPanel.HdForSelfTest(true);
             Require(Lines()[15].StartsWith("HD text font: ", StringComparison.Ordinal) && Lines()[15] != "HD text font: hidden", "the HD text font row shows with HD On: " + Lines()[15]);
             _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.GrenzeSemiBold);
