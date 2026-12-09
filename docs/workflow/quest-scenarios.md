@@ -59,7 +59,7 @@ Arcanum.World and retires the twin. The places:
 - **Talk.** `QuestTalk` follows `TerrainViewerConversation` (`BeginConversation`, `PresentTalkStart`, `FinishConversation` with the script resume) without the refusals (`startRefused`, `greetingRefused`), the
   companion admission, the voice, the bubbles, the hero's turn to the speaker and the barter, schematic, map and sheet window ends.
 - **NPC tile scripts.** `QuestWorld.RunNpcTileScripts` follows the viewer's `RunNpcTilePending` (`TerrainViewerAi.cs`): the entered-cell notices of the AI host run the shown map's tile script for the NPC through
-  `AreaMapTransfers.EnterByCritter` (the runner is wired as `StartMapTransfers` wires `CritterTileRunner`). It has no refusal log, no award of experience (`Awarded`), no scripted conversation a run asks for, and no
+  `AreaMapTransfers.EnterByCritter` (the runner is wired as `StartMapTransfers` wires `CritterTileRunner`). It has no refusal log, no award of experience (`Awarded`), no scripted conversation a run asks for, no budget of 64 runs a frame, no arrival notices of a map open (`_arrivalTilePending`, `TakeTeleportedMarks`) and no
   companion body (a follower of the group enters tiles through `RunCompanionTileScripts`, not here); the notices wait while a conversation is open, as the viewer's do.
 - **World wiring.** `AreaScriptWorld` has the delegates a scenario needs (hero cell, critter cell, script walk, map area, companions); the viewer wires about fifty. The AI scene has the NPCs, the hero cell,
   the companions and the table only. A follower added by `AddCompanion` gets one point of damage so that it has a life record (as the #4142 test did).
