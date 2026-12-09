@@ -214,6 +214,8 @@ public partial class TerrainViewerApp
                 && AreaLife.Unconscious(session, host, entity) == true,
             FollowersOf = leader => session is null ? [] : session.QueryFollowers(leader)
                 .Where(follower => SessionCreatedObject.KindOf(follower) == SessionCreatedKind.Critter || GroupHolds(follower) || BodylessTravels(session, follower)).ToArray(),
+            // ARC-SCRIPT-4278: a direct follower a script's teleport left on another map is not the hero's change's to carry.
+            Elsewhere = entity => session is not null && !GroupHolds(entity) && AreaCompanionPlacement.StandsElsewhere(session, new(CurrentAreaMap), entity),
             WaitFacts = entity => session is not null && _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion
                 ? AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide()) : null,
         };

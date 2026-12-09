@@ -179,8 +179,9 @@ public partial class TerrainViewerApp
             var expected = Arcanum.Simulation.Sound.SoundCueRules.PcSoundBase(sounded.Race, sounded.Gender) + (int)Arcanum.Simulation.Sound.CritterSoundAction.Fidget;
             Require(_heroFidgetSounds > heroSounds && _heroFidgetSoundId == expected,
                 $"the hero's fidget asked for sound {expected} (asked {_heroFidgetSounds - heroSounds}, last {_heroFidgetSoundId})");
+            var ended = _timedFidget.Events;
             await Settle(4);
-            Require(_worldActor.DownPose is null, "the hero is drawn standing again");
+            Require(_worldActor.DownPose is null || TimedFidgetPickedHeroSince(ended), "the hero is drawn standing again");
             GD.Print("ARC-COMBAT-3979 native-smoke fidget PASS " + System.Text.Json.JsonSerializer.Serialize(new
             {
                 events = _timedFidget.Events, starts = _timedFidgetStarts, sounds = _timedFidgetSounds, npcFrames = played, heroStunFrames = stunned,
@@ -194,6 +195,9 @@ public partial class TerrainViewerApp
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
         }
     }
+
+    // The chain's event falls due on real time, so it can come in any frame of the stage and give the standing hero a new play: true when one since the count was read picked it.
+    private bool TimedFidgetPickedHeroSince(int events) => _timedFidget.Events > events && _timedFidget.LastPick == AiSchedulerRules.Pc;
 
     // ARC-COMBAT-4100 (ATB32, ATB35): the right release of a hero walking in combat mode keeps the mode, ends the walk and leaves a held fidget with the hero facing the pointer's tile;
     // the next release, over that fidget, leaves combat mode and holds none.
@@ -246,9 +250,13 @@ public partial class TerrainViewerApp
             await settle(1);
         }
         require(seen.Count > 1, "the held fidget played after the release: " + string.Join(",", seen));
+        // The release's own result is judged before any frame. Over the frames after it the hero, out of combat mode again, is a candidate of the timed random fidget, whose event runs on real
+        // time (ARC-COMBAT-4134).
         WorldRightRelease(screen);
+        require(!HeroInCombatMode && !Holds(), "the release over the held fidget left combat mode and holds none: " + State());
+        var events = _timedFidget.Events;
         await settle(2);
-        require(!HeroInCombatMode && !Holds(), "the release over the held fidget left combat mode and holds none");
+        require(!HeroInCombatMode && (!Holds() || TimedFidgetPickedHeroSince(events)), "no held fidget came back after the release: " + State());
         GD.Print($"ARC-COMBAT-4100 fidget right-release rotation={rotation} held=True left-at-second=True");
     }
 

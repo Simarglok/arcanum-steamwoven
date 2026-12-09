@@ -65,6 +65,24 @@ public sealed class RangedAttackStateTests
     }
 
     [TestMethod]
+    public void AHerosMissedInstantShotNamesItsWeaponForTheMissScript()
+    {
+        // ARC-SCRIPT-4204 (0x4B2F60, ledger WM2): a shot that does not fly is resolved at once; its miss tells the host.
+        using var owner = Owner(Weapon(CombatSkill.Bow));
+        var worn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Weapon] = new("kit:1", new(1000, 0, 0, false)) };
+        var misses = 0;
+        for (var attempt = 0; attempt < 40 && misses < 3; attempt++)
+        {
+            var heard = new List<SessionHitScriptEvent>();
+            var shot = owner.AttackCritter(owner.Version, new(Rat()) { Distance = 3, HeroWorn = worn, HitScripts = heard.Add });
+            if (shot.Resolution is not { Refusal: AttackRefusal.None, Outcome: AttackOutcome.Miss }) continue;
+            misses++;
+            CollectionAssert.AreEqual(new[] { new SessionHitScriptEvent("kit:1", false, false, Miss: true) }, heard);
+        }
+        Assert.IsTrue(misses >= 3, $"misses {misses}");
+    }
+
+    [TestMethod]
     public void TheShotPaysFivePerTileBeyondHalfThePerceptionAndBeyondItsRangeIsImpossible()
     {
         using var owner = Owner(Weapon(CombatSkill.Bow));

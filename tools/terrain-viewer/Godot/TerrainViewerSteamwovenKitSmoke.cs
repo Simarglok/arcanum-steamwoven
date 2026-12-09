@@ -965,6 +965,8 @@ public partial class TerrainViewerApp
         var ringlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-ringless-").FullName;
         var roundlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-roundless-").FullName;
         var socketlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-socketless-").FullName;
+        var sourcesRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-sources-").FullName;
+        var noDollRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-nodoll-").FullName;
         var savedHd = _gameSettings.HdInterface;
         var done = new HashSet<(string, SteamwovenStep)>();
         void Ensure(string where, string folder, SteamwovenStep step, params string[] without)
@@ -1188,6 +1190,13 @@ public partial class TerrainViewerApp
                 await frames(4);
                 await CheckKitWorldMapAsync(tag, plan, panel, frames, require, first ? () => { Ensure("nomap", noMapRoot, step, "backdrop.mapmain"); SteamwovenKitStore.UseRoot(noMapRoot); } : null, () => SteamwovenKitStore.UseRoot(root));
                 await CaptureHudAsync("steamwoven-" + tag, frames);
+                if (size == new Vector2I(2560, 1440))
+                {
+                    // ARC-UI-4215: the source overlay over a set without two fixtures (their stand-ins draw) and one without the paper doll's piece.
+                    Ensure("sources", sourcesRoot, step, "fixture.count_pit", "fixture.name_pit");
+                    Ensure("nodoll", noDollRoot, step, "backdrop.pdoll");
+                    await CheckSourceOverlayAsync(root, sourcesRoot, noDollRoot, panel, frames, require);
+                }
                 if (first)
                 {
                     first = false;
@@ -1221,6 +1230,8 @@ public partial class TerrainViewerApp
                     panel.Relayout();
                     await frames(4);
                 }
+                // ARC-DEV-4216: after the checks of the size, the centring capture over the real kit.
+                if (CentringFolder is not null) await DumpPlayCentringAsync(size, plan, root, frames, require);
                 GD.Print($"ARC-UI-2461 steamwoven {tag} step={step} exact={plan.Layout.ExactStep} runtime={plan.Layout.RuntimeScale.ToDouble():F4} top={column.TopStrip} bottom={column.BottomStrip} zone={zone}");
             }
             // AC2 (SWI-RUN-4): with the HD option off the kit is not read and nothing of it shows.
@@ -1240,7 +1251,8 @@ public partial class TerrainViewerApp
             SyncInterfaceHd();
             panel.Relayout();
             await frames(3);
-            foreach (var folder in new[] { root, fallbackRoot, sheetlessRoot, roundlessRoot, noMapRoot, backdroplessRoot, noGlyphRoot, fixturelessRoot, socketlessRoot, ringlessRoot, facelessRoot })
+            DeleteCentringKits();
+            foreach (var folder in new[] { root, fallbackRoot, sheetlessRoot, roundlessRoot, noMapRoot, backdroplessRoot, noGlyphRoot, fixturelessRoot, socketlessRoot, ringlessRoot, facelessRoot, sourcesRoot, noDollRoot })
                 try { System.IO.Directory.Delete(folder, true); } catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException) { GD.Print("ARC-UI-2461 synthetic kit not removed: " + folder); }
         }
     }

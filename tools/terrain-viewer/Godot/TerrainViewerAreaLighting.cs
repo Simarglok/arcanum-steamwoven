@@ -29,7 +29,9 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-1684: an NPC's best-items wield (its regeneration, the AI gate's re-wield) runs its items' move scripts through the shown map's item script host.
         () => _areaSession is { } session ? _inventoryHost?.ItemScripts(session) : null,
         // ARC-WORLD-2358 (TT20): the conversation a deferred call's run started waits for the next frame (the original opens it inside the run, the ping applies the run's teleport a frame later).
-        callDialog: dialog => { if (_callDialogs.Count < MaxHeldCallDialogs) _callDialogs.Enqueue(dialog); });
+        callDialog: dialog => { if (_callDialogs.Count < MaxHeldCallDialogs) _callDialogs.Enqueue(dialog); },
+        // ARC-SCRIPT-4203: a decayed body's destroy script, through the shown map's use-script host; the frame shows the kept run (ShowDestroyPointRuns).
+        bodyMayDestroy: (map, entity) => map.RuntimeMap != CurrentAreaMap || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host || host.DestroyPointAllows(entity));
 
     private readonly Queue<Arcanum.Scripting.Scr.ScrDialogStart> _callDialogs = new();
     // ARC-SCRIPT-2966: a talk held behind a panel keeps the first of these (a note script that queues itself every 2 s would pile them up; only the first one met can open anyway, the rest drop at an open conversation).

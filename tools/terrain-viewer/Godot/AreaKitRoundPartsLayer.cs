@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 internal sealed partial class AreaKitRoundPartsLayer : Control
 {
     /// <summary>One part to draw: its art number, its texture and its rectangle in the view's coordinates. <paramref name="Kit"/> (ARC-UI-3320): the texture is a kit face (straight alpha, linear sampling, the master's own size), not the art's frame.</summary>
-    internal readonly record struct Item(int Art, Texture2D Texture, Rect2 Rect, bool Kit = false);
+    internal readonly record struct Item(int Art, Texture2D Texture, Rect2 Rect, bool Kit = false, Vector2 Shift = default);
 
     private static Shader? _shader;
     private readonly Control _shadowHost = new() { Name = "Shadows", MouseFilter = MouseFilterEnum.Ignore };
@@ -57,7 +57,7 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
     {
         if (AreaKitRoundParts.Of(art) is not { } part) return null;
         var (dx, dy) = AreaKitRoundParts.SocketShift(art, place.X, place.Y);
-        return new Item(art, face, new Rect2((place.X + dx) * scale, (place.Y + dy) * scale, part.Width * scale, part.Height * scale), true);
+        return new Item(art, face, new Rect2((place.X + dx) * scale, (place.Y + dy) * scale, part.Width * scale, part.Height * scale), true, new Vector2(dx, dy));
     }
 
     /// <summary>Hides every part: the view draws its arts as before.</summary>
@@ -82,9 +82,10 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
         for (var i = 0; i < _parts.Count; i++)
         {
             if (i >= items.Count) { _shadows[i].Visible = _parts[i].Visible = false; continue; }
-            var (art, texture, rect, kit) = items[i];
+            var (art, texture, rect, kit, shift) = items[i];
             var part = AreaKitRoundParts.Of(art)!.Value;
             _parts[i].Place(part, texture, rect, kit);
+            _parts[i].SocketShift = shift;
             _shadows[i].Place(part, null, rect, false);
             _shadows[i].Visible = !AreaKitRoundParts.IsSocketDome(art);
         }
@@ -100,6 +101,9 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
         private readonly ShaderMaterial _material = new() { Shader = Shared };
         private Texture2D? _texture;
         private Rect2 _drawn;
+
+        /// <summary>The socket's shift of the part this node draws, in units (zero for a part that is no socket dome).</summary>
+        internal Vector2 SocketShift;
 
         internal PartNode(bool shadow)
         {
@@ -151,7 +155,11 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
         public override void _Draw()
         {
             if (_shadow) DrawRect(_drawn, Colors.White);
-            else if (_texture is not null) DrawTextureRect(_texture, _drawn, false);
+            else if (_texture is not null)
+            {
+                DrawTextureRect(_texture, _drawn, false);
+                if (AreaSourceProbe.On) { AreaSourceProbe.Texture(this, _drawn, _texture); AreaSourceProbe.Socket(this, SocketShift); }
+            }
         }
     }
 }

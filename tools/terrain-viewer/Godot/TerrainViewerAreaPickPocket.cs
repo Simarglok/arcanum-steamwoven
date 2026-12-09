@@ -162,6 +162,8 @@ public partial class TerrainViewerApp
                 if (!InventoryOpen) _pickPocketVictim = null;
                 return;
             case PickPocketOpen.Loot when _inventoryHost.Target(session, CurrentAreaMap, _inventoryHost.Map(CurrentAreaMap)!.Row(npc).Key) is { Kind: AreaInventoryTargetKind.DeadNpc } body:
+                // ARC-SCRIPT-4205: the skill bar runs the body's use script first (0x57A558); any other answer than run default ends here.
+                if (!PickPocketCursorGoesOn(body)) return;
                 // A dead target is looted as any body (PP1 has no sight test for it): the click's use goal 81 walks to reach 1 and opens the loot window.
                 var click = HeroRequests.Apply(new ObjectClickRequest(InventoryTargetOf(body.Row.Key), Alt: false));
                 _inventoryStatus = AreaPickPocket.LootStatus(name, click); // ARC-DEV-304: the goal the click resolved to (a body with the spoken-with-dead flag is talked to)
@@ -174,6 +176,23 @@ public partial class TerrainViewerApp
         }
         RefreshAreaStatus();
     }
+
+    /// <summary>ARC-SCRIPT-4205 (ledger BU4): the use script of a dead target under the pick-pocket cursor; false when it stops the loot. The loot window's open runs the script again (0x5724E5).</summary>
+    private bool PickPocketCursorGoesOn(AreaInventoryTarget body)
+    {
+        if (!AreaContainerLoot.HasUseScript(body.Row)) return true;
+        var ran = PickPocketCursorUseScript(body.Row);
+        NoteLootUseScript("pick-pocket cursor", ran);
+        if (AreaContainerLoot.UseScriptRefusal(ran) is not { } refused) return true;
+        GD.Print($"ARC-SCRIPT-4205 pick-pocket cursor stopped entity={body.Entity} outcome={refused.Outcome} {refused.Detail}");
+        ShowLootRefusal(body.Entity, refused);
+        return false;
+    }
+
+    private AreaScriptedUse PickPocketCursorUseScript(AreaObjectRecord row) =>
+        _readyArea is { } area && UseScriptHost(area.Snapshot) is { } host
+            ? Awarded(host, host.RunPickPocketCursorUse(row, _areaSession!.Rules.Scripts, _ => "a looted body's use script does not teleport here"))
+            : new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "no use-script host");
 
     private string SkillLine(int number) => (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).SkillLine(number);
 

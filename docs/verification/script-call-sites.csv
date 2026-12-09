@@ -2,11 +2,11 @@ site,entry,function,point,status,counterparts,issues,note
 0x00428C21,object,0x00428A10,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs#DoorUseScriptStops>RunUseScript,,use goal on a portal; every opener
 0x00428CAB,object,0x00428A10,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#StartMapTransfers>host.Run(row,,use goal on scenery and other objects; hero click only
 0x00430CE3,object,0x004305D0,1,built,src/Arcanum.World/AreaTraps.cs#Step>Meet(;src/Arcanum.World/AreaTraps.cs#StepNpc>Meet(,,a step onto a trap; installed trap scripts are the native 30000-30007
-0x0043CD0E,object,0x0043CCA0,2,partial,src/Arcanum.World/AreaUseScripts.cs#RunDestroyPointGate>RunDestroyPoint;src/Arcanum.World/AreaUseScripts.cs#ApplyTransform>RunDestroyPoint,#4203 #4208 #2759 #2963,built: script destroy of scenery and container; transform; break. Missing: corpse decay (#4203); item decay and use-up and the other item callers (#2759); destroy item named; spell destroy; schematic reading (#4208); script destroy of an NPC or the hero (#2963)
+0x0043CD0E,object,0x0043CCA0,2,partial,src/Arcanum.World/AreaUseScripts.cs#RunDestroyPointGate>RunDestroyPoint;src/Arcanum.World/AreaUseScripts.cs#ApplyTransform>RunDestroyPoint;src/Arcanum.World/AreaUseScripts.cs#DestroyPointAllows>RunDestroyPointGate,#2759 #2963,built: script destroy of scenery and container; transform; break; corpse decay (ARC-SCRIPT-4203). Not built: summon end or dispel and encounter creature destroy (no installed prototype or script gives such a critter point 2). Destroy item named; spell destroy; schematic reading: not wired; installed data reaches no point 2 there (ARC-SCRIPT-4208; ledger DPP1-DPP4). Missing: item decay and use-up and the other item callers (#2759); script destroy of an NPC or the hero (#2963)
 0x0043F30D,object,0x0043F1C0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,respawning scenery; every break
 0x0043F42A,object,0x0043F1C0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,first break of scenery
 0x0043F4C0,object,0x0043F1C0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,trap object
-0x0043F574,object,0x0043F1C0,30,partial,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,#4206,item break: a lying item runs it; a worn or held one does not
+0x0043F574,object,0x0043F1C0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust;src/Arcanum.World/AreaUseScripts.cs#RunHeldItemBust>RunBust,,item break: a lying item from the break steps; a worn or held one from the session's hook after the take-off (ledger IBS5)
 0x0044B1D6,object,0x0044B170,operand,built,src/Arcanum.Scripting/Scr/ScrInterpreter.cs#CallEx,,call script ex: the object slot of the point the operand names
 0x00452EEB,object,0x00452ED0,1,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#UseScriptOfCast>RunUseScript,,spell Use component
 0x0045DA57,object,0x0045DA20,12,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#DyingGoesOn>RunDying,,every death step
@@ -35,20 +35,20 @@ site,entry,function,point,status,counterparts,issues,note
 0x004AEBC5,object,0x004AEB70,3,partial,tools/terrain-viewer/Godot/TerrainViewerAreaPortals.cs#PortalUnlockScript>RunUnlock,#2888,portal open attempts; the script condition that asks it is used by no installed script
 0x004AEDC4,object,0x004AED80,3,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#ContainerUnlockScript>RunUnlock,,container open; the script condition that asks it is used by no installed script
 0x004AEFCD,object,0x004AEE50,11,built,tools/terrain-viewer/Godot/TerrainViewerGuardWitnesses.cs#AiGuardCatchingThief>RunCatchingThief,,guard witnesses
-0x004B2B7F,object,0x004B2870,7,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunShotEndScripts>RunCombatPoint,,projectile ends on its tile
-0x004B2BAE,object,0x004B2870,34,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunShotEndScripts>RunCombatPoint,,projectile ends on its tile
-0x004B2F06,object,0x004B2870,8,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunShotEndScripts>RunCombatPoint,,projectile past its range
-0x004B2F35,object,0x004B2870,35,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunShotEndScripts>RunCombatPoint,,projectile past its range
+0x004B2B7F,object,0x004B2870,7,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,projectile ends on its tile
+0x004B2BAE,object,0x004B2870,34,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,projectile ends on its tile
+0x004B2F06,object,0x004B2870,8,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,projectile past its range
+0x004B2F35,object,0x004B2870,35,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,projectile past its range
 0x004B2F90,object,0x004B2F60,7,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
 0x004B2FD4,object,0x004B2F60,34,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
 0x004B3003,object,0x004B2F60,26,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
-0x004B311F,object,0x004B2F60,8,missing,,#4204,miss of a swing or an instant shot
-0x004B3163,object,0x004B2F60,35,missing,,#4204,miss of a swing or an instant shot
+0x004B311F,object,0x004B2F60,8,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,miss of an instant shot
+0x004B3163,object,0x004B2F60,35,unreachable,,,dead code: needs the critical flag in the miss branch but every critical miss is a self-hit before it (0x004B6410)
 0x004B37A3,object,0x004B3770,7,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
 0x004B37CD,object,0x004B3770,34,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
 0x004B37FC,object,0x004B3770,26,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunHitScripts>RunCombatPoint,,resolved hit before the damage
-0x004B3972,object,0x004B3770,8,missing,,#4204,miss of a swing or an instant shot
-0x004B399C,object,0x004B3770,35,missing,,#4204,miss of a swing or an instant shot
+0x004B3972,object,0x004B3770,8,built,tools/terrain-viewer/Godot/TerrainViewerProjectiles.cs#RunWeaponPoints>RunCombatPoint,,miss of a swing
+0x004B399C,object,0x004B3770,35,unreachable,,,dead code: needs the critical flag in the miss branch but every critical miss is a self-hit before it (0x004B6410)
 0x004B3C6A,object,0x004B3C00,6,built,src/Arcanum.Session/GameSessionHeroThrowScripts.cs#RunHeroThrowScripts>Run(SessionScriptPoint.Throw;src/Arcanum.Session/GameSessionNpcThrowScripts.cs#RunNpcThrowScripts>Run(SessionScriptPoint.Throw;src/Arcanum.Session/GameSessionHeroThrow.cs#ThrowHeroItem>RunHeroThrowScripts;src/Arcanum.Session/GameSessionNpcAttack.cs#ThrowByNpc>RunNpcThrowScripts,,no installed attachment
 0x004B446B,object,0x004B4390,23,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#TakingDamageGoesOn>RunTakingDamage,,every damage apply
 0x004B47F8,object,0x004B4390,34,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#RunArmourScripts>RunArmourCritical;src/Arcanum.World/AreaUseScripts.cs#RunArmourCritical>RunCombatPoint,,worn armour on a critical damage
@@ -63,13 +63,13 @@ site,entry,function,point,status,counterparts,issues,note
 0x004F076E,object,0x004F06E0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,portal bust
 0x004F24A3,object,0x004F2330,27,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#RunFollowersNewSector>RunNewSector,,
 0x005684AA,object,0x00568480,9,built,src/Arcanum.World/AreaConversation.cs#RunCore>ScrDispatcher.RunObject,,dialog resume
-0x00572477,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#ContainerUseScript>host.Run(row,,loot window on a container
-0x005724E5,object,0x00572370,1,missing,,#4205,loot window on a body
+0x00572477,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#LootUseScript>host.Run(row,,loot window on a container
+0x005724E5,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#LootUseScript>host.Run(row,,loot window on a body
 0x00578446,object,0x00578330,17,unreachable,,,barter quote: no installed attachment
-0x0057A558,object,0x0057A320,1,missing,,#4205,pick-pocket cursor on a dead target
+0x0057A558,object,0x0057A320,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaPickPocket.cs#PickPocketCursorUseScript>RunPickPocketCursorUse(,,pick-pocket cursor on a dead target
 0x0057B31F,object,0x0057B180,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaSleep.cs#BedScriptAnswer>RunBed,,bed
 0x0057BB03,object,0x0057BAC0,29,built,tools/terrain-viewer/Godot/TerrainViewerAreaSleep.cs#SleepPressed>RunLeaderSleeping;tools/terrain-viewer/Godot/TerrainViewerAreaSleep.cs#RunLeaderSleeping>RunLeaderSleeping,,no installed attachment
-0x0057CC90,object,0x0057CC70,9,partial,src/Arcanum.World/AreaConversation.cs#RunCore>ScrDispatcher.RunObject,#4156,talk request
+0x0057CC90,object,0x0057CC70,9,built,src/Arcanum.World/AreaConversation.cs#RunCore>ScrDispatcher.RunObject,,talk request
 0x0057CD93,object,0x0057CD60,0,built,tools/terrain-viewer/Godot/TerrainViewerHotkeyHover.cs#ExamineAllows>RunExamine;tools/terrain-viewer/Godot/TerrainViewerHotkeyHover.cs#ExamineAllowsMade>RunItemExamine;src/Arcanum.Session/GameSessionItemExamine.cs#RunItemExamine>Run(SessionScriptPoint.Examine,,
 0x00441A58,runner,0x00441980,slot,built,src/Arcanum.Scripting/Scr/ScrDispatcher.cs#RunObject,,the object entry point itself
 0x0044519B,runner,0x00445140,deferred,built,src/Arcanum.World/AreaEvents.cs#RunScriptCall>RunCall;src/Arcanum.World/AreaConversation.cs#RunCallCore>ScrDispatcher.RunCall,,call in and call at

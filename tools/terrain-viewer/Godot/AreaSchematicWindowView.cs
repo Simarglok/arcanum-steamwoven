@@ -326,6 +326,7 @@ public partial class AreaSchematicWindowView : Control
         {
             var (x, y, width, height) = AreaSchematicWindowLayout.FitPicture(rect, picture.GetWidth(), picture.GetHeight());
             DrawTextureRect(picture, new Rect2(x, y, width, height), false, component.ExpertiseOk ? Colors.White : ShadeColour);
+            if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, new Rect2(x, y, width, height), picture);
         }
         var needed = -component.Complexity;
         if (needed <= 0) return;

@@ -91,7 +91,14 @@ internal static class AreaKitStandIns
     {
         if (AreaKitFixtures.Draw(canvas, scale, id, x, y)) return true;
         standIn();
+        if (AreaSourceProbe.On) Missing(canvas, scale, id, x, y);
         return false;
+    }
+
+    /// <summary>ARC-UI-4215: tells the source overlay that the element <paramref name="id"/> is drawn by its stand-in at its place (the part's size of <see cref="SteamwovenKitTable"/>).</summary>
+    private static void Missing(CanvasItem canvas, float scale, string id, float x, float y)
+    {
+        if (SteamwovenKitTable.PartUnits(id) is { } units) AreaSourceProbe.StandIn(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
     }
 
     /// <summary>A grid of <paramref name="columns"/> x <paramref name="rows"/> cells of 32 units with its corner at (<paramref name="x"/>, <paramref name="y"/>): copies of the kit's cell well, else the stand-in's lines over the black pit. The lines lie where the original's do (ARC-UI-3342): on the last unit of a cell, none before the first; <paramref name="farEdges"/> false (the paper doll, whose frame takes that place) leaves none after the last column and row.</summary>
@@ -104,7 +111,11 @@ internal static class AreaKitStandIns
             for (var row = 0; row < rows; row++) for (var column = 0; column < columns; column++)
                 AreaKitFixtures.DrawRegion(canvas, scale, "grid.inventory_cells", x + column * 32, y + row * 32, 0, 0, column == columns - 1 ? 32 - cut : 32, row == rows - 1 ? 32 - cut : 32);
         }
-        else Lines(canvas, scale, x - .5f, y - .5f, columns, rows, 32, Edge, farEdges);
+        else
+        {
+            Lines(canvas, scale, x - .5f, y - .5f, columns, rows, 32, Edge, farEdges);
+            if (AreaSourceProbe.On) AreaSourceProbe.StandIn(canvas, new Rect2(x * scale, y * scale, columns * 32 * scale, rows * 32 * scale), "grid.inventory_cells");
+        }
     }
 
     /// <summary>The pack's pit with its 10 x 12 grid, the five count pits and their five signs (art 221, shared by the inventory, loot, steal and barter windows).</summary>
@@ -165,6 +176,7 @@ internal static class AreaKitStandIns
         var drawn = new HashSet<string>();
         foreach (var (id, x, y) in SheetLabelPartPlaces)
             if (AreaKitFixtures.Draw(canvas, 1, id, x, y)) drawn.Add(id);
+            else if (AreaSourceProbe.On) Missing(canvas, 1, id, x, y); // the sheet writes its lettering with its own font there
         return drawn;
     }
 
@@ -300,6 +312,11 @@ internal static class AreaKitStandIns
         DrawnScreens.Add(SteamwovenKitScreen.SaveLoad);
         var (x, y, width, height) = AreaSaveListArtLayout.Preview;
         Field(canvas, 1, x, y, width, height);
+        if (AreaSourceProbe.On)
+        {
+            AreaSourceProbe.StandIn(canvas, new Rect2(x, y, width, height), "save preview field");
+            AreaSourceProbe.StandIn(canvas, new Rect2(MessageField.X, MessageField.Y, MessageField.Width, MessageField.Height), "message field");
+        }
         // ARC-UI-3260: the kit's frame of the message window (the bottom strip's `hardware.menu_window`) stands round the box, so the black is the frame's inside (master 736, 212 to 2142, 538 on the 3.6 px unit, from the 441 of the strip's top), not the whole box.
         Field(canvas, 1, MessageField.X, MessageField.Y, MessageField.Width, MessageField.Height, edge: false);
     }

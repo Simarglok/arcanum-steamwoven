@@ -7,7 +7,8 @@ are this project's own.
 - **Mac:** on a keyboard whose F keys control brightness or volume, hold **fn** with every F key (**fn+F7**,
   **fn+Ctrl+Shift+F10**). **Ctrl** is the Control key on a Mac too, never Command.
 - A, C, F, I, L, R, S, T and W with Ctrl, Alt or Command held do nothing in play, as in the original (the one *Steamwoven* tool
-  among these chords is Ctrl+F, the performance overlays).
+  among these chords is Ctrl+F, the performance overlays; Ctrl+U, the interface source overlay, is another on a key the game
+  does not use).
 - An open window, conversation, menu or the diagnostic palette takes the keys first: the *In play* keys act only while
   none is open.
 
@@ -103,6 +104,7 @@ are this project's own.
 | --- | --- |
 | Ctrl+B | [Bug report](alpha-build.md#9-reporting-a-bug-ctrlb) over anything: Ctrl+Enter (or Command+Enter) sends, Escape cancels |
 | Ctrl+F | Performance overlays in a cycle: off (every start) → the game's panel (frame rate and frame time, main-thread time, draw calls, memory, garbage collections) → Apple's Metal Performance HUD (a Mac with `metalperftrace`, macOS 27; elsewhere the cycle has no such step) → off ([details](../rendering/terrain-viewer.md#performance-overlay-arc-dev-3389)) |
+| Ctrl+U | Interface source overlay on or off, with the HD option on: every drawn interface element is outlined by where it comes from (green kit part, magenta stand-in, cyan HD pack, orange Legacy) and labelled with its kit part id or art, and a summary names each open window's kit background and counts ([the kit runtime](../ui/steamwoven-interface-trd.md#source-overlay-arc-ui-4215)). The game's own screenshots leave it out |
 | Ctrl+Shift+F9 | Diagnostic palette |
 | Ctrl+Shift+J | Debug mode: the open inventory, loot, barter, identify or repair window changes between the original look and the diagnostic view |
 | Ctrl+Shift+F10 | [Diagnostic panel](alpha-build.md#8-showing-and-hiding-the-diagnostic-panel) shown or hidden |

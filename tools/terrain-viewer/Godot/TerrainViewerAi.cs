@@ -498,7 +498,8 @@ public partial class TerrainViewerApp
     /// <summary>ARC-SCRIPT-047: opens the conversation a heartbeat script asked for (the NPC's talk with the PC, 1100) after the event
     /// pump that ran the tick. The run is applied already (the heartbeat removed itself), so a talk asked for while a conversation is open
     /// is dropped (the original's start callback returns silently in dialog mode, ARC-SCRIPT-2760, audit U5); one that cannot open yet for another reason (a panel outside the stack is open, the hero is under attack)
-    /// stays pending and opens once it can: a project choice, the original's behaviour there is not read. An open window does not hold it (ARC-UI-1125: the dialog opener pops the top mode). One for another map than the shown one, or left when the AI host retires, is dropped.</summary>
+    /// stays pending and opens once it can: a project choice, the original's behaviour there is not read. An open window does not hold it (ARC-UI-1125: the dialog opener pops the top mode). One for another map than the shown one, or left when the AI host retires, is dropped.
+    /// ARC-SCRIPT-4156: this only asks whether the hero may leave combat mode; the leave itself is the dialog start's last step (BeginScriptedConversation).</summary>
     private void OpenHeartbeatConversation()
     {
         if (_heartbeatDialog is not { } talk) return;
@@ -519,7 +520,7 @@ public partial class TerrainViewerApp
         if (ProgrammaticOpenBlocked) return;
         // ARC-COMBAT-1935: a hero held in combat mode by the exit gate keeps the talk pending quietly (no log line and no notice on every frame pump); the talk opens once the gate lets go.
         if (HeroInCombatMode && !_areaSession!.QueryCanExitCombatMode(CombatExitFacts())) return;
-        if (!LeaveCombatModeForDialog()) return;
+        // ARC-SCRIPT-4156 (SU11): the leave itself is the dialog start's last step, after the can-speak test (BeginScriptedConversation).
         _heartbeatDialog = null;
         BeginScriptedConversation(talk);
     }
@@ -539,6 +540,9 @@ public partial class TerrainViewerApp
         }
         return null;
     }
+
+    // ARC-SCRIPT-4250 (FM1): a companion body held here that a script names by its home map.
+    private bool ScriptCarriedHere(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaCompanions?.Companions.Any(c => c.Entity == obj.Code && c.Template.Home.RuntimeMap == obj.Map) == true;
 
     /// <summary>ARC-WORLD-114: whether a script's kill can be applied: an NPC of the shown map whose combat values read.</summary>
     private bool CanKillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaSession is { } session && _combatHost is not null
@@ -703,6 +707,7 @@ public partial class TerrainViewerApp
     /// object, then the attacker's critter-hits script (26) with the victim as the triggerer. The hero has no script data (no attachment of its own here), so point 26 runs for an NPC attacker only; the hero's thrown item's hit script
     /// is the thrown-item host's (ARC-MAGIC-042). The answers cancel nothing (the original's call sites ignore them); a run that is refused or whose effects the host cannot apply is said and the hit goes on. An attacker or victim that is not on
     /// the shown map runs nothing here.
+    /// ARC-SCRIPT-4204 (0x4B3770, 0x4B2F60, the miss branch): a missed swing or instant shot runs the weapon's miss script (8) only, through the path of the shot ends (<see cref="RunWeaponPoints"/>).
     /// </summary>
     private void RunHitScripts(string attacker, string victim, SessionHitScriptEvent hit)
     {
@@ -723,6 +728,13 @@ public partial class TerrainViewerApp
             // A carried item's row is read by identity from the map the hero took it on; an NPC's weapon is a row of the shown map.
             var weaponMap = IsHero(attacker) && owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is { Entity: not null } carried ? carried.Origin.RuntimeMap : map;
             var weaponRef = new Arcanum.Scripting.Scr.ScrObjectRef(weaponMap, weapon);
+            if (hit.Miss)
+            {
+                var ran = RunWeaponPoints(AreaShotEndScripts.Points(destination: false, critical: false, weapon: true, thrownByHero: false), weaponRef, attackerRef, victimRef,
+                    $"ARC-SCRIPT-4204 weapon-miss-script attacker={attacker} weapon={weapon} target={victim}");
+                if (ran) RefreshAreaStatus();
+                return;
+            }
             if (!(hit.Thrown && IsHero(attacker))) Run(Arcanum.Scripting.Scr.ScrPoint.Hit, weaponRef, attackerRef, victimRef);
             // 0x4B2F60 (CP2): on the projectile path the critical-hit script runs only for a weapon item (object type 5): a thrown potion, ammunition or junk item runs none. An NPC's thrown item is its wielded weapon, but for a generic item (a grenade, ARC-SCRIPT-2724: the event's SessionHitScriptEvent.Generic); the hero's item is read from its list (an item not found counts as the wielded weapon).
             var isWeapon = !IsHero(attacker) || owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is not { Entity: not null } kindHolder || kindHolder.Kind.Type == SessionItemType.Weapon;
@@ -774,6 +786,8 @@ public partial class TerrainViewerApp
         session.NpcWearerScripts = npc => AreaEvents.NpcWieldScripts(session.QueryActor().Map, npc);
         // ARC-SCRIPT-2886: the same scripts of the worn item the hero's critical drop takes off it, over the hero's item script host.
         session.HeroWearerScripts = () => _inventoryHost?.ItemScripts(session);
+        // ARC-SCRIPT-4264: and the item spell executors, for the wield-off spells of a worn item that breaks.
+        session.StandingItemTriggers = () => ReferenceEquals(_areaSession, session) ? ItemTriggersNow() : null;
         session.ItemRunOutput = (lines, candies) => { PostScriptLines(lines); QueueScriptEyeCandies(candies); };
         // ARC-SCRIPT-4036: a rewield after a point write of the hero (auto-level, sheet click) that cannot run is logged; the write stands.
         session.HeroRewieldRefused = failure => GD.Print($"ARC-SCRIPT-4036 hero-rewield refused={failure}");
@@ -1021,7 +1035,7 @@ public partial class TerrainViewerApp
         SyncTimedFidget();
         // ARC-DEV-371: the critters a heartbeat or another run created since the last frame are notified (a run that went through Awarded was noted at once).
         if (_useScriptHost is { } scripted) NoteScriptCreations(scripted.Host.TakeCreations());
-        // ARC-SCRIPT-2749: the destroy points a wear path asked (an item worn out under an attack, the critical "destroy weapon") show their lines and awards from the frame, as no wear caller takes them.
+        // ARC-SCRIPT-2749, ARC-SCRIPT-4203: the destroy points a wear path or a body decay asked (an item worn out under an attack, the critical "destroy weapon") show their lines and awards from the frame, as no caller of those takes them.
         if (_useScriptHost is { } pointed) ShowDestroyPointRuns(pointed.Host, "wear");
         // ARC-DEV-371: the encounter creatures a tick destroyed are destroyed in the session here, from the frame, never from inside a tick.
         if (_areaSession is { } scriptedSession) { DrainEncounterDestroys(scriptedSession, host); TakeCreatedInventories(scriptedSession); }

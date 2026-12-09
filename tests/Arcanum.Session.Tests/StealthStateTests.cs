@@ -439,15 +439,17 @@ public sealed class StealthStateTests
     {
         // ARC-COMBAT-4126: the former waiter is outside the hero's chain with its bit still set (here saved while it waits).
         using var owner = Owner();
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Summon, Pal).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Summon, new PartyWaitFacts(0, PersuasionTraining.None, 10, false)).Disposition);
-        using var waiting = ConcealedFromSave(owner, Summon);
+        // Not the invented created critter of the tests above: a created id the session does not hold reads as destroyed and its timer is dropped (ARC-SCRIPT-4154), and this save helper keeps no created objects.
+        const string summon = "oid:waiter";
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, summon, Pal).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, summon, new PartyWaitFacts(0, PersuasionTraining.None, 10, false)).Disposition);
+        using var waiting = ConcealedFromSave(owner, summon);
         Assert.AreEqual(ClockMutationDisposition.Changed, waiting.AdvanceGameTime(waiting.QueryClockSnapshot().Token, 1, ClockAdvanceReason.OrdinaryAdvance).Disposition);
-        Assert.AreEqual(Summon, waiting.ProcessEvents(new NoFacts()).Waits.Single().Entity);
-        Assert.IsNull(waiting.QueryLeader(Summon));
-        Assert.IsTrue(waiting.IsConcealed(SessionCombatant.Critter(Summon)));
+        Assert.AreEqual(summon, waiting.ProcessEvents(new NoFacts()).Waits.Single().Entity);
+        Assert.IsNull(waiting.QueryLeader(summon));
+        Assert.IsTrue(waiting.IsConcealed(SessionCombatant.Critter(summon)));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(waiting.Capture())));
-        Assert.IsTrue(restored.IsConcealed(SessionCombatant.Critter(Summon)));
+        Assert.IsTrue(restored.IsConcealed(SessionCombatant.Critter(summon)));
     }
 
     [TestMethod]

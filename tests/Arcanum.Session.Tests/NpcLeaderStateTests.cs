@@ -382,6 +382,8 @@ public sealed class NpcLeaderStateTests
     public void The_timer_of_a_follower_waiting_under_an_npc_frees_it_jilted_with_no_reaction_change()
     {
         using var owner = Create();
+        // The summon is a created critter the session holds: one it does not hold reads as destroyed, and its timer is dropped (ARC-SCRIPT-4154).
+        Assert.AreEqual(Summon, owner.CreateObject(owner.Version, SessionCreatedKind.Critter, 17087, Exterior, new(100, 200)).Object!.Entity);
         Changed(owner.ForceJoinLeader(owner.Version, Summon, Mage));
         Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Summon, new PartyWaitFacts(0, PersuasionTraining.None, 10, false)).Disposition);
         Assert.AreEqual(ClockMutationDisposition.Changed, owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 2, ClockAdvanceReason.OrdinaryAdvance).Disposition);

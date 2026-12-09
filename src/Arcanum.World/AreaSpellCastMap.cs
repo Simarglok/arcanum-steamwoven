@@ -433,36 +433,45 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         return element is { Words: [var word] } && word is >= 0 and <= uint.MaxValue ? unchecked((int)(uint)word) : 0;
     }
 
-    public bool DamageObject(string id, AttackDamage damage) => DamageObject(id, damage, null);
+    public bool DamageObject(string id, AttackDamage damage) => DamageObject(id, damage, null, null);
 
-    /// <summary>ARC-AI-2112 (GW10): as above, with the attacker of the damage record (a spell's caster): the hit keeps it as <see cref="AreaObjectHit.Actor"/> and carries the witness steps (<see cref="SessionObjectHostSteps.WitnessesHearBreak"/> or
+    /// <summary>ARC-AI-2112 (GW10): as above, with the damage record's attacker (<see cref="AreaObjectHit.Breaker"/>) and its source, which the hit keeps as <see cref="AreaObjectHit.Actor"/> with the witness steps (<see cref="SessionObjectHostSteps.WitnessesHearBreak"/> or
     /// <see cref="SessionObjectHostSteps.WitnessesHearAttack"/>), which the host's guard witness call reads after the break.</summary>
-    public bool DamageObject(string id, AttackDamage damage, string? attacker)
+    public bool DamageObject(string id, AttackDamage damage, string? attacker, string? source)
     {
         ArgumentNullException.ThrowIfNull(damage);
         if (ObjectTarget(id) is { } target)
         {
-            var result = _session.DamageObject(_session.Version, target, damage.HitPointDamage, attacker is not null);
+            var result = _session.DamageObject(_session.Version, target, damage.HitPointDamage, source is not null);
             if (result.Hit is not { } hit)
             {
                 // ARC-AI-2123 (GW1, GW8): a hit of 0 on an object that stays whole changes nothing and shows no damage, but the damage end still calls the witnesses (mode 1) for an attacker: queue a hit only they read.
-                if (attacker is not null && (result.Host & SessionObjectHostSteps.WitnessesHearAttack) != 0)
+                if (source is not null && (result.Host & SessionObjectHostSteps.WitnessesHearAttack) != 0)
                 {
-                    _objectHits.Add(new(id, new ObjectHitOutcome(0, 0, false, ObjectBreak.None, 0), result.Host) { Actor = attacker, WitnessOnly = true });
+                    _objectHits.Add(new(id, new ObjectHitOutcome(0, 0, false, ObjectBreak.None, 0), result.Host) { Actor = source, WitnessOnly = true });
                     ObjectHitMade?.Invoke();
                 }
                 return false;
             }
-            _objectHits.Add(new(id, hit, result.Host) { Source = DamageSource is { } named && named.Target == id ? named.Source : null, Actor = attacker });
-            if (attacker is not null) ObjectHitMade?.Invoke();
+            _objectHits.Add(new(id, hit, result.Host) { Breaker = BreakerEntity(id, attacker), Actor = source });
+            if (source is not null) ObjectHitMade?.Invoke();
             return result.Disposition == GameSessionDisposition.Changed;
         }
         // ARC-COMBAT-025 (OD1–OD4, OD12): an item takes the same damage through its durability.
         if (ItemTarget(id) is not { } item) return false;
-        var damaged = _session.DamageItemUnattacked(_session.Version, item.Wear, item.Facts, damage.HitPointDamage, item.OnGround);
+        var breaker = BreakerEntity(id, attacker);
+        var damaged = _session.DamageItemUnattacked(_session.Version, item.Wear, item.Facts, damage.HitPointDamage, item.OnGround, breaker);
         if (damaged.Item is not { } outcome) return false;
-        _itemHits.Add(new(id, outcome, damaged.Host) { Amount = Math.Clamp(damage.HitPointDamage, 0, Arcanum.Simulation.Items.ItemDurabilityLimits.MaxDamageStep) });
+        _itemHits.Add(new(id, outcome, damaged.Host) { Breaker = breaker, Amount = Math.Clamp(damage.HitPointDamage, 0, Arcanum.Simulation.Items.ItemDurabilityLimits.MaxDamageStep) });
         return damaged.Disposition == GameSessionDisposition.Changed;
+    }
+
+    // ARC-SCRIPT-4265 (0x4B4390 -> 0x43F1C0, ledger OD15, IBS2): the BUST breaker of a break by this damage is the damage record's attacker (a spell's run parent, not the damage source), by its script entity (the hero stays SessionSpellCaster.Hero); a strike that names its own attacker
+    // for this target (DamageSource, a trap's shot) comes first. Read when the damage lands, for an object, a lying item and a carried item alike. Null: no attacker.
+    private string? BreakerEntity(string target, string? attacker)
+    {
+        var who = DamageSource is { } named && named.Target == target ? named.Source : attacker;
+        return who is null or SessionSpellCaster.Hero ? who : _rows.TryGetValue(who, out var row) ? AreaUseScriptHost.EntityId(row) : who;
     }
 
     private readonly List<AreaObjectHit> _objectHits = [];
@@ -476,7 +485,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     public Func<string, (int X, int Y)>? ParentOffset { get; set; }
 
     /// <summary>ARC-TECHNOLOGY-1760 (OD4, OD15): the attacker of the context that strikes <c>Target</c> now (a trap's shot: the shooter object's cast id), kept on the hit that reaches that object only (not on damage a script or an item event of the
-    /// strike deals to another object) as the BUST breaker (<see cref="AreaObjectHit.Source"/>). Null: damage with no attacker. The host sets it around one strike and clears it.</summary>
+    /// strike deals to another object) as the BUST breaker (<see cref="AreaObjectHit.Breaker"/>). Null: damage with no attacker. The host sets it around one strike and clears it.</summary>
     public (string Target, string Source)? DamageSource { get; set; }
 
     /// <summary>ARC-DEV-255: the hits the damage reached objects with since the last call (id, outcome, host steps), for the host to log and
@@ -575,10 +584,10 @@ public sealed class AreaSpellCastMap : ISpellCastMap
 /// <summary>ARC-DEV-255: one hit that reached a door, window, container, scenery or trap: its cast id, the outcome and the host's steps.</summary>
 public sealed record AreaObjectHit(string Id, ObjectHitOutcome Hit, SessionObjectHostSteps Host)
 {
-    /// <summary>ARC-TECHNOLOGY-1760: the cast id of the attacker of the hit when it was no one the hit-point step names (a trap's shot: the shooter object), the breaker of the BUST script; null: no attacker.</summary>
-    public string? Source { get; init; }
+    /// <summary>ARC-SCRIPT-4265 (OD15): the script entity of the BUST script's breaker, the hit's attacker (a spell run's parent; a trap's shot: the shooter object; <see cref="SessionSpellCaster.Hero"/> for the hero); null: no attacker.</summary>
+    public string? Breaker { get; init; }
 
-    /// <summary>ARC-AI-2112 (GW10): the attacker of the damage record (a spell's caster, its other object first) the damage end's guard witnesses read; null: a record with no attacker (script, burn, trap damage).</summary>
+    /// <summary>ARC-AI-2112 (GW10): the source of the damage record (a spell's other object, else its caster) the damage end's guard witnesses read; null: a record with none (script, burn, trap damage).</summary>
     public string? Actor { get; init; }
 
     /// <summary>ARC-AI-2123 (GW8): a hit of 0 that left the object whole and changed nothing: it has no damage to log, float or run a break for; only the guard witnesses (mode 1, loud) read it. <see cref="Hit"/> is then an empty outcome.</summary>
@@ -588,6 +597,9 @@ public sealed record AreaObjectHit(string Id, ObjectHitOutcome Hit, SessionObjec
 /// <summary>ARC-COMBAT-025: one hit that reached an item (lying on the ground or worn): its cast id, the durability result and the host's steps.</summary>
 public sealed record AreaItemHit(string Id, ItemDurabilityResult Item, SessionObjectHostSteps Host)
 {
+    /// <summary>ARC-SCRIPT-4265 (OD15): as <see cref="AreaObjectHit.Breaker"/>; the host runs it for a lying item (a carried item's BUST point already ran inside the damage step).</summary>
+    public string? Breaker { get; init; }
+
     /// <summary>ARC-COMBAT-1138: the hit-point damage the item was struck with (the damage packet's, clamped as the session applies it), the number its floater shows.</summary>
     public int Amount { get; init; }
 }

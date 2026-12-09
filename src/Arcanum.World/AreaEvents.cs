@@ -37,13 +37,15 @@ public sealed class AreaEventWorld : ISessionScriptWorld, ISessionPartyEventWorl
     /// <param name="encounter">ARC-WORLD-1159: the viewer's encounter host; null or a null answer: no encounter roll.</param>
     /// <param name="newspaper">ARC-UI-1739: the module's written texts (the newspaper file's headlines), which arm the Newspapers chain and draw the default issue; null or a null answer: no chain is armed.</param>
     /// <param name="restock">ARC-WORLD-096: the restock host of the pass's session; null or a null answer: a restock event waits.</param>
+    /// <param name="bodyMayDestroy">ARC-SCRIPT-4203: asked before a decayed body is destroyed (<see cref="ISessionBodyWorld.BodyMayDestroy"/>); null: always destroyed.</param>
     /// <param name="itemScripts">ARC-MAGIC-1684: the shown map's item script host, which an NPC's best-items wield runs its items' move scripts through; null or a null answer: such an item is not moved.</param>
     /// <param name="callDialog">ARC-WORLD-2358: told the conversation an applied deferred call's run started (its dialog action, the original's opener 0x567460 inside the run), which the viewer opens at its next frame; null: such a conversation is not opened.</param>
     public AreaEventWorld(Func<IAreaEventObjects?> combat, Func<AreaConversationHost?> talk, Action<SessionScriptCall>? prepareCall = null,
         Func<bool>? lootShowsContainer = null, Func<ISessionAiWorld?>? ai = null, Func<ISessionCombatWorld?>? round = null,
         Func<AreaRestockHost?>? restock = null, Func<AreaEncounterHost?>? encounter = null, Func<Arcanum.Data.Written.WrittenTexts?>? newspaper = null,
-        Func<ISessionItemScriptHost?>? itemScripts = null, Action<Arcanum.Scripting.Scr.ScrDialogStart>? callDialog = null)
+        Func<ISessionItemScriptHost?>? itemScripts = null, Action<Arcanum.Scripting.Scr.ScrDialogStart>? callDialog = null, Func<SessionMapId, string, bool>? bodyMayDestroy = null)
     {
+        _bodyMayDestroy = bodyMayDestroy;
         _callDialog = callDialog;
         _itemScripts = itemScripts;
         _newspaper = newspaper;
@@ -74,6 +76,11 @@ public sealed class AreaEventWorld : ISessionScriptWorld, ISessionPartyEventWorl
 
     /// <summary>ARC-WORLD-1158: where a critter's body lies now, from the shown map's AI host (null without one, or for a critter it does not hold).</summary>
     public CellCoord? BodyCell(SessionMapId map, string entity) => (_ai?.Invoke() as ISessionBodyWorld)?.BodyCell(map, entity);
+
+    private readonly Func<SessionMapId, string, bool>? _bodyMayDestroy;
+
+    /// <summary>ARC-SCRIPT-4203: the destroy point of a decaying body, through the shown map's use-script host (<see cref="AreaUseScriptHost.DestroyPointAllows"/>); without one the body is destroyed.</summary>
+    public bool BodyMayDestroy(SessionMapId map, string entity) => _bodyMayDestroy?.Invoke(map, entity) ?? true;
 
     // ---- ARC-WORLD-096: the restock event's host, forwarded to the viewer's restock host ----
 

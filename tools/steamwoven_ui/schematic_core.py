@@ -35,6 +35,10 @@ DETAIL_CAP = 1.5
 DETAIL_ERODE = 6
 FLAT_CAP, FLAT_MEDIAN, FLAT_SIGMA = 1.0, 11, 3.6
 FLAT_EMBLEMS = frozenset({659})         # discipline title pages whose original is one smooth silhouette (set after a look at each)
+# A ring the generator turned the wrong way, mirrored by rule (owner, 2026-12-08), in units of the picture: columns left..right, rows above `bottom`, fading out over the
+# last `fade` units of it. It holds for the drawing the owner accepted (art 537: the first generation, whose lens ring stands above the mount lugs).
+MIRRORED_RINGS = {537: {"left": 9.12, "right": 38.66, "bottom": 83.3, "fade": 1.5}}
+RING_NOTE = "the lens ring is the drawing's own, mirrored by rule row by row (highlights too): it faces as in the original, its tilt and opening shape are not exact."
 BOUNDS = {"iou": 0.85, "outline_recall": 0.75, "contour_recall": 0.85, "shift": 0.5}
 
 
@@ -134,6 +138,40 @@ def warp(rgba: np.ndarray, params) -> np.ndarray:
     out = np.stack([ndi.map_coordinates(premultiplied[..., c], at, order=1, mode="constant") for c in range(4)], -1)
     alpha = out[..., 3:] / 255
     out[..., :3] = np.where(alpha > 1e-4, out[..., :3] / np.maximum(alpha, 1e-4), 0)
+    return out
+
+
+def mirror_rows(rgba: np.ndarray, region: dict) -> np.ndarray:
+    """Each row of the region mirrored about the centre of its own opaque pixels (alpha over 127), premultiplied, so the part keeps its outline and faces the other way.
+    A row without any takes the centre of the row above (the region's centre before the first); centres are averaged over 5 rows. Pixels outside the region stay as they are."""
+    left, right, bottom, fade = (region[k] * K for k in ("left", "right", "bottom", "fade"))
+    height, width = rgba.shape[:2]
+    columns = np.arange(max(int(np.ceil(left)), 0), min(int(right), width - 1) + 1)
+    rows = np.arange(min(int(np.ceil(bottom)), height))
+    low, high = max(int(left), 0), min(int(right) + 1, width)
+    centres = np.full(height, (left + right) / 2 - 0.5)
+    found = False
+    for y in range(min(int((region["bottom"] + 0.1) * K), height)):
+        opaque = np.flatnonzero(rgba[y, low:high, 3] > 127)
+        if len(opaque):
+            centres[y] = low + (opaque[0] + opaque[-1]) / 2
+            found = True
+        elif y:
+            centres[y] = centres[y - 1]
+    if not found:
+        raise InputError("the region to mirror has no opaque pixel")
+    centres = ndi.uniform_filter1d(centres, 5)
+    at = [np.repeat(rows[:, None], len(columns), 1).astype(float), 2 * centres[rows][:, None] - columns[None, :]]
+    premultiplied = rgba.astype(float)
+    premultiplied[..., :3] *= premultiplied[..., 3:] / 255
+    mirrored = np.stack([ndi.map_coordinates(premultiplied[..., c], at, order=1) for c in range(4)], -1)
+    part = np.ix_(rows, columns)
+    weight = np.clip((bottom - rows) / fade, 0, 1)[:, None, None]
+    mixed = premultiplied[part] * (1 - weight) + mirrored * weight
+    alpha = mixed[..., 3:] / 255
+    mixed[..., :3] = np.where(alpha > 1e-4, mixed[..., :3] / np.maximum(alpha, 1e-4), 0)
+    out = rgba.astype(float)
+    out[part] = np.where(weight > 0, mixed, out[part])
     return out
 
 
