@@ -197,6 +197,7 @@ public sealed partial class QuestWorld : IDisposable
     public void StartAi()
     {
         _kit.Bind();
+        OpenResidencyOnce();
         BuildAi();
         Driver.Frame.Register(new AreaAiFrameParticipant(() => _ai));
         Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), hero: () => Actions.Runs);
@@ -262,6 +263,8 @@ public sealed partial class QuestWorld : IDisposable
             // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).
             if (_ai is not null && _aiStale) { _aiStale = false; BuildAi(); }
             _kit.Drive(RunCompanionTile);
+            // The viewer's TouchAreaView: each frame the hero's view square touches its sectors (once the map has a cache).
+            if (_residencyOpened) NoteFolds(AreaResidency.TouchView(Session, new(MapNumber), _viewAt ?? HeroCell));
             Observe();
         }
     }

@@ -23,7 +23,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     private static readonly int[] HeartbeatReplies = [2, 14, 18, 39];
     private static readonly int[] PaymentReplies = [187, 192];
     private static readonly CellCoord Clinic = new(90218, 84155);
-    private static readonly CellCoord FarFromClinic = new(90266, 84170);
+    private static readonly CellCoord FarFromClinic = new(90250, 84179), OneTileCloser = new(90249, 84179), DocSector = new(90250, 84179);
     private const int ToTheClinic = 1200;
     private const int AtOnce = 300, ToTheBank = 900;
     // The robbery talk: the reply that agrees to throw in (the first of the list the turn offers), then the reply that sets off with no action of its own.
@@ -39,6 +39,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         new("#4142 entering the town: Virgil's new-sector script runs and he says his first-visit line", world =>
         {
             world.AddCompanion(Virgil);
+            world.UseResidency(); // ARC-SCRIPT-4310: the sector cache the viewer's AI host build opens, so a sector can be dropped and loaded again
             world.StartAi();
             world.Arrive();
             world.WaitUntil(() => world.Log.Of("said").Any(e => e.Subject == "1324"), 600);
@@ -85,14 +86,14 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
             world.WaitUntil(() => world.Flag(2108) && world.Dialog.Open is not null, 4000);
             world.ProbeFlag(2108);
         }, [new("tile-script", "pc", "90248,84177 ScriptEnded"), new("danger-hook", "1324", "13 RunDefault"), new("first-hit", "1324", "robber"), new("dying", "robber", "1323 RunDefault"),
-            new("dying", "robber", "1323 RunDefault"), new("danger-hook", "1324", "13 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("heartbeat-talk", "1280", "1280:2"), new("dialog-open", "1280"), new("flag", "2108", "set")]),
+            new("danger-hook", "1324", "13 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("danger-hook", "1324", "13 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("heartbeat-talk", "1280", "1280:2"), new("dialog-open", "1280"), new("flag", "2108", "set")]),
     ];
 
     // The payment talk, in the rule mode of the run: the original's rules are taken from here on (set-up), after the Steamwoven-only steps (the walk out of the house) that lead to the fight.
     private static QuestStep[] Payment(RuleMode mode) =>
     [
-        new("set-up: the talk ends where the owner's save had it, far from the clinic tile, beyond the 32 tiles in x of the far-walk rule (Doc stands there while the dialog is open)", world => world.PlaceNpc(Doc, FarFromClinic),
-            [new("npc-placed", "1280", "90266,84170 placed")]),
+        new("set-up: the talk ends where the owner's save had it, 32 tiles in x and 24 in y from the clinic tile, the cell of the owner's save (Doc stands there while the dialog is open): the far-walk rule's edge", world => world.PlaceNpc(Doc, FarFromClinic),
+            [new("npc-placed", "1280", "90250,84179 placed")]),
         .. mode == RuleMode.Original ? [new QuestStep("set-up: the original's rules from the payment talk on (ledger DOC4-DOC6)", world => world.UseRules(RuleMode.Original), [])] : Array.Empty<QuestStep>(),
         new("ARC-SCRIPT-4299 the payment talk (script 1280 line 2, node 186): the heartbeat disbanded Doc, the talk's end resumes line 22 and sends him to his clinic tile", world =>
         {
@@ -104,16 +105,48 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     private static QuestStep[] Tail(RuleMode mode) =>
     [
         .. mode == RuleMode.Original ? OriginalWalk() : SteamwovenWalk(),
+        .. OneTileCloser_(mode),
         new("the fight is over: Virgil follows the hero and can be talked to", world => world.TalkTo(Virgil), [new("dialog-open", "1324")]),
     ];
 
+    // The far-walk rule's edge (ledger DOC4): the search refuses an axis offset of 32 (the step before this one: Original stays, Steamwoven walks); one tile nearer the path plans in both modes. Steamwoven walks the whole way (the corridor);
+    // Original's walk is one planned run that ends part way (DOC4: "the run ends after about a second and each later standpoint step starts it again"), so the check is that Doc left the cell he was put on.
+    private static QuestStep[] OneTileCloser_(RuleMode mode) =>
+    [
+        new("ARC-SCRIPT-4310 the edge of the far-walk rule: Doc stands one tile nearer (31 in x) and a script's walk to the clinic tile plans in both rule modes (DOC4)", world =>
+        {
+            world.PlaceNpc(Doc, OneTileCloser);
+            world.WalkNpc(Doc, Clinic);
+            var range = mode == RuleMode.Original ? 30 : 1;
+            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - Clinic.X), Math.Abs(at.Y - Clinic.Y)) <= range, ToTheClinic);
+            world.ProbeNear(Doc, Clinic, range);
+        }, [new("npc-placed", "1280", "90249,84179 placed"), new("at", "1280", mode == RuleMode.Original ? "within 30 of 90218,84155" : "within 1 of 90218,84155")]),
+    ];
+
+    // The cells the hero's view visits to leave Doc's sector: ten of them load at least 20 sectors, more than the cache's 16 slots (a view square here spans two sectors), each four sectors from the last.
+    private static IEnumerable<CellCoord> AwayViews() => Enumerable.Range(1, 10).Select(i => new CellCoord(DocSector.X - 256 * i, DocSector.Y));
+
     private static QuestStep[] OriginalWalk() =>
     [
-        new("ARC-SCRIPT-4299 #4165 Original (ledger DOC4, DOC5): the far walk does not start, Doc stays where the talk ended (until the sector is loaded again, which the kit does not do)", world =>
+        new("ARC-SCRIPT-4299 #4165 Original (ledger DOC4): the far walk does not start at 32 tiles in x, Doc stays where the talk ended", world =>
         {
             world.Wait(ToTheClinic);
             world.ProbeBeyond(Doc, Clinic, 31);
-        }, [new("at", "1280", "beyond 31 of 90218,84155")]),
+            world.ProbeSector(DocSector);
+        }, [new("at", "1280", "beyond 31 of 90218,84155"), new("sector", "1410,1315", "loaded")]),
+        new("ARC-SCRIPT-4310 Original (ledger DOC5): the hero's view leaves, Doc's sector is dropped from the cache", world =>
+        {
+            foreach (var view in AwayViews()) { world.PanView(view); world.Wait(3); }
+            world.ProbeSector(DocSector);
+            world.Wait(80); // the sector stays away longer than 3,000 ms of game time: the fold of its return is marked (RL8)
+        }, [new("sector", "1410,1315", "dropped")]),
+        new("ARC-SCRIPT-4310 Original (ledger DOC5): the view comes back, the sector loads and folds, Doc's first tick runs the forced standpoint step and relocates him to the clinic tile", world =>
+        {
+            world.PanView(null);
+            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - Clinic.X), Math.Abs(at.Y - Clinic.Y)) <= 1, 200);
+            world.ProbeNear(Doc, Clinic, 1);
+            world.ProbeSector(DocSector);
+        }, [new("fold", "1410,1315", "marked=True"), new("at", "1280", "within 1 of 90218,84155"), new("sector", "1410,1315", "loaded")]),
     ];
 
     private static QuestStep[] SteamwovenWalk() =>

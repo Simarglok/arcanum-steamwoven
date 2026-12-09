@@ -126,6 +126,10 @@ public static class QuestProbes
         world.Note(new("hero-beside", dialogScript.ToString(), beside ? $"within {range}" : $"{hero.X},{hero.Y}"));
     }
 
+    /// <summary>Set-up (ARC-SCRIPT-4310): a script's walk of the NPC of <paramref name="dialogScript"/> to <paramref name="cell"/> (the AI host's <c>ScriptWalk</c>, as an action of its script asks for it), recorded as an <c>npc-walk</c> event with the host's answer.</summary>
+    public static void WalkNpc(this QuestWorld world, int dialogScript, CellCoord cell) =>
+        world.Note(new("npc-walk", dialogScript.ToString(), $"{cell.X},{cell.Y} {world.Ai.ScriptWalk(world.EntityOf(dialogScript), cell, false)}"));
+
     /// <summary>Records whether the NPC of <paramref name="dialogScript"/> stands within <paramref name="range"/> cells of <paramref name="cell"/> (an <c>at</c> event naming the cell), or else where it stands.</summary>
     public static void ProbeNear(this QuestWorld world, int dialogScript, CellCoord cell, int range)
     {
