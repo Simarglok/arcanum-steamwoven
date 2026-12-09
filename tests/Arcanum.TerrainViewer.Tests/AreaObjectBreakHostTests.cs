@@ -680,6 +680,23 @@ public sealed class AreaObjectBreakHostTests
     }
 
     [TestMethod]
+    public void The_hero_as_the_attacker_of_other_damage_is_the_bust_breaker_and_not_the_traps_triggerer()
+    {
+        // ARC-SCRIPT-4265 (OD15): a spell of the hero is no attack of the hero here; its hit names the hero as the breaker.
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var chest = Row(1, Container, 30001, 830);
+            var probe = new Probe();
+            var (host, traps) = Hosts(session, content, probe, true, chest);
+            var ran = AreaObjectBreakHost.Run(host, traps, chest, Both, byHero: false, ranged: false, session.Rules.Scripts, SessionSpellCaster.Hero);
+            CollectionAssert.AreEqual(new[] { "trap-none:30001:bust=False" }, probe.Order);
+            CollectionAssert.AreEqual(new[] { $"{Arcanum.Simulation.Ai.AiSchedulerRules.Pc}:4" }, probe.Damaged.ToArray(), "the PC is the triggerer of the script's action");
+            Assert.IsNotNull(ran.Bust?.Run);
+        });
+    }
+
+    [TestMethod]
     public void An_ordinary_trap_script_runs_on_an_attack_and_a_native_trap_without_a_cast_host_is_not_consumed()
     {
         WithContent(content =>

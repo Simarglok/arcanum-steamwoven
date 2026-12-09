@@ -2214,6 +2214,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>ARC-TECHNOLOGY-1760: the script reference of an object of the shown map by its script entity (<see cref="EntityId"/>), as a BUST breaker.</summary>
     public ScrObjectRef ObjectRef(string entity) => new(_shownMap, entity);
 
+    /// <summary>ARC-SCRIPT-4265 (OD15): a break's breaker by its entity as a BUST triggerer: the hero (<see cref="SessionEventKinds.PlayerEntity"/>) is <see cref="Pc"/>, any other an object of the shown map.</summary>
+    public ScrObjectRef BreakerRef(string entity) => entity == SessionEventKinds.PlayerEntity ? Pc : ObjectRef(entity);
+
     /// <summary>
     /// ARC-DEV-260 (ledger OD4, OD15): the BUST script (attachment point 30) of <paramref name="victim"/>, an object of the shown map, which the break
     /// (0x43F1C0) runs through the script dispatcher (0x441980) with <paramref name="breaker"/> as the triggerer (null: a break with no attacker,
@@ -2250,7 +2253,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public AreaScriptedUse RunHeldItemBust(string item, string? breaker, ScrRuleProfile rules)
     {
         ArgumentNullException.ThrowIfNull(item); ArgumentNullException.ThrowIfNull(rules);
-        var ran = RunBust(item, breaker is null ? null : breaker == SessionEventKinds.PlayerEntity ? Pc : ObjectRef(breaker), rules);
+        var ran = RunBust(item, breaker is null ? null : BreakerRef(breaker), rules);
         if (ran.Run is not null)
         {
             while (_heldItemBustRuns.Count >= MaxPendingDestroyRuns) _heldItemBustRuns.Dequeue();

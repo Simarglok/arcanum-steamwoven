@@ -103,6 +103,24 @@ public sealed class AreaSpellCastObjectDamageTests
     }
 
     [TestMethod]
+    public void AHitNamesTheDamagesAttackerAsTheBustBreakerByItsScriptEntity()
+    {
+        // ARC-SCRIPT-4265 (0x4B4390 -> 0x43F1C0, OD15): the break's breaker is the damage record's attacker; a strike's own attacker (a trap's shot) comes first for its target only; no attacker, no breaker.
+        var f = Create();
+        var door = f.Map.Id(f.Rows[0]);
+        var npc = f.Map.Id(f.Rows[3]);
+        var step = AttackResolver.DamageStep(new() { Attacker = new Combatant(), Target = new Combatant(), TargetKind = AttackTargetKind.OtherObject, Damage = DamageByType.Zero.With(DamageType.Normal, 2) });
+        string? Struck(string id, string? attacker) { Assert.IsTrue(f.Map.DamageObject(id, step, attacker)); return f.Map.TakeObjectHits().Single().Breaker; }
+
+        Assert.AreEqual(SessionSpellCaster.Hero, Struck(door, SessionSpellCaster.Hero));
+        Assert.AreEqual(AreaUseScriptHost.EntityId(f.Rows[3]), Struck(door, npc));
+        Assert.IsNull(Struck(door, null));
+        f.Map.DamageSource = (door, npc);
+        Assert.AreEqual(AreaUseScriptHost.EntityId(f.Rows[3]), Struck(door, null));
+        Assert.IsNull(Struck(f.Map.Id(f.Rows[1]), null), "the strike's attacker is for its target only");
+    }
+
+    [TestMethod]
     public void ADamageRecordsAttackerStaysOnTheHitWithTheWitnessStepsAndAScriptsHitHasNone()
     {
         // ARC-AI-2112 (GW10): a spell's damage record names its caster, so the hit carries the actor and the guard witness step (mode 1 whole, mode 0 broken); a script's record has no attacker.

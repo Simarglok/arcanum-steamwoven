@@ -47,8 +47,8 @@ public static class AreaObjectBreakHost
     /// <param name="traps">The shown map's trap host; null runs no trap.</param>
     /// <param name="byHero">The hero's attack broke the object (it is the BUST breaker).</param>
     /// <param name="ranged">The attack was ranged (it fires the trap with no triggerer).</param>
-    /// <param name="breaker">ARC-TECHNOLOGY-1760 (OD15): an object of the shown map that is the attacker of a hit that is not the hero's (a trap's shot: the shooter object), named by its script entity (<see cref="AreaUseScriptHost.EntityId"/>); it is the
-    /// BUST breaker when <paramref name="byHero"/> is false. Null: no attacker.</param>
+    /// <param name="breaker">ARC-TECHNOLOGY-1760, ARC-SCRIPT-4265 (OD15): the attacker of a hit that is no attack of the hero (a spell's caster, the hero included; a trap's shot: the shooter object), named by its script entity (<see cref="AreaObjectHit.Breaker"/>); it is the
+    /// BUST breaker when <paramref name="byHero"/> is false and does not reach the trap. Null: no attacker.</param>
     public static AreaObjectBreakRun Run(AreaUseScriptHost host, AreaTraps? traps, AreaObjectRecord row, SessionObjectHostSteps steps, bool byHero, bool ranged,
         ScrRuleProfile rules, string? breaker = null, Action? interrupt = null)
     {
@@ -64,7 +64,7 @@ public static class AreaObjectBreakHost
                 trapScript = host.RunTrapScript(row, triggerByHero ? host.Pc : null, rules);
         }
         if (Interrupts(steps)) interrupt?.Invoke();
-        if (steps.HasFlag(SessionObjectHostSteps.BustScript)) bust = host.RunBust(entity, byHero ? host.Pc : breaker is null ? null : host.ObjectRef(breaker), rules);
+        if (steps.HasFlag(SessionObjectHostSteps.BustScript)) bust = host.RunBust(entity, byHero ? host.Pc : breaker is null ? null : host.BreakerRef(breaker), rules);
         return new(entity, trap, trapScript, bust);
     }
 }
