@@ -257,6 +257,7 @@ public static class AreaArtGlyphs
         var lastIndex = line.FindLastIndex(placed => placed.Glyph.Frame != 1);
         if (lastIndex <= 0 || line[lastIndex].Glyph.AdvanceFine < 0) return 1;
         var (x, glyph) = line[lastIndex];
+        if (x <= 0) return 1;
         var limit = (width - slackPixels) * AreaArtGlyph.Fine;
         var end = x + Math.Max(glyph.AdvanceU, glyph.WidthU);
         if (end <= limit) return 1;

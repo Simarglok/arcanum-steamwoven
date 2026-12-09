@@ -37,12 +37,14 @@ public sealed class AreaArtFontFace
     // ARC-UI-4283: the HD text font's glyph of a frame now, null while the original's glyph draws (HD off, no font file, a face that is not the text font, a character the face lacks).
     private AreaHdTextGlyph? HdTextGlyph(int frame)
     {
-        if (!_hdTextTarget || AreaHdText.Source is not AreaHdTextFont { Active: true } font || font.Glyph(frame) is not { Rgba: not null } glyph)
+        if (!_hdTextTarget || AreaHdText.Source is not AreaHdTextFont { Active: true } font)
         {
             if (_hdTextFor is not null) { _hdTextFor = null; _hdTextTextures.Clear(); _hdTextCopies.Clear(); _hdTextScales.Clear(); }
             return null;
         }
         if (!ReferenceEquals(_hdTextFor, font)) { _hdTextFor = font; _hdTextTextures.Clear(); _hdTextCopies.Clear(); _hdTextScales.Clear(); }
+        // a frame the font lacks draws the original's glyph without touching the cache of the others (review)
+        if (font.Glyph(frame) is not { Rgba: not null } glyph) return null;
         return glyph;
     }
 
