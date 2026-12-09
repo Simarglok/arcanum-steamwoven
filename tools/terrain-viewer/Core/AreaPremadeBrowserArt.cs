@@ -152,15 +152,16 @@ public static class AreaPremadeBrowserArtLayout
                 // A space right after the broken word's last letter goes with it, so the next line does not start with it.
                 if (end + 1 < text.Length && text[end + 1] == ' ') end++;
             }
-            var line = new List<(int, AreaArtGlyph)>();
+            var fine = new List<(int FineX, AreaArtGlyph Glyph)>();
             var x = 0;
             for (var i = start; i <= end && i < text.Length; i++)
             {
                 var (advance, _, glyph) = Metrics(font, text[i]);
-                if (glyph is { } shown) line.Add((x, shown));
+                if (glyph is { } shown) fine.Add((x, shown));
                 x += advance;
             }
-            lines.Add(line);
+            AreaArtGlyphs.Squeeze(fine, width);
+            lines.Add(fine.Select(placed => AreaArtGlyphs.At(placed.FineX, placed.Glyph)).ToList());
             start = end + 1;
         }
         return true;
@@ -176,9 +177,9 @@ public static class AreaPremadeBrowserArtLayout
         {
             var character = text[i];
             if (character == '\n') return i;
-            var (advance, glyphWidth, _) = Metrics(font, character);
+            var (advance, glyphWidth, _) = BreakMetrics(font, character);
             if (character == ' ') candidate = i;
-            if (x + (i + 1 < text.Length ? advance : glyphWidth) > width) return candidate;
+            if (x + (i + 1 < text.Length ? advance : glyphWidth) > width * AreaArtGlyph.Fine) return candidate;
             x += advance;
             if (character == '-') candidate = i;
         }
@@ -192,15 +193,20 @@ public static class AreaPremadeBrowserArtLayout
         var x = 0;
         for (var i = start; i < text.Length; i++)
         {
-            var (advance, glyphWidth, _) = Metrics(font, text[i]);
-            if (x + glyphWidth > width) return Math.Max(start, i - 1);
+            var (advance, glyphWidth, _) = BreakMetrics(font, text[i]);
+            if (x + glyphWidth > width * AreaArtGlyph.Fine) return Math.Max(start, i - 1);
             x += advance;
         }
         return text.Length - 1;
     }
 
+    // ARC-UI-4283: the wrap measures with the original's glyphs (also for the HD text font), so every text breaks where it does with HD off.
+    private static (int Advance, int Width, AreaArtGlyph? Glyph) BreakMetrics(AreaArtFont font, char character) =>
+        character == '\t' ? (TabAdvance * AreaArtGlyph.Fine, 0, null) : font.Glyph(character, true) is { } glyph ? (glyph.AdvanceU, glyph.WidthU, glyph) : (0, 0, null);
+
+    // ARC-UI-4283: advances and widths are in fine units (1/16 original pixel; an original glyph's are its pixels times 16).
     private static (int Advance, int Width, AreaArtGlyph? Glyph) Metrics(AreaArtFont font, char character) =>
-        character == '\t' ? (TabAdvance, 0, null) : font.Glyph(character) is { } glyph ? (glyph.Advance, glyph.Width, glyph) : (0, 0, null);
+        character == '\t' ? (TabAdvance * AreaArtGlyph.Fine, 0, null) : font.Glyph(character) is { } glyph ? (glyph.AdvanceU, glyph.WidthU, glyph) : (0, 0, null);
 
     /// <summary>The effective stats of a hero definition at its start, in <see cref="StatOrder"/>: its stored stats under its race and
     /// gender effects (as the session's hero owner reads them, no context); null when the owner refuses them. ARC-UI-068: with the

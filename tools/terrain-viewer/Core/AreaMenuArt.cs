@@ -145,55 +145,129 @@ public static class AreaOptionsControlLayout
     }
 }
 
-/// <summary>One glyph of an art font: its frame's size and its advance (the frame header's centre x, ledger MW4).</summary>
-public readonly record struct AreaArtGlyph(int Frame, int Width, int Height, int Advance);
+/// <summary>One glyph of an art font: its frame's size and its advance (the frame header's centre x, ledger MW4).
+/// ARC-UI-4283: a glyph of the HD text font (<see cref="AreaHdText"/>) also carries its advance and width in 1/<see cref="Fine"/> original pixels
+/// (<see cref="AdvanceFine"/>, <see cref="WidthFine"/>; −1 for an original glyph, whose fine values are its pixel values times <see cref="Fine"/>), the
+/// fraction of a pixel its pen sits at in a laid-out line (<see cref="Sub"/>, 0 to <see cref="Fine"/> − 1) and the pixels its cell reaches left of the
+/// pen (<see cref="OffsetX"/>, zero or negative); <see cref="Width"/> and <see cref="Height"/> then are the cell's size, which the glyph's texture covers.</summary>
+public readonly record struct AreaArtGlyph(int Frame, int Width, int Height, int Advance, int AdvanceFine = -1, int WidthFine = -1, int Sub = 0, int OffsetX = 0)
+{
+    /// <summary>Fine units per original pixel of a laid-out HD text glyph.</summary>
+    public const int Fine = 16;
+
+    /// <summary>The advance in fine units.</summary>
+    public int AdvanceU => AdvanceFine >= 0 ? AdvanceFine : Advance * Fine;
+
+    /// <summary>The width a line counts for its last glyph, in fine units.</summary>
+    public int WidthU => WidthFine >= 0 ? WidthFine : Width * Fine;
+
+    /// <summary>The right end, in whole pixels, of the glyph placed with its pen at pixel <paramref name="x"/> (an original glyph: x + Width).</summary>
+    public int Right(int x) => x + (Sub + WidthU + Fine - 1) / Fine;
+
+    /// <summary>The same in fine units, not rounded up.</summary>
+    public int RightU(int x) => x * Fine + Sub + WidthU;
+}
 
 /// <summary>
 /// ARC-UI-058: an interface art font (ledger MW4): a character's glyph is frame (character − 31) of the art (0x535D10, the character
 /// as its byte); a text's width is the sum of its glyphs' advances (the frame header's centre x) except the last, which counts its
 /// width, and its height the glyphs' height (0x535390). A character above 255 or without a frame has no glyph and is skipped.
+/// ARC-UI-4283: for the text font (art 229, <see cref="AreaHdText.Mark"/>) while <see cref="AreaHdText.Source"/> is active (HD on and the font file read)
+/// the glyphs, their advances and their widths are the HD text font's, in fine units; the line height is the original's.
 /// </summary>
 public sealed class AreaArtFont
 {
     public const int FirstFrameCharacter = 31;
     private readonly IReadOnlyList<AreaInterfaceFrame> _frames;
+    private readonly bool _hdTarget;
 
-    public AreaArtFont(IReadOnlyList<AreaInterfaceFrame> frames) => _frames = frames ?? throw new ArgumentNullException(nameof(frames));
+    /// <param name="frames">The font's frames.</param>
+    /// <param name="allowHd">False for the original's own metrics even for the text font while the HD text font is on (the layout check's "before").</param>
+    public AreaArtFont(IReadOnlyList<AreaInterfaceFrame> frames, bool allowHd = true)
+    {
+        _frames = frames ?? throw new ArgumentNullException(nameof(frames));
+        _hdTarget = allowHd && AreaHdText.IsTarget(frames);
+    }
 
     /// <summary>ARC-UI-1877 (ledger WR21): the height of a line of this font as the text draw 0x535570 steps it, the height of the space glyph (frame 1); a font
     /// without a space frame or with an empty one uses its tallest glyph.</summary>
     public int LineHeight => _frames.Count > 1 && _frames[1].Height > 0 ? _frames[1].Height : _frames.Count == 0 ? 0 : _frames.Max(frame => frame.Height);
 
-    public AreaArtGlyph? Glyph(char character)
+    /// <summary>The glyph of a character. <paramref name="original"/>: the original's own metrics even for the HD text font (ARC-UI-4283: the
+    /// wrap decisions are the original's, so a text breaks where it breaks with HD off).</summary>
+    public AreaArtGlyph? Glyph(char character, bool original = false)
     {
         var frame = character - FirstFrameCharacter;
         if (character > 255 || frame < 0 || frame >= _frames.Count) return null;
         var art = _frames[frame];
+        if (!original && _hdTarget && AreaHdText.Source is { Active: true } source && source.Glyph(frame) is { } hd)
+        {
+            // A word space and a punctuation mark that ends a clause are never narrower than the original's (the HD font's own made words and the figure after "level:" run together).
+            var advance = frame == SpaceFrame || ",.:;!?".Contains(character) ? Math.Max(hd.AdvanceFine, art.HotX * AreaArtGlyph.Fine) : hd.AdvanceFine;
+            return new(frame, hd.CellWidth, hd.CellHeight, (advance + AreaArtGlyph.Fine / 2) / AreaArtGlyph.Fine, advance, hd.WidthFine, 0, hd.OffsetX);
+        }
         return new(frame, art.Width, art.Height, art.HotX);
     }
 
-    /// <summary>The glyphs of a text with their x from its left edge.</summary>
-    public IReadOnlyList<(int X, AreaArtGlyph Glyph)> Layout(string text)
+    private const int SpaceFrame = 1;
+
+    /// <summary>The glyphs of a text with their x from its left edge (a glyph of the HD text font at a fraction of a pixel has it in <see cref="AreaArtGlyph.Sub"/>).</summary>
+    public IReadOnlyList<(int X, AreaArtGlyph Glyph)> Layout(string text) => Layout(text, 0);
+
+    /// <summary>The same with a fit width (original pixels, 0: none): an HD text line whose last glyph would end within 2 pixels of it has its pen positions scaled down (<see cref="AreaArtGlyphs.Squeeze"/>).</summary>
+    public IReadOnlyList<(int X, AreaArtGlyph Glyph)> Layout(string text, int fitWidth)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var placed = new List<(int, AreaArtGlyph)>(text.Length);
+        var fine = new List<(int FineX, AreaArtGlyph Glyph)>(text.Length);
         var x = 0;
         foreach (var character in text)
         {
             if (Glyph(character) is not { } glyph) continue;
-            placed.Add((x, glyph));
-            x += glyph.Advance;
+            fine.Add((x, glyph));
+            x += glyph.AdvanceU;
         }
-        return placed;
+        if (fitWidth > 0) AreaArtGlyphs.Squeeze(fine, fitWidth);
+        return fine.Select(placed => AreaArtGlyphs.At(placed.FineX, placed.Glyph)).ToList();
     }
 
-    public (int Width, int Height) Measure(string text)
+    /// <param name="original">The original's own metrics even for the HD text font (the wrap decisions of a bubble).</param>
+    public (int Width, int Height) Measure(string text, bool original = false)
     {
-        var placed = Layout(text);
-        if (placed.Count == 0) return (0, 0);
-        var (x, last) = placed[^1];
-        return (x + last.Width, placed.Max(glyph => glyph.Glyph.Height));
+        ArgumentNullException.ThrowIfNull(text);
+        var (x, last, height, any) = (0, default(AreaArtGlyph), 0, false);
+        foreach (var character in text)
+        {
+            if (Glyph(character, original) is not { } glyph) continue;
+            if (any) x += last.AdvanceU;
+            (last, any) = (glyph, true);
+            height = Math.Max(height, glyph.Height);
+        }
+        return any ? ((x + last.WidthU + AreaArtGlyph.Fine - 1) / AreaArtGlyph.Fine, height) : (0, 0);
     }
+}
+
+/// <summary>ARC-UI-4283: where a glyph whose pen is at fine position <c>x</c> is placed: the whole pixels, and the fraction in the glyph's <see cref="AreaArtGlyph.Sub"/>.</summary>
+public static class AreaArtGlyphs
+{
+    /// <summary>ARC-UI-4283: a laid-out line of the HD text font whose last glyph that is not a space ends (pen or ink) closer than
+    /// <paramref name="slackPixels"/> to <paramref name="width"/> has its pen positions scaled down so that it does not (the wrap is the original's,
+    /// the wider HD glyphs are fitted to it); returns the scale (1: untouched, also for an original glyph).</summary>
+    public static double Squeeze(List<(int FineX, AreaArtGlyph Glyph)> line, int width, int slackPixels = 2)
+    {
+        var lastIndex = line.FindLastIndex(placed => placed.Glyph.Frame != 1);
+        if (lastIndex <= 0 || line[lastIndex].Glyph.AdvanceFine < 0) return 1;
+        var (x, glyph) = line[lastIndex];
+        if (x <= 0) return 1;
+        var limit = (width - slackPixels) * AreaArtGlyph.Fine;
+        var end = x + Math.Max(glyph.AdvanceU, glyph.WidthU);
+        if (end <= limit) return 1;
+        var scale = Math.Max(0.5, (limit - Math.Max(glyph.AdvanceU, glyph.WidthU)) / (double)x);
+        for (var i = 0; i < line.Count; i++) line[i] = ((int)Math.Round(line[i].FineX * scale), line[i].Glyph);
+        return scale;
+    }
+
+    public static (int X, AreaArtGlyph Glyph) At(int fineX, AreaArtGlyph glyph) =>
+        fineX % AreaArtGlyph.Fine == 0 ? (fineX / AreaArtGlyph.Fine, glyph) : (fineX / AreaArtGlyph.Fine, glyph with { Sub = fineX % AreaArtGlyph.Fine });
 }
 
 /// <summary>ARC-UI-058: the menu art read from the game folder (<see cref="AreaMenuArtLayout.ArtNumbers"/>).</summary>

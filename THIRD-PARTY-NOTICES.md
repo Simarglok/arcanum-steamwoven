@@ -15,3 +15,7 @@ Arcanum.Godot is built with Godot Engine 4.7.2 .NET. Godot is MIT licensed: http
 ## App icon
 
 [`assets/app-icon/steamwoven-icon-1024.png`](assets/app-icon/README.md) is derived from the emblem of *Arcanum: Of Steamworks and Magick Obscura*. It is not covered by the project's MIT licence; the game and its marks belong to their owners.
+
+## Alegreya
+
+[`assets/fonts/alegreya/`](assets/fonts/alegreya/README.md) holds Alegreya 2.009 (variable weight axis; Juan Pablo del Peral, Huerta Tipográfica), drawn in the HD interface in place of the bitmap text font. SIL Open Font License 1.1, no Reserved Font Name; the licence text [`OFL.txt`](assets/fonts/alegreya/OFL.txt) ships with the font in every package.

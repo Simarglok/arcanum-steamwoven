@@ -621,7 +621,7 @@ public partial class TerrainCanvas
         for (var index = visible.Length; index < _areaActive; index++)
         {
             var item = _areaItems[index];
-            item.Hide(); item.FrameTexture = null; item.HdScale = 1; item.TexturePad = 0; item.ReleaseMapping();
+            item.Hide(); item.FrameTexture = null; item.HdScale = 1; item.TexturePad = 0; item.LayerMask = null; item.ReleaseMapping();
         }
         // A hidden item beyond those may have been handed a state that a shown one held.
         for (var index = Math.Max(visible.Length, _areaActive); index < _areaItems.Count; index++)
@@ -644,6 +644,9 @@ public partial class TerrainCanvas
                 throw new InvalidOperationException("AREA_VISIBLE_TEXTURE_MISSING");
             // ARC-RENDER-3451: a composed chunk texture is padded; an HD one in its place is not.
             item.TexturePad = !mask && _areaChunkCommands.ContainsKey(command) ? AreaTerrainChunks.Apron : 0;
+            // ARC-RENDER-3452: the HD texture of a mixed chunk is the whole chunk, so a channel layer cuts it to the texels its own Legacy texture draws.
+            item.LayerMask = hd[index].Texture is not null && !mask && _areaChunkCommands.TryGetValue(command, out var layer) && layer.Split
+                ? new AreaLayerMask(texture, layer.Channel == AreaChunkChannels(layer.Chunk)[0]) : null;
             if (hd[index].Texture is { } hdTexture) { texture = hdTexture; item.HdScale = hdScale; item.TexturePad = 0; } else item.HdScale = 1;
             item.FrameTexture = texture; item.Command = command; item.Actor = isActor ? _actorPlan.Current : null; item.ShowGuide = _showActorGuides;
             // A roof is tinted by the outdoor light only (RF2); a covered tile's mask is black.

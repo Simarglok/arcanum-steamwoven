@@ -15,9 +15,28 @@ public partial class TerrainViewerApp
     private AreaTextFonts? _textFontsForSelfTest;
     internal AreaTextFonts? TextFontsForSelfTest { set => _textFontsForSelfTest = value; }
 
+    private bool _hdTextFontTried;
+
+    /// <summary>ARC-UI-4283: reads the HD text font (Alegreya SemiBold) once; without its file the text keeps the original's font (the source stays null).</summary>
+    internal void EnsureHdTextFont()
+    {
+        if (_hdTextFontTried) return;
+        _hdTextFontTried = true;
+        if (AreaHdText.Source is not null) return;
+        var data = AreaHdTextFont.ReadFile();
+        // A smoke run may measure another em (ARC_HD_TEXT_EM, original pixels) for the owner's size choice; a player's run never reads it.
+        var em = _nativeSmoke && double.TryParse(System.Environment.GetEnvironmentVariable("ARC_HD_TEXT_EM"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var measured)
+            ? measured : AreaHdTextFont.EmOriginalPixels;
+        var font = data is null || System.Environment.GetEnvironmentVariable("ARC_HD_TEXT_FONT") == "off" && _nativeSmoke ? null : AreaHdTextFont.FromData(data, AreaHdTextFont.OriginalLineHeight, em);
+        AreaHdText.Source = font;
+        GD.Print(font is null ? "ARC-UI-4283 HD text font: " + (data is null ? "file missing" : "off or unreadable") + ", the original's font stays"
+            : $"ARC-UI-4283 HD text font: Alegreya SemiBold {AreaHdTextFont.WeightAxis} read ({data!.Length} bytes), drawn with the HD interface on");
+    }
+
     /// <summary>The text fonts of the shown module, null without a game folder or when their art did not read.</summary>
     internal AreaTextFonts? TextFonts()
     {
+        EnsureHdTextFont();
         if (_textFontsForSelfTest is { } synthetic) return synthetic;
         var module = _arguments?.ModulePath;
         if (SelfTestBootstrap || module is null) return null;

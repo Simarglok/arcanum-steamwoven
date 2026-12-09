@@ -135,6 +135,20 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
     return part
 
 
+def schematic_page_parts() -> list[dict]:
+    """ARC-UI-2933: layers 1 and 3 of the schematic record constructor, in the box of `fixture.schem_page`; the viewer draws them from ARC-UI-4230 on."""
+    rows = (("fixture.schem_paper", "fixture", "window", "codex",
+             "the unruled parchment sheet at 193, 6 with the two component boxes and the bracket: a Codex blank sheet, tone and outline by rule (schematic_surface.py, ARC-UI-2933)"),
+            ("grid.schematic", "grid", "zone", "rule",
+             "the ruling of the sheet as its own SUBTRACTED layer in the sheet's box (RGB the levels taken away, alpha the coverage), by rule from art 365 (schematic_surface.py, ARC-UI-2933)"))
+    parts = []
+    for ident, kind, anchor, source, note in rows:
+        part = new_part(ident, kind, anchor, ["G15"], "BD-F", "BD-F", note, master=True, provenance=f"{source}:schematic_surface:{ident}")
+        part["size"], part["size_basis"] = list(fixtures.BY_ID["fixture.schem_page"].master), "placed"
+        parts.append(part)
+    return parts
+
+
 def new_parts() -> list[dict]:
     parts = [
         new_part(f"cap.{strip}_strip_{side}", "cap", f"{strip}-strip-{side}-end", [window], "BOARD", "B-BOARD",
@@ -145,6 +159,7 @@ def new_parts() -> list[dict]:
         parts.append(new_part(f"material.{material}", "material", "none", [], None, None,
                               "surface of the material sheet (#2455, #2456); no original art; size fixed with the sheet"))
     parts.extend(fixture_part(fixture) for fixture in fixtures.FIXTURES)
+    parts.extend(schematic_page_parts())
     for decor in ("corner_piece", "rivet"):
         parts.append(new_part(f"decor.{decor}", "decor", "none", [], None, "B-HARDWARE",
                               "ornament that is not hardware; no original art; size fixed by #2481"))
@@ -471,6 +486,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident in HARDWARE_RULE_PARTS:  # ARC-UI-3261 (B-HARDWARE slice 3): lens rings, slot insets, slot wood, plugs and small frames, by rule from the original's frames
             part["status"], part["provenance"] = "master", hardware_kit.provenance_of(ident)
             part["note"] = hardware_kit.note_of(ident)
+        if ident == "backdrop.schematic_base":  # ARC-UI-2933: the bare wood of the schematic window, no part in it
+            part["status"], part["provenance"] = "master", f"codex:schematic_surface:{ident}"
+            part["note"] = "method A (batch BD-F): the Codex wood alone, tone fitted to art 365 by schematic_surface.py (ARC-UI-2933); no part and no page in it, the lens a plain stretch of wood the viewer opens"
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"
@@ -486,7 +504,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
     for art, layers in (("335", hardware_build.layers_of("board.charcreatebottombar")), ("336", hardware_build.layers_of("board.charcreatetopbar")),
                         ("184", ["cap.bottom_strip_left", "cap.bottom_strip_right"] + hardware_build.layers_of("board.intbotom")),
                         ("185", ["cap.top_strip_left", "cap.top_strip_right"] + hardware_build.layers_of("board.inttop")),
-                        ("221", ["grid.inventory_cells"])):
+                        ("221", ["grid.inventory_cells"]), ("365", ["fixture.schem_paper", "grid.schematic"])):
         if art in by_art:  # the real census has them all (a test pins it)
             by_art[art]["layers"] = layers
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))

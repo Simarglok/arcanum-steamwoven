@@ -38,7 +38,7 @@ public partial class AreaArtTextBlock : Control
         foreach (var item in _items)
             foreach (var line in item.Lines)
             {
-                var span = line.Glyphs.Count == 0 ? 0 : line.Glyphs[^1].X + line.Glyphs[^1].Glyph.Width;
+                var span = line.Glyphs.Count == 0 ? 0 : line.Glyphs[^1].Glyph.Right(line.Glyphs[^1].X);
                 width = Math.Max(width, item.X + line.X + span);
                 height = Math.Max(height, item.Y + line.Y + item.LineHeight);
             }
