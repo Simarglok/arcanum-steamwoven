@@ -82,13 +82,30 @@ public sealed class BreakTakeOffTests
         Break(owner, HeroSide(owner));
         CollectionAssert.AreEqual(new[]
         {
-            $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"point {SessionScriptPoint.InsertItem}", "unwear kit:2 PLAYER True", "bust",
+            "unwear kit:2 PLAYER True", $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"point {SessionScriptPoint.InsertItem}", "bust",
         }.Select(line => line.Replace("PLAYER", SessionEventKinds.PlayerEntity)).ToArray(), log);
         Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
         Assert.IsTrue(owner.QueryHeroKit().Any(item => item.Entity == "kit:2"), "in the hero's pack");
         Assert.AreEqual(0, owner.QueryPlacedItems().Count);
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(0, restored.QueryEquipment().Worn.Count);
+    }
+
+    // ARC-SCRIPT-4273 (ledger BTO4): the normal take-off asks the unwear executor before its points, in the one path the break uses.
+    [TestMethod]
+    public void TheHerosNormalTakeOffRunsTheUnwearExecutorBeforeItsPoints()
+    {
+        var log = new List<string>();
+        using var owner = Wearing(log, out var host);
+        var off = owner.Unequip(owner.Version, EquipmentSlot.Armor, Accept, host, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, off.Disposition);
+        CollectionAssert.AreEqual(new[]
+        {
+            "unwear kit:2 PLAYER True", $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"point {SessionScriptPoint.InsertItem}",
+        }.Select(line => line.Replace("PLAYER", SessionEventKinds.PlayerEntity)).ToArray(), log);
+        Assert.AreEqual(1, off.ItemSpells.Count, "the executor's result is reported with the move");
+        Assert.AreEqual(owner.Version, off.Version);
+        Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
     }
 
     [TestMethod]
@@ -150,7 +167,7 @@ public sealed class BreakTakeOffTests
         Break(owner, side);
         CollectionAssert.AreEqual(new[]
         {
-            $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"point {SessionScriptPoint.InsertItem}", $"unwear {Vest} {Golem} True", "bust",
+            $"unwear {Vest} {Golem} True", $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"point {SessionScriptPoint.InsertItem}", "bust",
         }, log);
         Assert.IsFalse(Listed(owner).Worn);
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));

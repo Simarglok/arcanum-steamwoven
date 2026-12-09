@@ -498,8 +498,10 @@ public sealed partial class GameSessionOwner
     /// original's removal and insertion do (wield off 25, remove item 28, insert item 21; ledger IE6, WE7); without a host such an item is
     /// refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>).
     /// ARC-MAGIC-020: an item whose spells run (a run with it as source) needs <paramref name="triggers"/>, else
-    /// <see cref="GameSessionFailure.ItemEffectUnsupported"/>; after the move the host's unwear executor runs (0x4CBFC0,
-    /// <see cref="EquipmentMutationResult.ItemSpells"/>), in the original inside the unwield before its light and scripts.
+    /// <see cref="GameSessionFailure.ItemEffectUnsupported"/>; once the checks accept, the host's unwear executor runs (0x4CBFC0,
+    /// <see cref="EquipmentMutationResult.ItemSpells"/>) before the item's points 25, 28 and 21, as the original's unwield does
+    /// (ARC-SCRIPT-4273, ledger BTO4); a move the scripts refuse afterwards still reports what the executor did. The removal spell steps
+    /// (0x457450, the drop withdrawal) are not run: no installed wearable reaches them (ledger BTO7).
     /// ARC-UI-019: with <paramref name="gridSlot"/> the item goes to that slot of the hero's grid (the window's release of a worn item on the
     /// grid, ledger IW4): a slot outside the grid is <see cref="GameSessionFailure.InvalidItem"/>, and after the no-drop refusal its rectangle
     /// must lie inside the grid on cells no other item holds (<see cref="GameSessionFailure.GridCellsTaken"/>); without it the item takes the
@@ -510,10 +512,11 @@ public sealed partial class GameSessionOwner
     public EquipmentMutationResult Unequip(GameSessionVersion expected, EquipmentSlot slot, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts = null,
         ISessionItemTriggers? triggers = null, int? gridSlot = null)
     {
-        var result = UnequipMove(expected, slot, insertCheck, scripts, triggers, gridSlot);
-        if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.Displaced is not { } item) return result;
-        return result with { ItemSpells = [triggers.Withdraw(ItemSpellTriggerRules.Unwear, item, SessionEventKinds.PlayerEntity)], Version = Version };
+        return UnequipMove(expected, slot, insertCheck, scripts, triggers, gridSlot);
     }
+
+    // The most revisions the unwear executor can make (an interrupt and a start for each of the item's spell slots), kept free before it runs.
+    private const long ExecutorRevisions = 64;
 
     private EquipmentMutationResult UnequipMove(GameSessionVersion expected, EquipmentSlot slot, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts,
         ISessionItemTriggers? triggers, int? gridSlot)
@@ -539,6 +542,19 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (_revision != revision) return RejectWear(GameSessionFailure.StaleVersion, verdict: verdict);
         if (verdict != SessionInsertVerdict.Accepted) return RejectWear(GameSessionFailure.InsertRefused, verdict: verdict);
+        // ARC-SCRIPT-4273 (ledger BTO4, PI2): the unwield runs the unwear executor (0x4CBFC0) before the wield-off point 25 and the points after it, so a script reads what the spell changed. The
+        // executor acts at once (its runs revise the session), so what comes after it reads the revision again; a move refused later still reports what the executor did.
+        // The light needs no step here: it is read from what is worn, and the item's removal leaves it with the rest.
+        IReadOnlyList<SessionItemTriggerResult> unwear = [];
+        if (triggers is not null)
+        {
+            if (_revision >= long.MaxValue - ExecutorRevisions) return RejectWear(GameSessionFailure.RevisionExhausted, verdict: verdict);
+            unwear = [triggers.Withdraw(ItemSpellTriggerRules.Unwear, current.Entity, SessionEventKinds.PlayerEntity)];
+            ThrowIfDisposed();
+            revision = _revision;
+        }
+        EquipmentMutationResult Done(EquipmentMutationResult result) => result with { ItemSpells = unwear, Version = Version };
+        if (_revision >= long.MaxValue) return Done(RejectWear(GameSessionFailure.RevisionExhausted, verdict: verdict));
         if (scripts is not null && current.ScriptPoints.Count > 0)
         {
             var (map, flagVersion) = (_actor.Map, _flags.Version);
@@ -548,22 +564,22 @@ public sealed partial class GameSessionOwner
             InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: false);
             ThrowIfDisposed();
             if (_revision != revision || _actor.Map != map || _flags.Version != flagVersion)
-                return RejectWear(GameSessionFailure.StaleVersion, verdict: verdict) with { Scripts = runs.Runs };
+                return Done(RejectWear(GameSessionFailure.StaleVersion, verdict: verdict) with { Scripts = runs.Runs });
             runs.Prepare();
-            if (runs.Failure != GameSessionFailure.None) return RejectWear(runs.Failure, verdict: verdict) with { Scripts = runs.Runs };
+            if (runs.Failure != GameSessionFailure.None) return Done(RejectWear(runs.Failure, verdict: verdict) with { Scripts = runs.Runs });
             runs.Commit();
             _equipment.Worn.Remove(slot);
             if (gridSlot is { } into) _inventory.Grid[current.Entity] = new(current.Entity, into, width, height);
             else PlaceInGrid(current.Entity, null);
             Revise();
-            return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current.Entity, verdict, Version)
-                { Scripts = runs.Runs, Messages = runs.Messages };
+            return Done(new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current.Entity, verdict, Version)
+                { Scripts = runs.Runs, Messages = runs.Messages });
         }
         _equipment.Worn.Remove(slot);
         if (gridSlot is { } target) _inventory.Grid[current.Entity] = new(current.Entity, target, width, height);
         else PlaceInGrid(current.Entity, null);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current.Entity, verdict, Version);
+        return Done(new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current.Entity, verdict, Version));
     }
 
     // ARC-MAGIC-020: whether a spell run has the item as its source (its wear spell runs, or ran and is still in the table).
