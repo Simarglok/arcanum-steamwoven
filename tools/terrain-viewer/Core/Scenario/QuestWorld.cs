@@ -56,6 +56,9 @@ public sealed partial class QuestWorld : IDisposable
     public AreaInventoryHost Inventory { get; }
     public AreaCombatHost Combat { get; }
     public AreaConversationHost Talk { get; }
+    /// <summary>ARC-SCRIPT-4308: the can-speak test the viewer asks before it opens a talk (the shared <see cref="AreaCanSpeak"/>), over this world's session, hosts and companions.</summary>
+    public AreaCanSpeak CanSpeak => _canSpeak ??= new(() => Session, () => Combat, () => _ai, speaker => Inventory.IsDeadNpc(Session, MapNumber, speaker.Row.Key), key => _kit?.Group?.InterruptGoals(key));
+    private AreaCanSpeak? _canSpeak;
     public AreaUseScriptHost Use { get; }
     public AreaEventWorld Events { get; }
     public AreaFrameDriver Driver { get; }
