@@ -3092,8 +3092,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         ApplyFadeAtAction = fade => ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs),
     };
 
-    private bool ApplyAtActionOrFollow(ScrObjectStateRequest request) =>
-        request.Change == ScrObjectStateChange.MakeFollow ? MakeFollowRefusal(request) is null && ApplyObjectState(request) : ApplyAtAction(request);
+    // ARC-SCRIPT-4357 (ledger IAT11): a kill, a toggle state and a destroy of these runs also apply at their line, planned as one request by the same ObjectStateRefusal the finish uses and
+    // applied by the same ApplyObjectState, so the scripts they raise (dying, destroy, bust) run inside the action, before the next line (NSC1). A request the host cannot plan is collected,
+    // and the finish refuses the run as before.
+    private bool ApplyAtActionOrFollow(ScrObjectStateRequest request) => request.Change switch
+    {
+        ScrObjectStateChange.MakeFollow => MakeFollowRefusal(request) is null && ApplyObjectState(request),
+        ScrObjectStateChange.Kill or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Destroy => ObjectStateRefusal([], [request]) is null && ApplyObjectState(request),
+        _ => ApplyAtAction(request),
+    };
 
     private bool ApplyAtAction(ScrObjectStateRequest request)
     {

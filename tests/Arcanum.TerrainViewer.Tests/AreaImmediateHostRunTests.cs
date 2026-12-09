@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass, DoNotParallelize]
 public sealed class AreaImmediateHostRunTests
 {
-    private const int FadeSeconds = 2000, FadeThenCall = 920, CallThenFade = 921, FollowThenLoop = 922, ChosenFlag = 2350;
+    private const int FadeSeconds = 2000, FadeThenCall = 920, CallThenFade = 921, FollowThenLoop = 922, ChosenFlag = 2350, KillThenFlag = 923, FlagThenKill = 924, ToggleThenRead = 925, DestroyThenFlag = 926;
 
     private static AreaUseScriptHost Host(GameSessionOwner session, Arcanum.Data.Scripts.ScriptContent content, params Arcanum.Data.Area.AreaObjectRecord[] shown) =>
         new(session, 1, shown, [], content, new AreaScriptWorld(() => new CellCoord(12, 20), _ => false, _ => null, () => null));
@@ -66,6 +66,51 @@ public sealed class AreaImmediateHostRunTests
         var ran = host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
         Assert.IsTrue(host.GlobalFlag(ChosenFlag), "the loop ran over the new follower");
+    });
+
+    // ARC-SCRIPT-4357 (ledger IAT11): a kill, a toggle state and a destroy of these runs apply at their line: they are no collected request, and they happen before a later line's effect.
+    [TestMethod, DataRow(Kind.Heartbeat), DataRow(Kind.NewSector)]
+    public void A_kill_applies_at_its_line_before_a_later_flag_write_and_after_an_earlier_one(Kind kind) => AreaHeartbeatScriptTests.WithContent(content =>
+    {
+        foreach (var (script, flagAtKill) in new[] { (KillThenFlag, false), (FlagThenKill, true) })
+        {
+            using var session = ConversationSessionFixture.Create();
+            var row = AreaHeartbeatScriptTests.Row(1, 16, script, point: kind == Kind.NewSector ? ScrPoint.NewSector : ScrPoint.Heartbeat);
+            AreaUseScriptHost? host = null;
+            var seen = new List<bool>();
+            host = new(session, 1, [row], [], content, new AreaScriptWorld(() => new CellCoord(12, 20), _ => false, _ => null, () => null, obj => { seen.Add(host!.GlobalFlag(ChosenFlag)); return true; }));
+            var ran = kind == Kind.NewSector ? host.RunNewSector(new(1, AreaHeartbeatScriptTests.Entity(1)), session.Rules.Scripts) : host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            CollectionAssert.AreEqual(new[] { flagAtKill }, seen, script == KillThenFlag ? "the kill is applied at its line, before the later flag write" : "the earlier flag write is collected, so the kill follows it");
+            Assert.AreEqual(script == FlagThenKill, ran.Run!.Effects.ObjectStates.Count > 0, "a kill applied at its line is no collected request");
+            Assert.IsTrue(host.GlobalFlag(ChosenFlag));
+        }
+    });
+
+    [TestMethod]
+    public void A_toggle_state_applies_at_its_line_so_the_next_line_reads_the_host() => AreaHeartbeatScriptTests.WithContent(content =>
+    {
+        using var session = ConversationSessionFixture.Create();
+        var row = AreaHeartbeatScriptTests.Row(1, 16, ToggleThenRead);
+        var host = Host(session, content, row);
+        var ran = host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
+        Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+        Assert.AreEqual(0, ran.Run!.Effects.ObjectStates.Count, "applied at its line, not collected");
+        Assert.IsTrue(host.GlobalFlag(ChosenFlag), "the next line read the switched-off state");
+        Assert.AreEqual(true, host.IsSwitchedOff(AreaHeartbeatScriptTests.Ref(1)));
+    });
+
+    [TestMethod]
+    public void A_destroy_applies_at_its_line_and_the_run_goes_on_with_the_same_handle() => AreaHeartbeatScriptTests.WithContent(content =>
+    {
+        using var session = ConversationSessionFixture.Create();
+        var row = AreaHeartbeatScriptTests.Row(1, 16, DestroyThenFlag);
+        var host = Host(session, content, row);
+        var ran = host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
+        Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+        Assert.IsFalse(ran.Run!.Effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Destroy), "applied at its line, not collected");
+        Assert.IsTrue(host.GlobalFlag(ChosenFlag), "the run went on after the destroy (NSC7)");
+        Assert.IsTrue(AreaUseScriptHost.Destroyed(session, 1, AreaHeartbeatScriptTests.Entity(1)));
     });
 
     [TestMethod]
