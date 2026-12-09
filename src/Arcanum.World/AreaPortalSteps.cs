@@ -36,7 +36,7 @@ public static class AreaPortalSteps
     }
 
     /// <summary>
-    /// ARC-AI-4169 (ledger DN3): a follower's own walk starts a step: each closed door the step crosses is used by the follower (the door's trap and use script, 0x428A10) and starts its opening run, as an NPC's opener goals do;
+    /// ARC-AI-4169 (ledger DN3): a follower's own walk starts a step: each closed door the step crosses is used by the follower (the door's trap and use script) and starts its opening run, as an NPC's opener goals do;
     /// false (<c>Allowed</c>) when a use refuses, so the step does not go. A door already running is left to its run. Every use comes first, so a step that a second door refuses leaves the first one shut.
     /// </summary>
     public static (bool Allowed, IReadOnlyList<(AreaPortal Portal, bool Started)> Opened) OpenForFollower(AreaPortals portals, GameSessionOwner session, AreaDoorHost doors, string entity, AreaStepAssessment step)
