@@ -316,7 +316,8 @@ public partial class TerrainViewerApp
             AreaSmokeClick(point);
             if (talk == AreaHoverAction.Talk) AreaSmokeFramesUntilConversation();
             Require(talk == AreaHoverAction.Talk ? ConversationOpen : _heroRunsHost?.TalkTarget == TalkTargetOf(speaker), "the press did what the cursor showed");
-            if (ConversationOpen) EndConversation();
+            // ARC-UI-4283: ARC_AREA_HOVER_CAPTURE also saves the open dialog, for the look of the dialog text (never judged).
+            if (ConversationOpen) { await Capture("virgil-dialog"); EndConversation(); }
             CancelTalkApproach("ARC-UI-005 smoke"); StopWorldRoute("ARC-UI-005 smoke");
 
             // The cave entrance: use within range 2, else walk to use.

@@ -427,6 +427,8 @@ public static class AreaInterfaceArt
                 frames.Add(UiSourceArtNames.Note(new(frame.Width, frame.Height, rgba, frame.Frame.HotX, frame.Frame.HotY,
                     Arcanum.Data.Hd.HdInterfaceKey.Query(identity, i, frame.Width, frame.Height, rgba)), UiSourceArtNames.ArtLabel(number, name, i)));
             }
+            // ARC-UI-4283: the text font (art 229) is the one the HD text font replaces while the HD interface is on.
+            if (AreaHdText.IsTargetArt(number, name)) AreaHdText.Mark(frames);
             return new(number, AreaInterfaceArtStatus.Ready, name, frames, $"{path} {count} frames", metadata.Header.FramesPerSecond,
                 identity);
         }
