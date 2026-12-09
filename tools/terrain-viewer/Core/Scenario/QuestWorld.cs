@@ -216,7 +216,7 @@ public sealed partial class QuestWorld : IDisposable
     }
 
     /// <summary>The map the home of the companion <paramref name="opener"/> names (a carried one), else null.</summary>
-    internal int? CompanionHomeMap(string opener) => _kit?.Group?.Companions.FirstOrDefault(c => c.Entity == opener)?.Template.Home.RuntimeMap;
+    internal int? CompanionHomeMap(string opener) => _kit?.Group?.Companions.FirstOrDefault(c => c.Entity == opener)?.Template.Home.RuntimeMap is { } home && home != MapNumber ? home : null; // as the viewer's: null for a companion of the shown map
 
     /// <summary>The group of the hero's companions of the moment.</summary>
     public AreaCompanionGroup? Group() => _kit.Group;
