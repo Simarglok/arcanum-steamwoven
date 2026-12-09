@@ -52,9 +52,24 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 | Original: Doc stays | DOC4, DOC5 (`FarNpcWalkDoesNotStart`): the same, after `UseRules(Original)` (second test, rules taken from the payment talk on) | `at 1280` beyond 31 of 90218,84155; the reload of his sector that starts the walk (DOC5) is not run |
 | After the fight | #4145: Virgil follows the hero and a talk click on him opens his dialog | `dialog-open 1324` |
 
-Not in this slice (follow-ups under #4147): the herbalist's dialog 1040 (#4187, [#4300](https://github.com/Simarglok/arcanum-steamwoven/issues/4300)) and the halfling #4146 (#4294).
+Not in this slice (follow-ups under #4147): the halfling #4146 (#4294). The herbalist's dialog 1040 (#4187) is the scenario below.
 The Doc Roberts steps before the robbery used to end at his post (90218, 84155), which is where script 1342 sends him after the first talk; without the NPC tile scripts the kit never ran script 1654, which is
 what moves him on to the bank front in the viewer (the owner's play of 2026-12-05 had the hero talk to him there).
+
+## The herbalist's talk (`QuestScenarioHerbalistRealDataTests`, ARC-SCRIPT-4300)
+
+The talk of owner reports 2026-12-06 19-31-08, 19-45-55 and 19-47-40 (#4187), on the same shown map and the same kit as the chain above, four worlds (one per way of handing over the items). The hero starts where the chain does, 22 cells
+south of him, and walks to him through the shop's doors (`door-open` runs of the portals) by the talk click; the replies are the real path of the dialog, not a set-up of the quest state.
+
+| Step | What it covers | Events (ids) |
+| --- | --- | --- |
+| The click on him | the hero walks through the shop's door and stands beside him (one cell); the talk opens | `dialog-open 1040`, `hero-beside 1040 within 1` |
+| The first talk | the replies that accept quest 1037: the hub's replies 2, 17, 33, 105 (set lf10), 205 and 354 (node 357 sets lf13), exit 358 (lf18, quest accepted); the low-intelligence hero's replies 6, 408, 419, 425, 441, 446, 453 | replies, `dialog-end 1040`, `quest 1037 Accepted` |
+| Set-up: the quest items | Bessie's shoe (name 5606) and the camera (name 5607) come from other quests the kit does not reach: they are created for the hero (`QuestActions.GiveItem`, as `AreaDialogShopStockRealDataTests` does) | `item-given` |
+| The second talk and the hand-over | the hub reply 37 (camera, line 8), 38 (shoe, line 16), 39 and node 374's reply 375 (both, camera first, line 8) and, for the low-intelligence hero, reply 422 (both at once, line 24): the hero hands the item over, the script resumes, `TransferNamedItem` moves it from him into his shop container, the follow-up node opens and the quest completes | `resumed 1040 line 8\|16\|24 Started`, `dialog-open 1040`, no `refused` (a refusal shows its reason: script, line, command, as the log and the bug report do, #4217), the item `stock` and the other one still with the hero, `quest 1037 Completed`, the exit's resume (line 15 or 23) |
+
+Reverted locally (never committed): PR #4222 (`TransferNamedItem`, `GameSessionScriptItems.cs`): all four hand-over steps fail with `refused 1040 ... transfer item between ... neither the hero, is not modelled`, `resumed ... ScriptEffectsRejected`, the item still with him and the
+quest `Accepted`; the steps before them pass.
 
 Each fix was reverted locally, one at a time, and the scenario failed on exactly its step: #4142 by reversing the `AreaCombat.Facts(entity)` change of PR #4152 (ARC-SCRIPT-4298: with it reversed the robbery fight step fails too, Virgil never hits a robber: his AI tick is dropped), #4143 by making `AreaTalkPresentation`
 show a window for `ScriptEnded`, #4144 by dropping the `ScriptWalk` flag of the script walk and the Steamwoven fall back of `MayPassWithoutWayAround` (the step "Doc leaves the house at once" fails: he stands still).
@@ -102,5 +117,8 @@ Arcanum.World and retires the twin. The places:
   is an item hand-over, `in -n`, that needs the item script host: `AreaInventoryHost` gets the script content and `ShownScripts` here as the viewer gives them); the AI host gets the NPC sheet of the viewer (`AreaFollowerSheet`) because a hurt
   Doc heals himself (a heal needs the sheet; without it the failed attempt repeats and the script walk never runs). Doc is stood 48 tiles in x from the clinic by `PlaceNpc` while the talk is open, not 32 as in the owner's save, whose cell the kit does not have;
   the far walk starts from an offset of 32 and the planner reaches nearer cells (22 tiles: both rule modes walk home).
+- **The herbalist (ARC-SCRIPT-4300).** Nothing new was lifted: the click, the door crossing and the talk are the paths above. The kit adds `QuestWorld.Open(..., intelligence)` (the hero's intelligence picks the dialog's reply set), the `refused` event
+  (the shared refusal record's entries while a world is open, which clears the record at the open), the set-up `QuestActions.GiveItem` (the viewer's items come from other quests and shops) and `ShopContainer` (the container within ten cells of the NPC that lists wares, as the opt-in shop
+  test finds it). The hero talks from the cell the kit's approach picks for a speaker (as the viewer's), and a barter or another window the dialog's replies could open is not opened (the viewer's window ends are not in `QuestTalk`).
 - **Original mode.** The world is built with Steamwoven rules; the Original test switches the session's rules after the Steamwoven-only steps (the walk out of the house, SW1/DW3). The sector reload that starts the walk in the original (DOC5) is not run.
 - **Clock and session.** A synthetic clock profile and an invented half-elf hero; frames are 50 ms of host time with the frame step's clocks.

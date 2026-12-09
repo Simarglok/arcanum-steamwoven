@@ -41,7 +41,13 @@ public sealed partial class QuestWorld : IDisposable
     {
         _stack = stack; _content = content; Session = session; Area = area; Steps = steps; Map = map; Inventory = inventory; Combat = combat; Talk = talk; Use = use;
         Events = events; Driver = driver; Hero = hero; Launch = launch;
+        // ARC-SCRIPT-4300: a refused run names its reason in the step's events (the record the viewer's log and bug report read, ARC-SCRIPT-4217).
+        _refused = entry => Note(new("refused", entry.Script.ToString(), entry.Format()));
+        ScrRefusalRecord.Shared.Clear(); // the record dedups by reason: an earlier world's entry would hide this one's
+        ScrRefusalRecord.Shared.Added += _refused;
     }
+
+    private readonly Action<ScrRefusalEntry> _refused;
 
     public GameSessionOwner Session { get; }
     public AreaLoadResult Area { get; }
@@ -76,7 +82,7 @@ public sealed partial class QuestWorld : IDisposable
     public CellCoord HeroCell => Chart.ToWorld(((AreaGridSession)Hero.Session!).State.CommittedCell) is var cell ? new(checked((int)cell.X), checked((int)cell.Y)) : default;
 
     /// <summary>Opens the shown map <paramref name="mapName"/> of the installed game in <paramref name="root"/> around the world cell <paramref name="arrival"/> and puts the hero there.</summary>
-    public static QuestWorld Open(string root, string mapName, CellCoord arrival)
+    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8)
     {
         var module = Path.Combine(root, "modules", "Arcanum.dat");
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
@@ -89,7 +95,7 @@ public sealed partial class QuestWorld : IDisposable
         var content = ScriptContent.Over(stack);
         var records = new AreaMapRecords(launch, near: _ => arrival).Load(area.Snapshot.RuntimeMap, CancellationToken.None).Map
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
-        var session = QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y));
+        var session = QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence);
         var near = new EntityNear(arrival);
         var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
         if (inventory.Attach(session) != GameSessionFailure.None) throw new InvalidOperationException("QUEST_INVENTORY");
@@ -407,5 +413,5 @@ public sealed partial class QuestWorld : IDisposable
         return outcome;
     }
 
-    public void Dispose() => _stack.Dispose();
+    public void Dispose() { ScrRefusalRecord.Shared.Added -= _refused; _stack.Dispose(); }
 }

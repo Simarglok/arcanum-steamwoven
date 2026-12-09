@@ -1,4 +1,5 @@
 using Arcanum.Scripting.GlobalFlags;
+using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
@@ -61,6 +62,24 @@ public static class QuestActions
         return world.Dialog.Open is null;
     }
 
+    /// <summary>The set-up that gives the hero a quest item by its name (the viewer gives it through a script's create item; the scenario's chain does not reach the place that does), as the opt-in shop test does.</summary>
+    public static void GiveItem(this QuestWorld world, int name, int description)
+    {
+        var made = world.Session.CreateItemForHero(world.Session.Version, new(SessionItemType.Generic, QuestItemPrototype, name, description), _ => SessionInsertVerdict.Accepted);
+        if (made.Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException($"QUEST_GIVE_ITEM {name} {made.Disposition}");
+        world.Note(new("item-given", name.ToString(), "hero"));
+    }
+
+    private const int QuestItemPrototype = 15085;
+
+    /// <summary>The shop container beside the NPC of <paramref name="dialogScript"/>: a container within ten cells of him that lists wares in the session (his stock), or null.</summary>
+    public static string? ShopContainer(this QuestWorld world, int dialogScript)
+    {
+        var speaker = world.Speaker(dialogScript);
+        return world.Area.Snapshot.Objects.Where(row => row.Type == 2 && Math.Abs((row.WorldX ?? 0) - (speaker.Row.WorldX ?? 0)) <= 10 && Math.Abs((row.WorldY ?? 0) - (speaker.Row.WorldY ?? 0)) <= 10)
+            .Select(AreaUseScriptHost.EntityId).FirstOrDefault(id => world.Session.QueryHolderItems(id) is { Count: > 10 });
+    }
+
     public static void Place(this QuestWorld world, CellCoord cell)
     {
         if (!world.Actions.Place(cell)) throw new InvalidOperationException($"QUEST_PLACE {cell}");
@@ -77,6 +96,25 @@ public static class QuestActions
 
 public static class QuestProbes
 {
+    /// <summary>Where the quest item <paramref name="name"/> is now (an <c>item</c> event: <c>hero</c>, <c>npc</c> for the NPC of <paramref name="dialogScript"/>, <c>stock</c> for the shop container beside him, or <c>none</c>).</summary>
+    public static void ProbeItem(this QuestWorld world, int dialogScript, int name)
+    {
+        var holder = world.EntityOf(dialogScript);
+        var where = world.Session.QueryNamedItem(null, name) is not null ? "hero"
+            : world.Session.QueryNamedItem(holder, name) is not null ? "npc"
+            : world.ShopContainer(dialogScript) is { } chest && world.Session.QueryHolderItems(chest)!.Any(item => item.Facts.Kind.Name == name) ? "stock" : "none";
+        world.Note(new("item", name.ToString(), where));
+    }
+
+    /// <summary>Records whether the hero stands within <paramref name="range"/> cells of the NPC of <paramref name="dialogScript"/> (a <c>hero-beside</c> event), or else where it stands.</summary>
+    public static void ProbeHeroBeside(this QuestWorld world, int dialogScript, int range)
+    {
+        var at = world.CellOf(world.EntityOf(dialogScript));
+        var hero = world.HeroCell;
+        var beside = at is { } npc && Math.Max(Math.Abs(hero.X - npc.X), Math.Abs(hero.Y - npc.Y)) <= range;
+        world.Note(new("hero-beside", dialogScript.ToString(), beside ? $"within {range}" : $"{hero.X},{hero.Y}"));
+    }
+
     /// <summary>Records whether the NPC of <paramref name="dialogScript"/> stands within <paramref name="range"/> cells of <paramref name="cell"/> (an <c>at</c> event naming the cell), or else where it stands.</summary>
     public static void ProbeNear(this QuestWorld world, int dialogScript, CellCoord cell, int range)
     {
