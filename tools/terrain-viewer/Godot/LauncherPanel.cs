@@ -109,6 +109,7 @@ public partial class LauncherPanel : CanvasLayer
         // ARC-UI-4332: appended, so the numbers above stay; shown only with HD On.
         "HD text font: " + (_hdTextFont.Visible ? _hdTextFont.GetItemText(_hdTextFont.Selected) : "hidden"),
     ];
+    internal void OpenHdTextFontForSelfTest() => _hdTextFont.ShowPopup();
     internal void HdTextFontForSelfTest(HdTextFontChoice choice) => HdTextFontRequested?.Invoke(choice);
     private static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button.ButtonPressed)?.Text ?? "none";
     internal bool HdEnabledForSelfTest => !_hd1.GetChildren().OfType<Button>().First().Disabled;

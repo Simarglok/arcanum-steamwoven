@@ -314,6 +314,22 @@ public partial class TerrainViewerApp
             _launcherPanel.HdPackForSelfTest(HdPackSourceMode.GameFolder);
             Require(HdLines().SequenceEqual(["HD: On", "HD pack: Game"]) && Lines()[11] == "World zoom: Auto", "the choices show and the world zoom row appears with HD On: " + string.Join(" | ", HdLines()) + " | " + Lines()[11]);
             await Layout("HD On with the world zoom row");
+            // ARC-UI-4332: a graphics run names a file (ARC_LAUNCHER_HD_SHOT, smoke only) to keep the screen with HD On, the default choice and the drop-down of the HD text font line open.
+            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } hdShot)
+            {
+                var shotWindow = (SubViewport)GetViewport();
+                var shotWas = shotWindow.Size;
+                shotWindow.Size = new(1280, 800);
+                _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.Alegreya);
+                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                _launcherPanel.OpenHdTextFontForSelfTest();
+                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var shotImage = GetViewport().GetTexture().GetImage();
+                Require(shotImage.SavePng(hdShot) == Error.Ok, "the HD launcher screenshot was not written");
+                shotWindow.Size = shotWas;
+                _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.GrenzeSemiBold);
+            }
             _launcherPanel.SteamGuideForSelfTest();
             await SteamStepsFit("HD On with the world zoom row", Require);
             _launcherPanel.SteamGuideForSelfTest();
