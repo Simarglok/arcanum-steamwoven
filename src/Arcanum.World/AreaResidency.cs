@@ -52,8 +52,8 @@ public static class AreaResidency
     }
 
     /// <summary>
-    /// ARC-DEV-104 (MIG9 S4, RL11), ARC-SCRIPT-4310: the frame's touch of the hero's view square (<see cref="ViewCells"/>) in the session's sector cache of <paramref name="map"/>: an age bump, or a load and
-    /// a fold. Null when the map has no sector cache (nothing is touched). The viewer's per-frame touch and the headless scenario kit's are this one call.
+    /// ARC-DEV-104 (MIG9 S4, RL11), ARC-SCRIPT-4310: the frame's touch of the hero's view square (<see cref="ViewCells"/>) in the session's sector cache of
+    /// <paramref name="map"/>: an age bump, or a load and a fold. Null when the map has no sector cache (nothing is touched). The viewer's per-frame touch and the headless scenario kit's are this one call.
     /// </summary>
     public static SectorTouchResult? TouchView(GameSessionOwner session, SessionMapId map, CellCoord hero)
     {
