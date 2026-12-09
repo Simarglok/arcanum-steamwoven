@@ -54,9 +54,9 @@ MANIFEST = HERE / "kit.json"
 
 # the lens ring
 RING_WIDTH_MAX = 5.0          # the widest band the part's canvas holds (LENS_PAD master px round the circle); a trial build (`rule --ring-width`) goes from 1 up to it
-RING_WIDTH = 5.0              # the ring's brass band, original px (the old art's band is about 4 px, its dark rim included)
+RING_WIDTH = 3.4              # the ring's brass band, original px: the owner's choice B of the thickness trial (ARC-UI-3296; the first build was 5.0; the original's brass is 2.8 at half height); the inner edge stays on the lens circle
 LENS_PAD = 18                 # master px added on every side of a lens art's square so the ring is whole (3 grid steps)
-BRASS_ROWS = 18               # the band's width in master px (RING_WIDTH x the lens scale), rows of the brass texture
+BRASS_ROWS = 18               # rows of the brass texture a band is made of (the kit's HUD and socket rings are 18 master px wide); a narrower band compresses them, light and grain with it
 # the approved brass of the kit the ring's grain is taken from: the HUD socket ring (#3259) and the menu socket ring (#3260), each a circle of brass; (part, first row of a band of BRASS_ROWS rows, counted from the centre)
 BRASS_SOURCES = (("hardware.menu_ring", 104), ("hardware.hud_ring", 73))
 GRAIN = 1.2                   # how strongly the grain (the brass's detail without its slow light) modulates the ring
@@ -102,7 +102,7 @@ LENS_BASE = 318                # a lens art's master square (89 units); the whol
 LENS_WHOLE = (LENS_BASE + 2 * LENS_PAD, LENS_BASE + 2 * LENS_PAD)
 INSET_ARTS = tuple(p for p in PARTS if p.family == "inset")
 FAMILY_NOTE = {
-    "lens_whole": "the whole lens ring: analytic shape (5 px band), polished brass with the kit's approved brass grain and tone; the art's square plus 18 px each side, centred; circle open or dark-filled",
+    "lens_whole": "the whole lens ring: analytic shape (3.4 px band), polished brass with the kit's approved brass grain and tone; the art's square plus 18 px each side, centred; circle open or dark-filled",
     "lens": "the lens art's square with the ring of hardware.lens_ring on it (drop-in for the old art, cut where the old art cut it); no wood corners, circle open",
     "inset": "the hotkey slot's inset by rule from the ten slot arts: shadow top and left, light line bottom and right, the middle open for the strip's wood",
     "wood": "the maintain slot's wood: a crop of the strip's wood shaded by the original's smooth light (the slot is an opening in the strip art)",
@@ -676,7 +676,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
         strip = masters / "board.inttop.png"
         wood = work / "wood.png"
         run(["magick", str(strip), "-crop", "126x126+878+12", "+repage", str(wood)])
-        sets = (("Lens ring drop-in rows (the art's own square: no wood corners, the circle open, the ring brass band wider; the whole 354 px ring is hardware.lens_ring)", ["hardware.pcwincvr", "hardware.lns_loot", "hardware.optionspclens", "hardware.schm_pc_lens"], 318),
+        sets = (("Lens ring drop-in rows (the art's own square: no wood corners, the circle open, the ring brass band 3.4 px; the whole 354 px ring is hardware.lens_ring)", ["hardware.pcwincvr", "hardware.lns_loot", "hardware.optionspclens", "hardware.schm_pc_lens"], 318),
                 ("Hotkey slot insets (the strip's wood shows through the middle)", ["hardware.hkslt0", "hardware.hkslt5"], 114),
                 ("Maintain slot wood and plugs (top strip)", ["hardware.splslt1", "hardware.splslt3", "hardware.sp_plugged1", "hardware.sp_plugged4"], 126),
                 ("Selection frames and roller", ["hardware.portrait_highlight", "hardware.portselect", "hardware.rollertemplate"], 240))

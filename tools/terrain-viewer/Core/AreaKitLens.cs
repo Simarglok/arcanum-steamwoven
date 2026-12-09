@@ -17,6 +17,9 @@ public static class AreaKitLens
     /// <summary>The side of both ring parts in master pixels: the lens art's 318 px square plus 18 px on every side (<c>hardware_kit.py</c> LENS_WHOLE).</summary>
     public const int RingMaster = 354;
 
+    /// <summary>The ring band's outer radius in master pixels (<c>hardware_kit.py</c> RING_WIDTH 3.4 units on the 159 px lens circle), the radius the surfaces' <c>lens_holes</c> cast the ring's shadow with.</summary>
+    public const int RingOuterMaster = 171;
+
     /// <summary>The master row of a composed surface at which the window zone's piece starts.</summary>
     public const int SurfaceTop = 150;
 

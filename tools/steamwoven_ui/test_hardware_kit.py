@@ -105,14 +105,18 @@ class RingTests(unittest.TestCase):
         self.assertAlmostEqual(max(right) - min(right) + 1, hk.RING_WIDTH * 318 / 89, delta=3)
         self.assertGreater(sum(row[max(right)][:3]), 90)   # the outermost solid pixel is brass, not a black rim
 
-    def test_a_trial_ring_width_thins_the_band_from_the_outside(self) -> None:
-        """ARC-UI-3296: `rule --ring-width W` builds the ring with a band of W original px: the inner edge stays on the lens circle, the outer edge comes in, the whole stays centred on the canvas."""
-        with mock.patch.object(hk, "RING_WIDTH", 3.4):
-            ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
-        row = [ring.pixel(x, 177) for x in range(354)]
-        right = [i for i, p in enumerate(row) if p[3] > 250 and i > 177]
-        self.assertAlmostEqual(min(right), 177 + 159, delta=2)                              # the inner edge is where the 5 px ring's was
-        self.assertAlmostEqual(max(right) - min(right) + 1, 3.4 * 318 / 89, delta=3)
+    def test_the_kits_ring_is_the_owners_3_4_band_and_a_trial_width_thins_it_from_the_outside(self) -> None:
+        """ARC-UI-3296: the kit's band is 3.4 original px (the owner's choice B), its outer edge 171 master px from the centre (the surfaces' `ring_r`); `rule --ring-width W` builds another width for a trial: the inner edge stays on the lens circle, the whole stays centred."""
+        self.assertEqual(hk.RING_WIDTH, 3.4)
+        ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
+        right = [i for i in range(178, 354) if ring.pixel(i, 177)[3] > 128]
+        self.assertAlmostEqual(min(right), 177 + 159, delta=1)
+        self.assertAlmostEqual(max(right) + 1, 177 + 171, delta=1)
+        with mock.patch.object(hk, "RING_WIDTH", 2.8):
+            thin = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
+        right = [i for i in range(178, 354) if thin.pixel(i, 177)[3] > 128]
+        self.assertAlmostEqual(min(right), 177 + 159, delta=1)
+        self.assertAlmostEqual(max(right) - min(right) + 1, 2.8 * 318 / 89, delta=2)
         self.assertEqual(hk.main(["rule", "--ring-width", "6", "--dry-run", "--local-root", str(Path(tempfile.gettempdir()) / "no-such-root")]), 1)   # wider than the canvas holds
 
     def test_the_light_closes_the_circle(self) -> None:

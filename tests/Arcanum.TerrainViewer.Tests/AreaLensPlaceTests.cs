@@ -53,9 +53,10 @@ public sealed class AreaLensPlaceTests
             var lens = document.RootElement.GetProperty("lens_holes").EnumerateArray().Single().EnumerateArray().Select(value => value.GetDouble()).ToArray();
             Assert.AreEqual((corner.X + AreaLensPlace.Side / 2.0) * SteamwovenKitTable.MasterPerUnit, lens[4], 0.001, spec + " centre x");
             Assert.AreEqual((corner.Y + AreaLensPlace.Side / 2.0) * SteamwovenKitTable.MasterPerUnit + AreaKitLens.SurfaceTop, lens[5], 0.001, spec + " centre y");
-            // The opening is the ring's inner circle: 5 units of band lie between it and the ring's outer edge, and the ring part holds the whole of it.
+            // The opening is the ring's inner circle: 3.4 units of band lie between it and the ring's outer edge (the owner's choice of the thickness), and the ring part holds the whole of it.
             Assert.AreEqual(159.0, lens[6], spec);
-            Assert.AreEqual(AreaKitLens.RingMaster / 2.0, lens[7], spec);
+            Assert.AreEqual((double)AreaKitLens.RingOuterMaster, lens[7], spec);
+            Assert.IsTrue(lens[7] <= AreaKitLens.RingMaster / 2.0, spec);
         }
         // The loot, barter and map backgrounds and no kit have no composed surface.
         foreach (var window in new SteamwovenKitWindow?[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.WorldMap, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower, null }) Assert.IsNull(AreaKitLens.CornerOf(window), window.ToString());
