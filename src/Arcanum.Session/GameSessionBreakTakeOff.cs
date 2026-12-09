@@ -49,6 +49,8 @@ public sealed partial class GameSessionOwner
         var holder = _inventory.NpcOf(entity) ?? _inventory.Seeds.Values.Select(listing => listing.HolderOf.GetValueOrDefault(entity)).FirstOrDefault(of => of is not null);
         if (holder is null || QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { } item || !item.Facts.Worn ||
             Asked(() => NpcWearerScripts?.Invoke(holder)) is not { } wearer || !NpcHolderSeed(holder, out var map, out var seed, out _)) return;
+        // The take-off needs the NPC's worn record: one that does not fit the saved budget moves nothing and runs nothing.
+        if (!_inventory.NpcWorn.ContainsKey(holder) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return;
         var slot = (EquipmentSlot)item.Facts.InventoryLocation;
         var noDrop = HolderItemNoDrop(seed, item);
         // The insert check (0x466510) of the NPC's own pack: its whole load against its carry weight, then a free place.

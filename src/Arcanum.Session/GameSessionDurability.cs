@@ -59,9 +59,8 @@ internal readonly record struct HeldItemBreak(string? Breaker);
 
 /// <summary>
 /// Outcome of a durability call: the item's condition afterwards (null when it was deleted), the break step it reached, and
-/// the hero's wear slot it left (a first break or a deletion of an item the hero wore). For an item an NPC wears, taking it off on a break is
-/// the host's (<see cref="ItemDamageOutcome.TakeOffAndRunBust"/>); the BUST script (point 30) and the sounds are the host's
-/// in both cases.
+/// the hero's wear slot it left (a first break or a deletion of an item the hero wore). A break of an item a critter holds takes it off or drops it
+/// inside the call (ARC-SCRIPT-4264, <see cref="ItemDamageOutcome.TakeOffAndRunBust"/>), then runs the BUST hook; the sounds are the host's.
 /// </summary>
 public readonly record struct ItemDurabilityResult(GameSessionDisposition Disposition, GameSessionFailure Failure, ItemCondition? Condition,
     ItemBreakStep Break, EquipmentSlot? Unworn, GameSessionVersion Version)
@@ -247,8 +246,9 @@ public sealed partial class GameSessionOwner
         {
             // A first break takes the item off (into the hero's inventory, where it already counts); otherwise the worn record
             // follows the condition. ARC-SCRIPT-4264: a break of a held item takes it off after the revision, as the original's unwield does.
-            if (outcome.Break != ItemBreakStep.Broken) _equipment.Worn[worn] = _equipment.Worn[worn] with { Item = Conditioned(_equipment.Worn[worn].Item, outcome.Condition) };
-            else
+            // The take-off's scripts see the item broken (BTO4); the broken record leaves the slot inside this call.
+            _equipment.Worn[worn] = _equipment.Worn[worn] with { Item = Conditioned(_equipment.Worn[worn].Item, outcome.Condition) };
+            if (outcome.Break == ItemBreakStep.Broken)
             {
                 unworn = worn;
                 if (heldBy is null) _equipment.Worn.Remove(worn);

@@ -118,15 +118,17 @@ public sealed class BreakTakeOffTests
         Break(owner, HeroSide(owner));
         Assert.AreEqual(("kit:2", cell), owner.QueryPlacedItems().Select(item => (item.Entity, item.Cell)).Single());
         Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual("kit:2", restored.QueryPlacedItems().Single().Entity);
         CollectionAssert.AreEqual(new[] { "unwear kit:2 " + SessionEventKinds.PlayerEntity + " True", "removal spells kit:2", "bust" }, log, "no insert-item run on the drop");
     }
 
     private static SessionCritterCombat GolemCombat() => SessionCritterCombat.From(Golem, AttackStateTests.Npc(material: 0, hpAdjustment: 5000, critterFlags: 0)).Combat!;
 
-    private static GameSessionOwner Npc(List<string> log, int weight, out Host host, out SessionWearSide side)
+    private static GameSessionOwner Npc(List<string> log, int weight, out Host host, out SessionWearSide side, bool noDrop = false)
     {
         var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
-        var facts = InventoryStateTests.Facts(SessionItemType.Armor, 2900, (int)EquipmentSlot.Armor, 0, null, Points) with { Weight = weight };
+        var facts = InventoryStateTests.Facts(SessionItemType.Armor, 2900, (int)EquipmentSlot.Armor, 0, null, Points) with { Weight = weight, NoDrop = noDrop };
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([new(Golem, SessionHolderKind.Npc, false, false, [], [Vest])], [new SessionSeedItem(Vest, facts, null)])).Failure);
         host = new Host(log);
         var context = new SessionNpcWieldScripts(host, GolemCombat().Target, AttackStateTests.Npc(material: 0, hpAdjustment: 5000, critterFlags: 0).Critter!.BaseStats.ToArray());
@@ -167,6 +169,50 @@ public sealed class BreakTakeOffTests
         Assert.AreEqual(cell, owner.QueryDroppedItem(Vest)?.Cell);
         CollectionAssert.AreEqual(new[] { $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"unwear {Vest} {Golem} True", $"removal spells {Vest}", "bust" }, log);
         Assert.AreEqual(Arcanum.Simulation.Ai.DangerFlags.LookForArmor, owner.QueryDanger(Golem).Flags & Arcanum.Simulation.Ai.DangerFlags.LookForArmor);
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        var facts = InventoryStateTests.Facts(SessionItemType.Armor, 2900, (int)EquipmentSlot.Armor, 0, null, Points) with { Weight = 30_000 };
+        Assert.AreEqual(GameSessionDisposition.Changed, restored.AttachMapInventory(Exterior, new([new(Golem, SessionHolderKind.Npc, false, false, [], [Vest])], [new SessionSeedItem(Vest, facts, null)])).Disposition);
+        Assert.AreEqual(cell, restored.QueryDroppedItem(Vest)?.Cell);
+    }
+
+    [TestMethod]
+    public void ACriticalDropAfterTheBreakFindsTheNpcsSlotEmpty()
+    {
+        var log = new List<string>();
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        using var _ = owner;
+        var facts = InventoryStateTests.Facts(SessionItemType.Weapon, 2901, (int)EquipmentSlot.Weapon, 0, null, Points);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([new(Golem, SessionHolderKind.Npc, false, false, [], [Vest])], [new SessionSeedItem(Vest, facts, null)])).Failure);
+        var host = new Host(log);
+        var context = new SessionNpcWieldScripts(host, GolemCombat().Target, AttackStateTests.Npc(material: 0, hpAdjustment: 5000, critterFlags: 0).Critter!.BaseStats.ToArray());
+        owner.NpcWearerScripts = _ => context;
+        var worn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Weapon] = new(Vest, Thin) };
+        var wear = new AttackWear(DamageRecipient.Target, true, EquipmentSlot.Armor, 0, 10, false, false, AttackerWearKind.None, 0, false);
+        var applied = owner.ApplyAttackWear(owner.Version, new SessionAttackWear
+        {
+            Resolution = new AttackResolution(AttackRefusal.None, AttackOutcome.Hit, AttackMissCause.None, HitLocation.Torso, false, false, null, null, null, FateUse.None, false, null, []) { Wear = wear },
+            Attacker = new() { Life = SessionLifeTarget.Hero },
+            Target = new() { Life = GolemCombat().Target, Worn = worn },
+        });
+        Assert.AreEqual(ItemBreakStep.Broken, applied.Steps.Single().Item!.Value.Break);
+        log.Clear();
+        var steps = owner.SpellWeaponDrop(GolemCombat().Target, worn, new CellCoord(101, 200), null, out var failure);
+        Assert.AreEqual((GameSessionFailure.None, SessionCriticalStepOutcome.NoItem), (failure, steps.Single().Outcome));
+        Assert.AreEqual(0, log.Count, "no point runs again");
+        Assert.IsNull(owner.QueryDroppedItem(Vest));
+    }
+
+    [TestMethod]
+    public void AnNpcsNoDropItemStaysWorn()
+    {
+        // The unwield and the drop both refuse it (BTO3).
+        var log = new List<string>();
+        using var owner = Npc(log, weight: 0, out var host, out var side, noDrop: true);
+        owner.AttachHolderCells(_ => new CellCoord(101, 200));
+        Break(owner, side);
+        CollectionAssert.AreEqual(new[] { "bust" }, log);
+        Assert.IsTrue(Listed(owner).Worn);
+        Assert.IsNull(owner.QueryDroppedItem(Vest));
     }
 
     [TestMethod]
