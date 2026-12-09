@@ -122,7 +122,7 @@ class HardwareBuildTests(unittest.TestCase):
         for marker, strip in (("[AreaBarStrip.Top]", "board.inttop"), ("[AreaBarStrip.Bottom]", "board.intbotom"), ("MenuTopLayers { get; } =", "board.charcreatetopbar"), ("MenuBottomLayers { get; } =", "board.charcreatebottombar")):
             start = text.index(marker)
             block = text[start:text.index("];" if "Layers {" in marker else "]),", start)]
-            laid = re.findall(r'new\("(hardware\.[a-z_]+)", (\d+), (\d+)\)', block)
+            laid = re.findall(r'new\("(hardware\.[a-z_]+)", (\d+), (\d+)(?:, \([0-9.]+, [0-9.]+\))?\)', block)
             expected = [part for part in hb.layers_of(strip) for instance in hb.PARTS[part]["instances"] if instance[0] == strip]
             self.assertEqual([part for part, _, _ in laid], expected, strip)
             for _, x, y in laid:
