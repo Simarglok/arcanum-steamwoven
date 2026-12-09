@@ -209,7 +209,7 @@ public sealed class AreaTalkQueryTests
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             Assert.IsTrue(talk.Flag, "get area read 7");
             // The diagnostic profile: a male PC named [PC]; the separators-only action field runs nothing.
-            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(talk.Host.Object(talk.Speaker), "Not now, [PC], said [NPC].", talk.Host.Pc) }, talk.Host.TakeFloats().ToArray());
+            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(talk.Host.Object(talk.Speaker), "Not now, [PC], said [NPC].", talk.Host.Pc, Script: 790, Line: 1) }, talk.Host.TakeFloats().ToArray());
             Assert.AreEqual(0, talk.Host.TakeFloats().Count);
         });
     }
@@ -224,12 +224,12 @@ public sealed class AreaTalkQueryTests
             Assert.AreEqual(GameSessionDisposition.Changed, hero.SetHeroPlayerName(hero.Version, Encoding.Latin1.GetBytes("Zed")).Disposition);
             using var talk = Create(content, 790, (7, false), heroSession: hero, npcName: row => "Wren of " + row.Type);
             Assert.IsTrue(talk.Host.Apply(talk.Run().Effects));
-            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(talk.Host.Object(talk.Speaker), "Not now, Zed, said Wren of 16.", talk.Host.Pc) }, talk.Host.TakeFloats().ToArray());
+            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(talk.Host.Object(talk.Speaker), "Not now, Zed, said Wren of 16.", talk.Host.Pc, Script: 790, Line: 1) }, talk.Host.TakeFloats().ToArray());
 
             // A source with no text for the speaker prints an empty name; a hero with no name set prints an empty one.
             using var bare = Create(content, 790, (7, false), heroSession: ConversationSessionFixture.CreateWithHero(Map), npcName: _ => null);
             Assert.IsTrue(bare.Host.Apply(bare.Run().Effects));
-            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(bare.Host.Object(bare.Speaker), "Not now, , said .", bare.Host.Pc) }, bare.Host.TakeFloats().ToArray());
+            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(bare.Host.Object(bare.Speaker), "Not now, , said .", bare.Host.Pc, Script: 790, Line: 1) }, bare.Host.TakeFloats().ToArray());
         });
     }
 
@@ -323,7 +323,7 @@ public sealed class AreaTalkQueryTests
             Assert.IsTrue(talk.Flag, "the run's own flag");
             Assert.IsTrue(talk.Host.GlobalFlag(5), "gf 5 1 of the string");
             Assert.AreEqual(8L, SpeakerLocalFlags(talk), "lf 3 1 set bit 3 of the speaker's dialog attachment");
-            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(talk.Host.Object(talk.Speaker), "Acted.", talk.Host.Pc) }, talk.Host.TakeFloats().ToArray());
+            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(talk.Host.Object(talk.Speaker), "Acted.", talk.Host.Pc, Script: 791, Line: 2) }, talk.Host.TakeFloats().ToArray());
         });
     }
 

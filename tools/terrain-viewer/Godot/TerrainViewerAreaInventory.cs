@@ -120,7 +120,7 @@ public partial class TerrainViewerApp
         // ARC-UI-2444: the item windows' portrait of an NPC that stores the PC's own one takes the catalogue's next or previous (0x4CEB80).
         host.PortraitCatalogueSource = PortraitCatalogueNow;
         // ARC-SCRIPT-2335: an insert-item script's container vicinity, name test and change art number read the shown map's use-script host.
-        host.ShownScripts = () => _readyArea is { } shownArea ? UseScriptHost(shownArea.Snapshot) : null;
+        WorldAssembly.LinkInventoryScripts(host, () => _readyArea is { } shownArea ? UseScriptHost(shownArea.Snapshot) : null);
         // ARC-WORLD-2357: the substitute container reach (the dialog item hold, the restock merchant search) measures where the shown map's AI host has the NPC now.
         // It reads the built host without building it again (the restock event reaches it mid-advance, as AreaEvents' own host reader does); a group companion not following stands on its own cell (AreaAiHost.Tile).
         host.NpcLiveCell = npc => _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai.Tile(npc) : null;
@@ -294,6 +294,8 @@ public partial class TerrainViewerApp
         { _inventoryStatus = _turnBasedNotice; RefreshAreaStatus(); return; }
         // ARC-WORLD-101: a container's window first passes its admission (lock, scripts) and generates it once.
         if (target.Kind == AreaInventoryTargetKind.Container) { OpenContainer(target); return; }
+        // ARC-SCRIPT-4205: a body's window first runs its use script; a junk pile the session made opens directly.
+        if (target.Kind == AreaInventoryTargetKind.DeadNpc) { OpenBody(target); return; }
         if (!pickup) { _containerLootSession = null; OpenInventory(target.Entity); return; }
         var result = _inventoryHost!.PickUp(_areaSession!, target.Entity);
         var name = _inventoryHost.Name(target.Entity, _hoverNames?.Catalog);

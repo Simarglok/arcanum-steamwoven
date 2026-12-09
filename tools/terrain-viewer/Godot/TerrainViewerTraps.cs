@@ -55,7 +55,7 @@ public partial class TerrainViewerApp
     /// <summary>
     /// ARC-DEV-260 (ledger OD4, OD15): what the host owes after a hit that brought a door, window, container, scenery, trap or item to 0 hit points:
     /// the object's trap, then its BUST script (<see cref="AreaObjectBreakHost"/>). <paramref name="byHero"/> says the hero's attack broke it,
-    /// <paramref name="ranged"/> that the attack was ranged (no trap triggerer); <paramref name="breaker"/> (ARC-TECHNOLOGY-1760) the script entity of an object that is the attacker, the BUST breaker (a trap's shot: the shooter object). A trap's effect can damage objects in turn; those hits are handled by
+    /// <paramref name="ranged"/> that the attack was ranged (no trap triggerer); <paramref name="breaker"/> (ARC-TECHNOLOGY-1760, ARC-SCRIPT-4265) the script entity of the attacker of other damage, the BUST breaker (a spell's caster; a trap's shot: the shooter object). A trap's effect can damage objects in turn; those hits are handled by
     /// <see cref="LogObjectHits"/>, which the caller runs after.
     /// </summary>
     private void RunObjectBreakSteps(AreaObjectRecord row, SessionObjectHostSteps steps, bool byHero, bool ranged, string? breaker = null)
@@ -92,7 +92,7 @@ public partial class TerrainViewerApp
         if (ran.TrapScript is { } trapRun) TakeBreakRunOutput(host, AreaUseScriptHost.EntityId(row), trapRun, "trap script");
         if (ran.Bust is { } bustRun) TakeBreakRunOutput(host, AreaUseScriptHost.EntityId(row), bustRun, "bust script");
         if (!ran.Any) return;
-        GD.Print($"ARC-DEV-260 object-break target={ran.Entity} by-hero={byHero} ranged={ranged} {ran.Describe()}");
+        GD.Print($"ARC-DEV-260 object-break target={ran.Entity} by-hero={byHero} ranged={ranged} breaker={breaker ?? "none"} {ran.Describe()}");
         if (ran.Trap is { } met) NoteTrapMeeting(met);
     }
 
@@ -105,6 +105,8 @@ public partial class TerrainViewerApp
     private void ShowDestroyPointRuns(AreaUseScriptHost host, string entity)
     {
         foreach (var run in host.TakeDestroyPointRuns()) TakeBreakRunOutput(host, entity, run, "destroy point");
+        // ARC-SCRIPT-4206: and the BUST runs of worn or held items that broke.
+        foreach (var run in host.TakeHeldItemBustRuns()) TakeBreakRunOutput(host, entity, run, "bust script");
     }
 
     /// <summary>

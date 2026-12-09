@@ -1,6 +1,7 @@
 using Arcanum.Data.Combat;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Locks;
 
 namespace Arcanum.World;
@@ -52,8 +53,10 @@ public sealed record AreaContainerOpen(AreaContainerOpenOutcome Outcome, Session
     public AreaScriptedUse? UnlockScript { get; init; }
     /// <summary>The refusals the original answers with the container's locked sound (0x572370): the attempt's, with the inventory window's
     /// message (<c>mes\inven_ui.mes</c>, the attempt's code), and the use script's skip default.</summary>
-    public bool LockedSound => Outcome is AreaContainerOpenOutcome.Locked or AreaContainerOpenOutcome.Jammed or AreaContainerOpenOutcome.MagicallyHeld
+    public bool LockedSound => !Body && Outcome is AreaContainerOpenOutcome.Locked or AreaContainerOpenOutcome.Jammed or AreaContainerOpenOutcome.MagicallyHeld
         or AreaContainerOpenOutcome.UseScriptStopped or AreaContainerOpenOutcome.UnlockScriptRefused;
+    /// <summary>ARC-SCRIPT-4205: the open is of a dead NPC (<see cref="AreaContainerLoot.Body"/>), which has no sound.</summary>
+    public bool Body { get; init; }
 }
 
 /// <summary>
@@ -114,22 +117,8 @@ public static class AreaContainerLoot
         var generate = (map.RestockSeed(container).ContainerFlags & Arcanum.Simulation.Items.RestockRules.GeneratedOnceFlag) != 0 &&
             !session.QueryContainerGenerated(openable.Map, container);
         if (generate && !world.RestockReady) return new(AreaContainerOpenOutcome.GenerationRefused, null, false, "generation: the restock host is not ready") { UnlockScript = unlocked };
-        AreaScriptedUse? ran = null;
-        if (holder.ScriptPoints.Contains(SessionScriptPoint.Use))
-        {
-            if (useScript is null) return new(AreaContainerOpenOutcome.UseScriptUnsupported, null, false, "use script: no script host");
-            ran = useScript(row);
-            // ARC-WORLD-110: the trap meeting before the use script (the object entry point's E2 and trap run).
-            if (ran.Trap is { Cancels: true } trap)
-                return new(trap.Rejected ? AreaContainerOpenOutcome.TrapRefused : trap.Outcome == SessionTrapOutcome.Spotted
-                    ? AreaContainerOpenOutcome.TrapSpotted : AreaContainerOpenOutcome.TrapFired, null, false, "trap: " + trap.Describe()) { UseScript = ran, UnlockScript = unlocked };
-            if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
-                return new(AreaContainerOpenOutcome.UseScriptUnsupported, null, false, $"use script {ran.Outcome}: {ran.Detail}") { UseScript = ran, UnlockScript = unlocked };
-            if (ran.Run?.Stop == Arcanum.Scripting.Scr.ScrStop.TrapScript)
-                return new(AreaContainerOpenOutcome.TrapScriptUnsupported, null, false, "use script: a native trap script") { UseScript = ran, UnlockScript = unlocked };
-            if (ran.Run?.Outcome == Arcanum.Scripting.Scr.ScrOutcome.SkipDefault)
-                return new(AreaContainerOpenOutcome.UseScriptStopped, null, false, "use script: skip default") { UseScript = ran, UnlockScript = unlocked };
-        }
+        var (ran, stopped) = LootUseScript(row, holder.ScriptPoints.Contains(SessionScriptPoint.Use), useScript);
+        if (stopped is not null) return stopped with { UnlockScript = unlocked };
         // Only a container with flag 0x200 (its T0 field 0x38) the session has not generated asks the session: any other opens while the
         // restock host still loads.
         SessionGenerateOnceResult? generation = null;
@@ -149,6 +138,59 @@ public static class AreaContainerLoot
             detail += $"->{next} write={written.Disposition}/{written.Failure}";
         }
         return new(AreaContainerOpenOutcome.Opened, generation, opening, detail + (ran is null ? "" : " use-script=run-default")) { UseScript = ran, UnlockScript = unlocked };
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4205 (ledger BU1–BU5): the admission of a loot open on a dead NPC (mode 2 of 0x572370, reached through 0x57CB10): no lock, unlock script, frame or generation, only the body's use script through the same step as a
+    /// container's, with the PC as the triggerer and the body as the attachee. A body that holds no item runs no script (the original opens no window for it, 0x57CB10; Steamwoven still shows its empty window). A skip default
+    /// refuses the open silently (<see cref="AreaContainerOpen.LockedSound"/> is false for a body).
+    /// </summary>
+    [OriginalFunction(0x572370, OriginalFunctionScope.Partial)]
+    public static AreaContainerOpen Body(GameSessionOwner session, int runtimeMap, string body, Arcanum.Data.Area.AreaObjectRecord row,
+        Func<Arcanum.Data.Area.AreaObjectRecord, AreaScriptedUse>? useScript)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(row);
+        if (session.QueryMapHolder(new(runtimeMap), body) is not { Kind: SessionHolderKind.Npc, Dead: true } holder)
+            return new(AreaContainerOpenOutcome.Unavailable, null, false, "not a dead NPC of the map") { Body = true };
+        if (holder.Items.Count == 0) return new(AreaContainerOpenOutcome.Opened, null, false, "empty body: no use script") { Body = true };
+        var (ran, stopped) = LootUseScript(row, HasUseScript(row), useScript);
+        return stopped is not null ? stopped with { Body = true }
+            : new(AreaContainerOpenOutcome.Opened, null, false, ran is null ? "no use script" : "use-script=run-default") { Body = true, UseScript = ran };
+    }
+
+    /// <summary>Whether the row's data attaches a use script (point 1).</summary>
+    public static bool HasUseScript(Arcanum.Data.Area.AreaObjectRecord row) => AreaUseScriptHost.LoadedSlot(row, Arcanum.Scripting.Scr.ScrPoint.Use) is { Script: > 0 };
+
+    /// <summary>
+    /// The use script (point 1) of a loot open, one step for a container and a body (ledger BU2): the run, and the refusal when the window must not open (null: it goes on). Skip default refuses, and so do a
+    /// trap the host's trap meeting spotted, fired or could not record (ARC-WORLD-110), a native trap script the host met no trap for, a run the host refuses (it applies nothing) and no host.
+    /// </summary>
+    private static (AreaScriptedUse? Ran, AreaContainerOpen? Stopped) LootUseScript(Arcanum.Data.Area.AreaObjectRecord row, bool attached,
+        Func<Arcanum.Data.Area.AreaObjectRecord, AreaScriptedUse>? useScript)
+    {
+        if (!attached) return (null, null);
+        if (useScript is null) return (null, new(AreaContainerOpenOutcome.UseScriptUnsupported, null, false, "use script: no script host"));
+        var ran = useScript(row);
+        return (ran, UseScriptRefusal(ran));
+    }
+
+    /// <summary>The refusal a loot use script's run makes, or null when the open goes on.</summary>
+    public static AreaContainerOpen? UseScriptRefusal(AreaScriptedUse ran)
+    {
+        ArgumentNullException.ThrowIfNull(ran);
+        // ARC-WORLD-110: the trap meeting before the use script (the object entry point's E2 and trap run).
+        if (ran.Trap is { Cancels: true } trap)
+            return new(trap.Rejected ? AreaContainerOpenOutcome.TrapRefused : trap.Outcome == SessionTrapOutcome.Spotted
+                ? AreaContainerOpenOutcome.TrapSpotted : AreaContainerOpenOutcome.TrapFired, null, false, "trap: " + trap.Describe()) { UseScript = ran };
+        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
+            return new(AreaContainerOpenOutcome.UseScriptUnsupported, null, false, $"use script {ran.Outcome}: {ran.Detail}") { UseScript = ran };
+        if (ran.Run?.Stop == Arcanum.Scripting.Scr.ScrStop.TrapScript)
+            return new(AreaContainerOpenOutcome.TrapScriptUnsupported, null, false, "use script: a native trap script") { UseScript = ran };
+        if (ran.Run?.Outcome == Arcanum.Scripting.Scr.ScrOutcome.SkipDefault)
+            return new(AreaContainerOpenOutcome.UseScriptStopped, null, false, "use script: skip default") { UseScript = ran };
+        return null;
     }
 
     /// <summary>

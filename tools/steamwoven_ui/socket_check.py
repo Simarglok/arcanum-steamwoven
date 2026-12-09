@@ -51,6 +51,7 @@ class Socketed:
     units: tuple[int, int]                 # the art's size in original units
     circle: school_kit.Circle | None       # None: the middle of the frame
     overlay: bool                          # True: `_hover` and `_pressed` are layers over the plate
+    art: int = 0                           # the original art the part stands for
 
 
 @dataclass(frozen=True)
@@ -80,14 +81,14 @@ def socketed() -> list[Socketed]:
     named: set[int] = set()
     for art, name in [(t.art, t.name) for t in school_kit.TABS] + [(r.art, r.name) for r in ring_kit.RINGS]:
         circle = viewer.get(art) or next(r.circle for r in ring_kit.RINGS if r.art == art)
-        out[name] = Socketed(f"plate.{name}", (circle.width, circle.height), circle, False)
+        out[name] = Socketed(f"plate.{name}", (circle.width, circle.height), circle, False, art)
         named.add(art)
     unnamed = sorted(set(viewer) - named)
     if unnamed:
         raise school_kit.SchoolError(f"AreaKitRoundParts has arts no kit tool names: {unnamed}")
     for button in (*round_kit.ALL_ROUND, round_kit.BALL):
         units = round_kit.BALL_UNITS if button == round_kit.BALL else round_kit.ROUND_UNITS
-        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True)
+        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True, button.art)
     return list(out.values())
 
 

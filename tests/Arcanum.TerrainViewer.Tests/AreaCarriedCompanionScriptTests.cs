@@ -304,6 +304,316 @@ public sealed class AreaCarriedCompanionScriptTests
         });
     }
 
+    // ARC-SCRIPT-4250 (FM1): the companion body named by its home map, as a tile script's triggerer and a deferred call's role name it, standing on the shown map.
+    private const byte TriggererRole = 0, PlayerRole = 21;
+    private static readonly (byte, int) Body = (TriggererRole, 0), Hero = (PlayerRole, 0);
+    private const int BodyScript = 940;
+
+    private static readonly Dictionary<string, Clause> BodyActions = new()
+    {
+        ["animate"] = new(ScrCatalogue.Action.PerformAnimation, Body, N(10)),
+        ["prone"] = new(ScrCatalogue.Action.BecomeProne, Body),
+        ["steal"] = new(ScrCatalogue.Action.StealCoins, Body, Hero),
+        ["walk"] = new(ScrCatalogue.Action.WalkTo, Body, N(14), N(21)),
+        ["run"] = new(ScrCatalogue.Action.RunTo, Body, N(14), N(21)),
+        ["heal"] = new(ScrCatalogue.Action.HealHitPoints, Body, N(5)),
+        ["fatigue"] = new(ScrCatalogue.Action.HealFatigue, Body, N(5)),
+        ["poison"] = new(ScrCatalogue.Action.HealPoison, Body, N(5)),
+        ["damage"] = new(ScrCatalogue.Action.Damage, Body, N(5), N(0)),
+        ["cast by"] = new(ScrCatalogue.Action.CastSpell, Body, N(7), Hero),
+        ["cast on"] = new(ScrCatalogue.Action.CastSpellOn, N(7), Body),
+        ["stop spell"] = new(ScrCatalogue.Action.StopSpellOnObject, N(7), Body),
+        ["reaction"] = new(ScrCatalogue.Action.AdjustReaction, Body, Hero, N(5)),
+        ["kill"] = new(ScrCatalogue.Action.Kill, Body),
+        ["teleport"] = new(ScrCatalogue.Action.Teleport, Body, N(5001), N(14), N(21)),
+        ["stop attacking"] = new(ScrCatalogue.Action.StopAttacking, Body),
+        ["standpoint"] = new(ScrCatalogue.Action.SetDayStandpoint, Body, N(14), N(21)),
+        ["faction"] = new(ScrCatalogue.Action.SetFaction, Body, N(9)),
+        ["toggle"] = new(ScrCatalogue.Action.ToggleState, Body),
+        ["mastery"] = new(ScrCatalogue.Action.GiveSpellMastery, Body, N(1)),
+        ["skill use"] = new(ScrCatalogue.Action.UseItemWithSkill, Body, Body, Hero, N(1), N(0)),
+        ["create near"] = new(ScrCatalogue.Action.CreateObject, N(4601), Body),
+        ["dialog"] = new(ScrCatalogue.Action.Dialog, N(1)),
+    };
+
+    // One tile script of one action on its triggerer, run for the body over a world that records each hook call.
+    private static void WithBodyAction(string action, Action<GameSessionOwner, AreaUseScriptHost, Func<AreaScriptedUse>, List<string>, string> test, bool stands = true)
+    {
+        var root = Directory.CreateTempSubdirectory("arc-script-4250-");
+        try
+        {
+            foreach (var (relative, bytes) in new[] { ("tig.dat", AreaOwnerFixture.Dat()), ("modules/Syn.dat", AreaOwnerFixture.Dat()),
+                ($"scr/00{BodyScript}body.scr", Program(Do(BodyActions[action]))) })
+            {
+                var path = Path.Combine(root.FullName, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, bytes);
+            }
+            using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
+            var (template, _) = AreaVisitorTalkTests.Load();
+            using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+            // The record holds the script at the hit point too, for a run with the body as the attachee.
+            var record = Record(template, ScrPoint.Hit, BodyScript);
+            var calls = new List<string>();
+            string Note(string call) { calls.Add(call); return "done"; }
+            string Name(ScrObjectRef obj) => $"{obj.Map}:{(obj.Code == template.Entity ? "body" : obj.Code)}";
+            string Id(string? code) => code == template.Entity ? "body" : code ?? "none";
+            var herb = new AreaPrototypeItem(new(SessionItemType.Food, 10061, 7001, 10061), 0x1234, new(1));
+            var world = new AreaScriptWorld(() => new(12, 20), _ => false, number => number == 4601 ? herb : null, () => new OpenDrop(),
+                Kill: obj => { Note($"kill {Name(obj)}"); return true; }, CanKill: obj => { Note($"can-kill {Name(obj)}"); return true; },
+                CritterCell: obj => stands && obj.Map == Home.RuntimeMap && obj.Code == template.Entity ? new(13, 20) : null,
+                Companions: () => [new(template.Entity, record, Home.RuntimeMap)],
+                ScriptWalk: (npc, cell, run) => Note($"{(run ? "run" : "walk")} {Id(npc)} {cell.X},{cell.Y}"),
+                HealFatigue: (obj, amount) => { Note($"fatigue {Name(obj)} {amount}"); return true; },
+                ScriptAnimate: (npc, animation) => Note($"animate {Id(npc)} {animation}"),
+                ScriptSteal: (thief, victim) => Note($"steal {Id(thief)} {Id(victim)}"),
+                ScriptProne: npc => Note($"prone {Id(npc)}"),
+                ScriptCast: (caster, target, spell, _, _) => Note($"cast {Id(caster)} {Id(target)} {spell}"),
+                ScriptDamage: (victim, amount, _, _) => Note($"damage {Id(victim)} {amount}"),
+                ScriptHeal: (victim, amount) => Note($"heal {Id(victim)} {amount}"),
+                ScriptHealLife: (victim, fatigue, poison) => Note($"heal-life {Id(victim)} {fatigue} {poison}"),
+                ScriptStopSpell: (obj, spell) => Note($"stop-spell {Id(obj)} {spell}"),
+                ScriptReaction: (npc, value, _) => Note($"reaction {Id(npc)} {value}"),
+                NpcTeleportRefusal: _ => null, RequestNpcTeleport: teleport => Note($"teleport {Id(teleport.Object.Code)} {teleport.X},{teleport.Y}"),
+                ScriptUseItemWithSkill: (npc, _, _, _, _) => Note($"skill-use {Id(npc)}"),
+                Vitals: npc => { Note($"vitals {Id(npc)}"); return new(10, 20, 5, 8, 0); },
+                Aptitude: npc => { Note($"aptitude {Id(npc)}"); return 0; },
+                CanSee: (from, to) => { Note($"see {Id(from)} {Id(to)}"); return true; },
+                CanHear: (from, to) => { Note($"hear {Id(from)} {Id(to)}"); return true; });
+            var uses = new AreaUseScriptHost(session, Visited.RuntimeMap, [], [], content, world);
+            var placed = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(0, 0), -1, new(13, 20), 0, 0, BodyScript);
+            test(session, uses, () => uses.RunPlaced(placed, session.Rules.Scripts, triggerer: new ScrObjectRef(Home.RuntimeMap, template.Entity)), calls, template.Entity);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    [DataRow("animate", "animate body 10")]
+    [DataRow("prone", "prone body")]
+    [DataRow("steal", "steal body pc")]
+    [DataRow("walk", "walk body 14,21")]
+    [DataRow("run", "run body 14,21")]
+    [DataRow("heal", "heal body 5")]
+    [DataRow("fatigue", "fatigue 2:body 5")]
+    [DataRow("poison", "heal-life body 0 5")]
+    [DataRow("damage", "damage body 5")]
+    [DataRow("cast by", "cast body pc 7")]
+    [DataRow("cast on", "cast none body 7")]
+    [DataRow("stop spell", "stop-spell body 7")]
+    [DataRow("reaction", "reaction body 5")]
+    [DataRow("kill", "can-kill 2:body|kill 2:body")]
+    [DataRow("teleport", "teleport body 14,21")]
+    public void A_body_named_by_its_home_map_takes_the_action_through_the_world(string action, string expected)
+    {
+        WithBodyAction(action, (_, _, run, calls, _) =>
+        {
+            var ran = run();
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(expected.Replace(" pc", $" {Arcanum.Simulation.Ai.AiSchedulerRules.Pc}"), string.Join('|', calls));
+        });
+    }
+
+    [TestMethod]
+    public void A_body_named_by_its_home_map_takes_stop_attacking_standpoint_faction_and_toggle()
+    {
+        WithBodyAction("stop attacking", (_, _, run, _, _) => { var ran = run(); Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail); });
+        WithBodyAction("standpoint", (session, _, run, _, entity) =>
+        {
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run().Outcome);
+            Assert.IsNotNull(session.QueryMapChange(Home, SessionNpcStandpoint.Key(entity, true)));
+        });
+        WithBodyAction("faction", (session, _, run, _, entity) =>
+        {
+            var ran = run();
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(9L, session.QueryMapChange(Home, MapChangeKey.ForEntity(entity, AreaUseScriptHost.FactionProperty)));
+        });
+        WithBodyAction("toggle", (session, uses, run, _, entity) =>
+        {
+            var ran = run();
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(AreaUseScriptHost.SwitchedOff(session, Home.RuntimeMap, entity));
+            Assert.AreEqual(true, uses.IsSwitchedOff(new(Visited.RuntimeMap, entity)), "an object is off wherever it is asked about");
+            // The second toggle names it by the shown map.
+            Assert.IsTrue(uses.ApplyObjectState(new(ScrObjectStateChange.ToggleOff, new(Visited.RuntimeMap, entity))));
+            Assert.IsFalse(AreaUseScriptHost.SwitchedOff(session, Home.RuntimeMap, entity));
+        });
+    }
+
+    [TestMethod]
+    [DataRow("mastery", "needs its sheet")]
+    [DataRow("skill use", "use item with skill 1 is not modelled")]
+    public void A_body_named_by_its_home_map_passes_the_object_test_of_a_further_check(string action, string refusal)
+    {
+        // The fixture record has no sheet and the skill takes no modifier: the run is refused by the check after the one of who the NPC is.
+        WithBodyAction(action, (_, _, run, _, _) => StringAssert.Contains(run().Detail, refusal));
+    }
+
+    [TestMethod]
+    public void A_creation_near_a_body_named_by_its_home_map_lands_on_the_shown_map()
+    {
+        WithBodyAction("create near", (session, _, run, _, _) =>
+        {
+            var ran = run();
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(Visited, session.QueryPlacedItems().Single().Map);
+        });
+    }
+
+    [TestMethod]
+    public void A_body_named_by_its_home_map_opens_its_conversation_and_answers_its_dialog_state()
+    {
+        WithBodyAction("dialog", (session, uses, _, _, entity) =>
+        {
+            var body = new ScrObjectRef(Home.RuntimeMap, entity);
+            var ran = uses.RunCombatPoint(ScrPoint.Hit, body, uses.Pc, null, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(body, ran.Run!.Effects.Dialog!.Npc);
+            Assert.AreEqual(ScrDialogState.Normal, uses.DialogState(body));
+            Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(entity, new LifeFacts(), LifeState.Unharmed)).Disposition);
+            Assert.AreEqual(ScrDialogState.Dead, uses.DialogState(body));
+        });
+    }
+
+    [TestMethod]
+    public void The_queries_of_a_body_named_by_its_home_map_answer()
+    {
+        WithBodyAction("prone", (_, uses, _, calls, entity) =>
+        {
+            var body = new ScrObjectRef(Home.RuntimeMap, entity);
+            Assert.AreEqual((10, 20), uses.HitPoints(body));
+            Assert.AreEqual((5, 8), uses.FatiguePoints(body));
+            Assert.AreEqual(true, uses.CanSee(body, uses.Pc));
+            Assert.AreEqual(true, uses.CanHear(uses.Pc, body));
+            CollectionAssert.Contains(uses.CrittersInVicinity(body).ToArray(), uses.Pc);
+            calls.Clear();
+            _ = uses.MagickCancelPercent(body, body, uses.Pc);
+            CollectionAssert.Contains(calls, "aptitude body");
+        });
+    }
+
+    [TestMethod]
+    public void A_body_that_does_not_stand_here_is_left_as_it_is()
+    {
+        WithBodyAction("prone", (_, uses, _, calls, entity) =>
+        {
+            var body = new ScrObjectRef(Home.RuntimeMap, entity);
+            Assert.IsTrue(uses.ApplyObjectState(new(ScrObjectStateChange.BecomeProne, body)));
+            Assert.IsNull(uses.HitPoints(body));
+            Assert.IsNotNull(uses.NpcTeleportRefusedBecause(new(body, 5001, 14, 21)));
+            Assert.AreEqual(0, calls.Count);
+        }, stands: false);
+    }
+
+    // ARC-SCRIPT-4269: the talk host asks the same resolver. The body is not listed as a speaker, so a deferred call's role keeps its home map.
+    private const int TalkSkillScript = 950, TalkMasteryScript = 951, FireCollege = 12, MeleeSkill = (int)Arcanum.Simulation.Skills.Skill.Melee;
+
+    // A human of level 1 with melee 3 and five ranks of the fire college, which mastery needs; the stat block is invented.
+    private static (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers) TalkSheet(string entity)
+    {
+        var basic = new int[12]; basic[MeleeSkill] = 3;
+        var colleges = new int[16]; colleges[FireCollege] = 5;
+        return (new SessionNpcAdvancement(entity, new(Arcanum.Simulation.Character.CharacterRace.Human, false, [.. Enumerable.Repeat(8, 8)], 0, 0, 1, 0,
+            [.. basic], [.. new int[4]], [.. colleges], [.. new int[8]], 1, 2, 0, 0), 62), Arcanum.Simulation.Character.AdvancementModifiers.None);
+    }
+
+    private static int MeleeLevel => Arcanum.Simulation.Skills.SkillRules.Level(Arcanum.Simulation.Skills.Skill.Melee, 3, 8, false);
+
+    private static void WithTalk(bool stands, Action<GameSessionOwner, AreaConversationHost, AreaCompanionTemplate> test, bool useHost = true)
+    {
+        var root = Directory.CreateTempSubdirectory("arc-script-4269-");
+        try
+        {
+            foreach (var (relative, bytes) in new[] { ("tig.dat", AreaOwnerFixture.Dat()), ("modules/Syn.dat", AreaOwnerFixture.Dat()),
+                // 950: get skill melee of the triggerer; global flag 2371 when it is the sheet's level.
+                ($"scr/00{TalkSkillScript}skill.scr", Program(
+                    Do(new(ScrCatalogue.Action.GetSkill, N(MeleeSkill), (TriggererRole, 0), (Local, 0))),
+                    If(new(ScrCatalogue.Condition.Equal, (Local, 0), N(MeleeLevel)), new(ScrCatalogue.Action.Assign, (GlobalFlag, RanFlag), N(1)), new(ScrCatalogue.Action.DoNothing)))),
+                ($"scr/00{TalkMasteryScript}master.scr", Program(Do(new(ScrCatalogue.Action.GiveSpellMastery, (TriggererRole, 0), N(FireCollege))))) })
+            {
+                var path = Path.Combine(root.FullName, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, bytes);
+            }
+            using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
+            var (template, area) = AreaVisitorTalkTests.Load();
+            using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+            var talk = new AreaConversationHost(area, Visited, [], content, session, party: true, null,
+                npcAdvancement: entity => entity == template.Entity ? TalkSheet(entity).Loaded : null, npcSheet: entity => entity == template.Entity ? TalkSheet(entity) : null);
+            var uses = Uses(session, content, template, stands ? Record(template) : null);
+            if (useHost) talk.Scripts.QueryHost = () => uses;
+            test(session, talk, template);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public void A_talk_run_reads_the_skill_of_a_body_named_by_its_home_map_that_stands_here(bool stands, bool useHost)
+    {
+        WithTalk(stands, (session, talk, template) =>
+        {
+            Assert.IsTrue(MeleeLevel > 0);
+            var body = new SessionScriptRole(Home, template.Entity);
+            Assert.IsTrue(talk.RunCall(new(TalkSkillScript, 0, body, body), out var detail), detail);
+            Assert.AreEqual(stands && useHost, Flag(session, RanFlag));
+            Assert.AreEqual(stands && useHost ? MeleeLevel : 0, talk.Scripts.SkillLevel(new(Home.RuntimeMap, template.Entity), MeleeSkill));
+        }, useHost);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_talk_run_gives_spell_mastery_to_a_body_named_by_its_home_map_that_stands_here(bool stands)
+    {
+        WithTalk(stands, (session, talk, template) =>
+        {
+            var body = new SessionScriptRole(Home, template.Entity);
+            Assert.IsTrue(talk.RunCall(new(TalkMasteryScript, 0, body, body), out var detail), detail);
+            Assert.AreEqual(stands ? FireCollege : null, session.QueryNpcSpellBook(template.Entity)?.MasteredCollege);
+        });
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void The_talk_hosts_speaker_lookup_takes_a_listed_body_named_by_its_home_map(bool stands)
+    {
+        WithTalk(stands, (session, talk, template) =>
+        {
+            var speaker = talk.AdmitVisitor(template, out var refusal)!;
+            Assert.IsNull(refusal);
+            var shown = talk.Scripts.Object(speaker);
+            var home = new ScrObjectRef(Home.RuntimeMap, shown.Code);
+            Assert.AreEqual(stands ? speaker : null, talk.Scripts.SpeakerOf(home));
+            Assert.AreEqual(speaker, talk.Scripts.SpeakerOf(shown));
+            if (!stands) return;
+            Assert.AreEqual(talk.Scripts.ReactionOf(shown, talk.Scripts.Pc), talk.Scripts.ReactionOf(home, talk.Scripts.Pc));
+            Assert.AreEqual(talk.Scripts.Slot(shown, ScrPoint.Dialog), talk.Scripts.Slot(home, ScrPoint.Dialog));
+            // An NPC leader is named on the shown map, where the speaker stands.
+            const string leader = "oid:leader";
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, shown.Code, leader).Disposition);
+            Assert.AreEqual(new ScrObjectRef(Visited.RuntimeMap, leader), talk.Scripts.Leader(home));
+            Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(shown.Code, new LifeFacts(), LifeState.Unharmed)).Disposition);
+            Assert.AreEqual(ScrDialogState.Dead, talk.Scripts.DialogState(home) & ScrDialogState.Dead);
+        });
+    }
+
+    private sealed class OpenDrop : Arcanum.Simulation.Items.IDropMap
+    {
+        private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
+        public CellCoord? Step(CellCoord from, int rotation) => rotation == 8 ? from : new(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y);
+        public Arcanum.Simulation.Items.DropPath Path(CellCoord from, CellCoord to, Arcanum.Simulation.Items.DropOwner who)
+        {
+            var steps = new List<int>();
+            for (var at = from; at != to; at = Step(at, steps[^1])!.Value) steps.Add(Array.IndexOf(Offsets, (Math.Sign(to.X - at.X), Math.Sign(to.Y - at.Y))));
+            return new(steps.Count, 0, steps);
+        }
+        public bool HasCritter(CellCoord cell) => false;
+    }
+
     // The companion's home seed: it holds one item with object flag 0x400000 (invented facts).
     private static SessionMapInventorySeed HomeSeed(string entity) => new(
         [new SessionSeedHolder(entity, SessionHolderKind.Npc, false, false, [], ["relic"])],

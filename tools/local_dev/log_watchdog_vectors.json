@@ -1,0 +1,243 @@
+{
+ "_comment": "ARC-DEV-4315: synthetic sessions (no game text) that tools/local_dev/log_watchdog.py and the viewer's SessionWatchdog (tests/Arcanum.TerrainViewer.Tests) must judge the same: the set of (rule, severity, count).",
+ "sessions": [
+  {
+   "name": "clean session",
+   "lines": [
+    "ARC-SCRIPT-2514 object-destroyed object=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 runs-ended=False spell-runs-told=True",
+    "ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Destroy:oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "ARC-WORLD-114 heartbeat npc=oid:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2 point=19 script=2749 outcome=RunDefault states=ToggleOff:oid:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "ARC-UI-2030 dialog start refused: can-speak answer=2 script=1324",
+    "ARC-UI-2030 dialog start refused: can-speak answer=2 script=1324",
+    "ARC-SCRIPT-005 conversation status=Started detail=script 9 SCR line 3 -> DLG node 1 phase=AwaitingSelection",
+    "ARC-SCRIPT-005 conversation status=Started detail=script 9 SCR line 3 -> DLG node 1 phase=",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}"
+   ],
+   "expect": []
+  },
+  {
+   "name": "late report: the earlier destroyed object kept its heartbeat",
+   "lines": [
+    "ARC-SCRIPT-2514 object-destroyed object=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 runs-ended=False spell-runs-told=True",
+    "ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Destroy:oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Destroy:oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Destroy:oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}",
+    "ARC-WORLD-011 quick-save {}"
+   ],
+   "expect": [
+    {
+     "rule": "heartbeat-after-destroy",
+     "severity": "fail",
+     "count": 3
+    },
+    {
+     "rule": "repeated-destroy",
+     "severity": "fail",
+     "count": 3
+    }
+   ]
+  },
+  {
+   "name": "a built AI host is a fresh world",
+   "lines": [
+    "ARC-SCRIPT-2514 object-destroyed object=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 runs-ended=False spell-runs-told=True",
+    "ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Destroy:oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "ARC-WORLD-092 ai-host map=2 residents=40",
+    "ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Destroy:oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Destroy:oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   ],
+   "expect": []
+  },
+  {
+   "name": "the same destroy asked again and again",
+   "lines": [
+    "ARC-WORLD-114 heartbeat npc=oid:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2 point=19 script=2749 outcome=RunDefault states=Kill:oid:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "ARC-WORLD-114 heartbeat npc=oid:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2 point=19 script=2749 outcome=RunDefault states=Kill:oid:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "ARC-WORLD-114 heartbeat npc=oid:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2 point=19 script=2749 outcome=RunDefault states=Kill:oid:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+   ],
+   "expect": [
+    {
+     "rule": "repeated-destroy",
+     "severity": "fail",
+     "count": 3
+    }
+   ]
+  },
+  {
+   "name": "other askers killing one target are no repeat",
+   "lines": [
+    "ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Kill:oid:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "ARC-WORLD-114 heartbeat npc=oid:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2 point=19 script=2749 outcome=RunDefault states=Kill:oid:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "ARC-WORLD-114 heartbeat npc=oid:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4 point=19 script=2749 outcome=RunDefault states=Kill:oid:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+   ],
+   "expect": []
+  },
+  {
+   "name": "repeated refused talk warns",
+   "lines": [
+    "ARC-UI-2030 dialog start refused: can-speak answer=2 script=1324",
+    "ARC-UI-2030 dialog start refused: can-speak answer=2 script=1324",
+    "ARC-UI-2030 dialog start refused: can-speak answer=2 script=1324",
+    "ARC-UI-2030 dialog start refused: can-speak answer=2 script=77"
+   ],
+   "expect": [
+    {
+     "rule": "repeated-refused-talk",
+     "severity": "warn",
+     "count": 3
+    }
+   ]
+  },
+  {
+   "name": "dialog windows for ended runs",
+   "lines": [
+    "ARC-SCRIPT-005 conversation status=Started detail=script 9 SCR line 3 -> DLG node 1 phase=Ended",
+    "ARC-SCRIPT-005 conversation status=Started detail=script 9 SCR line 3 -> DLG node 1 phase=Failed",
+    "ARC-SCRIPT-005 conversation status=Started detail=script 9 SCR line 3 -> DLG node 1 phase=AwaitingSelection"
+   ],
+   "expect": [
+    {
+     "rule": "dialog-without-node",
+     "severity": "fail",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "report-stamped lines read the same",
+   "lines": [
+    "2026-12-05T17:11:06.145Z -110.864 s log   ARC-SCRIPT-2514 object-destroyed object=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 runs-ended=False spell-runs-told=True",
+    "2026-12-05T17:11:06.145Z -110.864 s log   ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Destroy:oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "2026-12-05T17:11:06.145Z -110.864 s log   ARC-WORLD-114 heartbeat npc=oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 point=19 script=2749 outcome=RunDefault states=Destroy:oid:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   ],
+   "expect": [
+    {
+     "rule": "heartbeat-after-destroy",
+     "severity": "fail",
+     "count": 2
+    }
+   ]
+  }
+ ]
+}

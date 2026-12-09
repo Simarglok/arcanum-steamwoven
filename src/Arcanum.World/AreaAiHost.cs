@@ -4574,7 +4574,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         (id == Pc ? _session.QueryParty().Followers.Select(f => f.Entity) : _session.QueryFollowers(id)).Where(f => Find(f) is not null).ToArray();
 
     /// <summary>
-    /// ARC-WORLD-1160 (E3-a; ledger RT2 and SWB4): the NPCs near the hero as the combat-mode exit gate reads them: each active NPC of the shown map that is in the combat-focus state
+    /// ARC-WORLD-1160 (E3-a; ledger RT2 and SWB4): the NPCs near the hero as the combat-mode exit gate reads them: each active NPC of the shown map (a companion body included) that is in the combat-focus state
     /// with the hero or another critter as its focus, in the view rectangle around the hero. PROJECT: the original's rectangle is the game view's size around the hero (the vicinity list); this one is
     /// the isometric window of the original's 800 by 400 game view at its 80 by 40 tiles (|dx - dy| and |dx + dy| up to 10 cells), the viewer's own view size not being read. The gate (<see cref="Arcanum.Session.GameSessionOwner.QueryCanExitCombatMode"/>) tests the focus against the
     /// hero and the party.
@@ -4583,7 +4583,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         var threats = new List<SessionCombatThreat>();
         if (Tile(Pc) is not { } pc) return threats;
-        foreach (var id in _npcs.Keys.ToArray())
+        // ARC-SCRIPT-4225: the vicinity holds a companion body too (a disbanded one may fight the hero).
+        foreach (var id in Bodies.ToArray())
         {
             if (Tile(id) is not { } at || Math.Abs((at.X - pc.X) - (at.Y - pc.Y)) > ViewHalfTiles || Math.Abs((at.X - pc.X) + (at.Y - pc.Y)) > ViewHalfTiles) continue;
             var danger = _session.QueryDanger(id);
@@ -4867,6 +4868,17 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private bool Unresolved(string id) => _followers.ContainsKey(id) && Find(id) is null;
     private bool TryNpc(string id, out AreaAiNpc npc) => _npcs.TryGetValue(id, out npc!) || _followers.TryGetValue(id, out npc!);
     private bool Walks(string id) => _npcs.ContainsKey(id) || _followers.ContainsKey(id);
+
+    // ARC-SCRIPT-4225: the one lookup of the entry points a script, a route step or the hero asks for an NPC by id. The original has one kind of NPC object, so a companion body is looked up like a map NPC
+    // (one whose record no reachable map gives stays out, as in the rules).
+    private bool Runs(string id) => Walks(id) && !Unresolved(id);
+
+    // ARC-SCRIPT-4225: why this host may not move the NPC on its own, or null. Only a body the hero leads is the party's drive's; one it no longer leads (disbanded) is any NPC.
+    private string? MoveRefusal(string id) => !Runs(id) ? "not an NPC of this host"
+        : _followers.ContainsKey(id) && PcLeader(id) is not null ? "a follower walks by the party's drive" : null;
+
+    // ARC-SCRIPT-4225: every NPC the host runs, each once: the map's own rows and the companion bodies.
+    private IEnumerable<string> Bodies => _npcs.Keys.Concat(_followers.Keys.Where(id => !_npcs.ContainsKey(id) && !Unresolved(id)));
 
     // The turn of a walked NPC toward a world cell: a map NPC's mover, a companion's own walk.
     private void FaceNpc(AreaAiNpc npc, CellCoord there, bool keepStep = false)

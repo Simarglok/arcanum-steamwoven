@@ -939,9 +939,13 @@ public partial class TerrainViewerApp
         }
         EndInventory();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        OpenInventory(pile.Entity);
+        // The open goes the click's way (ARC-SCRIPT-4205): the picked pile's target, then the act at the use goal's end.
+        SyncAreaInventory();
+        var picked = AreaInventoryTargetOf(PlacedKey(CurrentAreaMap, pile.Entity));
+        Require(picked?.Kind == AreaInventoryTargetKind.JunkPile, "the pile is picked as a junk pile: " + picked?.Kind);
+        ActOnInventoryTarget(picked!);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(InventoryOpen && panel.Holder == pile.Entity, "the window opened on the junk pile");
+        Require(InventoryOpen && panel.Holder == pile.Entity, "the window opened on the junk pile: " + _inventoryStatus);
         Button Take(string entity) => panel.TakeButtonsForSelfTest[panel.ViewForSelfTest!.Loot.ToList().FindIndex(line => line.Entity == entity)];
         int Units(string entity) => panel.ViewForSelfTest!.Loot.FirstOrDefault(line => line.Entity == entity)?.Units ?? 0;
         Require(Units(coinsA.Item!) == 3 && Units(coinsB.Item!) == 2 && Units(arrows.Item!) == 2, "the pile lists the stacks with their units");

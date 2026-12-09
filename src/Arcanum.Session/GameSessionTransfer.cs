@@ -15,6 +15,9 @@ public sealed record SessionTransferFacts
     public Func<string, IReadOnlyList<string>>? FollowersOf { get; init; }
     public Func<string, PartyWaitFacts?>? WaitFacts { get; init; }
     public bool NoWaitOrders { get; init; }
+
+    /// <summary>ARC-SCRIPT-4278: whether a direct follower stands on another map than the PC (a script's teleport sent it away alone); null answers none. Such a follower is neither carried nor ordered to wait: it goes into <see cref="SessionMoveList.Left"/>.</summary>
+    public Func<string, bool>? Elsewhere { get; init; }
 }
 
 /// <summary>A follower the change of place orders to wait (the original's wait, 0x4AA7A0): the wait timer's facts, or null for none.</summary>
@@ -47,7 +50,9 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(facts);
-        var list = TransferMoveListRules.Build(_party.Order, facts.NoFatigue ?? (_ => false), facts.FollowersOf, facts.NoWaitOrders, entity => _party.Get(entity).WaitFlag);
+        // ARC-SCRIPT-4278: a follower that stands on another map is left out as one with the WAIT bit is.
+        var list = TransferMoveListRules.Build(_party.Order, facts.NoFatigue ?? (_ => false), facts.FollowersOf, facts.NoWaitOrders,
+            entity => _party.Get(entity).WaitFlag || facts.Elsewhere?.Invoke(entity) == true);
         return new(list.Waiting.Select(entity => new SessionWaitOrder(entity, facts.WaitFacts?.Invoke(entity))).ToArray(), list.Travelling) { Left = list.Left };
     }
 

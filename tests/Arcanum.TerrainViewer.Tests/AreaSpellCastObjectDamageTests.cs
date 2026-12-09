@@ -103,17 +103,40 @@ public sealed class AreaSpellCastObjectDamageTests
     }
 
     [TestMethod]
+    public void AHitNamesTheDamagesAttackerAsTheBustBreakerByItsScriptEntity()
+    {
+        // ARC-SCRIPT-4265 (0x4B4390 -> 0x43F1C0, OD15): the break's breaker is the damage record's attacker; a strike's own attacker (a trap's shot) comes first for its target only; no attacker, no breaker.
+        var f = Create();
+        var door = f.Map.Id(f.Rows[0]);
+        var npc = f.Map.Id(f.Rows[3]);
+        var step = AttackResolver.DamageStep(new() { Attacker = new Combatant(), Target = new Combatant(), TargetKind = AttackTargetKind.OtherObject, Damage = DamageByType.Zero.With(DamageType.Normal, 2) });
+        string? Struck(string id, string? attacker) { Assert.IsTrue(f.Map.DamageObject(id, step, attacker, attacker)); return f.Map.TakeObjectHits().Single().Breaker; }
+
+        Assert.AreEqual(SessionSpellCaster.Hero, Struck(door, SessionSpellCaster.Hero));
+        Assert.AreEqual(AreaUseScriptHost.EntityId(f.Rows[3]), Struck(door, npc));
+        Assert.IsNull(Struck(door, null));
+        f.Map.DamageSource = (door, npc);
+        Assert.AreEqual(AreaUseScriptHost.EntityId(f.Rows[3]), Struck(door, null));
+        Assert.IsNull(Struck(f.Map.Id(f.Rows[1]), null), "the strike's attacker is for its target only");
+        // The damage source (a run's other object) is the witnesses' actor, never the breaker.
+        f.Map.DamageSource = null;
+        Assert.IsTrue(f.Map.DamageObject(door, step, SessionSpellCaster.Hero, npc));
+        var split = f.Map.TakeObjectHits().Single();
+        Assert.AreEqual((SessionSpellCaster.Hero, npc), (split.Breaker, split.Actor));
+    }
+
+    [TestMethod]
     public void ADamageRecordsAttackerStaysOnTheHitWithTheWitnessStepsAndAScriptsHitHasNone()
     {
         // ARC-AI-2112 (GW10): a spell's damage record names its caster, so the hit carries the actor and the guard witness step (mode 1 whole, mode 0 broken); a script's record has no attacker.
         var f = Create();
         var id = f.Map.Id(f.Rows[0]);
         var step = AttackResolver.DamageStep(new() { Attacker = new Combatant(), Target = new Combatant(), TargetKind = AttackTargetKind.OtherObject, Damage = DamageByType.Zero.With(DamageType.Normal, 4) });
-        Assert.IsTrue(f.Map.DamageObject(id, step, SessionSpellCaster.Hero));
+        Assert.IsTrue(f.Map.DamageObject(id, step, SessionSpellCaster.Hero, SessionSpellCaster.Hero));
         var whole = f.Map.TakeObjectHits().Single();
         Assert.AreEqual((SessionSpellCaster.Hero, SessionObjectHostSteps.WitnessesHearAttack), (whole.Actor, whole.Host));
         var big = AttackResolver.DamageStep(new() { Attacker = new Combatant(), Target = new Combatant(), TargetKind = AttackTargetKind.OtherObject, Damage = DamageByType.Zero.With(DamageType.Normal, 40) });
-        Assert.IsTrue(f.Map.DamageObject(id, big, "oid:guard"));
+        Assert.IsTrue(f.Map.DamageObject(id, big, "oid:guard", "oid:guard"));
         var broke = f.Map.TakeObjectHits().Single();
         Assert.AreEqual(("oid:guard", true, SessionObjectHostSteps.WitnessesHearBreak | SessionObjectHostSteps.ObjectBroken), (broke.Actor, broke.Hit.Broken, broke.Host));
         var other = f.Map.Id(f.Rows[1]);
@@ -130,7 +153,7 @@ public sealed class AreaSpellCastObjectDamageTests
         var id = f.Map.Id(f.Rows[0]);
         var zero = AttackResolver.DamageStep(new() { Attacker = new Combatant(), Target = new Combatant(), TargetKind = AttackTargetKind.OtherObject, Damage = DamageByType.Zero });
         Assert.AreEqual(0, zero.HitPointDamage);
-        Assert.IsFalse(f.Map.DamageObject(id, zero, SessionSpellCaster.Hero), "nothing changed");
+        Assert.IsFalse(f.Map.DamageObject(id, zero, SessionSpellCaster.Hero, SessionSpellCaster.Hero), "nothing changed");
         var witnessed = f.Map.TakeObjectHits().Single();
         Assert.AreEqual((id, SessionSpellCaster.Hero, true, SessionObjectHostSteps.WitnessesHearAttack), (witnessed.Id, witnessed.Actor, witnessed.WitnessOnly, witnessed.Host));
         Assert.IsFalse(f.Map.DamageObject(id, zero), "no attacker: the original skips the call");
@@ -147,10 +170,10 @@ public sealed class AreaSpellCastObjectDamageTests
         f.Map.ObjectHitMade = () => seen.AddRange(f.Map.TakeObjectHits().Select(h => (h.Id, h.Actor, h.WitnessOnly)));
         var four = AttackResolver.DamageStep(new() { Attacker = new Combatant(), Target = new Combatant(), TargetKind = AttackTargetKind.OtherObject, Damage = DamageByType.Zero.With(DamageType.Normal, 4) });
         var zero = AttackResolver.DamageStep(new() { Attacker = new Combatant(), Target = new Combatant(), TargetKind = AttackTargetKind.OtherObject, Damage = DamageByType.Zero });
-        Assert.IsTrue(f.Map.DamageObject(door, four, SessionSpellCaster.Hero));
+        Assert.IsTrue(f.Map.DamageObject(door, four, SessionSpellCaster.Hero, SessionSpellCaster.Hero));
         CollectionAssert.AreEqual(new[] { (door, (string?)SessionSpellCaster.Hero, false) }, seen, "told at once, the hit already queued");
         seen.Clear();
-        Assert.IsFalse(f.Map.DamageObject(door, zero, "oid:guard"));
+        Assert.IsFalse(f.Map.DamageObject(door, zero, "oid:guard", "oid:guard"));
         CollectionAssert.AreEqual(new[] { (door, (string?)"oid:guard", true) }, seen, "a zero hit is told as well");
         seen.Clear();
         Assert.IsTrue(f.Caster.ApplyScriptDamage(f.Map.Id(f.Rows[2]), 12, 0, unresistable: true).Applied);

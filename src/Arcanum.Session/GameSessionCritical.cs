@@ -222,6 +222,13 @@ public sealed partial class GameSessionOwner
             Skip(SessionCriticalStepOutcome.NoItem);
             return side;
         }
+        // ARC-SCRIPT-4264: the same for an NPC, whose broken item the take-off moved to its pack: the attack's snapshot still names it, the slot no longer holds it.
+        if (!hero && QueryHolderItems(side.Life.Entity!)?.FirstOrDefault(listed => listed.Entity == item.Entity) is { Facts.Worn: false } &&
+            _durability.Records.TryGetValue(item.Entity, out var broken) && broken.Broken)
+        {
+            Skip(SessionCriticalStepOutcome.NoItem);
+            return side;
+        }
         if (owner is null) { Skip(SessionCriticalStepOutcome.Unknown); return side; }
         if (_revision == long.MaxValue) { failure = GameSessionFailure.RevisionExhausted; Skip(SessionCriticalStepOutcome.Unknown); return side; }
         var revision = _revision;

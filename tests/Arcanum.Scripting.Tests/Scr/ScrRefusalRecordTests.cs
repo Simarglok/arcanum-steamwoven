@@ -122,6 +122,34 @@ public sealed class ScrRefusalRecordTests
     }
 
     [TestMethod]
+    public void A_collected_request_knows_the_line_that_made_it_a_called_scripts_included()
+    {
+        var (host, record, options, inner) = Setup(Program(Do(C(ScrCatalogue.Action.CallScript, N(Callee), N(0), (Attachee, 0), (Attachee, 0))),
+            Do(C(ScrCatalogue.Action.ToggleState, (Attachee, -1))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+        inner.Scripts[Callee] = ScrScriptLookup.Of(Program(Do(C(ScrCatalogue.Action.Assign, (Counter, 0), N(1))), Do(C(ScrCatalogue.Action.Kill, (Attachee, -1)))));
+        var run = ScrDispatcher.RunObject(new(ScrPoint.Use, Npc, Pc, null), host, new ScrRunOptions { Admission = new("test-origins", Set.Conditions, Set.Actions.Append(ScrCatalogue.Action.ToggleState).Append(ScrCatalogue.Action.Kill), Set.ValueKinds, Set.FocusKinds), Record = record });
+        var states = run.Effects.ObjectStates;
+        Assert.AreEqual(2, states.Count, run.FirstFailure()?.ToString());
+        Assert.AreEqual(new ScrRequestOrigin(Callee, 1, ScrCatalogue.Action.Kill), run.Effects.OriginOf(states[0]));
+        Assert.AreEqual(new ScrRequestOrigin(Script, 1, ScrCatalogue.Action.ToggleState), run.Effects.OriginOf(states[1]));
+        Assert.IsNull(run.Effects.OriginOf(null));
+    }
+
+    [TestMethod]
+    public void A_rejection_keeps_the_whole_reason_and_the_line_and_entity_ids_do_not_split_it()
+    {
+        var record = new ScrRefusalRecord();
+        var origin = new ScrRequestOrigin(1040, 8, ScrCatalogue.Action.TransferItem);
+        string Reason(char id) => $"transfer from oid:{new string(id, 64)} to sector:12:3 is not modelled " + new string('x', 300) + " end";
+        var entry = record.RejectEffects(77, ScrPoint.Dialog, "dialog", Reason('a'), origin)!;
+        Assert.AreEqual((1040, 8, "action " + ScrCatalogue.Action.TransferItem), (entry.Script, entry.Line, entry.Command));
+        Assert.AreEqual(Reason('a'), entry.Reason, "not cut off");
+        Assert.IsNull(record.RejectEffects(77, ScrPoint.Dialog, "dialog", Reason('f'), origin), "another object is the same entry");
+        Assert.AreEqual(2, record.Entries().Single().Count);
+        Assert.AreEqual(ScrRefusalRecord.MaxReasonChars, record.RejectEffects(1, null, "h", new string('y', 5000))!.Reason.Length);
+    }
+
+    [TestMethod]
     public void A_host_scope_nests_and_restores_the_label()
     {
         Assert.AreEqual(ScrRefusalRecord.UnnamedHost, ScrRefusalRecord.CurrentHost);

@@ -273,6 +273,95 @@ public sealed class AreaAiRouteTests
         }
     }
 
+    // ARC-SCRIPT-4225: a companion the hero no longer leads is any NPC to every entry point that asks for an NPC; its body is the group's (the walks), not a map row of the host.
+    [TestMethod]
+    public void A_disbanded_companion_takes_a_scripts_animation_prone_and_steal()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true);
+        using var session = scene.Session;
+        Assert.AreEqual("started", scene.Host.ScriptAnimate(scene.Npc, 13));
+        Assert.AreEqual(13, scene.Host.RunOf(scene.Npc)!.Bottom.Animation);
+        Assert.AreEqual("lying", scene.Host.ScriptProne(scene.Npc));
+        StringAssert.Contains(scene.Host.ScriptSteal(scene.Npc, scene.Npc), "fewer than 100", "a companion body is a victim the host holds");
+        StringAssert.Contains(scene.Host.ScriptSteal(scene.Npc, "pc"), "fewer than 100", "and a thief");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.GiveGoldToHero(session.Version, 150).Disposition);
+        Assert.AreEqual("started", scene.Host.ScriptSteal(scene.Npc, "pc"));
+        Assert.AreEqual(Arcanum.Simulation.Goals.GoalType.UseSkill, scene.Host.RunOf(scene.Npc)!.Bottom.Goal);
+        StringAssert.Contains(scene.Host.ScriptSteal(Entity(7), "pc"), "not an NPC");
+        StringAssert.Contains(scene.Host.ScriptSteal(scene.Npc, Entity(7)), "victim is not an NPC");
+    }
+
+    [TestMethod]
+    public void A_led_companion_animates_too_but_keeps_its_walks_to_the_party()
+    {
+        var scene = Open(Npc(Wanders, [], 0, (10, 20), (10, 20)), companion: true, led: true);
+        using var session = scene.Session;
+        Assert.AreEqual("started", scene.Host.ScriptAnimate(scene.Npc, 13), "the action has no leader test");
+        Assert.AreEqual("a follower walks by the party's drive", scene.Host.OrderWalk(scene.Npc, new(12, 20)));
+        Assert.AreEqual("a follower walks by the party's drive", scene.Host.OrderWander(scene.Npc, NpcCell));
+        scene.Host.RunStandpoints(scene.Npc);
+        Assert.IsFalse(scene.Host.TraceOf(scene.Npc)?.Route?.Contains("[wander:") == true, "a led NPC has no standpoint step of its own");
+    }
+
+    [TestMethod]
+    [DataRow(NpcRouteFlags.Wanders, Arcanum.Simulation.Goals.GoalType.Wander)]
+    [DataRow(NpcRouteFlags.WandersInDark, Arcanum.Simulation.Goals.GoalType.WanderSeekDarkness)]
+    public void A_disbanded_companion_at_its_standpoint_starts_its_wander(uint flags, Arcanum.Simulation.Goals.GoalType goal)
+    {
+        var scene = Open(Npc(flags, [], 0, (10, 20), (10, 20)), companion: true);
+        using var session = scene.Session;
+        scene.Host.RunStandpoints(scene.Npc);
+        Assert.AreEqual(goal, scene.Host.RunOf(scene.Npc)?.Bottom.Goal, scene.Host.TraceOf(scene.Npc)?.Route);
+        Assert.AreEqual(NpcCell, scene.Host.RunOf(scene.Npc)!.Bottom.Tile, "the tether is the standpoint");
+        Walk(scene, () => scene.Walks.Cells[scene.Npc] != NpcCell);
+        Assert.AreNotEqual(NpcCell, scene.Walks.Cells[scene.Npc], "the wander steps the companion's own body: " + scene.Host.TraceOf(scene.Npc)?.Step);
+    }
+
+    [TestMethod]
+    public void A_disbanded_companion_takes_the_smokes_walk_and_wander_orders()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true);
+        using var session = scene.Session;
+        Assert.AreEqual("started", scene.Host.OrderWalk(scene.Npc, new(14, 22)));
+        var other = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true);
+        using var second = other.Session;
+        Assert.AreEqual("started goal 65", other.Host.OrderWander(other.Npc, NpcCell));
+    }
+
+    [TestMethod]
+    public void A_scripts_teleport_of_a_disbanded_companion_stands_its_body_on_the_cell()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, mapListed: map => map is Map or 9);
+        using var session = scene.Session;
+        var target = new CellCoord(20, 20);
+        Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, target));
+        Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, 9, new(5, 5)), "another listed map too");
+        Assert.IsNull(scene.Host.ScriptDepartureEdits(scene.Npc, new(9), new(5, 5)), "its departure is the companion group's, not the host's");
+        Assert.AreEqual("queued", scene.Host.RequestScriptTeleport(scene.Npc, target, ChangeOfPlaceFlags.None, 0));
+        Assert.IsTrue(scene.Host.FlushHomecomings());
+        Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, session.ProcessChangeOfPlace(new SameMapPing()).Status);
+        scene.Host.DrainNotices();
+        StringAssert.Contains(scene.Host.PlaceTeleported(scene.Npc, target), "->");
+        Assert.AreEqual(target, scene.Walks.Cells[scene.Npc]);
+        Assert.IsTrue(scene.Host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Entered && n.Npc == scene.Npc && n.Cell == target), "the tile's script is told");
+    }
+
+    [TestMethod]
+    public void A_disbanded_companion_that_fights_the_hero_is_a_threat_of_the_combat_exit_gate()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true);
+        using var session = scene.Session;
+        Assert.AreEqual(0, scene.Host.CombatThreats().Count);
+        var fights = session.SetDangerState(session.Version, new SessionDangerRequest
+        {
+            Entity = scene.Npc, State = DangerState.CombatFocus, Target = SessionCombatant.Hero,
+            CombatMode = new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new Arcanum.Simulation.Combat.LifeFacts() } },
+            Reaction = new(new Arcanum.Simulation.Reaction.ReactionNpcFacts(50, CharacterRace.Human, false, false), session.QueryHeroReactionFacts(0, 0)!, 30),
+        });
+        Assert.AreEqual(DangerState.CombatFocus, session.QueryDanger(scene.Npc).State, $"setup: {fights.Disposition} {fights.Failure}");
+        Assert.IsTrue(scene.Host.CombatThreats().Any(t => t.Focus.IsHero && t.Fighting));
+    }
+
     private static AiPathRequest To(CellCoord tile, bool scripted = true) => new(AiPathKind.ToTile, null, tile, 0, false, false) { Scripted = scripted };
 
     [TestMethod]
@@ -554,15 +643,60 @@ public sealed class AreaAiRouteTests
     }
 
     [TestMethod]
-    public void A_scripts_teleport_requests_at_once_in_the_Original_setting_and_a_hero_follower_is_not_modelled()
+    public void A_scripts_teleport_requests_at_once_in_the_Original_setting()
     {
         var original = Open(Npc(0, [], 0, (1, 1), (1, 1)), rules: RuleMode.Original);
         Assert.AreEqual("Stored", original.Host.RequestScriptTeleport(original.Npc, new(20, 20), ChangeOfPlaceFlags.FadeOut | ChangeOfPlaceFlags.FadeIn, 0));
         Assert.AreEqual(0, original.Host.PendingScriptTeleports.Count);
         Assert.AreEqual(ChangeOfPlaceCaller.Script, original.Session.QueryChangeOfPlace()!.Caller);
-        // The hero's follower goes with the party's transfer (GR15): refused here.
+    }
+
+    // ARC-SCRIPT-4278 (ledger STF1, STF2): a follower of the hero is moved alone by the same request; the host stands it on the cell at the ping and it stays a follower.
+    [TestMethod]
+    public void A_scripts_teleport_of_a_hero_follower_moves_it_alone_and_it_stays_a_follower()
+    {
         var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true);
-        StringAssert.Contains(led.Host.ScriptTeleportRefusal(led.Npc, new(20, 20))!, "follows the hero");
+        var target = new CellCoord(20, 20);
+        Assert.IsNull(led.Host.ScriptTeleportRefusal(led.Npc, target));
+        Assert.AreEqual("queued", led.Host.RequestScriptTeleport(led.Npc, target, ChangeOfPlaceFlags.None, 0));
+        Assert.IsTrue(led.Host.FlushHomecomings());
+        var run = led.Session.ProcessChangeOfPlace(new SameMapPing());
+        Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, run.Status, run.Failure.ToString());
+        StringAssert.Contains(led.Host.PlaceTeleported(led.Npc, target), "->");
+        Assert.AreEqual(target, led.Walks.Cells[led.Npc]);
+        Assert.AreEqual(SessionEventKinds.PlayerEntity, led.Session.QueryPcLeader(led.Npc));
+    }
+
+    // ARC-SCRIPT-4278 (ledger STF5): the departure the viewer writes for a companion body says it stands elsewhere, its own home map included (which keeps no away change, only the teleported mark).
+    [TestMethod]
+    public void A_follower_sent_to_another_map_stands_elsewhere_until_the_hero_is_there()
+    {
+        var shown = new SessionMapId(Map);
+        foreach (var home in new[] { shown, new SessionMapId(9) })
+        {
+            var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true);
+            Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, shown, led.Npc));
+            var there = new SessionMapId(9);
+            var edits = AreaCompanionGroup.Arrive(led.Npc, home, new((int)NpcCell.X, (int)NpcCell.Y), shown, there, new(5, 5), NeighborDirection.XPlus);
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, led.Session.ApplyChanges(led.Session.Version, null, edits).Disposition);
+            Assert.IsTrue(AreaCompanionPlacement.StandsElsewhere(led.Session, shown, led.Npc), $"home {home.RuntimeMap}");
+            Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, there, led.Npc), $"seen from where it stands, home {home.RuntimeMap}");
+            // Carried on while no open took the mark off (a map with unread transitions): the move takes the old map's mark with it.
+            var third = new SessionMapId(11);
+            var on = AreaCompanionGroup.Arrive(led.Npc, home, new((int)NpcCell.X, (int)NpcCell.Y), there, third, new(6, 6), NeighborDirection.XPlus);
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, led.Session.ApplyChanges(led.Session.Version, null, on).Disposition);
+            Assert.IsNull(led.Session.QueryMapChange(there, SessionTeleportedMark.Key(led.Npc)));
+            Assert.IsFalse(AreaCompanionPlacement.StandsElsewhere(led.Session, third, led.Npc), $"home {home.RuntimeMap}");
+        }
+    }
+
+    // ARC-SCRIPT-4278: a follower that leads followers of its own would take them (not modelled): still refused.
+    [TestMethod]
+    public void A_scripts_teleport_of_a_follower_with_followers_of_its_own_is_refused()
+    {
+        var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, led.Session.ForceJoinLeader(led.Session.Version, Entity(5), led.Npc).Disposition);
+        StringAssert.Contains(led.Host.ScriptTeleportRefusal(led.Npc, new(20, 20))!, "followers of its own");
     }
 
     [TestMethod]

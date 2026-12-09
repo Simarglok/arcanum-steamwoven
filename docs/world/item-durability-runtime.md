@@ -93,8 +93,10 @@ The session tracks every item it knows: the hero's kit, the items the PC took, a
   refusals are typed (`InvalidItem`, `StaleVersion`, `ItemNotAvailable` for an item the session does not track or deleted,
   `BudgetExceeded` past `GameSessionLimits.MaxDurabilityRecords`, 8,192 by default). The result (`ItemDurabilityResult`) names the condition, the break step and, for
   an item the hero wore, the slot it left.
-- A worn item's values follow its record; a first break takes it off the hero's slot into the inventory, where it already
-  counts. For an item an NPC wears, taking it off is the host's.
+- A worn item's values follow its record. A first break of a held worn item (the wear steps, the unattacked damage) takes it off
+  as the original's unwield does before the BUST hook (ARC-SCRIPT-4264, ledger [BTO1–BTO6](../research/ledger/scripts.md#take-off-of-a-broken-worn-item-arc-script-4264)): points 25, 28, 21 and the
+  wield-off item spells, or, when the unwield is refused, a drop on the holder's tile. The hero's goes through `Unequip` and
+  `DropHeroItem`; an NPC's needs the host's `NpcWearerScripts`. The plain `DamageItem` only empties the hero's slot.
 - A deleted item leaves its wear slot and the PC's lists (a deleted kit item leaves its `kit:n` number out), is hidden
   from every seed view and from pickup and loot, and keeps no record.
 - `Equip` and `EquipBest` read the record's broken bit and hit points over the host's data.
@@ -134,7 +136,7 @@ attacker's weapon wear by the struck material, and `DestroyItem` for the "destro
 - Area damage and script action 60 do not reach the session yet; armour and weapon wear (ARC-COMBAT-007) and the hero's hit on
   an item on the ground (ARC-COMBAT-008) do, but the viewer passes no item baselines yet.
 - No trade, price function, repair window or payment; the Repair skill's run is ARC-SKILLS-007.
-- The bust and destroy sounds and the BUST script are reported to the host, not played or run here.
+- The bust and destroy sounds are reported to the host, not played here. The BUST script of a lying item is a host step; a worn or held item's runs through the hook the host attaches (`AttachHeldItemBust`, ARC-SCRIPT-4206, ledger [IBS2–IBS5](../research/ledger/scripts.md#held-item-break-script-arc-script-4206)), once, right after the first break took it off, with the attack's attacker as breaker (none for an attacker-less wear).
 - Breaking walls (a branch of 0x43F1C0 no attack reaches) is not implemented; portals, containers, scenery and traps break in
   the [object damage](object-damage-runtime.md) domain (ARC-COMBAT-008).
 - The viewer shows an item's condition in text and in its effects: the item window prints the session's current/maximum hit points of a

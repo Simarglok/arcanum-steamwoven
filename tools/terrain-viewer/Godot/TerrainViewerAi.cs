@@ -140,7 +140,7 @@ public partial class TerrainViewerApp
         host.HeroEnds = HeroRunEnded;
         host.FollowerSpeaks = SayFollowerLine;
         host.AiBarks = (entity, lines, listener) => SayLine(entity, lines, listener, refusesFightOrFlee: false);
-        session.KillNotice = request => { if (request.Map == mapNumber) host.NoticeKill(request.Victim, request.Killer); };
+        WorldAssembly.BindKillNotice(session, host, mapNumber);
         // ARC-DEV-104 (MIG9 S4): a whole map opens its residency and sector cache once per map open; the arrival pre-cache folds the 3 × 3
         // sectors around the hero, whose NPCs get their first tick there. The delayed ticks below go only to NPCs without one.
         if (AreaResidency.Open(session, area, map, scene.HeroCell()) is { } opened)
@@ -185,13 +185,7 @@ public partial class TerrainViewerApp
     private AreaAiScene BuildAiScene(GameSessionOwner session, AreaLoadResult area, AreaGridSession grid, AreaInventoryMap map, AreaCombatHost combat,
         IReadOnlySet<AreaObjectKey> companions, IReadOnlyCollection<string> ledOut, Func<AreaAiHost?> host)
     {
-        var npcs = new List<AreaAiNpc>();
-        foreach (var holder in map.Seed.Holders)
-        {
-            if (holder.Kind != SessionHolderKind.Npc || !map.TryGetRow(holder.Entity, out var row) || companions.Contains(row.Key)
-                || session.QueryCompanion(holder.Entity).LedByPc || row.WorldX is not { } x || row.WorldY is not { } y) continue;
-            npcs.Add(new(holder.Entity, row, new(checked((int)x), checked((int)y))));
-        }
+        var npcs = WorldAssembly.AiRoster(session, map, companions);
         var chart = grid.Chart;
         var mapNumber = CurrentAreaMap;
         return new AreaAiScene
@@ -285,7 +279,7 @@ public partial class TerrainViewerApp
             ArmourScripts = RunArmourScripts,
             // ARC-WORLD-115: the hero's companions here fight beside it, stepping and turning through their own walk (ARC-WORLD-119: the
             // free ones act as any NPC through the same walk).
-            Followers = _areaCompanions is { } followerGroup ? new AiFollowers(followerGroup, () => _areaCompanions, chart) : null,
+            Followers = _areaCompanions is { } followerGroup ? new AreaAiFollowers(followerGroup, () => _areaCompanions, chart) : null,
             // ARC-RENDER-038: an NPC's attack plays its body's attack ART for its animation and the weapon it shows.
             AttackArt = NpcAttackArt,
             AlertedSound = AiAlertedSound,
@@ -313,23 +307,6 @@ public partial class TerrainViewerApp
         var speaker = ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null;
         var merchant = BarterOpen && _barter is { } barter ? barter.Merchant : null;
         return AreaAiPartnerRules.Partner(speaker, merchant?.Entity, merchant?.Follower == true, ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null);
-    }
-
-    /// <summary>ARC-WORLD-115: the companions of the shown map the AI host runs (ARC-WORLD-119: every one standing here, following,
-    /// waiting or free), with their home map data's world cell; their steps and turns go to the group's walk (chart cells).</summary>
-    private sealed class AiFollowers(AreaCompanionGroup group, Func<AreaCompanionGroup?> now, AreaChart chart) : IAreaAiFollowers
-    {
-        public IReadOnlyList<AreaAiNpc> Npcs { get; } = group.Companions
-            .Select(c => new AreaAiNpc(c.Entity, c.Speaker.Row, World(chart.ToWorld(c.Origin)))).ToArray();
-
-        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) =>
-            now()?.StepTo(entity, chart.ToChart(new(next.X, next.Y)), running, sneaking, passesCritters) == true;
-
-        public void Face(string entity, CellCoord toward) => now()?.FaceTo(entity, chart.ToChart(new(toward.X, toward.Y)));
-
-        public bool Jump(string entity, CellCoord cell) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y))) == true;
-
-        private static CellCoord World(Arcanum.Data.Traversal.AreaStepCell cell) => new(checked((int)cell.X), checked((int)cell.Y));
     }
 
     /// <summary>
@@ -541,17 +518,20 @@ public partial class TerrainViewerApp
         return null;
     }
 
+    // ARC-SCRIPT-4250 (FM1): a companion body held here that a script names by its home map.
+    private bool ScriptCarriedHere(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaCompanions?.Companions.Any(c => c.Entity == obj.Code && c.Template.Home.RuntimeMap == obj.Map) == true;
+
     /// <summary>ARC-WORLD-114: whether a script's kill can be applied: an NPC of the shown map whose combat values read.</summary>
     private bool CanKillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaSession is { } session && _combatHost is not null
-        && obj.Map == CurrentAreaMap && ScriptNpcBuild(_combatHost, session, obj.Code).Combat is not null;
+        && WorldAssembly.CanKillByScript(CurrentAreaMap, obj, ScriptKillBuild(_combatHost, session));
+
+    private Func<string, SessionCritterCombat?> ScriptKillBuild(AreaCombatHost combat, GameSessionOwner session) => npc => ScriptNpcBuild(combat, session, npc).Combat;
 
     /// <summary>ARC-WORLD-114: a script's kill (58) of an NPC of the shown map: a death with no killer through the session's life domain
     /// (no experience, no killer's notification), drawn with the plain fall; false when it has no combat values or the session refuses.</summary>
     private bool KillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj)
     {
-        if (_areaSession is not { } session || _combatHost is null || obj.Map != CurrentAreaMap
-            || ScriptNpcBuild(_combatHost, session, obj.Code).Combat is not { } combat) return false;
-        var killed = session.Kill(session.Version, combat.Target);
+        if (_areaSession is not { } session || _combatHost is null || WorldAssembly.KillByScript(session, CurrentAreaMap, obj, ScriptKillBuild(_combatHost, session)) is not { } killed) return false;
         GD.Print($"ARC-WORLD-114 script-kill npc={obj.Code} disposition={killed.Disposition} failure={killed.Failure} events={killed.Outcome?.Events}");
         if (killed.Outcome is { } outcome && outcome.Events.HasFlag(LifeEvents.Died)) _deathAnimations[(obj.Map, obj.Code)] = DeathAnimationOf(outcome.Death);
         return killed.Disposition != GameSessionDisposition.Rejected;
@@ -704,6 +684,7 @@ public partial class TerrainViewerApp
     /// object, then the attacker's critter-hits script (26) with the victim as the triggerer. The hero has no script data (no attachment of its own here), so point 26 runs for an NPC attacker only; the hero's thrown item's hit script
     /// is the thrown-item host's (ARC-MAGIC-042). The answers cancel nothing (the original's call sites ignore them); a run that is refused or whose effects the host cannot apply is said and the hit goes on. An attacker or victim that is not on
     /// the shown map runs nothing here.
+    /// ARC-SCRIPT-4204 (0x4B3770, 0x4B2F60, the miss branch): a missed swing or instant shot runs the weapon's miss script (8) only, through the path of the shot ends (<see cref="RunWeaponPoints"/>).
     /// </summary>
     private void RunHitScripts(string attacker, string victim, SessionHitScriptEvent hit)
     {
@@ -724,6 +705,13 @@ public partial class TerrainViewerApp
             // A carried item's row is read by identity from the map the hero took it on; an NPC's weapon is a row of the shown map.
             var weaponMap = IsHero(attacker) && owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is { Entity: not null } carried ? carried.Origin.RuntimeMap : map;
             var weaponRef = new Arcanum.Scripting.Scr.ScrObjectRef(weaponMap, weapon);
+            if (hit.Miss)
+            {
+                var ran = RunWeaponPoints(AreaShotEndScripts.Points(destination: false, critical: false, weapon: true, thrownByHero: false), weaponRef, attackerRef, victimRef,
+                    $"ARC-SCRIPT-4204 weapon-miss-script attacker={attacker} weapon={weapon} target={victim}");
+                if (ran) RefreshAreaStatus();
+                return;
+            }
             if (!(hit.Thrown && IsHero(attacker))) Run(Arcanum.Scripting.Scr.ScrPoint.Hit, weaponRef, attackerRef, victimRef);
             // 0x4B2F60 (CP2): on the projectile path the critical-hit script runs only for a weapon item (object type 5): a thrown potion, ammunition or junk item runs none. An NPC's thrown item is its wielded weapon, but for a generic item (a grenade, ARC-SCRIPT-2724: the event's SessionHitScriptEvent.Generic); the hero's item is read from its list (an item not found counts as the wielded weapon).
             var isWeapon = !IsHero(attacker) || owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is not { Entity: not null } kindHolder || kindHolder.Kind.Type == SessionItemType.Weapon;
@@ -775,6 +763,8 @@ public partial class TerrainViewerApp
         session.NpcWearerScripts = npc => AreaEvents.NpcWieldScripts(session.QueryActor().Map, npc);
         // ARC-SCRIPT-2886: the same scripts of the worn item the hero's critical drop takes off it, over the hero's item script host.
         session.HeroWearerScripts = () => _inventoryHost?.ItemScripts(session);
+        // ARC-SCRIPT-4264: and the item spell executors, for the wield-off spells of a worn item that breaks.
+        session.StandingItemTriggers = () => ReferenceEquals(_areaSession, session) ? ItemTriggersNow() : null;
         session.ItemRunOutput = (lines, candies) => { PostScriptLines(lines); QueueScriptEyeCandies(candies); };
         // ARC-SCRIPT-4036: a rewield after a point write of the hero (auto-level, sheet click) that cannot run is logged; the write stands.
         session.HeroRewieldRefused = failure => GD.Print($"ARC-SCRIPT-4036 hero-rewield refused={failure}");
@@ -880,7 +870,7 @@ public partial class TerrainViewerApp
 
     // ARC-SCRIPT-3530: a script's combat read of an NPC: a companion's by identity through the record resolver, any other NPC's as the shown map's.
     private SessionCritterCombatBuild ScriptNpcBuild(AreaCombatHost combat, GameSessionOwner session, string npc) =>
-        CompanionRow(npc) is null ? combat.Build(session, CurrentAreaMap, npc) : combat.Build(session, npc);
+        WorldAssembly.ScriptNpcBuild(combat, session, CurrentAreaMap, npc, CompanionRow(npc) is not null);
 
     // ARC-SCRIPT-3717: the life target of an NPC of the shown map, whose effect list a script's add effect and remove effect change.
     private SessionLifeTarget? ScriptEffectTarget(string npc) => _areaSession is { } session ? (_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, npc).Combat)?.Target : null;
@@ -978,7 +968,7 @@ public partial class TerrainViewerApp
         var map = new SessionMapId(CurrentAreaMap);
         if (session.QuerySectors(map) is null) { DropSectorChart(); return; }
         var cell = hero.Chart.ToWorld(hero.State.CommittedCell);
-        var touch = session.TouchSectors(session.Version, map, AreaResidency.ViewCells(new(checked((int)cell.X), checked((int)cell.Y))));
+        var touch = AreaResidency.TouchView(session, map, new(checked((int)cell.X), checked((int)cell.Y)))!;
         foreach (var fold in touch.Folds)
             GD.Print($"ARC-DEV-104 fold map={CurrentAreaMap} sector={fold.Sector.X},{fold.Sector.Y} marked={fold.Marked} npcs={fold.Npcs.Count}"
                 + $" refused={fold.Refused.Count} evicted={(fold.Evicted is { } e ? $"{e.X},{e.Y}" : "-")}");
@@ -1022,7 +1012,7 @@ public partial class TerrainViewerApp
         SyncTimedFidget();
         // ARC-DEV-371: the critters a heartbeat or another run created since the last frame are notified (a run that went through Awarded was noted at once).
         if (_useScriptHost is { } scripted) NoteScriptCreations(scripted.Host.TakeCreations());
-        // ARC-SCRIPT-2749: the destroy points a wear path asked (an item worn out under an attack, the critical "destroy weapon") show their lines and awards from the frame, as no wear caller takes them.
+        // ARC-SCRIPT-2749, ARC-SCRIPT-4203: the destroy points a wear path or a body decay asked (an item worn out under an attack, the critical "destroy weapon") show their lines and awards from the frame, as no caller of those takes them.
         if (_useScriptHost is { } pointed) ShowDestroyPointRuns(pointed.Host, "wear");
         // ARC-DEV-371: the encounter creatures a tick destroyed are destroyed in the session here, from the frame, never from inside a tick.
         if (_areaSession is { } scriptedSession) { DrainEncounterDestroys(scriptedSession, host); TakeCreatedInventories(scriptedSession); }

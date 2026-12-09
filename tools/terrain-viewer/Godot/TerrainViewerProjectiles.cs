@@ -814,13 +814,27 @@ public partial class TerrainViewerApp
         var points = AreaShotEndScripts.Points(destination, ends.Critical, isWeapon, hero && ends.Thrown);
         _shotEndScriptsForSelfTest.Add((projectile.Shot, destination, ends.Attacker, ends.Weapon, ends.Target, ends.Thrown, [.. points]));
         if (_shotEndScriptsForSelfTest.Count > 64) _shotEndScriptsForSelfTest.RemoveAt(0);
+        RunWeaponPoints(points, weaponRef, attackerRef, targetRef,
+            $"ARC-COMBAT-1719 shot-end-script shot={projectile.Shot.Id} attacker={ends.Attacker} weapon={ends.Weapon} target={ends.Target ?? "none"}");
+        if (points.Count > 0) RefreshAreaStatus();
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4204: the one run of a weapon's scripts at a miss or a flight's end (<see cref="RunShotEndScripts"/> for a projectile's ends, <see cref="RunHitScripts"/> for a missed swing or instant shot): each point of
+    /// <paramref name="points"/> in order through the shown map's use-script host, the weapon as the attachee, the attacker as the triggerer and the target as the extra object; the answers cancel nothing. True when a script ran.
+    /// </summary>
+    private bool RunWeaponPoints(IReadOnlyList<int> points, Arcanum.Scripting.Scr.ScrObjectRef weapon, Arcanum.Scripting.Scr.ScrObjectRef attacker, Arcanum.Scripting.Scr.ScrObjectRef? target, string label)
+    {
+        var any = false;
+        if (_areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return any;
         foreach (var point in points)
         {
-            var ran = EventRun(host, host.RunCombatPoint(point, weaponRef, attackerRef, targetRef, owner.Rules.Scripts));
-            if (ran.Run is not null)
-                GD.Print($"ARC-COMBAT-1719 shot-end-script shot={projectile.Shot.Id} point={point} attacker={ends.Attacker} weapon={ends.Weapon} target={ends.Target ?? "none"} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
+            var ran = EventRun(host, host.RunCombatPoint(point, weapon, attacker, target, owner.Rules.Scripts));
+            if (ran.Run is null) continue;
+            any = true;
+            GD.Print($"{label} point={point} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
         }
-        if (points.Count > 0) RefreshAreaStatus();
+        return any;
     }
 
     /// <summary>ARC-DEV-140 (B14): fires the item event of a shot's end through the map's cast host (0x4CBDB0 → 0x4CB830, after the projectile's end placed

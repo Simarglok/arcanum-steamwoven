@@ -67,29 +67,19 @@ public partial class TerrainViewerApp
         // ARC-DEV-109: another window on the stack refuses the open before the session part below runs (the container would stay open there).
         if (!InventoryActive || InventoryOpen || !WindowCanOpen(InterfaceMode.Loot) || _inventoryHost!.Map(CurrentAreaMap) is not { } map) return;
         var frames = ContainerFrameCount(target.Row);
-        var open = AreaContainerLoot.Open(_areaSession!, map, target.Entity, frames, AreaEvents, ContainerUseScript, ContainerUnlockScript);
+        var open = AreaContainerLoot.Open(_areaSession!, map, target.Entity, frames, AreaEvents, LootUseScript, ContainerUnlockScript);
         _lastContainerOpen = open;
-        QueueScriptTalk(open.UseScript);
         var done = open.Generation?.Regeneration;
-        if (open.UseScript is { } ran)
-            GD.Print($"ARC-WORLD-101 container use script outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} lines={ran.Lines.Count} detail={ran.Detail}");
+        NoteLootUseScript("container", open.UseScript);
         if (open.UnlockScript is { Run: not null } unlocked)
         {
             GD.Print($"ARC-SCRIPT-2860 container unlock script outcome={unlocked.Outcome} run={unlocked.Run.Outcome} lines={unlocked.Lines.Count} detail={unlocked.Detail}");
             foreach (var line in ScriptLineEntries(unlocked.Printed)) PostMessage(line, "unlock script line");
         }
-        if (open.UseScript?.Trap is { } met) NoteTrapMeeting(met);
         GD.Print($"ARC-WORLD-101 container open entity={target.Entity} outcome={open.Outcome} {open.Detail} " +
             $"removed={done?.Removed ?? 0} coins={done?.Coins ?? 0} created={done?.Created.Count ?? 0} refused={done?.Refused ?? 0} skipped={done?.Skipped ?? 0}");
         if (open.LockedSound) PlayContainerSound(target.Row, OpenableSoundAction.Locked);
-        if (open.Outcome != AreaContainerOpenOutcome.Opened)
-        {
-            _inventoryStatus = $"{_inventoryHost.Name(target.Entity, _hoverNames?.Catalog)}: {Refusal(open.Outcome)}" +
-                (open.UseScript is { Lines.Count: > 0 } said ? " — \"" + string.Join(" / ", said.Lines) + "\"" : "") +
-                (open.UseScript?.Trap is { } trap ? $" ({trap.Describe()})" : "");
-            RefreshAreaStatus();
-            return;
-        }
+        if (open.Outcome != AreaContainerOpenOutcome.Opened) { ShowLootRefusal(target.Entity, open); return; }
         if (open.Opening) PlayContainerSound(target.Row, OpenableSoundAction.Open);
         if (open.Generation?.Disposition == GameSessionDisposition.Changed) SyncAreaInventory();
         _containerLootSession = _areaSession;
@@ -97,12 +87,43 @@ public partial class TerrainViewerApp
         OpenInventory(target.Entity);
     }
 
-    /// <summary>The container's use script (point 1) through the shown map's use-script host, the PC as the triggerer; a teleport it asks
-    /// for is refused (the run is then not applied).</summary>
-    private AreaScriptedUse ContainerUseScript(AreaObjectRecord row) =>
+    /// <summary>The use script (point 1) of a loot open, a container's or a body's, through the shown map's use-script host, the PC as the
+    /// triggerer; a teleport it asks for is refused (the run is then not applied).</summary>
+    private AreaScriptedUse LootUseScript(AreaObjectRecord row) =>
         _readyArea is { } area && UseScriptHost(area.Snapshot) is { } host
-            ? Awarded(host, host.Run(row, _areaSession!.Rules.Scripts, _ => "a container's use script does not teleport here"))
+            ? Awarded(host, host.Run(row, _areaSession!.Rules.Scripts, _ => "a loot window's use script does not teleport here"))
             : new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "no use-script host");
+
+    /// <summary>ARC-SCRIPT-4205: the loot window of a dead NPC: its admission (<see cref="AreaContainerLoot.Body"/>, the body's use script when it holds items), then the window; a refused open has no sound.</summary>
+    private void OpenBody(AreaInventoryTarget target)
+    {
+        _lastContainerOpen = null;
+        _containerLootSession = null;
+        if (!InventoryActive || InventoryOpen || !WindowCanOpen(InterfaceMode.Loot)) return;
+        var open = AreaContainerLoot.Body(_areaSession!, CurrentAreaMap, target.Entity, target.Row, LootUseScript);
+        _lastContainerOpen = open;
+        NoteLootUseScript("body", open.UseScript);
+        GD.Print($"ARC-SCRIPT-4205 body open entity={target.Entity} outcome={open.Outcome} {open.Detail}");
+        if (open.Outcome != AreaContainerOpenOutcome.Opened) { ShowLootRefusal(target.Entity, open); return; }
+        OpenInventory(target.Entity);
+    }
+
+    /// <summary>What a loot use script leaves behind: its conversation, its log line and a trap it met.</summary>
+    private void NoteLootUseScript(string of, AreaScriptedUse? script)
+    {
+        if (script is not { } ran) return;
+        QueueScriptTalk(ran);
+        GD.Print($"ARC-WORLD-101 {of} use script outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} lines={ran.Lines.Count} detail={ran.Detail}");
+        if (ran.Trap is { } met) NoteTrapMeeting(met);
+    }
+
+    private void ShowLootRefusal(string entity, AreaContainerOpen open)
+    {
+        _inventoryStatus = $"{_inventoryHost!.Name(entity, _hoverNames?.Catalog)}: {Refusal(open.Outcome)}" +
+            (open.UseScript is { Lines.Count: > 0 } said ? " — \"" + string.Join(" / ", said.Lines) + "\"" : "") +
+            (open.UseScript?.Trap is { } trap ? $" ({trap.Describe()})" : "");
+        RefreshAreaStatus();
+    }
 
     /// <summary>ARC-SCRIPT-2860 (TQ11, 0x4AED80 → 0x441980 point 3): the container's unlock script through the shown map's use-script host, the PC as the opener (the triggerer); effects applied as a use's are.</summary>
     private AreaScriptedUse ContainerUnlockScript(AreaObjectRecord row) =>

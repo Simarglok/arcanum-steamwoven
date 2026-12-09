@@ -95,6 +95,27 @@ public static class AreaCompanionPlacement
         return Decode(value) is { } placed ? new(map, placed, null) : new(map, null, "placement unreadable");
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4278: whether the session places the NPC on another map than <paramref name="shown"/>: its away change names one, or it still carries the teleported mark on one (a map's open takes the mark off,
+    /// so this holds one sent to its own home map, which keeps no away change). An NPC the session records nowhere else answers false.
+    /// </summary>
+    public static bool StandsElsewhere(GameSessionOwner session, SessionMapId shown, string entity)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(entity);
+        if (session.QueryEntityChanges(entity, SessionTeleportedMark.Property).Any(mark => mark.Map != shown)) return true;
+        return Arcanum.World.EntityHomes.HomeOf(session, entity) is { } home && Where(session, new(home), entity).Map != shown;
+    }
+
+    /// <summary>ARC-SCRIPT-4298 (lifted from the viewer's <c>CompanionIncluded</c>): whether a map's companion template is in the shown map's group: a follower or a waiting one always, a free one only
+    /// when it stands elsewhere than at its home (or its placement cannot be read).</summary>
+    public static bool Included(GameSessionOwner session, AreaCompanionTemplate template)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(template);
+        if (session.QueryCompanion(template.Entity).Standing != CompanionStanding.Free) return true;
+        var where = Where(session, template.Home, template.Entity);
+        return where.Map != template.Home || where.Placement is not null || where.Error is not null;
+    }
+
     /// <summary>The changes that record a companion standing on <paramref name="map"/> at <paramref name="world"/>: the placement
     /// (<see cref="Edit"/>) and the stored cell of its home map (<see cref="HomeProperty"/>), which is written whenever the placement is
     /// written and cleared when it is cleared (ARC-DEV-079).</summary>
@@ -685,6 +706,7 @@ public sealed class AreaCompanionGroup
             return
             [
                 new(from, AreaCompanionPlacement.Key(template.Entity), null),
+                new(from, SessionTeleportedMark.Key(template.Entity), null),
                 new(destination, AreaCompanionPlacement.Key(template.Entity), AreaCompanionPlacement.Encode(arrival, facing)),
                 new(destination, SessionTeleportedMark.Key(template.Entity), SessionNpcPlacement.Fits(arrival, facing) ? SessionNpcPlacement.Encode(arrival, facing) : null),
             ];
@@ -707,6 +729,8 @@ public sealed class AreaCompanionGroup
     public static IReadOnlyList<MapChangeEdit> Arrive(string entity, SessionMapId home, CellCoord homeWorld, SessionMapId from, SessionMapId destination, CellCoord arrival, NeighborDirection facing) =>
     [
         new(from, AreaCompanionPlacement.Key(entity), null),
+        // ARC-SCRIPT-4278: the object leaves that map whole, so a mark no open of it took off goes with it (StandsElsewhere reads the marks).
+        new(from, SessionTeleportedMark.Key(entity), null),
         .. AreaCompanionPlacement.Edits(entity, home, homeWorld, destination, arrival, facing),
         new(home, AreaCompanionPlacement.MapKey(entity), destination == home ? null : destination.RuntimeMap),
         new(destination, SessionTeleportedMark.Key(entity), SessionNpcPlacement.Fits(arrival, facing) ? SessionNpcPlacement.Encode(arrival, facing) : null),
