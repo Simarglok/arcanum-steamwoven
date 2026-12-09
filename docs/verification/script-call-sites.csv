@@ -61,7 +61,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x004C78E9,object,0x004C7160,33,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiCaughtThief>RunCaughtThief,,noticed steal or plant; NPC thief (the hero has no script)
 0x004C7900,object,0x004C7160,11,built,tools/terrain-viewer/Godot/TerrainViewerAi.cs#AiCatchingThief>RunCatchingThief;tools/terrain-viewer/Godot/TerrainViewerAreaPickPocket.cs#CatchingThiefScript>RunCatchingThief,,noticed steal or plant
 0x004F076E,object,0x004F06E0,30,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunBust,,portal bust
-0x004F24A3,object,0x004F2330,27,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#RunFollowersNewSector>RunNewSector,,
+0x004F24A3,object,0x004F2330,27,built,tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs#RunFollowersNewSector>RunNewSector;tools/terrain-viewer/Core/Scenario/QuestWorld.cs#Arrive>RunNewSector,,
 0x005684AA,object,0x00568480,9,built,src/Arcanum.World/AreaConversation.cs#RunCore>ScrDispatcher.RunObject,,dialog resume
 0x00572477,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#LootUseScript>host.Run(row,,loot window on a container
 0x005724E5,object,0x00572370,1,built,tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs#LootUseScript>host.Run(row,,loot window on a body

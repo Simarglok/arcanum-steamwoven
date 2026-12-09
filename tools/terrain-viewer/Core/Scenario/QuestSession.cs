@@ -1,0 +1,21 @@
+using Arcanum.Session;
+using Arcanum.Data.Traversal;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Clock;
+using Arcanum.World;
+
+namespace Arcanum.TerrainViewer.Core.Scenario;
+
+/// <summary>ARC-SCRIPT-4149: the game session of a headless scenario: a synthetic clock profile and an invented half-elf hero (as the conversation tests', never read from a player's save).</summary>
+internal static class QuestSession
+{
+    private static readonly ProfileBinding Clock = new(1, AreaAmbientDriver.ClockPolicy, AreaAmbientDriver.ClockSourceRevision, new string('a', 64), new string('c', 64), 1885, 15);
+
+    internal static GameSessionOwner Create(int runtimeMap, AreaStepCell start)
+    {
+        var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 0, 0, null, null, 385, []) { Portrait = 0 };
+        var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic");
+        return AreaTransitionCoordinator.CreateSession(Clock, Guid.NewGuid(), Guid.NewGuid(), start, runtimeMap, load).Owner
+            ?? throw new InvalidOperationException("QUEST_SESSION");
+    }
+}
