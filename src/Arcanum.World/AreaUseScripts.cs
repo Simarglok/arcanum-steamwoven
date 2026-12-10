@@ -159,6 +159,9 @@ public sealed record AreaScriptedUse(AreaScriptedUseOutcome Outcome, ScrTeleport
     /// <see cref="AreaScriptedUseOutcome.NoTeleport"/> with no run.</summary>
     public AreaTrapMeeting? Trap { get; init; }
 
+    /// <summary>ARC-SCRIPT-4372 (IAD4): whether an immediate run applied something at its line before the finish (a refused run then keeps those effects). False for a run that applied nothing.</summary>
+    public bool AppliedAtLine { get; init; }
+
     /// <summary>ARC-SCRIPT-046: the conversation a tile or sector script asked for (its own or a called script's dialog action, which
     /// the original starts between the PC and the action's attachee, an NPC of the shown map), with the run's other effects applied and
     /// no teleport; the caller opens it. Null for every other run.</summary>
@@ -326,7 +329,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         foreach (var handUp in _session.TakeItemScriptHandUps())
             if (ScrEffectApplier.ApplyItemHandUp(_session, handUp, IsPc, obj => _session.QueryPcLeader(obj.Code) is not null || FollowsPc(obj) ? Pc : null,
-                    obj => ShownNpc(obj) ? AdvancementOf(obj) : null, CreateFromItemRun, ApplyItemObjectStates, ApplyItemSkillUse, ApplyItemTeleports, _outputs) is { } why)
+                    obj => StandsHere(obj) ? AdvancementOf(obj) : null, CreateFromItemRun, ApplyItemObjectStates, ApplyItemSkillUse, ApplyItemTeleports, _outputs) is { } why)
                 ScrRefusalRecord.Shared.RejectEffects(0, ScrPoint.Use, "session-item", "an item run's handed-up effects: " + why);
     }
 
@@ -334,11 +337,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // It stays set during runs nested in the apply (a destroy point), whose requests would have to read like the thrown run's own to be taken for them.
     private ThrownApply? _thrown;
 
-    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply, Func<int, ScrSlot?> loadedAt, bool destroyScript)
+    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply, Func<int, ScrSlot?> loadedAt, Func<bool> destroyScript)
     {
         public ScrObjectRef Item => item;
         public ScrSlot? LoadedAt(int point) => loadedAt(point);
-        public bool HasDestroyScript => destroyScript;
+        public bool HasDestroyScript => destroyScript();
         public CellCoord Tile => tile;
         public bool Owns(ScrObjectStateRequest request) => own.Contains(request);
         public bool Apply(ScrObjectStateRequest request) => apply(request);
@@ -353,25 +356,53 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <c>Started</c> is whether the apply began: a result that is no success then left the earlier steps applied.
     /// </summary>
     internal (AreaScriptedUse Result, bool Started) ApplyThrownRun(ScrRunResult run, ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> applyOwn,
-        ScrSlot? loaded, Func<int, ScrSlot?> loadedAt, bool destroyScript)
+        ScrSlot? loaded, Func<int, ScrSlot?> loadedAt, bool destroyScript, ThrownImmediate? immediate = null)
     {
         if (_content is null)
         {
             ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, "no script content");
             return (new(AreaScriptedUseOutcome.ContentUnavailable, null, [], run, $"script {run.Script}: no script content"), false);
         }
-        var thrown = new ThrownApply(item, tile, own, applyOwn, loadedAt, destroyScript);
+        var thrown = new ThrownApply(item, tile, own, applyOwn, loadedAt, () => destroyScript);
         var previous = _thrown;
         _thrown = thrown;
         try
         {
-            var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), writeback => WriteThrownSlot(writeback, item, run.Point, loaded), item);
+            var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), writeback => WriteThrownSlot(writeback, item, run.Point, loaded), item, immediate: immediate?.Scope);
             // Only a run that ended the item keeps its landing cell: an item that lives on may move and end elsewhere.
             if (_session.IsItemDestroyed(item.Code)) _thrownCells[item.Code] = tile;
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
-            return (finished, thrown.Reached);
+            return (finished, thrown.Reached || immediate?.Scope.Applied == true);
         }
         finally { _thrown = previous; }
+    }
+
+    /// <summary>ARC-SCRIPT-4373 (ledger IAT20): a thrown item's run as one immediate run of this host. <see cref="Options"/> go to the dispatcher: every effect group the earlier parts moved applies at its line through this host's own paths (the thrown item's destroy of itself, its slots and the like read
+    /// <see cref="ThrownApply"/>, set from here until <see cref="Dispose"/>), in action order, up to the run's transform (40), which stays collected, so every later object state, creation, slot, fade and follow is too (a story or flag write still applies at its line) and the thrown-item host applies it with the made critter, as before. <see cref="Scope"/> goes to
+    /// <see cref="ApplyThrownRun"/>, which finishes the run with it. Without script content here the options are plain (the apply then refuses the run, nothing applied).</summary>
+    internal sealed class ThrownImmediate : IDisposable
+    {
+        private readonly Action _restore;
+        internal ThrownImmediate(ScrRunOptions options, ImmediateScope scope, Action restore) => (Options, Scope, _restore) = (options, scope, restore);
+        public ScrRunOptions Options { get; }
+        public ImmediateScope Scope { get; }
+        public void Dispose() => _restore();
+    }
+
+    // ARC-SCRIPT-4373 (review nit): a run that ends before its finish (an unreadable script, a host that could not answer) leaves the remove-item lines of its at-line destroys in the long-lived list: they go with the run, as a finish's do.
+    private void TrimRemovals(int from)
+    {
+        if (_removalMessages.Count > from) _removalMessages.RemoveRange(from, _removalMessages.Count - from);
+    }
+
+    /// <summary>ARC-SCRIPT-4373: starts the immediate run of a thrown item (<see cref="ThrownImmediate"/>). <paramref name="destroyScript"/> reads the item's destroy slot as it stands when asked (a change script of the run may write one before the destroy).</summary>
+    internal ThrownImmediate BeginThrownRun(ScrObjectRef item, CellCoord tile, Func<int, ScrSlot?> loadedAt, Func<bool> destroyScript, ScrRuleProfile rules, ScrAdmissionSet admission)
+    {
+        var previous = _thrown;
+        var scope = new ImmediateScope(_removalMessages.Count);
+        if (_content is null) return new ThrownImmediate(new ScrRunOptions { Rules = rules, Admission = admission }, scope, () => { });
+        _thrown = new ThrownApply(item, tile, new HashSet<ScrObjectStateRequest>(), _ => false, loadedAt, destroyScript);
+        return new ThrownImmediate(ImmediateRun(rules, scope, admission), scope, () => { _thrown = previous; TrimRemovals(scope.RemovalFrom); });
     }
 
     /// <summary>ARC-SCRIPT-3657 (ledger TZ2): one object-state request of a thrown run on the critter its transform made, bound to it: checked now, over the state the earlier steps left, and applied through the one per-request path.
@@ -725,7 +756,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// identity from the origin map when the item is carried here), whichever map the reference names; any other object is centred on its place when it is of the shown map. Null (an empty scan) for an object without a place, a made or kit item
     /// (the location its creation wrote is not read) and an object of another map.
     /// </summary>
-    private CellCoord? VicinityCentre(ScrObjectRef centre) => !IsPc(centre) && IsItemObject(centre) ? ItemCentre(centre, anyMap: true) : centre.Map == _shownMap ? Place(centre) : null;
+    private CellCoord? VicinityCentre(ScrObjectRef centre) => !IsPc(centre) && IsItemObject(centre) ? ItemCentre(centre, anyMap: true) : OnShownMap(centre) ? Place(centre) : null;
 
     /// <summary>
     /// ARC-SCRIPT-047 (TG4): the shown map's PCs and NPCs within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not
@@ -777,7 +808,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // (GameSessionOwner.QueryNpcScriptStat). The aptitude adds the adjustment of the sector the NPC stands in, so an NPC without a place has none.
     private int? NpcStat(ScrObjectRef obj, int stat)
     {
-        if (obj.Map != _shownMap || _world?.NpcStats?.Invoke(obj.Code) is not { } npc) return null;
+        if (!OnShownMap(obj) || _world?.NpcStats?.Invoke(obj.Code) is not { } npc) return null;
         var sector = 0;
         if (stat == Arcanum.Session.GameSessionOwner.ScriptStatAptitude)
         {
@@ -789,7 +820,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>ARC-SCRIPT-4009: what an item event's run needs of an NPC of the shown map (<see cref="SessionItemCritter"/>); null for another map or without combat values.</summary>
     public SessionItemCritter? ScriptCritter(ScrObjectRef npc) =>
-        npc.Map == _shownMap && _world?.NpcStats?.Invoke(npc.Code) is { } known ? new(known.Target, known.Stats) : null;
+        OnShownMap(npc) && _world?.NpcStats?.Invoke(npc.Code) is { } known ? new(known.Target, known.Stats) : null;
 
     /// <summary>ARC-SCRIPT-1481 (VT5): the stat number of the poison level (24). The getter (0x4B0490) adds the object's effects to the base level and clamps to 0..1000 (the range tables 0x5B5194 and 0x5B5204); no installed effect changes it (ledger PZ6).</summary>
     public const int PoisonStat = 24;
@@ -798,7 +829,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private AreaScriptVitals? Vitals(ScrObjectRef obj)
     {
         if (IsPc(obj)) return _session.QueryHeroLife() is { } life ? new(life.Status.HitPoints, life.Status.MaxHitPoints, life.Status.Fatigue, life.Status.MaxFatigue, life.Record.State.PoisonLevel) : null;
-        return obj.Map == _shownMap && Row(obj) is { Type: NpcType } ? _world?.Vitals?.Invoke(obj.Code) : null;
+        return StandsHere(obj) ? _world?.Vitals?.Invoke(obj.Code) : null;
     }
 
     /// <summary>ARC-SCRIPT-1481 (VT1): get hit points, the current and the maximum of the PC or of an NPC of the shown map; null for another object (not modelled).</summary>
@@ -957,8 +988,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private bool? Perceives(ScrObjectRef from, ScrObjectRef to, Func<string, string, bool?>? check)
     {
-        if (check is null || (!IsPc(from) && (from.Map != _shownMap || Row(from) is not { Type: NpcType }))) return null;
-        if (!IsPc(to) && (to.Map != _shownMap || Row(to) is not { Type: NpcType })) return null;
+        if (check is null || (!IsPc(from) && !StandsHere(from))) return null;
+        if (!IsPc(to) && !StandsHere(to)) return null;
         return check(IsPc(from) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : from.Code, IsPc(to) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : to.Code);
     }
 
@@ -1175,7 +1206,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (IsPc(obj)) return (true, _session.QueryHeroScriptStat(Arcanum.Session.GameSessionOwner.ScriptStatAptitude));
         if (Row(obj) is not { } row) return null;
         if (row.Type != NpcType) return (false, null);
-        return (true, obj.Map == _shownMap ? _world?.Aptitude?.Invoke(obj.Code) : null);
+        return (true, OnShownMap(obj) ? _world?.Aptitude?.Invoke(obj.Code) : null);
     }
 
     // The magick-tech complexity of an item the host has a row for (the item in use is a row of its origin map), else of an item the hero wears (a made or kit item has no row, ARC-SCRIPT-1562); null for any other (not modelled).
@@ -1574,7 +1605,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // The gates are independent, as the dispatcher tests them one after the other. The PC, another map's object and anything that is not an NPC meet none.
     public ScrDialogState DialogState(ScrObjectRef attachee)
     {
-        if (IsPc(attachee) || attachee.Map != _shownMap || Row(attachee) is not { Type: NpcType } row) return ScrDialogState.Normal;
+        if (!StandsHere(attachee) || Row(attachee) is not { } row) return ScrDialogState.Normal;
         var state = ScrDialogState.Normal;
         if (_session.QueryNpcDead(attachee.Code)) state |= ScrDialogState.Dead;
         if (IsSurrendered(attachee) == true) state |= ScrDialogState.Surrendered;
@@ -1706,10 +1737,16 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     [OriginalFunction(0x441980, OriginalFunctionScope.Partial)]
     public AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null) => Run(row, rules, teleportRefusal, takesDialog: true);
 
-    private AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog)
+    /// <summary>
+    /// ARC-SCRIPT-4205 (0x57A558, ledger BU4): the use script of a dead target under the pick-pocket cursor, run exactly as <see cref="Run"/> but with the PC as the extra object too; the loot window's own run follows it.
+    /// </summary>
+    public AreaScriptedUse RunPickPocketCursorUse(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal = null) =>
+        Run(row, rules, teleportRefusal, takesDialog: true, Pc);
+
+    private AreaScriptedUse Run(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog, ScrObjectRef? extra = null)
     {
         using var _host = ScrRefusalRecord.ForHost("use-script Run");
-        var used = RunUse(row, rules, teleportRefusal, takesDialog, out var trap);
+        var used = RunUse(row, rules, teleportRefusal, takesDialog, extra, out var trap);
         return trap is null ? used : used with { Trap = trap };
     }
 
@@ -1733,7 +1770,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     public Func<AreaObjectRecord, AreaTrapMeeting?>? Traps { get; set; }
 
-    private AreaScriptedUse RunUse(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog, out AreaTrapMeeting? trap)
+    private AreaScriptedUse RunUse(AreaObjectRecord row, ScrRuleProfile rules, Func<ScrTeleport, string?>? teleportRefusal, bool takesDialog, ScrObjectRef? extra, out AreaTrapMeeting? trap)
     {
         trap = null;
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
@@ -1750,8 +1787,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var attachee = new ScrObjectRef(_shownMap, entity);
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, Pc, null), this, ObjectRun(rules));
-            return Finish(run, teleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: takesDialog);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, Pc, extra), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, teleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: takesDialog, immediate: scope);
         }
         finally { _clicked = null; }
     }
@@ -1773,8 +1810,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var attachee = new ScrObjectRef(_shownMap, entity);
-            var run = ScrDispatcher.RunObject(new(CatchingThiefPoint, attachee, thief ?? Pc, guarded), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a catching-thief script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false);
+            var run = ScrDispatcher.RunObject(new(CatchingThiefPoint, attachee, thief ?? Pc, guarded), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a catching-thief script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false, immediate: scope);
         }
         finally { _clicked = null; }
     }
@@ -1796,8 +1833,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (thief, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.CaughtThief, attachee, victim, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a caught-thief script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.CaughtThief, attachee, victim, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a caught-thief script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -1822,8 +1859,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var npc = new ScrObjectRef(_shownMap, entity);
-            var run = ScrDispatcher.RunObject(new(point, npc, npc, null), this, new() { Rules = Remember(rules), Admission = Admission });
-            return Finish(run, _ => "a teleport from a heartbeat script is not modelled", writeback => WriteObjectSlot(writeback, npc), npc);
+            var scope = new ImmediateScope(_removalMessages.Count);
+            var run = ScrDispatcher.RunObject(new(point, npc, npc, null), this, ImmediateRun(rules, scope));
+            return Finish(run, _ => "a teleport from a heartbeat script is not modelled", writeback => WriteObjectSlot(writeback, npc), npc, immediate: scope);
         }
         finally { _clicked = null; }
     }
@@ -1846,8 +1884,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (entity, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.WillKos, attachee, candidate, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a will-KOS script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.WillKos, attachee, candidate, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a will-KOS script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -1881,8 +1919,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.TakingDamage, attachee, attacker, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a taking-damage script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.TakingDamage, attachee, attacker, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a taking-damage script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -1893,7 +1931,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// context's weapon (the weapon item, nothing for bare hands) with the attacker as the triggerer and the victim as the extra object; the critical-hit script (34) of the same weapon, for a critical hit, with the same objects; and the critter-hits
     /// script (26) of the attacker with the victim as the triggerer and no extra object. The attachee is a row of the shown map (an NPC, or an item an NPC holds or lies there) or, for a carried item, a row the item host reads by identity
     /// (<see cref="OtherMapRow"/>, as <see cref="RunItemUse"/> does); an object with no slot at the point has no script (<see cref="AreaScriptedUseOutcome.NoTeleport"/> with no run). Under <see cref="Admission"/>; the slot is kept as map
-    /// changes. A teleport and a conversation are not modelled from a hit and leave the run unapplied; no answer cancels the hit.
+    /// changes. A teleport and a conversation are not modelled from a hit and refuse the run at their line (the lines before it stay applied, IAD4); no answer cancels the hit.
     /// ARC-COMBAT-1719 (0x4B2870, ledger PF9, PS5): the same call serves the two ends of a projectile's flight, where the original runs the weapon's hit script (7, and 34 for a critical weapon) at the destination of a shot with no target
     /// and its miss script (8, and 35) at the range end, with the shooter as the triggerer and the shot's target (none for a scattered throw) as the extra object.
     /// </summary>
@@ -1913,8 +1951,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             _clicked = (attachee.Code, row);
             try
             {
-                var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, extra), this, ObjectRun(rules));
-                return Finish(run, _ => "a teleport from a combat-point script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+                var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, extra), this, ObjectImmediateRun(rules, out var scope));
+                return Finish(run, _ => "a teleport from a combat-point script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
             }
             finally { _clicked = previous; }
         }
@@ -1976,8 +2014,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (follower, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderSleeping, attachee, Pc, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a leader-sleeping script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderSleeping, attachee, Pc, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a leader-sleeping script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -1999,8 +2037,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (follower.Code, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower);
+            var scope = new ImmediateScope(_removalMessages.Count);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, ImmediateRun(rules, scope));
+            return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2024,8 +2063,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Dying, attachee, killer, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a dying script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Dying, attachee, killer, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a dying script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2054,8 +2093,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (npc, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a danger-point script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a danger-point script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2080,8 +2119,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (npc, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a combat pass script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a combat pass script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2106,8 +2145,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (follower, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderKilling, attachee, new ScrObjectRef(_shownMap, victim), leader), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a leader-killing script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderKilling, attachee, new ScrObjectRef(_shownMap, victim), leader), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a leader-killing script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2131,8 +2170,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (target, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Unlock, attachee, opener, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from an unlock script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Unlock, attachee, opener, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from an unlock script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2169,8 +2208,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (target, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, attachee, healer, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a raise script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, attachee, healer, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a raise script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2208,31 +2247,69 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>ARC-TECHNOLOGY-1760: the script reference of an object of the shown map by its script entity (<see cref="EntityId"/>), as a BUST breaker.</summary>
     public ScrObjectRef ObjectRef(string entity) => new(_shownMap, entity);
 
+    /// <summary>ARC-SCRIPT-4265 (OD15): a break's breaker by its entity as a BUST triggerer: the hero (<see cref="SessionEventKinds.PlayerEntity"/>) is <see cref="Pc"/>, any other an object of the shown map.</summary>
+    public ScrObjectRef BreakerRef(string entity) => entity == SessionEventKinds.PlayerEntity ? Pc : ObjectRef(entity);
+
     /// <summary>
     /// ARC-DEV-260 (ledger OD4, OD15): the BUST script (attachment point 30) of <paramref name="victim"/>, an object of the shown map, which the break
     /// (0x43F1C0) runs through the script dispatcher (0x441980) with <paramref name="breaker"/> as the triggerer (null: a break with no attacker,
     /// the null handle), the object as the attachee and no extra object, under <see cref="Admission"/>. The break ignores the answer, so
     /// the caller reads nothing from it; its slot is kept as map changes (<see cref="SlotProperty"/>). An object that is not a row of the shown
-    /// map, or has no script at the point, runs nothing.
+    /// map, or has no script at the point, runs nothing. ARC-SCRIPT-4275 (BTP2): a teleport of the hero is checked before anything applies
+    /// (<see cref="AreaScriptWorld.HeroTeleportRefusal"/>; a refused one, or a host without the seams, leaves the teleport unrequested; ARC-SCRIPT-4371: the lines before it stay applied at their lines, IAD4) and queued after it;
+    /// an NPC's is the request <see cref="NpcTeleportRefusedBecause"/> admits, as in every run of this host.
     /// </summary>
     public AreaScriptedUse RunBust(string victim, ScrObjectRef? breaker, ScrRuleProfile rules)
     {
         using var _host = ScrRefusalRecord.ForHost("use-script RunBust");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, victim);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Bust) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        using var nested = _nesting.Enter(ScrPoint.Bust, victim);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "bust");
+        // ARC-SCRIPT-4206: an item carried here from another map has no row of the shown map: its origin map's row stands for the run's length (as the item destroy gate reads it).
+        if ((Row(attachee) ?? CarriedItemRow(attachee)) is not { } row) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         var previous = _clicked;
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Bust, attachee, breaker, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a bust script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            if (Slot(attachee, ScrPoint.Bust) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+            if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+            using var nested = _nesting.Enter(ScrPoint.Bust, victim);
+            if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "bust");
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Bust, attachee, breaker, null), this, ObjectImmediateRun(rules, out var scope));
+            // ARC-SCRIPT-4275 (ledger BTP2): the teleport is only a request the script records (TT20), made by the next ping, after the break and the attack ended; the hero's is queued as the other hosts' are, an NPC's is recorded by Finish.
+            var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
+            if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
+            return finished;
         }
         finally { _clicked = previous; }
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-4206 (ledger DU4, OD15, IBS5): the BUST point of an item a critter holds that has just broken, the session's hook (<see cref="GameSessionOwner.AttachHeldItemBust"/>): <see cref="RunBust"/> with the breaker
+    /// the session names (<see cref="SessionEventKinds.PlayerEntity"/>: the PC; another entity: that object of the shown map; null: none). A run is kept for the viewer (<see cref="TakeHeldItemBustRuns"/>); its answer is ignored.
+    /// An item with no row the host reads (a kit or made item) runs nothing: no installed prototype carries the point (ledger IBS1).
+    /// </summary>
+    public AreaScriptedUse RunHeldItemBust(string item, string? breaker, ScrRuleProfile rules)
+    {
+        ArgumentNullException.ThrowIfNull(item); ArgumentNullException.ThrowIfNull(rules);
+        var ran = RunBust(item, breaker is null ? null : BreakerRef(breaker), rules);
+        if (ran.Run is not null)
+        {
+            while (_heldItemBustRuns.Count >= MaxPendingDestroyRuns) _heldItemBustRuns.Dequeue();
+            _heldItemBustRuns.Enqueue(ran);
+        }
+        return ran;
+    }
+
+    /// <summary>ARC-SCRIPT-4206: every held-item BUST run since the last take, oldest first; the viewer shows their lines and awards.</summary>
+    public IReadOnlyList<AreaScriptedUse> TakeHeldItemBustRuns()
+    {
+        if (_heldItemBustRuns.Count == 0) return [];
+        var runs = _heldItemBustRuns.ToArray();
+        _heldItemBustRuns.Clear();
+        return runs;
+    }
+
+    private readonly Queue<AreaScriptedUse> _heldItemBustRuns = new();
 
     /// <summary>ARC-SCRIPT-2501: the rules of the latest run this host began, which a destroy point run nested in that run's effects takes (the original has one executor; the rule mode is the session's).</summary>
     private ScrRuleProfile Remember(ScrRuleProfile rules) => _lastRules = rules;
@@ -2240,7 +2317,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private ScrRuleProfile? _lastRules;
 
     /// <summary>
-    /// ARC-SCRIPT-2501 (ledger TD2, BS3): the destroy point (2) of <paramref name="victim"/>, a scenery of the shown map that a script's destroy (68, 0x43CCA0) is about to remove: the object is the triggerer and the attachee, no extra
+    /// ARC-SCRIPT-2501 (ledger TD2, BS3, BD8): the destroy point (2) of <paramref name="victim"/>, an object of the shown map that an object destroy (0x43CCA0) is about to remove: the object is the triggerer and the attachee, no extra
     /// object, line 0 (0x441980 at 0x43CD0E), under <see cref="Admission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>, keys scr2.*, no schema step). The caller reads <see cref="DyingStops"/> (return 0 keeps the object). An object that is not a
     /// row of the shown map, or has no script at the point, runs nothing.
     /// </summary>
@@ -2257,8 +2334,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Destroy, attachee, attachee, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a destroy script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Destroy, attachee, attachee, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a destroy script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2341,6 +2418,21 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (carried is not null) _clicked = (obj.Code, carried);
         try { return RunDestroyPointGate(obj, true) == DestroyPointFate.Proceed; }
         finally { _clicked = previous; }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4203 (ledger BD8): the engine's own destroy of an NPC of the shown map (a decayed body, 0x45EB50 → 0x43CCA0): its destroy point (2) runs first, the NPC as the triggerer and the attachee, line 0.
+    /// False: the NPC stays (the point answered 0, or its run did not apply). True for an NPC with no destroy point, an object that is no NPC of the shown map, or a host without script content. The run is kept for
+    /// the viewer (<see cref="TakeDestroyPointRuns"/>).
+    /// </summary>
+    public bool DestroyPointAllows(string entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var obj = new ScrObjectRef(_shownMap, entity);
+        if (_content is null || Row(obj) is not { Type: NpcType } row) return true;
+        obj = new ScrObjectRef(_shownMap, EntityId(row));
+        if (_nesting.IsRunning(ScrPoint.Destroy, obj.Code)) return true;
+        return RunDestroyPointGate(obj, true) == DestroyPointFate.Proceed;
     }
 
     /// <summary>
@@ -2435,8 +2527,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (entity, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, triggerer, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from a trap script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, triggerer, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from a trap script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2482,8 +2574,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (Slot(attachee, ScrPoint.Examine) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
             if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
             if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Examine, attachee, Pc, null), this, ObjectRun(rules));
-            return Finish(run, _ => "a teleport from an examine script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Examine, attachee, Pc, null), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, _ => "a teleport from an examine script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2532,8 +2624,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (target, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, triggerer, extra), this, ObjectRun(rules));
-            return Finish(run, teleportRefusal ?? (_ => "a teleport from a use component's script is not modelled"), writeback => WriteObjectSlot(writeback, attachee), attachee);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, triggerer, extra), this, ObjectImmediateRun(rules, out var scope));
+            return Finish(run, teleportRefusal ?? (_ => "a teleport from a use component's script is not modelled"), writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2543,6 +2635,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// which includes a script that runs past its last line. A run that was not applied (refused by the admission, effects the viewer cannot apply, an unreadable or changed file, a requested teleport the caller could not take), an object with no use script and a native trap script the trap code left unmet stop nothing:
     /// the use goes on (the original's node returns 1 for no attachment: 0x441980 answers 1). ARC-WORLD-1805: a run that asked for a teleport the caller took (<see cref="AreaScriptedUseOutcome.Teleport"/>) answers as its script does: the teleport is only a request
     /// the script recorded (0x4D3380), so "run default" lets the door open first and "skip default" keeps it shut, the request standing either way.
+    /// ARC-SCRIPT-4370 (IAD4): a run refused after some of its lines applied at their line keeps those effects; "not applied" here means the answer is not read, not that nothing changed.
     /// </summary>
     public static bool UseStops(AreaScriptedUse ran)
     {
@@ -2554,8 +2647,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-2789: whether the reading of a written item goes on after its use script's run (<see cref="RunItemUse"/>). The original has no refused run: its interpreter runs every script to an end (the dispatcher answers 0 "skip default" or 1 "run default", ledger IU rows) and the
-    /// reading (item use) goes on unless the answer is 0, so a script this host refuses (a command outside the set, a question it cannot answer, a script file it cannot read) is only a gap of the model, never the original's stop. A refused run applied nothing,
-    /// so the reading goes on without its effects (as a door's use and a bed's rest hook go on, <see cref="UseStops"/>, <see cref="AreaBedAnswer.NotModelled"/>); a run that applied goes on with run default and stops with skip default. Effects the host rejected
+    /// reading (item use) goes on unless the answer is 0, so a script this host refuses (a command outside the set, a question it cannot answer, a script file it cannot read) is only a gap of the model, never the original's stop. A refused run applied nothing at the finish (ARC-SCRIPT-4372, IAD4: the lines it applied at their line before the refusal stay applied),
+    /// so the reading goes on without its other effects (as a door's use and a bed's rest hook go on, <see cref="UseStops"/>, <see cref="AreaBedAnswer.NotModelled"/>); a run that applied goes on with run default and stops with skip default. Effects the host rejected
     /// (<see cref="AreaScriptedUseOutcome.EffectsRejected"/>), a changed script file and a refused teleport leave the reading stopped as before: part of the run is known to have been wanted.
     /// </summary>
     public static bool ReadingGoesOn(AreaScriptedUse ran)
@@ -2578,7 +2671,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-020: an item's use script (point 1, item use 0x462CC0; ledger IU rows) with the PC as the user and no target, before
     /// the use goes on: the run's outcome decides (run default lets the use go on, skip default stops it). The item is a row of a
     /// loaded map's inventory (<see cref="AreaInventoryMap"/>), named by its origin map and entity; its use slot is kept as map
-    /// changes there. ARC-SCRIPT-3602 (TT20): a teleport of the hero is checked before anything applies (<see cref="AreaScriptWorld.HeroTeleportRefusal"/>; a refused one, or a host without the seams, leaves the run unapplied, <see cref="AreaScriptedUseOutcome.TeleportRefused"/>) and, once the run applied, queued by the host itself (<see cref="AreaScriptWorld.RequestHeroTeleport"/>; the outcome is <see cref="AreaScriptedUseOutcome.Teleport"/> and the caller queues nothing); the script only records the request, so the use goes on as its answer says. ARC-SCRIPT-1481 (IU2): with a <paramref name="target"/> entity (the PC's, or an NPC of the shown map) that object is the use's target too (the extra object: a right click and the use icon with Shift
+    /// changes there. ARC-SCRIPT-3602 (TT20): a teleport of the hero is checked before anything applies (<see cref="AreaScriptWorld.HeroTeleportRefusal"/>; a refused one, or a host without the seams, leaves the teleport refused and unqueued, <see cref="AreaScriptedUseOutcome.TeleportRefused"/>; the lines before it stay applied, IAD4) and, once the run applied, queued by the host itself (<see cref="AreaScriptWorld.RequestHeroTeleport"/>; the outcome is <see cref="AreaScriptedUseOutcome.Teleport"/> and the caller queues nothing); the script only records the request, so the use goes on as its answer says. ARC-SCRIPT-1481 (IU2): with a <paramref name="target"/> entity (the PC's, or an NPC of the shown map) that object is the use's target too (the extra object: a right click and the use icon with Shift
     /// target the hero, the item cursor a critter; the food use script 30282 heals its extra object).
     /// </summary>
     public AreaScriptedUse RunItemUse(int originMap, string entity, ScrRuleProfile rules, string? target = null, ScrObjectRef? user = null)
@@ -2599,8 +2692,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             if (Row(item) is null && !IsPrototypeItem(item)) return Early(AreaScriptedUseOutcome.Refused, "the item is not a row of a loaded map");
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, item, _itemUser ?? Pc, target is null ? null : target == AreaScriptHost.PcCode ? Pc : new ScrObjectRef(_shownMap, target)), this, new() { Rules = Remember(rules), Admission = Admission });
-            var finished = Finish(run, ItemUseTeleportRefusal, writeback => WriteObjectSlot(writeback, item), item, takesDialog: false);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, item, _itemUser ?? Pc, target is null ? null : target == AreaScriptHost.PcCode ? Pc : new ScrObjectRef(_shownMap, target)), this, ObjectImmediateRun(rules, out var scope));
+            var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, item), item, takesDialog: false, immediate: scope);
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } asked }) _world!.RequestHeroTeleport!(asked);
             return finished;
         }
@@ -2615,14 +2708,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
-        var run = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), this, new() { Rules = Remember(_session.Rules.Scripts), Admission = admission });
-        var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, takesSlides: true);
+        var scope = new ImmediateScope(_removalMessages.Count);
+        var run = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), this, ImmediateRun(_session.Rules.Scripts, scope, admission));
+        var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, takesSlides: true, immediate: scope);
         if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
         return finished;
     }
 
-    // ARC-SCRIPT-3602: why the hero's teleport of an item's use run cannot be queued, or null.
-    private string? ItemUseTeleportRefusal(ScrTeleport teleport) =>
+    // ARC-SCRIPT-3602, ARC-SCRIPT-4275: why the hero's teleport of an item's use run or of a bust run cannot be queued, or null.
+    private string? HeroOnlyTeleportRefusal(ScrTeleport teleport) =>
         _world?.HeroTeleportRefusal is { } hero && _world.RequestHeroTeleport is not null ? hero(teleport) : "a teleport of the hero is not modelled here";
 
     /// <summary>
@@ -2636,6 +2730,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport => ran.Run?.Outcome == ScrOutcome.RunDefault,
             AreaScriptedUseOutcome.TeleportRefused => false,
+            // ARC-SCRIPT-4372 (IAD4, review F1): a refused run that applied lines at their line has done part of the use already (a heal, the item's own destroy): the default use goes on only as the script's own answer says.
+            _ when ran.AppliedAtLine => ran.Run?.Outcome == ScrOutcome.RunDefault,
             _ => true,
         };
     }
@@ -2691,12 +2787,13 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // A step runs often: unlike a click it checks only the files this run reads (the check after the run), not every
         // file seen so far.
         var slot = PlacedSlot(placed);
-        var options = new ScrRunOptions { Rules = Remember(rules), Admission = Admission };
+        var scope = new ImmediateScope(_removalMessages.Count);
+        var options = ImmediateRun(rules, scope);
         var run = placed.Trigger == MapTransitionTrigger.TileEntry
             ? ScrDispatcher.RunTile(new(slot, triggerer ?? Pc), this, options)
             : ScrDispatcher.RunSector(new(slot, Pc), this, options);
         var source = placed.Trigger == MapTransitionTrigger.TileEntry ? ScrSource.Tile : ScrSource.Sector;
-        return Finish(run, teleportRefusal, writeback => WritePlacedSlot(writeback, placed, source));
+        return Finish(run, teleportRefusal, writeback => WritePlacedSlot(writeback, placed, source), immediate: scope);
     }
 
     /// <summary>
@@ -2707,7 +2804,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         ArgumentNullException.ThrowIfNull(other);
         if (_world?.NpcTeleportRefusal is not { } npcRefusal || _world.RequestNpcTeleport is null) return $"a teleport of {other.Object.Code} is not modelled";
-        if (other.Object.Map != _shownMap || Row(other.Object) is not { Type: NpcType }) return $"a teleport of {other.Object.Code}, which is no NPC of the shown map, is not modelled";
+        if (!StandsHere(other.Object)) return $"a teleport of {other.Object.Code}, which is no NPC of the shown map, is not modelled";
         return npcRefusal(other);
     }
 
@@ -2721,25 +2818,53 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return new(outcome, null, [], null, detail);
     }
 
-    private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null, bool takesSlides = false, bool takesDialog = true)
+    private int? _runRemovalFrom;
+
+    private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null, bool takesSlides = false, bool takesDialog = true, ImmediateScope? immediate = null)
     {
+        // ARC-SCRIPT-4357 (IAT11, review): the remove-item lines of a destroy applied at its line join the run's own, so the bracket of FinishRun starts where the dispatch did.
+        var removalFrom = immediate?.RemovalFrom;
+        _runRemovalFrom = removalFrom;
+        // The request that failed at its line belongs to this run's scope: a run nested in this one (a dying or destroy script an at-line request raised) has a scope of its own.
+        var atLineFailed = immediate?.Failed;
         // ARC-SCRIPT-3915: a run nested in another's apply (a destroy point, a kill's dying script) is no part of the outer run's transform.
         var outer = _transforming;
         _transforming = null;
+        // ARC-SCRIPT-4217: the refused request and the apply's reason are this run's; a nested run leaves the outer one's.
+        var (outerRefused, outerWhy) = (RefusedRequest, _applyRefused);
+        (RefusedRequest, _applyRefused) = (null, null);
         AreaScriptedUse finished;
         try
         {
+            if (atLineFailed is { } failedAtLine)
+            {
+                // The request applied in part at its line: the rest of the run is left unapplied, as a refused run's.
+                RefusedRequest = failedAtLine;
+                finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {(failedAtLine is ScrObjectStateRequest failedState ? $"{failedState.Change} of {failedState.Object.Code}" : failedAtLine is ScrCreateRequest failedCreation ? $"create object {failedCreation.Prototype} near {failedCreation.Near.Code}" : failedAtLine is ScrWriteback failedSlot ? $"the slot of point {failedSlot.Point} of {failedSlot.Attachee?.Code ?? "no object"}" : failedAtLine is ScrEffects ? "a flag, variable, story or quest write" : "a request")} failed at its line");
+            }
+            else
             finished = _thrown is null && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
                 && run.Effects.ObjectStates.Any(request => request.Change == ScrObjectStateChange.Transform)
                     ? FinishTransforming(run, teleportRefusal, write, attachee, takesSlides, takesDialog)
                     : FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);
         }
-        finally { _transforming = outer; }
+        finally { _transforming = outer; _runRemovalFrom = null; }
+        // A run that ended before its bracket (refused early) leaves no at-line line behind in the long-lived list.
+        if (removalFrom is { } mark && _removalMessages.Count > mark) _removalMessages.RemoveRange(mark, _removalMessages.Count - mark);
+        // ARC-SCRIPT-4359 (review): a run refused after some of its effects applied at their line keeps them (IAD4), so its own slot (its once-guard local flags and counters) is stored too, or the next run would apply them again.
+        if (immediate?.Applied == true && finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.Refused
+            && run.Effects.Writeback is { } ownSlot && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
+            // a tile or sector run's writeback names no attachee (its placed slot); an attachee destroyed or removed by the run keeps none
+            && !(_itemUse is { } usedGone && ownSlot.Attachee == usedGone && _session.IsItemDestroyed(usedGone.Code)) // ARC-SCRIPT-4372 (review F2, ARC-SCRIPT-1481): the item in use that the run destroyed keeps no slot
+            && (ownSlot.Attachee is not { } ownerOfSlot || !AlreadyDestroyed(ownerOfSlot) && !(SessionCreatedObject.KindOf(ownerOfSlot.Code) == SessionCreatedKind.Critter && _session.QueryCreatedObject(ownerOfSlot.Code) is null)))
+            write(ownSlot);
+        var refusal = new AreaScriptRefusal(_applyRefused, run.Effects.OriginOf(RefusedRequest));
+        (RefusedRequest, _applyRefused) = (outerRefused, outerWhy);
         // ARC-SCRIPT-3555: a host rejection of a finished run's effects goes to the run-time record with the reason this host knows 
         if (finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.ContentUnavailable
             || finished.Outcome == AreaScriptedUseOutcome.Refused)
-            ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, finished.Detail);
-        return finished;
+            AreaScriptRefusal.Note(run.Script ?? 0, run.Point, finished.Detail, refusal);
+        return immediate?.Applied == true ? finished with { AppliedAtLine = true } : finished;
     }
 
     // ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TZ50-TZ53): a run of this host with a transform (40) of its attachee. The transform is planned before anything applies (TransformRefusal; a second one or a dialog action beside it is refused too), so
@@ -2749,9 +2874,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private AreaScriptedUse FinishTransforming(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee, bool takesSlides, bool takesDialog)
     {
         var asked = run.Effects.ObjectStates.Where(request => request.Change == ScrObjectStateChange.Transform).ToArray();
+        RefusedRequest = asked[asked.Length > 1 ? 1 : 0];
         var refusal = asked.Length > 1 ? "a second transform in one run is not modelled"
             : run.Effects.Dialog is not null ? "a dialog action together with a transform is not modelled" : TransformRefusal(asked[0]);
         if (refusal is not null) return new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {refusal}");
+        RefusedRequest = null;
         var transforming = new TransformingRun(ScrTransformedObject.Placeholder(asked[0].Object.Map, 1));
         var (others, named) = run.Effects.SplitByName(transforming.Placeholder);
         _transforming = transforming;
@@ -2763,7 +2890,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             var tail = FinishRun(run.WithEffects(named.Rebind(transforming.Placeholder, made)), teleportRefusal, _ => true, made, takesSlides, takesDialog);
             if (tail.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)
                 own = own with { Lines = [.. own.Lines, .. tail.Lines], Printed = [.. own.Printed, .. tail.Printed], NpcTeleports = [.. own.NpcTeleports, .. tail.NpcTeleports] };
-            else transforming.LeftOut.Add(tail.Detail);
+            else
+            {
+                // ARC-SCRIPT-4217: a failed apply of the tail keeps its reason in the left-out note.
+                transforming.LeftOut.Add(_applyRefused is { } tailWhy ? $"{tail.Detail}: {tailWhy}" : tail.Detail);
+                _applyRefused = null;
+            }
         }
         // A run already rejected is recorded once, by Finish.
         if (transforming.LeftOut.Count == 0 || own.Outcome is not (AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)) return own;
@@ -2786,7 +2918,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private readonly HashSet<ScrObjectRef> _inTransform = [];
 
     private bool ApplyStatesOfRun(ScrEffects effects) => _transforming is not { } transforming
-        ? ScrEffectApplier.ApplyObjectStates(effects, ApplyObjectState)
+        ? ScrEffectApplier.ApplyObjectStates(effects, request =>
+        {
+            if (ApplyObjectState(request)) return true;
+            RefusedRequest = request;
+            return false;
+        })
         : ScrEffectApplier.ApplyTransformingStates(effects.ObjectStates, ApplyObjectState,
             request =>
             {
@@ -2802,6 +2939,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private AreaScriptedUse FinishRun(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee, bool takesSlides, bool takesDialog)
     {
+        var takenRemovalFrom = _runRemovalFrom;
+        _runRemovalFrom = null;
         // ARC-SCRIPT-018: a call that ended the dispatch (an unreadable callee, the call bound) applied nothing: not a run.
         if (run.Stop is ScrStop.UnreadableScript or ScrStop.CallDepth)
             return new(AreaScriptedUseOutcome.Refused, null, [], run, $"script {run.Script}: {run.Stop}");
@@ -2812,16 +2951,16 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var npcTeleports = new List<ScrTeleport>();
         if (effects.Teleports.Any(t => !IsPc(t.Object)))
         {
-            if (effects.Teleports.FirstOrDefault(t => IsPc(t.Object)) is { } mixed)
+            if (effects.Teleports.FirstOrDefault(t => IsPc(t.Object)) is { } mixed && (RefusedRequest = mixed) is not null)
                 return new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: a run that teleports {mixed.Object.Code} and another object is not modelled");
             foreach (var other in effects.Teleports)
             {
-                if (NpcTeleportRefusedBecause(other) is { } npcWhy) return new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {npcWhy}");
+                if (NpcTeleportRefusedBecause(other) is { } npcWhy) { RefusedRequest = other; return new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {npcWhy}"); }
                 npcTeleports.Add(other);
             }
         }
         // A teleport the caller cannot take (a map the mode cannot open, an arrival not admitted) leaves the use undone.
-        else if (effects.Teleports.FirstOrDefault() is { } asked && teleportRefusal?.Invoke(asked) is { } refusal)
+        else if (effects.Teleports.FirstOrDefault() is { } asked && teleportRefusal?.Invoke(asked) is { } refusal && (RefusedRequest = asked) is not null)
             return new(AreaScriptedUseOutcome.TeleportRefused, asked, [], run, refusal);
         var lines = new List<string>();
         var printedLines = new List<AreaPrintedLine>();
@@ -2841,8 +2980,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             if (_content.Dialog(line.Script, _session.Rules.Data) is not { Status: ScriptContentStatus.Read, Document: { } document }) continue;
             var printed = ScrPrintedLine.Read(document, line.Line, false, AreaDialogNames.For(_session, AreaConversationProfile.Diagnostic.Names, AreaDialogNames.NpcName(NpcName, Row(line.Speaker) ?? (attachee is { } at2 ? Row(at2) : null))));
-            if (printed.Status != ScrPrintedLineStatus.Shown) return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: float line {line.Line} of script {line.Script} is not a plain line");
-            floats.Add(new(line.Speaker, printed.Text, line.Pc, AreaScriptFloat.VoiceOf(document, line.Script, line.Line)));
+            if (printed.Status != ScrPrintedLineStatus.Shown && (RefusedRequest = line) is not null) return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: float line {line.Line} of script {line.Script} is not a plain line");
+            floats.Add(new(line.Speaker, printed.Text, line.Pc, AreaScriptFloat.VoiceOf(document, line.Script, line.Line), line.Script, line.Line));
         }
         // ARC-SCRIPT-1764 (NP10): the float newspaper headline requests, read before anything applies.
         floats.AddRange(AreaScriptNewspaper.Floats(_session, effects, _newspaperTexts.Get));
@@ -2860,32 +2999,34 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (SkillUseRefusal(effects.SkillUses) is { } refusedSkill)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedSkill}");
         // ARC-SCRIPT-3892 (TZ42): queue slide (131), which the event set admits and no installed script reaches at its points, is applied only by a slide run (its caller takes the queue); any other run is left unapplied whole.
-        if (!takesSlides && effects.Slides.Any(request => request.Kind != ScrSlideKind.EndGame))
+        if (!takesSlides && effects.Slides.Any(request => request.Kind != ScrSlideKind.EndGame)
+            && (RefusedRequest = effects.Slides.First(request => request.Kind != ScrSlideKind.EndGame)) is not null)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: queue slide is not modelled by this host");
         // ARC-SCRIPT-3565: likewise a trap object the viewer cannot destroy.
         if (TrapDestroyRefusal(effects) is { } refusedTrap)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedTrap}");
         // ARC-SCRIPT-3914 (TZ47): an entry point whose caller opens no conversation (examine, unlock, catching thief, item use, trap script, bed) leaves such a run unapplied; no installed script asks for one there.
-        if (!takesDialog && effects.Dialog is { } unopened)
+        if (!takesDialog && effects.Dialog is { } unopened && (RefusedRequest = unopened) is not null)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: a conversation of script {unopened.Script} is not opened at this point");
         // ARC-SCRIPT-046: a conversation goes to an NPC of the shown map; such a run applies nothing and counts as refused, so a tile's unconditional teleport still fires as before (ARC-WORLD-031).
         // ARC-WORLD-2358 (ledger TT20): the hero's teleport of the same run is allowed (the dialog opens inside the run and ends it, the ping takes the request at the next frame), a teleport of an NPC together with the conversation
         // is not (the speaker may be the one that moves): that pair stays refused.
-        if (effects.Dialog is { } dialog && (dialog.Npc is not { } speaker || speaker.Map != _shownMap || Row(speaker) is not { Type: NpcType } || npcTeleports.Count > 0))
+        if (effects.Dialog is { } dialog && (dialog.Npc is not { } speaker || !StandsHere(speaker) || npcTeleports.Count > 0)
+            && (RefusedRequest = dialog) is not null)
             return new(AreaScriptedUseOutcome.Refused, null, lines, run, $"script {run.Script}: a conversation of script {dialog.Script} with "
                 + (dialog.Npc?.Code ?? "no NPC") + (npcTeleports.Count > 0 ? " and a teleport of an NPC" : "") + " is not modelled");
         // ARC-SCRIPT-052: a conversation with an NPC destroyed (before or by this run) is not modelled (the view no longer has him).
         if (effects.Dialog is { Npc: { } talker } && (AlreadyDestroyed(talker)
-            || effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Destroy && r.Object == talker)))
+            || effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Destroy && r.Object == talker))
+            && (RefusedRequest = effects.Dialog) is not null)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: a conversation with the destroyed {talker.Code} is not modelled");
         // A slot a callee's dialog stored, or (ARC-SCRIPT-047) a call-ex run changed, is kept as the object's map changes of that point, which
         // need its loaded element; a point the host does not keep, or an object without the element (the original writes its sparse
         // attachment array; the host makes only an NPC's heartbeat element, CreatesElement), leaves the run unapplied, checked before anything applies.
-        if (effects.SlotWrites.FirstOrDefault(w => IsThrownItemSlot(w) ? !CanKeepThrownItemSlot(w) : w.Source != ScrSource.Object || w.Attachee is not { } owner
-            || Row(owner) is not { } held || !KeepsSlot(held, w.Point) || WriteBaseline(held, owner.Code, w.Point) is null) is { } unkept)
+        if (effects.SlotWrites.FirstOrDefault(SlotUnkept) is { } unkept && (RefusedRequest = unkept) is not null)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: the point {unkept.Point} slot of {unkept.Attachee?.Code ?? "no object"} a callee or a change script wrote is not kept (no loaded element)");
         // ARC-SCRIPT-2881: the lines the used-up item's remove-item script (28) printed with the deletion follow the run's own, also when a later action of the run was refused (the deletion and its 28 are committed by then).
-        var removalFrom = _removalMessages.Count;
+        var removalFrom = Math.Min(_removalMessages.Count, takenRemovalFrom ?? int.MaxValue);
         var applied = Apply(effects, write);
         var removalLines = _removalMessages.GetRange(removalFrom, _removalMessages.Count - removalFrom);
         _removalMessages.RemoveRange(removalFrom, removalLines.Count);
@@ -2922,7 +3063,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private SessionEffectDefinition? EffectDefinition(int number) => ItemScripts?.EffectDefinition(number);
 
-    private SessionLifeTarget? NpcEffectTarget(ScrObjectRef obj) => ShownNpc(obj) ? _world?.NpcEffectTarget?.Invoke(obj.Code) : null;
+    private SessionLifeTarget? NpcEffectTarget(ScrObjectRef obj) => StandsHere(obj) ? _world?.NpcEffectTarget?.Invoke(obj.Code) : null;
 
     // ARC-SCRIPT-3717 (ledger TZ24, WE1): why this host cannot apply a run's add effect and remove effect requests, or null: each names the PC or an NPC of the shown map whose life the host reaches, with an effect whose rule the tables hold and a cause the
     // session takes. An effect that changes the magick/tech aptitude (stats 16, 22, 23) is not applied: a power ratio the same run read after it would have to see it (the installed 220..225 change strength, dexterity and constitution).
@@ -2930,66 +3071,216 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         foreach (var change in changes)
         {
+            RefusedRequest = change;
             var obj = change.Object;
             if (IsPc(obj) ? _session.QueryHeroLife() is null : NpcEffectTarget(obj) is null) return $"effect {change.Effect} on {obj.Code}, which is not the PC or an NPC of the shown map with a life here, is not modelled";
             if (EffectDefinition(change.Effect) is not { } rule) return $"effect {change.Effect} has no rule here";
             if (rule.Changes.Any(c => c.Kind == Arcanum.Data.Characters.EffectAttributeKind.Stat && c.Attribute is 16 or 22 or 23)) return $"effect {change.Effect} changes the magick/tech aptitude: not modelled";
             if (change.Change == ScrEffectChange.Add && !Enum.IsDefined((Arcanum.Simulation.Character.EffectCause)change.Cause)) return $"effect {change.Effect} has the unknown cause {change.Cause}";
         }
+        RefusedRequest = null;
         return null;
     }
+
+    // ARC-SCRIPT-4217: the step of the last apply that failed, in the session's or the applier's words.
+    private string? _applyRefused;
+
+    /// <summary>ARC-SCRIPT-4217: the request the last planner refused (null when it planned none or knows no request).</summary>
+    internal object? RefusedRequest { get; private set; }
+
+    private bool ApplyFailed(string why) { _applyRefused = why; return false; }
 
     private bool Apply(ScrEffects effects, Func<ScrWriteback, bool> writeSlot)
     {
         // The effect rule of every blessing or curse the run adds is known before anything applies (a missing rule refuses the run whole).
-        if (!AreaScriptStory.BlessingRulesResolve(_session, effects, IsPc, BlessingEffects)) return false;
+        if (!AreaScriptStory.BlessingRulesResolve(_session, effects, IsPc, BlessingEffects)) return ApplyFailed("a blessing the rules do not resolve");
         // ARC-SCRIPT-3587: from here a failure leaves earlier steps applied.
         if (_thrown is { } thrown) thrown.Reached = true;
-        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null) return false;
+        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is { } stateWhy) return ApplyFailed(stateWhy);
         // ARC-SCRIPT-3717 (WE1): the add effect and remove effect requests in action order (EffectChangeRefusal checked them).
-        if (ScrEffectApplier.ApplyEffectChanges(_session, effects, IsPc, EffectDefinition, NpcEffectTarget) is not null) return false;
+        if (ScrEffectApplier.ApplyEffectChanges(_session, effects, IsPc, EffectDefinition, NpcEffectTarget) is { } effectWhy) return ApplyFailed(effectWhy);
         // ARC-SCRIPT-3565: ammunition units before the deferred calls, as the dialog host orders them.
-        if (ScrEffectApplier.ApplyAmmo(_session, effects, IsPc) is not null) return false;
+        if (ScrEffectApplier.ApplyAmmo(_session, effects, IsPc) is { } ammoWhy) return ApplyFailed(ammoWhy);
         // Sounds are the shared applier's: scheme pairs go to the session, effect sounds wait for the viewer (ARC-SCRIPT-3561: the original gates no sound by point).
         ScrEffectApplier.ApplySounds(_session, effects, _outputs);
-        if (ScrEffectApplier.ApplyCalls(_session, effects) is not null) return false;
+        if (ScrEffectApplier.ApplyCalls(_session, effects) is { } callsWhy) return ApplyFailed(callsWhy);
         // ARC-SCRIPT-3565: the auto-level schemes (an NPC of the shown map by its own sheet) and the schematic window requests.
-        if (ScrEffectApplier.ApplySchemes(_session, effects, IsPc, obj => ShownNpc(obj) ? AdvancementOf(obj) : null) is not null) return false;
+        if (ScrEffectApplier.ApplySchemes(_session, effects, IsPc, obj => StandsHere(obj) ? AdvancementOf(obj) : null) is { } schemeWhy) return ApplyFailed(schemeWhy);
         ScrEffectApplier.ApplySchematics(effects, IsPc, obj => _session.QueryPcLeader(obj.Code) is not null || FollowsPc(obj) ? Pc : null, _outputs);
         // Readings, fades and the end game: the shared applier (ARC-UI-049, ARC-SCRIPT-1241, ARC-RENDER-1171).
         var fadesApplied = ScrEffectApplier.ApplyShow(_session, effects, IsPc, _outputs);
-        if (!fadesApplied) return false;
+        if (!fadesApplied) return ApplyFailed("a fade the session refused");
         // ARC-WORLD-081, ARC-SCRIPT-3562: creations and the sector and generator toggles go through the shared applier (Creatable and ObjectStateRefusal checked them).
-        if (!ApplyCreationsAndWorldChanges(effects)) return false;
+        if (!ApplyCreationsAndWorldChanges(effects)) return ApplyFailed("a creation or a world toggle the session refused");
         // ARC-WORLD-114: toggle state and kill in action order (ObjectStateRefusal checked them); ARC-SCRIPT-052: destroy and stop attacking; ARC-SCRIPT-3915: the transform and the requests on the made critter.
-        if (!ApplyStatesOfRun(effects)) return false;
+        if (!ApplyStatesOfRun(effects)) return ApplyFailed(RefusedRequest is ScrObjectStateRequest failed ? $"{failed.Change} of {failed.Object.Code} failed" : "an object-state change failed");
         // ARC-SCRIPT-046: the slots a called script's dialog action stored (an object's use slot), and (ARC-SCRIPT-047) the slots call-ex
         // runs changed, as map changes.
         foreach (var stored in effects.SlotWrites)
             if (IsThrownItemSlot(stored) ? !WriteThrownSlot(stored, _thrown!.Item, stored.Point, _thrown.LoadedAt(stored.Point))
-                : stored.Attachee is not { } owner || !WriteObjectSlot(stored, owner)) return false;
+                : stored.Attachee is not { } owner || !WriteObjectSlot(stored, owner))
+            {
+                RefusedRequest = stored;
+                return ApplyFailed($"the slot of point {stored.Point} of {stored.Attachee?.Code ?? "no object"} could not be written");
+            }
         // ARC-SCRIPT-2752 (SX3): the use-item-with-skill starter of each request in order, after the run's other effects (SkillUseRefusal checked them; a slot write that fails after it leaves the goal started); the original ignores the starter's answer, so a refusal of the gate or the table goes on.
         ScrEffectApplier.ApplySkillUses(effects, use => StartSkillUse(use));
         // ARC-SCRIPT-3565 (E3): a trap object whose script became 0 is destroyed in place of its writeback (TrapDestroyRefusal checked it).
-        if (effects.DestroyTrapObject is { } trap) return ScrEffectApplier.ApplyTrapDestroy(trap, DestroyScenery);
+        if (effects.DestroyTrapObject is { } trap) return ScrEffectApplier.ApplyTrapDestroy(trap, DestroyScenery) || ApplyFailed($"the trap object {trap.Code} could not be destroyed");
         // ARC-SCRIPT-3915 (TZ1, TZ9): after a transform the run's write-back goes to the old object: a destroyed one's is read by nothing (none is stored), one its destroy script kept takes it.
         if (effects.Writeback is { Attachee: { } old } && (_transforming?.Made is not null && AlreadyDestroyed(old)
             // ARC-SCRIPT-3941: a removed created critter keeps no slot.
             || SessionCreatedObject.KindOf(old.Code) == SessionCreatedKind.Critter && _session.QueryCreatedObject(old.Code) is null)) return true;
         // ARC-SCRIPT-1481: the item in use that the run destroyed keeps no slot (a counter raised after the destroy would be an orphan map change).
         if (_itemUse is { } gone && _session.IsItemDestroyed(gone.Code)) return true;
-        return effects.Writeback is not { } writeback || writeSlot(writeback);
+        return effects.Writeback is not { } writeback || writeSlot(writeback) || ApplyFailed($"the run's own slot of point {writeback.Point} could not be written");
     }
 
-    private bool ReactsHere(ScrObjectStateRequest request) => _world?.ScriptReaction is not null && ShownNpc(request.Object) && request.Other is { } who && IsPc(who);
+    private bool ReactsHere(ScrObjectStateRequest request) => _world?.ScriptReaction is not null && StandsHere(request.Object) && request.Other is { } who && IsPc(who);
 
     private void ApplyReaction(ScrObjectStateRequest request) =>
         LastReaction = _world!.ScriptReaction!(request.Object.Code, request.Value, request.Change == ScrObjectStateChange.SetReaction);
 
     // ARC-SCRIPT-4090 (ledger NSC1, IAR1-IAR3): the options of an object-point run of this host. Its adjust reaction toward the PC applies inside the action, as the
-    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Heartbeat, item use, tile, sector,
-    // slide and deferred-call runs keep every effect collected, as does an examine probe.
-    private ScrRunOptions ObjectRun(ScrRuleProfile rules) => new() { Rules = Remember(rules), Admission = Admission, ApplyAtAction = ApplyAtAction };
+    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Only an examine probe keeps
+    // every effect collected; every run of this host, the item use included (IAT19), uses ImmediateRun.
+    /// <summary>ARC-SCRIPT-4370 (ledger IAT17): the options of an object-point run of the plain points (use, trap use, examine, catching thief, caught thief, will KOS, leader sleeping, danger, combat pass, leader killing, unlock, raise) as one immediate run:
+    /// every effect group applies at its line through this host's own paths, in action order, and <paramref name="scope"/> goes to <see cref="Finish"/> as <c>immediate:</c>. ARC-SCRIPT-4371 (IAT18): the points whose finish nests a death or break script (dying, bust, destroy point, taking damage, hit, critical hit, miss, drop, critter hits) use it too; ARC-SCRIPT-4372 (IAT19): so does the item use (`RunItemUse`); the session-level item host is not this host's.</summary>
+    private ScrRunOptions ObjectImmediateRun(ScrRuleProfile rules, out ImmediateScope scope) => ImmediateRun(rules, scope = new ImmediateScope(_removalMessages.Count));
+
+    /// <summary>ARC-SCRIPT-4358: what one immediate run (heartbeat, new-sector, tile, sector, slide) of this host keeps apart from the others, so a run nested in it (a script an at-line request raised) cannot take or leak its failure: where its
+    /// remove-item lines start, and the first request that was planned but failed to apply at its line (the run is refused at its finish, the request is not collected again).</summary>
+    internal sealed class ImmediateScope(int removalFrom)
+    {
+        public int RemovalFrom { get; } = removalFrom;
+        public object? Failed { get; set; }
+        /// <summary>Whether anything of the run applied at its line (a refused run then still stores its own slot, see Finish).</summary>
+        public bool Applied { get; set; }
+    }
+
+    // ARC-SCRIPT-4093 (ledger IAT7-IAT10): the options of a heartbeat, tile, sector or new-sector run. As the dialog and deferred-call runs' (ARC-SCRIPT-4092), it also applies a fade (103) and a make follow (21)
+    // inside the action, so a later line reads the jumped clock and the new follower. Every other effect stays collected for Finish. The run is entered from the frame thread only (ScrEngineThread).
+    private ScrRunOptions ImmediateRun(ScrRuleProfile rules, ImmediateScope scope, ScrAdmissionSet? admission = null, Action<SessionExperienceAward>? addAward = null, Func<ScrFade, bool>? fadeAtAction = null) => new()
+    {
+        Rules = Remember(rules), Admission = admission ?? Admission, ApplyAtAction = request => ApplyAtActionOrFollow(request, scope),
+        ApplyFadeAtAction = fade => scope.Failed is null && AppliedAtLine(fadeAtAction?.Invoke(fade) ?? ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs), scope),
+        ApplyCreationAtAction = creation => CreatedAtLine(creation, scope),
+        ApplyStateAtAction = fragment => StateAtLine(fragment, scope, addAward ?? _awards.Add),
+        ApplySlotAtAction = write => SlotAtLine(write, scope),
+    };
+
+    /// <summary>ARC-SCRIPT-4369 (ledger IAT16): the options of a dialog or dialog call run of the dialog host (<see cref="AreaScriptHost.RunOptions"/>) as one immediate run of this host: every effect group the earlier parts moved
+    /// applies at its line through this host's paths, with the dialog host's own experience award list and fade output. <paramref name="scope"/> tells the dialog host's finish what failed and what applied; it ends the run with <see cref="EndTalkRun"/>.</summary>
+    internal ScrRunOptions TalkRun(ScrRuleProfile rules, ScrAdmissionSet admission, Action<SessionExperienceAward> addAward, Func<ScrFade, bool> fadeAtAction, out ImmediateScope scope)
+    {
+        scope = new ImmediateScope(_removalMessages.Count);
+        return ImmediateRun(rules, scope, admission, addAward, fadeAtAction);
+    }
+
+    /// <summary>ARC-SCRIPT-4369: the dialog host shows no remove-item line, so the lines the run's destroys at their line (and its finish) noted leave the long-lived list, as a use run's finish takes its own.</summary>
+    internal void EndTalkRun(ImmediateScope scope)
+    {
+        if (_removalMessages.Count > scope.RemovalFrom) _removalMessages.RemoveRange(scope.RemovalFrom, _removalMessages.Count - scope.RemovalFrom);
+    }
+
+    /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the options of an item event's run of the session-level item host (<see cref="AreaItemScriptHost.BeginImmediateRun"/>) as one immediate run of this host, the item the script is attached to the item in use (a destroy of it
+    /// leaves the hero's list as the use run's does): every effect group applies at its line through this host's paths, in action order. Dispose ends it (the lines a destroy noted are not kept here, the item host shows its own).</summary>
+    internal ISessionImmediateItemRun BeginItemRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward) => new ItemEventRun(this, rules, admission, item, addAward);
+
+    private sealed class ItemEventRun : ISessionImmediateItemRun
+    {
+        private readonly AreaUseScriptHost _host;
+        private readonly ImmediateScope _scope;
+        private readonly ScrObjectRef? _useBefore, _userBefore, _usedBefore;
+
+        public ItemEventRun(AreaUseScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward)
+        {
+            _host = host;
+            _scope = new ImmediateScope(host._removalMessages.Count);
+            Options = host.ImmediateRun(rules, _scope, admission, addAward);
+            (_useBefore, _userBefore, _usedBefore) = (host._itemUse, host._itemUser, host._usedItem);
+            host._itemUse = host._usedItem = item;
+            host._itemUser = null;
+        }
+
+        public ScrRunOptions Options { get; }
+        public bool Applied => _scope.Applied;
+        public bool Failed => _scope.Failed is not null;
+
+        public void Dispose()
+        {
+            _host.EndTalkRun(_scope);
+            (_host._itemUse, _host._itemUser, _host._usedItem) = (_useBefore, _userBefore, _usedBefore);
+        }
+    }
+
+    // ARC-SCRIPT-4357, ARC-SCRIPT-4358 (ledger IAT11): a kill, a toggle state, a destroy, a create item, a transfer item, a destroy item named, a set lock state and a toggle open or closed of these runs also apply at their line,
+    // planned as one request by the same ObjectStateRefusal the finish uses and applied by the same ApplyObjectState, so the scripts they raise (dying, destroy, bust) run inside the action, before the next line (NSC1). A request the host
+    // cannot plan is collected, and the finish refuses the run as before.
+    // Once a request of the run failed at its line the run is refused at its finish: nothing later is offered an apply (it is collected and left unapplied with the rest of the refused run).
+    private bool ApplyAtActionOrFollow(ScrObjectStateRequest request, ImmediateScope scope) => scope.Failed is not null ? false : request.Change switch
+    {
+        ScrObjectStateChange.MakeFollow => MakeFollowRefusal(request) is null && AppliedAtLine(ApplyObjectState(request), scope),
+        ScrObjectStateChange.Kill or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Destroy or ScrObjectStateChange.CreateItem or ScrObjectStateChange.TransferItem
+            or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed
+            // ARC-SCRIPT-4360 (IAT14): damage, unresistable damage, heal hit points, fatigue and poison, and attack.
+            or ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable or ScrObjectStateChange.HealHitPoints or ScrObjectStateChange.HealFatigue or ScrObjectStateChange.HealPoison
+            or ScrObjectStateChange.Attack => ObjectStateRefusal([], [request]) is null && ApplyAtLine(request, scope),
+        _ => AppliedAtLine(ApplyAtAction(request), scope),
+    };
+
+    private static bool AppliedAtLine(bool applied, ImmediateScope scope)
+    {
+        scope.Applied |= applied;
+        return applied;
+    }
+
+    // A request the host planned but whose apply failed may have run its raised scripts and changed state: it is not collected again (the finish would repeat it), the run is refused at its finish.
+    private bool ApplyAtLine(ScrObjectStateRequest request, ImmediateScope scope)
+    {
+        scope.Applied = true;
+        if (!ApplyObjectState(request)) scope.Failed ??= request;
+        return true;
+    }
+
+    // ARC-SCRIPT-4358 (IAT12, PG1): a create object applies at its line through the creation path the finish uses (Creatable plans it, ApplyCreations makes it and notes it for the viewer), so a later line reads the new object. Planned
+    // alone, against the state the earlier lines left (the finish plans the run's creations together against the state before them).
+    private bool CreatedAtLine(ScrCreateRequest request, ImmediateScope scope)
+    {
+        if (scope.Failed is not null) return false;
+        if (Creatable([request]) is not null) { RefusedRequest = null; return false; }
+        scope.Applied = true;
+        if (!ApplyCreations([request])) scope.Failed ??= request;
+        return true;
+    }
+
+    // ARC-SCRIPT-4359 (IAT13): the flag, variable, story, quest, rumor, blessing and gold writes of these runs apply at their line, one write as a one-write ScrEffects through the applier the finish uses (blessing rules checked first, as the
+    // finish checks them before anything applies); a blessing the rules do not resolve is not applied (the interpreter collects it and the finish refuses the run). A write that began and failed refuses the run at its finish.
+    private bool StateAtLine(ScrEffects fragment, ImmediateScope scope, Action<SessionExperienceAward> addAward)
+    {
+        if (scope.Failed is not null || !AreaScriptStory.BlessingRulesResolve(_session, fragment, IsPc, BlessingEffects)) return false;
+        // ARC-SCRIPT-4360 (IAT14): an add effect or a remove effect is planned by the finish's own check and applied by its applier; one the host cannot take is collected and refuses the run at its finish.
+        if (fragment.EffectChanges.Count > 0 && EffectChangeRefusal(fragment.EffectChanges) is not null) { RefusedRequest = null; return false; }
+        scope.Applied = true;
+        if (ScrEffectApplier.ApplyState(_session, fragment, IsPc, addAward, BlessingEffects, AdjustNpcStat) is not null
+            || ScrEffectApplier.ApplyEffectChanges(_session, fragment, IsPc, EffectDefinition, NpcEffectTarget) is not null) scope.Failed ??= fragment;
+        return true;
+    }
+
+    // ARC-SCRIPT-4359 (IAT13): the slot of another object's point a call script ex callee, a change script or a dialog action stored, written at its line as the finish writes it (the same unkept check first: a slot this host does not keep is
+    // left collected and the finish refuses the run).
+    private bool SlotAtLine(ScrWriteback write, ImmediateScope scope)
+    {
+        if (scope.Failed is not null || SlotUnkept(write)) return false;
+        scope.Applied = true;
+        // ARC-SCRIPT-4373: a slot of the thrown item goes through its own writer, as the finish's.
+        if (IsThrownItemSlot(write) ? !WriteThrownSlot(write, _thrown!.Item, write.Point, _thrown.LoadedAt(write.Point))
+            : write.Attachee is not { } owner || !WriteObjectSlot(write, owner)) scope.Failed ??= write;
+        return true;
+    }
+
+    private bool SlotUnkept(ScrWriteback w) => IsThrownItemSlot(w) ? !CanKeepThrownItemSlot(w) : w.Source != ScrSource.Object || w.Attachee is not { } owner
+        || Row(owner) is not { } held || !KeepsSlot(held, w.Point) || WriteBaseline(held, owner.Code, w.Point) is null;
 
     private bool ApplyAtAction(ScrObjectStateRequest request)
     {
@@ -3009,7 +3300,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             return true;
         }
         if (request.Change == ScrObjectStateChange.Kill && IsPc(request.Object)) return ScrEffectApplier.KillHero(_session);
-        if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(request.Object)) return false; return true; }
+        if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(Here(request.Object))) return false; return true; }
         // ARC-SCRIPT-3646 (ledger TZ4, 0x43CCA0): the thrown item that destroys itself leaves the ground and is deleted at the action; the hosts end its goal and spell runs.
         if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
         {
@@ -3064,7 +3355,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (request.Change == ScrObjectStateChange.PerformAnimation)
         {
             // GT155 has no type test and GT173 makes a non-critter art ignore the action; the PC and other maps are not modelled: such a target is left as it is, the run's other effects apply.
-            if (ShownNpc(request.Object)) LastAnimation = _world!.ScriptAnimate!(request.Object.Code, request.Value);
+            if (StandsHere(request.Object)) LastAnimation = _world!.ScriptAnimate!(request.Object.Code, request.Value);
             return true;
         }
         if (request.Change is ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable) { ApplyScriptDamage(request); return true; }
@@ -3074,7 +3365,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             // SC5: the PC, or an NPC of the shown map (ObjectStateRefusal checked its sheet); any other object does nothing in the original. The spell-book rule decides, the run goes on.
             if (IsPc(request.Object) ? !AreaScriptSpells.GiveMastery(_session, null, request.Value)
-                : ShownNpc(request.Object) && AdvancementOf(request.Object) is { } npc && !AreaScriptSpells.GiveMastery(_session, npc, request.Value)) return false;
+                : StandsHere(request.Object) && AdvancementOf(request.Object) is { } npc && !AreaScriptSpells.GiveMastery(_session, npc, request.Value)) return false;
             return true;
         }
         if (request.Change == ScrObjectStateChange.HealHitPoints) { ApplyScriptHeal(request); return true; }
@@ -3083,20 +3374,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             // RM6 (0x4593F0): the PC or any object of the shown map; the lookup finds a run only where one holds the object, and the run goes on whatever it answers.
             LastStopSpell = null;
-            if (IsPc(request.Object) || request.Object.Map == _shownMap)
+            if (IsPc(request.Object) || OnShownMap(request.Object))
                 LastStopSpell = _world!.ScriptStopSpell!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value);
             return true;
         }
         if (request.Change == ScrObjectStateChange.BecomeProne)
         {
             // GT187: an NPC of the shown map; the PC and any other object are left as they are (the run's other effects apply).
-            if (ShownNpc(request.Object)) LastProne = _world!.ScriptProne!(request.Object.Code);
+            if (StandsHere(request.Object)) LastProne = _world!.ScriptProne!(request.Object.Code);
             return true;
         }
         if (request.Change == ScrObjectStateChange.StealCoins)
         {
             // GT164: a thief that is an NPC of the shown map; the victim an NPC of the shown map or the PC; any other pair is left as it is. The thief's type is not checked in the original.
-            if (ShownNpc(request.Object) && request.Other is { } victim && (IsPc(victim) || ShownNpc(victim)))
+            if (StandsHere(request.Object) && request.Other is { } victim && (IsPc(victim) || StandsHere(victim)))
                 LastSteal = _world!.ScriptSteal!(request.Object.Code, IsPc(victim) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : victim.Code);
             return true;
         }
@@ -3105,20 +3396,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             // GT162: a negative amount raises the damage in the original (not modelled); the session's refusal does not stop the run (GT154).
             // ARC-SCRIPT-1481: the PC's fatigue damage falls through the session's life step too (VT2).
             if (request.Value > 0 && IsPc(request.Object)) LastHealLife = _world!.ScriptHealLife!(Arcanum.Simulation.Ai.AiSchedulerRules.Pc, request.Value, 0);
-            else if (request.Value > 0 && ShownNpc(request.Object)) _world!.HealFatigue!(request.Object, request.Value);
+            else if (request.Value > 0 && StandsHere(request.Object)) _world!.HealFatigue!(Here(request.Object), request.Value);
             return true;
         }
         if (request.Change == ScrObjectStateChange.HealPoison)
         {
             // VT3: the PC or an NPC of the shown map; the level falls by the amount to 0 at most through the session's life step (the stat setter's timer event, ledger PZ1, PZ3); a negative amount raises it (ARC-SCRIPT-1593).
-            if (request.Value != 0 && (IsPc(request.Object) || ShownNpc(request.Object) && !AlreadyDestroyed(request.Object)))
+            if (request.Value != 0 && (IsPc(request.Object) || StandsHere(request.Object) && !AlreadyDestroyed(request.Object)))
                 LastHealLife = _world!.ScriptHealLife!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, 0, request.Value);
             return true;
         }
         if (request.Change is ScrObjectStateChange.WalkTo or ScrObjectStateChange.RunTo)
         {
             // GT154: fire and forget. GT158: a negative X gives the original's Y = -1 (an off-map tile) and a negative Y is off the map too: nothing is started (a project choice, the walk's result is never seen).
-            if (request.Value >= 0 && request.Value2 >= 0 && ShownNpc(request.Object))
+            if (request.Value >= 0 && request.Value2 >= 0 && StandsHere(request.Object))
                 LastWalk = _world!.ScriptWalk!(request.Object.Code, new CellCoord(request.Value, request.Value2), request.Change == ScrObjectStateChange.RunTo);
             return true;
         }
@@ -3144,7 +3435,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (request.Change is ScrObjectStateChange.SetDayStandpoint or ScrObjectStateChange.SetNightStandpoint)
         {
             // NS3: an NPC (type 16) of the shown map takes the location as its standpoint (the record is kept even when it equals the row's); any other object is left as it is. The extended actions also write the teleport map.
-            if (!ShownNpc(request.Object)) return true;
+            if (!StandsHere(request.Object)) return true;
             var day = request.Change == ScrObjectStateChange.SetDayStandpoint;
             var packed = SessionNpcStandpoint.Pack(unchecked((uint)request.Value), unchecked((uint)request.Value2));
             var set = _session.SetMapChange(_session.Version, new SessionMapId(StateMap(request.Object)), SessionNpcStandpoint.Key(request.Object.Code, day), packed);
@@ -3401,12 +3692,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var free = (request.Value2 & (int)ScrCastFlags.Free) != 0;
         var unresistable = (request.Value2 & (int)ScrCastFlags.Unresistable) != 0;
         // ARC-SCRIPT-2323 (KV4, KV5): a cast with no caster at an item lying on the shown map (the detonator's explosion at each plastique): the cast host's invocation check keeps the item or moves the run to a tile.
-        if ((IsPc(request.Object) || ShownNpc(request.Object) || request.Other is null && LyingScriptItem(request.Object)) && (request.Other is not { } by || IsPc(by) || ShownNpc(by)))
+        if ((IsPc(request.Object) || StandsHere(request.Object) || request.Other is null && LyingScriptItem(request.Object)) && (request.Other is not { } by || IsPc(by) || StandsHere(by)))
             LastCast = _world!.ScriptCast!(request.Other is { } caster ? IsPc(caster) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : caster.Code : null, IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value, free, unresistable);
     }
 
-    // ARC-SCRIPT-1679 (FM1): an NPC standing on the shown map, told by identity: a row of the shown map, or the row of a carried follower named by its home map whose live cell the viewer gives here (the tile script's test of the same).
-    private bool StandsHere(ScrObjectRef obj) => ShownNpc(obj) || obj.Map != _shownMap && !IsPc(obj) && Row(obj) is { Type: NpcType } && _world?.CritterCell?.Invoke(obj) is not null;
+    // ARC-SCRIPT-1679, ARC-SCRIPT-4250 (FM1): the one resolver of a script's NPC: an NPC standing on the shown map, told by identity: a row of the shown map, or the row of a companion body carried here and named by its home map, whose live cell the world
+    // gives here (the tile script's test of the same). Every action and query of an NPC asks it; the PC and any other object are not its.
+    private bool StandsHere(ScrObjectRef obj) => !IsPc(obj) && Row(obj) is { Type: NpcType } && (obj.Map == _shownMap || _world?.CritterCell?.Invoke(obj) is not null);
+
+    // ARC-SCRIPT-4250: an object the shown map holds: one it names, or a carried companion body under its home map's number.
+    private bool OnShownMap(ScrObjectRef obj) => obj.Map == _shownMap || StandsHere(obj);
+
+    // ARC-SCRIPT-4250: the name the world's hooks take a script's NPC by: a carried body named by its home map goes under the shown map's number, where the viewer holds it.
+    // ARC-SCRIPT-4269: the talk host names its own objects by it too.
+    internal ScrObjectRef Here(ScrObjectRef obj) => obj.Map != _shownMap && StandsHere(obj) ? new(_shownMap, obj.Code) : obj;
 
     /// <summary>ARC-SCRIPT-1563: whether the world gives the script damage (<see cref="ApplyScriptDamage"/>) this host applies; the dialog host asks before it applies anything, so a run it cannot finish is refused whole.</summary>
     public bool CanApplyScriptDamage => _world?.ScriptDamage is not null;
@@ -3421,18 +3720,18 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public void ApplyScriptDamage(ScrObjectStateRequest request)
     {
         LastDamage = null;
-        if (IsPc(request.Object) || (ShownNpc(request.Object) || ShownDamageable(request.Object)) && !AlreadyDestroyed(request.Object))
+        if (IsPc(request.Object) || (StandsHere(request.Object) || ShownDamageable(request.Object)) && !AlreadyDestroyed(request.Object))
             LastDamage = _world!.ScriptDamage!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value, request.Value2,
                 request.Change == ScrObjectStateChange.DamageUnresistable);
         // ARC-DEV-261 (GT198): the taking-damage script comes before the destroyed gate, so a destroyed object is asked all the same (its answer cannot change the outcome: it takes none).
-        else if (ShownNpc(request.Object) || ShownDamageable(request.Object)) _world!.ScriptDamageAsk?.Invoke(request.Object.Code);
+        else if (StandsHere(request.Object) || ShownDamageable(request.Object)) _world!.ScriptDamageAsk?.Invoke(request.Object.Code);
     }
 
     /// <summary>One heal hit points (75) request of a run, applied (GT196: a living PC or NPC of the shown map; any other object does nothing in the original). ARC-SCRIPT-1563: shared by the dialog host.</summary>
     public void ApplyScriptHeal(ScrObjectStateRequest request)
     {
         LastHeal = null;
-        if (IsPc(request.Object) || ShownNpc(request.Object) && !AlreadyDestroyed(request.Object))
+        if (IsPc(request.Object) || StandsHere(request.Object) && !AlreadyDestroyed(request.Object))
             LastHeal = _world!.ScriptHeal!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value);
     }
 
@@ -3540,9 +3839,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return _session.SetOpenableFrame(_session.Version, openable.Openable, openable.Baseline, 0).Disposition != GameSessionDisposition.Rejected;
     }
 
-    // ARC-DEV-233: an NPC of the shown map, the only target the goal-starting actions (62, 69, 74, 76) are applied to; the PC, another map's object and a non-NPC are left as they are.
-    private bool ShownNpc(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && Row(obj) is { Type: NpcType };
-
     // ARC-DEV-255 (GT195): a portal, container, scenery or trap of the shown map, the objects a script's damage reaches besides the PC and an NPC.
     private bool ShownDamageable(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && Row(obj) is { Type: Arcanum.Data.Combat.CombatFieldReader.PortalType or Arcanum.Data.Combat.CombatFieldReader.ContainerType
         or Arcanum.Data.Combat.CombatFieldReader.SceneryType or Arcanum.Data.Combat.CombatFieldReader.TrapType };
@@ -3613,12 +3909,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         foreach (var use in uses)
         {
+            RefusedRequest = use;
             if (_world?.ScriptUseItemWithSkill is null) return "use item with skill needs the AI host";
             if (IsPc(use.Source)) return "use item with skill by the hero is not modelled (the hero's goal 40 is the hero host's)";
-            if (!ShownNpc(use.Source)) return $"use item with skill by {use.Source.Code}, which is no NPC of the shown map, is not modelled";
+            if (!StandsHere(use.Source)) return $"use item with skill by {use.Source.Code}, which is no NPC of the shown map, is not modelled";
             if (use.Skill != Arcanum.Simulation.Ai.AiExecutorRules.PickLocksSkill) return $"use item with skill {use.Skill} is not modelled (only pick locks takes the modifier)";
             if (use.Target.Map != _shownMap || _world.Openable?.Invoke(use.Target) is not { Art: not null }) return $"use item with skill on {use.Target.Code}, which is no portal of the shown map, is not modelled";
         }
+        RefusedRequest = null;
         return null;
     }
 
@@ -3631,19 +3929,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         // ARC-SCRIPT-1164 (WO5): a sector with a negative number, or an x beyond the 26 packed bits, is not kept in the session's keys.
         foreach (var change in worldChanges)
-            if (change.Change == ScrWorldChange.SectorBlocked && SessionSectorBlock.Pack(change.A, change.B) is null)
+            if ((RefusedRequest = change) is ScrWorldRequest && change.Change == ScrWorldChange.SectorBlocked && SessionSectorBlock.Pack(change.A, change.B) is null)
                 return $"toggle sector blocked of ({change.A},{change.B}) is not modelled (a negative sector or an x beyond 26 bits)";
         // ARC-SCRIPT-1279: the (holder, name) pairs earlier item actions of the run touched: each plan below is read against the state before the run, so an action that meets a pair an earlier one changed would be planned on a stale list.
         var touched = new HashSet<(string? Holder, int Name)>();
         foreach (var request in objectStates)
         {
+            RefusedRequest = request;
             // ARC-SCRIPT-3587: the thrown-item host planned this one itself.
             if (_thrown?.Owns(request) == true) continue;
             // ARC-SCRIPT-3915: the transform is planned by TransformRefusal, a request on the made critter after it exists.
             if (_transforming?.Owns(request) == true) continue;
             if (request.Change == ScrObjectStateChange.StopAttacking)
             {
-                if (!IsPc(request.Object) && (request.Object.Map != _shownMap || Row(request.Object) is not { Type: NpcType }))
+                if (!IsPc(request.Object) && !StandsHere(request.Object))
                     return $"stop attacking of {request.Object.Code} is not modelled (only the PC or an NPC of the shown map)";
                 if (StopRefusal(request.Object) is { } refused) return refused;
                 continue;
@@ -3746,7 +4045,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 if (IsPc(request.Object)) continue;
                 if (Row(request.Object) is not { } masteryRow) return $"give spell mastery of {request.Object.Code} is not modelled (no loaded row)";
                 if (masteryRow.Type is not (NpcType or PcType)) continue;
-                if (masteryRow.Type == PcType || request.Object.Map != _shownMap) return $"give spell mastery of {request.Object.Code} is not modelled (only the PC or an NPC of the shown map)";
+                if (masteryRow.Type == PcType || !StandsHere(request.Object)) return $"give spell mastery of {request.Object.Code} is not modelled (only the PC or an NPC of the shown map)";
                 if (AdvancementOf(request.Object) is null) return $"give spell mastery of {request.Object.Code} needs its sheet, which its map data does not give";
                 continue;
             }
@@ -3783,7 +4082,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             }
             if (request.Change is ScrObjectStateChange.WalkTo or ScrObjectStateChange.RunTo)
             {
-                // ARC-DEV-231: the walk and the run of an NPC of the shown map that the AI host drives; any other target is left as it is (ShownNpc), the run's other effects apply.
+                // ARC-DEV-231: the walk and the run of an NPC of the shown map that the AI host drives; any other target is left as it is (StandsHere), the run's other effects apply.
                 var walkName = request.Change == ScrObjectStateChange.WalkTo ? "walk to" : "run to";
                 if (_world?.ScriptWalk is null) return $"{walkName} needs the AI host";
                 continue;
@@ -3799,7 +4098,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (request.Change is ScrObjectStateChange.SetDayStandpoint or ScrObjectStateChange.SetNightStandpoint)
             {
                 // The extended actions' teleport map is the catalogue map less 4,999; the session holds maps from 1 (the original stores any value), so a lower one is left unapplied before anything applies.
-                if (ShownNpc(request.Object) && request.Map is { } catalogueMap && unchecked(catalogueMap - 4999) < 1)
+                if (StandsHere(request.Object) && request.Map is { } catalogueMap && unchecked(catalogueMap - 4999) < 1)
                     return $"set standpoint of {request.Object.Code} names the map {catalogueMap}, which the session cannot keep as a teleport map";
                 continue;
             }
@@ -3812,7 +4111,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (request.Change == ScrObjectStateChange.SetFaction)
             {
                 // An object of no loaded row may be an NPC as well: not modelled either.
-                if (!IsPc(request.Object) && Row(request.Object) is null or { Type: NpcType } && request.Object.Map != _shownMap)
+                if (!IsPc(request.Object) && Row(request.Object) is null or { Type: NpcType } && !OnShownMap(request.Object))
                     return $"set faction of {request.Object.Code} is not modelled (only an NPC of the shown map)";
                 if (!IsPc(request.Object) && Row(request.Object) is null)
                     return $"set faction of {request.Object.Code} is not modelled (no loaded row)";
@@ -3884,23 +4183,26 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             var name = request.Change == ScrObjectStateChange.Kill ? "kill" : "toggle state";
             // ARC-SCRIPT-2324 (OT8): a toggle state of a scenery of the shown map flips its off flag (the view reads it as gone); a destroyed or respawning-off scenery is out of the vicinity lists, so only an object named directly can reach here.
             if (request.Change == ScrObjectStateChange.ToggleOff && ShownScenery(request.Object)) continue;
-            if (request.Object.Map != _shownMap || IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } row)
+            if (!StandsHere(request.Object))
                 return $"{name} of {request.Object.Code} is not modelled (only an NPC of the shown map)";
-            if (request.Change == ScrObjectStateChange.Kill && (_world?.Kill is null || _world.CanKill?.Invoke(request.Object) == false))
+            if (request.Change == ScrObjectStateChange.Kill && (_world?.Kill is null || _world.CanKill?.Invoke(Here(request.Object)) == false))
                 return $"kill of {request.Object.Code} needs its combat values";
         }
+        RefusedRequest = null;
         return null;
     }
 
     // ARC-SCRIPT-3562: the shared applier's creation step over this host's shown map (the use run's and a talk run's), then the sector and generator toggles.
     internal bool ApplyCreationsAndWorldChanges(ScrEffects effects) => ApplyCreations(effects) && ScrEffectApplier.ApplyWorldChanges(_session, effects, _shownMap);
 
-    private bool ApplyCreations(ScrEffects effects)
+    private bool ApplyCreations(ScrEffects effects) => ApplyCreations(effects.Creations);
+
+    private bool ApplyCreations(IReadOnlyList<ScrCreateRequest> creations)
     {
-        if (effects.Creations.Count > 0 && _world is not null)
+        if (creations.Count > 0 && _world is not null)
             ScrEffectApplier.AttachCreationData(_session, _world);
         var creationHost = _world is null ? null : new ScrCreationHost(_shownMap, _world, Place, OwnerOf, _created.Add);
-        return ScrEffectApplier.ApplyCreations(_session, effects, creationHost);
+        return ScrEffectApplier.ApplyCreations(_session, creations, creationHost);
     }
 
     // The first create object of the run the viewer or the session cannot apply, named; null when every one can be, so a run is never left
@@ -3914,15 +4216,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var critters = creations.Count(request => _world.Item(request.Prototype) is null && _world.Critter?.Invoke(request.Prototype) == true);
         foreach (var request in creations)
         {
+            RefusedRequest = request;
             var item = _world.Item(request.Prototype);
             // ARC-DEV-371: a critter prototype (a file that reads as an NPC's) is created as a critter; any other type stays refused.
             if (item is null && _world.Critter?.Invoke(request.Prototype) != true) return $"{request.Prototype}: no item prototype and no critter prototype";
-            if (request.Near.Map != _shownMap || Place(request.Near) is not { } near) return $"{request.Prototype}: {request.Near.Code} has no place on the shown map";
+            if (!OnShownMap(request.Near) || Place(request.Near) is not { } near) return $"{request.Prototype}: {request.Near.Code} has no place on the shown map";
             var refusal = item is null
                 ? _session.QueryCreateCritterRefusal(request.Prototype + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), near, critters)
                 : _session.QueryCreateGroundItemRefusal(item.Kind, new SessionMapId(_shownMap), near, creations.Count - critters);
             if (refusal is { } refused) return $"{request.Prototype}: the session would refuse it ({refused})";
         }
+        RefusedRequest = null;
         return null;
     }
 
@@ -3939,10 +4243,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <see cref="TransformRefusal"/>); any other transform is refused whole.</summary>
     internal string? TalkStateRefusal(ScrEffects effects)
     {
+        RefusedRequest = null;
         var transforms = effects.ObjectStates.Where(request => request.Change == ScrObjectStateChange.Transform).ToArray();
-        if (transforms.Length > 1) return "a second transform in one run is not modelled";
+        if (transforms.Length > 1) { RefusedRequest = transforms[1]; return "a second transform in one run is not modelled"; }
         foreach (var request in transforms)
-            if (TransformRefusal(request) is { } refusal) return refusal;
+            if (TransformRefusal(request) is { } refusal) { RefusedRequest = request; return refusal; }
         // ARC-SCRIPT-3565: the trap object destroy of a talk run is planned as a use run's is.
         if (TrapDestroyRefusal(effects) is { } refusedTrap) return refusedTrap;
         // ARC-SCRIPT-3565: use item with skill of a talk run is planned as a use run's is.
@@ -3950,7 +4255,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-3526: add effect and remove effect of a talk run are planned as a use run's are.
         if (EffectChangeRefusal(effects.EffectChanges) is { } refusedEffect) return refusedEffect;
         foreach (var write in effects.SlotWrites)
-            if (!CanWriteObjectSlot(write)) return $"the slot of point {write.Point} of {write.Attachee?.Code} cannot be stored (no loaded element on the shown map)";
+            if (!CanWriteObjectSlot(write)) { RefusedRequest = write; return $"the slot of point {write.Point} of {write.Attachee?.Code} cannot be stored (no loaded element on the shown map)"; }
         // ARC-SCRIPT-3562: create object and the sector toggle of a talk run are planned as a use run's are.
         if (Creatable(effects) is { } refusedCreation) return $"create object {refusedCreation}";
         // ARC-SCRIPT-3563: every other request of the run is planned by the use run's own plan (the damage, heal, attack and cast kinds and give spell mastery the dialog host plans itself).

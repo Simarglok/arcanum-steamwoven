@@ -317,6 +317,57 @@ class PackageTests(unittest.TestCase):
         # A preset's own icon would override the project's setting.
         self.assertNotRegex(presets, r'application/(icon|liquid_glass_icon)="[^"]')
 
+    def test_every_text_font_and_its_licence_are_placed_together_in_the_extracted_project(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            for path, _ in package.text_font_files():
+                (source / path).parent.mkdir(parents=True, exist_ok=True)
+                (source / path).write_bytes(path.name.encode())
+            package.place_text_font(source)
+            target = source / package.PROJECT / package.TEXT_FONT_TARGET
+            self.assertEqual({file.name for file in target.iterdir()}, {shipped for _, shipped in package.text_font_files()})
+            self.assertEqual(len(list(target.iterdir())), 2 * len(package.TEXT_FONTS))
+            (source / package.TEXT_FONT_ROOT / "yrsa" / "OFL.txt").unlink()  # a font must not ship without its licence
+            with self.assertRaisesRegex(package.PackageError, "licence and the font ship together"):
+                package.place_text_font(source)
+
+    def test_a_commit_with_only_some_font_folders_places_those(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            place = source / package.TEXT_FONT_ROOT / "alegreya"
+            place.mkdir(parents=True)
+            (place / "Alegreya[wght].ttf").write_bytes(b"f"); (place / "OFL.txt").write_bytes(b"l")
+            package.place_text_font(source)
+            target = source / package.PROJECT / package.TEXT_FONT_TARGET
+            self.assertEqual({file.name for file in target.iterdir()}, {"alegreya-wght.bin", "alegreya-OFL.txt"})
+
+    def test_the_committed_fonts_and_licences_are_the_files_candidates_json_names(self) -> None:
+        import hashlib, json
+        data = json.loads((package.ROOT / "tools/font_pilot/candidates.json").read_text())
+        for candidate in data["candidates"]:
+            folder = package.ROOT / package.TEXT_FONT_ROOT / candidate["id"]
+            self.assertEqual(hashlib.sha256((folder / Path(candidate["path"]).name).read_bytes()).hexdigest(), candidate["sha256"], candidate["id"])
+            self.assertEqual(hashlib.sha256((folder / "OFL.txt").read_bytes()).hexdigest(), candidate["license_sha256"], candidate["id"])
+
+    def test_a_commit_without_the_font_folder_places_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            package.place_text_font(Path(folder))
+            self.assertFalse((Path(folder) / package.PROJECT / package.TEXT_FONT_TARGET).exists())
+
+    def test_the_repository_exports_the_text_font_folder_in_every_package_preset(self) -> None:
+        presets = (package.ROOT / package.PROJECT / "export_presets.cfg").read_text()
+        self.assertEqual(presets.count(f'include_filter="{package.TEXT_FONT_TARGET}/*"'), 2)
+        for _, _, name in package.TEXT_FONTS:
+            self.assertFalse(name.endswith((".ttf", ".otf")))  # a font extension would be imported and not exported as a file
+
+    def test_the_repository_holds_every_packaged_font_with_its_licence_and_the_viewer_names_the_same_files(self) -> None:
+        for path, _ in package.text_font_files():
+            self.assertTrue((package.ROOT / path).is_file(), path)
+        spec = (package.ROOT / "tools/terrain-viewer/Core/AreaHdTextFontSpec.cs").read_text()
+        import re
+        rows = re.findall(r'new\(HdTextFontChoice\.\w+, "(\w+)", "([^"]+)", "([^"]+)"', spec)
+        self.assertEqual(sorted(rows), sorted(package.TEXT_FONTS))
+
     def test_the_callers_shell_cannot_turn_a_player_build_into_a_profiling_one(self) -> None:
         self.base["ArcanumProfiling"] = "true"
         self.run_package()

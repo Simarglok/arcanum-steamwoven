@@ -34,17 +34,18 @@ public sealed partial class GameSessionOwner
     /// (<paramref name="onGround"/>: the seed's loose items, not taken, deleted or in a junk pile or container) or carried by a critter the session lists, as the
     /// caller says it is: the session only refuses an item it does not track (<see cref="GameSessionFailure.ItemNotAvailable"/>).
     /// The state is the item's durability records, so the snapshot needs no schema step. <see cref="SessionItemDamageResult.Host"/> names the trap
-    /// (a trapped item that broke), the bust script and the sounds the host owns. Not modelled: the item's taking-damage script (point 0x17), and the
+    /// (a trapped item that broke), the bust script of an item on the ground and the sounds the host owns (a carried item's bust script runs through <see cref="AttachHeldItemBust"/> with <paramref name="attacker"/> as the breaker). Not modelled: the item's taking-damage script (point 0x17), and the
     /// witnesses (the hit has no attacker). Refused with <see cref="GameSessionFailure.InvalidItem"/> for an invalid item or facts,
     /// <see cref="GameSessionFailure.ObjectUnavailable"/> for a deleted item or one no longer on the ground, and the version, revision and record
     /// budget failures.
     /// </summary>
-    public SessionItemDamageResult DamageItemUnattacked(GameSessionVersion expected, SessionWearItem item, SessionObjectBaseline facts, int amount, bool onGround)
+    public SessionItemDamageResult DamageItemUnattacked(GameSessionVersion expected, SessionWearItem item, SessionObjectBaseline facts, int amount, bool onGround, string? attacker = null)
     {
         ThrowIfDisposed();
         if (!ValidItemDamage(item, facts)) return RejectItemDamage(GameSessionFailure.InvalidItem);
         if (_durability.Destroyed.Contains(item.Entity) || onGround && !OnGround(item.Entity)) return RejectItemDamage(GameSessionFailure.ObjectUnavailable);
-        var result = DamageItem(expected, item.Entity, item.Baseline, Math.Clamp(amount, 0, ItemDurabilityLimits.MaxDamageStep), destroyPoint: true);
+        var result = DamageItem(expected, item.Entity, item.Baseline, Math.Clamp(amount, 0, ItemDurabilityLimits.MaxDamageStep), destroyPoint: true,
+            onGround ? null : new HeldItemBreak(attacker));
         if (result.Disposition == GameSessionDisposition.Rejected) return RejectItemDamage(result.Failure);
         if (result.Disposition == GameSessionDisposition.NoChange) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, result, SessionObjectHostSteps.None, Version);
         var host = SessionObjectHostSteps.None;
@@ -52,7 +53,8 @@ public sealed partial class GameSessionOwner
         if (result.DestroyKept) host |= SessionObjectHostSteps.DestroyKept;
         host |= result.Break switch
         {
-            ItemBreakStep.Broken => SessionObjectHostSteps.BustScript | SessionObjectHostSteps.BustSound,
+            // ARC-SCRIPT-4206: a held item's BUST point already ran inside the damage step (AttachHeldItemBust), so the host owes only the sound.
+            ItemBreakStep.Broken => (onGround ? SessionObjectHostSteps.BustScript : SessionObjectHostSteps.None) | SessionObjectHostSteps.BustSound,
             ItemBreakStep.Deleted => SessionObjectHostSteps.DestroySound,
             _ => SessionObjectHostSteps.None,
         };

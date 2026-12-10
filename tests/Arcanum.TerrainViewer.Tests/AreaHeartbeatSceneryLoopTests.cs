@@ -162,7 +162,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
             var ran = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(host.GlobalFlag(AssignFlag));
-            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(new(1, AreaUseScriptHost.EntityId(npc)), "Mind the gears.", host.Pc) }, host.TakeFloats().ToArray());
+            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(new(1, AreaUseScriptHost.EntityId(npc)), "Mind the gears.", host.Pc, Script: AssignScript, Line: 1) }, host.TakeFloats().ToArray());
             Assert.AreEqual(0, host.TakeFloats().Count, "taken once");
         });
     }
@@ -517,9 +517,9 @@ public sealed class AreaHeartbeatSceneryLoopTests
         });
     }
 
-    // The refusal is whole: an NPC toggle that comes before a portal toggle in the same run is not applied either.
+    // ARC-SCRIPT-4370 (IAT17): an NPC toggle that comes before a portal toggle the host cannot plan applied at its line (IAD4), so the use run is refused at the portal and the NPC stays off.
     [TestMethod]
-    public void A_run_that_toggles_an_NPC_and_then_a_portal_is_refused_whole_and_the_NPC_stays_on()
+    public void A_use_run_that_toggles_an_NPC_and_then_a_portal_is_refused_at_the_portal_and_the_NPC_stays_off()
     {
         WithContent(content =>
         {
@@ -528,7 +528,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
             var host = Host(session, content, _ => false, npc, Portal(2));
             var run = host.Run(npc, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, run.Outcome, run.Detail);
-            Assert.IsFalse(AreaUseScriptHost.SwitchedOff(session, 1, AreaUseScriptHost.EntityId(npc)), "nothing applied");
+            Assert.IsTrue(AreaUseScriptHost.SwitchedOff(session, 1, AreaUseScriptHost.EntityId(npc)), "the NPC toggle applied at its line");
         });
     }
 

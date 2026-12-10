@@ -1,5 +1,6 @@
 using Arcanum.Data.Characters;
 using Arcanum.Data.Hd;
+using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -19,7 +20,7 @@ public static class TownMapHd
     public static Texture2D? Texture(string? path, byte[] bytes)
     {
         if (path is not null && HdTownMapKey.TryPath(path, out _) && PortraitBitmap.Decode(bytes) is { Width: HdTownMapKey.TileWidth, Height: HdTownMapKey.TileHeight } bitmap
-            && InterfaceHd.Texture(new AreaInterfaceFrame(bitmap.Width, bitmap.Height, bitmap.Rgba, Hd: HdTownMapKey.Query(path, bitmap.Width, bitmap.Height, bitmap.Rgba))) is { } texture)
+            && InterfaceHd.Texture(UiSourceArtNames.Note(new AreaInterfaceFrame(bitmap.Width, bitmap.Height, bitmap.Rgba, Hd: HdTownMapKey.Query(path, bitmap.Width, bitmap.Height, bitmap.Rgba)), System.IO.Path.GetFileName(path))) is { } texture)
         {
             if (texture is HdInterfaceTexture hd) hd.AreaFirst = true;
             return texture;

@@ -36,7 +36,7 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>The NPCs of this host whose standpoint latch (the original's NPC flag 0x200) is set.</summary>
-    public IReadOnlySet<string> Arrived => _npcs.Keys.Where(LatchOf).ToHashSet(StringComparer.Ordinal);
+    public IReadOnlySet<string> Arrived => Bodies.Where(LatchOf).ToHashSet(StringComparer.Ordinal);
 
     // ARC-WORLD-1525 (VBG14): the original saves the occupant in the bed's field 0x46; here the sleeper's session field names the bed (SessionNpcBed), by the bed's sector and ordinal. A bed of the mobile list or out of the code's range has no code
     // and is not saved: the re-seat takes the bed of the nearer standpoint then, as for an older save. A refused write leaves the record as it was (the fallback covers it).
@@ -105,10 +105,8 @@ public sealed partial class AreaAiHost
         var to = Arcanum.Simulation.Navigation.RoutePlanner.Neighbor(at, NeighborDirection.XPlusYPlus);
         // Like every placement here the target must be a tile the shown map holds and the hero is not on (the original tests nothing but that the tile exists).
         if (!PlaceHeld(to)) return ", no tile to move to";
-        if (!_npcs.TryGetValue(npc, out var row)) return "";
-        Movers.Restore(npc, row.Row.Key, row.Origin, to, Movers.FacingOf(npc, NeighborDirection.XPlus));
-        RecordPlace(npc);
-        NoteEntered(npc, to);
+        // ARC-SCRIPT-4225: a companion body that was disbanded is moved off the bed as any sleeper.
+        if (MoveRefusal(npc) is not null || !Stand(npc, to)) return "";
         return $", moved {at.X},{at.Y} -> {to.X},{to.Y}";
     }
 
@@ -166,12 +164,13 @@ public sealed partial class AreaAiHost
     {
         if (_bedsReconciled) return;
         _bedsReconciled = true;
-        foreach (var npc in _npcs.Keys.ToArray())
+        // ARC-SCRIPT-4225: a companion body sleeps in the beds too (the standpoint step seats a disbanded one).
+        foreach (var npc in Bodies.ToArray())
             if (beds.Occupancy.BedOf(npc) is { } bed && (!Sleeping(npc) || Gone(npc) || DeadCritter(npc))) Unseat(npc, beds, bed);
         // The saved beds first, so no sleeper's fallback takes another sleeper's exact bed (ARC-WORLD-1525).
-        foreach (var npc in _npcs.Keys.ToArray())
+        foreach (var npc in Bodies.ToArray())
             if (RouteOf(npc) is { } route) RecoverSavedBed(npc, beds, route);
-        foreach (var npc in _npcs.Keys.ToArray())
+        foreach (var npc in Bodies.ToArray())
             if (RouteOf(npc) is { } route) RecoverNearestBed(npc, beds, route);
     }
 

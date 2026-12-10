@@ -1,0 +1,7 @@
+BACKDROP - INVENTORY FAMILY WINDOWS, THE BARE SURFACE (ARC-UI-2928, method A)
+Part: backdrop.pdoll, backdrop.loot, backdrop.barter, backdrop.inventor and the doll covers. Size: 2880 x 1440 px (aspect 2:1). References: ORIGINAL (a picture of the whole window as it was redrawn before: this is the IMAGE TO EDIT).
+
+The game now draws every object of this window itself as a separate layer, so this picture must be the BARE SURFACE ONLY. Remove every object from the IMAGE TO EDIT: the round glass view with its picture in it, the long brass-framed plate at the top, the large dark grid with the clothing and weapon silhouettes and the two curved corner frames with the sword and the shield, the second large dark grid, the coins in its corner, the column of small gold icons with their dark counter fields at the right edge, the small grid symbols, the round dark socket and the two cream oval buttons. In their places draw the same wooden surface that surrounds them, continuing without any interruption: the same dark streaked wood, the same direction, width and spacing of the grain, the same tone, contrast and satin finish as the wood visible in the IMAGE TO EDIT.
+
+The result is one plain wooden surface filling the whole picture edge to edge. No object remains, no outline, no shadow and no stain where an object was, no round or rectangular patch of a different tone, no plank gap, no frame, no border, no knot that draws the eye, nothing repeated like a tile.
+This is an illustration of an in-game interface surface of a fantasy video game.

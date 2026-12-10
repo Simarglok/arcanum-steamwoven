@@ -51,6 +51,9 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
     /// the original plays them). No other movie is touched.</summary>
     public bool SkipStartupMovies { get; init; }
 
+    /// <summary>ARC-UI-4332: the font of the HD interface's text of art 229 (Alegreya SemiBold by default, owner 2026-12-08); only read with HD on.</summary>
+    public HdTextFontChoice HdTextFont { get; init; } = HdTextFontChoices.Default;
+
     /// <summary>These settings with <paramref name="check"/>'s ready folder, source and identity; a folder that is not ready throws.</summary>
     public LauncherSettings WithGameFolder(GameFolderCheck check)
     {
@@ -82,7 +85,7 @@ public sealed record LauncherSettingsRead(LauncherSettingsReadStatus Status, Lau
 /// <c>gameSource</c> (<c>gog</c>, <c>other</c>), <c>gameIdentity</c> (null or <c>version</c>, <c>exeBytes</c>, <c>exeSha256</c>,
 /// <c>gog</c>, <c>archives</c>: <c>[{"name","bytes"}]</c> in mount order), <c>showAtStart</c>, <c>rules</c>
 /// (<c>{"active":"steamwoven"|"original"}</c>), <c>display</c> (<c>window</c>: <c>windowed</c>/<c>fullscreen</c>, <c>monitor</c>,
-/// <c>uiScale</c>) and <c>debugMode</c> (ARC-DEV-050; absent is off, so an older build's file reads as before) <c>holdToQuit</c> (ARC-DEV-2270; absent is on), <c>separateRenderThread</c> (ARC-RENDER-3420; absent is off) and <c>skipStartupMovies</c> (ARC-UI-3453; absent is off). <c>gameRoot</c> must be a full path of this system. Reading never throws: see <see cref="LauncherSettingsReadStatus"/>.</summary>
+/// <c>uiScale</c>) and <c>debugMode</c> (ARC-DEV-050; absent is off, so an older build's file reads as before) <c>holdToQuit</c> (ARC-DEV-2270; absent is on), <c>separateRenderThread</c> (ARC-RENDER-3420; absent is off) <c>skipStartupMovies</c> (ARC-UI-3453; absent is off) and <c>hdTextFont</c> (ARC-UI-4332: <c>alegreya</c>, <c>cantora</c>, <c>yrsa</c>, <c>gentium</c>, <c>grenze</c>, <c>old</c>; absent or unknown is <c>alegreya</c>). <c>gameRoot</c> must be a full path of this system. Reading never throws: see <see cref="LauncherSettingsReadStatus"/>.</summary>
 public static class LauncherSettingsCodec
 {
     public const int Schema = 1;
@@ -92,7 +95,7 @@ public static class LauncherSettingsCodec
     public const int MaxArchiveName = GameFolderLocator.MaxPathLength;
     public const int MaxVersionLength = GameFolderLocator.MaxVersionLength;
 
-    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies"];
+    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont"];
     private static readonly string[] DisplayKeys = ["window", "monitor", "uiScale"];
 
     public static LauncherSettingsRead Deserialize(string? json)
@@ -150,6 +153,11 @@ public static class LauncherSettingsCodec
                 if (Boolean(skip) is { } value) settings = settings with { SkipStartupMovies = value };
                 else defaulted.Add("skipStartupMovies");
             }
+            if (root.TryGetPropertyValue("hdTextFont", out var font))
+            {
+                if (HdTextFontChoices.TryParse(Text(font), out var choice)) settings = settings with { HdTextFont = choice };
+                else defaulted.Add("hdTextFont");
+            }
             var unknownRules = new JsonObject();
             if (root.TryGetPropertyValue("rules", out var rules))
             {
@@ -188,7 +196,7 @@ public static class LauncherSettingsCodec
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (settings.GameRoot is { } path && !SafePath(path)) throw new ArgumentException("The game folder path cannot be stored.", nameof(settings));
-        if (!Enum.IsDefined(settings.GameSource) || !settings.Display.Valid || settings.GameIdentity is { } identity && !Valid(identity))
+        if (!Enum.IsDefined(settings.GameSource) || !Enum.IsDefined(settings.HdTextFont) || !settings.Display.Valid || settings.GameIdentity is { } identity && !Valid(identity))
             throw new ArgumentException("The settings cannot be stored.", nameof(settings));
         var kept = previous?.Status == LauncherSettingsReadStatus.Read ? previous.Unknown : null;
         var rules = new JsonObject { ["active"] = RuleModeNames.Name(settings.Rules) };
@@ -219,6 +227,7 @@ public static class LauncherSettingsCodec
             ["holdToQuit"] = settings.HoldToQuit,
             ["separateRenderThread"] = settings.SeparateRenderThread,
             ["skipStartupMovies"] = settings.SkipStartupMovies,
+            ["hdTextFont"] = HdTextFontChoices.Name(settings.HdTextFont),
         };
         if (kept?["display"] is JsonObject unknownDisplay)
             foreach (var property in unknownDisplay) root["display"]![property.Key] = property.Value?.DeepClone();

@@ -109,12 +109,13 @@ public sealed class AreaImmediateReactionScriptTests
     }
 
     [TestMethod]
-    public void A_heartbeat_run_keeps_the_change_collected()
+    public void A_heartbeat_run_applies_the_change_between_its_lines_too()
     {
         With(Order, (session, host, reaction, npc) =>
         {
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(Npc(Order), ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
-            CollectionAssert.AreEqual(new[] { 20, 20, 20 }, new[] { 5, 6, 7 }.Select(session.QueryGlobalVariable).ToArray());
+            // ARC-SCRIPT-4093 (IAT7): as the dying run's above; the heartbeat kept the change collected before.
+            CollectionAssert.AreEqual(new[] { 20, 15, 12 }, new[] { 5, 6, 7 }.Select(session.QueryGlobalVariable).ToArray());
             CollectionAssert.AreEqual(new[] { -5, -3 }, reaction.Deltas);
         });
     }
@@ -137,7 +138,7 @@ public sealed class AreaImmediateReactionScriptTests
         {
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, host.RunDying(npc, null, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { -5 }, reaction.Deltas);
-            Assert.IsFalse(host.GlobalFlag(8), "the collected effects are left unapplied whole");
+            Assert.IsTrue(host.GlobalFlag(8), "the flag line before the refused slide applied at its line (IAD4)");
         });
     }
 

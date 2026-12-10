@@ -112,6 +112,10 @@ public partial class TerrainViewerApp
                         // ARC-UI-3039, ARC-UI-3040: with the synthetic kit the pre-made browser and the new character screen draw their two strips and their bodies.
                         if (syntheticKit is not null && screen.Name == "premade") { await CheckKitCharacterScreenAsync(tag, layout, KitPremadeView(panel.PremadeArtForSelfTest), firstPremade, syntheticKit, frames, require); firstPremade = false; premadeKitCases++; }
                         if (syntheticKit is not null && screen.Name == "newcharacter") { await CheckKitCharacterScreenAsync(tag, layout, KitNewCharacterView(panel.NewCharacterArtForSelfTest), firstNewCharacter, syntheticKit, frames, require); firstNewCharacter = false; newCharacterKitCases++; }
+                        // ARC-DEV-4216: the new character screen's cycle buttons are socket domes of the kit.
+                        if (CentringFolder is not null && screen.Name == "newcharacter")
+                            await DumpKitCentringAsync("new-character", size, layout.Layout.Step, panel.NewCharacterArtForSelfTest.QueueRedraw,
+                                () => { if (syntheticKit is null) SteamwovenKitStore.ClearOverride(); else SteamwovenKitStore.UseRoot(syntheticKit); }, frames, require);
                         await SaveAsync($"column-{tag}");
                         checkedCases++;
                     }
@@ -159,6 +163,7 @@ public partial class TerrainViewerApp
         }
         finally
         {
+            DeleteCentringKits();
             if (syntheticKit is not null)
             {
                 SteamwovenKitStore.ClearOverride();

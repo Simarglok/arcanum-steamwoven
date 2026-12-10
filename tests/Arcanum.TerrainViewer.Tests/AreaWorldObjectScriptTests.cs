@@ -18,7 +18,8 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed partial class AreaWorldObjectScriptTests
 {
-    private const byte Triggerer = 0, Attachee = 1, Number = 3, Player = 21;
+    private const byte Triggerer = 0, Attachee = 1, Number = 3, PortalInVicinity = 19, Player = 21;
+    private const int AtLineFlag = 2350;
     private const int PortalType = 1, NpcType = 16, SceneryType = 3, WrittenType = 13, GenericType = 14;
     private static readonly SessionItemKind Herb = new(SessionItemType.Food, 10061, 7001, 10061);
 
@@ -109,6 +110,77 @@ public sealed partial class AreaWorldObjectScriptTests
                 Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Player, -1), N(14), N(5))), Do(RunDefault)));
             Write("scr/00874killpc.scr", Program(Do(new(ScrCatalogue.Action.Kill, (Triggerer, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00873heroaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
+            // ARC-SCRIPT-4358 (IAT11): 900 to 906, the item and world-object actions of a heartbeat run followed by the line that reads what they did (global flag 2350 is set when it reads the new state).
+            var setFlag = new Clause(ScrCatalogue.Action.SetGlobalFlag, N(AtLineFlag));
+            var nothing = new Clause(ScrCatalogue.Action.DoNothing);
+            Write("scr/00900transferread.scr", Program(Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Attachee, -1), (Player, -1))),
+                If(new(ScrCatalogue.Condition.HasItemNamed, (Player, -1), N(7001)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00901destroyread.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7001), (Attachee, -1))),
+                If(new(ScrCatalogue.Condition.HasItemNamed, (Attachee, -1), N(7001)), nothing, setFlag), Do(RunDefault)));
+            Write("scr/00902createitemread.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10041), (Attachee, -1))),
+                If(new(ScrCatalogue.Condition.HasItemNamed, (Attachee, -1), N(7001)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00903toggleread.scr", Program(Do(new(ScrCatalogue.Action.ToggleOpenClosed, (PortalInVicinity, -1))),
+                If(new(ScrCatalogue.Condition.ObjIsOpen, (PortalInVicinity, -1)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00904lockkill.scr", Program(Do(new(ScrCatalogue.Action.SetLockState, (PortalInVicinity, -1), N(1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00905createkill.scr", Program(Do(new(ScrCatalogue.Action.CreateObject, N(10041), (Attachee, -1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            // A sound is collected (no group of this PR applies it at its line), so the transfer after it stays collected too.
+            Write("scr/00906flagtransfer.scr", Program(Do(new(ScrCatalogue.Action.PlaySound, N(5))), Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Attachee, -1), (Player, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4359 (IAT13): 910 to 918, the flag, variable, story, quest, rumor, gold and slot writes of a heartbeat run, each followed by the line that reads what it did (global flag 2350 is set when it reads the new state).
+            const byte GlobalVar = (byte)ScrValueKind.GlobalVariable, Local = (byte)ScrValueKind.LocalVariable;
+            Write("scr/00910flagkill.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2351))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00911flagread.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2352))), If(new(ScrCatalogue.Condition.GlobalFlag, N(2352)), new(ScrCatalogue.Action.Assign, (GlobalVar, 5), N(7)), nothing),
+                If(new(ScrCatalogue.Condition.Equal, (GlobalVar, 5), N(7)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00912storyread.scr", Program(Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.GetStoryState, (Local, 0))),
+                If(new(ScrCatalogue.Condition.Equal, (Local, 0), N(5)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00913questread.scr", Program(Do(new(ScrCatalogue.Action.SetPcQuestState, (Player, -1), N(1016), N(2))),
+                If(new(ScrCatalogue.Condition.PcQuestState, (Player, -1), N(1016), N(2)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00914rumorread.scr", Program(Do(new(ScrCatalogue.Action.SetRumor, N(1100), (Player, -1))),
+                If(new(ScrCatalogue.Condition.RumorKnown, (Player, -1), N(1100)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00915goldread.scr", Program(Do(new(ScrCatalogue.Action.AdjustGold, (Player, -1), N(-10))),
+                If(new(ScrCatalogue.Condition.HasGold, (Player, -1), N(385)), nothing, setFlag), Do(RunDefault)));
+            Write("scr/00916slotkill.scr", Program(Do(new(ScrCatalogue.Action.ChangeScript, (PortalInVicinity, -1), N(ScrPoint.Use), N(999))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            // 918: a once-guard local flag, a flag write, then a queue slide the heartbeat host refuses; 919 and 920: a PC variable and a PC flag (the hero's, focus kind 21) written before a kill.
+            Write("scr/00918refused.scr", Program(Do(new(ScrCatalogue.Action.SetLocalFlag, N(0))), Do(setFlag), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(RunDefault)));
+            Write("scr/00919pcvarkill.scr", Program(Do(new(ScrCatalogue.Action.Assign, ((byte)ScrValueKind.PcVariable, (21 << 16) | 3), N(9))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00920pcflagkill.scr", Program(Do(new(ScrCatalogue.Action.Assign, ((byte)ScrValueKind.PcFlag, (21 << 16) | 4), N(1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00917variablekill.scr", Program(Do(new(ScrCatalogue.Action.Assign, (GlobalVar, 6), N(3))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4360 (IAT14): 930 to 937, damage, heal, attack and add effect of a heartbeat run followed by the line that shows the order (global flag 2353 is the marker a hook reads).
+            var marker = new Clause(ScrCatalogue.Action.SetGlobalFlag, N(2353));
+            Write("scr/00930damageflag.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(marker), Do(RunDefault)));
+            Write("scr/00931damagekill.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00932healflag.scr", Program(Do(new(ScrCatalogue.Action.HealHitPoints, (Player, -1), N(3))), Do(marker), Do(RunDefault)));
+            Write("scr/00933attackflag.scr", Program(Do(new(ScrCatalogue.Action.Attack, (Player, -1), (Attachee, -1))), Do(marker), Do(RunDefault)));
+            Write("scr/00934effectkill.scr", Program(Do(new(ScrCatalogue.Action.AddEffect, (Player, -1), N(5), N(5))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00935damageeffect.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(new(ScrCatalogue.Action.AddEffect, (Player, -1), N(5), N(5))), Do(RunDefault)));
+            Write("scr/00936healfatigueflag.scr", Program(Do(new(ScrCatalogue.Action.HealFatigue, (Player, -1), N(3))), Do(marker), Do(RunDefault)));
+            Write("scr/00937effectdamage.scr", Program(Do(new(ScrCatalogue.Action.AddEffect, (Player, -1), N(5), N(5))), Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(RunDefault)));
+            // 938: a damage, then the attachee's hit points read into L4 (15 when the damage came first), flag 2350 when so. 939: an unresistable damage then the marker. 940: heal poison then the marker. 941: add effect, remove effect, then a kill.
+            Write("scr/00938damageread.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(new(ScrCatalogue.Action.GetHitPoints, (Attachee, -1), (Local, 4), (Local, 5))),
+                If(new(ScrCatalogue.Condition.Equal, (Local, 4), N(15)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00939unresistable.scr", Program(Do(new(ScrCatalogue.Action.DamageUnresistable, (Attachee, -1), N(5), N(0))), Do(marker), Do(RunDefault)));
+            Write("scr/00940healpoison.scr", Program(Do(new(ScrCatalogue.Action.HealPoison, (Attachee, -1), N(2))), Do(marker), Do(RunDefault)));
+            Write("scr/00941addremove.scr", Program(Do(new(ScrCatalogue.Action.AddEffect, (Player, -1), N(5), N(5))), Do(new(ScrCatalogue.Action.RemoveEffect, (Player, -1), N(5))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4364 (IAT15): 950 to 954, adjust stat of a heartbeat run: the hero's alignment then a read of it (flag 2350 when it reads the adjusted 100), then a story write and a kill, an NPC's alignment twice then a kill,
+            // and a flag write before and a damage after it.
+            Write("scr/00950adjustread.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))),
+                If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00951adjuststorykill.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00952npcadjust.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Attachee, -1), N(300))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Attachee, -1), N(50))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00953flagadjustkill.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2354))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2355))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4380 (IAT22): 956, an examine script guarded by its own local flag 1: run default when it is set, otherwise set it, adjust the hero's alignment by -200 and queue a slide (refused in an item run).
+            Write("scr/00956guarded.scr", Program(If(new(ScrCatalogue.Condition.LocalFlag, N(1)), RunDefault, new Clause(ScrCatalogue.Action.DoNothing)), Do(new(ScrCatalogue.Action.SetLocalFlag, N(1))),
+                Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(RunDefault)));
+            Write("scr/00954adjustrefused.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-50))), Do(RunDefault)));
+            // ARC-SCRIPT-4372 (IAT19): 955, the item-use run's own kill: adjust stat, story write, then a kill of the extra object (the item cursor's target).
+            Write("scr/00955adjuststorykillextra.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.Kill, ((byte)12, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4395 (IAT23): the hero's equipment moves. 961 adjusts the hero's alignment by -100; 962 reads it and sets the flag when it reads 200 (from 300 after one 961); 963 reads the hero's vitals and sets the flag when the
+            // maximum is at least 1; 964 adjusts by -50 and queues a slide (refused in an item run); 966 adjusts by +10.
+            Write("scr/00961alignminus100.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-100))), Do(RunDefault)));
+            Write("scr/00962readalign200.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))), If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(200)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00963readvitals.scr", Program(Do(new(ScrCatalogue.Action.GetHitPoints, (Player, -1), (Local, 4), (Local, 5))), If(new(ScrCatalogue.Condition.LessOrEqual, N(1), (Local, 5)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00964adjustslide.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-50))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(RunDefault)));
+            Write("scr/00967destroyself.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7012), (Player, -1))), Do(RunDefault)));
+            Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -401,34 +473,65 @@ public sealed partial class AreaWorldObjectScriptTests
         });
     }
 
+    // ARC-SCRIPT-4370 (IAT17): a use run applies each at its line against the state the earlier line left (it collected them and was refused before), so the same two actions run in order (the second finds no item left).
     [TestMethod]
-    public void Two_item_actions_on_one_holder_and_name_leave_the_run_unapplied_as_the_second_is_not_planned_against_the_first()
+    public void Two_item_actions_on_one_holder_and_name_of_a_use_run_apply_in_order()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(2, NpcType, ScrPoint.Use, 855);
+            var entity = SeedNpc(session, npc);
+            var run = Host(session, content, null, npc).Run(npc, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.AreEqual(0, run.Run!.Effects.ObjectStates.Count);
+            CollectionAssert.AreEqual(new[] { "sword" }, session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Select(item => item.Entity).ToArray(), "the first destroy took the ring, the second found none");
+        });
+    }
+
+    // ARC-SCRIPT-4358: a heartbeat run applies each at its line against the state the earlier line left, so the same two actions run in order (the second finds no item left).
+    [TestMethod]
+    public void Two_item_actions_on_one_holder_and_name_of_a_heartbeat_run_apply_in_order()
     {
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
             var npc = Row(2, NpcType, ScrPoint.Heartbeat, 855);
-            SeedNpc(session, npc);
-            var version = session.Version;
+            var entity = SeedNpc(session, npc);
             var run = Host(session, content, null, npc).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, run.Outcome, run.Detail);
-            Assert.AreEqual(version, session.Version, "nothing applied");
-            Assert.IsFalse(session.IsItemDestroyed("ring"));
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.AreEqual(0, run.Run!.Effects.ObjectStates.Count);
+            CollectionAssert.AreEqual(new[] { "sword" }, session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Select(item => item.Entity).ToArray(), "the first destroy took the ring, the second found none");
         });
     }
 
     [TestMethod]
-    public void A_transfer_and_its_reverse_of_one_item_name_leave_the_run_unapplied()
+    public void A_transfer_and_its_reverse_of_one_item_name_of_a_use_run_apply_in_order()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(2, NpcType, ScrPoint.Use, 856);
+            var entity = SeedNpc(session, npc);
+            var run = Host(session, content, null, npc).Run(npc, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.IsFalse(session.QueryPcInventory().Any(item => item.Entity == "ring"), "the ring went to the hero and came back");
+            Assert.IsTrue(session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Any(item => item.Entity == "ring"));
+        });
+    }
+
+    [TestMethod]
+    public void A_transfer_and_its_reverse_of_one_item_name_of_a_heartbeat_run_apply_in_order()
     {
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
             var npc = Row(2, NpcType, ScrPoint.Heartbeat, 856);
-            SeedNpc(session, npc);
-            var version = session.Version;
+            var entity = SeedNpc(session, npc);
             var run = Host(session, content, null, npc).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, run.Outcome, run.Detail);
-            Assert.AreEqual(version, session.Version, "nothing applied");
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.IsFalse(session.QueryPcInventory().Any(item => item.Entity == "ring"), "the ring went to the hero and came back");
+            Assert.IsTrue(session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Any(item => item.Entity == "ring"));
         });
     }
 
@@ -715,7 +818,8 @@ public sealed partial class AreaWorldObjectScriptTests
                 Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(refused));
                 Assert.IsFalse(AreaUseScriptHost.NpcItemUseGoesOn(refused));
             }
-            Assert.AreEqual((false, 0), (host.GlobalFlag(40), queued.Count), "nothing of a refused run applies");
+            // ARC-SCRIPT-4372 (IAD4): the flag line before the refused teleport applied at its line; only the teleport itself is refused (nothing queued).
+            Assert.AreEqual((true, 0), (host.GlobalFlag(40), queued.Count), "a line before the refused teleport applied at its line");
             Assert.IsNull(transfers.Pending);
 
             answer = null;

@@ -217,9 +217,9 @@ public sealed partial class GameSessionOwner
                 case ChangeOfPlaceStep.BuildMoveList when !request.IsPlayerCharacter:
                     // A non-player mover (S3): the session models no NPC leader (TM10), so the list is the mover alone, with its inventory, which
                     // stays with it; a host that knows followers of the NPC cannot be served and stops the change before anything moves.
-                    // A member of the hero's party sent away alone would stay in the party order with its place on another map (NOT READY: the party's
-                    // own transfer assumes its members stand where the hero does), so it is refused here as a group is.
-                    if (_party.Order.Contains(request.Entity) ||
+                    // ARC-SCRIPT-4278: a script's teleport moves a member of the hero's party alone, as the original does (the link stays; the hero's own change leaves a member
+                    // that stands elsewhere, SessionTransferFacts.Elsewhere). Any other caller's request for a member stays refused (NOT READY).
+                    if (_party.Order.Contains(request.Entity) && request.Caller != ChangeOfPlaceCaller.Script ||
                         (host.TransferFacts(request) ?? new()).FollowersOf?.Invoke(request.Entity) is { Count: > 0 })
                         return EndChange(flight, ChangeOfPlaceRunStatus.Stopped, step, GameSessionFailure.ChangeOfPlaceStopped);
                     flight.MoveList = new([], [request.Entity]);

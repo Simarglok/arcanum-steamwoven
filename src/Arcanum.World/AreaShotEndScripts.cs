@@ -7,6 +7,7 @@ namespace Arcanum.World;
 /// item's hit script (point 7) at the destination of a shot with no target (a scattered throw, a boomerang that left its destination) or its miss script (point 8) at the range end, each followed, for a critical shot whose parent item is a
 /// weapon (object type 5), by the critical-hit (34) or critical-miss (35) point; the shooter is the triggerer, the shot's target the extra object, and the answers are ignored. Nothing runs for a shot with no parent item. The hero's thrown
 /// item runs its own hit and miss scripts in the thrown-item host (ARC-MAGIC-042: the six creature items, which transform into critters), so only its critical point is asked here.
+/// ARC-SCRIPT-4204: a missed swing or instant shot asks the same list for a miss that is not critical (the miss point alone: its critical-miss call is dead code, ledger WM3).
 /// </summary>
 public static class AreaShotEndScripts
 {

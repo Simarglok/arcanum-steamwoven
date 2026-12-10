@@ -424,9 +424,11 @@ public static class AreaInterfaceArt
                 total += frame.Rgba.Count;
                 if (total > rgbaLeft) return new(number, AreaInterfaceArtStatus.LimitExceeded, name, [], $"{path}: more than {limits.MaxRgbaBytes} bytes of pixels");
                 var rgba = frame.Rgba.ToArray();
-                frames.Add(new(frame.Width, frame.Height, rgba, frame.Frame.HotX, frame.Frame.HotY,
-                    Arcanum.Data.Hd.HdInterfaceKey.Query(identity, i, frame.Width, frame.Height, rgba)));
+                frames.Add(UiSourceArtNames.Note(new(frame.Width, frame.Height, rgba, frame.Frame.HotX, frame.Frame.HotY,
+                    Arcanum.Data.Hd.HdInterfaceKey.Query(identity, i, frame.Width, frame.Height, rgba)), UiSourceArtNames.ArtLabel(number, name, i)));
             }
+            // ARC-UI-4283: the text font (art 229) is the one the HD text font replaces while the HD interface is on.
+            if (AreaHdText.IsTargetArt(number, name)) AreaHdText.Mark(frames);
             return new(number, AreaInterfaceArtStatus.Ready, name, frames, $"{path} {count} frames", metadata.Header.FramesPerSecond,
                 identity);
         }

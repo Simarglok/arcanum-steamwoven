@@ -97,7 +97,7 @@ public partial class TerrainViewerApp
 
     private void BindAreaCombat(AreaInventoryHost host)
     {
-        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = new AreaCombatHost(host, CombatPrototype, () => _areaSession); _attackNotice = null; _spellCasterStamp = null;
+        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = WorldAssembly.Combat(host, () => _areaSession, CombatPrototype); _attackNotice = null; _spellCasterStamp = null;
     }
 
     // ARC-WORLD-106: a made item's prototype fields for the NPC combat host, from the barter data (null while it loads).
@@ -450,38 +450,34 @@ public partial class TerrainViewerApp
     // Whether a critter row is dead in the session or its map data (a drop's and a line of fire's dead test).
     private bool AreaCritterDead(GameSessionOwner owner, int map, AreaObjectRecord row) => AreaCritterDead(owner, map, row.Key);
 
-    private bool AreaCritterDead(GameSessionOwner owner, int map, AreaObjectKey key) =>
-        _combatHost?.Target(owner, map, key) is { } target &&
-            (target.Dead || target.Build.Combat is { } combat && owner.QueryLife(combat.Target).View?.Status.IsDead == true);
+    private bool AreaCritterDead(GameSessionOwner owner, int map, AreaObjectKey key) => AreaPcOverlay.CritterDead(_combatHost, owner, map, key);
 
     /// <summary>ARC-WORLD-073: whether a T0 critter record is dead in the session or its map data (the click route's critter checks).</summary>
-    private bool AreaCritterDeadNow(AreaObjectKey key) => _areaSession is { } owner && AreaCritterDead(owner, CurrentAreaMap, key);
+    private bool AreaCritterDeadNow(AreaObjectKey key) => PcOverlay.CritterDead(key);
 
     /// <summary>ARC-WORLD-065: the shown map's objects the session destroyed or switched off (the same set while nothing changed);
     /// the original's object lists skip them, so they block no step (ledger FC1–FC3).</summary>
-    private IReadOnlySet<AreaObjectKey> AreaRemovedObjects() =>
-        _areaSession is { } session && ObjectTargets() is { } targets ? targets.Gone(session) : NoRemovedObjects;
-
-    private static readonly IReadOnlySet<AreaObjectKey> NoRemovedObjects = new HashSet<AreaObjectKey>();
+    private IReadOnlySet<AreaObjectKey> AreaRemovedObjects() => PcOverlay.Removed();
 
     // ARC-RENDER-3126: one object's membership of AreaRemovedObjects, without walking every object of the map.
-    private bool AreaIsRemoved(AreaObjectKey key) => _areaSession is { } session && ObjectTargets() is { } targets && targets.IsGone(session, key);
-    private (IReadOnlySet<AreaObjectKey> Removed, AreaOccupancy Value)? _removedOnlyOccupancy;
+    private bool AreaIsRemoved(AreaObjectKey key) => PcOverlay.IsRemoved(key);
 
-    /// <summary>ARC-WORLD-016/065: the PC's live overlay: the companions' (which moves the removed objects too), or with no
-    /// companions the removed objects alone (null when there are none).</summary>
-    private AreaOccupancy? AreaPcOccupancy() => WithSwitchedOn(WithAiMovers(CompanionPcOccupancy()));
+    /// <summary>ARC-WORLD-016/065/092/1436: the PC's live overlay, the one <see cref="AreaPcOverlay"/> of Arcanum.World the headless quest kit's hero uses too.</summary>
+    private AreaOccupancy? AreaPcOccupancy() => PcOverlay.Pc();
 
-    // ARC-WORLD-092: the AI's moved NPCs are added by WithAiMovers.
-    private AreaOccupancy? CompanionPcOccupancy()
+    private AreaPcOverlay? _pcOverlay;
+    private AreaPcOverlay PcOverlay => _pcOverlay ??= new(new ViewerPcOccupancyLive(this));
+
+    /// <summary>ARC-SCRIPT-4325: the viewer's side of the PC's overlay: its hosts, read where they are now.</summary>
+    private sealed class ViewerPcOccupancyLive(TerrainViewerApp app) : IPcOccupancyLive
     {
-        if (_areaCompanions is { } group) return group.OccupancyForPc();
-        var removed = AreaRemovedObjects();
-        if (removed.Count == 0) return null;
-        if (_removedOnlyOccupancy is { } known && ReferenceEquals(known.Removed, removed)) return known.Value;
-        var value = AreaOccupancy.None.WithRemoved(removed);
-        _removedOnlyOccupancy = (removed, value);
-        return value;
+        public GameSessionOwner? Session => app._areaSession;
+        public AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
+        public int Map => app.CurrentAreaMap;
+        public AreaObjectTargets? ObjectTargets() => app.ObjectTargets();
+        public AreaAiHost? Ai => app._aiHost;
+        public AreaCompanionGroup? Companions => app._areaCompanions;
+        public AreaCombatHost? Combat => app._combatHost;
     }
 
     /// <summary>ARC-COMBAT-011: whether a row's use script is a trap (OD6), through the shown map's use-script host; false without

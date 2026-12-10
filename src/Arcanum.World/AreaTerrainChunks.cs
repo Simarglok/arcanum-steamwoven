@@ -14,6 +14,8 @@ public sealed class AreaTerrainChunks
 {
     public const int ChunkSize = 512;
     public const int MaxLevel = 3;
+    /// <summary>ARC-RENDER-3451: the texels a drawn chunk texture holds past each side of its square (<see cref="ComposePadded"/>).</summary>
+    public const int Apron = 1;
     private readonly IReadOnlyList<AreaDrawCommand> _terrain;
     private readonly IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> _frames;
     private readonly Dictionary<(int X, int Y), int[]> _chunks;
@@ -120,6 +122,9 @@ public sealed class AreaTerrainChunks
         return ChunkSize >> level;
     }
 
+    /// <summary>ARC-RENDER-3451: the side of the texture <see cref="ComposePadded"/> makes: <see cref="Side"/> and the apron on both sides.</summary>
+    public static int PaddedSide(int level) => Side(level) + 2 * Apron;
+
     /// <summary>The draw command for a chunk texture: its world square as destination and
     /// the whole (possibly decimated) texture as source, drawn 1:1 per level.</summary>
     public static AreaDrawCommand Command((int X, int Y) chunk, int level)
@@ -136,7 +141,43 @@ public sealed class AreaTerrainChunks
     public byte[] Compose((int X, int Y) chunk, int level, Func<AreaDrawCommand, bool>? shown = null)
     {
         if (!_chunks.TryGetValue(chunk, out var indices)) throw new ArgumentOutOfRangeException(nameof(chunk));
-        var side = Side(level); var step = 1 << level; var phase = level == 0 ? 0 : step >> 1;
+        return Paint(chunk, level, 0, indices, shown);
+    }
+
+    /// <summary>ARC-RENDER-3451: the texture a chunk (or one of its channel layers) is drawn from, <see cref="PaddedSide"/> texels a side: <see cref="Compose"/>'s
+    /// texels in the middle, with the same alpha, plus what the relit look's neighbourhood reads past a border. A texel that is not drawn from this texture
+    /// but has ground (the apron round the square, taken from the neighbouring chunks, and in a layer a texel of another channel) holds that ground's colour
+    /// at alpha 0, so no drawn pixel changes; a black one is given blue 1, because colour 0,0,0 at alpha 0 means no ground.</summary>
+    public byte[] ComposePadded((int X, int Y) chunk, int level, Func<AreaDrawCommand, bool>? shown = null)
+    {
+        if (!_chunks.TryGetValue(chunk, out var own)) throw new ArgumentOutOfRangeException(nameof(chunk));
+        // The commands that reach the apron, in plan order: the chunk's own and the neighbours' that touch the widened square (one level texel is 2^level world pixels).
+        var reach = Apron << level;
+        long left = (long)chunk.X * ChunkSize - reach, top = (long)chunk.Y * ChunkSize - reach, size = ChunkSize + 2L * reach;
+        var indices = new List<int>(own);
+        for (var y = -1; y <= 1; y++)
+        for (var x = -1; x <= 1; x++)
+        {
+            if ((x == 0 && y == 0) || !_chunks.TryGetValue((chunk.X + x, chunk.Y + y), out var beside)) continue;
+            foreach (var index in beside)
+            {
+                var d = _terrain[index].Destination;
+                if (d.X < left + size && d.X + (long)d.Width > left && d.Y < top + size && d.Y + (long)d.Height > top) indices.Add(index);
+            }
+        }
+        // A command that crosses a border is listed by both chunks: once is enough.
+        indices.Sort();
+        var kept = 0;
+        for (var i = 0; i < indices.Count; i++)
+            if (kept == 0 || indices[kept - 1] != indices[i]) indices[kept++] = indices[i];
+        indices.RemoveRange(kept, indices.Count - kept);
+        return Paint(chunk, level, Apron, indices, shown);
+    }
+
+    // The texels of one chunk, widened by pad texels on every side, painted by the commands of indices in their (plan) order.
+    private byte[] Paint((int X, int Y) chunk, int level, int pad, IReadOnlyList<int> indices, Func<AreaDrawCommand, bool>? shown)
+    {
+        var inner = Side(level); var side = inner + 2 * pad; var step = 1 << level; var phase = level == 0 ? 0 : step >> 1;
         var originX = checked(chunk.X * ChunkSize); var originY = checked(chunk.Y * ChunkSize);
         var rgba = new byte[checked(side * side * 4)];
         foreach (var index in indices)
@@ -144,9 +185,9 @@ public sealed class AreaTerrainChunks
             var command = _terrain[index]; var frame = _frames[command.Frame];
             var d = command.Destination; var s = command.Source;
             var keep = shown is null || shown(command);
-            // Kept texel j covers world originX + j*step + phase; intersect with [d.X, d.X + d.Width).
-            var j0 = Math.Max(0, CeilDiv(d.X - originX - phase, step)); var j1 = Math.Min(side, CeilDiv(d.X + d.Width - originX - phase, step));
-            var i0 = Math.Max(0, CeilDiv(d.Y - originY - phase, step)); var i1 = Math.Min(side, CeilDiv(d.Y + d.Height - originY - phase, step));
+            // Kept texel j covers world originX + j*step + phase (j from -pad to inner + pad - 1); intersect with [d.X, d.X + d.Width).
+            var j0 = Math.Max(-pad, CeilDiv(d.X - originX - phase, step)); var j1 = Math.Min(inner + pad, CeilDiv(d.X + d.Width - originX - phase, step));
+            var i0 = Math.Max(-pad, CeilDiv(d.Y - originY - phase, step)); var i1 = Math.Min(inner + pad, CeilDiv(d.Y + d.Height - originY - phase, step));
             for (var i = i0; i < i1; i++)
             {
                 var sy = s.Y + (originY + i * step + phase - d.Y);
@@ -157,10 +198,12 @@ public sealed class AreaTerrainChunks
                     var sx = command.FlipX ? s.X + s.Width - 1 - offset : s.X + offset;
                     var at = (row + sx) * 4;
                     if (frame.Rgba[at + 3] != 255) continue;
-                    var to = (i * side + j) * 4;
-                    // A command of another layer covers what this layer had there.
-                    if (!keep) { rgba.AsSpan(to, 4).Clear(); continue; }
-                    rgba[to] = frame.Rgba[at]; rgba[to + 1] = frame.Rgba[at + 1]; rgba[to + 2] = frame.Rgba[at + 2]; rgba[to + 3] = 255;
+                    var to = ((i + pad) * side + j + pad) * 4;
+                    var drawn = keep && (uint)i < (uint)inner && (uint)j < (uint)inner;
+                    // A command of another layer covers what this layer had there; a padded texture keeps its colour for the neighbourhood.
+                    if (!drawn && pad == 0) { rgba.AsSpan(to, 4).Clear(); continue; }
+                    rgba[to] = frame.Rgba[at]; rgba[to + 1] = frame.Rgba[at + 1]; rgba[to + 2] = frame.Rgba[at + 2]; rgba[to + 3] = drawn ? (byte)255 : (byte)0;
+                    if (!drawn && (rgba[to] | rgba[to + 1] | rgba[to + 2]) == 0) rgba[to + 2] = 1;
                 }
             }
         }

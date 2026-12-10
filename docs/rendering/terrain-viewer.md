@@ -114,6 +114,11 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   `ARC-UI-3453 start-up movies skipped`. Source and automated runs never play the installed start-up movies; the smoke stages `movies`, `slides` and `kerghan-talk` turn movies on for their own checks (`movies` checks the start-up queue with generated stand-in files)
   ([where movies play](../workflow/toolchain.md#movie-decoder-arc-render-1170)). Checked by the launcher self-test and the
   `movies` smoke stage.
+- **HD text font (ARC-UI-4332, owner 2026-12-09).** A drop-down at the end of the HD pack line, shown only while HD is On, stored by Play as `hdTextFont` of the `launcher` line
+  (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`; a missing or unknown value is `alegreya`, Reset settings returns to it). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
+  ([fonts](../ui/hd-text-fonts-pilot.md#owners-choice)): Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each at its own pilot size, or "Old HD font" (the pack's redrawn bitmap font, as before #4283). The
+  viewer reads the line itself (no launcher argument), makes the font again when the choice changes (Play) and logs `ARC-UI-4283 HD text font: NAME ...`; with HD off nothing changes. A smoke run may name a face with `ARC_HD_TEXT_FONT=ID` (`off` is the old font).
+  The smoke stage `hd-text` runs the layout check of every choice at its size and reads one known line back per face. Files and licences: `assets/fonts/<id>/`, [packaging](../workflow/packaging.md).
 - **Start-up loading picture (ARC-UI-3501).** Between the Troika logo and movie 8 the game build shows one of the
   installed `art\splash` pictures on the movie screen, in the original's rotation by the `splash` line of `arcanum.cfg`
   (saved when the game closes), for 3 seconds that no key ends; it shows without a movie decoder too and when the start-up
@@ -1335,7 +1340,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   box (which shows the refused art 348 / 347) or elsewhere it goes back; ARC-UI-065: a right release on a body's item takes it the same
   way (IW36), on a hero's item it does nothing here. The debug mode's diagnostic
   view (ARC-UI-2764) keeps the Take buttons. **Body doll view (ARC-UI-072,** [ledger IW29–IW30](../research/ledger/ui-audio.md)**; bug B30):** the loot and steal windows of a
-  critter (not a container) show the toggle buttons 338 (doll) and 339 (bag) at (23, 108) and (74, 108), which act on a release over the same button;
+  critter (not a container) show the toggle buttons 338 (doll) and 339 (bag) at (23, 108) and (74, 108), which act on the press (ARC-UI-3370);
   the doll view draws art 349 at (0, 134) and the body's worn items (`AreaInventoryView.BodyDoll`, by the worn item's inventory location) in the nine slot
   rectangles of table 0x5CAE08, a cover (0x5CAF58) on each empty slot, and hides the grid; a worn item pressed on its slot and released on the hero's grid
   is taken through the loot path (PROJECT: its inventory art, and a cover, stretched into the rectangle; the wheel does not scroll the hidden grid). **Doll values (ARC-UI-1121,** [ledger IW41–IW43](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)**):** the doll view prints the body's displayed damage rating (right-aligned in the box at (105, 354)) and armour rating (from the left of the box at (227, 354)), read by `AreaCombatHost.DollRatings` into `AreaInventoryView.BodyRatings`, and fills the weapon's slot dark red when the weapon needs more strength than the body has (the numbers use the project's font). The hero's own window prints the same two numbers (ARC-UI-1267, ledger IW25: the damage rating at the right edge of the box at (80, 358), the armour rating from the left edge of the box at (261, 358), read by `AreaCombatHost.HeroDollRatings` into `AreaInventoryView.HeroRatings`) and fills the hero's weapon slot dark red when the weapon needs more strength than the hero has. NOT READY: the
@@ -1343,9 +1348,14 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   (`ARC-UI-052 native-smoke loot-art PASS`: loot arts and the image read, every grid item's art, one item taken by a drag). The `loot-worn` stage
   (ARC-DEV-202, ARC-UI-072) drives the doll view: toggle, the worn item on its slot, the drag to the hero's grid, back to the bag view
   (`ARC_AREA_LOOT_DOLL_CAPTURE=PATH.png` saves the doll view; ARC-UI-1121 makes it require the body's ratings). **Stat hot spots (ARC-UI-1924,** [ledger IW46](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)**):** the hero's art buttons 676 and 677 and the spots over the damage and armour numbers (all windows that print them; modes 1 to 4 once the hero's doll toggle is set) and the other party's two 55 × 40 spots (its doll view on) show the weapon or armour stat lines (`AreaStatLines`, `AreaMessageKind.StatLines`) in the bottom strip on a release (the bar goes to the message mode first) or on the pointer entering them (a pane mode gets only the title). The stages `inv-ui` and `loot-worn` drive the windows (`ARC_AREA_STAT_CAPTURE=PREFIX` saves the own window before and after and the strip's lines for a graphics report), `cast` drives the pane-mode case (its skill pane step).
+- **Button frames (ARC-UI-3370,** [ledger IW48–IW49](../research/ledger/ui-audio.md#window-button-frames-arc-ui-3370)**):** the arrange, Take all,
+  follower cycle (757, 758) and stat (676, 677) buttons show frame 1 while held with the pointer on them, frame 2 under the pointer (a two-frame art,
+  like the arrange button, has no hover look) and frame 0 otherwise, also while held with the pointer moved off; no other button takes the hover
+  meanwhile. The doll and bag pairs (338, 339) show frame 1 on the chosen one (the bag at every open) and frame 0 on the other, in every pointer state,
+  and switch on the press. Both looks: the Steamwoven kit's face of the frame where the set has the part (338 to 340, 757, 758), else the HD pack's or
+  the Legacy frame. Log lines `ARC-UI-3370 self-test button-frames` and `ARC-UI-3370 native-smoke button-frames` (stages `loot-room`, `inv-arrange`).
 - **Arrange button (ARC-DEV-339,** [ledger IW37–IW40](../research/ledger/ui-audio.md#arrange-button-arc-dev-339)**; bug B54):** every mode of the original look
-  (own, loot, steal and barter windows) draws the button 340 `tiny_butt` at (763, 197) of the window (`AreaInventoryArtLayout.ArrangeButton`, drawn with its
-  first frame); a press and a release on it (nothing held; sounds 3000 and 3001) lay the hero's items out again with
+  (own, loot, steal and barter windows) draws the button 340 `tiny_butt` at (763, 197) of the window (`AreaInventoryArtLayout.ArrangeButton`); a press and a release on it (nothing held; sounds 3000 and 3001) lay the hero's items out again with
   `GameSessionOwner.ArrangeHeroGrid`: the items on worn and quick slots stay out, the others are sorted tallest, then widest first and take the first free place
   row by row (the first press after the window opens) or column by column (the next one), alternating. When one item finds no place nothing changes. The original
   runs no insert check, no item event and no action points. NOT READY: the shop NPC's grid (the viewer's wares have no grid slots), the pressed frame.
@@ -1479,8 +1489,7 @@ also checks that F8 brings back the PC's items. Not verified: original inventory
 - **What binds.** AREA bodies, walls (art class 1) included since ARC-RENDER-016, the
   controlled actor and, since ARC-RENDER-016, the composed level-0 terrain chunks (tiles and
   facades); WORLD statics and the actor. Decimated chunks (zoom below 1 with an integer
-  origin), every chunk of a view that draws a chunk as light-channel layers (ARC-RENDER-3438),
-  per-command terrain and WORLD terrain stay Legacy and are not candidates. The scene
+  origin), per-command terrain and WORLD terrain stay Legacy and are not candidates. The scene
   plan, picking, routes, passability, the wall check, light and Session read Legacy data only;
   HD is substituted when a texture is bound to an already planned draw.
 - **Terrain chunks (ARC-RENDER-016).** A chunk item at level 0 asks for the chunk's question
@@ -1489,7 +1498,12 @@ also checks that F8 brings back the PC's items. Not verified: original inventory
   request; a chunk requested again after its pixels were released is composed again there, the
   decode stays off the main thread). Without a pack, with a rejected pack or with a pack that has
   no chunk entries nothing is composed (`NoPack`, `PackRejected`, `FrameMissing`). It binds the `N·512` square HD chunk with the
-  scaled crop to the unchanged world square, keeping its ambient channel. Chunks use their own
+  scaled crop to the unchanged world square, keeping its ambient channel. A mixed chunk
+  (ARC-RENDER-3438, one item a light channel) has one question and one HD texture too
+  (ARC-RENDER-3452): its items use a layer variant of the program, which reads the layer's padded
+  Legacy texture (`AreaLayerMask`) and draws only that layer's texels; the other programs are
+  unchanged. The HUD counts draws, so such a chunk counts once a channel; residency and budget
+  count it once. Chunks use their own
   residency under the device's terrain budget (`HdDomainBudget.Terrain`: `TerrainBytes` for
   visible and kept chunks, ceiling `N²·192` MiB, and at most 1,024 kept chunks), not the AREA frame
   limits; the two residencies share the frame source and each drops only its own decoded

@@ -198,11 +198,34 @@ orca orchestration worker-start --environment local --spec-file FILE \
   ([after a coordinator restart](#after-a-coordinator-restart)).
 - A [decision gate](#decision-gates) holds only a task that has not started.
 - The owner may write to a worker directly; that is the owner's word. A message
-  of another agent is not the owner's approval.
+  of any agent other than the worker's parent coordinator is not the owner's
+  approval ([relayed owner answers](#relayed-owner-answers)).
 - Work the owner asked for and nobody waits for is a handoff instead:
   `orca worktree create --name NAME --no-parent --agent claude --prompt "..."`
   (the `orca-cli` guide). The prompt names it a handoff session that does the
   whole task itself.
+
+### Relayed owner answers
+
+Owner decision 2026-12-09 ([#4333](https://github.com/Simarglok/arcanum-steamwoven/issues/4333)):
+
+- **Coordinator.** When the owner answers in the coordinator session (a choice,
+  a change, a look OK, an OK to merge), the coordinator sends it at once to the
+  worker that waits for it: `orca orchestration reply` to the open `ask`, or
+  `send` to the dispatch. The body holds the owner's words verbatim, marked "the
+  owner's words, relayed by the coordinator (owner decision 2026-12-09)". It
+  relays only what the owner said and never adds an approval, a choice or a look
+  OK of its own; it still never approves for the owner.
+- **Worker.** A message from its own parent coordinator (the one that started
+  it) is binding: the worker follows it, and an owner answer it relays counts as
+  the owner's word for look OKs, choices and merges. The worker records it in the
+  issue or PR as "owner, relayed by the coordinator". Messages from any other
+  agent (sibling workers, subagents, other sessions) are never the owner's
+  approval.
+- **Auto-mode classifier.** If Claude Code's auto mode still refuses a step after
+  a relayed owner answer, the worker does not work around it and never adds a
+  permission rule: it tells the coordinator in one line, and the coordinator asks
+  the owner to repeat the answer in that worker's own chat.
 
 ### Decision gates
 
@@ -447,6 +470,31 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
 
 - A session never runs `orca worktree rm` or `orca workspace cleanup run`, unless
   the owner asks for it. A worker's workspace stays for the owner to open.
+- **Tidy before `worker_done`** (ARC-DEV-4427): after its PR is merged and before
+  `worker_done`, a task worker runs `./arcanum tidy --apply`. Orca keeps a merged
+  workspace while it holds git-ignored files (cause `ignored-files` in
+  `orca workspace cleanup report`), and nearly all of them are `bin/` and `obj/`;
+  without them "Delete merged workspaces" can apply. `tidy` (dry run without
+  `--apply`) removes only ignored `bin/` and `obj/` of that worktree and refuses
+  in the main checkout; `local/`, `artifacts/`, `research-private/` and
+  `toolkit/` are never touched, so a workspace holding `local/` is still kept.
+- **Release.** Workers start with `--keep-open`, which stops Orca's automatic
+  release after an accepted `worker_done`. The coordinator, after taking and
+  relaying a worker's report, releases it:
+  `orca orchestration worker-release --dispatch ID`, so the rule "Delete released
+  orchestration worker workspaces" can apply. `--keep-open` stays so the owner can
+  read the chat until then.
+- **Claude scratch folders** (owner setting, agents never change it). Each
+  workspace leaves `/private/tmp/claude-<uid>/<path with every non-alphanumeric
+  character replaced by ->` behind. This Archive script in Orca's Worktree hooks
+  removes it, guarded to that prefix:
+
+  ```sh
+  p="${ORCA_WORKTREE_PATH:-}"; [ -n "$p" ] || exit 0
+  d="/private/tmp/claude-$(id -u)/$(printf %s "$p" | sed 's/[^A-Za-z0-9]/-/g')"
+  case "$d" in /private/tmp/claude-*/-Users-*) rm -rf -- "$d" ;; esac
+  ```
+
 - The cleanup rules set in Orca's settings are the owner's and may remove a
   finished workspace. Before ending, leave nothing needed only in the workspace:
   commits pushed, images in the [archive](tasks.md#review-publication-and-merge),

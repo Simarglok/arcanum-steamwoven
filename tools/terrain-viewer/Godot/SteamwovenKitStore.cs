@@ -123,6 +123,7 @@ internal static class SteamwovenKitStore
             {
                 if (image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
                 texture = ImageTexture.CreateFromImage(image);
+                texture.SetMeta(KitPartMeta, id); // ARC-UI-4215: the source overlay names a drawn kit texture by it
             }
         }
         catch (Exception exception)
@@ -143,6 +144,16 @@ internal static class SteamwovenKitStore
             Drop(Key(set, id));
         }
     }
+
+    /// <summary>ARC-UI-4215: the meta of a loaded texture that holds its kit part id.</summary>
+    public static readonly StringName KitPartMeta = "arc_kit_part";
+
+    /// <summary>ARC-UI-4215: the kit part id of a texture this store loaded (or a canvas texture over one), or null.</summary>
+    public static string? PartOf(Texture2D? texture) =>
+        texture is CanvasTexture { DiffuseTexture: { } inner } ? PartOf(inner) : texture is ImageTexture image && image.HasMeta(KitPartMeta) ? image.GetMeta(KitPartMeta).AsString() : null;
+
+    /// <summary>ARC-UI-4215: why the runtime skipped the part (its ARC-DEV-3475 line), or null.</summary>
+    public static string? SkipReason(string id, SteamwovenStep step) => _skips.ReasonOf(id, step);
 
     /// <summary>How many textures are resident now, for the self-test (SWI-RUN-5).</summary>
     public static IReadOnlyList<string> ResidentForSelfTest => [.. Textures.Where(pair => pair.Value is not null).Select(pair => pair.Key)];
@@ -183,6 +194,7 @@ internal sealed partial class SteamwovenKitView : Control
             var (rect, clip) = (draw.Rect, draw.Clip);
             if (clip.Width <= 0 || clip.Height <= 0 || rect.Width <= 0 || rect.Height <= 0) continue;
             var (sx, sy) = ((float)texture.GetWidth() / rect.Width, (float)texture.GetHeight() / rect.Height);
+            if (AreaSourceProbe.On) AreaSourceProbe.Kit(this, new Rect2(clip.X, clip.Y, clip.Width, clip.Height), draw.PartId);
             DrawTextureRectRegion(texture, new Rect2(clip.X, clip.Y, clip.Width, clip.Height), new Rect2((clip.X - rect.X) * sx, (clip.Y - rect.Y) * sy, clip.Width * sx, clip.Height * sy));
         }
     }

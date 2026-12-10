@@ -243,8 +243,12 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         return new((int)element.Words[2], (uint)element.Words[0], (uint)element.Words[1]);
     }
 
+    // ARC-SCRIPT-4269 (FM1): a companion body carried here and named by its home map (a deferred call's role) is an object of this host's map: the use host's one resolver
+    // (AreaUseScriptHost.Here) gives it this map's number; without a use host of this map, and for any other object, the reference stays as it is.
+    private ScrObjectRef Here(ScrObjectRef obj) => obj.Map != _map.RuntimeMap && Queries is { } host ? host.Here(obj) : obj;
+
     private AreaSpeaker? Speaker(ScrObjectRef critter) =>
-        critter.Map == _map.RuntimeMap ? _speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == critter.Code) : null;
+        Here(critter).Map == _map.RuntimeMap ? _speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == critter.Code) : null;
 
     /// <summary>ARC-WORLD-039: a deferred call's role as this host's object. The session moves a call's player and follower
     /// roles with the PC to another map, so the PC and this host's speakers are taken on this host's map by their ids; any
@@ -336,9 +340,9 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     public ScrTrapCheck CheckTrapBeforeUse(ScrObjectRef triggerer, ScrObjectRef attachee) => ScrTrapCheck.NoTrap;
     public bool IsTrapObject(ScrObjectRef attachee) => Queries?.IsTrapObject(attachee) == true;
     public ScrObjectRef? Player() => Pc;
-    // ARC-SCRIPT-1842 (0x45DE00): a speaker of this map follows the PC as the conversation state holds it, else the NPC leader the session holds for it (named on the speaker's map).
+    // ARC-SCRIPT-1842 (0x45DE00): a speaker of this map follows the PC as the conversation state holds it, else the NPC leader the session holds for it (named on this host's map, where the speaker stands).
     public ScrObjectRef? Leader(ScrObjectRef critter) => Speaker(critter) is not { } speaker ? null : _state.Follows(speaker.Index) ? Pc
-        : _session.QueryLeader(critter.Code) is { } leader && leader != PcCode ? new ScrObjectRef(critter.Map, leader) : null;
+        : _session.QueryLeader(critter.Code) is { } leader && leader != PcCode ? new ScrObjectRef(_map.RuntimeMap, leader) : null;
     /// <summary>ARC-SCRIPT-1899: one critter named by two maps is one object (the original keeps it wherever it stands, FM1): the PC and a mobile (its id is the object's own, <see cref="AreaConversationState.EntityId"/>) are told by their id, any other object by the reference.</summary>
     public static bool SameCritter(ScrObjectRef a, ScrObjectRef b) => a == b || a.Code == b.Code && (a.Code == PcCode || a.Code.StartsWith("oid:", StringComparison.Ordinal));
     public bool SameObject(ScrObjectRef a, ScrObjectRef b) => SameCritter(a, b);
@@ -371,13 +375,14 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
 
     /// <summary>ARC-SKILLS-009 (SX1, SX2): the PC's effective level from the session hero (0 without one; the run's set then has no get
     /// skill); an NPC of this host's map whose map data the viewer reads: from the sheet the session saved for it, else that map data,
-    /// with the map data's effects; 0 for any other object (an NPC whose map data is not read, a saved sheet included, or an object that
-    /// names another map, as a deferred call's role can).</summary>
+    /// with the map data's effects; ARC-SCRIPT-4269: a companion body carried here and named by its home map is such an NPC
+    /// (<see cref="Here"/>); 0 for any other object (an NPC whose map data is not read, a saved sheet included, or an object of
+    /// another map).</summary>
     public override int? SkillLevel(ScrObjectRef obj, int skill)
     {
         if (skill is < 0 or >= SkillRules.BasicCount + SkillRules.TechCount) return 0;
         if (obj == Pc) return _session.QueryHeroSkills() is { } hero ? hero[(Skill)skill].Level : 0;
-        return obj.Map == _map.RuntimeMap && _npcSheet?.Invoke(obj.Code) is { } npc ? _session.QueryNpcSkills(npc.Loaded, npc.Modifiers)[(Skill)skill].Level : 0;
+        return Here(obj).Map == _map.RuntimeMap && _npcSheet?.Invoke(obj.Code) is { } npc ? _session.QueryNpcSkills(npc.Loaded, npc.Modifiers)[(Skill)skill].Level : 0;
     }
 
     /// <summary>ARC-WORLD-2038 (ledger TT20): why the hero's teleport a dialog script or a deferred call asked for cannot be queued as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>), or null; null too while a transfer is
@@ -394,9 +399,10 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     /// ARC-WORLD-2038 (TT20): why a run's teleports cannot be recorded, or null. The original's slot holds one request whoever makes it, so a run that teleports the hero and another object is not told apart (not modelled);
     /// the hero's goes through <see cref="HeroTeleportRefusal"/>, an NPC's through the shown map's use host (<see cref="AreaUseScriptHost.NpcTeleportRefusedBecause"/>), which is only there while it answers this map.
     /// </summary>
-    private string? TeleportRefusal(ScrEffects effects)
+    private string? TeleportRefusal(ScrEffects effects, out ScrTeleport? asked)
     {
-        if (effects.Teleports.Count == 0) return null;
+        asked = effects.Teleports.FirstOrDefault();
+        if (asked is null) return null;
         var heroAsked = effects.Teleports.Any(t => IsPc(t.Object));
         // ARC-WORLD-2261 (TT20): a conversation the same run starts is no reason to refuse the hero's teleport. The original opens the dialog inside the run (0x567460, which ends the run: only a teleport before the dialog action is recorded) and
         // the ping applies the request at the next frame whatever mode is open; the transfer is a ByTalkScript one, which the viewer takes under any interface-mode window (IV58).
@@ -406,53 +412,123 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             var why = heroAsked
                 ? HeroTeleportRefusal is null || RequestHeroTeleport is null ? "a teleport of the hero is not modelled here" : HeroTeleportRefusal(teleport)
                 : Queries is null ? "a teleport of an NPC needs the shown map's use host" : Queries.NpcTeleportRefusedBecause(teleport);
-            if (why is not null) return why;
+            if (why is not null) { asked = teleport; return why; }
         }
         return null;
     }
 
-    // ARC-SCRIPT-4092 (ledger NSC1, IAD1-IAD3): the options of a run of this host (a talk's and a deferred call's). A fade and a make follow apply inside their action, as the
-    // original's: a call script in of a later line counts from the jumped clock (installed: 1098, 1875), and a later follower loop holds the new follower (1116). Every other
-    // effect stays collected for Apply. What applied at its line stays applied whatever the run comes to.
-    internal ScrRunOptions RunOptions(ScrAdmissionSet admission) =>
-        new() { Rules = _session.Rules.Scripts, Admission = admission, ApplyAtAction = ApplyAtAction, ApplyFadeAtAction = fade => ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs) };
+    /// <summary>ARC-SCRIPT-4369 (ledger IAT16): what one run of this host applied at its lines through the shown map's use host (its scope) and the use host that took them, so <see cref="Apply(ScrEffects, TalkRun?)"/> refuses a run whose at-line request failed and ends the run's bookkeeping.</summary>
+    internal sealed class TalkRun(AreaUseScriptHost use, AreaUseScriptHost.ImmediateScope scope)
+    {
+        public AreaUseScriptHost Use { get; } = use;
+        public AreaUseScriptHost.ImmediateScope Scope { get; } = scope;
+        /// <summary>Set when <see cref="Apply(ScrEffects, TalkRun?)"/> or <see cref="Abandon"/> ended the run.</summary>
+        public bool Closed { get; set; }
+    }
 
-    // A make follow the shown map's use host can make is applied by its per-request path; any other request, or one it cannot, is collected (and refuses the run in Apply).
-    private bool ApplyAtAction(ScrObjectStateRequest request) =>
-        request.Change == ScrObjectStateChange.MakeFollow && Queries is { } use && use.MakeFollowRefusal(request) is null && use.ApplyObjectState(request);
+    /// <summary>ARC-SCRIPT-4369 (review): a run that ends between its dispatch and <see cref="Apply(ScrEffects, TalkRun?)"/> (a changed file, a dialog NPC no speaker here, a cancel) left what applied at its line applied: its own slot is stored (IAD4) and the use host's remove-item lines go, as when it is refused.</summary>
+    internal void Abandon(TalkRun? run, ScrEffects effects)
+    {
+        if (run is null || run.Closed) return;
+        run.Closed = true;
+        try { if (run.Scope.Applied) KeepOwnSlot(effects); }
+        finally { run.Use.EndTalkRun(run.Scope); }
+    }
+
+    internal ScrRunOptions RunOptions(ScrAdmissionSet admission) => RunOptions(admission, out _);
+
+    // ARC-SCRIPT-4092 (ledger NSC1, IAD1-IAD3), ARC-SCRIPT-4369 (IAT16): the options of a run of this host (a talk's and a deferred call's). With the shown map's use host answering, every effect group the immediate runs of that
+    // host apply at their line (fade, make follow, kill, toggle, destroy, create, item moves, story writes, slots, damage, heal, attack, effects, adjust stat) is applied here in action order through its paths, as the original's
+    // actions do: a later line, the dialog's next node and the dialog start read the changed state. Without it only a fade applies at its line (the rest stays collected and refuses the run in Apply). What applied at its line stays
+    // applied whatever the run comes to. A run nested in this one (a dying script an at-line kill raised) has a scope of its own.
+    internal ScrRunOptions RunOptions(ScrAdmissionSet admission, out TalkRun? run)
+    {
+        run = null;
+        Func<ScrFade, bool> fade = fade => ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs);
+        if (Queries is not { } use) return new() { Rules = _session.Rules.Scripts, Admission = admission, ApplyFadeAtAction = fade };
+        var options = use.TalkRun(_session.Rules.Scripts, admission, _state.AddAward, fade, out var scope);
+        run = new(use, scope);
+        var apply = options.ApplyAtAction!;
+        // What the use host answered to a script damage, heal or attack applied at its line is this host's last one too (the finish copies the same).
+        return options with
+        {
+            ApplyAtAction = request =>
+            {
+                var done = apply(request);
+                if (done && request.Change is ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable) LastDamage = use.LastDamage;
+                else if (done && request.Change == ScrObjectStateChange.HealHitPoints) LastHeal = use.LastHeal;
+                else if (done && request.Change == ScrObjectStateChange.Attack) LastAttack = use.LastAttack;
+                return done;
+            },
+        };
+    }
 
     /// <summary>
     /// Applies a run's effects: the global flags, the sound requests, the deferred calls, the scheme changes (ARC-SCRIPT-016), the schematic window requests (ARC-TECHNOLOGY-005), then
     /// the speaker's slot as map changes (a value equal to the loaded one clears its key). The session has no transaction across its flag owner and its map changes; a rejected step
     /// stops the later ones and is reported. The dialog start is the caller's.
     /// </summary>
-    public bool Apply(ScrEffects effects)
+    public bool Apply(ScrEffects effects) => Apply(effects, null);
+
+    /// <summary>ARC-SCRIPT-4369: <see cref="Apply(ScrEffects)"/> for a run whose effects applied at their line (<see cref="RunOptions(ScrAdmissionSet, out TalkRun?)"/>): the effects left collected are applied as before, a request that
+    /// failed at its line refuses the run, and a run refused after something applied at its line stores its own slot (the once-guard flags of what already took effect), as a use run's finish does (IAD4).</summary>
+    internal bool Apply(ScrEffects effects, TalkRun? run)
     {
-        LastRejection = null;
-        return ApplyCore(effects);
+        ResetRejection();
+        if (run is not null) run.Closed = true;
+        try
+        {
+            var ok = run?.Scope.Failed is { } failed
+                ? Reject("an effect failed at its line", failed is ScrObjectStateRequest state ? $"{state.Change} of {state.Object.Code} failed at its line" : $"{failed.GetType().Name} failed at its line", effects.OriginOf(failed))
+                : ApplyCore(effects);
+            if (!ok && run?.Scope.Applied == true) KeepOwnSlot(effects);
+            return ok;
+        }
+        finally { run?.Use.EndTalkRun(run.Scope); }
+    }
+
+    // ARC-SCRIPT-4369 (IAD4): the run's own slot of a run refused after part of it applied (the speaker's use slot through the use host, or the dialog slot as map changes); a slot that cannot be placed stays as it was.
+    private void KeepOwnSlot(ScrEffects effects)
+    {
+        if (effects.Writeback is not { } writeback) return;
+        if (writeback is { Source: ScrSource.Object, Point: ScrPoint.Use })
+        {
+            if (Queries is { } use && use.CanWriteUseSlot(writeback)) use.WriteUseSlot(writeback);
+            return;
+        }
+        if (writeback.Source != ScrSource.Object || writeback.Point != ScrPoint.Dialog || writeback.Attachee is not { } attachee || Speaker(attachee) is not { } speaker || LoadedSlot(speaker) is not { } loaded) return;
+        // the refusal already told is the run's; a refused slot write here does not replace it
+        var (rejection, refusal) = (LastRejection, LastRefusal);
+        WriteDialogSlot(writeback, loaded, attachee);
+        (LastRejection, LastRefusal) = (rejection, refusal);
     }
 
     /// <summary>ARC-SCRIPT-3555: why the last <see cref="Apply"/> returned false (null after one that applied).</summary>
     public string? LastRejection { get; private set; }
 
     /// <summary>ARC-SCRIPT-3555: forgets the last rejection (a caller's step that fails before <see cref="Apply"/> must not carry an earlier one).</summary>
-    public void ResetRejection() => LastRejection = null;
+    public void ResetRejection() { LastRejection = null; LastRefusal = null; }
 
-    private bool Reject(string why) { LastRejection = why; return false; }
+    /// <summary>ARC-SCRIPT-4217: the specific reason behind <see cref="LastRejection"/> (which names the kind only, so that censuses can group by
+    /// it) and the line of the refused request.</summary>
+    internal AreaScriptRefusal? LastRefusal { get; private set; }
+
+    private bool Reject(string why, string? reason = null, ScrRequestOrigin? origin = null) { LastRejection = why; LastRefusal = new(reason ?? why, origin); return false; }
 
     private bool ApplyCore(ScrEffects effects)
     {
         ArgumentNullException.ThrowIfNull(effects);
         // ARC-SCRIPT-3526 (ledger): print line (24) and queue slide (131) are admitted with the whole interpreter set, and no installed dialog or deferred-call script reaches them; a run that asks for either is left unapplied whole.
-        if (effects.Lines.Count > 0) return Reject("a print line a talk run cannot show");
-        if (effects.Slides.Any(request => request.Kind != ScrSlideKind.EndGame)) return Reject("a queued slide a talk run cannot keep");
+        if (effects.Lines.Count > 0) return Reject("a print line a talk run cannot show", origin: effects.OriginOf(effects.Lines[0]));
+        if (effects.Slides.FirstOrDefault(request => request.Kind != ScrSlideKind.EndGame) is var slide && effects.Slides.Any(request => request.Kind != ScrSlideKind.EndGame))
+            return Reject("a queued slide a talk run cannot keep", origin: effects.OriginOf(slide));
         // ARC-SCRIPT-2440 (TI5, F10, TI5e): a dialog action in the run of a transform would open the conversation with the made critter (a speaker no host here has): the run is left unapplied whole, so no conversation opens with the destroyed old NPC. No installed script can run it (TI5e, the census `TransformThenDialogCensusRealDataTests`), so the refusal is the whole model until one does (issue #2507).
-        if (effects.Dialog is not null && effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Transform)) return Reject("a dialog action together with a transform");
+        if (effects.Dialog is not null && effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Transform)) return Reject("a dialog action together with a transform", origin: effects.OriginOf(effects.Dialog));
         // ARC-SCRIPT-3563 (review): a dialog action after a destroy or toggle state of the NPC it names would open the conversation with a gone or hidden NPC (the conversation host guards the call path's destroy only): the run is left unapplied whole.
         if (effects.Dialog is { Npc: { } talker } && effects.ObjectStates.Any(r => (r.Change is ScrObjectStateChange.Destroy or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Kill) && r.Object == talker))
-            return Reject("a dialog action together with a destroy, kill or toggle state of its NPC");
+            return Reject("a dialog action together with a destroy, kill or toggle state of its NPC", origin: effects.OriginOf(effects.Dialog));
         // ARC-WORLD-2038 (TT20): a teleport the hosts cannot record leaves the run unapplied whole, checked before anything applies.
-        if (TeleportRefusal(effects) is not null) return Reject("a teleport the hosts cannot record");
+        if (TeleportRefusal(effects, out var teleportAsked) is { } teleportWhy) return Reject("a teleport the hosts cannot record", teleportWhy, effects.OriginOf(teleportAsked));
         // ARC-SCRIPT-1598: the speaker's slot write is resolved before anything applies (a pure lookup of the run's own object): a run whose write cannot be placed is refused whole, so a damage line is never left applied with the dialog unopened.
         (ScrSlot Loaded, ScrObjectRef Attachee)? slotWrite = null;
         // ARC-WORLD-2382 (point 1, 0x447282): a deferred call's dialog action stores the run's flags and counters in the speaker's use slot, written through the shown map's use host as a tile run's are; one that host cannot place refuses the run whole.
@@ -461,8 +537,11 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (useWrite is not null && useHost?.CanWriteUseSlot(useWrite) != true) return Reject("the speaker's use-slot write needs the shown map's use host");
         // ARC-SCRIPT-2198: the slots of other objects the run wrote, a disband, a create item and a transform go through the shown map's use host; the run is refused before anything applies when the use host cannot plan them (a transform always; a disband the session later rejects stops the later steps, as the other session steps do).
         var stateHost = useHost;
-        if (stateHost is null ? effects.SlotWrites.Count > 0 || effects.SkillUses.Count > 0 || effects.DestroyTrapObject is not null || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.EffectChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change != ScrObjectStateChange.GiveSpellMastery)
-            : stateHost.TalkStateRefusal(effects) is not null) return Reject("a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply");
+        // ARC-SCRIPT-4217: the kind stays one text for every such run; the planner's own reason and the refused line go beside it.
+        const string cannotApply = "a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply";
+        if (stateHost is null && (effects.SlotWrites.Count > 0 || effects.SkillUses.Count > 0 || effects.DestroyTrapObject is not null || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.EffectChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change != ScrObjectStateChange.GiveSpellMastery)))
+            return Reject(cannotApply, "no use host answers this map");
+        if (stateHost?.TalkStateRefusal(effects) is { } planned) return Reject(cannotApply, planned, effects.OriginOf(stateHost.RefusedRequest));
         if (effects.Writeback is { } slotRequest && useWrite is null)
         {
             if (slotRequest.Source != ScrSource.Object || slotRequest.Point != ScrPoint.Dialog || slotRequest.Attachee is not { } slotAttachee
@@ -476,7 +555,9 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
                 // ARC-SCRIPT-1168: a script's cast goes through the use host's AI path (the dialog set holds the six cast actions only while it answers); a world without the AI host refuses the run whole.
                 || request.Change == ScrObjectStateChange.CastSpell && Queries is not { CanApplyScriptCast: true }
                 // ARC-SCRIPT-1620 (TI6): a script's attack goes through the use host's AI path too; an attacker it cannot apply (an object, VB2-2 gap d) refuses the run whole.
-                || request.Change == ScrObjectStateChange.Attack && (Queries is not { CanApplyScriptAttack: true } || Queries.AttackRefusal(request) is not null)) return Reject("a script damage, heal, cast or attack the shown map's use host cannot apply");
+                || request.Change == ScrObjectStateChange.Attack && (Queries is not { CanApplyScriptAttack: true } || Queries.AttackRefusal(request) is not null))
+                return Reject("a script damage, heal, cast or attack the shown map's use host cannot apply",
+                    (request.Change == ScrObjectStateChange.Attack ? Queries?.AttackRefusal(request) : null) ?? $"the use host cannot apply {request.Change} of {request.Object.Code}", effects.OriginOf(request));
         // ARC-SCRIPT-050 (FL2, FL4): each float line's text, read before anything applies. A DLG that is missing or unreadable floats nothing,
         // as the original's load fails; a line the NPC-line step would do more for (an action field, generated text) is not modelled and
         // leaves the run unapplied.
@@ -490,11 +571,11 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             if (printed.Status != ScrPrintedLineStatus.Shown)
             {
                 // ARC-SCRIPT-2965 (FL4): a line with an action string runs it between the PC and the speaker; the step is planned now, so a string this host cannot run leaves the run unapplied whole.
-                if (!ScrPrintedLine.HasActionField(document, line.Line) || PrepareFloatAction(line, document) is not { } action) return Reject("a float line with an action field this host cannot prepare");
+                if (!ScrPrintedLine.HasActionField(document, line.Line) || PrepareFloatAction(line, document) is not { } action) return Reject("a float line with an action field this host cannot prepare", origin: effects.OriginOf(line));
                 floatActions.Add(action);
                 printed = new(ScrPrintedLineStatus.Shown, action.Text, printed.Detail);
             }
-            floats.Add(new(line.Speaker, printed.Text, line.Pc, AreaScriptFloat.VoiceOf(document, line.Script, line.Line)));
+            floats.Add(new(line.Speaker, printed.Text, line.Pc, AreaScriptFloat.VoiceOf(document, line.Script, line.Line), line.Script, line.Line));
         }
         // ARC-SCRIPT-1764 (NP10): the float newspaper headline requests, read before anything applies.
         floats.AddRange(AreaScriptNewspaper.Floats(_session, effects, _newspaperTexts.Get));
@@ -513,7 +594,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             // ARC-SCRIPT-3563 (slice 2d): every other request goes through the use host's one per-request path, as a use run applies it (the planned refusal checked it).
             if (request.Change != ScrObjectStateChange.GiveSpellMastery) return stateHost!.ApplyObjectState(request);
             if (request.Object == Pc) return AreaScriptSpells.GiveMastery(_session, null, request.Value);
-            return request.Object.Map != _map.RuntimeMap || _npcAdvancement?.Invoke(request.Object.Code) is not { } npc || AreaScriptSpells.GiveMastery(_session, npc, request.Value);
+            return Here(request.Object).Map != _map.RuntimeMap || _npcAdvancement?.Invoke(request.Object.Code) is not { } npc || AreaScriptSpells.GiveMastery(_session, npc, request.Value);
         }
         // ARC-SCRIPT-3562: create object and the sector and generator toggles through the use host's shared applier steps (TalkStateRefusal planned them), before the object requests (a transform among them destroys the object a creation may name, so they come first), as in a use run; unlike the use host's, they run before the fades.
         if ((effects.Creations.Count > 0 || effects.WorldChanges.Count > 0) && !stateHost!.ApplyCreationsAndWorldChanges(effects)) return Reject("a creation or a world toggle the session refused");
@@ -522,7 +603,8 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (transformAt >= 0)
         {
             for (; statesDone < transformAt; statesDone++)
-                if (!ApplyObjectState(effects.ObjectStates[statesDone])) return Reject("an object-state change failed");
+                if (!ApplyObjectState(effects.ObjectStates[statesDone]))
+                    return Reject("an object-state change failed", $"{effects.ObjectStates[statesDone].Change} of {effects.ObjectStates[statesDone].Object.Code} failed", effects.OriginOf(effects.ObjectStates[statesDone]));
             var transform = effects.ObjectStates[transformAt];
             if (stateHost!.ApplyTransform(transform) is not { } made) return Reject("a transform the use host could not make");
             statesDone = transformAt + 1;
@@ -547,14 +629,16 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (ScrEffectApplier.ApplyCalls(_session, effects) is { } callsWhy) return Reject(callsWhy);
         // ARC-SCRIPT-016: the set auto level scheme requests (the shared applier).
         if (ScrEffectApplier.ApplySchemes(_session, effects, IsPc, request => _npcAdvancement?.Invoke(request.Code)) is { } schemeWhy) return Reject(schemeWhy);
-        // ARC-MAGIC-030 (SC5): each give spell mastery request in action order, for the PC or an NPC of this map whose advancement the viewer reads; any other object is ignored (the
+        // ARC-MAGIC-030 (SC5): each give spell mastery request in action order, for the PC or an NPC of this map (ARC-SCRIPT-4269: a carried body named by its home map included) whose advancement the viewer reads; any other object is ignored (the
         // original does nothing for an object that is not a PC or NPC). The spell-book rule decides; a session that cannot take the change stops the later steps.
         // ARC-SCRIPT-1563 (GT194–GT196): a script's damage and heal apply here too, in the action order of the requests: the use host's session path (victim, amount, type, unresistable; the victim's taking-damage script is asked, GT198).
         // The dialog opens after this (X11: the dialog action ends the run), so a talk's damage lands before the window.
         // The use host is taken once: the damage's own effects (a victim's script, a death) may move what QueryHost answers.
-        if (!ScrEffectApplier.ApplyObjectStates(effects, ApplyObjectState, statesDone)) return Reject("an object-state change failed");
+        ScrObjectStateRequest? failedState = null;
+        if (!ScrEffectApplier.ApplyObjectStates(effects, request => { if (ApplyObjectState(request)) return true; failedState = request; return false; }, statesDone))
+            return Reject("an object-state change failed", failedState is { } failed ? $"{failed.Change} of {failed.Object.Code} failed" : null, effects.OriginOf(failedState));
         foreach (var write in effects.SlotWrites)
-            if (!stateHost!.WriteObjectSlot(write)) return Reject("the use host refused an object slot write");
+            if (!stateHost!.WriteObjectSlot(write)) return Reject("the use host refused an object slot write", origin: effects.OriginOf(write));
         // ARC-SCRIPT-3565 (SX3): the use item with skill requests start through the use host (TalkStateRefusal planned them), after the run's other object effects, as a use run does.
         ScrEffectApplier.ApplySkillUses(effects, use => LastSkillUse = stateHost!.StartSkillUse(use));
         // ARC-TECHNOLOGY-005: the start schematic UI requests (the shared applier); an NPC that is no speaker still has its session PC leader (the use host's answer), a speaker also the follow state the conversation holds.
@@ -578,9 +662,14 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             _state.Bind(action.Speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
             if (!action.Conversation.RunNpcLine()) return Reject("the NPC line did not run");
         }
-        if (useWrite is not null) return useHost?.WriteUseSlot(useWrite) == true;
+        if (useWrite is not null) return useHost?.WriteUseSlot(useWrite) == true || Reject("the speaker's use-slot write failed");
         if (effects.Writeback is not { } writeback || slotWrite is not { } placed) return true;
         var (loaded, attachee) = placed;
+        return WriteDialogSlot(writeback, loaded, attachee);
+    }
+
+    private bool WriteDialogSlot(ScrWriteback writeback, ScrSlot loaded, ScrObjectRef attachee)
+    {
         var stateMap = _state.MapOfEntity(attachee.Code);
         // ARC-DEV-096: a part back at its loaded value is cleared where the object's record sits, which may be another map than the speaker's state map.
         MapChangeEdit Edit(string property, long value, long baseline)
@@ -594,7 +683,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             Edit(AreaConversationState.LocalFlagsProperty, writeback.Slot.LocalFlags, loaded.LocalFlags),
             Edit(CountersProperty, writeback.Slot.Counters, loaded.Counters),
         ]);
-        return result.Disposition != GameSessionDisposition.Rejected;
+        return result.Disposition != GameSessionDisposition.Rejected || Reject($"the session refused the dialog slot write: {result.Failure}");
     }
 
     // ARC-SCRIPT-2965: the planned NPC-line step of a float line whose DLG record has an action string, or null when this host cannot run it (the speaker is no dialog NPC of
@@ -648,8 +737,10 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
 }
 
 /// <summary>ARC-SCRIPT-050: one float line a run applied: the object it floats over and its text. ARC-UI-2055 (TB26): <see cref="Listener"/> is the object the speech display turns an idle living speaker to (the script float line's nearby PC, the headline's triggerer, a follower's leader), or null for no turn.</summary>
+/// <param name="Script">ARC-SCRIPT-4149: the dialog script whose line this is (0 for a line the host made itself, such as the generic greeting).</param>
+/// <param name="Line">ARC-SCRIPT-4149: the line's number in that script's dialog (0 with no <paramref name="Script"/>); the headless scenarios compare lines by these ids, never by text.</param>
 /// <param name="Voice">ARC-SCRIPT-3124: the speech identity the float callback hands the speech display (0x568430 → 0x568540 → 0x5688D0), or -1 for a line without a voice (a playing voice is then left alone).</param>
-public readonly record struct AreaScriptFloat(ScrObjectRef Speaker, string Text, ScrObjectRef? Listener = null, int Voice = -1)
+public readonly record struct AreaScriptFloat(ScrObjectRef Speaker, string Text, ScrObjectRef? Listener = null, int Voice = -1, int Script = 0, int Line = 0)
 {
     // ARC-SCRIPT-3124 (exe read: float line 0x44B1F0 → 0x413A30 mode 1 → 0x416840 → composer 0x4189C0).
     /// <summary>The voice of a script float line is the speech identity of its DLG line, the same composer and field as the dialog's NPC line (the running script's number and the number in the line's condition field); −1 for a line the DLG does not hold or one without a condition field.</summary>

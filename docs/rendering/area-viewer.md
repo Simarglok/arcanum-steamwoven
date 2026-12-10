@@ -159,10 +159,14 @@ terrain is drawn per command. Under lighting a chunk whose terrain is on more th
 channel (indoor and outdoor tiles) is drawn as one item and one texture per channel
 (ARC-RENDER-3438): a channel's texture holds the texels whose winning command is on that
 channel and is transparent elsewhere, so no two share a texel and each is tinted by its
-channel's ambient, with the pixels of the per-command draw in the Legacy programs. The
-relit look (HD) takes a ground normal from the neighbouring texels of the bound texture, so
-on a chunk or layer it differs faintly from the per-tile normal along tile, layer and chunk
-borders, as on single-channel chunks ([relit look](area-lighting.md)). These textures count against
+channel's ambient, with the pixels of the per-command draw in the Legacy programs.
+Every chunk and layer texture is padded by one texel on each side
+(ARC-RENDER-3451, `ComposePadded`: 514, 258, 130 or 66 texels a side, drawn from texel 1), and the
+ground it does not draw (round the square, from the neighbouring chunks, and another channel's
+texels) is kept as colour at alpha 0, which no program draws. The relit look (HD) takes a ground
+normal from those neighbours, so its normals are the same across chunk and layer borders; along
+tile borders it still differs faintly from the per-tile normal, which stops at the tile frame
+([relit look](area-lighting.md)). These textures count, apron included, against
 the same cap; another channel table drops them. The whole view falls back to per-command
 terrain only when the plan admits no chunks or the view's chunk textures exceed the cap.
 Missing textures of a view are composed in parallel (batches of 32, byte-identical to

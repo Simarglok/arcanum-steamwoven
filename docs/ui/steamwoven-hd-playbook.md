@@ -138,6 +138,12 @@ Before a composite run `python3 -B tools/steamwoven_ui/socket_check.py --masters
 (ARC-DEV-4214, [TRD SWI-VER-8 and 9](steamwoven-interface-trd.md#verification)); it measures the faces of
 socketed parts only, so (a) for other layers (a `round_kit` overlay among them) and (b) stay by hand.
 
+## Judge only kit parts, with the overlay
+
+Before judging a look in the game, turn on the [source overlay](steamwoven-interface-trd.md#source-overlay-arc-ui-4215)
+(**Ctrl+U**, HD on): judge only the elements outlined as kit parts (green). A stand-in, an HD pack frame or a Legacy frame is
+unfinished or fallback art, and the summary says which windows still lack their kit background.
+
 ## Review checklist
 
 1. **The composite itself.** Labels, the same scale in every column, a real-size row, all states, a real
@@ -187,8 +193,10 @@ steps, minus the card) that runs `steamwoven-hd`
   fixes yourself.
 - **Composite and OK.** Save, show and announce the composite as in
   [Orca, Images](../workflow/orca.md#images); the owner's OK on the latest composite
-  reaches the worker only through the coordinator, which carries the owner's
-  answers ([coordinator and workers](../workflow/orca.md#coordinator-and-workers)).
+  reaches the worker through the coordinator, which relays the owner's words
+  verbatim and counts as the owner's word
+  ([relayed owner answers](../workflow/orca.md#relayed-owner-answers)); the worker
+  records it as "owner, relayed by the coordinator".
 - **Measuring.** `tools/steamwoven_ui/pngio.py` or ImageMagick `magick`, scratch
   output in `mktemp -d`.
 

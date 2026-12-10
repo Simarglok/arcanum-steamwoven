@@ -58,7 +58,7 @@ public sealed class CriticalMissSelfHitScriptStateTests
     }
 
     [TestMethod]
-    public void AnNpcsCriticalMissTellsTheHostItsSelfHitAndAPlainMissTellsNothing()
+    public void AnNpcsCriticalMissTellsTheHostItsSelfHitAndABareHandedPlainMissTellsNothing()
     {
         using var owner = Owner();
         var striker = Tough("oid:striker");
@@ -83,7 +83,7 @@ public sealed class CriticalMissSelfHitScriptStateTests
             else if (resolution.Outcome == AttackOutcome.Miss)
             {
                 misses++;
-                Assert.AreEqual(0, heard.Count, "a plain miss tells nothing");
+                Assert.AreEqual(0, heard.Count, "a plain miss with no weapon item tells nothing");
             }
         }
         Assert.IsTrue(selfHits >= 3 && misses >= 3, $"self-hits {selfHits}, misses {misses}");

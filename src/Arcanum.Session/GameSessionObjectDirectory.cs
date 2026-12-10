@@ -158,6 +158,27 @@ public sealed partial class GameSessionOwner
         return number;
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4154 (ledger Q6): whether the object <paramref name="entity"/> of <paramref name="map"/> is destroyed, the original's object flag 0x1, read from the session's records and never from a map's
+    /// rows, which still list a destroyed object. The one test a due event's object parameters pass before its handler. A created object is destroyed when the session no longer holds it (its number is never given again); an item when its
+    /// deleted record exists; a map object when the destroy's field or the destroyed condition is recorded for it: a mobile object's record is found by its identity whatever map it names (a carried companion's is on its home map), a
+    /// static object's on its own map. Dead, off and busted are not destroyed. The other origins are named by no event parameter and read as not destroyed.
+    /// </summary>
+    private bool ObjectDestroyed(SessionMapId map, string entity)
+    {
+        var origin = ObjectOriginOf(entity);
+        if (origin is SessionObjectOrigin.Scenery or SessionObjectOrigin.EyeCandy or SessionObjectOrigin.Critter) return _inventory.Objects.CreatedObject(entity) is null;
+        if (_durability.Destroyed.Contains(entity)) return true;
+        if (origin != SessionObjectOrigin.MapObject) return false;
+        return Recorded(ObjectDestroyedProperty) == 1 || (Recorded(ObjectConditionProperty) is { } word && (SessionObjectCondition)(word & 0xFF) == SessionObjectCondition.Destroyed);
+
+        long? Recorded(string property)
+        {
+            var key = MapChangeKey.ForEntity(entity, property);
+            return _maps.Get(_maps.RecordMap(key) ?? map, key);
+        }
+    }
+
     private SessionObjectEntry? Locate(string entity)
     {
         var origin = ObjectOriginOf(entity);

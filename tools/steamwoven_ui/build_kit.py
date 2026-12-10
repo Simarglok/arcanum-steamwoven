@@ -41,6 +41,7 @@ from tools.steamwoven_ui import ring_button_kit  # noqa: E402
 from tools.steamwoven_ui import round_kit  # noqa: E402
 from tools.steamwoven_ui import school_kit  # noqa: E402
 from tools.steamwoven_ui import small_kit  # noqa: E402
+from tools.steamwoven_ui import tab_kit  # noqa: E402
 from tools.steamwoven_ui import kit_check  # noqa: E402
 
 MANIFEST = Path(__file__).resolve().parent / "kit.json"
@@ -138,6 +139,20 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
     return part
 
 
+def schematic_page_parts() -> list[dict]:
+    """ARC-UI-2933: layers 1 and 3 of the schematic record constructor, in the box of `fixture.schem_page`; the viewer draws them from ARC-UI-4230 on."""
+    rows = (("fixture.schem_paper", "fixture", "window", "codex",
+             "the unruled parchment sheet at 193, 6 with the two component boxes and the bracket: a Codex blank sheet, tone and outline by rule (schematic_surface.py, ARC-UI-2933)"),
+            ("grid.schematic", "grid", "zone", "rule",
+             "the ruling of the sheet as its own SUBTRACTED layer in the sheet's box (RGB the levels taken away, alpha the coverage), by rule from art 365 (schematic_surface.py, ARC-UI-2933)"))
+    parts = []
+    for ident, kind, anchor, source, note in rows:
+        part = new_part(ident, kind, anchor, ["G15"], "BD-F", "BD-F", note, master=True, provenance=f"{source}:schematic_surface:{ident}")
+        part["size"], part["size_basis"] = list(fixtures.BY_ID["fixture.schem_page"].master), "placed"
+        parts.append(part)
+    return parts
+
+
 def new_parts() -> list[dict]:
     parts = [
         new_part(f"cap.{strip}_strip_{side}", "cap", f"{strip}-strip-{side}-end", [window], "BOARD", "B-BOARD",
@@ -148,6 +163,7 @@ def new_parts() -> list[dict]:
         parts.append(new_part(f"material.{material}", "material", "none", [], None, None,
                               "surface of the material sheet (#2455, #2456); no original art; size fixed with the sheet"))
     parts.extend(fixture_part(fixture) for fixture in fixtures.FIXTURES)
+    parts.extend(schematic_page_parts())
     for decor in ("corner_piece", "rivet"):
         parts.append(new_part(f"decor.{decor}", "decor", "none", [], None, "B-HARDWARE",
                               "ornament that is not hardware; no original art; size fixed by #2481"))
@@ -170,6 +186,7 @@ def new_parts() -> list[dict]:
     parts.extend(hud_hardware_parts())
     parts.extend(lens_ring_parts())
     parts.append(wide_button_part())
+    parts.extend(tab_pressed_parts())
     return parts
 
 
@@ -179,6 +196,14 @@ def wide_button_part() -> dict:
                     "the schematic window's wide round button (brass bar, ring round the dome, two wells open); pack first: the old HD pack's frame of art 365 + analytic alpha + soft shadow, "
                     "wide_button_kit.py, 600 x 354; size open",
                     master=True, provenance=f"rule:wide_button_kit:{wide_button_kit.PART}")
+
+
+def tab_pressed_parts() -> list[dict]:
+    """ARC-UI-4331, B-BUTTONS: the pressed (selected) face of each discipline tab of the schematic window, art frame 1, cut the same way as the idle face by `tab_kit.py` (pack first)."""
+    return [new_part(tab_kit.part_ids(name)[1], "plate", "zone", ["G15"], None, "B-BUTTONS",
+                     f"art {art}'s pressed frame (frame 1, the selected discipline), cut the same way as the idle face; tab_kit.py, a {tab_kit.MASTER[0]} x {tab_kit.MASTER[1]} canvas, so the size is open",
+                     states=["pressed"], master=True, provenance=f"rule:tab_kit:{tab_kit.part_ids(name)[1]}")
+            for name, art in tab_kit.TABS]
 
 
 def hud_hardware_parts() -> list[dict]:
@@ -273,7 +298,7 @@ SMALL_FAMILY_TEXT = {  # family -> (provenance prefix, the idle plate's note, th
              "EMPTY: the symbol of art {art} is in the pack's frames", "the pack's {state} frame of art {art}, a full frame laid over the idle plate"),
     "paper": ("codex", "art {art}: Codex stone, parchment and symbol (small_kit.py, ARC-UI-3272)",
               "EMPTY: the symbol of art {art} is in the plate", "art {art}'s {state} face by rule, a full opaque frame"),
-    "ink": ("codex", "art {art}: the arrow's ink alone, alpha from the Codex sheet (small_kit.py, ARC-UI-3272)",
+    "ink": ("codex", "art {art}: the arrow as an outline with alpha, no paper; rest ink INK_REST (3.1:1 on tone A), moved to the original's ink (INK_SHIFT); small_kit.py, ARC-UI-3272, ARC-UI-4330",
             "EMPTY: the arrow of art {art} is the plate", "art {art}'s {state} ink: the same shape in that state's colour"),
     "wedge": ("rule", "art {art}: the olive plate of #3323 and a triangle by rule (small_kit.py, ARC-UI-3272)",
               "EMPTY: the triangle of art {art} is in the plate", "art {art}'s {state} face by the same rule"),
@@ -381,6 +406,7 @@ ROUND_HUD_PLATES = {f"plate.{b.name}": b for b in (*round_kit.ROUND_BUTTONS, rou
 SKILL_PLATES = {f"plate.{b.name}": b for b in round_kit.SKILL_BUTTONS}
 DISC_PLATES = {f"plate.{m.name}": (f, m) for f in disc_kit.FAMILIES for m in f.members}
 SCHOOL_PLATES = {f"plate.{t.name}": t for t in school_kit.TABS}
+TAB_PLATES = {tab_kit.part_ids(name)[0]: art for name, art in tab_kit.TABS}   # ARC-UI-4331: the schematic window's discipline tabs, idle face
 BOX_PLATES = {f"plate.{b.name}": b for b in parchment_kit.BOXES}
 BOX_STATES = {f"state.{n}": b for b in parchment_kit.BOXES for n in (b.on_name, b.ill_name)}
 SQUARE_HUD_PLATES = {f"plate.{b.name}": b for b in button_kit.BUTTONS}
@@ -388,6 +414,8 @@ SQUARE_HUD_STATES = {f"state.{b.on_name}": b for b in button_kit.BUTTONS}
 GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
+# ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)
+FAMILY_BACKDROPS = frozenset({"backdrop.pdoll", "backdrop.loot", "backdrop.barter", "backdrop.barter_follower", "backdrop.inventor", "backdrop.barter_pd", "backdrop.loot_pd", "backdrop.pd_cover4inven"})
 
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:
@@ -446,6 +474,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = ("the pack's own idle frame of the button as it is, cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204, owner 2026-11-25); the states are the pack's frames"
                             if ident.removeprefix("plate.") not in school_kit.CODEX_SYMBOLS else
                             "the pack's frame with its symbol redrawn by Codex (the pack read it wrongly), cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204); the states are redrawn the same way")
+        if ident in TAB_PLATES:  # ARC-UI-4331: pack first, the old HD pack's 4x frame with an analytic outline
+            part["status"], part["provenance"] = "master", f"rule:tab_kit:{ident}"
+            part["note"] = (f"the {ident.removeprefix('plate.').removesuffix('_tab')} discipline tab, idle (frame 0): the old HD pack's 4x frame cut by an analytic outline "
+                            "(top, right, slanted bottom edge), tent-filtered alpha, soft shadow; tab_kit.py (ARC-UI-4331)")
         if ident in BOX_PLATES or ident in BOX_STATES:  # ARC-UI-3205: pack-first (owner rule 2026-11-25): the old HD pack's frame with an analytic alpha, no Codex
             part["status"], part["provenance"] = "master", f"rule:parchment_kit:{ident}"
             part["note"] = (f"the idle face of art {part['source_arts'][-1]}: the old HD pack's frame (pack-first rule) resampled to the master, the alpha the ring's ellipse united with the four corner triangles (parchment_kit.py, ARC-UI-3205); the symbol is in the frame" if ident in BOX_PLATES else
@@ -476,6 +508,12 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident in HARDWARE_RULE_PARTS:  # ARC-UI-3261 (B-HARDWARE slice 3): lens rings, slot insets, slot wood, plugs and small frames, by rule from the original's frames
             part["status"], part["provenance"] = "master", hardware_kit.provenance_of(ident)
             part["note"] = hardware_kit.note_of(ident)
+        if ident == "backdrop.schematic_base":  # ARC-UI-2933: the bare wood of the schematic window, no part in it
+            part["status"], part["provenance"] = "master", f"codex:schematic_surface:{ident}"
+            part["note"] = "method A (batch BD-F): the Codex wood alone, tone fitted to art 365 by schematic_surface.py (ARC-UI-2933); no part and no page in it, the lens a plain stretch of wood the viewer opens"
+        if ident in FAMILY_BACKDROPS:  # ARC-UI-2928 (BD-A): the inventory family's bare wood and its covers, crops of one generated wood (family_backdrop.py)
+            part["status"], part["provenance"] = "master", f"codex:family_backdrop:{ident}"
+            part["note"] = "method A (ARC-UI-2928): the family's one generated wood, tone fitted by family_backdrop.py; no kit part in it, the lens a plain stretch of wood the viewer opens"
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"
@@ -491,7 +529,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
     for art, layers in (("335", hardware_build.layers_of("board.charcreatebottombar")), ("336", hardware_build.layers_of("board.charcreatetopbar")),
                         ("184", ["cap.bottom_strip_left", "cap.bottom_strip_right"] + hardware_build.layers_of("board.intbotom")),
                         ("185", ["cap.top_strip_left", "cap.top_strip_right"] + hardware_build.layers_of("board.inttop")),
-                        ("221", ["grid.inventory_cells"])):
+                        ("221", ["grid.inventory_cells"]), ("365", ["fixture.schem_paper", "grid.schematic"])):
         if art in by_art:  # the real census has them all (a test pins it)
             by_art[art]["layers"] = layers
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))

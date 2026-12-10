@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import math
+import tempfile
+from pathlib import Path
 import unittest
 from unittest import mock
 
@@ -41,7 +43,7 @@ class PlanTests(unittest.TestCase):
             self.assertIn(part.ident, rows)
             size = rows[part.ident]["size"]
             if part.family == "lens_whole":
-                self.assertIsNone(size)   # a new part: its size is open in the manifest, the tool's is LENS_WHOLE
+                self.assertIsNone(size)   # a new part: its size is open in the manifest, the tool's is RING_WHOLE
                 continue
             w, h = size
             self.assertEqual((w % 6, h % 6), (0, 0), part.ident)
@@ -102,6 +104,20 @@ class RingTests(unittest.TestCase):
         right = [i for i in solid if i > 177]
         self.assertAlmostEqual(max(right) - min(right) + 1, hk.RING_WIDTH * 318 / 89, delta=3)
         self.assertGreater(sum(row[max(right)][:3]), 90)   # the outermost solid pixel is brass, not a black rim
+
+    def test_the_kits_ring_is_the_owners_3_4_band_and_a_trial_width_thins_it_from_the_outside(self) -> None:
+        """ARC-UI-3296: the kit's band is 3.4 original px (the owner's choice B), its outer edge 171 master px from the centre (the surfaces' `ring_r`); `rule --ring-width W` builds another width for a trial: the inner edge stays on the lens circle, the whole stays centred."""
+        self.assertEqual(hk.RING_WIDTH, 3.4)
+        ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
+        right = [i for i in range(178, 354) if ring.pixel(i, 177)[3] > 128]
+        self.assertAlmostEqual(min(right), 177 + 159, delta=1)
+        self.assertAlmostEqual(max(right) + 1, 177 + 171, delta=1)
+        with mock.patch.object(hk, "RING_WIDTH", 2.8):
+            thin = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
+        right = [i for i in range(178, 354) if thin.pixel(i, 177)[3] > 128]
+        self.assertAlmostEqual(min(right), 177 + 159, delta=1)
+        self.assertAlmostEqual(max(right) - min(right) + 1, 2.8 * 318 / 89, delta=2)
+        self.assertEqual(hk.main(["rule", "--ring-width", "6", "--dry-run", "--local-root", str(Path(tempfile.gettempdir()) / "no-such-root")]), 1)   # wider than the canvas holds
 
     def test_the_light_closes_the_circle(self) -> None:
         for rho in (0.1, 0.4, 0.9):
@@ -166,9 +182,12 @@ class RingTests(unittest.TestCase):
         with mock.patch.object(hk, "read_frame", lambda _f, p, frame=0: frames[p.art]), mock.patch.object(hk, "brass_material", lambda _m: flat_material()):
             cache: dict = {}
             drop, _ = hk.build_part(part, None, None, (318, 318), cache)
-            whole, _ = hk.build_part(hk.BY_ID["hardware.lens_ring"], None, None, hk.LENS_WHOLE, cache)
+            whole, _ = hk.build_part(hk.BY_ID["hardware.lens_ring"], None, None, hk.RING_WHOLE, cache)
+            ring = hk.render_ring(cache["hole"][2], flat_material(), hk.LENS_WHOLE)
         self.assertEqual((drop.w, drop.h), (318, 318))
-        self.assertEqual(drop.data, whole.crop(hk.LENS_PAD, hk.LENS_PAD, 318, 318).data)
+        self.assertEqual(drop.data, ring.crop(hk.LENS_PAD, hk.LENS_PAD, 318, 318).data)          # the drop-in row is the ring only, no shadow
+        self.assertEqual((whole.w, whole.h), hk.RING_WHOLE)
+        self.assertEqual(whole.data, hk.with_shadow(ring, cache["hole"][2]).data)                   # ARC-UI-4388: the whole part is the ring with its shadow
 
     def test_a_fill_makes_the_circle_opaque_and_keeps_the_ring_colour_at_the_edge(self) -> None:
         plain = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
@@ -186,6 +205,79 @@ class RingTests(unittest.TestCase):
         ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
         self.assertEqual(hk.gates(hk.BY_ID["hardware.lens_ring"], ring, hk.LENS_WHOLE), [])
         self.assertTrue(hk.gates(hk.BY_ID["hardware.lens_ring"], ring, (360, 360)))
+
+    def test_the_whole_ring_passes_its_gates_with_the_shadow(self) -> None:
+        shadowed = hk.with_shadow(hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE), 44.5)
+        self.assertEqual(hk.gates(hk.BY_ID["hardware.lens_ring"], shadowed, hk.RING_WHOLE), [])
+
+
+class ShadowTests(unittest.TestCase):
+    """ARC-UI-4388: the lens ring's shadow, drawn with the ring."""
+
+    def setUp(self) -> None:
+        self.ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
+        self.whole = hk.with_shadow(self.ring, 44.5)
+        self.s = 318 / 89                       # master px per original px
+        self.c = hk.RING_WHOLE[0] // 2           # the canvas middle (189)
+
+    def alpha_at(self, angle: float, distance: float) -> int:
+        x = self.c + distance * math.cos(math.radians(angle))
+        y = self.c + distance * math.sin(math.radians(angle))
+        return self.whole.pixel(int(x), int(y))[3]
+
+    def test_the_canvas_is_the_rings_square_plus_the_shadows_margin_on_the_grid(self) -> None:
+        self.assertEqual(hk.RING_WHOLE, (378, 378))
+        self.assertEqual(hk.RING_WHOLE[0] % 6, 0)
+        for divisor in (2, 3):                                   # the baked steps 1/2 and 1/3 (and 2/3) stay whole pixels
+            self.assertEqual(hk.RING_WHOLE[0] % divisor, 0)
+        self.assertEqual((self.whole.w, self.whole.h), (378, 378))
+
+    def test_there_is_no_shadow_in_the_opening_and_none_up_and_left(self) -> None:
+        for angle in range(0, 360, 15):
+            self.assertEqual(self.alpha_at(angle, 150), 0, angle)                       # inside the opening (radius 159)
+        for angle in (180, 225, 270):
+            self.assertEqual(self.alpha_at(angle, 172 + 6), 0, angle)                   # beyond the band, up and left
+
+    def test_the_shadow_falls_down_and_right_by_the_measured_offset(self) -> None:
+        outer = (44.5 + hk.RING_WIDTH) * self.s
+        reach = {}
+        for angle in (0, 78, 180, 258):                                                 # right, the shadow's own direction (down), left, up
+            r = outer
+            while self.alpha_at(angle, r) > 12 and r < outer + 40:
+                r += 0.25
+            reach[angle] = r - outer
+        d = math.hypot(hk.RING_SHADOW_DX, hk.RING_SHADOW_DY) * self.s
+        self.assertAlmostEqual(reach[78], d, delta=1.5)           # the crescent is as thick as the offset where the shadow points
+        self.assertLess(reach[258], 1.0)                          # none the other way
+        self.assertLess(reach[180], 1.5)
+        self.assertGreater(reach[78], reach[0] + 3)
+
+    def test_the_shadow_is_black_and_never_stronger_than_the_measured_strength(self) -> None:
+        top = 0
+        for y in range(0, 378, 3):
+            for x in range(0, 378, 3):
+                r, g, b, a = self.whole.pixel(x, y)
+                under_ring = 12 <= x < 366 and 12 <= y < 366 and self.ring.pixel(x - 12, y - 12)[3] > 0
+                if a and not under_ring:
+                    self.assertEqual((r, g, b), (0, 0, 0))
+                    top = max(top, a)
+        self.assertLessEqual(top, round(hk.RING_SHADOW_STRENGTH * 255) + 1)
+        self.assertGreater(top, 0.7 * 255)
+
+    def test_the_brass_is_the_rings_own_and_the_centre_is_the_canvas_middle(self) -> None:
+        for y in range(0, 354, 7):
+            for x in range(0, 354, 7):
+                r, g, b, a = self.ring.pixel(x, y)
+                if a == 255:
+                    self.assertEqual(self.whole.pixel(x + 12, y + 12), (r, g, b, 255))
+        ys = [y for y in range(378) if self.whole.pixel(self.c, y)[3] >= 250]               # the ring's solid band down the vertical through the middle: symmetric about the middle
+        top = [y for y in ys if y < self.c]
+        bottom = [y for y in ys if y >= self.c]
+        self.assertAlmostEqual(self.c - min(top), max(bottom) + 1 - self.c, delta=1.1)
+
+    def test_a_ring_that_does_not_centre_on_the_canvas_is_refused(self) -> None:
+        with self.assertRaises(hk.KitError):
+            hk.with_shadow(self.ring, 44.5, size=(379, 379))
 
 
 class SlotTests(unittest.TestCase):

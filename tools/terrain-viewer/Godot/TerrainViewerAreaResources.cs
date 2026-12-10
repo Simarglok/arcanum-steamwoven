@@ -182,7 +182,7 @@ public partial class TerrainViewerApp
             if (_aiHost is not null)
             {
                 ClearPublishedScene();
-                var held = _aiHost is not null || _aiHostArea is not null || _aiHostStamp is not null || _aiLineOfFire is not null || _aiPcOccupancy is not null;
+                var held = _aiHost is not null || _aiHostArea is not null || _aiHostStamp is not null || _aiLineOfFire is not null || _pcOverlay?.HoldsMovers == true;
                 GD.Print($"ARC-DEV-1426 resources ai-host-clear built=true heldAfterClear={held}");
                 Require(!held, "AI_HOST_HELD_AFTER_CLEAR");
             }

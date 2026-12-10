@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
+using Arcanum.Data.Maps;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
@@ -52,7 +53,7 @@ public sealed class AreaCombatPointScriptTests
     }
 
     // A human NPC row (type 16) with every primary stat 20 and the given critter flags (slot 36): the complete fields the combat reader needs.
-    private static AreaObjectRecord CritterRow(int index, long critterFlags)
+    internal static AreaObjectRecord CritterRow(int index, long critterFlags)
     {
         AreaFieldValue Value(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
         AreaFieldValue Array(int slot, params long[] values) => new(slot, AreaPresence.Array, AreaValueOrigin.Instance, null, [.. values.Select((value, key) => new AreaSparseElement(key, [value]))], null);
@@ -897,5 +898,74 @@ public sealed class AreaCombatPointScriptTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.AreEqual(918, ran.Run!.Script);
         });
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4204 opt-in check (DAT_ROOT = the game folder, ledger WM1–WM6): the installed miss (8) and critical-miss (35) scripts of items (object types 5–14), over the item prototypes, the placed rows of every area and the
+    /// maps' mobile objects. Every script is read and admitted whole; every miss script runs at point 8 on an invented weapon row, the PC as triggerer and extra object. Numbers and script numbers only
+    /// (<c>ARC_WEAPON_MISS_CENSUS</c>, when set, receives the report).
+    /// </summary>
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    public void The_installed_weapon_miss_scripts_load_and_run_at_the_miss_point()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        const int ScriptsField = 31;
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        using var content = ScriptContent.Over(stack);
+        var found = new SortedDictionary<(int Point, int Script, string Where), int>();
+        void Count(int point, int script, string where) => found[(point, script, where)] = found.GetValueOrDefault((point, script, where)) + 1;
+        var points = new[] { ScrPoint.Miss, ScrPoint.CriticalMiss };
+        var catalog = WorldCatalog.Open(stack);
+        foreach (var map in catalog.Maps)
+        {
+            AreaSnapshot? snapshot = null;
+            try { snapshot = InteriorLoads.Load(root, map.Name)?.Snapshot; }
+            catch (Exception error) when (error is InvalidOperationException or AreaException) { }
+            if (snapshot is not null)
+                foreach (var row in snapshot.Objects.GroupBy(AreaUseScriptHost.EntityId).Select(g => g.First()).Where(row => row.Type is >= 5 and <= 14))
+                    foreach (var point in points)
+                        if (AreaUseScriptHost.LoadedSlot(row, point) is { Script: > 0 } slot) Count(point, slot.Script, "row");
+            foreach (var item in catalog.ReadMobiles(map).Objects.Where(o => o.Type is >= 5 and <= 14))
+                if (item.Fields.TryGetValue(ScriptsField, out var scripts))
+                    foreach (var element in scripts.Elements.Where(e => points.Contains((int)e.Key) && e.Words.Count == 3 && e.Words[2] > 0))
+                        Count((int)element.Key, (int)element.Words[2], "mobile");
+        }
+        var prototypes = ContentPrototypes.Open(stack);
+        foreach (var number in prototypes.Numbers)
+            if (Arcanum.Data.Combat.CombatFieldReader.ReadPrototype(prototypes.Read, number).Fields is { Object.Type: >= 5 and <= 14 } fields)
+                foreach (var attachment in fields.Object.ScriptAttachments.Where(a => a.Script > 0 && points.Contains(a.Point)))
+                    Count(attachment.Point, attachment.Script, "prototype");
+        var report = found.Select(pair => $"point {pair.Key.Point} script {pair.Key.Script} {pair.Key.Where}: {pair.Value}").ToList();
+        var refused = new List<int>();
+        foreach (var script in found.Keys.Select(key => key.Script).Distinct().Order())
+        {
+            var read = content.Script(script);
+            if (read.Status != ScriptContentStatus.Read || !ScrAdmission.AdmitFrom(read.Program!, AreaUseScriptHost.Admission, 0).IsAdmitted) refused.Add(script);
+        }
+        var runs = new List<(int Script, AreaScriptedUseOutcome Outcome)>();
+        var effects = AreaInsertDestroyOriginalTests.InstalledEffects(root);
+        foreach (var script in found.Keys.Where(key => key.Point == ScrPoint.Miss).Select(key => key.Script).Distinct().Order())
+        {
+            using var session = ConversationSessionFixture.Create();
+            // A complete weapon row, an NPC wielder and an NPC target with a neutral aptitude (the installed 30079 reads the wielder's magick-tech adjustment).
+            var weapon = Row(1, WeaponType, script, ScrPoint.Miss, complexity: 0);
+            var attacker = CritterRow(2, 0);
+            var victim = CritterRow(3, 0);
+            // The world answers as the viewer's does for a cast, a damage and a timed effect on an NPC.
+            var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
+                ScriptCast: (_, _, _, _, _) => "cast", ScriptDamage: (_, _, _, _) => "damaged", Aptitude: _ => 0,
+                NpcEffectTarget: entity => SessionLifeTarget.Critter(entity, new() { HitPointPoints = 10, FatiguePoints = 10 }, Arcanum.Simulation.Combat.LifeState.Unharmed)))
+            { ItemScripts = new AreaItemScriptHost(session, [], content, effects) };
+            var ran = host.RunCombatPoint(ScrPoint.Miss, Ref(weapon), Ref(attacker), Ref(victim), session.Rules.Scripts);
+            report.Add($"run script {script}: outcome {ran.Outcome} run {ran.Run?.Outcome} stop {ran.Run?.Stop} detail {ran.Detail}");
+            Assert.AreEqual(script, ran.Run?.Script, ran.Detail);
+            runs.Add((script, ran.Outcome));
+        }
+        if (Environment.GetEnvironmentVariable("ARC_WEAPON_MISS_CENSUS") is { Length: > 0 } output) File.WriteAllLines(output, report);
+        Assert.AreEqual(0, refused.Count, string.Join(",", refused));
+        // The weapons' own miss scripts apply whole; the other miss scripts transform a thrown creature item, which the thrown-item host does (ARC-MAGIC-042), not this call.
+        foreach (var script in new[] { 29006, 30071, 30079 }) Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, runs.Single(r => r.Script == script).Outcome, string.Join(Environment.NewLine, report));
+        CollectionAssert.AreEqual(new[] { 1022, 1343, 29006, 29017, 30008, 30071, 30079, 30300 }, runs.Select(r => r.Script).ToArray());
+        CollectionAssert.AreEqual(new[] { 30046, 30050 }, found.Keys.Where(key => key.Point == ScrPoint.CriticalMiss).Select(key => key.Script).Distinct().ToArray(), "dead code in a swing or an instant shot (WM3)");
     }
 }

@@ -1,5 +1,6 @@
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.TerrainViewer.Core;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -14,6 +15,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     private List<(Texture2D Texture, SteamwovenKitDraw Draw)>? _parts;
     private SteamwovenKitSet? _held;
     private AreaKitBackdrop? _backdrop;
+    private string? _missing; // ARC-UI-4215: why the last composition gave no kit screen
     private readonly Dictionary<(Texture2D Texture, bool Exact), CanvasTexture> _sampled = [];
 
     /// <summary>The kit's draws of the screen as of the last <see cref="Compose"/> (top strip, body, bottom strip, then the hardware layers over the strips, ARC-UI-3260); null while the screen draws its own art.</summary>
@@ -29,11 +31,17 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     /// kit is not the screen's backdrop or the body window has no overlays (a screen with a body part of its own).</summary>
     internal AreaKitBackdrop? Backdrop => _parts is not null ? _backdrop : null;
 
+    /// <summary>ARC-UI-3296: the lens ring of the body's window while the kit is the screen's backdrop and the set holds it, else null.</summary>
+    internal Texture2D? LensRing { get; private set; }
+
+    /// <summary>The centre of the lens on the drawn body piece, in canvas coordinates, with <see cref="LensRing"/>.</summary>
+    internal Vector2? LensCentre { get; private set; }
+
     /// <summary>The screen is closed or draws its own art: the body part is no longer held. <paramref name="loaded"/> is the set a failed composition had already loaded parts of (a part that did not load after the body did leaves the body
     /// unowned unless it is released here).</summary>
     internal void Release(SteamwovenKitSet? loaded = null)
     {
-        _parts = null; _backdrop = null;
+        _parts = null; _backdrop = null; LensRing = null; LensCentre = null;
         _sampled.Clear();
         if ((loaded ?? _held) is { } held) SteamwovenKitStore.Retain(owner, held, []);
         _held = null;
@@ -46,12 +54,14 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     /// </summary>
     internal bool Compose(bool zoned, Vector2 viewport, SteamwovenKitWindow? bodyWindow = null)
     {
-        if (!zoned || AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set) { Release(); return false; }
-        if (SteamwovenKitComposer.Screen(plan, set, screen, null, bodyWindow).Value is not { } composed) { Release(); return false; }
+        _missing = null;
+        if (!zoned || AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set) { _missing = "no layout or no kit set"; Release(); return false; }
+        var result = SteamwovenKitComposer.Screen(plan, set, screen, null, bodyWindow);
+        if (result.Value is not { } composed) { _missing = UiSourceReport.Reasons(set, result.Missing); Release(); return false; }
         var loaded = new List<(Texture2D, SteamwovenKitDraw)>(composed.AllDraws.Count);
         foreach (var draw in composed.AllDraws)
         {
-            if (SteamwovenKitStore.Texture(set, draw.PartId) is not { } texture) { Release(set); return false; }
+            if (SteamwovenKitStore.Texture(set, draw.PartId) is not { } texture) { _missing = $"{draw.PartId}: {SteamwovenKitStore.SkipReason(draw.PartId, set.Step) ?? "did not load"}"; Release(set); return false; }
             loaded.Add((texture, draw));
         }
         // ARC-UI-3041: a window body's content draws overlays over it (the doll view, the doll cover); one the set lacks or that does not load is left out and the frame keeps its own art for it.
@@ -64,8 +74,21 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
                 if (SteamwovenKitComposer.Overlay(set, overlay) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { loadedOverlays[overlay.Part] = new(texture, overlay.UnitWidth, overlay.UnitHeight); held.Add(part.Id); }
             backdrop = new(loadedOverlays.GetValueOrDefault(SteamwovenKitTable.BarterDoll.Part), loadedOverlays.GetValueOrDefault(SteamwovenKitTable.HeroDollCover.Part));
         }
+        // ARC-UI-3296: a body that is a composed window surface with a lens (the creation editor's sheet) carries no ring: the window over it takes the kit's ring part.
+        // The ring stands on the lens of the body piece as drawn (whole device pixels), which at a fractional scale is not where the window over it stands.
+        Texture2D? ring = null;
+        Vector2? centre = null;
+        if (AreaKitLens.CornerOf(SteamwovenKitTable.Screens[screen].BodyWindow is { } own ? bodyWindow ?? own : null) is { } corner &&
+            SteamwovenKitComposer.LensRing(set, AreaKitLens.RingPart) is { } ringPart && SteamwovenKitStore.Texture(set, ringPart.Id) is { } ringTexture)
+        {
+            ring = ringTexture;
+            held.Add(ringPart.Id);
+            var body = composed.BodyPieces[0].Rect;
+            var half = AreaLensPlace.Side / 2f;
+            centre = new Vector2(body.X + (corner.X + half) * body.Width / (float)AreaShopArtLayout.Window.Width, body.Y + (corner.Y + half) * body.Height / (float)AreaShopArtLayout.Window.Height);
+        }
         SteamwovenKitStore.Retain(owner, set, held);
-        _held = set; _backdrop = backdrop;
+        _held = set; _backdrop = backdrop; LensRing = ring; LensCentre = centre;
         // The sampled copies follow the textures drawn now (a rebaked set or another step gives new ones).
         foreach (var stale in _sampled.Keys.Where(key => loaded.All(item => !ReferenceEquals(item.Item1, key.Texture))).ToList()) _sampled.Remove(stale);
         _parts = loaded;
@@ -76,6 +99,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     /// baked pixels are the device pixels, SWI-LAY-5), else linear.</summary>
     internal void Draw(CanvasItem canvas, Vector2 position, Vector2 scale)
     {
+        if (AreaSourceProbe.On) AreaSourceProbe.Screen(canvas, $"{screen} screen", Active, _missing);
         if (_parts is not { } parts) return;
         foreach (var (texture, draw) in parts)
         {
@@ -87,6 +111,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
             }
             var rect = draw.Rect;
             canvas.DrawTextureRect(sampled, new Rect2((rect.X - position.X) / scale.X, (rect.Y - position.Y) / scale.Y, rect.Width / scale.X, rect.Height / scale.Y), false);
+            if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2((rect.X - position.X) / scale.X, (rect.Y - position.Y) / scale.Y, rect.Width / scale.X, rect.Height / scale.Y), draw.PartId);
         }
     }
 }

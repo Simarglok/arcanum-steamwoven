@@ -186,7 +186,7 @@ public sealed class AreaMapWeaponCallSlotTests
     }
 
     [TestMethod]
-    public void An_npc_attacker_s_effect_goes_to_its_list_and_without_its_life_target_the_run_is_refused_with_nothing_changed()
+    public void An_npc_attacker_s_effect_goes_to_its_list_and_without_its_life_target_the_run_is_refused_with_no_effect_applied()
     {
         WithContent(content =>
         {
@@ -198,7 +198,9 @@ public sealed class AreaMapWeaponCallSlotTests
             var refused = blind.RunCombatPoint(ScrPoint.Hit, Ref(weapon), Ref(npc), blind.Pc, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, refused.Outcome, refused.Detail);
             StringAssert.Contains(refused.Detail, "effect 221");
-            Assert.AreEqual(held, session.Version);
+            // ARC-SCRIPT-4371 (IAD4): the flag write before the refused effect applied at its line, so the session moved; the effect itself changed nothing.
+            Assert.AreNotEqual(held, session.Version);
+            Assert.AreEqual(0, HeroEffects(session));
 
             var target = SessionLifeTarget.Critter(AreaUseScriptHost.EntityId(npc), new Arcanum.Simulation.Combat.LifeFacts(), default);
             var host = Host(session, content, entity => entity == target.Entity ? target : null, weapon, npc);
@@ -273,9 +275,12 @@ public sealed class AreaMapWeaponCallSlotTests
             var applied = 0;
             for (var hit = 0; hit < 40; hit++)
             {
+                // ARC-SCRIPT-4371: the effect changes apply at their lines, so a hit that passed the draw is the one that moved the target's effect list or the weapon's counters.
+                string State() => $"{string.Join(",", owner.QueryNpcEffects(target)!.Entries.Select(e => e.Number))}|{use.Slot(weaponRef, SessionScriptPoint.WieldOn)!.Value.Counters}";
+                var before = State();
                 var ran = use.RunCombatPoint(hit % 2 == 0 ? ScrPoint.Hit : ScrPoint.CriticalHit, weaponRef, npcRef, use.Pc, owner.Rules.Scripts);
                 Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
-                if (ran.Run!.Effects.EffectChanges.Count == 0) continue;
+                if (State() == before) continue;
                 applied++;
                 var down = Flag(owner, 2531);
                 var count = (int)((use.Slot(weaponRef, SessionScriptPoint.WieldOn)!.Value.Counters >> (down ? 8 : 0)) & 0xff);

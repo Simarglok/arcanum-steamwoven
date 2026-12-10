@@ -39,15 +39,16 @@ public sealed class AreaCombatHost : IAreaEventObjects
     // loaded save may reuse a made item's number for another item); and the worn sets of one session revision, kept only when every
     // worn item had fields (a prototype may load later without a revision).
     private readonly Dictionary<(int Map, string Entity), (string Worn, SessionCritterCombatBuild Build)> _wornBuilds = [];
-    private GameSessionOwner? _buildSession;
+    // ARC-SCRIPT-4351: the session a cache was made for is held weakly, so a host kept across a load does not keep the replaced session alive.
+    private WeakReference<GameSessionOwner>? _buildSession;
     private readonly Dictionary<(int Map, string Entity), IReadOnlyList<AreaNpcWornItem>?> _wornNow = [];
-    private (GameSessionOwner Session, long Revision)? _wornStamp;
+    private (WeakReference<GameSessionOwner> Session, long Revision)? _wornStamp;
     // The combat fields of an item's object row, by entity (null: the row does not read), read once.
     private readonly Dictionary<string, CombatFields?> _rowFields = new(StringComparer.Ordinal);
     // The NPC holders of one map as the session last showed them, and the NPC holding each of their items (ARC-UI-031), rebuilt when
     // the session or its revision changes.
     // ARC-DEV-072: one entry per map (a visiting companion's holder lies on its home map, the shown map's NPCs on the shown one).
-    private (GameSessionOwner Session, long Revision, long Seeds)? _holdersStamp;
+    private (WeakReference<GameSessionOwner> Session, long Revision, long Seeds)? _holdersStamp;
     private int _holdersCreated;
     private readonly HashSet<int> _refusedAttach = [];
     private readonly Dictionary<int, (Dictionary<string, SessionHolderInventory> Holders, Dictionary<string, string> NpcItems)> _holders = [];
@@ -174,13 +175,13 @@ public sealed class AreaCombatHost : IAreaEventObjects
 
     private void DropStaleHolders(GameSessionOwner session)
     {
-        if (_holdersStamp is { } stamp && ReferenceEquals(stamp.Session, session) && stamp.Revision == session.Version.Revision && stamp.Seeds == session.QueryInventorySeedGeneration() && _holdersCreated == _resolver.CreatedVersion) return;
+        if (_holdersStamp is { } stamp && stamp.Session.TryGetTarget(out var stamped) && ReferenceEquals(stamped, session) && stamp.Revision == session.Version.Revision && stamp.Seeds == session.QueryInventorySeedGeneration() && _holdersCreated == _resolver.CreatedVersion) return;
         _holders.Clear();
         _holderNow.Clear();
         _attachTried.Clear();
         _containerItems.Clear();
         // ARC-SCRIPT-4121: an attach moves no revision and may add an NPC of another window to a seed.
-        _holdersStamp = (session, session.Version.Revision, session.QueryInventorySeedGeneration());
+        _holdersStamp = (new(session), session.Version.Revision, session.QueryInventorySeedGeneration());
         _holdersCreated = _resolver.CreatedVersion;
     }
 
@@ -430,10 +431,10 @@ public sealed class AreaCombatHost : IAreaEventObjects
     public IReadOnlyList<AreaNpcWornItem>? Worn(GameSessionOwner session, int runtimeMap, string entity)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (_wornStamp is not { } stamp || !ReferenceEquals(stamp.Session, session) || stamp.Revision != session.Version.Revision)
+        if (_wornStamp is not { } stamp || !stamp.Session.TryGetTarget(out var stamped) || !ReferenceEquals(stamped, session) || stamp.Revision != session.Version.Revision)
         {
             _wornNow.Clear();
-            _wornStamp = (session, session.Version.Revision);
+            _wornStamp = (new(session), session.Version.Revision);
         }
         if (_wornNow.TryGetValue((runtimeMap, entity), out var known)) return known;
         if (!Held(runtimeMap, out var map) || HolderNow(session, runtimeMap, entity) is not { } holder) return null;
@@ -710,7 +711,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
         if (!map.TryGetRow(entity, out _) || HolderNow(session, map.RuntimeMap, entity) is null) return Build(map, entity, session);
         if (!RowFields(map, entity, out var fields) || fields is null) return new(SessionCritterCombatFailure.NotAnNpc, null);
         if (Worn(session, map.RuntimeMap, entity) is not { } worn) return new(SessionCritterCombatFailure.InvalidWornItem, null);
-        if (!ReferenceEquals(_buildSession, session)) { _wornBuilds.Clear(); _buildSession = session; }
+        if (_buildSession is null || !_buildSession.TryGetTarget(out var built) || !ReferenceEquals(built, session)) { _wornBuilds.Clear(); _buildSession = new(session); }
         // ARC-MAGIC-1295: the base stats and resistances a spell wrote into the NPC lie over its stored fields (and name the cached build).
         var written = session.QueryCritterIndexedWrites(entity);
         fields = written.Apply(fields);

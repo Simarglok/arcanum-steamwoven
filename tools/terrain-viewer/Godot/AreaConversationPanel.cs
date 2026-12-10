@@ -154,7 +154,7 @@ public partial class AreaConversationPanel : CanvasLayer
     {
         if (_fonts is null) return 0;
         var lines = AreaPremadeBrowserArtLayout.Wrap(_fonts.Text.Font, text, wrap);
-        return lines.Count == 0 || lines[0].Count == 0 ? 0 : lines[0][^1].X + lines[0][^1].Glyph.Width;
+        return lines.Count == 0 || lines[0].Count == 0 ? 0 : lines[0][^1].Glyph.Right(lines[0][^1].X);
     }
     /// <summary>
     /// ARC-UI-2083: lays the texts out as a new reply set of the band (the box back at its 400 px first, the rows widening it as the original's row drawer does) and

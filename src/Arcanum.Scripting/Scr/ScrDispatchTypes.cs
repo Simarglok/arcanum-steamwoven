@@ -804,6 +804,13 @@ public sealed record ScrLineFailure(int Script, ScrRefusal Refusal)
     public string Command => (Refusal.Side == ScrClauseSide.Condition ? "condition " : "action ") + Refusal.Type;
 }
 
+/// <summary>ARC-SCRIPT-4217: the line that made a collected request: the script (a called one names itself), its line and its action.</summary>
+public readonly record struct ScrRequestOrigin(int Script, int Line, int Action)
+{
+    /// <summary>"action 52", as <see cref="ScrLineFailure.Command"/> names it.</summary>
+    public string Command => "action " + Action;
+}
+
 /// <summary>Why a dispatch ended.</summary>
 public enum ScrStop
 {
@@ -1068,6 +1075,18 @@ public sealed record ScrStateRequest(ScrStateKind Kind, ScrObjectRef? Object, in
 /// </summary>
 public sealed class ScrEffects
 {
+    // ARC-SCRIPT-4217: the line behind each request the interpreter collected, keyed by the request's value (the first asker of equal ones).
+    internal IReadOnlyDictionary<object, ScrRequestOrigin>? Origins { get; init; }
+
+    /// <summary>ARC-SCRIPT-4217: the line that made <paramref name="request"/> (one of this object's requests), or null when it is not known
+    /// (a write-back, the trap object, a request rebound to a made object).</summary>
+    public ScrRequestOrigin? OriginOf(object? request) => request switch
+    {
+        null => null,
+        ScrDialogStart dialog => new(dialog.Script, dialog.Line, ScrCatalogue.Action.Dialog),
+        _ => Origins is { } origins && origins.TryGetValue(request, out var origin) ? origin : null,
+    };
+
     internal ScrEffects(ScrWriteback? writeback, ScrObjectRef? destroyTrapObject, IReadOnlyList<ScrFlagWrite> globalFlags, int? storyState, ScrDialogStart? dialog = null,
         IReadOnlyList<ScrCallRequest>? calls = null, IReadOnlyList<ScrPrintLine>? lines = null, IReadOnlyList<ScrSound>? sounds = null,
         IReadOnlyList<ScrTeleport>? teleports = null, IReadOnlyList<ScrSchemeRequest>? schemes = null, IReadOnlyList<ScrSchematicRequest>? schematics = null,
@@ -1211,9 +1230,9 @@ public sealed class ScrEffects
         var ammoUses = Part(AmmoUses, c => Is(c.Holder));
         var newspapers = Part(Newspapers, c => Is(c.Speaker) || Is(c.Listener));
         var others = new ScrEffects(Writeback, DestroyTrapObject, GlobalFlags, StoryState, Dialog, calls.Others, lines.Others, sounds.Others, teleports.Others, schemes.Others, schematics.Others, readings.Others, skillUses.Others, states.Others,
-            effectChanges.Others, eyeCandies.Others, SlotWrites, creations.Others, ObjectStates, floats.Others, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, ammoUses.Others, Fades, WorldChanges, Slides, newspapers.Others);
+            effectChanges.Others, eyeCandies.Others, SlotWrites, creations.Others, ObjectStates, floats.Others, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, ammoUses.Others, Fades, WorldChanges, Slides, newspapers.Others) { Origins = Origins };
         var named = new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, null, calls.Named, lines.Named, sounds.Named, teleports.Named, schemes.Named, schematics.Named, readings.Named, skillUses.Named, states.Named,
-            effectChanges.Named, eyeCandies.Named, null, creations.Named, null, floats.Named, ammoUses: ammoUses.Named, newspapers: newspapers.Named);
+            effectChanges.Named, eyeCandies.Named, null, creations.Named, null, floats.Named, ammoUses: ammoUses.Named, newspapers: newspapers.Named) { Origins = Origins };
         return (others, named);
     }
 
@@ -1223,7 +1242,7 @@ public sealed class ScrEffects
         var taken = SlotWrites.Where(w => w.Attachee == obj).ToArray();
         if (taken.Length == 0) return (this, taken);
         return (new ScrEffects(Writeback, DestroyTrapObject, GlobalFlags, StoryState, Dialog, Calls, Lines, Sounds, Teleports, Schemes, Schematics, Readings, SkillUses, States, EffectChanges, EyeCandies,
-            SlotWrites.Where(w => w.Attachee != obj).ToArray(), Creations, ObjectStates, Floats, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers), taken);
+            SlotWrites.Where(w => w.Attachee != obj).ToArray(), Creations, ObjectStates, Floats, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, AmmoUses, Fades, WorldChanges, Slides, Newspapers) { Origins = Origins }, taken);
     }
 
     private ScrEffects Rewrite(Func<ScrObjectRef, ScrObjectRef> map, bool build)
@@ -1250,7 +1269,7 @@ public sealed class ScrEffects
         var dialog = Dialog is null ? null : Dialog with { Pc = map(Dialog.Pc), Npc = Opt(Dialog.Npc) };
         if (!build) return this;
         return new ScrEffects(Writeback, DestroyTrapObject, GlobalFlags, StoryState, dialog, calls, lines, sounds, teleports, schemes, schematics, readings, skillUses, states, effectChanges, eyeCandies, slotWrites, creations,
-            objectStates, floats, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, ammoUses, Fades, WorldChanges, Slides, newspapers);
+            objectStates, floats, new ScrStoreWrites(GlobalVariables, PcVariables, PcFlags), TownMaps, ammoUses, Fades, WorldChanges, Slides, newspapers) { Origins = Origins };
     }
 }
 
@@ -1305,12 +1324,23 @@ public sealed record ScrRunOptions
     public int MaxCallDepth { get; init; } = 16;
     /// <summary>ARC-SCRIPT-3555: where failed lines are recorded; null is <see cref="ScrRefusalRecord.Shared"/>.</summary>
     public ScrRefusalRecord? Record { get; init; }
-    /// <summary>ARC-SCRIPT-4090 (ledger NSC1, IAR1): when set, an adjust reaction (31) or (ARC-SCRIPT-4092) a make follow (21) is offered to the host as its line runs,
+    /// <summary>ARC-SCRIPT-4090 (ledger NSC1, IAR1): when set, an adjust reaction (31) or (ARC-SCRIPT-4092) a make follow (21) or (ARC-SCRIPT-4357, IAT11) a kill (58), a toggle state or a destroy (68) or (ARC-SCRIPT-4358, IAT12) a create item (66), transfer item (41), destroy item named (126), set lock state (53) or toggle open or closed (88) or (ARC-SCRIPT-4360, IAT14) a damage (60, 138), heal hit points, heal fatigue, heal poison or attack (36) is offered to the host as its line runs,
     /// so a later line reads the change; true means the host applied it, and the request is then not among <see cref="ScrEffects.ObjectStates"/>. It is not offered when it would pass an earlier
     /// collected request of the dispatch: for a reaction an object state naming the NPC, or an effect change, adjust stat, blessing or curse of the PC (IAR2); for a make follow
-    /// an earlier make follow, disband or transform, or an object state naming either object (IAD1). What the host applied this way stays applied whatever the rest of
+    /// an earlier make follow, disband or transform, or an object state naming either object (IAD1); a kill, toggle state or destroy not after any earlier collected effect (IAT11). What the host applied this way stays applied whatever the rest of
     /// the run comes to (IAR3). Every other effect is collected.</summary>
     public Func<ScrObjectStateRequest, bool>? ApplyAtAction { get; init; }
+    /// <summary>ARC-SCRIPT-4358 (ledger IAT12): when set, a create object (PG1) is offered to the host as its line runs, not after any earlier collected effect (as a kill's); true means the host made it, and it is then not among
+    /// <see cref="ScrEffects.Creations"/>. A create item (66), transfer item (41), destroy item named (126), set lock state (53) and toggle open or closed (88) go through <see cref="ApplyAtAction"/> the same way.</summary>
+    public Func<ScrCreateRequest, bool>? ApplyCreationAtAction { get; init; }
+    /// <summary>ARC-SCRIPT-4359 (ledger IAT13): when set, a global flag, global variable, PC variable or PC flag write, a raise of the story state, and a quest, rumor, area, reputation, blessing, curse, gold or fate point request (the story requests of
+    /// <see cref="ScrEffects.States"/> but adjust stat) is offered to the host as its line runs, as a one-write <see cref="ScrEffects"/> the host applies by the same path as the finish's (a later line then reads the live store, not an overlay);
+    /// true means the host applied it (or began to and failed, which it notes and refuses the run for at its finish), and it is then not among the run's collected writes. It is not offered after an earlier collected write of these groups, so the order of
+    /// these writes among themselves is the action order. What the host applied this way stays applied whatever the rest of the run comes to.</summary>
+    public Func<ScrEffects, bool>? ApplyStateAtAction { get; init; }
+    /// <summary>ARC-SCRIPT-4359 (ledger IAT13): when set, the slot of another object's point that a call script ex callee, a change script or a dialog action stored is offered to the host as its line runs, so a later read of the slot sees it;
+    /// true means the host stored it (or began to and failed), and it is then not among <see cref="ScrEffects.SlotWrites"/>. It is not offered after an earlier collected slot write, object state, creation or world change.</summary>
+    public Func<ScrWriteback, bool>? ApplySlotAtAction { get; init; }
     /// <summary>ARC-SCRIPT-4092 (ledger IAD1): when set, a fade (103) is offered to the host as its line runs, so the clock has jumped for everything after it; true means the host
     /// applied it, and it is then not among <see cref="ScrEffects.Fades"/>. It is not offered after an earlier collected fade, call, object state, story or stat request, effect
     /// change, creation, world change, ammunition use, newspaper request, skill use, teleport or slide of the dispatch, which would then be applied after the jump.</summary>

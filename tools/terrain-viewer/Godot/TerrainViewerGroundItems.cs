@@ -89,6 +89,17 @@ public partial class TerrainViewerApp
         session.AttachObjectDestroyGate(target => ObjectBreakMayDestroy(session, target));
         // ARC-SCRIPT-2722 (OD12, TD2): and an item's deleting break runs the item's destroy point first.
         session.AttachItemDestroyGate(entity => ItemBreakMayDestroy(session, entity));
+        // ARC-SCRIPT-4206 (OD15): the first break of a worn or held item runs its BUST point after the take-off; its lines and awards are shown from the frame (ShowDestroyPointRuns).
+        session.AttachHeldItemBust((entity, breaker) => HeldItemBroke(session, entity, breaker));
+    }
+
+    /// <summary>ARC-SCRIPT-4206: the held-item BUST run of the shown map's session; another session or no ready area runs none.</summary>
+    private void HeldItemBroke(GameSessionOwner session, string entity, string? breaker)
+    {
+        if (!ReferenceEquals(_areaSession, session) || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
+        var ran = host.RunHeldItemBust(entity, breaker, session.Rules.Scripts);
+        if (ran.Run is { } run) GD.Print($"ARC-SCRIPT-4206 held-item-bust item={entity} breaker={breaker ?? "none"} script={run.Script} outcome={ran.Outcome}");
+        else if (ran.Detail != "no script at the point") GD.Print($"ARC-SCRIPT-4206 held-item-bust item={entity} not run ({ran.Detail})");
     }
 
     /// <summary>ARC-SCRIPT-2722: the item break's destroy gate of the shown map's session, as <see cref="ObjectBreakMayDestroy"/>.</summary>

@@ -38,6 +38,8 @@ younger than 72 hours (and dated no more than 1 hour ahead of the clock) and lis
 `./arcanum qa` also writes the list as `local/qa/checks.json` for the overlay of the viewer (Ctrl+Q, on only with
 `./arcanum qa overlay on` or `ARC_OWNER_QA=1`), which records `same` / `differs` / `cannot-test` with a note into
 `local/qa/results.jsonl` and sends a Ctrl+B report tagged with the step. See [the viewer](../rendering/terrain-viewer.md#owner-checks-overlay-arc-dev-2190).
+For a check of the interface's look, **Ctrl+U** shows where each element comes from: judge only kit parts
+([source overlay](../ui/steamwoven-interface-trd.md#source-overlay-arc-ui-4215)).
 
 Known variant of 2026-11-15: a stray second row 4 of ARC-UI-1364 sits after the section's bullets; the parser reads it as
 the next free number of that section (`KNOWN_REPEATS` in the parser) until issue #2193 renumbers it.
@@ -55,6 +57,10 @@ tagged with a step can leave that step `open` in the results).
   `artifacts/packages/macos/reports/`), else in the game's user folder
   ([where a report goes](../player/alpha-build.md#9-reporting-a-bug-ctrlb)): look
   in each. A report's `Check: ARC-TYPE-NNN#k` line answers that step.
+- Run the log watchdog on each unhandled report folder (and the game's `godot.log`) first:
+  `./arcanum watchdog PATH...` (a report's `report.md` carries the hits over the whole session, beyond the 120 s of `log.txt`) ([log watchdog](toolchain.md#log-watchdog-arc-dev-4150)). A hit
+  (a destroyed object's heartbeat, a repeated destroy, repeated refused talks, a dialog window
+  without a node) is a lead to read in the log and cross-match like a report, not a verdict.
 - Link every answer and report to its issue (search the issues for the report's
   folder name) and file an issue for each new need.
 - Report one table: check, answer, report, issue, state.

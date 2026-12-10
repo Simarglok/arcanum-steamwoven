@@ -23,11 +23,11 @@ public partial class TerrainViewerApp
     private AreaMapTransfers? _mapTransfers;
     private MapTransferHandoff? _mapHandoff;
     // Tiles the actor stepped into since the last frame, in order (a frame can complete several steps; ledger TR3 fires on each).
-    private readonly Queue<MapEntry> _mapEntered = new();
+    private readonly MapEntryPass _mapEntered = new();
     // ARC-DEV-351: a tile the hero entered (a step, a push) or was placed on (an arrival). RequestsRefused: the notification of a same-map change of place runs inside it, while the
     // hero's own request is pending, so the jump point and the tile's teleport ask for nothing (ledger TG9, RL21).
     // ARC-MAGIC-036: TileScriptOnly is a tile the spell Movement component's path walk (0x455350) stepped the hero onto: only its tile script runs (0x4C0980), no jump point and no sector entry.
-    private readonly record struct MapEntry(AreaStepCell From, AreaStepCell To, bool RequestsRefused = false, bool TileScriptOnly = false);
+    // (the MapEntry record and the pass that runs the entries are in Arcanum.World: MapEntryPass, ARC-SCRIPT-4322)
     // ARC-DEV-328: the followers that arrived with the actor, whose arrival tile's script has not run yet (entity, home map, the cell).
     private readonly List<(string Entity, int HomeMap, AreaStepCell Cell)> _arrivalTilePending = [];
     private string? _lastPublishedFailure;
@@ -255,6 +255,7 @@ public partial class TerrainViewerApp
         var content = _conversationContent?.Load.Content;
         if (_useScriptHost is { } cached && ReferenceEquals(cached.Snapshot, snapshot) && ReferenceEquals(cached.Session, owner)
             && ReferenceEquals(cached.Content, content) && ReferenceEquals(cached.Inventory, _inventoryHost)) return cached.Host;
+        var aiHooks = WorldAssembly.ScriptAi(AreaAiHostNow); // ARC-SCRIPT-4292: the actions that start a goal in the AI host, as the kit wires them
         // ARC-WORLD-081: the world actions read the live actor, the session's removed objects, the module's prototypes and the shown map.
         var world = new AreaScriptWorld(
             () => _plantSmokePcCell ?? (_worldActor.Session is AreaGridSession grid ? LiveCell(grid) : null),
@@ -273,11 +274,11 @@ public partial class TerrainViewerApp
             // The data load runs in the background from the module's bind; a talk that comes before it is done is reported as not ready.
             cell => { AdoptWorldMapData(); return _worldMapData is { Data: { } mapData } ? AreaStartMapAreas.AreaAt(mapData, snapshot.Sectors, cell) : null; },
             // ARC-DEV-231 (MIG13 S14a): a script's walk to (69) and run to (74) start the NPC's goal 7 / 55 in the AI host.
-            (npc, cell, run) => AreaAiHostNow()?.ScriptWalk(npc, cell, run) ?? "no AI host",
+            aiHooks.Walk,
             // ARC-DEV-233 (S14b): a script's heal fatigue goes through the session's life step.
             HealFatigueByScript,
             // ARC-DEV-233 (S14b): a script's perform animation (62) starts goal 0 or 60 in the AI host.
-            (npc, animation) => AreaAiHostNow()?.ScriptAnimate(npc, animation) ?? "no AI host",
+            aiHooks.Animate,
             // ARC-DEV-234 (S14c): a script's try to steal 100 coins starts the thief's pickpocket skill goal in the AI host.
             (thief, victim) => AreaAiHostNow()?.ScriptSteal(thief, victim) ?? "no AI host",
             // ARC-DEV-236 (S14e): a script's become prone interrupts the NPC's runs at level 4 and lays it in the fall pose.
@@ -296,7 +297,7 @@ public partial class TerrainViewerApp
             // ARC-SCRIPT-3915: the critter a use run's transform made is run by the AI host before the run's later actions on it.
             TransformMade: _ => { if (AreaAiHostNow() is { } ai) SyncCreatedCritters(owner, ai); },
             // ARC-SCRIPT-1163 (E5-a): a script's set and adjust reaction go through the AI host's reaction change of an NPC toward the hero.
-            ScriptReaction: (npc, value, set) => AreaAiHostNow()?.ScriptReaction(npc, value, set) ?? "no AI host",
+            ScriptReaction: aiHooks.Reaction,
             // ARC-SCRIPT-1164 (E5-b): a script's set lock state, toggle open or closed and obj is open read the shown map's portals and containers.
             Openable: ScriptOpenable,
             // ARC-SCRIPT-1294 (RM6): a script's stop spell on object interrupts the first run of the spell that holds the object, in the cast host.
@@ -322,8 +323,8 @@ public partial class TerrainViewerApp
             // ARC-SCRIPT-3717: a combat-point script's add effect and remove effect on an NPC change its list through its life target.
             NpcEffectTarget: ScriptEffectTarget,
             // ARC-SCRIPT-1733 (CS5, CS6): obj can see obj and obj can hear obj are the AI host's sight (0x4AF260) and hearing (0x4AF470, normal loudness) checks of an NPC.
-            CanSee: (observer, target) => AreaAiHostNow()?.ScriptCanSee(observer, target),
-            CanHear: (listener, source) => AreaAiHostNow()?.ScriptCanHear(listener, source),
+            CanSee: aiHooks.CanSee,
+            CanHear: aiHooks.CanHear,
             // ARC-SCRIPT-1735 (E5-a tail, NS5): a script's change art number writes the new art id only when an ART file of the module's content names it.
             ArtExists: aid => ExtraArt()?.Exists(aid) == true,
             // ARC-SCRIPT-2326: get armor of the hero reads the armour part of the use art of its worn body armour (the viewer's hero body reads it, null when not read: NOT READY).
@@ -334,7 +335,7 @@ public partial class TerrainViewerApp
             HeroWeaponUseArt: () => _areaSession is { } weaponSession ? WornWeaponUseArt(weaponSession) : null,
             NpcWeapon: npc => AreaAiHostNow()?.WieldedWeapon(npc),
             // ARC-SCRIPT-2505: get reaction of an NPC that is no dialog speaker reads the AI host's standard reaction toward the hero.
-            StandardReaction: npc => AreaAiHostNow()?.StandardReaction(npc),
+            StandardReaction: aiHooks.StandardReaction,
             // ARC-WORLD-1837 (TT20): a script's teleport of an NPC alone to a cell of the shown map is a request in the session's one slot; the AI host's relocation carries it out at the next ping (PingNpcChangeOfPlace).
             NpcTeleportRefusal: teleport => AreaAiHostNow() is { } ai ? ai.ScriptTeleportRefusal(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y)) : "no AI host",
             RequestNpcTeleport: teleport =>
@@ -465,50 +466,7 @@ public partial class TerrainViewerApp
     /// The tiles the hero entered, in step order: each one's tile script (and, for a full entry, jump point and the script of the sector it enters) runs through the map-transfer step. ARC-MAGIC-038 runs it
     /// at once for the tiles an immediate relocation walks, before the hero is placed (the original's order, 0x455350 then 0x43E770).
     /// </summary>
-    private void RunMapEnteredSteps()
-    {
-        if (_mapTransfers is null) return;
-        while (!ConversationOpen && _mapEntered.TryDequeue(out var step))
-        {
-            var queued = false;
-            // The status line shows a transfer, a refused exit and a run that printed; refusals and silent runs are logged
-            // only, and nothing replaces an accepted transfer while it is pending. A jump point's line carries the printed
-            // lines of the tile script run with it.
-            void Note(AreaMapUseResult entered)
-            {
-                var trigger = entered.Site!.Trigger;
-                var shown = entered.Outcome is AreaUseOutcome.Accepted or AreaUseOutcome.DestinationUnavailable
-                    || (entered.Outcome == AreaUseOutcome.ScriptEnded && _mapTransfers!.LastScripted is { Lines.Count: > 0 });
-                if (shown && !queued && (_mapTransfers!.Pending is null || entered.Outcome == AreaUseOutcome.Accepted))
-                {
-                    _areaUseStatus = (trigger switch
-                    {
-                        Arcanum.Data.Maps.MapTransitionTrigger.JumpPoint => "jump point: ",
-                        Arcanum.Data.Maps.MapTransitionTrigger.SectorEntry => "sector script: ",
-                        _ => "tile script: ",
-                    }) + (entered.Outcome == AreaUseOutcome.ScriptEnded ? "ran" + ScriptedLines() : DescribeMapUse(entered));
-                    RefreshAreaStatus();
-                }
-                GD.Print("ARC-WORLD-031 enter " + System.Text.Json.JsonSerializer.Serialize(new { Trigger = trigger.ToString(), Cell = step.To,
-                    Outcome = entered.Outcome.ToString(), entered.Reason }));
-                queued |= entered.Outcome == AreaUseOutcome.Accepted;
-            }
-            if (step.From == step.To) GD.Print($"ARC-DEV-351 hero arrival tile {step.To.X},{step.To.Y} requestsRefused={step.RequestsRefused}");
-            foreach (var entered in _mapTransfers.Enter(step.To, step.RequestsRefused, !step.TileScriptOnly)) Note(entered);
-            PostScriptedLines();
-            // ARC-SCRIPT-046: a run that asked for a conversation opens it (a later one is not opened while it is).
-            if (_mapTransfers.LastScripted?.Dialog is { } tileTalk) BeginScriptedConversation(tileTalk);
-            if (!step.TileScriptOnly && _mapTransfers.EnterSector(step.From, step.To) is { } sector)
-            {
-                Note(sector);
-                PostScriptedLines();
-                if (_mapTransfers.LastScripted?.Dialog is { } sectorTalk) BeginScriptedConversation(sectorTalk);
-            }
-            // ARC-SCRIPT-2822 (ledger TQ7, 0x4F2330): inside the same sector entry, after the sector's script (which may be none), every direct follower's new-sector script (point 27) runs; the arrival, teleport and placement are entries too.
-            if (AreaMapTransfers.RunsFollowerNewSector(step.From, step.To, step.TileScriptOnly)) RunFollowersNewSector();
-            if (queued) { StopWorldRoute("ROUTE_REPLACED_BY_TRANSFER"); _mapEntered.Clear(); }
-        }
-    }
+    private void RunMapEnteredSteps() => _mapEntered.Run(_mapTransfers, TileScripts);
 
     private readonly List<(string Follower, int Script, AreaScriptedUseOutcome Outcome, string? Detail)> _newSectorRuns = [];
 
@@ -523,7 +481,8 @@ public partial class TerrainViewerApp
         {
             // ARC-WORLD-2969 (ledger TQ30a): a member left behind by the change of place (the WAIT bit) has no body on the shown map; the original runs its point 27 with a null attachee (nothing), so none runs here, even where the shown map
             // lists a row of the same entity (its home map).
-            if (follower.WaitFlag && !GroupHolds(follower.Entity) && _aiHost?.Holds(follower.Entity) != true) continue;
+            // ARC-SCRIPT-4278 (ledger STF5): the same for a follower a script's teleport sent to another map.
+            if ((follower.WaitFlag || AreaCompanionPlacement.StandsElsewhere(session, new(CurrentAreaMap), follower.Entity)) && !GroupHolds(follower.Entity) && _aiHost?.Holds(follower.Entity) != true) continue;
             var obj = new Arcanum.Scripting.Scr.ScrObjectRef(CompanionHomeMap(follower.Entity) ?? CurrentAreaMap, follower.Entity);
             var ran = Awarded(host, host.RunNewSector(obj, session.Rules.Scripts));
             if (ran.Run is null) { if (NpcTileLogAll) GD.Print("ARC-SCRIPT-2822 new-sector none " + follower.Entity + " map " + obj.Map + ": " + ran.Detail); continue; }
@@ -640,13 +599,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per advance in map mode: every step the actor started into a tile, in order, for the jump point and tile
     /// script check of the next frame.</summary>
-    private void NoteMapEntries(GridAdvance advance)
-    {
-        if (_mapTransfers is null) return;
-        foreach (var evidence in advance.AreaEvidence)
-            if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open)
-                _mapEntered.Enqueue(new(_mapTransfers.Map.Chart.ToWorld(evidence.Key.From), _mapTransfers.Map.Chart.ToWorld(evidence.Key.To)));
-    }
+    private void NoteMapEntries(GridAdvance advance) => _mapEntered.Note(_mapTransfers, advance);
 
     // Native observation (ARC-WORLD-031, map mode, after the resource stages): stand next to an exit object whose
     // destination map mode opens, click an opaque pixel of its sprite through the production ground-click seam, let the

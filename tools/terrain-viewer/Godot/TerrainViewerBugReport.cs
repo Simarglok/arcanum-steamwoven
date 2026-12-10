@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
     private AreaBugReportPanel? _bugReportPanel;
     // The key's moment while the window is open (the PNG lives in a holder only then: ARC-RENDER-003's ready app keeps no byte arrays).
     private sealed record BugReportMoment(BugReportFacts Facts, IReadOnlyList<BugReportLine> Log, long Dropped, DateTime TakenUtc, DateTime TakenLocal,
-        SavePicture? Screenshot, string? ScreenshotMissing, BugReportSave? Save, string? SaveMissing, byte[]? Thumbnail = null);
+        SavePicture? Screenshot, string? ScreenshotMissing, BugReportSave? Save, string? SaveMissing, byte[]? Thumbnail = null, WatchdogSnapshot? Watchdog = null);
     private BugReportMoment? _bugReport;
     private BugReportResult? _bugReportResult;
     private object? _bugReportEventStamp;
@@ -109,13 +109,14 @@ public partial class TerrainViewerApp
         var facts = BugReportFactsNow();
         var (save, saveMissing) = withSave ? CaptureBugReportSave(thumbnail, takenUtc.ToLocalTime()) : (null, null);
         return new(facts, log, BugReportLog.Process.Dropped, takenUtc, takenUtc.ToLocalTime(), screenshot is null ? null : new(screenshot), screenshotMissing,
-            save, saveMissing, withSave ? null : thumbnail);
+            save, saveMissing, withSave ? null : thumbnail, SessionWatchdog.Process?.Snapshot());
     }
 
     /// <summary>The frame on screen as a PNG and the save list's 468×300 preview of it; a headless run draws no frame.</summary>
     private (byte[]? Png, byte[]? Thumbnail, string? Missing) CaptureBugReportScreen()
     {
         if (DisplayServer.GetName() == "headless") return (null, null, "a headless run draws no frame");
+        using var hidden = HideSourceOverlayForCapture(); // ARC-UI-4215: Ctrl+B and the owner checks capture the game, not the debug overlay
         var image = GetViewport().GetTexture()?.GetImage();
         if (image is null || image.IsEmpty()) return (null, null, "the frame on screen could not be read");
         var png = image.SavePngToBuffer();
@@ -281,7 +282,7 @@ public partial class TerrainViewerApp
     {
         var result = BugReportWriter.Write(new(text, moment.Facts, moment.Log, moment.Dropped, moment.TakenUtc, moment.TakenLocal, moment.Screenshot?.Png,
             moment.ScreenshotMissing, moment.Save, moment.SaveMissing, check, Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Entries(),
-            Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Dropped), BugReportPlacesNow(),
+            Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Dropped, moment.Watchdog), BugReportPlacesNow(),
             // ARC-DEV-2947: the copy of the save goes into the list Load Game shows (an automated run's own folder, never the player's).
             moment.Save is null ? null : SaveLibrary);
         _bugReportResult = result;

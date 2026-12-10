@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer.Tests;
 public sealed class AreaImmediateDialogScriptTests
 {
     private const byte Triggerer = 0, Attachee = 1, EveryFollower = 2, Number = 3;
-    private const int FadeThenCall = 840, CallThenFade = 841, FollowThenLoop = 842, FadeThenRefused = 843, Called = 844, Followed = 100, FadeSeconds = 2000;
+    private const int FadeThenCall = 840, CallThenFade = 841, FollowThenLoop = 842, FadeThenRefused = 843, Called = 844, Followed = 100, FadeSeconds = 2000, CreateRefused = 845;
 
     private static (int, (byte, int)[]) A(int action, params (byte, int)[] operands) => (action, operands);
     private static (byte, int) N(int value) => (Number, value);
@@ -77,6 +77,8 @@ public sealed class AreaImmediateDialogScriptTests
             // A queue slide (131) refuses a talk run whole, after the fade applied at its line.
             Write("00843refused.scr", fade, A(ScrCatalogue.Action.QueueSlide, N(1)), done);
             Write("00844called.scr", done);
+            // ARC-SCRIPT-4217: line 1 creates an item whose prototype no host has: the use host's planner refuses the talk run.
+            Write("00845create.scr", A(ScrCatalogue.Action.SetGlobalFlag, N(Followed)), A(ScrCatalogue.Action.CreateItem, N(8278), Obj(Triggerer)), done);
             using var source = new AreaOwnerFixture(motionBodies: true);
             var snapshot = source.Owner.LoadStrict();
             using var content = AreaContentRoot.OpenScripts(Path.Combine(root.FullName, "modules", "Syn.dat")).Content!;
@@ -135,5 +137,27 @@ public sealed class AreaImmediateDialogScriptTests
         var start = rig.Host.Begin(rig.Speaker);
         Assert.AreEqual(AreaConversationStartStatus.ScriptEffectsRejected, start.Status, start.Detail);
         Assert.AreEqual(before + FadeSeconds * 1000L, rig.Time);
+    });
+
+    // ARC-SCRIPT-4217: the record the log and the Ctrl+B report read names the refused line, its command and the planner's own reason.
+    [TestMethod]
+    [DataRow(true, "dialog")]
+    [DataRow(false, "dialog-call")]
+    public void A_refused_talk_run_records_the_planners_reason_with_its_line_and_command(bool talk, string hostName) => With(CreateRefused, rig =>
+    {
+        var added = new List<ScrRefusalEntry>();
+        void Keep(ScrRefusalEntry entry) { if (entry.Script == CreateRefused) added.Add(entry); }
+        ScrRefusalRecord.Shared.Clear();
+        ScrRefusalRecord.Shared.Added += Keep;
+        try
+        {
+            if (talk) Assert.AreEqual(AreaConversationStartStatus.ScriptEffectsRejected, rig.Host.Begin(rig.Speaker).Status);
+            else Assert.IsFalse(rig.Host.RunCall(new(CreateRefused, 0, rig.Pc, rig.Talker), out _));
+        }
+        finally { ScrRefusalRecord.Shared.Added -= Keep; }
+        var entry = added.Single();
+        Assert.AreEqual((ScrRecordKind.EffectsRejected, hostName, 1, "action " + ScrCatalogue.Action.CreateItem), (entry.Kind, entry.Host, entry.Line, entry.Command), entry.Reason);
+        StringAssert.Contains(entry.Reason, "the session refused its effects: ");
+        StringAssert.Contains(entry.Reason, "8278");
     });
 }

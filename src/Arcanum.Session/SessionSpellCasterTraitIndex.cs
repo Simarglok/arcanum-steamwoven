@@ -202,7 +202,10 @@ public sealed partial class SessionSpellCaster
         // Magick and tech points run the rewield (0x465530) after the store (ARC-MAGIC-1744, RM3c, IE7): the runs of the worn items' wield scripts are planned over the hero's stats with the new value laid in, and applied after the write.
         // Not ready (nothing written) when a run cannot be applied or a wield script has no script host.
         GameSessionOwner.ItemScriptRuns? rewield = null;
-        if (data.Index is 22 or 23)
+        // ARC-SCRIPT-4395 (IAT23): over a host that applies at a line the store comes first and the rewield runs at its lines after it, as the setter does; nothing is planned.
+        ISessionItemScriptHost? atLine = null;
+        if (data.Index is 22 or 23 && !_owner.HeroRewieldReady() && ItemScripts?.Invoke() is { } lineHost && lineHost.AppliesAtLine(_owner.QueryActor().Map.RuntimeMap)) atLine = lineHost;
+        if (data.Index is 22 or 23 && atLine is null)
         {
             var laid = hero.Stats.ToArray();
             laid[data.Index - 14] = next;
@@ -235,9 +238,10 @@ public sealed partial class SessionSpellCaster
         }
         var result = _owner.WriteHeroStat(_owner.Version, data.Index, next);
         var outcome = Report(run, Hero, data, result);
+        if (atLine is not null && result.Disposition != GameSessionDisposition.Rejected) rewield = _owner.RewieldHeroAtLine(atLine).Runs;
         if (rewield is not null && result.Disposition != GameSessionDisposition.Rejected)
         {
-            _owner.CommitRewield(rewield);
+            if (atLine is null) _owner.CommitRewield(rewield);
             // ARC-MAGIC-1745 (as for an NPC): the lines the rewielded items' wield scripts printed go to the message window.
             foreach (var message in rewield.Messages) _log.Add(new(SpellCastEventKind.ItemScriptLine, run.Id, message.Kind, Hero, message.Script) { Text = message.Text });
             // ARC-MAGIC-1830 (as for an NPC): and the eye candy the same scripts made.

@@ -103,6 +103,25 @@ public sealed class AreaSlideScriptsTests
         });
     }
 
+    // ARC-SCRIPT-4374 (IAT21): the narrow run applies its script stores at their line (the arithmetic of line 2 reads line 1's live store), so no store overlay is collected; nothing stays for the finish.
+    [TestMethod]
+    public void The_narrow_run_applies_its_stores_at_their_line_and_collects_no_overlay()
+    {
+        WithContent(new Dictionary<int, byte[]> { [EndGame] = Stores() }, content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            var result = AreaSlideScripts.RunNarrow(EndGame, content, session, out var failed);
+            Assert.IsNull(failed);
+            Assert.AreEqual(0, result.Effects.GlobalFlags.Count);
+            Assert.AreEqual(0, result.Effects.GlobalVariables.Count);
+            Assert.AreEqual(0, result.Effects.PcVariables.Count);
+            Assert.AreEqual(0, result.Effects.PcFlags.Count);
+            Assert.AreEqual(42, session.QueryGlobalVariable(7));
+            Assert.AreEqual(5, session.QueryPcVariable(3));
+            Assert.IsTrue(session.QueryPcFlag(4));
+        });
+    }
+
     [TestMethod]
     public void A_called_ending_script_s_stores_apply_and_its_slides_follow_the_caller_s()
     {
@@ -186,7 +205,7 @@ public sealed class AreaSlideScriptsTests
     [TestMethod]
     public void Effects_the_use_host_refuses_leave_the_slides_queued()
     {
-        // A teleport the host cannot take (no seams of the shown map): nothing of the run applies, the show still has its slides.
+        // A teleport the host cannot take (no seams of the shown map): the run is refused, the show still has its slides; the flag written before the teleport applied at its line (ARC-SCRIPT-4359).
         WithContent(new Dictionary<int, byte[]>
         {
             [EndGame] = Script(Do(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), Do(ScrCatalogue.Action.Teleport, Hero, (Number, 5000), (Number, 31), (Number, 41)), Queue(4), Done),
@@ -195,7 +214,7 @@ public sealed class AreaSlideScriptsTests
             using var session = ConversationSessionFixture.CreateWithHero(Map);
             var result = AreaSlideScripts.Run(AreaSlideKind.EndGame, content, session, new AreaUseScriptHost(session, Map, [], [], content));
             Assert.AreEqual(AreaScriptedUseOutcome.TeleportRefused, result.Effects!.Outcome, result.Detail);
-            Assert.IsFalse(Flag(session, 3));
+            Assert.IsTrue(Flag(session, 3), "applied at its line, before the refused teleport");
             CollectionAssert.AreEqual(new[] { 4 }, result.Slides.ToArray());
         });
     }

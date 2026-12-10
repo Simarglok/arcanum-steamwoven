@@ -10,7 +10,8 @@ The socketed parts and their centres come from the tools and the viewer that pla
 * the arts of `AreaKitRoundParts` (read from the viewer's source, `school_kit.circles`): the centre is the art's circle, which the run time puts on the socket (`SocketShift` moves a socket dome by socket - circle centre, so a
   face centred on its circle is centred in its socket);
 * the rings of `ring_kit.RINGS` the viewer's table lacks (the plus and minus, standing on the sheet's sockets, #3321);
-* the round buttons and the ball of `round_kit`: the middle of their frame, the centre that tool builds them round.
+* the round buttons and the ball of `round_kit`: the middle of their frame, the centre that tool builds them round;
+* the two lens rings of `hardware_kit` (ARC-UI-2928): the viewer lays each by the middle of its frame on the lens circle (`AreaKitLens.RingRect`), so the middle of the frame is the expected centre.
 
 **Centre.** The alpha-weighted centre of each state's face against that of the expected alpha at the same size (the analytic round cut of the circle, so a disc the art's frame clips on one side is judged as clipped; for the
 parts of `round_kit` the middle of the picture), in original units. A state of a `ring_kit` or `school_kit` part is a whole face; a state of a `round_kit` part is its overlay laid over the plate, as the run time draws it. Only the
@@ -33,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio, ring_kit, round_kit, school_kit  # noqa: E402
+from tools.steamwoven_ui import hardware_kit, pngio, ring_kit, round_kit, school_kit  # noqa: E402
 
 CENTRE_LIMIT = 0.05      # original units (the owner's accepted bound, HD playbook "How a look is approved")
 EDGE_LOW = 16            # below this alpha nobody sees the pixel
@@ -45,12 +46,30 @@ DARK_LIMIT = 40.0        # luma: accepted parts reach 25.6 (the rings' dark outl
 STATES = ("idle", "hover", "pressed")
 
 
+RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
+RING_MIDDLE = 165 / 378      # the middle of the lens ring's band (radii 159 to 171 px) in shares of the part's width
+
+
+def ring_face(image: pngio.Image) -> pngio.Image:
+    """ARC-UI-4388: the lens ring parts hold the ring's black shadow under the brass (translucent, down and right of the band), which would pull the alpha centre off the ring and read as a dark fringe on the band's outer
+    edge. The face to judge is the ring itself: the band's inner half (and, for the filled ring, the fill): everything beyond the band's middle is cut away, a clean cut through solid brass, so the outer edge, where the shadow lies, is not judged."""
+    out = pngio.Image(image.w, image.h, bytearray(image.data))
+    middle = RING_MIDDLE * image.w
+    for y in range(image.h):
+        for x in range(image.w):
+            i = (y * image.w + x) * 4
+            if math.hypot(x + 0.5 - image.w / 2.0, y + 0.5 - image.h / 2.0) > middle:
+                out.data[i:i + 4] = b"\x00\x00\x00\x00"
+    return out
+
+
 @dataclass(frozen=True)
 class Socketed:
     name: str                              # `plate.<name>`
-    units: tuple[int, int]                 # the art's size in original units
+    units: tuple[float, float]             # the art's size in original units
     circle: school_kit.Circle | None       # None: the middle of the frame
     overlay: bool                          # True: `_hover` and `_pressed` are layers over the plate
+    art: int = 0                           # the original art the part stands for
 
 
 @dataclass(frozen=True)
@@ -80,14 +99,17 @@ def socketed() -> list[Socketed]:
     named: set[int] = set()
     for art, name in [(t.art, t.name) for t in school_kit.TABS] + [(r.art, r.name) for r in ring_kit.RINGS]:
         circle = viewer.get(art) or next(r.circle for r in ring_kit.RINGS if r.art == art)
-        out[name] = Socketed(f"plate.{name}", (circle.width, circle.height), circle, False)
+        out[name] = Socketed(f"plate.{name}", (circle.width, circle.height), circle, False, art)
         named.add(art)
     unnamed = sorted(set(viewer) - named)
     if unnamed:
         raise school_kit.SchoolError(f"AreaKitRoundParts has arts no kit tool names: {unnamed}")
     for button in (*round_kit.ALL_ROUND, round_kit.BALL):
         units = round_kit.BALL_UNITS if button == round_kit.BALL else round_kit.ROUND_UNITS
-        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True)
+        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True, button.art)
+    ring_units = hardware_kit.RING_WHOLE[0] / 3.6      # the viewer draws the ring's master at 3.6 px a unit (`AreaKitLens.RingSide`)
+    for ident in ("hardware.lens_ring", "hardware.lens_ring_filled"):
+        out[ident] = Socketed(ident, (ring_units, ring_units), None, False, 0)
     return list(out.values())
 
 
@@ -197,6 +219,8 @@ def faces(part: Socketed, folder: Path) -> list[tuple[str, pngio.Image | str]]:
         except (OSError, pngio.PngError) as error:
             out.append((state, f"{path.name} cannot be read: {error}"))
             continue
+        if part.name in RINGS:
+            image = ring_face(image)
         if state == "idle":
             plate = image
         elif part.overlay:
@@ -236,7 +260,7 @@ def check_folder(folder: Path, ids: set[str] | None = None, ground: tuple[int, i
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--masters", type=Path, help="a folder of <part id>.png: the masters (default) or one baked step")
-    parser.add_argument("--only", help="part names without `plate.`, comma separated")
+    parser.add_argument("--only", help="part names without `plate.` (a `hardware.` id as it is), comma separated")
     parser.add_argument("--ground", help="R,G,B of the ground under the parts: a colour between the part's and this one is no fringe")
     parser.add_argument("--all", action="store_true", help="print the numbers of every face, not only the failing ones")
     args = parser.parse_args(argv)
@@ -254,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError(f"no folder {folder}")
         ids = None
         if args.only:
-            ids = {f"plate.{name}" for name in args.only.split(",")}
+            ids = {name if name.startswith("hardware.") else f"plate.{name}" for name in args.only.split(",")}
             unknown = ids - {part.name for part in socketed()}
             if unknown:
                 raise ValueError(f"no socketed part {sorted(unknown)}")

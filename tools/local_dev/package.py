@@ -49,6 +49,19 @@ INSTRUCTION = Path("docs/player/alpha-build.md")
 # package feature's config/icon names it (res:// cannot reach assets/); Godot converts it to the bundle's and the .exe's icon.
 APP_ICON = Path("assets/app-icon/steamwoven-icon-1024.png")
 PROJECT_ICON = "app-icon.png"
+# ARC-UI-4283, ARC-UI-4332: the HD text fonts of the launcher's choice and their licences, copied into the extracted project's hd-text/
+# (res:// cannot reach assets/); a font keeps a non-font extension so Godot does not import it, its licence goes beside it as ID-OFL.txt, and
+# the preset's include_filter exports the folder. Each row: the folder under assets/fonts, the font's file and its packaged name (the viewer's
+# AreaHdTextFontSpec names the same three; a unit test compares them).
+TEXT_FONTS = (
+    ("alegreya", "Alegreya[wght].ttf", "alegreya-wght.bin"),
+    ("cantora", "CantoraOne-Regular.ttf", "cantora-regular.bin"),
+    ("yrsa", "Yrsa[wght].ttf", "yrsa-wght.bin"),
+    ("gentium", "GentiumBookPlus-Bold.ttf", "gentium-bold.bin"),
+    ("grenze", "Grenze[wght].ttf", "grenze-wght.bin"),
+)
+TEXT_FONT_ROOT = Path("assets/fonts")
+TEXT_FONT_TARGET = "hd-text"
 KIT_TOOL = Path("tools/steamwoven_ui/kit_install.py")  # ARC-DEV-3475
 ICON_SETTING = f'config/icon.{FEATURE}="res://{PROJECT_ICON}"'
 # ARC-DEV-3379: the profiling package's own app name and user folder (the same words) and the page installed beside it.
@@ -205,6 +218,28 @@ def place_app_icon(source: Path) -> None:
     if not icon.is_file():
         raise PackageError(f"project.godot names the app icon, but the commit has no {APP_ICON}")
     shutil.copyfile(icon, source / PROJECT / PROJECT_ICON)
+
+
+def text_font_files() -> tuple[tuple[Path, str], ...]:
+    """Every file the HD text fonts ship as: (path under the commit, name in the project), the licence of each beside it."""
+    return tuple(item for font, name, packaged in TEXT_FONTS
+                 for item in ((TEXT_FONT_ROOT / font / name, packaged), (TEXT_FONT_ROOT / font / "OFL.txt", f"{font}-OFL.txt")))
+
+
+def place_text_font(source: Path) -> None:
+    """The commit's HD text fonts and their OFL licences, copied into the extracted viewer project. A font whose folder
+    the commit lacks is older than it and is not offered (the viewer falls back to the bitmap font); a folder that has the
+    font without its licence, or the licence without the font, fails."""
+    for font, name, packaged in TEXT_FONTS:
+        folder = source / TEXT_FONT_ROOT / font
+        if not folder.is_dir():
+            continue
+        target = source / PROJECT / TEXT_FONT_TARGET
+        target.mkdir(parents=True, exist_ok=True)
+        for file, shipped in ((name, packaged), ("OFL.txt", f"{font}-OFL.txt")):
+            if not (folder / file).is_file():
+                raise PackageError(f"the commit has {TEXT_FONT_ROOT / font} but no {TEXT_FONT_ROOT / font / file}: the licence and the font ship together")
+            shutil.copyfile(folder / file, target / shipped)
 
 
 def check_smoke_log(text: str, commit: str, user_folder: str = USER_FOLDER) -> None:
@@ -406,6 +441,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
                 raise PackageError(f"{commit[:10]} has no export preset {platform.preset!r}: it is older than the profiling package")
             rename_for_profiling(source)
         place_app_icon(source)
+        place_text_font(source)
         kit_step(root, source, environment, logs, runner)  # before the build: a missing kit part fails early
         product = work / "out" / platform.product
         platform.export_target(product).parent.mkdir(parents=True)  # Godot refuses a Windows export path whose folder is missing

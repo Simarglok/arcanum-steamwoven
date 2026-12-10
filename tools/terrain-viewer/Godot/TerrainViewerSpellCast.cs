@@ -932,8 +932,8 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-255 (GT195): the hits damage that is no hero attack (a spell, a script, a burn, a trap) dealt to a door, window, container,
-    /// scenery or trap since the last call, logged; since ARC-DEV-260 the object's trap and its BUST script run for a hit that broke it (no attacker: no
-    /// triggerer, no breaker); since ARC-AI-2112 a hit with an actor (a spell's caster) then calls the guard witnesses, and since ARC-AI-2124 that hit is taken the moment the damage step makes it (<see cref="AreaSpellCastMap.ObjectHitMade"/>), the rest at the cast log's flush. A trap's or a script's own damage queues hits in turn, which the next round takes (bounded). The redraw of what a hit destroyed
+    /// scenery or trap since the last call, logged; since ARC-DEV-260 the object's trap and its BUST script run for a hit that broke it (the trap has no
+    /// triggerer; the BUST breaker is the hit's attacker, none without one, ARC-SCRIPT-4265); since ARC-AI-2112 a hit with an actor (a spell's caster) then calls the guard witnesses, and since ARC-AI-2124 that hit is taken the moment the damage step makes it (<see cref="AreaSpellCastMap.ObjectHitMade"/>), the rest at the cast log's flush. A trap's or a script's own damage queues hits in turn, which the next round takes (bounded). The redraw of what a hit destroyed
     /// or busted follows from the session's version (the per-frame inventory sync).</summary>
     private void LogObjectHits()
     {
@@ -955,11 +955,10 @@ public partial class TerrainViewerApp
                 GD.Print($"ARC-DEV-255 object-damage target={hit.Id} damage={hit.Hit.Damage - hit.Hit.DamageBefore} total={hit.Hit.Damage} broken={hit.Hit.Broken} break={hit.Hit.Break} host={hit.Host}");
                 // ARC-COMBAT-1138: the damage function floats the object's damage line whoever dealt it (CH12, CH13).
                 FloatObjectDamage(hit.Id, _spellCastMap?.Row(hit.Id), AreaCombatFloaters.Of(hit));
-                // ARC-TECHNOLOGY-1760 (OD15): the attacker of a trap's shot is the BUST breaker.
-                var breaker = hit.Source is { } source && _spellCastMap?.Row(source) is { } shooterRow ? AreaUseScriptHost.EntityId(shooterRow) : null;
                 if (_spellCastMap?.Row(hit.Id) is { } row)
                 {
-                    RunObjectBreakSteps(row, hit.Host, false, false, breaker);
+                    // ARC-SCRIPT-4265 (OD15): the hit's attacker (a spell run's parent, a trap shot's shooter) is the BUST breaker.
+                    RunObjectBreakSteps(row, hit.Host, false, false, hit.Breaker);
                     // ARC-AI-2112 (GW10, 0x4B4390 → 0x4AEE50): after the break, the guards see or hear the caster's spell damage on a portal, container or scenery (the host's gate admits the hero and a player character's follower).
                     if (hit.Actor is { } caster) WitnessesOfObjectHit(hit.Id, row, hit.Host, caster == SessionSpellCaster.Hero ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : caster);
                 }
@@ -975,8 +974,8 @@ public partial class TerrainViewerApp
     private const int MaxObjectBreakRounds = 8;
 
     /// <summary>ARC-COMBAT-025 (OD1–OD4, OD12): the hits that same damage dealt to items (lying on the ground or worn by a critter since an acid), logged with
-    /// what the host owes: the trap and the BUST script of an item lying on the map run as for any broken object (ARC-DEV-260, <see cref="RunObjectBreakSteps"/>); a worn item has
-    /// no map row, so its BUST script is not run.</summary>
+    /// what the host owes: the trap and the BUST script of an item lying on the map run as for any broken object (ARC-DEV-260, <see cref="RunObjectBreakSteps"/>); a worn item's
+    /// BUST script already ran inside the damage step (ARC-SCRIPT-4206, <see cref="HeldItemBroke"/>).</summary>
     private void LogItemHits()
     {
         // A trap or script of a break is running: the hits its damage queues wait for the loop that runs it.
@@ -992,7 +991,7 @@ public partial class TerrainViewerApp
                 if (_spellCastMap?.Row(hit.Id) is { } row)
                 {
                     FloatObjectDamage(hit.Id, row, AreaCombatFloaters.Of(hit));
-                    RunObjectBreakSteps(row, hit.Host, false, false);
+                    RunObjectBreakSteps(row, hit.Host, false, false, hit.Breaker);
                 }
                 // ARC-SCRIPT-2722: an item with no map row has no break steps to run; show the destroy point's run its gate left (the host runs the point only for an item of the shown map's rows, so this is rare and drains a stale run).
                 else if (_readyArea is { } itemArea && UseScriptHost(itemArea.Snapshot) is { } itemHost) ShowDestroyPointRuns(itemHost, hit.Id);

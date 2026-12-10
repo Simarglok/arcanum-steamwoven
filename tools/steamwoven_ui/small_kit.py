@@ -508,6 +508,13 @@ INK_DARK = 70          # an original cell darker than this is ink of the dark st
 INK_SHEET_SHA256 = "b5537d5ed85b421766ac6aabce41d434da0b89428275e14f418586f127e699ab"
 INK_TRIM = {"schm_larrow": (180, 300, 30, 306, -1.031), "schm_rarrow": (1305, 1425, 1415, 143, 1.025)}
 INK_NOTCH = 80         # px: the deepest notch under the line that is filled
+# ARC-UI-4330: the arrow at rest is drawn darker than the original's ink cells (mean about (117, 82, 31) and (124, 90, 33)): over the schematic sheet's parchment tone A that mean reads
+# 2.1 to 2.4 : 1 and this colour 3.1 : 1 (WCAG, paper 167,149,111 round the arrow). Hover and pressed keep the original's dark ink.
+INK_REST = (100, 66, 24)
+# ARC-UI-4330: the arrows' place, in units of the art's box. Fitted in the game: the arrow's rendered alpha against the original art's frame drawn in the same capture (the window view's pixel snap is common to both), normalised correlation of ink darkness over
+# pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
+# for the left arrow and 0.2 and under for the right one (the fit's noise between states is 0.1). The left arrow's tip touches the canvas edge, so its x stays.
+INK_SHIFT = {"schm_larrow": (0.0, 0.93), "schm_rarrow": (0.45, 0.2)}
 
 
 def cells_box(frame: Image, keep) -> tuple[int, int, int, int]:
@@ -737,8 +744,29 @@ def trimmed(sheet: Image, trim: tuple) -> Image:
     return out
 
 
-def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None) -> dict[str, Image]:
-    """A page arrow as ink alone: one shape from the sheet in the place of the original's ink, light in the idle state and dark when pointed at or pressed (the colours of the original's own ink cells)."""
+def moved(image: Image, dx: float, dy: float, colour: tuple[int, int, int]) -> Image:
+    """The layer's alpha moved by (dx, dy) px with linear weights, in the one `colour`; ink that would leave the canvas is an error."""
+    out = Image.blank(image.w, image.h)
+    ix, iy = math.floor(dx), math.floor(dy)
+    fx, fy = dx - ix, dy - iy
+    w, h = image.w, image.h
+
+    def alpha(x: int, y: int) -> float:
+        return image.data[(y * w + x) * 4 + 3] if 0 <= x < w and 0 <= y < h else 0.0
+
+    for y in range(h):
+        for x in range(w):
+            sx, sy = x - ix, y - iy
+            a = (1 - fx) * (1 - fy) * alpha(sx, sy) + fx * (1 - fy) * alpha(sx - 1, sy) + (1 - fx) * fy * alpha(sx, sy - 1) + fx * fy * alpha(sx - 1, sy - 1)
+            if a >= 0.5:
+                out.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((*colour, round(a)))
+    if sum(out.data[3::4]) < 0.995 * sum(image.data[3::4]):
+        raise SmallError("the moved ink leaves its canvas")
+    return out
+
+
+def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tuple[int, int, int] = INK_REST) -> dict[str, Image]:
+    """A page arrow as ink alone, an outline with alpha and no paper: one shape from the sheet in the place of the original's ink, in `rest` (INK_REST, ARC-UI-4330) in the idle state and dark when pointed at or pressed (the colour of the original's own dark ink cells)."""
     idle, pressed = (read_frame(frames, b, b.frames[s]) for s in ("idle", "pressed"))
     cells = [(x, y) for y in range(pressed.h) for x in range(pressed.w) if luminance(pressed.pixel(x, y)) < INK_DARK]
     box = cells_box(pressed, lambda p: luminance(p) < INK_DARK)
@@ -746,8 +774,8 @@ def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None) -> dict[
     cell = (trimmed(sheet, trim) if trim else sheet).crop(sheet.w - sheet.w // 2 if right else 0, 0, sheet.w // 2, sheet.h)
     parts = {}
     for state, number in b.frames.items():
-        colour = mean_colour(read_frame(frames, b, number), cells)
-        parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = placed(ink_alpha(cell, colour), box, b.units, b.master)
+        colour = rest if state == "idle" else mean_colour(read_frame(frames, b, number), cells)
+        parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = moved(placed(ink_alpha(cell, colour), box, b.units, b.master), *(INK_SHIFT[b.name][k] * b.master[k] / b.units[k] for k in (0, 1)), colour)
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts
 

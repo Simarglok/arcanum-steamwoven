@@ -74,6 +74,8 @@ public partial class AreaInventoryGridArea : Control
     // ARC-UI-1918 (IW26, IW30): the hero's own doll view is on (the original's toggle 0x68150C; clear at every open) and the hero's toggle button a press is waiting on.
     private bool _heroDoll;
     private bool? _heroToggleDown;
+    // ARC-UI-3370: the pointer has moved over the frame and not left it (a window opened under a still pointer shows no hover), and the held stat press began on the art button (not on its rectangle over the number).
+    private bool _pointerOver, _statArtDown;
     private ulong _movedAt;
     private bool _stillReported = true;
     private string? _stillItem;
@@ -225,6 +227,7 @@ public partial class AreaInventoryGridArea : Control
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.None;
         AddChild(_rings);
+        AddChild(_lensRing);
         AddChild(_heldLayer);
         _textLayer = new TextLayer { Name = "Texts" };
         AddChild(_textLayer);
@@ -270,10 +273,10 @@ public partial class AreaInventoryGridArea : Control
     public void SetLook(AreaInventoryArtLook? look)
     {
         if (ReferenceEquals(look, Look)) return;
-        Look = look; _takeAllDown = false; _arrangeDown = false; _cycleDown = null; _heroToggleDown = null; QueueRedraw();
+        Look = look; _takeAllDown = false; _arrangeDown = false; _cycleDown = null; _heroToggleDown = null; _statArtDown = false; QueueRedraw();
         // ARC-UI-1194: the textures of a look this view no longer shows are let go.
         if (_onTextureChanged is { } handler)
-            foreach (var texture in _watched.Where(texture => look is null || !look.Art.Values.Contains(texture)).ToArray()) { texture.Changed -= handler; _watched.Remove(texture); }
+            foreach (var texture in _watched.Where(texture => look is null || !look.Textures.Contains(texture)).ToArray()) { texture.Changed -= handler; _watched.Remove(texture); }
     }
 
     // ARC-UI-148: the pack's frames are area-resampled at a window's own device scale (InterfaceResample): the frame scale times the canvas transform's and the
@@ -288,7 +291,7 @@ public partial class AreaInventoryGridArea : Control
     {
         _deviceScale ??= DeviceScale;
         _onTextureChanged ??= () => { if (GodotObject.IsInstanceValid(this)) QueueRedraw(); };
-        foreach (var texture in look.Art.Values)
+        foreach (var texture in look.Textures)
         {
             if (texture is not HdInterfaceTexture hd) continue;
             hd.ScaleSource = _deviceScale;
@@ -339,13 +342,15 @@ public partial class AreaInventoryGridArea : Control
     public void Hold(AreaInventoryHeld? held) { Held = held; QueueRedraw(); }
 
     /// <summary>ARC-UI-029: while the quantity window asks, a press on the doll or grid does nothing (the original's mode 13, QW6).</summary>
-    internal bool Blocked { get; set; }
+    private bool _blocked;
+    /// <summary>A modal is open: hover frames drop, so a change redraws.</summary>
+    internal bool Blocked { get => _blocked; set { if (_blocked == value) return; _blocked = value; QueueRedraw(); } }
 
     public override void _GuiInput(InputEvent @event)
     {
         if (@event is InputEventMouseMotion motion)
         {
-            _pointer = motion.Position; _movedAt = Time.GetTicksMsec(); _stillReported = false;
+            PointerTo(motion.Position); _movedAt = Time.GetTicksMsec(); _stillReported = false;
             StatHoverAt(motion.Position / _scale);
             TrackGamble();
             if (Held is not null) QueueRedraw();
@@ -398,9 +403,113 @@ public partial class AreaInventoryGridArea : Control
     internal void ResetStill() { _stillItem = null; _stillReported = true; }
 
     /// <summary>ARC-UI-052: the window opened: the holder's grid starts at its top (0x5731FA sets the scroll to 0 at every open).</summary>
-    internal void ResetLoot() { _lootHolder = null; _lootScroll = 0; _takeAllDown = false; _bodyDoll = false; _toggleDown = null; _heroDoll = false; _heroToggleDown = null; _arrangeDown = false; _cycleDown = null; _statDown = null; _statHover = null; }
+    internal void ResetLoot() { _lootHolder = null; _lootScroll = 0; _takeAllDown = false; _bodyDoll = false; _toggleDown = null; _heroDoll = false; _heroToggleDown = null; _arrangeDown = false; _cycleDown = null; _statDown = null; _statHover = null; _statArtDown = false; _pointerOver = false; }
 
-    /// <summary>ARC-UI-072: the doll or bag button was pressed and released over it (0x573986 sets the toggle, 0x57393B clears it).</summary>
+    public override void _Notification(int what)
+    {
+        // ARC-UI-3370: the pointer left the frame (for another control or off the window), or the window was hidden: no button is under it.
+        if (what != NotificationMouseExit && (what != NotificationVisibilityChanged || IsVisibleInTree())) return;
+        if (!_pointerOver) return;
+        _pointerOver = false; QueueRedraw();
+    }
+
+    // ARC-UI-3370: the pointer at a point of the control; redraws when the button under it changes (its hover frame, or a held button's up frame once the pointer is off it).
+    private void PointerTo(Vector2 position)
+    {
+        var before = ButtonUnderPointer();
+        _pointer = position; _pointerOver = true;
+        if (before != ButtonUnderPointer()) QueueRedraw();
+    }
+
+    /// <summary>ARC-UI-3370: a pointer move to a point of the frame (the self-test drives it).</summary>
+    internal void MoveAt(Vector2 frame) => PointerTo(frame * _scale);
+
+    private AreaWindowButton? ButtonUnderPointer() => _pointerOver && !Blocked && _view is not null ? PushButtonAt(_pointer / _scale) : null;
+
+    /// <summary>ARC-UI-3370: the push button drawn from art under a point of the frame (the buttons whose frames follow the pointer), or null; the radio pairs are not asked, their frames follow their choice only.</summary>
+    internal AreaWindowButton? PushButtonAt(Vector2 frame)
+    {
+        if (Look is null) return null;
+        if (CycleAt(frame) is { } cycle) return cycle == 0 ? AreaWindowButton.CycleLeft : AreaWindowButton.CycleRight;
+        if (ArrangeAt(frame)) return AreaWindowButton.Arrange;
+        if (LootLook && LootHit(frame).TakeAll) return AreaWindowButton.TakeAll;
+        if (!AreaStatHotSpots.HeroShown(LookMode, HeroDoll)) return null;
+        foreach (var weapon in new[] { true, false })
+        {
+            var (x, y) = AreaStatHotSpots.ArtButton(LookMode, weapon);
+            if (Look.Art.GetValueOrDefault(weapon ? AreaStatHotSpots.WeaponArt : AreaStatHotSpots.ArmourArt) is { } art
+                && new Rect2(x, y, art.GetWidth(), art.GetHeight()).HasPoint(frame)) return weapon ? AreaWindowButton.StatWeapon : AreaWindowButton.StatArmour;
+        }
+        return null;
+    }
+
+    private AreaWindowButton? HeldPushButton => _arrangeDown ? AreaWindowButton.Arrange
+        : _cycleDown is { } cycle ? cycle == 0 ? AreaWindowButton.CycleLeft : AreaWindowButton.CycleRight
+        : _takeAllDown ? AreaWindowButton.TakeAll
+        : _statArtDown ? _statDown == AreaStatTarget.HeroWeapon ? AreaWindowButton.StatWeapon : AreaWindowButton.StatArmour
+        : null;
+
+    private bool AnyButtonHeld => _arrangeDown || _cycleDown is not null || _takeAllDown || _statDown is not null || _toggleDown is not null || _heroToggleDown is not null;
+
+    /// <summary>ARC-UI-3370 (IW48): the frame of its art that <paramref name="button"/> shows now (<see cref="AreaArtButtonFrames"/>); the bag buttons are chosen at every open.</summary>
+    internal int ButtonFrame(AreaWindowButton button)
+    {
+        var frames = Look?.ButtonFrames.GetValueOrDefault(ArtOf(button))?.Count ?? 1;
+        return button switch
+        {
+            AreaWindowButton.HeroDoll => AreaArtButtonFrames.Radio(frames, HeroDoll),
+            AreaWindowButton.HeroBag => AreaArtButtonFrames.Radio(frames, !HeroDoll),
+            AreaWindowButton.PartnerDoll => AreaArtButtonFrames.Radio(frames, BodyDoll),
+            AreaWindowButton.PartnerBag => AreaArtButtonFrames.Radio(frames, !BodyDoll),
+            _ => AreaArtButtonFrames.Push(frames, HeldPushButton == button, ButtonUnderPointer() == button, AnyButtonHeld),
+        };
+    }
+
+    internal static int ArtOf(AreaWindowButton button) => button switch
+    {
+        AreaWindowButton.Arrange => AreaInventoryArtLayout.ArrangeArt,
+        AreaWindowButton.TakeAll => AreaLootArtLayout.TakeAllArt,
+        AreaWindowButton.CycleLeft => AreaBarterArtLayout.CycleLeftArt,
+        AreaWindowButton.CycleRight => AreaBarterArtLayout.CycleRightArt,
+        AreaWindowButton.StatWeapon => AreaStatHotSpots.WeaponArt,
+        AreaWindowButton.StatArmour => AreaStatHotSpots.ArmourArt,
+        AreaWindowButton.HeroDoll or AreaWindowButton.PartnerDoll => AreaLootArtLayout.DollButtonArt,
+        _ => AreaLootArtLayout.BagButtonArt,
+    };
+
+    /// <summary>ARC-UI-3370: the middle of a push button's art at its place in this window, in frame units (the self-test drives it).</summary>
+    internal Vector2 ButtonCentreForSelfTest(AreaWindowButton button)
+    {
+        (float X, float Y) at = button switch
+        {
+            AreaWindowButton.Arrange => (AreaInventoryArtLayout.ArrangeButton.X, AreaInventoryArtLayout.ArrangeButton.Y),
+            AreaWindowButton.TakeAll => (AreaLootArtLayout.TakeAll.X, AreaLootArtLayout.TakeAll.Y),
+            AreaWindowButton.CycleLeft => (AreaBarterArtLayout.CycleLeft.X, AreaBarterArtLayout.CycleLeft.Y),
+            AreaWindowButton.CycleRight => (AreaBarterArtLayout.CycleRight.X, AreaBarterArtLayout.CycleRight.Y),
+            AreaWindowButton.StatWeapon or AreaWindowButton.StatArmour => AreaStatHotSpots.ArtButton(LookMode, button == AreaWindowButton.StatWeapon),
+            _ => throw new ArgumentOutOfRangeException(nameof(button), button, "a push button"),
+        };
+        var art = Look!.Art[ArtOf(button)];
+        return new(at.X + art.GetWidth() / 2f, at.Y + art.GetHeight() / 2f);
+    }
+
+    /// <summary>ARC-UI-3370: the buttons the last redraw drew, each with the frame it took, for the self-test.</summary>
+    internal IReadOnlyDictionary<AreaWindowButton, int> ButtonsDrawnForSelfTest => _buttonsDrawn;
+    private readonly Dictionary<AreaWindowButton, int> _buttonsDrawn = [];
+
+    // ARC-UI-3370: a button at its place with the frame of its state: the kit's face for that frame, else the art's frame (the HD pack's redraw or the Legacy pixels).
+    private void DrawButton(AreaInventoryArtLook look, AreaWindowButton button, float x, float y)
+    {
+        var art = ArtOf(button);
+        if (look.Art.GetValueOrDefault(art) is not { } texture) return;
+        var frame = ButtonFrame(button);
+        _buttonsDrawn[button] = frame;
+        if (Ring(art, x, y, frame)) return;
+        if (frame > 0 && look.ButtonFrames.GetValueOrDefault(art) is { } frames && frame < frames.Count) texture = frames[frame];
+        DrawTextureRect(texture, new Rect2(x * _scale, y * _scale, texture.GetWidth() * _scale, texture.GetHeight() * _scale), false);
+    }
+
+    /// <summary>ARC-UI-072: the doll or bag button was pressed (0x573986 sets the toggle, 0x57393B clears it).</summary>
     internal void SetBodyDoll(bool doll) { if (_bodyDoll == doll) return; _bodyDoll = doll; QueueRedraw(); }
 
     /// <summary>ARC-UI-072: the toggle button under <paramref name="frame"/>, or null (sized by its art).</summary>
@@ -412,7 +521,7 @@ public partial class AreaInventoryGridArea : Control
             : AreaLootArtLayout.ToggleHit(frame.X, frame.Y, (doll.GetWidth(), doll.GetHeight()), (bag.GetWidth(), bag.GetHeight()));
     }
 
-    /// <summary>ARC-UI-1918: the hero's doll or bag button was pressed and released over it (the button handler sets the toggle on the doll button and clears it on the bag button, ledger IW45).</summary>
+    /// <summary>ARC-UI-1918: the hero's doll or bag button was pressed (the button handler sets the toggle on the doll button and clears it on the bag button, ledger IW45).</summary>
     internal void SetHeroDoll(bool doll) { if (_heroDoll == doll) return; _heroDoll = doll; QueueRedraw(); }
 
     /// <summary>ARC-UI-1918: the hero's toggle button under <paramref name="frame"/> (true the doll button, false the bag button), or null (sized by its art).</summary>
@@ -465,12 +574,15 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>A left press at a point of the frame (the self-test drives it too).</summary>
     internal void PressAt(Vector2 frame)
     {
-        _arrangeDown = false; _cycleDown = null; _heroToggleDown = null; _statDown = null;
+        _arrangeDown = false; _cycleDown = null; _heroToggleDown = null; _statDown = null; _statArtDown = false; _takeAllDown = false; _toggleDown = null;
+        PointerTo(frame * _scale);
+        QueueRedraw();
         if (Held is not null || _view is null) return;
         // ARC-UI-1918 (0x573850): the hero's toggle buttons are the button system's (the button handler), served in every mode that makes them (1 to 4, the See Contents window too); the press takes the press sound.
-        if (HeroToggleAt(frame) is { } heroToggle) { _heroToggleDown = heroToggle; SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.PressSound); QueueRedraw(); return; }
+        // ARC-UI-3370 (IW48): the pair is a radio: the press itself chooses, the release does nothing more.
+        if (HeroToggleAt(frame) is { } heroToggle) { _heroToggleDown = heroToggle; SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.PressSound); SetHeroDoll(heroToggle); return; }
         // ARC-UI-1924 (IW46): the stat hot spots are buttons of the button system too (no sound), served in every mode that makes them; the stat lines come on their release.
-        if (StatAt(frame) is { } stat) { _statDown = stat; return; }
+        if (StatAt(frame) is { } stat) { _statDown = stat; _statArtDown = PushButtonAt(frame) is AreaWindowButton.StatWeapon or AreaWindowButton.StatArmour; return; }
         // ARC-RES-1327 (ledger XR16): the See Contents window (mode 4) is not served by the left press of modes 0 to 3 (0x573850 skips it for modes 4, 5 and 6): nothing is picked, not even by a
         // spell or an item cursor, and no toggle or Take all is pressed. The arrange button is the button system's (a press on it is served above all).
         if (Mode == AreaInventoryMode.Contents && !ArrangeAt(frame)) { QueueRedraw(); return; }
@@ -481,7 +593,7 @@ public partial class AreaInventoryGridArea : Control
             if (LootLook)
             {
                 _toggleDown = ToggleAt(frame);
-                if (_toggleDown is not null) { QueueRedraw(); return; }
+                if (_toggleDown is { } aimed) { SetBodyDoll(aimed); return; }
                 if (AreaLootArtLayout.Press(_view, LootHit(frame)) is { } lootPicked) Callable.From(() => ItemPicked?.Invoke(lootPicked)).CallDeferred();
                 return;
             }
@@ -514,6 +626,7 @@ public partial class AreaInventoryGridArea : Control
             Held = _toggleDown is null ? AreaLootArtLayout.Press(_view, hit) : null;
         }
         else Held = AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y));
+        if (_toggleDown is { } chosen) SetBodyDoll(chosen);
         QueueRedraw();
     }
 
@@ -587,6 +700,9 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>A left release at a point of the frame: the held item's drop, then the cursor is empty.</summary>
     internal void ReleaseAt(Vector2 frame)
     {
+        // ARC-UI-3370: the released button shows its state under the pointer again.
+        PointerTo(frame * _scale);
+        QueueRedraw();
         if (_cycleDown is { } pressed)
         {
             // ARC-UI-1120: the cycle button acts on its release over it, with its release sound; the window changes follower on the next frame.
@@ -601,19 +717,15 @@ public partial class AreaInventoryGridArea : Control
         if (_statDown is { } statPressed)
         {
             // ARC-UI-1924 (IW46): a hot spot acts on its release over it (message subtype 0): the bar goes to the message mode and the stat lines are shown.
-            _statDown = null;
+            _statDown = null; _statArtDown = false;
             if (StatAt(frame) == statPressed) Callable.From(() => StatRequested?.Invoke(StatRequest(statPressed, release: true))).CallDeferred();
             return;
         }
         if (_heroToggleDown is { } heroPressed)
         {
-            // ARC-UI-1918: a toggle button acts on its release over it, with its release sound (3001).
+            // ARC-UI-1918: the press already chose (ARC-UI-3370); a release over the button keeps its release sound (3001).
             _heroToggleDown = null;
-            if (HeroToggleAt(frame) == heroPressed)
-            {
-                SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.ReleaseSound);
-                SetHeroDoll(heroPressed);
-            }
+            if (HeroToggleAt(frame) == heroPressed) SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.ReleaseSound);
             return;
         }
         if (_arrangeDown)
@@ -629,11 +741,10 @@ public partial class AreaInventoryGridArea : Control
         }
         if (!LootLook && !BarterLook) _toggleDown = null;
         if (!LootLook) _takeAllDown = false;
-        if ((LootLook || BarterLook) && _toggleDown is { } toggle)
+        if ((LootLook || BarterLook) && _toggleDown is not null)
         {
-            // ARC-UI-072: a toggle button acts on its release over it.
+            // ARC-UI-3370: the press already chose the view; the release of that press does nothing else.
             _toggleDown = null;
-            if (ToggleAt(frame) == toggle) SetBodyDoll(toggle);
             return;
         }
         if (LootLook && _takeAllDown)
@@ -747,6 +858,7 @@ public partial class AreaInventoryGridArea : Control
     {
         _runs.Clear();
         _ringItems.Clear(); _heldPaints.Clear(); _holding = false;
+        _lensRing.Clear();
         DrawFrame();
         _rings.Show(_ringItems);
         _heldLayer.Set(_heldPaints);
@@ -758,6 +870,7 @@ public partial class AreaInventoryGridArea : Control
 
     // ARC-UI-3347: the small ringed buttons draw from the kit through the round-part layer (their cut and shadow); the item on the cursor then goes to a layer over it, so a button never covers it.
     private readonly AreaKitRoundPartsLayer _rings = new();
+    private readonly AreaKitLensRingView _lensRing = new();
     private readonly PaintLayer _heldLayer = new() { Name = "Held" };
     private readonly List<AreaKitRoundPartsLayer.Item> _ringItems = [];
     private readonly List<Action<CanvasItem>> _heldPaints = [];
@@ -766,18 +879,26 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>ARC-UI-3347: the buttons the last redraw drew from the kit, for the self-test.</summary>
     internal IReadOnlyList<int> RingsShownForSelfTest => _rings.ShownForSelfTest;
 
-    /// <summary>ARC-UI-3347: true when the button <paramref name="art"/> at (<paramref name="x"/>, <paramref name="y"/>) of the frame takes its kit face (the original frame 0, as the frame draws these buttons).</summary>
-    private bool Ring(int art, float x, float y)
+    /// <summary>ARC-UI-3347: true when the button <paramref name="art"/> at (<paramref name="x"/>, <paramref name="y"/>) of the frame takes its kit face of the original frame <paramref name="frame"/> (ARC-UI-3370).</summary>
+    private bool Ring(int art, float x, float y, int frame = 0)
     {
-        if (!IsInsideTree() || AreaKitRingFaces.Face(art, 0, GetViewportRect().Size) is not { } face || AreaKitRoundPartsLayer.KitItem(art, face, (x, y), _scale) is not { } item) return false;
+        if (!IsInsideTree() || AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is not { } face || AreaKitRoundPartsLayer.KitItem(art, face, (x, y), _scale) is not { } item) return false;
         _ringItems.Add(item);
         return true;
+    }
+
+    /// <summary>ARC-UI-3296: the lens's ring over the round view: the kit's part once, else the lens art.</summary>
+    private void LensRing(int art, float x, float y, Action<int, float, float> drawArt)
+    {
+        if (_lensRing.Show(art, x, y, _scale)) return;
+        _lensRing.UseArt();
+        drawArt(art, x, y);
     }
 
     // A draw of the frame, or of the held item over the ringed buttons while any of them is the kit's.
     private void Paint(Action<CanvasItem> paint)
     {
-        if (_holding && _ringItems.Count > 0) _heldPaints.Add(paint);
+        if (_holding && (_ringItems.Count > 0 || _lensRing.Part is not null)) _heldPaints.Add(paint);
         else paint(this);
     }
 
@@ -807,6 +928,7 @@ public partial class AreaInventoryGridArea : Control
 
     private void DrawFrame()
     {
+        _buttonsDrawn.Clear();
         if (LootLook || BarterLook) { DrawLoot(Look!); return; }
         if (Look is { } look) { DrawOriginal(look); return; }
         var line = new Color(.35f, .4f, .45f);
@@ -889,7 +1011,11 @@ public partial class AreaInventoryGridArea : Control
             }
             var (x, y, w, h) = AreaInventoryArtLayout.Place(rect, texture.GetWidth(), texture.GetHeight());
             var placed = origin is { } at ? new Rect2(at + new Vector2(x - rect.X, y - rect.Y) * _scale, new Vector2(w, h) * _scale) : Scaled(x, y, w, h);
-            Paint(canvas => canvas.DrawTextureRect(texture, placed, false));
+            Paint(canvas =>
+            {
+                canvas.DrawTextureRect(texture, placed, false);
+                if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, placed, texture);
+            });
         }
         // ARC-UI-3037: over the kit's background (the paper doll and the pack, also of the identify and repair windows) the window draws neither of its own background arts; the view window's art, items and text stay.
         if (AreaGameBarPanel.KitBackgroundWindow != SteamwovenKitWindow.Inventory)
@@ -900,7 +1026,7 @@ public partial class AreaInventoryGridArea : Control
         else AreaKitStandIns.Inventory(this, _scale);
         // ARC-UI-054: the view window's art over the round view (0x551080 draws it after the copy, IW33).
         var (holeX, holeY) = AreaInventoryHole.Corner(AreaInventoryMode.Own);
-        if (!AreaLensPlace.SurfaceRing) Art(AreaInventoryHole.Art(AreaInventoryMode.Own), holeX, holeY); // ARC-UI-3101: the kit surface carries the ring
+        LensRing(AreaInventoryHole.Art(AreaInventoryMode.Own), holeX, holeY, Art);
         var fonts = look.Fonts;
         if (_view is null) return;
         // ARC-UI-1765 (0x576520 modes 5 and 6): the NPC's image at half its size, then its quote line in its rectangle; the weight lines are mode 0's alone (IW24) and the boxes are not made (IW19).
@@ -943,13 +1069,13 @@ public partial class AreaInventoryGridArea : Control
             Line(fonts?.Rating, ratings.Damage.ToString(System.Globalization.CultureInfo.InvariantCulture), AreaInventoryArtLayout.DamageRatingBox, AreaArtLabel.Alignment.Right, middle: false);
             Line(fonts?.Rating, ratings.Armour.ToString(System.Globalization.CultureInfo.InvariantCulture), AreaInventoryArtLayout.ArmourRatingBox, AreaArtLabel.Alignment.Left, middle: false);
         }
-        // ARC-DEV-339: the arrange button, drawn with its first frame as the other buttons are.
-        Art(AreaInventoryArtLayout.ArrangeArt, AreaInventoryArtLayout.ArrangeButton.X, AreaInventoryArtLayout.ArrangeButton.Y);
+        // ARC-DEV-339: the arrange button (ARC-UI-3370: every button here takes the frame of its state).
+        DrawButton(look, AreaWindowButton.Arrange, AreaInventoryArtLayout.ArrangeButton.X, AreaInventoryArtLayout.ArrangeButton.Y);
         // ARC-UI-1924 (IW46): the hot spots' art buttons 676 and 677 beside the damage and armour numbers (visible in the windows of modes 0, 5 and 6).
         foreach (var weapon in new[] { true, false })
         {
             var (bx, by) = AreaStatHotSpots.ArtButton(AreaInventoryMode.Own, weapon);
-            Art(weapon ? AreaStatHotSpots.WeaponArt : AreaStatHotSpots.ArmourArt, bx, by);
+            DrawButton(look, weapon ? AreaWindowButton.StatWeapon : AreaWindowButton.StatArmour, bx, by);
         }
         // ARC-UI-1765: the remembered item's cells are filled before its art is drawn (the redraw 0x576520 tests the remembered object 0x681458 in its grid pass).
         if (service is not null && AreaServiceArtLayout.SelectedRect(_view, service.Selected) is { } selected)
@@ -1011,6 +1137,7 @@ public partial class AreaInventoryGridArea : Control
             if (kit && AreaGameBarPanel.KitCover(number) is { } cover)
             {
                 DrawTextureRect(cover.Texture, Scaled(x, y, (float)cover.Width, (float)cover.Height), false);
+                if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, Scaled(x, y, (float)cover.Width, (float)cover.Height), cover.Texture);
                 coversFromKit.Add(number);
                 return;
             }
@@ -1035,18 +1162,26 @@ public partial class AreaInventoryGridArea : Control
             var (from, to) = (Math.Max(y, clipTop), Math.Min(y + h, clipBottom));
             if (to <= from) return;
             var ratio = texture.GetHeight() / h;
-            Paint(canvas => canvas.DrawTextureRectRegion(texture, Scaled(x, from, w, to - from), new Rect2(0, (from - y) * ratio, texture.GetWidth(), (to - from) * ratio)));
+            Paint(canvas =>
+            {
+                canvas.DrawTextureRectRegion(texture, Scaled(x, from, w, to - from), new Rect2(0, (from - y) * ratio, texture.GetWidth(), (to - from) * ratio));
+                if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, Scaled(x, from, w, to - from), texture);
+            });
         }
         // ARC-UI-3033: over a complete kit background of the barter window the frame's own background art (the merchant's side, and the hero's inventory below) is not drawn; the loot window's kit (ARC-UI-3032) is the bool above.
         var barterKit = _kit;
-        void Overlay(AreaKitOverlay overlay, float x, float y) => DrawTextureRect(overlay.Texture, Scaled(x, y, (float)overlay.UnitWidth, (float)overlay.UnitHeight), false);
+        void Overlay(AreaKitOverlay overlay, float x, float y)
+        {
+            DrawTextureRect(overlay.Texture, Scaled(x, y, (float)overlay.UnitWidth, (float)overlay.UnitHeight), false);
+            if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, Scaled(x, y, (float)overlay.UnitWidth, (float)overlay.UnitHeight), overlay.Texture);
+        }
         _kitDraw = (barterKit is null, barterKit is null, false, false);
         IReadOnlyList<int>? backgrounds = barterKit is not null ? [] : barter is not null ? null : SteamwovenKitComposer.LootBackgroundArts(kit);
         LootDrawForSelfTest = (backgrounds ?? [barter!.Background, AreaInventoryArtLayout.PackArt], coversFromKit);
         if (barterKit is not null) KitFields(barter is not null);
         else if (backgrounds is null || backgrounds.Contains(AreaLootArtLayout.LootArt)) Background(look, barter?.Background ?? AreaLootArtLayout.LootArt, LookMode);
         var (holeX, holeY) = AreaInventoryHole.Corner(LookMode);
-        if (!_menuUp) Art(AreaInventoryHole.Art(LookMode), holeX, holeY);
+        if (!_menuUp) LensRing(AreaInventoryHole.Art(LookMode), holeX, holeY, Art);
         // ARC-UI-1908 (0x576520 modes 1-4, IW27): a portrait the image function answers is drawn at its own size at the image's corner by 0x4CE470; PROJECT: a portrait file that
         // did not read leaves the flag-and-race art in its place, so the window is not empty.
         if (view.HolderPortrait is { } portraitId && PortraitTextures?.Invoke(portraitId) is { } portrait)
@@ -1162,33 +1297,33 @@ public partial class AreaInventoryGridArea : Control
                 item.Name, shownTop, shownBottom);
         }
         // ARC-DEV-339: the arrange button every mode makes (IW30), the barter window's too.
-        Art(AreaInventoryArtLayout.ArrangeArt, AreaInventoryArtLayout.ArrangeButton.X, AreaInventoryArtLayout.ArrangeButton.Y);
-        // ARC-UI-1120 (BW6): the follower's cycle buttons, drawn with their first frame as the other art buttons are.
+        DrawButton(look, AreaWindowButton.Arrange, AreaInventoryArtLayout.ArrangeButton.X, AreaInventoryArtLayout.ArrangeButton.Y);
+        // ARC-UI-1120 (BW6): the follower's cycle buttons.
         if (barter is not null && CycleShown)
         {
-            Art(AreaBarterArtLayout.CycleLeftArt, AreaBarterArtLayout.CycleLeft.X, AreaBarterArtLayout.CycleLeft.Y);
-            Art(AreaBarterArtLayout.CycleRightArt, AreaBarterArtLayout.CycleRight.X, AreaBarterArtLayout.CycleRight.Y);
+            DrawButton(look, AreaWindowButton.CycleLeft, AreaBarterArtLayout.CycleLeft.X, AreaBarterArtLayout.CycleLeft.Y);
+            DrawButton(look, AreaWindowButton.CycleRight, AreaBarterArtLayout.CycleRight.X, AreaBarterArtLayout.CycleRight.Y);
         }
-        if (barter is null && AreaLootArtLayout.TakeAllShown(Mode)) Art(AreaLootArtLayout.TakeAllArt, AreaLootArtLayout.TakeAll.X, AreaLootArtLayout.TakeAll.Y);
-        // ARC-UI-072: the doll and bag buttons (IW30), drawn with their first frame; the chosen view is the one on show.
+        if (barter is null && AreaLootArtLayout.TakeAllShown(Mode)) DrawButton(look, AreaWindowButton.TakeAll, AreaLootArtLayout.TakeAll.X, AreaLootArtLayout.TakeAll.Y);
+        // ARC-UI-072: the doll and bag buttons (IW30); the one of the view on show is down.
         if (TogglesShown)
         {
             var (dollButton, bagButton) = barter is not null ? (AreaBarterArtLayout.DollButton, AreaBarterArtLayout.BagButton) : (AreaLootArtLayout.DollButton, AreaLootArtLayout.BagButton);
-            Art(AreaLootArtLayout.DollButtonArt, dollButton.X, dollButton.Y);
-            Art(AreaLootArtLayout.BagButtonArt, bagButton.X, bagButton.Y);
+            DrawButton(look, AreaWindowButton.PartnerDoll, dollButton.X, dollButton.Y);
+            DrawButton(look, AreaWindowButton.PartnerBag, bagButton.X, bagButton.Y);
         }
         // ARC-UI-1918 (IW30): the hero's own doll and bag buttons at (713, 37) and (751, 37), the same arts, in the windows of modes 1 to 4.
         if (HeroTogglesShown)
         {
-            Art(AreaLootArtLayout.DollButtonArt, AreaHeroDollToggle.DollButton.X, AreaHeroDollToggle.DollButton.Y);
-            Art(AreaLootArtLayout.BagButtonArt, AreaHeroDollToggle.BagButton.X, AreaHeroDollToggle.BagButton.Y);
+            DrawButton(look, AreaWindowButton.HeroDoll, AreaHeroDollToggle.DollButton.X, AreaHeroDollToggle.DollButton.Y);
+            DrawButton(look, AreaWindowButton.HeroBag, AreaHeroDollToggle.BagButton.X, AreaHeroDollToggle.BagButton.Y);
         }
         // ARC-UI-1924 (IW46): the hero's hot spots' art buttons at (374, 318) and (599, 319): made hidden by the open, shown with the hero's doll toggle.
         if (HeroDoll)
             foreach (var weapon in new[] { true, false })
             {
                 var (bx, by) = AreaStatHotSpots.ArtButton(Mode, weapon);
-                Art(weapon ? AreaStatHotSpots.WeaponArt : AreaStatHotSpots.ArmourArt, bx, by);
+                DrawButton(look, weapon ? AreaWindowButton.StatWeapon : AreaWindowButton.StatArmour, bx, by);
             }
         if (Held is { } held)
         {
@@ -1210,10 +1345,19 @@ public partial class AreaInventoryGridArea : Control
     }
 }
 
+/// <summary>ARC-UI-3370: the art buttons of the inventory, loot and barter frame whose frames follow their state.</summary>
+internal enum AreaWindowButton { Arrange, TakeAll, CycleLeft, CycleRight, StatWeapon, StatArmour, HeroDoll, HeroBag, PartnerDoll, PartnerBag }
+
 /// <summary>ARC-UI-051: the inventory window's original look for the frame: the interface arts by number, an item's inventory art by
 /// entity (null when it does not read) and the line texts.</summary>
 public sealed record AreaInventoryArtLook(IReadOnlyDictionary<int, Texture2D> Art, Func<string, Texture2D?> ItemArt, AreaInventoryTexts Texts)
 {
+    /// <summary>ARC-UI-3370: every frame of the window's button arts (<see cref="AreaArtButtonFrames.ButtonArts"/>), by art; frame 0 is <see cref="Art"/>'s own texture. An art without an entry has one frame.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<Texture2D>> ButtonFrames { get; init; } = new Dictionary<int, IReadOnlyList<Texture2D>>();
+
+    /// <summary>The textures of the look: the arts and the buttons' further frames.</summary>
+    public IEnumerable<Texture2D> Textures => Art.Values.Concat(ButtonFrames.Values.SelectMany(frames => frames.Skip(1)));
+
     /// <summary>ARC-UI-052: the loot window's own arts read (<see cref="AreaInventoryArtContent.LootArtReady"/>).</summary>
     public bool LootReady { get; init; }
 

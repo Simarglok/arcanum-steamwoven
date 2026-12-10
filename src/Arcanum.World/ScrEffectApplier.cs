@@ -241,11 +241,18 @@ internal static class ScrEffectApplier
     /// </summary>
     public static bool ApplyCreations(GameSessionOwner session, ScrEffects effects, ScrCreationHost? host)
     {
-        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects);
-        if (effects.Creations.Count == 0) return true;
+        ArgumentNullException.ThrowIfNull(effects);
+        return ApplyCreations(session, effects.Creations, host);
+    }
+
+    /// <summary>ARC-SCRIPT-4358: the same creation step over a list of requests (one create object applied at its line, or a run's).</summary>
+    public static bool ApplyCreations(GameSessionOwner session, IReadOnlyList<ScrCreateRequest> creations, ScrCreationHost? host)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(creations);
+        if (creations.Count == 0) return true;
         if (host is null) return false;
         var world = host.World;
-        foreach (var request in effects.Creations)
+        foreach (var request in creations)
         {
             if (world.Item(request.Prototype) is null)
             {

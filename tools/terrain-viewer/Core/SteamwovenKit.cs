@@ -27,6 +27,9 @@ public sealed class SteamwovenKitSet
 
     public int Count => _parts.Count;
 
+    /// <summary>ARC-UI-4215: the ids the manifest listed and the read left out (a bad record, a baked size that is not the master size times the step, no file).</summary>
+    public IReadOnlyCollection<string> LeftOut { get; private set; } = [];
+
     /// <summary>ARC-DEV-3475: where a part the composer asked this set for and did not get is logged (once per part id, <see cref="SteamwovenKitSkips"/>); none for a set nobody listens to.</summary>
     public SteamwovenKitSkips? Skips { get; set; }
 
@@ -102,7 +105,7 @@ public sealed class SteamwovenKitSet
                 parts[id!] = new SteamwovenKitPart(id!, width, height);
             }
             if (skipped.Count > 0) problem = $"{FolderName(step)}: left out {string.Join(", ", skipped.Take(8))}{(skipped.Count > 8 ? $" and {skipped.Count - 8} more" : "")}";
-            return new SteamwovenKitSet(step, directory, parts);
+            return new SteamwovenKitSet(step, directory, parts) { LeftOut = skipped };
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or FormatException or ArgumentOutOfRangeException)
         {
@@ -137,9 +140,14 @@ public sealed class SteamwovenKitSet
 public sealed class SteamwovenKitSkips(Action<string> write)
 {
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Id, SteamwovenStep Step), string> _reasons = [];
+
+    /// <summary>ARC-UI-4215: the reason the part was first skipped for at this step, or null.</summary>
+    public string? ReasonOf(string id, SteamwovenStep step) => _reasons.GetValueOrDefault((id, step));
 
     public void Report(string id, SteamwovenStep step, string reason)
     {
+        _reasons.TryAdd((id, step), reason);
         if (_seen.Add(id)) write($"ARC-DEV-3475 kit: {id} skipped at {SteamwovenKitSet.FolderName(step)} ({reason}); the HD pack's frame (the Legacy art where the pack lacks it) or the window's stand-in is drawn");
     }
 }

@@ -520,7 +520,7 @@ public sealed class AreaUseScriptHostTests
         });
     }
     // ARC-WORLD-081: an open map for the create action: every step stays on the map and every path is the straight walk.
-    private sealed class OpenMap : Arcanum.Simulation.Items.IDropMap
+    internal sealed class OpenMap : Arcanum.Simulation.Items.IDropMap
     {
         private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
         public CellCoord? Step(CellCoord from, int rotation) => rotation == 8 ? from : new(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y);
@@ -676,7 +676,7 @@ public sealed class AreaUseScriptHostTests
             var before = session.QueryClockSnapshot().GameTimestampMs;
             var ran = host.Run(Gate(776), session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
-            CollectionAssert.AreEqual(new[] { new ScrFade(12, 0, 3, 0) }, ran.Run!.Effects.Fades.ToArray());
+            Assert.AreEqual(0, ran.Run!.Effects.Fades.Count, "ARC-SCRIPT-4370: the fade applied at its line, none is collected");
             Assert.AreEqual(before + 12_000, session.QueryClockSnapshot().GameTimestampMs);
             CollectionAssert.AreEqual(new[] { new AreaScriptFade(12_000, 3, 0, 0, 0) }, host.TakeFades().ToArray());
             Assert.AreEqual(0, host.TakeFades().Count, "taken once");
@@ -697,8 +697,8 @@ public sealed class AreaUseScriptHostTests
             var ran = host.Run(Gate(783), session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             var sounds = host.TakeSounds();
-            CollectionAssert.AreEqual(new[] { ScrSoundKind.Effect, ScrSoundKind.OnObject, ScrSoundKind.Effect }, sounds.Select(sound => sound.Kind).ToArray());
-            CollectionAssert.AreEqual(new[] { 2901, 2902, 2907 }, sounds.Select(sound => sound.Id).ToArray(), "the fade without a movie plays its sound after the earlier requests");
+            // ARC-SCRIPT-4370: the fade applies at its line and queues its sound then; the sound lines before it stay collected for the finish (as the heartbeat's), so its sound comes first.
+            CollectionAssert.AreEqual(new[] { 2907, 2901, 2902 }, sounds.Select(sound => sound.Id).ToArray());
             Assert.AreEqual(0, host.TakeSounds().Count, "taken once");
             Assert.AreEqual(0, host.TakeFades().Count, "a fade with no movie asks for none");
             Assert.AreEqual(1, host.TakeFadeClears());
@@ -1025,7 +1025,7 @@ public sealed class AreaUseScriptHostTests
             var ran = host.RunPlaced(tile, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(host.GlobalFlag(48), "the lines after the float ran");
-            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(host.Pc, "Help me.", host.Pc, (775 << 16) | 7) }, host.TakeFloats().ToArray());
+            CollectionAssert.AreEqual(new[] { new AreaScriptFloat(host.Pc, "Help me.", host.Pc, (775 << 16) | 7, 775, 1) }, host.TakeFloats().ToArray());
             Assert.AreEqual(0, host.TakeFloats().Count);
         });
     }
@@ -1163,7 +1163,7 @@ public sealed class AreaUseScriptHostTests
             var ran = host.Run(gate, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
             Assert.AreEqual(0, session.QueryHeroBlessings(SessionBlessingKind.Blessing)!.Count);
-            Assert.IsFalse(host.GlobalFlag(66), "the missing rule is found before anything applies, so the flag the script set before the blessing is not kept");
+            Assert.IsTrue(host.GlobalFlag(66), "the flag the script set before the blessing applied at its line (ARC-SCRIPT-4370), the blessing itself is refused");
         });
     }
 
@@ -1242,9 +1242,9 @@ public sealed class AreaUseScriptHostTests
         });
     }
 
-    // ARC-SCRIPT-3914 (ledger TZ47): a use click hands the conversation of the NPC its script names to the caller; a bed's run that asks for one applies nothing.
+    // ARC-SCRIPT-3914 (ledger TZ47): a use click hands the conversation of the NPC its script names to the caller; a bed's run that asks for one is refused at the dialog (the line before it applied at its line, ARC-SCRIPT-4370).
     [TestMethod]
-    public void A_use_click_hands_over_a_conversation_and_a_beds_run_that_asks_for_one_applies_nothing()
+    public void A_use_click_hands_over_a_conversation_and_a_beds_run_that_asks_for_one_is_refused()
     {
         WithContent(content =>
         {
@@ -1259,7 +1259,7 @@ public sealed class AreaUseScriptHostTests
             var host = new AreaUseScriptHost(session, 1, [bed], [Inventory()], content);
             var rest = host.RunBed(bed, session.Rules.Scripts);
             Assert.AreEqual((AreaBedAnswer.NotModelled, AreaScriptedUseOutcome.EffectsRejected), (rest.Answer, rest.Use.Outcome), rest.Use.Detail);
-            Assert.IsFalse(host.GlobalFlag(77), "nothing applied");
+            Assert.IsTrue(host.GlobalFlag(77), "the line before the dialog applied at its line");
         });
     }
 

@@ -26,7 +26,9 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    branch (`gh pr create --base <lower-branch>`) and says `Stacked on #P`.
 6. **Update**: merge a fresh `origin/main`, check the diff lists only your files,
    rerun what the update touches and push; for code `./arcanum smoke verify-pr`
-   must print `SMOKE verify-pr PASS`. Resolved conflicts or any other change to
+   must print `SMOKE verify-pr PASS`; when the diff touches `src/Arcanum.World`,
+   `src/Arcanum.Session` or `tools/terrain-viewer`, run `./arcanum smoke
+   viewer-tests` first (the verify fails without it). Resolved conflicts or any other change to
    the task's own diff need a new review. A stacked slice whose lower PR is not
    merged stops before this step: it merges only the lower branch, and `main`
    after the PR is retargeted.
@@ -47,4 +49,6 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    In Orca update the
    [workspace card](../../../docs/workflow/orca.md#the-workspace-card) at the PR
    and at the end; a worker reports to its coordinator as its preamble says.
-   Then stop.
+   In an Orca task worker, after the merge and before `worker_done`, run
+   `./arcanum tidy --apply` (removes this workspace's ignored `bin/` and `obj/`,
+   [cleanup](../../../docs/workflow/orca.md#cleanup)). Then stop.

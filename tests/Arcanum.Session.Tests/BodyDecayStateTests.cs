@@ -20,6 +20,13 @@ public sealed class BodyDecayStateTests
     {
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => facts ?? Plain;
         public CellCoord? BodyCell(SessionMapId map, string entity) => cell;
+        public Func<string, bool>? MayDestroy { get; init; }
+        public List<string> Asked { get; } = [];
+        public bool BodyMayDestroy(SessionMapId map, string entity)
+        {
+            Asked.Add(entity);
+            return MayDestroy?.Invoke(entity) ?? true;
+        }
     }
 
     private static SessionLifeTarget Target(string entity, LifeFacts? facts = null) => SessionLifeTarget.Critter(entity, facts ?? Plain, LifeState.Unharmed);
@@ -104,6 +111,52 @@ public sealed class BodyDecayStateTests
         foreach (var gone in new[] { "ghost", "hidden", "both" }) Assert.IsTrue(owner.IsItemDestroyed(gone), gone);
         Assert.IsFalse(owner.IsItemDestroyed("bread") || owner.IsItemDestroyed("cursed"));
         CollectionAssert.AreEquivalent(new[] { "bread", "cursed" }, owner.QueryItemDecays().Select(decay => decay.Entity).ToArray(), "the dropped items decay");
+    }
+
+    // ARC-SCRIPT-4203 (ledger BD8): the destroy point is asked after the inventory left the body and before the destroy; a refusal keeps the body for good.
+    [TestMethod]
+    public void ADestroyPointThatKeepsAMapNpcLeavesTheBodyWithItsItemsOnTheGroundAndNoNewEvent()
+    {
+        using var owner = Create();
+        var facts = InventoryStateTests.Facts(SessionItemType.Food, 3600);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(
+            [new SessionSeedHolder("npc-1", SessionHolderKind.Npc, false, false, [], ["bread"])], [new SessionSeedItem("bread", facts, null)])).Failure);
+        owner.Kill(owner.Version, Target("npc-1"));
+        Advance(owner, BloodPoolRules.CritterDecayDelayMs);
+        var destroyedKey = MapChangeKey.ForEntity("npc-1", GameSessionOwner.ObjectDestroyedProperty);
+        var seen = new List<(bool Dropped, bool Destroyed)>();
+        var world = new World(Body)
+        {
+            MayDestroy = _ =>
+            {
+                seen.Add((owner.QueryMapChange(Exterior, MapChangeKey.ForEntity("bread", GameSessionOwner.ItemDroppedProperty)) is not null, owner.QueryMapChange(Exterior, destroyedKey) is not null));
+                return false;
+            },
+        };
+        var fired = owner.ProcessEvents(world).BodyDecays.Single();
+        CollectionAssert.AreEqual(new[] { "npc-1" }, world.Asked);
+        CollectionAssert.AreEqual(new[] { (true, false) }, seen, "the walk is done, the destroy is not, when the script is asked");
+        Assert.AreEqual((SessionBodyDecayOutcome.Kept, 1, 0), (fired.Outcome, fired.Dropped, fired.Destroyed));
+        Assert.IsNull(owner.QueryMapChange(Exterior, destroyedKey), "the body stays");
+        Assert.AreEqual(0, owner.QueryBodyDecays().Count, "the event is consumed and not scheduled again");
+        Advance(owner, 2 * BloodPoolRules.CritterDecayDelayMs);
+        Assert.AreEqual(0, owner.ProcessEvents(world).BodyDecays.Count);
+        Assert.AreEqual(1, world.Asked.Count);
+        using var back = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.IsNull(back.QueryMapChange(Exterior, destroyedKey));
+    }
+
+    [TestMethod]
+    public void ADestroyPointThatKeepsACreatedCritterLeavesIt()
+    {
+        using var owner = Create();
+        var critter = Critter(owner);
+        owner.Kill(owner.Version, Target(critter));
+        Advance(owner, BloodPoolRules.CritterDecayDelayMs);
+        var world = new World(Body) { MayDestroy = _ => false };
+        Assert.AreEqual(SessionBodyDecayOutcome.Kept, owner.ProcessEvents(world).BodyDecays.Single().Outcome);
+        Assert.IsNotNull(owner.QueryCreatedObject(critter));
+        Assert.AreEqual(0, owner.QueryBodyDecays().Count);
     }
 
     [TestMethod]

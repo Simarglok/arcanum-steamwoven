@@ -12,12 +12,12 @@ public enum SessionBodyDecayOutcome
     Removed,
     /// <summary>The critter is not dead (healed back to life): the original answers an error line and leaves it; the event is consumed.</summary>
     Alive,
-    /// <summary>The critter was destroyed already (a script's destroy): nothing is left to do.</summary>
-    AlreadyGone,
     /// <summary>The session could not remove the body yet (no place for it from the host, or a budget): the event is scheduled again a minute on.</summary>
     Postponed,
     /// <summary>The session could not remove the body and the event queue had no room to wait: the event is gone and the body stays.</summary>
     Lost,
+    /// <summary>ARC-SCRIPT-4203 (ledger BD8): the body's destroy script (point 2) kept it. The inventory has left it, the event is consumed and nothing schedules another, so the body stays.</summary>
+    Kept,
 }
 
 /// <summary>A Decay Dead Bodies event that came due (ARC-WORLD-1158): the critter, its map, what it came to and the counts of its inventory's items placed on the ground and destroyed.</summary>
@@ -36,6 +36,12 @@ public sealed record SessionBodyDecayFiring(GameEvent Event, SessionMapId Map, s
 public interface ISessionBodyWorld : ISessionEventWorld
 {
     CellCoord? BodyCell(SessionMapId map, string entity);
+
+    /// <summary>
+    /// ARC-SCRIPT-4203 (0x45EB50 → 0x43CCA0, ledger BD8): the object destroy's first step, asked after the body's inventory has left it and before anything of the destroy: the host runs the critter's destroy
+    /// script (point 2) when it has one. False: the critter is not destroyed (the script skipped the default, or its run did not apply). A world without scripts destroys.
+    /// </summary>
+    bool BodyMayDestroy(SessionMapId map, string entity) => true;
 }
 
 public sealed partial class GameSessionOwner
@@ -71,9 +77,10 @@ public sealed partial class GameSessionOwner
     /// 0x4000 (summoned) or item flag 0x10 (no display) is destroyed (<see cref="SessionItemFacts.Summoned"/>, <see cref="SessionItemFacts.NoDisplay"/>, read from the seed; a fact the session does not have reads as clear), every
     /// other one is laid on the body's cell by the drop rule (a junk pile with room, else loose, SettleDrop) and gets its decay event as any drop does, an item with the no-drop flag 0x20 included. A critter that is not dead is left
     /// as it is (the original's error line, no further action). A map NPC's destroy is the script destroy's map change (<see cref="ObjectDestroyedProperty"/>); a created critter's is <see cref="DestroyObject"/>'s.
-    /// The host's runs of the critter end (<see cref="ISessionAiWorld.Destroy"/>). A revision step for a created critter, two for a map NPC (its destroy is a map change, which revises itself). Limits: the items of a holder in another map's seed than the body's stay with the destroyed critter,
+    /// The host's runs of the critter end (<see cref="ISessionAiWorld.Destroy"/>). ARC-SCRIPT-4203 (ledger BD8): between the walk and the destroy the pass world is asked (<see cref="ISessionBodyWorld.BodyMayDestroy"/>, the destroy point of 0x43CCA0); a refusal keeps the critter
+    /// (<see cref="SessionBodyDecayOutcome.Kept"/>), its inventory gone. Revision steps: the walk's change when it writes one, the destroy's map change of a map NPC and the event's own. Limits: the items of a holder in another map's seed than the body's stay with the destroyed critter,
     /// a drop script is not run (the original's flag-1 walk is not read for it; the spill of a container does the same), the hero's death queues no event, a made item's flags read as clear (its prototype is the host's, not the session's), a key or key ring added to the NPC (the ground holds none)
-    /// and, in a session with no hero, a given item, gold pile or ammunition stack (their ground records exist only as a hero's drops) are destroyed with the body (<see cref="AddedBodyItem"/>), and a map NPC's other pending events (a restock, an AI tick) stay queued as after a script's destroy.
+    /// and, in a session with no hero, a given item, gold pile or ammunition stack (their ground records exist only as a hero's drops) are destroyed with the body (<see cref="AddedBodyItem"/>), and a map NPC's other pending events (a restock, a life timer) stay queued, as after a script's destroy, until they are due and the pass drops them (ARC-SCRIPT-4154).
     /// </summary>
     [OriginalFunction(0x463860, OriginalFunctionScope.Partial)]
     internal GameEventHandlerOutcome FireBodyDecay(GameEventFiring firing)
@@ -85,11 +92,6 @@ public sealed partial class GameSessionOwner
         SessionBodyDecayFiring Report(SessionBodyDecayOutcome outcome, int dropped = 0, int destroyed = 0) =>
             new(firing.Event, map, at.Code, outcome) { Dropped = dropped, Destroyed = destroyed };
 
-        if (_inventory.Objects.CreatedObject(at.Code) is null && _maps.Get(map, MapChangeKey.ForEntity(at.Code, ObjectDestroyedProperty)) == 1)
-        {
-            _passBodyDecays?.Add(Report(SessionBodyDecayOutcome.AlreadyGone));
-            return GameEventHandlerOutcome.Completed;
-        }
         var target = SessionLifeTarget.Critter(at.Code, lifeFacts, saved.State);
         if (Resolve(target, out var record, out var facts, out _) != GameSessionFailure.None) return GameEventHandlerOutcome.Refused;
         if (BodyDecayRules.Fire(LifeRules.Evaluate(record.State, facts!).IsDead) == BodyDecayStep.NotDead)
@@ -101,7 +103,7 @@ public sealed partial class GameSessionOwner
         var created = _inventory.Objects.CreatedObject(at.Code);
         var cell = PassWorldAs<ISessionBodyWorld>()?.BodyCell(map, at.Code) ?? (created is { } held && held.Map == map ? held.Cell : null);
         // The body's place is the host's; without it (or when the drop's cell does not fit the packing) the event waits a minute, as an item's decay waits.
-        if (cell is not { } where || !DropCellFits(where) || _revision >= long.MaxValue - 2)
+        if (cell is not { } where || !DropCellFits(where) || _revision >= long.MaxValue - 3)
         {
             _passBodyDecays?.Add(Report(WaitAMinute() ? SessionBodyDecayOutcome.Postponed : SessionBodyDecayOutcome.Lost));
             return GameEventHandlerOutcome.Completed;
@@ -128,13 +130,14 @@ public sealed partial class GameSessionOwner
             return GameEventHandlerOutcome.Completed;
         }
 
-        // The seed's items lie where they dropped (the item.dropped map change, as a critical's drop writes it), and a map NPC's destroy is written with them: one change, all refusals before the commit.
+        // The seed's items lie where they dropped (the item.dropped map change, as a critical's drop writes it). A map NPC's destroy is a second change after the walk (the destroy point is asked between them), whose
+        // room is checked here with the drops', so that all refusals come before the first commit.
         var edits = new List<MapChangeEdit>();
         var toDrop = held2.Where(item => item.Seed && !item.Destroy).Select(item => item.Entity).ToArray();
         foreach (var entity in toDrop) edits.Add(new(map, MapChangeKey.ForEntity(entity, ItemDroppedProperty), DroppedValue(where)));
-        if (created is null) edits.Add(new(map, MapChangeKey.ForEntity(at.Code, ObjectDestroyedProperty), 1));
-        var written = ApplyChanges(Version, null, edits);
-        if (written.Disposition == GameSessionDisposition.Rejected)
+        MapChangeEdit? removal = created is null ? new(map, MapChangeKey.ForEntity(at.Code, ObjectDestroyedProperty), 1) : null;
+        if ((removal is { } planned && !ChangesFit(EffectiveChanges([.. edits, planned])))
+            || edits.Count > 0 && ApplyChanges(Version, null, edits).Disposition == GameSessionDisposition.Rejected)
         {
             _passBodyDecays?.Add(Report(WaitAMinute() ? SessionBodyDecayOutcome.Postponed : SessionBodyDecayOutcome.Lost));
             return GameEventHandlerOutcome.Completed;
@@ -159,6 +162,19 @@ public sealed partial class GameSessionOwner
             else _inventory.Unwear(entity);
             SettleDrop(entity, map, where, later);
             ScheduleDecay(entity, map);
+        }
+        // ARC-SCRIPT-4203 (0x43CCA0 at 0x43CD0E): the destroy asks the critter's destroy script first; 0 returns before everything, and the handler goes on as if the body were gone (the event is consumed).
+        if (PassWorldAs<ISessionBodyWorld>()?.BodyMayDestroy(map, at.Code) == false)
+        {
+            Revise();
+            _passBodyDecays?.Add(Report(SessionBodyDecayOutcome.Kept, held2.Count - destroyedItems.Length, destroyedItems.Length) with { Removals = removals.Result });
+            return GameEventHandlerOutcome.Completed;
+        }
+        // The script's own writes may have taken the room the check above saw: the body then waits a minute, as for any refusal.
+        if (removal is { } gone && ApplyChanges(Version, null, [gone]).Disposition == GameSessionDisposition.Rejected)
+        {
+            _passBodyDecays?.Add(Report(WaitAMinute() ? SessionBodyDecayOutcome.Postponed : SessionBodyDecayOutcome.Lost));
+            return GameEventHandlerOutcome.Completed;
         }
         // 0x43CCA0: the object's runs end; the created critter's records go with the destroy (what is left of its list is destroyed with it).
         PassWorldAs<ISessionAiWorld>()?.Destroy(at.Code);

@@ -1,0 +1,182 @@
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+using Arcanum.TerrainViewer.Core.Scenario;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.TerrainViewer.Tests;
+
+/// <summary>
+/// Opt-in ARC-SCRIPT-4149 scenario (<c>DAT_ROOT</c>, the game folder): the Shrouded Hills quest chain of the owner's play check of epic #3523, driven headless through the viewer's hosts over game time on the
+/// installed data, compared with the key events the original produces, by ids (dialog script, line, reply and response numbers, cells), never by text. Each step is a defect the play check found: #4142
+/// (Virgil's first town-entry line), #4143 (a talk whose script skips default opens no window), #4144 (Doc Roberts walks to the bank after the first talk although the party stands on the only way out).
+/// ARC-SCRIPT-4293 (first slice) goes on to the start of the bank robbery: Doc's own house-exit tile scripts (script 1654, run for an NPC that steps on them) send him to the bank front, where the hero's
+/// talk starts the robbery (script 1280 lines 16-21: quest 1060 accepted, Doc follows the hero).
+/// </summary>
+[TestClass]
+public sealed class QuestScenarioShroudedHillsRealDataTests
+{
+    private const int Virgil = 1324, Doc = 1280;
+    private static readonly CellCoord TownArea = new(90226, 84176), House = new(90208, 84148), BankFront = new(90240, 84183), OnlyWayOut = new(90214, 84152);
+    // "At once": the walk out of the house took about 30 frames (1.5 s) and the whole way to the bank front about 600 frames (30 s) when written; the limits leave room for a slower route, not for a second talk.
+    private static readonly CellCoord InTheBank = new(90247, 84175);
+    private static readonly CellCoord[] Robbers = [new(90248, 84172), new(90250, 84174), new(90244, 84174)];
+    private static readonly int[] HeartbeatReplies = [2, 14, 18, 39];
+    private static readonly int[] PaymentReplies = [187, 192];
+    private static readonly CellCoord Clinic = new(90218, 84155);
+    private static readonly CellCoord FarFromClinic = new(90250, 84179), OneTileCloser = new(90249, 84179), DocSector = new(90250, 84179);
+    private const int ToTheClinic = 1200;
+    private const int AtOnce = 300, ToTheBank = 900;
+    // The robbery talk: the reply that agrees to throw in (the first of the list the turn offers), then the reply that sets off with no action of its own.
+    private static readonly int[] RobberyReplies = [153, 154, 155, 266, 268];
+    // The replies of Doc's first talk up to the agreement, by response id (the first of the list the turn offers is chosen).
+    private static readonly int[] DocReplies = [2, 53, 55, 58, 64, 385, 361, 79, 91, 98, 100, 113, 115, 118, 120];
+
+    // The chain up to the fight and the heartbeat talk it ends with (both rule modes: the Steamwoven-only rules ahead of it need none of the tails below).
+    internal static QuestStep[] Steps(RuleMode mode = RuleMode.Steamwoven) => [.. Prefix(), .. Payment(mode), .. Tail(mode)];
+
+    private static QuestStep[] Prefix() =>
+    [
+        new("#4142 entering the town: Virgil's new-sector script runs and he says his first-visit line", world =>
+        {
+            world.AddCompanion(Virgil);
+            world.UseResidency(); // ARC-SCRIPT-4310: the sector cache the viewer's AI host build opens, so a sector can be dropped and loaded again
+            world.StartAi();
+            world.Arrive();
+            world.WaitUntil(() => world.Log.Of("said").Any(e => e.Subject == "1324"), 600);
+        }, [new("new-sector", "1324", "script 1568 NoTeleport"), new("said", "1324", "1324:380")]),
+        new("ARC-SCRIPT-4299 a heartbeat talk on the way to Doc: script 1329 (an NPC's own heartbeat calls its dialog at line 4 once the hero is near, ledger TG6)", world =>
+        {
+            // The click starts the hero's walk to Doc; the NPC's talk opens on the way (the walk goes on, as the viewer's does until the dialog start stops it).
+            world.TalkTo(Doc);
+            world.Converse(HeartbeatReplies);
+        }, [new("heartbeat-talk", "1329", "1329:4"), new("dialog-open", "1329"), new("reply", "1329", "2"), new("reply", "1329", "14"), new("reply", "1329", "18"), new("reply", "1329", "39"), new("dialog-end", "1329")]),
+        new("the hero walks to Doc Roberts and talks: the dialog opens", world => world.TalkTo(Doc), [new("dialog-open", "1280")]),
+        new("#4144 the first talk to the agreement; the hero stands on the only way out of the house", world =>
+            world.Converse(DocReplies, beforeReply: pick => { if (pick == 113) world.Place(OnlyWayOut); }),
+            [new("reply", "1280", "2"), new("reply", "1280", "53"), new("reply", "1280", "58"), new("reply", "1280", "64"), new("reply", "1280", "79"), new("reply", "1280", "91"),
+             new("reply", "1280", "98"), new("dialog-end", "1280"), new("resumed", "1280", "line 32 Started"), new("dialog-open", "1280"), new("reply", "1280", "113"),
+             new("dialog-end", "1280"), new("resumed", "1280", "line 30 ScriptEnded")]),
+        new("#4144 Doc leaves the house at once although the party stands on the only way out", world =>
+        {
+            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - House.X), Math.Abs(at.Y - House.Y)) > 4, AtOnce);
+            world.ProbeBeyond(Doc, House, 4);
+        }, [new("at", "1280", "beyond 4 of 90208,84148")]),
+        new("#4143 a second talk while he walks: the script skips default, no window opens", world => world.TalkTo(Doc), [new("said", "1280", "1280:193"), new("dialog-none", "1280", "ScriptEnded"), new("!dialog-open", "")]),
+        new("Doc reaches the bank front (his house-exit tile script 1654 sends him there)", world =>
+        {
+            // The script's walk goes within one tile of the front.
+            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - BankFront.X), Math.Abs(at.Y - BankFront.Y)) <= 1, ToTheBank);
+            world.ProbeNear(Doc, BankFront, 1);
+            // The two tiles of his house exit he steps on: the first runs script 1654 (its flag stops it a second time), the second only passes.
+        }, [new("tile-script", "1280", "90217,84154 NoTeleport"), new("tile-script", "1280", "90218,84155 NoTeleport"), new("at", "1280", "within 1 of 90240,84183")]),
+        new("the hero talks to Doc at the bank front: the robbery talk opens", world => world.TalkTo(Doc), [new("dialog-open", "1280"), new("!said", "1280")]),
+        new("the robbery talk (script 1280 lines 16-21): the quest is accepted and Doc follows the hero", world =>
+        {
+            world.Converse(RobberyReplies);
+            world.ProbeQuest(1060);
+            world.ProbeLeader(Doc);
+        }, [new("reply", "1280", "153"), new("dialog-end", "1280"), new("resumed", "1280", "line 16 Started"), new("dialog-open", "1280"), new("reply", "1280", "266"), new("dialog-end", "1280"),
+            new("resumed", "1280", "line 21 ScriptEnded"), new("quest", "1060", "Accepted"), new("leader", "1280", "pc")]),
+        new("the robbery fight: the hero passes the bank doors, the robbers come, Virgil fights and their deaths set flag 2108", world =>
+        {
+            foreach (var cell in Robbers) if (world.EntityAt(cell) is { } robber) world.Name(robber, "robber");
+            // Inside the bank the hero steps on the tile of script 1303, which sets flag 2124 (the robbery has begun) before script 1301's timer ends the quest.
+            world.WalkTo(InTheBank, 600);
+            // Doc's heartbeat (script 1759) disbands him once the flag is set and asks for the payment talk, which opens the frame after.
+            world.WaitUntil(() => world.Flag(2108) && world.Dialog.Open is not null, 4000);
+            world.ProbeFlag(2108);
+        }, [new("tile-script", "pc", "90248,84177 ScriptEnded"), new("danger-hook", "1324", "13 RunDefault"), new("first-hit", "1324", "robber"), new("dying", "robber", "1323 RunDefault"),
+            new("dying", "robber", "1323 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("heartbeat-talk", "1280", "1280:2"), new("dialog-open", "1280"), new("flag", "2108", "set")]),
+    ];
+
+    // The payment talk, in the rule mode of the run: the original's rules are taken from here on (set-up), after the Steamwoven-only steps (the walk out of the house) that lead to the fight.
+    private static QuestStep[] Payment(RuleMode mode) =>
+    [
+        new("set-up: the talk ends where the owner's save had it, 32 tiles in x and 24 in y from the clinic tile, the cell of the owner's save (Doc stands there while the dialog is open): the far-walk rule's edge", world => world.PlaceNpc(Doc, FarFromClinic),
+            [new("npc-placed", "1280", "90250,84179 placed")]),
+        .. mode == RuleMode.Original ? [new QuestStep("set-up: the original's rules from the payment talk on (ledger DOC4-DOC6)", world => world.UseRules(RuleMode.Original), [])] : Array.Empty<QuestStep>(),
+        new("ARC-SCRIPT-4299 the payment talk (script 1280 line 2, node 186): the heartbeat disbanded Doc, the talk's end resumes line 22 and sends him to his clinic tile", world =>
+        {
+            world.Converse(PaymentReplies);
+            world.ProbeLeader(Doc);
+        }, [new("reply", "1280", "187"), new("reply", "1280", "192"), new("dialog-end", "1280"), new("script-walk", "1280", "90218,84155 started"), new("resumed", "1280", "line 22 ScriptEnded"), new("leader", "1280", "none")]),
+    ];
+
+    private static QuestStep[] Tail(RuleMode mode) =>
+    [
+        .. mode == RuleMode.Original ? OriginalWalk() : SteamwovenWalk(),
+        .. OneTileCloser_(mode),
+        new("the fight is over: Virgil follows the hero and can be talked to", world => world.TalkTo(Virgil), [new("dialog-open", "1324")]),
+    ];
+
+    // The far-walk rule's edge (ledger DOC4): the search refuses an axis offset of 32 (the step before this one: Original stays, Steamwoven walks); one tile nearer the path plans in both modes. Steamwoven walks the whole way (the corridor);
+    // Original's walk is one planned run that ends part way (DOC4: "the run ends after about a second and each later standpoint step starts it again"), so the check is that Doc left the cell he was put on.
+    private static QuestStep[] OneTileCloser_(RuleMode mode) =>
+    [
+        new("ARC-SCRIPT-4310 the edge of the far-walk rule: Doc stands one tile nearer (31 in x) and a script's walk to the clinic tile plans in both rule modes (DOC4)", world =>
+        {
+            world.PlaceNpc(Doc, OneTileCloser);
+            world.WalkNpc(Doc, Clinic);
+            var range = mode == RuleMode.Original ? 30 : 1;
+            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - Clinic.X), Math.Abs(at.Y - Clinic.Y)) <= range, ToTheClinic);
+            world.ProbeNear(Doc, Clinic, range);
+        }, [new("npc-placed", "1280", "90249,84179 placed"), new("at", "1280", mode == RuleMode.Original ? "within 30 of 90218,84155" : "within 1 of 90218,84155")]),
+    ];
+
+    // The cells the hero's view visits to leave Doc's sector: ten of them load at least 20 sectors, more than the cache's 16 slots (a view square here spans two sectors), each four sectors from the last.
+    private static IEnumerable<CellCoord> AwayViews() => Enumerable.Range(1, 10).Select(i => new CellCoord(DocSector.X - 256 * i, DocSector.Y));
+
+    private static QuestStep[] OriginalWalk() =>
+    [
+        new("ARC-SCRIPT-4299 #4165 Original (ledger DOC4): the far walk does not start at 32 tiles in x, Doc stays where the talk ended", world =>
+        {
+            world.Wait(ToTheClinic);
+            world.ProbeBeyond(Doc, Clinic, 31);
+            world.ProbeSector(DocSector);
+        }, [new("at", "1280", "beyond 31 of 90218,84155"), new("sector", "1410,1315", "loaded")]),
+        new("ARC-SCRIPT-4310 Original (ledger DOC5): the hero's view leaves, Doc's sector is dropped from the cache", world =>
+        {
+            foreach (var view in AwayViews()) { world.PanView(view); world.Wait(3); }
+            world.ProbeSector(DocSector);
+            world.Wait(80); // the sector stays away longer than 3,000 ms of game time: the fold of its return is marked (RL8)
+        }, [new("sector", "1410,1315", "dropped")]),
+        new("ARC-SCRIPT-4310 Original (ledger DOC5): the view comes back, the sector loads and folds, Doc's first tick runs the forced standpoint step and relocates him to the clinic tile", world =>
+        {
+            world.PanView(null);
+            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - Clinic.X), Math.Abs(at.Y - Clinic.Y)) <= 1, 200);
+            world.ProbeNear(Doc, Clinic, 1);
+            world.ProbeSector(DocSector);
+        }, [new("fold", "1410,1315", "marked=True"), new("at", "1280", "within 1 of 90218,84155"), new("sector", "1410,1315", "loaded")]),
+    ];
+
+    private static QuestStep[] SteamwovenWalk() =>
+    [
+        new("ARC-SCRIPT-4299 #4165 Steamwoven (ledger DOC3, DOC6): Doc walks to the clinic tile (a disbanded body takes the script's walk, DOC3; a far walk goes by the corridor, DOC6)", world =>
+        {
+            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - Clinic.X), Math.Abs(at.Y - Clinic.Y)) <= 1, ToTheClinic);
+            world.ProbeNear(Doc, Clinic, 1);
+        }, [new("at", "1280", "within 1 of 90218,84155")]),
+    ];
+
+    [TestMethod, TestCategory("RealData")]
+    public void The_Shrouded_Hills_chain_with_the_original_rules_from_the_payment_talk_on()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        var results = QuestRunner.Run(world, Steps(RuleMode.Original));
+        Console.WriteLine("ARC-SCRIPT-4299 original scenario\n" + QuestRunner.Report(results) + "\nlog:\n" + world.Log);
+        var failed = results.Where(r => r.Failed).ToArray();
+        Assert.AreEqual(0, failed.Length, "scenario steps failed:\n" + QuestRunner.Report(failed));
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void The_Shrouded_Hills_chain_runs_as_the_original_does()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        var results = QuestRunner.Run(world, Steps());
+        Console.WriteLine("ARC-SCRIPT-4149 scenario\n" + QuestRunner.Report(results) + "\nlog:\n" + world.Log);
+        var failed = results.Where(r => r.Failed).ToArray();
+        Assert.AreEqual(0, failed.Length, "scenario steps failed:\n" + QuestRunner.Report(failed));
+    }
+}

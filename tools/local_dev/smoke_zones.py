@@ -121,7 +121,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("src/Arcanum.Session/GameSessionSaveSlot.cs", _ALL, "save schema"),
     (_V + "TerrainCanvas*", _ALL, "shared render"), (_V + "TerrainCameraController.cs", _ALL, "shared render"),
     (_V + "TerrainTextureCache.cs", _ALL, "shared render"), (_V + "AreaChunkTextureCache.cs", _ALL, "shared render"),
-    (_V + "AreaDrawItem.cs", _ALL, "shared render"),     ("tools/terrain-viewer/Core/AreaFrameDriver.cs", _ALL, "shared render"), ("tools/terrain-viewer/Core/CameraPolicy.cs", _ALL, "shared render"),
+    (_V + "AreaDrawItem.cs", _ALL, "shared render"),     ("src/Arcanum.World/AreaFrameDriver.cs", _ALL, "shared render"), ("tools/terrain-viewer/Core/CameraPolicy.cs", _ALL, "shared render"),
     ("tools/terrain-viewer/Core/FramePacingPolicy.cs", _ALL, "shared render"),
     ("tools/terrain-viewer/Core/AreaVisibilityIndex.cs", _ALL, "shared render"),
     ("tools/terrain-viewer/Core/AreaSlotAssignment.cs", _ALL, "shared render"), ("tools/terrain-viewer/Core/AreaCarriedTexels.cs", _ALL, "shared render"),

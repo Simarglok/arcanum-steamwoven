@@ -194,6 +194,27 @@ internal sealed class AdvancementDomain(SessionAutoLevelRules? rules)
         hero.Advancement.Colleges, hero.Advancement.TechDegrees, hero.Advancement.HitPointPoints, 0, hero.Advancement.FatiguePoints, 0,
         hero.Advancement.MasteredCollege);
 
+    /// <summary>
+    /// ARC-SCRIPT-4395: the sheet of the hero after the rewield runs of one replayed point write, laid back to the writes still to come: each value (each element of a list) the later writes changed, <paramref name="final"/> against
+    /// <paramref name="intermediate"/> (the sheet the runs read), is the final one; a value the runs themselves changed, and the later writes did not, is kept.
+    /// </summary>
+    internal static AdvancementSheet LayBack(AdvancementSheet intermediate, AdvancementSheet afterRuns, AdvancementSheet final)
+    {
+        static int One(int was, int now, int last) => last != was ? last : now;
+        static ImmutableArray<int> Many(ImmutableArray<int> was, ImmutableArray<int> now, ImmutableArray<int> last) =>
+            was.Length == now.Length && now.Length == last.Length ? [.. now.Select((value, index) => One(was[index], value, last[index]))] : last;
+        return afterRuns with
+        {
+            Stats = Many(intermediate.Stats, afterRuns.Stats, final.Stats), MagickPoints = One(intermediate.MagickPoints, afterRuns.MagickPoints, final.MagickPoints),
+            TechPoints = One(intermediate.TechPoints, afterRuns.TechPoints, final.TechPoints), Level = One(intermediate.Level, afterRuns.Level, final.Level),
+            UnspentPoints = One(intermediate.UnspentPoints, afterRuns.UnspentPoints, final.UnspentPoints),
+            BasicSkills = Many(intermediate.BasicSkills, afterRuns.BasicSkills, final.BasicSkills), TechSkills = Many(intermediate.TechSkills, afterRuns.TechSkills, final.TechSkills),
+            Colleges = Many(intermediate.Colleges, afterRuns.Colleges, final.Colleges), TechDegrees = Many(intermediate.TechDegrees, afterRuns.TechDegrees, final.TechDegrees),
+            HitPointPoints = One(intermediate.HitPointPoints, afterRuns.HitPointPoints, final.HitPointPoints), FatiguePoints = One(intermediate.FatiguePoints, afterRuns.FatiguePoints, final.FatiguePoints),
+            MasteredCollege = One(intermediate.MasteredCollege, afterRuns.MasteredCollege, final.MasteredCollege),
+        };
+    }
+
     /// <summary>The hero after a sheet: its stats, points, level and advancement fields from the sheet, everything else kept.</summary>
     internal static SessionHeroState WithSheet(SessionHeroState hero, AdvancementSheet sheet, int experience) => hero.With(
         [.. sheet.Stats, sheet.MagickPoints, sheet.TechPoints], sheet.Level, experience, sheet.UnspentPoints,

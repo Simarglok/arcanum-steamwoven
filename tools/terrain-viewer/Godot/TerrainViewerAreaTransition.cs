@@ -210,14 +210,7 @@ public partial class TerrainViewerApp
     /// <summary>A reachable, minimum-cost cell within <paramref name="range"/> of a world cell, shared by walk-to-use,
     /// pickup/loot and other object approaches.</summary>
     private CellCoord? ApproachCell(AreaGridSession session, long worldX, long worldY, int range, Func<CellCoord, bool>? accept = null)
-    {
-        var steps = session.Snapshot; var chart = session.Chart; var actor = session.State.CommittedCell;
-        var center = chart.ToChart(new(worldX, worldY));
-        var candidates = AreaRouteApproachPlanner.Candidates(center, actor, range)
-            .Where(cell => chart.Contains(cell) && steps.IsAdmitted(chart.ToWorld(cell)) && accept?.Invoke(cell) != false);
-        return AreaRouteApproachPlanner.Select(RouteSourceFor(session), actor, candidates,
-            allowCorridor: _areaSession?.Rules.Navigation.FarClickDoesNotMove != true)?.Cell;
-    }
+        => Arcanum.World.HeroAdapter.ApproachCell(session, RouteSourceFor(session), _areaSession?.Rules.Navigation.FarClickDoesNotMove != true, worldX, worldY, range, accept);
 
     /// <summary>The hero's use goal ends (a quick load, a downed hero, the stick, a reset, a round's start): the run is killed and its walk stops; a use still asked for is dropped.</summary>
     private void CancelAreaUseApproach(string why)

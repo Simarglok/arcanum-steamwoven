@@ -49,6 +49,8 @@ public partial class TerrainViewerApp : Node
     {
         // ARC-DEV-3304: read now, because a settings test of the main app turns SelfTestBootstrap on later.
         _mainScene = GetTree().CurrentScene == this;
+        // ARC-SCRIPT-4093 (ledger IAT10): the engine's one thread is the frame thread; a dispatch from another throws.
+        Arcanum.Scripting.Scr.ScrEngineThread.BindCurrent();
         // ARC-DEV-051: the bug report's 120 s log is filled from the first line on.
         BugReportLogger.Install();
         // ARC-SCRIPT-3555: one log line per new entry of the run-time record of script refusals (the Ctrl+B report carries the whole record).
@@ -207,6 +209,7 @@ public partial class TerrainViewerApp : Node
                         // walk, census, barter, menu, scene, options, plants, bar, ai, ai-turn-based, life, floaters and death run.
                         TerrainViewerSmokeStageSet only = new(MapSmokeStages(), SmokeStageBoundary);
                         stageClock = only;
+                        await ApplySmokeLookAsync(); // ARC-UI-4283: a capture run's window size and HD switch from the environment
                         bool Stage(string name) => only!.Stage(name); // "!": the ?. tests below make the compiler see a captured non-null `only` as maybe null
                         if (_readyMapName is not null)
                         {
@@ -318,6 +321,8 @@ public partial class TerrainViewerApp : Node
                                 if (only?.Contains("healer-talk") == true) await RunAreaHealerTalkSmokeAsync(result);
                                 // ARC-SCRIPT-2504: only when named, a real conversation with Kerghan (dialog script 1105) on his castle map (--hero).
                                 if (only?.Contains("kerghan-talk") == true) await RunAreaKerghanTalkSmokeAsync(result);
+                                // ARC-UI-4283: only when named, the HD text font (Alegreya SemiBold): the five characters above ASCII of the game's texts draw, and every installed dialog, logbook, schematic and message text is laid out with its advances in its rectangle.
+                                if (only?.Contains("hd-text") == true) await RunHdTextSmokeAsync();
                                 // ARC-WORLD-1160 (E3-a): only when named, the sleep window on the hero (--hero): a rest of one hour, until healed and until morning jumps the clock and heals him, the window closes at the end, the screen fades and the key toggles it.
                                 if (only?.Contains("sleep") == true) await RunAreaSleepSmokeAsync();
                                 // ARC-WORLD-1162 (E3-d): only when named, the beds of the Crash Site cave (--hero, the cave): a bed with no script refuses the hero (message 8), an occupied one (10), the scripted bed seats him in a sleep window that heals twice the ground and empties on the close.

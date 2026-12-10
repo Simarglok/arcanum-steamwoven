@@ -298,6 +298,38 @@ public sealed class ChangeOfPlaceMoverTests
         Assert.IsNotNull(owner.QueryAiTick(Wolf));
     }
 
+    // ARC-SCRIPT-4278 (ledger STF1, STF3): a script's teleport moves a party member alone; the link stays, and the hero's own change leaves a member that stands elsewhere.
+    [TestMethod]
+    public void A_scripts_request_moves_a_party_member_alone_and_the_link_stays()
+    {
+        using var owner = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Wolf).Disposition);
+        Schedule(owner, Wolf);
+        Assert.IsTrue(Npc(owner, Wolf, Cave.RuntimeMap, There, caller: ChangeOfPlaceCaller.Script).Accepted);
+        var run = owner.ProcessChangeOfPlace(new Host());
+        Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, run.Status, run.Failure.ToString());
+        Assert.AreEqual(SessionEventKinds.PlayerEntity, owner.QueryPcLeader(Wolf), "still a follower of the hero");
+        CollectionAssert.Contains(owner.QueryFollowers(SessionEventKinds.PlayerEntity).ToArray(), Wolf);
+        Assert.IsNull(owner.QueryAiTick(Wolf), "its tick goes with the departure to another map");
+        Assert.AreEqual(Exterior, owner.QueryActor().Map, "the hero stays");
+    }
+
+    [TestMethod]
+    public void The_heros_change_leaves_a_follower_that_stands_elsewhere()
+    {
+        using var owner = Owner();
+        foreach (var entity in new[] { Wolf, Dog }) Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, entity).Disposition);
+        var list = owner.QueryTransferMoveList(new() { Elsewhere = entity => entity == Wolf, NoFatigue = _ => true });
+        CollectionAssert.AreEqual(new[] { Wolf }, list.Left.ToArray(), "left, and neither ordered to wait nor carried");
+        CollectionAssert.AreEqual(new[] { Dog }, list.Waiting.Select(w => w.Entity).ToArray());
+        Assert.AreEqual(0, list.Travelling.Count);
+        Assert.IsTrue(Hero(owner, Cave.RuntimeMap, There).Accepted);
+        var host = new Host { Facts = new() { Elsewhere = entity => entity == Wolf } };
+        Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, owner.ProcessChangeOfPlace(host).Status);
+        CollectionAssert.AreEqual(new[] { Dog }, host.MoveList!.Travelling.ToArray());
+        Assert.AreEqual(SessionEventKinds.PlayerEntity, owner.QueryPcLeader(Wolf));
+    }
+
     [TestMethod]
     public void A_non_player_teleport_spell_empties_the_cache_even_when_the_heros_request_refuses_it()
     {

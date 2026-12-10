@@ -24,6 +24,9 @@ internal sealed class ScrInterpreter
     private sealed class Shared
     {
         public ScrDialogStart? Dialog;
+        // ARC-SCRIPT-4217: the line behind each collected request, and how far each growing list has been noted.
+        public readonly Dictionary<object, ScrRequestOrigin> Origins = new();
+        public int NotedStates, NotedEffects, NotedCreations, NotedWorld, NotedSkillUses, NotedTeleports, NotedLines, NotedSlides, NotedFloats;
         // ARC-SCRIPT-2440: the transforms (40) of the dispatch so far, which number the placeholders of the objects they make.
         public int Transforms;
         // ARC-SCRIPT-3658: the basic prototype of the object each placeholder stands for.
@@ -201,6 +204,7 @@ internal sealed class ScrInterpreter
                 // A loop for the run cannot fill goes on as one over an empty list (PG7): its body must not act without a loop, or on an earlier loop's
                 // object. While a loop runs the original ignores a loop for, so such a line just goes on.
                 if (failed && action.Type == ScrCatalogue.Action.LoopFor && _loop is null) { step = Step.Jump; target = ScrAdmission.AfterLoopEnd(_program, line); }
+                NoteOrigins(line, action.Type);
                 executed++;
                 // The original bounds each run, not a chain of calls; the project bounds the dispatch as well.
                 if (++_shared.Executed > _options.MaxCallDepth * _options.MaxExecutedLines) throw new CallRefusedStop(ScrStop.CallDepth);
@@ -253,7 +257,30 @@ internal sealed class ScrInterpreter
             _shared.Fades.Count == 0 ? null : Array.AsReadOnly(_shared.Fades.ToArray()),
             _shared.WorldChanges.Count == 0 ? null : Array.AsReadOnly(_shared.WorldChanges.ToArray()),
             _shared.Slides.Count == 0 ? null : Array.AsReadOnly(_shared.Slides.ToArray()),
-            _shared.Newspapers.Count == 0 ? null : Array.AsReadOnly(_shared.Newspapers.ToArray()));
+            _shared.Newspapers.Count == 0 ? null : Array.AsReadOnly(_shared.Newspapers.ToArray()))
+            { Origins = _shared.Origins.Count == 0 ? null : _shared.Origins };
+    }
+
+    // ARC-SCRIPT-4217: the requests the line's action added are this line's. A called script notes its own first, so its caller's line finds none left.
+    private void NoteOrigins(int line, int action)
+    {
+        var origin = new ScrRequestOrigin(_number, line, action);
+        void Note<T>(List<T> requests, ref int noted) where T : notnull
+        {
+            for (var i = noted; i < requests.Count; i++) _shared.Origins.TryAdd(requests[i], origin);
+            noted = requests.Count;
+        }
+        Note(_shared.ObjectStates, ref _shared.NotedStates);
+        Note(_shared.EffectChanges, ref _shared.NotedEffects);
+        Note(_shared.Creations, ref _shared.NotedCreations);
+        Note(_shared.WorldChanges, ref _shared.NotedWorld);
+        Note(_shared.SkillUses, ref _shared.NotedSkillUses);
+        Note(_shared.Teleports, ref _shared.NotedTeleports);
+        Note(_shared.Lines, ref _shared.NotedLines);
+        Note(_shared.Slides, ref _shared.NotedSlides);
+        Note(_shared.Floats, ref _shared.NotedFloats);
+        // A slot write is replaced in place by a later one of the same object and point, so the list is read whole.
+        foreach (var write in _shared.SlotWrites) _shared.Origins.TryAdd(write, origin);
     }
 
     private bool Condition(ScrClause c, int line) => c.Type switch
@@ -500,9 +527,13 @@ internal sealed class ScrInterpreter
                 var number = Get(a, 0);
                 if (OptionalObject(a, 1) is { } obj)
                 {
-                    _states.Add(new(a.Type == ScrCatalogue.Action.MarkMapLocation ? ScrStateKind.KnownArea : ScrStateKind.Rumor, obj, number));
-                    // SQ3 (ARC-SCRIPT-1165): a rumor the PC learned in this run is known to the run's later rumor-known tests.
-                    if (a.Type == ScrCatalogue.Action.SetRumor && _host.IsPc(obj)) _shared.Learned.Add(number);
+                    var request = new ScrStateRequest(a.Type == ScrCatalogue.Action.MarkMapLocation ? ScrStateKind.KnownArea : ScrStateKind.Rumor, obj, number);
+                    if (!StateAppliedAtAction(request))
+                    {
+                        _states.Add(request);
+                        // SQ3 (ARC-SCRIPT-1165): a rumor the PC learned in this run is known to the run's later rumor-known tests.
+                        if (a.Type == ScrCatalogue.Action.SetRumor && _host.IsPc(obj)) _shared.Learned.Add(number);
+                    }
                 }
                 return (Step.Next, 0);
             }
@@ -555,7 +586,7 @@ internal sealed class ScrInterpreter
                 // SS5: every object operand 0 names, then the reputation.
                 var reputation = Get(a, 1);
                 foreach (var obj in Objects(a, 0))
-                    _states.Add(new(a.Type == ScrCatalogue.Action.AddReputation ? ScrStateKind.AddReputation : ScrStateKind.RemoveReputation, obj, reputation));
+                    CollectOrApplyState(new(a.Type == ScrCatalogue.Action.AddReputation ? ScrStateKind.AddReputation : ScrStateKind.RemoveReputation, obj, reputation));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.CallScript:
@@ -627,22 +658,31 @@ internal sealed class ScrInterpreter
                 var held = GoldOf(who) ?? throw new UnansweredStop();
                 if (held + amount >= 0)
                 {
-                    _states.Add(new(ScrStateKind.AdjustGold, who, 0, amount));
-                    _shared.GoldChanges[who] = _shared.GoldChanges.GetValueOrDefault(who) + amount;
+                    var request = new ScrStateRequest(ScrStateKind.AdjustGold, who, 0, amount);
+                    if (!StateAppliedAtAction(request))
+                    {
+                        _states.Add(request);
+                        _shared.GoldChanges[who] = _shared.GoldChanges.GetValueOrDefault(who) + amount;
+                    }
                 }
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.AdjustStat:
             {
                 // CP12 (0x447220 case 0x89): the stat number, the object, then the number; the object's base stat (0x4B0740) plus the number goes through the stat setter (0x4B0980: a PC or NPC and a stat 0..27 only, then the stat's range). An absent object
-                // (a null handle) does nothing, as the original's `if handle != 0`; a stat or object the host does not model fails the line. Adjustments apply in order after the run (sequential adds clamp each time, as the setter does).
+                // (a null handle) does nothing, as the original's `if handle != 0`; a stat or object the host does not model fails the line. Adjustments apply in order, at their line when the host takes them (ARC-SCRIPT-4364) and otherwise after the run (sequential adds clamp each time, as the setter does).
                 var stat = Get(a, 0);
                 if (OptionalObject(a, 1) is { } who)
                 {
                     if (!AdjustStats.CanAdjustStat(who, stat)) throw new UnansweredStop();
                     var delta = Get(a, 2);
-                    _states.Add(new(ScrStateKind.AdjustStat, who, stat, delta));
-                    _shared.AdjustedStats.Add((who, stat));
+                    // ARC-SCRIPT-4364 (ledger IAT15): applied at its line when the host takes it (a later stat read is the host's own); collected, with the overlay that stops a later read of the stat, otherwise.
+                    var request = new ScrStateRequest(ScrStateKind.AdjustStat, who, stat, delta);
+                    if (!StateAppliedAtAction(request))
+                    {
+                        _states.Add(request);
+                        _shared.AdjustedStats.Add((who, stat));
+                    }
                 }
                 return (Step.Next, 0);
             }
@@ -672,7 +712,8 @@ internal sealed class ScrInterpreter
                 var effect = Get(a, 1);
                 var add = a.Type == ScrCatalogue.Action.AddEffect;
                 var cause = add ? Get(a, 2) : 0;
-                foreach (var obj in Objects(a, 0)) _shared.EffectChanges.Add(new(add ? ScrEffectChange.Add : ScrEffectChange.Remove, obj, effect, cause));
+                // ARC-SCRIPT-4360 (IAT14): applied at its line when the host takes it, so a later line reads the effect's stat changes from the live host.
+                foreach (var obj in Objects(a, 0)) CollectOrApplyEffect(new(add ? ScrEffectChange.Add : ScrEffectChange.Remove, obj, effect, cause));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.ToggleState:
@@ -683,7 +724,10 @@ internal sealed class ScrInterpreter
                 var change = a.Type == ScrCatalogue.Action.Kill ? ScrObjectStateChange.Kill : ScrObjectStateChange.ToggleOff;
                 foreach (var obj in Objects(a, 0))
                 {
-                    _shared.ObjectStates.Add(new(change, obj));
+                    var request = new ScrObjectStateRequest(change, obj);
+                    // ARC-SCRIPT-4357 (IAT11): applied at its line, the live host answers a later dead or switched-off test, so the overlay is not written.
+                    if (StateAppliedAtAction(request)) continue;
+                    _shared.ObjectStates.Add(request);
                     if (change == ScrObjectStateChange.Kill) _shared.Killed.Add(obj);
                     else if (!_shared.Toggled.Remove(obj)) _shared.Toggled.Add(obj);
                 }
@@ -764,7 +808,7 @@ internal sealed class ScrInterpreter
             {
                 // VT3 (case 128, 0x44A766 to 0x44A7B6): every object of operand 0 in list order and the amount of operand 1; the run goes on. The level change itself is the host's (ObjectStates).
                 var amount = Get(a, 1);
-                foreach (var obj in Objects(a, 0)) _shared.ObjectStates.Add(new(ScrObjectStateChange.HealPoison, obj, amount));
+                foreach (var obj in Objects(a, 0)) CollectOrApply(new(ScrObjectStateChange.HealPoison, obj, amount));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetFaction:
@@ -844,7 +888,11 @@ internal sealed class ScrInterpreter
                 // TD1, TD3: the first object of operand 0 (0x44B960) goes to the object destroy (0x43CCA0) or to stop attacking (0x4AA4A0), and the
                 // run goes on. An absent object changes nothing (a project choice: both read the null handle's fields).
                 var change = a.Type == ScrCatalogue.Action.Destroy ? ScrObjectStateChange.Destroy : ScrObjectStateChange.StopAttacking;
-                if (OptionalObject(a, 0) is { } obj) _shared.ObjectStates.Add(new(change, obj));
+                if (OptionalObject(a, 0) is { } obj)
+                {
+                    var request = new ScrObjectStateRequest(change, obj);
+                    if (change != ScrObjectStateChange.Destroy || !StateAppliedAtAction(request)) _shared.ObjectStates.Add(request);
+                }
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.WalkTo:
@@ -893,7 +941,7 @@ internal sealed class ScrInterpreter
             {
                 // TI6: the first object of operand 1 attacks every object of operand 0 in list order; nothing without an attacker (a project choice). The run goes on.
                 if (OptionalObject(a, 1) is { } attacker)
-                    foreach (var victim in Objects(a, 0)) _shared.ObjectStates.Add(new(ScrObjectStateChange.Attack, victim, Other: attacker));
+                    foreach (var victim in Objects(a, 0)) CollectOrApply(new(ScrObjectStateChange.Attack, victim, Other: attacker));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.CritterDisband:
@@ -942,30 +990,33 @@ internal sealed class ScrInterpreter
                 // WO1 (0x447220 case 0x42): the prototype number of operand 0 (+20 for the file, as create object) and the first object of operand 1, the holder; the new object is made at the holder's location and, when it is an item, put into its inventory.
                 // An absent holder creates nothing (a project choice: the original reads the null handle's location). The run goes on whatever the host does with it.
                 var prototype = Get(a, 0);
-                if (OptionalObject(a, 1) is { } holder) _shared.ObjectStates.Add(new(ScrObjectStateChange.CreateItem, holder, prototype));
+                if (OptionalObject(a, 1) is { } holder) CollectOrApply(new(ScrObjectStateChange.CreateItem, holder, prototype));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.TransferItem:
             {
                 // WO2 (case 0x29): the name number of operand 0, the first objects of operands 1 (the holder) and 2 (the new holder); the item is found in the holder's own list (0x462480) and inserted into the other's (0x4617F0). Nothing without both objects.
                 var name = Get(a, 0);
-                if (OptionalObject(a, 1) is { } from && OptionalObject(a, 2) is { } to) _shared.ObjectStates.Add(new(ScrObjectStateChange.TransferItem, from, name, Other: to));
+                if (OptionalObject(a, 1) is { } from && OptionalObject(a, 2) is { } to) CollectOrApply(new(ScrObjectStateChange.TransferItem, from, name, Other: to));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetLockState:
             {
                 // WO3 (case 0x35): the first object of operand 0 and the state of operand 1 (1 locks, any other value unlocks). An absent object changes nothing.
                 var state = Get(a, 1);
-                if (OptionalObject(a, 0) is { } lockable) _shared.ObjectStates.Add(new(ScrObjectStateChange.SetLockState, lockable, state));
+                if (OptionalObject(a, 0) is { } lockable) CollectOrApply(new(ScrObjectStateChange.SetLockState, lockable, state));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.ToggleOpenClosed:
             {
                 // WO4 (case 0x58): the first object of operand 0, a portal (opened or closed at once) or a container (opened or closed by one frame); any other object type does nothing. The run keeps the state the toggle leaves, so its later obj is open tests read it.
                 if (OptionalObject(a, 0) is not { } toggled) return (Step.Next, 0);
+                // ARC-SCRIPT-4358 (IAT12): applied at its line, the live host answers a later obj is open test, so the overlay is not written.
+                var toggle = new ScrObjectStateRequest(ScrObjectStateChange.ToggleOpenClosed, toggled);
+                if (StateAppliedAtAction(toggle)) return (Step.Next, 0);
                 var open = _shared.OpenStates.TryGetValue(toggled, out var left) ? left : WorldObjects.IsOpen(toggled) ?? false;
                 _shared.OpenStates[toggled] = !open && (WorldObjects.CanOpen(toggled) ?? false);
-                _shared.ObjectStates.Add(new(ScrObjectStateChange.ToggleOpenClosed, toggled));
+                _shared.ObjectStates.Add(toggle);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetWrittenStart:
@@ -1005,7 +1056,7 @@ internal sealed class ScrInterpreter
             {
                 // WO7 (case 0x7E): the name number of operand 0 and the first object of operand 1; the first item of that name in its own list is destroyed (0x43CCA0). Nothing for an absent object.
                 var name = Get(a, 0);
-                if (OptionalObject(a, 1) is { } holder) _shared.ObjectStates.Add(new(ScrObjectStateChange.DestroyItemNamed, holder, name));
+                if (OptionalObject(a, 1) is { } holder) CollectOrApply(new(ScrObjectStateChange.DestroyItemNamed, holder, name));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.ToggleItemInventoryDisplay:
@@ -1027,6 +1078,7 @@ internal sealed class ScrInterpreter
                 if (_roles.Attachee == obj && point == _point) { _changedNumber = number; return (Step.Next, 0); }
                 var held = HeldSlot(obj, point) ?? new ScrSlot(0, 0, 0);
                 var stored = held with { Script = number };
+                if (SlotAppliedAtAction(new(ScrSource.Object, obj, point, stored))) return (Step.Next, 0);
                 _shared.Slots[(obj, point)] = stored;
                 _shared.SlotWrites.RemoveAll(w => w.Source == ScrSource.Object && w.Point == point && w.Attachee == obj);
                 _shared.SlotWrites.Add(new(ScrSource.Object, obj, point, stored));
@@ -1047,14 +1099,14 @@ internal sealed class ScrInterpreter
                 var amount = Get(a, 1);
                 var type = Get(a, 2);
                 var change = a.Type == ScrCatalogue.Action.Damage ? ScrObjectStateChange.Damage : ScrObjectStateChange.DamageUnresistable;
-                foreach (var obj in Objects(a, 0)) _shared.ObjectStates.Add(new(change, obj, amount, type));
+                foreach (var obj in Objects(a, 0)) CollectOrApply(new(change, obj, amount, type));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.HealHitPoints:
             {
                 // GT196: every object of operand 0 in list order, the amount of operand 1; the run goes on (GT154).
                 var amount = Get(a, 1);
-                foreach (var obj in Objects(a, 0)) _shared.ObjectStates.Add(new(ScrObjectStateChange.HealHitPoints, obj, amount));
+                foreach (var obj in Objects(a, 0)) CollectOrApply(new(ScrObjectStateChange.HealHitPoints, obj, amount));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.CastSpell:
@@ -1114,7 +1166,7 @@ internal sealed class ScrInterpreter
             {
                 // GT162: every object of operand 0 in list order, the amount of operand 1; the run goes on (GT154).
                 var amount = Get(a, 1);
-                foreach (var obj in Objects(a, 0)) _shared.ObjectStates.Add(new(ScrObjectStateChange.HealFatigue, obj, amount));
+                foreach (var obj in Objects(a, 0)) CollectOrApply(new(ScrObjectStateChange.HealFatigue, obj, amount));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.CallScriptEx:
@@ -1164,7 +1216,12 @@ internal sealed class ScrInterpreter
                 // PG1: the prototype number (as named; PG8's +20 is the host's) next to the first object operand 1 names; an absent object creates
                 // nothing (the original would place it at a null handle's location). The tile and the object are the host's.
                 var prototype = Get(a, 0);
-                if (OptionalObject(a, 1) is { } near) _shared.Creations.Add(new(prototype, near));
+                if (OptionalObject(a, 1) is { } near)
+                {
+                    // ARC-SCRIPT-4358 (IAT12): made at its line, the same guard as a kill's.
+                    var creation = new ScrCreateRequest(prototype, near);
+                    if (!(_options.ApplyCreationAtAction is { } make && NothingCollected() && make(creation))) _shared.Creations.Add(creation);
+                }
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.RemoveThisScript: _changedNumber = 0; return (Step.Next, 0);
@@ -1194,11 +1251,16 @@ internal sealed class ScrInterpreter
             {
                 // The original only ever raises the story state (0x4450A0).
                 var value = Get(a, 0);
-                if (value > Story()) _story = value;
+                if (value > Story())
+                {
+                    // ARC-SCRIPT-4359 (IAT13): applied at its line, the story state the later lines read is the host's own.
+                    var raised = _options.ApplyStateAtAction is not null && !StateWritesCollected() && _options.ApplyStateAtAction(new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), value));
+                    if (raised) _storyBefore = _story = null; else _story = value;
+                }
                 return (Step.Next, 0);
             }
-            case ScrCatalogue.Action.SetGlobalFlag: _flags[GlobalFlag(Get(a, 0), line)] = true; return (Step.Next, 0);
-            case ScrCatalogue.Action.ClearGlobalFlag: _flags[GlobalFlag(Get(a, 0), line)] = false; return (Step.Next, 0);
+            case ScrCatalogue.Action.SetGlobalFlag: WriteGlobalFlags([(GlobalFlag(Get(a, 0), line), true)]); return (Step.Next, 0);
+            case ScrCatalogue.Action.ClearGlobalFlag: WriteGlobalFlags([(GlobalFlag(Get(a, 0), line), false)]); return (Step.Next, 0);
             case ScrCatalogue.Action.SetGlobalQuestState:
             {
                 // SQ7 (0x4C51C0, case 17 at 0x4475F3): a quest's game-wide state is final once completed (4) or botched (6); otherwise only those two values are stored (any other request
@@ -1206,8 +1268,12 @@ internal sealed class ScrInterpreter
                 var quest = Get(a, 0); var state = Get(a, 1);
                 if (GlobalQuest(quest) is not (4 or 6) && state is 4 or 6)
                 {
-                    _shared.GlobalQuests[quest] = state;
-                    _states.Add(new(ScrStateKind.GlobalQuestState, null, quest, state));
+                    var request = new ScrStateRequest(ScrStateKind.GlobalQuestState, null, quest, state);
+                    if (!StateAppliedAtAction(request))
+                    {
+                        _shared.GlobalQuests[quest] = state;
+                        _states.Add(request);
+                    }
                 }
                 return (Step.Next, 0);
             }
@@ -1227,7 +1293,9 @@ internal sealed class ScrInterpreter
                 };
                 foreach (var obj in Objects(a, 1))
                 {
-                    _states.Add(new(kind, obj, number));
+                    var request = new ScrStateRequest(kind, obj, number);
+                    if (StateAppliedAtAction(request)) continue;
+                    _states.Add(request);
                     if (_host.IsPc(obj)) _shared.Blessings[(obj, curse, number)] = add;
                 }
                 return (Step.Next, 0);
@@ -1238,8 +1306,12 @@ internal sealed class ScrInterpreter
                 var rumor = Get(a, 0);
                 if (OptionalObject(a, 1) is { } obj)
                 {
-                    _states.Add(new(ScrStateKind.QuellRumor, obj, rumor));
-                    if (_host.IsPc(obj)) _shared.Quelled.Add(rumor);
+                    var request = new ScrStateRequest(ScrStateKind.QuellRumor, obj, rumor);
+                    if (!StateAppliedAtAction(request))
+                    {
+                        _states.Add(request);
+                        if (_host.IsPc(obj)) _shared.Quelled.Add(rumor);
+                    }
                 }
                 return (Step.Next, 0);
             }
@@ -1255,7 +1327,7 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.GrantFatePoint:
             {
                 // SQ11 (case 117 at 0x44A2B3): one fate point (stat 20 plus one, FT7, FT8) for the first object of operand 0 when it is a PC.
-                if (OptionalObject(a, 0) is { } who) _states.Add(new(ScrStateKind.FatePoint, who, 0));
+                if (OptionalObject(a, 0) is { } who) CollectOrApplyState(new(ScrStateKind.FatePoint, who, 0));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetPcQuestUnbotched:
@@ -1264,7 +1336,9 @@ internal sealed class ScrInterpreter
                 var quest = Get(a, 1);
                 foreach (var obj in Objects(a, 0))
                 {
-                    _states.Add(new(ScrStateKind.QuestUnbotched, obj, quest));
+                    var request = new ScrStateRequest(ScrStateKind.QuestUnbotched, obj, quest);
+                    if (StateAppliedAtAction(request)) continue;
+                    _states.Add(request);
                     if (_host.IsPc(obj) && GlobalQuest(quest) == 6) _shared.GlobalQuests[quest] = 2;
                 }
                 return (Step.Next, 0);
@@ -1360,6 +1434,7 @@ internal sealed class ScrInterpreter
         var slot = _shared.Slots.TryGetValue((attachee, _point), out var written) ? written : _host.Slot(attachee, _point) ?? new ScrSlot(0, 0, 0);
         if (slot.LocalFlags == _localFlags && slot.Counters == _counters) return;
         var stored = slot with { LocalFlags = _localFlags, Counters = _counters };
+        if (SlotAppliedAtAction(new(ScrSource.Object, attachee, _point, stored))) return;
         _shared.Slots[(attachee, _point)] = stored;
         _shared.SlotWrites.Add(new(ScrSource.Object, attachee, _point, stored));
     }
@@ -1448,6 +1523,7 @@ internal sealed class ScrInterpreter
             _shared.ObjectStates.Add(new(ScrObjectStateChange.Destroy, obj));
             return;
         }
+        if (SlotAppliedAtAction(new(ScrSource.Object, obj, point, run.Slot))) return;
         _shared.Slots[(obj, point)] = run.Slot;
         // The callee's own dialog store of this slot (StoreDialogSlot) is superseded by the writeback; earlier call-exes keep theirs.
         for (var i = _shared.SlotWrites.Count - 1; i >= writes; i--)
@@ -1497,12 +1573,25 @@ internal sealed class ScrInterpreter
                 _counters = (_counters & ~(0xFFu << CounterShift(index))) | (((uint)value & 0xFF) << CounterShift(index));
                 break;
             case ScrValueKind.LocalVariable: _locals[index] = value; break;
-            case ScrValueKind.GlobalFlag: WriteFlag((i, v) => _flags[i] = v, GlobalFlag(index, line), value); break;
+            case ScrValueKind.GlobalFlag:
+            {
+                var writes = new List<(int Index, bool Value)>();
+                WriteFlag((i, v) => writes.Add((i, v)), GlobalFlag(index, line), value);
+                WriteGlobalFlags(writes);
+                break;
+            }
             // GV1: a global variable keeps the whole 32-bit value, unmasked (0x444C90).
-            case ScrValueKind.GlobalVariable: _shared.GlobalVariables[GlobalVariableIndex(index, line)] = value; break;
+            case ScrValueKind.GlobalVariable: WriteGlobalVariable(GlobalVariableIndex(index, line), value); break;
             // GV3, GV4: a write to any object but a PC is ignored (0x444DF0, 0x444E90).
-            case ScrValueKind.PcVariable: if (PcStore(index) is { } variable) _shared.PcVariables[variable] = value; break;
-            case ScrValueKind.PcFlag: if (PcStore(index) is { } flag) WriteFlag((i, v) => _shared.PcFlags[(flag.Pc, i)] = v, flag.Index, value); break;
+            case ScrValueKind.PcVariable: if (PcStore(index) is { } variable) WritePcVariable(variable, value); break;
+            case ScrValueKind.PcFlag:
+                if (PcStore(index) is { } flag)
+                {
+                    var writes = new List<(int Index, bool Value)>();
+                    WriteFlag((i, v) => writes.Add((i, v)), flag.Index, value);
+                    WritePcFlags(flag.Pc, writes);
+                }
+                break;
             default: throw new InvalidOperationException("Store outside the interpreter's set.");
         }
     }
@@ -1532,7 +1621,7 @@ internal sealed class ScrInterpreter
     // ARC-SCRIPT-2410: a quest request is collected and, for a host that applies them as the run goes, told to it at once.
     private void AddQuestRequest(ScrStateRequest request)
     {
-        _states.Add(request);
+        if (!StateAppliedAtAction(request)) _states.Add(request);
         (_host as IScrQuestWrites)?.QuestRequested(request);
     }
 
@@ -1547,6 +1636,63 @@ internal sealed class ScrInterpreter
     private bool PcFlag((ScrObjectRef Pc, int Index) cell) => _shared.PcFlags.TryGetValue(cell, out var value) ? value : Stores.PcFlag(cell.Pc, cell.Index);
 
     private static int GlobalVariableIndex(int index, int line) => index is >= 0 and < ScrCatalogue.GlobalVariables ? index : throw new IndexStop(line);
+
+    // ARC-SCRIPT-4359 (ledger IAT13): the writes of the flag, variable, quest, rumor, blessing, gold and story groups apply at their line when the host takes them (a later line then reads the host's live store); the host applies a one-write
+    // ScrEffects by the path the finish uses. Not offered after an earlier collected write of these groups (it would apply after the later one), so the writes of the groups keep the action order among themselves. A write equal to the store's
+    // own is no change and asks nothing, as the finish leaves it out.
+    private bool StateWritesCollected() =>
+        _shared.Flags.Count != 0 || _shared.GlobalVariables.Count != 0 || _shared.PcVariables.Count != 0 || _shared.PcFlags.Count != 0 || _shared.Story != _shared.StoryBefore || _shared.States.Count != 0
+        || _shared.GlobalQuests.Count != 0 || _shared.Quelled.Count != 0 || _shared.Learned.Count != 0 || _shared.Blessings.Count != 0 || _shared.GoldChanges.Count != 0 || _shared.TownMaps.Count != 0
+        || _shared.EffectChanges.Count != 0;
+
+    private bool CanApplyState => _options.ApplyStateAtAction is not null && !StateWritesCollected();
+
+    private bool StateAppliedAtAction(ScrStateRequest request) => CanApplyState
+        && _options.ApplyStateAtAction!(new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, states: [request]));
+
+    private void CollectOrApplyState(ScrStateRequest request)
+    {
+        if (!StateAppliedAtAction(request)) _states.Add(request);
+    }
+
+    private void WriteGlobalFlags(IReadOnlyList<(int Index, bool Value)> writes)
+    {
+        if (CanApplyState)
+        {
+            var changed = writes.Where(w => w.Value != Flag(w.Index)).Select(w => new ScrFlagWrite(w.Index, w.Value)).ToArray();
+            if (changed.Length == 0 || _options.ApplyStateAtAction!(new ScrEffects(null, null, changed, null))) return;
+        }
+        foreach (var (index, value) in writes) _flags[index] = value;
+    }
+
+    private void WriteGlobalVariable(int index, int value)
+    {
+        if (CanApplyState && (value == Stores.GlobalVariable(index)
+            || _options.ApplyStateAtAction!(new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, stores: new ScrStoreWrites([new ScrVariableWrite(index, value)], [], []))))) return;
+        _shared.GlobalVariables[index] = value;
+    }
+
+    private void WritePcVariable((ScrObjectRef Pc, int Index) cell, int value)
+    {
+        if (CanApplyState && (value == Stores.PcVariable(cell.Pc, cell.Index)
+            || _options.ApplyStateAtAction!(new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, stores: new ScrStoreWrites([], [new ScrPcVariableWrite(cell.Pc, cell.Index, value)], []))))) return;
+        _shared.PcVariables[cell] = value;
+    }
+
+    private void WritePcFlags(ScrObjectRef pc, IReadOnlyList<(int Index, bool Value)> writes)
+    {
+        if (CanApplyState)
+        {
+            var changed = writes.Where(w => w.Value != Stores.PcFlag(pc, w.Index)).Select(w => new ScrPcFlagWrite(pc, w.Index, w.Value)).ToArray();
+            if (changed.Length == 0 || _options.ApplyStateAtAction!(new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, stores: new ScrStoreWrites([], [], changed)))) return;
+        }
+        foreach (var (index, value) in writes) _shared.PcFlags[(pc, index)] = value;
+    }
+
+    // ARC-SCRIPT-4359 (IAT13): a slot of another object's point (a change script, a dialog action's store, a call script ex callee's result) applies at its line when the host stores it, so a later read of it is the host's. Not offered after an
+    // earlier collected slot write, object state, creation or world change (the finish applies those before the slots).
+    private bool SlotAppliedAtAction(ScrWriteback write) => _options.ApplySlotAtAction is { } apply && _shared.SlotWrites.Count == 0 && _shared.ObjectStates.Count == 0 && _shared.Creations.Count == 0
+        && _shared.WorldChanges.Count == 0 && apply(write);
 
     // The store changes the run leaves: a value equal to the store's own is no change.
     private ScrStoreWrites? StoreWrites()
@@ -1826,6 +1972,31 @@ internal sealed class ScrInterpreter
             _ => false,
         }
         && apply(request);
+
+    // ARC-SCRIPT-4357 (ledger IAT11): a kill, a toggle state or a destroy applies at its line, as the original's (NSC1: every script it raises runs inside the action and reads what the earlier
+    // lines wrote). Not offered after any earlier collected effect, which the host would then apply after the raised scripts ran; once one is collected, every later request is too.
+    private bool StateAppliedAtAction(ScrObjectStateRequest request) => _options.ApplyAtAction is { } apply && NothingCollected() && apply(request);
+
+    // ARC-SCRIPT-4360 (ledger IAT14): an add effect or a remove effect applies at its line through the state fragment the story writes use (the host plans and applies it by the finish's own path), not after any earlier collected effect.
+    private void CollectOrApplyEffect(ScrEffectRequest request)
+    {
+        if (!(_options.ApplyStateAtAction is { } apply && NothingCollected() && apply(new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, effectChanges: [request])))) _shared.EffectChanges.Add(request);
+    }
+
+    private void CollectOrApply(ScrObjectStateRequest request)
+    {
+        if (!StateAppliedAtAction(request)) _shared.ObjectStates.Add(request);
+    }
+
+    private bool NothingCollected() =>
+        _shared.Dialog is null && _shared.Calls.Count == 0 && _shared.Lines.Count == 0 && _shared.Sounds.Count == 0 && _shared.Teleports.Count == 0 && _shared.Schemes.Count == 0
+        && _shared.Schematics.Count == 0 && _shared.Readings.Count == 0 && _shared.SkillUses.Count == 0 && _shared.States.Count == 0 && _shared.EffectChanges.Count == 0
+        && _shared.EyeCandies.Count == 0 && _shared.Creations.Count == 0 && _shared.ObjectStates.Count == 0 && _shared.AdjustedStats.Count == 0 &&
+        _shared.InvulnerabilityToggled.Count == 0 && _shared.FactionSet.Count == 0 && _shared.Names.Count == 0 && _shared.SectorBlocked.Count == 0
+        && _shared.GeneratorBlocked.Count == 0 && _shared.OpenStates.Count == 0 && _shared.WorldChanges.Count == 0 && _shared.Floats.Count == 0 && _shared.TownMaps.Count == 0
+        && _shared.AmmoUses.Count == 0 && _shared.Fades.Count == 0 && _shared.Slides.Count == 0 && _shared.Newspapers.Count == 0 && _shared.SlotWrites.Count == 0 && _shared.Slots.Count == 0
+        && _shared.Flags.Count == 0 && _shared.GlobalVariables.Count == 0 && _shared.PcVariables.Count == 0 && _shared.PcFlags.Count == 0 && _shared.Story == _shared.StoryBefore
+        && _shared.GlobalQuests.Count == 0 && _shared.Quelled.Count == 0 && _shared.Learned.Count == 0 && _shared.Blessings.Count == 0 && _shared.GoldChanges.Count == 0;
 
     private bool Collected(ScrObjectRef obj) =>
         _shared.ObjectStates.Any(earlier => _host.SameObject(earlier.Object, obj) || earlier.Other is { } other && _host.SameObject(other, obj));

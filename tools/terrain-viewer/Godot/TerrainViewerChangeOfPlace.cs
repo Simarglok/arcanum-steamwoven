@@ -103,6 +103,8 @@ public partial class TerrainViewerApp
         if (_areaSession is not { } owner) return;
         host.FlushHomecomings();
         if (owner.ChangeOfPlaceInProgress || owner.QueryChangeOfPlace() is not { IsPlayerCharacter: false } request) return;
+        // ARC-SCRIPT-4225: whether the mover is a companion body of the shown group (a disbanded one that a script teleports): its departure is the group's, and the group is bound again after it.
+        var body = _areaCompanions?.Companions.Any(c => c.Entity == request.Entity) == true;
         var run = owner.ProcessChangeOfPlace(new HomecomingHost(this));
         LogChangeOfPlace(run);
         if (run.Status != ChangeOfPlaceRunStatus.Completed)
@@ -115,6 +117,7 @@ public partial class TerrainViewerApp
         {
             // ARC-WORLD-2039 (FM1): the NPC left the shown scene; the session's payload recorded its place on the other map and its away change (the shown map's object conditions read it as gone).
             GD.Print($"ARC-WORLD-2039 script-teleport-departed npc={request.Entity} map={request.DestinationMap} cell={request.Destination.X},{request.Destination.Y}");
+            if (body) BindAreaCompanions();
             RefreshAreaStatus();
             return;
         }
@@ -148,9 +151,10 @@ public partial class TerrainViewerApp
             // ARC-WORLD-1837: a script's teleport of a free NPC to a cell of the shown map has no body edits for the session (the AI host places it once the change ran).
             if (request.Caller == ChangeOfPlaceCaller.Script && request.DestinationMap == app.CurrentAreaMap) return new(request.Destination, NeighborDirection.XPlus, []);
             // ARC-WORLD-2039 (FM1, FM3): a script's teleport of a free NPC to another map moves its record alone: the placement, away change and teleported mark the follower's trip writes; the NPC the host does not hold stops the change.
-            if (request.Caller == ChangeOfPlaceCaller.Script)
-                return new(request.Destination, NeighborDirection.XPlus, app.AreaAiHostNow()?.ScriptDepartureEdits(request.Entity, destination, request.Destination)?.ToArray()!);
+            // ARC-SCRIPT-4225: a companion body (disbanded) is no map row of the host: it moves as the group's body does, below.
             var companion = app._areaCompanions?.Companions.FirstOrDefault(c => c.Entity == request.Entity);
+            if (request.Caller == ChangeOfPlaceCaller.Script && companion is null)
+                return new(request.Destination, NeighborDirection.XPlus, app.AreaAiHostNow()?.ScriptDepartureEdits(request.Entity, destination, request.Destination)?.ToArray()!);
             // A mover the shown group does not hold has no body edits to write: the change stops (no placement is guessed).
             if (companion is null) return new(request.Destination, NeighborDirection.XPlus, null!);
             return new(request.Destination, companion.Grid.State.Facing,

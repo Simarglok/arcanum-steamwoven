@@ -50,9 +50,6 @@ public partial class TerrainViewerApp
     private string? _aiNotice;
     // The line of fire the AI reads, rebuilt once per frame.
     private (ulong Frame, GameSessionOwner? Owner, AreaLineOfFire? Map)? _aiLineOfFire;
-    // The hero's overlay with the moved NPCs, while neither changed.
-    private (AreaOccupancy? Base, long Version, AreaOccupancy Value)? _aiPcOccupancy;
-
     // ARC-DEV-118 (MIG9 S5b): the main map's host chart over the loaded sectors, built with the map's sector cache (a window move keeps it).
     private AreaSectorChart? _sectorChart;
     private (GameSessionOwner Session, int Map)? _sectorChartKey;
@@ -89,7 +86,7 @@ public partial class TerrainViewerApp
         if (!AiEnabled || _areaSession is not { } session || session.QueryHero() is null || _combatHost is not { } combat || _readyArea is not { } area
             || _worldActor.Session is not AreaGridSession grid || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map)
         {
-            if (_aiHost is not null) { RetireAiHost(); _aiHostStamp = null; _aiPcOccupancy = null; }
+            if (_aiHost is not null) { RetireAiHost(); _aiHostStamp = null; _pcOverlay = null; }
             return null;
         }
         // ARC-WORLD-115: the companions standing here change who the host runs (a rebuilt group with the same ones keeps the host: their
@@ -111,7 +108,7 @@ public partial class TerrainViewerApp
                     _aiHostLedOut = ledOutNow;
                     var now = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
                     var back = kept.Reroster(now.Npcs, now.LedOut);
-                    _aiPcOccupancy = null; _aiLineOfFire = null;
+                    _pcOverlay = null; _aiLineOfFire = null;
                     var asked = back > 0 ? kept.ScheduleTicks() : 0;
                     GD.Print($"ARC-COMBAT-4127 ai-host reroster map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} back={back} ticks-refused={asked}");
                 }
@@ -120,7 +117,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-119: the map's window moved; the host goes on over the scene the new window gives.
             var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
             kept.Rebind(rebound);
-            _aiHostArea = area; _aiHostLedOut = ledOutNow; _aiPcOccupancy = null; _aiLineOfFire = null; _aiHostRebinds++;
+            _aiHostArea = area; _aiHostLedOut = ledOutNow; _pcOverlay = null; _aiLineOfFire = null; _aiHostRebinds++;
             if (windowed) StartSectorChart(session, CurrentAreaMap, area, grid);
             var late = kept.ScheduleTicks();
             GD.Print($"ARC-DEV-119 ai-host rebound map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} window-npcs={rebound.Npcs.Count} companions={kept.RunCompanions.Count} ticks-refused={late}");
@@ -130,8 +127,9 @@ public partial class TerrainViewerApp
         RetireAiHost();
         var scene = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
         var mapNumber = CurrentAreaMap;
-        var host = new AreaAiHost(session, scene, AreaEvents, AreaCombatWorldNow());
-        _aiHost = host; _aiHostStamp = stamp; _aiHostLedOut = ledOutNow; _aiHostArea = area; _aiPcOccupancy = null; _aiHostBuilds++;
+        // ARC-SCRIPT-4323: the host and its death notice are the shared build (Arcanum.World); the viewer's ends and its residency follow, then the first ticks.
+        var host = AreaAiAssembly.Host(session, scene, AreaEvents, AreaCombatWorldNow(), mapNumber);
+        _aiHost = host; _aiHostStamp = stamp; _aiHostLedOut = ledOutNow; _aiHostArea = area; _pcOverlay = null; _aiHostBuilds++;
         host.ViolenceFilter = _gameSettings.ViolenceFilter; // ARC-UI-1737: the dying goal's art node reads it
         host.DoorEnds = DoorRunEnded;
         host.MissileEnds = MissileRunEnded;
@@ -139,8 +137,7 @@ public partial class TerrainViewerApp
         host.KnockbackEnds = KnockbackRunEnded;
         host.HeroEnds = HeroRunEnded;
         host.FollowerSpeaks = SayFollowerLine;
-        host.AiBarks = (entity, lines, listener) => SayLine(entity, lines, listener, refusesFightOrFlee: false);
-        session.KillNotice = request => { if (request.Map == mapNumber) host.NoticeKill(request.Victim, request.Killer); };
+        host.AiBarks = AiBarkSpeaks;
         // ARC-DEV-104 (MIG9 S4): a whole map opens its residency and sector cache once per map open; the arrival pre-cache folds the 3 × 3
         // sectors around the hero, whose NPCs get their first tick there. The delayed ticks below go only to NPCs without one.
         if (AreaResidency.Open(session, area, map, scene.HeroCell()) is { } opened)
@@ -154,6 +151,9 @@ public partial class TerrainViewerApp
         SyncCreatedCritters(session, host);
         return host;
     }
+
+    // A method, not a lambda: the barks go to the host and a lambda here would share AreaAiHostNow's closure and keep the map's area alive.
+    private void AiBarkSpeaks(string entity, Arcanum.Simulation.Party.LoyaltyLines lines, string? listener) => SayLine(entity, lines, listener, refusesFightOrFlee: false);
 
     // ARC-WORLD-1162: the beds of the shown map with the world cell each stands on (map mode only: the cave's transitions hold none).
     private IReadOnlyList<(AreaObjectKey Key, CellCoord Cell)> PlacedBeds() =>
@@ -185,30 +185,17 @@ public partial class TerrainViewerApp
     private AreaAiScene BuildAiScene(GameSessionOwner session, AreaLoadResult area, AreaGridSession grid, AreaInventoryMap map, AreaCombatHost combat,
         IReadOnlySet<AreaObjectKey> companions, IReadOnlyCollection<string> ledOut, Func<AreaAiHost?> host)
     {
-        var npcs = new List<AreaAiNpc>();
-        foreach (var holder in map.Seed.Holders)
-        {
-            if (holder.Kind != SessionHolderKind.Npc || !map.TryGetRow(holder.Entity, out var row) || companions.Contains(row.Key)
-                || session.QueryCompanion(holder.Entity).LedByPc || row.WorldX is not { } x || row.WorldY is not { } y) continue;
-            npcs.Add(new(holder.Entity, row, new(checked((int)x), checked((int)y))));
-        }
+        var npcs = WorldAssembly.AiRoster(session, map, companions);
         var chart = grid.Chart;
         var mapNumber = CurrentAreaMap;
-        return new AreaAiScene
+        // ARC-SCRIPT-4323: the providers the viewer and the quest kit read the same way are the shared core (Arcanum.World); the viewer adds its own below.
+        return AreaAiAssembly.Scene(new ViewerAiSceneLive(this), session, mapNumber, chart, grid.Snapshot, npcs, ledOut, combat) with
         {
-            RuntimeMap = mapNumber, Chart = chart, Steps = grid.Snapshot, Npcs = npcs, LedOut = ledOut, Combat = combat,
             // ARC-DEV-137 (MIG13 S6): the critter-state goals time the fall, the get-up and the dying animation by the NPC's ART.
             AnimationClip = NpcAnimationClip,
             // ARC-DEV-118 (MIG9 S5b): a window of the main map reads the sectors its session's cache has loaded, not the window.
             LoadedSteps = area.Snapshot.Window is not null ? () => _sectorChart?.Steps : null,
-            // ARC-DEV-209 (MIG14 S3, GT49): the walkers' opener goals run over the shown map's door host; the closed portals a step crosses are read from its T0 assessment.
-            DoorWorld = () => _areaDoors,
-            Passages = () => _areaPortals is { } passages && _areaSession is { } shown ? passages.Passages(shown) : null,
-            // ARC-SCRIPT-2860 (UL3): a walker's step test asks a portal's unlock script with that walker as the triggerer.
-            PassagesOf = walker => _areaPortals is { } passages && _areaSession is { } shown ? passages.Passages(shown, walker) : null,
-            ClosedPortalsOf = step => _areaPortals is { } portals && _areaSession is { } shown ? [.. portals.CrossedClosed(shown, step, open: true).Select(p => p.Entity)] : [],
             SectorsTouched = area.Snapshot.Window is not null ? RequestSectorChart : null,
-            HeroCell = () => _worldActor.Session is AreaGridSession hero ? World(hero.Chart.ToWorld(hero.State.CommittedCell)) : null,
             // ARC-AI-1605 (AW18, VBG9): the hero's and a companion's sight and sound lines start at the rest of the step they are walking (their anchor's offset inside the committed cell).
             ObserverStep = id => id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc
                 ? _worldActor.Session is AreaGridSession walker ? AreaCritterLights.StepOffset(walker.State.Anchor.U, walker.State.Anchor.V, walker.State.CommittedCell) : null
@@ -216,14 +203,6 @@ public partial class TerrainViewerApp
                     ? AreaCritterLights.StepOffset(follower.Grid.State.Anchor.U, follower.Grid.State.Anchor.V, follower.Grid.State.CommittedCell) : null,
             // ARC-SCRIPT-1773 (CS5): obj can see obj with the hero as the observer reads the hero's drawn facing (the octant of the object rotation, as the knockback host reads it).
             HeroRotation = () => _worldActor.Session is AreaGridSession ? _worldActor.State.Facing : null,
-            Companions = () => _areaCompanions is { } group
-                ? group.Companions.Select(c => (c.Entity, c.Key, World(chart.ToWorld(c.Grid.State.CommittedCell)))).ToArray() : [],
-            // ARC-AI-1515 (0x4A9650): the follow check of a companion the hero hit reads the conversation state's PC side, as its loyalty step does.
-            FollowFacts = entity => _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion && _conversationHost is { } conversation
-                ? AreaCompanionLoyalty.Facts(session, companion, conversation.State) : null,
-            Removed = AreaRemovedObjects,
-            IsRemoved = AreaIsRemoved,
-            SwitchedOn = AreaSwitchedOnNpcs,
             LineOfFire = () => AiLineOfFire(host()),
             DropMap = AreaDropMapNow,
             // ARC-WORLD-1157 (SZ6): a generator's off-screen option reads the game window and the generator's drawn rectangle.
@@ -239,21 +218,13 @@ public partial class TerrainViewerApp
             // ARC-DEV-126 (MIG12 S7): a dialog is no pause, so the NPC the hero talks with is the AI gate's conversation partner and stands still (TL: the gate's Conversation stop).
             ConversationPartner = ConversationPartnerEntity,
             ConversationEnded = npc => _conversationEndPending = npc,
-            Parameters = _companionData?.Data?.Table ?? (_arguments is { } arguments ? MapCompanionData(arguments.ModulePath)?.Table : null),
-            // ARC-UI-039: NPCs keep the human timing, not the hero body's.
-            Timing = grid.Timing is null ? null : GaitTiming.HumanFixed,
             HeroIdle = HeroIdleForRound,
             // ARC-WORLD-102: the spell answers and the casts go through the map's cast host; its eye candy times an NPC's casting goal.
             Spells = SpellCasterNow,
             CastEyeCandy = NpcCastEyeCandy,
             MissileArt = spell => SpellMissileArt(spell) is not null,
-            // ARC-WORLD-109: an NPC's skills for its skill attempts.
-            NpcSheet = AreaFollowerSheet,
             // ARC-MAGIC-1189 (TT10, SP2): an NPC's or a companion's step checks the next tile for a trap it spots with its own roll.
             Traps = AreaTrapsNow,
-            // ARC-WORLD-114: the NPCs' first-heartbeat and heartbeat scripts (the Crash Site's unchosen pre-made heroes die by theirs).
-            Heartbeat = AiHeartbeat,
-            CombatScript = AiCombatScript,
             // ARC-SCRIPT-1590: an NPC's item use runs the item's use script (the food script 30282 heals the eater and destroys the food).
             ItemUseScript = AiItemUseScript,
             CatchingThief = AiCatchingThief,
@@ -283,9 +254,6 @@ public partial class TerrainViewerApp
             HitScripts = RunHitScripts,
             // ARC-SCRIPT-2828: the critical-hit scripts of the worn armour of a critical damage step.
             ArmourScripts = RunArmourScripts,
-            // ARC-WORLD-115: the hero's companions here fight beside it, stepping and turning through their own walk (ARC-WORLD-119: the
-            // free ones act as any NPC through the same walk).
-            Followers = _areaCompanions is { } followerGroup ? new AiFollowers(followerGroup, () => _areaCompanions, chart) : null,
             // ARC-RENDER-038: an NPC's attack plays its body's attack ART for its animation and the weapon it shows.
             AttackArt = NpcAttackArt,
             AlertedSound = AiAlertedSound,
@@ -302,8 +270,6 @@ public partial class TerrainViewerApp
             // ARC-AI-1655: an NPC's pickup runs the item's get and insert-item scripts through the shown map's item script host.
             ItemScripts = () => _inventoryHost?.ItemScripts(session),
         };
-
-        static CellCoord World(Arcanum.Data.Traversal.AreaStepCell cell) => new(checked((int)cell.X), checked((int)cell.Y));
     }
 
     /// <summary>ARC-DEV-126: the entity of the NPC the hero is talking or bartering with, or null. The port keeps the merchant of a merchant's barter as a partner (the original's barter holds none, ledger FG6, FG13); a follower's exchange window holds nobody (ARC-WORLD-4183).</summary>
@@ -313,23 +279,6 @@ public partial class TerrainViewerApp
         var speaker = ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null;
         var merchant = BarterOpen && _barter is { } barter ? barter.Merchant : null;
         return AreaAiPartnerRules.Partner(speaker, merchant?.Entity, merchant?.Follower == true, ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null);
-    }
-
-    /// <summary>ARC-WORLD-115: the companions of the shown map the AI host runs (ARC-WORLD-119: every one standing here, following,
-    /// waiting or free), with their home map data's world cell; their steps and turns go to the group's walk (chart cells).</summary>
-    private sealed class AiFollowers(AreaCompanionGroup group, Func<AreaCompanionGroup?> now, AreaChart chart) : IAreaAiFollowers
-    {
-        public IReadOnlyList<AreaAiNpc> Npcs { get; } = group.Companions
-            .Select(c => new AreaAiNpc(c.Entity, c.Speaker.Row, World(chart.ToWorld(c.Origin)))).ToArray();
-
-        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) =>
-            now()?.StepTo(entity, chart.ToChart(new(next.X, next.Y)), running, sneaking, passesCritters) == true;
-
-        public void Face(string entity, CellCoord toward) => now()?.FaceTo(entity, chart.ToChart(new(toward.X, toward.Y)));
-
-        public bool Jump(string entity, CellCoord cell) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y))) == true;
-
-        private static CellCoord World(Arcanum.Data.Traversal.AreaStepCell cell) => new(checked((int)cell.X), checked((int)cell.Y));
     }
 
     /// <summary>
@@ -417,68 +366,13 @@ public partial class TerrainViewerApp
         return _aiBusted[id] = targets.IsBusted(session, row.Key, AreaTrapped);
     }
 
-    /// <summary>ARC-WORLD-114: an NPC's first-heartbeat or heartbeat script through the shown map's use-script host, whose toggle state and
+    /// <summary>ARC-WORLD-114: an NPC's first-heartbeat or heartbeat script through the shown map's use-script host (the shared <see cref="AreaScriptHooks.Heartbeat"/>, ARC-SCRIPT-4323), whose toggle state and
     /// kill reach the session; true lets the tick go on. A run that is refused or not applied goes on as without a script.</summary>
-    private bool AiHeartbeat(AiScriptPoint point, string npc)
-    {
-        if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host
-            || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map) return true;
-        // ARC-DEV-371: a critter created at run time runs its prototype's heartbeat too (its row is the session's, the map holds none).
-        if ((map.TryGetRow(npc, out var held) ? held : CreatedCrittersRow(npc) ?? CompanionRow(npc)) is not { } row) return true;
-        var scrPoint = point == AiScriptPoint.Heartbeat ? Arcanum.Scripting.Scr.ScrPoint.Heartbeat : Arcanum.Scripting.Scr.ScrPoint.FirstHeartbeat;
-        if (host.Slot(new(CurrentAreaMap, npc), scrPoint) is not { Script: > 0 }) return true;
-        // ARC-SCRIPT-1815: a heartbeat's float lines, awards and created items are taken at once as for any other run (the heartbeat set admits float line since this task; unread they would pile up in the host until the next click).
-        var ran = EventRun(host, host.RunHeartbeat(row, scrPoint, session.Rules.Scripts));
-        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
-        {
-            return true;   // ARC-SCRIPT-3555: the run-time record has the refusal
-        }
-        // ARC-SCRIPT-047: a heartbeat that called the NPC's dialog point with the PC (1100's opening talk) asks for the conversation; it
-        // opens once the event pump that ran this tick returned (OpenHeartbeatConversation).
-        if (ran.Dialog is { } talk)
-        {
-            // ARC-SCRIPT-2760 (0x567460, the dialog UI mode 3 test at 0x40D9F0/0x551A00): a dialog start while a conversation is open returns silently, it is not kept for later; the run's other effects stay.
-            // Logged once per NPC and dialog (the heartbeat repeats every ~110 ms for as long as the conversation stays open).
-            if (ConversationOpen)
-            {
-                if (_heartbeatRefusalsLogged.Add($"{npc}|talk-dropped|{talk.Script}"))
-                    GD.Print($"ARC-SCRIPT-2760 heartbeat-talk dropped: a conversation is open npc={npc} script={ran.Run!.Script} dialog={talk.Script}");
-            }
-            else
-            {
-                _heartbeatRefusalsLogged.Remove($"{npc}|talk-dropped|{talk.Script}");
-                _heartbeatDialog ??= talk;
-                GD.Print($"ARC-SCRIPT-047 heartbeat-talk npc={npc} point={scrPoint} script={ran.Run!.Script} dialog={talk.Script} line={talk.Line} node={talk.Node}");
-            }
-        }
-        var states = ran.Run!.Effects.ObjectStates;
-        // A skip default (the script's return, or one by rule: a missing script, the end of the script, the line budget) stops the
-        // tick's pass; logged once per NPC, point and stop, so an NPC that stays still has a trace.
-        if (ran.Run.Outcome != Arcanum.Scripting.Scr.ScrOutcome.RunDefault && states.Count == 0
-            && _heartbeatRefusalsLogged.Add($"{npc}|{scrPoint}|skip|{ran.Run.Script}|{ran.Run.Stop}"))
-            GD.Print($"ARC-WORLD-114 heartbeat-skip npc={npc} point={scrPoint} script={ran.Run.Script} stop={ran.Run.Stop}");
-        if (states.Count > 0)
-        {
-            _heartbeatKills += states.Count(s => s.Change == Arcanum.Scripting.Scr.ScrObjectStateChange.Kill);
-            _heartbeatOffs += states.Count(s => s.Change == Arcanum.Scripting.Scr.ScrObjectStateChange.ToggleOff);
-            GD.Print($"ARC-WORLD-114 heartbeat npc={npc} point={scrPoint} script={ran.Run.Script} outcome={ran.Run.Outcome} states="
-                + string.Join(",", states.Select(s => $"{s.Change}:{s.Object.Code}")));
-        }
-        return ran.Run.Outcome == Arcanum.Scripting.Scr.ScrOutcome.RunDefault;
-    }
+    private bool AiHeartbeat(AiScriptPoint point, string npc) => ScriptHooks.Heartbeat(point, npc);
 
     /// <summary>ARC-SCRIPT-2820 (TQ12, 0x4A8570, 0x4B7630): an NPC's start-combat (15) or end-combat (16) script through the shown map's use-script host (<see cref="AreaUseScriptHost.RunCombatPassPoint"/>), with the NPC's danger source ("pc" for the hero, none without one) as the
     /// triggerer; the callers ignore the answer. It runs on every AI pass of an NPC in combat mode, so a miss on the slot returns before anything else; a refused run is logged once per NPC, point and outcome, like the heartbeat's.</summary>
-    private void AiCombatScript(AiScriptPoint point, string npc, string? triggerer)
-    {
-        if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host) return;
-        var scrPoint = point == AiScriptPoint.StartCombat ? Arcanum.Scripting.Scr.ScrPoint.StartCombat : Arcanum.Scripting.Scr.ScrPoint.EndCombat;
-        if (host.Slot(new(CurrentAreaMap, npc), scrPoint) is not { Script: > 0 }) return;
-        Arcanum.Scripting.Scr.ScrObjectRef? who = triggerer is null ? null : triggerer == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? host.Pc : new(CurrentAreaMap, triggerer);
-        var ran = EventRun(host, host.RunCombatPassPoint(scrPoint, npc, who, session.Rules.Scripts));
-        if (ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run is not null && _heartbeatRefusalsLogged.Add($"{npc}|{scrPoint}|ran|{ran.Run.Script}"))
-            GD.Print($"ARC-SCRIPT-2820 combat-script npc={npc} point={scrPoint} script={ran.Run.Script} outcome={ran.Run.Outcome} stop={ran.Run.Stop}");
-    }
+    private void AiCombatScript(AiScriptPoint point, string npc, string? triggerer) => ScriptHooks.CombatScript(point, npc, triggerer);
 
     /// <summary>ARC-SCRIPT-1590 (item use 0x462CC0 → 0x441980, ledger IU2, VT8): the use script of an item an NPC of the shown map holds, through the shown map's use-script host with the NPC as the user and triggerer and the target as the extra object ("pc" is the hero).
     /// True lets the use go on (the script ran default, or none that runs: a refused or unapplied run goes on as without a script, logged once); false when the script skipped the default, or (ARC-SCRIPT-3602) asked for a teleport of the hero that was refused (<see cref="AreaUseScriptHost.NpcItemUseGoesOn"/>).</summary>
@@ -492,37 +386,8 @@ public partial class TerrainViewerApp
         return AreaUseScriptHost.NpcItemUseGoesOn(ran);
     }
 
-    // ARC-SCRIPT-047: the conversation a heartbeat asked for, opened after the event pump that ran the tick (kept until it can open, except while a conversation is open: dropped, ARC-SCRIPT-2760).
-    private Arcanum.Scripting.Scr.ScrDialogStart? _heartbeatDialog;
-
-    /// <summary>ARC-SCRIPT-047: opens the conversation a heartbeat script asked for (the NPC's talk with the PC, 1100) after the event
-    /// pump that ran the tick. The run is applied already (the heartbeat removed itself), so a talk asked for while a conversation is open
-    /// is dropped (the original's start callback returns silently in dialog mode, ARC-SCRIPT-2760, audit U5); one that cannot open yet for another reason (a panel outside the stack is open, the hero is under attack)
-    /// stays pending and opens once it can: a project choice, the original's behaviour there is not read. An open window does not hold it (ARC-UI-1125: the dialog opener pops the top mode). One for another map than the shown one, or left when the AI host retires, is dropped.</summary>
-    private void OpenHeartbeatConversation()
-    {
-        if (_heartbeatDialog is not { } talk) return;
-        if (talk.Npc?.Map != CurrentAreaMap)
-        {
-            _heartbeatDialog = null;
-            GD.Print($"ARC-SCRIPT-047 heartbeat-talk dropped: the NPC {talk.Npc?.Code} is not on the shown map");
-            return;
-        }
-        // ARC-SCRIPT-2760: a conversation that opened since the talk was asked refuses it as the original's start callback does (mode 3): dropped, never queued behind the open one.
-        if (ConversationOpen)
-        {
-            _heartbeatDialog = null;
-            GD.Print($"ARC-SCRIPT-2760 heartbeat-talk dropped: a conversation is open script={talk.Script}");
-            return;
-        }
-        // ARC-UI-1125: an open window does not hold it any more (the dialog opener replaces it); the panels outside the stack still do.
-        if (ProgrammaticOpenBlocked) return;
-        // ARC-COMBAT-1935: a hero held in combat mode by the exit gate keeps the talk pending quietly (no log line and no notice on every frame pump); the talk opens once the gate lets go.
-        if (HeroInCombatMode && !_areaSession!.QueryCanExitCombatMode(CombatExitFacts())) return;
-        if (!LeaveCombatModeForDialog()) return;
-        _heartbeatDialog = null;
-        BeginScriptedConversation(talk);
-    }
+    // ARC-SCRIPT-047: the conversation a heartbeat asked for is held by the dialog flow (Arcanum.World, ARC-SCRIPT-4327) and opens after the event pump that ran the tick.
+    private void OpenHeartbeatConversation() => DialogFlow.OpenHeartbeatConversation();
 
     /// <summary>ARC-SCRIPT-047: an NPC's live cell for a script's vicinity: where the AI walked it, a companion's committed cell; null for
     /// an NPC that stands where its map data puts it.</summary>
@@ -540,17 +405,20 @@ public partial class TerrainViewerApp
         return null;
     }
 
+    // ARC-SCRIPT-4250 (FM1): a companion body held here that a script names by its home map.
+    private bool ScriptCarriedHere(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaCompanions?.Companions.Any(c => c.Entity == obj.Code && c.Template.Home.RuntimeMap == obj.Map) == true;
+
     /// <summary>ARC-WORLD-114: whether a script's kill can be applied: an NPC of the shown map whose combat values read.</summary>
     private bool CanKillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaSession is { } session && _combatHost is not null
-        && obj.Map == CurrentAreaMap && ScriptNpcBuild(_combatHost, session, obj.Code).Combat is not null;
+        && WorldAssembly.CanKillByScript(CurrentAreaMap, obj, ScriptKillBuild(_combatHost, session));
+
+    private Func<string, SessionCritterCombat?> ScriptKillBuild(AreaCombatHost combat, GameSessionOwner session) => npc => ScriptNpcBuild(combat, session, npc).Combat;
 
     /// <summary>ARC-WORLD-114: a script's kill (58) of an NPC of the shown map: a death with no killer through the session's life domain
     /// (no experience, no killer's notification), drawn with the plain fall; false when it has no combat values or the session refuses.</summary>
     private bool KillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj)
     {
-        if (_areaSession is not { } session || _combatHost is null || obj.Map != CurrentAreaMap
-            || ScriptNpcBuild(_combatHost, session, obj.Code).Combat is not { } combat) return false;
-        var killed = session.Kill(session.Version, combat.Target);
+        if (_areaSession is not { } session || _combatHost is null || WorldAssembly.KillByScript(session, CurrentAreaMap, obj, ScriptKillBuild(_combatHost, session)) is not { } killed) return false;
         GD.Print($"ARC-WORLD-114 script-kill npc={obj.Code} disposition={killed.Disposition} failure={killed.Failure} events={killed.Outcome?.Events}");
         if (killed.Outcome is { } outcome && outcome.Events.HasFlag(LifeEvents.Died)) _deathAnimations[(obj.Map, obj.Code)] = DeathAnimationOf(outcome.Death);
         return killed.Disposition != GameSessionDisposition.Rejected;
@@ -703,6 +571,7 @@ public partial class TerrainViewerApp
     /// object, then the attacker's critter-hits script (26) with the victim as the triggerer. The hero has no script data (no attachment of its own here), so point 26 runs for an NPC attacker only; the hero's thrown item's hit script
     /// is the thrown-item host's (ARC-MAGIC-042). The answers cancel nothing (the original's call sites ignore them); a run that is refused or whose effects the host cannot apply is said and the hit goes on. An attacker or victim that is not on
     /// the shown map runs nothing here.
+    /// ARC-SCRIPT-4204 (0x4B3770, 0x4B2F60, the miss branch): a missed swing or instant shot runs the weapon's miss script (8) only, through the path of the shot ends (<see cref="RunWeaponPoints"/>).
     /// </summary>
     private void RunHitScripts(string attacker, string victim, SessionHitScriptEvent hit)
     {
@@ -723,6 +592,13 @@ public partial class TerrainViewerApp
             // A carried item's row is read by identity from the map the hero took it on; an NPC's weapon is a row of the shown map.
             var weaponMap = IsHero(attacker) && owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is { Entity: not null } carried ? carried.Origin.RuntimeMap : map;
             var weaponRef = new Arcanum.Scripting.Scr.ScrObjectRef(weaponMap, weapon);
+            if (hit.Miss)
+            {
+                var ran = RunWeaponPoints(AreaShotEndScripts.Points(destination: false, critical: false, weapon: true, thrownByHero: false), weaponRef, attackerRef, victimRef,
+                    $"ARC-SCRIPT-4204 weapon-miss-script attacker={attacker} weapon={weapon} target={victim}");
+                if (ran) RefreshAreaStatus();
+                return;
+            }
             if (!(hit.Thrown && IsHero(attacker))) Run(Arcanum.Scripting.Scr.ScrPoint.Hit, weaponRef, attackerRef, victimRef);
             // 0x4B2F60 (CP2): on the projectile path the critical-hit script runs only for a weapon item (object type 5): a thrown potion, ammunition or junk item runs none. An NPC's thrown item is its wielded weapon, but for a generic item (a grenade, ARC-SCRIPT-2724: the event's SessionHitScriptEvent.Generic); the hero's item is read from its list (an item not found counts as the wielded weapon).
             var isWeapon = !IsHero(attacker) || owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is not { Entity: not null } kindHolder || kindHolder.Kind.Type == SessionItemType.Weapon;
@@ -774,6 +650,8 @@ public partial class TerrainViewerApp
         session.NpcWearerScripts = npc => AreaEvents.NpcWieldScripts(session.QueryActor().Map, npc);
         // ARC-SCRIPT-2886: the same scripts of the worn item the hero's critical drop takes off it, over the hero's item script host.
         session.HeroWearerScripts = () => _inventoryHost?.ItemScripts(session);
+        // ARC-SCRIPT-4264: and the item spell executors, for the wield-off spells of a worn item that breaks.
+        session.StandingItemTriggers = () => ReferenceEquals(_areaSession, session) ? ItemTriggersNow() : null;
         session.ItemRunOutput = (lines, candies) => { PostScriptLines(lines); QueueScriptEyeCandies(candies); };
         // ARC-SCRIPT-4036: a rewield after a point write of the hero (auto-level, sheet click) that cannot run is logged; the write stands.
         session.HeroRewieldRefused = failure => GD.Print($"ARC-SCRIPT-4036 hero-rewield refused={failure}");
@@ -802,33 +680,13 @@ public partial class TerrainViewerApp
     /// use-script host: true when the death goes on (no script, a script that ran default, or one the viewer cannot apply), false when the script skipped the default and stopped the whole processing. A death on another map
     /// than the shown one has no script here. The PC has no script (the session asks for NPCs only).
     /// </summary>
-    private bool DyingGoesOn(SessionDyingRequest request)
-    {
-        if (_areaSession is not { } owner || request.Map != CurrentAreaMap || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return true;
-        Arcanum.Scripting.Scr.ScrObjectRef? killer = request.Killer is null ? null : new(CurrentAreaMap, ScriptCodeOfCast(request.Killer));
-        var ran = EventRun(host, host.RunDying(request.Victim, killer, owner.Rules.Scripts));
-        // GT34 step 3: a victim the script destroyed returns before any death processing, as skip default does.
-        var stops = AreaUseScriptHost.DyingStops(ran) || host.DestroyedHere(request.Victim);
-        if (ran.Run is not null)
-            GD.Print($"ARC-DEV-312 dying victim={request.Victim} killer={request.Killer ?? "-"} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} stops-death={stops} detail={ran.Detail}");
-        return !stops;
-    }
+    private bool DyingGoesOn(SessionDyingRequest request) => ScriptHooks.DyingGoesOn(request);
 
     /// <summary>
     /// ARC-AI-1530 (ledger VB2-6): the enter-combat (13) or exit-combat (14) script of an NPC of the shown map the danger setter just moved into or out of FIGHT, through the shown map's use-script host
     /// (<see cref="AreaUseScriptHost.RunDangerPoint"/>) with the setter's target as the triggerer (none for an exit with no target); the setter ignores the answer, so a run that is refused or not applied is said and nothing else follows.
     /// </summary>
-    private void RunDangerHook(SessionDangerHook hook)
-    {
-        if (_areaSession is not { } owner || hook.Attachee == Arcanum.Simulation.Ai.AiSchedulerRules.Pc || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host
-            || owner.QueryActor().Map.RuntimeMap != CurrentAreaMap) return;
-        var point = hook.Point == Arcanum.Simulation.Ai.DangerScriptPoint.EnterCombat ? Arcanum.Scripting.Scr.ScrPoint.EnterCombat : Arcanum.Scripting.Scr.ScrPoint.ExitCombat;
-        Arcanum.Scripting.Scr.ScrObjectRef? triggerer = hook.Triggerer is not { } target ? null
-            : target.IsHero ? host.Pc : new(CurrentAreaMap, target.Entity!);
-        var ran = EventRun(host, host.RunDangerPoint(point, hook.Attachee, triggerer, owner.Rules.Scripts));
-        if (ran.Run is not null)
-            GD.Print($"ARC-AI-1530 danger-hook npc={hook.Attachee} point={point} target={(hook.Triggerer is { } who ? (who.IsHero ? "pc" : who.Entity) : "-")} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
-    }
+    private void RunDangerHook(SessionDangerHook hook) => ScriptHooks.DangerHook(hook);
 
     /// <summary>ARC-DEV-243 (S14g, GT196): a script's heal of hit points (75) of the PC or an NPC of the shown map by the session's heal (no resurrection: a dead critter does nothing); an amount of 0 or less does nothing.</summary>
     private string HealHitPointsByScript(string victim, int amount)
@@ -879,7 +737,7 @@ public partial class TerrainViewerApp
 
     // ARC-SCRIPT-3530: a script's combat read of an NPC: a companion's by identity through the record resolver, any other NPC's as the shown map's.
     private SessionCritterCombatBuild ScriptNpcBuild(AreaCombatHost combat, GameSessionOwner session, string npc) =>
-        CompanionRow(npc) is null ? combat.Build(session, CurrentAreaMap, npc) : combat.Build(session, npc);
+        WorldAssembly.ScriptNpcBuild(combat, session, CurrentAreaMap, npc, CompanionRow(npc) is not null);
 
     // ARC-SCRIPT-3717: the life target of an NPC of the shown map, whose effect list a script's add effect and remove effect change.
     private SessionLifeTarget? ScriptEffectTarget(string npc) => _areaSession is { } session ? (_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, npc).Combat)?.Target : null;
@@ -923,7 +781,7 @@ public partial class TerrainViewerApp
         if (_aiHost is { } host && ReferenceEquals(host.Session, _areaSession)) { host.Retire(); _areaSession!.KillNotice = null; }
         _aiHost = null; _aiHostArea = null;
         // ARC-DEV-1426: the caches built over the retired map (its line of fire holds the map's rows and steps) go with the host.
-        _aiLineOfFire = null; _aiPcOccupancy = null;
+        _aiLineOfFire = null; _pcOverlay = null;
         _heartbeatDialog = null;
         _npcTilePending.Clear();
     }
@@ -977,7 +835,7 @@ public partial class TerrainViewerApp
         var map = new SessionMapId(CurrentAreaMap);
         if (session.QuerySectors(map) is null) { DropSectorChart(); return; }
         var cell = hero.Chart.ToWorld(hero.State.CommittedCell);
-        var touch = session.TouchSectors(session.Version, map, AreaResidency.ViewCells(new(checked((int)cell.X), checked((int)cell.Y))));
+        var touch = AreaResidency.TouchView(session, map, new(checked((int)cell.X), checked((int)cell.Y)))!;
         foreach (var fold in touch.Folds)
             GD.Print($"ARC-DEV-104 fold map={CurrentAreaMap} sector={fold.Sector.X},{fold.Sector.Y} marked={fold.Marked} npcs={fold.Npcs.Count}"
                 + $" refused={fold.Refused.Count} evicted={(fold.Evicted is { } e ? $"{e.X},{e.Y}" : "-")}");
@@ -1021,7 +879,7 @@ public partial class TerrainViewerApp
         SyncTimedFidget();
         // ARC-DEV-371: the critters a heartbeat or another run created since the last frame are notified (a run that went through Awarded was noted at once).
         if (_useScriptHost is { } scripted) NoteScriptCreations(scripted.Host.TakeCreations());
-        // ARC-SCRIPT-2749: the destroy points a wear path asked (an item worn out under an attack, the critical "destroy weapon") show their lines and awards from the frame, as no wear caller takes them.
+        // ARC-SCRIPT-2749, ARC-SCRIPT-4203: the destroy points a wear path or a body decay asked (an item worn out under an attack, the critical "destroy weapon") show their lines and awards from the frame, as no caller of those takes them.
         if (_useScriptHost is { } pointed) ShowDestroyPointRuns(pointed.Host, "wear");
         // ARC-DEV-371: the encounter creatures a tick destroyed are destroyed in the session here, from the frame, never from inside a tick.
         if (_areaSession is { } scriptedSession) { DrainEncounterDestroys(scriptedSession, host); TakeCreatedInventories(scriptedSession); }
@@ -1036,7 +894,7 @@ public partial class TerrainViewerApp
         // script of the tile they were written on, in entity order; one that is gone or dead by the time it is read runs nothing (RunNpcTilePending).
         if (_arrivalTilePending.Count > 0 && _mapTransfers is not null)
         {
-            foreach (var (entity, homeMap, cell) in _arrivalTilePending) _npcTilePending.Enqueue((entity, homeMap, cell, false));
+            foreach (var (entity, homeMap, cell) in _arrivalTilePending) _npcTilePending.Queue(entity, homeMap, cell);
             _arrivalTilePending.Clear();
         }
         // ARC-DEV-206: tile scripts that waited for an open conversation.
@@ -1164,14 +1022,11 @@ public partial class TerrainViewerApp
     // that moved, ledger TR3, RL5, RL6), as a following companion's does (RunCompanionTileScripts). Only for an NPC of the shown window's rows (a refused run, as for a row the window no longer holds,
     // is not logged). A run that asked for a conversation opens it with the dialog's NPC; while one is open the notices wait (in order) and run when it closes. An NPC gone or dead by the time its
     // notice is read runs nothing. True when a run changed the world (a line printed, a dialog, an outcome other than "no teleport" that was not refused), so the bodies are drawn again.
-    private readonly Queue<(string Npc, int? HomeMap, Arcanum.Data.Traversal.AreaStepCell Cell, bool Held)> _npcTilePending = new();
+    // The notices wait in the shared queue (ARC-SCRIPT-4322: NpcTileScripts); the oldest is dropped past 256. Held (ARC-SCRIPT-3613): the notice of a creation or a save's placement, which a save waits for.
+    private readonly NpcTileScripts _npcTilePending = new();
 
-    // The oldest is dropped past 256. Held (ARC-SCRIPT-3613): the notice of a creation or a save's placement, which a save waits for.
-    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false)
-    {
-        if (_npcTilePending.Count >= 256) _npcTilePending.Dequeue();
-        _npcTilePending.Enqueue((npc, homeMap, cell, held));
-    }
+    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false) => _npcTilePending.Queue(npc, homeMap, cell, held);
+
     // The tile scripts AI-host movers ran, for the npc-tile smoke (npc, cell, outcome, detail).
     private readonly List<(string Npc, Arcanum.Data.Traversal.AreaStepCell Cell, AreaScriptedUseOutcome Outcome, string? Detail)> _npcTileRuns = [];
     private static readonly bool NpcTileLogAll = System.Environment.GetEnvironmentVariable("ARC_DEV_206_LOG_ALL") == "1";
@@ -1189,31 +1044,7 @@ public partial class TerrainViewerApp
         return RunNpcTilePending();
     }
 
-    private bool RunNpcTilePending()
-    {
-        var changed = false;
-        // A tile script that creates a critter onto a tile with the same script would queue another notice for each run: at most 64 runs a frame, the rest wait for the next one.
-        var budget = 64;
-        while (_npcTilePending.Count > 0 && !ConversationOpen && budget-- > 0)
-        {
-            var (npc, homeMap, at, _) = _npcTilePending.Dequeue();
-            // A companion carried here is the group's (its record may be unresolved for the host, which then reads as dead): its death is the session's.
-            var carried = homeMap is not null;
-            if (_mapTransfers is not { } transfers || AreaAiHostNow() is not { } host || (carried ? _areaSession?.QueryNpcDead(npc) == true : host.Gone(npc) || host.DeadCritter(npc))) continue;
-            if (transfers.EnterByCritter(at, npc, homeMap) is not { } ran) continue;
-            _npcTileRuns.Add((npc, at, ran.Outcome, ran.Detail));
-            if (_npcTileRuns.Count > 64) _npcTileRuns.RemoveAt(0);
-            var refused = ran.Outcome is AreaScriptedUseOutcome.Refused or AreaScriptedUseOutcome.ContentUnavailable;
-            var did = !refused && (ran.Outcome != AreaScriptedUseOutcome.NoTeleport || ran.Dialog is not null || ran.Lines.Count > 0);
-            if (did || NpcTileLogAll)
-                GD.Print("ARC-DEV-206 npc-tile " + System.Text.Json.JsonSerializer.Serialize(new { Npc = npc, Cell = new { at.X, at.Y },
-                    Outcome = ran.Outcome.ToString(), ran.Detail, Dialog = ran.Dialog?.Script, Node = ran.Dialog?.Node,
-                    Lines = ran.Run is { } run ? string.Join(' ', run.Trace.Select(t => $"{t.Line}:c{t.Condition}{(t.Held ? '+' : '-')}a{t.Action}")) : null }));
-            if (ran.Dialog is { } dialog) BeginScriptedConversation(dialog);
-            changed |= did;
-        }
-        return changed;
-    }
+    private bool RunNpcTilePending() => _npcTilePending.Run(_mapTransfers, TileScripts);
 
     // An NPC's hit: the status line, a stun's end, a killed NPC's fall, the bodies and the inventory.
     private void AiHit(AreaAiNotice notice)
@@ -1344,64 +1175,6 @@ public partial class TerrainViewerApp
         var walked = host.Movers.All.Count == 0 ? [] : AnimateAiMovers(host, host.Movers.Commands(key => _fallenBodies.TryGetValue(key, out var fallen) ? fallen : NpcT0Body(key), now), now);
         // ARC-RENDER-1544: the re-wielded NPCs the AI never moved stand with the weapon they show.
         return UnmovedArmedBodies(host, now) is { Count: > 0 } standing ? [.. walked, .. standing] : walked;
-    }
-
-    /// <summary>The hero's overlay with the NPCs the AI moved: their T0 records moved and the cells they hold blocking.</summary>
-    // ARC-WORLD-115: the AI's moved NPCs on a companion's overlay, one value per base overlay while the movers do not change (a planner
-    // asks at every step it assesses).
-    private readonly Dictionary<AreaOccupancy, AreaOccupancy> _aiCompanionOccupancy = new(ReferenceEqualityComparer.Instance);
-    private long _aiCompanionOccupancyVersion = -1;
-
-    /// <summary>ARC-WORLD-1436: the NPCs the map data stores off that the session switched on, with their data cells (none without object targets or a session).</summary>
-    private IReadOnlyList<(AreaObjectKey Key, string Entity, CellCoord World)> AreaSwitchedOnNpcs() =>
-        _areaSession is { } session && ObjectTargets() is { } targets ? targets.SwitchedOn(session) : [];
-
-    private readonly Dictionary<object, AreaOccupancy?> _switchedOnOccupancy = new(ReferenceEqualityComparer.Instance);
-    private (object List, object? Host, long Moved)? _switchedOnStamp;
-    private static readonly object NoBase = new();
-
-    /// <summary>ARC-WORLD-1436: the overlay with the cells of the NPCs switched on from the map data's off flag held (the T0 evidence lists no blocker for them); the ones the AI walked off their cell are its movers', and a companion (which the AI host
-    /// does not run) has left its data cell.</summary>
-    private AreaOccupancy? WithSwitchedOn(AreaOccupancy? occupancy)
-    {
-        if (_worldActor.Session is not AreaGridSession grid || AreaSwitchedOnNpcs() is not { Count: > 0 } list) return occupancy;
-        var stamp = (List: (object)list, Host: (object?)_aiHost, Moved: _aiHost?.Movers.Version ?? -1);
-        if (_switchedOnStamp != stamp) { _switchedOnStamp = stamp; _switchedOnOccupancy.Clear(); }
-        var key = (object?)occupancy ?? NoBase;
-        if (_switchedOnOccupancy.TryGetValue(key, out var known)) return known;
-        var cells = list.Where(n => _aiHost is { } host ? host.Scene.Npcs.Any(m => m.Entity == n.Entity) && !host.Movers.IsMoved(n.Entity) : _areaCompanions?.Companions.Any(c => c.Entity == n.Entity) != true)
-            .Select(n => grid.Chart.ToChart(new(n.World.X, n.World.Y))).ToArray();
-        var value = cells.Length == 0 ? occupancy : (occupancy ?? AreaOccupancy.None).WithHeld(cells);
-        _switchedOnOccupancy[key] = value;
-        return value;
-    }
-
-    private AreaOccupancy AiMoversOverlay(AreaOccupancy occupancy) => WithSwitchedOn(AiMoversMoved(occupancy)) ?? occupancy;
-
-    private AreaOccupancy AiMoversMoved(AreaOccupancy occupancy)
-    {
-        if (_aiHost is not { } host || host.Movers.All.Count == 0 || _worldActor.Session is not AreaGridSession grid) return occupancy;
-        if (_aiCompanionOccupancyVersion != host.Movers.Version || _aiCompanionOccupancy.Count > 64)
-        {
-            _aiCompanionOccupancy.Clear();
-            _aiCompanionOccupancyVersion = host.Movers.Version;
-        }
-        if (_aiCompanionOccupancy.TryGetValue(occupancy, out var known)) return known;
-        var value = new AreaOccupancy(occupancy.Moved.Concat(host.Movers.Moved),
-            occupancy.Occupied.Concat(host.Movers.Held().Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y)))));
-        _aiCompanionOccupancy[occupancy] = value;
-        return value;
-    }
-
-    private AreaOccupancy? WithAiMovers(AreaOccupancy? occupancy)
-    {
-        if (_aiHost is not { } host || host.Movers.All.Count == 0 || _worldActor.Session is not AreaGridSession grid) return occupancy;
-        if (_aiPcOccupancy is { } known && ReferenceEquals(known.Base, occupancy) && known.Version == host.Movers.Version) return known.Value;
-        var moved = (occupancy?.Moved ?? new HashSet<AreaObjectKey>()).Concat(host.Movers.Moved);
-        var held = (occupancy?.Occupied ?? new HashSet<CellCoord>()).Concat(host.Movers.Held().Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y))));
-        var value = new AreaOccupancy(moved, held);
-        _aiPcOccupancy = (occupancy, host.Movers.Version, value);
-        return value;
     }
 
     /// <summary>The overlay of the AI: each NPC with a run or a danger state, its target and the run's last reason.</summary>

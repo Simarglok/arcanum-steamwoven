@@ -74,8 +74,9 @@ public sealed record AreaSaidLine(string Text, int Voice, DialogPcGender? Listen
 /// <param name="DialogScript">ARC-UI-043: the script number of that DLG (0 without a conversation).</param>
 /// <param name="GreetingLine">ARC-DEV-324: for <see cref="AreaConversationStartStatus.GenericGreeting"/> of a talk request, the line the original floats over the NPC
 /// (no window opens; the host has queued it on <see cref="AreaScriptHost.TakeFloats"/>), or null when the greeting said nothing.</param>
+/// <param name="EmptyLine">ARC-SCRIPT-4156: a <see cref="AreaConversationStartStatus.GenericGreeting"/> the can-speak test refused: the original still displays an empty line, which replaces the NPC's bubble and turns an idle NPC.</param>
 public sealed record AreaConversationStart(AreaConversationStartStatus Status, DialogConversation? Conversation, AreaSpeaker? Speaker, string Detail,
-    SessionDialogPartyPort? Party = null, DlgDocument? Document = null, int DialogScript = 0, string? GreetingLine = null)
+    SessionDialogPartyPort? Party = null, DlgDocument? Document = null, int DialogScript = 0, string? GreetingLine = null, bool EmptyLine = false)
 {
     /// <summary>ARC-UI-043: the voice identity of the NPC line <paramref name="line"/> of this conversation (audio study SN21):
     /// the DLG script number and the number in the line's condition field; −1 without a document, line or record, or with an
@@ -162,9 +163,10 @@ public sealed class AreaConversationHost
     /// <summary>Test seam (ARC-DEV-081): the given speakers listed on <paramref name="shown"/>, a map other than the snapshot's when a test needs
     /// a companion carried to another map, with the party wired as the viewer wires it in map mode.</summary>
     internal AreaConversationHost(AreaSnapshot snapshot, SessionMapId shown, IReadOnlyList<AreaSpeaker> speakers, ScriptContent? content, GameSessionOwner session,
-        bool party, AreaInventoryHost? inventory = null)
+        bool party, AreaInventoryHost? inventory = null, Func<string, SessionNpcAdvancement?>? npcAdvancement = null,
+        Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? npcSheet = null)
         : this(snapshot ?? throw new ArgumentNullException(nameof(snapshot)), shown, speakers ?? throw new ArgumentNullException(nameof(speakers)), content, session,
-            null, inventory, party, "no script content", null, null)
+            null, inventory, party, "no script content", null, npcAdvancement, npcSheet)
     {
     }
 
@@ -354,12 +356,14 @@ public sealed class AreaConversationHost
         .Select(item => item.speaker).FirstOrDefault();
 
     /// <param name="startRefused">ARC-SCRIPT-1598: the dialog-start callback's refusal test (0x567460: the hero dead or unconscious, the NPC that cannot speak), asked after the run's effects are applied and before the DLG opens, as the
-    /// original's dialog action calls the start after its earlier actions; null asks nothing.</param>
-    public AreaConversationStart Begin(AreaSpeaker? speaker, CancellationToken token = default, bool deadTarget = false, Func<AreaSpeaker, bool>? startRefused = null)
+    /// original's dialog action calls the start after its earlier actions; null asks nothing. ARC-SCRIPT-4156 (SU21): the talk request 0x57CC70 asks nothing before the script, so this is the only place of the whole start's refusals (a second dialog and the combat-mode leave too).</param>
+    /// <param name="greetingRefused">ARC-SCRIPT-4156 (SU15, 0x4132A0): the can-speak test at flag 0 (with its level-2 interrupt) of the generic greeting of a run-default talk: true gives the empty line; null asks nothing.</param>
+    public AreaConversationStart Begin(AreaSpeaker? speaker, CancellationToken token = default, bool deadTarget = false, Func<AreaSpeaker, bool>? startRefused = null,
+        Func<AreaSpeaker, bool>? greetingRefused = null)
     {
         SchematicCrafter = null;
         if (speaker is null) return new(AreaConversationStartStatus.NoSpeaker, null, null, "no dialog NPC within reach");
-        return Run(speaker, 0, token, deadTarget, startRefused);
+        return Run(speaker, 0, token, deadTarget, startRefused, greetingRefused);
     }
 
     /// <summary>
@@ -389,7 +393,7 @@ public sealed class AreaConversationHost
         var ok = RunCallCore(call, out detail);
         // ARC-SCRIPT-3555: a rejection is the host's own (the dispatcher records the failed lines itself).
         if (!ok)
-            ScrRefusalRecord.Shared.RejectEffects(call.Script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, detail + (Scripts.LastRejection is { } why ? $" ({why})" : ""));
+            AreaScriptRefusal.Note(call.Script, ScrPoint.Use, detail, Scripts.LastRefusal);
         return ok;
     }
 
@@ -399,29 +403,34 @@ public sealed class AreaConversationHost
         if (_content is null) { detail = _contentDetail; return false; }
         if (!_content.VerifySeen()) { detail = "a script or dialog file changed since it was first read"; return false; }
         var result = ScrDispatcher.RunCall(new(call.Script, call.Line, Scripts.Local(call.Triggerer), Scripts.Local(call.Attachee)), Scripts,
-            Scripts.RunOptions(Scripts.CallAdmission));
+            Scripts.RunOptions(Scripts.CallAdmission, out var talkRun));
         LastCall = result;
-        if (_content.Changed) { detail = $"script {call.Script}: a script file changed since it was first read"; return false; }
-        // ARC-WORLD-2358 (ledger TT20): the dialog action opens the dialog inside the run (0x567460) and ends it, so the conversation is the run's last effect. It goes to an NPC of this host (a speaker of the shown map or a carried companion) or the run
-        // is left unapplied whole, as a tile script's is (AreaUseScriptHost); the caller opens it after the run applied (LastCallDialog), with the speaker rules of any scripted talk start.
-        if (result.Effects.Dialog is { } dialog)
+        try
         {
-            if (dialog.Npc is not { } talker || !Speakers.Any(speaker => AreaConversationState.EntityId(speaker.Row) == talker.Code))
-            { detail = $"script {call.Script}: a conversation of script {dialog.Script} with {dialog.Npc?.Code ?? "no NPC"}, which is no dialog NPC here, is not modelled"; return false; }
+            if (_content.Changed) { detail = $"script {call.Script}: a script file changed since it was first read"; return false; }
+            // ARC-WORLD-2358 (ledger TT20): the dialog action opens the dialog inside the run (0x567460) and ends it, so the conversation is the run's last effect. It goes to an NPC of this host (a speaker of the shown map or a carried companion) or the run
+            // is left unapplied whole (what applied at its line stays, Abandon), as a tile script's is (AreaUseScriptHost); the caller opens it after the run applied (LastCallDialog), with the speaker rules of any scripted talk start.
+            if (result.Effects.Dialog is { } dialog)
+            {
+                if (dialog.Npc is not { } talker || !Speakers.Any(speaker => AreaConversationState.EntityId(speaker.Row) == talker.Code))
+                { detail = $"script {call.Script}: a conversation of script {dialog.Script} with {dialog.Npc?.Code ?? "no NPC"}, which is no dialog NPC here, is not modelled"; return false; }
+            }
+            // ARC-WORLD-2382: the dialog action stores the run's changed flags or counters into the speaker's use slot (0x447282, point 1); Apply writes it through the shown map's use host, and refuses the run whole where that host cannot place it.
+            if (!Scripts.Apply(result.Effects, talkRun))
+            {
+                detail = result.Effects.Dialog is not null && result.Effects.Writeback is { Point: ScrPoint.Use }
+                    ? $"script {call.Script} {result.Stop}: the session refused its effects (the speaker's use-slot write needs the shown map's use host and an object of it with a use slot)"
+                    : $"script {call.Script} {result.Stop}: the session refused its effects";
+                return false;
+            }
+            // The speaker destroyed by this very run has no view to talk in (ARC-SCRIPT-052 for a tile run): the run stands, the conversation is not offered. A destroy applied at its line is not collected here: the viewer's dialog start
+            // asks the can-speak rule (destroyed or off, answer 5), which refuses it silently as the original's start does (ledger IAT16).
+            LastCallDialog = result.Effects.Dialog is { Npc: { } speaking } start
+                && !result.Effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Destroy && r.Object == speaking) ? start : null;
+            detail = $"script {call.Script} {result.Stop} at SCR line {result.StopLine}" + (LastCallDialog is { } offered ? $": conversation of script {offered.Script} node {offered.Node}" : "");
+            return true;
         }
-        // ARC-WORLD-2382: the dialog action stores the run's changed flags or counters into the speaker's use slot (0x447282, point 1); Apply writes it through the shown map's use host, and refuses the run whole where that host cannot place it.
-        if (!Scripts.Apply(result.Effects))
-        {
-            detail = result.Effects.Dialog is not null && result.Effects.Writeback is { Point: ScrPoint.Use }
-                ? $"script {call.Script} {result.Stop}: the session refused its effects (the speaker's use-slot write needs the shown map's use host and an object of it with a use slot)"
-                : $"script {call.Script} {result.Stop}: the session refused its effects";
-            return false;
-        }
-        // The speaker destroyed by this very run has no view to talk in (ARC-SCRIPT-052 for a tile run): the run stands, the conversation is not offered.
-        LastCallDialog = result.Effects.Dialog is { Npc: { } speaking } start
-            && !result.Effects.ObjectStates.Any(r => r.Change == ScrObjectStateChange.Destroy && r.Object == speaking) ? start : null;
-        detail = $"script {call.Script} {result.Stop} at SCR line {result.StopLine}" + (LastCallDialog is { } offered ? $": conversation of script {offered.Script} node {offered.Node}" : "");
-        return true;
+        finally { Scripts.Abandon(talkRun, result.Effects); }
     }
 
     /// <summary>ARC-WORLD-2358: the conversation the last applied <see cref="RunCall"/> started with its dialog action (null when it started none); the caller opens it as a scripted talk start (the viewer's <c>BeginScriptedConversation</c>).</summary>
@@ -473,22 +482,24 @@ public sealed class AreaConversationHost
 
     // Talk request and resumption run SAP_DIALOG through the SCR dispatcher (ARC-SCRIPT-009): run default is the
     // original's generic greeting (not modelled here), a dialog action starts the DLG of the run's script.
-    private AreaConversationStart Run(AreaSpeaker speaker, int line, CancellationToken token, bool deadTarget = false, Func<AreaSpeaker, bool>? startRefused = null)
+    private AreaConversationStart Run(AreaSpeaker speaker, int line, CancellationToken token, bool deadTarget = false, Func<AreaSpeaker, bool>? startRefused = null,
+        Func<AreaSpeaker, bool>? greetingRefused = null)
     {
         using var _host = ScrRefusalRecord.ForHost("dialog");
         var before = LastRun;
         Scripts.ResetRejection();
-        var start = RunCore(speaker, line, token, deadTarget, startRefused);
+        var start = RunCore(speaker, line, token, deadTarget, startRefused, greetingRefused);
         // ARC-SCRIPT-3555: the host's own rejections (the dispatcher records the failed lines itself).
         var ran = ReferenceEquals(LastRun, before) ? null : LastRun;
         if (start.Status is AreaConversationStartStatus.ScriptEffectsRejected
                 or AreaConversationStartStatus.SourceChanged or AreaConversationStartStatus.ContentUnavailable
             || start.Status == AreaConversationStartStatus.EntryNotAdmitted)
-            ScrRefusalRecord.Shared.RejectEffects(ran?.Script ?? 0, ScrPoint.Dialog, ScrRefusalRecord.CurrentHost, $"{start.Status}: {start.Detail}" + (start.Status == AreaConversationStartStatus.ScriptEffectsRejected && Scripts.LastRejection is { } why ? $" ({why})" : ""));
+            AreaScriptRefusal.Note(ran?.Script ?? 0, ScrPoint.Dialog, $"{start.Status}: {start.Detail}", start.Status == AreaConversationStartStatus.ScriptEffectsRejected ? Scripts.LastRefusal : null);
         return start;
     }
 
-    private AreaConversationStart RunCore(AreaSpeaker speaker, int line, CancellationToken token, bool deadTarget, Func<AreaSpeaker, bool>? startRefused)
+    private AreaConversationStart RunCore(AreaSpeaker speaker, int line, CancellationToken token, bool deadTarget, Func<AreaSpeaker, bool>? startRefused,
+        Func<AreaSpeaker, bool>? greetingRefused)
     {
         token.ThrowIfCancellationRequested();
         // ARC-WORLD-043: a talk whose end the caller missed is ended before any script runs, as the original ends a dialog
@@ -501,65 +512,70 @@ public sealed class AreaConversationHost
         var slot = AreaScriptHost.LoadedSlot(speaker);
         State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
         var result = ScrDispatcher.RunObject(new(ScrPoint.Dialog, Scripts.Object(speaker), Scripts.Pc, null, line), Scripts,
-            Scripts.RunOptions(Scripts.RunAdmission));
+            Scripts.RunOptions(Scripts.RunAdmission, out var talkRun));
         LastRun = result;
-        if (_content.Changed) return new(AreaConversationStartStatus.SourceChanged, null, speaker, $"script {result.Script}: a script file changed since it was first read");
-        // The DLG is read before any effect is applied, so a changed dialog file applies nothing; a DLG that is missing or
-        // unreadable leaves the script's effects applied, as they were before ARC-SCRIPT-011.
-        (AreaConversationStartStatus Status, DlgDocument? Document, string Detail) loaded = (AreaConversationStartStatus.DialogResourceMismatch, null, "no dialog action");
-        // ARC-AI-1320 (GT122): a dead talk target never starts the dialog (0x567460 refuses silently): the script's effects apply, the dialog is not read and not opened.
-        if (deadTarget && result.Effects.Dialog is not null)
+        try
         {
+            if (_content.Changed) return new(AreaConversationStartStatus.SourceChanged, null, speaker, $"script {result.Script}: a script file changed since it was first read");
+            // The DLG is read before any effect is applied, so a changed dialog file applies nothing; a DLG that is missing or
+            // unreadable leaves the script's effects applied, as they were before ARC-SCRIPT-011.
+            (AreaConversationStartStatus Status, DlgDocument? Document, string Detail) loaded = (AreaConversationStartStatus.DialogResourceMismatch, null, "no dialog action");
+            // ARC-AI-1320 (GT122): a dead talk target never starts the dialog (0x567460 refuses silently): the script's effects apply, the dialog is not read and not opened.
+            if (deadTarget && result.Effects.Dialog is not null)
+            {
+                token.ThrowIfCancellationRequested();
+                return Scripts.Apply(result.Effects, talkRun)
+                    ? new(AreaConversationStartStatus.DialogRefused, null, speaker, $"script {result.Script} {result.Stop}: the dialog of a dead target is refused")
+                    : new(AreaConversationStartStatus.ScriptEffectsRejected, null, speaker, $"script {result.Script} {result.Stop}: the session refused its effects");
+            }
+            if (result.Effects.Dialog is { } requested)
+            {
+                // ARC-DATA-022: the session's current rules choose the data fixes, read at this decision.
+                loaded = AreaScriptHost.LoadDialog(_content, requested.Script, requested.Node, _session.Rules.Data);
+                if (loaded.Status == AreaConversationStartStatus.SourceChanged) return new(loaded.Status, null, speaker, loaded.Detail);
+            }
             token.ThrowIfCancellationRequested();
-            return Scripts.Apply(result.Effects)
-                ? new(AreaConversationStartStatus.DialogRefused, null, speaker, $"script {result.Script} {result.Stop}: the dialog of a dead target is refused")
-                : new(AreaConversationStartStatus.ScriptEffectsRejected, null, speaker, $"script {result.Script} {result.Stop}: the session refused its effects");
+            // ARC-SCRIPT-2760 (0x447220 case 4 -> 0x567460, ledger X11): the dialog action's attachee is the NPC the conversation opens with, which is the NPC whose script ran the action. A resumed
+            // script that called another NPC's dialog point (Virgil's whisper at the Crash Site: the agent's 1714 calls Virgil's point 9) opens with that NPC, not with the one whose conversation just
+            // closed; the resume that follows then runs the new speaker's slot. A named attachee that is no speaker of this host leaves the run unapplied whole (as RunCall's), none keeps the caller's.
+            var talker = speaker;
+            if (result.Effects.Dialog is { Npc: { } named })
+            {
+                if (named.Code == AreaConversationState.EntityId(speaker.Row)) talker = speaker;
+                else if (Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == named.Code) is not { } found)
+                    return new(AreaConversationStartStatus.EntryNotAdmitted, null, speaker, $"script {result.Script}: a conversation of script {result.Effects.Dialog.Script} with {named.Code}, which is no dialog NPC of this host, is not modelled");
+                else talker = found;
+            }
+            if (!Scripts.Apply(result.Effects, talkRun))
+                return new(AreaConversationStartStatus.ScriptEffectsRejected, null, speaker, $"script {result.Script} {result.Stop}: the session refused its effects");
+            if (result.Effects.Dialog is not { } dialog)
+                return line != 0 && result.Stop == ScrStop.NoScript
+                    ? new(AreaConversationStartStatus.ScriptRemoved, null, speaker, "the dialog slot holds no script: nothing to resume")
+                    : result.Outcome == ScrOutcome.RunDefault
+                    ? (deadTarget ? new(AreaConversationStartStatus.GenericGreeting, null, speaker, $"script {result.Script?.ToString() ?? "none"} {result.Stop}: run default (a dead target: the empty line)") : GenericGreeting(speaker, line, result, greetingRefused))
+                    : new(AreaConversationStartStatus.ScriptEnded, null, speaker, $"script {result.Script} {result.Stop} at SCR line {result.StopLine}: skip default");
+            // ARC-SCRIPT-1598 (X11, SU11): the dialog action stores the slot and then calls the start (0x567460), which refuses a dead or unconscious PC and an NPC that cannot speak (a damage action of the same run may have
+            // killed either): silent, the run's earlier effects stay.
+            if (startRefused?.Invoke(talker) == true) return new(AreaConversationStartStatus.DialogStartRefused, null, talker, $"script {result.Script}: the dialog start refused after the run's effects");
+            if (loaded.Status != AreaConversationStartStatus.Started) return new(loaded.Status, null, talker, loaded.Detail);
+            // The new speaker's local flags and counters (its dialog slot, as the run's call left them) are the ones the DLG's LF and LC read.
+            if (!ReferenceEquals(talker, speaker)) State.Bind(talker.Index, AreaScriptHost.LoadedSlot(talker)?.LocalFlags ?? 0, AreaScriptHost.LoadedSlot(talker)?.Counters ?? 0);
+            return Open(talker, dialog, loaded.Document!);
         }
-        if (result.Effects.Dialog is { } requested)
-        {
-            // ARC-DATA-022: the session's current rules choose the data fixes, read at this decision.
-            loaded = AreaScriptHost.LoadDialog(_content, requested.Script, requested.Node, _session.Rules.Data);
-            if (loaded.Status == AreaConversationStartStatus.SourceChanged) return new(loaded.Status, null, speaker, loaded.Detail);
-        }
-        token.ThrowIfCancellationRequested();
-        // ARC-SCRIPT-2760 (0x447220 case 4 -> 0x567460, ledger X11): the dialog action's attachee is the NPC the conversation opens with, which is the NPC whose script ran the action. A resumed
-        // script that called another NPC's dialog point (Virgil's whisper at the Crash Site: the agent's 1714 calls Virgil's point 9) opens with that NPC, not with the one whose conversation just
-        // closed; the resume that follows then runs the new speaker's slot. A named attachee that is no speaker of this host leaves the run unapplied whole (as RunCall's), none keeps the caller's.
-        var talker = speaker;
-        if (result.Effects.Dialog is { Npc: { } named })
-        {
-            if (named.Code == AreaConversationState.EntityId(speaker.Row)) talker = speaker;
-            else if (Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == named.Code) is not { } found)
-                return new(AreaConversationStartStatus.EntryNotAdmitted, null, speaker, $"script {result.Script}: a conversation of script {result.Effects.Dialog.Script} with {named.Code}, which is no dialog NPC of this host, is not modelled");
-            else talker = found;
-        }
-        if (!Scripts.Apply(result.Effects))
-            return new(AreaConversationStartStatus.ScriptEffectsRejected, null, speaker, $"script {result.Script} {result.Stop}: the session refused its effects");
-        if (result.Effects.Dialog is not { } dialog)
-            return line != 0 && result.Stop == ScrStop.NoScript
-                ? new(AreaConversationStartStatus.ScriptRemoved, null, speaker, "the dialog slot holds no script: nothing to resume")
-                : result.Outcome == ScrOutcome.RunDefault
-                ? (deadTarget ? new(AreaConversationStartStatus.GenericGreeting, null, speaker, $"script {result.Script?.ToString() ?? "none"} {result.Stop}: run default (a dead target: the empty line)") : GenericGreeting(speaker, line, result))
-                : new(AreaConversationStartStatus.ScriptEnded, null, speaker, $"script {result.Script} {result.Stop} at SCR line {result.StopLine}: skip default");
-        // ARC-SCRIPT-1598 (X11, SU11): the dialog action stores the slot and then calls the start (0x567460), which refuses a dead or unconscious PC and an NPC that cannot speak (a damage action of the same run may have
-        // killed either): silent, the run's earlier effects stay.
-        if (startRefused?.Invoke(talker) == true) return new(AreaConversationStartStatus.DialogStartRefused, null, talker, $"script {result.Script}: the dialog start refused after the run's effects");
-        if (loaded.Status != AreaConversationStartStatus.Started) return new(loaded.Status, null, talker, loaded.Detail);
-        // The new speaker's local flags and counters (its dialog slot, as the run's call left them) are the ones the DLG's LF and LC read.
-        if (!ReferenceEquals(talker, speaker)) State.Bind(talker.Index, AreaScriptHost.LoadedSlot(talker)?.LocalFlags ?? 0, AreaScriptHost.LoadedSlot(talker)?.Counters ?? 0);
-        return Open(talker, dialog, loaded.Document!);
+        finally { Scripts.Abandon(talkRun, result.Effects); }
     }
 
     // ARC-DEV-324 (B24, GT219): a talk request whose dialog point ran default shows the generic greeting: the greeting builder's line over the NPC as a floating line (0x57CC70
     // calls 0x5681C0, which builds the text with 0x4132A0), no window. A resumed dialog script (line != 0) is no talk request and says nothing.
     [OriginalFunction(0x5681C0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x57CC70, OriginalFunctionScope.Partial)]
-    private AreaConversationStart GenericGreeting(AreaSpeaker speaker, int line, ScrRunResult result)
+    private AreaConversationStart GenericGreeting(AreaSpeaker speaker, int line, ScrRunResult result, Func<AreaSpeaker, bool>? refused)
     {
         var detail = $"script {result.Script?.ToString() ?? "none"} {result.Stop}: run default";
         if (line != 0) return new(AreaConversationStartStatus.GenericGreeting, null, speaker, detail + " (a resumed script: no greeting)");
         // The state the greeting's facts read holds this host's speakers only.
         if (!Speakers.Contains(speaker)) return new(AreaConversationStartStatus.GenericGreeting, null, speaker, detail + " (not a speaker of this host: nothing said)");
+        if (refused?.Invoke(speaker) == true) return new(AreaConversationStartStatus.GenericGreeting, null, speaker, detail + " (the NPC cannot speak: the empty line)", EmptyLine: true);
         DialogGenericGreetingResult said;
         try
         {

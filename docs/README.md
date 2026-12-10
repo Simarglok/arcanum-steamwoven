@@ -80,6 +80,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [ARC-RES-005 dialogue evidence record](research/dialog-evidence.md)
 - [Research method and R1 boundary](research/method.md)
 - [Dead code and leftovers of old iterations (ARC-RES-3381)](research/dead-code-audit-2026-11-26.md): evidence table, owner questions and the removal issues under #3377
+- [Game rules still in the Godot viewer and a plan to move them out (ARC-RES-4343)](research/viewer-rules-inventory.md): inventory by system with line counts, target projects, sliced plan with the smoke stages each slice makes headless, ADR proposal on the client's location
 - [Crash Site scenery placement and overlap (ARC-RES-008)](research/scenery-placement.md)
 
 ## Player
