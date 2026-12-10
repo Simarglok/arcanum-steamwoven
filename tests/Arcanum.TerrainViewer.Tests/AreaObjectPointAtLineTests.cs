@@ -137,4 +137,14 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(HeroAlignmentStart - 200 - 50, session.QueryHeroStoredStat(19), "both adjusts, either side of the queued slide, applied at their lines");
         });
     }
+
+    // Review of #4372 (F1): a run refused after lines applied goes on to the default use of an NPC only as its own answer says (its heal or destroy is done already); a run that applied nothing keeps the old "as without a script".
+    [TestMethod]
+    public void An_NPC_item_use_that_was_refused_after_lines_applied_goes_on_only_with_run_default()
+    {
+        var refusedApplied = new AreaScriptedUse(AreaScriptedUseOutcome.EffectsRejected, null, [], null, "x") { AppliedAtLine = true };
+        var refusedNothing = refusedApplied with { AppliedAtLine = false };
+        Assert.IsFalse(AreaUseScriptHost.NpcItemUseGoesOn(refusedApplied), "an applied, refused run with no run default stops the use");
+        Assert.IsTrue(AreaUseScriptHost.NpcItemUseGoesOn(refusedNothing), "a refused run that applied nothing goes on as without a script");
+    }
 }

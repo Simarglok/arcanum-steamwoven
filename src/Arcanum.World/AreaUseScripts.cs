@@ -159,6 +159,9 @@ public sealed record AreaScriptedUse(AreaScriptedUseOutcome Outcome, ScrTeleport
     /// <see cref="AreaScriptedUseOutcome.NoTeleport"/> with no run.</summary>
     public AreaTrapMeeting? Trap { get; init; }
 
+    /// <summary>ARC-SCRIPT-4372 (IAD4): whether an immediate run applied something at its line before the finish (a refused run then keeps those effects). False for a run that applied nothing.</summary>
+    public bool AppliedAtLine { get; init; }
+
     /// <summary>ARC-SCRIPT-046: the conversation a tile or sector script asked for (its own or a called script's dialog action, which
     /// the original starts between the PC and the action's attachee, an NPC of the shown map), with the run's other effects applied and
     /// no teleport; the caller opens it. Null for every other run.</summary>
@@ -2616,8 +2619,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-2789: whether the reading of a written item goes on after its use script's run (<see cref="RunItemUse"/>). The original has no refused run: its interpreter runs every script to an end (the dispatcher answers 0 "skip default" or 1 "run default", ledger IU rows) and the
-    /// reading (item use) goes on unless the answer is 0, so a script this host refuses (a command outside the set, a question it cannot answer, a script file it cannot read) is only a gap of the model, never the original's stop. A refused run applied nothing,
-    /// so the reading goes on without its effects (as a door's use and a bed's rest hook go on, <see cref="UseStops"/>, <see cref="AreaBedAnswer.NotModelled"/>); a run that applied goes on with run default and stops with skip default. Effects the host rejected
+    /// reading (item use) goes on unless the answer is 0, so a script this host refuses (a command outside the set, a question it cannot answer, a script file it cannot read) is only a gap of the model, never the original's stop. A refused run applied nothing at the finish (ARC-SCRIPT-4372, IAD4: the lines it applied at their line before the refusal stay applied),
+    /// so the reading goes on without its other effects (as a door's use and a bed's rest hook go on, <see cref="UseStops"/>, <see cref="AreaBedAnswer.NotModelled"/>); a run that applied goes on with run default and stops with skip default. Effects the host rejected
     /// (<see cref="AreaScriptedUseOutcome.EffectsRejected"/>), a changed script file and a refused teleport leave the reading stopped as before: part of the run is known to have been wanted.
     /// </summary>
     public static bool ReadingGoesOn(AreaScriptedUse ran)
@@ -2640,7 +2643,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-020: an item's use script (point 1, item use 0x462CC0; ledger IU rows) with the PC as the user and no target, before
     /// the use goes on: the run's outcome decides (run default lets the use go on, skip default stops it). The item is a row of a
     /// loaded map's inventory (<see cref="AreaInventoryMap"/>), named by its origin map and entity; its use slot is kept as map
-    /// changes there. ARC-SCRIPT-3602 (TT20): a teleport of the hero is checked before anything applies (<see cref="AreaScriptWorld.HeroTeleportRefusal"/>; a refused one, or a host without the seams, leaves the run unapplied, <see cref="AreaScriptedUseOutcome.TeleportRefused"/>) and, once the run applied, queued by the host itself (<see cref="AreaScriptWorld.RequestHeroTeleport"/>; the outcome is <see cref="AreaScriptedUseOutcome.Teleport"/> and the caller queues nothing); the script only records the request, so the use goes on as its answer says. ARC-SCRIPT-1481 (IU2): with a <paramref name="target"/> entity (the PC's, or an NPC of the shown map) that object is the use's target too (the extra object: a right click and the use icon with Shift
+    /// changes there. ARC-SCRIPT-3602 (TT20): a teleport of the hero is checked before anything applies (<see cref="AreaScriptWorld.HeroTeleportRefusal"/>; a refused one, or a host without the seams, leaves the teleport refused and unqueued, <see cref="AreaScriptedUseOutcome.TeleportRefused"/>; the lines before it stay applied, IAD4) and, once the run applied, queued by the host itself (<see cref="AreaScriptWorld.RequestHeroTeleport"/>; the outcome is <see cref="AreaScriptedUseOutcome.Teleport"/> and the caller queues nothing); the script only records the request, so the use goes on as its answer says. ARC-SCRIPT-1481 (IU2): with a <paramref name="target"/> entity (the PC's, or an NPC of the shown map) that object is the use's target too (the extra object: a right click and the use icon with Shift
     /// target the hero, the item cursor a critter; the food use script 30282 heals its extra object).
     /// </summary>
     public AreaScriptedUse RunItemUse(int originMap, string entity, ScrRuleProfile rules, string? target = null, ScrObjectRef? user = null)
@@ -2699,6 +2702,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport => ran.Run?.Outcome == ScrOutcome.RunDefault,
             AreaScriptedUseOutcome.TeleportRefused => false,
+            // ARC-SCRIPT-4372 (IAD4, review F1): a refused run that applied lines at their line has done part of the use already (a heal, the item's own destroy): the default use goes on only as the script's own answer says.
+            _ when ran.AppliedAtLine => ran.Run?.Outcome == ScrOutcome.RunDefault,
             _ => true,
         };
     }
@@ -2822,6 +2827,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (immediate?.Applied == true && finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.Refused
             && run.Effects.Writeback is { } ownSlot && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
             // a tile or sector run's writeback names no attachee (its placed slot); an attachee destroyed or removed by the run keeps none
+            && !(_itemUse is { } usedGone && _session.IsItemDestroyed(usedGone.Code)) // ARC-SCRIPT-4372 (review F2, ARC-SCRIPT-1481): the item in use that the run destroyed keeps no slot
             && (ownSlot.Attachee is not { } ownerOfSlot || !AlreadyDestroyed(ownerOfSlot) && !(SessionCreatedObject.KindOf(ownerOfSlot.Code) == SessionCreatedKind.Critter && _session.QueryCreatedObject(ownerOfSlot.Code) is null)))
             write(ownSlot);
         var refusal = new AreaScriptRefusal(_applyRefused, run.Effects.OriginOf(RefusedRequest));
@@ -2830,7 +2836,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.ContentUnavailable
             || finished.Outcome == AreaScriptedUseOutcome.Refused)
             AreaScriptRefusal.Note(run.Script ?? 0, run.Point, finished.Detail, refusal);
-        return finished;
+        return immediate?.Applied == true ? finished with { AppliedAtLine = true } : finished;
     }
 
     // ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TZ50-TZ53): a run of this host with a transform (40) of its attachee. The transform is planned before anything applies (TransformRefusal; a second one or a dialog action beside it is refused too), so
