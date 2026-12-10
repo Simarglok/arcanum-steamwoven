@@ -476,6 +476,9 @@ public interface ISessionImmediateItemRun : IDisposable
 
     /// <summary>Whether a request began to apply at its line and failed: the run is refused, the lines before it stay applied.</summary>
     bool Failed { get; }
+
+    /// <summary>ARC-SCRIPT-4377: the applier's reason for the request that failed at its line, when it gave one.</summary>
+    string? FailedWhy => null;
 }
 
 /// <summary>ARC-SCRIPT-013: how a transfer runs an item's insert-item script; ARC-SCRIPT-042: and an equipment move its item events.</summary>
