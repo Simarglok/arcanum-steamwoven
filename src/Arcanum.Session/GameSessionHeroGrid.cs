@@ -147,11 +147,15 @@ public sealed partial class GameSessionOwner
         var revision = _revision;
         var complexity = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0;
         var (map, flagVersion) = (_actor.Map, _flags.Version);
+        // ARC-SCRIPT-4396 (ledger IAT22): over the shown map's use host the removal's and the insertion's scripts run at their lines (below).
+        var atLine = scripts is not null && points.Length > 0 && scripts.AppliesAtLine(map.RuntimeMap);
+        if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectWear(GameSessionFailure.RevisionExhausted);
         var runs = scripts is null || points.Length == 0 ? null
-            : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity });
+            : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = atLine };
         bool Stale() => _revision != revision || _actor.Map != map || _flags.Version != flagVersion;
         EquipmentMutationResult Refused(GameSessionFailure failure, SessionInsertVerdict? verdict = null) =>
             RejectWear(failure, verdict: verdict) with { Scripts = runs?.Runs ?? [] };
+        if (atLine) return MoveHeroItemAtLine(entity, slot, current?.Slot, (width, height), complexity, points, runs!, insertCheck);
         if (runs is not null)
         {
             RemovalRuns(runs, entity, points, worn: false);
@@ -420,5 +424,38 @@ public sealed partial class GameSessionOwner
             inventory.Grid[item.Entity] = item;
         }
         return GameSessionFailure.None;
+    }
+
+    // ARC-SCRIPT-4396 (ledger IAT22; exe 0x5788C0 → 0x466DA0, 0x467860, 0x466510, 0x466640): the same-holder move over a host that applies at a line. The removal's remove item (28) runs at its line, then the insert check with the item out
+    // (a hero's load, the host's answer); the item then goes to the target cell, or stays where it was when the check refused, and the insertion's insert item (21) runs at its line either way (IW10). A script never undoes the move and a
+    // refused run keeps what applied before it (IAD4): the result is Changed with the failure named.
+    private EquipmentMutationResult MoveHeroItemAtLine(string entity, int slot, int? currentSlot, (int Width, int Height) size, int complexity, int[] points, ItemScriptRuns runs, SessionInsertCheck insertCheck)
+    {
+        SessionInsertVerdict? verdict = null;
+        var accepted = false;
+        EquipmentMutationResult Ended()
+        {
+            var planned = runs.Changes;
+            var failure = runs.FinishAtLine();
+            ThrowIfDisposed();
+            // Nothing moved and no script wrote anything: the move changed nothing.
+            var changed = runs.AppliedAtLine || failure == GameSessionFailure.None && planned || accepted && currentSlot != slot;
+            if (changed && _revision != long.MaxValue) Revise();
+            return new(changed ? GameSessionDisposition.Changed : GameSessionDisposition.NoChange, failure, EquipmentRefusal.None, null, verdict, Version) { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = !accepted && verdict is not null };
+        }
+        RemovalRuns(runs, entity, points, worn: false);
+        ThrowIfDisposed();
+        if (runs.Failure != GameSessionFailure.None) return Ended();
+        var before = _revision;
+        verdict = HeroInsertVerdict(HeroOverloaded() ? SessionInsertVerdict.TooHeavy
+            : insertCheck(new SessionInventoryItem(entity, CarriedFacts(entity, complexity))), complexity);
+        ThrowIfDisposed();
+        // A check that changed the session (a callback that re-entered it) refuses the item as a full pack does.
+        if (_revision != before) verdict = SessionInsertVerdict.NoRoom;
+        accepted = verdict == SessionInsertVerdict.Accepted;
+        if (accepted) _inventory.Grid[entity] = new(entity, slot, size.Width, size.Height);
+        InsertionRuns(runs, entity, points, wield: false);
+        ThrowIfDisposed();
+        return Ended();
     }
 }

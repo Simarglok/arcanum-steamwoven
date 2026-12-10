@@ -348,6 +348,15 @@ public sealed partial class GameSessionOwner
     private InventoryMutationResult GiveItemTo(string npc, SessionHolderKind kind, string item, SessionInsertCheck insertCheck, bool identify,
         ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null, NpcWearer? slotWearer = null, IReadOnlyList<int>? slotPoints = null)
     {
+        var result = GiveItemToMove(npc, kind, item, insertCheck, identify, triggers, scripts, slotWearer, slotPoints, out var gate);
+        // ARC-SCRIPT-4396 (IE1): a gate script that ran at its line keeps its effects when the move is refused after it.
+        return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : result;
+    }
+
+    private InventoryMutationResult GiveItemToMove(string npc, SessionHolderKind kind, string item, SessionInsertCheck insertCheck, bool identify,
+        ISessionItemTriggers? triggers, ISessionItemScriptHost? scripts, NpcWearer? slotWearer, IReadOnlyList<int>? slotPoints, out ItemScriptRuns? gateAtLine)
+    {
+        gateAtLine = null;
         if (HeroListed(item) is not { } held) return RejectItem(GameSessionFailure.ItemNotAvailable);
         // ARC-SCRIPT-2827 (IE2, TQ19; 0x461CA0 → 0x441980 point 32): the recipient's transfer script is the first gate of the move, run with the giver (the hero) as the triggerer, the recipient as the attachee and the item as the
         // extra, before the no-drop check, the capacity checks and the insert check; skip default refuses the move. The script host answers for the shown map's rows, so a recipient that map's seed does not list with the point,
@@ -359,12 +368,16 @@ public sealed partial class GameSessionOwner
             ? seedRow.Facts.Complexity : held.Complexity;
         ItemScriptRuns? runs = null, wearRuns = null;
         var (gateRevision, gateMap, gateFlags) = (_revision, _actor.Map, _flags.Version);
+        // ARC-SCRIPT-4396 (ledger IAT22): over the shown map's use host the gate runs at its line and the move is made before its scripts (below); a merchant's doll slot (the wearer's runs, #4411) and a dry run keep the planned order.
+        var atLine = !_transferDryRun && slotWearer is null && scripts is not null && scripts.AppliesAtLine(gateMap.RuntimeMap);
+        if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
         if (holderTransfer)
         {
-            runs = new ItemScriptRuns(this, scripts!, gateMap.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { WearerOnly = slotWearer is not null };
+            runs = new ItemScriptRuns(this, scripts!, gateMap.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { WearerOnly = slotWearer is not null, AtLine = atLine };
             var gate = runs.Run(SessionScriptPoint.Transfer, npc, SessionEventKinds.PlayerEntity, item);
             ThrowIfDisposed();
-            if (_revision != gateRevision || _actor.Map != gateMap || _flags.Version != gateFlags) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+            if (!atLine && (_revision != gateRevision || _actor.Map != gateMap || _flags.Version != gateFlags)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+            if (atLine) gateAtLine = runs;
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault)
             {
@@ -422,6 +435,8 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (_revision != revision || _inventory.SeedGeneration != seeds) return RejectItem(GameSessionFailure.StaleVersion, verdict);
         if (verdict != SessionInsertVerdict.Accepted) return RejectItem(GameSessionFailure.InsertRefused, verdict);
+        if (atLine && (runs is not null || wieldOff || removeOwn || insertOwn))
+            return GiveAtLine(npc, kind, item, held, complexity, into, identify, (wieldOff, removeOwn, insertOwn), verdict, runs, scripts!);
         ScrRunResult? insertRun = null;
         if (scripts is not null && (runs is not null || wieldOff || removeOwn || insertOwn || wieldOn))
         {

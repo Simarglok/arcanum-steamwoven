@@ -44,6 +44,15 @@ public sealed partial class GameSessionOwner
     private InventoryMutationResult DropHero(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts,
         ISessionItemTriggers? triggers)
     {
+        var result = DropHeroMove(expected, entity, item, scripts, triggers, out var gate);
+        // ARC-SCRIPT-4396 (IE1): a drop script that ran at its line keeps its effects when the drop is refused after it.
+        return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : result;
+    }
+
+    private InventoryMutationResult DropHeroMove(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts,
+        ISessionItemTriggers? triggers, out ItemScriptRuns? gateAtLine)
+    {
+        gateAtLine = null;
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(item);
         if (!SessionValidation.Entity(entity) || item.ScriptPoints is null || !Enum.IsDefined(item.Kind.Type) ||
@@ -67,20 +76,36 @@ public sealed partial class GameSessionOwner
         var (revision, map, flagVersion) = (_revision, _actor.Map, _flags.Version);
         bool Stale() => _revision != revision || _actor.Map != map || _flags.Version != flagVersion || HeldKind(entity) != kind;
         var complexity = worn?.Item.MagickTechComplexity ?? (_inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0);
+        // ARC-SCRIPT-4396 (ledger IAT22): over the shown map's use host the drop script runs at its line and the move is made before the removal's scripts.
+        var atLine = scripts is not null && points.Count > 0 && scripts.AppliesAtLine(map.RuntimeMap);
+        if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
         var runs = scripts is null || points.Count == 0 ? null
-            : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity });
+            : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = atLine };
+        if (atLine) gateAtLine = runs;
         if (runs is not null && points.Contains(SessionScriptPoint.Drop))
         {
             var gate = runs.Run(SessionScriptPoint.Drop, entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
-            if (Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+            if (!atLine && Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Drop, runs);
+            // The gate's lines changed the session: what the later checks compare against starts from here.
+            if (atLine) (revision, flagVersion) = (_revision, _flags.Version);
         }
         // Session policy, as the pickup's (IE1): a refusal after the drop script drops its writes (the original keeps them, PI1).
         if (item.NoDrop || worn?.Item.NoDrop == true) return RejectItem(GameSessionFailure.ItemNotDroppable) with { Scripts = runs?.Runs ?? [] };
         var cell = _actor.Cell;
         if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit) with { Scripts = runs?.Runs ?? [] };
+        if (atLine)
+        {
+            // The original's order (0x461AB0, 0x466E00 → 0x467860): the item leaves the hero and lies on the tile, then wield off 25 (a worn place) and remove item 28 run at their lines.
+            // A script that picks the item up again or destroys it leaves the drop's result as the move made it.
+            PlaceHeroItem(entity, cell);
+            if (worn is not null && points.Contains(SessionScriptPoint.WieldOff)) runs!.Run(SessionScriptPoint.WieldOff, entity, SessionEventKinds.PlayerEntity, null);
+            if (runs!.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !_durability.Destroyed.Contains(entity)) runs.Run(SessionScriptPoint.RemoveItem, entity, SessionEventKinds.PlayerEntity, null);
+            ThrowIfDisposed();
+            return AtLineEnded(runs, entity, null, null);
+        }
         if (runs is not null)
         {
             // The removal fires wield off for a worn place, then remove item (0x467860, IU9); the placement fires none.
