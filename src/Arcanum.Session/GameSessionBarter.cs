@@ -105,7 +105,11 @@ public sealed partial class GameSessionOwner
             if (insert.Runs!.Failure != GameSessionFailure.None) return RefuseKept(insert.RefusedAfter(RejectItem(insert.Runs.Failure)));
         }
         // The merchant's pile is looked up after the first event (0x464830): a pile the run gave it is the one that grows.
-        if (insert.Line is not null) target = NpcPile(npc);
+        if (insert.Line is not null)
+        {
+            target = NpcPile(npc);
+            pile = target?.Entity;
+        }
         if (piles.Length > 0 && target is null)
         {
             // 0x464830 creates the first pile with its coins and moves it in (0x4617F0); the later piles join it.
