@@ -58,6 +58,22 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     [TestMethod]
+    public void A_worn_item_thrown_with_the_hero_s_worn_items_named_still_flies_after_the_lift()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 961)], []);
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            var worn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Ring1] = new(a.Entity, new(10, 0, 0, false)) };
+            var thrown = session.ThrowHeroItem(session.Version, ThrowOf(session, items, a.Entity, RingA) with { HeroWorn = worn });
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (thrown.Disposition, thrown.Failure), thrown.Failure.ToString());
+            Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19));
+            Assert.IsTrue(thrown.AtLocation, "the item flew to the tile");
+        });
+    }
+
+    [TestMethod]
     public void A_declined_throw_applies_its_lines_gives_the_item_back_and_runs_insert_item_after_the_insertion()
     {
         WithContent(content =>

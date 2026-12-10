@@ -63,7 +63,6 @@ public sealed partial class GameSessionOwner
         _liftedThrow = (item, thrown);
         // The lift: the item leaves its list or place and lies on the hero's tile (the thrown item's placement, 0x4415C0, no decay).
         PlaceHeroItem(thrown, _actor.Cell, decays: false);
-        Revise();
         var moved = _revision;
         if (!split)
         {
