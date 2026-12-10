@@ -982,7 +982,7 @@ public sealed class AreaTalkStateTests
         });
     }
 
-    // ARC-SCRIPT-4369 (review): a run that ends before Apply (a changed file, a dialog NPC no speaker here, a cancel) stores its own slot once something applied at its line, and Apply after it does nothing more.
+    // ARC-SCRIPT-4369 (review): a run that ends before Apply (a changed file, a dialog NPC no speaker here, a cancel) stores its own slot once something applied at its line and ends its scope (driven through Abandon directly).
     [TestMethod]
     public void A_dialog_run_abandoned_before_apply_stores_its_own_slot_once()
     {
