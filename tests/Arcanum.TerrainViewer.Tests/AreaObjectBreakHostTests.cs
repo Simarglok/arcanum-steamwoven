@@ -112,7 +112,7 @@ public sealed class AreaObjectBreakHostTests
             Write("scr/00848busttriggerer.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2309))), Do(new(ScrCatalogue.Action.Teleport, (Triggerer, 0), N(5001), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00849bustplayer.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2309))), Do(new(ScrCatalogue.Action.Teleport, (Player, 0), N(5001), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // ARC-SCRIPT-4371 (IAT18): 860 sets flag 2360, destroys its triggerer scenery (whose destroy point 862 sets flag 2361) and then sets 2362 only when it reads 2361 (the nested destroy point ran before this line); 861 adjusts the
-            // hero's alignment, reads it back (flag 2363 when it reads the adjusted 100), then writes a story state and sets 2364; 863 sets 2365 and destroys its own triggerer twice (the second finds it gone).
+            // hero's alignment, reads it back (flag 2363 when it reads the adjusted 100), then writes a story state and sets 2364.
             Write("scr/00860nested.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2360))), Do(new(ScrCatalogue.Action.Destroy, (Triggerer, 0))),
                 (new(ScrCatalogue.Condition.Equal, (GlobalFlag, 2361), N(1)), new(ScrCatalogue.Action.SetGlobalFlag, N(2362)), new(0)), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00862raised.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2361))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
@@ -194,7 +194,7 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
-    // ARC-SCRIPT-4275: a bust with no attacker has nobody for the triggerer's teleport (the run applies); a teleport the viewer cannot take, or a host without the seams, leaves the run unapplied.
+    // ARC-SCRIPT-4275: a bust with no attacker has nobody for the triggerer's teleport (the run applies); a teleport the viewer cannot take, or a host without the seams, leaves the request unmade (the flag line before it applied at its line, IAD4).
     [TestMethod]
     public void A_bust_teleport_asks_nothing_without_a_breaker_and_a_refused_one_queues_nothing()
     {
@@ -372,7 +372,7 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
-    // ARC-SCRIPT-2513 (BS3d): the taking-damage set admits the commands, but a destroy of an object other than a scenery or an NPC of the shown map is still refused whole, nothing of the run applied.
+    // ARC-SCRIPT-2513 (BS3d): the taking-damage set admits the commands, but a destroy of an object other than a scenery or an NPC of the shown map is still refused at its line (the flag line before it stays applied, IAD4).
     [TestMethod]
     public void A_taking_damage_script_that_destroys_a_container_is_refused_at_its_line()
     {
@@ -1177,7 +1177,7 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
-    // ARC-SCRIPT-4371: a dying (or destroy-point) script that destroys its own object does not run itself again (the nesting guard), and the run still applies.
+    // ARC-SCRIPT-4371: a destroy-point script that destroys its own object at its line does not run itself again (the nesting guard), and nothing is collected.
     [TestMethod]
     public void A_destroy_point_that_destroys_its_own_object_at_its_line_is_guarded()
     {
@@ -1189,6 +1189,7 @@ public sealed class AreaObjectBreakHostTests
             var ran = host.RunDestroyPoint(AreaUseScriptHost.EntityId(statue), session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(host.GlobalFlag(2305));
+            Assert.AreEqual(0, ran.Run!.Effects.ObjectStates.Count, "the destroy applied at its line, not collected");
         });
     }
 }
