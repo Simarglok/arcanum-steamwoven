@@ -752,6 +752,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) { refusal = RejectItem(GameSessionFailure.RevisionExhausted); return null; }
         var (revision, seeds, map, flagVersion) = (_revision, _inventory.SeedGeneration, _actor.Map, _flags.Version);
         // The new item answers as the made item it will be while its scripts run (it is created after them, like a split throw's stack).
+        var pendingBefore = _pendingMade;
         _pendingMade = (entity, kind);
         ItemScriptRuns? runs = null;
         try
@@ -840,7 +841,7 @@ public sealed partial class GameSessionOwner
             }
             return made;
         }
-        finally { _pendingMade = null; }
+        finally { _pendingMade = pendingBefore; }
     }
 
     // The NPC's first gold pile in its list order: its seed piles still in its list (in every attached seed that lists it), then the
