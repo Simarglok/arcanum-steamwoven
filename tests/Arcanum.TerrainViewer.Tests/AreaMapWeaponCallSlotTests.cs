@@ -275,9 +275,12 @@ public sealed class AreaMapWeaponCallSlotTests
             var applied = 0;
             for (var hit = 0; hit < 40; hit++)
             {
+                // ARC-SCRIPT-4371: the effect changes apply at their lines, so a hit that passed the draw is the one that moved the target's effect list or the weapon's counters.
+                string State() => $"{string.Join(",", owner.QueryNpcEffects(target)!.Entries.Select(e => e.Number))}|{use.Slot(weaponRef, SessionScriptPoint.WieldOn)!.Value.Counters}";
+                var before = State();
                 var ran = use.RunCombatPoint(hit % 2 == 0 ? ScrPoint.Hit : ScrPoint.CriticalHit, weaponRef, npcRef, use.Pc, owner.Rules.Scripts);
                 Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
-                if (ran.Run!.Effects.EffectChanges.Count == 0) continue;
+                if (State() == before) continue;
                 applied++;
                 var down = Flag(owner, 2531);
                 var count = (int)((use.Slot(weaponRef, SessionScriptPoint.WieldOn)!.Value.Counters >> (down ? 8 : 0)) & 0xff);
