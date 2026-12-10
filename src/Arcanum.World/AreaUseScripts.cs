@@ -2246,7 +2246,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-4378 (ledger IAD4, IAT27): whether the answer of the run (0 skip default, 1 run default) is read at all. A run the host applied (NoTeleport) answers; so does a run refused at a later line after earlier lines applied at their line:
-    /// the original has no refusal (the interpreter 0x4C0980 applies every line live and 0x441980 returns what it answered), so what the applied lines did stands and the answer with it. A run refused before anything applied has no answer to read.
+    /// the original has no refusal (the interpreter applies every line live and the dispatcher returns what it answered, ledger IAT26), so what the applied lines did stands and the answer with it. A run refused before anything applied has no answer to read.
     /// </summary>
     private static bool AnswerStands(AreaScriptedUse ran) =>
         ran.Outcome is AreaScriptedUseOutcome.NoTeleport || ran.AppliedAtLine && ran.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused;
@@ -4419,7 +4419,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             _inTransform.Add(old);
             try { ran = RunDestroyPoint(old.Code, _lastRules ?? _session.Rules.Scripts); }
             finally { _inTransform.Remove(old); }
-            if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport) return Undo();
+            if (!AnswerStands(ran)) return Undo();   // ARC-SCRIPT-4378: a run refused after a line applied is not undone: its own answer stands
             if (DyingStops(ran)) { CarryFacing(); return new ScrObjectRef(_shownMap, critter.Entity); }
         }
         // F5: a follower of the PC leaves the party (the same forced leave as a disband, NS1); an NPC's leader and followers are unlinked by the session's destroy.

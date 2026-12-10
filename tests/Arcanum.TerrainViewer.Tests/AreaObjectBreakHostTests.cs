@@ -120,6 +120,7 @@ public sealed class AreaObjectBreakHostTests
                 (new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), new(ScrCatalogue.Action.SetGlobalFlag, N(2363)), new(0)), Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2364))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // ARC-SCRIPT-4378: 870 sets flag 2370, asks for a teleport of its attachee (a request no host models, so the run is refused after the flag applied at its line) and skips the default; 871 the same with flag 2371 and run default.
             Write("scr/00870refusedskip.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2370))), Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(skip))));
+            Write("scr/00872refusedfirst.scr", Program(0, Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(skip))));
             Write("scr/00871refuseddefault.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2371))), Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00831local.scr", Program(0, Do(new(ScrCatalogue.Action.SetLocalFlag, N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
@@ -1220,6 +1221,13 @@ public sealed class AreaObjectBreakHostTests
                     Assert.IsTrue(host.GlobalFlag(flag), $"{name} {script}: the flag applied at its line");
                     Assert.AreEqual(answers, stops(ran), $"{name} {script}: the script's own answer stands");
                 }
+                // A run refused before any line applied has no answer to read: the death and the damage go on.
+                using var untouched = ConversationSessionFixture.CreateWithHero();
+                var plain = PointRow(1, Scenery, point, 872);
+                var (plainHost, _) = Hosts(untouched, content, new Probe(), true, plain);
+                var first = run(plainHost, plain, plainHost.Pc, untouched.Rules.Scripts);
+                Assert.IsFalse(first.AppliedAtLine, name);
+                Assert.IsFalse(stops(first), $"{name}: nothing applied, no answer");
             }
         });
     }
@@ -1239,6 +1247,7 @@ public sealed class AreaObjectBreakHostTests
                 var ran = host.RunUseScript(AreaUseScriptHost.EntityId(lever), host.Pc, host.ObjectRef(AreaUseScriptHost.EntityId(statue)), session.Rules.Scripts);
                 Assert.IsTrue(host.GlobalFlag(flag), $"{script}: the destroy point ran");
                 Assert.AreEqual(gone, Destroyed(session, statue), $"{script}: the answer stands ({ran.Detail})");
+                Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, $"{script}: the outer run applied ({ran.Detail})");
                 if (gone)
                 {
                     host.TakeDestroyPointRuns();
