@@ -237,8 +237,12 @@ public sealed partial class GameSessionOwner
             if (emptied) DestroyPile(insert, source.Entity);
             else _inventory.Piles[source.Entity] = source.Quantity - count;
         }
-        var held = target is null ? 0 : insert.Line is not null && NpcPile(to) is { } now && now.Entity == targetPile ? now.Quantity : target.Value.Quantity;
-        _inventory.Piles[targetPile] = (int)Math.Min(int.MaxValue, (long)held + count);
+        // A destination a script destroyed is not written again.
+        if (!IsItemDestroyed(targetPile))
+        {
+            var held = target is null ? 0 : insert.Line is not null && NpcPile(to) is { } now && now.Entity == targetPile ? now.Quantity : target.Value.Quantity;
+            _inventory.Piles[targetPile] = (int)Math.Min(int.MaxValue, (long)held + count);
+        }
         Revise();
         return report.Apply(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, targetPile, null, Version)));
     }
@@ -292,8 +296,11 @@ public sealed partial class GameSessionOwner
         {
             if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
             SourceChanged();
-            var now = insert.Line is not null && NpcPile(npc) is { } fresh && fresh.Entity == existing.Entity ? fresh.Quantity : existing.Quantity;
-            _inventory.Piles[existing.Entity] = (int)Math.Min(int.MaxValue, (long)now + count);
+            if (!IsItemDestroyed(existing.Entity))
+            {
+                var now = insert.Line is not null && NpcPile(npc) is { } fresh && fresh.Entity == existing.Entity ? fresh.Quantity : existing.Quantity;
+                _inventory.Piles[existing.Entity] = (int)Math.Min(int.MaxValue, (long)now + count);
+            }
             Revise();
             return insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, existing.Entity, null, Version));
         }
@@ -709,7 +716,8 @@ public sealed partial class GameSessionOwner
         if (into is { } stack)
         {
             var now = insert.Line is not null && lookup?.Invoke() is { } fresh ? fresh : stack;
-            _inventory.Ammo[now.Entity] = now with { Units = (int)Math.Min(int.MaxValue, (long)now.Units + count) };
+            // A stack a script destroyed is not written again.
+            if (!IsItemDestroyed(now.Entity)) _inventory.Ammo[now.Entity] = now with { Units = (int)Math.Min(int.MaxValue, (long)now.Units + count) };
             destination = now.Entity;
         }
         Revise();

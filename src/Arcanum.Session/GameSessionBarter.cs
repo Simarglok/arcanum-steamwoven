@@ -104,6 +104,8 @@ public sealed partial class GameSessionOwner
             PileLineInsert(insert, piles[0].Entity, npc);
             if (insert.Runs!.Failure != GameSessionFailure.None) return RefuseKept(insert.RefusedAfter(RejectItem(insert.Runs.Failure)));
         }
+        // The merchant's pile is looked up after the first event (0x464830): a pile the run gave it is the one that grows.
+        if (insert.Line is not null) target = NpcPile(npc);
         if (piles.Length > 0 && target is null)
         {
             // 0x464830 creates the first pile with its coins and moves it in (0x4617F0); the later piles join it.
@@ -118,6 +120,7 @@ public sealed partial class GameSessionOwner
             report.CommitPending();
             var movedCoins = 0L;
             var movedPiles = 0;
+            long running = target?.Quantity ?? 0;
             for (var index = 0; index < piles.Length; index++)
             {
                 var entry = piles[index];
@@ -130,11 +133,12 @@ public sealed partial class GameSessionOwner
                 if (!PileGone(insert, entry.Entity)) DestroyObject(entry.Entity);
                 movedCoins += entry.Facts.Quantity!.Value;
                 movedPiles++;
-                if (pile is not null)
+                if (pile is not null && !IsItemDestroyed(pile))
                 {
-                    // The new pile of the first move holds nothing yet; an existing one is read as the run left it.
-                    var held = target is null && index == 0 ? 0 : NpcPile(npc) is { } now && now.Entity == pile ? now.Quantity : 0;
-                    _inventory.Piles[pile] = (int)Math.Min(int.MaxValue, (long)held + entry.Facts.Quantity!.Value);
+                    // The new pile of the first move holds nothing yet; an existing one is read as the runs left it (a pile a script destroyed is not written).
+                    var held = target is null && index == 0 ? 0 : NpcPile(npc) is { } now && now.Entity == pile ? now.Quantity : running;
+                    running = Math.Min(int.MaxValue, (long)held + entry.Facts.Quantity!.Value);
+                    _inventory.Piles[pile] = (int)running;
                 }
                 Revise();
                 if (insert.Runs!.Failure != GameSessionFailure.None) break;
