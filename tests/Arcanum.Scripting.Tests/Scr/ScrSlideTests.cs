@@ -110,10 +110,10 @@ public sealed class ScrSlideTests
         Assert.AreEqual(ScrRefusalCode.ActionNotAdmitted, ScrAdmission.Admit(endGame, ScrAdmissionSet.SlideScripts).Refusal!.Code);
     }
 
-    /// <summary>ARC-SCRIPT-4374: the narrow slide host (no use host) has no effect group to apply at a line: its set admits flow, local flags and counters, call script and queue slide, nothing else.
-    /// A host that gained an effect action would also need an at-line apply path, so the set is pinned here.</summary>
+    /// <summary>ARC-SCRIPT-4374: the narrow slide host (no use host) has one effect group, the script stores (arithmetic on global flags, global variables and the hero's variables and flags; the host applies them at their line), and nothing that writes an adjusted stat or any other collected group.
+    /// Its set admits flow, local flags and counters, call script and queue slide; a host that gained an effect action would also need an at-line apply path, so the set is pinned here.</summary>
     [TestMethod]
-    public void The_narrow_slide_set_admits_no_effect_action_so_it_collects_no_overlay_state()
+    public void The_narrow_slide_set_admits_only_flow_script_stores_and_queue_slide()
     {
         var expected = new[]
         {

@@ -33,7 +33,7 @@ public sealed record AreaSlideScriptResult(IReadOnlyList<int> Slides, ScrStop? S
 /// slide numbers onto the show's queue (0x569AA0, bound 100). The run starts at line 0 with no
 /// attachee or triggerer (the original drops its local flags and counters with the run); the player focus is the hero. The ending scripts 2921–2928 are reached through 997's call script. Godot-free.
 /// <para>ARC-SCRIPT-3645 (slice 2o of epic #3523): with the shown map's use host the run is that host's: its queries, its checks and the shared <see cref="ScrEffectApplier"/> for every effect, under <see cref="Admission"/>; the outputs
-/// wait in the use host for the viewer, and the hero's teleport is recorded after the run applied. Without one (no map is shown) the narrow <see cref="ScrAdmissionSet.SlideScripts"/> runs, whose only effects are the script stores,
+/// wait in the use host for the viewer, and the hero's teleport is recorded after the run applied. Without one (no map is shown) the narrow <see cref="ScrAdmissionSet.SlideScripts"/> runs, whose only effects are the script stores (applied to the session at their line, ARC-SCRIPT-4374),
 /// applied to the session by the same applier; without a session nothing is kept. The slides are queued whatever the host makes of the other effects. The installed scripts 997–999 and 2921–2928 reach no effect but queue slide.</para>
 /// </summary>
 public static class AreaSlideScripts
@@ -71,21 +71,42 @@ public static class AreaSlideScripts
         // A use host that cannot dispatch (its own script content is missing or changed) leaves the show its slides: the narrow run over <paramref name="content"/> takes over.
         var applied = effects?.RunSlideScript(script, Admission);
         var narrow = applied?.Run is null;
-        var result = applied?.Run
-            ?? ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), new Host(content, session), new ScrRunOptions { Admission = ScrAdmissionSet.SlideScripts });
+        string? failedAtLine = null;
+        var result = applied?.Run ?? RunNarrow(script, content, session, out failedAtLine);
         if (result.Stop is ScrStop.UnreadableScript && narrow) ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, "the script file cannot be read");
         if (result.Stop is ScrStop.MissingScript or ScrStop.UnreadableScript) return AreaSlideScriptResult.None($"script {script} {result.Stop}") with { Effects = applied };
         var slides = new List<int>();
         foreach (var request in result.Effects.Slides)
             if (request.Kind == ScrSlideKind.Queue && slides.Count < MaxQueued) slides.Add(request.Slide);
         var detail = $"script {script} {result.Stop}";
-        if (narrow && session is not null && ScrEffectApplier.ApplyState(session, result.Effects, obj => obj.Code == AreaScriptHost.PcCode, _ => { }, null, null) is { } why)
+        if (narrow && session is not null && (failedAtLine ?? ScrEffectApplier.ApplyState(session, result.Effects, obj => obj.Code == AreaScriptHost.PcCode, _ => { }, null, null)) is { } why)
         {
             ScrRefusalRecord.Shared.RejectEffects(script, ScrPoint.Use, ScrRefusalRecord.CurrentHost, why);
             detail += ": " + why;
         }
         else if (applied is { Outcome: not (AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport) }) detail += ": " + applied.Detail;
         return new(slides, result.Stop, detail) { Effects = applied };
+    }
+
+    /// <summary>ARC-SCRIPT-4374 (ledger IAT21): the narrow run, no use host. The one effect group <see cref="ScrAdmissionSet.SlideScripts"/> admits, the script stores (global flag, global variable, PC variable and PC flag writes of the
+    /// arithmetic actions), applies to the session as its line runs, in action order, by the applier the finish uses (<see cref="ScrEffectApplier.ApplyState"/>; no second copy), so the run writes no store overlay and a later line reads the live store.
+    /// A write the session refuses is noted in <paramref name="failed"/> (the run is then refused at its finish and nothing later is offered); without a session the writes stay collected and are dropped.</summary>
+    internal static ScrRunResult RunNarrow(int script, ScriptContent content, GameSessionOwner? session, out string? failed)
+    {
+        string? why = null;
+        var options = new ScrRunOptions
+        {
+            Admission = ScrAdmissionSet.SlideScripts,
+            ApplyStateAtAction = session is null ? null : fragment =>
+            {
+                if (why is not null) return false;
+                why = ScrEffectApplier.ApplyState(session, fragment, obj => obj.Code == AreaScriptHost.PcCode, _ => { }, null, null);
+                return true;
+            },
+        };
+        var result = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), new Host(content, session), options);
+        failed = why;
+        return result;
     }
 
     /// <summary>The slide scripts' view of the game without a shown map: the global flags and the hero's quest states, nothing else (no object of the world is asked).</summary>
