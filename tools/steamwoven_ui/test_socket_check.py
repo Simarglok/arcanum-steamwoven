@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -78,7 +79,7 @@ class SourceTests(unittest.TestCase):
         self.assertTrue(parts["plate.combat_button"].overlay)
         self.assertIsNone(parts["plate.lilgrnbut"].circle)
         self.assertIsNone(parts["hardware.lens_ring"].circle)  # ARC-UI-2928: the lens rings stand by the middle of their frame
-        self.assertAlmostEqual(parts["hardware.lens_ring_filled"].units[0], 354 / 3.6)
+        self.assertAlmostEqual(parts["hardware.lens_ring_filled"].units[0], 378 / 3.6)
 
     def test_every_socketed_part_is_in_the_manifest(self) -> None:
         ids = {p["id"] for p in kit_check.load_manifest()["parts"]}
@@ -100,6 +101,20 @@ class FolderTests(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = module.main(argv)
         return code, out.getvalue()
+
+    def test_the_lens_ring_is_judged_without_its_shadow(self) -> None:
+        """ARC-UI-4388: the lens ring part holds its translucent shadow down and right of the band; the face judged is the ring's inner half."""
+        from tools.steamwoven_ui import hardware_kit
+        material = {"grain": [[0.0] * hardware_kit.BRASS_ROWS for _ in range(1300)], "tone": [99.0, 77.0, 43.0], "sha256": {}}
+        ring = hardware_kit.render_ring(44.5, material, hardware_kit.LENS_WHOLE)
+        shadowed = hardware_kit.with_shadow(ring, 44.5)
+        part = next(p for p in socket_check.socketed() if p.name == "hardware.lens_ring")
+        self.assertGreater(math.hypot(*socket_check.centre_offset(part, shadowed)), 0.5)          # the shadow alone pulls the alpha centre off by units
+        pngio.write(self.folder / "hardware.lens_ring.png", shadowed)
+        report = socket_check.check_folder(self.folder, {"hardware.lens_ring"})
+        self.assertEqual((report.parts, report.faces, report.findings), (1, 1, []))
+        face = socket_check.ring_face(shadowed)
+        self.assertLess(math.hypot(*socket_check.centre_offset(part, face)), 0.02)
 
     def test_a_state_shifted_alone_fails_by_its_name(self) -> None:
         self.write("plate.mmb_note")

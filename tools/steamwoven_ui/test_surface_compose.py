@@ -449,7 +449,7 @@ class SurfaceComposeTests(unittest.TestCase):
             spec = surface_compose.load_spec(Path(__file__).parent / "zone_specs" / f"ctx-{name}.json")
             self.assertEqual(len(spec.lens_holes), 1, name)
             _x0, _y0, _x1, _y1, cx, cy, hole, ring = spec.lens_holes[0]
-            self.assertEqual((hole, ring), (159, 171), name)                       # hardware.lens_ring: the 354 px part, its 3.4 u band from radius 159 to 171
+            self.assertEqual((hole, ring), (159, 171), name)                       # hardware.lens_ring: the 378 px part (ring and shadow), its 3.4 u band from radius 159 to 171
             for d in spec.disc_boxes:                                              # no other disc is the lens's
                 self.assertFalse(d[4] < cx < d[6] and d[5] < cy < d[7], (name, d))
 
