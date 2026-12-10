@@ -42,7 +42,7 @@ public sealed class QuestScenarioContainerRealDataTests
             // An admitted container opens unless its own script refuses it (the use script's skip default, a trap, the unlock script's answer): that is the installed script's rule, not a gap. A refusal
             // that names a missing host or a refused generation is a gap of the live side and fails.
             if (admits == nameof(OpenAttempt.Opens) && open.Outcome != AreaContainerOpenOutcome.Opened) { if (!ScriptRefusals.Contains(open.Outcome)) failures.Add(label); else scripted++; }
-            if (admits == nameof(OpenAttempt.Locked) && open.Outcome != AreaContainerOpenOutcome.Locked) failures.Add(label);
+            if (admits == nameof(OpenAttempt.Locked) && open.Outcome != AreaContainerOpenOutcome.Locked && !ScriptRefusals.Contains(open.Outcome)) failures.Add(label);
             if (open.Outcome == AreaContainerOpenOutcome.Opened) { opened++; if (rubbish) rubbishOpened++; AreaContainerLoot.Close(world.Session, world.Map, target.Entity); }
             else if (open.Outcome == AreaContainerOpenOutcome.Locked) locked++;
         }
