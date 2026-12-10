@@ -1188,7 +1188,7 @@ public sealed class AreaTalkStateTests
     }
 
     [TestMethod]
-    public void A_transform_the_use_host_cannot_make_leaves_the_run_unapplied_whole()
+    public void A_transform_the_use_host_cannot_make_leaves_the_run_unapplied_from_the_transform_on()
     {
         void Refused(ScriptContent content, int script, string reason, int type = 16, Func<int, bool>? critter = null)
         {
@@ -1196,7 +1196,7 @@ public sealed class AreaTalkStateTests
             var ran = talk.Use.RunDangerPoint(ScrPoint.EnterCombat, Entity(talk), talk.Use.Pc, talk.Session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
             StringAssert.Contains(ran.Detail, reason);
-            Assert.IsFalse(talk.Flag, "nothing applied");
+            Assert.AreEqual(script != 808, talk.Flag, "a flag line before the transform applied at its line (ARC-SCRIPT-4370; 808 has none)");
             Assert.IsNull(talk.Use.LastTransformed);
             Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, Map, Entity(talk)));
         }
