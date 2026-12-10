@@ -2819,7 +2819,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (removalFrom is { } mark && _removalMessages.Count > mark) _removalMessages.RemoveRange(mark, _removalMessages.Count - mark);
         // ARC-SCRIPT-4359 (review): a run refused after some of its effects applied at their line keeps them (IAD4), so its own slot (its once-guard local flags and counters) is stored too, or the next run would apply them again.
         if (immediate?.Applied == true && finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.Refused
-            && run.Effects.Writeback is { } ownSlot && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth))
+            && run.Effects.Writeback is { Attachee: { } ownerOfSlot } ownSlot && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
+            && !AlreadyDestroyed(ownerOfSlot) && !(SessionCreatedObject.KindOf(ownerOfSlot.Code) == SessionCreatedKind.Critter && _session.QueryCreatedObject(ownerOfSlot.Code) is null))
             write(ownSlot);
         var refusal = new AreaScriptRefusal(_applyRefused, run.Effects.OriginOf(RefusedRequest));
         (RefusedRequest, _applyRefused) = (outerRefused, outerWhy);
@@ -3124,7 +3125,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private ScrRunOptions ImmediateRun(ScrRuleProfile rules, ImmediateScope scope, ScrAdmissionSet? admission = null) => new()
     {
         Rules = Remember(rules), Admission = admission ?? Admission, ApplyAtAction = request => ApplyAtActionOrFollow(request, scope),
-        ApplyFadeAtAction = fade => scope.Failed is null && ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs),
+        ApplyFadeAtAction = fade => scope.Failed is null && AppliedAtLine(ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs), scope),
         ApplyCreationAtAction = creation => CreatedAtLine(creation, scope),
         ApplyStateAtAction = fragment => StateAtLine(fragment, scope),
         ApplySlotAtAction = write => SlotAtLine(write, scope),
@@ -3136,11 +3137,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // Once a request of the run failed at its line the run is refused at its finish: nothing later is offered an apply (it is collected and left unapplied with the rest of the refused run).
     private bool ApplyAtActionOrFollow(ScrObjectStateRequest request, ImmediateScope scope) => scope.Failed is not null ? false : request.Change switch
     {
-        ScrObjectStateChange.MakeFollow => MakeFollowRefusal(request) is null && (scope.Applied = ApplyObjectState(request) || scope.Applied),
+        ScrObjectStateChange.MakeFollow => MakeFollowRefusal(request) is null && AppliedAtLine(ApplyObjectState(request), scope),
         ScrObjectStateChange.Kill or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Destroy or ScrObjectStateChange.CreateItem or ScrObjectStateChange.TransferItem
             or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed => ObjectStateRefusal([], [request]) is null && ApplyAtLine(request, scope),
-        _ => ApplyAtAction(request),
+        _ => AppliedAtLine(ApplyAtAction(request), scope),
     };
+
+    private static bool AppliedAtLine(bool applied, ImmediateScope scope)
+    {
+        scope.Applied |= applied;
+        return applied;
+    }
 
     // A request the host planned but whose apply failed may have run its raised scripts and changed state: it is not collected again (the finish would repeat it), the run is refused at its finish.
     private bool ApplyAtLine(ScrObjectStateRequest request, ImmediateScope scope)
