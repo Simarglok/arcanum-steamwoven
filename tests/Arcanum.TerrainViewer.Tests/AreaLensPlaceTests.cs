@@ -92,7 +92,7 @@ public sealed class AreaLensPlaceTests
         foreach (var art in new[] { 198, 222, 231, 232, 233 }) Assert.AreEqual("hardware.lens_ring", AreaKitLens.RingPartOf(art), art.ToString());
         Assert.AreEqual("hardware.lens_ring_filled", AreaKitLens.RingPartOf(367));
         var (x, y, side) = AreaKitLens.RingRect(11, 9);
-        Assert.AreEqual(354 / 3.6, side, 1e-9);
+        Assert.AreEqual(378 / 3.6, side, 1e-9);   // ARC-UI-4388: the part is 378 px, the ring and its shadow
         Assert.AreEqual(11 + 44.5, x + side / 2, 1e-9);
         Assert.AreEqual(9 + 44.5, y + side / 2, 1e-9);
     }
