@@ -403,7 +403,7 @@ public sealed class AreaConversationHost
         if (_content is null) { detail = _contentDetail; return false; }
         if (!_content.VerifySeen()) { detail = "a script or dialog file changed since it was first read"; return false; }
         var result = ScrDispatcher.RunCall(new(call.Script, call.Line, Scripts.Local(call.Triggerer), Scripts.Local(call.Attachee)), Scripts,
-            Scripts.RunOptions(Scripts.CallAdmission));
+            Scripts.RunOptions(Scripts.CallAdmission, out var talkRun));
         LastCall = result;
         if (_content.Changed) { detail = $"script {call.Script}: a script file changed since it was first read"; return false; }
         // ARC-WORLD-2358 (ledger TT20): the dialog action opens the dialog inside the run (0x567460) and ends it, so the conversation is the run's last effect. It goes to an NPC of this host (a speaker of the shown map or a carried companion) or the run
@@ -414,7 +414,7 @@ public sealed class AreaConversationHost
             { detail = $"script {call.Script}: a conversation of script {dialog.Script} with {dialog.Npc?.Code ?? "no NPC"}, which is no dialog NPC here, is not modelled"; return false; }
         }
         // ARC-WORLD-2382: the dialog action stores the run's changed flags or counters into the speaker's use slot (0x447282, point 1); Apply writes it through the shown map's use host, and refuses the run whole where that host cannot place it.
-        if (!Scripts.Apply(result.Effects))
+        if (!Scripts.Apply(result.Effects, talkRun))
         {
             detail = result.Effects.Dialog is not null && result.Effects.Writeback is { Point: ScrPoint.Use }
                 ? $"script {call.Script} {result.Stop}: the session refused its effects (the speaker's use-slot write needs the shown map's use host and an object of it with a use slot)"
@@ -507,7 +507,7 @@ public sealed class AreaConversationHost
         var slot = AreaScriptHost.LoadedSlot(speaker);
         State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
         var result = ScrDispatcher.RunObject(new(ScrPoint.Dialog, Scripts.Object(speaker), Scripts.Pc, null, line), Scripts,
-            Scripts.RunOptions(Scripts.RunAdmission));
+            Scripts.RunOptions(Scripts.RunAdmission, out var talkRun));
         LastRun = result;
         if (_content.Changed) return new(AreaConversationStartStatus.SourceChanged, null, speaker, $"script {result.Script}: a script file changed since it was first read");
         // The DLG is read before any effect is applied, so a changed dialog file applies nothing; a DLG that is missing or
@@ -517,7 +517,7 @@ public sealed class AreaConversationHost
         if (deadTarget && result.Effects.Dialog is not null)
         {
             token.ThrowIfCancellationRequested();
-            return Scripts.Apply(result.Effects)
+            return Scripts.Apply(result.Effects, talkRun)
                 ? new(AreaConversationStartStatus.DialogRefused, null, speaker, $"script {result.Script} {result.Stop}: the dialog of a dead target is refused")
                 : new(AreaConversationStartStatus.ScriptEffectsRejected, null, speaker, $"script {result.Script} {result.Stop}: the session refused its effects");
         }
@@ -539,7 +539,7 @@ public sealed class AreaConversationHost
                 return new(AreaConversationStartStatus.EntryNotAdmitted, null, speaker, $"script {result.Script}: a conversation of script {result.Effects.Dialog.Script} with {named.Code}, which is no dialog NPC of this host, is not modelled");
             else talker = found;
         }
-        if (!Scripts.Apply(result.Effects))
+        if (!Scripts.Apply(result.Effects, talkRun))
             return new(AreaConversationStartStatus.ScriptEffectsRejected, null, speaker, $"script {result.Script} {result.Stop}: the session refused its effects");
         if (result.Effects.Dialog is not { } dialog)
             return line != 0 && result.Stop == ScrStop.NoScript

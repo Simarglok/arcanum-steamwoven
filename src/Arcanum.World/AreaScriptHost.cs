@@ -417,25 +417,78 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         return null;
     }
 
-    // ARC-SCRIPT-4092 (ledger NSC1, IAD1-IAD3): the options of a run of this host (a talk's and a deferred call's). A fade and a make follow apply inside their action, as the
-    // original's: a call script in of a later line counts from the jumped clock (installed: 1098, 1875), and a later follower loop holds the new follower (1116). Every other
-    // effect stays collected for Apply. What applied at its line stays applied whatever the run comes to.
-    internal ScrRunOptions RunOptions(ScrAdmissionSet admission) =>
-        new() { Rules = _session.Rules.Scripts, Admission = admission, ApplyAtAction = ApplyAtAction, ApplyFadeAtAction = fade => ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs) };
+    /// <summary>ARC-SCRIPT-4369 (ledger IAT16): what one run of this host applied at its lines through the shown map's use host (its scope) and the use host that took them, so <see cref="Apply(ScrEffects, TalkRun?)"/> refuses a run whose at-line request failed and ends the run's bookkeeping.</summary>
+    internal sealed class TalkRun(AreaUseScriptHost use, AreaUseScriptHost.ImmediateScope scope)
+    {
+        public AreaUseScriptHost Use { get; } = use;
+        public AreaUseScriptHost.ImmediateScope Scope { get; } = scope;
+    }
 
-    // A make follow the shown map's use host can make is applied by its per-request path; any other request, or one it cannot, is collected (and refuses the run in Apply).
-    private bool ApplyAtAction(ScrObjectStateRequest request) =>
-        request.Change == ScrObjectStateChange.MakeFollow && Queries is { } use && use.MakeFollowRefusal(request) is null && use.ApplyObjectState(request);
+    internal ScrRunOptions RunOptions(ScrAdmissionSet admission) => RunOptions(admission, out _);
+
+    // ARC-SCRIPT-4092 (ledger NSC1, IAD1-IAD3), ARC-SCRIPT-4369 (IAT16): the options of a run of this host (a talk's and a deferred call's). With the shown map's use host answering, every effect group the immediate runs of that
+    // host apply at their line (fade, make follow, kill, toggle, destroy, create, item moves, story writes, slots, damage, heal, attack, effects, adjust stat) is applied here in action order through its paths, as the original's
+    // actions do: a later line, the dialog's next node and the dialog start read the changed state. Without it only a fade applies at its line (the rest stays collected and refuses the run in Apply). What applied at its line stays
+    // applied whatever the run comes to. A run nested in this one (a dying script an at-line kill raised) has a scope of its own.
+    internal ScrRunOptions RunOptions(ScrAdmissionSet admission, out TalkRun? run)
+    {
+        run = null;
+        Func<ScrFade, bool> fade = fade => ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs);
+        if (Queries is not { } use) return new() { Rules = _session.Rules.Scripts, Admission = admission, ApplyFadeAtAction = fade };
+        var options = use.TalkRun(_session.Rules.Scripts, admission, _state.AddAward, fade, out var scope);
+        run = new(use, scope);
+        var apply = options.ApplyAtAction!;
+        // What the use host answered to a script damage, heal or attack applied at its line is this host's last one too (the finish copies the same).
+        return options with
+        {
+            ApplyAtAction = request =>
+            {
+                var done = apply(request);
+                if (done && request.Change is ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable) LastDamage = use.LastDamage;
+                else if (done && request.Change == ScrObjectStateChange.HealHitPoints) LastHeal = use.LastHeal;
+                else if (done && request.Change == ScrObjectStateChange.Attack) LastAttack = use.LastAttack;
+                return done;
+            },
+        };
+    }
 
     /// <summary>
     /// Applies a run's effects: the global flags, the sound requests, the deferred calls, the scheme changes (ARC-SCRIPT-016), the schematic window requests (ARC-TECHNOLOGY-005), then
     /// the speaker's slot as map changes (a value equal to the loaded one clears its key). The session has no transaction across its flag owner and its map changes; a rejected step
     /// stops the later ones and is reported. The dialog start is the caller's.
     /// </summary>
-    public bool Apply(ScrEffects effects)
+    public bool Apply(ScrEffects effects) => Apply(effects, null);
+
+    /// <summary>ARC-SCRIPT-4369: <see cref="Apply(ScrEffects)"/> for a run whose effects applied at their line (<see cref="RunOptions(ScrAdmissionSet, out TalkRun?)"/>): the effects left collected are applied as before, a request that
+    /// failed at its line refuses the run, and a run refused after something applied at its line stores its own slot (the once-guard flags of what already took effect), as a use run's finish does (IAD4).</summary>
+    internal bool Apply(ScrEffects effects, TalkRun? run)
     {
         ResetRejection();
-        return ApplyCore(effects);
+        try
+        {
+            var ok = run?.Scope.Failed is { } failed
+                ? Reject("an effect failed at its line", failed is ScrObjectStateRequest state ? $"{state.Change} of {state.Object.Code} failed at its line" : $"{failed.GetType().Name} failed at its line", effects.OriginOf(failed))
+                : ApplyCore(effects);
+            if (!ok && run?.Scope.Applied == true) KeepOwnSlot(effects);
+            return ok;
+        }
+        finally { run?.Use.EndTalkRun(run.Scope); }
+    }
+
+    // ARC-SCRIPT-4369 (IAD4): the run's own slot of a run refused after part of it applied (the speaker's use slot through the use host, or the dialog slot as map changes); a slot that cannot be placed stays as it was.
+    private void KeepOwnSlot(ScrEffects effects)
+    {
+        if (effects.Writeback is not { } writeback) return;
+        if (writeback is { Source: ScrSource.Object, Point: ScrPoint.Use })
+        {
+            if (Queries is { } use && use.CanWriteUseSlot(writeback)) use.WriteUseSlot(writeback);
+            return;
+        }
+        if (writeback.Source != ScrSource.Object || writeback.Point != ScrPoint.Dialog || writeback.Attachee is not { } attachee || Speaker(attachee) is not { } speaker || LoadedSlot(speaker) is not { } loaded) return;
+        // the refusal already told is the run's; a refused slot write here does not replace it
+        var (rejection, refusal) = (LastRejection, LastRefusal);
+        WriteDialogSlot(writeback, loaded, attachee);
+        (LastRejection, LastRefusal) = (rejection, refusal);
     }
 
     /// <summary>ARC-SCRIPT-3555: why the last <see cref="Apply"/> returned false (null after one that applied).</summary>
@@ -600,6 +653,11 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (useWrite is not null) return useHost?.WriteUseSlot(useWrite) == true || Reject("the speaker's use-slot write failed");
         if (effects.Writeback is not { } writeback || slotWrite is not { } placed) return true;
         var (loaded, attachee) = placed;
+        return WriteDialogSlot(writeback, loaded, attachee);
+    }
+
+    private bool WriteDialogSlot(ScrWriteback writeback, ScrSlot loaded, ScrObjectRef attachee)
+    {
         var stateMap = _state.MapOfEntity(attachee.Code);
         // ARC-DEV-096: a part back at its loaded value is cleared where the object's record sits, which may be another map than the speaker's state map.
         MapChangeEdit Edit(string property, long value, long baseline)

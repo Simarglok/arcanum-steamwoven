@@ -117,6 +117,10 @@ public static class QuestProbes
         world.Note(new("item", name.ToString(), where));
     }
 
+    /// <summary>ARC-SCRIPT-4369: how many object-state requests (item moves, kills, ...) the last dialog run of the conversation host left collected for its finish (a <c>run-collected</c> event): a request applied at its line is not one.</summary>
+    public static void ProbeRunCollected(this QuestWorld world, int dialogScript) =>
+        world.Note(new("run-collected", dialogScript.ToString(), $"{world.Talk.LastRun?.Effects.ObjectStates.Count ?? -1} object states"));
+
     /// <summary>Records whether the hero stands within <paramref name="range"/> cells of the NPC of <paramref name="dialogScript"/> (a <c>hero-beside</c> event), or else where it stands.</summary>
     public static void ProbeHeroBeside(this QuestWorld world, int dialogScript, int range)
     {

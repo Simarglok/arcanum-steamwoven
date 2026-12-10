@@ -103,6 +103,20 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.BecomeProne, (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 960..963 (ARC-SCRIPT-4369, ledger IAT16): effects of a dialog run applied at their line. 960: flag, kill of the attachee, a second flag; 961: the same with a dialog action after the kill; 962: a local flag set, the kill, a flag.
+            Write("scr/00960killorder.scr", Program(
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
+                Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag + 1))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            Write("scr/00961killdialog.scr", Program(
+                Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.Dialog, N(1), N(1)))));
+            Write("scr/00962slot.scr", Program(
+                Do(new(ScrCatalogue.Action.SetLocalFlag, N(3))),
+                Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag + 1))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             // 828 (ARC-SCRIPT-3929, the installed altar tile script 2151's shape): kill the triggerer, the PC; the run goes on to a flag, skip default.
             Write("scr/00828killpc.scr", Program(
                 Do(new(ScrCatalogue.Action.Kill, (Triggerer, -1))),
@@ -901,6 +915,74 @@ public sealed class AreaTalkStateTests
     }
 
     // ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TZ50-TZ53): the use host's own runs apply a transform of a placed NPC.
+    // ARC-SCRIPT-4369 (ledger IAT16, NSC1): a dialog run's kill applies at its line, between the flags around it, through the use host's path; the run leaves nothing collected for Apply.
+    private static ScrRunResult RunAtLine(Talk talk, out AreaScriptHost.TalkRun? atLine) =>
+        ScrDispatcher.RunObject(new(ScrPoint.Dialog, talk.Host.Object(talk.Speaker), talk.Host.Pc, null), talk.Host, talk.Host.RunOptions(talk.Host.RunAdmission, out atLine));
+
+    [TestMethod]
+    public void A_dialog_run_s_kill_applies_at_its_line_between_the_flags_around_it()
+    {
+        WithContent(content =>
+        {
+            Talk? talk = null;
+            var seen = new List<(bool, bool)>();
+            talk = Create(content, 960, tune: w => w with { Kill = _ => { seen.Add((talk!.Host.GlobalFlag(AreaFlag), talk.Host.GlobalFlag(AreaFlag + 1))); return true; } });
+            using var _ = talk;
+            var run = RunAtLine(talk, out var atLine);
+            Assert.IsNotNull(atLine);
+            CollectionAssert.AreEqual(new[] { (true, false) }, seen, "at the kill's line the first flag was written and the second was not");
+            Assert.AreEqual(0, run.Effects.ObjectStates.Count, "the kill applied at its line, not collected");
+            Assert.IsTrue(talk.Host.Apply(run.Effects, atLine), talk.Host.LastRejection);
+            Assert.AreEqual(1, seen.Count, "the finish does not kill again");
+            Assert.IsTrue(talk.Host.GlobalFlag(AreaFlag + 1));
+        });
+    }
+
+    [TestMethod]
+    public void A_dialog_run_s_kill_that_failed_at_its_line_refuses_the_run_and_the_flag_after_it_is_not_written()
+    {
+        WithContent(content =>
+        {
+            var kills = 0;
+            using var talk = Create(content, 960, tune: w => w with { Kill = _ => { kills++; return false; } });
+            var run = RunAtLine(talk, out var atLine);
+            Assert.IsFalse(talk.Host.Apply(run.Effects, atLine));
+            Assert.AreEqual(1, kills, "the kill is not repeated by the finish");
+            Assert.IsTrue(talk.Host.GlobalFlag(AreaFlag), "the flag before the kill stays applied");
+            Assert.IsFalse(talk.Host.GlobalFlag(AreaFlag + 1), "the flag after a failed kill is not written");
+        });
+    }
+
+    // Exe read (ARC-SCRIPT-4369): the dialog action only starts the dialog, which refuses a destroyed, off or dead NPC silently; the earlier effects of the run stay (the host's dialog start asks the can-speak rule).
+    [TestMethod]
+    public void A_dialog_action_after_a_kill_of_its_speaker_leaves_the_kill_applied_and_the_run_applied()
+    {
+        WithContent(content =>
+        {
+            var kills = 0;
+            using var talk = Create(content, 961, tune: w => w with { Kill = _ => { kills++; return true; } });
+            var run = RunAtLine(talk, out var atLine);
+            Assert.IsNotNull(run.Effects.Dialog, "the dialog action is collected for the host's dialog start");
+            Assert.AreEqual(1, kills);
+            Assert.IsTrue(talk.Host.Apply(run.Effects, atLine), talk.Host.LastRejection);
+            Assert.AreEqual(1, kills);
+        });
+    }
+
+    // ARC-SCRIPT-4369 (IAD4): a run refused after something applied at its line stores its own slot, or the next run would apply the same effects again.
+    [TestMethod]
+    public void A_dialog_run_refused_after_a_line_applied_stores_its_own_slot()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 962, tune: w => w with { Kill = _ => false });
+            var run = RunAtLine(talk, out var atLine);
+            var attachee = talk.Host.Object(talk.Speaker);
+            Assert.IsFalse(talk.Host.Apply(run.Effects, atLine));
+            Assert.AreEqual(1L << 3, talk.Host.Slot(attachee, ScrPoint.Dialog)!.Value.LocalFlags & (1L << 3), "the local flag the run set before the failed kill is stored");
+        });
+    }
+
     private static string Entity(Talk talk) => AreaConversationState.EntityId(talk.Speaker.Row);
 
     [TestMethod]
