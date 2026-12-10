@@ -28,6 +28,7 @@ public static class ScrDispatcher
     {
         ArgumentNullException.ThrowIfNull(e);
         ArgumentNullException.ThrowIfNull(host);
+        ScrEngineThread.Assert(nameof(ScrDispatcher));
         options ??= new();
         options.Validate(host);
         if (e.Point is < 0 or >= ScrPoint.Count || e.Point == ScrPoint.DialogOverride || e.Line < 0 || e.Attachee.Code is null || e.Triggerer is { Code: null } || e.Extra is { Code: null })
@@ -81,6 +82,7 @@ public static class ScrDispatcher
     public static ScrRunResult RunTile(ScrTileEvent e, IScrHost host, ScrRunOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(e);
+        ScrEngineThread.Assert(nameof(ScrDispatcher));
         options ??= new();
         options.Validate(host);
         if (e.Triggerer.Code is null) return Ended(ScrOutcome.SkipDefault, ScrStop.InvalidEvent);
@@ -92,6 +94,7 @@ public static class ScrDispatcher
     public static ScrRunResult RunSector(ScrSectorEvent e, IScrHost host, ScrRunOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(e);
+        ScrEngineThread.Assert(nameof(ScrDispatcher));
         options ??= new();
         options.Validate(host);
         if (e.Player.Code is null) return Ended(ScrOutcome.SkipDefault, ScrStop.InvalidEvent);
@@ -107,6 +110,7 @@ public static class ScrDispatcher
     {
         ArgumentNullException.ThrowIfNull(e);
         ArgumentNullException.ThrowIfNull(host);
+        ScrEngineThread.Assert(nameof(ScrDispatcher));
         options ??= new();
         options.Validate(host);
         if (e.Line < 0 || e.Triggerer is { Code: null } || e.Attachee is { Code: null }) return Ended(ScrOutcome.SkipDefault, ScrStop.InvalidEvent);

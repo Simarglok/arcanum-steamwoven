@@ -106,6 +106,7 @@ public partial class AreaCharacterSheetArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_lensRing);
         AddChild(_kitFaces); // under the pages, as the tabs drawn by this view are
         AddChild(Pages);
         AddChild(Spells);
@@ -308,6 +309,23 @@ public partial class AreaCharacterSheetArtView : Control
     }
     private bool _kitBody;
 
+    /// <summary>ARC-UI-3296: the lens ring part of the creation editor's kit body (null: the set has none, the lens art stands).</summary>
+    public Texture2D? KitBodyLensRing
+    {
+        get => _kitBodyLensRing;
+        set { if (ReferenceEquals(_kitBodyLensRing, value)) return; _kitBodyLensRing = value; QueueRedraw(); }
+    }
+    private Texture2D? _kitBodyLensRing;
+
+    /// <summary>The centre of the kit body's lens in canvas coordinates.</summary>
+    public Vector2? KitBodyLensCentre
+    {
+        get => _kitBodyLensCentre;
+        set { if (_kitBodyLensCentre == value) return; _kitBodyLensCentre = value; QueueRedraw(); }
+    }
+    private Vector2? _kitBodyLensCentre;
+    private readonly AreaKitLensRingView _lensRing = new();
+
     public override void _Draw()
     {
         if (_fonts is not { } fonts || _view is not { } view) return;
@@ -344,8 +362,15 @@ public partial class AreaCharacterSheetArtView : Control
         }
         KitLabelsDrawnForSelfTest = kitLabels;
         // ARC-UI-2694: the lens's cover art over the round view (0x51DA80 after the mode's copy, as in the logbook), when it reads.
-        if (!MenuScreen && !AreaLensPlace.SurfaceRing && Art(AreaCharacterSheetArtLayout.LensArt) is { } lens) // ARC-UI-3101: the kit surface carries the ring
-            DrawTextureRect(lens, new Rect2(AreaCharacterSheetArtLayout.Lens.X, AreaCharacterSheetArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
+        // ARC-UI-3296: the kit's ring part replaces the lens art where the set holds it. The creation editor draws no lens art over its own art 22, but its kit body (the same composed surface) carries no ring, so it takes the ring here.
+        var (lensX, lensY) = MenuScreen ? AreaKitLens.CornerOf(SteamwovenKitWindow.Character)!.Value : (AreaCharacterSheetArtLayout.Lens.X, AreaCharacterSheetArtLayout.Lens.Y);
+        var ringShown = (!MenuScreen || (_kitBody && KitBodyLensRing is not null)) && _lensRing.Show(AreaCharacterSheetArtLayout.LensArt, lensX, lensY, texture: MenuScreen ? KitBodyLensRing : null, centre: MenuScreen ? KitBodyLensCentre : null);
+        if (!ringShown) _lensRing.Clear();
+        if (!ringShown && (!MenuScreen || _kitBody) && Art(AreaCharacterSheetArtLayout.LensArt) is { } lens)
+        {
+            _lensRing.UseArt();
+            DrawTextureRect(lens, new Rect2(lensX, lensY, lens.GetWidth(), lens.GetHeight()), false);
+        }
         // The portrait in its slot (141, 21), at its own size (0x4CE470).
         if (_portrait is not null) DrawTextureRect(_portrait, new Rect2(141, 21, _portrait.GetWidth(), _portrait.GetHeight()), false);
         // ARC-UI-1791 (ledger CHW25): an NPC without a portrait to show has its icon blitted at the same place at its own size (0x559ABC); the hero never has one.

@@ -208,7 +208,7 @@ public partial class TerrainViewerApp
         var window = panel.ShopKitWindow;
         if (_barterPanel is { } barter && GodotObject.IsInstanceValid(barter))
             barter.SetShopKitBackdrop(window is SteamwovenKitWindow.Barter or SteamwovenKitWindow.BarterFollower ? panel.ShopKitBackdrop ?? new AreaKitBackdrop(null, null) : null);
-        if (_editorPanel is { } editor && GodotObject.IsInstanceValid(editor)) editor.SetKitBody(window == SteamwovenKitWindow.Character);
+        if (_editorPanel is { } editor && GodotObject.IsInstanceValid(editor)) editor.SetKitBody(window == SteamwovenKitWindow.Character, panel.ShopKitLensRing, panel.ShopKitLensCentre);
     }
 
     private void SellToMerchant(string entity) => Trade(entity, sell: true);

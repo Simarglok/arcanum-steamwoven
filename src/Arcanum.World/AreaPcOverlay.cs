@@ -1,0 +1,132 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Traversal;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
+/// <summary>
+/// ARC-SCRIPT-4325 (slice 4 of #4292): what the hero's occupancy overlay needs from the side that shows the world, kept narrow: the session, the
+/// hero's grid (its chart), the shown map's attackable object targets (which name the destroyed, switched-off and switched-on objects), the AI
+/// host (its movers), the companion group and the combat host (a critter's death). The viewer implements it over its hosts, the headless quest
+/// kit over its world. It decides nothing: every rule of the overlay is <see cref="AreaPcOverlay"/>'s.
+/// </summary>
+public interface IPcOccupancyLive
+{
+    /// <summary>The session the overlay reads (null before one is bound: the overlay is then empty).</summary>
+    GameSessionOwner? Session { get; }
+    /// <summary>The hero's AREA grid session whose chart maps the world cells to the chart's (null when the hero has none).</summary>
+    AreaGridSession? Grid { get; }
+    /// <summary>The runtime number of the shown map.</summary>
+    int Map { get; }
+    /// <summary>The shown map's object targets (null while the map has none bound); the same instance while nothing was rebound.</summary>
+    AreaObjectTargets? ObjectTargets();
+    /// <summary>The AI host of the shown map (null without one).</summary>
+    AreaAiHost? Ai { get; }
+    /// <summary>The group of the hero's companions of the moment (null without one).</summary>
+    AreaCompanionGroup? Companions { get; }
+    /// <summary>The combat host of the shown map (null without one: nobody then reads as dead by a body).</summary>
+    AreaCombatHost? Combat { get; }
+}
+
+/// <summary>
+/// ARC-WORLD-016/065/092/1436 (ARC-SCRIPT-4325): the hero's live occupancy overlay, written once for the viewer and the headless quest kit
+/// (they were <c>AreaPcOccupancy</c> and its helpers in the viewer and nothing in the kit). The hero's steps and its route are admitted against
+/// it: the companions' cells and records, the destroyed and switched-off objects (the original's lists skip them, ledger FC1-FC3), the AI host's
+/// movers and the NPCs the map data stores off that a script switched on (ARC-WORLD-1436). It also answers the death state of a critter record
+/// (the route's critter checks). Caller-serialized, like the world; every answer is cached while its inputs are the same instances.
+/// </summary>
+public sealed class AreaPcOverlay(IPcOccupancyLive live)
+{
+    private static readonly IReadOnlySet<AreaObjectKey> NoRemoved = new HashSet<AreaObjectKey>();
+    private (IReadOnlySet<AreaObjectKey> Removed, AreaOccupancy Value)? _removedOnly;
+    private (AreaOccupancy? Base, object Host, long Version, AreaOccupancy Value)? _pcMovers;
+    private readonly Dictionary<AreaOccupancy, AreaOccupancy> _companionMovers = new(ReferenceEqualityComparer.Instance);
+    private (object Host, long Version) _companionMoversStamp = (new(), -1);
+    private readonly Dictionary<object, AreaOccupancy?> _switchedOnOccupancy = new(ReferenceEqualityComparer.Instance);
+    private (object List, object? Host, long Moved)? _switchedOnStamp;
+    private static readonly object NoBase = new();
+
+    /// <summary>The PC's live overlay: the companions' (which moves the removed objects too), or with no companions the removed objects alone
+    /// (null when there are none), with the AI host's movers and the switched-on NPCs laid over it.</summary>
+    public AreaOccupancy? Pc() => WithSwitchedOn(WithAiMovers(CompanionPc()));
+
+    /// <summary>Whether the AI movers' overlay of the PC is held (the resources probe's check that a full clear dropped it).</summary>
+    public bool HoldsMovers => _pcMovers is not null;
+
+    /// <summary>The overlay of a companion's step: the AI host's movers and the switched-on NPCs laid over <paramref name="occupancy"/> (identity without either).</summary>
+    public AreaOccupancy ForCompanion(AreaOccupancy occupancy) => WithSwitchedOn(AiMoversMoved(occupancy)) ?? occupancy;
+
+    /// <summary>The shown map's objects the session destroyed or switched off (the same set while nothing changed); they block no step.</summary>
+    public IReadOnlySet<AreaObjectKey> Removed() =>
+        live.Session is { } session && live.ObjectTargets() is { } targets ? targets.Gone(session) : NoRemoved;
+
+    /// <summary>One object's membership of <see cref="Removed"/>, without walking every object of the map (ARC-RENDER-3126).</summary>
+    public bool IsRemoved(AreaObjectKey key) => live.Session is { } session && live.ObjectTargets() is { } targets && targets.IsGone(session, key);
+
+    /// <summary>ARC-WORLD-1436: the NPCs the map data stores off that the session switched on, with their data cells (none without object targets or a session).</summary>
+    public IReadOnlyList<(AreaObjectKey Key, string Entity, CellCoord World)> SwitchedOnNpcs() =>
+        live.Session is { } session && live.ObjectTargets() is { } targets ? targets.SwitchedOn(session) : [];
+
+    /// <summary>ARC-WORLD-073: whether a T0 critter record is dead in the session or its map data (the route's critter checks).</summary>
+    public bool CritterDead(AreaObjectKey key) => live.Session is { } owner && CritterDead(live.Combat, owner, live.Map, key);
+
+    /// <summary>Whether a critter record is dead in the session or its map data (a drop's and a line of fire's dead test too).</summary>
+    public static bool CritterDead(AreaCombatHost? combat, GameSessionOwner owner, int map, AreaObjectKey key) =>
+        combat?.Target(owner, map, key) is { } target &&
+            (target.Dead || target.Build.Combat is { } built && owner.QueryLife(built.Target).View?.Status.IsDead == true);
+
+    private AreaOccupancy? CompanionPc()
+    {
+        if (live.Companions is { } group) return group.OccupancyForPc();
+        var removed = Removed();
+        if (removed.Count == 0) return null;
+        if (_removedOnly is { } known && ReferenceEquals(known.Removed, removed)) return known.Value;
+        var value = AreaOccupancy.None.WithRemoved(removed);
+        _removedOnly = (removed, value);
+        return value;
+    }
+
+    private AreaOccupancy? WithAiMovers(AreaOccupancy? occupancy)
+    {
+        if (live.Ai is not { } host || host.Movers.All.Count == 0 || live.Grid is not { } grid) return occupancy;
+        if (_pcMovers is { } known && ReferenceEquals(known.Base, occupancy) && ReferenceEquals(known.Host, host) && known.Version == host.Movers.Version) return known.Value;
+        var moved = (occupancy?.Moved ?? new HashSet<AreaObjectKey>()).Concat(host.Movers.Moved);
+        var held = (occupancy?.Occupied ?? new HashSet<CellCoord>()).Concat(host.Movers.Held().Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y))));
+        var value = new AreaOccupancy(moved, held);
+        _pcMovers = (occupancy, host, host.Movers.Version, value);
+        return value;
+    }
+
+    private AreaOccupancy AiMoversMoved(AreaOccupancy occupancy)
+    {
+        if (live.Ai is not { } host || host.Movers.All.Count == 0 || live.Grid is not { } grid) return occupancy;
+        if (!ReferenceEquals(_companionMoversStamp.Host, host) || _companionMoversStamp.Version != host.Movers.Version || _companionMovers.Count > 64)
+        {
+            _companionMovers.Clear();
+            _companionMoversStamp = (host, host.Movers.Version);
+        }
+        if (_companionMovers.TryGetValue(occupancy, out var known)) return known;
+        var value = new AreaOccupancy(occupancy.Moved.Concat(host.Movers.Moved),
+            occupancy.Occupied.Concat(host.Movers.Held().Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y)))));
+        _companionMovers[occupancy] = value;
+        return value;
+    }
+
+    /// <summary>ARC-WORLD-1436: the overlay with the cells of the NPCs switched on from the map data's off flag held (the T0 evidence lists no blocker for them); the ones the AI walked off their cell are its movers', and a companion (which
+    /// does not run) has left its data cell.</summary>
+    private AreaOccupancy? WithSwitchedOn(AreaOccupancy? occupancy)
+    {
+        if (live.Grid is not { } grid || SwitchedOnNpcs() is not { Count: > 0 } list) return occupancy;
+        var ai = live.Ai;
+        var stamp = (List: (object)list, Host: (object?)ai, Moved: ai?.Movers.Version ?? -1);
+        if (_switchedOnStamp != stamp) { _switchedOnStamp = stamp; _switchedOnOccupancy.Clear(); }
+        var key = (object?)occupancy ?? NoBase;
+        if (_switchedOnOccupancy.TryGetValue(key, out var known)) return known;
+        var cells = list.Where(n => ai is { } host ? host.Scene.Npcs.Any(m => m.Entity == n.Entity) && !host.Movers.IsMoved(n.Entity) : live.Companions?.Companions.Any(c => c.Entity == n.Entity) != true)
+            .Select(n => grid.Chart.ToChart(new(n.World.X, n.World.Y))).ToArray();
+        var value = cells.Length == 0 ? occupancy : (occupancy ?? AreaOccupancy.None).WithHeld(cells);
+        _switchedOnOccupancy[key] = value;
+        return value;
+    }
+}

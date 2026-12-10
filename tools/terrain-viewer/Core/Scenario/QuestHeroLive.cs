@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation;
@@ -19,14 +20,15 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     private readonly GameSessionOwner _session;
     private readonly DiagnosticGridActor _actor;
     private readonly Func<string, CellCoord?> _cellOf;
+    private readonly Func<AreaObjectKey, bool> _critterDead;
     private readonly GridInputQueue _input = new();
     private readonly Action<GridAdvance> _advanced;
     private RouteFollower? _route;
     private int _frame;
 
-    internal QuestHeroLive(GameSessionOwner session, DiagnosticGridActor actor, Func<string, CellCoord?> cellOf, Action<GridAdvance> advanced)
+    internal QuestHeroLive(GameSessionOwner session, DiagnosticGridActor actor, Func<string, CellCoord?> cellOf, Func<AreaObjectKey, bool> critterDead, Action<GridAdvance> advanced)
     {
-        _session = session; _actor = actor; _cellOf = cellOf; _advanced = advanced;
+        _session = session; _actor = actor; _cellOf = cellOf; _critterDead = critterDead; _advanced = advanced;
         Adapter = new HeroAdapter(this);
         Requests = new HeroRequestHost(Adapter);
         Runs = new AreaHeroRunsHost(session, Adapter);
@@ -49,7 +51,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     private static CellCoord Chart(AreaGridSession grid, CellCoord world) => grid.Chart.ToChart(new AreaStepCell(world.X, world.Y));
 
-    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => true);
+    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => true, _critterDead);
 
     private RouteFollower Route()
     {

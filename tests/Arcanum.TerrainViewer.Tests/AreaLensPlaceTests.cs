@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -41,39 +42,65 @@ public sealed class AreaLensPlaceTests
         foreach (var legacy in new[] { (12, 10), (16, 17), (25, 24), (50, 26) }) Assert.IsTrue(legacy.Item1 >= AreaLensPlace.X && legacy.Item2 >= AreaLensPlace.Y, legacy.ToString());
     }
 
-    /// <summary>ARC-UI-3101: a kit surface that carries its lens ring puts the lens at the circle measured inside the ring (46 units round the ring's centre), whatever the common place is; the window then draws no ring art.</summary>
+    /// <summary>ARC-UI-3101, ARC-UI-3296: a composed kit surface puts the lens (89 units, as everywhere) at its own circle, and the surface's spec opens that circle at the same place, so the ring part lies on the opening.</summary>
     [TestMethod]
-    public void A_kit_surface_with_a_ring_puts_the_lens_at_its_own_circle_and_the_window_draws_no_ring()
+    public void A_composed_surface_puts_the_lens_where_its_spec_opens_the_circle()
     {
-        Assert.IsFalse(AreaLensPlace.SurfaceRing);
-        Assert.AreEqual(89, AreaLensPlace.Side);
-        // The centres measured on the built surfaces, in window units (the table rounds the 46-unit circle's corner to whole units: the centre is within half a unit).
-        var measured = new Dictionary<SteamwovenKitWindow, (double X, double Y)>
-        {
-            [SteamwovenKitWindow.Inventory] = (55.87, 51.62), [SteamwovenKitWindow.Character] = (56.71, 52.61),
-            [SteamwovenKitWindow.Logbook] = (69.83, 66.80), [SteamwovenKitWindow.Schematic] = (94.79, 68.78),
-        };
-        foreach (var (window, centre) in measured)
+        foreach (var (window, spec) in new[] { (SteamwovenKitWindow.Inventory, "ctx-inventory"), (SteamwovenKitWindow.Character, "ctx-character"), (SteamwovenKitWindow.Logbook, "ctx-logbook"), (SteamwovenKitWindow.Schematic, "ctx-schematic") })
         {
             var corner = AreaKitLens.CornerOf(window) ?? throw new AssertFailedException(window.ToString());
-            Assert.IsTrue(Math.Abs(corner.X + AreaLensPlace.SurfaceSide / 2.0 - centre.X) <= .5 && Math.Abs(corner.Y + AreaLensPlace.SurfaceSide / 2.0 - centre.Y) <= .5, window.ToString());
+            using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "tools", "steamwoven_ui", "zone_specs", spec + ".json")));
+            var lens = document.RootElement.GetProperty("lens_holes").EnumerateArray().Single().EnumerateArray().Select(value => value.GetDouble()).ToArray();
+            Assert.AreEqual((corner.X + AreaLensPlace.Side / 2.0) * SteamwovenKitTable.MasterPerUnit, lens[4], 0.001, spec + " centre x");
+            Assert.AreEqual((corner.Y + AreaLensPlace.Side / 2.0) * SteamwovenKitTable.MasterPerUnit + AreaKitLens.SurfaceTop, lens[5], 0.001, spec + " centre y");
+            // The opening is the ring's inner circle: 3.4 units of band lie between it and the ring's outer edge (the owner's choice of the thickness), and the ring part holds the whole of it.
+            Assert.AreEqual(159.0, lens[6], spec);
+            Assert.AreEqual((double)AreaKitLens.RingOuterMaster, lens[7], spec);
+            Assert.IsTrue(lens[7] <= AreaKitLens.RingMaster / 2.0, spec);
         }
-        // The loot, barter and map backgrounds and no kit carry no ring of the surfaces' kind.
+        // The loot, barter and map backgrounds and no kit have no composed surface.
         foreach (var window in new SteamwovenKitWindow?[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.WorldMap, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower, null }) Assert.IsNull(AreaKitLens.CornerOf(window), window.ToString());
 
         AreaLensPlace.Unified = true;
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Logbook);
-        Assert.IsTrue(AreaLensPlace.SurfaceRing);
-        Assert.AreEqual(AreaLensPlace.SurfaceSide, AreaLensPlace.Side);
-        Assert.AreEqual((24, 21), (AreaLogbookArtLayout.Lens.X, AreaLogbookArtLayout.Lens.Y));
-        Assert.AreEqual(AreaLensPlace.SurfaceSide, AreaLogbookArtLayout.Lens.Side);
+        Assert.AreEqual((25, 23, 89), AreaLogbookArtLayout.Lens);
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Schematic);
-        Assert.AreEqual((49, 23, 92, 92), AreaSchematicWindowLayout.RoundView);
+        Assert.AreEqual((50, 25, 89, 89), AreaSchematicWindowLayout.RoundView);
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Inventory);
-        Assert.IsTrue(AreaInventoryHole.Corner(AreaInventoryMode.Own).Y + AreaLensPlace.SurfaceSide <= 107);
-        // The whole circle's square is inside the lens's click rectangle, one unit beyond it is not.
         var (left, top) = AreaInventoryHole.Corner(AreaInventoryMode.Own);
-        Assert.IsTrue(AreaInventoryHole.Contains(AreaInventoryMode.Own, left + 91, top + 91));
-        Assert.IsFalse(AreaInventoryHole.Contains(AreaInventoryMode.Own, left + 92, top));
+        Assert.IsTrue(top + AreaLensPlace.Side <= 107);
+        Assert.IsTrue(AreaInventoryHole.Contains(AreaInventoryMode.Own, left + 88, top + 88));
+        Assert.IsFalse(AreaInventoryHole.Contains(AreaInventoryMode.Own, left + 89, top));
+    }
+
+    /// <summary>ARC-UI-3296: the lens of a composed surface stands on the ring the original paints in its window art (circle fit of the brass, window units), within 0.15 units.</summary>
+    [TestMethod]
+    public void A_composed_surfaces_lens_stands_on_the_originals_painted_ring()
+    {
+        foreach (var (window, x, y) in new[] { (SteamwovenKitWindow.Inventory, 55.57, 52.60), (SteamwovenKitWindow.Character, 56.48, 53.40), (SteamwovenKitWindow.Logbook, 69.57, 67.58), (SteamwovenKitWindow.Schematic, 94.59, 69.58) })
+        {
+            var corner = AreaKitLens.CornerOf(window) ?? throw new AssertFailedException(window.ToString());
+            Assert.AreEqual(x, corner.X + AreaLensPlace.Side / 2.0, 0.15, window + " x");
+            Assert.AreEqual(y, corner.Y + AreaLensPlace.Side / 2.0, 0.15, window + " y");
+        }
+    }
+
+    /// <summary>ARC-UI-3296: one ring part for every lens, the filled one for art 367, centred on the lens square and 1:1 at the kit's 3.6 master px a unit.</summary>
+    [TestMethod]
+    public void The_ring_part_is_centred_on_the_lens_and_art_367_takes_the_filled_one()
+    {
+        foreach (var art in new[] { 198, 222, 231, 232, 233 }) Assert.AreEqual("hardware.lens_ring", AreaKitLens.RingPartOf(art), art.ToString());
+        Assert.AreEqual("hardware.lens_ring_filled", AreaKitLens.RingPartOf(367));
+        var (x, y, side) = AreaKitLens.RingRect(11, 9);
+        Assert.AreEqual(354 / 3.6, side, 1e-9);
+        Assert.AreEqual(11 + 44.5, x + side / 2, 1e-9);
+        Assert.AreEqual(9 + 44.5, y + side / 2, 1e-9);
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (Directory.Exists(Path.Combine(directory.FullName, "tools", "steamwoven_ui"))) return directory.FullName;
+        throw new AssertFailedException("repository root not found");
     }
 }

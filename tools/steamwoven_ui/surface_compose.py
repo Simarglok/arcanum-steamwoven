@@ -4,7 +4,7 @@ ORIGINAL's mask, as a stand-in for the kit parts; the wood of the Codex result i
 bevel lines are put back, notches of the wood mask are filled, the white chip at the right plate's tip is removed (ARC-UI-3104), and its tone is fitted to the
 ORIGINAL's wood (mean L*, contrast, chroma). Needs ImageMagick (`magick`). Local files only, no art in git.
 
-    python3 -B tools/steamwoven_ui/surface_compose.py compose --original O.png --a A.png --out OUT.png --work DIR [--bevel lighten|original]
+    python3 -B tools/steamwoven_ui/surface_compose.py compose --original O.png --a A.png --out OUT.png --work DIR [--bevel lighten|original] [--donor WOOD.png]
 """
 from __future__ import annotations
 
@@ -56,6 +56,11 @@ ROW_TOLERANCE = 3         # px: dots of one row differ in y by at most this
 ROW_GAP = 40              # px: neighbouring dots of one row are at most this far apart
 ROW_MIN_DOTS = 6
 MASK_FEATHER = 3.0
+LENS_FILL = 200           # px: ARC-UI-3296: the radius round a lens's centre that is filled with donor wood: the generated (method A) result drew its own ring there, out to 187 px from a centre up to 4 px above the lens's
+LENS_FILL_FEATHER = 10    # px: ... blended into the surface's own wood over this
+LENS_SAMPLE = (202, 240)  # px: ... the donor's level is taken from the surface's wood at these radii, per sector
+LENS_SECTORS = 16
+LENS_CLIP_FEATHER = 3     # px: ... the fill stays inside the lens's box (a neighbour's frame lies just past it), its weight falling to 0 over this at the box's edges
 JOINS = (148, 1588)       # rows where the strips meet the window zone (surface_study.ZONES); the ORIGINAL's rows are kept there
 JOIN_KEEP = 6             # px each side of a join that are the ORIGINAL's (about 3 px fully, the rest blended by the soft edge)
 JOIN_FEATHER = 2.0
@@ -126,6 +131,8 @@ class ZoneSpec:
     halo_boxes: tuple[tuple[int, int, int, int], ...] = ()       # ARC-UI-3101: boxes round a part with a dark halo (a gear, an oval): the wood weight is 1 outside the part's own light shape
     part_boxes: tuple[tuple[int, ...], ...] = ()                 # ARC-UI-3248: (x0, y0, x1, y1[, close]): a part that is no ellipse and must stay whole (the name plate with its scrolls, the schematic's bar button): wood outside its light shape, the original's pixels inside it
     disc_boxes: tuple[tuple[int, int, int, int, int, int, int, int], ...] = ()   # ARC-UI-3101: (x0, y0, x1, y1, dx0, dy0, dx1, dy1): the wood weight is 1 in the box outside the ellipse of the disc box (a lens, a round button), 0 inside
+    lens_holes: tuple[tuple[int, int, int, int, int, int, int, int], ...] = ()   # ARC-UI-3296: (x0, y0, x1, y1, cx, cy, hole_r, ring_r; the centre may be a fraction of a pixel): a lens whose ring is a kit part: wood in the box everywhere outside the open circle (cx, cy, hole_r), the ring's shadow (radius ring_r) on it
+    lens_donor: tuple[int, int] | None = None                    # ARC-UI-3296: the top left corner, in the donor image (`--donor`), of a square of clean wood of side 2 * LENS_FILL that replaces the generated ring round each lens
     dot_bands: tuple[tuple[int, int], ...] | None = None         # ARC-UI-3164: rows (top, bottom) where the ORIGINAL's rows of dots are kept; None = everywhere
     wood_boxes: tuple[tuple[int, int, int, int], ...] = ()       # ARC-UI-3165: master-pixel boxes where the Codex wood shows whole: the letters baked into the wood go
     text_boxes: tuple[tuple[int, int, int, int], ...] = ()       # ARC-UI-3165: master-pixel boxes whose text pixels are replaced by their ground (black fields, discs, gradient pits, flat parchment)
@@ -148,7 +155,7 @@ def load_spec(path: Path) -> ZoneSpec:
         raise ComposeError(f"cannot read the spec {path}: {error}") from error
     if not isinstance(raw, dict):
         raise ComposeError(f"spec {path}: the top level is an object")
-    unknown = set(raw) - {"id", "screen", "joins", "bevel_band", "chip_boxes", "erase_boxes", "kit_parts", "island_min", "fill_boxes", "dot_bands", "halo_boxes", "part_boxes", "disc_boxes", "wood_boxes", "text_boxes", "paper_boxes"}
+    unknown = set(raw) - {"id", "screen", "joins", "bevel_band", "chip_boxes", "erase_boxes", "kit_parts", "island_min", "fill_boxes", "dot_bands", "halo_boxes", "part_boxes", "disc_boxes", "lens_holes", "lens_donor", "wood_boxes", "text_boxes", "paper_boxes"}
     if unknown or "id" not in raw or "screen" not in raw:
         raise ComposeError(f"spec {path}: needs id and screen; unknown keys {sorted(unknown)}")
     if not (isinstance(raw["id"], str) and SAFE_ID.fullmatch(raw["id"]) and isinstance(raw["screen"], str)):
@@ -173,6 +180,17 @@ def load_spec(path: Path) -> ZoneSpec:
         for d in value:
             if not (isinstance(d, list) and len(d) == 8 and all(_is_int(v) for v in d) and 0 <= d[0] <= d[4] < d[6] <= d[2] and 0 <= d[1] <= d[5] < d[7] <= d[3]):
                 raise ComposeError(f"spec {path}: disc_boxes entries are [x0, y0, x1, y1, dx0, dy0, dx1, dy1]: the disc box lies inside the box")
+            out.append(tuple(d))
+        return tuple(out)
+
+    def lenses() -> tuple:
+        value = raw.get("lens_holes", [])
+        if not isinstance(value, list):
+            raise ComposeError(f"spec {path}: lens_holes is a list")
+        out = []
+        for d in value:
+            if not (isinstance(d, list) and len(d) == 8 and all(_is_int(v) for v in d[:4] + d[6:]) and all(_is_int(v) or isinstance(v, float) for v in d[4:6]) and 0 < d[6] < d[7] and 0 <= d[0] <= d[4] - d[7] and d[4] + d[7] <= d[2] and 0 <= d[1] <= d[5] - d[7] and d[5] + d[7] <= d[3]):
+                raise ComposeError(f"spec {path}: lens_holes entries are [x0, y0, x1, y1, cx, cy, hole_r, ring_r]: the ring's circle (ring_r larger than hole_r) lies inside the box")
             out.append(tuple(d))
         return tuple(out)
 
@@ -211,9 +229,14 @@ def load_spec(path: Path) -> ZoneSpec:
         if not (isinstance(bands_raw, list) and all(isinstance(b, list) and len(b) == 2 and all(_is_int(v) for v in b) and 0 <= b[0] < b[1] for b in bands_raw)):
             raise ComposeError(f"spec {path}: dot_bands is null or a list of [top, bottom] rows")
         bands = tuple(tuple(b) for b in bands_raw)
-    discs_read = discs()
+    discs_read, lenses_read = discs(), lenses()
+    donor = raw.get("lens_donor")
+    if donor is not None and not (isinstance(donor, list) and len(donor) == 2 and all(_is_int(v) and v >= 0 for v in donor)):
+        raise ComposeError(f"spec {path}: lens_donor is [x, y], not negative")
+    if bool(lenses_read) != (donor is not None):
+        raise ComposeError(f"spec {path}: lens_holes and lens_donor come together")
     return ZoneSpec(id=raw["id"], screen=raw["screen"], joins=tuple(joins), bevel_band=tuple(band) if band else None, chip_boxes=boxes("chip_boxes"),
-                    erase_boxes=boxes("erase_boxes"), kit_parts=tuple(parts), island_min=island_min, fill_boxes=boxes("fill_boxes"), halo_boxes=boxes("halo_boxes"), part_boxes=part_boxes(), disc_boxes=discs_read, dot_bands=bands,
+                    erase_boxes=boxes("erase_boxes"), kit_parts=tuple(parts), island_min=island_min, fill_boxes=boxes("fill_boxes"), halo_boxes=boxes("halo_boxes"), part_boxes=part_boxes(), disc_boxes=discs_read, lens_holes=lenses_read, lens_donor=tuple(donor) if donor else None, dot_bands=bands,
                     wood_boxes=boxes("wood_boxes"), text_boxes=boxes("text_boxes"), paper_boxes=boxes("paper_boxes"))
 
 
@@ -833,9 +856,60 @@ def cast_disc_shadows(image: Path, solid: Path, discs: tuple, width: int, height
     run(["magick", str(image), "-alpha", "off", str(factor), "-compose", "Multiply", "-composite", str(image)])
 
 
+def lens_discs(lenses: tuple, radius: int) -> tuple:
+    """ARC-UI-3296: the `disc_boxes` form of `lens_holes` with the disc of radius `lens[radius]` (6: the open circle, 7: the ring's outer edge)."""
+    return tuple((x0, y0, x1, y1, cx - r, cy - r, cx + r, cy + r) for x0, y0, x1, y1, cx, cy, r in (lens[:6] + (lens[radius],) for lens in lenses))
+
+
+def fill_lens_wood(image: pngio.Image, donor: pngio.Image, lenses: tuple, origin: tuple[int, int], wood: bytes, rows: tuple[int, int]) -> int:
+    """ARC-UI-3296: the surface carries no lens ring. The generated result drew its own ring round each lens, so between the open circle (`hole_r`) and LENS_FILL the pixels are the donor's clean wood (the square of side
+    2 * LENS_FILL at `origin`), its level shifted to the surface's own wood just outside (the median per channel of the wood-class pixels at the radii LENS_SAMPLE, per sector, blended between sectors). Only the
+    window zone's rows `rows` inside the lens's box are written; the open circle keeps the original's pixels. Returns the number of pixels written."""
+    ox, oy = origin
+    side = 2 * LENS_FILL
+    if ox + side > donor.w or oy + side > donor.h:
+        raise ComposeError(f"the donor square at {origin} of side {side} is outside the {donor.w} x {donor.h} px donor")
+    middle = lambda values: sorted(values)[len(values) // 2]
+    donor_level = [middle([donor.pixel(x, y)[c] for y in range(oy, oy + side, 3) for x in range(ox, ox + side, 3)]) for c in range(3)]
+    written = 0
+    for x0, y0, x1, y1, cx, cy, hole, _ring in lenses:
+        samples = [[[], [], []] for _ in range(LENS_SECTORS)]
+        inner, outer = LENS_SAMPLE
+        for y in range(max(rows[0], int(cy - outer)), min(rows[1], int(cy + outer) + 2)):
+            for x in range(max(0, int(cx - outer)), min(image.w, int(cx + outer) + 2)):
+                if wood[y * image.w + x] < 250 or not inner <= math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= outer:
+                    continue
+                sector = int((math.atan2(y + 0.5 - cy, x + 0.5 - cx) / (2 * math.pi) % 1.0) * LENS_SECTORS) % LENS_SECTORS
+                for c, value in enumerate(image.pixel(x, y)[:3]):
+                    samples[sector][c].append(value)
+        known = [i for i, s in enumerate(samples) if len(s[0]) >= 50]
+        if not known:
+            raise ComposeError(f"no wood round the lens at {(cx, cy)} to take the donor's level from")
+        near = lambda i: min(known, key=lambda k: min((k - i) % LENS_SECTORS, (i - k) % LENS_SECTORS))
+        shift = [[middle(samples[near(i)][c]) - donor_level[c] for c in range(3)] for i in range(LENS_SECTORS)]
+        left, top = int(round(cx)) - LENS_FILL, int(round(cy)) - LENS_FILL
+        for y in range(max(rows[0], top, y0), min(rows[1], top + side, y1)):
+            for x in range(max(0, left, x0), min(image.w, left + side, x1)):
+                dx, dy = x + 0.5 - cx, y + 0.5 - cy
+                distance = math.hypot(dx, dy)
+                weight = min(1.0, (LENS_FILL - distance) / LENS_FILL_FEATHER, distance - hole + 1.0, (min(x - x0, x1 - 1 - x, y - y0, y1 - 1 - y) + 0.5) / LENS_CLIP_FEATHER)
+                if weight <= 0:
+                    continue
+                turn = (math.atan2(dy, dx) / (2 * math.pi) % 1.0) * LENS_SECTORS - 0.5
+                low, part = int(math.floor(turn)), turn - math.floor(turn)
+                source = donor.pixel(ox + x - left, oy + y - top)
+                i = (y * image.w + x) * 4
+                for c in range(3):
+                    level = shift[low % LENS_SECTORS][c] * (1 - part) + shift[(low + 1) % LENS_SECTORS][c] * part
+                    value = min(255.0, max(0.0, source[c] + level))
+                    image.data[i + c] = int(round(image.data[i + c] * (1 - weight) + value * weight))
+                written += 1
+    return written
+
+
 def apply_box_fills(original: Path, solid: Path, spec: ZoneSpec, width: int, height: int) -> None:
     """The wood weight `solid` (rewritten in place) after the spec's `fill_boxes` (wood between the items), `halo_boxes` (wood round a part, outside its light shape), `part_boxes` (wood round a part
-    that stays whole, outside its gold shape; one pass per closing radius) and `disc_boxes` (wood round a lens or a round button, outside its exact ellipse). The passes combine with Lighten and the disc
+    that stays whole, outside its gold shape; one pass per closing radius), `disc_boxes` (wood round a round button or an oval, outside its exact ellipse) and `lens_holes` (wood up to a lens's open circle). The passes combine with Lighten and the disc
     boxes run last, so a box must not overlap another kind's box."""
     if spec.fill_boxes:
         fill_between_items(original, solid, spec.fill_boxes, solid, width, height)
@@ -845,6 +919,7 @@ def apply_box_fills(original: Path, solid: Path, spec: ZoneSpec, width: int, hei
         group = tuple(box[:4] for box in spec.part_boxes if (box[4] if len(box) == 5 else HALO_CLOSE) == close)
         fill_between_items(original, solid, group, solid, width, height, HALO_BRIGHT, None, HALO_DILATE, close, True, PART_GOLD)
     fill_outside_discs(solid, spec.disc_boxes, solid, width, height)
+    fill_outside_discs(solid, lens_discs(spec.lens_holes, 6), solid, width, height)      # ARC-UI-3296: one pass of its own: the lens's wood reaches the open circle, under where the ring part lies
 
 
 def force_wood(solid: Path, boxes: tuple, out: Path, width: int, height: int) -> None:
@@ -861,18 +936,20 @@ def force_wood(solid: Path, boxes: tuple, out: Path, width: int, height: int) ->
          "-colorspace", "Gray", "-compose", "Lighten", "-composite", str(out)])
 
 
-def compose(original: Path, a: Path, out: Path, work: Path, bevel_mode: str = BEVEL_MODE, spec: ZoneSpec = INVENTORY, kit_base: Path | None = None) -> dict:
+def compose(original: Path, a: Path, out: Path, work: Path, bevel_mode: str = BEVEL_MODE, spec: ZoneSpec = INVENTORY, kit_base: Path | None = None, donor: Path | None = None) -> dict:
     if bevel_mode not in ("lighten", "original"):
         raise ComposeError(f"unknown bevel mode {bevel_mode!r}")
     work.mkdir(parents=True, exist_ok=True)
     img_o = pngio.read(original)
     w, h = img_o.w, img_o.h
-    for kind in ("erase_boxes", "text_boxes", "paper_boxes", "wood_boxes", "halo_boxes", "part_boxes", "disc_boxes"):       # a box outside the image is found before the minutes of work, not after
+    for kind in ("erase_boxes", "text_boxes", "paper_boxes", "wood_boxes", "halo_boxes", "part_boxes", "disc_boxes", "lens_holes"):       # a box outside the image is found before the minutes of work, not after
         for x0, y0, x1, y1 in (box[:4] for box in getattr(spec, kind)):
             if x1 > w or y1 > h:
                 raise ComposeError(f"{kind[:-1].replace('_', ' ')} {(x0, y0, x1, y1)} is outside the {w} x {h} px image")
     if pngio.read(a).w != w:
         raise ComposeError("the original and the Codex result must have the same size")
+    if spec.lens_holes and donor is None:
+        raise ComposeError("the spec has lens_holes: give the donor wood image (--donor)")
     masks = tone_check.load_masks()
     solid, raw = work / "wood-solid.png", work / "wood-class.png"
     method_c.write_mask(original, solid, feather=MASK_FEATHER, solid=True, screen_id=spec.screen)
@@ -907,7 +984,12 @@ def compose(original: Path, a: Path, out: Path, work: Path, bevel_mode: str = BE
         pngio.write(out, merged)
     else:                         # the original's band replaces the Codex line
         run(["magick", str(out), str(original), str(bevel), "-composite", str(out)])
-    cast_disc_shadows(out, solid, spec.disc_boxes, w, h)
+    lens_pixels = 0
+    if spec.lens_holes:       # ARC-UI-3296: no ring in the surface, then the shadow of the ring part on the wood that replaced it
+        filled = pngio.read(out)
+        lens_pixels = fill_lens_wood(filled, pngio.read(donor), spec.lens_holes, spec.lens_donor, gray_bytes(raw), (spec.joins[0] + JOIN_KEEP, spec.joins[-1] - JOIN_KEEP))
+        pngio.write(out, filled)
+    cast_disc_shadows(out, solid, spec.disc_boxes + lens_discs(spec.lens_holes, 7), w, h)      # ARC-UI-3296: a lens casts the shadow of its ring part
     result = pngio.read(out)
     chip_pixels = remove_chips(result, spec.chip_boxes)
     erased = erase_boxes(result, spec.erase_boxes)
@@ -915,7 +997,7 @@ def compose(original: Path, a: Path, out: Path, work: Path, bevel_mode: str = BE
     kit = lay_kit_parts(result, spec.kit_parts, kit_base)
     pngio.write(out, result)
     after = wood_stats(pngio.read(out), mask, coverage, cells)
-    return {"out": str(out), "speck_components": specks, "dots_kept": dot_count, "bevel_lines": bevel_lines, "chip_pixels": chip_pixels, "erased_pixels": erased, "text_pixels": text, "kit_parts": kit,
+    return {"out": str(out), "speck_components": specks, "dots_kept": dot_count, "bevel_lines": bevel_lines, "chip_pixels": chip_pixels, "erased_pixels": erased, "text_pixels": text, "lens_pixels": lens_pixels, "kit_parts": kit,
             "fit": numbers, "wood_target": target, "wood_before": before, "wood_after": after}
 
 
@@ -958,13 +1040,16 @@ def tone_masks_for(spec: ZoneSpec, width: int = 2880, height: int = 2160) -> dic
     return masks
 
 
-def build(original: Path, a: Path, out: Path, work: Path, provenance: Path, spec: ZoneSpec = INVENTORY, bevel_mode: str = BEVEL_MODE, kit_base: Path | None = None) -> dict:
+def build(original: Path, a: Path, out: Path, work: Path, provenance: Path, spec: ZoneSpec = INVENTORY, bevel_mode: str = BEVEL_MODE, kit_base: Path | None = None, donor: Path | None = None) -> dict:
     """The pipeline step: compose, measure the joins and the tone, write the record. The record is written whatever the gates say (`gates.passed`); the caller decides."""
-    info = compose(original, a, out, work, bevel_mode, spec, kit_base)
+    info = compose(original, a, out, work, bevel_mode, spec, kit_base, donor)
     image = pngio.read(out)
     seams = [{"join": f"y={j}", "ratio": surface_metrics.join_seam(image, "y", j)} for j in spec.joins]
     tone = tone_check.compare_screen_files(spec.screen, original, out, tone_masks_for(spec, image.w, image.h))
     record = provenance_record(spec, original, a, out, info, seams, tone, bevel_mode, datetime.datetime.now(datetime.timezone.utc))
+    if donor is not None and spec.lens_holes:
+        record["inputs"]["donor"] = {"file": donor.name, "sha256": sha256_file(donor)}
+        record["counts"]["lens_pixels"] = info["lens_pixels"]
     provenance.parent.mkdir(parents=True, exist_ok=True)
     provenance.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return record
@@ -1009,6 +1094,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--bevel", choices=("lighten", "original"), default=BEVEL_MODE, help="how the original's light vertical bevel lines are put back")
         p.add_argument("--spec", type=Path, help="a zone spec (JSON); default the inventory screen")
         p.add_argument("--kit-base", type=Path, help="the folder relative kit part files are read from")
+        p.add_argument("--donor", type=Path, help="the clean wood that replaces the ring round a lens (needed with the spec's lens_holes; the reading window's method A result)")
         if name == "build":
             p.add_argument("--provenance", type=Path, help="the record to write; default local/steamwoven-ui/provenance/surface/<zone id>.json")
     args = parser.parse_args(argv)
@@ -1016,10 +1102,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         spec = load_spec(args.spec) if args.spec else INVENTORY
         if args.command == "compose":
-            print(describe(compose(args.original, args.a, args.out, args.work, args.bevel, spec, args.kit_base)))
+            print(describe(compose(args.original, args.a, args.out, args.work, args.bevel, spec, args.kit_base, args.donor)))
             return 0
         provenance = args.provenance or default_provenance_path(spec)
-        record = build(args.original, args.a, args.out, args.work, provenance, spec, args.bevel, args.kit_base)
+        record = build(args.original, args.a, args.out, args.work, provenance, spec, args.bevel, args.kit_base, args.donor)
     except (ComposeError, method_c.MethodCError, tone_check.ToneError, surface_metrics.MetricError, pngio.PngError, KeyError, OSError) as error:
         print(f"SURFACE COMPOSE ERROR: {error!r}", file=sys.stderr)
         return 2

@@ -86,7 +86,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
             world.WaitUntil(() => world.Flag(2108) && world.Dialog.Open is not null, 4000);
             world.ProbeFlag(2108);
         }, [new("tile-script", "pc", "90248,84177 ScriptEnded"), new("danger-hook", "1324", "13 RunDefault"), new("first-hit", "1324", "robber"), new("dying", "robber", "1323 RunDefault"),
-            new("danger-hook", "1324", "13 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("danger-hook", "1324", "13 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("heartbeat-talk", "1280", "1280:2"), new("dialog-open", "1280"), new("flag", "2108", "set")]),
+            new("dying", "robber", "1323 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("heartbeat-talk", "1280", "1280:2"), new("dialog-open", "1280"), new("flag", "2108", "set")]),
     ];
 
     // The payment talk, in the rule mode of the run: the original's rules are taken from here on (set-up), after the Steamwoven-only steps (the walk out of the house) that lead to the fight.

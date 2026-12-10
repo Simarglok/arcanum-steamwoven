@@ -37,13 +37,6 @@ public sealed partial class ScriptCallSiteCensusTests
         "src/Arcanum.World/AreaThrownItemScripts.cs#RunCore>ScrDispatcher.RunObject",
         "src/Arcanum.World/AreaUseScripts.cs#ProbeExamine>ScrDispatcher.RunObject",
         "src/Arcanum.World/AreaUseScripts.cs#Run>RunUse",
-        // ARC-SCRIPT-4298: the headless quest kit's twins of the viewer's hooks (QuestWorldHooks.cs); the census rows name the viewer's methods, the doc lists the twins (docs/workflow/quest-scenarios.md).
-        "tools/terrain-viewer/Core/Scenario/QuestWorldHooks.cs#AiCombatScript>RunCombatPassPoint",
-        "tools/terrain-viewer/Core/Scenario/QuestWorldHooks.cs#AiHeartbeat>RunHeartbeat",
-        "tools/terrain-viewer/Core/Scenario/QuestWorldHooks.cs#DoorUseStops>RunUseScript",
-        "tools/terrain-viewer/Core/Scenario/QuestWorldHooks.cs#DyingGoesOn>RunDying",
-        "tools/terrain-viewer/Core/Scenario/QuestWorldHooks.cs#RunDangerHook>RunDangerPoint",
-        "tools/terrain-viewer/Core/Scenario/QuestWorldHooks.cs#UnlockRefused>RunUnlock",
     ];
 
     private static readonly string[] HostEntries =
