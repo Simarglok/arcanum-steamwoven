@@ -17,7 +17,7 @@ public sealed partial class QuestWorld
     // The viewer's OpenHeartbeatConversation (ARC-SCRIPT-047) after the frame that ran the tick: the shared flow opens the conversation a heartbeat asked for as a scripted start (AreaDialogFlow.OpenHeartbeatConversation).
     private void OpenHeartbeatTalk() => Dialog.Flow.OpenHeartbeatConversation();
 
-    private int MapNumber => Area.Snapshot.RuntimeMap;
+    public int MapNumber => Area.Snapshot.RuntimeMap;
 
     private Arcanum.Data.Area.AreaObjectRecord? RowOf(string npc) =>
         Map.TryGetRow(npc, out var held) ? held : _bodies.Group?.Companions.FirstOrDefault(c => c.Entity == npc)?.Speaker.Row;

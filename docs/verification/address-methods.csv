@@ -706,6 +706,7 @@ src/Arcanum.World/AreaLootArt.cs,HolderPortrait,exempt,host
 src/Arcanum.World/AreaLootArt.cs,Release,pending,
 src/Arcanum.World/AreaLootArt.cs,RightRelease,pending,
 src/Arcanum.World/AreaLootArt.cs,ShownPortrait,exempt,host
+src/Arcanum.World/AreaMapChange.cs,TransferFacts,pending,
 src/Arcanum.World/AreaMapTransfers.cs,QueueDoorTeleport,exempt,reference
 src/Arcanum.World/AreaMapTransfers.cs,ScriptScenery,exempt,host
 src/Arcanum.World/AreaMessageEntry.cs,TrapName,exempt,host
@@ -1060,7 +1061,6 @@ tools/terrain-viewer/Godot/TerrainViewerCompanionOrders.cs,FollowerAimSpell,exem
 tools/terrain-viewer/Godot/TerrainViewerCompanionOrders.cs,FollowerPortraitClick,pending,
 tools/terrain-viewer/Godot/TerrainViewerCompanionOrders.cs,OpenFollowerSheet,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerCompanions.cs,LeaveFollowersCombatMode,pending,
-tools/terrain-viewer/Godot/TerrainViewerCompanions.cs,TransferFacts,pending,
 tools/terrain-viewer/Godot/TerrainViewerConversation.cs,ProcessConversationEnd,pending,
 tools/terrain-viewer/Godot/TerrainViewerConversation.cs,RequestTalkDialog,pending,
 tools/terrain-viewer/Godot/TerrainViewerConversation.cs,TryAreaTalk,pending,

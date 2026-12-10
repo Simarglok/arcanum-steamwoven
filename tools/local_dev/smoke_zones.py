@@ -148,7 +148,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("src/Arcanum.Session/GameSessionTransfer.cs", (WALK,), "transfers"), ("src/Arcanum.Session/GameSessionChangeOfPlaceMovers.cs", (WALK,), "movers"),
     ("src/Arcanum.World/AreaRoute*", (WALK,), "routes"), ("src/Arcanum.World/AreaResiden*", (WALK,), "residency"),
     ("src/Arcanum.World/AreaMapLoad*", (WALK,), "window load"), ("src/Arcanum.World/AreaLoad*", (WALK,), "window load"),
-    ("src/Arcanum.World/AreaMapTransfers.cs", (WALK,), "window transfers"), ("src/Arcanum.World/Terrain*", (WALK,), "terrain loader"),
+    ("src/Arcanum.World/AreaMapTransfers.cs", (WALK,), "window transfers"), ("src/Arcanum.World/AreaMapChange.cs", (WALK, CRASH_SITE), "map change decisions (ARC-DEV-4418)"), ("src/Arcanum.World/Terrain*", (WALK,), "terrain loader"),
     ("src/Arcanum.World/SectorTerrain.cs", (WALK,), "sector terrain"), ("src/Arcanum.World/LoadedSectorChart.cs", (WALK,), "sector chart"),
     ("src/Arcanum.World/AreaSectorChart.cs", (WALK,), "sector chart"), ("src/Arcanum.World/HeroRequests.cs", (WALK,), "hero requests"),
     ("src/Arcanum.World/GoalStepper.cs", (WALK,), "goal stepping"), ("src/Arcanum.World/MapResidentRows.cs", (WALK,), "resident rows"),
