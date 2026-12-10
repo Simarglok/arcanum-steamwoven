@@ -2842,8 +2842,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _transforming = null;
         // ARC-SCRIPT-4382: the item in use and its user belong to the item-use run (or a run of that item) itself; a run nested in its apply (a dying or destroy script of a neighbour the line killed) has none, so the item's destruction
         // does not skip its own slot write and its own item removals do not reach the outer user.
-        var (outerItem, outerUser) = (_itemUse, _itemUser);
-        if (outerItem is { } inUse && attachee != inUse) (_itemUse, _itemUser) = (null, null);
+        var (outerItem, outerUser, outerUsed) = (_itemUse, _itemUser, _usedItem);
+        if (outerItem is { } inUse && attachee != inUse) (_itemUse, _itemUser, _usedItem) = (null, null, null);
         // ARC-SCRIPT-4217: the refused request and the apply's reason are this run's; a nested run leaves the outer one's.
         var (outerRefused, outerWhy) = (RefusedRequest, _applyRefused);
         (RefusedRequest, _applyRefused) = (null, null);
@@ -2864,7 +2864,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                     ? FinishTransforming(run, teleportRefusal, write, attachee, takesSlides, takesDialog)
                     : FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);
         }
-        finally { _transforming = outer; _runRemovalFrom = null; (_itemUse, _itemUser) = immediate?.OuterItem ?? (outerItem, outerUser); }
+        finally { _transforming = outer; _runRemovalFrom = null; (_itemUse, _itemUser, _usedItem) = immediate?.OuterItem ?? (outerItem, outerUser, outerUsed); }
         // A run that ended before its bracket (refused early) leaves no at-line line behind in the long-lived list.
         if (removalFrom is { } mark && _removalMessages.Count > mark) _removalMessages.RemoveRange(mark, _removalMessages.Count - mark);
         // ARC-SCRIPT-4359 (review): a run refused after some of its effects applied at their line keeps them (IAD4), so its own slot (its once-guard local flags and counters) is stored too, or the next run would apply them again.
@@ -3169,8 +3169,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-4382: a run of another object than the item in use, begun inside an item use (the dying or destroy script of a neighbour a line killed), has no item in use or user while its own lines apply; Finish gives them back.
         if (_itemUse is { } inUse && attachee != inUse)
         {
-            scope.OuterItem = (_itemUse, _itemUser);
-            (_itemUse, _itemUser) = (null, null);
+            scope.OuterItem = (_itemUse, _itemUser, _usedItem);
+            (_itemUse, _itemUser, _usedItem) = (null, null, null);
         }
         return ImmediateRun(rules, scope);
     }
@@ -3186,7 +3186,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         /// <summary>Whether anything of the run applied at its line (a refused run then still stores its own slot, see Finish).</summary>
         public bool Applied { get; set; }
         /// <summary>ARC-SCRIPT-4382: the item in use and its user of the run this one is nested in, which the host cleared at its start (<see cref="ObjectImmediateRun"/>).</summary>
-        public (ScrObjectRef? Item, ScrObjectRef? User)? OuterItem { get; set; }
+        public (ScrObjectRef? Item, ScrObjectRef? User, ScrObjectRef? Used)? OuterItem { get; set; }
     }
 
     // ARC-SCRIPT-4093 (ledger IAT7-IAT10): the options of a heartbeat, tile, sector or new-sector run. As the dialog and deferred-call runs' (ARC-SCRIPT-4092), it also applies a fade (103) and a make follow (21)
