@@ -113,6 +113,25 @@ public sealed class AreaImmediateHostRunTests
         Assert.IsTrue(AreaUseScriptHost.Destroyed(session, 1, AreaHeartbeatScriptTests.Entity(1)));
     });
 
+    // ARC-SCRIPT-4357 review nit: a request the host planned whose apply fails at its line refuses the run at its finish (it is not collected again), and the failure is the run's own: the next run of the host is clean.
+    [TestMethod, DataRow(Kind.Heartbeat), DataRow(Kind.NewSector)]
+    public void A_request_planned_but_failed_at_its_line_refuses_that_run_only(Kind kind) => AreaHeartbeatScriptTests.WithContent(content =>
+    {
+        using var session = ConversationSessionFixture.Create();
+        var row = AreaHeartbeatScriptTests.Row(1, 16, KillThenFlag, point: kind == Kind.NewSector ? ScrPoint.NewSector : ScrPoint.Heartbeat);
+        var refuse = true;
+        var host = new AreaUseScriptHost(session, 1, [row], [], content, new AreaScriptWorld(() => new CellCoord(12, 20), _ => false, _ => null, () => null, _ => !refuse));
+        AreaScriptedUse Go() => kind == Kind.NewSector ? host.RunNewSector(new(1, AreaHeartbeatScriptTests.Entity(1)), session.Rules.Scripts) : host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
+        var failed = Go();
+        Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, failed.Outcome, failed.Detail);
+        StringAssert.Contains(failed.Detail, "failed at its line");
+        Assert.IsFalse(host.GlobalFlag(ChosenFlag), "the rest of the refused run is left unapplied");
+        refuse = false;
+        var clean = Go();
+        Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, clean.Outcome, clean.Detail);
+        Assert.IsTrue(host.GlobalFlag(ChosenFlag));
+    });
+
     [TestMethod]
     public void The_engine_refuses_a_dispatch_off_the_bound_frame_thread_and_takes_one_on_it() => AreaHeartbeatScriptTests.WithContent(content =>
     {
