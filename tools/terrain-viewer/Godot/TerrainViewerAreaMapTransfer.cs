@@ -45,6 +45,8 @@ public partial class TerrainViewerApp
         bool ChangeOfPlace = false, AreaLoadMessageRoute LoadMessages = AreaLoadMessageRoute.None, IReadOnlyList<AreaBodylessFollower>? Bodyless = null)
     {
         public bool Fallback => Failure is not null;
+        /// <summary>ARC-DEV-4418: what the arrival writes for the travellers (Arcanum.World's AreaMapChange).</summary>
+        public AreaMapChangeCarry Carry => new(FromMap, ArrivalFacing, Fallback, Companions, Bodyless);
         /// <summary>The facing the actor arrives with on the map being loaded.</summary>
         public NeighborDirection ArrivalFacing => Fallback && OriginFacing is { } origin ? origin : Facing;
         /// <summary>The session the map being loaded adopts.</summary>
@@ -70,14 +72,12 @@ public partial class TerrainViewerApp
     /// script of the tile it was written on) of each readable one for the AI frame, named by its home map when it is not this map's.</summary>
     private void TakeTeleportedMarks(GameSessionOwner session, SessionMapId here)
     {
-        var (result, objects) = session.TakeTeleportedMarks(session.Version, here);
-        if (result.Disposition == GameSessionDisposition.Rejected) { GD.Print("ARC-DEV-351 teleported marks refused " + result.Failure); return; }
-        foreach (var marked in objects)
+        var (notices, refused) = AreaMapChange.TakeTeleportedMarks(session, here);
+        if (refused is { } failure) { GD.Print("ARC-DEV-351 teleported marks refused " + failure); return; }
+        foreach (var marked in notices)
         {
-            // Named by its home map even when that is this map: a notified object is the session's, so its death is the session's to tell (RunNpcTilePending), not the AI host's rows (a former
-            // follower whose home cell lies outside the loaded window is no row of the host, but the original loads every mobile object at the open, RL27).
-            var home = EntityHomes.HomeOf(session, marked.Entity) ?? here.RuntimeMap;
-            _arrivalTilePending.Add((marked.Entity, home, new AreaStepCell(marked.Cell.X, marked.Cell.Y)));
+            // Named by its home map even when that is this map (the shared TakeTeleportedMarks): a former follower whose home cell lies outside the loaded window is no row of the host, but the original loads every mobile object at the open, RL27.
+            _arrivalTilePending.Add((marked.Entity, marked.Home, new AreaStepCell(marked.Cell.X, marked.Cell.Y)));
             GD.Print($"ARC-DEV-351 teleported {marked.Entity} on map {here.RuntimeMap} at {marked.Cell.X},{marked.Cell.Y}");
             _teleportedNoticesForSmoke.Add((marked.Entity, here.RuntimeMap, new AreaStepCell(marked.Cell.X, marked.Cell.Y)));
             if (_teleportedNoticesForSmoke.Count > 64) _teleportedNoticesForSmoke.RemoveAt(0);
@@ -345,11 +345,10 @@ public partial class TerrainViewerApp
                 GD.Print($"ARC-WORLD-1837 script-teleport npc={teleport.Object.Code} to={teleport.X},{teleport.Y} request={ai.RequestScriptTeleport(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y), flags, seconds)}");
             },
             // ARC-SCRIPT-3598, ARC-SCRIPT-3602 (TT20): the hero's teleport of a handed-up item run or of an item's use script is the same request a dialog script's is (TerrainViewerConversation.cs), queued as the map transfer.
-            HeroTeleportRefusal: teleport => ReferenceEquals(_readyArea?.Snapshot, snapshot) && _mapTransfers is { } transfers ? transfers.ScriptTeleportRefusal(teleport) : "no map transfers for this map",
+            HeroTeleportRefusal: teleport => AreaMapChange.HeroTeleportRefusal(ReferenceEquals(_readyArea?.Snapshot, snapshot) ? _mapTransfers : null, teleport),
             RequestHeroTeleport: teleport =>
             {
-                if (!ReferenceEquals(_readyArea?.Snapshot, snapshot) || _mapTransfers is not { } transfers) return;
-                var queued = transfers.QueueScriptTeleport(teleport);
+                if (!ReferenceEquals(_readyArea?.Snapshot, snapshot) || AreaMapChange.RequestHeroTeleport(_mapTransfers, teleport) is not { } queued) return;
                 GD.Print($"ARC-SCRIPT-3598 item-script-teleport hero outcome={queued.Outcome} to={queued.Site?.DestinationCatalogue} arrival={queued.Site?.Arrival} reason={queued.Reason}");
             },
             // ARC-SCRIPT-2514 (BS3c), ARC-SCRIPT-3959: a script's destroy of a scenery, container or critter ends the object's goal runs and tells its spell runs.
@@ -690,13 +689,10 @@ public partial class TerrainViewerApp
             if (_areaSession is not null && !pending.SameMap) RunAreaTransitionFadeSmoke(pending);
             await RunAreaMapJumpSmokeAsync();
             // ARC-DEV-116 (MIG11 S5, B09): only when named, the companion carried here is released and goes home on the fold's forced pass.
-            // ARC-DEV-351: the return trip puts the hero back on the origin map, so the quick load below (made for a hero on the destination) is not run after it.
-            var returnedHome = false;
-            if (MapSmokeStages()?.Contains("follower-home") == true) { SendAreaMapFormerFollowerHome(); returnedHome = await RunFormerFollowerReturnSmokeAsync(); }
+            if (MapSmokeStages()?.Contains("follower-home") == true) SendAreaMapFormerFollowerHome();
             // ARC-WORLD-038: on the destination (after its jump smoke), F8 loads the save's map again and stands the actor on
             // the saved cell.
-            if (returnedHome) GD.Print("ARC-WORLD-038 native-smoke quickload SKIPPED (the follower-home return trip brought the hero back to the origin map)");
-            else if (sameMapLoad is not null && !pending.SameMap && _areaSession is { } carried)
+            if (sameMapLoad is not null && !pending.SameMap && _areaSession is { } carried)
             {
                 for (var i = 0; i < 3; i++) AreaSmokeFrame();
                 var quickLoadScreens = _transitionLoads;
