@@ -188,7 +188,7 @@ public sealed partial class GameSessionOwner
     {
         runs.Prepare();
         if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
-        var changed = runs.Changes;
+        var changed = runs.Changes || runs.AppliedAtLine;
         if (changed)
         {
             runs.Commit();
@@ -202,7 +202,7 @@ public sealed partial class GameSessionOwner
     /// ARC-SCRIPT-041: the item script runs of one transfer or (ARC-SCRIPT-042) one equipment move, in order, under
     /// <see cref="SessionItemScripts.Admission"/>. Each run reads what the earlier runs of the move did (the original applies a run's
     /// changes before the next event): their global flags, the item slots they changed and, for the magick-tech adjustment, the hero's
-    /// aptitude under their effect changes. Nothing is applied before <see cref="Commit"/>. The first run whose effects the session cannot
+    /// aptitude under their effect changes. Nothing is applied before <see cref="Commit"/> but what a host applied at its line (<see cref="AtLine"/>, ARC-SCRIPT-4380). The first run whose effects the session cannot
     /// apply sets <see cref="Failure"/>, and later runs are not made.
     /// </summary>
     internal sealed partial class ItemScriptRuns
@@ -446,6 +446,18 @@ public sealed partial class GameSessionOwner
 
         private bool DestroysInserted(ScrObjectStateRequest state) => state.Change == ScrObjectStateChange.Destroy && state.Object.Map == _map && state.Object.Code == Destroyable;
 
+        /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the runs of this move apply their effects at their line when the host can (<see cref="ISessionItemScriptHost.BeginImmediateRun"/>); the caller has no move to commit before them.</summary>
+        internal bool AtLine { get; init; }
+
+        /// <summary>Whether any request of the runs applied at its line: the session then changed whatever the plan holds.</summary>
+        internal bool AppliedAtLine { get; private set; }
+
+        // The experience awards the run's quest writes gave at their line: the level-up messages and the followers' step go to the host as a committed move's awards do (TakeItemScriptAwards).
+        private void AddImmediateAward(SessionExperienceAward award)
+        {
+            if (award.Followers is not null || award.LevelUps is not null) _owner._itemScriptAwards.Add(award);
+        }
+
         internal ScrRunResult? Run(int point, string attachee, string triggerer, string? extra)
         {
             if (Failure != GameSessionFailure.None) return null;
@@ -457,11 +469,15 @@ public sealed partial class GameSessionOwner
             _questRequestsInRun = 0;
             _raisedBeforeRun = _awardRaisesLevel;
             using var host = ScrRefusalRecord.ForHost("session-item");
+            // ARC-SCRIPT-4380 (ledger IAT22): a run the caller marked AtLine and whose host can apply at a line applies every effect group as its line runs, in action order, so the planning below sees only what is left collected.
+            using var immediate = AtLine && _reads.AnswersEverything ? _host.BeginImmediateRun(_owner._rules.Scripts, SessionItemScripts.Admission, new ScrObjectRef(_map, attachee), AddImmediateAward) : null;
             var run = ScrDispatcher.RunObject(new(point, new ScrObjectRef(_map, attachee), new ScrObjectRef(_map, triggerer),
-                extra is null ? null : new ScrObjectRef(_map, extra)), _reads, new() { Rules = _owner._rules.Scripts, Admission = _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission });
+                extra is null ? null : new ScrObjectRef(_map, extra)), _reads, immediate?.Options ?? new() { Rules = _owner._rules.Scripts, Admission = _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission });
             _owner.ThrowIfDisposed();
             _runs.Add(new(point, attachee, run));
-            Failure = _reads.UnknownFlag ? GameSessionOwner.ItemScriptUnsupported(run, "the script reads a global flag the session does not know")
+            if (immediate is not null) AppliedAtLine |= immediate.Applied;
+            Failure = immediate?.Failed == true ? GameSessionOwner.ItemScriptUnsupported(run, "a request of the run failed at its line; what applied before it stays (IAD4)")
+                : _reads.UnknownFlag ? GameSessionOwner.ItemScriptUnsupported(run, "the script reads a global flag the session does not know")
                 : _reads.UnknownObject ? GameSessionOwner.ItemScriptUnsupported(run, "the script names an object the session does not know")
                 : _reads.MidMoveQuestion ? GameSessionOwner.ItemScriptUnsupported(run, "a held, wielded, worn or portal question in an item script is not modelled")
                 : _reads.StaleQuestion ? GameSessionOwner.ItemScriptUnsupported(run, "a world question after an earlier run's effects of the move is not modelled")
@@ -1006,6 +1022,8 @@ public sealed partial class GameSessionOwner
         private Dictionary<(string Entity, int Point), ScrSlot> Writes()
         {
             var writes = new Dictionary<(string Entity, int Point), ScrSlot>();
+            // ARC-SCRIPT-4380 (review F3): an item a run destroyed at its line keeps no slot (the destroy removed them; a counter raised after it would be an orphan record).
+            foreach (var key in _slots.Keys.Where(key => _owner.IsItemDestroyed(key.Entity)).ToArray()) _slots.Remove(key);
             foreach (var entity in _slots.Keys.Select(key => key.Entity).Distinct(StringComparer.Ordinal))
                 foreach (var element in _owner.InheritedSlots(entity))
             {
@@ -1016,6 +1034,21 @@ public sealed partial class GameSessionOwner
             }
             foreach (var (key, slot) in _slots) writes[key] = slot;
             return writes;
+        }
+
+        /// <summary>ARC-SCRIPT-4380 (IAT22, IAD4): a run refused after lines applied at their line keeps its own slot (the once-guard flags and counters of what took effect), as a use run's finish does; nothing else the refused run
+        /// planned is written. The slots that do not fit the store's budget are left unwritten.</summary>
+        internal void KeepAppliedSlots()
+        {
+            foreach (var run in _runs)
+            {
+                // Only the run's own slot, as a use run's finish keeps it; a slot another line wrote waits for the commit that does not come.
+                if (run.Run.Effects.Writeback is { Source: ScrSource.Object, Attachee: { } owner } own && owner.Map == _map && _items.ContainsKey(owner.Code)) _slots[(owner.Code, own.Point)] = own.Slot;
+            }
+            if (_slots.Count == 0) return;
+            var planned = Writes();
+            if (planned.Keys.Count(key => !_owner._inventory.ScriptSlots.ContainsKey(key)) > SessionItemScripts.MaxStoredSlots - _owner._inventory.ScriptSlots.Count) return;
+            foreach (var (key, slot) in planned) _owner._inventory.ScriptSlots[key] = slot;
         }
 
         /// <summary>The slot a run of the move changed, or null.</summary>
