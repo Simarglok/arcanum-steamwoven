@@ -40,6 +40,9 @@ public sealed partial class GameSessionOwner
             var hasGet = InheritedSlot(entity, SessionScriptPoint.Get) is not null;
             var hasInsert = InheritedSlot(entity, SessionScriptPoint.InsertItem) is not null;
             if ((hasGet || hasInsert) && scripts is null) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+            // ARC-SCRIPT-4397 (ledger IAT25): over the shown map's use host the new item's scripts run at their lines, the creation between them (below); a host that does not answer keeps the planned order.
+            if ((hasGet || hasInsert) && scripts!.AppliesAtLine(map.RuntimeMap))
+                return _revision >= long.MaxValue - TransferMoveRevisions ? RejectItem(GameSessionFailure.RevisionExhausted) : CreateItemForHeroAtLine(entity, kind, insertCheck, scripts, weight, hasGet, hasInsert);
             var runs = hasGet || hasInsert ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = weight.Complexity }) : null;
             bool Stale() => _revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion;
             ScrRunResult? gate = null;
@@ -87,6 +90,50 @@ public sealed partial class GameSessionOwner
                 { DeclinedBy = declined ? SessionScriptPoint.Get : null, InsertScript = insertRun, Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [] };
         }
         finally { _pendingMade = null; }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4397 (ledger IAT22, IAT25; exe 0x4617F0 → 0x461810 → 0x466640): the creation of the hero's new item over a host that applies at a line. The original has the object when its get script (4) runs, which writes inside the action, so the get script
+    /// applies every effect group at its line first (its effects stay whatever the insert does, as the item exists either way, IE1); then the insert check decides, the item is made (in the hero's list, or on the hero's tile when the check or the get script refused it) and only then the
+    /// insert-item script (21) of a taken item runs at its line, reading what the creation and the get script did; a script never undoes the creation (IAD4: a run refused after lines applied keeps them and the item).
+    /// </summary>
+    private InventoryMutationResult CreateItemForHeroAtLine(string entity, SessionItemKind kind, SessionInsertCheck insertCheck, ISessionItemScriptHost scripts, SessionItemWeight weight, bool hasGet, bool hasInsert)
+    {
+        var map = _actor.Map;
+        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = weight.Complexity }) { AtLine = true };
+        ScrRunResult? gate = null;
+        if (hasGet)
+        {
+            gate = runs.Run(SessionScriptPoint.Get, entity, SessionEventKinds.PlayerEntity, null);
+            ThrowIfDisposed();
+            if (runs.Failure != GameSessionFailure.None) return GateKept(runs, RejectItem(runs.Failure));
+        }
+        var declined = gate?.Outcome == ScrOutcome.SkipDefault;
+        // What the insert check rests on is judged from after the get script: its own lines moved the revision and may have changed the hero or the flags.
+        var (revision, seeds, mapNow) = (_revision, _inventory.SeedGeneration, _actor.Map);
+        SessionInsertVerdict? verdict = null;
+        if (!declined)
+        {
+            verdict = HeroInsertVerdict(insertCheck(new SessionInventoryItem(entity, InventoryDomain.MadeFacts(kind) with { Weight = weight.Weight, MagicWeight = weight.MagicWeight })),
+                weight.Complexity, new((int)kind.Type, weight.Weight, weight.MagicWeight, weight.Complexity), room: NewItemRoom(entity, kind));
+            ThrowIfDisposed();
+            if (_revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != mapNow) return GateKept(runs, RejectItem(GameSessionFailure.StaleVersion, verdict));
+            if (verdict == SessionInsertVerdict.Accepted && _inventory.Held >= _limits.MaxPcItems) verdict = SessionInsertVerdict.NoRoom;
+        }
+        var taken = !declined && verdict == SessionInsertVerdict.Accepted;
+        if (taken) CreateMadeItem(new(entity, kind, SessionCreatePlace.HeroList, weight, weight.Complexity));
+        else
+        {
+            var (ground, cell) = (_actor.Map, _actor.Cell);
+            if (!DropCellFits(cell)) return GateKept(runs, RejectItem(GameSessionFailure.DropTileUnfit, verdict));
+            CreateMadeItem(new(entity, kind, SessionCreatePlace.Ground, weight, weight.Complexity, Map: ground, Cell: cell, Source: SessionPlacedSource.Made));
+        }
+        Revise();
+        var moved = _revision;
+        if (verdict is { } refused) NoteItemRefused(refused);
+        ScrRunResult? insertRun = taken && hasInsert ? runs.Run(SessionScriptPoint.InsertItem, entity, SessionEventKinds.PlayerEntity, null) : null;
+        ThrowIfDisposed();
+        return AtLineEnded(runs, entity, verdict, insertRun, moved) with { DeclinedBy = declined ? SessionScriptPoint.Get : null };
     }
 
     /// <summary>
