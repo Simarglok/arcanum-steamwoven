@@ -172,5 +172,103 @@ class CentringTest(unittest.TestCase):
         self.assertIn(f"| play | {PART.name} | idle | 2560x1440 | 1 | +0.060, +0.000 | +0.060, +0.000 | FAIL |", text)
 
 
+def ring_master(size: int = 40, pocket_dx: int = 0) -> pngio.Image:
+    """A square ring: an opaque frame with an enclosed transparent pocket (`pocket_dx` px right of the middle) and a transparent corner outside."""
+    image = pngio.Image(size, size, bytearray(size * size * 4))
+    for y in range(4, size - 4):
+        for x in range(4, size - 4):
+            inside = size // 2 - 6 + pocket_dx <= x < size // 2 + 6 + pocket_dx and size // 2 - 6 <= y < size // 2 + 6
+            if not inside:
+                image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = b"\xb0\x90\x40\xff"
+    return image
+
+
+class RingTest(unittest.TestCase):
+    """#4295: the hardware layers over the buttons."""
+    ART = 470
+    UNITS = 39
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._temp.cleanup)
+        self.root = Path(self._temp.name)
+        (self.root / "baked" / "x1").mkdir(parents=True)
+        (self.root / "captures").mkdir()
+        pngio.write(self.root / "baked" / "x1" / "hardware.hud_ring.png", ring_master())
+
+    def capture(self, scale: float, dx_units: float = 0.0, dx_px: float = 0.0, art: int | None = None, extra=()):
+        side = self.UNITS * scale
+        button = {"label": f"art {art or self.ART}", "x": 100.0, "y": 50.0, "w": side, "h": side}
+        ring_side = side * 1.5
+        # the ring's opening is the middle of its rectangle: put that on the button's middle, then move it
+        ring = {"label": "hardware.hud_ring", "x": 100.0 + side / 2 - ring_side / 2 + dx_units * scale + dx_px, "y": 50.0 + side / 2 - ring_side / 2, "w": ring_side, "h": ring_side}
+        (self.root / "captures" / "play.json").write_text(json.dumps({"schema": 1, "window": "play", "size": [2560, 1440], "step": "x1", "kit": [ring, *extra], "art": [button]}))
+
+    def rows(self):
+        rows, lens = centring_check.check_rings(self.root / "captures", self.root / "baked")
+        return rows, lens
+
+    def test_the_opening_is_the_enclosed_pocket(self):
+        self.assertEqual((0.5, 0.5), centring_check.opening(ring_master()))
+        self.assertEqual((0.5 + 2 / 40, 0.5), centring_check.opening(ring_master(pocket_dx=2)))
+        self.assertIsNone(centring_check.opening(pngio.Image(8, 8, bytearray(8 * 8 * 4))))   # nothing is enclosed
+
+    def test_a_centred_ring_passes_at_one_and_at_a_fractional_scale(self):
+        for scale in (1.0, 2.4):
+            self.capture(scale)
+            (row,), _ = self.rows()
+            self.assertEqual("pass", row.result)
+            self.assertAlmostEqual(0.0, row.distance, places=6)
+            self.assertAlmostEqual(0.0, row.socket[0], places=6)
+
+    def test_006_units_off_is_over_the_limit_and_inside_the_grid_at_small_scales(self):
+        for scale in (1.0, 2.4):
+            self.capture(scale, dx_units=0.06)
+            (row,), _ = self.rows()
+            self.assertAlmostEqual(0.06, row.offset[0], places=6)
+            self.assertAlmostEqual(0.06 * scale, row.pixels[0], places=6)
+            self.assertEqual("grid", row.result)    # 0.06 and 0.14 px: no pixel grid tells it from a placement
+            self.capture(scale, dx_units=-0.04)
+            self.assertEqual("pass", self.rows()[0][0].result)
+
+    def test_006_units_off_at_a_large_scale_is_a_real_fail(self):
+        self.capture(10.0, dx_units=0.06)    # 0.6 px
+        (row,), _ = self.rows()
+        self.assertEqual("FAIL", row.result)
+
+    def test_the_pixel_grid_residual_is_the_recorded_exception_not_a_fail(self):
+        for dx in (0.5, -0.5):
+            self.capture(2.4, dx_px=dx)       # half a pixel: 0.21 units
+            (row,), _ = self.rows()
+            self.assertGreater(row.distance, centring_check.LIMIT)
+            self.assertEqual("grid", row.result)
+            self.assertTrue(row.passed)
+        self.capture(2.4, dx_px=0.9)
+        self.assertEqual("FAIL", self.rows()[0][0].result)
+
+    def test_a_ring_with_no_button_fails_and_a_lens_ring_is_counted_only(self):
+        self.capture(1.0, art=1, extra=[{"label": "hardware.lens_ring", "x": 0, "y": 0, "w": 9, "h": 9}])
+        rows, lens = self.rows()
+        self.assertEqual(1, lens)
+        self.assertEqual(["FAIL"], [row.result for row in rows])
+        self.assertIn("no button", rows[0].note)
+
+    def test_a_ring_master_that_is_missing_or_closed_fails_by_name(self):
+        self.capture(1.0)
+        (self.root / "baked" / "x1" / "hardware.hud_ring.png").unlink()
+        self.assertIn("is not in x1", self.rows()[0][0].note)
+        pngio.write(self.root / "baked" / "x1" / "hardware.hud_ring.png", pngio.Image(8, 8, bytearray(b"\xff" * 8 * 8 * 4)))
+        self.assertIn("no enclosed opening", self.rows()[0][0].note)
+
+    def test_main_prints_and_fails_a_ring_row_and_writes_it_to_the_table(self):
+        self.capture(10.0, dx_units=0.06)
+        table = self.root / "table.md"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = centring_check.main([str(self.root / "captures"), "--kit", str(self.root / "baked"), "--out", str(table)])
+        self.assertEqual(1, code)   # no socketed part in the capture: the run reads as unusable, or failed by the ring
+        self.assertIn("hardware.hud_ring (button art 470)", out.getvalue())
+        self.assertIn("# Rings over buttons", table.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
