@@ -1,0 +1,215 @@
+# Local project data: what is used, what is legacy, how order is kept (ARC-DEV-4429)
+
+The project keeps a lot of **untracked** data next to the checkout (`local/`, `artifacts/`, `research-private/`) and
+in the player's home (`~/Library/Application Support/...`, `~/.codex`, `~/.claude`). On 2026-12-10 the disk filled
+within days: `local/steamwoven-ui/work` and `archive` alone grew 31 GB in three days. This page is the inventory
+taken that day, the classes, the quarantine that was applied, the retention rules the owner can choose from and the
+scripts that are still missing. [Which builds may be deleted](build-retention.md) stays the authority for `artifacts/`
+(`./arcanum clean`); this page does not change it.
+
+Sizes are `du` of 2026-12-10 (GB = 10^9 bytes); "30 d" is the bytes of files whose last write is within 30 days, so
+it is a growth figure for young folders and a "touched recently" figure for old ones. The project is younger than
+two months, so "30 d" close to the size means "all of it is new".
+
+## Rules of this page
+
+1. **Nothing is deleted** by a session. Legacy items are *moved* into `local/trash/<same relative path>` with `mv` on
+   the same disk. Only the owner's OK deletes anything in `local/trash/`; the owner's words 2026-12-10: the trash is
+   a temporary quarantine so nothing important is lost now.
+2. Nothing outside the main checkout's `local/` is moved by this task. Outside items are only listed and classed.
+3. Doubtful items are `keep` and are listed as [owner questions](#owner-questions).
+4. Before a move: no process has the path open (`lsof`), no open workspace's task or branch names it, `git grep` on
+   `origin/main` finds no tracked code or doc reading it, and the HD pack coordinator confirmed the list for
+   `steamwoven-ui/` and `res09*` ([evidence](#checks-before-the-moves)).
+
+## Classes
+
+| Class | Meaning | What happens |
+| --- | --- | --- |
+| `in use` | A named consumer exists: tracked code or doc path, an open issue, a running workspace, the installed HD pack or its update/rollback path | stays; a retention rule may still apply to its sub-folders |
+| `keep` | Owner record: accepted masters, `final/` images, backups the [HD pack workflow](hd-pack.md) names, or a doubtful item | stays until the owner decides |
+| `legacy` | No consumer found | inside `local/`: moved to `local/trash/`; outside `local/`: listed for the owner |
+
+## Where the space goes (2026-12-10)
+
+| Place | Size | 30 d | Note |
+| --- | --- | --- | --- |
+| `local/` before the quarantine | about 127 GB | | the owner's measure that day |
+| `local/steamwoven-ui/` | 65.0 GB | 61.6 GB | `work/` 31.3, `archive/` 22.3, `pilot/` 4.0, `composites/` 3.7, `codex-work/` 1.0, `inbox/` 0.7 |
+| `local/archive/` | 15.1 GB | 0.1 GB | one folder: `worktree-cleanup-2026-11-21` |
+| `local/hd-font/` | 3.4 GB | 2.0 GB | 68 833 files |
+| `local/res095/` | 3.4 GB | 0.3 GB | after the owner moved four sub-folders to the trash |
+| `local/hd-packs` | 2.9 GB | 2.1 GB | **a symlink into the iCloud copy**; never a build target ([hd-pack](hd-pack.md)) |
+| other `local/` folders | about 11 GB | | table below |
+| `~/Library/Application Support/Arcanum Steamwoven Game/` | 15 GB | | `hd-pack-backups` 10.5 (180 folders), `hd-cache` 2.6, `map-cache`, `steamwoven-ui-backups` 0.07 |
+| `~/Library/Application Support/Arcanum Steamwoven Profiling/` | 2.6 GB | 2.6 GB | profiling `.mip` caches |
+| Godot `app_userdata` | 3.7 GB | 2.9 GB | per-viewer user folders |
+| `~/.codex` | 13.9 GB | 9.8 GB | `thread_history_1.sqlite` 3.4, `sessions` 3.2, `archived_sessions` 2.8, `generated_images` 1.6 |
+| `~/.claude/projects` | 2.9 GB | 2.9 GB | Orca/CLI transcripts |
+
+Growth is driven by one thing: **captures and composites of HD kit tasks** (`work/<TASK>/cap*`, 47 folders of the
+five tasks closed on 2026-12-10 alone are 11.9 GB) and the image archive, none of which had a rule for when they
+may go.
+
+## Inventory: `local/` of the main checkout
+
+Writer = who creates it; readers = tracked code or doc that reads it (git grep on `origin/main`).
+
+| Folder | Size | 30 d | Last write | Writer | Readers | Class and evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| `arc-render-008-evidence` | 0.12 | 0 | 2026-10-18 | ARC-RENDER-008 | none | legacy: no consumer, task merged long ago |
+| `arc-ui-115` | 0.37 | 0 | 2026-11-22 | ARC-UI-115 pilot (a pre-update package: dlls) | none | legacy: build output, no consumer |
+| `arc-ui-122-pilot` | 1.47 | 0 | 2026-11-22 | ARC-UI-122 pilot | none | legacy: handoff, candidate packs, no consumer |
+| `arc-ui-126`, `-132`, `-144`, `-2917` | 0.04 | 0.03 | 2026-11-11..20 | old UI tasks | none (docs name the task anchor, not the folder) | legacy |
+| `arc-ui-2890-column-menus` | 1.62 | 1.62 | 2026-11-22 | #2890 (closed); the generated chrome it tested is retired (ARC-UI-3142/3143) | none | legacy |
+| `archive/worktree-cleanup-2026-11-21` | 15.06 | 0.08 | 2026-11-24 | #3057 worktree cleanup: unsaved evidence of deleted worktrees | its own README | `keep`: the only copy of unsaved work of deleted worktrees; [owner question](#owner-questions) |
+| `chatgpt-walk` | 0.01 | 0 | 2026-10-18 | ChatGPT walk study | none | legacy |
+| `codex-inbox` | 0.02 | 0.02 | 2026-11-22 | Codex gap batch of 2026-11-19 | none (docs name the `codex-inbox` *sub-command* of the kit scripts, not this folder) | legacy |
+| `graphics-handoff-2026-11-10.md` | 0 | 0 | 2026-11 | a handoff note | none | legacy |
+| `hd-font` | 3.42 | 2.02 | 2026-11-28 | `tools/hd_font` (`out/`), Codex deliveries | [hd-font](hd-font.md), [hd-pack](hd-pack.md) | `in use` (`out/`, `venv`); deliveries and `generative-comparison-*` (about 2.5 GB) are `keep`, [owner question](#owner-questions) |
+| `hd-layout` | 0 | 0 | 2026-11-11 | a layout table | none | legacy |
+| `hd-maps` | 0.46 | 0.46 | 2026-11-24 | HD town/world map picture work (ARC-RENDER-3065) | [hd-pack](hd-pack.md) (`maps-plan`) | `in use` |
+| `hd-packs` | 2.87 | 2.05 | 2026-11-28 | symlink to the iCloud copy of the installed pack | 33 docs, the viewer's `--hd-pack` | `in use`; never moved or deleted |
+| `hd-portraits` | 1.22 | 1.22 | 2026-11-22 | Codex portrait deliveries | [hd-pack](hd-pack.md) (`portraits-plan`) | `in use` (source of the portrait entries) |
+| `original-oracle` | 0.05 | 0 | 2026-10-29 | `tools/original-oracle` (venv) | 45 files | `in use` |
+| `qa` | 0 | 0 | 2026-11-25 | `tools/local_dev/qa.py` | owner-checks, QA tests | `in use` |
+| `res094` | 0.87 | 0 | 2026-11-22 | ChatGPT-sheet pipeline: `venv`, `tools`, frames, `out` | `tools/hd_pack/res095/*`, [hd-pack](hd-pack.md) (`res094/venv/bin/python`) | `in use` |
+| `res095` | 3.35 | 0.33 | 2026-11-28 | `fit_res095.py`, `pack_res095.py`, `hd_pack.py stage` | `ready/plan.json` and `pack-out/interface-redraw-4x` are the source and staging of the diff-only update and rollback ([hd-pack](hd-pack.md)) | `in use` |
+| `res100` | 0 | 0 | 2026-11-10 | font demo | none | legacy |
+| `res2992` | 1.17 | 1.17 | 2026-11-22 | HD town/world map upscales (#2992, closed) | [hd-world-town-map](../rendering/hd-world-town-map.md) names it | `keep`: a doc cites it; [owner question](#owner-questions) |
+| `res3063` | 1.97 | 1.97 | 2026-11-22 | HD town map render path (#3063, closed) | none | legacy: closed, no consumer (the sibling `res3107` is already in the trash by the owner's word) |
+| `res3065` | 0.29 | 0.29 | 2026-11-21 | HD world map staging (#3065, closed) | none | legacy |
+| `res3106` | 1.10 | 1.10 | 2026-11-24 | HD town map pack kind (#3106, closed) | none | legacy |
+| `steamwoven-ui` | 64.96 | 61.55 | 2026-12-10 | kit work | see next table | `in use`, split below |
+| `token-audit` | 0 | 0 | 2026-11-19 | a token audit | none | legacy |
+| `trash` | 62 (after the moves; 37.7 before) | | 2026-12-10 | this page | | the quarantine itself |
+
+## Inventory: `local/steamwoven-ui/`
+
+Writers: `tools/steamwoven_ui/*` and the HD kit tasks (`steamwoven-hd` agent, [HD playbook](../ui/steamwoven-hd-playbook.md)).
+
+| Folder | Size | 30 d | Last write | Writer | Readers | Class and evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| `masters` | 0.08 | 0.08 | 2026-12-10 | accepted kit masters | playbook, TRD, packaging | `keep` (owner record, the kit's source of truth) |
+| `masters-rejected` | 0 | 0 | 2026-11-25 | rejected masters | packaging | `keep` |
+| `baked` | 0.18 | 0.18 | 2026-12-10 | the kit bake | playbook, `steamwoven-hd` agent | `in use` |
+| `archive` | 22.30 | 21.70 | 2026-12-10 | `image_archive.py add`: every posted image, accepted ones in `final/` | playbook, AGENTS, skill | `keep` (`final/` is the owner record); the rest has no rule yet, see [R4](#retention-rules-proposed) |
+| `work` | 31.25 | 31.25 | 2026-12-10 | one folder per kit task (captures, bakes, backups) | playbook, `steamwoven-kit` rule | `in use` for open tasks (#2486, #4390) and the backups; closed tasks: their `cap*` folders moved, see [moves](#what-was-moved) |
+| `pilot` | 3.99 | 1.18 | 2026-11-24 | `3058` kit pilot (closed) | kit-pilot doc, toolchain | `keep`, [owner question](#owner-questions) |
+| `composites` | 3.74 | 3.74 | 2026-12-02 | composite images of closed UI tasks | TRD, toolchain, `gauge_kit.py` | `keep`; they duplicate `archive/<TASK>/composite`, [owner question](#owner-questions) |
+| `codex-work` | 0.98 | 0.98 | 2026-12-10 | `codex_batch.py` run folders | TRD, toolchain | `in use` (running batches) |
+| `inbox` / `outbox` | 0.73 / 0.50 | | 2026-12-10 | Codex batches (65 336 files in `inbox`) | skill `steamwoven-codex-images` | `in use`; finished batches have no rule, see [R6](#retention-rules-proposed) |
+| `census` | 0.57 | 0.57 | 2026-11-22 | the interface census | census docs, coverage | `keep` |
+| `compare` | 0.25 | 0.25 | 2026-11-24 | `tone_check.py` | tool and TRD | `keep` (small) |
+| `refs`, `small-sheets`, `material-sheet`, `material-samples`, `provenance`, `registry-backups` | 0.31 together | | 2026-11-20..12-10 | the kit scripts | the kit scripts and TRD (`registry-backups`, `material-samples`: no tracked reader, tiny) | `in use` / `keep` |
+| `schematic-venv` | 0.16 | 0.16 | 2026-12-08 | a Python 3.14 venv for the schematic kit | `schematic.requirements.lock`; a process held it open during the inventory | `in use` |
+
+## Inventory: outside the checkout
+
+| Place | Size | 30 d | Writer | Readers | Class |
+| --- | --- | --- | --- | --- | --- |
+| `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups` | 10.46 | 2.63 | `hd_pack.py apply/relayout` (one folder per change) | `hd_pack.py rollback` | `keep` ([hd-pack](hd-pack.md) names them); no prune command exists, see [R7](#retention-rules-proposed) |
+| `.../Game/hd-cache` | 2.57 | 2.57 | the game (mip cache of the installed pack) | the game | `in use`, regenerates |
+| `.../Game/steamwoven-ui-backups` | 0.07 | | kit install | rollback of the kit | `keep` |
+| `~/Library/Application Support/Arcanum Steamwoven Profiling` | 2.57 | 2.57 | profiling runs | profiling tools | legacy-candidate: owner question |
+| Godot `app_userdata` | 3.73 | 2.93 | the viewer and labs, one folder per project name | the viewer | `in use`; labs' folders are regenerable |
+| `~/.codex` | 13.93 | 9.78 | the owner's Codex | Codex | outside the project; see [R9](#retention-rules-proposed) |
+| `~/.claude/projects` | 2.88 | 2.88 | Claude Code and Orca transcripts | memory and resume | outside the project; see [R9](#retention-rules-proposed) |
+| `artifacts/` | 5.2 | | the launcher | the launcher | governed by [build-retention](build-retention.md) |
+
+## Checks before the moves
+
+- `lsof`: only `steamwoven-ui/schematic-venv` was open (a kit unit-test run); no process had a quarantined path
+  open or as its working directory.
+- Open workspaces: `arc-ui-2486-schematic-batch-1` and `arc-ui-4390-top-ring` (HD pack coordinator); their task
+  folders `work/ARC-UI-2486` and `work/ARC-UI-4390` are not touched.
+- `git grep` on `origin/main` for every moved folder name finds no path reading it (hits are task anchors in prose or
+  sub-command names, listed in the inventory).
+- HD pack coordinator: see [the answer](#hd-pack-coordinator-answer).
+
+## What was moved
+
+See `local/trash/MANIFEST.tsv` (untracked, in the main checkout): one row per move with from, to, size, class
+evidence and date. The moves of this task:
+
+| Group | What | Count | Size |
+| --- | --- | --- | --- |
+| A1 | `steamwoven-ui/work/<TASK>` whole, closed tasks: `ARC-UI-2485`, `ARC-UI-3101-lens-look`, `ARC-UI-3101-lens-look-inv`, `ARC-UI-3152`, `ARC-UI-4219`, `ARC-UI-4220`, `ARC-UI-4229`, `ARC-UI-4237` | 8 | 0.3 GB |
+| A2 | capture folders only of `ARC-UI-2933` (`cap*`) and `ARC-UI-4226` (`cap`, `capv`, `cent-*`); their masters, bakes and rings stay | 18 | 6.7 GB |
+| B | `cap*` folders of the five tasks closed 2026-12-10 (`ARC-UI-2928`, `4330`, `4331`, `4388`, `4399`); `baked*`, `masters*` and `backup-*` stay | 47 | 11.9 GB |
+| C | top-level folders with no reader: `arc-ui-115`, `arc-ui-122-pilot`, `arc-ui-126`, `arc-ui-132`, `arc-ui-144`, `arc-ui-2890-column-menus`, `arc-ui-2917`, `arc-render-008-evidence`, `chatgpt-walk`, `codex-inbox`, `graphics-handoff-2026-11-10.md`, `hd-layout`, `res100`, `token-audit`, `res3063`, `res3065`, `res3106` | 17 | 7.0 GB |
+| earlier | by the owner's word before this task: `res3107`, `res095/{character_repair,combat119,topbar116,topbar120}`, `claude-worktree-patches/` (rows added to the manifest) | 6 | 37.7 GB |
+
+Total of this task: 90 moves, 26.0 GB. Kept on the coordinator's word (not moved): the kit work folders `B-BOARD`,
+`B-HARDWARE`, `B-BUTTONS`, `B-BUTTONS-FIX`, `B-BUTTONS-3269`, `B-BUTTONS-SMALL`, `B-GAUGES` (kit tools read them,
+#4390 works from `B-BUTTONS`), the accepted drawings and sources of `ARC-UI-3296`, `ARC-UI-4226`, `ARC-UI-2933`, and
+`ARC-RENDER-3452` (kept untouched). Nothing under `res094/` or `res095/` was moved by this task.
+
+Restore one item: `mv local/trash/<path> local/<path>` (the parent folder may need `mkdir -p`); the same command for
+a whole group. `local/trash/README.txt` repeats it.
+
+## Retention rules (proposed)
+
+The owner chooses; each rule that needs a tool is a follow-up issue ([below](#scripts-and-rules-still-missing)).
+
+| # | Class | Proposed rule |
+| --- | --- | --- |
+| R1 | `steamwoven-ui/work/<TASK>` after the task's PR merged | capture dirs (`cap*`, `var-*`, `cent-*`, logs, loose PNGs) go to the quarantine at merge, the rest (`baked*`, `masters*`, `backup-*`) 7 days later; delete from the quarantine after 14 days with the owner's OK |
+| R2 | `work/<TASK>` of an open task | untouched |
+| R3 | `masters/`, `masters-rejected/`, `archive/*/final/` | kept forever; they are the owner record |
+| R4 | `archive/<TASK>/` other than `final/` | after merge of the task, move to the quarantine after 30 days |
+| R5 | `composites/` | the archive copy is the record; `composites/<TASK>` goes with R4 |
+| R6 | finished Codex batches in `inbox/`, `outbox/`, `codex-work/` | after the batch is installed or rejected, 14 days, then the quarantine |
+| R7 | `hd-pack-backups` | keep the newest 20 backups and every backup of the last 30 days; older ones need the owner's OK (rollback goes newest first); the tool must refuse to remove the backup an installed manifest still names |
+| R8 | `local/<task folder>` (`arc-*`, `res3xxx`) | a task folder belongs to its issue; 14 days after the issue closes it goes to the quarantine unless a tracked doc names it |
+| R9 | `~/.codex`, `~/.claude/projects`, Profiling, Godot `app_userdata` | outside the project: report the sizes monthly; the owner decides; never touched by a script of the project |
+| R10 | `local/trash` | nothing is deleted without the owner's OK; the OK names the items or the age |
+
+## What each tool already enforces
+
+| Tool | Enforces | Does not |
+| --- | --- | --- |
+| `./arcanum clean` ([build-retention](build-retention.md)) | `artifacts/`: removes only DISPOSABLE and FAILED build payloads and outdated packages | nothing in `local/`, nothing outside `artifacts/` |
+| `./arcanum tidy` (#4427, [orca](orca.md)) | a worktree's ignored `bin/`, `obj/`; refuses in the main checkout | `local/`, captures |
+| `hd_pack.py` ([hd-pack](hd-pack.md)) | one writer, backup before every change, `rollback`, `stage` only under `pack-out/` | **no prune of `hd-pack-backups`** |
+| `image_archive.py` | one registry of images, `final/` marking, `remove` of one image | no age rule, no sweep of non-final images |
+| Orca "Delete merged workspaces" | removes merged workspaces once `tidy` cleared `bin/obj` | does not know `local/`, transcripts or Codex |
+
+## Scripts and rules still missing
+
+Each is a GitHub issue (numbers in the PR).
+
+| # | Missing | Issue |
+| --- | --- | --- |
+| M1 | `./arcanum local-audit`: a read-only report of this page's inventory (size, 30-day growth, class by a rules file) so the table is not kept by hand | #4430 |
+| M2 | `./arcanum local-sweep [--apply]`: moves what R1/R4/R6/R8 name into `local/trash/` with the manifest row, refuses a path that is open, named by an open issue or by a tracked doc; the only tool that writes `local/trash/` | #4431 |
+| M3 | `hd_pack.py backups prune`: R7, dry run first, refuses the backup the installed manifest names | #4432 |
+| M4 | the `steamwoven-hd` agent and the `steamwoven-kit` rule: write captures into `work/<TASK>/cap*` only, copy accepted results to `masters/` and `archive/.../final/`, run the sweep dry run before `worker_done` | #4433 |
+| M5 | `./arcanum tidy` extension or a sibling: warn at `worker_done` when `local/steamwoven-ui/work/<TASK>` of the finished task is still large | #4434 |
+| M6 | a monthly disk report of the outside places (R9): sizes only, no removal | #4435 |
+
+## Owner questions
+
+1. `local/archive/worktree-cleanup-2026-11-21` (15 GB): the unsaved evidence of deleted worktrees. Keep, or move to
+   the quarantine after you looked at its README?
+2. `steamwoven-ui/pilot/3058` (4 GB, a closed pilot), `composites/` (3.7 GB, duplicates of the archive),
+   `hd-font` deliveries and `generative-comparison-*` (about 2.5 GB), `res2992` (1.2 GB, a doc cites it): keep,
+   or quarantine?
+3. `Arcanum Steamwoven Profiling` (2.6 GB) and `hd-pack-backups` (10.5 GB, 180 folders): the retention numbers of
+   R7 and whether Profiling may go.
+4. The rules R1..R10: accept, change or drop each.
+
+## HD pack coordinator answer
+
+The HD pack coordinator (Orca chat "HD pack coordinator") was sent the lists A, B, C and answered (quoted from its
+chat):
+
+> Lists B and C: can be moved to `local/trash`. List A: can be moved, except: the kit work folders `B-BOARD`,
+> `B-HARDWARE`, `B-BUTTONS`, `B-BUTTONS-FIX`, `B-BUTTONS-3269`, `B-GAUGES` (the kit tools in git read them, #4390 is
+> redrawing the dome from `B-BUTTONS` right now and queued tasks need them); the accepted drawings and sources from
+> #3296 (the loupe ring), #4226 (the bottom strip) and #2933 (the schematics parchment); snapshots from these tasks
+> may be moved; `ARC-RENDER-3452`: asked to be left alone, move it only if the owner's OK names it.
+
+The moves above follow this answer: `B-BUTTONS-SMALL` was kept with its siblings, the accepted material of the
+three tasks stays and only their capture folders moved, `ARC-RENDER-3452` was not moved. The answer is informational;
+the owner's OK for the moves was given on 2026-12-10.
