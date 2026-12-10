@@ -20,10 +20,22 @@ public sealed partial class GameSessionOwner
         foreach (var sheet in writes)
         {
             // The swap, the runs' changes and the caller's own revision.
-            if (_revision > long.MaxValue - 4) { RefuseHeroRewield(GameSessionFailure.RevisionExhausted); return; }
+            if (_revision > long.MaxValue - 4 - EquipmentMoveRevisions) { RefuseHeroRewield(GameSessionFailure.RevisionExhausted); return; }
             var now = hero.State;
             hero.Apply(AdvancementDomain.WithSheet(now, sheet, now.Experience));
             Revise();
+            var applying = ResolveItemScripts(null, out var applyingStanding);
+            if (applying?.AppliesAtLine(_actor.Map.RuntimeMap) == true)
+            {
+                // ARC-SCRIPT-4395 (IAT23): the runs apply at their line over the hero as this write left it; the later writes of the scheme are laid back after them (what a run itself wrote to the sheet's own stats is not kept).
+                (GameSessionFailure Failure, ItemScriptRuns? Runs) ran;
+                try { ran = RewieldHeroAtLine(applying); }
+                finally { hero.Apply(AdvancementDomain.WithSheet(hero.State, AdvancementDomain.HeroSheet(now), hero.State.Experience)); }
+                Revise();
+                if (ran.Failure != GameSessionFailure.None) RefuseHeroRewield(ran.Failure);
+                if (applyingStanding) DeliverStanding(ran.Runs);
+                continue;
+            }
             (GameSessionFailure Failure, ItemScriptRuns? Runs) planned;
             bool standing;
             try { planned = PlanHeroRewield(hero.State.Stats, ResolveItemScripts(null, out standing)); }

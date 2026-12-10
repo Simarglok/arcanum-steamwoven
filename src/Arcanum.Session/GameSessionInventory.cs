@@ -457,6 +457,12 @@ public interface ISessionItemScriptHost : IScrHost
     /// a line (no shown map, no use host): the run is then planned and committed whole, as before. Dispose the answer when the run is over.
     /// </summary>
     ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward) => null;
+
+    /// <summary>
+    /// ARC-SCRIPT-4395 (ledger IAT23): whether <see cref="BeginImmediateRun"/> answers for items of <paramref name="map"/>, asked before a move so that the move can be applied first and its scripts run at their line (the original's order). A host that
+    /// answers false keeps the planned order (the scripts planned, the move committed whole).
+    /// </summary>
+    bool AppliesAtLine(int map) => false;
 }
 
 /// <summary>ARC-SCRIPT-4380: one item event's run applied at its lines (<see cref="ISessionItemScriptHost.BeginImmediateRun"/>). What applied stays applied whatever the run comes to (IAD4).</summary>

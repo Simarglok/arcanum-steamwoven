@@ -392,7 +392,9 @@ public sealed partial class GameSessionOwner
             if (moved != SessionInsertVerdict.Accepted) return RejectWear(GameSessionFailure.InsertRefused, verdict: moved);
         }
         if (scripts is not null && (points.Count > 0 || current?.ScriptPoints.Count > 0))
-            return EquipWithScripts(entity, slot, item, points, current, insertCheck, scripts, revision, item.HasItemSpells && triggers is not null);
+            return scripts.AppliesAtLine(_actor.Map.RuntimeMap)
+                ? EquipAtLine(entity, slot, item, points, current, insertCheck, scripts, item.HasItemSpells && triggers is not null)
+                : EquipWithScripts(entity, slot, item, points, current, insertCheck, scripts, revision, item.HasItemSpells && triggers is not null);
         SessionInsertVerdict? verdict = null;
         if (current is not null)
         {
@@ -470,6 +472,72 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, rolledBack ? null : current?.Entity, verdict, Version)
             { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = rolledBack };
     }
+
+    // ARC-SCRIPT-4395 (ledger IAT23; exe 0x464AE0, 0x4677B0, 0x467CB0): the move of Equip in the original's order, over a host that applies at a line. Every step of the move is made, then its scripts run at their line (every effect group applies as its
+    // line runs, in action order): the item out of its place (25, 28 when it was worn), the occupant out of the slot (25, 28), the insert check, then the occupant into the inventory (21) and the item into the slot (24, 21); a refused check puts the item back
+    // first (worn again when it was worn) and then the occupant, and their scripts run again (ledger IE6). A script never undoes a move and a run refused after lines applied keeps them (IAD4): the move stands and the result names the failure. The checks that
+    // the original makes before any move were made by the caller.
+    private EquipmentMutationResult EquipAtLine(string entity, EquipmentSlot slot, SessionWearableItem item, IReadOnlyList<int> points,
+        SessionWornItem? current, SessionInsertCheck insertCheck, ISessionItemScriptHost scripts, bool itemSpells)
+    {
+        if (_revision >= long.MaxValue - EquipmentMoveRevisions) return RejectWear(GameSessionFailure.RevisionExhausted);
+        var previous = _equipment.SlotOf(entity);
+        var previousRecord = previous is { } wornIn ? _equipment.Worn[wornIn] : null;
+        var items = new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = item.Item.MagickTechComplexity };
+        if (current is not null) items[current.Entity] = current.Item.MagickTechComplexity;
+        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items) { AtLine = true };
+        var record = new SessionWornItem(slot, entity, item.Item) { ScriptPoints = points, ItemSpells = itemSpells };
+        SessionInsertVerdict? verdict = null;
+        var rolledBack = false;
+
+        // The item out of the slot it was worn in (a ring leaves with the points it was worn with), then the occupant out of the target slot.
+        if (previous is { } leaving) { _equipment.Worn.Remove(leaving); Revise(); }
+        RemovalRuns(runs, entity, previousRecord?.ScriptPoints ?? points, previousRecord is not null);
+        if (current is null)
+        {
+            _equipment.Worn[slot] = record;
+            Revise();
+            InsertionRuns(runs, entity, points, wield: true);
+        }
+        else
+        {
+            _equipment.Worn.Remove(slot);
+            Revise();
+            RemovalRuns(runs, current.Entity, current.ScriptPoints, worn: true);
+            ThrowIfDisposed();
+            verdict = HeroInsertVerdict(HeroOverloaded(entity) ? SessionInsertVerdict.TooHeavy
+                : insertCheck(new SessionInventoryItem(current.Entity, CarriedFacts(current.Entity, current.Item.MagickTechComplexity))),
+                current.Item.MagickTechComplexity, room: HeroGridRoom(current.Entity, entity));
+            ThrowIfDisposed();
+            if (verdict == SessionInsertVerdict.Accepted)
+            {
+                PlaceInGrid(current.Entity, entity);
+                Revise();
+                InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: false);
+                _equipment.Worn[slot] = record;
+                Revise();
+                InsertionRuns(runs, entity, points, wield: true);
+            }
+            else
+            {
+                // The item goes back first, worn again when it was worn, then the occupant into the slot (0x464BC4).
+                rolledBack = true;
+                if (previousRecord is not null) { _equipment.Worn[previous!.Value] = previousRecord; Revise(); }
+                InsertionRuns(runs, entity, points, wield: previousRecord is not null);
+                _equipment.Worn[slot] = current;
+                Revise();
+                InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: true);
+            }
+        }
+        var failure = runs.FinishAtLine();
+        ThrowIfDisposed();
+        if (_revision != long.MaxValue) Revise();
+        return new(GameSessionDisposition.Changed, failure, EquipmentRefusal.None, rolledBack ? null : current?.Entity, verdict, Version)
+            { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = rolledBack };
+    }
+
+    // The revisions the steps of a move made at its lines take (each step of the move and the finish), kept free before the move starts.
+    private const long EquipmentMoveRevisions = 16;
 
     // IE3: a removal from the hero's inventory unwields a worn item first (wield off, 0x467CB0), then runs remove item; IE4: an insertion
     // wields an item put into a wear slot (wield on, 0x4677B0) and then runs insert item. The hero is the triggerer of each, the item the
@@ -558,6 +626,24 @@ public sealed partial class GameSessionOwner
         // What the executor ran could have moved the item: it must still be worn in the slot it was checked in.
         if (triggers is not null && (_hero is null || !_equipment.Worn.TryGetValue(slot, out var still) || still.Entity != current.Entity))
             return Done(RejectWear(GameSessionFailure.StaleVersion, verdict: verdict));
+        if (scripts is not null && current.ScriptPoints.Count > 0 && scripts.AppliesAtLine(_actor.Map.RuntimeMap))
+        {
+            // ARC-SCRIPT-4395 (ledger IAT23; exe 0x467CB0, 0x464C80): the item leaves its slot first (wield off 25, remove item 28 at their line), then goes into the inventory (insert item 21); a script never undoes the move (IAD4).
+            if (_revision >= long.MaxValue - EquipmentMoveRevisions) return Done(RejectWear(GameSessionFailure.RevisionExhausted, verdict: verdict));
+            var atLine = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap,
+                new Dictionary<string, int>(StringComparer.Ordinal) { [current.Entity] = current.Item.MagickTechComplexity }) { AtLine = true };
+            _equipment.Worn.Remove(slot);
+            Revise();
+            RemovalRuns(atLine, current.Entity, current.ScriptPoints, worn: true);
+            if (gridSlot is { } placed) _inventory.Grid[current.Entity] = new(current.Entity, placed, width, height);
+            else PlaceInGrid(current.Entity, null);
+            Revise();
+            InsertionRuns(atLine, current.Entity, current.ScriptPoints, wield: false);
+            var failure = atLine.FinishAtLine();
+            ThrowIfDisposed();
+            if (_revision != long.MaxValue) Revise();
+            return Done(new(GameSessionDisposition.Changed, failure, EquipmentRefusal.None, current.Entity, verdict, Version) { Scripts = atLine.Runs, Messages = atLine.Messages });
+        }
         if (scripts is not null && current.ScriptPoints.Count > 0)
         {
             var (map, flagVersion) = (_actor.Map, _flags.Version);

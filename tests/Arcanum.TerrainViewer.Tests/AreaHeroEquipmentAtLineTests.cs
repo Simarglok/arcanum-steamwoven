@@ -1,0 +1,134 @@
+using Arcanum.Data.Scripts;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Session;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.TerrainViewer.Tests;
+
+/// <summary>ARC-SCRIPT-4395 (ledger IAT23): the hero's equip, swap, rolled-back swap and take-off with the shown map's use host answering: the move is made first and each script of it runs at its line, every effect group applied as it
+/// runs (the original's order, 0x464AE0, 0x4677B0, 0x467CB0), so a later script reads what an earlier one did and a refused script never undoes the move (IAD4). On main the runs were planned: the earlier adjust was collected with the overlay that
+/// stops a later get stat, and a refusal applied nothing.</summary>
+public sealed partial class AreaWorldObjectScriptTests
+{
+    private static readonly SessionItemKind RingA = new(SessionItemType.Armor, 10071, 7011, 10071), RingB = new(SessionItemType.Armor, 10072, 7012, 10072);
+    private static readonly SessionInsertCheck AcceptInsert = _ => SessionInsertVerdict.Accepted, RefuseInsert = _ => SessionInsertVerdict.NoRoom;
+
+    private sealed record Ring(string Entity, SessionWearableItem Wearable);
+
+    private static (AreaItemScriptHost Items, Ring A, Ring B) RingsWith(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] a, (int Point, int Script)[] b)
+    {
+        var host = Host(session, content, null);
+        session.AttachItemScripts(prototype => prototype == RingA.Prototype ? [.. a.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))]
+            : prototype == RingB.Prototype ? [.. b.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))] : null);
+        Ring Make(SessionItemKind kind, (int Point, int Script)[] scripts)
+        {
+            var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
+            Assert.IsNotNull(session.CreateMadeItem(new(entity, kind, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0))));
+            var item = new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Ring } };
+            return new(entity, new SessionWearableItem(kind, [.. scripts.Select(s => s.Point)], false, item));
+        }
+        return (new AreaItemScriptHost(session, [], content, shownScripts: () => host), Make(RingA, a), Make(RingB, b));
+    }
+
+    private static EquipmentMutationResult Wear(GameSessionOwner session, AreaItemScriptHost items, Ring ring, SessionInsertCheck insert) =>
+        session.Equip(session.Version, ring.Entity, EquipmentSlot.Ring1, ring.Wearable, (_, _) => true, insert, items);
+
+    [TestMethod]
+    public void A_swap_removes_the_occupant_first_so_the_new_item_s_wield_on_reads_the_occupant_s_wield_off_applied_at_its_line()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, b) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 961)], [(SessionScriptPoint.WieldOn, 962)]);
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            var swapped = Wear(session, items, b, AcceptInsert);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, a.Entity), (swapped.Disposition, swapped.Failure, swapped.Displaced));
+            Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19));
+            Assert.IsTrue(items.GlobalFlag(AtLineFlag), "the wield on read 200: the occupant's wield off had applied");
+            Assert.AreEqual(b.Entity, session.QueryEquipment().Worn.Single().Entity);
+            Assert.AreEqual(0, swapped.Scripts.Sum(run => run.Run.Effects.States.Count), "nothing was collected");
+        });
+    }
+
+    [TestMethod]
+    public void A_wield_on_refused_after_an_applied_line_leaves_the_item_worn_and_keeps_the_line_IAD4()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOn, 964)], []);
+            var worn = Wear(session, items, a, AcceptInsert);
+            Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition);
+            Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, worn.Failure, "the queued slide is not an item event's");
+            Assert.AreEqual(a.Entity, session.QueryEquipment().Worn.Single().Entity, "a script never undoes the move");
+            Assert.AreEqual(HeroAlignmentStart - 50, session.QueryHeroStoredStat(19), "the adjust before the refused line applied");
+        });
+    }
+
+    [TestMethod]
+    public void A_refused_occupant_goes_back_with_the_scripts_of_both_insertions_run_again()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, b) = RingsWith(session, content, [(SessionScriptPoint.WieldOn, 966), (SessionScriptPoint.WieldOff, 961)], []);
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            Assert.AreEqual(HeroAlignmentStart + 10, session.QueryHeroStoredStat(19));
+            var refused = Wear(session, items, b, RefuseInsert);
+            Assert.IsTrue(refused.RolledBack);
+            Assert.AreEqual(GameSessionDisposition.Changed, refused.Disposition);
+            Assert.AreEqual(SessionInsertVerdict.NoRoom, refused.Verdict);
+            Assert.AreEqual(a.Entity, session.QueryEquipment().Worn.Single().Entity, "the occupant is worn again");
+            Assert.AreEqual(HeroAlignmentStart + 10 - 100 + 10, session.QueryHeroStoredStat(19), "its wield off ran, then its wield on again");
+        });
+    }
+
+    [TestMethod]
+    public void A_wield_on_reads_the_hero_s_vitals_over_the_move_already_made()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOn, 963)], []);
+            var worn = Wear(session, items, a, AcceptInsert);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (worn.Disposition, worn.Failure), "the vitals question is no longer refused as a mid-move one");
+            Assert.IsTrue(items.GlobalFlag(AtLineFlag));
+        });
+    }
+
+    [TestMethod]
+    public void A_take_off_runs_wield_off_then_remove_item_at_their_lines_after_the_item_left_its_slot()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 961), (SessionScriptPoint.RemoveItem, 962)], []);
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            var off = session.Unequip(session.Version, EquipmentSlot.Ring1, AcceptInsert, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (off.Disposition, off.Failure));
+            Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19));
+            Assert.IsTrue(items.GlobalFlag(AtLineFlag), "remove item read the alignment wield off had applied");
+            Assert.AreEqual(0, session.QueryEquipment().Worn.Count);
+        });
+    }
+
+    [TestMethod]
+    public void A_rewield_runs_the_worn_item_with_wield_off_then_wield_on_applied_at_their_lines()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 961), (SessionScriptPoint.WieldOn, 962)], []);
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            Assert.AreEqual(HeroAlignmentStart, session.QueryHeroStoredStat(19), "wearing ran wield on only: 962 read 300 and set nothing");
+            Assert.IsFalse(items.GlobalFlag(AtLineFlag));
+            // What a point write leaves for the rewield (0x465530) is the hero as the write stored it: the walk of the wear slots then runs at its lines.
+            var (failure, runs) = session.RewieldHeroAtLine(items);
+            Assert.AreEqual(GameSessionFailure.None, failure);
+            Assert.AreEqual(2, runs!.Runs.Count, "wield off, then wield on");
+            Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19), "wield off applied once (a rewield runs it before wield on)");
+            Assert.IsTrue(items.GlobalFlag(AtLineFlag), "wield on read the alignment wield off had applied");
+        });
+    }
+}
