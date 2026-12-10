@@ -518,14 +518,17 @@ public sealed class SteamwovenKitTests
     {
         // ARC-UI-3341: the schematics tab and the schematic window's page arrows, each with its idle, hover and pressed rows (#3272).
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
-        CollectionAssert.AreEquivalent(new[] { 568, 372, 373 }, SteamwovenKitTable.WindowFaces.Keys.ToArray());
+        // ARC-UI-4331: and the eight discipline tabs of the schematic window (two frames: idle and pressed, no hover row).
+        int[] tabs = [355, 356, 361, 362, 363, 364, 368, 369];
+        int[] expected = [568, 372, 373, .. tabs];
+        CollectionAssert.AreEquivalent(expected, SteamwovenKitTable.WindowFaces.Keys.ToArray());
         foreach (var (art, spec) in SteamwovenKitTable.WindowFaces)
         {
             Assert.IsTrue(parts.TryGetValue(spec.Part, out var part), spec.Part + " is a manifest part");
             Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
             Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
-            Assert.IsTrue(parts.ContainsKey(spec.Part + "_hover") && parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its state rows");
+            Assert.IsTrue((tabs.Contains(art) || parts.ContainsKey(spec.Part + "_hover")) && parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its state rows");
         }
         Assert.AreEqual(SteamwovenKitWindow.Character, SteamwovenKitTable.WindowFaces[568].Window);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[372].Window);

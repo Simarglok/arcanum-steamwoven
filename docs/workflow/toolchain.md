@@ -1745,6 +1745,15 @@ python3 -B tools/steamwoven_ui/wide_button_kit.py outline --out FILE            
 python3 -B tools/steamwoven_ui/wide_button_kit.py self-test
 ```
 
+## Steamwoven schematic discipline tabs as kit parts, pack first (ARC-UI-4331)
+
+The schematic window's eight discipline tabs (arts 355, 356, 361 to 364, 368, 369; 27 x 40 units, frames 0 idle and 1 pressed or selected) are the kit parts `plate.<name>_tab` and `plate.<name>_tab_pressed`, made by `tools/steamwoven_ui/tab_kit.py` from the old HD pack's 4x frames: the paper cut by an analytic outline (top, right and slanted bottom edge, fitted to the original's frames) with a tent-filtered alpha, the last 8 pack px inside each cut edge mirrored from inside (no saw teeth, dark outline or baked wood pixel remains), the wood under the slanted edge transparent with a soft shadow. The face is drawn 0.6 unit wider on the left than the art's rectangle (the kit page's right edge is a dark half-pixel column); `SteamwovenKitTable.WindowFaces` lists the arts and the schematic window view draws the faces over the kit background (the art's own frame otherwise). Output stays under the ignored `local/steamwoven-ui/`.
+
+```sh
+python3 -B tools/steamwoven_ui/tab_kit.py rule [--pack-root DIR] [--dry-run] [--out DIR]   # masters/plate.<name>_tab[_pressed].png and provenance/rule/*.json (the gates run first)
+python3 -B tools/steamwoven_ui/tab_kit.py self-test
+```
+
 
 
 ## Steamwoven brass-ringed round buttons, wide-button dome and wells (ARC-UI-3269)
