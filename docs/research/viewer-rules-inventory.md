@@ -1,0 +1,254 @@
+# Game rules still in the Godot viewer, and a plan to move them out (ARC-RES-4343)
+
+Research only: no code moves. Issue [#4343](https://github.com/Simarglok/arcanum-steamwoven/issues/4343), parent epic
+[#3543](https://github.com/Simarglok/arcanum-steamwoven/issues/3543). It continues [MIG15](../architecture/world-hosts.md) (the Core
+hosts into `Arcanum.World`) and the #4292 refactor (`WorldAssembly`, `AreaFrameDriver`, `HeroAdapter`, `AreaDialogFlow`,
+`AreaCompanionBodies`, `AreaPcOverlay`, `AreaScriptHooks`, `AreaAiAssembly`).
+
+**Inventoried commit: `5450f7117` (`origin/main`, 2026-12-10).** The script-engine lane (#4395, #4396, #4397, #4094) changes
+`Arcanum.Scripting`, `Arcanum.World` and `Arcanum.Session` item-script code while this is read; rows that name those files may
+shift. Line counts are `wc -l` of `*.cs` files (`.uid` files not counted).
+
+**Method and its limits.** Eight sweeps over `tools/terrain-viewer/Godot` (by file-name order, about 15k lines each) and two over
+`tools/terrain-viewer/Core` (about 10k each) read class and method signatures and short ranges, not whole files. File totals are
+exact. **Rule-line figures are estimates** (rough, from method ranges); "rule" here means *a decision about game behaviour that
+could run without Godot*, including thin glue that decides (which refusal, which branch) and then calls a Godot-free host. Method
+names below are the ones the sweeps named; the first step of each slice is to re-read its rows at the then-current main.
+
+## 1. What the viewer is made of
+
+| Part | Files | Lines | Of which smoke stages, probes, self-tests | Rule or decision (estimate) | Drawing, window, input, kit, glue |
+|---|---:|---:|---:|---:|---:|
+| `tools/terrain-viewer/Godot` | 520 | 119 804 | about 53 700 (45 %) | about 8 800 listed by the sweeps, up to about 10 000 with the small unlisted ones (7-8 %) | about 57 300 (48 %) |
+| `tools/terrain-viewer/Core` (Godot-free) | 133 | 19 656 | headless quest kit 1 256, QA and tools 2 867 | about 400 (2 %) | layout, art, HD kit, glue, text |
+| `src/Arcanum.Godot` (HD review viewer stub) | 13 | 3 774 | — | none | own project, not the game |
+
+Findings that shape the plan:
+
+1. **Almost half of the viewer's Godot code is smoke.** Rules are 7-8 %. The windowed smoke time is therefore not mostly "rules in the
+   viewer": most stages drive the viewer as a black box. Moving a rule out helps a stage only when the stage can then be rewritten as a
+   headless test over the hosts (the quest kit does this already for `QuestWorld`).
+2. **What is left is mostly decision glue over Godot-free hosts**, not engines: `TerrainViewerAi.cs` forwards script hooks,
+   `TerrainViewerAttack.cs` gates clicks, `AreaInventory.cs` chooses outcomes and messages. The lift is "move the decision and its
+   facts record into `Arcanum.Session` or `Arcanum.World`, leave a call".
+3. **`Core` is nearly clean after MIG15**: one pure rule (`AreaHeroWeaponLoss`, 25 lines) and about 375 rule-like lines (town notes and
+   waypoints, weapon speed, calendar, `HeroSave`, open-refusals).
+4. **`Arcanum.Godot` is not the game**: it is the HD-review viewer, its own project with its own Godot scene (ADR below).
+
+### 1.1 Parts marked "drawing, window, input, kit" (they stay)
+
+| System | Files (Godot unless noted) | Lines | Class |
+|---|---|---:|---|
+| Smoke stages, probes, self-tests, capture, soak | `*Smoke.cs`, `*Test.cs`, `SelfTest`, `SmokeStage*`, `Soak`, fixtures; plus about 800 smoke lines embedded in `Companions`, `CreatedCritters`, `CreatedObjects`, `App`, `Area`, `OwnerQa` | about 53 700 | smoke (stays; shrinks with the slices) |
+| Drawing primitives and art views | `AreaArt*`, `*ArtView`, `AreaDrawItem`, chunk and texture caches, `TerrainCanvas*`, `TerrainTextureCache`, HUD views, overlays, `Relight`, eye candy and body drawing | about 20 000 | drawing |
+| Windows and panels | `*Panel.cs`, `AreaGameBarPanel`, `LauncherPanel`, QA and bug-report panels, `AreaMainMenuPanel` (windows only; their decisions are in 2) | about 11 500 | window |
+| Input | `World.cs` key dispatch (about 210), `AreaInventoryGridArea` press handlers (about 240), camera, controllers, edge scroll, held mouse, stick | about 2 300 | input |
+| HD kit and art loading | `AreaKit*`, `SteamwovenKit*`, `InterfaceHd`, `HdOptimizedStore`, `*Art.cs`, `WornBody`, hero body art; Core `HdFrame*`, `Hd*Pack*`, `SteamwovenKit*`, `HeroBodyArt` | about 7 000 | kit |
+| Audio playback, launcher, settings stores, platform | `Audio*`, `ViewerAudioBackend`, `LauncherPanel*`, `GameFolder`, `ViewerSettings*`, `MetalHud`, `HiddenWindowDrawKeeper` | about 3 500 | glue (process, IO, platform) |
+| Layout geometry (Core) | `SteamwovenHud`, `SteamwovenWindowZone`, `AreaWorldMapArt`, `CameraPolicy`, `AreaUiScale`, bar and panel layouts | about 3 800 | layout; could move to `Arcanum.Presentation` but owns no game rule (no value to the smoke goal) |
+| Headless quest kit (Core/Scenario) | `QuestWorld`, `QuestActions`, `QuestHeroLive`, `QuestDialogLive` … | 1 256 | kit; the tool every slice below tests through |
+| QA, telemetry, bug report, diagnostics | `OwnerQa`, `BugReport`, `SessionWatchdog`, `PerfOverlay`, `DiagnosticGridActor` | about 2 900 | tool |
+
+Figures in this table are rounded sums of the sweeps' per-file classes. They do not add up to the totals of the first table: about
+13 000 lines are mixed files whose non-rule part the sweeps counted as glue, window or drawing, and the sweeps classed some files
+differently at the edges (for example embedded smoke code).
+
+## 2. Inventory of rule or decision parts, by system
+
+`Lines` is the file's size; `Rule` the estimated rule-bearing part. Target projects: **World** (`Arcanum.World`, runtime hosts),
+**Session** (`Arcanum.Session`, the one session owner and its decisions), **Pres** (`Arcanum.Presentation`, window models and text
+decisions), or **Godot** (stays, with the reason). Names are `Godot/TerrainViewer<name>.cs` unless a path is given.
+
+### 2.1 Map change, travel, transitions
+
+| File | Lines | Rule | Methods holding the decision | Target |
+|---|---:|---:|---|---|
+| `ChangeOfPlace` | 364 | 230 | `RequestMapChange`, `SubmitMapChange`, `ProcessNpcChangeOfPlace`, `MapListedNow`, `RefuseLanding`, `RefuseMapChange`, `ResumeMapChange`, `PlaceArrival`, `BodylessArrivals`, `LandingHost` | Session |
+| `AreaTransition` | 541 | 110 | `ProcessAreaTransition`, `UseApproach`, `ApproachCell`, `NewSessionSeed`, `NewSessionThrowsGamblingRoll` | Session (camera and ambient rebind stay) |
+| `AreaMapTransfer` | 857 | 150 | `StartMapTransfers`, `TryAreaMapUse`, `UsableFrom`, `DescribeMapUse`, `EventRun`, `NoteScriptCreations`, `QueueCreationNotice`, `TakeTeleportedMarks` | Session / World |
+| `AreaMapStream` | 561 | 40 | `Beyond`, `ProcessAreaMapStream`, `StreamHeld` (when to re-window around the actor) | World (window policy; async load stays) |
+| `TransitionScreen`, `Teleport*`, `Movement` | 175, 227, 127 | 25, 5, 90 | `RunTransitionStep`, `EndSpellRunsLeavingMap`, `SaveGoesBeforeTeleport`, `TakeRandomMovement`, `RelocateNpcAlongPath`, `RelocateHeroAlongPath` | Session |
+| `LedMapNpcs` | 73 | 55 | `LedMapNpcEntities`, `LedMapNpcTemplates`, `SyncLedMapNpcCompanions` | Session |
+| `AreaWorldMap` | 638 | 40 | `RevealWalkedTownMapCell`, `RecordTownNotes` | Session |
+| Core `AreaTownNotes`, `AreaTownWaypoints` | 174 | 110 | note capacity and flag rules, waypoint caps and path-test refusals | World (note list), Session (waypoints) |
+
+### 2.2 Items, inventory, containers, barter
+
+| File | Lines | Rule | Methods | Target |
+|---|---:|---:|---|---|
+| `AreaInventory` | 825 | 330 | `HealCritter`, `ArmLockpick`, `RepairItem`, `WearItem`, `TakeOffItem`, `ActOnInventoryTarget`, `TryAreaInventoryClick`, reach checks | Session (outcome to message), Pres (click reach) |
+| `AreaItemUse` | 233 | 190 | `UseHeroItem` gate and refusal texts, `UseNotReady`, `StepText`, `DropToGround`, `DropRefusal`, `HeroItemUse` adapter | Session |
+| `AreaHeroDollMoves` | 322 | 125 | `TakeWearFromHolder`, `WearHeroItem`, `GiveToHolder`, `BarterWearDrop` | Session |
+| `AreaContainerLoot`, `AreaContainerPick` | 257 | 140 | `OpenContainerContents`, `OpenBody`, `LootUseScript`, `ContainerUnlockScript`, `PickContainer`, `AiPickLockTarget` | Session |
+| `AreaQuantity`, `AreaInventoryPanel` | 183, 633 | 100, 55 | `MoveQuantity`, `TakeStackFromBody`, `DropStackToGround`, `DropGoldToGround`; the quantity prompt sequencing | Session / Pres |
+| `AreaBarter`, `AreaItemService`, `AreaShopBarter` | 461, 172, 244 | 120, 50, 70 | `Trade`, `BarterModel`, `BarterDrop`, `BarterGambleEntered`, `OpenItemService`, `OpenShopSession` | Session |
+| `ItemAiming`, `Hotkeys`, `HotkeyHover` | 285, 243, 189 | 130, 140, 100 | `ItemAimUse`, `ApplyItemAim`, `ActivateHotkey`, `ActivateItemHotkey`, `WearFromHotkey`, `ExamineAllows`, `DescribeItem` | Pres / Session |
+| `HeroUse`, `GroundItems`, `AreaReading` | 160, 284, 253 | 90, 50, 35 | `StartUseClick`, `ProcessUsePending`, `ApplyUse`; `HeldItemBroke`, `ItemBreakMayDestroy`; `ReadItem` | Session |
+| `AreaDisarm`, `Traps`, `AreaPickPocket` | 95, 223, 276 | 70, 75, 80 | `PerformDisarm`, `HeroTrapWalkCheck`, `NoteTrapSteps`, `RunCompanionTraps`, `StartPickPocket`, `ProcessPickPocketPending` | Session / World |
+| Core `AreaItemWindowLines`, `AreaHeroWeaponLoss` | 243, 25 | 12, 25 | `WeaponSpeed` (next to `EquipmentRules.AdjustMagic`), `TookStruckWeapon` | World |
+
+### 2.3 Combat, hero state, throwing, stealth
+
+| File | Lines | Rule | Methods | Target |
+|---|---:|---:|---|---|
+| `Attack` | 1 489 | 420 | `AttackCritterClick`, `AreaObjectAttackClick`, `RunObjectAttackHit`, `FinishObjectHit`, `HeroStunned`, `HeroAttacksBack`, `HeroAttackApproachTile`, `StrikeBlocker`, `StrikeWall`, `HitCritter`, `FinishCritterHit`, `SyncAreaAwards`, `LevelAreaFollowers`, `ApplyMissedAreaLevels` | Session, with the hero attack goal state machine in World |
+| `HeldThrow` | 635 | 240 | `PerformHeroThrow`, `TryDefaultThrow*`, `BeginThrowSwing`, `RestoredThrow`, `HeldThrowStruck` | Session (cursor stays) |
+| `CombatMode`, `AutoSwitch`, `TurnBased` | 203, 61, 311 | 70, 60, 150 | `ToggleCombatMode`, `ObserveCombatRunSteps`, `LeaveCombatMode*`, `HeroWieldBest`, `HeroStepCharge`, `ChargeHeroAction`, `ProcessTurnBasedRound`, `RunTurnBasedStep` | Session |
+| `HeroKnockdown`, `HeroDeath`, `Stealth`, `StickWalk` | 166, 429, 39, 82 | 110, 70, 8, 40 | `ProcessHeroKnockdown`, `HeroMayGetUp`, `AnswerHeroDeath`, `StartCredits`, `DeadHeroSave`, `StealthAllowsRun`, `ApplyStickWalk` | Session; stick intent to Pres |
+| `Projectiles` | 971 | 600 | `CrossTile`, `TurnBack`, `BoomerangReturned`, `Strike`, `NpcShotOnObject`, `StruckEnd`, `RunShotEndScripts`, `FireShotEnd`, `AiLaunchShot`, `AiFlyShot`, `AiLaunchThrown` | World (next to the projectile host); draw and sound stay |
+| `SceneryAnimation` | 186 | 50 | `EndDestroyedObjectRuns`, `InterruptBrokenObjectRuns`, `RetryPendingRunEnds`, `DropDestroyedSceneryLoops` | World (`AreaSceneryHost`) |
+
+### 2.4 Spells and scripts
+
+| File | Lines | Rule | Methods | Target |
+|---|---:|---:|---|---|
+| `SpellCast` | 1 064 | 600 | `HeroBeginCast`, `HeroCastActionFrame`, `HeroReleaseCast`, `ReleaseSpellGoal`, `EndSpellGoal`, `StartQueuedSpellGoal`, `ActivateSpell`, `SpellTargetApply`, `CastSpell`, `CastByScriptAsHero`, `RefuseSpellGoal` | Session (cast goal and queue; `SessionSpellCaster` exists); target-mode state to Pres |
+| `SpellMissiles`, `SpellHolds`, `Trait`, `ThrownItems` | 278, 43, 69, 66 | 120, 35, 35, 45 | `LaunchSpellMissile`, `ProcessSpellMissiles`, `TakeHoldEvent`, `HeroHolds`, `StripHeroItems`, `ChooseHeroItems`, `RunThrownItemScript` | World / Session |
+| `Ai` | 1 196 | 600 | script veto and hooks: `AiCatchingThief`, `AiWillKos`, `DamageByScript`, `ScriptDamageAftermath`, `TakingDamageGoesOn`, `RunArmourScripts`, `RunHitScripts`, `RaiseGoesOn`, `RunItemDropScript`; kill, heal, vitals by script; `ProcessAreaAi` dispatch; `AiHit`, `AiThrow`, `AiCastReleased`; `BuildAiScene` | Session (script decisions), World (dispatch) |
+| `GuardWitnesses`, `Encounters` (`AreaEncounters`) | 80, 85 | 75, 35 | `WitnessesOf*`, `AiGuardCatchingThief`, `HandleEncounterNotices` | Session |
+
+### 2.5 Companions, dialog, created objects
+
+| File | Lines | Rule | Methods | Target |
+|---|---:|---:|---|---|
+| `Companions` | 802 | 230 | `TransferFacts`, `BodylessFollowers`, `DriveAreaCompanions`, `ReportCompanionLoyalty`, `SpeakerPresent` (about 420 more lines are smoke) | World (`AreaCompanions`) / Session |
+| `CompanionOrders`, `FollowerComments`, `FollowerSkills` | 413, 111, 106 | 120, 90, 60 | `IssueAreaOrder`, `FollowerMenuChosen`, `TryPendingOrder`, `SayFollowerLine`, `HandOverLockpick`, `DisarmByFollower` | Session (menu to Pres) |
+| `Conversation` | 486 | 150 | `TryAreaTalk`, `CancelTalkApproach`, `RequestTalkDialog`, `ProcessConversationEnd`, `AdmitCompanion`, `NearestTalkable` | World (`AreaDialogFlow` is already there) |
+| `AreaConversationPanel`, `OrderLine` | 648, 180 | 45, 40 | `ChooseToken`, `ShowNpcLine`, `IsWindowEnd`; `AcceptOrderLine`, `HeroSpeechState`, `SleepFilter` | Pres |
+| `CreatedCritters` | 527 | 190 | `SyncCreatedCritters`, `QueueCreatedInventory`, `DrainEncounterDestroys`, `SyncCreatedCompanions` (about 255 more lines are smoke) | World |
+
+### 2.6 Time, light, sleep, saves, menus, windows, messages
+
+| File | Lines | Rule | Methods | Target |
+|---|---:|---:|---|---|
+| `AreaLighting` | 707 | 170 | `TickAreaClock` ordering (sleep, encounters, hour change, rest dark), `NpcCarriedLights`, `TickUnlitFrame` | Session (tick order), World (carried light) |
+| `AreaSleep`, Core `AreaGameClock` | 363, 203 | 90, 15 | `BedScriptAnswer`, `ApplyBedUse`, `RestFacts`, `CombatExitFacts`, `RestJump`; moon phase and calendar arithmetic | Session; World clock |
+| `AreaQuickSave`, `AreaSaveList` (Core and Godot), `AreaOptions` | 664, 495, 217 | 75, 25, 90 | `SettleScriptWorkForSave`, `QuickBusyReason`, `HeroSave`, `Summary`, `ApplyOptionChange` | Session |
+| `AreaMainMenu`, `AreaEarlyMenu`, `AreaCreationEditor`, `AreaFate` | 1 167, 405, 327, 164 | 350, 120, 60, 40 | `StartNewGame`, `NewGameRefusal`, `BeginSceneFlow`, `MainMenuCommand`, `DeferMenuCommand`, `LoadSaveSceneFlowAsync`, `ToggleFate` | Session (start and scene-flow state machine as a pure flow) |
+| `InterfaceModes`, `AreaGameBar`, `LevelMessages`, `Movies` | 347, 307, 264, 321 | 70, 120, 110, 60 | `WindowCanOpen`, `WindowRefusedForHero`, `RunBarButton`, `BarWindow`, `ShowLevelUps`, `FlushItemRefusalMessages`, `MovieRefusal`, `MovieTable` | Pres |
+| `AreaHover`, `AreaHoverWindow`, `AreaCombatHud`, `AreaFloaters` | 345, 233, 161, 354 | 160, 60, 70, 110 | `HoverAction`, `PressPickSpared`, `HoverCritterFacts`, `RefreshCombatHud`, `Float*`, `TickCasterDamage` | Pres (`HoverAction` as a pure function over facts) |
+| `World.cs` click and grid advance | 1 430 | 150 + 190 | `WorldRouteClick`, `WorldRouteClickMode0`, `AdvanceWorldGrid`, `PublishWorldAdvance` | Pres (click to intent), Session (advance) |
+| `SoundCallers` | 209 | 40 | `AiAlertedSound`, `PlayNpcFidgetBark`, `PlayNpcAttackBark` | Pres |
+
+About 1 000 more rule-like lines are small (a method or two each: logbook and fate-window refusals, schematic open-refusals,
+`AreaHoverWindow` alignment bands, `StatLines`, `WeaponBar` toggle, `MapNoteEntry`, `AreaRoofs` follow, `Gait`, `BarLights`) and are not
+listed row by row; each slice's first step re-reads the files of its system and lists them.
+
+**Stays in Godot, with the reason.** Click and key reading, picking, cameras (input); drawing of bodies, effects, art; window
+placement; HD kit and art loading; audio playback; launcher, process and IO; async load and swap. None owns a game decision.
+
+## 3. Smoke stages and their time
+
+Source: the run queue's `smoke-stages.jsonl` (the stage-time lines of ARC-DEV-399) read from the main checkout's queue folder
+(read only). Median of recorded runs, `n` runs. The stage times add up to about **1 350 s (22.5 min)** over 112 stages; each viewer
+process adds about 6 s outside the stages and the complete run starts about twenty of them. Three stages are about half of it:
+`container-click` 333 s (n=9), `walk` 209 s (n=16), `census` 114 s (n=9).
+
+| Stage | Median s | Stage | Median s | Stage | Median s |
+|---|---:|---|---:|---|---:|
+| container-click | 332 | death | 30 | encounters | 6.9 |
+| walk | 209 | item-aim | 22 | follower-home | 6.5 |
+| census | 114 | inv-carry | 13 | saved-runs | 6.5 |
+| slides | 89 | npc-throw | 13 | transfer | 5.7 |
+| map | 85 | movies | 10 | npc-shot | 5.7 |
+| npc-door | 75 | relight | 9 | scene | 5.6 |
+| talk-teleport | 71 | take-return | 8 | worldmap | 5.4 |
+| bar | 47 | report | 8 | ai-cast | 5.3 |
+| ai-cast-pass | 37 | resources | 7.6 | the other 86 stages | under 5 each |
+
+What a stage proves decides whether it can go headless. A stage that reads pixels, plays media or checks the window (`slides`, `movies`,
+`map` pixel samples, `relight`, `hd-text`, `perf`, `resources`, `menu` art, `worldmap` drawing, `report`) stays windowed: about 250 s of
+the 1 350. A stage that drives game state through the viewer and then reads game state back is a candidate.
+
+## 4. Migration plan
+
+Order is by windowed time freed per slice, then by risk. Each slice is one bounded PR (or two) in the Definition of Ready sense: at
+most three components, moves decisions behind a narrow `I…Live` or facts record (the MIG15 recipe), and adds the headless scenario
+or unit test that replaces the stage. A stage is **retired** only when its headless test asserts the same observation; a smoke that
+also proves drawing is kept as a one-assertion windowed stub or left in the `complete` run. The stage-to-slice mapping is from stage
+names and the sweeps' notes; each slice's first step confirms it by reading the stage.
+
+| Slice | Content | Target | Stages that become headless (median s) | Freed s | Risk |
+|---|---|---|---|---:|---|
+| **S0** | Census without the viewer: open every catalogue map through `AreaLoadOperation` and `WorldAssembly` in the quest kit; no rule moves | kit, `tests/Arcanum.TerrainViewer.Tests` (opt-in real data) | `census` 114 | 114 | Load failures in texture or art preparation are not seen; keep a windowed sample (3 maps) |
+| **S1** | Container, inventory, item use, loot, barter, doll and hotkey flow (2.2) | Session + Pres | `container-click` 332 (sample is about 120 s of it), `item-aim` 22, `inv-carry` 13, `take-return` 8, `doc-bank` 2.8, `creature-item` 2.9, `inv-ui` 1.4, and about ten stages under 1 s each (`inv-arrange`, `loot-room`, `loot-worn`, `container`, `barter`, `junk`, `disarm`, `pickpocket`, `altar`, `plants`) | about 385 | Largest. Click as the player does includes picking: the headless version drives `ObjectClickRequest`; the pick itself keeps one windowed sample |
+| **S2** | Map change, homecoming, transfer, stream window policy (2.1) | Session + World | `talk-teleport` 71, `teleport-follow` 4.7, `follower-home` 6.5, `follower-far` 4.9, `transfer` 5.7, `stream` 4.8, `roundtrip` 1.9, `debug-travel` 4.1, `encounters` 6.9, `walk` 209 (the route through window moves) | about 120 plus about 150 of `walk` | `walk` mixes routing with drawing the moved window; headless covers the move decisions and the route, not the drawing. The `AreaTransition` seed and companion-carry rules are original-behaviour code (`Arcanum.exe` read first) |
+| **S3** | Hero attack, combat mode, throw, knockdown, death, stealth, traps, turn-based (2.3) | Session + World | `death` 30, `npc-throw` 13, `npc-shot` 5.7, `knockdown` 4.2, `ranged` 1.6, `turn-based`, `ai-turn-based`, `weapon-hit`, `critter-fall`, `grenade`, `route-barrel` 4.5, `scene` (death part) | about 70 | Changes original-game mechanics: Opus review ([review model](../workflow/tasks.md#review-model)), oracle runs where the function has one |
+| **S4** | AI script hooks and damage, guard witnesses, scenery runs, projectiles (2.3, 2.4) | Session + World | `ai-cast-pass` 37, `ai-react` 4.1, `npc-object` 3.6, `npc-door` 75 (counted in full; only its door part is rule), `script-kill-pc` 1.9, `script-triggers` 1.3, `ai`, `ai-follower`, `npc-resident` 2.2, `fidget` 4.8 | about 130 | Overlaps the script-engine lane's files (`Arcanum.Scripting`/`World` item scripts): start after #4395-#4397 merge |
+| **S5** | Spell cast goal and queue, missiles, holds, traits (2.4) | Session + World | `cast` 3.4, `ai-cast` 5.3, `cast-multi`, `spell-end` 2.4, `spell-effects`, `trait-body` 3.6 (art part stays), `summon-*`, `created-scenery` | about 20 | Spell mechanics are original behaviour; small time gain, do after S3 |
+| **S6** | Companions, orders, dialog flow, created critters (2.5) | World + Session | `companion-click` 2.3, `kerghan-talk` 1.4, `healer-talk` 1.3, `spirit-talk`, `created-critter`, `script-critters` | about 10 | Largest part already runs in the quest kit (#4298, #4328); mostly deleting smoke duplicates |
+| **S7** | Menus, new game and save flow, options, game-bar button rules, interface modes (2.6) | Session + Pres | `bar` 47, `menu` 3.9, `saved-runs` 6.5, `save-resume`, `options`, `opening`, `premade` | about 60 | `bar` and `menu` also read pixels; headless covers the button decision tables, the windowed stub keeps one drawing check |
+| **S8** | Time, light, sleep and rest tick order; messages, hover and floater decisions, movies table (2.6) | Session + Pres | `sleep`, `bed`, `bed-blow`, `hover`, `floaters`, `life`, `level-up` messages | about 5 | Low; do last or fold into the others |
+
+Freed windowed time if every slice lands, as a soft upper bound (a stage may keep a one-assertion windowed stub, and about 280 s of it is `walk`, `bar` and `npc-door`, which also read drawing and may stay partly windowed): about 1 050 s of
+1 350 s (78 %), mostly from S0, S1, S2 (walk) and S4; the remaining 250 s are the drawing stages of section 3. S0 and S1 alone free
+about 500 s (37 %) and S0 needs no rule move. Every slice also removes the smoke code it retires (up to about 20 k lines
+of the 53 k in total).
+
+**Why this order.** S0 and S1 are the best value: the three heaviest stages are census and container-click (both nightly) and walk;
+S0 has no risk to rules. S2 comes next because `walk`, `talk-teleport` and the transfer stages are the next largest and the map-change
+rules are already mostly hosted in the session (`ChangeOfPlace` is the highest-value file in the sweep). S3 and S5 change original
+mechanics and are small in time, so they follow once the pattern is proven. S4 waits for the script-engine lane to finish its
+changes in the same files.
+
+**Common risks.**
+
+- *The same behaviour in two places.* Until a slice is finished the viewer and the headless test must call the same decision; each
+  slice keeps the old stage until the headless test asserts the same observation, then deletes it in the same PR.
+- *Parallel lanes.* S1, S2 and S4 touch files other lanes edit (`AreaInventory`, `ChangeOfPlace`, `Ai`); MIG15's lesson applies: slice by type
+  closure, not by file name, and merge a fresh `origin/main` before each PR.
+- *Original behaviour.* A rule that implements an original function keeps its `[OriginalFunction]` attribute and receipts when moved;
+  nothing is re-read unless the slice changes behaviour.
+- *Smoke selection table.* `tools/local_dev/smoke_zones.py` maps changed paths to zones; moving files changes which zones a diff
+  selects, so each slice updates the table and the `verify-pr` expectations (`test_launcher_sync.py` must pass).
+- *Quest kit drift.* The kit builds the hosts the viewer builds (`WorldAssembly`); a rule moved behind a viewer-only adapter would be
+  absent in the kit. A slice moves the rule and the adapter's facts record together.
+- *Estimates.* Rule-line figures and the stage mapping are from signatures and short reads; a slice may find less (or a stage that checks
+  pixels) and says so in its PR.
+
+## 5. ADR: where the game client lives (decided 2026-12-10)
+
+**Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move
+after S0-S2 in one quiet `git mv` step, debug modes in a thin separate tool project, names unchanged until the move, Core fold after.
+The decision and the answers to the four questions are the row
+[Where the game client lives](../architecture/decisions.md) in `docs/architecture/decisions.md`. The text below is the proposal as
+it was put to the owner.
+
+*Facts.* The packaged game is the export of `tools/terrain-viewer/Godot` (520 files, 119.8k lines; 45 % of it smoke and probes, which
+the player never runs). `src/Arcanum.Godot` (3.8k lines) is the HD review viewer with its own project, scene and export presets;
+`smoke_zones.py` says no smoke covers it. `tools/terrain-viewer/Core` (19.7k lines) is the viewer's Godot-free part; the test
+project `tests/Arcanum.TerrainViewer.Tests` is outside the root solution and is only required by `verify-pr` for diffs that touch
+World, Session or the viewer.
+
+*Options.*
+
+- **A. Leave as is.** The client stays in `tools/terrain-viewer`. No churn. The game keeps living under `tools/`, outside the root
+  solution, with its checks outside the root check set.
+- **B. Move the client into `src/Arcanum.Godot`, debug modes kept as tools (recommended, in two steps).** Step 1 (after S0-S2 have moved the
+  decisions out): game code (windows, drawing, input, HD kit, hosts' adapters) becomes `src/Arcanum.Godot`; the root solution builds it;
+  smoke stages, probes, self-tests, the QA overlay and the diagnostic modes stay under `tools/terrain-viewer` as a thin Godot project
+  that references `Arcanum.Godot`, so the player's export contains no smoke code. Step 2: `Arcanum.TerrainViewer.Core` folds into
+  `Arcanum.World`, `Arcanum.Presentation` or `Arcanum.Godot` by the type closure of its rows (about 400 rule-like lines go in
+  the slices). The existing HD review viewer becomes a debug mode of the same client.
+- **C. Move everything at once, now.** One mass `git mv` of 520 files and 133 files. Cheapest in calendar time, highest risk: every
+  parallel lane conflicts, the launcher (`GAME_ROLES`, `MODE_ROLES`, `ROLE_FLAGS`), `smoke_zones.py`, packaging and the export presets change in the
+  same PR, and no behaviour is verified between steps.
+
+*Recommendation (the owner may differ).* **B**, in order: slices S0-S2 first (they remove the churn-heavy rule files from the viewer),
+then a single quiet-window move of the game code (steps are `git mv` only, no behaviour change), then a follow-up for the Core fold.
+Reasons: the client is the product, `src/` is where products live, the root check set would build it, and the player's export would
+no longer carry smoke code.
+
+*Questions for the owner.* (1) A, B or C. (2) If B: move after S2 (recommended) or immediately. (3) Whether the debug modes
+stay in one Godot project with the client behind a switch or become the separate tool project of B. (4) Naming: the exported
+application and the Godot project keep the name `Arcanum.TerrainViewer` until the move.
+
+*Consequences of B to check when accepted.* Export presets and `./arcanum package` paths, `tools/local_dev/launch.py` roles and
+flags, `smoke_zones.py` triggers, `.worktreeinclude`, the Godot `.uid` files, documentation links (`docs_check.py`), and the
+locked-mode restore files (`packages.lock.json`) of both projects.
+
+## 6. Not decided here
+
+Nothing in this document changes behaviour or moves code. The owner accepted the plan on 2026-12-10 (section 5): the slices are filed
+as issues under epic [#4415](https://github.com/Simarglok/arcanum-steamwoven/issues/4415) (#4416-#4424, the client move #4425, the
+Core fold #4426), numbered by GitHub.

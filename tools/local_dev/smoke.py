@@ -83,8 +83,8 @@ BATTERY_MINUTES = 60.0  # a whole map battery (no stage list) runs about 2 minut
 # 25 s (declared with room for a loaded Mac); the self-test 24 s with a window and 12 s headless; the Crash Site smoke 98 s;
 # a project import 3 s warm; a viewer build 12 s warm, 45 s cold. The stages that stand out add their own time: `walk`
 # 525 s (72 window moves) and `container-click` on the town 675 s in full, and about a fifth of that as a sample (ARC-DEV-395:
-# the default; the sampled figures are estimates, not measured); `census` is every map of the catalogue and was not
-# measured: an assumption.
+# the default; the sampled figures are estimates, not measured); `census` is a windowed sample of three maps since ARC-DEV-4416 (the
+# catalogue itself runs headless in AreaMapCensusRealDataTests) and takes 12 s (measured), so it is no slow stage.
 SLIDES_SKIP_SECONDS = 90.0  # ARC-DEV-3116: `slides` with the movies ended by the key skip (measured 89 s; about 232 s with every movie played to its end)
 RUN_SECONDS = 20.0  # a viewer run with no stage on top of it
 STAGE_SECONDS = 3.0  # each cheap stage, with room for the dearer ones (opening 13 s, perf 16 s)
@@ -93,7 +93,7 @@ CRASH_SITE_SECONDS = 110.0
 SELF_TEST_SECONDS = {"window": 30.0, "quick": 15.0}
 BUILD_SECONDS, IMPORT_SECONDS = 30.0, 5.0
 IMPORT_MINUTES = 30.0  # a first import of a new checkout is not the warm 3 s (the limit the headless run had)
-SLOW_STAGES = {"walk": 540.0, "container-click": 700.0, "census": 900.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
+SLOW_STAGES = {"walk": 540.0, "container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
 SAMPLED_SLOW_SECONDS = {"walk": 100.0, "container-click": 120.0, "slides": SLIDES_SKIP_SECONDS}  # as the sample they run by default
 
 

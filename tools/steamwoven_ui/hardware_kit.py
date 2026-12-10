@@ -4,6 +4,7 @@ their plugs, and three small selection frames (arts 198 222 231 232 233 367 670 
 
     python3 -B tools/steamwoven_ui/hardware_kit.py plan
     python3 -B tools/steamwoven_ui/hardware_kit.py rule  [--only PART,...] [--dry-run] [--frames DIR] [--local-root DIR]    (the masters and their rule records)
+    python3 -B tools/steamwoven_ui/hardware_kit.py shadow [--dry-run] [--out DIR] [--local-root DIR]                        (ARC-UI-4388: the whole lens rings of the masters get their shadow, 354 -> 378 px)
     python3 -B tools/steamwoven_ui/hardware_kit.py sheet --out FILE [--zoom N] [--frames DIR] [--local-root DIR]            (before / after composite with English labels, needs ImageMagick)
     python3 -B tools/steamwoven_ui/hardware_kit.py self-test
 
@@ -13,7 +14,9 @@ The rules (TRD SWI-KIT, the owner's rules: the original's muted palette and ligh
   where the circle touches its edge). Its MATERIAL is polished, cast brass (owner 2026-11-25: narrow sharp highlights, alternating light and dark reflections round the circle, fine metal grain, warm copper reflections): the body tone and the grain are the kit's
   approved brass, the rings of the HUD (#3259) and the menu sockets (#3260) unrolled along their circumference (the two details end to end, longer than the lens ring, so nothing repeats; their slow light is removed, only the grain is kept); the light is
   analytic: a sharp highlight ridge at the top left, a broad sheen, whole-harmonic reflection bands with sharp edges, a copper reflection at the bottom right, a narrow dark chamfer with a thin bright edge along the inner side, a roll-off (no dark outline) at the
-  outer side. Parts: `hardware.lens_ring` (354 x 354, the circle open), `hardware.lens_ring_filled` (with the dark fill of art 367) and the eight lens arts' rows, the same ring cut to the art's own 318 x 318 square (a drop-in for the old art; cut where the old art cut it).
+  outer side. Parts: `hardware.lens_ring` (378 x 378: the ring on the art's square plus 30 px each side, with its shadow, the circle open), `hardware.lens_ring_filled` (with the dark fill of art 367) and the eight lens arts' rows, the same ring cut to the art's own 318 x 318 square (a drop-in for the old art; cut where the old art cut it).
+  **The ring's shadow** (ARC-UI-4388, owner 2026-12-10: one definition for every window that draws the part, none in a background): `hardware.lens_ring` and `_filled` are 378 x 378 and hold a black shadow under the brass (`with_shadow`, `RING_SHADOW_*`), measured
+  on the original's four ring windows; the drop-in rows are the ring only.
 * **Slot inset** (`inset`): the ten hotkey slot arts are one inset (a dark shadow along the top and left, a light line along the bottom and right) over ten crops of the strip's wood. The inset is the mean of the ten, each normalised by its own wood, so the
   wood cancels; the part holds only what is not wood: the shadow as black with the original's depth as alpha, the edge lines in their own colour, and a transparent middle (the strip's wood shows through). The ten parts are one picture.
 * **Slot wood** and **plug** (`wood`, `plug`): the five maintain slots of the top strip are openings in the strip art, so their back and their plug are wood: a crop of the strip's own wood, flipped to differ, shaded by the original's smooth light
@@ -46,7 +49,7 @@ except ImportError:  # run as a script
     import pngio  # type: ignore
     import prompt_library  # type: ignore
 
-TOOL_VERSION = 1
+TOOL_VERSION = 2
 BATCH = "B-HARDWARE"
 GRID = 6
 LABEL_FONT = "/System/Library/Fonts/Supplemental/Arial.ttf"   # the labels of a composite are English (project rule)
@@ -55,6 +58,13 @@ MANIFEST = HERE / "kit.json"
 # the lens ring
 RING_WIDTH_MAX = 5.0          # the widest band the part's canvas holds (LENS_PAD master px round the circle); a trial build (`rule --ring-width`) goes from 1 up to it
 RING_WIDTH = 3.4              # the ring's brass band, original px: the owner's choice B of the thickness trial (ARC-UI-3296; the first build was 5.0; the original's brass is 2.8 at half height); the inner edge stays on the lens circle
+# the ring's shadow (ARC-UI-4388, owner 2026-12-10): ONE definition for every window that draws `hardware.lens_ring`, drawn with the ring (a black layer under the brass in the part's own picture), not baked into any background.
+# Measured on the original's four ring windows (inventory, character sheet, logbook, schematics; a joint fit of the wood's multiplier outside the ring, 2026-12-10): a hard crescent below and to the right,
+# the ring's outer disc shifted by (0.55, 2.35) original px, edge softness 0.3 px (sigma), the wood darkened by 0.78 at the full shadow (a multiplier of 0.22; spread of the four windows 0.66 to 0.86); none in the opening.
+RING_SHADOW_DX, RING_SHADOW_DY = 0.55, 2.35   # original px: the shadow disc's offset from the ring's outer circle (right, down: light from the top left)
+RING_SHADOW_SIGMA = 0.3                       # original px: the Gaussian softness of the shadow's edge
+RING_SHADOW_STRENGTH = 0.78                   # the shadow's alpha (black) at full coverage
+RING_SHADOW_CLEAR = 1.0                       # master px: the shadow starts this far outside the opening's edge (the ring's own anti-aliased inner edge must not sit on a dark ground)
 LENS_PAD = 18                 # master px added on every side of a lens art's square so the ring is whole (3 grid steps)
 BRASS_ROWS = 18               # rows of the brass texture a band is made of (the kit's HUD and socket rings are 18 master px wide); a narrower band compresses them, light and grain with it
 # the approved brass of the kit the ring's grain is taken from: the HUD socket ring (#3259) and the menu socket ring (#3260), each a circle of brass; (part, first row of a band of BRASS_ROWS rows, counted from the centre)
@@ -100,9 +110,11 @@ BY_ID = {p.ident: p for p in PARTS}
 LENS_ARTS = tuple(p for p in PARTS if p.family == "lens")
 LENS_BASE = 318                # a lens art's master square (89 units); the whole ring is LENS_BASE + 2 * LENS_PAD
 LENS_WHOLE = (LENS_BASE + 2 * LENS_PAD, LENS_BASE + 2 * LENS_PAD)
+RING_PAD = 30                  # master px of the whole ring parts (`hardware.lens_ring`, `_filled`) beyond the lens art's square: the shadow's canvas (5 grid steps; 378 px, 105 units, divisible at every baked step)
+RING_WHOLE = (LENS_BASE + 2 * RING_PAD, LENS_BASE + 2 * RING_PAD)
 INSET_ARTS = tuple(p for p in PARTS if p.family == "inset")
 FAMILY_NOTE = {
-    "lens_whole": "the whole lens ring: analytic shape (3.4 px band), polished brass with the kit's approved brass grain and tone; the art's square plus 18 px each side, centred; circle open or dark-filled",
+    "lens_whole": "the whole lens ring: 3.4 px band of polished brass (kit tone and grain) with its own shadow under it (ARC-UI-4388); the art's square plus 30 px each side, centred; circle open or dark-filled",
     "lens": "the lens art's square with the ring of hardware.lens_ring on it (drop-in for the old art, cut where the old art cut it); no wood corners, circle open",
     "inset": "the hotkey slot's inset by rule from the ten slot arts: shadow top and left, light line bottom and right, the middle open for the strip's wood",
     "wood": "the maintain slot's wood: a crop of the strip's wood shaded by the original's smooth light (the slot is an opening in the strip art)",
@@ -380,6 +392,48 @@ def render_ring(radius: float, material: dict, size: tuple[int, int], fill: tupl
     return out
 
 
+def ring_shadow_alpha(dx: float, dy: float, dist: float, inner: float, outer: float, scale: float, shadow: tuple[float, float, float, float]) -> float:
+    """The alpha of the ring's black shadow at the master pixel (dx, dy from the ring's centre, `dist` away): the disc of the ring's outer edge shifted by (dx, dy) original px, its edge a Gaussian of sigma original px
+    (the normal distribution function of the distance from the shifted edge), scaled by the strength; none in the opening (up to RING_SHADOW_CLEAR master px outside its edge)."""
+    sx, sy, sigma, strength = shadow
+    if dist <= inner + RING_SHADOW_CLEAR:
+        return 0.0
+    rho = math.hypot(dx - sx * scale, dy - sy * scale)
+    z = (outer - rho) / (max(sigma, 0.05) * scale)
+    if z < -4.0:
+        return 0.0
+    return strength * 0.5 * math.erfc(-z / math.sqrt(2.0))
+
+
+def with_shadow(ring: pngio.Image, radius: float, size: tuple[int, int] = RING_WHOLE, shadow: tuple[float, float, float, float] = (RING_SHADOW_DX, RING_SHADOW_DY, RING_SHADOW_SIGMA, RING_SHADOW_STRENGTH)) -> pngio.Image:
+    """A ring-only picture (`render_ring` at LENS_WHOLE, the circle of `radius` original px open) on the canvas `size`, centred, with the ring's black shadow under the brass: one picture, the part's. The brass pixels are the ring's own
+    (the shadow is added under them, straight colour of the pair); outside the ring and its shadow the picture is clear."""
+    w, h = size
+    if (w - ring.w) % 2 or (h - ring.h) % 2 or w < ring.w or h < ring.h:
+        raise KitError(f"a ring of {ring.w}x{ring.h} does not centre on a canvas of {w}x{h}")
+    ex, ey = (w - ring.w) // 2, (h - ring.h) // 2
+    s = (ring.w - 2 * LENS_PAD) / (2 * radius)             # master px per original px
+    inner, outer = radius * s, (radius + RING_WIDTH) * s
+    out = pngio.Image.blank(w, h)
+    for my in range(h):
+        for mx in range(w):
+            dx, dy = mx + 0.5 - w / 2.0, my + 0.5 - h / 2.0
+            shade = ring_shadow_alpha(dx, dy, math.hypot(dx, dy), inner, outer, s, shadow)
+            rx, ry = mx - ex, my - ey
+            r = g = b = 0
+            a = 0
+            if 0 <= rx < ring.w and 0 <= ry < ring.h:
+                r, g, b, a = ring.pixel(rx, ry)
+            if shade <= 0 and not a:
+                continue
+            alpha = a / 255.0
+            total = alpha + shade * (1 - alpha)
+            k = alpha / total if total else 0.0
+            i = (my * w + mx) * 4
+            out.data[i:i + 4] = bytes((int(round(r * k)), int(round(g * k)), int(round(b * k)), int(round(total * 255))))
+    return out
+
+
 # --- slot inset ---------------------------------------------------------------------------------------------------------------------------
 
 def normalised_mean(images: list[pngio.Image]) -> list[tuple[float, float, float]]:
@@ -538,9 +592,12 @@ def build_part(part: Part, frames: Path, masters: Path, size: tuple[int, int], c
                 raise KitError(f"{part.ident}: the original's fill is not opaque")
             fill = (r, g, b)
         radius = cache["hole"][2]
-        whole = render_ring(radius, cache["brass"], LENS_WHOLE, fill)
-        image = whole if part.family == "lens_whole" else whole.crop(LENS_PAD, LENS_PAD, LENS_BASE, LENS_BASE)
-        return image, {"circle_radius": round(radius, 2), "fill": list(fill) if fill else None, "pad": LENS_PAD, "ring_width": RING_WIDTH, "brass_rows": BRASS_ROWS, "grain": GRAIN,
+        if part.family == "lens_whole":     # the whole ring carries its shadow (ARC-UI-4388); the drop-in rows below are the art's square, ring only
+            image = with_shadow(render_ring(radius, cache["brass"], LENS_WHOLE, fill), radius)
+        else:
+            image = render_ring(radius, cache["brass"], LENS_WHOLE, fill).crop(LENS_PAD, LENS_PAD, LENS_BASE, LENS_BASE)
+        return image, {"circle_radius": round(radius, 2), "fill": list(fill) if fill else None, "pad": RING_PAD if part.family == "lens_whole" else LENS_PAD, "ring_width": RING_WIDTH,
+                       "shadow": {"dx": RING_SHADOW_DX, "dy": RING_SHADOW_DY, "sigma": RING_SHADOW_SIGMA, "strength": RING_SHADOW_STRENGTH} if part.family == "lens_whole" else None, "brass_rows": BRASS_ROWS, "grain": GRAIN,
                        "brass_sources": [list(x) for x in BRASS_SOURCES], "brass_sha256": cache["brass"]["sha256"], "shape_from": f"{LENS_ARTS[0].art}-{LENS_ARTS[0].name}/f0 (the circle)"}
     if part.family == "inset":
         if "inset" not in cache:
@@ -584,7 +641,7 @@ def gates(part: Part, image: pngio.Image, size: tuple[int, int]) -> list[str]:
         for y in range(1, h - 1):
             for x in range(1, w - 1):
                 a = alpha[y * w + x]
-                if 0 < a < 250 and all(alpha[(y + dy) * w + x + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
+                if 0 < a < 250 and all(alpha[(y + dy) * w + x + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)) and image.pixel(x, y)[:3] != (0, 0, 0):   # the ring's black shadow is translucent by design
                     hollow += 1
         limit = 0.30 if part.family.startswith("lens") else 0.0   # a lens's soft edges (the inner anti-alias, the outer fade) are translucent by design, a flat detail's are not inside it
         if drawn and hollow > limit * drawn:
@@ -634,7 +691,7 @@ def cmd_rule(args: argparse.Namespace) -> int:
     for part in PARTS:
         if only and part.ident not in only:
             continue
-        size = LENS_WHOLE if part.family == "lens_whole" else master_of(part.ident, manifest)
+        size = RING_WHOLE if part.family == "lens_whole" else master_of(part.ident, manifest)
         image, extra = build_part(part, frames, masters, size, cache)
         failures = gates(part, image, size)
         if failures:
@@ -676,7 +733,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
         strip = masters / "board.inttop.png"
         wood = work / "wood.png"
         run(["magick", str(strip), "-crop", "126x126+878+12", "+repage", str(wood)])
-        sets = (("Lens ring drop-in rows (the art's own square: no wood corners, the circle open, the ring brass band 3.4 px; the whole 354 px ring is hardware.lens_ring)", ["hardware.pcwincvr", "hardware.lns_loot", "hardware.optionspclens", "hardware.schm_pc_lens"], 318),
+        sets = (("Lens ring drop-in rows (the art's own square: no wood corners, the circle open, the ring brass band 3.4 px; the whole 378 px ring with its shadow is hardware.lens_ring)", ["hardware.pcwincvr", "hardware.lns_loot", "hardware.optionspclens", "hardware.schm_pc_lens"], 318),
                 ("Hotkey slot insets (the strip's wood shows through the middle)", ["hardware.hkslt0", "hardware.hkslt5"], 114),
                 ("Maintain slot wood and plugs (top strip)", ["hardware.splslt1", "hardware.splslt3", "hardware.sp_plugged1", "hardware.sp_plugged4"], 126),
                 ("Selection frames and roller", ["hardware.portrait_highlight", "hardware.portselect", "hardware.rollertemplate"], 240))
@@ -722,6 +779,29 @@ def cmd_sheet(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_shadow(args: argparse.Namespace) -> int:
+    """ARC-UI-4388: puts the ring's shadow under the two whole rings of a masters folder that holds them ring-only (354 x 354, the accepted ones of ARC-UI-3296) and writes the 378 x 378 parts to --out (default: the folder itself)."""
+    local = args.local_root
+    frames = args.frames or local / "census" / "frames"
+    masters = local / "masters"
+    out = args.out or masters
+    radius = hole_of(read_frame(frames, LENS_ARTS[0]))[2]
+    for part in (BY_ID["hardware.lens_ring"], BY_ID["hardware.lens_ring_filled"]):
+        ring = pngio.read(masters / f"{part.ident}.png")
+        if (ring.w, ring.h) != LENS_WHOLE:
+            raise KitError(f"{part.ident}: {ring.w}x{ring.h}, a ring-only master of {LENS_WHOLE[0]}x{LENS_WHOLE[1]} is expected (one that already holds its shadow is {RING_WHOLE[0]}x{RING_WHOLE[1]})")
+        image = with_shadow(ring, radius)
+        failures = gates(part, image, RING_WHOLE)
+        if failures:
+            raise KitError(f"{part.ident}: " + "; ".join(failures))
+        print(f"{part.ident}: {image.w}x{image.h} with its shadow {sha256_hex_short(pngio.encode(image))}")
+        if not args.dry_run:
+            out.mkdir(parents=True, exist_ok=True)
+            pngio.write(out / f"{part.ident}.png", image)
+    print("HARDWARE KIT shadow PASS" + (" (dry run, nothing written)" if args.dry_run else ""))
+    return 0
+
+
 def cmd_self_test(args: argparse.Namespace) -> int:
     code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_hardware_kit"], cwd=HERE.parents[1]).returncode
     print("HARDWARE KIT self-test " + ("PASS" if code == 0 else "FAIL"))
@@ -731,7 +811,7 @@ def cmd_self_test(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("plan", cmd_plan), ("rule", cmd_rule), ("sheet", cmd_sheet), ("self-test", cmd_self_test)):
+    for name, fn in (("plan", cmd_plan), ("rule", cmd_rule), ("shadow", cmd_shadow), ("sheet", cmd_sheet), ("self-test", cmd_self_test)):
         s = sub.add_parser(name)
         s.set_defaults(fn=fn)
         s.add_argument("--only")

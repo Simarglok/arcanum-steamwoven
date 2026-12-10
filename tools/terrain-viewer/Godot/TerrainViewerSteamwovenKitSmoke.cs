@@ -120,7 +120,7 @@ public partial class TerrainViewerApp
                     image.Fill(new Color(0, 0, 0, 0));
                     image.FillRect(new Rect2I(baked / 4, bakedHeight / 4, baked / 2, bakedHeight / 2), colour);
                 }
-                else if (id == AreaKitLens.RingPart || id == AreaKitLens.FilledRingPart)  // ARC-UI-3296: a ring of the part's shape (radii 159 to 177 of 354 px), open inside and outside
+                else if (id == AreaKitLens.RingPart || id == AreaKitLens.FilledRingPart)  // ARC-UI-3296: a ring of the part's shape (radii 159 to 177 of 378 px), open inside and outside
                 {
                     image.Fill(new Color(0, 0, 0, 0));
                     for (var py = 0; py < bakedHeight; py++)
