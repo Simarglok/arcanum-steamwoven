@@ -8,6 +8,11 @@ and shows as a second ring beside the first. For each button this tool finds, in
 button's centre, the pixels that are darker than their own row of wood by more than `DROP` (the wood's grain runs along the rows) and paints them with
 that wood (the row's upper-quartile colour of the same neighbourhood), 3 master px wider than the dark mask so no edge stays. Nothing outside the ring of
 radii is touched. `--report` prints the dark pixels per button before and after. Reads and writes local files only; no art in git.
+
+ARC-UI-4390 (`--top`, `board.inttop`): the two round buttons of the top strip have the other kind of remnant: a brass crescent of the original's socket ring that
+stays at the edge of the board's opening, on the outer side of each button, and shows between the dark disc of the button and the brass ring the strip lays over it.
+For each of the two buttons this finds the brass pixels (`BRASS_R`, `BRASS_RB`) in the ring of radii `TOP_INNER` to `TOP_OUTER` units around the button's centre, widens them by
+`TOP_GROW` master px and paints each with the median colour of the board's own non-brass pixels at the opening's edge, so the filled crescent reads as the dark well of the rest of the opening. Nothing outside the ring of radii and no transparent pixel is touched.
 """
 from __future__ import annotations
 
@@ -32,6 +37,12 @@ DROP = 22.0       # luma below the row's wood (the natural grain reaches about 1
 WINDOW = 10.0     # units: half the row stretch the wood is read over
 GROW = 3          # master px
 HOLE_ALPHA = 128  # alpha below this is the opening or outside the board: not wood
+# ARC-UI-4390: the top strip's two round buttons (the 23-unit art's middle, original units from the strip's corner: Fate Points 157, 9 and Sleep 605, 9).
+TOP_CENTRES = ((168.5, 20.5), (616.5, 20.5))
+TOP_INNER, TOP_OUTER = 8.0, 15.5   # units around a button's centre: the brass crescent lies at the opening's edge, about 10.5
+BRASS_R, BRASS_RB = 110, 60        # brass: red at least this, red minus blue at least that (the board's wood stays below both)
+TOP_GROW = 3                       # master px
+TOP_WELL = 12.5                    # units: the board's pixels inside this radius (and outside the brass) give the colour the crescent is painted with
 
 
 @dataclass(frozen=True)
@@ -97,16 +108,47 @@ def clean(image: pngio.Image, centres=CENTRES, drop: float = DROP) -> Result:
     return Result(out, tuple(before), tuple(after))
 
 
+def is_brass(p: tuple[int, int, int, int]) -> bool:
+    return p[3] >= HOLE_ALPHA and p[0] >= BRASS_R and p[0] - p[2] >= BRASS_RB
+
+
+def clean_brass(image: pngio.Image, centres=TOP_CENTRES) -> Result:
+    """ARC-UI-4390: fills the brass crescent at each button's opening with the board's opposite side (see the module doc). `dark_before` / `dark_after` count brass pixels in the zones."""
+    out = pngio.Image(image.w, image.h, bytearray(image.data), image.source_alpha)
+    before, after = [], []
+    for ux, uy in centres:
+        cx, cy = ux * MASTER_PER_UNIT, uy * MASTER_PER_UNIT
+        zone = _zone(image, cx, cy, TOP_INNER, TOP_OUTER)
+        brass = {(x, y) for x, y in zone if is_brass(image.pixel(x, y))}
+        before.append(len(brass))
+        grown = set()
+        for x, y in brass:
+            for dx in range(-TOP_GROW, TOP_GROW + 1):
+                for dy in range(-TOP_GROW, TOP_GROW + 1):
+                    grown.add((x + dx, y + dy))
+        zone_set = set(zone)
+        # The well the crescent sits in is the opening's dark edge: its colour is the median of the board's own non-brass pixels at the opening's edge (radii `TOP_INNER` to the crescent's reach).
+        near = [image.pixel(x, y) for x, y in zone if (x, y) not in grown and math.hypot(x + 0.5 - cx, y + 0.5 - cy) / MASTER_PER_UNIT < TOP_WELL]
+        if near:
+            fill = tuple(sorted(p[k] for p in near)[len(near) // 2] for k in range(3))
+            for x, y in sorted(grown & zone_set):
+                i = (y * out.w + x) * 4
+                out.data[i:i + 3] = bytes(fill)
+        after.append(sum(1 for x, y in zone if is_brass(out.pixel(x, y))))
+    return Result(out, tuple(before), tuple(after))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("source")
     parser.add_argument("out")
     parser.add_argument("--report", action="store_true")
+    parser.add_argument("--top", action="store_true", help="the top strip's board.inttop: fill the brass crescent at its two round buttons (ARC-UI-4390)")
     args = parser.parse_args(argv)
-    result = clean(pngio.read(args.source))
+    result = (clean_brass if args.top else clean)(pngio.read(args.source))
     pngio.write(args.out, result.image)
     if args.report:
-        print("dark pixels per button before:", result.dark_before, "after:", result.dark_after)
+        print(("brass" if args.top else "dark") + " pixels per button before:", result.dark_before, "after:", result.dark_after)
     return 0
 
 
