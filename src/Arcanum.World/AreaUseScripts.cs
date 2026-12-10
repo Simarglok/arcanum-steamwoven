@@ -2661,8 +2661,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             if (Row(item) is null && !IsPrototypeItem(item)) return Early(AreaScriptedUseOutcome.Refused, "the item is not a row of a loaded map");
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, item, _itemUser ?? Pc, target is null ? null : target == AreaScriptHost.PcCode ? Pc : new ScrObjectRef(_shownMap, target)), this, new() { Rules = Remember(rules), Admission = Admission });
-            var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, item), item, takesDialog: false);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, item, _itemUser ?? Pc, target is null ? null : target == AreaScriptHost.PcCode ? Pc : new ScrObjectRef(_shownMap, target)), this, ObjectImmediateRun(rules, out var scope));
+            var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, item), item, takesDialog: false, immediate: scope);
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } asked }) _world!.RequestHeroTeleport!(asked);
             return finished;
         }
@@ -3108,10 +3108,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         LastReaction = _world!.ScriptReaction!(request.Object.Code, request.Value, request.Change == ScrObjectStateChange.SetReaction);
 
     // ARC-SCRIPT-4090 (ledger NSC1, IAR1-IAR3): the options of an object-point run of this host. Its adjust reaction toward the PC applies inside the action, as the
-    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Item use and deferred-call
-    // runs keep every effect collected, as does an examine probe; the heartbeat, new-sector, tile, sector and slide runs use ImmediateRun.
+    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Only an examine probe keeps
+    // every effect collected; every run of this host, the item use included (IAT19), uses ImmediateRun.
     /// <summary>ARC-SCRIPT-4370 (ledger IAT17): the options of an object-point run of the plain points (use, trap use, examine, catching thief, caught thief, will KOS, leader sleeping, danger, combat pass, leader killing, unlock, raise) as one immediate run:
-    /// every effect group applies at its line through this host's own paths, in action order, and <paramref name="scope"/> goes to <see cref="Finish"/> as <c>immediate:</c>. ARC-SCRIPT-4371 (IAT18): the points whose finish nests a death or break script (dying, bust, destroy point, taking damage, hit, critical hit, miss, drop, critter hits) use it too; the item-use runs (#4372: this host's `RunItemUse` and the session item host) stay collected.</summary>
+    /// every effect group applies at its line through this host's own paths, in action order, and <paramref name="scope"/> goes to <see cref="Finish"/> as <c>immediate:</c>. ARC-SCRIPT-4371 (IAT18): the points whose finish nests a death or break script (dying, bust, destroy point, taking damage, hit, critical hit, miss, drop, critter hits) use it too; ARC-SCRIPT-4372 (IAT19): so does the item use (`RunItemUse`); the session-level item host is not this host's.</summary>
     private ScrRunOptions ObjectImmediateRun(ScrRuleProfile rules, out ImmediateScope scope) => ImmediateRun(rules, scope = new ImmediateScope(_removalMessages.Count));
 
     /// <summary>ARC-SCRIPT-4358: what one immediate run (heartbeat, new-sector, tile, sector, slide) of this host keeps apart from the others, so a run nested in it (a script an at-line request raised) cannot take or leak its failure: where its

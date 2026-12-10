@@ -168,6 +168,8 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00952npcadjust.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Attachee, -1), N(300))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Attachee, -1), N(50))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00953flagadjustkill.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2354))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2355))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00954adjustrefused.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-50))), Do(RunDefault)));
+            // ARC-SCRIPT-4372 (IAT19): 955, the item-use run's own kill: adjust stat, story write, then a kill of the extra object (the item cursor's target).
+            Write("scr/00955adjuststorykillextra.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.Kill, ((byte)12, -1))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -805,7 +807,8 @@ public sealed partial class AreaWorldObjectScriptTests
                 Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(refused));
                 Assert.IsFalse(AreaUseScriptHost.NpcItemUseGoesOn(refused));
             }
-            Assert.AreEqual((false, 0), (host.GlobalFlag(40), queued.Count), "nothing of a refused run applies");
+            // ARC-SCRIPT-4372 (IAD4): the flag line before the refused teleport applied at its line; only the teleport itself is refused (nothing queued).
+            Assert.AreEqual((true, 0), (host.GlobalFlag(40), queued.Count), "a line before the refused teleport applied at its line");
             Assert.IsNull(transfers.Pending);
 
             answer = null;

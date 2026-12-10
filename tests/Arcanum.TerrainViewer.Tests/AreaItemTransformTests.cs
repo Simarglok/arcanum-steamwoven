@@ -131,7 +131,7 @@ public sealed class AreaItemTransformTests
     [DataRow(SessionItemType.Food, false, false, DisplayName = "an item in use that is no generic item")]
     [DataRow(SessionItemType.Generic, true, false, DisplayName = "a new prototype with a get script")]
     [DataRow(SessionItemType.Generic, false, true, DisplayName = "no item prototype")]
-    public void A_transform_the_host_cannot_make_leaves_the_run_unapplied_whole(SessionItemType type, bool getScript, bool unknown)
+    public void A_transform_the_host_cannot_make_refuses_the_run_and_keeps_the_lines_before_it(SessionItemType type, bool getScript, bool unknown)
     {
         WithContent(content =>
         {
@@ -141,7 +141,8 @@ public sealed class AreaItemTransformTests
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
             StringAssert.Contains(ran.Detail, "transform of");
             Assert.IsFalse(session.IsItemDestroyed(Entity(6)));
-            Assert.IsFalse(AreaUseScriptHost.NpcOff(session, 1, AreaUseScriptHost.EntityId(npc), 0), "the toggle before it was not applied");
+            // ARC-SCRIPT-4372 (IAD4): the toggle line before the refused transform applied at its line.
+            Assert.IsTrue(AreaUseScriptHost.NpcOff(session, 1, AreaUseScriptHost.EntityId(npc), 0), "the toggle before it applied at its line");
         });
     }
 
