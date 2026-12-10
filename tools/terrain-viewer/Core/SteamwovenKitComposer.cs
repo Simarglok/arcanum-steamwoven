@@ -351,13 +351,22 @@ public static class SteamwovenKitTable
     /// <summary>
     /// ARC-UI-3341 (#3272, <c>tools/steamwoven_ui/small_kit.py</c>): the flat small controls a window draws whole from the kit, by the art the window shows: the window, the plate part and its master size. <c>plate.&lt;name&gt;</c> is the idle face,
     /// <c>plate.&lt;name&gt;_pressed</c> and <c>plate.&lt;name&gt;_hover</c> the other two; each face takes the art's place alone (never over the idle face: the ink of the schematic arrows has a soft edge that would double). The arts are the schematics
-    /// tab of the character sheet (568) and the schematic window's page arrows (372, 373).
+    /// tab of the character sheet (568), the schematic window's page arrows (372, 373) and its eight discipline tabs (ARC-UI-4331).
     /// </summary>
     public static IReadOnlyDictionary<int, SteamwovenKitFaceSpec> WindowFaces { get; } = new Dictionary<int, SteamwovenKitFaceSpec>
     {
         [568] = new(SteamwovenKitWindow.Character, "plate.char_schem_skills", 114, 114),
         [AreaSchematicWindowLayout.PreviousArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_larrow", 66, 78),
         [AreaSchematicWindowLayout.NextArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_rarrow", 66, 78),
+        // ARC-UI-4331: the eight discipline tabs of the schematic window (frame 0 idle, frame 1 the selected or pressed one; no hover frame).
+        [355] = new(SteamwovenKitWindow.Schematic, "plate.anatomical_tab", 96, 144),
+        [356] = new(SteamwovenKitWindow.Schematic, "plate.chemistry_tab", 96, 144),
+        [361] = new(SteamwovenKitWindow.Schematic, "plate.electrical_tab", 96, 144),
+        [362] = new(SteamwovenKitWindow.Schematic, "plate.explosives_tab", 96, 144),
+        [363] = new(SteamwovenKitWindow.Schematic, "plate.gunsmithy_tab", 96, 144),
+        [364] = new(SteamwovenKitWindow.Schematic, "plate.mechanical_tab", 96, 144),
+        [368] = new(SteamwovenKitWindow.Schematic, "plate.smithy_tab", 96, 144),
+        [369] = new(SteamwovenKitWindow.Schematic, "plate.theraputics_tab", 96, 144),
     };
 
     /// <summary>The glyph part of the bar button <paramref name="button"/> showing <paramref name="art"/>, or null when the art has none.</summary>
