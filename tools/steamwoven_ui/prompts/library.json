@@ -64,6 +64,7 @@
       "after": null
     },
     "B-BUTTONS-PARCHMENT": {"prompts": ["plate-schem-skills", "glyph-schem-arrows", "plate-schem-slab", "plate-schem-paper"], "after": null},
+    "BD-A": {"prompts": ["bd-inventory-wood"], "after": null},
     "BD-F": {"prompts": ["bd-schematic-wood", "bd-schematic-paper"], "after": null},
     "B-GAUGES": {
       "prompts": [
@@ -908,6 +909,7 @@
     {"id": "plate-schem-slab", "group": "part", "kind": "plate", "title": "Schematics skill button, the mottled stone slab under the parchment (art 568)", "file": "plate-schem-slab.txt", "size": [1254, 1254], "references": ["original", "sheet"], "screen": null, "batch": "B-BUTTONS-PARCHMENT", "notes": "ARC-UI-3272 (owner 2026-11-26): the raised stone only; the black edge lines and the pressed look by rule (small_kit.py)"},
     {"id": "plate-schem-paper", "group": "part", "kind": "plate", "title": "Schematics skill button, the bare torn parchment on the stone slab (art 568)", "file": "plate-schem-paper.txt", "size": [1254, 1254], "references": ["original", "sheet"], "screen": null, "batch": "B-BUTTONS-PARCHMENT", "notes": "ARC-UI-3272 (owner 2026-11-26): the bare paper with a torn edge; the symbol is taken from the plate-schem-skills sheet (small_kit.py)"},
     {"id": "bd-schematic-wood", "group": "part", "kind": "backdrop", "title": "Schematic window background, the bare wood (art 365)", "file": "bd-schematic-wood.txt", "size": [2880, 1440], "references": ["original", "sheet"], "screen": null, "batch": "BD-F", "notes": "ARC-UI-2933: method A, one item for the 800 x 400 zone; no kit part is baked into it (schematic_surface.py)"},
-    {"id": "bd-schematic-paper", "group": "part", "kind": "backdrop", "title": "Schematic window, the blank unruled parchment sheet (art 365)", "file": "bd-schematic-paper.txt", "size": [1920, 1374], "references": ["original"], "screen": null, "batch": "BD-F", "notes": "ARC-UI-2933: the HD sheet carries its ruling and the record hole, so the blank sheet is generated from it; outline, tone and component boxes are put back by rule (schematic_surface.py)"}
+    {"id": "bd-schematic-paper", "group": "part", "kind": "backdrop", "title": "Schematic window, the blank unruled parchment sheet (art 365)", "file": "bd-schematic-paper.txt", "size": [1920, 1374], "references": ["original"], "screen": null, "batch": "BD-F", "notes": "ARC-UI-2933: the HD sheet carries its ruling and the record hole, so the blank sheet is generated from it; outline, tone and component boxes are put back by rule (schematic_surface.py)"},
+    {"id": "bd-inventory-wood", "group": "part", "kind": "backdrop", "title": "Inventory family windows background, the bare wood (arts 221, 223, 234, 235)", "file": "bd-inventory-wood.txt", "size": [2880, 1440], "references": ["original"], "screen": null, "batch": "BD-A", "notes": "ARC-UI-2928: method A, one item for the 800 x 400 zone; no kit part is baked into it; family_backdrop.py cuts the eight BD-A masters from it"}
   ]
 }
