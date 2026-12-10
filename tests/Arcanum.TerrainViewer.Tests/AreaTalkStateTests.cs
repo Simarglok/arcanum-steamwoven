@@ -294,7 +294,7 @@ public sealed class AreaTalkStateTests
             var ran = talk.Use.RunPlaced(new(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(0, 0), -1, new(12, 20), 0, 0, 828), talk.Session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
             StringAssert.Contains(ran.Detail, "kill of pc needs a hero");
-            Assert.IsFalse(talk.Flag);
+            Assert.IsTrue(talk.Flag, "the flag after the kill applied at its line (ARC-SCRIPT-4359): the run goes on past a kill the host cannot plan, which is collected and refuses the run");
         });
     }
 

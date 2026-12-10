@@ -123,7 +123,23 @@ public sealed partial class AreaWorldObjectScriptTests
                 If(new(ScrCatalogue.Condition.ObjIsOpen, (PortalInVicinity, -1)), setFlag, nothing), Do(RunDefault)));
             Write("scr/00904lockkill.scr", Program(Do(new(ScrCatalogue.Action.SetLockState, (PortalInVicinity, -1), N(1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00905createkill.scr", Program(Do(new(ScrCatalogue.Action.CreateObject, N(10041), (Attachee, -1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
-            Write("scr/00906flagtransfer.scr", Program(Do(setFlag), Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Attachee, -1), (Player, -1))), Do(RunDefault)));
+            // A sound is collected (no group of this PR applies it at its line), so the transfer after it stays collected too.
+            Write("scr/00906flagtransfer.scr", Program(Do(new(ScrCatalogue.Action.PlaySound, N(5))), Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Attachee, -1), (Player, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4359 (IAT13): 910 to 918, the flag, variable, story, quest, rumor, gold and slot writes of a heartbeat run, each followed by the line that reads what it did (global flag 2350 is set when it reads the new state).
+            const byte GlobalVar = (byte)ScrValueKind.GlobalVariable, Local = (byte)ScrValueKind.LocalVariable;
+            Write("scr/00910flagkill.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2351))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00911flagread.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2352))), If(new(ScrCatalogue.Condition.GlobalFlag, N(2352)), new(ScrCatalogue.Action.Assign, (GlobalVar, 5), N(7)), nothing),
+                If(new(ScrCatalogue.Condition.Equal, (GlobalVar, 5), N(7)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00912storyread.scr", Program(Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.GetStoryState, (Local, 0))),
+                If(new(ScrCatalogue.Condition.Equal, (Local, 0), N(5)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00913questread.scr", Program(Do(new(ScrCatalogue.Action.SetPcQuestState, (Player, -1), N(1016), N(2))),
+                If(new(ScrCatalogue.Condition.PcQuestState, (Player, -1), N(1016), N(2)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00914rumorread.scr", Program(Do(new(ScrCatalogue.Action.SetRumor, N(1100), (Player, -1))),
+                If(new(ScrCatalogue.Condition.RumorKnown, (Player, -1), N(1100)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00915goldread.scr", Program(Do(new(ScrCatalogue.Action.AdjustGold, (Player, -1), N(-10))),
+                If(new(ScrCatalogue.Condition.HasGold, (Player, -1), N(385)), nothing, setFlag), Do(RunDefault)));
+            Write("scr/00916slotkill.scr", Program(Do(new(ScrCatalogue.Action.ChangeScript, (PortalInVicinity, -1), N(ScrPoint.Use), N(999))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00917variablekill.scr", Program(Do(new(ScrCatalogue.Action.Assign, (GlobalVar, 6), N(3))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
