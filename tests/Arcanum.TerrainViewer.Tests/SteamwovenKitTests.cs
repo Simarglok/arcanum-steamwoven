@@ -171,6 +171,31 @@ public sealed class SteamwovenKitTests
         }
     }
 
+    /// <summary>ARC-UI-4390: the two rings of the top strip (Fate Points 157, 9 and Sleep 605, 9, art 137, 23 units) stand on the dark disc of their buttons to half a device pixel on each axis.</summary>
+    [TestMethod]
+    [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
+    [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1366, 768, SteamwovenStep.Half)]
+    public void TopStripRingsStandOnTheirButtons(int width, int height, SteamwovenStep step)
+    {
+        (double X, double Y)[] buttons = [(157.0, 9.0), (605.0, 9.0)];
+        var plan = Plan(width, height);
+        var composed = SteamwovenKitComposer.Strip(plan, Full(step), AreaBarStrip.Top).Value!;
+        var spec = SteamwovenKitTable.Strips[AreaBarStrip.Top].Layers;
+        var rect = plan.Column.TopStrip;
+        var unit = (double)rect.Width / 800;
+        var rings = Enumerable.Range(0, spec.Count).Where(i => spec[i].Part == "hardware.hud_top_ring").ToList();
+        Assert.AreEqual(buttons.Length, rings.Count);
+        for (var k = 0; k < rings.Count; k++)
+        {
+            Assert.AreEqual(buttons[k], spec[rings[k]].Button, "ring " + k + " is anchored to its button");
+            var draw = composed.Layers[rings[k]].Rect;
+            var (openX, openY) = (draw.X + SteamwovenKitComposer.TopRingOpeningX / 108 * draw.Width, draw.Y + SteamwovenKitComposer.TopRingOpeningY / 108 * draw.Height);
+            var (centreX, centreY) = (Math.Floor(rect.X + buttons[k].X * unit + 0.5) + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftX) * unit, Math.Floor(rect.Y + buttons[k].Y * unit + 0.5) + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftY) * unit);   // the dark disc of the plate, not its alpha circle
+            Assert.IsTrue(Math.Abs(openX - centreX) <= 0.5 + 1e-6 && Math.Abs(openY - centreY) <= 0.5 + 1e-6, $"ring {k} at {width}x{height}: ({openX - centreX:F2}, {openY - centreY:F2}) px off its button");
+        }
+    }
+
     [TestMethod]
     [DataRow(3840, 2160, SteamwovenStep.One)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
@@ -946,7 +971,7 @@ public sealed class SteamwovenKitTests
                 Assert.IsTrue(layer.Clip.X >= rect.X && layer.Clip.Right <= rect.Right && layer.Clip.Y >= rect.Y && layer.Clip.Bottom <= rect.Bottom, layer.PartId);
                 // The layer starts where its master position says: the strip's corner plus the position in device pixels (rounded from the master pixels at the plan's scale).
                 var factor = (double)rect.Width / SteamwovenKitTable.CompositionMasterWidth;
-                if (laid.Button is null)   // an anchored ring stands by its button (BottomStripRingsStandOnTheirButtons), not by its grid position
+                if (laid.Button is null)   // an anchored ring stands by its button (BottomStripRingsStandOnTheirButtons, TopStripRingsStandOnTheirButtons), not by its grid position
                     Assert.IsTrue(Math.Abs(layer.Rect.X - (rect.X + (laid.MasterX) * factor)) <= 1 && Math.Abs(layer.Rect.Y - (rect.Y + (laid.MasterY) * factor)) <= 1, $"{layer.PartId} at ({laid.MasterX}, {laid.MasterY}) is at {layer.Rect}");
             }
             var gone = spec.Layers[0].Part;

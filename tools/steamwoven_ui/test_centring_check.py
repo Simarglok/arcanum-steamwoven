@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -174,6 +175,16 @@ class CentringTest(unittest.TestCase):
         self.assertIn(f"| play | {PART.name} | idle | 2560x1440 | 1 | +0.060, +0.000 | +0.060, +0.000 | FAIL |", text)
 
 
+def disc(size: int) -> pngio.Image:
+    """An opaque round dome filling a square face."""
+    image = pngio.Image(size, size, bytearray(size * size * 4))
+    for y in range(size):
+        for x in range(size):
+            if math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) < size / 2 - 0.5:
+                image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((30, 30, 20, 255))
+    return image
+
+
 def ring_master(size: int = 40, pocket_dx: int = 0) -> pngio.Image:
     """A square ring: an opaque frame with an enclosed transparent pocket (`pocket_dx` px right of the middle) and a transparent corner outside."""
     image = pngio.Image(size, size, bytearray(size * size * 4))
@@ -277,9 +288,90 @@ class RingTest(unittest.TestCase):
 
     def test_the_worst_row_is_the_failing_one_not_the_longest_inside_the_grid(self):
         grid = centring_check.RingRow("w", "hardware.hud_ring", 470, "s", (0.2, 0.2), (0.5, 0.5), None)
-        fail = centring_check.RingRow("w", "hardware.hud_ring", 470, "s", (0.25, 0.0), (0.6, 0.0), None)
+        fail = centring_check.RingRow("w", "hardware.hud_ring", 470, "s", (0.3, 0.0), (0.7, 0.0), None)
         self.assertTrue(grid.passed and not fail.passed)
         self.assertGreater(centring_check.severity(fail), centring_check.severity(grid))
+
+    def test_the_opening_is_the_inner_brass_edge_where_the_shadow_inside_it_is_lopsided(self):
+        """#4390: a ring whose dark inner shadow is thicker on one side has its pocket centre off the brass's: the brass circle is the opening."""
+        size, brass = 80, (200, 150, 60, 255)
+        image = pngio.Image(size, size, bytearray(size * size * 4))
+        for y in range(size):
+            for x in range(size):
+                r = math.hypot(x + 0.5 - 40, y + 0.5 - 40)
+                i = (y * size + x) * 4
+                inner_shadow = 20 if y + 0.5 < 40 else 20 - 8     # the shadow is thicker above: the pocket's edge stands lower on that side
+                if 24 <= r < 32:
+                    image.data[i:i + 4] = bytes(brass)
+                elif 24 - 6 <= r < 24:
+                    image.data[i:i + 4] = bytes((30, 25, 20, 255)) if r >= 24 - (inner_shadow - 14) else bytes((0, 0, 0, 0))
+        fraction = centring_check.opening(image)
+        self.assertAlmostEqual(40.0, fraction[0] * size, delta=0.3)
+        self.assertAlmostEqual(40.0, fraction[1] * size, delta=0.3)
+
+    def test_a_ring_is_measured_against_the_drawn_dome_of_its_plate_at_the_snapped_top_left(self):
+        """#4390: the plate's top left is snapped to whole pixels (halves up); the ring's opening is compared with its dome's circle there, not with the button's rectangle."""
+        plate = socket_check.Socketed("plate.test_button", (self.UNITS, self.UNITS), None, True, self.ART)
+        side = self.UNITS * 2.4
+        pngio.write(self.root / "baked" / "x1" / "plate.test_button.png", disc(42))
+        ring_side = side * 1.5
+        button = {"label": f"art {self.ART}", "x": 100.6, "y": 50.6, "w": side, "h": side}
+        kit_plate = {"label": plate.name, "x": 100.6, "y": 50.6, "w": side, "h": side, "shift": [0, 0]}
+        dome = (101 + side / 2, 51 + side / 2)           # snapped top left plus half the rectangle
+        ring = {"label": "hardware.hud_ring", "x": dome[0] - ring_side / 2, "y": dome[1] - ring_side / 2, "w": ring_side, "h": ring_side}
+        (self.root / "captures" / "play.json").write_text(json.dumps({"schema": 1, "window": "play", "size": [2560, 1440], "step": "x1", "kit": [ring, kit_plate], "art": [button]}))
+        rows, _ = centring_check.check_rings(self.root / "captures", self.root / "baked", {plate.name: plate})
+        self.assertAlmostEqual(0.0, rows[0].pixels[0], places=2)
+        self.assertAlmostEqual(0.0, rows[0].pixels[1], places=2)
+        self.assertEqual("idle", rows[0].state)
+
+    def test_the_visible_dome_of_a_plate_is_not_its_alpha_circle(self):
+        """#4390: a dome with a brass crescent at the lower right (inside its alpha) has its visible dome (the crescent is no dome) up and left of the alpha circle; the check judges the visible dome."""
+        size = 60
+        image = pngio.Image(size, size, bytearray(size * size * 4))
+        for y in range(size):
+            for x in range(size):
+                r = math.hypot(x + 0.5 - 30, y + 0.5 - 30)
+                if r < 29.5:
+                    crescent = r > 25 and x + y > 60       # lighter brass band on the lower right
+                    image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((190, 140, 60, 255) if crescent else (30, 28, 12, 255))
+        alpha, dark = centring_check.face_circle(image), centring_check.visible_dome(image)
+        self.assertAlmostEqual(30.0, alpha[0], delta=0.2)
+        self.assertLess(dark[0], alpha[0] - 0.5)
+        self.assertLess(dark[1], alpha[1] - 0.5)
+
+    def _top_strip(self, plate_in_capture=True, plate_image=None, ring_image=None):
+        """The top strip's ring over its plate (art 137, 23 units), as ring_rows reads it."""
+        side = 23 * 2.4
+        pngio.write(self.root / "baked" / "x1" / "hardware.hud_top_ring.png", ring_image or ring_master())
+        pngio.write(self.root / "baked" / "x1" / "plate.lilgrnbut.png", plate_image or disc(42))
+        button = {"label": "art 137", "x": 100.0, "y": 50.0, "w": side, "h": side}
+        ring_side = side * 1.5
+        ring = {"label": "hardware.hud_top_ring", "x": 100.0 + side / 2 - ring_side / 2, "y": 50.0 + side / 2 - ring_side / 2, "w": ring_side, "h": ring_side}
+        kit = [ring] + ([{"label": "plate.lilgrnbut", "x": 100.0, "y": 50.0, "w": side, "h": side, "shift": [0, 0]}] if plate_in_capture else [])
+        (self.root / "captures" / "play.json").write_text(json.dumps({"schema": 1, "window": "play", "size": [2560, 1440], "step": "x1", "kit": kit, "art": [button]}))
+        plate = socket_check.Socketed("plate.lilgrnbut", (23, 23), None, True, 137)
+        rows, _ = centring_check.check_rings(self.root / "captures", self.root / "baked", {plate.name: plate})
+        return [r for r in rows if r.part == "hardware.hud_top_ring"]
+
+    def test_a_dark_disc_plate_with_no_readable_dome_fails_instead_of_falling_back(self):
+        """#4390: a plate the check cannot read a visible dome from (not in the capture, no dome in its face) is a failing row with a note, not a pass through the alpha circle or the button rectangle."""
+        rows = self._top_strip()
+        self.assertTrue(rows[0].passed, rows[0])                       # the readable case passes
+        for label, kwargs in (("not in the capture", {"plate_in_capture": False}), ("face has no dome", {"plate_image": pngio.Image(42, 42, bytearray(42 * 42 * 4))})):
+            rows = self._top_strip(**kwargs)
+            self.assertFalse(rows[0].passed, label)
+            self.assertIn("dome unreadable", rows[0].note, label)
+
+    def test_a_top_ring_whose_brass_edge_cannot_be_read_fails_instead_of_using_the_pocket(self):
+        """#4390: no brass inner edge (the frame is not brass) means the opening is unreadable, not the pocket's centre."""
+        ring = ring_master()
+        for i in range(0, len(ring.data), 4):
+            if ring.data[i + 3]:
+                ring.data[i:i + 4] = bytes((60, 55, 50, 255))
+        rows = self._top_strip(ring_image=ring)
+        self.assertFalse(rows[0].passed)
+        self.assertIn("opening unreadable", rows[0].note)
 
     def test_a_ring_master_that_is_missing_or_closed_fails_by_name(self):
         self.capture(1.0)
