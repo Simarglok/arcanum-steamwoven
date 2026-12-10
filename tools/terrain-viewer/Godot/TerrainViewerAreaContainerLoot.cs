@@ -66,8 +66,7 @@ public partial class TerrainViewerApp
         _lastContainerOpen = null;
         // ARC-DEV-109: another window on the stack refuses the open before the session part below runs (the container would stay open there).
         if (!InventoryActive || InventoryOpen || !WindowCanOpen(InterfaceMode.Loot) || _inventoryHost!.Map(CurrentAreaMap) is not { } map) return;
-        var frames = ContainerFrameCount(target.Row);
-        var open = AreaContainerLoot.Open(_areaSession!, map, target.Entity, frames, AreaEvents, LootUseScript, ContainerUnlockScript);
+        var open = AreaContainerOpening.Open(new ViewerContainerOpeningLive(this), map, target); // ARC-DEV-4417: the same call as the quest kit's
         _lastContainerOpen = open;
         var done = open.Generation?.Regeneration;
         NoteLootUseScript("container", open.UseScript);
@@ -89,10 +88,17 @@ public partial class TerrainViewerApp
 
     /// <summary>The use script (point 1) of a loot open, a container's or a body's, through the shown map's use-script host, the PC as the
     /// triggerer; a teleport it asks for is refused (the run is then not applied).</summary>
-    private AreaScriptedUse LootUseScript(AreaObjectRecord row) =>
-        _readyArea is { } area && UseScriptHost(area.Snapshot) is { } host
-            ? Awarded(host, host.Run(row, _areaSession!.Rules.Scripts, _ => "a loot window's use script does not teleport here"))
-            : new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "no use-script host");
+    private AreaScriptedUse LootUseScript(AreaObjectRecord row) => AreaContainerOpening.LootUseScript(new ViewerContainerOpeningLive(this), row);
+
+    /// <summary>ARC-DEV-4417: the viewer's side of <see cref="IContainerOpeningLive"/>: the shown map's use-script host, the awards a run takes, the art's frame count.</summary>
+    private sealed class ViewerContainerOpeningLive(TerrainViewerApp app) : IContainerOpeningLive
+    {
+        public GameSessionOwner? Session => app._areaSession;
+        public AreaUseScriptHost? Use => app._readyArea is { } area ? app.UseScriptHost(area.Snapshot) : null;
+        public AreaScriptedUse Awarded(AreaUseScriptHost host, AreaScriptedUse ran) => app.Awarded(host, ran);
+        public int ContainerFrameCount(AreaObjectRecord row) => app.ContainerFrameCount(row);
+        public ISessionRestockWorld Events => app.AreaEvents;
+    }
 
     /// <summary>ARC-SCRIPT-4205: the loot window of a dead NPC: its admission (<see cref="AreaContainerLoot.Body"/>, the body's use script when it holds items), then the window; a refused open has no sound.</summary>
     private void OpenBody(AreaInventoryTarget target)
@@ -124,12 +130,6 @@ public partial class TerrainViewerApp
             (open.UseScript?.Trap is { } trap ? $" ({trap.Describe()})" : "");
         RefreshAreaStatus();
     }
-
-    /// <summary>ARC-SCRIPT-2860 (TQ11, 0x4AED80 → 0x441980 point 3): the container's unlock script through the shown map's use-script host, the PC as the opener (the triggerer); effects applied as a use's are.</summary>
-    private AreaScriptedUse ContainerUnlockScript(AreaObjectRecord row) =>
-        _readyArea is { } area && UseScriptHost(area.Snapshot) is { } host
-            ? Awarded(host, host.RunUnlock(AreaUseScriptHost.EntityId(row), host.Pc, _areaSession!.Rules.Scripts))
-            : new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "no use-script host");
 
     /// <summary>The close of a container's window (0x573440): a container on frame 1 closes with its close sound.</summary>
     private void CloseContainer(string? holder)
