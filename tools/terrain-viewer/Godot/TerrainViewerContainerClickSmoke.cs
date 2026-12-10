@@ -19,9 +19,11 @@ public partial class TerrainViewerApp
     // (no window); a container under a drawn roof (RF10), or with no standable cell within reach, is recorded and passes; a container that cannot be picked for another reason, or whose click does something else, fails the stage with the line naming it. Every rubbish bin must be among those that open.
     // The window's rubbish bins and metal cans (prototype 3075), the "trash cans" of the report.
     private const int RubbishPrototype = 3075;
+    // ARC-DEV-4417: the game-state half (every container of the window opens or refuses as the session admits) is the headless QuestScenarioContainerRealDataTests; the windowed sample is the pick, the hover, the
+    // roof and the click path: one admitted rubbish bin, one locked container and one other opening one (3 containers, was 8).
     // ARC-DEV-395: unless ARC_SMOKE_ALL=1 (`./arcanum smoke ... --all`), the stage clicks a sample of at most this many containers, spread over the prototypes and the open/lock outcomes the session admits
     // (rubbish bins and a locked one first), instead of every container of the window (675 s). What the sample no longer proves: the click path of the containers left out (a pick lost behind another object or a roof there).
-    private const int ContainerSampleSize = 8;
+    private const int ContainerSampleSize = 3;
 
     private static bool SmokeAll => System.Environment.GetEnvironmentVariable("ARC_SMOKE_ALL") == "1";
 
@@ -29,8 +31,11 @@ public partial class TerrainViewerApp
     /// (a low-discrepancy index inside the group, so the picks lie apart), until the size is reached.</summary>
     private static AreaInventoryTarget[] SampleContainers(IReadOnlyList<AreaInventoryTarget> containers, Func<AreaInventoryTarget, string> admits, int size)
     {
+        var admitted = containers.Select(c => (Container: c, Admits: admits(c))).ToArray();
+        // One locked group ranks second (a size-3 sample is a bin, a locked one and another opening one); the other locked groups follow the opening ones.
+        var firstLocked = admitted.Where(a => a.Admits == nameof(OpenAttempt.Locked)).Select(a => (int?)a.Container.Row.PrototypeNumber).Min();
         var groups = containers.GroupBy(c => (Proto: c.Row.PrototypeNumber, Admits: admits(c)))
-            .OrderBy(g => g.Key.Proto == RubbishPrototype && g.Key.Admits == nameof(OpenAttempt.Opens) ? 0 : g.Key.Admits == nameof(OpenAttempt.Locked) ? 1 : g.Key.Admits == nameof(OpenAttempt.Opens) ? 2 : 3)
+            .OrderBy(g => g.Key.Proto == RubbishPrototype && g.Key.Admits == nameof(OpenAttempt.Opens) ? 0 : g.Key.Admits == nameof(OpenAttempt.Locked) ? (g.Key.Proto == firstLocked ? 1 : 3) : g.Key.Admits == nameof(OpenAttempt.Opens) ? 2 : 3)
             .ThenBy(g => g.Key.Admits, StringComparer.Ordinal).ThenBy(g => g.Key.Proto)
             .Select(g => g.OrderBy(c => c.Entity, StringComparer.Ordinal).ToArray()).ToArray();
         var picked = new List<AreaInventoryTarget>();
