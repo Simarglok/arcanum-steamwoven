@@ -18,7 +18,10 @@ public sealed partial class AreaWorldObjectScriptTests
 
     private static (AreaItemScriptHost Items, Ring A, Ring B) RingsWith(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] a, (int Point, int Script)[] b)
     {
-        var host = Host(session, content, null);
+        // The use host's own item host (the one a script's destroy item named runs the item events through) is the same standing one.
+        AreaUseScriptHost host = null!;
+        var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
+        host = new AreaUseScriptHost(session, 1, [], [], content, World()) { ItemScripts = items };
         session.AttachItemScripts(prototype => prototype == RingA.Prototype ? [.. a.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))]
             : prototype == RingB.Prototype ? [.. b.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))] : null);
         Ring Make(SessionItemKind kind, (int Point, int Script)[] scripts)
@@ -28,7 +31,7 @@ public sealed partial class AreaWorldObjectScriptTests
             var item = new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Ring } };
             return new(entity, new SessionWearableItem(kind, [.. scripts.Select(s => s.Point)], false, item));
         }
-        return (new AreaItemScriptHost(session, [], content, shownScripts: () => host), Make(RingA, a), Make(RingB, b));
+        return (items, Make(RingA, a), Make(RingB, b));
     }
 
     private static EquipmentMutationResult Wear(GameSessionOwner session, AreaItemScriptHost items, Ring ring, SessionInsertCheck insert) =>
@@ -130,5 +133,34 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19), "wield off applied once (a rewield runs it before wield on)");
             Assert.IsTrue(items.GlobalFlag(AtLineFlag), "wield on read the alignment wield off had applied");
         });
+    }
+
+    [TestMethod]
+    public void An_item_the_occupant_s_wield_off_destroys_is_not_put_into_the_slot_and_the_occupant_goes_back()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, b) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 967)], []);
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            var swapped = Wear(session, items, b, AcceptInsert);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemNotAvailable), (swapped.Disposition, swapped.Failure), $"destroyed={session.IsItemDestroyed(b.Entity)}");
+            Assert.IsTrue(session.IsItemDestroyed(b.Entity), "the occupant's wield off destroyed the item at its line");
+            Assert.AreEqual(a.Entity, session.QueryEquipment().Worn.Single().Entity, "the occupant is back in its slot; no worn entry for the destroyed item");
+        });
+    }
+
+    [TestMethod]
+    public void The_sheet_a_replayed_rewield_run_wrote_stays_unless_a_later_write_changes_the_same_value()
+    {
+        using var session = HeroAt(HeroAlignmentStart);
+        var sheet = AdvancementDomain.HeroSheet(session.QueryHero()!);
+        var after = sheet with { Level = sheet.Level + 1, Stats = sheet.Stats.SetItem(0, sheet.Stats[0] + 1) };
+        var final = sheet with { Stats = sheet.Stats.SetItem(1, sheet.Stats[1] + 2), UnspentPoints = sheet.UnspentPoints + 3 };
+        var merged = AdvancementDomain.LayBack(sheet, after, final);
+        Assert.AreEqual(sheet.Level + 1, merged.Level, "the run's level stays");
+        Assert.AreEqual(sheet.Stats[0] + 1, merged.Stats[0], "the run's stat stays");
+        Assert.AreEqual(sheet.Stats[1] + 2, merged.Stats[1], "a later write's stat is laid back");
+        Assert.AreEqual(sheet.UnspentPoints + 3, merged.UnspentPoints);
     }
 }

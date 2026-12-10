@@ -27,10 +27,16 @@ public sealed partial class GameSessionOwner
             var applying = ResolveItemScripts(null, out var applyingStanding);
             if (applying?.AppliesAtLine(_actor.Map.RuntimeMap) == true)
             {
-                // ARC-SCRIPT-4395 (IAT23): the runs apply at their line over the hero as this write left it; the later writes of the scheme are laid back after them (what a run itself wrote to the sheet's own stats is not kept).
+                // ARC-SCRIPT-4395 (IAT23): the runs apply at their line over the hero as this write left it; the later writes of the scheme are laid back after them (AdvancementDomain.LayBack).
                 (GameSessionFailure Failure, ItemScriptRuns? Runs) ran;
+                var intermediate = AdvancementDomain.HeroSheet(hero.State);
                 try { ran = RewieldHeroAtLine(applying); }
-                finally { hero.Apply(AdvancementDomain.WithSheet(hero.State, AdvancementDomain.HeroSheet(now), hero.State.Experience)); }
+                finally
+                {
+                    // What a run wrote to the hero's sheet (an award at its line, a stat) stays unless a later write of the scheme changes the same value.
+                    var after = hero.State;
+                    hero.Apply(AdvancementDomain.WithSheet(after, AdvancementDomain.LayBack(intermediate, AdvancementDomain.HeroSheet(after), AdvancementDomain.HeroSheet(now)), after.Experience));
+                }
                 Revise();
                 if (ran.Failure != GameSessionFailure.None) RefuseHeroRewield(ran.Failure);
                 if (applyingStanding) DeliverStanding(ran.Runs);

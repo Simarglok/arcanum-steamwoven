@@ -488,52 +488,83 @@ public sealed partial class GameSessionOwner
         var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items) { AtLine = true };
         var record = new SessionWornItem(slot, entity, item.Item) { ScriptPoints = points, ItemSpells = itemSpells };
         SessionInsertVerdict? verdict = null;
-        var rolledBack = false;
+        var (rolledBack, lost) = (false, GameSessionFailure.None);
+        // A script applied at its line may destroy or hand away the item it is attached to (the hero then holds it no more): the move goes no further with that item.
+        bool Held(string held) => HeldKind(held) is not null;
+        EquipmentMutationResult Ended(string? displaced)
+        {
+            var failure = runs.FinishAtLine();
+            if (failure == GameSessionFailure.None) failure = lost;
+            ThrowIfDisposed();
+            if (_revision != long.MaxValue) Revise();
+            return new(GameSessionDisposition.Changed, failure, EquipmentRefusal.None, displaced, verdict, Version) { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = rolledBack };
+        }
 
         // The item out of the slot it was worn in (a ring leaves with the points it was worn with), then the occupant out of the target slot.
         if (previous is { } leaving) { _equipment.Worn.Remove(leaving); Revise(); }
         RemovalRuns(runs, entity, previousRecord?.ScriptPoints ?? points, previousRecord is not null);
-        if (current is null)
+        if (!Held(entity))
         {
-            _equipment.Worn[slot] = record;
-            Revise();
-            InsertionRuns(runs, entity, points, wield: true);
+            lost = GameSessionFailure.ItemNotAvailable;
+            return Ended(null);
         }
-        else
+        if (current is not null)
         {
             _equipment.Worn.Remove(slot);
             Revise();
             RemovalRuns(runs, current.Entity, current.ScriptPoints, worn: true);
             ThrowIfDisposed();
-            verdict = HeroInsertVerdict(HeroOverloaded(entity) ? SessionInsertVerdict.TooHeavy
-                : insertCheck(new SessionInventoryItem(current.Entity, CarriedFacts(current.Entity, current.Item.MagickTechComplexity))),
-                current.Item.MagickTechComplexity, room: HeroGridRoom(current.Entity, entity));
-            ThrowIfDisposed();
-            if (verdict == SessionInsertVerdict.Accepted)
+            if (!Held(entity))
             {
-                PlaceInGrid(current.Entity, entity);
-                Revise();
-                InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: false);
-                _equipment.Worn[slot] = record;
-                Revise();
-                InsertionRuns(runs, entity, points, wield: true);
+                // The occupant's script took the item: the occupant goes back into its slot.
+                lost = GameSessionFailure.ItemNotAvailable;
+                if (Held(current.Entity)) { _equipment.Worn[slot] = current; Revise(); }
+                return Ended(null);
             }
-            else
-            {
-                // The item goes back first, worn again when it was worn, then the occupant into the slot (0x464BC4).
-                rolledBack = true;
-                if (previousRecord is not null) { _equipment.Worn[previous!.Value] = previousRecord; Revise(); }
-                InsertionRuns(runs, entity, points, wield: previousRecord is not null);
-                _equipment.Worn[slot] = current;
-                Revise();
-                InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: true);
-            }
+            if (!Held(current.Entity)) current = null;
         }
-        var failure = runs.FinishAtLine();
+        if (current is null)
+        {
+            _equipment.Worn[slot] = record;
+            Revise();
+            InsertionRuns(runs, entity, points, wield: true);
+            return Ended(null);
+        }
+        var before = _revision;
+        verdict = HeroInsertVerdict(HeroOverloaded(entity) ? SessionInsertVerdict.TooHeavy
+            : insertCheck(new SessionInventoryItem(current.Entity, CarriedFacts(current.Entity, current.Item.MagickTechComplexity))),
+            current.Item.MagickTechComplexity, room: HeroGridRoom(current.Entity, entity));
         ThrowIfDisposed();
-        if (_revision != long.MaxValue) Revise();
-        return new(GameSessionDisposition.Changed, failure, EquipmentRefusal.None, rolledBack ? null : current?.Entity, verdict, Version)
-            { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = rolledBack };
+        // A check that changed the session (a callback that re-entered it) refuses the occupant as a full pack does.
+        if (_revision != before) { lost = GameSessionFailure.StaleVersion; verdict = SessionInsertVerdict.NoRoom; }
+        if (verdict == SessionInsertVerdict.Accepted)
+        {
+            PlaceInGrid(current.Entity, entity);
+            Revise();
+            InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: false);
+            ThrowIfDisposed();
+            if (!Held(entity))
+            {
+                lost = GameSessionFailure.ItemNotAvailable;
+                return Ended(current.Entity);
+            }
+            _equipment.Worn[slot] = record;
+            Revise();
+            InsertionRuns(runs, entity, points, wield: true);
+            return Ended(Held(current.Entity) ? current.Entity : null);
+        }
+        // The item goes back first, worn again when it was worn, then the occupant into the slot (0x464BC4).
+        rolledBack = true;
+        if (previousRecord is not null) { _equipment.Worn[previous!.Value] = previousRecord; Revise(); }
+        InsertionRuns(runs, entity, points, wield: previousRecord is not null);
+        ThrowIfDisposed();
+        if (Held(current.Entity))
+        {
+            _equipment.Worn[slot] = current;
+            Revise();
+            InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: true);
+        }
+        return Ended(null);
     }
 
     // The revisions the steps of a move made at its lines take (each step of the move and the finish), kept free before the move starts.
@@ -635,14 +666,21 @@ public sealed partial class GameSessionOwner
             _equipment.Worn.Remove(slot);
             Revise();
             RemovalRuns(atLine, current.Entity, current.ScriptPoints, worn: true);
-            if (gridSlot is { } placed) _inventory.Grid[current.Entity] = new(current.Entity, placed, width, height);
-            else PlaceInGrid(current.Entity, null);
-            Revise();
-            InsertionRuns(atLine, current.Entity, current.ScriptPoints, wield: false);
+            ThrowIfDisposed();
+            var gone = HeldKind(current.Entity) is null;
+            if (!gone)
+            {
+                // The runs may have put items in the hero's list: the cells asked for are looked at again.
+                if (gridSlot is { } placed && GridCellsFree(new(placed, width, height), null)) _inventory.Grid[current.Entity] = new(current.Entity, placed, width, height);
+                else PlaceInGrid(current.Entity, null);
+                Revise();
+                InsertionRuns(atLine, current.Entity, current.ScriptPoints, wield: false);
+            }
             var failure = atLine.FinishAtLine();
+            if (failure == GameSessionFailure.None && gone) failure = GameSessionFailure.ItemNotAvailable;
             ThrowIfDisposed();
             if (_revision != long.MaxValue) Revise();
-            return Done(new(GameSessionDisposition.Changed, failure, EquipmentRefusal.None, current.Entity, verdict, Version) { Scripts = atLine.Runs, Messages = atLine.Messages });
+            return Done(new(GameSessionDisposition.Changed, failure, EquipmentRefusal.None, gone ? null : current.Entity, verdict, Version) { Scripts = atLine.Runs, Messages = atLine.Messages });
         }
         if (scripts is not null && current.ScriptPoints.Count > 0)
         {
