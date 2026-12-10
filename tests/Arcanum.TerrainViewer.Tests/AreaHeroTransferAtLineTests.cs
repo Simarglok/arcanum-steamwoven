@@ -18,14 +18,14 @@ public sealed partial class AreaWorldObjectScriptTests
         host = new AreaUseScriptHost(session, 1, row is null ? [] : [row], [], content, World()) { ItemScripts = items };
         var npc = row is null ? "npc" : AreaUseScriptHost.EntityId(row);
         Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), new SessionMapInventorySeed([new SessionSeedHolder(npc, SessionHolderKind.Npc, false, false, gate is null ? [] : [SessionScriptPoint.Transfer], [])], [])).Disposition);
-        session.AttachItemScripts(prototype => prototype == RingA.Prototype ? [.. item.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))] : null);
+        session.AttachItemScripts(prototype => prototype == RingA.Prototype || prototype == RingB.Prototype ? [.. item.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))] : null);
         return (items, npc);
     }
 
-    private static string HeroMade(GameSessionOwner session)
+    private static string HeroMade(GameSessionOwner session, SessionItemKind? kind = null)
     {
         var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
-        Assert.IsNotNull(session.CreateMadeItem(new(entity, RingA, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0))));
+        Assert.IsNotNull(session.CreateMadeItem(new(entity, kind ?? RingA, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0))));
         return entity;
     }
 
@@ -194,6 +194,36 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.IsTrue(items.GlobalFlag(AtLineFlag), "insert item read the alignment the get script had applied");
             Assert.IsTrue(session.QueryHolderItems(npc)!.Any(held => held.Entity == item), "the item is in the NPC's list");
             Assert.AreEqual(0, picked.Scripts.Sum(run => run.Run.Effects.States.Count), "nothing was collected");
+        });
+    }
+
+    [TestMethod]
+    public void A_drop_script_that_destroys_the_item_at_its_line_ends_the_drop_without_laying_it_down()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, _) = NpcWith(session, content, [(SessionScriptPoint.Drop, 967)], null);
+            var item = HeroMade(session, RingB);
+            var dropped = session.DropHeroItem(session.Version, item, new SessionGridMoveItem(RingB, false, [SessionScriptPoint.Drop]), items);
+            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemNotAvailable), (dropped.Disposition, dropped.Failure));
+            Assert.IsTrue(session.IsItemDestroyed(item), "the script destroyed it at its line");
+            Assert.IsFalse(session.QueryPlacedItems().Any(placed => placed.Entity == item));
+        });
+    }
+
+    [TestMethod]
+    public void A_transfer_gate_that_destroys_the_item_at_its_line_ends_the_give_without_adding_it_to_the_npc()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, npc) = NpcWith(session, content, [], 967);
+            var item = HeroMade(session, RingB);
+            var given = session.GiveItemToNpc(session.Version, npc, item, AcceptInsert, scripts: items);
+            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemNotAvailable), (given.Disposition, given.Failure));
+            Assert.IsTrue(session.IsItemDestroyed(item));
+            Assert.IsFalse(session.QueryHolderItems(npc)!.Any(held => held.Entity == item));
         });
     }
 }

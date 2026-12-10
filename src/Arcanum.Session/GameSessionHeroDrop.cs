@@ -34,7 +34,7 @@ public sealed partial class GameSessionOwner
     {
         var wornBefore = SessionValidation.Entity(entity) && _equipment.SlotOf(entity) is not null;
         var result = DropHero(expected, entity, item, scripts, triggers);
-        if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.Item is null) return result;
+        if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.Item is null || _durability.Destroyed.Contains(entity)) return result;
         var spells = new List<SessionItemTriggerResult>();
         if (wornBefore) spells.Add(triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity));
         spells.Add(triggers.Remove(entity, SessionSpellCaster.Hero));
@@ -89,8 +89,12 @@ public sealed partial class GameSessionOwner
             if (!atLine && Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Drop, runs);
-            // The gate's lines changed the session: what the later checks compare against starts from here.
-            if (atLine) (revision, flagVersion) = (_revision, _flags.Version);
+            // The gate's lines changed the session: what the later checks compare against starts from here. A gate that destroyed or handed the item away, or moved the hero to another map, ends the drop.
+            if (atLine)
+            {
+                (revision, flagVersion) = (_revision, _flags.Version);
+                if (Stale()) return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs.Runs };
+            }
         }
         // Session policy, as the pickup's (IE1): a refusal after the drop script drops its writes (the original keeps them, PI1).
         if (item.NoDrop || worn?.Item.NoDrop == true) return RejectItem(GameSessionFailure.ItemNotDroppable) with { Scripts = runs?.Runs ?? [] };

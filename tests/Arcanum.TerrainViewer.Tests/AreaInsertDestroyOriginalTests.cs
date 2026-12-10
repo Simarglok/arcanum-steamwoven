@@ -62,7 +62,8 @@ public sealed class AreaInsertDestroyOriginalTests
         Assert.AreEqual(GlobalFlagWriteDisposition.Applied, flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), flags.Version, new FlagId(HandedFlag), true)).Disposition);
         var given = session.GiveItemToNpc(session.Version, AreaUseScriptHost.EntityId(brigitte), entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (given.Disposition, given.Failure), "give");
-        CollectionAssert.AreEqual(new int?[] { StatueRemove, StatueScript, StatueRemove }, given.Scripts.Select(run => run.Run.Script).ToArray());
+        // ARC-SCRIPT-4396 (IAT22): the give's own runs; the nested removal of the destroyed statue is the NPC's removal at the destroy's line (the hero's effect left with the first remove-item run, below).
+        CollectionAssert.AreEqual(new int?[] { StatueRemove, StatueScript }, given.Scripts.Select(run => run.Run.Script).ToArray());
         Assert.IsTrue(session.IsItemDestroyed(entity));
         Assert.AreEqual(0, session.QueryHeroEffects()!.Effects.Count(e => e.Number == HeroEffect), "the removal from the hero took the effect off");
         Assert.IsFalse(session.QueryHolderItems(AreaUseScriptHost.EntityId(brigitte))!.Any(item => item.Entity == entity));
@@ -86,7 +87,7 @@ public sealed class AreaInsertDestroyOriginalTests
         var made = session.CreateItemForHero(session.Version, item.Kind, inventory.InsertCheck, inventory.ItemScripts(session));
         Assert.AreEqual(GameSessionFailure.None, made.Failure, "create");
         var given = session.GiveItemToNpc(session.Version, percival, made.Item!, inventory.InsertCheck, scripts: inventory.ItemScripts(session));
-        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (given.Disposition, given.Failure), "give");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (given.Disposition, given.Failure), "give ");
         shown.ApplyItemScriptHandUps();
         Assert.AreEqual(DeedScript, given.InsertScript!.Script);
         Assert.IsTrue(session.IsItemDestroyed(made.Item!));

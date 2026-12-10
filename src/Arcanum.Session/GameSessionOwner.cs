@@ -2280,8 +2280,12 @@ public sealed partial class GameSessionOwner : IDisposable
             if (!atLine && Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(gatePoint, runs);
-            // The gate's lines changed the session: what the later checks compare against starts from here.
-            if (atLine) (revision, flagVersion) = (_revision, _flags.Version);
+            // The gate's lines changed the session: what the later checks compare against starts from here. A gate that took the item away, changed the stack it merges into or moved the hero ends the move.
+            if (atLine)
+            {
+                (revision, flagVersion) = (_revision, _flags.Version);
+                if (Stale() || _durability.Destroyed.Contains(placed.Entity) || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+            }
         }
         // ARC-DEV-333 (B48): the room test of the insert check (WE4): a pickup needs a free grid place unless the ammunition joins a held stack.
         var verdict = HeroInsertVerdict(insertCheck(new SessionInventoryItem(placed.Entity, placedFacts)), complexity, Incoming(placed.Entity, placedFacts),
@@ -2510,8 +2514,12 @@ public sealed partial class GameSessionOwner : IDisposable
             ThrowIfDisposed();
             if (!atLine && Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
-            // The gate's lines changed the session: what the later checks compare against starts from here.
-            if (atLine) (revision, flagVersion) = (_revision, _flags.Version);
+            // The gate's lines changed the session: what the later checks compare against starts from here. A gate that took the item away, changed the stack it merges into or moved the hero ends the move.
+            if (atLine)
+            {
+                (revision, flagVersion) = (_revision, _flags.Version);
+                if (Stale() || _durability.Destroyed.Contains(item.Entity) || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+            }
             // ARC-MAGIC-2252: a dry run (QueryNamedItemTransfer) applies nothing, not even a declined gate's flags.
             if (gate?.Outcome == ScrOutcome.SkipDefault)
             {

@@ -142,7 +142,11 @@ public sealed partial class GameSessionOwner
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Get, runs);
             // The gate's lines changed the session: what the later checks compare against starts from here.
-            if (atLine) (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
+            if (atLine)
+            {
+                (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
+                if (Stale() || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+            }
         }
         var verdict = insertCheck(new SessionInventoryItem(item, facts));
         ThrowIfDisposed();

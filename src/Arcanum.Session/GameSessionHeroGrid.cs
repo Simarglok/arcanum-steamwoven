@@ -432,20 +432,24 @@ public sealed partial class GameSessionOwner
     private EquipmentMutationResult MoveHeroItemAtLine(string entity, int slot, int? currentSlot, (int Width, int Height) size, int complexity, int[] points, ItemScriptRuns runs, SessionInsertCheck insertCheck)
     {
         SessionInsertVerdict? verdict = null;
-        var accepted = false;
+        var (accepted, lost) = (false, GameSessionFailure.None);
         EquipmentMutationResult Ended()
         {
             var planned = runs.Changes;
             var failure = runs.FinishAtLine();
+            if (failure == GameSessionFailure.None) failure = lost;
             ThrowIfDisposed();
             // Nothing moved and no script wrote anything: the move changed nothing.
             var changed = runs.AppliedAtLine || failure == GameSessionFailure.None && planned || accepted && currentSlot != slot;
+            if (!changed && failure != GameSessionFailure.None) return RejectWear(failure) with { Scripts = runs.Runs };
             if (changed && _revision != long.MaxValue) Revise();
             return new(changed ? GameSessionDisposition.Changed : GameSessionDisposition.NoChange, failure, EquipmentRefusal.None, null, verdict, Version) { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = !accepted && verdict is not null };
         }
         RemovalRuns(runs, entity, points, worn: false);
         ThrowIfDisposed();
-        if (runs.Failure != GameSessionFailure.None) return Ended();
+        // A remove-item script that destroyed or dropped the item ends the move.
+        if (HeldKind(entity) is null) lost = GameSessionFailure.ItemNotAvailable;
+        if (runs.Failure != GameSessionFailure.None || lost != GameSessionFailure.None) return Ended();
         var before = _revision;
         verdict = HeroInsertVerdict(HeroOverloaded() ? SessionInsertVerdict.TooHeavy
             : insertCheck(new SessionInventoryItem(entity, CarriedFacts(entity, complexity))), complexity);
@@ -453,6 +457,8 @@ public sealed partial class GameSessionOwner
         // A check that changed the session (a callback that re-entered it) refuses the item as a full pack does.
         if (_revision != before) verdict = SessionInsertVerdict.NoRoom;
         accepted = verdict == SessionInsertVerdict.Accepted;
+        // A script's created item may have taken the target cells since the check.
+        if (accepted && !GridCellsFree(new(slot, size.Width, size.Height), entity)) (accepted, lost) = (false, GameSessionFailure.GridCellsTaken);
         if (accepted) _inventory.Grid[entity] = new(entity, slot, size.Width, size.Height);
         InsertionRuns(runs, entity, points, wield: false);
         ThrowIfDisposed();

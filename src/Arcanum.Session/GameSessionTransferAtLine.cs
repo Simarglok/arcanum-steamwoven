@@ -26,6 +26,9 @@ public sealed partial class GameSessionOwner
         return refusal with { Version = Version, Scripts = gate.Runs, Messages = gate.Messages };
     }
 
+    // Whether the ammunition stack a move was going to merge into is no longer as the checks saw it (a gate script that ran at its line destroyed it or changed its units).
+    private bool StackChanged(SessionAmmoRecord? stack) => stack is { } held && (!_inventory.Ammo.TryGetValue(held.Entity, out var now) || now != held);
+
     // A refusal of the move's own checks that follows an applied line is reported by the caller; this is the end of a move whose steps were all made.
     private InventoryMutationResult AtLineEnded(ItemScriptRuns runs, string? item, SessionInsertVerdict? verdict, ScrRunResult? insertRun)
     {
@@ -72,6 +75,7 @@ public sealed partial class GameSessionOwner
         if (runs.Failure == GameSessionFailure.None && points.RemoveOwn && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, SessionEventKinds.PlayerEntity, null);
         // The insertion's triggerer is the recipient: an NPC reads its own printed line variant; a container is no critter, so its run keeps the hero's reading.
         runs.NpcTriggerer = kind == SessionHolderKind.Npc;
+        runs.ItemInNpcList = kind == SessionHolderKind.Npc && into is null ? npc : null;
         ScrRunResult? insertRun = null;
         if (runs.Failure == GameSessionFailure.None && points.InsertOwn && !IsItemDestroyed(item)) insertRun = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
         ThrowIfDisposed();

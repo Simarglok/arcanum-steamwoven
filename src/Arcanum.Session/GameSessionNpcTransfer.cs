@@ -379,6 +379,8 @@ public sealed partial class GameSessionOwner
             if (!atLine && (_revision != gateRevision || _actor.Map != gateMap || _flags.Version != gateFlags)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (atLine) gateAtLine = runs;
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
+            // A gate that destroyed or handed the item away, or moved the hero to another map, ends the move.
+            if (atLine && gate?.Outcome != ScrOutcome.SkipDefault && (HeroListed(item) != held || _actor.Map != gateMap)) return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault)
             {
                 // A dry run (QueryNamedItemTransfer) applies nothing, not even a declined gate's flags (ARC-MAGIC-2252).
