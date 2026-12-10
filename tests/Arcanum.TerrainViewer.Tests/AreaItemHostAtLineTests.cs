@@ -47,4 +47,20 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(HeroAlignmentStart - 200 - 50, session.QueryHeroStoredStat(19), "both adjusts applied at their lines, either side of the slide (IAD4)");
         });
     }
+
+    // Review F1: a run refused after an applied adjust keeps its own slot (its local flag), so the next examine does not repeat the adjust.
+    [TestMethod]
+    public void An_item_examine_run_refused_after_lines_applied_keeps_its_own_slot_so_a_guard_flag_holds()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (entity, items) = MadeItemWithExamine(session, content, 956);
+            Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, session.RunItemExamine(session.Version, entity, items).Failure);
+            Assert.AreEqual(HeroAlignmentStart - 200, session.QueryHeroStoredStat(19));
+            Assert.AreEqual(1u << 1, session.QueryItemScriptSlot(entity, SessionScriptPoint.Examine)!.LocalFlags & (1u << 1), "the local flag the run set is kept");
+            session.RunItemExamine(session.Version, entity, items);
+            Assert.AreEqual(HeroAlignmentStart - 200, session.QueryHeroStoredStat(19), "the guard stopped the second run before its adjust");
+        });
+    }
 }

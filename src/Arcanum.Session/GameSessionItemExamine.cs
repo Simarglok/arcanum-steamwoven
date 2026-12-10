@@ -14,7 +14,7 @@ public sealed partial class GameSessionOwner
     /// <see cref="SessionItemScripts.Admission"/>: global flags, script stores, the item's slots, printed lines and the item effects apply as
     /// one revision when the run changed anything; a run the session cannot apply (an effect or command outside the admitted set, an unreadable
     /// script, a question the host cannot answer) is refused with <see cref="GameSessionFailure.ItemScriptUnsupported"/> (or the failure of its
-    /// effects) and applies nothing, as a transfer's run is.
+    /// effects) and, while it plans, applies nothing, as a transfer's run is; ARC-SCRIPT-4380 (IAT22): with a host that answers <see cref="ISessionItemScriptHost.BeginImmediateRun"/> every effect group applies at its line and stays whatever the run comes to (IAD4).
     /// The description follows only when the answer is not "skip default" (<see cref="InventoryMutationResult.DeclinedBy"/> is
     /// <see cref="SessionScriptPoint.Examine"/> then, <see cref="InventoryMutationResult.Item"/> null; the disposition is Changed only when that
     /// run wrote something). An item with no script at the point answers <see cref="GameSessionDisposition.NoChange"/> without a run (the
@@ -40,8 +40,13 @@ public sealed partial class GameSessionOwner
         var run = runs.Run(SessionScriptPoint.Examine, entity, SessionEventKinds.PlayerEntity, null);
         ThrowIfDisposed();
         // ARC-SCRIPT-4380 (IAT22, IAD4): what applied at its line moved the revision and the flags itself and stays whatever the run comes to; a plan made before it is not stale for that.
-        if (!runs.AppliedAtLine && (_revision != revision || _actor.Map != map || _flags.Version != flagVersion)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
-        if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
+        if (_actor.Map != map || (!runs.AppliedAtLine && (_revision != revision || _flags.Version != flagVersion))) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+        // A run refused after lines applied keeps its own slot as a use run's finish does (the once-guard flags of what took effect), and the lines it printed.
+        if (runs.Failure != GameSessionFailure.None)
+        {
+            if (runs.AppliedAtLine) { runs.KeepAppliedSlots(); Revise(); }
+            return RejectItem(runs.Failure) with { Scripts = runs.Runs, Messages = runs.Messages };
+        }
         if (run?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Examine, runs);
         runs.Prepare();
         if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };

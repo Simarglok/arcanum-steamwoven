@@ -202,7 +202,7 @@ public sealed partial class GameSessionOwner
     /// ARC-SCRIPT-041: the item script runs of one transfer or (ARC-SCRIPT-042) one equipment move, in order, under
     /// <see cref="SessionItemScripts.Admission"/>. Each run reads what the earlier runs of the move did (the original applies a run's
     /// changes before the next event): their global flags, the item slots they changed and, for the magick-tech adjustment, the hero's
-    /// aptitude under their effect changes. Nothing is applied before <see cref="Commit"/>. The first run whose effects the session cannot
+    /// aptitude under their effect changes. Nothing is applied before <see cref="Commit"/> but what a host applied at its line (<see cref="AtLine"/>, ARC-SCRIPT-4380). The first run whose effects the session cannot
     /// apply sets <see cref="Failure"/>, and later runs are not made.
     /// </summary>
     internal sealed partial class ItemScriptRuns
@@ -1022,6 +1022,8 @@ public sealed partial class GameSessionOwner
         private Dictionary<(string Entity, int Point), ScrSlot> Writes()
         {
             var writes = new Dictionary<(string Entity, int Point), ScrSlot>();
+            // ARC-SCRIPT-4380 (review F3): an item a run destroyed at its line keeps no slot (the destroy removed them; a counter raised after it would be an orphan record).
+            foreach (var key in _slots.Keys.Where(key => _owner.IsItemDestroyed(key.Entity)).ToArray()) _slots.Remove(key);
             foreach (var entity in _slots.Keys.Select(key => key.Entity).Distinct(StringComparer.Ordinal))
                 foreach (var element in _owner.InheritedSlots(entity))
             {
@@ -1032,6 +1034,24 @@ public sealed partial class GameSessionOwner
             }
             foreach (var (key, slot) in _slots) writes[key] = slot;
             return writes;
+        }
+
+        /// <summary>ARC-SCRIPT-4380 (IAT22, IAD4): a run refused after lines applied at their line keeps its own slot and the slots of the move's items it wrote (the once-guard flags and counters of what took effect), as a use run's finish does; nothing else the refused run
+        /// planned is written. The slots that do not fit the store's budget are left unwritten.</summary>
+        internal void KeepAppliedSlots()
+        {
+            foreach (var run in _runs)
+            {
+                var effects = run.Run.Effects;
+                var writes = new List<ScrWriteback>(effects.SlotWrites);
+                if (effects.Writeback is { } own) writes.Add(own);
+                foreach (var write in writes)
+                    if (write.Source == ScrSource.Object && write.Attachee is { } owner && owner.Map == _map && _items.ContainsKey(owner.Code)) _slots[(owner.Code, write.Point)] = write.Slot;
+            }
+            if (_slots.Count == 0) return;
+            var planned = Writes();
+            if (planned.Keys.Count(key => !_owner._inventory.ScriptSlots.ContainsKey(key)) > SessionItemScripts.MaxStoredSlots - _owner._inventory.ScriptSlots.Count) return;
+            foreach (var (key, slot) in planned) _owner._inventory.ScriptSlots[key] = slot;
         }
 
         /// <summary>The slot a run of the move changed, or null.</summary>

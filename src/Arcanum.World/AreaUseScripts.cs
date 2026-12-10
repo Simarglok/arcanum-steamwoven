@@ -3196,11 +3196,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         public ItemEventRun(AreaUseScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward)
         {
             _host = host;
+            _scope = new ImmediateScope(host._removalMessages.Count);
+            Options = host.ImmediateRun(rules, _scope, admission, addAward);
             (_useBefore, _userBefore, _usedBefore) = (host._itemUse, host._itemUser, host._usedItem);
             host._itemUse = host._usedItem = item;
             host._itemUser = null;
-            _scope = new ImmediateScope(host._removalMessages.Count);
-            Options = host.ImmediateRun(rules, _scope, admission, addAward);
         }
 
         public ScrRunOptions Options { get; }
