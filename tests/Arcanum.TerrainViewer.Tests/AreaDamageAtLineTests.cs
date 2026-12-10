@@ -167,4 +167,65 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(1, Effects(run).ObjectStates.Count, "the damage after the collected effect stays collected (action order)");
         });
     }
+
+    [TestMethod]
+    public void A_later_line_reads_the_hit_points_the_damage_left_in_the_host()
+    {
+        WithContent(content =>
+        {
+            var hp = 20;
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(2, NpcType, ScrPoint.Heartbeat, 938);
+            var entity = AreaUseScriptHost.EntityId(npc);
+            var world = World() with { ScriptDamage = (_, amount, _, _) => { hp -= amount; return "damaged"; }, Vitals = code => code == entity ? new AreaScriptVitals(hp, 20, 0, 0, 0) : null };
+            var host = new AreaUseScriptHost(session, 1, [npc], [], content, world);
+            var run = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.IsTrue(host.GlobalFlag(AtLineFlag), "the line after the damage read 15 hit points");
+            AssertNothingStateCollected(run);
+        });
+    }
+
+    [TestMethod]
+    public void An_unresistable_damage_and_a_heal_of_poison_apply_at_their_line()
+    {
+        WithContent(content =>
+        {
+            var log = new List<string>();
+            AreaUseScriptHost? host = null;
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(2, NpcType, ScrPoint.Heartbeat, 939);
+            var world = World() with { ScriptDamage = (_, _, _, unresistable) => { log.Add($"damage unresistable={unresistable} flag={host!.GlobalFlag(MarkerFlag)}"); return "damaged"; } };
+            host = new(session, 1, [npc], [], content, world);
+            var run = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            CollectionAssert.AreEqual(new[] { "damage unresistable=True flag=False" }, log);
+            AssertNothingStateCollected(run);
+
+            var poison = new List<string>();
+            var npc2 = Row(2, NpcType, ScrPoint.Heartbeat, 940);
+            AreaUseScriptHost? host2 = null;
+            var world2 = World() with { ScriptHealLife = (_, fatigue, level) => { poison.Add($"poison {level} flag={host2!.GlobalFlag(MarkerFlag)}"); return "healed"; } };
+            host2 = new(session, 1, [npc2], [], content, world2);
+            var run2 = host2.RunHeartbeat(npc2, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run2.Outcome, run2.Detail);
+            CollectionAssert.AreEqual(new[] { "poison 2 flag=False" }, poison);
+            AssertNothingStateCollected(run2);
+        });
+    }
+
+    [TestMethod]
+    public void A_remove_effect_applies_at_its_line_after_the_add_before_the_kill()
+    {
+        WithContent(content =>
+        {
+            var seen = new List<int>();
+            GameSessionOwner? owner = null;
+            var (_, run, session) = RunWith(content, 941, (_, s) => { owner = s; return World() with { Kill = _ => { seen.Add(owner!.QueryHeroEffects()!.Effects.Count(e => e.Number == 5)); return true; } }; }, effects: true);
+            using var _ = session;
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            CollectionAssert.AreEqual(new[] { 0 }, seen, "added and removed before the kill ran");
+            AssertNothingStateCollected(run);
+        });
+    }
 }

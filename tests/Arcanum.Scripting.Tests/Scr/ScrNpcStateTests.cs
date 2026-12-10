@@ -186,6 +186,31 @@ public sealed class ScrNpcStateTests
     }
 
     [TestMethod]
+    public void A_damage_heal_or_attack_is_offered_at_its_line_and_is_collected_when_the_host_declines_or_a_request_is_held()
+    {
+        // ARC-SCRIPT-4360 (IAT14): offered as its line runs, so the host applies it before the next line; a declined request, and every request after it, is collected.
+        var offered = new List<ScrObjectStateRequest>();
+        var taken = true;
+        var options = new ScrRunOptions { Admission = new("test-damage-immediate", Narrow.Conditions, Narrow.Actions.Append(ScrCatalogue.Action.Damage).Append(ScrCatalogue.Action.DamageUnresistable).Append(ScrCatalogue.Action.HealHitPoints)
+            .Append(ScrCatalogue.Action.HealFatigue).Append(ScrCatalogue.Action.HealPoison).Append(ScrCatalogue.Action.Attack).Distinct(), Narrow.ValueKinds, Narrow.FocusKinds), ApplyAtAction = request => { offered.Add(request); return taken; } };
+        ScrRunResult Offer(params (Clause, Clause, Clause)[] lines)
+        {
+            offered.Clear();
+            var host = new FakeHost();
+            host.Attach(Npc, ScrPoint.Dying, Script, Program(lines));
+            return ScrDispatcher.RunObject(new(ScrPoint.Dying, Npc, Pc, null), host, options);
+        }
+        var end = Do(C(ScrCatalogue.Action.ReturnRunDefault));
+        var all = new[] { C(ScrCatalogue.Action.Damage, (AttacheeKind, 0), N(5), N(0)), C(ScrCatalogue.Action.DamageUnresistable, (AttacheeKind, 0), N(5), N(0)), C(ScrCatalogue.Action.HealHitPoints, (AttacheeKind, 0), N(3)),
+            C(ScrCatalogue.Action.HealFatigue, (AttacheeKind, 0), N(3)), C(ScrCatalogue.Action.HealPoison, (AttacheeKind, 0), N(3)), C(ScrCatalogue.Action.Attack, (TriggererKind, 0), (AttacheeKind, 0)) };
+        var applied = Offer([.. all.Select(Do), end]);
+        Assert.AreEqual((6, 0), (offered.Count, applied.Effects.ObjectStates.Count), "each is offered and, applied, not collected");
+        taken = false;
+        var declined = Offer([.. all.Select(Do), end]);
+        Assert.AreEqual((1, 6), (offered.Count, declined.Effects.ObjectStates.Count), "the first declined request is collected and holds every later one back");
+    }
+
+    [TestMethod]
     public void The_standpoints_carry_the_location_with_the_sign_extension_the_original_ors_into_the_high_word()
     {
         // NS3 (0x447220 cases 45, 46): low word x, high word y | (x >> 31): a negative x gives −1 in the high word.
