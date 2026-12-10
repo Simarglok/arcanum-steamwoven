@@ -215,6 +215,8 @@ public sealed class AreaTalkStateTests
             // 4003: a destroy script that runs the default; 4004: one that returns 0 (skip default) and keeps the object (0x43CCA0 returns without destroying).
             Write("scr/04003destroy.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag + 1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/04004keep.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag + 2))), Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 4010 (ARC-SCRIPT-4378): a destroy script that sets a flag, asks for a teleport of its attachee (refused after the flag applied at its line) and returns 0.
+            Write("scr/04010refusedkeep.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag + 3))), Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -717,6 +719,20 @@ public sealed class AreaTalkStateTests
             Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, Map, AreaConversationState.EntityId(talk.Speaker.Row)), "the refusal keeps the old NPC");
             Assert.IsNotNull(talk.Use.LastTransformed, "the made critter stands (F6)");
             Assert.AreEqual(1, talk.Session.QueryCreatedObjects(new SessionMapId(Map)).Count);
+        });
+    }
+
+    // ARC-SCRIPT-4378 (IAD4): the old NPC's destroy script refused after a line applied keeps its answer: 0 keeps the old NPC and the made critter stands, nothing is undone (the flag line applied, so the script is not run again on a retry).
+    [TestMethod]
+    public void A_refused_destroy_script_of_the_old_npc_that_applied_a_line_answers_as_its_script_does()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 801, critter: prototype => true, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), destroyScript: 4010);
+            Assert.IsTrue(talk.Host.Apply(talk.Run().Effects));
+            Assert.IsTrue(talk.Host.GlobalFlag(AreaFlag + 3), "the destroy script ran, its flag applied at its line");
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, Map, AreaConversationState.EntityId(talk.Speaker.Row)), "the answer 0 keeps the old NPC");
+            Assert.IsNotNull(talk.Use.LastTransformed, "the made critter stands, the transform is not undone");
         });
     }
 

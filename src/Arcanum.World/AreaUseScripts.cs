@@ -1895,7 +1895,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         ArgumentNullException.ThrowIfNull(ran);
         // A script file that cannot be opened answers 1 ("run default") in the interpreter 0x4449B0 (the result local of 0x4449B0 is set to 1 when the file open fails), so a missing or unreadable file vetoes nothing, unlike the dispatcher's own skip default for it elsewhere.
-        return ran.Outcome is AreaScriptedUseOutcome.NoTeleport && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault && run.Stop is not (ScrStop.MissingScript or ScrStop.UnreadableScript);
+        return AnswerStands(ran) && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault && run.Stop is not (ScrStop.MissingScript or ScrStop.UnreadableScript);
     }
 
     // ARC-DEV-254 (GT198): the original's guard (global 0x5FC26C) is set around the point-0x17 script call only; a damage dealt while it runs skips the script.
@@ -2241,8 +2241,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public static bool DyingStops(AreaScriptedUse ran)
     {
         ArgumentNullException.ThrowIfNull(ran);
-        return ran.Outcome is AreaScriptedUseOutcome.NoTeleport && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault;
+        return AnswerStands(ran) && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault;
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-4378 (ledger IAD4, IAT28): whether the answer of the run (0 skip default, 1 run default) is read at all. A run the host applied (NoTeleport) answers; so does a run refused at a later line after earlier lines applied at their line:
+    /// the original has no refusal (the interpreter applies every line live and the dispatcher returns what it answered, ledger IAT26), so what the applied lines did stands and the answer with it. A run refused before anything applied has no answer to read.
+    /// </summary>
+    private static bool AnswerStands(AreaScriptedUse ran) =>
+        ran.Outcome is AreaScriptedUseOutcome.NoTeleport || ran.AppliedAtLine && ran.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused;
 
     /// <summary>ARC-TECHNOLOGY-1760: the script reference of an object of the shown map by its script entity (<see cref="EntityId"/>), as a BUST breaker.</summary>
     public ScrObjectRef ObjectRef(string entity) => new(_shownMap, entity);
@@ -2377,7 +2384,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-2686: only a break's or an item's gate keeps its run for the viewer (a script's destroy has its own caller to show it); ARC-SCRIPT-2749: every run is kept in order, so two deleting steps in one pass show both.
         if (forBreak) KeepDestroyPointRun(ran);
         // A point run that did not apply (a nested refusal the plan could not see, a callee the set does not admit) leaves the object and fails the run: the original has no such case, so nothing is destroyed on a guess.
-        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport) return DestroyPointFate.Failed;
+        // ARC-SCRIPT-4378: a point run refused after a line applied at its line has done part of its work already, so the destroy neither goes on nor repeats it on a guess: the script's own answer stands (0 keeps the object, 1 lets it go).
+        if (!AnswerStands(ran)) return DestroyPointFate.Failed;
         if (DyingStops(ran)) return DestroyPointFate.Kept;
         return DestroyPointFate.Proceed;
     }
@@ -2540,7 +2548,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public static bool TakingDamageVetoes(AreaScriptedUse ran)
     {
         ArgumentNullException.ThrowIfNull(ran);
-        return ran.Outcome is AreaScriptedUseOutcome.NoTeleport && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault;
+        return AnswerStands(ran) && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault;
     }
 
     /// <summary>
@@ -2664,7 +2672,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public static bool ExamineSkips(AreaScriptedUse ran)
     {
         ArgumentNullException.ThrowIfNull(ran);
-        return ran.Outcome is AreaScriptedUseOutcome.NoTeleport && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault;
+        return AnswerStands(ran) && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault;
     }
 
     /// <summary>
@@ -4411,7 +4419,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             _inTransform.Add(old);
             try { ran = RunDestroyPoint(old.Code, _lastRules ?? _session.Rules.Scripts); }
             finally { _inTransform.Remove(old); }
-            if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport) return Undo();
+            if (!AnswerStands(ran)) return Undo();   // ARC-SCRIPT-4378: a run refused after a line applied is not undone: its own answer stands
             if (DyingStops(ran)) { CarryFacing(); return new ScrObjectRef(_shownMap, critter.Entity); }
         }
         // F5: a follower of the PC leaves the party (the same forced leave as a disband, NS1); an NPC's leader and followers are unlinked by the session's destroy.
