@@ -3140,7 +3140,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         ScrObjectStateChange.MakeFollow => MakeFollowRefusal(request) is null && AppliedAtLine(ApplyObjectState(request), scope),
         ScrObjectStateChange.Kill or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Destroy or ScrObjectStateChange.CreateItem or ScrObjectStateChange.TransferItem
-            or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed => ObjectStateRefusal([], [request]) is null && ApplyAtLine(request, scope),
+            or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed
+            // ARC-SCRIPT-4360 (IAT14): damage, unresistable damage, heal hit points, fatigue and poison, and attack.
+            or ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable or ScrObjectStateChange.HealHitPoints or ScrObjectStateChange.HealFatigue or ScrObjectStateChange.HealPoison
+            or ScrObjectStateChange.Attack => ObjectStateRefusal([], [request]) is null && ApplyAtLine(request, scope),
         _ => AppliedAtLine(ApplyAtAction(request), scope),
     };
 
@@ -3174,8 +3177,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private bool StateAtLine(ScrEffects fragment, ImmediateScope scope)
     {
         if (scope.Failed is not null || !AreaScriptStory.BlessingRulesResolve(_session, fragment, IsPc, BlessingEffects)) return false;
+        // ARC-SCRIPT-4360 (IAT14): an add effect or a remove effect is planned by the finish's own check and applied by its applier; one the host cannot take is collected and refuses the run at its finish.
+        if (fragment.EffectChanges.Count > 0 && EffectChangeRefusal(fragment.EffectChanges) is not null) { RefusedRequest = null; return false; }
         scope.Applied = true;
-        if (ScrEffectApplier.ApplyState(_session, fragment, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null) scope.Failed ??= fragment;
+        if (ScrEffectApplier.ApplyState(_session, fragment, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null
+            || ScrEffectApplier.ApplyEffectChanges(_session, fragment, IsPc, EffectDefinition, NpcEffectTarget) is not null) scope.Failed ??= fragment;
         return true;
     }
 
