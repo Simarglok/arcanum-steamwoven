@@ -340,6 +340,39 @@ class RingTest(unittest.TestCase):
         self.assertLess(dark[0], alpha[0] - 0.5)
         self.assertLess(dark[1], alpha[1] - 0.5)
 
+    def _top_strip(self, plate_in_capture=True, plate_image=None, ring_image=None):
+        """The top strip's ring over its plate (art 137, 23 units), as ring_rows reads it."""
+        side = 23 * 2.4
+        pngio.write(self.root / "baked" / "x1" / "hardware.hud_top_ring.png", ring_image or ring_master())
+        pngio.write(self.root / "baked" / "x1" / "plate.lilgrnbut.png", plate_image or disc(42))
+        button = {"label": "art 137", "x": 100.0, "y": 50.0, "w": side, "h": side}
+        ring_side = side * 1.5
+        ring = {"label": "hardware.hud_top_ring", "x": 100.0 + side / 2 - ring_side / 2, "y": 50.0 + side / 2 - ring_side / 2, "w": ring_side, "h": ring_side}
+        kit = [ring] + ([{"label": "plate.lilgrnbut", "x": 100.0, "y": 50.0, "w": side, "h": side, "shift": [0, 0]}] if plate_in_capture else [])
+        (self.root / "captures" / "play.json").write_text(json.dumps({"schema": 1, "window": "play", "size": [2560, 1440], "step": "x1", "kit": kit, "art": [button]}))
+        plate = socket_check.Socketed("plate.lilgrnbut", (23, 23), None, True, 137)
+        rows, _ = centring_check.check_rings(self.root / "captures", self.root / "baked", {plate.name: plate})
+        return [r for r in rows if r.part == "hardware.hud_top_ring"]
+
+    def test_a_dark_disc_plate_with_no_readable_dome_fails_instead_of_falling_back(self):
+        """#4390: a plate the check cannot read a visible dome from (not in the capture, no dome in its face) is a failing row with a note, not a pass through the alpha circle or the button rectangle."""
+        rows = self._top_strip()
+        self.assertTrue(rows[0].passed, rows[0])                       # the readable case passes
+        for label, kwargs in (("not in the capture", {"plate_in_capture": False}), ("face has no dome", {"plate_image": pngio.Image(42, 42, bytearray(42 * 42 * 4))})):
+            rows = self._top_strip(**kwargs)
+            self.assertFalse(rows[0].passed, label)
+            self.assertIn("dome unreadable", rows[0].note, label)
+
+    def test_a_top_ring_whose_brass_edge_cannot_be_read_fails_instead_of_using_the_pocket(self):
+        """#4390: no brass inner edge (the frame is not brass) means the opening is unreadable, not the pocket's centre."""
+        ring = ring_master()
+        for i in range(0, len(ring.data), 4):
+            if ring.data[i + 3]:
+                ring.data[i:i + 4] = bytes((60, 55, 50, 255))
+        rows = self._top_strip(ring_image=ring)
+        self.assertFalse(rows[0].passed)
+        self.assertIn("opening unreadable", rows[0].note)
+
     def test_a_ring_master_that_is_missing_or_closed_fails_by_name(self):
         self.capture(1.0)
         (self.root / "baked" / "x1" / "hardware.hud_ring.png").unlink()

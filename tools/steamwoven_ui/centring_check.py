@@ -53,6 +53,7 @@ UNWIRED = {34: "#4227", 35: "#4227", 36: "#4227"}
 
 
 # Ring layers over buttons (#4295): {the kit part: the original arts of the buttons it is laid over}. The bottom strip's four round buttons (470-473), the top strip's round button (137), the menu strips' two (321, 323).
+STRICT_RINGS = frozenset({"hardware.hud_top_ring"})   # rings over a dark-disc plate: no fallback to the pocket's centre when the brass edge cannot be read (#4390)
 RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (137,), "hardware.menu_ring": (321, 323)}
 # The size in original units of each of those buttons' arts (470-473 and 137 are socketed parts' arts; the menu strips' round buttons are 61 x 61: 146.4 px at 2.4 px a unit).
 BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61}
@@ -178,8 +179,8 @@ def measure(part: socket_check.Socketed, image: pngio.Image, kit: Rect, original
             ((centred[0] - socket[0]) / ppu[0], (centred[1] - socket[1]) / ppu[1]))
 
 
-def opening(image: pngio.Image) -> tuple[float, float] | None:
-    """The centre of the ring's opening as fractions of the image: the centroid of the transparent pixels the border cannot reach (the enclosed pocket). None when there is no such pocket."""
+def opening(image: pngio.Image, strict: bool = False) -> tuple[float, float] | None:
+    """The centre of the ring's opening as fractions of the image: the centroid of the transparent pixels the border cannot reach (the enclosed pocket). None when there is no such pocket. `strict` (the rings over a dark-disc plate, #4390): None also when the brass edge cannot be read, instead of the pocket's centre."""
     w, h = image.w, image.h
     alpha = image.data[3::4]
     reached = bytearray(w * h)
@@ -203,6 +204,8 @@ def opening(image: pngio.Image) -> tuple[float, float] | None:
     # What the eye reads as the opening is the inner edge of the brass: the dark shadow inside it merges with the dome, and a ring's shadow can be lopsided (the top strip's is 2.4 px thick at the top and 1.2 at the bottom
     # at 108 px: the pocket's centre stands 0.4 unit below the brass's, #4390). Where the brass edge can be read the circle fitted to it is the opening; otherwise the pocket's.
     brass = brass_inner_fit(image, seed)
+    if strict and not brass:
+        return None
     centre = brass[:2] if brass else seed
     return centre[0] / w, centre[1] / h
 
@@ -305,7 +308,9 @@ def dome_centres(capture: dict, kit_root: Path, plate: socket_check.Socketed, ar
 @lru_cache(maxsize=None)
 def _face_fit_cached(key: tuple, w: int, h: int, data: bytes) -> tuple[float, float, float] | None:
     image = pngio.Image(w, h, bytearray(data))
-    return (visible_dome(image) if key[1] in DARK_DISC_PLATES else None) or face_circle(image)
+    if key[1] in DARK_DISC_PLATES:
+        return visible_dome(image)           # no fallback to the alpha circle: a dome that cannot be read is a failure (#4390)
+    return face_circle(image)
 
 
 def _face_fit(step: str, name: str, state: str, image: pngio.Image) -> tuple[float, float, float] | None:
@@ -331,11 +336,11 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
         if key0 not in openings:
             path = kit_root / capture["step"] / f"{name}.png"
             try:
-                openings[key0] = opening(pngio.read(path)) if path.is_file() else f"{path.name} is not in {capture['step']}"
+                openings[key0] = opening(pngio.read(path), name in STRICT_RINGS) if path.is_file() else f"{path.name} is not in {capture['step']}"
             except (OSError, pngio.PngError) as error:
                 openings[key0] = f"{path.name} cannot be read: {error}"
             if openings[key0] is None:
-                openings[key0] = f"{name} has no enclosed opening"
+                openings[key0] = f"{name} opening unreadable: " + ("no brass inner edge or no enclosed pocket" if name in STRICT_RINGS else "no enclosed opening")
         found = openings[key0]
         rect = _rect(element)
         if isinstance(found, str):
@@ -358,6 +363,13 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
                 plate = next((p for p in parts.values() if p.art == art_of and p.overlay), None)
                 if plate is not None:
                     drawn = dome_centres(capture, kit_root, plate, art_of, button, ppu)
+                    if not drawn and plate.name in DARK_DISC_PLATES:
+                        row = RingRow(window, name, art_of, size, None, None, None, f"dome unreadable: {plate.name} is not drawn over this button in the capture or its visible dome cannot be fitted")
+                        key = name, row.art
+                        count[key] = count.get(key, 0) + 1
+                        if key not in worst or severity(row) > severity(worst[key]):
+                            worst[key] = row
+                        continue
                     if drawn:
                         # What the player sees (#4390): the ring's opening against the centre of the dome as drawn, in every state the plate has; the worst state is the row.
                         state, px = max(((name, (centre[0] - at[0], centre[1] - at[1])) for name, at in drawn), key=lambda item: max(abs(item[1][0]), abs(item[1][1])))
