@@ -470,6 +470,31 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
 
 - A session never runs `orca worktree rm` or `orca workspace cleanup run`, unless
   the owner asks for it. A worker's workspace stays for the owner to open.
+- **Tidy before `worker_done`** (ARC-DEV-4427): after its PR is merged and before
+  `worker_done`, a task worker runs `./arcanum tidy --apply`. Orca keeps a merged
+  workspace while it holds git-ignored files (cause `ignored-files` in
+  `orca workspace cleanup report`), and nearly all of them are `bin/` and `obj/`;
+  without them "Delete merged workspaces" can apply. `tidy` (dry run without
+  `--apply`) removes only ignored `bin/` and `obj/` of that worktree and refuses
+  in the main checkout; `local/`, `artifacts/`, `research-private/` and
+  `toolkit/` are never touched, so a workspace holding `local/` is still kept.
+- **Release.** Workers start with `--keep-open`, which stops Orca's automatic
+  release after an accepted `worker_done`. The coordinator, after taking and
+  relaying a worker's report, releases it:
+  `orca orchestration worker-release --dispatch ID`, so the rule "Delete released
+  orchestration worker workspaces" can apply. `--keep-open` stays so the owner can
+  read the chat until then.
+- **Claude scratch folders** (owner setting, agents never change it). Each
+  workspace leaves `/private/tmp/claude-<uid>/<path with every non-alphanumeric
+  character replaced by ->` behind. This Archive script in Orca's Worktree hooks
+  removes it, guarded to that prefix:
+
+  ```sh
+  p="${ORCA_WORKTREE_PATH:-}"; [ -n "$p" ] || exit 0
+  d="/private/tmp/claude-$(id -u)/$(printf %s "$p" | sed 's/[^A-Za-z0-9]/-/g')"
+  case "$d" in /private/tmp/claude-*/-Users-*) rm -rf -- "$d" ;; esac
+  ```
+
 - The cleanup rules set in Orca's settings are the owner's and may remove a
   finished workspace. Before ending, leave nothing needed only in the workspace:
   commits pushed, images in the [archive](tasks.md#review-publication-and-merge),
