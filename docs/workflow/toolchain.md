@@ -340,7 +340,7 @@ history held about 500 runs of such copies of one template).
   in `tools/local_dev/smoke_zones.py`. A zone is a set of stages a change can break together: `core` is every cheap stage (every
   stage no heavy zone holds, so a stage the viewer gains lands there until a heavy zone claims it; grouped by configuration into
   about twenty processes at this base), and the heavy zones are `walk` (the stage `walk`, about 1 minute as a sample, about 6 with `--all`), `container-click`
-  (the stage of that name, about 2 minutes as a sample, about 10 with `--all`), `crash-site` (the Crash Site smoke, not a stage) and `census` (the stage `census`).
+  (the stage of that name, about 2 minutes as a sample, about 10 with `--all`), `crash-site` (the Crash Site smoke, not a stage) and `census` (the stage `census`, a windowed sample of three maps; the whole catalogue runs headless in `AreaMapCensusRealDataTests`, opt-in `DAT_ROOT`, ARC-DEV-4416).
   `--zones core,walk` runs those; `complete` stands for all of them and runs what `./arcanum smoke complete` runs: the Crash Site
   smoke and the batteries of `full`, then every stage but `map` and `resources` (the batteries vouch for those) grouped as
   usual, the heavy stages last, then `menu-hd`, the menu stage again with the
@@ -965,7 +965,7 @@ queue is the worst order for such a mix, and a project import waited for a windo
 - **Declared length.** Every run carries an estimate in seconds: `--estimate SEC` on `./arcanum run`, or the kind's default
   (`window` 60, `headless` 60, `export` 300, `dotnet` 60, `quick` 15, `solo` 180) when none is given. `./arcanum smoke` declares its
   own per step (`smoke.estimate`: a viewer run is about 20 s plus 3 s per stage, the whole map battery 60 s, the Crash
-  Site smoke 110 s, `walk` 540 s, `container-click` 700 s, `census` 900 s as an assumption). The estimate only orders
+  Site smoke 110 s, `walk` 540 s, `container-click` 700 s, `census` the three-map sample about 12 s, measured, no slow stage since ARC-DEV-4416). The estimate only orders
   the queue; it is not a limit (`--timeout` is) and a wrong one costs its run a different place, nothing else.
 - **Order.** The key of a waiting run is its arrival time plus 3 times its estimate (`ORDER_WEIGHT`); the lowest key goes
   first, equal keys by number, and the owner's own viewer launches stay first of all; `./arcanum main-smoke` queues its steps after every other run (`LOW`, [rolling smoke](#rolling-smoke-on-main-arc-dev-2226)). A 20 s run that arrives within
@@ -1266,7 +1266,7 @@ It is `tools/local_dev/main_smoke.py` (the flag: `red_flag.py`; tests `tools.loc
   (never the owner's checkout; leftovers of a killed run are removed under the command's lock, one run at a time per
   repository), and in it `./arcanum smoke pr --zones core,crash-site --retry --low-priority` with a limit of 180
   minutes for the whole command: the `core` zone (every cheap stage, [smoke zones](#smoke-runner-arc-dev-061)) and the
-  Crash Site smoke; the heavy zones (`walk`, `container-click`, `census`) and the complete run stay with the daily.
+  Crash Site smoke; the heavy zones (`walk`, `container-click`) and the `census` sample and the complete run stay with the daily.
   `--retry` runs the stages of a failed process alone, so the log knows which fail alone too. The run skips (exit 0)
   when the last run of this command on that commit was green or red; an inconclusive one is tried again. A run past the
   limit, or a stopped one, ends the smoke's whole process group, its queue run and viewer with it, before the worktree

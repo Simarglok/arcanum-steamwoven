@@ -158,3 +158,5 @@ artifact roots; it writes only the registry in the local home and the prune reco
 
 If builds were already deleted by hand: `tools/arcanum-local builds repair-registry` (dry run, then `--apply`) and the
 ARC-DEV-026 first export ([local workflow](local-development.md#retention-lifecycle)).
+
+Local data outside `artifacts/` (`local/`, Codex and Claude folders): [local project data](local-data.md) (ARC-DEV-4429): inventory, quarantine in `local/trash/`, retention rules.

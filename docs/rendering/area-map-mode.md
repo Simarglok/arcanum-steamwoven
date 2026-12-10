@@ -1153,23 +1153,25 @@ says how to turn it on.
 
 ## Map census (ARC-RENDER-027)
 
-The native census opens every map of the game folder's catalogue that map mode opens, in turn, through the ordinary map load
-(the main world map as a window around its map-list start). A map with a sector file opens; a window also needs its
-map-list start. The two scienticians underground levels, which have no map-list row (no transfer leads to them), open too,
-without a session. The census is the map-smoke stage `census`, run only when named (`ARC_AREA_MAP_SMOKE_ONLY=census` on a
-map-mode start; named elsewhere it fails, and it ends on the last map). Per map:
+Since ARC-DEV-4416 the census has two halves. The **headless census** (`AreaMapCensusRealDataTests`, opt-in, `DAT_ROOT`) opens every
+map of the game folder's catalogue, in turn (a map map mode does not open fails the test; the windowed stage reported it), through `AreaLoadOperation.Execute` (the main world map as a window
+around its map-list start) without the viewer window. A map with a sector file opens; a window also needs its map-list start. The
+two scienticians underground levels, which have no map-list row (no transfer leads to them), open too, without a session. Per map:
 
-- the load publishes the map with no failure, also none after the publication (a session refused while the scene binds
-  fails the map); a load that fails is recorded for its map and the census goes on;
-- a frame is drawn with visible draw commands;
-- the walker stands on a tile it can step from and back (the spawn rule); a window opens around its map-list start;
+- the load publishes the map; a load that fails is recorded for its map and the census goes on;
+- the plan has drawable bodies;
+- the walker stands on a tile it can step from and back (the spawn rule, read from the plan's chart spawn, which a fresh load commits as the session's cell); a window opens around its map-list start;
 - the step evidence leaves no terrain cell, no object evaluation and no edge Unknown (an unresolved portal's flags, a
   leaving-only lock whose tiles cannot be read, an unsupported opening piece). Edges are Unknown by contract when an
-  unlock script or an hour lock decides them; they are reported per map, and any other Unknown edge reason fails the map;
-- the load time, the slowest frame period of the seven after the publication's first (which carries the upload), the
-  managed heap after a full collection and the process working set stay within the census budgets: 60 s, 750 ms, 2 GB and
-  3 GB. They are about two to three times the largest values observed. The frame budget bounds stalls (it needs a visible
-  window; frames are paced at the display rate and other processes move them), not a frame rate.
+  unlock script or an hour lock decides them; they are reported, and any other Unknown edge reason fails the map;
+- the load time, the managed heap after a full collection and the process working set stay within the census budgets: 60 s,
+  2 GB and 3 GB (about two to three times the largest values observed).
+
+The **windowed census** is the map-smoke stage `census` (run only when named, `ARC_AREA_MAP_SMOKE_ONLY=census` on a map-mode
+start; named elsewhere it fails, and it ends on the last map), a sample of three maps: the main world map, the Crash Site cave and
+K'na Tha. It keeps what needs the window: the load publishes with no failure (texture and art preparation included), also none
+after the publication; a frame is drawn with visible draw commands; and the slowest frame period of the seven after the
+publication's first (which carries the upload) stays within 750 ms (it bounds stalls, not a frame rate).
 
 `AreaMapCensus.Maps` lists the maps; `AreaMapWindowOriginalTests` pins the list on the installed original.
 

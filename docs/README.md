@@ -18,7 +18,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 ## Development
 
 - [Toolchain and verification entry points](workflow/toolchain.md)
-- [Private local diagnostic launch and build retention](workflow/local-development.md); [which builds may be deleted](workflow/build-retention.md)
+- [Private local diagnostic launch and build retention](workflow/local-development.md); [which builds may be deleted](workflow/build-retention.md); [local project data: in use vs legacy, quarantine, retention](workflow/local-data.md)
 - [Packaged builds: prerequisites, commands, daily build](workflow/packaging.md)
 - [Task workflow](workflow/tasks.md) and [task naming](workflow/task-naming.md)
 - [Smoke stability baseline](workflow/smoke-stability.md)
