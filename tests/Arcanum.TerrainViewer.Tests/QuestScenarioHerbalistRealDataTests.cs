@@ -50,10 +50,12 @@ public sealed class QuestScenarioHerbalistRealDataTests
         new($"#4187 the hand-over ({v.Name}) resumes his script at line {v.Line}: the item moves into his stock, the follow-up node opens and the quest completes", world =>
         {
             world.Converse(v.Hand);
+            world.ProbeRunCollected(Herbalist);
             foreach (var name in new[] { Boot, Camera }) world.ProbeItem(Herbalist, name);
             world.ProbeQuest(Quest);
         }, [new("resumed", "1040", $"line {v.Line} Started"), new("dialog-open", "1040"), new("!refused", "1040"),
             .. v.ExitLine is { } exit ? [new QuestEvent("resumed", "1040", $"line {exit} ScriptEnded")] : Array.Empty<QuestEvent>(),
+            new("run-collected", "1040", "0 object states"),
             .. new[] { Boot, Camera }.Select(name => new QuestEvent("item", name.ToString(), v.Moved.Contains(name) ? "stock" : v.Given.Contains(name) ? "hero" : "none")), new("quest", "1037", "Completed")]),
     ];
 

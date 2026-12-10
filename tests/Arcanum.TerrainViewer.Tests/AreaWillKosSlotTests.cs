@@ -166,7 +166,8 @@ public sealed class AreaWillKosSlotTests
                 var ran = host.RunHeartbeat(row, ScrPoint.FirstHeartbeat, session.Rules.Scripts);
                 Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
                 StringAssert.Contains(ran.Detail, $"point {point} slot");
-                Assert.AreEqual(held, session.Version);
+                // ARC-SCRIPT-4359: a slot write that is kept applies at its line, so only a run whose first write is the unkept one leaves the session as it was.
+                if (row == bare) Assert.AreEqual(held, session.Version);
             }
         });
     }

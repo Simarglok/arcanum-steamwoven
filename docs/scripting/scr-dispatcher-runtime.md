@@ -1130,7 +1130,7 @@ First part of slice 6 of epic [#3523](https://github.com/Simarglok/arcanum-steam
 Ledger [IAR1–IAR6](../research/ledger/scripts.md#an-effect-applied-inside-its-action-on-the-use-host-arc-script-4090).
 
 - `ScrRunOptions.ApplyAtAction`: the interpreter offers an adjust reaction (31) to the host as its line runs. What the host applies is not among the run's effects; what it declines is collected as before. A request that would pass an earlier collected one (an object state naming the NPC; an effect change, adjust stat, blessing or curse of the PC) is not offered.
-- The use host sets it on its object-point runs, so a later get reaction of the run reads the change (installed: the dying script 2866 through 1961). Heartbeat, item, tile, sector and slide runs and the examine probe do not set it; the dialog and deferred-call runs set it for make follow only (below).
+- The use host sets it on its object-point runs, so a later get reaction of the run reads the change (installed: the dying script 2866 through 1961). Item runs and the examine probe do not set it; the heartbeat, new-sector, tile, sector and slide runs set it with the make follow and fade (ARC-SCRIPT-4093); the dialog and deferred-call runs set it for make follow only (below).
 - A half-applied run: a change applied at its action stays whatever the rest of the run comes to; the collected effects keep their rule (left unapplied whole when the host refuses one).
 - **NOT READY:** every other effect is applied after the run. No installed use-host object-point run sees the difference (IAR4), so it is not built.
 
@@ -1152,7 +1152,15 @@ Ledger [IAD1–IAD4](../research/ledger/scripts.md#effects-applied-inside-their-
 
 ## The tile, sector, heartbeat, new-sector and slide runs (ARC-SCRIPT-4093)
 
-Ledger [IAT1–IAT6](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
+Ledger [IAT1–IAT18](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
 
-- No installed run of these hosts has a later line that sees an effect of an earlier one applied late (a static read, not pinned, within the bounds of IAT3 and IAT4), so nothing was built.
-- **NOT READY:** the heartbeat, tile, sector and slide runs apply every effect after the run; the new-sector run is offered the adjust reaction only.
+- No installed run of these hosts has a later line that sees an effect of an earlier one applied late (a static read, not pinned, within the bounds of IAT3 and IAT4), so the reach check built nothing; the owner ordered the slice anyway (2026-12-09), which offers these runs an adjust reaction, a make follow and a fade at their line (`AreaUseScriptHost.ImmediateRun`, IAT7), as the dialog and deferred-call runs.
+- The engine asserts its frame thread: `ScrEngineThread` is bound by the viewer, and every dispatcher entry throws from another thread (IAT10).
+- A kill, a toggle state and a destroy apply at their line when nothing was collected before them (IAT11); the interpreter's `Killed` and `Toggled` sets are not written for them.
+- A create object, create item, transfer item, destroy item named, set lock state and toggle open or closed apply at their line under the same guard (IAT12); the interpreter's `OpenStates` is not written for the toggle.
+- A global or PC flag, a variable, the story state, a quest, rumor, reputation, blessing, curse and gold request, and the slot of another object's point a change script or a call script ex callee wrote apply at their line (IAT13); the interpreter's `Flags`, `GlobalVariables`, `PcVariables`, `PcFlags`, `GlobalQuests`, `Quelled`, `Learned`, `Blessings`, `GoldChanges`, `Slots` and `SlotWrites` are not written for them. What applied at its line stays when the run is later refused.
+- A damage (60), unresistable damage (138), heal hit points, heal fatigue, heal poison, attack, add effect and remove effect apply at their line under the same guard (IAT14), by the paths the finish uses (`ApplyObjectState`, `ScrEffectApplier.ApplyEffectChanges`); the deaths, break scripts and AI notices a damage raises therefore run before the next line, as the original's (CP6). Neither keeps an interpreter overlay set.
+- An adjust stat (89: the PC's alignment, an NPC's base alignment) applies at its line under the guard of IAT13 (IAT15), through `ScrEffectApplier.ApplyState` with `AdjustNpcStat`; a later read of the stat is the host's, and the interpreter's `AdjustedStats` is written only for one left collected.
+- Dialog and dialog call runs of the dialog host (`AreaScriptHost.RunOptions`) apply the same groups at their line through the shown map's use host (IAT16); a run refused after something applied stores its own slot. Cast, give spell mastery, transform, teleports and the dialog action stay collected.
+- The plain object points of the use host (use, trap use, examine, catching and caught thief, will KOS, leader sleeping, danger, combat pass, leader killing, unlock, raise) run as immediate runs too (IAT17, `ObjectImmediateRun`); the nesting points (dying, bust, destroy point, taking damage, hit and the other combat points) do too (IAT18); item use still collects (#4372).
+- **NOT READY:** every other effect of these runs (stop attacking, cast spell and the rest) is applied after the run, with the interpreter's overlay sets standing in (IAT8, #4094); the overlay sets of the story groups stay in the code for the other hosts and for a write the use host leaves collected.

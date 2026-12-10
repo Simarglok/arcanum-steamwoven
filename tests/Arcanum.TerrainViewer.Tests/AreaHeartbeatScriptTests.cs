@@ -24,7 +24,7 @@ public sealed class AreaHeartbeatScriptTests
 
     internal static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
     internal static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
-    private static ScrObjectRef Ref(int index) => new(1, Entity(index));
+    internal static ScrObjectRef Ref(int index) => new(1, Entity(index));
 
     // A row with a heartbeat slot (point 19), optionally a dialog slot (point 9), and its object flags.
     internal static AreaObjectRecord Row(int index, int type, int script, uint objectFlags = 0, int dialog = 0, int? faction = null, int point = ScrPoint.Heartbeat)
@@ -187,6 +187,28 @@ public sealed class AreaHeartbeatScriptTests
                 Do(new(ScrCatalogue.Action.GetLocation, (Attachee, -1), (Local, 0), (Local, 1))),
                 Do(new(ScrCatalogue.Action.RunTo, (Attachee, -1), (Local, 0), (Local, 1))),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // ARC-SCRIPT-4093 (ledger IAT7): 920 is a fade then a call script in (785, 5 s); 921 the call then the fade; 922 is a make follow then a follower loop.
+            Write("scr/00920fadecall.scr", Program(Do(new(ScrCatalogue.Action.Fade, N(2000), N(0), N(0), N(0))),
+                Do(new(ScrCatalogue.Action.CallScriptIn, N(785), N(0), (Attachee, -1), (Attachee, -1), N(5))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00921callfade.scr", Program(Do(new(ScrCatalogue.Action.CallScriptIn, N(785), N(0), (Attachee, -1), (Attachee, -1), N(5))),
+                Do(new(ScrCatalogue.Action.Fade, N(2000), N(0), N(0), N(0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 922 (1116's shape): for everyone in the vicinity, an NPC is made to follow the attachee; then a loop over the attachee's followers sets the chosen flag.
+            Write("scr/00922followthenloop.scr", Program(
+                Do(new(ScrCatalogue.Action.LoopFor, (Everyone, 0))),
+                Do(new(ScrCatalogue.Action.GetObjectType, (Looped, 0), (Local, 0))),
+                If(new(ScrCatalogue.Condition.Equal, (Local, 0), N(16)), new(ScrCatalogue.Action.MakeFollow, (Looped, 0), (Attachee, -1)), new(ScrCatalogue.Action.DoNothing)),
+                Do(new(ScrCatalogue.Action.LoopEnd)),
+                Do(new(ScrCatalogue.Action.LoopFor, (2, -1))),
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag))),
+                Do(new(ScrCatalogue.Action.LoopEnd)),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // ARC-SCRIPT-4357 (ledger IAT11): 923 kills its attachee, then sets the chosen flag; 924 sets the flag, then kills; 925 toggles its attachee and sets the flag when it reads it switched off;
+            // 926 destroys its attachee, then sets the flag.
+            Write("scr/00923killflag.scr", Program(Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00924flagkill.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00925togglethenread.scr", Program(Do(new(ScrCatalogue.Action.ToggleState, (Attachee, -1))),
+                If(new(ScrCatalogue.Condition.IsSwitchedOff, (Attachee, -1)), new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag)), new(ScrCatalogue.Action.DoNothing)), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00926destroyflag.scr", Program(Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00791offmap.scr", Program(Do(new(ScrCatalogue.Action.WalkTo, (Attachee, -1), N(-3), N(5))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
@@ -641,7 +663,7 @@ public sealed class AreaHeartbeatScriptTests
     }
 
     [TestMethod]
-    public void A_script_attack_by_a_non_critter_object_of_the_shown_map_goes_to_the_ai_host_and_an_item_attacker_is_refused_whole_with_a_named_reason()
+    public void A_script_attack_by_a_non_critter_object_of_the_shown_map_goes_to_the_ai_host_and_an_item_attacker_is_refused_at_its_line_with_a_named_reason()
     {
         WithContent(content =>
         {
@@ -665,7 +687,7 @@ public sealed class AreaHeartbeatScriptTests
             var refused = itemHost.RunTakingDamage(AreaUseScriptHost.EntityId(item), null, itemSession.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, refused.Outcome);
             Assert.AreEqual(0, asked.Count);
-            Assert.IsFalse(itemHost.GlobalFlag(ChosenFlag), "nothing applied before the refusal");
+            Assert.IsTrue(itemHost.GlobalFlag(ChosenFlag), "the flag line before the refused attack applied at its line (IAD4)");
             StringAssert.Contains(refused.Detail, "an item");
             var request = new ScrObjectStateRequest(ScrObjectStateChange.Attack, Ref(2), Other: Ref(1));
             StringAssert.Contains(itemHost.AttackRefusal(request with { Other = Ref(2) })!, "an item");
