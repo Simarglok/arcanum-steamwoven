@@ -180,6 +180,8 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00963readvitals.scr", Program(Do(new(ScrCatalogue.Action.GetHitPoints, (Player, -1), (Local, 4), (Local, 5))), If(new(ScrCatalogue.Condition.LessOrEqual, N(1), (Local, 5)), setFlag, nothing), Do(RunDefault)));
             Write("scr/00964adjustslide.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-50))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(RunDefault)));
             Write("scr/00967destroyself.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7012), (Player, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4396 (IAT22): 968, a recipient's transfer script (point 32): adjust by -100, then run default.
+            Write("scr/00968gateminus100.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-100))), Do(RunDefault)));
             Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);

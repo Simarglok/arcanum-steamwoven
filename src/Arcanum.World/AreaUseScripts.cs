@@ -3185,7 +3185,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the options of an item event's run of the session-level item host (<see cref="AreaItemScriptHost.BeginImmediateRun"/>) as one immediate run of this host, the item the script is attached to the item in use (a destroy of it
     /// leaves the hero's list as the use run's does): every effect group applies at its line through this host's paths, in action order. Dispose ends it (the lines a destroy noted are not kept here, the item host shows its own).</summary>
-    internal ISessionImmediateItemRun BeginItemRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward) => new ItemEventRun(this, rules, admission, item, addAward);
+    internal ISessionImmediateItemRun BeginItemRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) => new ItemEventRun(this, rules, admission, item, addAward, npcHolder);
 
     private sealed class ItemEventRun : ISessionImmediateItemRun
     {
@@ -3193,14 +3193,15 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         private readonly ImmediateScope _scope;
         private readonly ScrObjectRef? _useBefore, _userBefore, _usedBefore;
 
-        public ItemEventRun(AreaUseScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward)
+        public ItemEventRun(AreaUseScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder)
         {
             _host = host;
             _scope = new ImmediateScope(host._removalMessages.Count);
             Options = host.ImmediateRun(rules, _scope, admission, addAward);
             (_useBefore, _userBefore, _usedBefore) = (host._itemUse, host._itemUser, host._usedItem);
             host._itemUse = host._usedItem = item;
-            host._itemUser = null;
+            // ARC-SCRIPT-4396 (IV47): an item an NPC holds destroys itself through the NPC's own removal (its remove-item script 28 with the NPC as the triggerer), as the NPC's own use does.
+            host._itemUser = npcHolder is null ? null : new ScrObjectRef(item.Map, npcHolder);
         }
 
         public ScrRunOptions Options { get; }

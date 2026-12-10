@@ -456,7 +456,7 @@ public interface ISessionItemScriptHost : IScrHost
     /// changed state. <paramref name="addAward"/> takes the experience awards the run's quest writes give. Null when the host cannot apply at
     /// a line (no shown map, no use host): the run is then planned and committed whole, as before. Dispose the answer when the run is over.
     /// </summary>
-    ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward) => null;
+    ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) => null;
 
     /// <summary>
     /// ARC-SCRIPT-4395 (ledger IAT23): whether <see cref="BeginImmediateRun"/> answers for items of <paramref name="map"/>, asked before a move so that the move can be applied first and its scripts run at their line (the original's order). A host that

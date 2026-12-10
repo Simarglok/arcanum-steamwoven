@@ -208,8 +208,8 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     }
 
     /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the shown map's use host's immediate options for an item event's run (every effect group applies at its line); null without a shown map.</summary>
-    public ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward) =>
-        _shown?.Invoke() is { } host && host.ShownMap == item.Map ? host.BeginItemRun(rules, admission, item, addAward) : null;
+    public ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
+        _shown?.Invoke() is { } host && host.ShownMap == item.Map ? host.BeginItemRun(rules, admission, item, addAward, npcHolder) : null;
 
     /// <summary>ARC-SCRIPT-4395: the shown map's use host applies item event runs at their line for items of that map.</summary>
     public bool AppliesAtLine(int map) => _shown?.Invoke() is { } host && host.ShownMap == map;
