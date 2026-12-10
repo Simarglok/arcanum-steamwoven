@@ -140,7 +140,9 @@ The hero's change of map runs in the kit through the same decisions as the viewe
 narrow `IMapChangeLive` (the viewer's `MapChangeLive`, the kit's `QuestWorld.MapLive`). `QuestWorld.ApplyTransfer()` takes the pending transfer as the viewer's frame pass does (the session's request and process, the destination opened over the same
 session, the arrival resumed, the marks taken) and returns the destination's world; `PingNpcChange()` is the frame's NPC ping. The kit does not model the fade, the windows closing, the window stream or the drawing.
 
-| Test | Replaces (game-state half of) | Observation |
+Only `follower-home` is cut by this slice (its homecoming and return trip are the third test; the stage keeps the visitor's barter window). The first two tests are the headless game-state twin of `talk-teleport` and `roundtrip`, which stay windowed for now (their window, menu and window-centre parts: #4446, #4447); the third test also covers the return trip.
+
+| Test | Twin of (game-state half) | Observation |
 | --- | --- | --- |
 | `A_script_teleport_takes_the_hero_to_another_map_and_back` | `talk-teleport` (TT20) | scripts 2591 and 2595 run as deferred calls queue a script transfer to another map; the hero stands on its arrival cell, no transfer is left pending, the session has the hero there |
 | `An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | `roundtrip` | the use of an exit, then of an exit back; the session is the one carried; the arrival cells (the window centre stays windowed) |

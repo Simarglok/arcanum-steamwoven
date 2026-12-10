@@ -21,7 +21,12 @@ public sealed partial class QuestWorld
         public AreaCompanionGroup? Group => world._bodies?.Group;
         public AreaAiHost? Ai => world._ai;
         public int CurrentMap => world.MapNumber;
-        public void RecordCompanions(string reason) => world._bodies?.Group?.Record(world.Session);
+        public void RecordCompanions(string reason)
+        {
+            if (world._bodies?.Group is not { } group) return;
+            var failure = group.Record(world.Session);
+            if (failure != GameSessionFailure.None) world.Note(new("companions-record-refused", reason, failure.ToString()));
+        }
         public bool RunStep(ChangeOfPlaceStep step, Arcanum.Scripting.Scr.ScrTeleportFade? fade) => true;
         public void CarrySpellRuns(SessionMoveList moveList) { }
         public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) =>
@@ -66,7 +71,8 @@ public sealed partial class QuestWorld
         var resumed = AreaMapChange.ResumeMapChange(next.Live, Session, carry, here, cell, run => next.Note(new("change-of-place-arrived", here.RuntimeMap.ToString(), run.Status.ToString())));
         if (resumed is not { Disposition: not GameSessionDisposition.Rejected }) throw new InvalidOperationException("QUEST_ARRIVAL_REFUSED " + resumed?.Failure);
         // The viewer's open of the map (TakeTeleportedMarks, RL27): the marks of the carried followers come off and each is notified.
-        var (notices, _) = AreaMapChange.TakeTeleportedMarks(Session, here);
+        var (notices, refused) = AreaMapChange.TakeTeleportedMarks(Session, here);
+        if (refused is { } failure) next.Note(new("teleported-marks-refused", here.RuntimeMap.ToString(), failure.ToString()));
         foreach (var notice in notices) { next.TeleportedNotices.Add(notice); next.Note(new("teleported", notice.Entity, $"{notice.Cell.X},{notice.Cell.Y}")); }
         next.BindCompanions();
         return next;
@@ -80,7 +86,7 @@ public sealed partial class QuestWorld
     {
         var change = AreaMapChange.ProcessNpc(Live, Ai, map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true,
             run => Note(new("change-of-place", run.Request?.Entity ?? "hero", run.Status.ToString())));
-        if (change.Kind is AreaMapChange.NpcChangeKind.Homecoming or AreaMapChange.NpcChangeKind.DepartedByScript && BindCompanions()) _aiStale = true;
+        if ((change.Kind == AreaMapChange.NpcChangeKind.Homecoming || change is { Kind: AreaMapChange.NpcChangeKind.DepartedByScript, GroupBody: true }) && BindCompanions()) _aiStale = true;
         return change;
     }
 

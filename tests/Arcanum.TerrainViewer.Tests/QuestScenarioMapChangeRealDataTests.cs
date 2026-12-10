@@ -91,6 +91,7 @@ public sealed class QuestScenarioMapChangeRealDataTests
         Assert.AreEqual(home, session.QueryTeleportMap(entity), "the tie to its map stays");
         var mark = session.QueryTeleportedMarks(homeMap).SingleOrDefault(m => m.Entity == entity);
         Assert.AreEqual(entity, mark.Entity, "the homecoming left its teleported mark on the home map");
+        Assert.IsTrue(where.Placement is not { } placement || placement.World == mark.Cell, "the mark is on the cell the companion was placed on");
         // ARC-DEV-351 (TG9, RL27), the return trip: the hero goes back to the former follower's home map through an exit that leads there; the open of the home map takes its mark off and notifies it on the cell it was written on.
         var back = UseExit(there, site => site.DestinationRuntime == home) ?? throw new AssertFailedException("the destination has an exit back to the home map");
         Assert.AreSame(session, back.Session, "the hero stands on the home map in the same session");
