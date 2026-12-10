@@ -138,7 +138,7 @@ public sealed class AreaImmediateReactionScriptTests
         {
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, host.RunDying(npc, null, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { -5 }, reaction.Deltas);
-            Assert.IsFalse(host.GlobalFlag(8), "the collected effects are left unapplied whole");
+            Assert.IsTrue(host.GlobalFlag(8), "the flag line before the refused slide applied at its line (IAD4)");
         });
     }
 
