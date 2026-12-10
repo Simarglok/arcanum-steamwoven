@@ -33,6 +33,7 @@ class CentringTest(unittest.TestCase):
         (self.root / "baked" / "x1").mkdir(parents=True)
         (self.root / "captures").mkdir()
         self.faces({})
+        pngio.write(self.root / "baked" / "x1" / "hardware.hud_ring.png", ring_master())
 
     def faces(self, shifted: dict[str, int]):
         folder = self.root / "baked" / "x1"
@@ -52,7 +53,8 @@ class CentringTest(unittest.TestCase):
         original = {"label": art_label or f"art {PART.art}", "x": 100.0, "y": 50.0, "w": side, "h": side}
         kit = {"label": PART.name, "x": 100.0 + kit_dx_units * scale, "y": 50.0, "w": side, "h": side, "shift": list(shift)}
         (self.root / "captures" / f"{name}.json").write_text(json.dumps(
-            {"schema": 1, "window": name, "size": [2560, 1440], "step": "x1", "kit": [kit, {"label": "glyph.combat_button", "x": 0, "y": 0, "w": 1, "h": 1}], "art": [original]}))
+            {"schema": 1, "window": name, "size": [2560, 1440], "step": "x1", "kit": [kit, {"label": "glyph.combat_button", "x": 0, "y": 0, "w": 1, "h": 1},
+                                                                   {"label": "hardware.hud_ring", "x": 100.0 - side / 4, "y": 50.0 - side / 4, "w": side * 1.5, "h": side * 1.5}], "art": [original]}))
 
     def rows(self):
         rows, undrawn, _ = centring_check.check(self.root / "captures", self.root / "baked")
@@ -252,6 +254,22 @@ class RingTest(unittest.TestCase):
         self.assertEqual(1, lens)
         self.assertEqual(["FAIL"], [row.result for row in rows])
         self.assertIn("no button", rows[0].note)
+
+    def test_a_button_with_no_ring_over_it_fails_as_missing(self):
+        self.capture(1.0)
+        path = self.root / "captures" / "play.json"
+        capture = json.loads(path.read_text())
+        capture["art"].append({"label": "art 471", "x": 400.0, "y": 50.0, "w": 39.0, "h": 39.0})
+        path.write_text(json.dumps(capture))
+        rows, _ = self.rows()
+        self.assertEqual(["FAIL", "pass"], sorted(row.result for row in rows))
+        self.assertIn("missing", next(row.note for row in rows if row.art == 471))
+
+    def test_the_worst_row_is_the_failing_one_not_the_longest_inside_the_grid(self):
+        grid = centring_check.RingRow("w", "hardware.hud_ring", 470, "s", (0.2, 0.2), (0.5, 0.5), None)
+        fail = centring_check.RingRow("w", "hardware.hud_ring", 470, "s", (0.25, 0.0), (0.6, 0.0), None)
+        self.assertTrue(grid.passed and not fail.passed)
+        self.assertGreater(centring_check.severity(fail), centring_check.severity(grid))
 
     def test_a_ring_master_that_is_missing_or_closed_fails_by_name(self):
         self.capture(1.0)
