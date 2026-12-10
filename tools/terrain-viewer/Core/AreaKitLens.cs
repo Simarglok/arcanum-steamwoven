@@ -18,7 +18,7 @@ public static class AreaKitLens
     /// 2.35 units at most beyond the band, none in the opening), so the window draws the one part and no background carries the shadow; the ring's centre is the picture's centre.</summary>
     public const int RingMaster = 378;
 
-    /// <summary>The ring band's outer radius in master pixels (<c>hardware_kit.py</c> RING_WIDTH 3.4 units on the 159 px lens circle), the radius the surfaces' <c>lens_holes</c> cast the ring's shadow with.</summary>
+    /// <summary>The ring band's outer radius in master pixels (<c>hardware_kit.py</c> RING_WIDTH 3.4 units on the 159 px lens circle); the baked soft shadow of older surfaces (<c>lens_holes</c>, #2929, #2930) used this radius, the ring's own shadow no longer depends on it.</summary>
     public const int RingOuterMaster = 171;
 
     /// <summary>The master row of a composed surface at which the window zone's piece starts.</summary>
