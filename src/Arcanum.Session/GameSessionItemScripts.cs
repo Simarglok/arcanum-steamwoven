@@ -500,7 +500,7 @@ public sealed partial class GameSessionOwner
             _owner.ThrowIfDisposed();
             _runs.Add(new(point, attachee, run));
             if (immediate is not null) AppliedAtLine |= immediate.Applied;
-            Failure = immediate?.Failed == true ? GameSessionOwner.ItemScriptUnsupported(run, "a request of the run failed at its line; what applied before it stays (IAD4)")
+            Failure = immediate?.Failed == true ? GameSessionOwner.ItemScriptUnsupported(run, "a request of the run failed at its line" + (immediate.FailedWhy is { } why ? $" ({why})" : "") + "; what applied before it stays (IAD4)")
                 : _reads.UnknownFlag ? GameSessionOwner.ItemScriptUnsupported(run, "the script reads a global flag the session does not know")
                 : _reads.UnknownObject ? GameSessionOwner.ItemScriptUnsupported(run, "the script names an object the session does not know")
                 : _reads.MidMoveQuestion ? GameSessionOwner.ItemScriptUnsupported(run, "a held, wielded, worn or portal question in an item script is not modelled")
@@ -1068,8 +1068,8 @@ public sealed partial class GameSessionOwner
         {
             foreach (var run in _runs)
             {
-                // Only the run's own slot, as a use run's finish keeps it; a slot another line wrote waits for the commit that does not come.
-                if (run.Run.Effects.Writeback is { Source: ScrSource.Object, Attachee: { } owner } own && owner.Map == _map && _items.ContainsKey(owner.Code)) _slots[(owner.Code, own.Point)] = own.Slot;
+                // Only the run's own slot (ARC-SCRIPT-4377: that of a run a call ended included), as a use run's finish keeps it; a slot another line wrote waits for the commit that does not come.
+                if ((run.Run.Effects.Writeback ?? run.Run.StoppedSlot) is { Source: ScrSource.Object, Attachee: { } owner } own && owner.Map == _map && _items.ContainsKey(owner.Code)) _slots[(owner.Code, own.Point)] = own.Slot;
             }
             if (_slots.Count == 0) return;
             var planned = Writes();

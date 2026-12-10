@@ -225,7 +225,9 @@ internal sealed class ScrInterpreter
         catch (CallRefusedStop s) when (_depth == 0)
         {
             // Nothing of the dispatch applies: an unreadable callee, a bad call-ex point or a too deep nesting ends it.
-            return new(new(ScrOutcome.SkipDefault, s.Stop, _number, null, Array.AsReadOnly(_trace.ToArray()), ScrEffects.None) { LineFailures = Failures() }, _slot);
+            // ARC-SCRIPT-4377: the slot the run had reached still goes to the host (ScrRunResult.StoppedSlot), which stores it when lines of the run applied at their lines.
+            return new(new(ScrOutcome.SkipDefault, s.Stop, _number, null, Array.AsReadOnly(_trace.ToArray()), ScrEffects.None) { LineFailures = Failures() },
+                new ScrSlot(_changedNumber != -1 ? _changedNumber : _slot.Script, _localFlags, _counters));
         }
 
         var number = _slot.Script;

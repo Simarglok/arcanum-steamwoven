@@ -201,6 +201,15 @@ public sealed class ScrObjectVariableTests
         var unreadable = Use(host);
         Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.UnreadableScript, (ScrRefusal?)null), (unreadable.Outcome, unreadable.Stop, unreadable.FirstFailure()));
         Assert.AreSame(ScrEffects.None, unreadable.Effects);
+        Assert.IsNull(unreadable.StoppedSlot, "a run that changed no slot has none to keep");
+
+        // ARC-SCRIPT-4377: the slot a run had reached when the call ended it (a local flag set before the call) travels apart from the effects, which stay none.
+        var flagged = With(Program(Do(C(8, N(3))), Do(C(7, N(610), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
+        flagged.Inner.Scripts[610] = ScrScriptLookup.Unreadable;
+        var stopped = Use(flagged);
+        Assert.AreEqual(ScrStop.UnreadableScript, stopped.Stop);
+        Assert.AreSame(ScrEffects.None, stopped.Effects);
+        Assert.AreEqual(1u << 3, stopped.StoppedSlot!.Slot.LocalFlags & (1u << 3), "the local flag set before the failed call is kept");
 
         // A line outside the set two levels down fails alone.
         host.Inner.Scripts[610] = ScrScriptLookup.Of(Program(Do(C(100, N(40))), Do(C(7, N(611), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
