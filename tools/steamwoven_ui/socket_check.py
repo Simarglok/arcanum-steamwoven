@@ -46,6 +46,23 @@ DARK_LIMIT = 40.0        # luma: accepted parts reach 25.6 (the rings' dark outl
 STATES = ("idle", "hover", "pressed")
 
 
+RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
+RING_MIDDLE = 165 / 378      # the middle of the lens ring's band (radii 159 to 171 px) in shares of the part's width
+
+
+def ring_face(image: pngio.Image) -> pngio.Image:
+    """ARC-UI-4388: the lens ring parts hold the ring's black shadow under the brass (translucent, down and right of the band), which would pull the alpha centre off the ring and read as a dark fringe on the band's outer
+    edge. The face to judge is the ring itself: the band's inner half (and, for the filled ring, the fill): everything beyond the band's middle is cut away, a clean cut through solid brass, so the outer edge, where the shadow lies, is not judged."""
+    out = pngio.Image(image.w, image.h, bytearray(image.data))
+    middle = RING_MIDDLE * image.w
+    for y in range(image.h):
+        for x in range(image.w):
+            i = (y * image.w + x) * 4
+            if math.hypot(x + 0.5 - image.w / 2.0, y + 0.5 - image.h / 2.0) > middle:
+                out.data[i:i + 4] = b"\x00\x00\x00\x00"
+    return out
+
+
 @dataclass(frozen=True)
 class Socketed:
     name: str                              # `plate.<name>`
@@ -90,7 +107,7 @@ def socketed() -> list[Socketed]:
     for button in (*round_kit.ALL_ROUND, round_kit.BALL):
         units = round_kit.BALL_UNITS if button == round_kit.BALL else round_kit.ROUND_UNITS
         out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True, button.art)
-    ring_units = hardware_kit.LENS_WHOLE[0] / 3.6      # the viewer draws the ring's master at 3.6 px a unit (`AreaKitLens.RingSide`)
+    ring_units = hardware_kit.RING_WHOLE[0] / 3.6      # the viewer draws the ring's master at 3.6 px a unit (`AreaKitLens.RingSide`)
     for ident in ("hardware.lens_ring", "hardware.lens_ring_filled"):
         out[ident] = Socketed(ident, (ring_units, ring_units), None, False, 0)
     return list(out.values())
@@ -202,6 +219,8 @@ def faces(part: Socketed, folder: Path) -> list[tuple[str, pngio.Image | str]]:
         except (OSError, pngio.PngError) as error:
             out.append((state, f"{path.name} cannot be read: {error}"))
             continue
+        if part.name in RINGS:
+            image = ring_face(image)
         if state == "idle":
             plate = image
         elif part.overlay:
