@@ -186,7 +186,7 @@ public sealed class AreaSlideScriptsTests
     [TestMethod]
     public void Effects_the_use_host_refuses_leave_the_slides_queued()
     {
-        // A teleport the host cannot take (no seams of the shown map): nothing of the run applies, the show still has its slides.
+        // A teleport the host cannot take (no seams of the shown map): the run is refused, the show still has its slides; the flag written before the teleport applied at its line (ARC-SCRIPT-4359).
         WithContent(new Dictionary<int, byte[]>
         {
             [EndGame] = Script(Do(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), Do(ScrCatalogue.Action.Teleport, Hero, (Number, 5000), (Number, 31), (Number, 41)), Queue(4), Done),
@@ -195,7 +195,7 @@ public sealed class AreaSlideScriptsTests
             using var session = ConversationSessionFixture.CreateWithHero(Map);
             var result = AreaSlideScripts.Run(AreaSlideKind.EndGame, content, session, new AreaUseScriptHost(session, Map, [], [], content));
             Assert.AreEqual(AreaScriptedUseOutcome.TeleportRefused, result.Effects!.Outcome, result.Detail);
-            Assert.IsFalse(Flag(session, 3));
+            Assert.IsTrue(Flag(session, 3), "applied at its line, before the refused teleport");
             CollectionAssert.AreEqual(new[] { 4 }, result.Slides.ToArray());
         });
     }

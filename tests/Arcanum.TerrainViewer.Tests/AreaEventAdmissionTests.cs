@@ -82,7 +82,7 @@ public sealed class AreaEventAdmissionTests
         var ran = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
         Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
         StringAssert.Contains(ran.Detail, "queue slide");
-        Assert.IsFalse(host.GlobalFlag(Flag), "nothing of the run applied");
+        Assert.IsTrue(host.GlobalFlag(Flag), "the flag written before the refused queue slide applied at its line (ARC-SCRIPT-4359, IAR3: what applied at its line stays applied)");
     });
 
     [TestMethod]

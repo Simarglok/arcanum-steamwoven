@@ -81,8 +81,9 @@ public sealed class AreaImmediateHostRunTests
             host = new(session, 1, [row], [], content, new AreaScriptWorld(() => new CellCoord(12, 20), _ => false, _ => null, () => null, obj => { seen.Add(host!.GlobalFlag(ChosenFlag)); return true; }));
             var ran = kind == Kind.NewSector ? host.RunNewSector(new(1, AreaHeartbeatScriptTests.Entity(1)), session.Rules.Scripts) : host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
-            CollectionAssert.AreEqual(new[] { flagAtKill }, seen, script == KillThenFlag ? "the kill is applied at its line, before the later flag write" : "the earlier flag write is collected, so the kill follows it");
-            Assert.AreEqual(script == FlagThenKill, ran.Run!.Effects.ObjectStates.Count > 0, "a kill applied at its line is no collected request");
+            CollectionAssert.AreEqual(new[] { flagAtKill }, seen, script == KillThenFlag ? "the kill is applied at its line, before the later flag write" : "the earlier flag write applied at its line (ARC-SCRIPT-4359), so the kill sees it");
+            Assert.AreEqual(0, ran.Run!.Effects.ObjectStates.Count, "a kill applied at its line is no collected request");
+            Assert.AreEqual(0, ran.Run.Effects.GlobalFlags.Count, "the flag write applied at its line is no collected write");
             Assert.IsTrue(host.GlobalFlag(ChosenFlag));
         }
     });
