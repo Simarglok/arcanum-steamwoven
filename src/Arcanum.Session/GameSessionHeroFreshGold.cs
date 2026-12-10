@@ -8,7 +8,11 @@ namespace Arcanum.Session;
 public sealed partial class GameSessionOwner
 {
     // The runs of the hero's new gold pile between the get script and the commit (the pile's scripts are its prototype's array; the pile has no entity of its own yet: it answers as the fixed SessionHeroGrid.GoldEntity while they run).
-    private sealed record FreshHeroGold(ItemScriptRuns Runs, bool Declined, bool HasInsert, Func<bool> Stale);
+    // AtLine (ARC-SCRIPT-4449, ledger IAT26): over a host that applies at a line the get script already ran at its line, the pile's insert-item script runs at its line after the move (EndFreshHeroGold), and nothing is planned.
+    private sealed record FreshHeroGold(ItemScriptRuns Runs, bool Declined, bool HasInsert, Func<bool> Stale, bool AtLine = false);
+
+    // A refusal after the new pile's get script applied at its line: what the script did stays (IE1, GateKept).
+    private InventoryMutationResult FreshRefused(FreshHeroGold? pile, InventoryMutationResult refusal) => pile is { AtLine: true } ? GateKept(pile.Runs, refusal) : refusal;
 
     /// <summary>
     /// A hero that holds no gold pile is given a new gold object (the fresh insert path of the original makes it and moves it in), so its prototype's get (4) script runs first with the hero as the triggerer, before the insert check; an answer that skips the default
@@ -27,17 +31,24 @@ public sealed partial class GameSessionOwner
             if (scripts is null) return (RejectItem(GameSessionFailure.ItemScriptUnsupported), null);
             var (revision, seeds, map, flagVersion) = (_revision, _inventory.SeedGeneration, _actor.Map, _flags.Version);
             bool Stale() => _revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion;
-            var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [SessionHeroGrid.GoldEntity] = 0 });
+            var atLine = scripts.AppliesAtLine(map.RuntimeMap);
+            var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [SessionHeroGrid.GoldEntity] = 0 }) { AtLine = atLine };
             var declined = false;
             if (hasGet)
             {
                 var gate = runs.Run(SessionScriptPoint.Get, SessionHeroGrid.GoldEntity, SessionEventKinds.PlayerEntity, null);
                 ThrowIfDisposed();
+                if (atLine)
+                {
+                    if (runs.Failure != GameSessionFailure.None) return (GateKept(runs, RejectItem(runs.Failure)), null);
+                    declined = gate?.Outcome == ScrOutcome.SkipDefault;
+                    return (null, new(runs, declined, hasInsert, Stale, AtLine: true));
+                }
                 if (Stale()) return (RejectItem(GameSessionFailure.StaleVersion), null);
                 if (runs.Failure != GameSessionFailure.None) return (RejectItem(runs.Failure) with { Scripts = runs.Runs }, null);
                 declined = gate?.Outcome == ScrOutcome.SkipDefault;
             }
-            return (null, new(runs, declined, hasInsert, Stale));
+            return (null, new(runs, declined, hasInsert, Stale, AtLine: atLine));
         }
         finally { _pendingMade = null; }
     }
@@ -46,6 +57,7 @@ public sealed partial class GameSessionOwner
     private InventoryMutationResult? FinishFreshHeroGold(FreshHeroGold pile, bool taken, out ScrRunResult? insertRun)
     {
         insertRun = null;
+        if (pile.AtLine) return null;
         _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
         try
         {
@@ -61,6 +73,7 @@ public sealed partial class GameSessionOwner
     // The runs' commit. The hero's gold pile is the session's counter under one fixed entity (the owner's ARC-UI-090 model: a pile keeps no script slots of its own), so the slots the runs wrote for it are not kept (Steamwoven difference, documented in inventory-runtime.md).
     private void CommitFreshHeroGold(FreshHeroGold pile)
     {
+        if (pile.AtLine) return;
         _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
         try
         {
@@ -68,6 +81,29 @@ public sealed partial class GameSessionOwner
             foreach (var key in _inventory.ScriptSlots.Keys.Where(key => key.Entity == SessionHeroGrid.GoldEntity).ToArray()) _inventory.ScriptSlots.Remove(key);
         }
         finally { _pendingMade = null; }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4449 (ledger IAT26): over a host that applies at a line the new pile's insert-item script (21) runs at its line once the coins are in (in the hero's list, or the pile lies on the ground and none runs), reading what the move and the get script did;
+    /// the runs end whole or keep what applied (IAD4). Otherwise the move's result with the new pile's runs, lines and insert-item answer after the source pile's own.
+    /// </summary>
+    private InventoryMutationResult EndFreshHeroGold(InventoryMutationResult result, FreshHeroGold? pile, ScrRunResult? insertRun, bool taken)
+    {
+        if (pile is not { AtLine: true }) return WithFreshHeroGold(result, pile, insertRun);
+        ScrRunResult? run = null;
+        if (taken && pile.HasInsert && pile.Runs.Failure == GameSessionFailure.None)
+        {
+            _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
+            try { run = pile.Runs.Run(SessionScriptPoint.InsertItem, SessionHeroGrid.GoldEntity, SessionEventKinds.PlayerEntity, null); }
+            finally { _pendingMade = null; }
+        }
+        ThrowIfDisposed();
+        var planned = pile.Runs.Changes;
+        var failure = pile.Runs.FinishAtLine();
+        ThrowIfDisposed();
+        if ((pile.Runs.AppliedAtLine || planned) && _revision != long.MaxValue) Revise();
+        ForgetHeroGoldSlots();
+        return WithFreshHeroGold(result with { Failure = result.Failure != GameSessionFailure.None ? result.Failure : failure, Version = Version }, pile, run);
     }
 
     // The move's result with the new pile's runs, lines and insert-item answer after the source pile's own.
