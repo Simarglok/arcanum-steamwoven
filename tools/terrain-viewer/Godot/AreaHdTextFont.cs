@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 public sealed record AreaHdTextGlyph(AreaHdGlyphMetrics Metrics, int Height, byte[]? Rgba, int ClippedRows, int InkLeft, int InkRight);
 
 /// <summary>
-/// ARC-UI-4283 (owner decision 2026-12-08, #4246): Alegreya SemiBold (2.009, weight axis 600, lining figures) for the text of art 229 while the HD interface is on. The TrueType file is read
+/// ARC-UI-4283 (owner decision 2026-12-08, #4246): the chosen face (ARC-UI-4332; Alegreya SemiBold 2.009, weight axis 600, lining figures, by default) for the text of art 229 while the HD interface is on. The TrueType file is read
 /// once; Godot's text server shapes each character alone (no ligature or kerning: the layout is the original's, character by character) and renders it unhinted at
 /// <see cref="Raster"/> times the original pixel, in a cell as tall as the original font's frames with the baseline on the original's baseline row. Advances come from the same face
 /// at a hundred times the original pixel, so they are exact to a hundredth of an original pixel; the layout keeps them in sixteenths (<see cref="AreaArtGlyph.Fine"/>).
@@ -18,16 +18,13 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
 {
     /// <summary>Picture pixels per original pixel of the glyph pictures.</summary>
     public const int Raster = 10;
-    /// <summary>The pilot's size (#4246): em in original pixels at which the face sets its sample texts as wide as the original does.</summary>
+    /// <summary>The pilot's size of the default face (#4246): em in original pixels at which it sets its sample texts as wide as the original does (ARC-UI-4332: every face has its own, <see cref="AreaHdTextFontSpec.Em"/>).</summary>
     public const double EmOriginalPixels = 12.4;
     /// <summary>The row of the original font's baseline (the bottom of its x, measured on frame 'x' of art 229: ink on rows 6..11).</summary>
     public const int BaselineRow = 12;
     /// <summary>The original font's line cell (its frames are 15 rows tall on the player's installation, checked in the layout check).</summary>
     public const int OriginalLineHeight = 15;
     public const int WeightAxis = 600;
-    /// <summary>The file name of the font in the repository's assets and in a package.</summary>
-    public const string FileName = "Alegreya[wght].ttf";
-    public const string PackagedName = "alegreya-wght.bin";
 
     private const int MetricPerPixel = 100;
     private readonly int _metricSize, _rasterSize;
@@ -36,16 +33,20 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
     private readonly Godot.Collections.Array<Rid> _rids;
     private readonly Godot.Collections.Dictionary _features;
     private readonly int _lineHeight;
+    /// <summary>The face this font draws (ARC-UI-4332); the default one when the font was made without a spec.</summary>
+    public AreaHdTextFontSpec Spec { get; }
     private readonly Dictionary<int, AreaHdTextGlyph?> _glyphs = [];
 
-    private AreaHdTextFont(TextServer server, FontFile file, int lineHeight, double em)
+    private AreaHdTextFont(TextServer server, FontFile file, int lineHeight, double em, AreaHdTextFontSpec spec)
     {
+        Spec = spec;
         (_metricSize, _rasterSize) = ((int)Math.Round(em * MetricPerPixel), (int)Math.Round(em * Raster));
         _server = server;
         _file = file;
         _lineHeight = lineHeight;
         // The weight is a variation of the file's axis; lining figures (the face's default digits are old-style), no ligatures, no kerning (one character at a time).
-        var variation = new FontVariation { BaseFont = file, VariationOpentype = new() { [(long)server.NameToTag("wght")] = (double)WeightAxis } };
+        var variation = new FontVariation { BaseFont = file };
+        if (spec.Weight is { } weight) variation.VariationOpentype = new() { [(long)server.NameToTag("wght")] = (double)weight };
         _rids = variation.GetRids();
         _features = new() { [(long)server.NameToTag("lnum")] = 1L, [(long)server.NameToTag("liga")] = 0L, [(long)server.NameToTag("clig")] = 0L, [(long)server.NameToTag("kern")] = 0L };
     }
@@ -58,8 +59,10 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
 
     /// <summary>Reads the font from <paramref name="data"/> (the TrueType file); null when it does not read as a font.</summary>
     /// <param name="em">The em in original pixels (<see cref="EmOriginalPixels"/> unless a smoke run measures another).</param>
-    public static AreaHdTextFont? FromData(byte[] data, int lineHeight, double em = EmOriginalPixels)
+    /// <param name="spec">The face; its weight axis is set when it has one (default: Alegreya SemiBold).</param>
+    public static AreaHdTextFont? FromData(byte[] data, int lineHeight, double em = EmOriginalPixels, AreaHdTextFontSpec? spec = null)
     {
+        spec ??= AreaHdTextFontSpec.All[0];
         ArgumentNullException.ThrowIfNull(data);
         if (data.Length < 12 || lineHeight <= 0 || em is < 8 or > 16) return null;
         try
@@ -71,7 +74,7 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
                 Data = data, Hinting = TextServer.Hinting.None, SubpixelPositioning = TextServer.SubpixelPositioning.Disabled,
                 Antialiasing = TextServer.FontAntialiasing.Gray, GenerateMipmaps = false, ForceAutohinter = false,
             };
-            var font = new AreaHdTextFont(server, file, lineHeight, em);
+            var font = new AreaHdTextFont(server, file, lineHeight, em, spec);
             return font._rids.Count == 0 || font.Glyph('a' - AreaArtFont.FirstFrameCharacter) is null ? null : font;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -82,9 +85,10 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
     }
 
     /// <summary>The font file's place: the packaged copy beside the viewer's resources first, then the repository's assets above the viewer project (a run from the source).</summary>
-    public static byte[]? ReadFile()
+    public static byte[]? ReadFile(AreaHdTextFontSpec? spec = null)
     {
-        foreach (var path in new[] { "res://hd-text/" + PackagedName, ProjectSettings.GlobalizePath("res://") + "../../../assets/fonts/alegreya/" + FileName })
+        spec ??= AreaHdTextFontSpec.All[0];
+        foreach (var path in new[] { "res://" + AreaHdTextFontSpec.PackageFolder + "/" + spec.PackagedName, ProjectSettings.GlobalizePath("res://") + "../../../assets/fonts/" + spec.Folder + "/" + spec.FileName })
         {
             if (!(path.StartsWith("res://") ? Godot.FileAccess.FileExists(path) : System.IO.File.Exists(path))) continue;
             using var access = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);

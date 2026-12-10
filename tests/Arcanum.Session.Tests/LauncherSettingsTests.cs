@@ -80,6 +80,21 @@ public sealed class LauncherSettingsTests
         var badSkip = LauncherSettingsCodec.Deserialize("""{"schema":1,"skipStartupMovies":"yes"}""");
         Assert.IsTrue(!badSkip.Settings.SkipStartupMovies && badSkip.Defaulted.Contains("skipStartupMovies"), "a bad value is off and named");
 
+        // ARC-UI-4332: the HD text font; Alegreya SemiBold unless the file says another known one.
+        Assert.AreEqual(HdTextFontChoice.Alegreya, LauncherSettings.Defaults.HdTextFont);
+        Assert.AreEqual("alegreya", (string)JsonNode.Parse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults))!["hdTextFont"]!);
+        foreach (var choice in Enum.GetValues<HdTextFontChoice>())
+        {
+            var chosen = LauncherSettings.Defaults with { HdTextFont = choice };
+            Assert.AreEqual(chosen, Read(LauncherSettingsCodec.Serialize(chosen)), "the HD text font round-trips: " + choice);
+        }
+        Assert.AreEqual(HdTextFontChoice.Alegreya, Read("""{"schema":1}""").HdTextFont, "an older file without the key reads as Alegreya");
+        var badFont = LauncherSettingsCodec.Deserialize("""{"schema":1,"hdTextFont":"comic-sans"}""");
+        Assert.IsTrue(badFont.Settings.HdTextFont == HdTextFontChoice.Alegreya && badFont.Defaulted.Contains("hdTextFont"), "an unknown name is Alegreya and named");
+        Assert.AreEqual(HdTextFontChoice.Alegreya, LauncherSettingsCodec.Deserialize("""{"schema":1,"hdTextFont":3}""").Settings.HdTextFont, "a number is Alegreya");
+        Assert.AreEqual(HdTextFontChoice.OldHdFont, Read("""{"schema":1,"hdTextFont":"old"}""").HdTextFont);
+        Assert.ThrowsExactly<ArgumentException>(() => LauncherSettingsCodec.Serialize(LauncherSettings.Defaults with { HdTextFont = (HdTextFontChoice)99 }));
+
         // ARC-UI-2771: a first start (no file, or a file without a display line) is fullscreen; a stored choice is kept.
         Assert.AreEqual(LauncherWindowMode.Fullscreen, LauncherSettings.Defaults.Display.WindowMode);
         Assert.AreEqual(LauncherWindowMode.Fullscreen, LauncherSettingsCodec.Deserialize(null).Settings.Display.WindowMode, "no file");
