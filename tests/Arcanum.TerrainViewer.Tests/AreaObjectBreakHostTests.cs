@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaObjectBreakHostTests
 {
-    private const byte Attachee = 1, Number = 3, Triggerer = 0, Extra = 12, Player = (byte)ScrFocusKind.Player;
+    private const byte Attachee = 1, Number = 3, Triggerer = 0, GlobalFlag = 4, Local = 2, Extra = 12, Player = (byte)ScrFocusKind.Player;
     private const int Npc = 16, Scenery = 3, Container = 4, ContainerType = 2, BustFlag = 2301, TrapUse = 1, BustPoint = ScrPoint.Bust;
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
@@ -111,6 +111,13 @@ public sealed class AreaObjectBreakHostTests
             // ARC-SCRIPT-4275: 848 is a BUST script that sets flag 2309 and teleports its triggerer (the K'na Tha shape); 849 one that teleports the player (the Ruins of Szabo shape). Map and cell are invented.
             Write("scr/00848busttriggerer.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2309))), Do(new(ScrCatalogue.Action.Teleport, (Triggerer, 0), N(5001), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00849bustplayer.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2309))), Do(new(ScrCatalogue.Action.Teleport, (Player, 0), N(5001), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // ARC-SCRIPT-4371 (IAT18): 860 sets flag 2360, destroys its triggerer scenery (whose destroy point 862 sets flag 2361) and then sets 2362 only when it reads 2361 (the nested destroy point ran before this line); 861 adjusts the
+            // hero's alignment, reads it back (flag 2363 when it reads the adjusted 100), then writes a story state and sets 2364.
+            Write("scr/00860nested.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2360))), Do(new(ScrCatalogue.Action.Destroy, (Triggerer, 0))),
+                (new(ScrCatalogue.Condition.Equal, (GlobalFlag, 2361), N(1)), new(ScrCatalogue.Action.SetGlobalFlag, N(2362)), new(0)), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00862raised.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2361))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00861adjust.scr", Program(0, Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))),
+                (new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), new(ScrCatalogue.Action.SetGlobalFlag, N(2363)), new(0)), Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2364))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00831local.scr", Program(0, Do(new(ScrCatalogue.Action.SetLocalFlag, N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
@@ -165,7 +172,7 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
-    // ARC-SCRIPT-4275 (BTP2): a bust run's teleport of the hero is checked first and queued after the run applied, through the seams the other hosts use.
+    // ARC-SCRIPT-4275 (BTP2): a bust run's teleport of the hero is checked and queued after the run's lines applied at their lines (ARC-SCRIPT-4371: the flag line before the teleport is already set at the check), through the seams the other hosts use.
     [TestMethod]
     public void A_bust_scripts_teleport_of_the_hero_is_queued_after_the_run_applied()
     {
@@ -182,14 +189,14 @@ public sealed class AreaObjectBreakHostTests
                     RequestHeroTeleport: t => log.Add($"request {t.CatalogueMap} {t.X},{t.Y} flag={host!.GlobalFlag(2309)}")));
                 var broke = AreaObjectBreakHost.Run(host, null, statue, SessionObjectHostSteps.BustScript, byHero, false, session.Rules.Scripts);
                 Assert.AreEqual(AreaScriptedUseOutcome.Teleport, broke.Bust!.Outcome, broke.Bust.Detail);
-                CollectionAssert.AreEqual(new[] { $"check {host.Pc.Code} flag=False", "request 5001 30,40 flag=True" }, log, $"{script} by hero {byHero}");
+                CollectionAssert.AreEqual(new[] { $"check {host.Pc.Code} flag=True", "request 5001 30,40 flag=True" }, log, $"{script} by hero {byHero}");
             }
         });
     }
 
-    // ARC-SCRIPT-4275: a bust with no attacker has nobody for the triggerer's teleport (the run applies); a teleport the viewer cannot take, or a host without the seams, leaves the run unapplied.
+    // ARC-SCRIPT-4275: a bust with no attacker has nobody for the triggerer's teleport (the run applies); a teleport the viewer cannot take, or a host without the seams, leaves the request unmade (the flag line before it applied at its line, IAD4).
     [TestMethod]
-    public void A_bust_teleport_asks_nothing_without_a_breaker_and_a_refused_one_applies_nothing()
+    public void A_bust_teleport_asks_nothing_without_a_breaker_and_a_refused_one_queues_nothing()
     {
         WithContent(content =>
         {
@@ -201,10 +208,10 @@ public sealed class AreaObjectBreakHostTests
                 HeroTeleportRefusal: _ => "ARRIVAL_NOT_ADMITTED", RequestHeroTeleport: _ => requests++));
             var refused = host.RunBust(entity, host.Pc, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.TeleportRefused, refused.Outcome, refused.Detail);
-            Assert.IsFalse(host.GlobalFlag(2309));
+            Assert.IsTrue(host.GlobalFlag(2309), "the flag line before the teleport applied at its line (IAD4); only the request is refused");
             var (bare, _) = Hosts(session, content, new Probe(), true, statue);
             Assert.AreEqual(AreaScriptedUseOutcome.TeleportRefused, bare.RunBust(entity, bare.Pc, session.Rules.Scripts).Outcome);
-            Assert.IsFalse(bare.GlobalFlag(2309));
+            Assert.IsTrue(bare.GlobalFlag(2309));
             var nobody = host.RunBust(entity, null, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, nobody.Outcome, nobody.Detail);
             Assert.IsTrue(host.GlobalFlag(2309));
@@ -212,7 +219,7 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
-    // ARC-SCRIPT-4275: an NPC breaker (a spell's caster) is the triggerer the script teleports: its request is the NPC's, and one the AI host refuses applies nothing.
+    // ARC-SCRIPT-4275: an NPC breaker (a spell's caster) is the triggerer the script teleports: its request is the NPC's, and one the AI host refuses is not requested (the lines before it stay applied, IAD4).
     [TestMethod]
     public void A_bust_teleport_of_an_npc_breaker_is_the_npcs_request()
     {
@@ -230,7 +237,7 @@ public sealed class AreaObjectBreakHostTests
                 var ran = host.RunBust(AreaUseScriptHost.EntityId(statue), host.BreakerRef(AreaUseScriptHost.EntityId(caster)), session.Rules.Scripts);
                 Assert.AreEqual(refusal is null ? AreaScriptedUseOutcome.NoTeleport : AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
                 CollectionAssert.AreEqual(refusal is null ? new[] { AreaUseScriptHost.EntityId(caster) } : [], requested);
-                Assert.AreEqual(refusal is null, host.GlobalFlag(2309));
+                Assert.IsTrue(host.GlobalFlag(2309), "the flag line applied at its line either way (IAD4)");
                 Assert.AreEqual(0, heroAsked);
             }
         });
@@ -365,9 +372,9 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
-    // ARC-SCRIPT-2513 (BS3d): the taking-damage set admits the commands, but a destroy of an object other than a scenery or an NPC of the shown map is still refused whole, nothing of the run applied.
+    // ARC-SCRIPT-2513 (BS3d): the taking-damage set admits the commands, but a destroy of an object other than a scenery or an NPC of the shown map is still refused at its line (the flag line before it stays applied, IAD4).
     [TestMethod]
-    public void A_taking_damage_script_that_destroys_a_container_is_refused_whole()
+    public void A_taking_damage_script_that_destroys_a_container_is_refused_at_its_line()
     {
         WithContent(content =>
         {
@@ -376,7 +383,7 @@ public sealed class AreaObjectBreakHostTests
             var (host, _) = Hosts(session, content, new Probe(), true, chest);
             var ran = host.RunTakingDamage(AreaUseScriptHost.EntityId(chest), null, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
-            Assert.IsFalse(host.GlobalFlag(2306), "nothing applied before the refusal");
+            Assert.IsTrue(host.GlobalFlag(2306), "the flag line before the refused destroy applied at its line (IAD4)");
         });
     }
 
@@ -1104,6 +1111,85 @@ public sealed class AreaObjectBreakHostTests
             Assert.IsFalse(host.ItemMayDestroy(AreaUseScriptHost.EntityId(item)));
             var ran = host.TakeDestroyPointRuns().Single();
             CollectionAssert.AreEqual(new[] { new AreaPrintedLine(6, "It holds.") }, ran.Printed.ToArray());
+        });
+    }
+
+    // A row of any type with one script at one attachment point (the dying, hit, critical hit, miss, drop and critter-hits points the other rows do not take).
+    private static AreaObjectRecord PointRow(int index, int type, int point, int script)
+    {
+        var fields = new List<AreaFieldValue> { new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(point, [0, 0, script])], null) };
+        return new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, 10 + index, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], fields, true, true, true);
+    }
+
+    private static IEnumerable<(string Name, int Point, Func<AreaUseScriptHost, AreaObjectRecord, ScrObjectRef, ScrRuleProfile, AreaScriptedUse> Run)> NestingPoints()
+    {
+        string E(AreaObjectRecord row) => AreaUseScriptHost.EntityId(row);
+        yield return ("dying", ScrPoint.Dying, (h, r, who, p) => h.RunDying(E(r), who, p));
+        yield return ("bust", ScrPoint.Bust, (h, r, who, p) => h.RunBust(E(r), who, p));
+        yield return ("taking damage", ScrPoint.TakingDamage, (h, r, who, p) => h.RunTakingDamage(E(r), who, p));
+        yield return ("hit", ScrPoint.Hit, (h, r, who, p) => h.RunCombatPoint(ScrPoint.Hit, h.ObjectRef(E(r)), who, null, p));
+        yield return ("critical hit", ScrPoint.CriticalHit, (h, r, who, p) => h.RunCombatPoint(ScrPoint.CriticalHit, h.ObjectRef(E(r)), who, null, p));
+        yield return ("miss", ScrPoint.Miss, (h, r, who, p) => h.RunCombatPoint(ScrPoint.Miss, h.ObjectRef(E(r)), who, null, p));
+        yield return ("critter hits", ScrPoint.CritterHits, (h, r, who, p) => h.RunCombatPoint(ScrPoint.CritterHits, h.ObjectRef(E(r)), who, null, p));
+    }
+
+    // ARC-SCRIPT-4371 (IAT18, NSC1-NSC9): a line's destroy of a neighbour scenery runs that scenery's destroy point at the line, before the outer run's next line, for every point whose finish nests a death or break script.
+    [TestMethod]
+    public void A_nesting_points_destroy_of_a_neighbour_runs_the_neighbours_destroy_point_before_the_next_line()
+    {
+        WithContent(content =>
+        {
+            foreach (var (name, point, run) in NestingPoints())
+            {
+                using var session = ConversationSessionFixture.Create();
+                var attachee = PointRow(1, Scenery, point, 860);
+                var neighbour = Row(2, Scenery, 0, 0, destroy: 862);
+                var (host, _) = Hosts(session, content, new Probe(), true, attachee, neighbour);
+                var ran = run(host, attachee, host.ObjectRef(AreaUseScriptHost.EntityId(neighbour)), session.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, $"{name}: {ran.Detail}");
+                Assert.IsTrue(host.GlobalFlag(2361), $"{name}: the neighbour's destroy point ran");
+                Assert.IsTrue(host.GlobalFlag(2362), $"{name}: the line after the destroy read the flag the nested destroy point set");
+                Assert.IsTrue(Destroyed(session, neighbour), name);
+                Assert.AreEqual(0, ran.Run!.Effects.ObjectStates.Count, $"{name}: the destroy applied at its line, not collected");
+            }
+        });
+    }
+
+    // ARC-SCRIPT-4371 (IAT18): the adjust stat and the story write of these runs apply at their lines (the read after the adjust sees it), nothing is collected.
+    [TestMethod]
+    public void A_nesting_points_adjust_stat_and_story_write_apply_at_their_lines()
+    {
+        WithContent(content =>
+        {
+            foreach (var (name, point, run) in NestingPoints())
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                Assert.AreEqual(GameSessionDisposition.Changed, session.ChangeHeroAlignment(session.Version, 300).Disposition);
+                var attachee = PointRow(1, Scenery, point, 861);
+                var (host, _) = Hosts(session, content, new Probe(), true, attachee);
+                var ran = run(host, attachee, host.Pc, session.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, $"{name}: {ran.Detail}");
+                Assert.AreEqual(100, session.QueryHeroStoredStat(19), name);
+                Assert.IsTrue(host.GlobalFlag(2363), $"{name}: the get stat after the adjust read the adjusted alignment");
+                Assert.AreEqual(5, session.QueryStoryState(), name);
+                Assert.IsTrue(host.GlobalFlag(2364), name);
+            }
+        });
+    }
+
+    // ARC-SCRIPT-4371: a destroy-point script that destroys its own object at its line does not run itself again (the nesting guard), and nothing is collected.
+    [TestMethod]
+    public void A_destroy_point_that_destroys_its_own_object_at_its_line_is_guarded()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var statue = Row(1, Scenery, 0, 0, destroy: 838);
+            var (host, _) = Hosts(session, content, new Probe(), true, statue);
+            var ran = host.RunDestroyPoint(AreaUseScriptHost.EntityId(statue), session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(host.GlobalFlag(2305));
+            Assert.AreEqual(0, ran.Run!.Effects.ObjectStates.Count, "the destroy applied at its line, not collected");
         });
     }
 }

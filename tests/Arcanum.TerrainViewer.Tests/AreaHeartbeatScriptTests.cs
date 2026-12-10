@@ -663,7 +663,7 @@ public sealed class AreaHeartbeatScriptTests
     }
 
     [TestMethod]
-    public void A_script_attack_by_a_non_critter_object_of_the_shown_map_goes_to_the_ai_host_and_an_item_attacker_is_refused_whole_with_a_named_reason()
+    public void A_script_attack_by_a_non_critter_object_of_the_shown_map_goes_to_the_ai_host_and_an_item_attacker_is_refused_at_its_line_with_a_named_reason()
     {
         WithContent(content =>
         {
@@ -687,7 +687,7 @@ public sealed class AreaHeartbeatScriptTests
             var refused = itemHost.RunTakingDamage(AreaUseScriptHost.EntityId(item), null, itemSession.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, refused.Outcome);
             Assert.AreEqual(0, asked.Count);
-            Assert.IsFalse(itemHost.GlobalFlag(ChosenFlag), "nothing applied before the refusal");
+            Assert.IsTrue(itemHost.GlobalFlag(ChosenFlag), "the flag line before the refused attack applied at its line (IAD4)");
             StringAssert.Contains(refused.Detail, "an item");
             var request = new ScrObjectStateRequest(ScrObjectStateChange.Attack, Ref(2), Other: Ref(1));
             StringAssert.Contains(itemHost.AttackRefusal(request with { Other = Ref(2) })!, "an item");
