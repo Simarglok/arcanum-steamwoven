@@ -676,8 +676,13 @@ internal sealed class ScrInterpreter
                 {
                     if (!AdjustStats.CanAdjustStat(who, stat)) throw new UnansweredStop();
                     var delta = Get(a, 2);
-                    _states.Add(new(ScrStateKind.AdjustStat, who, stat, delta));
-                    _shared.AdjustedStats.Add((who, stat));
+                    // ARC-SCRIPT-4364 (ledger IAT15): applied at its line when the host takes it (a later stat read is the host's own); collected, with the overlay that stops a later read of the stat, otherwise.
+                    var request = new ScrStateRequest(ScrStateKind.AdjustStat, who, stat, delta);
+                    if (!StateAppliedAtAction(request))
+                    {
+                        _states.Add(request);
+                        _shared.AdjustedStats.Add((who, stat));
+                    }
                 }
                 return (Step.Next, 0);
             }

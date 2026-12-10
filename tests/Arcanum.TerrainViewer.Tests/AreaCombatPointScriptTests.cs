@@ -53,7 +53,7 @@ public sealed class AreaCombatPointScriptTests
     }
 
     // A human NPC row (type 16) with every primary stat 20 and the given critter flags (slot 36): the complete fields the combat reader needs.
-    private static AreaObjectRecord CritterRow(int index, long critterFlags)
+    internal static AreaObjectRecord CritterRow(int index, long critterFlags)
     {
         AreaFieldValue Value(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
         AreaFieldValue Array(int slot, params long[] values) => new(slot, AreaPresence.Array, AreaValueOrigin.Instance, null, [.. values.Select((value, key) => new AreaSparseElement(key, [value]))], null);
