@@ -53,4 +53,36 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(HeroAlignmentStart - 50, session.QueryHeroStoredStat(19), "the adjust before the refused line applied");
         });
     }
+
+    [TestMethod]
+    public void A_created_item_whose_get_script_skips_the_default_lies_on_the_tile_with_the_get_effect_and_no_insert_item_run()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, _) = NpcWith(session, content, [(SessionScriptPoint.Get, 969), (SessionScriptPoint.InsertItem, 962)], null);
+            var created = session.CreateItemForHero(session.Version, RingA, AcceptInsert, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, SessionScriptPoint.Get), (created.Disposition, created.Failure, created.DeclinedBy));
+            Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19), "the get script's effect applied at its line");
+            Assert.IsFalse(items.GlobalFlag(AtLineFlag), "a declined item runs no insert item");
+            Assert.IsTrue(session.QueryPlacedItems().Any(placed => placed.Entity == created.Item), "the item lies on the tile");
+        });
+    }
+
+    [TestMethod]
+    public void A_get_script_that_creates_another_item_for_the_hero_leaves_two_distinct_items()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, _) = NpcWith(session, content, [(SessionScriptPoint.Get, 970)], null);
+            var created = session.CreateItemForHero(session.Version, RingA, AcceptInsert, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (created.Disposition, created.Failure));
+            Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19));
+            var held = session.QueryHeroGrid().Items.Select(item => item.Entity).ToArray();
+            Assert.IsTrue(held.Contains(created.Item!), "the item is in the hero's list");
+            Assert.AreEqual(held.Length, held.Distinct().Count(), "every entity is held once");
+            Assert.AreEqual(2, held.Count(entity => entity.StartsWith("made:", StringComparison.Ordinal)), "the script's item and the created one");
+        });
+    }
 }

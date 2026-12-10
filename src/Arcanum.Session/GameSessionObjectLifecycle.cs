@@ -36,7 +36,13 @@ public sealed partial class GameSessionOwner
     internal string? NextObjectEntity(SessionObjectOrigin origin)
     {
         // A made number is valid up to int.MaxValue itself; the junk and pool numbers keep the one below it (their allocator's bound).
-        if (origin == SessionObjectOrigin.Made) return NextMadeNumber() is var made && made <= int.MaxValue ? SessionMadeItem.EntityOf((int)made) : null;
+        // ARC-SCRIPT-4397: the number a created item's scripts run under (_pendingMade) is taken while they run, so an object a script creates meanwhile takes the next one.
+        if (origin == SessionObjectOrigin.Made)
+        {
+            var made = NextMadeNumber();
+            if (made <= int.MaxValue && _pendingMade is { } held && SessionMadeItem.Number(held.Entity) is { } heldNumber && heldNumber >= made) made = heldNumber + 1L;
+            return made <= int.MaxValue ? SessionMadeItem.EntityOf((int)made) : null;
+        }
         var number = NextObjectNumber(origin);
         if (number == int.MaxValue) return null;
         return origin switch

@@ -182,6 +182,9 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00967destroyself.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7012), (Player, -1))), Do(RunDefault)));
             // ARC-SCRIPT-4396 (IAT22): 968, a recipient's transfer script (point 32): adjust by -100, then run default.
             Write("scr/00968gateminus100.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-100))), Do(RunDefault)));
+            // ARC-SCRIPT-4397 (IAT25): 969, a created item's get script that adjusts by -100 and skips the default; 970 adjusts by -100, creates a Herb for the PC and runs default.
+            Write("scr/00969getskip.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-100))), Do(SkipDefault)));
+            Write("scr/00970getcreate.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-100))), Do(new(ScrCatalogue.Action.CreateItem, N(10041), (Player, -1))), Do(RunDefault)));
             Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);

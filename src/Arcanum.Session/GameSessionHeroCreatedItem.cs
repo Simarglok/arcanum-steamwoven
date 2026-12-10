@@ -20,7 +20,7 @@ public sealed partial class GameSessionOwner
     /// ARC-SCRIPT-2910 (ledger TQ19; exe 0x4617F0 → 0x461810 → 0x466640): with <paramref name="scripts"/> the new item's prototype scripts run as for any created object moved into a list (<see cref="AddItemToNpc"/>): its get (4) script first, with the hero as the triggerer and
     /// the item as the attachee, before the insert check, and its insert-item (21) script at the end of an insert. A get script that skips the default refuses the insert as a verdict does: the item stays on the hero's tile
     /// (<see cref="InventoryMutationResult.DeclinedBy"/> is the get point, <see cref="InventoryMutationResult.Verdict"/> null, the disposition Changed); the run's effects are applied (the created item exists either way), no insert-item script runs for the item left
-    /// on the ground. The runs and lines are in the result. A prototype with such a script and no host is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>); a run the session cannot apply refuses the whole call, nothing made.
+    /// on the ground. The runs and lines are in the result. (Over a host that applies at a line, <see cref="CreateItemForHeroAtLine"/>, the get script's effects stay whatever follows and a refused insert-item run keeps the item, IAD4.) A prototype with such a script and no host is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>); a run the session cannot apply refuses the whole call, nothing made.
     /// </remarks>
     public InventoryMutationResult CreateItemForHero(GameSessionVersion expected, SessionItemKind kind, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts = null)
     {
@@ -34,6 +34,7 @@ public sealed partial class GameSessionOwner
         var (revision, seeds, map, flagVersion) = (_revision, _inventory.SeedGeneration, _actor.Map, _flags.Version);
         var weight = CreatedWeight(kind.Prototype);
         // The new item answers as the made item it will be while its scripts run (it is created after them).
+        var pendingBefore = _pendingMade;
         _pendingMade = (entity, kind);
         try
         {
@@ -89,7 +90,7 @@ public sealed partial class GameSessionOwner
             return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, verdict, Version)
                 { DeclinedBy = declined ? SessionScriptPoint.Get : null, InsertScript = insertRun, Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [] };
         }
-        finally { _pendingMade = null; }
+        finally { _pendingMade = pendingBefore; }
     }
 
     /// <summary>
@@ -110,14 +111,15 @@ public sealed partial class GameSessionOwner
         }
         var declined = gate?.Outcome == ScrOutcome.SkipDefault;
         // What the insert check rests on is judged from after the get script: its own lines moved the revision and may have changed the hero or the flags.
-        var (revision, seeds, mapNow) = (_revision, _inventory.SeedGeneration, _actor.Map);
+        if (_actor.Map != map) return GateKept(runs, RejectItem(GameSessionFailure.StaleVersion));
+        var (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
         SessionInsertVerdict? verdict = null;
         if (!declined)
         {
             verdict = HeroInsertVerdict(insertCheck(new SessionInventoryItem(entity, InventoryDomain.MadeFacts(kind) with { Weight = weight.Weight, MagicWeight = weight.MagicWeight })),
                 weight.Complexity, new((int)kind.Type, weight.Weight, weight.MagicWeight, weight.Complexity), room: NewItemRoom(entity, kind));
             ThrowIfDisposed();
-            if (_revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != mapNow) return GateKept(runs, RejectItem(GameSessionFailure.StaleVersion, verdict));
+            if (_revision != revision || _inventory.SeedGeneration != seeds || _flags.Version != flagVersion) return GateKept(runs, RejectItem(GameSessionFailure.StaleVersion, verdict));
             if (verdict == SessionInsertVerdict.Accepted && _inventory.Held >= _limits.MaxPcItems) verdict = SessionInsertVerdict.NoRoom;
         }
         var taken = !declined && verdict == SessionInsertVerdict.Accepted;
