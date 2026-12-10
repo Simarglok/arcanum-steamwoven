@@ -105,7 +105,10 @@ public sealed partial class GameSessionOwner
         ScrRunResult? gate = null;
         if (hasGet)
         {
-            gate = runs.Run(SessionScriptPoint.Get, entity, SessionEventKinds.PlayerEntity, null);
+            var reservedBefore = _reservedMade;
+            _reservedMade = entity;
+            try { gate = runs.Run(SessionScriptPoint.Get, entity, SessionEventKinds.PlayerEntity, null); }
+            finally { _reservedMade = reservedBefore; }
             ThrowIfDisposed();
             if (runs.Failure != GameSessionFailure.None) return GateKept(runs, RejectItem(runs.Failure));
         }

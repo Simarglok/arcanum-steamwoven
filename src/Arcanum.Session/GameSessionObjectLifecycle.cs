@@ -27,6 +27,9 @@ public sealed partial class GameSessionOwner
 {
     // ---- Create (TM4, GR4) ----
 
+    // ARC-SCRIPT-4397: the made entity the hero's new item has while its get script runs at its lines (it is made after them).
+    private string? _reservedMade;
+
     /// <summary>
     /// ARC-DEV-086 (MIG6c): the entity of the next object of a made, junk or pool origin, or null when the origin's numbers run out
     /// (<see cref="int.MaxValue"/> is reserved, so no number reaches the bound of an entity). It reserves nothing: the object that takes
@@ -36,11 +39,11 @@ public sealed partial class GameSessionOwner
     internal string? NextObjectEntity(SessionObjectOrigin origin)
     {
         // A made number is valid up to int.MaxValue itself; the junk and pool numbers keep the one below it (their allocator's bound).
-        // ARC-SCRIPT-4397: the number a created item's scripts run under (_pendingMade) is taken while they run, so an object a script creates meanwhile takes the next one.
+        // ARC-SCRIPT-4397: the number a created item's get script runs under (_reservedMade, set by CreateItemForHeroAtLine) is taken while it runs, so an object a script creates meanwhile takes the next one.
         if (origin == SessionObjectOrigin.Made)
         {
             var made = NextMadeNumber();
-            if (made <= int.MaxValue && _pendingMade is { } held && SessionMadeItem.Number(held.Entity) is { } heldNumber && heldNumber >= made) made = heldNumber + 1L;
+            if (made <= int.MaxValue && _reservedMade is { } held && SessionMadeItem.Number(held) is { } heldNumber && heldNumber >= made) made = heldNumber + 1L;
             return made <= int.MaxValue ? SessionMadeItem.EntityOf((int)made) : null;
         }
         var number = NextObjectNumber(origin);
