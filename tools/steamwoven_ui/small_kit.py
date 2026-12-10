@@ -509,7 +509,7 @@ INK_SHEET_SHA256 = "b5537d5ed85b421766ac6aabce41d434da0b89428275e14f418586f127e6
 INK_TRIM = {"schm_larrow": (180, 300, 30, 306, -1.031), "schm_rarrow": (1305, 1425, 1415, 143, 1.025)}
 INK_NOTCH = 80         # px: the deepest notch under the line that is filled
 # ARC-UI-4330: the arrow at rest is drawn darker than the original's ink cells (mean about (117, 82, 31) and (124, 90, 33)): over the schematic sheet's parchment tone A that mean reads
-# 2.3 to 2.4 : 1 and this colour 3.1 : 1 (WCAG, paper 167,149,111 round the arrow). Hover and pressed keep the original's dark ink.
+# 2.1 to 2.4 : 1 and this colour 3.1 : 1 (WCAG, paper 167,149,111 round the arrow). Hover and pressed keep the original's dark ink.
 INK_REST = (100, 66, 24)
 # ARC-UI-4330: the arrows' place, in units of the art's box. Fitted in the game: the arrow's rendered alpha against the original art's frame drawn in the same capture (the window view's pixel snap is common to both), normalised correlation of ink darkness over
 # pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
