@@ -93,7 +93,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-SCRIPT-4397 (ledger IAT22, IAT25; exe 0x4617F0 → 0x461810 → 0x466640): the creation of the hero's new item over a host that applies at a line. The original has the object when its get script (4) runs, which writes inside the action, so the get script
+    /// ARC-SCRIPT-4397 (ledger IAT22, IAT25, TQ19; the addresses are those of the planned path above): the creation of the hero's new item over a host that applies at a line. The original has the object when its get script (4) runs, which writes inside the action, so the get script
     /// applies every effect group at its line first (its effects stay whatever the insert does, as the item exists either way, IE1); then the insert check decides, the item is made (in the hero's list, or on the hero's tile when the check or the get script refused it) and only then the
     /// insert-item script (21) of a taken item runs at its line, reading what the creation and the get script did; a script never undoes the creation (IAD4: a run refused after lines applied keeps them and the item).
     /// </summary>
