@@ -123,4 +123,6 @@ bit-identical (original glyphs are exactly pixels x 16). A missing font file fal
 map to cp1252 (`AreaHdText.Cp1252`). Layout check (AC4): `AreaHdTextCheck` and the smoke stage `hd-text` lay out the installed
 dialog, logbook, schematic and message texts with the old and new advances and report lines that newly leave their rectangle, the lines squeezed and the smallest scale.
 
-No font file is committed in this slice; the wiring adds the file together with its `OFL.txt`.
+Alegreya's file is committed with its `OFL.txt` under `assets/fonts/alegreya/`.
+
+**Launcher choice (ARC-UI-4332, owner 2026-12-09).** The owner is not sure Alegreya fits best, so the launcher's "HD text font" line (HD pack line, HD on) offers the whole pilot set: Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each drawn by the same path at its own em from the table above (12.4, 12.3, 12.8, 11.4, 13.6 original pixels), and "Old HD font" (the pack's redrawn Flare12, as before). The four other files and their licences are committed beside Alegreya's (`assets/fonts/<id>/`, SHA-256 as in `candidates.json`) and every package carries them. Wrap, squeeze and the cp1252 map are unchanged; the stage `hd-text` runs the layout check per face. A later owner decision may change the default.

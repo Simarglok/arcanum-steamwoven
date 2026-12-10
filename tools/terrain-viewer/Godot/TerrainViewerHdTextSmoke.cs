@@ -1,6 +1,7 @@
 using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
 using Arcanum.Session;
+using Arcanum.Session.Launcher;
 using Arcanum.Simulation.Movement;
 using Arcanum.Presentation.Hud;
 using Arcanum.TerrainViewer.Core;
@@ -126,15 +127,16 @@ public partial class TerrainViewerApp
             var column = AreaLogbookArtLayout.Columns[0];
             var description = AreaSchematicWindowLayout.Description;
             // The message window's body rectangles (0x5C7128 and 0x5C7138): 291 wide, the skill's 54 and the spell's 36 high.
-            var reports = new[]
-            {
-                AreaHdTextCheck.Role("dialog replies (band row)", corpus.Replies, original, hd, DialogReplyBand.MinWidth - DialogReplyBand.Margins, 1),
-                AreaHdTextCheck.Role("dialog NPC lines (bubble)", corpus.NpcLines, original, hd, FloaterRules.BoxWidth, FloaterRules.BoxLines),
-                AreaHdTextCheck.Role("logbook entries (book column)", corpus.Logbook, original, hd, column.Width, Rows(column.Height)),
-                AreaHdTextCheck.Role("schematic descriptions", corpus.Schematics, original, hd, description.Width, Rows(description.Height)),
-                AreaHdTextCheck.Role("message skill texts", corpus.SkillTexts, original, hd, 291, Rows(54)),
-                AreaHdTextCheck.Role("message spell texts", corpus.SpellTexts, original, hd, 291, Rows(36)),
-            };
+            AreaHdTextRoleReport[] Roles(AreaArtFont hdFont) =>
+            [
+                AreaHdTextCheck.Role("dialog replies (band row)", corpus.Replies, original, hdFont, DialogReplyBand.MinWidth - DialogReplyBand.Margins, 1),
+                AreaHdTextCheck.Role("dialog NPC lines (bubble)", corpus.NpcLines, original, hdFont, FloaterRules.BoxWidth, FloaterRules.BoxLines),
+                AreaHdTextCheck.Role("logbook entries (book column)", corpus.Logbook, original, hdFont, column.Width, Rows(column.Height)),
+                AreaHdTextCheck.Role("schematic descriptions", corpus.Schematics, original, hdFont, description.Width, Rows(description.Height)),
+                AreaHdTextCheck.Role("message skill texts", corpus.SkillTexts, original, hdFont, 291, Rows(54)),
+                AreaHdTextCheck.Role("message spell texts", corpus.SpellTexts, original, hdFont, 291, Rows(36)),
+            ];
+            var reports = Roles(hd);
             foreach (var report in reports) GD.Print($"{HdTextCode} hd-text layout {System.Text.Json.JsonSerializer.Serialize(report)}");
             // The glyph cells: ink the cell cut off (a descender below the line's 15 rows).
             var clipped = Enumerable.Range(1, 224).Select(frame => (Frame: frame, Glyph: font.Glyph(frame))).Where(pair => pair.Glyph is { ClippedRows: > 0 }).ToArray();
@@ -149,6 +151,77 @@ public partial class TerrainViewerApp
                 Require(report.WidestLine <= report.Width - 2, $"{report.Role}: a line ends at {report.WidestLine} of {report.Width} original pixels (2 px slack)");
                 Require(report.MinScale >= 0.85, $"{report.Role}: a line needed its advances scaled to {report.MinScale}");
             }
+            // ARC-UI-4332 (AC2, AC3): every choice of the launcher's HD text font, each at its own pilot size: the layout check of the same texts (no text takes a line more than with the original's metrics, none leaves its rectangle,
+            // nothing is clipped), the compression the fit needed (the smallest scale of a squeezed line, the number of squeezed lines), and the read-back of one known line through the real draw path (the glyph textures of the face).
+            const string KnownLine = "Welcome to Tarant, stranger. 1234 gold";
+            var chosenSource = AreaHdText.Source;
+            var seen = new Dictionary<string, HdTextFontChoice>();
+            try
+            {
+                foreach (var choice in Enum.GetValues<HdTextFontChoice>())
+                {
+                    var spec = AreaHdTextFontSpec.For(choice);
+                    AreaHdTextFont? made = null;
+                    if (spec is not null)
+                    {
+                        var data = AreaHdTextFont.ReadFile(spec);
+                        Require(data is not null, $"{HdTextFontChoices.Label(choice)}: the font file was not found (assets/fonts/{spec.Folder}/{spec.FileName} or the package)");
+                        made = AreaHdTextFont.FromData(data!, AreaHdTextFont.OriginalLineHeight, spec.Em, spec);
+                        Require(made is not null, $"{HdTextFontChoices.Label(choice)}: the font did not read");
+                    }
+                    AreaHdText.Source = made;
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    var perFont = Roles(new AreaArtFont(face.Frames));
+                    foreach (var report in perFont)
+                    {
+                        Require(report.NewlyLeaving == 0, $"{HdTextFontChoices.Label(choice)}: {report.NewlyLeaving} {report.Role} leave their rectangle: {string.Join(" | ", report.Samples)}");
+                        Require(report.Lines == report.OriginalLines, $"{HdTextFontChoices.Label(choice)}: {report.Role}: {report.Lines} lines against the original's {report.OriginalLines}");
+                        // The old HD font draws the original's own metrics (no squeeze, no slack): its lines end where the original's do, up to the rectangle's edge.
+                        Require(made is null || report.WidestLine <= report.Width - 2, $"{HdTextFontChoices.Label(choice)}: {report.Role}: a line ends at {report.WidestLine} of {report.Width} original pixels");
+                        Require(report.MinScale >= 0.85, $"{HdTextFontChoices.Label(choice)}: {report.Role}: a line needed its advances scaled to {report.MinScale}");
+                    }
+                    var cells = made is null ? 0 : Enumerable.Range(1, 224).Count(frame => made.Glyph(frame) is { ClippedRows: > 0 });
+                    var width = new AreaArtFont(face.Frames).Measure(KnownLine).Width;
+                    var originalWidth = original.Measure(KnownLine).Width;
+                    string readback;
+                    if (made is null)
+                    {
+                        Require(width == originalWidth, $"the old HD font lays the known line out with the original's metrics: {width} against {originalWidth}");
+                        readback = "bitmap";
+                    }
+                    else
+                    {
+                        // The known line's glyphs as the draw path takes them: each one's texture exists, the picture it is made from has ink, and the line's picture hash differs from every other face's.
+                        var hash = System.Security.Cryptography.SHA256.Create();
+                        var ink = 0;
+                        foreach (var c in KnownLine.Where(c => c != ' '))
+                        {
+                            var frame = c - AreaArtFont.FirstFrameCharacter;
+                            Require(face.IsHd(frame) && face.Texture(frame, AreaArtTextBlend.Coverage) is not null, $"{HdTextFontChoices.Label(choice)}: '{c}' has no HD text texture");
+                            var picture = made.Glyph(frame)!.Rgba!;
+                            hash.TransformBlock(picture, 0, picture.Length, null, 0);
+                            for (var i = 3; i < picture.Length; i += 4) if (picture[i] != 0) ink++;
+                        }
+                        hash.TransformFinalBlock([], 0, 0);
+                        var digest = Convert.ToHexString(hash.Hash!)[..12];
+                        Require(!seen.TryGetValue(digest, out var twin), $"{HdTextFontChoices.Label(choice)} reads back as {twin}");
+                        seen[digest] = choice;
+                        Require(width != originalWidth || ink > 0, "the known line draws");
+                        readback = $"line {width}px (original {originalWidth}px) ink={ink} hash={digest}";
+                    }
+                    var squeezed = perFont.Sum(report => report.Squeezed);
+                    GD.Print($"{HdTextCode} hd-text font {HdTextFontChoices.Name(choice)} em={(spec?.Em ?? 0):0.0} readback {readback} cells-clipped={cells} squeezed={squeezed} minScale={perFont.Min(report => report.MinScale):0.000} "
+                        + string.Join(" ", perFont.Select(report => $"[{report.Role.Split(' ')[0]}:{report.Texts}t/{report.Squeezed}sq/min{report.MinScale:0.000}]")));
+                    // ARC-UI-4332: HD off is the original's layout for the same text whatever the choice (the font is inactive).
+                    if (made is not null)
+                    {
+                        _gameSettings = _gameSettings with { HdInterface = false }; SyncInterfaceHd();
+                        Require(new AreaArtFont(face.Frames).Measure(KnownLine).Width == originalWidth, "HD off: the known line is the original's width");
+                        _gameSettings = _gameSettings with { HdInterface = true }; SyncInterfaceHd();
+                    }
+                }
+            }
+            finally { AreaHdText.Source = chosenSource; }
             var spells = reports.Single(report => report.Role.Contains("spell"));
             // The message window's two capture texts are chosen here, with the HD text font on, so every look of a capture run shows the same two: a skill description (the longest that fits its three rows in the original) and the first spell description that needs a third line.
             skillPick = corpus.SkillTexts.Where(text => AreaHdTextCheck.Layout(original, text, 291, 3) is { Leaves: false }).OrderByDescending(text => text.Length).FirstOrDefault();
@@ -238,6 +311,13 @@ public partial class TerrainViewerApp
                 var start = Time.GetTicksMsec();
                 while (Time.GetTicksMsec() - start < 5000 && AreaArtTip.ShownForSelfTest(GetTree()).Length == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await Shot("tooltip");
+                AreaArtTipPopup.Leave(tipButton);
+                // ARC-UI-4332: the characters of the game's text above ASCII (bytes as the viewer decodes them: 0x91/0x92 quotes, 0x93/0x94 double quotes, 0x85 ellipsis, 0x97 dash, then Latin-1 letters) and the digits, drawn through the same tip path.
+                AreaArtTip.Set(tipButton, "0123456789 ABCDEFGH abcdefgh\n\u0091single\u0092 \u0093double\u0094 dash\u0097 ellipsis\u0085\n\u00e9\u00f1\u00fc\u00ef\u00e8\u00e0\u00f6\u00e4 \u00a7 1,204 gold: 35%");
+                AreaArtTipPopup.Enter(tipButton);
+                start = Time.GetTicksMsec();
+                while (Time.GetTicksMsec() - start < 5000 && AreaArtTip.ShownForSelfTest(GetTree()).Length == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await Shot("glyphs");
                 AreaArtTipPopup.Leave(tipButton);
             }
             finally { tipLayer.QueueFree(); }

@@ -114,6 +114,11 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   `ARC-UI-3453 start-up movies skipped`. Source and automated runs never play the installed start-up movies; the smoke stages `movies`, `slides` and `kerghan-talk` turn movies on for their own checks (`movies` checks the start-up queue with generated stand-in files)
   ([where movies play](../workflow/toolchain.md#movie-decoder-arc-render-1170)). Checked by the launcher self-test and the
   `movies` smoke stage.
+- **HD text font (ARC-UI-4332, owner 2026-12-09).** A drop-down at the end of the HD pack line, shown only while HD is On, stored by Play as `hdTextFont` of the `launcher` line
+  (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`; a missing or unknown value is `alegreya`, Reset settings returns to it). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
+  ([fonts](../ui/hd-text-fonts-pilot.md#owners-choice)): Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each at its own pilot size, or "Old HD font" (the pack's redrawn bitmap font, as before #4283). The
+  viewer reads the line itself (no launcher argument), makes the font again when the choice changes (Play) and logs `ARC-UI-4283 HD text font: NAME ...`; with HD off nothing changes. A smoke run may name a face with `ARC_HD_TEXT_FONT=ID` (`off` is the old font).
+  The smoke stage `hd-text` runs the layout check of every choice at its size and reads one known line back per face. Files and licences: `assets/fonts/<id>/`, [packaging](../workflow/packaging.md).
 - **Start-up loading picture (ARC-UI-3501).** Between the Troika logo and movie 8 the game build shows one of the
   installed `art\splash` pictures on the movie screen, in the original's rotation by the `splash` line of `arcanum.cfg`
   (saved when the game closes), for 3 seconds that no key ends; it shows without a movie decoder too and when the start-up
