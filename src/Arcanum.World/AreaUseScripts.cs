@@ -2819,8 +2819,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (removalFrom is { } mark && _removalMessages.Count > mark) _removalMessages.RemoveRange(mark, _removalMessages.Count - mark);
         // ARC-SCRIPT-4359 (review): a run refused after some of its effects applied at their line keeps them (IAD4), so its own slot (its once-guard local flags and counters) is stored too, or the next run would apply them again.
         if (immediate?.Applied == true && finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.Refused
-            && run.Effects.Writeback is { Attachee: { } ownerOfSlot } ownSlot && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
-            && !AlreadyDestroyed(ownerOfSlot) && !(SessionCreatedObject.KindOf(ownerOfSlot.Code) == SessionCreatedKind.Critter && _session.QueryCreatedObject(ownerOfSlot.Code) is null))
+            && run.Effects.Writeback is { } ownSlot && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
+            // a tile or sector run's writeback names no attachee (its placed slot); an attachee destroyed or removed by the run keeps none
+            && (ownSlot.Attachee is not { } ownerOfSlot || !AlreadyDestroyed(ownerOfSlot) && !(SessionCreatedObject.KindOf(ownerOfSlot.Code) == SessionCreatedKind.Critter && _session.QueryCreatedObject(ownerOfSlot.Code) is null)))
             write(ownSlot);
         var refusal = new AreaScriptRefusal(_applyRefused, run.Effects.OriginOf(RefusedRequest));
         (RefusedRequest, _applyRefused) = (outerRefused, outerWhy);

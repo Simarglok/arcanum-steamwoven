@@ -108,6 +108,13 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.Kill, (Triggerer, -1))),
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 898 (ARC-SCRIPT-4359 review): a once-guard local flag, a flag write, then a kill of the PC a session without a hero cannot take: the tile run is refused after the flag applied at its line.
+            Write("scr/00898once.scr", Program(
+                (new(ScrCatalogue.Condition.LocalFlag, N(0)), new(ScrCatalogue.Action.ReturnSkipDefault), new(0)),
+                Do(new(ScrCatalogue.Action.SetLocalFlag, N(0))),
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
+                Do(new(ScrCatalogue.Action.Kill, (Triggerer, -1))),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 824: two transforms in one run.
             Write("scr/00824twice.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
@@ -282,6 +289,22 @@ public sealed class AreaTalkStateTests
             }
             Assert.IsTrue(talk.Session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead);
             Assert.IsTrue(talk.Flag);
+        });
+    }
+
+    // A tile run refused after a write applied at its line keeps the write, so its own (placed) slot is stored: the second step finds the once-guard flag and does nothing.
+    [TestMethod]
+    public void A_refused_tile_run_still_stores_its_placed_slot_when_a_write_applied_at_its_line()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 898);
+            var trigger = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(0, 0), -1, new(12, 20), 0, 0, 898);
+            var first = talk.Use.RunPlaced(trigger, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, first.Outcome, first.Detail);
+            Assert.IsTrue(talk.Flag, "the flag applied at its line");
+            var second = talk.Use.RunPlaced(trigger, talk.Session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, second.Outcome, second.Detail + " (the once-guard local flag was not stored)");
         });
     }
 
