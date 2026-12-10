@@ -64,9 +64,9 @@ public sealed partial class AreaWorldObjectScriptTests
             entry.Reason.Contains(reason, StringComparison.Ordinal))
         .Sum(entry => entry.Count);
 
-    // ARC-SCRIPT-3929: a kill of the PC in an item run is handed up and applied by the shown map's use host.
+    // ARC-SCRIPT-3929: a kill of the PC in an item run is applied by the shown map's use host; ARC-SCRIPT-4396 (IAT22): at its line, as the pickup's get script runs (nothing waits to be handed up).
     [TestMethod]
-    public void A_handed_up_kill_of_the_pc_is_applied_by_the_shown_maps_use_host()
+    public void A_kill_of_the_pc_in_a_pickup_s_get_script_is_applied_at_its_line_by_the_shown_maps_use_host()
     {
         WithContent(content =>
         {
@@ -79,7 +79,7 @@ public sealed partial class AreaWorldObjectScriptTests
             var shown = new AreaUseScriptHost(session, 1, [], [map], content, new HandUpWorld().World());
             var picked = session.PickUpItem(session.Version, item, _ => SessionInsertVerdict.Accepted, new AreaItemScriptHost(session, [map], content, shownScripts: () => shown));
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-            Assert.IsFalse(session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead, "the hand-up waits");
+            Assert.IsTrue(session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead, "applied at its line");
             shown.ApplyItemScriptHandUps();
             Assert.IsTrue(session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead);
         });

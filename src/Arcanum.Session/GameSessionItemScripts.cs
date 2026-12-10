@@ -449,6 +449,9 @@ public sealed partial class GameSessionOwner
         /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the runs of this move apply their effects at their line when the host can (<see cref="ISessionItemScriptHost.BeginImmediateRun"/>); the caller has no move to commit before them.</summary>
         internal bool AtLine { get; init; }
 
+        /// <summary>ARC-SCRIPT-4396 (IV47): the NPC whose list holds the item of the move while its insert-item script runs (a give to an NPC); a destroy of the item at its line then goes through the NPC's removal.</summary>
+        internal string? ItemInNpcList { get; set; }
+
         /// <summary>ARC-SCRIPT-4395 (IAT23): the current run applies at its line over a session that already holds the move, so what it asks (the worn, held and wielded questions, the armour, skills, vitals) is answered as the world has it and no
         /// earlier effect of the move is pending; false for a planned run.</summary>
         internal bool Live { get; private set; }
@@ -490,7 +493,7 @@ public sealed partial class GameSessionOwner
             _raisedBeforeRun = _awardRaisesLevel;
             using var host = ScrRefusalRecord.ForHost("session-item");
             // ARC-SCRIPT-4380 (ledger IAT22): a run the caller marked AtLine and whose host can apply at a line applies every effect group as its line runs, in action order, so the planning below sees only what is left collected.
-            using var immediate = AtLine && _reads.AnswersEverything ? _host.BeginImmediateRun(_owner._rules.Scripts, SessionItemScripts.Admission, new ScrObjectRef(_map, attachee), AddImmediateAward) : null;
+            using var immediate = AtLine && _reads.AnswersEverything ? _host.BeginImmediateRun(_owner._rules.Scripts, SessionItemScripts.Admission, new ScrObjectRef(_map, attachee), AddImmediateAward, ItemInNpcList) : null;
             Live = immediate is not null;
             var run = ScrDispatcher.RunObject(new(point, new ScrObjectRef(_map, attachee), new ScrObjectRef(_map, triggerer),
                 extra is null ? null : new ScrObjectRef(_map, extra)), _reads, immediate?.Options ?? new() { Rules = _owner._rules.Scripts, Admission = _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission });
@@ -648,7 +651,9 @@ public sealed partial class GameSessionOwner
             // ARC-SCRIPT-2410 (IV19): the run's quest requests were planned as the run made them (IScrQuestWrites, as the original applies them), so its quest reads saw the earlier writes of the run, a call-ex callee's included; a refusal of one is the move's.
             if (_questFailure != GameSessionFailure.None) return _questFailure;
             // A run the dispatcher ended with its effects dropped (the line budget, a call-ex outside the points) keeps none of its requests, yet the ones planned as it ran were applied by the original as it went: not modelled, refused.
-            if (effects.States.Count(state => state.Kind is ScrStateKind.QuestState or ScrStateKind.QuestExperience) != _questRequestsInRun) return GameSessionFailure.ItemScriptUnsupported;
+            // ARC-SCRIPT-4396: a run applied at its line took its quest requests out of the collected ones, so there are at most as many as were planned.
+            var collectedQuests = effects.States.Count(state => state.Kind is ScrStateKind.QuestState or ScrStateKind.QuestExperience);
+            if (Live ? collectedQuests > _questRequestsInRun : collectedQuests != _questRequestsInRun) return GameSessionFailure.ItemScriptUnsupported;
             // ARC-SCRIPT-2375 (IV28, IV29): the story-state number only rises (0x4450A0), game-wide whoever the triggerer is; a rumor is learned by a PC only (SS3, SS4: the hero; any other object's request does nothing), a number outside the log
             // refuses the move (the original stores it unchecked). The quest requests were planned as the run made them (IV19); any other state request (a reputation, a blessing) is not admitted here.
             foreach (var request in effects.States)

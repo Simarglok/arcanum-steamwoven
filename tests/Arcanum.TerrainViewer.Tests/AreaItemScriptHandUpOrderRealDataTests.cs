@@ -166,7 +166,7 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
         shown.ApplyItemScriptHandUps();
         var picked = inventory.PickUp(session, item.Entity);
         Changed(picked.Disposition, picked.Failure, "the pickup that toggles");
-        Assert.IsTrue(session.HasItemScriptHandUps, "the toggle waits for the host");
+        Assert.IsFalse(session.HasItemScriptHandUps, "ARC-SCRIPT-4396 (IAT22): the toggle applied at its line, nothing waits for the host");
         var wearable = Wearable(session, inventory, twinEntity);
         var worn = session.Equip(session.Version, twinEntity, AreaInventoryHost.WearSlots(wearable).First(), wearable, (_, _) => true, inventory.InsertCheck, inventory.ItemScripts(session));
         Changed(worn.Disposition, worn.Failure, "the wield before the hand-up");

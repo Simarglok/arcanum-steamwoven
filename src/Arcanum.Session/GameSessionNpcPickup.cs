@@ -34,6 +34,15 @@ public sealed partial class GameSessionOwner
     /// </summary>
     public InventoryMutationResult PickUpItemByNpc(GameSessionVersion expected, string npc, string item, SessionInsertCheck insertCheck, SessionObjectTarget? mapPile = null, ISessionItemScriptHost? scripts = null)
     {
+        var result = PickUpByNpcMove(expected, npc, item, insertCheck, mapPile, scripts, out var gate);
+        // ARC-SCRIPT-4396 (IE1): a get script that ran at its line keeps its effects when the pickup is refused after it.
+        return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : result;
+    }
+
+    private InventoryMutationResult PickUpByNpcMove(GameSessionVersion expected, string npc, string item, SessionInsertCheck insertCheck, SessionObjectTarget? mapPile, ISessionItemScriptHost? scripts,
+        out ItemScriptRuns? gateAtLine)
+    {
+        gateAtLine = null;
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(insertCheck);
         if (!SessionValidation.Entity(npc) || npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) || !SessionValidation.Entity(item))
@@ -120,20 +129,90 @@ public sealed partial class GameSessionOwner
         bool Stale() => _revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion || _inventory.PlacedItem(item) != placed ||
             !ReferenceEquals(_inventory.Objects.PileOf(item), pile) || !KnownNpc(npc) || _durability.Destroyed.Contains(item) || _inventory.Taken.Contains(item) && placed is null;
         // ARC-AI-1655 (0x461810): the item's get script runs before the insert check, with the NPC as the triggerer; skip default leaves the item where it lies.
-        var runs = any ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true } : null;
+        // ARC-SCRIPT-4396 (ledger IAT22): over the shown map's use host the get script runs at its line and the move is made before the other scripts.
+        var atLine = any && scripts!.AppliesAtLine(map.RuntimeMap);
+        if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
+        var runs = any ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true, AtLine = atLine } : null;
+        if (atLine) gateAtLine = runs;
         if (runs is not null && hasGet)
         {
             var gate = runs.Run(SessionScriptPoint.Get, item, npc, null);
             ThrowIfDisposed();
-            if (Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+            if (!atLine && Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Get, runs);
+            // The gate's lines changed the session: what the later checks compare against starts from here.
+            if (atLine)
+            {
+                (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
+                if (Stale() || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+            }
         }
         var verdict = insertCheck(new SessionInventoryItem(item, facts));
         ThrowIfDisposed();
         // The callback changed nothing the move rests on: the revision, the attached seeds, the shown map, the item's place (and, for a script run, the flags it read).
         if (Stale()) return RejectItem(GameSessionFailure.StaleVersion, verdict) with { Scripts = runs?.Runs ?? [] };
         if (verdict != SessionInsertVerdict.Accepted) return RejectItem(GameSessionFailure.InsertRefused, verdict) with { Scripts = runs?.Runs ?? [] };
+        void Move(bool destroy)
+        {
+            if (into is { } stack)
+            {
+                // The inserted stack's units join the held one and the inserted item is deleted (from a pile too, DestroyObject takes it out).
+                if (destroy) DestroyObject(item);
+                _inventory.Ammo[stack.Entity] = stack with { Units = stack.Units + ammo!.Value.Units };
+            }
+            else
+            {
+                if (placed is not null)
+                {
+                    _inventory.Hero.Remove(item);
+                    // A kit or taken item remembers where it came from, so the hero's loot of it from the NPC returns it there.
+                    if (placed.Source is SessionPlacedSource.Kit or SessionPlacedSource.Pc) _inventory.Hero.SetGiven(new(item, placed.Origin));
+                }
+                else
+                {
+                    // A seed item stays taken (no seed shows it) and keeps its seed's weight facts wherever it goes. It is recorded as given from the shown map, the record a saved NPC list needs for an item that is
+                    // no made one, so the hero's loot of it from the NPC returns it to the taken items with that origin.
+                    _inventory.Taken.Add(item);
+                    _inventory.SetWeight(item, facts.WeightFacts);
+                    _inventory.Hero.SetGiven(new(item, _actor.Map));
+                }
+                // A given entry keeps no complexity of its own (a saved NPC list refuses one; its seed answers), a made or created item keeps its.
+                var given = placed is null || placed.Source is SessionPlacedSource.Kit or SessionPlacedSource.Pc;
+                _inventory.AddToNpc(npc, new SessionMadeItem(item, facts.Kind, given ? 0 : facts.Complexity));
+                if (ammo is { } added) _inventory.Ammo[item] = added;
+                StoreInsertPlace(npc, item);
+                MarkCheckWield(npc);
+            }
+        }
+        void Leave()
+        {
+            if (pile is not null) _inventory.Objects.LeaveItem(item);
+            CancelDecay(item);
+            // ARC-AI-1486 (JP5, 0x467860 at 0x467C26): the removal checks a container it took an item from while no container's loot window is open (the switch 0x5E8800 above 0, which the goal's end 0x42AA70 tested before it
+            // got here): a pile left with one item or none dissolves at once (the last item is dropped again with a decay two days on). A pile the session made goes in this revision; one of the map's data is a map change that
+            // takes a revision of its own.
+            if (pile is not null && _inventory.Objects.Pile(pile.Entity) is { } left) DissolveJunkPile(left, scripts);
+        }
+        void LeaveMap()
+        {
+            if (mapPile is not null && mapPileHolder is not null && _inventory.Seeds.TryGetValue(mapPile.Map, out var standing)) DissolveMapJunkPile(Version, mapPile, standing, mapPileHolder, scripts, refuse: false);
+        }
+        if (atLine)
+        {
+            // The original's order (0x4617F0 → 0x461810, 0x466640): the move is made, then remove item 28 (from a pile; the pile is checked after it, 0x467860) and insert item 21 run at their lines; a merge into a stack deletes the item after them.
+            Move(false);
+            ScrRunResult? lineInsert = null;
+            if (hasRemove) runs!.Run(SessionScriptPoint.RemoveItem, item, pileEntity!, null);
+            Leave();
+            Revise();
+            LeaveMap();
+            var moved = _revision;
+            if (runs!.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(item)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
+            ThrowIfDisposed();
+            if (into is not null && !_durability.Destroyed.Contains(item)) DestroyObject(item);
+            return AtLineEnded(runs, into?.Entity ?? item, verdict, lineInsert, moved);
+        }
         // The insert-item script runs after the insertion and cannot cancel it (IF10); its admitted commands read nothing the move changes, so it runs here and is applied with the move, or the whole pickup is refused.
         ScrRunResult? insertRun = null;
         if (runs is not null)
@@ -147,35 +226,7 @@ public sealed partial class GameSessionOwner
         }
         // The runs' changes (flags, kept slots) apply before the move, so a merged item's deletion drops the slots its own run kept.
         runs?.Commit();
-        if (into is { } stack)
-        {
-            // The inserted stack's units join the held one and the inserted item is deleted (from a pile too, DestroyObject takes it out).
-            DestroyObject(item);
-            _inventory.Ammo[stack.Entity] = stack with { Units = stack.Units + ammo!.Value.Units };
-        }
-        else
-        {
-            if (placed is not null)
-            {
-                _inventory.Hero.Remove(item);
-                // A kit or taken item remembers where it came from, so the hero's loot of it from the NPC returns it there.
-                if (placed.Source is SessionPlacedSource.Kit or SessionPlacedSource.Pc) _inventory.Hero.SetGiven(new(item, placed.Origin));
-            }
-            else
-            {
-                // A seed item stays taken (no seed shows it) and keeps its seed's weight facts wherever it goes. It is recorded as given from the shown map, the record a saved NPC list needs for an item that is
-                // no made one, so the hero's loot of it from the NPC returns it to the taken items with that origin.
-                _inventory.Taken.Add(item);
-                _inventory.SetWeight(item, facts.WeightFacts);
-                _inventory.Hero.SetGiven(new(item, _actor.Map));
-            }
-            // A given entry keeps no complexity of its own (a saved NPC list refuses one; its seed answers), a made or created item keeps its.
-            var given = placed is null || placed.Source is SessionPlacedSource.Kit or SessionPlacedSource.Pc;
-            _inventory.AddToNpc(npc, new SessionMadeItem(item, facts.Kind, given ? 0 : facts.Complexity));
-            if (ammo is { } added) _inventory.Ammo[item] = added;
-            StoreInsertPlace(npc, item);
-            MarkCheckWield(npc);
-        }
+        Move(true);
         if (pile is not null) _inventory.Objects.LeaveItem(item);
         CancelDecay(item);
         // ARC-AI-1486 (JP5, 0x467860 at 0x467C26): the removal checks a container it took an item from while no container's loot window is open (the switch 0x5E8800 above 0, which the goal's end 0x42AA70 tested before it
