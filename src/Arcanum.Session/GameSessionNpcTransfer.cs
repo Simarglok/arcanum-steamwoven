@@ -67,14 +67,15 @@ public sealed partial class GameSessionOwner
     private InventoryMutationResult TakeGold((string Entity, int Quantity, SessionItemFacts? Facts)? from, int count, string holder, ISessionItemScriptHost? scripts = null)
     {
         if (from is not { } pile || pile.Quantity < count) return RejectItem(GameSessionFailure.GoldShort);
-        // ARC-SCRIPT-2855 (NT1): the pile's insert-item script (21) runs first with the hero as the triggerer; the runs are applied with the move or the whole move is refused.
-        var insert = RunPileInsert(scripts, pile.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, pile.Quantity == count ? holder : null);
-        if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
-        if ((long)_inventory.Gold + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
         var emptied = pile.Quantity == count;
         if (emptied ? !_durability.Records.ContainsKey(pile.Entity) && _durability.Count >= _limits.MaxDurabilityRecords
             : !_inventory.Piles.ContainsKey(pile.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        if ((long)_inventory.Gold + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
+        // ARC-SCRIPT-2855 (NT1): the pile's insert-item script (21) runs first with the hero as the triggerer; the runs are applied with the move or the whole move is refused.
+        // The checks above rest on the state before the run (the original has no refusal after the event runs, 0x464830); over a host that applies at a line the run's effects are made at once.
+        var insert = RunPileInsert(scripts, pile.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, pile.Quantity == count ? holder : null);
+        if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         // ARC-SCRIPT-2910: the hero's first pile is a new gold object moved in through the fresh path, so its prototype's get script runs before the insert check (after the source's insert-item above, as the original's order).
         var (freshRefusal, fresh) = BeginFreshHeroGold(scripts);
         if (freshRefusal is { } refusedFresh) return insert.Refused(refusedFresh);
@@ -83,19 +84,23 @@ public sealed partial class GameSessionOwner
         if (HeroGoldNeedsGround() || fresh is { Declined: true })
         {
             var failure = PlanGoldGround(pile.Facts?.Kind ?? SessionHeroGrid.GoldKind, out var planned, !emptied && !_inventory.Piles.ContainsKey(pile.Entity) ? 1 : 0);
-            if (failure != GameSessionFailure.None) return insert.Refused(RejectItem(failure));
+            if (failure != GameSessionFailure.None) return insert.Refused(FreshRefused(fresh, RejectItem(failure)));
             ground = planned;
         }
         ScrRunResult? insertRun = null;
         if (fresh is not null && FinishFreshHeroGold(fresh, ground is null, out insertRun) is { } unfinished) return insert.Refused(unfinished);
-        if (ground is { } onGround) LeaveGoldOnGround(onGround, count);
-        else _inventory.Gold += count;
-        insert.Runs?.Commit();
+        insert.CommitPlanned();
         if (fresh is not null) CommitFreshHeroGold(fresh);
-        if (emptied) DestroyObject(pile.Entity);
-        else _inventory.Piles[pile.Entity] = pile.Quantity - count;
+        // ARC-SCRIPT-4449: the source is changed first (0x464830: a larger pile is written, an emptied one is destroyed with its remove-item inside), then the destination is looked up and credited. A pile its own insert-item script destroyed at its line is not written again (the destroy returns at once, 0x43CCA0), and the coins still reach the hero.
+        if (!PileGone(insert, pile.Entity))
+        {
+            if (emptied) DestroyPile(insert, pile.Entity);
+            else _inventory.Piles[pile.Entity] = pile.Quantity - count;
+        }
+        if (ground is { } onGround) LeaveGoldOnGround(onGround, count);
+        else _inventory.Gold = (int)Math.Min(int.MaxValue, (long)_inventory.Gold + count);
         Revise();
-        return WithFreshHeroGold(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, pile.Entity, null, Version)), fresh, insertRun);
+        return EndFreshHeroGold(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, pile.Entity, null, Version)), fresh, insertRun, ground is null);
     }
 
     /// <summary>
@@ -125,7 +130,7 @@ public sealed partial class GameSessionOwner
         if (HeroGoldNeedsGround() || fresh is { Declined: true })
         {
             var failure = PlanGoldGround(SessionHeroGrid.GoldKind, out var planned);
-            if (failure != GameSessionFailure.None) return RejectItem(failure);
+            if (failure != GameSessionFailure.None) return FreshRefused(fresh, RejectItem(failure));
             ground = planned;
         }
         ScrRunResult? insertRun = null;
@@ -137,7 +142,7 @@ public sealed partial class GameSessionOwner
         Revise();
         // ARC-SCRIPT-3957 (CIM4): a new pile with no free place has the room message; one its get script declined has none.
         if (ground is not null && fresh is not { Declined: true }) NoteItemRefused(SessionInsertVerdict.NoRoom);
-        return WithFreshHeroGold(new(GameSessionDisposition.Changed, GameSessionFailure.None, left, null, Version), fresh, insertRun);
+        return EndFreshHeroGold(new(GameSessionDisposition.Changed, GameSessionFailure.None, left, null, Version), fresh, insertRun, ground is null);
     }
 
     /// <summary>
@@ -200,9 +205,6 @@ public sealed partial class GameSessionOwner
         if (!KnownNpc(from) || !KnownNpc(to)) return RejectItem(GameSessionFailure.UnknownHolder);
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (NpcPile(from) is not { } source || source.Quantity < count) return RejectItem(GameSessionFailure.GoldShort);
-        // ARC-SCRIPT-2855 (NT1): the source pile's insert-item script runs first with the destination NPC as the triggerer.
-        var insert = RunPileInsert(scripts, source.Entity, to, npcTriggerer: true, source.Quantity == count ? from : null);
-        if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         var emptied = source.Quantity == count;
         var target = NpcPile(to);
         if (target is { } grown && (long)grown.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
@@ -213,20 +215,34 @@ public sealed partial class GameSessionOwner
             + (target is null || !_inventory.Piles.ContainsKey(target.Value.Entity) ? 1 : 0);
         if (records > _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        // ARC-SCRIPT-2855 (NT1): the source pile's insert-item script runs first with the destination NPC as the triggerer.
+        var insert = RunPileInsert(scripts, source.Entity, to, npcTriggerer: true, source.Quantity == count ? from : null);
+        if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
+        // The destination is looked up after the event (0x464830): a pile the run gave it is the one that grows.
+        if (insert.Line is not null) target = NpcPile(to);
         string targetPile;
         var report = new CreatedScripts { Defer = true };
         if (target is { } existing) targetPile = existing.Entity;
         else
         {
             var created = NewNpcEntry(to, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true);
-            if (created is null) return refusal!.Value;
+            if (created is null) return insert.RefusedAfter(refusal!.Value);
             targetPile = created.Value.Entity;
         }
-        insert.Runs?.Commit();
+        insert.CommitPlanned();
         report.CommitPending();
-        if (emptied) DestroyObject(source.Entity);
-        else _inventory.Piles[source.Entity] = source.Quantity - count;
-        _inventory.Piles[targetPile] = (target?.Quantity ?? 0) + count;
+        // The source is changed first (an emptied pile is destroyed with its remove-item inside), then the destination's pile is read again and credited.
+        if (!PileGone(insert, source.Entity))
+        {
+            if (emptied) DestroyPile(insert, source.Entity);
+            else _inventory.Piles[source.Entity] = source.Quantity - count;
+        }
+        // A destination a script destroyed is not written again.
+        if (!IsItemDestroyed(targetPile))
+        {
+            var held = target is null ? 0 : insert.Line is not null && NpcPile(to) is { } now && now.Entity == targetPile ? now.Quantity : target.Value.Quantity;
+            _inventory.Piles[targetPile] = (int)Math.Min(int.MaxValue, (long)held + count);
+        }
         Revise();
         return report.Apply(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, targetPile, null, Version)));
     }
@@ -256,26 +272,44 @@ public sealed partial class GameSessionOwner
         if (_inventory.Gold < count) return RejectItem(GameSessionFailure.GoldShort);
         // ARC-SCRIPT-2900 (NT1, IE3; 0x464830 → 0x43CCA0 → 0x466E00 → 0x467860): the hero's gold pile (the counter's one pile, SessionHeroGrid.GoldEntity) runs its insert-item script (21) first with the NPC as the triggerer; the whole pile given destroys it, which
         // then runs its remove-item script (28) with the hero as the triggerer (the destroy script, point 2, comes between and is not run: #2759). One run set, committed with the move; without a host (given or standing) a pile with such a script refuses the move whole.
-        var insert = WithHeroGoldObject(() => RunPileInsert(scripts, SessionHeroGrid.GoldEntity, npc, npcTriggerer: true, _inventory.Gold == count ? SessionEventKinds.PlayerEntity : null));
-        if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
-        if (NpcPile(npc) is { } pile)
+        var pile = NpcPile(npc);
+        if (pile is { } known)
         {
-            if ((long)pile.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-            if (!_inventory.Piles.ContainsKey(pile.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
-            if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-            CommitHeroGoldRuns(insert.Runs);
-            _inventory.Gold -= count;
-            _inventory.Piles[pile.Entity] = pile.Quantity + count;
-            Revise();
-            return insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, pile.Entity, null, Version));
+            if ((long)known.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
+            if (!_inventory.Piles.ContainsKey(known.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         }
-        if (_inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+        else if (_inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        // The checks rest on the state before the run (a planned run changes nothing before the commit; the original has no refusal after the event runs, 0x464830).
+        var held = _inventory.Gold;
+        var insert = WithHeroGoldObject(() => RunPileInsert(scripts, SessionHeroGrid.GoldEntity, npc, npcTriggerer: true, held == count ? SessionEventKinds.PlayerEntity : null));
+        if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
+        // The destination is looked up after the event (0x464830): a pile the run gave the NPC is the one that grows.
+        if (insert.Line is not null) pile = NpcPile(npc);
+        // The hero's pile is the source: written (the count read before the event, 0x464830) or, when every coin goes, destroyed with its remove-item inside; then the NPC's pile is credited.
+        void SourceChanged()
+        {
+            _inventory.Gold = insert.Line is not null ? held - count : _inventory.Gold - count;
+            if (held == count) DestroyPile(insert, SessionHeroGrid.GoldEntity);
+        }
+        if (pile is { } existing)
+        {
+            if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
+            SourceChanged();
+            if (!IsItemDestroyed(existing.Entity))
+            {
+                var now = insert.Line is not null && NpcPile(npc) is { } fresh && fresh.Entity == existing.Entity ? fresh.Quantity : existing.Quantity;
+                _inventory.Piles[existing.Entity] = (int)Math.Min(int.MaxValue, (long)now + count);
+            }
+            Revise();
+            return insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, existing.Entity, null, Version));
+        }
         var report = new CreatedScripts { Defer = true };
         var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true);
-        if (created is null) return refusal!.Value;
-        CommitHeroGoldRuns(insert.Runs);
+        if (created is null) return insert.RefusedAfter(refusal!.Value);
+        if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
         report.CommitPending();
-        _inventory.Gold -= count;
+        SourceChanged();
         _inventory.Piles[created.Value.Entity] = count;
         Revise();
         return report.Apply(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, created.Value.Entity, SessionInsertVerdict.Accepted, Version)));
@@ -584,12 +618,13 @@ public sealed partial class GameSessionOwner
         if (source.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
         // ARC-SCRIPT-2855 (AM4): the source stack's insert-item script (21) runs first with the hero as the triggerer.
         // ARC-SCRIPT-2879: a stack that goes at its last unit is deleted (0x43CCA0, AM4) out of its holder, which runs the stack's remove-item script (28) with the holder as the triggerer, as for an emptied gold pile (NT1).
+        var into = HeroStackOfType(source.AmmoType);
+        if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
         var insert = RunPileInsert(scripts, source.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, source.Units == count ? npc : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
-        var into = HeroStackOfType(source.AmmoType);
         // ARC-SCRIPT-2910: a new stack runs its own get and insert-item scripts after the source's insert-item (the original runs the source's 21 first), with the hero as the triggerer.
         var report = new CreatedScripts { Defer = true };
-        return MoveUnits(source, count, into, into is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report) : null, insert, report);
+        return MoveUnits(source, count, into, into is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report) : null, insert, report, () => HeroStackOfType(source.AmmoType));
     }
 
     /// <summary>
@@ -613,11 +648,12 @@ public sealed partial class GameSessionOwner
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (source.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
         // ARC-SCRIPT-2855 (AM4): the hero's stack's insert-item script (21) runs first with the NPC as the triggerer.
+        var into = NpcStackOfType(npc, source.AmmoType);
+        if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
         var insert = RunPileInsert(scripts, source.Entity, npc, npcTriggerer: true, source.Units == count ? SessionEventKinds.PlayerEntity : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
-        var into = NpcStackOfType(npc, source.AmmoType);
         var report = new CreatedScripts { Defer = true };
-        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(npc, newStackKind, source.AmmoType, count, insertCheck, scripts: scripts, report: report, ground: true) : null, insert, report);
+        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(npc, newStackKind, source.AmmoType, count, insertCheck, scripts: scripts, report: report, ground: true) : null, insert, report, () => NpcStackOfType(npc, source.AmmoType));
     }
 
     /// <summary>ARC-WORLD-071: the kit and taken items the hero gave NPCs and that are still in an NPC's list, by entity in ordinal order.</summary>
@@ -640,36 +676,50 @@ public sealed partial class GameSessionOwner
         return Array.AsReadOnly(known.Select(pair => new SessionKitItem(pair.Key, pair.Value)).ToArray());
     }
 
+    // The refusals of a units move that rest on the state before any script runs (the budgets and the revision): the callers ask before the source's insert-item run, as the original has no refusal after it (0x4658E0).
+    private GameSessionFailure? UnitsRefusal(SessionAmmoRecord source, int count, SessionAmmoRecord? into)
+    {
+        var emptied = source.Units == count;
+        if (into is { } target && (long)target.Units + count > int.MaxValue) return GameSessionFailure.BudgetExceeded;
+        if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return GameSessionFailure.BudgetExceeded;
+        // The records this move adds: the source's rest when untracked, the destination's (a new stack, or an untracked one that grows).
+        var added = (emptied || _inventory.Ammo.ContainsKey(source.Entity) ? 0 : 1) + (into is { } grown ? _inventory.Ammo.ContainsKey(grown.Entity) ? 0 : 1 : 1);
+        if (_inventory.Ammo.Count + added > _limits.MaxAmmoRecords) return GameSessionFailure.BudgetExceeded;
+        if (_revision == long.MaxValue) return GameSessionFailure.RevisionExhausted;
+        return null;
+    }
+
     // The units' move after the source checks: into an existing stack (its units grow), or into a new stack the creator makes after its
     // insert check (null: refused, its result returned). The source goes at exactly the count.
     private InventoryMutationResult MoveUnits(SessionAmmoRecord source, int count, SessionAmmoRecord? into, Func<(SessionMadeItem? Created, InventoryMutationResult? Refusal)>? create, PileInsert insert = default,
-        CreatedScripts? report = null)
+        CreatedScripts? report = null, Func<SessionAmmoRecord?>? lookup = null)
     {
         var emptied = source.Units == count;
-        if (into is { } target && (long)target.Units + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-        if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
-        // The records this move adds: the source's rest when untracked, the destination's (a new stack, or an untracked one that grows).
-        var added = (emptied || _inventory.Ammo.ContainsKey(source.Entity) ? 0 : 1) + (into is { } grown ? _inventory.Ammo.ContainsKey(grown.Entity) ? 0 : 1 : 1);
-        if (_inventory.Ammo.Count + added > _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
-        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        string destination;
+        if (UnitsRefusal(source, count, into) is { } refused) return insert.RefusedAfter(RejectItem(refused));
+        var destination = into?.Entity ?? "";
         SessionInsertVerdict? verdict = null;
-        if (into is { } stack)
-        {
-            _inventory.Ammo[stack.Entity] = stack with { Units = stack.Units + count };
-            destination = stack.Entity;
-        }
-        else
+        if (into is null)
         {
             var (created, refusal) = create!();
-            if (created is null) return refusal!.Value;
+            if (created is null) return insert.RefusedAfter(refusal!.Value);
             destination = created.Value.Entity;
             verdict = SessionInsertVerdict.Accepted;
         }
-        insert.Runs?.Commit();
+        insert.CommitPlanned();
         report?.CommitPending();
-        if (emptied) DestroyObject(source.Entity);
-        else _inventory.Ammo[source.Entity] = source with { Units = source.Units - count };
+        // The source is changed first (0x4658E0: an emptied stack is destroyed with its remove-item inside), then the destination's stack is looked up again (0x465870) and credited.
+        if (!PileGone(insert, source.Entity))
+        {
+            if (emptied) DestroyPile(insert, source.Entity);
+            else _inventory.Ammo[source.Entity] = source with { Units = source.Units - count };
+        }
+        if (into is { } stack)
+        {
+            var now = insert.Line is not null && lookup?.Invoke() is { } fresh ? fresh : stack;
+            // A stack a script destroyed is not written again.
+            if (!IsItemDestroyed(now.Entity)) _inventory.Ammo[now.Entity] = now with { Units = (int)Math.Min(int.MaxValue, (long)now.Units + count) };
+            destination = now.Entity;
+        }
         Revise();
         var moved = insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, destination, verdict, Version));
         return report?.Apply(moved) ?? moved;
