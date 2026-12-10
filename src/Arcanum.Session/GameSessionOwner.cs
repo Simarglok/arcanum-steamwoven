@@ -2300,12 +2300,13 @@ public sealed partial class GameSessionOwner : IDisposable
             if (into is { } joined) _inventory.Ammo[joined.Entity] = joined with { Units = joined.Units + _inventory.Ammo[placed.Entity].Units };
             else _inventory.Return(placed);
             Revise();
+            var moved = _revision;
             ScrRunResult? lineInsert = null;
             if (hasRemove) runs!.Run(SessionScriptPoint.RemoveItem, placed.Entity, pile!, null);
             if (runs!.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(placed.Entity)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, placed.Entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             if (into is not null && !_durability.Destroyed.Contains(placed.Entity)) DestroyObject(placed.Entity);
-            return AtLineEnded(runs, placed.Entity, verdict, lineInsert);
+            return AtLineEnded(runs, placed.Entity, verdict, lineInsert, moved);
         }
         // The insert-item script runs after the insertion and cannot cancel it (IF10); it is made here and applied with the move, or the whole pickup is refused.
         ScrRunResult? insertRun = null;
@@ -2594,6 +2595,7 @@ public sealed partial class GameSessionOwner : IDisposable
             Move(false);
             if (refused) PlaceHeroItem(item.Entity, _actor.Cell);
             else Revise();
+            var moved = _revision;
             ScrRunResult? lineInsert = null;
             if (wieldOff) runs!.Run(SessionScriptPoint.WieldOff, item.Entity, holder!, null);
             if (runs!.Failure == GameSessionFailure.None && parented && facts.HasScript(SessionScriptPoint.RemoveItem) && !_durability.Destroyed.Contains(item.Entity)) runs.Run(SessionScriptPoint.RemoveItem, item.Entity, holder!, null);
@@ -2601,7 +2603,7 @@ public sealed partial class GameSessionOwner : IDisposable
                 lineInsert = runs.Run(SessionScriptPoint.InsertItem, item.Entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             if ((folds || into is not null) && !_durability.Destroyed.Contains(item.Entity)) DestroyObject(item.Entity);
-            var ended = AtLineEnded(runs, item.Entity, shown, lineInsert);
+            var ended = AtLineEnded(runs, item.Entity, shown, lineInsert, moved);
             return noDrop ? ended with { PcMessage = NoDropMessage } : ended;
         }
         ScrRunResult? insertRun = null;

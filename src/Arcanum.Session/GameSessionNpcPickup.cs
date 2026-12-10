@@ -207,10 +207,11 @@ public sealed partial class GameSessionOwner
             Leave();
             Revise();
             LeaveMap();
+            var moved = _revision;
             if (runs!.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(item)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
             ThrowIfDisposed();
             if (into is not null && !_durability.Destroyed.Contains(item)) DestroyObject(item);
-            return AtLineEnded(runs, into?.Entity ?? item, verdict, lineInsert);
+            return AtLineEnded(runs, into?.Entity ?? item, verdict, lineInsert, moved);
         }
         // The insert-item script runs after the insertion and cannot cancel it (IF10); its admitted commands read nothing the move changes, so it runs here and is applied with the move, or the whole pickup is refused.
         ScrRunResult? insertRun = null;

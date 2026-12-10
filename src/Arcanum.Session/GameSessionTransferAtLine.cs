@@ -30,11 +30,13 @@ public sealed partial class GameSessionOwner
     private bool StackChanged(SessionAmmoRecord? stack) => stack is { } held && (!_inventory.Ammo.TryGetValue(held.Entity, out var now) || now != held);
 
     // A refusal of the move's own checks that follows an applied line is reported by the caller; this is the end of a move whose steps were all made.
-    private InventoryMutationResult AtLineEnded(ItemScriptRuns runs, string? item, SessionInsertVerdict? verdict, ScrRunResult? insertRun)
+    // moveRevision is the revision the move itself took: when nothing applied after it the move's revision is the move's only one (a take is one revision, as without scripts).
+    private InventoryMutationResult AtLineEnded(ItemScriptRuns runs, string? item, SessionInsertVerdict? verdict, ScrRunResult? insertRun, long moveRevision)
     {
+        var planned = runs.Changes;
         var failure = runs.FinishAtLine();
         ThrowIfDisposed();
-        if (_revision != long.MaxValue) Revise();
+        if ((_revision != moveRevision || planned) && _revision != long.MaxValue) Revise();
         return new(GameSessionDisposition.Changed, failure, item, verdict, Version) { InsertScript = insertRun, Scripts = runs.Runs, Messages = runs.Messages };
     }
 
@@ -70,6 +72,7 @@ public sealed partial class GameSessionOwner
             if (identify) _inventory.Identified.Add(item);
         }
         Revise();
+        var moved = _revision;
         var runs = gate ?? new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { AtLine = true };
         if (points.WieldOff) runs.Run(SessionScriptPoint.WieldOff, item, SessionEventKinds.PlayerEntity, null);
         if (runs.Failure == GameSessionFailure.None && points.RemoveOwn && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, SessionEventKinds.PlayerEntity, null);
@@ -80,6 +83,6 @@ public sealed partial class GameSessionOwner
         if (runs.Failure == GameSessionFailure.None && points.InsertOwn && !IsItemDestroyed(item)) insertRun = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
         ThrowIfDisposed();
         if (into is not null && !IsItemDestroyed(item)) DestroyObject(item);
-        return AtLineEnded(runs, into?.Entity ?? item, verdict, insertRun);
+        return AtLineEnded(runs, into?.Entity ?? item, verdict, insertRun, moved);
     }
 }

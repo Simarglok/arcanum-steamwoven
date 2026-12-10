@@ -105,10 +105,11 @@ public sealed partial class GameSessionOwner
             // The original's order (0x461AB0, 0x466E00 → 0x467860): the item leaves the hero and lies on the tile, then wield off 25 (a worn place) and remove item 28 run at their lines.
             // A script that picks the item up again or destroys it leaves the drop's result as the move made it.
             PlaceHeroItem(entity, cell);
+            var moved = _revision;
             if (worn is not null && points.Contains(SessionScriptPoint.WieldOff)) runs!.Run(SessionScriptPoint.WieldOff, entity, SessionEventKinds.PlayerEntity, null);
             if (runs!.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !_durability.Destroyed.Contains(entity)) runs.Run(SessionScriptPoint.RemoveItem, entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
-            return AtLineEnded(runs, entity, null, null);
+            return AtLineEnded(runs, entity, null, null, moved);
         }
         if (runs is not null)
         {
