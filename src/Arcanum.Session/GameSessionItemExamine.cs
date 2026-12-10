@@ -49,7 +49,11 @@ public sealed partial class GameSessionOwner
         }
         if (run?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Examine, runs);
         runs.Prepare();
-        if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
+        if (runs.Failure != GameSessionFailure.None)
+        {
+            if (runs.AppliedAtLine) { runs.KeepAppliedSlots(); Revise(); }
+            return RejectItem(runs.Failure) with { Scripts = runs.Runs, Messages = runs.Messages };
+        }
         if (!runs.Changes && !runs.AppliedAtLine)
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, entity, null, Version) { Scripts = runs.Runs, Messages = runs.Messages };
         runs.Commit();

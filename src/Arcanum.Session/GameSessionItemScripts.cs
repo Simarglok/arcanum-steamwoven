@@ -1036,17 +1036,14 @@ public sealed partial class GameSessionOwner
             return writes;
         }
 
-        /// <summary>ARC-SCRIPT-4380 (IAT22, IAD4): a run refused after lines applied at their line keeps its own slot and the slots of the move's items it wrote (the once-guard flags and counters of what took effect), as a use run's finish does; nothing else the refused run
+        /// <summary>ARC-SCRIPT-4380 (IAT22, IAD4): a run refused after lines applied at their line keeps its own slot (the once-guard flags and counters of what took effect), as a use run's finish does; nothing else the refused run
         /// planned is written. The slots that do not fit the store's budget are left unwritten.</summary>
         internal void KeepAppliedSlots()
         {
             foreach (var run in _runs)
             {
-                var effects = run.Run.Effects;
-                var writes = new List<ScrWriteback>(effects.SlotWrites);
-                if (effects.Writeback is { } own) writes.Add(own);
-                foreach (var write in writes)
-                    if (write.Source == ScrSource.Object && write.Attachee is { } owner && owner.Map == _map && _items.ContainsKey(owner.Code)) _slots[(owner.Code, write.Point)] = write.Slot;
+                // Only the run's own slot, as a use run's finish keeps it; a slot another line wrote waits for the commit that does not come.
+                if (run.Run.Effects.Writeback is { Source: ScrSource.Object, Attachee: { } owner } own && owner.Map == _map && _items.ContainsKey(owner.Code)) _slots[(owner.Code, own.Point)] = own.Slot;
             }
             if (_slots.Count == 0) return;
             var planned = Writes();
