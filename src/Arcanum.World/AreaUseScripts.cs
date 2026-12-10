@@ -3113,7 +3113,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>ARC-SCRIPT-4358: what one immediate run (heartbeat, new-sector, tile, sector, slide) of this host keeps apart from the others, so a run nested in it (a script an at-line request raised) cannot take or leak its failure: where its
     /// remove-item lines start, and the first request that was planned but failed to apply at its line (the run is refused at its finish, the request is not collected again).</summary>
-    private sealed class ImmediateScope(int removalFrom)
+    internal sealed class ImmediateScope(int removalFrom)
     {
         public int RemovalFrom { get; } = removalFrom;
         public object? Failed { get; set; }
@@ -3123,14 +3123,28 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     // ARC-SCRIPT-4093 (ledger IAT7-IAT10): the options of a heartbeat, tile, sector or new-sector run. As the dialog and deferred-call runs' (ARC-SCRIPT-4092), it also applies a fade (103) and a make follow (21)
     // inside the action, so a later line reads the jumped clock and the new follower. Every other effect stays collected for Finish. The run is entered from the frame thread only (ScrEngineThread).
-    private ScrRunOptions ImmediateRun(ScrRuleProfile rules, ImmediateScope scope, ScrAdmissionSet? admission = null) => new()
+    private ScrRunOptions ImmediateRun(ScrRuleProfile rules, ImmediateScope scope, ScrAdmissionSet? admission = null, Action<SessionExperienceAward>? addAward = null, Func<ScrFade, bool>? fadeAtAction = null) => new()
     {
         Rules = Remember(rules), Admission = admission ?? Admission, ApplyAtAction = request => ApplyAtActionOrFollow(request, scope),
-        ApplyFadeAtAction = fade => scope.Failed is null && AppliedAtLine(ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs), scope),
+        ApplyFadeAtAction = fade => scope.Failed is null && AppliedAtLine(fadeAtAction?.Invoke(fade) ?? ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs), scope),
         ApplyCreationAtAction = creation => CreatedAtLine(creation, scope),
-        ApplyStateAtAction = fragment => StateAtLine(fragment, scope),
+        ApplyStateAtAction = fragment => StateAtLine(fragment, scope, addAward ?? _awards.Add),
         ApplySlotAtAction = write => SlotAtLine(write, scope),
     };
+
+    /// <summary>ARC-SCRIPT-4369 (ledger IAT16): the options of a dialog or dialog call run of the dialog host (<see cref="AreaScriptHost.RunOptions"/>) as one immediate run of this host: every effect group the earlier parts moved
+    /// applies at its line through this host's paths, with the dialog host's own experience award list and fade output. <paramref name="scope"/> tells the dialog host's finish what failed and what applied; it ends the run with <see cref="EndTalkRun"/>.</summary>
+    internal ScrRunOptions TalkRun(ScrRuleProfile rules, ScrAdmissionSet admission, Action<SessionExperienceAward> addAward, Func<ScrFade, bool> fadeAtAction, out ImmediateScope scope)
+    {
+        scope = new ImmediateScope(_removalMessages.Count);
+        return ImmediateRun(rules, scope, admission, addAward, fadeAtAction);
+    }
+
+    /// <summary>ARC-SCRIPT-4369: the dialog host shows no remove-item line, so the lines the run's destroys at their line (and its finish) noted leave the long-lived list, as a use run's finish takes its own.</summary>
+    internal void EndTalkRun(ImmediateScope scope)
+    {
+        if (_removalMessages.Count > scope.RemovalFrom) _removalMessages.RemoveRange(scope.RemovalFrom, _removalMessages.Count - scope.RemovalFrom);
+    }
 
     // ARC-SCRIPT-4357, ARC-SCRIPT-4358 (ledger IAT11): a kill, a toggle state, a destroy, a create item, a transfer item, a destroy item named, a set lock state and a toggle open or closed of these runs also apply at their line,
     // planned as one request by the same ObjectStateRefusal the finish uses and applied by the same ApplyObjectState, so the scripts they raise (dying, destroy, bust) run inside the action, before the next line (NSC1). A request the host
@@ -3174,13 +3188,13 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     // ARC-SCRIPT-4359 (IAT13): the flag, variable, story, quest, rumor, blessing and gold writes of these runs apply at their line, one write as a one-write ScrEffects through the applier the finish uses (blessing rules checked first, as the
     // finish checks them before anything applies); a blessing the rules do not resolve is not applied (the interpreter collects it and the finish refuses the run). A write that began and failed refuses the run at its finish.
-    private bool StateAtLine(ScrEffects fragment, ImmediateScope scope)
+    private bool StateAtLine(ScrEffects fragment, ImmediateScope scope, Action<SessionExperienceAward> addAward)
     {
         if (scope.Failed is not null || !AreaScriptStory.BlessingRulesResolve(_session, fragment, IsPc, BlessingEffects)) return false;
         // ARC-SCRIPT-4360 (IAT14): an add effect or a remove effect is planned by the finish's own check and applied by its applier; one the host cannot take is collected and refuses the run at its finish.
         if (fragment.EffectChanges.Count > 0 && EffectChangeRefusal(fragment.EffectChanges) is not null) { RefusedRequest = null; return false; }
         scope.Applied = true;
-        if (ScrEffectApplier.ApplyState(_session, fragment, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is not null
+        if (ScrEffectApplier.ApplyState(_session, fragment, IsPc, addAward, BlessingEffects, AdjustNpcStat) is not null
             || ScrEffectApplier.ApplyEffectChanges(_session, fragment, IsPc, EffectDefinition, NpcEffectTarget) is not null) scope.Failed ??= fragment;
         return true;
     }
