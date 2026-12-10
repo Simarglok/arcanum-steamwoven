@@ -160,7 +160,7 @@ public sealed class ScrNpcStateTests
         // ARC-SCRIPT-4092 (IAD1): the arrays keep the order of make follows and disbands, and an object state naming either object stays ahead of the join.
         var offered = new List<ScrObjectStateRequest>();
         var taken = true;
-        var options = new ScrRunOptions { Admission = new("test-follow-immediate", Narrow.Conditions, Narrow.Actions.Append(ScrCatalogue.Action.MakeFollow).Append(ScrCatalogue.Action.CritterDisband).Append(ScrCatalogue.Action.Attack)
+        var options = new ScrRunOptions { Admission = new("test-follow-immediate", Narrow.Conditions, Narrow.Actions.Append(ScrCatalogue.Action.MakeFollow).Append(ScrCatalogue.Action.CritterDisband).Append(ScrCatalogue.Action.StopAttacking)
             .Append(ScrCatalogue.Action.SetDayStandpoint).Distinct(), Narrow.ValueKinds, Narrow.FocusKinds), ApplyAtAction = request => { offered.Add(request); return taken; } };
         ScrRunResult Offer(params (Clause, Clause, Clause)[] lines)
         {
@@ -177,7 +177,7 @@ public sealed class ScrNpcStateTests
         var refused = Offer(Do(follow), Do(follow), end);
         Assert.AreEqual((1, 2), (offered.Count, refused.Effects.ObjectStates.Count), "a second join does not pass a collected one");
         taken = true;
-        foreach (var earlier in new[] { C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0)), C(ScrCatalogue.Action.Attack, (TriggererKind, 0), (AttacheeKind, 0)),
+        foreach (var earlier in new[] { C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0)), C(ScrCatalogue.Action.StopAttacking, (AttacheeKind, 0)),
             C(ScrCatalogue.Action.SetDayStandpoint, (AttacheeKind, 0), N(1), N(2)) })
         {
             var held = Offer(Do(earlier), Do(follow), end);
