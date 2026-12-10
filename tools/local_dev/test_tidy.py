@@ -36,6 +36,7 @@ class TidyTests(unittest.TestCase):
                     "toolkit/bin/keep", "src/B/bin/only.dll", "untracked-keep.txt"]:
             put(self.wt / rel)
         put(self.wt / "src/A/new.cs")
+        put(self.wt / "src/B/B.csproj")
 
     def tearDown(self):
         self.temp.cleanup()
@@ -73,11 +74,24 @@ class TidyTests(unittest.TestCase):
         self.assertIn("REFUSED", lines[0])
         self.assertTrue((self.main / "bin/z").exists())
 
+    def test_collapsed_ignored_parents_are_not_searched_blindly(self):
+        ignore = self.wt / ".gitignore"
+        ignore.write_text(ignore.read_text() + ".venv/\n.claude/worktrees/\nresearch-private/\n.worktrees/\nbuilds/\n")
+        for rel in [".venv/bin/python", ".claude/worktrees/o/bin/x", "sub/.venv/bin/python", "research-private/bin/k",
+                    ".worktrees/w/bin/k", "builds/P/P.csproj", "builds/P/bin/ok.dll", "builds/other/bin/keep"]:
+            put(self.wt / rel)
+        tidy.tidy(self.wt, True)
+        for rel in [".venv/bin/python", ".claude/worktrees/o/bin/x", "sub/.venv/bin/python", "research-private/bin/k",
+                    ".worktrees/w/bin/k", "builds/other/bin/keep"]:
+            self.assertTrue((self.wt / rel).exists(), rel)
+        self.assertFalse((self.wt / "builds/P/bin").exists())
+
     def test_symlink_not_followed(self):
         outside = Path(self.temp.name) / "outside"
         put(outside / "keep")
         (self.wt / "src/C").mkdir()
         (self.wt / "src/C/obj").symlink_to(outside)
+        (self.wt / ".gitignore").write_text((self.wt / ".gitignore").read_text() + "src/C/obj\n")
         tidy.tidy(self.wt, True)
         self.assertTrue((outside / "keep").exists())
 

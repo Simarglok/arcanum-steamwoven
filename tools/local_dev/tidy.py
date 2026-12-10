@@ -11,7 +11,10 @@ import shutil
 import subprocess
 
 TARGET_NAMES = {"bin", "obj"}
-PROTECTED_TOP = {"artifacts", "local", "research-private", "toolkit", ".worktrees", ".git"}
+PROTECTED_TOP = {"artifacts", "local", "research-private", "toolkit", ".worktrees", ".git", ".claude"}
+# Never searched at any depth: other sessions' worktrees, virtualenvs, package folders.
+SKIP_DIRS = {".git", ".claude", ".worktrees", ".venv", "venv", "node_modules", "artifacts", "local", "research-private", "toolkit"}
+PROJECT_SUFFIXES = (".csproj", ".fsproj", ".vbproj", ".sln")
 
 
 class TidyError(Exception):
@@ -40,8 +43,10 @@ def _walk_for_targets(root: Path, directory: Path, found: set[Path]) -> None:
         if entry.is_symlink() or not entry.is_dir():
             continue
         if entry.name in TARGET_NAMES:
-            found.add(entry)
-        else:
+            # inside a collapsed ignored parent only a project's own build output counts, not e.g. a virtualenv's bin
+            if any(sibling.name.endswith(PROJECT_SUFFIXES) for sibling in directory.iterdir()):
+                found.add(entry)
+        elif entry.name not in SKIP_DIRS:
             _walk_for_targets(root, entry, found)
 
 
