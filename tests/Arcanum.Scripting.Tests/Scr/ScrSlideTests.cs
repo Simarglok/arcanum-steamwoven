@@ -109,4 +109,22 @@ public sealed class ScrSlideTests
         var endGame = Program(Do(C(ScrCatalogue.Action.EndGame)), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         Assert.AreEqual(ScrRefusalCode.ActionNotAdmitted, ScrAdmission.Admit(endGame, ScrAdmissionSet.SlideScripts).Refusal!.Code);
     }
+
+    /// <summary>ARC-SCRIPT-4374: the narrow slide host (no use host) has no effect group to apply at a line: its set admits flow, local flags and counters, call script and queue slide, nothing else.
+    /// A host that gained an effect action would also need an at-line apply path, so the set is pinned here.</summary>
+    [TestMethod]
+    public void The_narrow_slide_set_admits_no_effect_action_so_it_collects_no_overlay_state()
+    {
+        var expected = new[]
+        {
+            ScrCatalogue.Action.DoNothing, ScrCatalogue.Action.ReturnSkipDefault, ScrCatalogue.Action.ReturnRunDefault, ScrCatalogue.Action.Goto, ScrCatalogue.Action.SetLocalFlag, ScrCatalogue.Action.ClearLocalFlag,
+            ScrCatalogue.Action.Assign, ScrCatalogue.Action.Add, ScrCatalogue.Action.Subtract, ScrCatalogue.Action.Multiply, ScrCatalogue.Action.Divide, ScrCatalogue.Action.CallScript, ScrCatalogue.Action.QueueSlide,
+        };
+        CollectionAssert.AreEquivalent(expected, ScrAdmissionSet.SlideScripts.Actions.ToArray());
+        var adjust = Program(Do(C(ScrCatalogue.Action.AdjustStat, N(1), N(2), N(3))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(ScrRefusalCode.ActionNotAdmitted, ScrAdmission.Admit(adjust, ScrAdmissionSet.SlideScripts).Refusal!.Code);
+        var run = Run(ScrAdmissionSet.SlideScripts, (Show, adjust));
+        Assert.AreEqual(0, run.Effects.States.Count);
+        Assert.AreEqual(0, run.Effects.Slides.Count);
+    }
 }
