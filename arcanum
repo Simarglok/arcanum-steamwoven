@@ -15,7 +15,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, launch, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check  # noqa: E402
+from tools.local_dev import clean, config, daily, launch, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check, tidy  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -366,6 +366,18 @@ def cleanup(args: argparse.Namespace) -> int:
                  *(part for value in args.finalize_failed for part in ("--finalize-failed", value)))
 
 
+def tidy_command(args: argparse.Namespace) -> int:
+    """ARC-DEV-4427: the ignored bin/ and obj/ of this worktree; removes only with --apply, never in the main checkout."""
+    try:
+        code, lines = tidy.tidy(Path.cwd(), args.apply)
+    except tidy.TidyError as error:
+        print(f"TIDY FAIL: {error}")
+        return 1
+    for line in lines:
+        print(line)
+    return code
+
+
 def status(_: argparse.Namespace) -> int:
     conf = config.load_config()
     inputs = conf.get("inputs", {}) if isinstance(conf.get("inputs"), dict) else {}
@@ -444,6 +456,9 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--exe", type=Path, help="the installed Arcanum.exe (default: $ARCANUM_EXE or the game folder)")
     command.add_argument("--seed", type=int, default=20261017)
     command.set_defaults(func=oracle)
+    command = commands.add_parser("tidy", help="list the git-ignored bin/ and obj/ directories of this worktree (dry run); --apply removes only those; refuses in the main checkout (ARC-DEV-4427)")
+    command.add_argument("--apply", action="store_true", help="remove the listed bin/ and obj/ directories")
+    command.set_defaults(func=tidy_command)
     command = commands.add_parser("clean", help="show which builds and player packages are protected and which are disposable (dry run); --apply removes only the disposable payloads and outdated packages")
     command.add_argument("--apply", action="store_true", help="retire superseded builds, remove the disposable .app payloads and the outdated player packages (previous/)")
     command.add_argument("--json", action="store_true")
