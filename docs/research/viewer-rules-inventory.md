@@ -206,10 +206,13 @@ changes in the same files.
 - *Estimates.* Rule-line figures and the stage mapping are from signatures and short reads; a slice may find less (or a stage that checks
   pixels) and says so in its PR.
 
-## 5. ADR proposal: where the game client lives (awaiting the owner)
+## 5. ADR: where the game client lives (decided 2026-12-10)
 
-**Status: PROPOSAL. Not decided. The owner decides** (item named in `Human-Gates`, filed as [#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)). The same text is the new row in
-[`docs/architecture/decisions.md`](../architecture/decisions.md).
+**Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move
+after S0-S2 in one quiet `git mv` step, debug modes in a thin separate tool project, names unchanged until the move, Core fold after.
+The decision and the answers to the four questions are the row
+[Where the game client lives](../architecture/decisions.md) in `docs/architecture/decisions.md`. The text below is the proposal as
+it was put to the owner.
 
 *Facts.* The packaged game is the export of `tools/terrain-viewer/Godot` (520 files, 119.8k lines; 45 % of it smoke and probes, which
 the player never runs). `src/Arcanum.Godot` (3.8k lines) is the HD review viewer with its own project, scene and export presets;
@@ -246,5 +249,6 @@ locked-mode restore files (`packages.lock.json`) of both projects.
 
 ## 6. Not decided here
 
-Nothing in this document changes behaviour or moves code. Planned slices stay in this document until the owner accepts the plan;
-then each becomes an issue under epic #3543 (or its own epic), numbered by GitHub as usual.
+Nothing in this document changes behaviour or moves code. The owner accepted the plan on 2026-12-10 (section 5): the slices are filed
+as issues under epic [#4415](https://github.com/Simarglok/arcanum-steamwoven/issues/4415) (#4416-#4424, the client move #4425, the
+Core fold #4426), numbered by GitHub.
