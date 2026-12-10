@@ -103,6 +103,25 @@ public sealed class AreaSlideScriptsTests
         });
     }
 
+    // ARC-SCRIPT-4374 (IAT21): the narrow run applies its script stores at their line (the arithmetic of line 2 reads line 1's live store), so no store overlay is collected; nothing stays for the finish.
+    [TestMethod]
+    public void The_narrow_run_applies_its_stores_at_their_line_and_collects_no_overlay()
+    {
+        WithContent(new Dictionary<int, byte[]> { [EndGame] = Stores() }, content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            var result = AreaSlideScripts.RunNarrow(EndGame, content, session, out var failed);
+            Assert.IsNull(failed);
+            Assert.AreEqual(0, result.Effects.GlobalFlags.Count);
+            Assert.AreEqual(0, result.Effects.GlobalVariables.Count);
+            Assert.AreEqual(0, result.Effects.PcVariables.Count);
+            Assert.AreEqual(0, result.Effects.PcFlags.Count);
+            Assert.AreEqual(42, session.QueryGlobalVariable(7));
+            Assert.AreEqual(5, session.QueryPcVariable(3));
+            Assert.IsTrue(session.QueryPcFlag(4));
+        });
+    }
+
     [TestMethod]
     public void A_called_ending_script_s_stores_apply_and_its_slides_follow_the_caller_s()
     {
