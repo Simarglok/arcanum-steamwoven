@@ -140,11 +140,11 @@ evidence and date. The moves of this task:
 | C | top-level folders with no reader: `arc-ui-115`, `arc-ui-122-pilot`, `arc-ui-126`, `arc-ui-132`, `arc-ui-144`, `arc-ui-2890-column-menus`, `arc-ui-2917`, `arc-render-008-evidence`, `chatgpt-walk`, `codex-inbox`, `graphics-handoff-2026-11-10.md`, `hd-layout`, `res100`, `token-audit`, `res3063`, `res3065`, `res3106` | 17 | 7.0 GB |
 | earlier | by the owner's word before this task: `res3107`, `res095/{character_repair,combat119,topbar116,topbar120}`, `claude-worktree-patches/` (rows added to the manifest) | 6 | 37.7 GB |
 
-Total of this task: 92 moves, 26.6 GB. A second round the same day, on the owner's word relayed by the HD pack
+Total of this task: 104 moves, 27.8 GB. A second round the same day, on the owner's word relayed by the HD pack
 coordinator ("move what nothing uses"): `work/ARC-RENDER-3452` (0.6 GB) and `work/B-BUTTONS-SMALL` (0.02 GB), used
 by nothing open (the code hits of `ARC-RENDER-3452` are task anchors in comments). Kept, because tools in git or open
 issues use them: the kit work folders `B-BOARD`, `B-HARDWARE`, `B-BUTTONS`, `B-BUTTONS-FIX`, `B-BUTTONS-3269`,
-`B-GAUGES`, and the accepted drawings and sources of `ARC-UI-3296`, `ARC-UI-4226`, `ARC-UI-2933`. Nothing under `res094/` or `res095/` was moved by this task.
+`B-GAUGES`, and the accepted drawings and sources of `ARC-UI-3296` (`masters-final`, `ring`, `surfaces`), `ARC-UI-4226` (`masters*`, `baked`, `before-promotion`), `ARC-UI-2933` (`masters-*`, parchment). The HD pack coordinator's detailed answer later the same day confirmed this and allowed the trial `baked-*` and `masters-*` folders of `ARC-UI-3296` (12 folders, 1.2 GB), which moved too. Nothing under `res094/` or `res095/` was moved by this task.
 
 Restore one item: `mv local/trash/<path> local/<path>` (the parent folder may need `mkdir -p`); the same command for
 a whole group. `local/trash/README.txt` repeats it.
