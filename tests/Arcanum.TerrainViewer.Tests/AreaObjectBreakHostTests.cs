@@ -118,6 +118,9 @@ public sealed class AreaObjectBreakHostTests
             Write("scr/00862raised.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2361))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00861adjust.scr", Program(0, Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))),
                 (new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), new(ScrCatalogue.Action.SetGlobalFlag, N(2363)), new(0)), Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2364))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // ARC-SCRIPT-4378: 870 sets flag 2370, asks for a teleport of its attachee (a request no host models, so the run is refused after the flag applied at its line) and skips the default; 871 the same with flag 2371 and run default.
+            Write("scr/00870refusedskip.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2370))), Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(skip))));
+            Write("scr/00871refuseddefault.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2371))), Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00831local.scr", Program(0, Do(new(ScrCatalogue.Action.SetLocalFlag, N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
@@ -1190,6 +1193,59 @@ public sealed class AreaObjectBreakHostTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(host.GlobalFlag(2305));
             Assert.AreEqual(0, ran.Run!.Effects.ObjectStates.Count, "the destroy applied at its line, not collected");
+        });
+    }
+
+    // ARC-SCRIPT-4378 (IAD4): a run refused after a line applied at its line keeps its effects, and the answer of its script stands as the original's does (it has no refusal: 0x441980 returns what the interpreter returned). Skip default stops the death, vetoes
+    // the damage and keeps the object at its destroy point; run default lets each go on.
+    [TestMethod]
+    public void A_refused_run_that_applied_a_line_answers_as_its_script_does_at_dying_and_taking_damage()
+    {
+        WithContent(content =>
+        {
+            foreach (var (name, point, run, stops) in new (string, int, Func<AreaUseScriptHost, AreaObjectRecord, ScrObjectRef, ScrRuleProfile, AreaScriptedUse>, Func<AreaScriptedUse, bool>)[]
+            {
+                ("dying", ScrPoint.Dying, (h, r, who, p) => h.RunDying(AreaUseScriptHost.EntityId(r), who, p), AreaUseScriptHost.DyingStops),
+                ("taking damage", ScrPoint.TakingDamage, (h, r, who, p) => h.RunTakingDamage(AreaUseScriptHost.EntityId(r), who, p), AreaUseScriptHost.TakingDamageVetoes),
+            })
+            {
+                foreach (var (script, flag, answers) in new[] { (870, 2370, true), (871, 2371, false) })
+                {
+                    using var session = ConversationSessionFixture.CreateWithHero();
+                    var attachee = PointRow(1, Scenery, point, script);
+                    var (host, _) = Hosts(session, content, new Probe(), true, attachee);
+                    var ran = run(host, attachee, host.Pc, session.Rules.Scripts);
+                    Assert.IsTrue(ran.AppliedAtLine, $"{name} {script}: {ran.Detail}");
+                    Assert.AreNotEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, $"{name} {script}: the run is refused");
+                    Assert.IsTrue(host.GlobalFlag(flag), $"{name} {script}: the flag applied at its line");
+                    Assert.AreEqual(answers, stops(ran), $"{name} {script}: the script's own answer stands");
+                }
+            }
+        });
+    }
+
+    // ARC-SCRIPT-4378: a destroy point refused after a line applied keeps the object on skip default and lets the destroy go on with run default, so the point's script runs once and a later destroy attempt finds the object gone.
+    [TestMethod]
+    public void A_refused_destroy_point_that_applied_a_line_answers_as_its_script_does_and_runs_once()
+    {
+        WithContent(content =>
+        {
+            foreach (var (script, flag, gone) in new[] { (870, 2370, false), (871, 2371, true) })
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                var lever = Row(1, Scenery, 837, 0);
+                var statue = Row(2, Scenery, 0, 0, destroy: script);
+                var (host, _) = Hosts(session, content, new Probe(), true, lever, statue);
+                var ran = host.RunUseScript(AreaUseScriptHost.EntityId(lever), host.Pc, host.ObjectRef(AreaUseScriptHost.EntityId(statue)), session.Rules.Scripts);
+                Assert.IsTrue(host.GlobalFlag(flag), $"{script}: the destroy point ran");
+                Assert.AreEqual(gone, Destroyed(session, statue), $"{script}: the answer stands ({ran.Detail})");
+                if (gone)
+                {
+                    host.TakeDestroyPointRuns();
+                    host.RunUseScript(AreaUseScriptHost.EntityId(lever), host.Pc, host.ObjectRef(AreaUseScriptHost.EntityId(statue)), session.Rules.Scripts);
+                    Assert.AreEqual(0, host.TakeDestroyPointRuns().Count, "a repeated destroy of the gone object runs no point again");
+                }
+            }
         });
     }
 }
