@@ -77,6 +77,8 @@ class SourceTests(unittest.TestCase):
         self.assertIsNotNone(parts["plate.char_plus"].circle)  # ring_kit's own: the viewer's table has none
         self.assertTrue(parts["plate.combat_button"].overlay)
         self.assertIsNone(parts["plate.lilgrnbut"].circle)
+        self.assertIsNone(parts["hardware.lens_ring"].circle)  # ARC-UI-2928: the lens rings stand by the middle of their frame
+        self.assertAlmostEqual(parts["hardware.lens_ring_filled"].units[0], 354 / 3.6)
 
     def test_every_socketed_part_is_in_the_manifest(self) -> None:
         ids = {p["id"] for p in kit_check.load_manifest()["parts"]}
