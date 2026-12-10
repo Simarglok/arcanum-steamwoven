@@ -202,8 +202,8 @@ def severity(row: RingRow) -> tuple[int, float]:
 def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socketed], openings: dict) -> list[RingRow]:
     """The worst instance of every (ring part, button art) of one window and size, and the lens rings counted."""
     window, size = capture["window"], f"{capture['size'][0]}x{capture['size'][1]}"
-    worst: dict[tuple[str, int], RingRow] = {}
-    count: dict[tuple[str, int], int] = {}
+    worst: dict[tuple, RingRow] = {}
+    count: dict[tuple, int] = {}
     used: set[Rect] = set()                   # the buttons a ring stands over
     for element in capture["kit"]:
         name = element["label"]
@@ -256,9 +256,9 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
         if name is None or _rect(element) in used:
             continue
         used.add(_rect(element))
-        key = name, int(label[1])
-        worst.setdefault(key, RingRow(window, name, int(label[1]), size, None, None, None, f"missing: art {label[1]} is drawn with no kit but no {name} stands over it" + ("" if name in kit_labels else f" ({name} is not drawn at all)")))
-        count[key] = count.get(key, 0) + (0 if key in count else 1)
+        key = name, int(label[1]), "missing"
+        worst[key] = (RingRow(window, name, int(label[1]), size, None, None, None, f"missing: art {label[1]} is drawn with no kit but no {name} stands over it" + ("" if name in kit_labels else f" ({name} is not drawn at all)")))
+        count[key] = count.get(key, 0) + 1
     return [RingRow(r.window, r.part, r.art, r.size, r.offset, r.pixels, r.socket, r.note, count[key]) for key, r in worst.items()]
 
 

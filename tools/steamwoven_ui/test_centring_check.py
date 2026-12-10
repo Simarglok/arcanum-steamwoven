@@ -265,6 +265,16 @@ class RingTest(unittest.TestCase):
         self.assertEqual(["FAIL", "pass"], sorted(row.result for row in rows))
         self.assertIn("missing", next(row.note for row in rows if row.art == 471))
 
+    def test_a_second_button_of_the_same_art_with_no_ring_is_not_hidden_by_the_first(self):
+        self.capture(1.0)
+        path = self.root / "captures" / "play.json"
+        capture = json.loads(path.read_text())
+        capture["art"].append({"label": f"art {self.ART}", "x": 400.0, "y": 50.0, "w": 39.0, "h": 39.0})
+        path.write_text(json.dumps(capture))
+        rows, _ = self.rows()
+        self.assertEqual(["FAIL", "pass"], sorted(row.result for row in rows))
+        self.assertTrue(all(row.art == self.ART for row in rows))
+
     def test_the_worst_row_is_the_failing_one_not_the_longest_inside_the_grid(self):
         grid = centring_check.RingRow("w", "hardware.hud_ring", 470, "s", (0.2, 0.2), (0.5, 0.5), None)
         fail = centring_check.RingRow("w", "hardware.hud_ring", 470, "s", (0.25, 0.0), (0.6, 0.0), None)
