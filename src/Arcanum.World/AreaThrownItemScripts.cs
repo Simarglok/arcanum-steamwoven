@@ -46,6 +46,7 @@ public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point,
 /// (<see cref="AreaUseScriptHost.ApplyThrownTail"/>). A transform after the item destroyed itself still makes the critter where the item landed. A transform of any other object or a second one refuses the run, as does a transform of an item with a destroy
 /// script, and a follow of the made critter by anyone but the PC or a critter near the landing tile (ARC-SCRIPT-1842). The run is checked before anything applies except the made critter's requests; what fails after (the session refuses the transform or the
 /// follow, for example when its party records are full) stops the run with <see cref="AreaThrownItemOutcome.Stopped"/> and what was applied stays. ARC-SCRIPT-3646: the item's own local flags and counters are written back unless the run destroyed or transformed it (ledger TZ1), and the item may destroy itself when it has no destroy script (TZ4).</para>
+/// <para>ARC-SCRIPT-4373 (ledger IAT20): the run is an immediate run of the use host (<see cref="AreaUseScriptHost.BeginThrownRun"/>): the effect groups before the run's transform apply at their line, in action order; the transform and every later line stay collected and go on as above. A run refused after lines applied is <see cref="AreaThrownItemOutcome.Stopped"/>.</para>
 /// <para>ARC-SCRIPT-3658 (ledger TZ11–TZ16): the run calls scripts (7), runs another slot (81) and changes one (99). Slots of the item at other points are kept as its own write-back is (<see cref="AreaUseScriptHost.ApplyThrownRun"/>), slots of the made
 /// critter, read from its prototype before it exists (<see cref="AreaThrownItemWorld.CritterRow"/>), are kept once it is made; a destroy script the run writes on the item counts as one it has (#3659). Not built: the item's dialog (#3670).</para>
 /// <para>Limits: the old art's rotation and the hit-point share are not carried (<see cref="GameSessionOwner.TransformPlacedItem"/>); only a critter prototype is made (the original makes any basic prototype); only
@@ -110,22 +111,26 @@ public sealed class AreaThrownItemScripts
         var itemRef = RefOf(placed);
         var host = new Host(this, itemRef, tile);
         if (!host.ContentReady) return new(AreaThrownItemOutcome.ContentUnavailable, point, item, null, "no script content");
+        // ARC-SCRIPT-4373 (ledger IAT20): the run is an immediate run of the use host; the item's own slot is read before any line applies.
+        var loaded = _items.Slot(itemRef, point);
+        using var immediate = _effects.BeginThrownRun(itemRef, tile, at => _items.Slot(itemRef, at), () => Slot(item, ScrPoint.Destroy) is { Script: > 0 }, _session.Rules.Scripts, Admission);
+        // A refusal after lines applied at their line keeps them (IAD4): the run is Stopped, not Refused (nothing applied).
+        AreaThrownItemOutcome Refusal() => immediate.Scope.Applied ? AreaThrownItemOutcome.Stopped : AreaThrownItemOutcome.Refused;
         ScrRunResult run;
         try
         {
-            run = ScrDispatcher.RunObject(new(point, itemRef, new ScrObjectRef(_shownMap, AreaScriptHost.PcCode), target is null ? null : new ScrObjectRef(_shownMap, target)), host,
-                new() { Rules = _session.Rules.Scripts, Admission = Admission });
+            run = ScrDispatcher.RunObject(new(point, itemRef, new ScrObjectRef(_shownMap, AreaScriptHost.PcCode), target is null ? null : new ScrObjectRef(_shownMap, target)), host, immediate.Options);
         }
-        catch (InvalidOperationException ex) { return new(AreaThrownItemOutcome.Refused, point, item, null, "the host could not answer: " + ex.Message); }
+        catch (InvalidOperationException ex) { return new(Refusal(), point, item, null, "the host could not answer: " + ex.Message); }
         if (run.Stop == ScrStop.NoScript) return new(AreaThrownItemOutcome.NoScript, point, item, run, "no script");
         if (run.Stop is ScrStop.UnreadableScript or ScrStop.MissingScript)
-            return new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script} {run.Stop}");
-        return Apply(point, item, itemRef, run, tile);
+            return new(Refusal(), point, item, run, $"script {run.Script} {run.Stop}");
+        return Apply(point, item, itemRef, run, tile, immediate, loaded, placed.Map);
     }
 
-    private AreaThrownItemRun Apply(int point, string item, ScrObjectRef itemRef, ScrRunResult run, CellCoord tile)
+    private AreaThrownItemRun Apply(int point, string item, ScrObjectRef itemRef, ScrRunResult run, CellCoord tile, AreaUseScriptHost.ThrownImmediate immediate, ScrSlot? loaded, SessionMapId lain)
     {
-        AreaThrownItemRun Refused(string why) => new(AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script}: {why}");
+        AreaThrownItemRun Refused(string why) => new(immediate.Scope.Applied ? AreaThrownItemOutcome.Stopped : AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script}: {why}");
         // The requests of this host: the transform of the attachee into a critter prototype, then every object-state request that names the made critter (the interpreter's placeholder). The rest are the use host's.
         var placeholder = ScrTransformedObject.Placeholder(itemRef.Map, 1);
         var own = new HashSet<ScrObjectStateRequest>();
@@ -154,10 +159,7 @@ public sealed class AreaThrownItemScripts
             else if (request.Change == ScrObjectStateChange.Attack && request.Other == placeholder && request.Object != placeholder && _world.Attack is null) return Refused("no attack host");
             own.Add(request);
         }
-        // Read before the apply: a transform or a destroy of the item ends its slots.
-        var loaded = _items.Slot(itemRef, point);
-        var lain = _session.QueryPlacedItems().First(placed => placed.Entity == item).Map;
-        // The effects of other families that name the made critter wait until it is made.
+                // The effects of other families that name the made critter wait until it is made.
         var (others, named) = run.Effects.SplitByName(placeholder);
         var (rest, madeSlots) = others.TakeSlotWrites(placeholder);
         // Without the prototype's record the made critter's slot was not read, and a write would clear its flags and counters (TZ11 keeps them).
@@ -210,7 +212,7 @@ public sealed class AreaThrownItemScripts
             if (!ok) stopped = $"the session refused {request.Change} of the made critter";
             return ok;
         }
-        var (used, started) = _effects.ApplyThrownRun(run.WithEffects(rest), itemRef, tile, own, ApplyOwn, loaded, point => _items.Slot(itemRef, point), destroyScript);
+        var (used, started) = _effects.ApplyThrownRun(run.WithEffects(rest), itemRef, tile, own, ApplyOwn, loaded, point => _items.Slot(itemRef, point), destroyScript, immediate);
         var applied = used.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport;
         if (applied && made is not null && !named.IsEmpty)
         {

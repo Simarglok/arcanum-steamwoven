@@ -337,11 +337,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // It stays set during runs nested in the apply (a destroy point), whose requests would have to read like the thrown run's own to be taken for them.
     private ThrownApply? _thrown;
 
-    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply, Func<int, ScrSlot?> loadedAt, bool destroyScript)
+    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply, Func<int, ScrSlot?> loadedAt, Func<bool> destroyScript)
     {
         public ScrObjectRef Item => item;
         public ScrSlot? LoadedAt(int point) => loadedAt(point);
-        public bool HasDestroyScript => destroyScript;
+        public bool HasDestroyScript => destroyScript();
         public CellCoord Tile => tile;
         public bool Owns(ScrObjectStateRequest request) => own.Contains(request);
         public bool Apply(ScrObjectStateRequest request) => apply(request);
@@ -356,25 +356,47 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <c>Started</c> is whether the apply began: a result that is no success then left the earlier steps applied.
     /// </summary>
     internal (AreaScriptedUse Result, bool Started) ApplyThrownRun(ScrRunResult run, ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> applyOwn,
-        ScrSlot? loaded, Func<int, ScrSlot?> loadedAt, bool destroyScript)
+        ScrSlot? loaded, Func<int, ScrSlot?> loadedAt, bool destroyScript, ThrownImmediate? immediate = null)
     {
         if (_content is null)
         {
             ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, "no script content");
             return (new(AreaScriptedUseOutcome.ContentUnavailable, null, [], run, $"script {run.Script}: no script content"), false);
         }
-        var thrown = new ThrownApply(item, tile, own, applyOwn, loadedAt, destroyScript);
+        var thrown = new ThrownApply(item, tile, own, applyOwn, loadedAt, () => destroyScript);
         var previous = _thrown;
         _thrown = thrown;
         try
         {
-            var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), writeback => WriteThrownSlot(writeback, item, run.Point, loaded), item);
+            var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), writeback => WriteThrownSlot(writeback, item, run.Point, loaded), item, immediate: immediate?.Scope);
             // Only a run that ended the item keeps its landing cell: an item that lives on may move and end elsewhere.
             if (_session.IsItemDestroyed(item.Code)) _thrownCells[item.Code] = tile;
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
-            return (finished, thrown.Reached);
+            return (finished, thrown.Reached || immediate?.Scope.Applied == true);
         }
         finally { _thrown = previous; }
+    }
+
+    /// <summary>ARC-SCRIPT-4373 (ledger IAT20): a thrown item's run as one immediate run of this host. <see cref="Options"/> go to the dispatcher: every effect group the earlier parts moved applies at its line through this host's own paths (the thrown item's destroy of itself, its slots and the like read
+    /// <see cref="ThrownApply"/>, set from here until <see cref="Dispose"/>), in action order, up to the run's transform (40), which stays collected, so everything after it is too and the thrown-item host applies it with the made critter, as before. <see cref="Scope"/> goes to
+    /// <see cref="ApplyThrownRun"/>, which finishes the run with it. Without script content here the options are plain (the apply then refuses the run, nothing applied).</summary>
+    internal sealed class ThrownImmediate : IDisposable
+    {
+        private readonly Action _restore;
+        internal ThrownImmediate(ScrRunOptions options, ImmediateScope scope, Action restore) => (Options, Scope, _restore) = (options, scope, restore);
+        public ScrRunOptions Options { get; }
+        public ImmediateScope Scope { get; }
+        public void Dispose() => _restore();
+    }
+
+    /// <summary>ARC-SCRIPT-4373: starts the immediate run of a thrown item (<see cref="ThrownImmediate"/>). <paramref name="destroyScript"/> reads the item's destroy slot as it stands when asked (a change script of the run may write one before the destroy).</summary>
+    internal ThrownImmediate BeginThrownRun(ScrObjectRef item, CellCoord tile, Func<int, ScrSlot?> loadedAt, Func<bool> destroyScript, ScrRuleProfile rules, ScrAdmissionSet admission)
+    {
+        var previous = _thrown;
+        var scope = new ImmediateScope(_removalMessages.Count);
+        if (_content is null) return new ThrownImmediate(new ScrRunOptions { Rules = rules, Admission = admission }, scope, () => { });
+        _thrown = new ThrownApply(item, tile, new HashSet<ScrObjectStateRequest>(), _ => false, loadedAt, destroyScript);
+        return new ThrownImmediate(ImmediateRun(rules, scope, admission), scope, () => _thrown = previous);
     }
 
     /// <summary>ARC-SCRIPT-3657 (ledger TZ2): one object-state request of a thrown run on the critter its transform made, bound to it: checked now, over the state the earlier steps left, and applied through the one per-request path.
@@ -3214,7 +3236,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (scope.Failed is not null || SlotUnkept(write)) return false;
         scope.Applied = true;
-        if (write.Attachee is not { } owner || !WriteObjectSlot(write, owner)) scope.Failed ??= write;
+        // ARC-SCRIPT-4373: a slot of the thrown item goes through its own writer, as the finish's.
+        if (IsThrownItemSlot(write) ? !WriteThrownSlot(write, _thrown!.Item, write.Point, _thrown.LoadedAt(write.Point))
+            : write.Attachee is not { } owner || !WriteObjectSlot(write, owner)) scope.Failed ??= write;
         return true;
     }
 
