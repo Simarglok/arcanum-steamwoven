@@ -19,13 +19,13 @@ names below are the ones the sweeps named; the first step of each slice is to re
 
 | Part | Files | Lines | Of which smoke stages, probes, self-tests | Rule or decision (estimate) | Drawing, window, input, kit, glue |
 |---|---:|---:|---:|---:|---:|
-| `tools/terrain-viewer/Godot` | 520 | 119 804 | about 53 700 (45 %) | about 8 800 (7 %) | about 57 300 (48 %) |
+| `tools/terrain-viewer/Godot` | 520 | 119 804 | about 53 700 (45 %) | about 8 800 listed by the sweeps, up to about 10 000 with the small unlisted ones (7-8 %) | about 57 300 (48 %) |
 | `tools/terrain-viewer/Core` (Godot-free) | 133 | 19 656 | headless quest kit 1 256, QA and tools 2 867 | about 400 (2 %) | layout, art, HD kit, glue, text |
-| `src/Arcanum.Godot` (HD review viewer stub) | 17 | 3 774 | — | none | own project, not the game |
+| `src/Arcanum.Godot` (HD review viewer stub) | 13 | 3 774 | — | none | own project, not the game |
 
 Findings that shape the plan:
 
-1. **Almost half of the viewer's Godot code is smoke.** Rules are 7 %. The windowed smoke time is therefore not mostly "rules in the
+1. **Almost half of the viewer's Godot code is smoke.** Rules are 7-8 %. The windowed smoke time is therefore not mostly "rules in the
    viewer": most stages drive the viewer as a black box. Moving a rule out helps a stage only when the stage can then be rewritten as a
    headless test over the hosts (the quest kit does this already for `QuestWorld`).
 2. **What is left is mostly decision glue over Godot-free hosts**, not engines: `TerrainViewerAi.cs` forwards script hooks,
@@ -154,7 +154,7 @@ process adds about 6 s outside the stages and the complete run starts about twen
 | npc-door | 75 | relight | 9 | scene | 5.6 |
 | talk-teleport | 71 | take-return | 8 | worldmap | 5.4 |
 | bar | 47 | report | 8 | ai-cast | 5.3 |
-| ai-cast-pass | 37 | resources | 7.6 | the other 80 stages | under 5 each |
+| ai-cast-pass | 37 | resources | 7.6 | the other 86 stages | under 5 each |
 
 What a stage proves decides whether it can go headless. A stage that reads pixels, plays media or checks the window (`slides`, `movies`,
 `map` pixel samples, `relight`, `hd-text`, `perf`, `resources`, `menu` art, `worldmap` drawing, `report`) stays windowed: about 250 s of
@@ -171,16 +171,16 @@ names and the sweeps' notes; each slice's first step confirms it by reading the 
 | Slice | Content | Target | Stages that become headless (median s) | Freed s | Risk |
 |---|---|---|---|---:|---|
 | **S0** | Census without the viewer: open every catalogue map through `AreaLoadOperation` and `WorldAssembly` in the quest kit; no rule moves | kit, `tests/Arcanum.TerrainViewer.Tests` (opt-in real data) | `census` 114 | 114 | Load failures in texture or art preparation are not seen; keep a windowed sample (3 maps) |
-| **S1** | Container, inventory, item use, loot, barter, doll and hotkey flow (2.2) | Session + Pres | `container-click` 332 (sample is about 120 s of it), `item-aim` 22, `inv-carry` 13, `take-return` 8, `doc-bank` 2.8, `creature-item` 2.9, `inv-ui` 1.4, `inv-arrange`, `loot-room`, `loot-worn`, `container`, `barter`, `junk`, `disarm`, `pickpocket` | about 385 | Largest. Click as the player does includes picking: the headless version drives `ObjectClickRequest`; the pick itself keeps one windowed sample |
+| **S1** | Container, inventory, item use, loot, barter, doll and hotkey flow (2.2) | Session + Pres | `container-click` 332 (sample is about 120 s of it), `item-aim` 22, `inv-carry` 13, `take-return` 8, `doc-bank` 2.8, `creature-item` 2.9, `inv-ui` 1.4, and about ten stages under 1 s each (`inv-arrange`, `loot-room`, `loot-worn`, `container`, `barter`, `junk`, `disarm`, `pickpocket`, `altar`, `plants`) | about 385 | Largest. Click as the player does includes picking: the headless version drives `ObjectClickRequest`; the pick itself keeps one windowed sample |
 | **S2** | Map change, homecoming, transfer, stream window policy (2.1) | Session + World | `talk-teleport` 71, `teleport-follow` 4.7, `follower-home` 6.5, `follower-far` 4.9, `transfer` 5.7, `stream` 4.8, `roundtrip` 1.9, `debug-travel` 4.1, `encounters` 6.9, `walk` 209 (the route through window moves) | about 120 plus about 150 of `walk` | `walk` mixes routing with drawing the moved window; headless covers the move decisions and the route, not the drawing. The `AreaTransition` seed and companion-carry rules are original-behaviour code (`Arcanum.exe` read first) |
 | **S3** | Hero attack, combat mode, throw, knockdown, death, stealth, traps, turn-based (2.3) | Session + World | `death` 30, `npc-throw` 13, `npc-shot` 5.7, `knockdown` 4.2, `ranged` 1.6, `turn-based`, `ai-turn-based`, `weapon-hit`, `critter-fall`, `grenade`, `route-barrel` 4.5, `scene` (death part) | about 70 | Changes original-game mechanics: Opus review ([review model](../workflow/tasks.md#review-model)), oracle runs where the function has one |
-| **S4** | AI script hooks and damage, guard witnesses, scenery runs, projectiles (2.3, 2.4) | Session + World | `ai-cast-pass` 37, `ai-react` 4.1, `npc-object` 3.6, `npc-door` 75 (door part), `script-kill-pc` 1.9, `script-triggers` 1.3, `ai`, `ai-follower`, `npc-resident` 2.2, `fidget` 4.8 | about 130 | Overlaps the script-engine lane's files (`Arcanum.Scripting`/`World` item scripts): start after #4395-#4397 merge |
+| **S4** | AI script hooks and damage, guard witnesses, scenery runs, projectiles (2.3, 2.4) | Session + World | `ai-cast-pass` 37, `ai-react` 4.1, `npc-object` 3.6, `npc-door` 75 (counted in full; only its door part is rule), `script-kill-pc` 1.9, `script-triggers` 1.3, `ai`, `ai-follower`, `npc-resident` 2.2, `fidget` 4.8 | about 130 | Overlaps the script-engine lane's files (`Arcanum.Scripting`/`World` item scripts): start after #4395-#4397 merge |
 | **S5** | Spell cast goal and queue, missiles, holds, traits (2.4) | Session + World | `cast` 3.4, `ai-cast` 5.3, `cast-multi`, `spell-end` 2.4, `spell-effects`, `trait-body` 3.6 (art part stays), `summon-*`, `created-scenery` | about 20 | Spell mechanics are original behaviour; small time gain, do after S3 |
 | **S6** | Companions, orders, dialog flow, created critters (2.5) | World + Session | `companion-click` 2.3, `kerghan-talk` 1.4, `healer-talk` 1.3, `spirit-talk`, `created-critter`, `script-critters` | about 10 | Largest part already runs in the quest kit (#4298, #4328); mostly deleting smoke duplicates |
 | **S7** | Menus, new game and save flow, options, game-bar button rules, interface modes (2.6) | Session + Pres | `bar` 47, `menu` 3.9, `saved-runs` 6.5, `save-resume`, `options`, `opening`, `premade` | about 60 | `bar` and `menu` also read pixels; headless covers the button decision tables, the windowed stub keeps one drawing check |
 | **S8** | Time, light, sleep and rest tick order; messages, hover and floater decisions, movies table (2.6) | Session + Pres | `sleep`, `bed`, `bed-blow`, `hover`, `floaters`, `life`, `level-up` messages | about 5 | Low; do last or fold into the others |
 
-Freed windowed time if every slice lands, as an upper bound (a stage may keep a one-assertion windowed stub): about 1 050 s of
+Freed windowed time if every slice lands, as a soft upper bound (a stage may keep a one-assertion windowed stub, and about 280 s of it is `walk`, `bar` and `npc-door`, which also read drawing and may stay partly windowed): about 1 050 s of
 1 350 s (78 %), mostly from S0, S1, S2 (walk) and S4; the remaining 250 s are the drawing stages of section 3. S0 and S1 alone free
 about 500 s (37 %) and S0 needs no rule move. Every slice also removes the smoke code it retires (up to about 20 k lines
 of the 53 k in total).
