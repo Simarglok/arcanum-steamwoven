@@ -170,6 +170,9 @@ public sealed partial class QuestWorld : IDisposable
             CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world);
         WorldAssembly.LinkTalkScripts(Talk, () => Use);
+        // ARC-DEV-4418 (TT20): the hero's teleport a dialog script or a deferred call asks for is queued as the map transfer, as the viewer's conversation host does.
+        Talk.Scripts.HeroTeleportRefusal = teleport => AreaMapChange.HeroTeleportRefusal(_transfers, teleport);
+        Talk.Scripts.RequestHeroTeleport = teleport => AreaMapChange.RequestHeroTeleport(_transfers, teleport);
         WorldAssembly.LinkInventoryScripts(Inventory, () => Use);
         session.DyingScript = request => DyingGoesOn(request);
         session.DangerHookScript = hook => RunDangerHook(hook);
@@ -265,6 +268,8 @@ public sealed partial class QuestWorld : IDisposable
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
         var scene = AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat);
+        // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
+        scene = scene with { MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
         _ai?.Retire();
         var map = Area.Snapshot.RuntimeMap;
         // The host is the world's before its first ticks are scheduled, as the old build had it.

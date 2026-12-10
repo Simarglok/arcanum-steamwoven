@@ -133,6 +133,21 @@ show a window for `ScriptEnded`, #4144 by dropping the `ScriptWalk` flag of the 
 The reverts are never committed. ARC-SCRIPT-4299: the Steamwoven walk step fails with the long-walk rule of PR #4235 reversed (`FarNpcWalkDoesNotStart` read as always set: Doc ends at 90250,84179, where he was stood), and the payment step
 fails with the disbanded body's script walk reversed (DOC3: `ScriptWalk` answers "a follower walks by the party's drive"). ARC-SCRIPT-4310: with `AreaAiHost.RunStandpoints` made empty (no forced standpoint step) the reload step fails with Doc standing at 90250,84179 after his sector folded.
 
+## Map change (`QuestScenarioMapChangeRealDataTests`, ARC-DEV-4418, viewer rules slice S2a)
+
+The hero's change of map runs in the kit through the same decisions as the viewer's: `AreaMapChange` (`Arcanum.World`) holds the transfer facts of a move list, the followers the group has no body for, the hosts of the session's change of place
+(`ChangeHost`, `ArrivalHost`, `HomecomingHost`), the request and ping (`Submit`), an NPC's ping (`ProcessNpc`), the open's teleported marks (`TakeTeleportedMarks`) and the queue of a script's hero teleport; the host's live side is the
+narrow `IMapChangeLive` (the viewer's `MapChangeLive`, the kit's `QuestWorld.MapLive`). `QuestWorld.ApplyTransfer()` takes the pending transfer as the viewer's frame pass does (the session's request and process, the destination opened over the same
+session, the arrival resumed, the marks taken) and returns the destination's world; `PingNpcChange()` is the frame's NPC ping. The kit does not model the fade, the windows closing, the window stream or the drawing.
+
+Only `follower-home` is cut by this slice (its homecoming and return trip are the third test; the stage keeps the visitor's barter window). The first two tests are the headless game-state twin of `talk-teleport` and `roundtrip`, which stay windowed for now (their window, menu and window-centre parts: #4446, #4447); the third test also covers the return trip.
+
+| Test | Twin of (game-state half) | Observation |
+| --- | --- | --- |
+| `A_script_teleport_takes_the_hero_to_another_map_and_back` | `talk-teleport` (TT20) | scripts 2591 and 2595 run as deferred calls queue a script transfer to another map; the hero stands on its arrival cell, no transfer is left pending, the session has the hero there |
+| `An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | `roundtrip` | the use of an exit, then of an exit back; the session is the one carried; the arrival cells (the window centre stays windowed) |
+| `A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping` | `follower-home` | a visitor carried by the exit gets its teleport map and no mark; released, the forced pass asks for its change of place and the ping carries it out; its mark waits on the home map and the hero's return notifies it |
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)

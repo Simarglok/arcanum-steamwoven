@@ -36,16 +36,11 @@ public partial class TerrainViewerApp
     // The request of a settled map-mode transfer and this frame's ping (after the fade-out, when it has one).
     private bool SubmitMapChange(GameSessionOwner owner, AreaMapTransfer transfer, AreaGridSession grid)
     {
-        var transfers = _mapTransfers!;
-        var (flags, seconds) = AreaChangeOfPlace.Flags(transfer.Fade);
-        var submitted = owner.RequestHeroChangeOfPlace(AreaChangeOfPlace.Caller(transfer.Site.Trigger), transfer.To.Runtime,
-            new(checked((int)transfer.Arrival.X), checked((int)transfer.Arrival.Y)), flags, seconds, transfers.Destinations.ContainsKey);
-        if (!submitted.Accepted) return RefuseMapChange(transfer, $"{submitted.Status} {submitted.Failure}");
-        if ((submitted.Effects & ChangeOfPlaceRequestEffects.BlankScreen) != 0) { _transitionScreen.Blank(); DrawTransitionScreen(); }
-        var run = owner.ProcessChangeOfPlace(new MapChangeHost(this, transfer, grid));
-        LogChangeOfPlace(run);
-        if (run.Status == ChangeOfPlaceRunStatus.AwaitingDestination) return true;
-        if (run.Status != ChangeOfPlaceRunStatus.Completed || !transfer.SameMap) return RefuseMapChange(transfer, $"{run.Status} {run.Failure} at {run.StoppedAt}");
+        var result = AreaMapChange.Submit(owner, transfer, grid.State.Facing, map => _mapTransfers?.Destinations.ContainsKey(map) == true,
+            MapLive((request, destination, moveList) => { BeginMapLoadTransfer(transfer, grid, moveList); return ChangeOfPlaceReadiness.Pending; }, transfer.Fade),
+            effects => { if ((effects & ChangeOfPlaceRequestEffects.BlankScreen) != 0) { _transitionScreen.Blank(); DrawTransitionScreen(); } }, LogChangeOfPlace);
+        if (result.Status == AreaMapChange.SubmitStatus.Refused) return RefuseMapChange(transfer, result.Refusal!);
+        if (result.Status == AreaMapChange.SubmitStatus.Awaiting) return true;
         MoveOnThisMap(transfer, grid);
         // The ping gives the draw back after the change (CP2); a fade-in goes on.
         ReleaseTransition();
@@ -100,69 +95,34 @@ public partial class TerrainViewerApp
 
     private void ProcessNpcChangeOfPlace(AreaAiHost host)
     {
-        if (_areaSession is not { } owner) return;
-        host.FlushHomecomings();
-        if (owner.ChangeOfPlaceInProgress || owner.QueryChangeOfPlace() is not { IsPlayerCharacter: false } request) return;
-        // ARC-SCRIPT-4225: whether the mover is a companion body of the shown group (a disbanded one that a script teleports): its departure is the group's, and the group is bound again after it.
-        var body = _areaCompanions?.Companions.Any(c => c.Entity == request.Entity) == true;
-        var run = owner.ProcessChangeOfPlace(new HomecomingHost(this));
-        LogChangeOfPlace(run);
-        if (run.Status != ChangeOfPlaceRunStatus.Completed)
+        // ARC-DEV-4418: the decision is Arcanum.World's AreaMapChange.ProcessNpc (the quest kit pings the same); the viewer binds the group and refreshes after it.
+        var change = AreaMapChange.ProcessNpc(MapLive(), host, MapListedNow, LogChangeOfPlace);
+        var request = change.Request;
+        switch (change.Kind)
         {
-            GD.Print($"ARC-DEV-116 homecoming of {request.Entity} not done: {run.Status} {run.Failure} at {run.StoppedAt}");
-            return;
+            case AreaMapChange.NpcChangeKind.NotDone:
+                GD.Print($"ARC-DEV-116 homecoming of {request!.Entity} not done: {change.Run!.Status} {change.Run.Failure} at {change.Run.StoppedAt}");
+                return;
+            case AreaMapChange.NpcChangeKind.DepartedByScript:
+                GD.Print($"ARC-WORLD-2039 script-teleport-departed npc={request!.Entity} map={request.DestinationMap} cell={request.Destination.X},{request.Destination.Y}");
+                if (change.GroupBody) BindAreaCompanions();
+                RefreshAreaStatus();
+                return;
+            case AreaMapChange.NpcChangeKind.PlacedByScript:
+                GD.Print($"ARC-WORLD-1837 script-teleport-done npc={request!.Entity} cell={request.Destination.X},{request.Destination.Y} placed={change.Placed}");
+                RefreshAreaStatus();
+                return;
+            case AreaMapChange.NpcChangeKind.Homecoming:
+                GD.Print($"ARC-DEV-116 homecoming of {request!.Entity} to map {request.DestinationMap} cell {request.Destination.X},{request.Destination.Y}");
+                BindAreaCompanions();
+                RefreshAreaStatus();
+                return;
         }
-        // ARC-WORLD-1837 (TT20): a script's teleport of an NPC alone to a cell of the shown map: the session's payload wrote nothing for the body, so the AI host stands it on the cell now (the object moves at the ping).
-        if (request.Caller == ChangeOfPlaceCaller.Script && request.DestinationMap != CurrentAreaMap)
-        {
-            // ARC-WORLD-2039 (FM1): the NPC left the shown scene; the session's payload recorded its place on the other map and its away change (the shown map's object conditions read it as gone).
-            GD.Print($"ARC-WORLD-2039 script-teleport-departed npc={request.Entity} map={request.DestinationMap} cell={request.Destination.X},{request.Destination.Y}");
-            if (body) BindAreaCompanions();
-            RefreshAreaStatus();
-            return;
-        }
-        if (request.Caller == ChangeOfPlaceCaller.Script)
-        {
-            GD.Print($"ARC-WORLD-1837 script-teleport-done npc={request.Entity} cell={request.Destination.X},{request.Destination.Y} placed={host.PlaceTeleported(request.Entity, request.Destination)}");
-            RefreshAreaStatus();
-            return;
-        }
-        GD.Print($"ARC-DEV-116 homecoming of {request.Entity} to map {request.DestinationMap} cell {request.Destination.X},{request.Destination.Y}");
-        BindAreaCompanions();
-        RefreshAreaStatus();
     }
 
     // Whether the viewer can name a map: the shown one, a map of the transfer table (map mode) or one of the Crash Site's pair.
     private bool MapListedNow(int map) =>
         map == CurrentAreaMap || _mapTransfers?.Destinations.ContainsKey(map) == true || _areaTransitions?.Maps.Contains(map) == true;
-
-    // An NPC's change of place without the hero: the companion of the shown group is carried to its destination in the session (its placement there,
-    // its away change); the destination is not opened (CP11) and the hero stays where it is.
-    private sealed class HomecomingHost(TerrainViewerApp app) : IChangeOfPlaceHost
-    {
-        public bool DestinationListed(int map) => app.MapListedNow(map);
-
-        public SessionTransferFacts TransferFacts(ChangeOfPlaceRequest request) => new();
-
-        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) => ChangeOfPlaceReadiness.Ready;
-
-        public ChangeOfPlaceArrival Arrive(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
-        {
-            // ARC-WORLD-1837: a script's teleport of a free NPC to a cell of the shown map has no body edits for the session (the AI host places it once the change ran).
-            if (request.Caller == ChangeOfPlaceCaller.Script && request.DestinationMap == app.CurrentAreaMap) return new(request.Destination, NeighborDirection.XPlus, []);
-            // ARC-WORLD-2039 (FM1, FM3): a script's teleport of a free NPC to another map moves its record alone: the placement, away change and teleported mark the follower's trip writes; the NPC the host does not hold stops the change.
-            // ARC-SCRIPT-4225: a companion body (disbanded) is no map row of the host: it moves as the group's body does, below.
-            var companion = app._areaCompanions?.Companions.FirstOrDefault(c => c.Entity == request.Entity);
-            if (request.Caller == ChangeOfPlaceCaller.Script && companion is null)
-                return new(request.Destination, NeighborDirection.XPlus, app.AreaAiHostNow()?.ScriptDepartureEdits(request.Entity, destination, request.Destination)?.ToArray()!);
-            // A mover the shown group does not hold has no body edits to write: the change stops (no placement is guessed).
-            if (companion is null) return new(request.Destination, NeighborDirection.XPlus, null!);
-            return new(request.Destination, companion.Grid.State.Facing,
-                AreaCompanionGroup.Arrive(companion.Template, new(app.CurrentAreaMap), destination, request.Destination, companion.Grid.State.Facing).ToArray());
-        }
-
-        public bool Run(ChangeOfPlaceStep step, ChangeOfPlaceRequest request) => true;
-    }
 
     private void RefuseLanding(string why)
     {
@@ -197,82 +157,14 @@ public partial class TerrainViewerApp
             Status = run.Status.ToString(), Caller = run.Request?.Caller.ToString(), To = run.Request?.DestinationMap, Flags = run.Request?.Flags.ToString(),
             Steps = run.Ran.Select(step => step.ToString()).ToArray(), StoppedAt = run.StoppedAt?.ToString(), Failure = run.Failure.ToString(), run.RestoreDraw }));
 
-    /// <summary>The map published for a change of place resumes it: the travellers are written here when this is its destination (a
-    /// published map that is not the request's destination stops the change, and the origin is loaded again). On the origin loaded again
-    /// (a failed load) the change stops with none of its payload written and null is returned: the actor is stood on its origin cell as
-    /// before (<see cref="PlaceArrival"/>). A destination whose change no longer waits is refused, never placed without the move list.</summary>
-    private GameSessionMutationResult? ResumeMapChange(GameSessionOwner session, MapTransferHandoff handoff, SessionMapId here, CellCoord cell)
-    {
-        var request = session.ChangeOfPlaceInProgress ? session.QueryChangeOfPlace() : null;
-        if (handoff.Fallback)
-        {
-            if (request is not null) LogChangeOfPlace(session.ResumeChangeOfPlace(new MapArrivalHost(this, handoff, here, cell), ready: false));
-            return null;
-        }
-        if (request is null)
-        {
-            GD.Print("ARC-DEV-113 change of place refused: no change waits for the arrival");
-            return new(GameSessionDisposition.Rejected, GameSessionFailure.ChangeOfPlaceStopped, session.Version);
-        }
-        var revision = session.Version.Revision;
-        var run = session.ResumeChangeOfPlace(new MapArrivalHost(this, handoff, here, cell), ready: request.DestinationMap == here.RuntimeMap);
-        LogChangeOfPlace(run);
-        return run.Status == ChangeOfPlaceRunStatus.Completed
-            ? new(session.Version.Revision == revision ? GameSessionDisposition.NoChange : GameSessionDisposition.Changed, GameSessionFailure.None, session.Version)
-            : new(GameSessionDisposition.Rejected, run.Failure == GameSessionFailure.None ? GameSessionFailure.ChangeOfPlaceStopped : run.Failure, session.Version);
-    }
+    // ARC-DEV-4418: the resume, the arrival placement and the leaving companions are Arcanum.World's AreaMapChange (the kit calls the same).
+    private GameSessionMutationResult? ResumeMapChange(GameSessionOwner session, MapTransferHandoff handoff, SessionMapId here, CellCoord cell) =>
+        AreaMapChange.ResumeMapChange(MapLive(), session, handoff.Carry, here, cell, LogChangeOfPlace);
 
-    // A map a load or a window move brings (not a change of place): the carried session records the actor on the arrival map in one step.
-    private static GameSessionMutationResult PlaceArrival(GameSessionOwner session, MapTransferHandoff handoff, SessionMapId here, CellCoord cell)
-    {
-        // ARC-WORLD-037: the companions that follow the PC arrive on the same cell in the same session step.
-        var companions = handoff.Fallback || handoff.Companions is not { } leaving ? []
-            : leaving.SelectMany(c => AreaCompanionGroup.Arrive(c.Template, new(handoff.FromMap), here, cell, c.Facing)).Concat(BodylessArrivals(handoff, here, cell)).ToArray();
-        // ARC-DEV-073: the move list taken at the request (wait orders, FM6, the travellers' events) goes with the placement.
-        return session.ApplyChanges(session.Version, new ActorPlacement(here, cell, handoff.ArrivalFacing), companions,
-            handoff.Fallback || handoff.Companions is null ? null : handoff.MoveList);
-    }
+    private static GameSessionMutationResult PlaceArrival(GameSessionOwner session, MapTransferHandoff handoff, SessionMapId here, CellCoord cell) =>
+        AreaMapChange.PlaceArrival(session, handoff.Carry, handoff.MoveList, here, cell);
 
-    // ARC-WORLD-2161: the followers the shown group held no body for stand on the arrival by placement edits (the move list carries them whole).
-    private static IEnumerable<MapChangeEdit> BodylessArrivals(MapTransferHandoff handoff, SessionMapId here, CellCoord cell) =>
-        handoff.Fallback || handoff.Bodyless is not { } bodyless ? [] : bodyless.SelectMany(f => AreaCompanionGroup.Arrive(f, new(handoff.FromMap), here, cell, NeighborDirection.XPlus));
-
-    /// <summary>The companions that leave this map in the session's move list, with their facing, their placement recorded first.</summary>
-    private IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)> LeavingCompanions(SessionMoveList moveList)
-    {
-        if (_areaCompanions is not { } group || _areaSession is null) return [];
-        RecordAreaCompanions("leaving the map");
-        return group.Leaving(moveList);
-    }
-
-    // The map-mode change from the map shown: a same-map payload stands the companions that travel on the arrival with the hero;
-    // another map is readied by loading it.
-    private sealed class MapChangeHost(TerrainViewerApp app, AreaMapTransfer transfer, AreaGridSession grid) : IChangeOfPlaceHost
-    {
-        public bool DestinationListed(int map) => app._mapTransfers?.Destinations.ContainsKey(map) == true;
-
-        public SessionTransferFacts TransferFacts(ChangeOfPlaceRequest request) => app.TransferFacts();
-
-        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
-        {
-            app.BeginMapLoadTransfer(transfer, grid, moveList);
-            return ChangeOfPlaceReadiness.Pending;
-        }
-
-        public ChangeOfPlaceArrival Arrive(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
-        {
-            // ARC-WORLD-037: the companions that follow the PC are moved to the arrival with it.
-            var companions = app.LeavingCompanions(moveList).SelectMany(c => AreaCompanionGroup.Arrive(c.Template, destination, destination, request.Destination, c.Facing))
-                .Concat(app.BodylessFollowers(moveList).SelectMany(f => AreaCompanionGroup.Arrive(f, destination, destination, request.Destination, NeighborDirection.XPlus)));
-            return new(request.Destination, grid.State.Facing, companions.ToArray());
-        }
-
-        // The viewer's part of a same-map change is the actor's new grid session once the run returns (MoveOnThisMap); the presentation
-        // steps are ARC-DEV-204's (the sound on the hero at its departure point, the movies, the fade-in).
-        public bool Run(ChangeOfPlaceStep step, ChangeOfPlaceRequest request) => app.RunTransitionStep(step, transfer.Fade);
-
-        public void CarrySpellRuns(SessionMoveList moveList) => app.EndSpellRunsLeavingMap(moveList);
-    }
+    private IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)> LeavingCompanions(SessionMoveList moveList) => AreaMapChange.LeavingCompanions(MapLive(), moveList);
 
     // ARC-DEV-115: the landing from the shown map. Another map (a debug teleport) is readied by loading the start map's scene; the start
     // map itself takes the relocation, with the followers that travel recorded for the stand-up after the load.
@@ -305,27 +197,6 @@ public partial class TerrainViewerApp
         public bool Run(ChangeOfPlaceStep step, ChangeOfPlaceRequest request) => app.RunTransitionStep(step, null);
 
         public void CarrySpellRuns(SessionMoveList moveList) => app.EndSpellRunsLeavingMap(moveList);
-    }
-
-    // The arrival of another map in map mode: the load flushed, closed and opened the scene, moved the view and bound the actor; the hero
-    // stands on the cell the map admitted for the arrival (its start when the authored one is not admitted) with the companions carried.
-    private sealed class MapArrivalHost(TerrainViewerApp app, MapTransferHandoff handoff, SessionMapId here, CellCoord cell) : IChangeOfPlaceHost
-    {
-        public bool DestinationListed(int map) => map == here.RuntimeMap;
-
-        public SessionTransferFacts TransferFacts(ChangeOfPlaceRequest request) => new();
-
-        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) =>
-            destination == here ? ChangeOfPlaceReadiness.Ready : ChangeOfPlaceReadiness.Failed;
-
-        public ChangeOfPlaceArrival Arrive(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
-        {
-            var companions = handoff.Companions is not { } leaving ? []
-                : leaving.SelectMany(c => AreaCompanionGroup.Arrive(c.Template, new(handoff.FromMap), here, cell, c.Facing)).Concat(BodylessArrivals(handoff, here, cell)).ToArray();
-            return new(cell, handoff.ArrivalFacing, companions);
-        }
-
-        public bool Run(ChangeOfPlaceStep step, ChangeOfPlaceRequest request) => app.RunTransitionStep(step, null);
     }
 
     // The Crash Site's exterior and cave are both loaded: the destination is always ready, the open switches the coordinator's map, and
@@ -361,4 +232,23 @@ public partial class TerrainViewerApp
 
         public void CarrySpellRuns(SessionMoveList moveList) => app.EndSpellRunsLeavingMap(moveList);
     }
+
+    // ARC-DEV-4418: the viewer's live side of Arcanum.World's map change (IMapChangeLive); the load of another map is the viewer's, the rest is the shared decisions.
+    private sealed class MapChangeLive(TerrainViewerApp app, Func<ChangeOfPlaceRequest, SessionMapId, SessionMoveList, ChangeOfPlaceReadiness>? ready, Arcanum.Scripting.Scr.ScrTeleportFade? fade) : IMapChangeLive
+    {
+        public GameSessionOwner? Session => app._areaSession;
+        public AreaCombatHost? Combat => app._combatHost;
+        public AreaInventoryHost? Inventory => app._inventoryHost;
+        public AreaCompanionGroup? Group => app._areaCompanions;
+        public AreaAiHost? Ai => app.AreaAiHostNow();
+        public int CurrentMap => app.CurrentAreaMap;
+        public void RecordCompanions(string reason) => app.RecordAreaCompanions(reason);
+        public bool RunStep(ChangeOfPlaceStep step, Arcanum.Scripting.Scr.ScrTeleportFade? stepFade) => app.RunTransitionStep(step, stepFade ?? fade);
+        public void CarrySpellRuns(SessionMoveList moveList) => app.EndSpellRunsLeavingMap(moveList);
+        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) =>
+            ready?.Invoke(request, destination, moveList) ?? ChangeOfPlaceReadiness.Ready;
+        public void Log(string line) => GD.Print(line);
+    }
+
+    private IMapChangeLive MapLive(Func<ChangeOfPlaceRequest, SessionMapId, SessionMoveList, ChangeOfPlaceReadiness>? ready = null, Arcanum.Scripting.Scr.ScrTeleportFade? fade = null) => new MapChangeLive(this, ready, fade);
 }
