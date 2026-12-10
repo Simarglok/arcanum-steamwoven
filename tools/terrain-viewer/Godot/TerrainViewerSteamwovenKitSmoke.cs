@@ -965,8 +965,8 @@ public partial class TerrainViewerApp
         require(!SheetOpen && AreaKitSheets.FacesShownForSelfTest.Count == 0, $"[{tag}] the tab's kit face goes with the sheet");
 
         OpenSchematics(); await frames(6);
-        int[] windowFaces = kitFaces ? [AreaSchematicWindowLayout.PreviousArt, AreaSchematicWindowLayout.NextArt] : [];
-        require(SchematicsOpen && AreaKitSheets.FacesShownForSelfTest.SequenceEqual(windowFaces), $"[{tag}] the open schematic window publishes {(kitFaces ? "its arrows' kit faces" : "no kit face")} (got {string.Join(",", AreaKitSheets.FacesShownForSelfTest)})");
+        int[] windowFaces = kitFaces ? [.. Enumerable.Range(0, AreaSchematicWindowLayout.Disciplines).Select(AreaSchematicWindowLayout.DisciplineArt).Order(), AreaSchematicWindowLayout.PreviousArt, AreaSchematicWindowLayout.NextArt] : [];
+        require(SchematicsOpen && AreaKitSheets.FacesShownForSelfTest.SequenceEqual(windowFaces), $"[{tag}] the open schematic window publishes {(kitFaces ? "its discipline tabs' and arrows' kit faces" : "no kit face")} (got {string.Join(",", AreaKitSheets.FacesShownForSelfTest)})");
         var window = _schematicsPanel!.ArtViewForSelfTest;
         window.Render(_schematicsPanel.View! with { Page = 1, Pages = 3 });
         await frames(4);

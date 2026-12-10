@@ -194,6 +194,13 @@ public partial class AreaSchematicWindowView : Control
     private int Frame(int art, Hit hit, bool selected = false) => selected ? AreaGameBarLayout.Frame(AreaBarButtonLook.Down, Math.Max(1, Frames(art)))
         : AreaCharacterArtDraw.Frame(Frames(art), _pressed is not null, _pressed == hit, _hovered == hit);
 
+    /// <summary>ARC-UI-4331: the kit's face of a discipline tab reaches this many units to the left of the art's rectangle (the kit page's right edge is a dark half-pixel column that the rectangle alone leaves
+    /// open); the face is made for that width (<c>tab_kit.py</c>, EXT_U), so the art's own 27 units stay where they are.</summary>
+    private const float TabFaceOverlap = 0.6f;
+
+    /// <summary>ARC-UI-4331: and this many units above and below it (the page's rail runs through the gap to the next tab, as in the original's window art; <c>tab_kit.py</c>, V_EXT_U).</summary>
+    private const float TabFaceOverlapY = 2.5f;
+
     private bool PreviousShown => _view is { Page: > 0 };
     private bool NextShown => _view is { } view && view.Page < view.Pages - 1;
 
@@ -250,10 +257,11 @@ public partial class AreaSchematicWindowView : Control
     }
 
     /// <summary>A page arrow: over the kit's background the kit's face of its state in the art's place (ARC-UI-3341), else the art's own frame.</summary>
-    private void DrawPageArrow(int art, (int X, int Y) place, Hit hit, List<AreaKitFaceLayer.Item> faces)
+    private void DrawPageArrow(int art, (int X, int Y) place, Hit hit, List<AreaKitFaceLayer.Item> faces, bool selected = false, float overlap = 0, float overlapY = 0)
     {
-        var frame = Frame(art, hit);
-        if (KitBackgroundShown && AreaKitSheets.Face(art, frame) is { } face && Art(art, frame) is { } own) faces.Add(new(art, face, new Rect2(place.X, place.Y, own.GetWidth(), own.GetHeight())));
+        var frame = Frame(art, hit, selected);
+        if (KitBackgroundShown && AreaKitSheets.Face(art, frame) is { } face && Art(art, frame) is { } own)
+            faces.Add(new(art, face, new Rect2(place.X - overlap, place.Y - overlapY, own.GetWidth() + overlap, own.GetHeight() + 2 * overlapY)));
         else
         {
             DrawArt(art, place, frame);
@@ -271,16 +279,16 @@ public partial class AreaSchematicWindowView : Control
         if (_fonts is not { } fonts || _view is not { } view) return;
         _drawnScale = DeviceScale();
         DrawWindow();
+        var faces = new List<AreaKitFaceLayer.Item>();
+        _ownFaceArts.Clear();
+        // ARC-UI-4331: over the kit's background a discipline tab is the kit's face of its frame (the tab's outline cut analytically, no baked wood), else the art's own frame.
         for (var discipline = 0; discipline < AreaSchematicWindowLayout.Disciplines; discipline++)
-            DrawArt(AreaSchematicWindowLayout.DisciplineArt(discipline), AreaSchematicWindowLayout.DisciplineTab(discipline),
-                Frame(AreaSchematicWindowLayout.DisciplineArt(discipline), new(Kind.Discipline, discipline), selected: discipline == view.Discipline));
+            DrawPageArrow(AreaSchematicWindowLayout.DisciplineArt(discipline), AreaSchematicWindowLayout.DisciplineTab(discipline), new(Kind.Discipline, discipline), faces, selected: discipline == view.Discipline, overlap: TabFaceOverlap, overlapY: TabFaceOverlapY);
         foreach (var found in new[] { false, true })
         {
             // The list tabs are plain buttons: the exe presses no list tab, only the discipline group (0x56D530).
             DrawArt(AreaSchematicWindowLayout.ListTabArt, AreaSchematicWindowLayout.ListTab(found), Frame(AreaSchematicWindowLayout.ListTabArt, new(Kind.ListTab, found ? 1 : 0)));
         }
-        var faces = new List<AreaKitFaceLayer.Item>();
-        _ownFaceArts.Clear();
         if (PreviousShown) DrawPageArrow(AreaSchematicWindowLayout.PreviousArt, AreaSchematicWindowLayout.Previous, new(Kind.Previous, 0), faces);
         if (NextShown) DrawPageArrow(AreaSchematicWindowLayout.NextArt, AreaSchematicWindowLayout.Next, new(Kind.Next, 0), faces);
         _kitFaces.Show(faces);
