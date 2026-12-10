@@ -82,7 +82,7 @@ Writer = who creates it; readers = tracked code or doc that reads it (git grep o
 | `res3106` | 1.10 | 1.10 | 2026-11-24 | HD town map pack kind (#3106, closed) | none | legacy |
 | `steamwoven-ui` | 64.96 | 61.55 | 2026-12-10 | kit work | see next table | `in use`, split below |
 | `token-audit` | 0 | 0 | 2026-11-19 | a token audit | none | legacy |
-| `trash` | 62 (after the moves; 37.7 before) | | 2026-12-10 | this page | | the quarantine itself |
+| `trash` | 63.7 (after the moves; 37.7 before) | | 2026-12-10 | this page | | the quarantine itself |
 
 ## Inventory: `local/steamwoven-ui/`
 
