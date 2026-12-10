@@ -520,7 +520,7 @@ public sealed class AreaUseScriptHostTests
         });
     }
     // ARC-WORLD-081: an open map for the create action: every step stays on the map and every path is the straight walk.
-    private sealed class OpenMap : Arcanum.Simulation.Items.IDropMap
+    internal sealed class OpenMap : Arcanum.Simulation.Items.IDropMap
     {
         private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
         public CellCoord? Step(CellCoord from, int rotation) => rotation == 8 ? from : new(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y);

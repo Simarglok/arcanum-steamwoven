@@ -18,7 +18,8 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed partial class AreaWorldObjectScriptTests
 {
-    private const byte Triggerer = 0, Attachee = 1, Number = 3, Player = 21;
+    private const byte Triggerer = 0, Attachee = 1, Number = 3, PortalInVicinity = 19, Player = 21;
+    private const int AtLineFlag = 2350;
     private const int PortalType = 1, NpcType = 16, SceneryType = 3, WrittenType = 13, GenericType = 14;
     private static readonly SessionItemKind Herb = new(SessionItemType.Food, 10061, 7001, 10061);
 
@@ -109,6 +110,20 @@ public sealed partial class AreaWorldObjectScriptTests
                 Do(new(ScrCatalogue.Action.UseItemWithSkill, (Triggerer, -1), (Attachee, -1), (Player, -1), N(14), N(5))), Do(RunDefault)));
             Write("scr/00874killpc.scr", Program(Do(new(ScrCatalogue.Action.Kill, (Triggerer, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00873heroaway.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Player, -1), N(5076), N(5), N(6))), Do(RunDefault)));
+            // ARC-SCRIPT-4358 (IAT11): 900 to 906, the item and world-object actions of a heartbeat run followed by the line that reads what they did (global flag 2350 is set when it reads the new state).
+            var setFlag = new Clause(ScrCatalogue.Action.SetGlobalFlag, N(AtLineFlag));
+            var nothing = new Clause(ScrCatalogue.Action.DoNothing);
+            Write("scr/00900transferread.scr", Program(Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Attachee, -1), (Player, -1))),
+                If(new(ScrCatalogue.Condition.HasItemNamed, (Player, -1), N(7001)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00901destroyread.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7001), (Attachee, -1))),
+                If(new(ScrCatalogue.Condition.HasItemNamed, (Attachee, -1), N(7001)), nothing, setFlag), Do(RunDefault)));
+            Write("scr/00902createitemread.scr", Program(Do(new(ScrCatalogue.Action.CreateItem, N(10041), (Attachee, -1))),
+                If(new(ScrCatalogue.Condition.HasItemNamed, (Attachee, -1), N(7001)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00903toggleread.scr", Program(Do(new(ScrCatalogue.Action.ToggleOpenClosed, (PortalInVicinity, -1))),
+                If(new(ScrCatalogue.Condition.ObjIsOpen, (PortalInVicinity, -1)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00904lockkill.scr", Program(Do(new(ScrCatalogue.Action.SetLockState, (PortalInVicinity, -1), N(1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00905createkill.scr", Program(Do(new(ScrCatalogue.Action.CreateObject, N(10041), (Attachee, -1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00906flagtransfer.scr", Program(Do(setFlag), Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Attachee, -1), (Player, -1))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -402,33 +417,65 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     [TestMethod]
-    public void Two_item_actions_on_one_holder_and_name_leave_the_run_unapplied_as_the_second_is_not_planned_against_the_first()
+    public void Two_item_actions_on_one_holder_and_name_leave_a_collecting_run_unapplied_as_the_second_is_not_planned_against_the_first()
     {
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
-            var npc = Row(2, NpcType, ScrPoint.Heartbeat, 855);
+            var npc = Row(2, NpcType, ScrPoint.Use, 855);
             SeedNpc(session, npc);
             var version = session.Version;
-            var run = Host(session, content, null, npc).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+            // A use run collects every effect for the finish, which plans them against the state before the run.
+            var run = Host(session, content, null, npc).Run(npc, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, run.Outcome, run.Detail);
             Assert.AreEqual(version, session.Version, "nothing applied");
             Assert.IsFalse(session.IsItemDestroyed("ring"));
         });
     }
 
+    // ARC-SCRIPT-4358: a heartbeat run applies each at its line against the state the earlier line left, so the same two actions run in order (the second finds no item left).
     [TestMethod]
-    public void A_transfer_and_its_reverse_of_one_item_name_leave_the_run_unapplied()
+    public void Two_item_actions_on_one_holder_and_name_of_a_heartbeat_run_apply_in_order()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(2, NpcType, ScrPoint.Heartbeat, 855);
+            var entity = SeedNpc(session, npc);
+            var run = Host(session, content, null, npc).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.AreEqual(0, run.Run!.Effects.ObjectStates.Count);
+            CollectionAssert.AreEqual(new[] { "sword" }, session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Select(item => item.Entity).ToArray(), "the first destroy took the ring, the second found none");
+        });
+    }
+
+    [TestMethod]
+    public void A_transfer_and_its_reverse_of_one_item_name_leave_a_collecting_run_unapplied()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(2, NpcType, ScrPoint.Use, 856);
+            SeedNpc(session, npc);
+            var version = session.Version;
+            var run = Host(session, content, null, npc).Run(npc, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, run.Outcome, run.Detail);
+            Assert.AreEqual(version, session.Version, "nothing applied");
+        });
+    }
+
+    [TestMethod]
+    public void A_transfer_and_its_reverse_of_one_item_name_of_a_heartbeat_run_apply_in_order()
     {
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
             var npc = Row(2, NpcType, ScrPoint.Heartbeat, 856);
-            SeedNpc(session, npc);
-            var version = session.Version;
+            var entity = SeedNpc(session, npc);
             var run = Host(session, content, null, npc).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, run.Outcome, run.Detail);
-            Assert.AreEqual(version, session.Version, "nothing applied");
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.IsFalse(session.QueryPcInventory().Any(item => item.Entity == "ring"), "the ring went to the hero and came back");
+            Assert.IsTrue(session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Any(item => item.Entity == "ring"));
         });
     }
 

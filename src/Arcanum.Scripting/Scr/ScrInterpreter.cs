@@ -976,30 +976,33 @@ internal sealed class ScrInterpreter
                 // WO1 (0x447220 case 0x42): the prototype number of operand 0 (+20 for the file, as create object) and the first object of operand 1, the holder; the new object is made at the holder's location and, when it is an item, put into its inventory.
                 // An absent holder creates nothing (a project choice: the original reads the null handle's location). The run goes on whatever the host does with it.
                 var prototype = Get(a, 0);
-                if (OptionalObject(a, 1) is { } holder) _shared.ObjectStates.Add(new(ScrObjectStateChange.CreateItem, holder, prototype));
+                if (OptionalObject(a, 1) is { } holder) CollectOrApply(new(ScrObjectStateChange.CreateItem, holder, prototype));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.TransferItem:
             {
                 // WO2 (case 0x29): the name number of operand 0, the first objects of operands 1 (the holder) and 2 (the new holder); the item is found in the holder's own list (0x462480) and inserted into the other's (0x4617F0). Nothing without both objects.
                 var name = Get(a, 0);
-                if (OptionalObject(a, 1) is { } from && OptionalObject(a, 2) is { } to) _shared.ObjectStates.Add(new(ScrObjectStateChange.TransferItem, from, name, Other: to));
+                if (OptionalObject(a, 1) is { } from && OptionalObject(a, 2) is { } to) CollectOrApply(new(ScrObjectStateChange.TransferItem, from, name, Other: to));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetLockState:
             {
                 // WO3 (case 0x35): the first object of operand 0 and the state of operand 1 (1 locks, any other value unlocks). An absent object changes nothing.
                 var state = Get(a, 1);
-                if (OptionalObject(a, 0) is { } lockable) _shared.ObjectStates.Add(new(ScrObjectStateChange.SetLockState, lockable, state));
+                if (OptionalObject(a, 0) is { } lockable) CollectOrApply(new(ScrObjectStateChange.SetLockState, lockable, state));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.ToggleOpenClosed:
             {
                 // WO4 (case 0x58): the first object of operand 0, a portal (opened or closed at once) or a container (opened or closed by one frame); any other object type does nothing. The run keeps the state the toggle leaves, so its later obj is open tests read it.
                 if (OptionalObject(a, 0) is not { } toggled) return (Step.Next, 0);
+                // ARC-SCRIPT-4358 (IAT11): applied at its line, the live host answers a later obj is open test, so the overlay is not written.
+                var toggle = new ScrObjectStateRequest(ScrObjectStateChange.ToggleOpenClosed, toggled);
+                if (StateAppliedAtAction(toggle)) return (Step.Next, 0);
                 var open = _shared.OpenStates.TryGetValue(toggled, out var left) ? left : WorldObjects.IsOpen(toggled) ?? false;
                 _shared.OpenStates[toggled] = !open && (WorldObjects.CanOpen(toggled) ?? false);
-                _shared.ObjectStates.Add(new(ScrObjectStateChange.ToggleOpenClosed, toggled));
+                _shared.ObjectStates.Add(toggle);
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetWrittenStart:
@@ -1039,7 +1042,7 @@ internal sealed class ScrInterpreter
             {
                 // WO7 (case 0x7E): the name number of operand 0 and the first object of operand 1; the first item of that name in its own list is destroyed (0x43CCA0). Nothing for an absent object.
                 var name = Get(a, 0);
-                if (OptionalObject(a, 1) is { } holder) _shared.ObjectStates.Add(new(ScrObjectStateChange.DestroyItemNamed, holder, name));
+                if (OptionalObject(a, 1) is { } holder) CollectOrApply(new(ScrObjectStateChange.DestroyItemNamed, holder, name));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.ToggleItemInventoryDisplay:
@@ -1198,7 +1201,12 @@ internal sealed class ScrInterpreter
                 // PG1: the prototype number (as named; PG8's +20 is the host's) next to the first object operand 1 names; an absent object creates
                 // nothing (the original would place it at a null handle's location). The tile and the object are the host's.
                 var prototype = Get(a, 0);
-                if (OptionalObject(a, 1) is { } near) _shared.Creations.Add(new(prototype, near));
+                if (OptionalObject(a, 1) is { } near)
+                {
+                    // ARC-SCRIPT-4358 (IAT11): made at its line, the same guard as a kill's.
+                    var creation = new ScrCreateRequest(prototype, near);
+                    if (!(_options.ApplyCreationAtAction is { } make && NothingCollected() && make(creation))) _shared.Creations.Add(creation);
+                }
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.RemoveThisScript: _changedNumber = 0; return (Step.Next, 0);
@@ -1864,6 +1872,11 @@ internal sealed class ScrInterpreter
     // ARC-SCRIPT-4357 (ledger IAT11): a kill, a toggle state or a destroy applies at its line, as the original's (NSC1: every script it raises runs inside the action and reads what the earlier
     // lines wrote). Not offered after any earlier collected effect, which the host would then apply after the raised scripts ran; once one is collected, every later request is too.
     private bool StateAppliedAtAction(ScrObjectStateRequest request) => _options.ApplyAtAction is { } apply && NothingCollected() && apply(request);
+
+    private void CollectOrApply(ScrObjectStateRequest request)
+    {
+        if (!StateAppliedAtAction(request)) _shared.ObjectStates.Add(request);
+    }
 
     private bool NothingCollected() =>
         _shared.Dialog is null && _shared.Calls.Count == 0 && _shared.Lines.Count == 0 && _shared.Sounds.Count == 0 && _shared.Teleports.Count == 0 && _shared.Schemes.Count == 0

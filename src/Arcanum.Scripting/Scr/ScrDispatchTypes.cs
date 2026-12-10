@@ -1330,6 +1330,9 @@ public sealed record ScrRunOptions
     /// an earlier make follow, disband or transform, or an object state naming either object (IAD1); a kill, toggle state or destroy not after any earlier collected effect (IAT11). What the host applied this way stays applied whatever the rest of
     /// the run comes to (IAR3). Every other effect is collected.</summary>
     public Func<ScrObjectStateRequest, bool>? ApplyAtAction { get; init; }
+    /// <summary>ARC-SCRIPT-4358 (ledger IAT11): when set, a create object (PG1) is offered to the host as its line runs, not after any earlier collected effect (as a kill's); true means the host made it, and it is then not among
+    /// <see cref="ScrEffects.Creations"/>. A create item (66), transfer item (41), destroy item named (126), set lock state (53) and toggle open or closed (88) go through <see cref="ApplyAtAction"/> the same way.</summary>
+    public Func<ScrCreateRequest, bool>? ApplyCreationAtAction { get; init; }
     /// <summary>ARC-SCRIPT-4092 (ledger IAD1): when set, a fade (103) is offered to the host as its line runs, so the clock has jumped for everything after it; true means the host
     /// applied it, and it is then not among <see cref="ScrEffects.Fades"/>. It is not offered after an earlier collected fade, call, object state, story or stat request, effect
     /// change, creation, world change, ammunition use, newspaper request, skill use, teleport or slide of the dispatch, which would then be applied after the jump.</summary>

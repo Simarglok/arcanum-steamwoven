@@ -1828,9 +1828,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var npc = new ScrObjectRef(_shownMap, entity);
-            var removalFrom = _removalMessages.Count;
-            var run = ScrDispatcher.RunObject(new(point, npc, npc, null), this, ImmediateRun(rules));
-            return Finish(run, _ => "a teleport from a heartbeat script is not modelled", writeback => WriteObjectSlot(writeback, npc), npc, removalFrom: removalFrom);
+            var scope = new ImmediateScope(_removalMessages.Count);
+            var run = ScrDispatcher.RunObject(new(point, npc, npc, null), this, ImmediateRun(rules, scope));
+            return Finish(run, _ => "a teleport from a heartbeat script is not modelled", writeback => WriteObjectSlot(writeback, npc), npc, immediate: scope);
         }
         finally { _clicked = null; }
     }
@@ -2006,9 +2006,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (follower.Code, row);
         try
         {
-            var removalFrom = _removalMessages.Count;
-            var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, ImmediateRun(rules));
-            return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower, removalFrom: removalFrom);
+            var scope = new ImmediateScope(_removalMessages.Count);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.NewSector, follower, Pc, null), this, ImmediateRun(rules, scope));
+            return Finish(run, _ => "a teleport from a new-sector script is not modelled", writeback => WriteObjectSlot(writeback, follower), follower, immediate: scope);
         }
         finally { _clicked = previous; }
     }
@@ -2676,9 +2676,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
-        var removalFrom = _removalMessages.Count;
-        var run = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), this, ImmediateRun(_session.Rules.Scripts, admission));
-        var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, takesSlides: true, removalFrom: removalFrom);
+        var scope = new ImmediateScope(_removalMessages.Count);
+        var run = ScrDispatcher.RunCall(new ScrCallEvent(script, 0, null, null), this, ImmediateRun(_session.Rules.Scripts, scope, admission));
+        var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), _ => true, takesSlides: true, immediate: scope);
         if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
         return finished;
     }
@@ -2753,13 +2753,13 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // A step runs often: unlike a click it checks only the files this run reads (the check after the run), not every
         // file seen so far.
         var slot = PlacedSlot(placed);
-        var options = ImmediateRun(rules);
-        var removalFrom = _removalMessages.Count;
+        var scope = new ImmediateScope(_removalMessages.Count);
+        var options = ImmediateRun(rules, scope);
         var run = placed.Trigger == MapTransitionTrigger.TileEntry
             ? ScrDispatcher.RunTile(new(slot, triggerer ?? Pc), this, options)
             : ScrDispatcher.RunSector(new(slot, Pc), this, options);
         var source = placed.Trigger == MapTransitionTrigger.TileEntry ? ScrSource.Tile : ScrSource.Sector;
-        return Finish(run, teleportRefusal, writeback => WritePlacedSlot(writeback, placed, source), removalFrom: removalFrom);
+        return Finish(run, teleportRefusal, writeback => WritePlacedSlot(writeback, placed, source), immediate: scope);
     }
 
     /// <summary>
@@ -2786,12 +2786,13 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private int? _runRemovalFrom;
 
-    private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null, bool takesSlides = false, bool takesDialog = true, int? removalFrom = null)
+    private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null, bool takesSlides = false, bool takesDialog = true, ImmediateScope? immediate = null)
     {
         // ARC-SCRIPT-4357 (IAT11, review): the remove-item lines of a destroy applied at its line join the run's own, so the bracket of FinishRun starts where the dispatch did.
+        var removalFrom = immediate?.RemovalFrom;
         _runRemovalFrom = removalFrom;
-        var atLineFailed = removalFrom is null ? null : _atLineFailed;
-        if (removalFrom is not null) _atLineFailed = null;
+        // The request that failed at its line belongs to this run's scope: a run nested in this one (a dying or destroy script an at-line request raised) has a scope of its own.
+        var atLineFailed = immediate?.Failed;
         // ARC-SCRIPT-3915: a run nested in another's apply (a destroy point, a kill's dying script) is no part of the outer run's transform.
         var outer = _transforming;
         _transforming = null;
@@ -2805,7 +2806,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             {
                 // The request applied in part at its line: the rest of the run is left unapplied, as a refused run's.
                 RefusedRequest = failedAtLine;
-                finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {failedAtLine.Change} of {failedAtLine.Object.Code} failed at its line");
+                finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {(failedAtLine is ScrObjectStateRequest failedState ? $"{failedState.Change} of {failedState.Object.Code}" : failedAtLine is ScrCreateRequest failedCreation ? $"create object {failedCreation.Prototype} near {failedCreation.Near.Code}" : "a request")} failed at its line");
             }
             else
             finished = _thrown is null && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
@@ -3105,30 +3106,47 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // runs keep every effect collected, as does an examine probe; the heartbeat, new-sector, tile, sector and slide runs use ImmediateRun.
     private ScrRunOptions ObjectRun(ScrRuleProfile rules) => new() { Rules = Remember(rules), Admission = Admission, ApplyAtAction = ApplyAtAction };
 
+    /// <summary>ARC-SCRIPT-4358: what one immediate run (heartbeat, new-sector, tile, sector, slide) of this host keeps apart from the others, so a run nested in it (a script an at-line request raised) cannot take or leak its failure: where its
+    /// remove-item lines start, and the first request that was planned but failed to apply at its line (the run is refused at its finish, the request is not collected again).</summary>
+    private sealed class ImmediateScope(int removalFrom)
+    {
+        public int RemovalFrom { get; } = removalFrom;
+        public object? Failed { get; set; }
+    }
+
     // ARC-SCRIPT-4093 (ledger IAT7-IAT10): the options of a heartbeat, tile, sector or new-sector run. As the dialog and deferred-call runs' (ARC-SCRIPT-4092), it also applies a fade (103) and a make follow (21)
     // inside the action, so a later line reads the jumped clock and the new follower. Every other effect stays collected for Finish. The run is entered from the frame thread only (ScrEngineThread).
-    private ScrRunOptions ImmediateRun(ScrRuleProfile rules, ScrAdmissionSet? admission = null) => new()
+    private ScrRunOptions ImmediateRun(ScrRuleProfile rules, ImmediateScope scope, ScrAdmissionSet? admission = null) => new()
     {
-        Rules = Remember(rules), Admission = admission ?? Admission, ApplyAtAction = ApplyAtActionOrFollow,
+        Rules = Remember(rules), Admission = admission ?? Admission, ApplyAtAction = request => ApplyAtActionOrFollow(request, scope),
         ApplyFadeAtAction = fade => ScrEffectApplier.ApplyFadeAtAction(_session, fade, _outputs),
+        ApplyCreationAtAction = creation => CreatedAtLine(creation, scope),
     };
 
-    // ARC-SCRIPT-4357 (ledger IAT11): a kill, a toggle state and a destroy of these runs also apply at their line, planned as one request by the same ObjectStateRefusal the finish uses and
-    // applied by the same ApplyObjectState, so the scripts they raise (dying, destroy, bust) run inside the action, before the next line (NSC1). A request the host cannot plan is collected,
-    // and the finish refuses the run as before.
-    private bool ApplyAtActionOrFollow(ScrObjectStateRequest request) => request.Change switch
+    // ARC-SCRIPT-4357, ARC-SCRIPT-4358 (ledger IAT11): a kill, a toggle state, a destroy, a create item, a transfer item, a destroy item named, a set lock state and a toggle open or closed of these runs also apply at their line,
+    // planned as one request by the same ObjectStateRefusal the finish uses and applied by the same ApplyObjectState, so the scripts they raise (dying, destroy, bust) run inside the action, before the next line (NSC1). A request the host
+    // cannot plan is collected, and the finish refuses the run as before.
+    private bool ApplyAtActionOrFollow(ScrObjectStateRequest request, ImmediateScope scope) => request.Change switch
     {
         ScrObjectStateChange.MakeFollow => MakeFollowRefusal(request) is null && ApplyObjectState(request),
-        ScrObjectStateChange.Kill or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Destroy => ObjectStateRefusal([], [request]) is null && ApplyAtLine(request),
+        ScrObjectStateChange.Kill or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Destroy or ScrObjectStateChange.CreateItem or ScrObjectStateChange.TransferItem
+            or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed => ObjectStateRefusal([], [request]) is null && ApplyAtLine(request, scope),
         _ => ApplyAtAction(request),
     };
 
     // A request the host planned but whose apply failed may have run its raised scripts and changed state: it is not collected again (the finish would repeat it), the run is refused at its finish.
-    private ScrObjectStateRequest? _atLineFailed;
-
-    private bool ApplyAtLine(ScrObjectStateRequest request)
+    private bool ApplyAtLine(ScrObjectStateRequest request, ImmediateScope scope)
     {
-        if (!ApplyObjectState(request)) _atLineFailed ??= request;
+        if (!ApplyObjectState(request)) scope.Failed ??= request;
+        return true;
+    }
+
+    // ARC-SCRIPT-4358 (IAT11, PG1): a create object applies at its line through the creation path the finish uses (Creatable plans it, ApplyCreations makes it and notes it for the viewer), so a later line reads the new object. Planned
+    // alone, against the state the earlier lines left (the finish plans the run's creations together against the state before them).
+    private bool CreatedAtLine(ScrCreateRequest request, ImmediateScope scope)
+    {
+        if (Creatable([request]) is not null) { RefusedRequest = null; return false; }
+        if (!ApplyCreations([request])) scope.Failed ??= request;
         return true;
     }
 
@@ -4045,12 +4063,14 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // ARC-SCRIPT-3562: the shared applier's creation step over this host's shown map (the use run's and a talk run's), then the sector and generator toggles.
     internal bool ApplyCreationsAndWorldChanges(ScrEffects effects) => ApplyCreations(effects) && ScrEffectApplier.ApplyWorldChanges(_session, effects, _shownMap);
 
-    private bool ApplyCreations(ScrEffects effects)
+    private bool ApplyCreations(ScrEffects effects) => ApplyCreations(effects.Creations);
+
+    private bool ApplyCreations(IReadOnlyList<ScrCreateRequest> creations)
     {
-        if (effects.Creations.Count > 0 && _world is not null)
+        if (creations.Count > 0 && _world is not null)
             ScrEffectApplier.AttachCreationData(_session, _world);
         var creationHost = _world is null ? null : new ScrCreationHost(_shownMap, _world, Place, OwnerOf, _created.Add);
-        return ScrEffectApplier.ApplyCreations(_session, effects, creationHost);
+        return ScrEffectApplier.ApplyCreations(_session, creations, creationHost);
     }
 
     // The first create object of the run the viewer or the session cannot apply, named; null when every one can be, so a run is never left
