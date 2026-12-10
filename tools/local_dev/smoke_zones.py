@@ -3,7 +3,7 @@ triggers, and a complete run.
 
 A zone is a set of map smoke stages (and, for `crash-site`, the Crash Site smoke) that a change can break together.
 `core` holds every cheap stage, so the runner (smoke.py, ARC-DEV-391) groups it into about ten viewer processes by
-configuration. The heavy zones are the stages that cost minutes each (`walk`, `container-click`, `census`) and the Crash
+configuration. The heavy zones are the stages that cost minutes each (`walk`, `container-click`) and the three-map `census` sample and the Crash
 Site smoke; they run only when a changed file names them. `complete` is the nightly run (`./arcanum smoke complete`, what
 `./arcanum daily` runs): the whole map batteries and the Crash Site smoke of `full`, then every stage the viewer accepts,
 so no stage goes unprotected.
@@ -46,7 +46,7 @@ ZONES: dict[str, Zone] = {zone.name: zone for zone in (
     Zone(CONTAINER_CLICK, "containers of the town window clicked as the player does (a sample of about 2 minutes, every container with --all: about 10 minutes)",
          stages=("container-click",)),
     Zone(CRASH_SITE, "the Crash Site smoke: the pinned exterior and the cave", crash_site=True),
-    Zone(CENSUS, "every map of the catalogue opened in turn", stages=("census",)),
+    Zone(CENSUS, "a windowed sample of three maps (the main map, the Crash Site cave, K'na Tha) opened in turn for texture and art preparation and frame stalls; the whole catalogue runs headless in AreaMapCensusRealDataTests (ARC-DEV-4416)", stages=("census",)),
     Zone(SOAK, "the leak soak: windows, quick save and load and map exits in a loop for ARC_SOAK_STAGE_MINUTES (6 by default), the "
                "resource counters watched for growth (ARC-DEV-1398), and its window moves alone with the AI host on (ARC-DEV-3845); only on request, "
                "never part of a PR or the complete run", stages=("soak", "soak-moves")),
