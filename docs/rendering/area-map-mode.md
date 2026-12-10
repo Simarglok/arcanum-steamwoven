@@ -1154,13 +1154,13 @@ says how to turn it on.
 ## Map census (ARC-RENDER-027)
 
 Since ARC-DEV-4416 the census has two halves. The **headless census** (`AreaMapCensusRealDataTests`, opt-in, `DAT_ROOT`) opens every
-map of the game folder's catalogue that map mode opens, in turn, through `AreaLoadOperation.Execute` (the main world map as a window
+map of the game folder's catalogue, in turn (a map map mode does not open fails the test; the windowed stage reported it), through `AreaLoadOperation.Execute` (the main world map as a window
 around its map-list start) without the viewer window. A map with a sector file opens; a window also needs its map-list start. The
 two scienticians underground levels, which have no map-list row (no transfer leads to them), open too, without a session. Per map:
 
 - the load publishes the map; a load that fails is recorded for its map and the census goes on;
 - the plan has drawable bodies;
-- the walker stands on a tile it can step from and back (the spawn rule); a window opens around its map-list start;
+- the walker stands on a tile it can step from and back (the spawn rule, read from the plan's chart spawn, which a fresh load commits as the session's cell); a window opens around its map-list start;
 - the step evidence leaves no terrain cell, no object evaluation and no edge Unknown (an unresolved portal's flags, a
   leaving-only lock whose tiles cannot be read, an unsupported opening piece). Edges are Unknown by contract when an
   unlock script or an hour lock decides them; they are reported, and any other Unknown edge reason fails the map;

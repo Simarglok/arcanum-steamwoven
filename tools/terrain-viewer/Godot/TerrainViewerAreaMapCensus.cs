@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
                 var loadMs = clock.ElapsedMilliseconds;
                 if (_exiting) return;
                 string? failure; object row;
-                if (_censusLoadFailure is not null || !SameMapName(_readyMapName, entry.Name) || _readyArea is not { } area)
+                if (_censusLoadFailure is not null || !SameMapName(_readyMapName, entry.Name) || _readyArea is not { } area || _worldActor.Session is not AreaGridSession)
                 {
                     // A failure after the publication (a session refused while the scene binds) fails the map too.
                     failure = (_censusLoadFailure is null ? "NOT_PUBLISHED " : "LOAD_FAILED ") + (_censusLoadFailure ?? "no failure reported");
