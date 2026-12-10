@@ -92,7 +92,7 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     [TestMethod]
-    public void An_adjusted_alignment_before_a_refused_effect_stays_applied_as_the_writes_before_it_do()
+    public void Adjusted_alignments_before_and_after_a_refused_queue_slide_both_apply_at_their_lines()
     {
         WithContent(content =>
         {
