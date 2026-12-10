@@ -33,7 +33,13 @@ SHADING_SIGMA = 3.0                     # units
 DETAIL_SIGMA = 4.0                      # master px
 DETAIL_CAP = 1.5
 DETAIL_ERODE = 6
+LOCAL_SIGMA = 12.0                      # master px: the window in which the detail is compared with the drawing's own
+LOCAL_TRIGGER = 6.0                     # only where the result's local detail is this many times the drawing's own (the other records stay below 5.3): a speckle, not detail
+LOCAL_FLOOR = 0.012                     # luminance: the least local detail of the drawing that still counts (a smooth drawing may not get a speckled result)
 FLAT_CAP, FLAT_MEDIAN, FLAT_SIGMA = 1.0, 11, 3.6
+BROAD_GAIN = (0.4, 2.0)                 # step 3: the least and the most the original's broad shading may scale the drawing's tone
+TAIL_FLOOR = {531: 0.1}                 # per record: the share below which the drawing's darkest pixels all take the same ramp colour (531: no dark blotch in the dark liquid)
+GAIN_BOUNDS = {531: (0.9, 1.0)}         # per record: narrower bounds where the owner wants the drawing's own dark body and highlight kept (531: dark liquid with one highlight)
 FLAT_EMBLEMS = frozenset({659})         # discipline title pages whose original is one smooth silhouette (set after a look at each)
 BOUNDS = {"iou": 0.85, "outline_recall": 0.75, "contour_recall": 0.85, "shift": 0.5}
 
@@ -237,15 +243,15 @@ def read_ramp(want: np.ndarray, ramp: np.ndarray) -> np.ndarray:
     return out
 
 
-def quantile_map(light: np.ndarray, opaque: np.ndarray, ramp: np.ndarray) -> np.ndarray:
-    """Step 2: a pixel takes the ramp at the share of the drawing's opaque pixels that are darker than it."""
+def quantile_map(light: np.ndarray, opaque: np.ndarray, ramp: np.ndarray, floor: float = 0.0) -> np.ndarray:
+    """Step 2: a pixel takes the ramp at the share of the drawing's opaque pixels that are darker than it (not below `floor`, which keeps the darkest tail of the ramp out of a record)."""
     values = np.sort(light[opaque])
-    share = np.searchsorted(values, light) / max(len(values), 1)
+    share = np.maximum(np.searchsorted(values, light) / max(len(values), 1), floor)
     centres = (np.arange(len(ramp)) + 0.5) / len(ramp)
     return np.stack([np.interp(share, centres, ramp[:, c]) for c in range(3)], -1)
 
 
-def broad_shading(ink: np.ndarray, alpha: np.ndarray, picture: np.ndarray, template: np.ndarray, mask: np.ndarray, ramp: np.ndarray) -> np.ndarray:
+def broad_shading(ink: np.ndarray, alpha: np.ndarray, picture: np.ndarray, template: np.ndarray, mask: np.ndarray, ramp: np.ndarray, gain: tuple = BROAD_GAIN) -> np.ndarray:
     """Step 3: the shading larger than `SHADING_SIGMA` units comes from the original; `ink` and `alpha` (0..1) are at the master."""
     off_grid = mask & ~lines_mask()
     original = np.clip(picture / np.maximum(template, 1), 0, 1) @ LUMW
@@ -265,7 +271,7 @@ def broad_shading(ink: np.ndarray, alpha: np.ndarray, picture: np.ndarray, templ
     covered = blur(both)
     drawn_low = blur(light * both) / np.maximum(covered, 1e-3)
     support = np.clip(covered / 0.25, 0, 1) * np.clip(have / 0.25, 0, 1)
-    gain = 1 + (np.clip(low / np.maximum(drawn_low, 0.05), 0.4, 2.0) - 1) * support
+    gain = 1 + (np.clip(low / np.maximum(drawn_low, 0.05), gain[0], gain[1]) - 1) * support
     return read_ramp(np.clip(light * gain, 0, 1), ramp)
 
 
@@ -287,7 +293,29 @@ def cap_detail(ink: np.ndarray, drawing_light: np.ndarray, opaque: np.ndarray, r
     return read_ramp(np.clip(np.where(opaque, base + (light - base) * cap / ratio, light), 0, 1), ramp), ratio
 
 
-def recolour(rgba: np.ndarray, picture: np.ndarray, template: np.ndarray, mask: np.ndarray, flat: bool = False) -> tuple[np.ndarray, dict]:
+def cap_detail_local(ink: np.ndarray, drawing_light: np.ndarray, opaque: np.ndarray, ramp: np.ndarray, cap: float = DETAIL_CAP) -> tuple[np.ndarray, float]:
+    """Step 4b: where the result's local fine detail is more than `LOCAL_TRIGGER` times the drawing's own (a smooth dark gradient meeting the steep dark tail of
+    the ramp turns into speckle), that detail is scaled down to `cap` times the drawing's own. Returns the ink and the share of opaque pixels changed."""
+    light = ink @ LUMW
+
+    def high(z):
+        return z - ndi.gaussian_filter(z, DETAIL_SIGMA)
+
+    def local(z):
+        return np.sqrt(ndi.gaussian_filter(z * z, LOCAL_SIGMA))
+
+    detail, own = local(high(light)), np.maximum(local(high(drawing_light / 235)), LOCAL_FLOOR)
+    speck = opaque & (detail > LOCAL_TRIGGER * own)
+    if not speck.any():
+        return ink, 0.0
+    factor = ndi.gaussian_filter(np.where(speck, np.clip(cap * own / np.maximum(detail, 1e-6), 0, 1), 1.0), LOCAL_SIGMA / 3)
+    weight = ndi.gaussian_filter(opaque.astype(float), DETAIL_SIGMA)
+    base = ndi.gaussian_filter(light * opaque, DETAIL_SIGMA) / np.maximum(weight, 1e-3)
+    out = np.where(opaque, base + (light - base) * factor, light)
+    return read_ramp(np.clip(out, 0, 1), ramp), float(speck.sum() / max(int(opaque.sum()), 1))
+
+
+def recolour(rgba: np.ndarray, picture: np.ndarray, template: np.ndarray, mask: np.ndarray, flat: bool = False, gain: tuple = BROAD_GAIN, floor: float = 0.0) -> tuple[np.ndarray, dict]:
     """The C rule: the ink (transmission, 0..1 per channel) of a fitted cut-out. `flat` is step 5, for the flat emblem records."""
     alpha = rgba[..., 3] / 255
     opaque = rgba[..., 3] > 127
@@ -299,13 +327,16 @@ def recolour(rgba: np.ndarray, picture: np.ndarray, template: np.ndarray, mask: 
         _, (iy, ix) = ndi.distance_transform_edt(~opaque, return_indices=True)
         rgb = ndi.median_filter(rgb[iy, ix], size=(FLAT_MEDIAN, FLAT_MEDIAN, 1))
     light = rgb @ LUMW
-    ink = broad_shading(quantile_map(light, opaque, ramp), alpha, picture, template, mask, ramp)
+    ink = broad_shading(quantile_map(light, opaque, ramp, floor), alpha, picture, template, mask, ramp, gain)
     ink, ratio = cap_detail(ink, light, opaque, ramp, FLAT_CAP if flat else DETAIL_CAP)
+    local_share = 0.0
+    if not flat:
+        ink, local_share = cap_detail_local(ink, light, opaque, ramp)
     if flat:
         weight = ndi.gaussian_filter(opaque.astype(float), FLAT_SIGMA)
         soft = ndi.gaussian_filter((ink @ LUMW) * opaque, FLAT_SIGMA) / np.maximum(weight, 1e-3)
         ink = read_ramp(np.clip(np.where(weight > 1e-3, soft, ink @ LUMW), 0, 1), ramp)
-    return ink, {"detail_ratio": round(ratio, 3), "detail_capped": bool(ratio > (FLAT_CAP if flat else DETAIL_CAP)), "flat": flat}
+    return ink, {"detail_ratio": round(ratio, 3), "detail_capped": bool(ratio > (FLAT_CAP if flat else DETAIL_CAP)), "flat": flat, "local_capped_share": round(local_share, 4)}
 
 
 def multiply_layer(ink: np.ndarray, rgba: np.ndarray) -> np.ndarray:

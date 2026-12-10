@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fit  # noqa: E402
 import pngio  # noqa: E402
 import schematic  # noqa: E402
+import schematic_context  # noqa: E402
 import schematic_core as core  # noqa: E402
 import schematic_run  # noqa: E402
 import schematic_sheet  # noqa: E402
@@ -202,6 +203,36 @@ class Recolour(unittest.TestCase):
         _, after = core.cap_detail(capped, drawing_light, opaque, self.ramp, cap=99)
         self.assertLess(after, core.DETAIL_CAP * 1.15)
 
+    def test_step_4b_local_cap_removes_speckle_on_a_smooth_drawing_only(self):
+        rng = np.random.default_rng(3)
+        opaque = np.ones((120, 160), bool)
+        ramp = np.stack([np.linspace(0.05, 0.9, 64)] * 3, -1)
+        speckle = np.clip(0.3 + rng.normal(0, 0.12, opaque.shape), 0, 1)
+        ink = np.stack([speckle] * 3, -1)
+        smooth = np.full(opaque.shape, 100.0)                       # a drawing with no fine detail
+        out, share = core.cap_detail_local(ink, smooth, opaque, ramp)
+        def fine(z):
+            return float((z @ core.LUMW - ndi.gaussian_filter(z @ core.LUMW, core.DETAIL_SIGMA)).std())
+        self.assertGreater(share, 0.5)
+        self.assertLess(fine(out), 0.4 * fine(ink))
+        grain = 100 + 235 * rng.normal(0, 0.05, opaque.shape)       # a drawing with detail of its own, the result is only a few times stronger
+        same, share = core.cap_detail_local(ink, grain, opaque, ramp)
+        self.assertEqual(share, 0.0)
+        self.assertTrue((same == ink).all())
+
+    def test_per_record_tail_floor_and_gain_bounds_leave_the_defaults_alone(self):
+        rng = np.random.default_rng(5)
+        opaque = np.ones((60, 80), bool)
+        light = np.clip(rng.uniform(0, 255, opaque.shape), 0, 255)
+        ramp = np.stack([np.linspace(0.05, 0.9, 64)] * 3, -1)
+        plain = core.quantile_map(light, opaque, ramp)
+        self.assertTrue((core.quantile_map(light, opaque, ramp, 0.0) == plain).all())          # no floor = the old step 2
+        floored = core.quantile_map(light, opaque, ramp, 0.25)
+        self.assertGreaterEqual(float(floored[..., 0].min()), float(plain[..., 0][light > np.quantile(light, 0.2)].min()) - 0.02)
+        self.assertGreater(float(floored[..., 0].min()), float(plain[..., 0].min()))              # the darkest tail is out
+        self.assertEqual(core.BROAD_GAIN, (0.4, 2.0))                                              # the defaults are what they were
+        self.assertEqual(set(core.TAIL_FLOOR) | set(core.GAIN_BOUNDS), {531})
+
     def test_step_5_flat_emblem_loses_the_drawings_grain(self):
         rgba = master_of(self.mask)
         rgba[..., :3] += np.random.default_rng(2).normal(0, 25, rgba.shape[:2])[..., None]
@@ -278,6 +309,26 @@ class Command(unittest.TestCase):
             with self.assertRaises(ValueError):
                 schematic.parse_record(bad)
 
+    def test_context_from_synthetic_tables(self):
+        rules = {10: "1 x", 11: "2 x", 12: "900 x", 13: "5", 14: "6 7", 15: "8", 16: "2",
+                 20: "3 x", 21: "4 x", 22: "901 x", 23: "8", 24: "6", 25: "9", 26: "1"}
+        texts = {1: "Alpha", 2: "A long synthetic description " * 30, 3: "Beta", 4: "Short."}
+        names = {5: "Part A", 6: "Part B", 7: "Part C", 8: "Mid", 9: "Final"}
+        found = schematic_context.parse(rules, texts, names)
+        self.assertEqual(sorted(found), [900, 901])
+        text = schematic_context.text_of(found, 900)
+        self.assertIn("...", text)                                    # the description is cut, the ingredients are not
+        self.assertIn("INGREDIENTS: Part A; Part B or Part C.", text)
+        chained = schematic_context.text_of(found, 901)
+        self.assertIn("Mid [made from Part A; Part B or Part C]", chained)
+        self.assertEqual(schematic_context.text_of(found, 5), schematic_context.UNAVAILABLE)
+        unnamed = schematic_context.parse(rules, texts, names | {6: "Component 2", 7: "Component 1"})
+        self.assertIn("INGREDIENTS: Part A; components not named.", schematic_context.text_of(unnamed, 900))
+        self.assertEqual(schematic_context.load(None), {})
+        self.assertEqual(schematic_context.load(Path("/nonexistent-game-folder")), {})
+        lines = schematic_sheet.record_notes([{"art": 900, "note": None, "context": None}])
+        self.assertEqual(lines, (f"CONTEXT art 900: {schematic_context.UNAVAILABLE}",))
+
     def test_note_argument(self):
         self.assertEqual(schematic.parse_note("537=first ring = wrong"), (537, "first ring = wrong"))
         for bad in ("537", "x=text", "537= "):
@@ -334,7 +385,28 @@ class Command(unittest.TestCase):
             for name in ("cutout.png", "preview.png"):
                 self.assertTrue((root / "out" / str(art) / name).is_file())
             self.assertEqual(sorted(p.name for p in (root / "out" / "sheets").iterdir()),
-                             sorted([f"{art}-1920x1080.png", f"{art}-2560x1440.png", f"{art}-edges-x4.png", "overview-1920x1080.png", "overview-2560x1440.png"]))
+                             sorted([f"{art}-1920x1080.png", f"{art}-2560x1440.png", f"{art}-edges-x4.png", "overview-1920x1080.png", "overview-2560x1440.png", "notes.txt"]))
+
+
+class OwnerLines(unittest.TestCase):
+    """The sheet rules of 2026-12-10: the first line says what the owner decides, the list says it is reference, a row label is only what needs his eye."""
+
+    def test_headline_is_the_first_line_and_grows_the_sheet(self):
+        import schematic_sheet as sheet
+        image = Image.new("RGB", (800, 200), (60, 60, 64))
+        out = sheet.headline(image, "DECIDE: is it acceptable?")
+        self.assertGreater(out.height, image.height)
+        self.assertEqual(out.width, image.width)
+        top = np.asarray(out)[:20]
+        self.assertTrue((top.sum(-1) > 600).any())                      # white text in the first rows
+        self.assertEqual(np.asarray(out)[-1, 5].tolist(), np.asarray(image)[-1, 5].tolist())
+
+    def test_the_wording_constants(self):
+        import schematic_sheet as sheet
+        self.assertTrue(sheet.LIST_LINE.startswith("REFERENCE"))
+        self.assertIn("nothing to decide", sheet.LIST_LINE)
+        self.assertIn("nothing to decide", sheet.REFERENCE_LINE)
+        self.assertEqual(sheet.CHANGED_LABEL, "CHANGED THIS ROUND")
 
 
 if __name__ == "__main__":

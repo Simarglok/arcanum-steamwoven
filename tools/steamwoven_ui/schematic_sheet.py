@@ -8,13 +8,18 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as ndi
 
+import schematic_context
 import schematic_core as core
 
 SCREENS = ((1.8, "1920x1080"), (2.4, "2560x1440"))   # px per unit
 BACK, TEXT, NOTE, BAD, GOOD = (60, 60, 64), (230, 230, 230), (255, 205, 130), (255, 120, 110), (150, 230, 150)
 NOTES = ("C = the generated drawing cut, fitted and recoloured into the original's sepia ink by rule. Tone and shading broader than about 3 units are copied from the original.",
          "Paper is a synthetic stand-in for the kit parchment (#2933) and there is no window around it: the record / page seam is NOT judged here. Titles are not drawn.",
-         "Numbers cannot see a lost, added or turned detail: look at every record beside the original.")
+         "Numbers cannot see a lost, added or turned detail: look at every record beside the original. A \"...\" inside a CONTEXT text is in the game data itself or marks a cut description; the ingredients are never cut.")
+REFERENCE_LINE = "REFERENCE ONLY: nothing to decide"          # the first line of a sheet the owner is not asked about
+LIST_LINE = "REFERENCE: all records of the slice, nothing to decide here"    # the first line of a full-slice list page
+CHANGED_LABEL = "CHANGED THIS ROUND"                   # the only label a list row carries: what needs the owner's eye
+NOTES_FILE = "notes.txt"                               # the long per-record notes and contexts, not on the list pages
 CROP = 40                                              # units, side of an edge crop
 MASTER_ZOOM = 3                                        # whole zoom of the master crops (128 master px, the middle of the crop)
 CHANGED_SPOTS = 3                                      # crops where the despill changed most
@@ -67,6 +72,9 @@ def number_lines(record: dict) -> list[tuple[str, tuple]]:
     lines.append((f"detail ratio {colour['detail_ratio']:.2f}{', capped' if colour['detail_capped'] else ''}{', flat emblem rule' if colour['flat'] else ''}", TEXT))
     if "despill" in n["cut"]:
         lines.append((f"edge pixels repainted by the despill: {n['cut']['despill']['pixels']}", TEXT))
+    halo = n["cut"].get("halo_final")
+    if halo:
+        lines.append((f"edge halo dE: mean {halo['mean_de']:.2f}, p95 {halo['p95_de']:.1f}, max {halo['max_de']:.1f}; orphans {halo['orphans']}", TEXT))
     lines.append(("", TEXT))
     lines.append(("ALL GATES PASS" if not n["failures"] else "FAILED:", GOOD if not n["failures"] else BAD))
     lines += [(reason, BAD) for reason in n["failures"]]
@@ -85,6 +93,20 @@ def wrapped(draw: ImageDraw.ImageDraw, text: str, used, width: float) -> list[st
     return out + [line]
 
 
+def headline(image: Image.Image, text: str) -> Image.Image:
+    """The sheet's FIRST LINE: what the owner must decide ("DECIDE: ...") or that the sheet is reference only."""
+    used = font(min(30, max(16, image.width / 70)))
+    probe = ImageDraw.Draw(image)
+    lines = wrapped(probe, text, used, image.width - 24)
+    step = round(used.size * 1.4)
+    out = Image.new("RGB", (image.width, image.height + step * len(lines) + 14), (20, 20, 22))
+    draw = ImageDraw.Draw(out)
+    for i, line in enumerate(lines):
+        draw.text((12, 7 + i * step), line, fill=(255, 255, 255), font=used)
+    out.paste(image, (0, step * len(lines) + 14))
+    return out
+
+
 def with_notes(image: Image.Image, notes=NOTES) -> Image.Image:
     used = font(min(24, max(14, image.width / 90)))
     probe = ImageDraw.Draw(image)
@@ -98,7 +120,7 @@ def with_notes(image: Image.Image, notes=NOTES) -> Image.Image:
     return out
 
 
-def record_sheet(record: dict, scale: float, size: str) -> Image.Image:
+def record_sheet(record: dict, scale: float, size: str, decide: str | None = None) -> Image.Image:
     made = cells(record, scale)
     w, h = made[0][1].size
     bar, gap = round(14 * scale), 8
@@ -115,11 +137,17 @@ def record_sheet(record: dict, scale: float, size: str) -> Image.Image:
         for line in wrapped(draw, text, used, w - 16):
             draw.text((x, y), line, fill=colour, font=used)
             y += round(used.size * 1.35)
-    return with_notes(out, record_notes([record]) + NOTES)
+    return headline(with_notes(out, record_notes([record]) + NOTES), decide or REFERENCE_LINE)
 
 
 def record_notes(records: list[dict]) -> tuple[str, ...]:
-    return tuple(f"NOTE art {r['art']}: {r['note']}" for r in records if r["note"])
+    """Per record its note and its context (in-game description and ingredients, or "context unavailable"): the sheet's context column."""
+    lines = []
+    for r in records:
+        if r.get("note"):
+            lines.append(f"NOTE art {r['art']}: {r['note']}")
+        lines.append(f"CONTEXT art {r['art']}: {r.get('context') or schematic_context.UNAVAILABLE}")
+    return tuple(lines)
 
 
 def edge_spots(cutout: np.ndarray, plain: np.ndarray) -> list[tuple[str, int, int]]:
@@ -147,7 +175,7 @@ def edge_spots(cutout: np.ndarray, plain: np.ndarray) -> list[tuple[str, int, in
     return spots
 
 
-def edge_sheet(record: dict, scale: float = 2.4, zoom: int = 4) -> Image.Image:
+def edge_sheet(record: dict, scale: float = 2.4, zoom: int = 4, decide: str | None = None) -> Image.Image:
     """Crops at whole-number zooms: original and result as the screen shows them (`zoom` x), and the cut-out on grey before and after the despill (master pixels)."""
     made = cells(record, scale)
     screen_side = round(CROP * scale)
@@ -178,10 +206,10 @@ def edge_sheet(record: dict, scale: float = 2.4, zoom: int = 4) -> Image.Image:
         parts = [made[0][1].crop(screen), made[2][1].crop(screen)] + [grey.crop(master) for grey in greys]
         for i, part in enumerate(parts):
             out.paste(part.resize((side, side), Image.NEAREST), (gap + i * (side + gap), top + bar))
-    return with_notes(out, record_notes([record]) + ("Look for key colour left on the edge and for art repainted by the despill (copper, leather, rust or red wood beside brass on a magenta ground).",))
+    return headline(with_notes(out, record_notes([record]) + ("Look for key colour left on the edge and for art repainted by the despill (copper, leather, rust or red wood beside brass on a magenta ground).",)), decide or REFERENCE_LINE)
 
 
-def overview(results: list[dict], scale: float, size: str) -> Image.Image:
+def overview(results: list[dict], scale: float, size: str, changed: frozenset = frozenset()) -> Image.Image:
     w, h = round(core.UW * scale), round(core.UH * scale)
     bar, gap = 40, 8
     out = Image.new("RGB", (3 * w + 4 * gap, len(results) * (h + bar + gap) + gap), BACK)
@@ -189,16 +217,13 @@ def overview(results: list[dict], scale: float, size: str) -> Image.Image:
     for row, record in enumerate(results):
         y = gap + row * (h + bar + gap)
         made = cells(record, scale)
-        failed = record["numbers"]["failures"]
         for i, (label, image) in enumerate(made):
             x = gap + i * (w + gap)
             draw.text((x + 4, y + 8), f"{label}: art {record['art']} [{size}]", fill=TEXT, font=font(20))
             out.paste(image, (x, y + bar))
-        if failed:
-            draw.text((gap + 2 * (w + gap) + 4, y + bar + 4), "FAILED A GATE", fill=(200, 0, 0), font=font(24))
-        if record["note"]:
-            draw.text((gap + 2 * (w + gap) + 4, y + bar + h - 28), "SEE NOTE BELOW", fill=(200, 0, 0), font=font(22))
-    return with_notes(out, record_notes(results) + NOTES)
+        if record["art"] in changed:
+            draw.text((gap + 2 * (w + gap) + 4, y + bar + 4), CHANGED_LABEL, fill=(200, 0, 0), font=font(24))
+    return headline(with_notes(out, NOTES + (f"The notes, contexts and numbers of every record are in {NOTES_FILE} and metrics.json, not on this page.",)), LIST_LINE)
 
 
 def _save(image: Image.Image, folder: Path, name: str) -> int:
@@ -207,17 +232,19 @@ def _save(image: Image.Image, folder: Path, name: str) -> int:
     return 1
 
 
-def write_record_sheets(record: dict, folder: Path) -> int:
+def write_record_sheets(record: dict, folder: Path, decide: str | None = None) -> int:
     """One record's sheets (both screen sizes and the edges); returns how many were written."""
-    written = sum(_save(record_sheet(record, scale, size), folder, f"{record['art']}-{size}.png") for scale, size in SCREENS)
-    return written + _save(edge_sheet(record), folder, f"{record['art']}-edges-x4.png")
+    written = sum(_save(record_sheet(record, scale, size, decide), folder, f"{record['art']}-{size}.png") for scale, size in SCREENS)
+    return written + _save(edge_sheet(record, decide=decide), folder, f"{record['art']}-edges-x4.png")
 
 
-def write_overviews(results: list[dict], folder: Path) -> int:
+def write_overviews(results: list[dict], folder: Path, changed: frozenset = frozenset()) -> int:
     pages = [results[i:i + OVERVIEW_ROWS] for i in range(0, len(results), OVERVIEW_ROWS)]
     written = 0
     for scale, size in SCREENS:
         for number, rows in enumerate(pages, 1):
             name = f"overview-{size}.png" if len(pages) == 1 else f"overview-{size}-p{number:02d}.png"
-            written += _save(overview(rows, scale, size), folder, name)
+            written += _save(overview(rows, scale, size, changed), folder, name)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / NOTES_FILE).write_text("\n".join(record_notes(results)) + "\n", encoding="utf-8")
     return written

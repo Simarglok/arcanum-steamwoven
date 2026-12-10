@@ -105,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--pack", help="an installed HD pack folder, only for the review sheets (default: the player's installed one, if present)")
     build.add_argument("--key", default="border", help="the drawing's ground: border (default) or #RRGGBB")
     build.add_argument("--note", action="append", default=[], help="ART=TEXT: a known deviation of a record, written on its sheets and the overview")
+    build.add_argument("--decide", action="append", default=[], help="ART=TEXT: the FIRST LINE of that record's sheets, what the owner must decide (default: reference only, nothing to decide); the list pages always say reference")
+    build.add_argument("--changed", default="", help="ART,ART: the records the list pages label CHANGED THIS ROUND (no other row label)")
+    build.add_argument("--game-root", help="the player's installed game, read at run time for the sheets' context column (default: /Applications/Arcanum if present)")
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
     ensure_venv(argv)
@@ -123,7 +126,9 @@ def main(argv: list[str] | None = None) -> int:
         if set(notes) - {art for art, _ in records}:
             raise ValueError("--note names an art no --record builds")
         pack = Path(args.pack).expanduser() if args.pack else schematic_run.DEFAULT_PACK
-        return schematic_run.build(records, local_root, out, pack, args.key, notes)
+        import schematic_context
+        game = Path(args.game_root).expanduser() if args.game_root else Path("/Applications/Arcanum")
+        return schematic_run.build(records, local_root, out, pack, args.key, notes, schematic_context.load(game if game.is_dir() else None), dict(parse_note(d) for d in args.decide), frozenset(int(a) for a in args.changed.split(",") if a.strip()))
     except (ValueError, OSError, schematic_run.InputError) as error:
         print(f"schematic: {error}", file=sys.stderr)
         return 2
