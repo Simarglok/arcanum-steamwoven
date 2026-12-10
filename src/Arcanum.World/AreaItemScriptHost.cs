@@ -207,6 +207,10 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         return read.Status == GlobalFlagReadStatus.Known && read.Value is { } value ? value : throw new InvalidOperationException("AREA_ITEM_SCRIPT_FLAG_UNREADABLE");
     }
 
+    /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the shown map's use host's immediate options for an item event's run (every effect group applies at its line); null without a shown map.</summary>
+    public ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward) =>
+        _shown?.Invoke() is { } host && host.ShownMap == item.Map ? host.BeginItemRun(rules, admission, item, addAward) : null;
+
     /// <summary>ARC-SCRIPT-2375 (IV28): the session's story-state number. The session's run host answers its own reads (the move's earlier runs may have raised it), so the session does not ask this.</summary>
     public int StoryState() => _session.QueryStoryState();
     public bool IsMonsterGenerator(ScrObjectRef attachee) => false;

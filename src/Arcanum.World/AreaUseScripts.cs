@@ -3183,6 +3183,37 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (_removalMessages.Count > scope.RemovalFrom) _removalMessages.RemoveRange(scope.RemovalFrom, _removalMessages.Count - scope.RemovalFrom);
     }
 
+    /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the options of an item event's run of the session-level item host (<see cref="AreaItemScriptHost.BeginImmediateRun"/>) as one immediate run of this host, the item the script is attached to the item in use (a destroy of it
+    /// leaves the hero's list as the use run's does): every effect group applies at its line through this host's paths, in action order. Dispose ends it (the lines a destroy noted are not kept here, the item host shows its own).</summary>
+    internal ISessionImmediateItemRun BeginItemRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward) => new ItemEventRun(this, rules, admission, item, addAward);
+
+    private sealed class ItemEventRun : ISessionImmediateItemRun
+    {
+        private readonly AreaUseScriptHost _host;
+        private readonly ImmediateScope _scope;
+        private readonly ScrObjectRef? _useBefore, _userBefore, _usedBefore;
+
+        public ItemEventRun(AreaUseScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward)
+        {
+            _host = host;
+            _scope = new ImmediateScope(host._removalMessages.Count);
+            Options = host.ImmediateRun(rules, _scope, admission, addAward);
+            (_useBefore, _userBefore, _usedBefore) = (host._itemUse, host._itemUser, host._usedItem);
+            host._itemUse = host._usedItem = item;
+            host._itemUser = null;
+        }
+
+        public ScrRunOptions Options { get; }
+        public bool Applied => _scope.Applied;
+        public bool Failed => _scope.Failed is not null;
+
+        public void Dispose()
+        {
+            _host.EndTalkRun(_scope);
+            (_host._itemUse, _host._itemUser, _host._usedItem) = (_useBefore, _userBefore, _usedBefore);
+        }
+    }
+
     // ARC-SCRIPT-4357, ARC-SCRIPT-4358 (ledger IAT11): a kill, a toggle state, a destroy, a create item, a transfer item, a destroy item named, a set lock state and a toggle open or closed of these runs also apply at their line,
     // planned as one request by the same ObjectStateRefusal the finish uses and applied by the same ApplyObjectState, so the scripts they raise (dying, destroy, bust) run inside the action, before the next line (NSC1). A request the host
     // cannot plan is collected, and the finish refuses the run as before.
