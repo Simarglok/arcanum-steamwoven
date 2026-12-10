@@ -710,7 +710,10 @@ internal sealed class ScrInterpreter
                 var change = a.Type == ScrCatalogue.Action.Kill ? ScrObjectStateChange.Kill : ScrObjectStateChange.ToggleOff;
                 foreach (var obj in Objects(a, 0))
                 {
-                    _shared.ObjectStates.Add(new(change, obj));
+                    var request = new ScrObjectStateRequest(change, obj);
+                    // ARC-SCRIPT-4357 (IAT11): applied at its line, the live host answers a later dead or switched-off test, so the overlay is not written.
+                    if (StateAppliedAtAction(request)) continue;
+                    _shared.ObjectStates.Add(request);
                     if (change == ScrObjectStateChange.Kill) _shared.Killed.Add(obj);
                     else if (!_shared.Toggled.Remove(obj)) _shared.Toggled.Add(obj);
                 }
@@ -871,7 +874,11 @@ internal sealed class ScrInterpreter
                 // TD1, TD3: the first object of operand 0 (0x44B960) goes to the object destroy (0x43CCA0) or to stop attacking (0x4AA4A0), and the
                 // run goes on. An absent object changes nothing (a project choice: both read the null handle's fields).
                 var change = a.Type == ScrCatalogue.Action.Destroy ? ScrObjectStateChange.Destroy : ScrObjectStateChange.StopAttacking;
-                if (OptionalObject(a, 0) is { } obj) _shared.ObjectStates.Add(new(change, obj));
+                if (OptionalObject(a, 0) is { } obj)
+                {
+                    var request = new ScrObjectStateRequest(change, obj);
+                    if (change != ScrObjectStateChange.Destroy || !StateAppliedAtAction(request)) _shared.ObjectStates.Add(request);
+                }
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.WalkTo:
@@ -1853,6 +1860,20 @@ internal sealed class ScrInterpreter
             _ => false,
         }
         && apply(request);
+
+    // ARC-SCRIPT-4357 (ledger IAT11): a kill, a toggle state or a destroy applies at its line, as the original's (NSC1: every script it raises runs inside the action and reads what the earlier
+    // lines wrote). Not offered after any earlier collected effect, which the host would then apply after the raised scripts ran; once one is collected, every later request is too.
+    private bool StateAppliedAtAction(ScrObjectStateRequest request) => _options.ApplyAtAction is { } apply && NothingCollected() && apply(request);
+
+    private bool NothingCollected() =>
+        _shared.Dialog is null && _shared.Calls.Count == 0 && _shared.Lines.Count == 0 && _shared.Sounds.Count == 0 && _shared.Teleports.Count == 0 && _shared.Schemes.Count == 0
+        && _shared.Schematics.Count == 0 && _shared.Readings.Count == 0 && _shared.SkillUses.Count == 0 && _shared.States.Count == 0 && _shared.EffectChanges.Count == 0
+        && _shared.EyeCandies.Count == 0 && _shared.Creations.Count == 0 && _shared.ObjectStates.Count == 0 && _shared.AdjustedStats.Count == 0 &&
+        _shared.InvulnerabilityToggled.Count == 0 && _shared.FactionSet.Count == 0 && _shared.Names.Count == 0 && _shared.SectorBlocked.Count == 0
+        && _shared.GeneratorBlocked.Count == 0 && _shared.OpenStates.Count == 0 && _shared.WorldChanges.Count == 0 && _shared.Floats.Count == 0 && _shared.TownMaps.Count == 0
+        && _shared.AmmoUses.Count == 0 && _shared.Fades.Count == 0 && _shared.Slides.Count == 0 && _shared.Newspapers.Count == 0 && _shared.SlotWrites.Count == 0 && _shared.Slots.Count == 0
+        && _shared.Flags.Count == 0 && _shared.GlobalVariables.Count == 0 && _shared.PcVariables.Count == 0 && _shared.PcFlags.Count == 0 && _shared.Story == _shared.StoryBefore
+        && _shared.GlobalQuests.Count == 0 && _shared.Quelled.Count == 0 && _shared.Learned.Count == 0 && _shared.Blessings.Count == 0 && _shared.GoldChanges.Count == 0;
 
     private bool Collected(ScrObjectRef obj) =>
         _shared.ObjectStates.Any(earlier => _host.SameObject(earlier.Object, obj) || earlier.Other is { } other && _host.SameObject(other, obj));

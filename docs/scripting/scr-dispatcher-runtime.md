@@ -1152,8 +1152,9 @@ Ledger [IAD1–IAD4](../research/ledger/scripts.md#effects-applied-inside-their-
 
 ## The tile, sector, heartbeat, new-sector and slide runs (ARC-SCRIPT-4093)
 
-Ledger [IAT1–IAT10](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
+Ledger [IAT1–IAT11](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
 
 - No installed run of these hosts has a later line that sees an effect of an earlier one applied late (a static read, not pinned, within the bounds of IAT3 and IAT4), so the reach check built nothing; the owner ordered the slice anyway (2026-12-09), which offers these runs an adjust reaction, a make follow and a fade at their line (`AreaUseScriptHost.ImmediateRun`, IAT7), as the dialog and deferred-call runs.
 - The engine asserts its frame thread: `ScrEngineThread` is bound by the viewer, and every dispatcher entry throws from another thread (IAT10).
-- **NOT READY:** every other effect of these runs (kill, toggle, destroy, create, item moves, writes, damage) is applied after the run, with the interpreter's overlay sets standing in (IAT8, #4094).
+- A kill, a toggle state and a destroy apply at their line when nothing was collected before them (IAT11); the interpreter's `Killed` and `Toggled` sets are not written for them.
+- **NOT READY:** every other effect of these runs (create, item moves, writes, damage) is applied after the run, with the interpreter's overlay sets standing in (IAT8, #4094).
