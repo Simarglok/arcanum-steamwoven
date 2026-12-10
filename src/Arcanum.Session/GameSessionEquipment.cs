@@ -670,8 +670,8 @@ public sealed partial class GameSessionOwner
             var gone = HeldKind(current.Entity) is null;
             if (!gone)
             {
-                // The runs may have put items in the hero's list: the cells asked for are looked at again.
-                if (gridSlot is { } placed && GridCellsFree(new(placed, width, height), null)) _inventory.Grid[current.Entity] = new(current.Entity, placed, width, height);
+                // The runs may have put items in the hero's list: the cells asked for are looked at again (the item's own auto-placed cells do not count).
+                if (gridSlot is { } placed && GridCellsFree(new(placed, width, height), current.Entity)) _inventory.Grid[current.Entity] = new(current.Entity, placed, width, height);
                 else PlaceInGrid(current.Entity, null);
                 Revise();
                 InsertionRuns(atLine, current.Entity, current.ScriptPoints, wield: false);

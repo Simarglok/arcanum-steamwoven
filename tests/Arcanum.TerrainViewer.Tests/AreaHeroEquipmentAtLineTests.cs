@@ -163,4 +163,18 @@ public sealed partial class AreaWorldObjectScriptTests
         Assert.AreEqual(sheet.Stats[1] + 2, merged.Stats[1], "a later write's stat is laid back");
         Assert.AreEqual(sheet.UnspentPoints + 3, merged.UnspentPoints);
     }
+
+    [TestMethod]
+    public void A_take_off_released_on_a_chosen_grid_cell_lands_there_after_its_scripts_ran()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 961)], []);
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            var off = session.Unequip(session.Version, EquipmentSlot.Ring1, AcceptInsert, items, gridSlot: 7);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (off.Disposition, off.Failure));
+            Assert.AreEqual(7, session.QueryHeroGrid().Items.Single(item => item.Entity == a.Entity).Slot, "the cell the player released it on, not the first free one");
+        });
+    }
 }
