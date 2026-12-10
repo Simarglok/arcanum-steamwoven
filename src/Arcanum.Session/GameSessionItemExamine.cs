@@ -36,15 +36,16 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         var (revision, map, flagVersion) = (_revision, _actor.Map, _flags.Version);
         var complexity = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0;
-        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity });
+        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = true };
         var run = runs.Run(SessionScriptPoint.Examine, entity, SessionEventKinds.PlayerEntity, null);
         ThrowIfDisposed();
-        if (_revision != revision || _actor.Map != map || _flags.Version != flagVersion) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+        // ARC-SCRIPT-4380 (IAT22, IAD4): what applied at its line moved the revision and the flags itself and stays whatever the run comes to; a plan made before it is not stale for that.
+        if (!runs.AppliedAtLine && (_revision != revision || _actor.Map != map || _flags.Version != flagVersion)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
         if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
         if (run?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Examine, runs);
         runs.Prepare();
         if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
-        if (!runs.Changes)
+        if (!runs.Changes && !runs.AppliedAtLine)
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, entity, null, Version) { Scripts = runs.Runs, Messages = runs.Messages };
         runs.Commit();
         Revise();

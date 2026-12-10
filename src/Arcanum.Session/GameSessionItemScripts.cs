@@ -188,7 +188,7 @@ public sealed partial class GameSessionOwner
     {
         runs.Prepare();
         if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
-        var changed = runs.Changes;
+        var changed = runs.Changes || runs.AppliedAtLine;
         if (changed)
         {
             runs.Commit();
@@ -446,6 +446,18 @@ public sealed partial class GameSessionOwner
 
         private bool DestroysInserted(ScrObjectStateRequest state) => state.Change == ScrObjectStateChange.Destroy && state.Object.Map == _map && state.Object.Code == Destroyable;
 
+        /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the runs of this move apply their effects at their line when the host can (<see cref="ISessionItemScriptHost.BeginImmediateRun"/>); the caller has no move to commit before them.</summary>
+        internal bool AtLine { get; init; }
+
+        /// <summary>Whether any request of the runs applied at its line: the session then changed whatever the plan holds.</summary>
+        internal bool AppliedAtLine { get; private set; }
+
+        // The experience awards the run's quest writes gave at their line: the level-up messages and the followers' step go to the host as a committed move's awards do (TakeItemScriptAwards).
+        private void AddImmediateAward(SessionExperienceAward award)
+        {
+            if (award.Followers is not null || award.LevelUps is not null) _owner._itemScriptAwards.Add(award);
+        }
+
         internal ScrRunResult? Run(int point, string attachee, string triggerer, string? extra)
         {
             if (Failure != GameSessionFailure.None) return null;
@@ -457,11 +469,15 @@ public sealed partial class GameSessionOwner
             _questRequestsInRun = 0;
             _raisedBeforeRun = _awardRaisesLevel;
             using var host = ScrRefusalRecord.ForHost("session-item");
+            // ARC-SCRIPT-4380 (ledger IAT22): a run the caller marked AtLine and whose host can apply at a line applies every effect group as its line runs, in action order, so the planning below sees only what is left collected.
+            using var immediate = AtLine && _reads.AnswersEverything ? _host.BeginImmediateRun(_owner._rules.Scripts, SessionItemScripts.Admission, new ScrObjectRef(_map, attachee), AddImmediateAward) : null;
             var run = ScrDispatcher.RunObject(new(point, new ScrObjectRef(_map, attachee), new ScrObjectRef(_map, triggerer),
-                extra is null ? null : new ScrObjectRef(_map, extra)), _reads, new() { Rules = _owner._rules.Scripts, Admission = _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission });
+                extra is null ? null : new ScrObjectRef(_map, extra)), _reads, immediate?.Options ?? new() { Rules = _owner._rules.Scripts, Admission = _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission });
             _owner.ThrowIfDisposed();
             _runs.Add(new(point, attachee, run));
-            Failure = _reads.UnknownFlag ? GameSessionOwner.ItemScriptUnsupported(run, "the script reads a global flag the session does not know")
+            if (immediate is not null) AppliedAtLine |= immediate.Applied;
+            Failure = immediate?.Failed == true ? GameSessionOwner.ItemScriptUnsupported(run, "a request of the run failed at its line; what applied before it stays (IAD4)")
+                : _reads.UnknownFlag ? GameSessionOwner.ItemScriptUnsupported(run, "the script reads a global flag the session does not know")
                 : _reads.UnknownObject ? GameSessionOwner.ItemScriptUnsupported(run, "the script names an object the session does not know")
                 : _reads.MidMoveQuestion ? GameSessionOwner.ItemScriptUnsupported(run, "a held, wielded, worn or portal question in an item script is not modelled")
                 : _reads.StaleQuestion ? GameSessionOwner.ItemScriptUnsupported(run, "a world question after an earlier run's effects of the move is not modelled")
