@@ -997,7 +997,7 @@ internal sealed class ScrInterpreter
             {
                 // WO4 (case 0x58): the first object of operand 0, a portal (opened or closed at once) or a container (opened or closed by one frame); any other object type does nothing. The run keeps the state the toggle leaves, so its later obj is open tests read it.
                 if (OptionalObject(a, 0) is not { } toggled) return (Step.Next, 0);
-                // ARC-SCRIPT-4358 (IAT11): applied at its line, the live host answers a later obj is open test, so the overlay is not written.
+                // ARC-SCRIPT-4358 (IAT12): applied at its line, the live host answers a later obj is open test, so the overlay is not written.
                 var toggle = new ScrObjectStateRequest(ScrObjectStateChange.ToggleOpenClosed, toggled);
                 if (StateAppliedAtAction(toggle)) return (Step.Next, 0);
                 var open = _shared.OpenStates.TryGetValue(toggled, out var left) ? left : WorldObjects.IsOpen(toggled) ?? false;
@@ -1203,7 +1203,7 @@ internal sealed class ScrInterpreter
                 var prototype = Get(a, 0);
                 if (OptionalObject(a, 1) is { } near)
                 {
-                    // ARC-SCRIPT-4358 (IAT11): made at its line, the same guard as a kill's.
+                    // ARC-SCRIPT-4358 (IAT12): made at its line, the same guard as a kill's.
                     var creation = new ScrCreateRequest(prototype, near);
                     if (!(_options.ApplyCreationAtAction is { } make && NothingCollected() && make(creation))) _shared.Creations.Add(creation);
                 }

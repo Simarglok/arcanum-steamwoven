@@ -3141,7 +3141,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return true;
     }
 
-    // ARC-SCRIPT-4358 (IAT11, PG1): a create object applies at its line through the creation path the finish uses (Creatable plans it, ApplyCreations makes it and notes it for the viewer), so a later line reads the new object. Planned
+    // ARC-SCRIPT-4358 (IAT12, PG1): a create object applies at its line through the creation path the finish uses (Creatable plans it, ApplyCreations makes it and notes it for the viewer), so a later line reads the new object. Planned
     // alone, against the state the earlier lines left (the finish plans the run's creations together against the state before them).
     private bool CreatedAtLine(ScrCreateRequest request, ImmediateScope scope)
     {
