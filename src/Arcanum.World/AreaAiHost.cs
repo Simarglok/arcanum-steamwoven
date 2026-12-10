@@ -3906,7 +3906,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     /// <summary>The use script (0x441980) of an item the NPC holds (ARC-SCRIPT-1590): run through the scene's script runner with the NPC as the user and the use's target as the extra object (<see cref="AreaAiScene.ItemUseScript"/>); false when the script skipped the default,
-    /// which ends the use (its action points are still charged; the food script 30282 destroys the food itself). Without a runner, or for a run it could not apply (refused, effects rejected, an item made or kit without a row), an item with a script goes on as if the script let it,
+    /// which ends the use (its action points are still charged; the food script 30282 destroys the food itself). Without a runner, or for a run it could not apply (refused, effects rejected, an item made or kit without a row) that applied nothing at its line, an item with a script goes on as if the script let it (ARC-SCRIPT-4372: one that applied lines goes on only with its own run default, <see cref="AreaUseScriptHost.NpcItemUseGoesOn"/>),
     /// which the trace notes.</summary>
     public bool RunUseScript(string user, string item, string? target)
     {
