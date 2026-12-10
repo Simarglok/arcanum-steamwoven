@@ -5,7 +5,7 @@ namespace Arcanum.TerrainViewer.Core;
 /// <summary>
 /// ARC-UI-3101, ARC-UI-3296: the lens of the kit windows. The window surfaces carry wood and the open circle only; the ring is one kit part, <see cref="RingPart"/> (<see cref="FilledRingPart"/> for the dark-filled lens of art 367),
 /// which the viewer lays once over the game view, centred on the lens circle (the circle inscribed in the original's 89-unit square, <see cref="AreaLensPlace.Side"/>). A set without the part keeps the old lens art's ring.
-/// <see cref="CornerOf"/> is where the circle of a window with a composed surface stands: the specs <c>tools/steamwoven_ui/zone_specs/ctx-*.json</c> (<c>lens_holes</c>) open the surface and cast the ring's shadow at the same place
+/// <see cref="CornerOf"/> is where the circle of a window with a composed surface stands: the specs <c>tools/steamwoven_ui/zone_specs/ctx-*.json</c> (<c>lens_holes</c>) open the surface (and, in the surfaces not yet rebuilt without it, cast the older soft shadow of the ring; the ring part draws its own shadow now, ARC-UI-4388)
 /// (the inventory family's loot and barter backgrounds share the inventory's opening, ARC-UI-2928; master px = 3.6 per unit, the window zone's piece starts at master row <see cref="SurfaceTop"/>). The corners follow the brass ring the original paints in its window arts (PDoll, char_maint, LogBooks_Side, Schematic_Base), which is
 /// centred about 1 unit above the game view's 89-unit square; one concentric ring cannot match both, so the ring stands where the original's ring is and the view is 1 unit above the original's. Godot-free.
 /// </summary>
@@ -14,8 +14,9 @@ public static class AreaKitLens
     /// <summary>The ring over a lens that shows the game view, and the one with art 367's dark fill.</summary>
     public const string RingPart = "hardware.lens_ring", FilledRingPart = "hardware.lens_ring_filled";
 
-    /// <summary>The side of both ring parts in master pixels: the lens art's 318 px square plus 18 px on every side (<c>hardware_kit.py</c> LENS_WHOLE).</summary>
-    public const int RingMaster = 354;
+    /// <summary>The side of both ring parts in master pixels: the lens art's 318 px square plus 30 px on every side (<c>hardware_kit.py</c> RING_WHOLE). The picture holds the ring and its shadow (ARC-UI-4388: down and right of the ring,
+    /// 2.35 units at most beyond the band, none in the opening), so the window draws the one part and no background carries the shadow; the ring's centre is the picture's centre.</summary>
+    public const int RingMaster = 378;
 
     /// <summary>The ring band's outer radius in master pixels (<c>hardware_kit.py</c> RING_WIDTH 3.4 units on the 159 px lens circle), the radius the surfaces' <c>lens_holes</c> cast the ring's shadow with.</summary>
     public const int RingOuterMaster = 171;
