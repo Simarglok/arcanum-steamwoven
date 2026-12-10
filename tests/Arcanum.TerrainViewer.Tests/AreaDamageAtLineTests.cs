@@ -202,12 +202,13 @@ public sealed partial class AreaWorldObjectScriptTests
             CollectionAssert.AreEqual(new[] { "damage unresistable=True flag=False" }, log);
             AssertNothingStateCollected(run);
 
+            using var session2 = ConversationSessionFixture.CreateWithHero();
             var poison = new List<string>();
             var npc2 = Row(2, NpcType, ScrPoint.Heartbeat, 940);
             AreaUseScriptHost? host2 = null;
             var world2 = World() with { ScriptHealLife = (_, fatigue, level) => { poison.Add($"poison {level} flag={host2!.GlobalFlag(MarkerFlag)}"); return "healed"; } };
-            host2 = new(session, 1, [npc2], [], content, world2);
-            var run2 = host2.RunHeartbeat(npc2, ScrPoint.Heartbeat, session.Rules.Scripts);
+            host2 = new(session2, 1, [npc2], [], content, world2);
+            var run2 = host2.RunHeartbeat(npc2, ScrPoint.Heartbeat, session2.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run2.Outcome, run2.Detail);
             CollectionAssert.AreEqual(new[] { "poison 2 flag=False" }, poison);
             AssertNothingStateCollected(run2);
