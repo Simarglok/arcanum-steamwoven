@@ -1300,7 +1300,7 @@ public sealed class ScrRunResult
     public ScrEffects Effects { get; }
 
     /// <summary>ARC-SCRIPT-4377: the run's own slot as it stood when a call ended the dispatch (an unreadable callee, a bad call-ex point, the call bound), when it differs from the slot the run began with. Such a dispatch collects no effects
-    /// (<see cref="Effects"/> is none), so a host that applied lines of the run at their lines stores this slot (their once-guard flags and counters), as the original's runner stores a run's slot whichever line ended it.</summary>
+    /// (<see cref="Effects"/> is none; set by the object, tile and sector dispatches, not by a call run), so a host that applied lines of the run at their lines stores this slot (their once-guard flags and counters), as the original's runner stores a run's slot whichever line ended it.</summary>
     public ScrWriteback? StoppedSlot { get; internal set; }
 
     /// <summary>ARC-SCRIPT-3657: the same dispatch with other effects, for a host that applies a run's effects in parts.</summary>

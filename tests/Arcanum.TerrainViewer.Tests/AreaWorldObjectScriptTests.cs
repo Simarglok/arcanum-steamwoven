@@ -170,6 +170,9 @@ public sealed partial class AreaWorldObjectScriptTests
             // ARC-SCRIPT-4380 (IAT22): 956, an examine script guarded by its own local flag 1: run default when it is set, otherwise set it, adjust the hero's alignment by -200 and queue a slide (refused in an item run).
             Write("scr/00956guarded.scr", Program(If(new(ScrCatalogue.Condition.LocalFlag, N(1)), RunDefault, new Clause(ScrCatalogue.Action.DoNothing)), Do(new(ScrCatalogue.Action.SetLocalFlag, N(1))),
                 Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(RunDefault)));
+            // ARC-SCRIPT-4377 (review): 957, an examine script guarded by local flag 1 like 956, whose adjust is followed by a call-ex with a point that does not exist (the dispatch ends, no failure).
+            Write("scr/00957stoppedguarded.scr", Program(If(new(ScrCatalogue.Condition.LocalFlag, N(1)), RunDefault, new Clause(ScrCatalogue.Action.DoNothing)), Do(new(ScrCatalogue.Action.SetLocalFlag, N(1))),
+                Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.CallScriptEx, (Attachee, -1), N(99), N(0), (Player, -1))), Do(RunDefault)));
             Write("scr/00954adjustrefused.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-50))), Do(RunDefault)));
             // ARC-SCRIPT-4372 (IAT19): 955, the item-use run's own kill: adjust stat, story write, then a kill of the extra object (the item cursor's target).
             Write("scr/00955adjuststorykillextra.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.Kill, ((byte)12, -1))), Do(RunDefault)));

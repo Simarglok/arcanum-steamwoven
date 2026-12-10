@@ -63,4 +63,22 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(HeroAlignmentStart - 200, session.QueryHeroStoredStat(19), "the guard stopped the second run before its adjust");
         });
     }
+
+    // ARC-SCRIPT-4377 (review): a run a call ended (a call-ex of a point that does not exist) is no failure, but its adjust stands and so does its own slot, so the guard flag holds on the next examine.
+    [TestMethod]
+    public void An_item_examine_run_a_call_ended_keeps_its_own_slot_so_a_guard_flag_holds()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (entity, items) = MadeItemWithExamine(session, content, 957);
+            var first = session.RunItemExamine(session.Version, entity, items);
+            Assert.AreEqual(GameSessionFailure.None, first.Failure);
+            Assert.AreEqual(ScrStop.CallExPoint, first.Scripts.Single().Run.Stop);
+            Assert.AreEqual(HeroAlignmentStart - 200, session.QueryHeroStoredStat(19));
+            Assert.AreEqual(1u << 1, session.QueryItemScriptSlot(entity, SessionScriptPoint.Examine)!.LocalFlags & (1u << 1), "the local flag the run set is kept");
+            session.RunItemExamine(session.Version, entity, items);
+            Assert.AreEqual(HeroAlignmentStart - 200, session.QueryHeroStoredStat(19), "the guard stopped the second run before its adjust");
+        });
+    }
 }

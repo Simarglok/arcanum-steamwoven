@@ -209,7 +209,7 @@ public sealed class AreaHeartbeatScriptTests
             Write("scr/00925togglethenread.scr", Program(Do(new(ScrCatalogue.Action.ToggleState, (Attachee, -1))),
                 If(new(ScrCatalogue.Condition.IsSwitchedOff, (Attachee, -1)), new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag)), new(ScrCatalogue.Action.DoNothing)), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00926destroyflag.scr", Program(Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
-            // ARC-SCRIPT-4377: 927 sets the chosen flag (applied at its line) and its local flag 1, then calls an unreadable script (929); 928 does the same and 
+            // ARC-SCRIPT-4377: 927 sets the chosen flag (applied at its line) and its local flag 1, then calls an unreadable script (929); 928 raises a quest state the session refuses (the line fails at its line and the refusal keeps the reason).
             Write("scr/00927unreadablecall.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag))), Do(new(ScrCatalogue.Action.SetLocalFlag, N(1))),
                 Do(new(ScrCatalogue.Action.CallScript, N(929), N(0), (Attachee, -1), (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 928 sets a quest state outside 0..6 for the player, which the session refuses at its line, then sets the chosen flag.
