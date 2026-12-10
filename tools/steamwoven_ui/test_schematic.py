@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -233,6 +234,15 @@ class Recolour(unittest.TestCase):
         self.assertEqual(core.BROAD_GAIN, (0.4, 2.0))                                              # the defaults are what they were
         self.assertEqual(set(core.TAIL_FLOOR) | set(core.GAIN_BOUNDS), {531})
 
+    def test_step_4b_leaves_a_record_with_detail_of_its_own_untouched(self):
+        rgba = master_of(self.mask)
+        rgba[..., :3] += np.random.default_rng(4).normal(0, 12, rgba.shape[:2])[..., None]       # a drawing with fine detail of its own
+        usual, colour = core.recolour(rgba, self.picture, template(), self.mask)
+        with mock.patch.object(core, "cap_detail_local", lambda ink, light, opaque, ramp, cap=core.DETAIL_CAP: (ink, 0.0)):
+            without, _ = core.recolour(rgba, self.picture, template(), self.mask)
+        self.assertEqual(colour["local_capped_share"], 0.0)
+        self.assertTrue(np.array_equal(usual, without))                                           # the output itself is equal, not only the share
+
     def test_step_5_flat_emblem_loses_the_drawings_grain(self):
         rgba = master_of(self.mask)
         rgba[..., :3] += np.random.default_rng(2).normal(0, 25, rgba.shape[:2])[..., None]
@@ -370,6 +380,22 @@ class Command(unittest.TestCase):
         lines = schematic_sheet.record_notes([{"art": 900, "note": None, "context": None}])
         self.assertEqual(lines, (f"CONTEXT art 900: {schematic_context.UNAVAILABLE}",))
 
+    def test_context_load_names_the_error_and_leaves_sys_path_alone(self):
+        before = list(sys.path)
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(schematic_context.load(Path("/nonexistent-game-folder")), {})
+        self.assertEqual(sys.path, before)
+        self.assertIn("while reading the game data", err.getvalue())
+        self.assertRegex(err.getvalue(), r"schematic context: \w+Error")
+        self.assertEqual(schematic_context.load(None), {})
+
+    def test_context_blocks_start_at_the_table_stride(self):
+        rules = {n: f"{n} x" for n in range(2000, 2007)} | {n: f"{n} x" for n in range(2001 + 10, 2008 + 10)}      # the second run starts off the stride
+        rules[2000], rules[2001], rules[2002] = "5 x", "6 x", "321"
+        records = schematic_context.parse(rules, {5: "First", 6: "Desc"}, {})
+        self.assertEqual(list(records), [321])
+        self.assertEqual(records[321]["name"], "First")
+
     def test_note_argument(self):
         self.assertEqual(schematic.parse_note("537=first ring = wrong"), (537, "first ring = wrong"))
         for bad in ("537", "x=text", "537= "):
@@ -441,6 +467,26 @@ class OwnerLines(unittest.TestCase):
         top = np.asarray(out)[:20]
         self.assertTrue((top.sum(-1) > 600).any())                      # white text in the first rows
         self.assertEqual(np.asarray(out)[-1, 5].tolist(), np.asarray(image)[-1, 5].tolist())
+
+    def test_a_failing_row_stays_marked_and_a_quiet_one_has_no_label(self):
+        import schematic_sheet as sheet
+        passing, failing = {"art": 510, "numbers": {"failures": []}}, {"art": 514, "numbers": {"failures": ["shape: x"]}}
+        self.assertEqual(sheet.row_labels(passing), [])
+        self.assertEqual(sheet.row_labels(failing), [sheet.FAILED_LABEL])
+        self.assertEqual(sheet.row_labels(failing, frozenset({514})), [sheet.CHANGED_LABEL, sheet.FAILED_LABEL])
+        self.assertEqual(sheet.row_labels(passing, frozenset({510})), [sheet.CHANGED_LABEL])
+
+    def test_decide_and_changed_must_name_a_built_record(self):
+        self.assertEqual(schematic.parse_arts("514, 521"), {514, 521})
+        self.assertEqual(schematic.parse_arts(""), set())
+        with self.assertRaises(ValueError):
+            schematic.parse_arts("514,x")
+        base = ["build", "--record", "514=/nonexistent/d.png", "--out", "ignored"]
+        with mock.patch.object(schematic, "ensure_venv"), mock.patch.object(schematic, "checked_out_dir", lambda p: p), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(schematic.main(base + ["--decide", "999=DECIDE: x"]), 2)
+            self.assertEqual(schematic.main(base + ["--changed", "999"]), 2)
+        self.assertIn("names an art no --record builds", err.getvalue())
 
     def test_the_wording_constants(self):
         import schematic_sheet as sheet

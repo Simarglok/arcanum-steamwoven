@@ -30,6 +30,7 @@ VENV_MARKER = ".schematic-venv"
 
 sys.path.insert(0, str(HERE))
 import prompt_library  # noqa: E402
+import schematic_context  # noqa: E402
 
 
 def replaceable_venv(environment: Path) -> bool:
@@ -87,6 +88,17 @@ def parse_record(text: str) -> tuple[int, Path]:
     if not sep or not art.isdigit() or not path:
         raise ValueError(f"--record {text!r}: give ART=DRAWING.png")
     return int(art), Path(path).expanduser()
+
+
+def parse_arts(text: str) -> set[int]:
+    """`ART,ART`: art numbers, an empty text is none."""
+    out = set()
+    for part in text.split(","):
+        if part.strip():
+            if not part.strip().isdigit():
+                raise ValueError(f"--changed {text!r}: give ART,ART")
+            out.add(int(part))
+    return out
 
 
 def parse_note(text: str) -> tuple[int, str]:
@@ -150,10 +162,15 @@ def main(argv: list[str] | None = None) -> int:
         notes = dict(parse_note(n) for n in args.note)
         if set(notes) - {art for art, _ in records}:
             raise ValueError("--note names an art no --record builds")
+        decide = dict(parse_note(d) for d in args.decide)
+        if set(decide) - {art for art, _ in records}:
+            raise ValueError("--decide names an art no --record builds")
+        changed = parse_arts(args.changed)
+        if changed - {art for art, _ in records}:
+            raise ValueError("--changed names an art no --record builds")
         pack = Path(args.pack).expanduser() if args.pack else schematic_run.DEFAULT_PACK
-        import schematic_context
         game = Path(args.game_root).expanduser() if args.game_root else Path("/Applications/Arcanum")
-        return schematic_run.build(records, local_root, out, pack, args.key, notes, schematic_context.load(game if game.is_dir() else None), dict(parse_note(d) for d in args.decide), frozenset(int(a) for a in args.changed.split(",") if a.strip()))
+        return schematic_run.build(records, local_root, out, pack, args.key, notes, schematic_context.load(game if game.is_dir() else None), decide, frozenset(changed))
     except (ValueError, OSError, schematic_run.InputError) as error:
         print(f"schematic: {error}", file=sys.stderr)
         return 2

@@ -18,6 +18,7 @@ NOTES = ("C = the generated drawing cut, fitted and recoloured into the original
          "Numbers cannot see a lost, added or turned detail: look at every record beside the original. A \"...\" inside a CONTEXT text is in the game data itself or marks a cut description; the ingredients are never cut.")
 REFERENCE_LINE = "REFERENCE ONLY: nothing to decide"          # the first line of a sheet the owner is not asked about
 LIST_LINE = "REFERENCE: all records of the slice, nothing to decide here"    # the first line of a full-slice list page
+FAILED_LABEL = "FAILED A GATE"                         # kept on the list: a failing record is never quiet
 CHANGED_LABEL = "CHANGED THIS ROUND"                   # the only label a list row carries: what needs the owner's eye
 NOTES_FILE = "notes.txt"                               # the long per-record notes and contexts, not on the list pages
 CROP = 40                                              # units, side of an edge crop
@@ -209,6 +210,14 @@ def edge_sheet(record: dict, scale: float = 2.4, zoom: int = 4, decide: str | No
     return headline(with_notes(out, record_notes([record]) + ("Look for key colour left on the edge and for art repainted by the despill (copper, leather, rust or red wood beside brass on a magenta ground).",)), decide or REFERENCE_LINE)
 
 
+def row_labels(record: dict, changed: frozenset = frozenset()) -> list[str]:
+    """The only labels a list row carries: what changed this round, and that a gate failed (a failing record must stay visible on the list)."""
+    labels = [CHANGED_LABEL] if record["art"] in changed else []
+    if record["numbers"]["failures"]:
+        labels.append(FAILED_LABEL)
+    return labels
+
+
 def overview(results: list[dict], scale: float, size: str, changed: frozenset = frozenset()) -> Image.Image:
     w, h = round(core.UW * scale), round(core.UH * scale)
     bar, gap = 40, 8
@@ -221,8 +230,8 @@ def overview(results: list[dict], scale: float, size: str, changed: frozenset = 
             x = gap + i * (w + gap)
             draw.text((x + 4, y + 8), f"{label}: art {record['art']} [{size}]", fill=TEXT, font=font(20))
             out.paste(image, (x, y + bar))
-        if record["art"] in changed:
-            draw.text((gap + 2 * (w + gap) + 4, y + bar + 4), CHANGED_LABEL, fill=(200, 0, 0), font=font(24))
+        for i, label in enumerate(row_labels(record, changed)):
+            draw.text((gap + 2 * (w + gap) + 4, y + bar + 4 + i * 28), label, fill=(200, 0, 0), font=font(24))
     return headline(with_notes(out, NOTES + (f"The notes, contexts and numbers of every record are in {NOTES_FILE} and metrics.json, not on this page.",)), LIST_LINE)
 
 
