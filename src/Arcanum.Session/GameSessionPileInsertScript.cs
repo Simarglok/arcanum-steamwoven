@@ -92,13 +92,13 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-SCRIPT-4449: the destroy of a pile a move emptied. Over a host that applies at a line the pile's remove-item script (28, the holder as the triggerer) runs at its line first, after the move's other changes and while the pile still has the prototype its script is read through
-    /// (a limit: the pile is still listed in its holder while it runs, the original unlinks it first); the destroy then follows whatever the run did (a script never undoes the move, IAD4).
+    /// (a limit: the pile is still listed in its holder while it runs, the original unlinks it first); the hero's counter pile is not destroyed, only its run is made; the destroy then follows whatever the run did (a script never undoes the move, IAD4).
     /// </summary>
     private void DestroyPile(PileInsert insert, string pile)
     {
         if (insert is { Line: not null, RemovedFrom: { } holder, Runs: { Failure: GameSessionFailure.None } runs } && !PileGone(insert, pile) && PileHasAt(pile, SessionScriptPoint.RemoveItem))
             PileStep(runs, SessionScriptPoint.RemoveItem, pile, holder, KnownNpc(holder), insert.Gone!);
-        if (!PileGone(insert, pile)) DestroyObject(pile);
+        if (pile != SessionHeroGrid.GoldEntity && !PileGone(insert, pile)) DestroyObject(pile);
     }
 
     // The insert-item (21) and the removal (28) of one pile of a stepwise run (the barter window's opening), at their lines.
@@ -145,12 +145,6 @@ public sealed partial class GameSessionOwner
         }
         InventoryMutationResult Line(InventoryMutationResult moved)
         {
-            foreach (var pile in scripted)
-            {
-                // The other piles ran their removal just before their destroy (DestroyPile): a destroyed made pile has no prototype to read a script from. The hero's counter pile is not destroyed.
-                if (stepwise || removedFrom is null || pile != SessionHeroGrid.GoldEntity || runs.Failure != GameSessionFailure.None || !PileHasAt(pile, SessionScriptPoint.RemoveItem)) continue;
-                PileStep(runs, SessionScriptPoint.RemoveItem, pile, removedFrom, KnownNpc(removedFrom), gone);
-            }
             var ended = PileAtLineEnded(runs, standing, moved, last);
             if (scripted.Contains(SessionHeroGrid.GoldEntity)) ForgetHeroGoldSlots();
             return ended;

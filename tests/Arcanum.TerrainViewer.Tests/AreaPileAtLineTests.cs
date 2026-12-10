@@ -166,4 +166,20 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(0, given.Scripts.Sum(run => run.Run.Effects.States.Count), "nothing was collected");
         });
     }
+
+    [TestMethod]
+    public void The_source_pile_s_insert_item_runs_before_the_coins_leave_and_its_remove_item_after_the_hero_s_pile_was_changed()
+    {
+        WithContent(content =>
+        {
+            using var before = HeroWithGold(500);
+            var (beforeItems, beforeNpc) = GoldNpcWith(before, content, 100, [(SessionScriptPoint.InsertItem, 971)]);
+            Assert.AreEqual(GameSessionFailure.None, before.GiveGoldToNpc(before.Version, beforeNpc, 500, SessionHeroGrid.GoldKind, AcceptInsert, beforeItems).Failure);
+            Assert.IsTrue(beforeItems.GlobalFlag(AtLineFlag), "insert item still saw the 500 coins (nothing is changed when it runs, 0x464830)");
+            using var after = HeroWithGold(500);
+            var (afterItems, afterNpc) = GoldNpcWith(after, content, 100, [(SessionScriptPoint.RemoveItem, 972)]);
+            Assert.AreEqual(GameSessionFailure.None, after.GiveGoldToNpc(after.Version, afterNpc, 500, SessionHeroGrid.GoldKind, AcceptInsert, afterItems).Failure);
+            Assert.IsTrue(afterItems.GlobalFlag(AtLineFlag), "remove item ran after the hero's pile was changed (inside the destroy)");
+        });
+    }
 }

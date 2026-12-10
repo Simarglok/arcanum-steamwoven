@@ -114,9 +114,8 @@ public sealed partial class GameSessionOwner
         }
         if (insert.Line is not null)
         {
-            // Each pile finishes before the next is looked up: 21, the pile leaves (destroyed), the merchant's pile grows, then its remove-item (28, the container as the triggerer); a later pile's 21 reads what the earlier ones did.
+            // Each pile finishes before the next is looked up: 21, the pile is destroyed (its remove-item, the container as the triggerer, runs inside), then the merchant's pile is read again and grows; a later pile's 21 reads what the earlier ones did.
             report.CommitPending();
-            long running = target?.Quantity ?? 0;
             var movedCoins = 0L;
             var movedPiles = 0;
             for (var index = 0; index < piles.Length; index++)
@@ -127,12 +126,16 @@ public sealed partial class GameSessionOwner
                     PileLineInsert(insert, entry.Entity, npc);
                     if (insert.Runs!.Failure != GameSessionFailure.None) break;
                 }
-                running += entry.Facts.Quantity!.Value;
-                movedCoins += entry.Facts.Quantity!.Value;
-                movedPiles++;
-                if (pile is not null) _inventory.Piles[pile] = (int)running;
                 if (container is not null) PileLineRemoval(insert, entry.Entity, container);
                 if (!PileGone(insert, entry.Entity)) DestroyObject(entry.Entity);
+                movedCoins += entry.Facts.Quantity!.Value;
+                movedPiles++;
+                if (pile is not null)
+                {
+                    // The new pile of the first move holds nothing yet; an existing one is read as the run left it.
+                    var held = target is null && index == 0 ? 0 : NpcPile(npc) is { } now && now.Entity == pile ? now.Quantity : 0;
+                    _inventory.Piles[pile] = (int)Math.Min(int.MaxValue, (long)held + entry.Facts.Quantity!.Value);
+                }
                 Revise();
                 if (insert.Runs!.Failure != GameSessionFailure.None) break;
             }
@@ -378,7 +381,7 @@ public sealed partial class GameSessionOwner
             var insert = RunPileInsert(scripts, source.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, source.Units == count ? container : null);
             if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
             var report = new CreatedScripts { Defer = true };
-            return MoveUnits(source, count, hero, hero is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report) : null, insert, report);
+            return MoveUnits(source, count, hero, hero is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report) : null, insert, report, () => HeroStackOfType(source.AmmoType));
         }
         if (_inventory.Lists.IsContainer(container) && _inventory.AddedTo(container).FirstOrDefault(added => added.Entity == item) is { Entity: not null } added)
             return Take(seed, new(item, _inventory.AddedFacts(added)), container, insertCheck, scripts);
@@ -402,6 +405,6 @@ public sealed partial class GameSessionOwner
         var insert = RunPileInsert(scripts, source.Entity, holder, npcTriggerer: false, source.Units == count ? SessionEventKinds.PlayerEntity : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         var report = new CreatedScripts { Defer = true };
-        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true) : null, insert, report);
+        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true) : null, insert, report, () => ContainerStackOfType(holder, source.AmmoType));
     }
 }
