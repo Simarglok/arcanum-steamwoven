@@ -159,7 +159,7 @@ public sealed class AreaThrownItemScripts
             else if (request.Change == ScrObjectStateChange.Attack && request.Other == placeholder && request.Object != placeholder && _world.Attack is null) return Refused("no attack host");
             own.Add(request);
         }
-                // The effects of other families that name the made critter wait until it is made.
+        // The effects of other families that name the made critter wait until it is made.
         var (others, named) = run.Effects.SplitByName(placeholder);
         var (rest, madeSlots) = others.TakeSlotWrites(placeholder);
         // Without the prototype's record the made critter's slot was not read, and a write would clear its flags and counters (TZ11 keeps them).

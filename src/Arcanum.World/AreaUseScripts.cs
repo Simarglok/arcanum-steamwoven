@@ -378,7 +378,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     /// <summary>ARC-SCRIPT-4373 (ledger IAT20): a thrown item's run as one immediate run of this host. <see cref="Options"/> go to the dispatcher: every effect group the earlier parts moved applies at its line through this host's own paths (the thrown item's destroy of itself, its slots and the like read
-    /// <see cref="ThrownApply"/>, set from here until <see cref="Dispose"/>), in action order, up to the run's transform (40), which stays collected, so everything after it is too and the thrown-item host applies it with the made critter, as before. <see cref="Scope"/> goes to
+    /// <see cref="ThrownApply"/>, set from here until <see cref="Dispose"/>), in action order, up to the run's transform (40), which stays collected, so every later object state, creation, slot, fade and follow is too (a story or flag write still applies at its line) and the thrown-item host applies it with the made critter, as before. <see cref="Scope"/> goes to
     /// <see cref="ApplyThrownRun"/>, which finishes the run with it. Without script content here the options are plain (the apply then refuses the run, nothing applied).</summary>
     internal sealed class ThrownImmediate : IDisposable
     {
@@ -389,6 +389,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         public void Dispose() => _restore();
     }
 
+    // ARC-SCRIPT-4373 (review nit): a run that ends before its finish (an unreadable script, a host that could not answer) leaves the remove-item lines of its at-line destroys in the long-lived list: they go with the run, as a finish's do.
+    private void TrimRemovals(int from)
+    {
+        if (_removalMessages.Count > from) _removalMessages.RemoveRange(from, _removalMessages.Count - from);
+    }
+
     /// <summary>ARC-SCRIPT-4373: starts the immediate run of a thrown item (<see cref="ThrownImmediate"/>). <paramref name="destroyScript"/> reads the item's destroy slot as it stands when asked (a change script of the run may write one before the destroy).</summary>
     internal ThrownImmediate BeginThrownRun(ScrObjectRef item, CellCoord tile, Func<int, ScrSlot?> loadedAt, Func<bool> destroyScript, ScrRuleProfile rules, ScrAdmissionSet admission)
     {
@@ -396,7 +402,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var scope = new ImmediateScope(_removalMessages.Count);
         if (_content is null) return new ThrownImmediate(new ScrRunOptions { Rules = rules, Admission = admission }, scope, () => { });
         _thrown = new ThrownApply(item, tile, new HashSet<ScrObjectStateRequest>(), _ => false, loadedAt, destroyScript);
-        return new ThrownImmediate(ImmediateRun(rules, scope, admission), scope, () => _thrown = previous);
+        return new ThrownImmediate(ImmediateRun(rules, scope, admission), scope, () => { _thrown = previous; TrimRemovals(scope.RemovalFrom); });
     }
 
     /// <summary>ARC-SCRIPT-3657 (ledger TZ2): one object-state request of a thrown run on the critter its transform made, bound to it: checked now, over the state the earlier steps left, and applied through the one per-request path.
