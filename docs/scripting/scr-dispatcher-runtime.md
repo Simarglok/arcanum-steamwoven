@@ -1152,11 +1152,12 @@ Ledger [IAD1–IAD4](../research/ledger/scripts.md#effects-applied-inside-their-
 
 ## The tile, sector, heartbeat, new-sector and slide runs (ARC-SCRIPT-4093)
 
-Ledger [IAT1–IAT13](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
+Ledger [IAT1–IAT14](../research/ledger/scripts.md#effect-order-in-the-tile-sector-heartbeat-new-sector-and-slide-runs-arc-script-4093).
 
 - No installed run of these hosts has a later line that sees an effect of an earlier one applied late (a static read, not pinned, within the bounds of IAT3 and IAT4), so the reach check built nothing; the owner ordered the slice anyway (2026-12-09), which offers these runs an adjust reaction, a make follow and a fade at their line (`AreaUseScriptHost.ImmediateRun`, IAT7), as the dialog and deferred-call runs.
 - The engine asserts its frame thread: `ScrEngineThread` is bound by the viewer, and every dispatcher entry throws from another thread (IAT10).
 - A kill, a toggle state and a destroy apply at their line when nothing was collected before them (IAT11); the interpreter's `Killed` and `Toggled` sets are not written for them.
 - A create object, create item, transfer item, destroy item named, set lock state and toggle open or closed apply at their line under the same guard (IAT12); the interpreter's `OpenStates` is not written for the toggle.
 - A global or PC flag, a variable, the story state, a quest, rumor, reputation, blessing, curse and gold request, and the slot of another object's point a change script or a call script ex callee wrote apply at their line (IAT13); the interpreter's `Flags`, `GlobalVariables`, `PcVariables`, `PcFlags`, `GlobalQuests`, `Quelled`, `Learned`, `Blessings`, `GoldChanges`, `Slots` and `SlotWrites` are not written for them. What applied at its line stays when the run is later refused.
-- **NOT READY:** every other effect of these runs (damage, heal, attack, effects, adjust stat and the rest) is applied after the run, with the interpreter's overlay sets standing in (IAT8, #4094, #4360); the overlay sets of the story groups stay in the code for the other hosts and for a write the use host leaves collected.
+- A damage (60), unresistable damage (138), heal hit points, heal fatigue, heal poison, attack, add effect and remove effect apply at their line under the same guard (IAT14), by the paths the finish uses (`ApplyObjectState`, `ScrEffectApplier.ApplyEffectChanges`); the deaths, break scripts and AI notices a damage raises therefore run before the next line, as the original's (CP6). Neither keeps an interpreter overlay set.
+- **NOT READY:** every other effect of these runs (adjust stat, stop attacking, cast spell and the rest) is applied after the run, with the interpreter's overlay sets standing in (IAT8, #4094, #4364); the overlay sets of the story groups stay in the code for the other hosts and for a write the use host leaves collected.

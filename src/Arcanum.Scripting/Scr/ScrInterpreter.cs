@@ -707,7 +707,8 @@ internal sealed class ScrInterpreter
                 var effect = Get(a, 1);
                 var add = a.Type == ScrCatalogue.Action.AddEffect;
                 var cause = add ? Get(a, 2) : 0;
-                foreach (var obj in Objects(a, 0)) _shared.EffectChanges.Add(new(add ? ScrEffectChange.Add : ScrEffectChange.Remove, obj, effect, cause));
+                // ARC-SCRIPT-4360 (IAT14): applied at its line when the host takes it, so a later line reads the effect's stat changes from the live host.
+                foreach (var obj in Objects(a, 0)) CollectOrApplyEffect(new(add ? ScrEffectChange.Add : ScrEffectChange.Remove, obj, effect, cause));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.ToggleState:
@@ -802,7 +803,7 @@ internal sealed class ScrInterpreter
             {
                 // VT3 (case 128, 0x44A766 to 0x44A7B6): every object of operand 0 in list order and the amount of operand 1; the run goes on. The level change itself is the host's (ObjectStates).
                 var amount = Get(a, 1);
-                foreach (var obj in Objects(a, 0)) _shared.ObjectStates.Add(new(ScrObjectStateChange.HealPoison, obj, amount));
+                foreach (var obj in Objects(a, 0)) CollectOrApply(new(ScrObjectStateChange.HealPoison, obj, amount));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetFaction:
@@ -935,7 +936,7 @@ internal sealed class ScrInterpreter
             {
                 // TI6: the first object of operand 1 attacks every object of operand 0 in list order; nothing without an attacker (a project choice). The run goes on.
                 if (OptionalObject(a, 1) is { } attacker)
-                    foreach (var victim in Objects(a, 0)) _shared.ObjectStates.Add(new(ScrObjectStateChange.Attack, victim, Other: attacker));
+                    foreach (var victim in Objects(a, 0)) CollectOrApply(new(ScrObjectStateChange.Attack, victim, Other: attacker));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.CritterDisband:
@@ -1093,14 +1094,14 @@ internal sealed class ScrInterpreter
                 var amount = Get(a, 1);
                 var type = Get(a, 2);
                 var change = a.Type == ScrCatalogue.Action.Damage ? ScrObjectStateChange.Damage : ScrObjectStateChange.DamageUnresistable;
-                foreach (var obj in Objects(a, 0)) _shared.ObjectStates.Add(new(change, obj, amount, type));
+                foreach (var obj in Objects(a, 0)) CollectOrApply(new(change, obj, amount, type));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.HealHitPoints:
             {
                 // GT196: every object of operand 0 in list order, the amount of operand 1; the run goes on (GT154).
                 var amount = Get(a, 1);
-                foreach (var obj in Objects(a, 0)) _shared.ObjectStates.Add(new(ScrObjectStateChange.HealHitPoints, obj, amount));
+                foreach (var obj in Objects(a, 0)) CollectOrApply(new(ScrObjectStateChange.HealHitPoints, obj, amount));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.CastSpell:
@@ -1160,7 +1161,7 @@ internal sealed class ScrInterpreter
             {
                 // GT162: every object of operand 0 in list order, the amount of operand 1; the run goes on (GT154).
                 var amount = Get(a, 1);
-                foreach (var obj in Objects(a, 0)) _shared.ObjectStates.Add(new(ScrObjectStateChange.HealFatigue, obj, amount));
+                foreach (var obj in Objects(a, 0)) CollectOrApply(new(ScrObjectStateChange.HealFatigue, obj, amount));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.CallScriptEx:
@@ -1636,7 +1637,8 @@ internal sealed class ScrInterpreter
     // own is no change and asks nothing, as the finish leaves it out.
     private bool StateWritesCollected() =>
         _shared.Flags.Count != 0 || _shared.GlobalVariables.Count != 0 || _shared.PcVariables.Count != 0 || _shared.PcFlags.Count != 0 || _shared.Story != _shared.StoryBefore || _shared.States.Count != 0
-        || _shared.GlobalQuests.Count != 0 || _shared.Quelled.Count != 0 || _shared.Learned.Count != 0 || _shared.Blessings.Count != 0 || _shared.GoldChanges.Count != 0 || _shared.TownMaps.Count != 0;
+        || _shared.GlobalQuests.Count != 0 || _shared.Quelled.Count != 0 || _shared.Learned.Count != 0 || _shared.Blessings.Count != 0 || _shared.GoldChanges.Count != 0 || _shared.TownMaps.Count != 0
+        || _shared.EffectChanges.Count != 0;
 
     private bool CanApplyState => _options.ApplyStateAtAction is not null && !StateWritesCollected();
 
@@ -1969,6 +1971,12 @@ internal sealed class ScrInterpreter
     // ARC-SCRIPT-4357 (ledger IAT11): a kill, a toggle state or a destroy applies at its line, as the original's (NSC1: every script it raises runs inside the action and reads what the earlier
     // lines wrote). Not offered after any earlier collected effect, which the host would then apply after the raised scripts ran; once one is collected, every later request is too.
     private bool StateAppliedAtAction(ScrObjectStateRequest request) => _options.ApplyAtAction is { } apply && NothingCollected() && apply(request);
+
+    // ARC-SCRIPT-4360 (ledger IAT14): an add effect or a remove effect applies at its line through the state fragment the story writes use (the host plans and applies it by the finish's own path), not after any earlier collected effect.
+    private void CollectOrApplyEffect(ScrEffectRequest request)
+    {
+        if (!(_options.ApplyStateAtAction is { } apply && NothingCollected() && apply(new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, effectChanges: [request])))) _shared.EffectChanges.Add(request);
+    }
 
     private void CollectOrApply(ScrObjectStateRequest request)
     {

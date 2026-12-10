@@ -144,6 +144,22 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00919pcvarkill.scr", Program(Do(new(ScrCatalogue.Action.Assign, ((byte)ScrValueKind.PcVariable, (21 << 16) | 3), N(9))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00920pcflagkill.scr", Program(Do(new(ScrCatalogue.Action.Assign, ((byte)ScrValueKind.PcFlag, (21 << 16) | 4), N(1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00917variablekill.scr", Program(Do(new(ScrCatalogue.Action.Assign, (GlobalVar, 6), N(3))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4360 (IAT14): 930 to 937, damage, heal, attack and add effect of a heartbeat run followed by the line that shows the order (global flag 2353 is the marker a hook reads).
+            var marker = new Clause(ScrCatalogue.Action.SetGlobalFlag, N(2353));
+            Write("scr/00930damageflag.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(marker), Do(RunDefault)));
+            Write("scr/00931damagekill.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00932healflag.scr", Program(Do(new(ScrCatalogue.Action.HealHitPoints, (Player, -1), N(3))), Do(marker), Do(RunDefault)));
+            Write("scr/00933attackflag.scr", Program(Do(new(ScrCatalogue.Action.Attack, (Player, -1), (Attachee, -1))), Do(marker), Do(RunDefault)));
+            Write("scr/00934effectkill.scr", Program(Do(new(ScrCatalogue.Action.AddEffect, (Player, -1), N(5), N(5))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00935damageeffect.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(new(ScrCatalogue.Action.AddEffect, (Player, -1), N(5), N(5))), Do(RunDefault)));
+            Write("scr/00936healfatigueflag.scr", Program(Do(new(ScrCatalogue.Action.HealFatigue, (Player, -1), N(3))), Do(marker), Do(RunDefault)));
+            Write("scr/00937effectdamage.scr", Program(Do(new(ScrCatalogue.Action.AddEffect, (Player, -1), N(5), N(5))), Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(RunDefault)));
+            // 938: a damage, then the attachee's hit points read into L4 (15 when the damage came first), flag 2350 when so. 939: an unresistable damage then the marker. 940: heal poison then the marker. 941: add effect, remove effect, then a kill.
+            Write("scr/00938damageread.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Attachee, -1), N(5), N(0))), Do(new(ScrCatalogue.Action.GetHitPoints, (Attachee, -1), (Local, 4), (Local, 5))),
+                If(new(ScrCatalogue.Condition.Equal, (Local, 4), N(15)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00939unresistable.scr", Program(Do(new(ScrCatalogue.Action.DamageUnresistable, (Attachee, -1), N(5), N(0))), Do(marker), Do(RunDefault)));
+            Write("scr/00940healpoison.scr", Program(Do(new(ScrCatalogue.Action.HealPoison, (Attachee, -1), N(2))), Do(marker), Do(RunDefault)));
+            Write("scr/00941addremove.scr", Program(Do(new(ScrCatalogue.Action.AddEffect, (Player, -1), N(5), N(5))), Do(new(ScrCatalogue.Action.RemoveEffect, (Player, -1), N(5))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
