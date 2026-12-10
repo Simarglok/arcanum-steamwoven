@@ -78,7 +78,8 @@ public sealed partial class AreaWorldObjectScriptTests
             using var session = HeroAt(HeroAlignmentStart);
             var npc = Row(2, NpcType, ScrPoint.Use, 954);
             var host = Host(session, content, null, npc);
-            host.RunUseScript(AreaUseScriptHost.EntityId(npc), null, null, session.Rules.Scripts);
+            var ran = host.RunUseScript(AreaUseScriptHost.EntityId(npc), null, null, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
             Assert.AreEqual(HeroAlignmentStart - 200 - 50, session.QueryHeroStoredStat(19), "both adjusts, either side of the queued slide, applied at their lines");
         });
     }
