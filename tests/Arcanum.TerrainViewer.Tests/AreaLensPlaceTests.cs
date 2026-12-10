@@ -46,7 +46,7 @@ public sealed class AreaLensPlaceTests
     [TestMethod]
     public void A_composed_surface_puts_the_lens_where_its_spec_opens_the_circle()
     {
-        foreach (var (window, spec) in new[] { (SteamwovenKitWindow.Inventory, "ctx-inventory"), (SteamwovenKitWindow.Character, "ctx-character"), (SteamwovenKitWindow.Logbook, "ctx-logbook"), (SteamwovenKitWindow.Schematic, "ctx-schematic") })
+        foreach (var (window, spec) in new[] { (SteamwovenKitWindow.Inventory, "ctx-inventory"), (SteamwovenKitWindow.Loot, "ctx-inventory"), (SteamwovenKitWindow.Barter, "ctx-inventory"), (SteamwovenKitWindow.BarterFollower, "ctx-inventory"), (SteamwovenKitWindow.Character, "ctx-character"), (SteamwovenKitWindow.Logbook, "ctx-logbook"), (SteamwovenKitWindow.Schematic, "ctx-schematic") })
         {
             var corner = AreaKitLens.CornerOf(window) ?? throw new AssertFailedException(window.ToString());
             using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "tools", "steamwoven_ui", "zone_specs", spec + ".json")));
@@ -58,8 +58,8 @@ public sealed class AreaLensPlaceTests
             Assert.AreEqual((double)AreaKitLens.RingOuterMaster, lens[7], spec);
             Assert.IsTrue(lens[7] <= AreaKitLens.RingMaster / 2.0, spec);
         }
-        // The loot, barter and map backgrounds and no kit have no composed surface.
-        foreach (var window in new SteamwovenKitWindow?[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.WorldMap, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower, null }) Assert.IsNull(AreaKitLens.CornerOf(window), window.ToString());
+        // The map background and no kit have no composed surface.
+        foreach (var window in new SteamwovenKitWindow?[] { SteamwovenKitWindow.WorldMap, null }) Assert.IsNull(AreaKitLens.CornerOf(window), window.ToString());
 
         AreaLensPlace.Unified = true;
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Logbook);
