@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaItemTransformTests
 {
-    private const int TransformScript = 821, DestroyScript = 822, NpcType = 16, GenericType = 14, NpcName = 6556, OldPrototype = 15087, NewPrototype = 15088, Operand = 15068;
+    private const int TransformScript = 821, DestroyScript = 822, DestroyRefusedScript = 823, NpcType = 16, GenericType = 14, NpcName = 6556, OldPrototype = 15087, NewPrototype = 15088, Operand = 15068;
     private const byte Attachee = (byte)ScrFocusKind.Attachee, Extra = (byte)ScrFocusKind.ExtraObject;
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
@@ -56,6 +56,8 @@ public sealed class AreaItemTransformTests
                 (ScrCatalogue.Action.TransformObject, [((byte)ScrValueKind.Number, Operand)]),
                 (ScrCatalogue.Action.ReturnSkipDefault, [])));
             Write("scr/00822destroy.scr", Program((ScrCatalogue.Action.Destroy, [(Attachee, 0)])));
+            // ARC-SCRIPT-4372 (IAT19): 823, a local flag, the item in use destroys itself, a global flag (3), then a queue slide the host refuses.
+            Write("scr/00823destroyrefused.scr", Program((ScrCatalogue.Action.SetLocalFlag, [((byte)ScrValueKind.Number, 0)]), (ScrCatalogue.Action.Destroy, [(Attachee, 0)]), (ScrCatalogue.Action.SetGlobalFlag, [((byte)ScrValueKind.Number, 2351)]), (ScrCatalogue.Action.QueueSlide, [((byte)ScrValueKind.Number, 1)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -110,6 +112,27 @@ public sealed class AreaItemTransformTests
         });
     }
 
+    // Review of #4372 (F2, F1): an item use that destroyed the item at its line, then a refused line: the later flag applied at its line, the item's own slot is not stored on the gone item (no orphan map change), and the run says it applied something.
+    [TestMethod]
+    public void An_item_use_refused_after_the_item_destroyed_itself_keeps_the_lines_and_stores_no_slot_on_the_gone_item()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var map = Item(DestroyRefusedScript, SessionItemType.Food);
+            var inventory = new AreaInventoryHost([map]);
+            Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+            Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(6)).Disposition);
+            var host = new AreaUseScriptHost(session, 1, [], [map], content, World(_ => null));
+            var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            Assert.IsTrue(session.IsItemDestroyed(Entity(6)), "the item destroyed itself at its line: " + ran.Detail);
+            Assert.IsTrue(host.GlobalFlag(2351), "the flag line after the destroy applied at its line");
+            Assert.IsTrue(ran.AppliedAtLine);
+            Assert.IsNull(session.QueryObjectChange(new SessionMapId(1), MapChangeKey.ForEntity(Entity(6), AreaUseScriptHost.SlotProperty(ScrPoint.Use, "lf"))), "no slot is stored on the destroyed item");
+        });
+    }
+
     [TestMethod]
     public void A_new_item_the_hero_cannot_take_lies_on_the_ground_and_the_old_one_is_gone()
     {
@@ -131,7 +154,7 @@ public sealed class AreaItemTransformTests
     [DataRow(SessionItemType.Food, false, false, DisplayName = "an item in use that is no generic item")]
     [DataRow(SessionItemType.Generic, true, false, DisplayName = "a new prototype with a get script")]
     [DataRow(SessionItemType.Generic, false, true, DisplayName = "no item prototype")]
-    public void A_transform_the_host_cannot_make_leaves_the_run_unapplied_whole(SessionItemType type, bool getScript, bool unknown)
+    public void A_transform_the_host_cannot_make_refuses_the_run_and_keeps_the_lines_before_it(SessionItemType type, bool getScript, bool unknown)
     {
         WithContent(content =>
         {
@@ -141,7 +164,8 @@ public sealed class AreaItemTransformTests
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
             StringAssert.Contains(ran.Detail, "transform of");
             Assert.IsFalse(session.IsItemDestroyed(Entity(6)));
-            Assert.IsFalse(AreaUseScriptHost.NpcOff(session, 1, AreaUseScriptHost.EntityId(npc), 0), "the toggle before it was not applied");
+            // ARC-SCRIPT-4372 (IAD4): the toggle line before the refused transform applied at its line.
+            Assert.IsTrue(AreaUseScriptHost.NpcOff(session, 1, AreaUseScriptHost.EntityId(npc), 0), "the toggle before it applied at its line");
         });
     }
 

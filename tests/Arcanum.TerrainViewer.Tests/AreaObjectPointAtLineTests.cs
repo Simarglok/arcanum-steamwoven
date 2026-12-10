@@ -84,3 +84,67 @@ public sealed partial class AreaWorldObjectScriptTests
         });
     }
 }
+
+/// <summary>ARC-SCRIPT-4372 (ledger IAT19): the item-use run of the use host (<see cref="AreaUseScriptHost.RunItemUse"/>) is an immediate run too, so scripts 950, 954 and 955 read and order their effects at their lines when the use script
+/// belongs to an item (a generic item row of a loaded map). On main the run collected the adjust stat and the story write.</summary>
+public sealed partial class AreaWorldObjectScriptTests
+{
+    [TestMethod]
+    public void An_item_use_run_applies_an_adjusted_stat_at_its_line_so_the_next_line_reads_it()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var item = Row(6, GenericType, ScrPoint.Use, 950);
+            var host = Host(session, content, null, item);
+            var ran = host.RunItemUse(1, AreaUseScriptHost.EntityId(item), session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(HeroAlignmentStart - 200, session.QueryHeroStoredStat(19));
+            Assert.IsTrue(host.GlobalFlag(AtLineFlag), "the get stat after the adjust read the adjusted alignment");
+            AssertNothingCollected(ran);
+        });
+    }
+
+    [TestMethod]
+    public void An_item_use_run_applies_an_adjusted_stat_and_a_story_write_before_the_kill_after_them()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var item = Row(6, GenericType, ScrPoint.Use, 955);
+            var npc = Row(2, NpcType, ScrPoint.Use, 0);
+            var seen = new List<(int? Alignment, int Story)>();
+            var world = World() with { Kill = _ => { seen.Add((session.QueryHeroStoredStat(19), session.QueryStoryState())); return true; } };
+            var host = new AreaUseScriptHost(session, 1, [item, npc], [], content, world);
+            var ran = host.RunItemUse(1, AreaUseScriptHost.EntityId(item), session.Rules.Scripts, AreaUseScriptHost.EntityId(npc));
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            CollectionAssert.AreEqual(new[] { ((int?)(HeroAlignmentStart - 200), 5) }, seen, "at the kill's line the alignment was adjusted and the story state raised");
+            AssertNothingCollected(ran);
+            Assert.AreEqual(0, Effects(ran).ObjectStates.Count, "the kill applied at its line, not collected");
+        });
+    }
+
+    [TestMethod]
+    public void An_item_use_run_refused_after_an_adjust_keeps_the_adjust_it_applied_at_its_line()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var item = Row(6, GenericType, ScrPoint.Use, 954);
+            var host = Host(session, content, null, item);
+            var ran = host.RunItemUse(1, AreaUseScriptHost.EntityId(item), session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            Assert.AreEqual(HeroAlignmentStart - 200 - 50, session.QueryHeroStoredStat(19), "both adjusts, either side of the queued slide, applied at their lines");
+        });
+    }
+
+    // Review of #4372 (F1): a run refused after lines applied goes on to the default use of an NPC only as its own answer says (its heal or destroy is done already); a run that applied nothing keeps the old "as without a script".
+    [TestMethod]
+    public void An_NPC_item_use_that_was_refused_after_lines_applied_goes_on_only_with_run_default()
+    {
+        var refusedApplied = new AreaScriptedUse(AreaScriptedUseOutcome.EffectsRejected, null, [], null, "x") { AppliedAtLine = true };
+        var refusedNothing = refusedApplied with { AppliedAtLine = false };
+        Assert.IsFalse(AreaUseScriptHost.NpcItemUseGoesOn(refusedApplied), "an applied, refused run with no run default stops the use");
+        Assert.IsTrue(AreaUseScriptHost.NpcItemUseGoesOn(refusedNothing), "a refused run that applied nothing goes on as without a script");
+    }
+}
