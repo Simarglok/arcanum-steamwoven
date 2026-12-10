@@ -13,7 +13,7 @@ public sealed record SteamwovenKitResult<T>(T? Value, IReadOnlyList<string> Miss
     public bool Complete => Value is not null;
 }
 
-/// <summary>A hardware layer of a strip: the part and where its top left lies, in master pixels from the strip's top left. A <c>Button</c> (the top left of the 39-unit art of the round button the layer is the setting of,
+/// <summary>A hardware layer of a strip: the part and where its top left lies, in master pixels from the strip's top left. A <c>Button</c> (the top left of the art of the round button (39 units; 23 for the top strip's two, ARC-UI-4390) the layer is the setting of,
 /// original units from the strip's corner) anchors the layer to that button instead (ARC-UI-4226): the layer keeps the size its grid position gives (so a baked step is laid 1:1) and is placed so that the centre of its opening
 /// (<see cref="SteamwovenKitComposer.RingOpeningX"/>, <see cref="SteamwovenKitComposer.RingOpeningY"/> master px in the part) stands on the centre of the button as the viewer draws it, the button's top left rounded to whole pixels as the
 /// engine snaps it: what is left of the centring is the opening's fraction of a device pixel, at most half a pixel.</summary>
@@ -112,7 +112,7 @@ public static class SteamwovenKitTable
         [AreaBarStrip.Top] = new("board.inttop", "cap.top_strip_left", "cap.top_strip_right",
         [
             new("hardware.hud_plate_left", 0, 0), new("hardware.hud_plate_right", 1938, 0), new("hardware.hud_top_slot", 0, 0), new("hardware.hud_top_slot", 132, 0),
-            new("hardware.hud_top_slot", 270, 0), new("hardware.hud_top_slot", 402, 0), new("hardware.hud_top_ring", 552, 18), new("hardware.hud_top_ring", 2160, 18),
+            new("hardware.hud_top_slot", 270, 0), new("hardware.hud_top_slot", 402, 0), new("hardware.hud_top_ring", 552, 18, (157.0, 9.0)), new("hardware.hud_top_ring", 2160, 18, (605.0, 9.0)),
             new("hardware.hud_top_clock", 2322, 6), new("hardware.hud_top_infinity", 672, 12), new("hardware.hud_top_hourglass", 2076, 0), new("hardware.hud_top_rivet", 846, 0),
             new("hardware.hud_top_rivet", 786, 108), new("hardware.hud_top_rivet", 1992, 0), new("hardware.hud_top_rivet", 2052, 114)
         ]),
@@ -387,6 +387,16 @@ public static class SteamwovenKitComposer
     /// <summary>ARC-UI-4226: the centre of the opening of <c>hardware.hud_ring</c> in the part's master pixels (measured on the master: the enclosed transparent pocket), and the side of the round buttons' art in original units.</summary>
     public const double RingOpeningX = 98.708, RingOpeningY = 95.936, RingButtonUnits = 39;
 
+    /// <summary>ARC-UI-4390: the same for <c>hardware.hud_top_ring</c> (108 x 108 master px; the opening centre is the circle fitted to the inner edge of its brass, which stands 0.2 unit up and left of the transparent pocket's centre: the ring's inner shadow is thicker at the top) over the 23-unit art 137 of the top strip's Fate Points and Sleep buttons.</summary>
+    public const double TopRingOpeningX = 53.665, TopRingOpeningY = 52.352, TopRingButtonUnits = 23;
+
+    /// <summary>ARC-UI-4390: how far (original units) the visible dome of the top strip's round button plate stands from the plate's centre. The plate's rim is redrawn even all round (<c>tools/steamwoven_ui/plate_rim_even.py</c>), so the dome is concentric with the plate and the shift is 0; with the art's first rim (a brass crescent at the lower right) it was -0.60, -0.20.</summary>
+    public const double TopRingDiscShiftX = 0.0, TopRingDiscShiftY = 0.0;
+
+    /// <summary>The opening centre in master px and the button's side in units of an anchored ring part.</summary>
+    private static (double X, double Y, double Units, double ShiftX, double ShiftY) RingOf(string part) =>
+        part == "hardware.hud_top_ring" ? (TopRingOpeningX, TopRingOpeningY, TopRingButtonUnits, TopRingDiscShiftX, TopRingDiscShiftY) : (RingOpeningX, RingOpeningY, RingButtonUnits, 0, 0);
+
     /// <summary>The master length of a part of the set: its baked length over the step, exact.</summary>
     public static int Master(SteamwovenKitSet set, int bakedLength)
     {
@@ -436,9 +446,10 @@ public static class SteamwovenKitComposer
                 // The button stands at the strip's corner plus its place in units at the strip's own scale (rect.Width / 800 px a unit), and the engine snaps its top left to whole pixels; the layer's opening is put on its centre.
                 var unit = (double)rect.Width / AreaGameBarLayout.ScreenWidth;
                 var (buttonX, buttonY) = (Math.Floor(rect.X + button.X * unit + 0.5), Math.Floor(rect.Y + button.Y * unit + 0.5));
-                var half = RingButtonUnits * unit / 2;
-                laidLeft = (int)Math.Floor(buttonX + half - RingOpeningX / masterW * width + 0.5);
-                laidTop = (int)Math.Floor(buttonY + half - RingOpeningY / masterH * height + 0.5);
+                var ring = RingOf(layer.Part);
+                var half = ring.Units * unit / 2;
+                laidLeft = (int)Math.Floor(buttonX + half + ring.ShiftX * unit - ring.X / masterW * width + 0.5);
+                laidTop = (int)Math.Floor(buttonY + half + ring.ShiftY * unit - ring.Y / masterH * height + 0.5);
             }
             var edges = PixelRect.FromEdges(laidLeft, laidTop, laidLeft + width, laidTop + height);
             placed.Add(Draw(p, edges, rect));
