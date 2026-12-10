@@ -138,7 +138,7 @@ public sealed partial class GameSessionOwner
 
     // The split a throw makes when the item leaves: an ammunition stack's units or the gold pile's coins.
     private string SplitForThrow(string item, int count, SessionItemKind kind) =>
-        item == SessionHeroGrid.GoldEntity ? SplitGoldForThrow(count, kind) : SplitAmmoForThrow(item, count, kind);
+        _liftedThrow is { } lifted && lifted.Source == item ? lifted.Entity : item == SessionHeroGrid.GoldEntity ? SplitGoldForThrow(count, kind) : SplitAmmoForThrow(item, count, kind);
 
     /// <summary>
     /// ARC-COMBAT-023 (ledger TT rows, TW rows, WB8): the hero throws one of its items at <see cref="SessionHeroThrow.Target"/>. In the
@@ -184,6 +184,12 @@ public sealed partial class GameSessionOwner
     /// revision. An inactive hero throws nothing (NoChange; the original puts the item back, 0x575770).
     /// </summary>
     public SessionHeroThrowResult ThrowHeroItem(GameSessionVersion expected, SessionHeroThrow request)
+    {
+        try { return ThrowHeroItemRun(expected, request); }
+        finally { _liftedThrow = null; }
+    }
+
+    private SessionHeroThrowResult ThrowHeroItemRun(GameSessionVersion expected, SessionHeroThrow request)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(request);
