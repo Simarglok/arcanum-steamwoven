@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaItemTransformTests
 {
-    private const int TransformScript = 821, DestroyScript = 822, DestroyRefusedScript = 823, NpcType = 16, GenericType = 14, NpcName = 6556, OldPrototype = 15087, NewPrototype = 15088, Operand = 15068;
+    private const int TransformScript = 821, DestroyScript = 822, DestroyRefusedScript = 823, DestroyKillScript = 824, DyingGuardScript = 825, NpcType = 16, GenericType = 14, NpcName = 6556, OldPrototype = 15087, NewPrototype = 15088, Operand = 15068;
     private const byte Attachee = (byte)ScrFocusKind.Attachee, Extra = (byte)ScrFocusKind.ExtraObject;
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
@@ -58,6 +58,9 @@ public sealed class AreaItemTransformTests
             Write("scr/00822destroy.scr", Program((ScrCatalogue.Action.Destroy, [(Attachee, 0)])));
             // ARC-SCRIPT-4372 (IAT19): 823, a local flag, the item in use destroys itself, a global flag (3), then a queue slide the host refuses.
             Write("scr/00823destroyrefused.scr", Program((ScrCatalogue.Action.SetLocalFlag, [((byte)ScrValueKind.Number, 0)]), (ScrCatalogue.Action.Destroy, [(Attachee, 0)]), (ScrCatalogue.Action.SetGlobalFlag, [((byte)ScrValueKind.Number, 2351)]), (ScrCatalogue.Action.QueueSlide, [((byte)ScrValueKind.Number, 1)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            // ARC-SCRIPT-4382: 824, the item in use destroys itself and then kills its extra object (the use target); 825, a dying script guarded by its own local flag 0 (run default when set, else set it).
+            Write("scr/00824destroykill.scr", Program((ScrCatalogue.Action.Destroy, [(Attachee, 0)]), (ScrCatalogue.Action.Kill, [(Extra, -1)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write("scr/00825dyingguard.scr", Program((ScrCatalogue.Action.SetLocalFlag, [((byte)ScrValueKind.Number, 0)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -131,6 +134,34 @@ public sealed class AreaItemTransformTests
             Assert.IsTrue(ran.AppliedAtLine);
             Assert.IsNull(session.QueryObjectChange(new SessionMapId(1), MapChangeKey.ForEntity(Entity(6), AreaUseScriptHost.SlotProperty(ScrPoint.Use, "lf"))), "no slot is stored on the destroyed item");
         });
+    }
+
+    // ARC-SCRIPT-4382 (review F3 of #4372): the item in use is the state of the item-use run itself; a dying script nested in it (the kill of its target) writes its own slot after the item destroyed itself.
+    [TestMethod]
+    public void A_dying_script_nested_in_an_item_use_stores_its_own_slot_after_the_item_destroyed_itself()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var map = Item(DestroyKillScript, SessionItemType.Food);
+            var inventory = new AreaInventoryHost([map]);
+            Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+            Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(6)).Disposition);
+            var npc = DyingRow(1, DyingGuardScript);
+            AreaUseScriptHost? host = null;
+            var world = World(_ => null) with { Kill = victim => { host!.RunDying(victim.Code, null, session.Rules.Scripts); return true; } };
+            host = new AreaUseScriptHost(session, 1, [npc], [map], content, world);
+            var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, AreaUseScriptHost.EntityId(npc));
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(session.IsItemDestroyed(Entity(6)), "the item destroyed itself at its line");
+            Assert.IsNotNull(session.QueryObjectChange(new SessionMapId(1), MapChangeKey.ForEntity(AreaUseScriptHost.EntityId(npc), AreaUseScriptHost.SlotProperty(ScrPoint.Dying, "lf"))), "the dying run's once-guard flag is stored on the NPC");
+        });
+    }
+
+    private static AreaObjectRecord DyingRow(int index, int script)
+    {
+        var fields = new List<AreaFieldValue> { new(18, AreaPresence.Value, AreaValueOrigin.Instance, 0u, [], null), new(21, AreaPresence.Value, AreaValueOrigin.Instance, NpcName, [], null), new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(ScrPoint.Dying, [0, 0, script])], null) };
+        return new(Key(index), 0, NpcType, 0, "p", "p", "r", "s", AreaScope.Core, null, 10 + index, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], fields, true, true, true);
     }
 
     [TestMethod]

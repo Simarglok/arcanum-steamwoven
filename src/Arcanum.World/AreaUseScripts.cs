@@ -1940,9 +1940,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunCombatPoint");
         ArgumentNullException.ThrowIfNull(rules);
         if (point is not (ScrPoint.Hit or ScrPoint.CritterHits or ScrPoint.CriticalHit or ScrPoint.Miss or ScrPoint.CriticalMiss or ScrPoint.Drop)) throw new ArgumentOutOfRangeException(nameof(point), "Not a combat point.");
-        var previousItem = _itemUse;
+        var (previousItem, previousUser) = (_itemUse, _itemUser);
         // An item the host was not given a map of is read by identity, as an item's use is; every other object is a row of a loaded map.
         _itemUse = attachee;
+        // ARC-SCRIPT-4382: the user of an outer item use is no part of this run (a nested drop or hit run that destroys its own item removes it from its own holder).
+        _itemUser = null;
         try
         {
             if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -1956,7 +1958,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             }
             finally { _clicked = previous; }
         }
-        finally { _itemUse = previousItem; }
+        finally { (_itemUse, _itemUser) = (previousItem, previousUser); }
     }
 
     /// <summary>
@@ -2838,6 +2840,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-3915: a run nested in another's apply (a destroy point, a kill's dying script) is no part of the outer run's transform.
         var outer = _transforming;
         _transforming = null;
+        // ARC-SCRIPT-4382: the item in use and its user belong to the item-use run (or a run of that item) itself; a run nested in its apply (a dying or destroy script of a neighbour the line killed) has none, so the item's destruction
+        // does not skip its own slot write and its own item removals do not reach the outer user.
+        var (outerItem, outerUser) = (_itemUse, _itemUser);
+        if (outerItem is { } inUse && attachee != inUse) (_itemUse, _itemUser) = (null, null);
         // ARC-SCRIPT-4217: the refused request and the apply's reason are this run's; a nested run leaves the outer one's.
         var (outerRefused, outerWhy) = (RefusedRequest, _applyRefused);
         (RefusedRequest, _applyRefused) = (null, null);
@@ -2858,7 +2864,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                     ? FinishTransforming(run, teleportRefusal, write, attachee, takesSlides, takesDialog)
                     : FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);
         }
-        finally { _transforming = outer; _runRemovalFrom = null; }
+        finally { _transforming = outer; _runRemovalFrom = null; (_itemUse, _itemUser) = (outerItem, outerUser); }
         // A run that ended before its bracket (refused early) leaves no at-line line behind in the long-lived list.
         if (removalFrom is { } mark && _removalMessages.Count > mark) _removalMessages.RemoveRange(mark, _removalMessages.Count - mark);
         // ARC-SCRIPT-4359 (review): a run refused after some of its effects applied at their line keeps them (IAD4), so its own slot (its once-guard local flags and counters) is stored too, or the next run would apply them again.
