@@ -160,6 +160,14 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00939unresistable.scr", Program(Do(new(ScrCatalogue.Action.DamageUnresistable, (Attachee, -1), N(5), N(0))), Do(marker), Do(RunDefault)));
             Write("scr/00940healpoison.scr", Program(Do(new(ScrCatalogue.Action.HealPoison, (Attachee, -1), N(2))), Do(marker), Do(RunDefault)));
             Write("scr/00941addremove.scr", Program(Do(new(ScrCatalogue.Action.AddEffect, (Player, -1), N(5), N(5))), Do(new(ScrCatalogue.Action.RemoveEffect, (Player, -1), N(5))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4364 (IAT15): 950 to 954, adjust stat of a heartbeat run: the hero's alignment then a read of it (flag 2350 when it reads the adjusted 100), then a story write and a kill, an NPC's alignment twice then a kill,
+            // and a flag write before and a damage after it.
+            Write("scr/00950adjustread.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))),
+                If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00951adjuststorykill.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00952npcadjust.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Attachee, -1), N(300))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Attachee, -1), N(50))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00953flagadjustkill.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2354))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2355))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00954adjustrefused.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-50))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }

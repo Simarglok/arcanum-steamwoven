@@ -670,14 +670,19 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.AdjustStat:
             {
                 // CP12 (0x447220 case 0x89): the stat number, the object, then the number; the object's base stat (0x4B0740) plus the number goes through the stat setter (0x4B0980: a PC or NPC and a stat 0..27 only, then the stat's range). An absent object
-                // (a null handle) does nothing, as the original's `if handle != 0`; a stat or object the host does not model fails the line. Adjustments apply in order after the run (sequential adds clamp each time, as the setter does).
+                // (a null handle) does nothing, as the original's `if handle != 0`; a stat or object the host does not model fails the line. Adjustments apply in order, at their line when the host takes them (ARC-SCRIPT-4364) and otherwise after the run (sequential adds clamp each time, as the setter does).
                 var stat = Get(a, 0);
                 if (OptionalObject(a, 1) is { } who)
                 {
                     if (!AdjustStats.CanAdjustStat(who, stat)) throw new UnansweredStop();
                     var delta = Get(a, 2);
-                    _states.Add(new(ScrStateKind.AdjustStat, who, stat, delta));
-                    _shared.AdjustedStats.Add((who, stat));
+                    // ARC-SCRIPT-4364 (ledger IAT15): applied at its line when the host takes it (a later stat read is the host's own); collected, with the overlay that stops a later read of the stat, otherwise.
+                    var request = new ScrStateRequest(ScrStateKind.AdjustStat, who, stat, delta);
+                    if (!StateAppliedAtAction(request))
+                    {
+                        _states.Add(request);
+                        _shared.AdjustedStats.Add((who, stat));
+                    }
                 }
                 return (Step.Next, 0);
             }
