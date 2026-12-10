@@ -3,7 +3,7 @@ using Arcanum.Scripting.Scr;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4450 (ledger IAT28): the item scripts of the hero's throw over a host that applies at a line, in the original's order. Contract: docs/world/hero-attack-runtime.md (Throw script), docs/research/ledger/scripts.md.
+/// ARC-SCRIPT-4450 (ledger IAT29): the item scripts of the hero's throw over a host that applies at a line, in the original's order. Contract: docs/world/hero-attack-runtime.md (Throw script), docs/research/ledger/scripts.md.
 /// </summary>
 public sealed partial class GameSessionOwner
 {
@@ -11,7 +11,7 @@ public sealed partial class GameSessionOwner
     private (string Source, string Entity)? _liftedThrow;
 
     /// <summary>
-    /// ARC-SCRIPT-4450 (ledger IAT28; exe read 0x573740 → 0x5788C0 → 0x578B80 → 0x578EA0, 0x466E00 → 0x467860, 0x467CB0, 0x43CCA0, 0x4B3C00 → 0x441980, 0x4617F0 → 0x461810 → 0x466640): the original lifts the item first, then the throw runs its script. The lift
+    /// ARC-SCRIPT-4450 (ledger IAT29; exe read 0x573740 → 0x5788C0 → 0x578B80 → 0x578EA0, 0x466E00 → 0x467860, 0x467CB0, 0x43CCA0, 0x4B3C00 → 0x441980, 0x4617F0 → 0x461810 → 0x466640): the original lifts the item first, then the throw runs its script. The lift
     /// takes the item out of its list and its worn place (wield off 25 of a worn place, then remove item 28, the hero as the triggerer, each after the item left), a part of a stack or pile lowers the source (no script of the source) and makes the new object
     /// (no get, no insert), the whole stack or pile destroys the source (its remove item 28 runs, then the new object is made) and the throw script (6) of the lifted item runs last. Here the lift is made as the throw places the item on the hero's tile (the original
     /// holds it on the cursor), the model changes at each step and each script applies every effect group at its line, in action order (<see cref="ItemScriptRuns.AtLine"/>); a later script reads what the earlier ones did. A script never undoes the lift (IAD4): a

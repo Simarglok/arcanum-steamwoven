@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
 
-/// <summary>ARC-SCRIPT-4450 (ledger IAT28): the hero's throw with the shown map's use host answering: the lift is made first (the item leaves its list and its worn place, a split makes its new object, a whole stack or pile its source's remove item first) and the wield-off,
+/// <summary>ARC-SCRIPT-4450 (ledger IAT29): the hero's throw with the shown map's use host answering: the lift is made first (the item leaves its list and its worn place, a split makes its new object, a whole stack or pile its source's remove item first) and the wield-off,
 /// remove-item and throw scripts run at their lines, every effect group in action order (the original's order, 0x573740 → 0x5788C0 → 0x578EA0, 0x467860, 0x4B3C00 → 0x441980); a throw script that declines gives the item back through the pickup's path (get, insert check, insert-item 21 after the
 /// insertion). On main the runs were planned before anything moved: the earlier adjust was collected and the later read of it refused, and a throw script read the hero's gold before the lift.</summary>
 public sealed partial class AreaWorldObjectScriptTests
