@@ -139,6 +139,10 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00915goldread.scr", Program(Do(new(ScrCatalogue.Action.AdjustGold, (Player, -1), N(-10))),
                 If(new(ScrCatalogue.Condition.HasGold, (Player, -1), N(385)), nothing, setFlag), Do(RunDefault)));
             Write("scr/00916slotkill.scr", Program(Do(new(ScrCatalogue.Action.ChangeScript, (PortalInVicinity, -1), N(ScrPoint.Use), N(999))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            // 918: a once-guard local flag, a flag write, then a queue slide the heartbeat host refuses; 919 and 920: a PC variable and a PC flag (the hero's, focus kind 21) written before a kill.
+            Write("scr/00918refused.scr", Program(Do(new(ScrCatalogue.Action.SetLocalFlag, N(0))), Do(setFlag), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(RunDefault)));
+            Write("scr/00919pcvarkill.scr", Program(Do(new(ScrCatalogue.Action.Assign, ((byte)ScrValueKind.PcVariable, (21 << 16) | 3), N(9))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
+            Write("scr/00920pcflagkill.scr", Program(Do(new(ScrCatalogue.Action.Assign, ((byte)ScrValueKind.PcFlag, (21 << 16) | 4), N(1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00917variablekill.scr", Program(Do(new(ScrCatalogue.Action.Assign, (GlobalVar, 6), N(3))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);

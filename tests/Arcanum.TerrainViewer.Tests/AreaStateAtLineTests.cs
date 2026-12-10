@@ -149,4 +149,39 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(0, Effects(run).ObjectStates.Count);
         });
     }
+
+    [TestMethod]
+    public void A_pc_variable_and_a_pc_flag_apply_at_their_line_before_the_kill_after_them()
+    {
+        WithContent(content =>
+        {
+            foreach (var script in new[] { 919, 920 })
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                var npc = Row(2, NpcType, ScrPoint.Heartbeat, script);
+                var atKill = new List<bool>();
+                var world = World() with { Kill = _ => { atKill.Add(script == 919 ? session.QueryPcVariable(3) == 9 : session.QueryPcFlag(4)); return true; } };
+                var run = new AreaUseScriptHost(session, 1, [npc], [], content, world).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+                CollectionAssert.AreEqual(new[] { true }, atKill, $"script {script}: written before the kill's line ran");
+                AssertNothingCollected(run);
+            }
+        });
+    }
+
+    // Review of #4359: a run refused after a write applied at its line keeps the write, so its own slot (the once-guard local flag) is stored too, or every later run would apply the write again.
+    [TestMethod]
+    public void A_refused_run_still_stores_its_own_slot_when_a_write_applied_at_its_line()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(2, NpcType, ScrPoint.Heartbeat, 918);
+            var host = Host(session, content, null, npc);
+            var run = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, run.Outcome, run.Detail);
+            Assert.IsTrue(host.GlobalFlag(AtLineFlag), "the flag applied at its line");
+            Assert.AreEqual(1u, host.Slot(new ScrObjectRef(1, AreaUseScriptHost.EntityId(npc)), ScrPoint.Heartbeat)!.Value.LocalFlags & 1, "the local flag is stored");
+        });
+    }
 }

@@ -1249,7 +1249,7 @@ internal sealed class ScrInterpreter
                 {
                     // ARC-SCRIPT-4359 (IAT13): applied at its line, the story state the later lines read is the host's own.
                     var raised = _options.ApplyStateAtAction is not null && !StateWritesCollected() && _options.ApplyStateAtAction(new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), value));
-                    if (raised) _storyBefore = _story = value; else _story = value;
+                    if (raised) _storyBefore = _story = null; else _story = value;
                 }
                 return (Step.Next, 0);
             }
