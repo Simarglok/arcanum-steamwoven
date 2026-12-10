@@ -2838,6 +2838,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             if (atLineFailed is { } failedAtLine)
             {
+                // ARC-SCRIPT-4377: the reason the applier gave at the line is the refusal's; the reset above is for the run's own finish, not for a failure of its lines.
+                _applyRefused = immediate!.FailedWhy;
                 // The request applied in part at its line: the rest of the run is left unapplied, as a refused run's.
                 RefusedRequest = failedAtLine;
                 finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {(failedAtLine is ScrObjectStateRequest failedState ? $"{failedState.Change} of {failedState.Object.Code}" : failedAtLine is ScrCreateRequest failedCreation ? $"create object {failedCreation.Prototype} near {failedCreation.Near.Code}" : failedAtLine is ScrWriteback failedSlot ? $"the slot of point {failedSlot.Point} of {failedSlot.Attachee?.Code ?? "no object"}" : failedAtLine is ScrEffects ? "a flag, variable, story or quest write" : "a request")} failed at its line");
@@ -2852,8 +2854,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // A run that ended before its bracket (refused early) leaves no at-line line behind in the long-lived list.
         if (removalFrom is { } mark && _removalMessages.Count > mark) _removalMessages.RemoveRange(mark, _removalMessages.Count - mark);
         // ARC-SCRIPT-4359 (review): a run refused after some of its effects applied at their line keeps them (IAD4), so its own slot (its once-guard local flags and counters) is stored too, or the next run would apply them again.
-        if (immediate?.Applied == true && finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.Refused
-            && run.Effects.Writeback is { } ownSlot && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
+        if (immediate?.Applied == true && (finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.Refused || run.StoppedSlot is not null)
+            // ARC-SCRIPT-4377: a run a call ended (an unreadable callee, the call bound) collects no effects, but what applied at its lines stands, so the slot it had reached is stored too (IAD4)
+            && (run.Effects.Writeback ?? run.StoppedSlot) is { } ownSlot
             // a tile or sector run's writeback names no attachee (its placed slot); an attachee destroyed or removed by the run keeps none
             && !(_itemUse is { } usedGone && ownSlot.Attachee == usedGone && _session.IsItemDestroyed(usedGone.Code)) // ARC-SCRIPT-4372 (review F2, ARC-SCRIPT-1481): the item in use that the run destroyed keeps no slot
             && (ownSlot.Attachee is not { } ownerOfSlot || !AlreadyDestroyed(ownerOfSlot) && !(SessionCreatedObject.KindOf(ownerOfSlot.Code) == SessionCreatedKind.Critter && _session.QueryCreatedObject(ownerOfSlot.Code) is null)))
@@ -3154,6 +3157,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         public int RemovalFrom { get; } = removalFrom;
         public object? Failed { get; set; }
+        /// <summary>ARC-SCRIPT-4377: the reason the applier gave for the request that failed at its line, when it gave one.</summary>
+        public string? FailedWhy { get; set; }
         /// <summary>Whether anything of the run applied at its line (a refused run then still stores its own slot, see Finish).</summary>
         public bool Applied { get; set; }
     }
@@ -3207,6 +3212,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         public ScrRunOptions Options { get; }
         public bool Applied => _scope.Applied;
         public bool Failed => _scope.Failed is not null;
+        /// <summary>ARC-SCRIPT-4377: the applier's reason for the request that failed at its line, when it gave one.</summary>
+        public string? FailedWhy => _scope.FailedWhy;
 
         public void Dispose()
         {
@@ -3263,8 +3270,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-4360 (IAT14): an add effect or a remove effect is planned by the finish's own check and applied by its applier; one the host cannot take is collected and refuses the run at its finish.
         if (fragment.EffectChanges.Count > 0 && EffectChangeRefusal(fragment.EffectChanges) is not null) { RefusedRequest = null; return false; }
         scope.Applied = true;
-        if (ScrEffectApplier.ApplyState(_session, fragment, IsPc, addAward, BlessingEffects, AdjustNpcStat) is not null
-            || ScrEffectApplier.ApplyEffectChanges(_session, fragment, IsPc, EffectDefinition, NpcEffectTarget) is not null) scope.Failed ??= fragment;
+        var why = ScrEffectApplier.ApplyState(_session, fragment, IsPc, addAward, BlessingEffects, AdjustNpcStat) ?? ScrEffectApplier.ApplyEffectChanges(_session, fragment, IsPc, EffectDefinition, NpcEffectTarget);
+        if (why is not null && scope.Failed is null) (scope.Failed, scope.FailedWhy) = (fragment, why);
         return true;
     }
 

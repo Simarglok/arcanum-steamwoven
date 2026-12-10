@@ -644,6 +644,7 @@ src/Arcanum.World/AreaCompanionOrders.cs,Issue,pending,
 src/Arcanum.World/AreaCompanionRoster.cs,Facts,exempt,host
 src/Arcanum.World/AreaCompanions.cs,JumpTo,pending,
 src/Arcanum.World/AreaContainerLoot.cs,Close,pending,
+src/Arcanum.World/AreaContainerOpening.cs,UnlockScript,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickClassLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,SayFollowerLine,exempt,host
@@ -986,7 +987,6 @@ tools/terrain-viewer/Godot/TerrainViewerAreaBarter.cs,BarterPointerStill,pending
 tools/terrain-viewer/Godot/TerrainViewerAreaBarter.cs,FollowerMenuFacts,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerAreaBarter.cs,Gamble,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs,CloseContainer,pending,
-tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs,ContainerUnlockScript,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaContainerPick.cs,AiPickLockTarget,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaEncounters.cs,EncounterSiteNow,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaEncounters.cs,HandleEncounterNotices,exempt,host

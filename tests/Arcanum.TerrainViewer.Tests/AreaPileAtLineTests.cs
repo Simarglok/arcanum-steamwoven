@@ -5,7 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
 
-/// <summary>ARC-SCRIPT-4449 (ledger IAT22, IAT26; exe 0x464830, 0x4658E0): the gold pile moves and the hero's fresh gold pile with the shown map's use host answering. The original runs the source pile's insert-item (21) before the pile is changed, then destroys an
+/// <summary>ARC-SCRIPT-4449 (ledger IAT22, IAT27; exe 0x464830, 0x4658E0): the gold pile moves and the hero's fresh gold pile with the shown map's use host answering. The original runs the source pile's insert-item (21) before the pile is changed, then destroys an
 /// emptied pile (its remove-item 28 runs once it left the holder); the new pile of a hero without gold runs its get (4) before the insert check and its insert-item (21) after the coins are in. Every effect group applies at its line, in action order, and a later
 /// script reads what an earlier one did. On main the runs were planned: the earlier adjust was collected and the later read of it was refused.</summary>
 public sealed partial class AreaWorldObjectScriptTests

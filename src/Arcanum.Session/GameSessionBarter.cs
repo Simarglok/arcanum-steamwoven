@@ -98,7 +98,7 @@ public sealed partial class GameSessionOwner
         string? pile = target?.Entity;
         var report = new CreatedScripts { Defer = true };
         SessionBarterOpenResult RefuseKept(InventoryMutationResult kept) => Refuse(kept.Failure) with { Messages = kept.Messages };
-        // ARC-SCRIPT-4449 (ledger IAT26; 0x572640 → 0x464830): over a host that applies at a line the first pile's insert-item (21) runs at its line before the merchant's new pile is made.
+        // ARC-SCRIPT-4449 (ledger IAT27; 0x572640 → 0x464830): over a host that applies at a line the first pile's insert-item (21) runs at its line before the merchant's new pile is made.
         if (insert.Line is not null)
         {
             PileLineInsert(insert, piles[0].Entity, npc);

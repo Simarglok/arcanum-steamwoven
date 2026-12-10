@@ -427,11 +427,11 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     }
 
     /// <summary>ARC-SCRIPT-4369 (review): a run that ends between its dispatch and <see cref="Apply(ScrEffects, TalkRun?)"/> (a changed file, a dialog NPC no speaker here, a cancel) left what applied at its line applied: its own slot is stored (IAD4) and the use host's remove-item lines go, as when it is refused.</summary>
-    internal void Abandon(TalkRun? run, ScrEffects effects)
+    internal void Abandon(TalkRun? run, ScrEffects effects, ScrWriteback? stoppedSlot = null)
     {
         if (run is null || run.Closed) return;
         run.Closed = true;
-        try { if (run.Scope.Applied) KeepOwnSlot(effects); }
+        try { if (run.Scope.Applied) KeepOwnSlot(effects.Writeback ?? stoppedSlot); }
         finally { run.Use.EndTalkRun(run.Scope); }
     }
 
@@ -472,25 +472,26 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
 
     /// <summary>ARC-SCRIPT-4369: <see cref="Apply(ScrEffects)"/> for a run whose effects applied at their line (<see cref="RunOptions(ScrAdmissionSet, out TalkRun?)"/>): the effects left collected are applied as before, a request that
     /// failed at its line refuses the run, and a run refused after something applied at its line stores its own slot (the once-guard flags of what already took effect), as a use run's finish does (IAD4).</summary>
-    internal bool Apply(ScrEffects effects, TalkRun? run)
+    internal bool Apply(ScrEffects effects, TalkRun? run, ScrWriteback? stoppedSlot = null)
     {
         ResetRejection();
         if (run is not null) run.Closed = true;
         try
         {
             var ok = run?.Scope.Failed is { } failed
-                ? Reject("an effect failed at its line", failed is ScrObjectStateRequest state ? $"{state.Change} of {state.Object.Code} failed at its line" : $"{failed.GetType().Name} failed at its line", effects.OriginOf(failed))
+                ? Reject("an effect failed at its line", failed is ScrObjectStateRequest state ? $"{state.Change} of {state.Object.Code} failed at its line" : $"{failed.GetType().Name} failed at its line" + (run.Scope.FailedWhy is { } why ? $": {why}" : ""), effects.OriginOf(failed))
                 : ApplyCore(effects);
-            if (!ok && run?.Scope.Applied == true) KeepOwnSlot(effects);
+            // ARC-SCRIPT-4377: a run a call ended (an unreadable callee, the call bound) collects no effects, but what applied at its lines stands, so the slot it had reached is stored too
+            if ((!ok || stoppedSlot is not null) && run?.Scope.Applied == true) KeepOwnSlot(effects.Writeback ?? stoppedSlot);
             return ok;
         }
         finally { run?.Use.EndTalkRun(run.Scope); }
     }
 
     // ARC-SCRIPT-4369 (IAD4): the run's own slot of a run refused after part of it applied (the speaker's use slot through the use host, or the dialog slot as map changes); a slot that cannot be placed stays as it was.
-    private void KeepOwnSlot(ScrEffects effects)
+    private void KeepOwnSlot(ScrWriteback? ownSlot)
     {
-        if (effects.Writeback is not { } writeback) return;
+        if (ownSlot is not { } writeback) return;
         if (writeback is { Source: ScrSource.Object, Point: ScrPoint.Use })
         {
             if (Queries is { } use && use.CanWriteUseSlot(writeback)) use.WriteUseSlot(writeback);

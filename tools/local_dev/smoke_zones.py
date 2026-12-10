@@ -43,7 +43,7 @@ class Zone:
 ZONES: dict[str, Zone] = {zone.name: zone for zone in (
     Zone(CORE, "every cheap stage, grouped into a few processes by configuration"),
     Zone(WALK, "the walk over the main map's window moves (a sample of about 1 minute, the whole route with --all: about 6 minutes)", stages=("walk",)),
-    Zone(CONTAINER_CLICK, "containers of the town window clicked as the player does (a sample of about 2 minutes, every container with --all: about 10 minutes)",
+    Zone(CONTAINER_CLICK, "containers of the town window clicked as the player does (a sample of 3 containers, under a minute; every container with --all: about 10 minutes; the open rules of every container are the headless QuestScenarioContainerRealDataTests)",
          stages=("container-click",)),
     Zone(CRASH_SITE, "the Crash Site smoke: the pinned exterior and the cave", crash_site=True),
     Zone(CENSUS, "a windowed sample of three maps (the main map, the Crash Site cave, K'na Tha) opened in turn for texture and art preparation and frame stalls; the whole catalogue runs headless in AreaMapCensusRealDataTests (ARC-DEV-4416)", stages=("census",)),

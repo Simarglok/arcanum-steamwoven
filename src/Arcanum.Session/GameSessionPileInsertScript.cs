@@ -16,7 +16,7 @@ public sealed partial class GameSessionOwner
         /// <summary>The result of the committed move: the script's run, its prints and its runs, as the item moves report them.</summary>
         internal InventoryMutationResult Result(InventoryMutationResult moved)
         {
-            // ARC-SCRIPT-4449 (ledger IAT26): over a host that applies at a line the insert-item run (21) already ran at its line, before the move (the original's order); the removal (28) runs now, after the pile left its holder.
+            // ARC-SCRIPT-4449 (ledger IAT27): over a host that applies at a line the insert-item run (21) already ran at its line, before the move (the original's order); the removal (28) runs now, after the pile left its holder.
             if (Line is not null) return Line(moved);
             if (Runs is null) return moved;
             // ARC-SCRIPT-2900: the runs of the standing host (the caller gave none) send their lines to the host's output, once the move is applied.
@@ -56,7 +56,7 @@ public sealed partial class GameSessionOwner
         scripts = ResolveItemScripts(scripts, out var standing);
         bool Shown(string pile, int point) => !Scripted(pile, point) || MadeHas(pile, point) || _inventory.Seeds.TryGetValue(_actor.Map, out var shown) && Has(shown, pile, point);
         if (scripts is null || scripted.Any(pile => !Shown(pile, SessionScriptPoint.InsertItem) || removedFrom is not null && !Shown(pile, SessionScriptPoint.RemoveItem))) return new(GameSessionFailure.ItemScriptUnsupported, null, null);
-        // ARC-SCRIPT-4449 (ledger IAT26): over the shown map's use host the runs apply every effect group at its line. The original runs the source pile's insert-item (21) before the pile is changed (0x464830, 0x4658E0), then destroys an emptied pile (the removal runs 28 once it left its holder).
+        // ARC-SCRIPT-4449 (ledger IAT27): over the shown map's use host the runs apply every effect group at its line. The original runs the source pile's insert-item (21) before the pile is changed (0x464830, 0x4658E0), then destroys an emptied pile (the removal runs 28 once it left its holder).
         if (scripts.AppliesAtLine(_actor.Map.RuntimeMap)) return probe ? PileInsert.None : PileAtLine(scripts, standing, scripted, triggerer, npcTriggerer, removedFrom, stepwise);
         var (revision, map, seeds, flagVersion) = (_revision, _actor.Map, _inventory.SeedGeneration, _flags.Version);
         var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, scripted.ToDictionary(pile => pile, _ => 0, StringComparer.Ordinal)) { WearerOnly = true, NpcTriggerer = npcTriggerer };
@@ -128,7 +128,7 @@ public sealed partial class GameSessionOwner
     private bool PileHasAt(string pile, int point) => pile == SessionHeroGrid.GoldEntity ? WithHeroGoldObject(() => PileHas(pile, point)) : PileHas(pile, point);
 
     /// <summary>
-    /// ARC-SCRIPT-4449 (ledger IAT26): the runs of a pile move over a host that applies at a line. The insert-item script (21) of a source pile runs now, applying every effect group at its line, with nothing of the move made (as the original's gold and ammunition moves run it, ledger IAT26); the caller then makes the move
+    /// ARC-SCRIPT-4449 (ledger IAT27): the runs of a pile move over a host that applies at a line. The insert-item script (21) of a source pile runs now, applying every effect group at its line, with nothing of the move made (as the original's gold and ammunition moves run it, ledger IAT27); the caller then makes the move
     /// and <see cref="PileInsert.Result"/> runs the removal (28) of a pile the move emptied (after it left its holder) and ends the runs (<see cref="ItemScriptRuns.FinishAtLine"/>). A refusal after lines applied keeps them (<see cref="GateKept"/>). With <paramref name="stepwise"/> (several piles:
     /// the barter window's opening, whose original loop finishes each pile before it looks for the next) the caller steps each pile's 21 and 28 itself with <see cref="PileStep"/> and ends with <see cref="PileAtLineEnded"/>.
     /// </summary>

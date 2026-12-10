@@ -8,7 +8,7 @@ namespace Arcanum.Session;
 public sealed partial class GameSessionOwner
 {
     // The runs of the hero's new gold pile between the get script and the commit (the pile's scripts are its prototype's array; the pile has no entity of its own yet: it answers as the fixed SessionHeroGrid.GoldEntity while they run).
-    // AtLine (ARC-SCRIPT-4449, ledger IAT26): over a host that applies at a line the get script already ran at its line, the pile's insert-item script runs at its line after the move (EndFreshHeroGold), and nothing is planned.
+    // AtLine (ARC-SCRIPT-4449, ledger IAT27): over a host that applies at a line the get script already ran at its line, the pile's insert-item script runs at its line after the move (EndFreshHeroGold), and nothing is planned.
     private sealed record FreshHeroGold(ItemScriptRuns Runs, bool Declined, bool HasInsert, Func<bool> Stale, bool AtLine = false);
 
     // A refusal after the new pile's get script applied at its line: what the script did stays (IE1, GateKept).
@@ -84,7 +84,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-SCRIPT-4449 (ledger IAT26): over a host that applies at a line the new pile's insert-item script (21) runs at its line once the coins are in (in the hero's list, or the pile lies on the ground and none runs), reading what the move and the get script did;
+    /// ARC-SCRIPT-4449 (ledger IAT27): over a host that applies at a line the new pile's insert-item script (21) runs at its line once the coins are in (in the hero's list, or the pile lies on the ground and none runs), reading what the move and the get script did;
     /// the runs end whole or keep what applied (IAD4). Otherwise the move's result with the new pile's runs, lines and insert-item answer after the source pile's own.
     /// </summary>
     private InventoryMutationResult EndFreshHeroGold(InventoryMutationResult result, FreshHeroGold? pile, ScrRunResult? insertRun, bool taken)
