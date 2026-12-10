@@ -29,6 +29,8 @@ public sealed class AreaThrownItemScriptsTests
     private const int CalleeScript = 721, CalleeFlagScript = 722, CallScript = 723, CallExSelfScript = 724, CallExSelfOverwrittenScript = 725, ChangeOtherPointScript = 726;
     private const int MadeCallScript = 727, MadeCallExScript = 728, MadeChangeOtherScript = 729, MadeChangeRunPointScript = 730, MadeCallExEmptyScript = 731, MadeChangeEmptyScript = 732, ChangeDestroyThenDestroyScript = 733;
     private const int MadePoint = ScrPoint.TakingDamage, MadeEmptyPoint = ScrPoint.Dying, MadeToggleScript = 734, ChangeGetScript = 735, ChangeHitScript = 736;
+    // ARC-SCRIPT-4373 (ledger IAT20): the thrown run's lines apply at their line.
+    private const int KillThenStoryScript = 737, KillThenFlagScript = 738, KillStoryTransformScript = 740, KillThenBadTransformScript = 741;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -150,6 +152,12 @@ public sealed class AreaThrownItemScriptsTests
                 (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{ChangeDestroyThenDestroyScript:D5}changedestroy.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Destroy), (Number, CalleeScript)]),
                 (ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            (byte, int) Extra = ((byte)ScrFocusKind.ExtraObject, 0);
+            Write($"scr/{KillThenStoryScript:D5}killstory.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.SetStoryState, [(Number, 5)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{KillThenFlagScript:D5}killflag.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.SetGlobalFlag, [(Number, 3)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{KillStoryTransformScript:D5}killstorytransform.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.SetStoryState, [(Number, 5)]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]),
+                (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write($"scr/{KillThenBadTransformScript:D5}killbadtransform.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{ChangeGetScript:D5}changeget.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, SessionScriptPoint.Get), (Number, CalleeScript)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{ChangeHitScript:D5}changehit.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Hit), (Number, CalleeScript)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
@@ -168,6 +176,8 @@ public sealed class AreaThrownItemScriptsTests
         public CellCoord? PcCell { get; set; }
         public List<ScrTeleport> Teleported { get; } = [];
         public List<ScrObjectRef> Killed { get; } = [];
+        public Action<ScrObjectRef>? OnKill { get; set; }
+        public List<AreaObjectRecord> Npcs { get; } = [];
         public AreaUseScriptHost? Use { get; private set; }
         /// <summary>ARC-SCRIPT-3658: the script a new critter's prototype holds at <see cref="MadePoint"/> (0: no element); null: the world answers no critter record.</summary>
         public int? CritterScript { get; set; }
@@ -185,9 +195,9 @@ public sealed class AreaThrownItemScriptsTests
                 CritterScript is null ? null : _ => Critter("oid:critter:1", cell));
             var items = new AreaScriptWorld(() => PcCell ?? new(cell.X + 1, cell.Y), _ => false,
                 prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, () => new OpenMap(),
-                HeroTeleportRefusal: _ => null, RequestHeroTeleport: Teleported.Add, Kill: obj => { Killed.Add(obj); return true; },
+                HeroTeleportRefusal: _ => null, RequestHeroTeleport: Teleported.Add, Kill: obj => { Killed.Add(obj); OnKill?.Invoke(obj); return true; },
                 CreatedRow: entity => session.QueryCreatedObject(entity) is { } made ? Critter(entity, made.Cell) : null);
-            Use ??= new AreaUseScriptHost(session, Map, [], [], content, items);
+            Use ??= new AreaUseScriptHost(session, Map, Npcs, [], content, items);
             return new AreaThrownItemScripts(session, new AreaItemScriptHost(session, [], content), world, Use).Run(point, item, cell, target);
         }
     }
@@ -640,8 +650,10 @@ public sealed class AreaThrownItemScriptsTests
         WithRig(ChangeDestroyThenDestroyScript, (session, rig) =>
         {
             var ran = rig.Run();
-            Assert.AreEqual(AreaThrownItemOutcome.Refused, ran.Outcome, ran.Detail);
+            // ARC-SCRIPT-4373 (IAD4): the change script applied at its line (the item keeps the destroy script it wrote); the destroy after it is refused, so the run is Stopped, not Refused.
+            Assert.AreEqual(AreaThrownItemOutcome.Stopped, ran.Outcome, ran.Detail);
             Assert.AreEqual(1, session.QueryPlacedItems().Count);
+            Assert.AreEqual(CalleeScript, session.QueryItemScriptSlot(session.QueryPlacedItems().Single().Entity, ScrPoint.Destroy)?.Script ?? 0);
             return 0;
         });
     }
@@ -945,5 +957,80 @@ public sealed class AreaThrownItemScriptsTests
             Assert.IsTrue(scripts.Any(s => s.Point == ScrPoint.Hit && s.Script > 0), prototype.ToString());
             Assert.IsFalse(scripts.Any(s => s.Point == ScrPoint.Destroy && s.Script > 0), prototype.ToString());
         }
+    }
+
+    // ARC-SCRIPT-4373 (ledger IAT20): a thrown item's run is an immediate run of the use host. On main its effects were applied together at the finish, the state groups before the object states, and the interpreter's overlays were written.
+    // An NPC of the shown map for the extra object of a throw (the target a kill names).
+    private static string AddTarget(Rig rig, CellCoord near)
+    {
+        var npc = AreaAiHostRebindTests.NpcWith(new("npc", Map, AreaSourceKind.Mobile, null, 0, 0, "5001", 0), new(near.X + 2, near.Y), (1, 1));
+        rig.Npcs.Add(npc);
+        return AreaUseScriptHost.EntityId(npc);
+    }
+
+    [TestMethod]
+    public void A_kill_before_a_story_write_applies_at_its_line_before_the_story_is_raised()
+    {
+        WithRig(KillThenStoryScript, (session, rig) =>
+        {
+            var before = session.QueryStoryState();
+            var storyAtKill = new List<int>();
+            rig.OnKill = _ => storyAtKill.Add(session.QueryStoryState());
+            var ran = rig.Run(target: AddTarget(rig, session.QueryPlacedItems().Single().Cell));
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            CollectionAssert.AreEqual(new[] { before }, storyAtKill, "the kill ran before the story write, in action order");
+            Assert.AreEqual(Math.Max(before, 5), session.QueryStoryState());
+            Assert.AreEqual(0, ran.Run!.Effects.ObjectStates.Count, "the kill applied at its line, not collected");
+            Assert.AreEqual(0, ran.Run.Effects.States.Count, "the story write applied at its line, not collected");
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_kill_before_a_global_flag_write_sees_the_flag_unset()
+    {
+        WithRig(KillThenFlagScript, (session, rig) =>
+        {
+            var flagAtKill = new List<bool>();
+            rig.OnKill = _ => flagAtKill.Add(Flag(session, 3));
+            var ran = rig.Run(target: AddTarget(rig, session.QueryPlacedItems().Single().Cell));
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            CollectionAssert.AreEqual(new[] { false }, flagAtKill, "the kill ran before the flag write, in action order");
+            Assert.IsTrue(Flag(session, 3));
+            Assert.AreEqual(0, ran.Run!.Effects.ObjectStates.Count + ran.Run.Effects.GlobalFlags.Count, "both applied at their line, none collected");
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void The_lines_before_a_transform_apply_at_their_line_and_the_transform_after_them()
+    {
+        WithRig(KillStoryTransformScript, (session, rig) =>
+        {
+            var before = session.QueryStoryState();
+            var (storyAtKill, madeAtKill) = (new List<int>(), new List<int>());
+            rig.OnKill = _ => { storyAtKill.Add(session.QueryStoryState()); madeAtKill.Add(rig.Made.Count); };
+            var ran = rig.Run(target: AddTarget(rig, session.QueryPlacedItems().Single().Cell));
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            CollectionAssert.AreEqual(new[] { before }, storyAtKill);
+            CollectionAssert.AreEqual(new[] { 0 }, madeAtKill, "the critter is made after the kill");
+            Assert.IsNotNull(ran.Critter);
+            Assert.AreEqual(Math.Max(before, 5), session.QueryStoryState());
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void A_transform_the_host_refuses_leaves_the_lines_before_it_applied_and_the_run_stopped()
+    {
+        WithRig(KillThenBadTransformScript, (session, rig) =>
+        {
+            rig.CritterPrototypes = false;
+            var ran = rig.Run(target: AddTarget(rig, session.QueryPlacedItems().Single().Cell));
+            Assert.AreEqual(AreaThrownItemOutcome.Stopped, ran.Outcome, ran.Detail);
+            Assert.AreEqual(1, rig.Killed.Count, "the kill applied at its line before the refused transform (IAD4)");
+            Assert.IsNull(ran.Critter);
+            return 0;
+        });
     }
 }

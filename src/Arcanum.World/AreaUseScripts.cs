@@ -159,6 +159,9 @@ public sealed record AreaScriptedUse(AreaScriptedUseOutcome Outcome, ScrTeleport
     /// <see cref="AreaScriptedUseOutcome.NoTeleport"/> with no run.</summary>
     public AreaTrapMeeting? Trap { get; init; }
 
+    /// <summary>ARC-SCRIPT-4372 (IAD4): whether an immediate run applied something at its line before the finish (a refused run then keeps those effects). False for a run that applied nothing.</summary>
+    public bool AppliedAtLine { get; init; }
+
     /// <summary>ARC-SCRIPT-046: the conversation a tile or sector script asked for (its own or a called script's dialog action, which
     /// the original starts between the PC and the action's attachee, an NPC of the shown map), with the run's other effects applied and
     /// no teleport; the caller opens it. Null for every other run.</summary>
@@ -334,11 +337,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // It stays set during runs nested in the apply (a destroy point), whose requests would have to read like the thrown run's own to be taken for them.
     private ThrownApply? _thrown;
 
-    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply, Func<int, ScrSlot?> loadedAt, bool destroyScript)
+    private sealed class ThrownApply(ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> apply, Func<int, ScrSlot?> loadedAt, Func<bool> destroyScript)
     {
         public ScrObjectRef Item => item;
         public ScrSlot? LoadedAt(int point) => loadedAt(point);
-        public bool HasDestroyScript => destroyScript;
+        public bool HasDestroyScript => destroyScript();
         public CellCoord Tile => tile;
         public bool Owns(ScrObjectStateRequest request) => own.Contains(request);
         public bool Apply(ScrObjectStateRequest request) => apply(request);
@@ -353,25 +356,53 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <c>Started</c> is whether the apply began: a result that is no success then left the earlier steps applied.
     /// </summary>
     internal (AreaScriptedUse Result, bool Started) ApplyThrownRun(ScrRunResult run, ScrObjectRef item, CellCoord tile, IReadOnlySet<ScrObjectStateRequest> own, Func<ScrObjectStateRequest, bool> applyOwn,
-        ScrSlot? loaded, Func<int, ScrSlot?> loadedAt, bool destroyScript)
+        ScrSlot? loaded, Func<int, ScrSlot?> loadedAt, bool destroyScript, ThrownImmediate? immediate = null)
     {
         if (_content is null)
         {
             ScrRefusalRecord.Shared.RejectEffects(run.Script ?? 0, run.Point, ScrRefusalRecord.CurrentHost, "no script content");
             return (new(AreaScriptedUseOutcome.ContentUnavailable, null, [], run, $"script {run.Script}: no script content"), false);
         }
-        var thrown = new ThrownApply(item, tile, own, applyOwn, loadedAt, destroyScript);
+        var thrown = new ThrownApply(item, tile, own, applyOwn, loadedAt, () => destroyScript);
         var previous = _thrown;
         _thrown = thrown;
         try
         {
-            var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), writeback => WriteThrownSlot(writeback, item, run.Point, loaded), item);
+            var finished = Finish(run, teleport => ItemTeleportRefusal([teleport]), writeback => WriteThrownSlot(writeback, item, run.Point, loaded), item, immediate: immediate?.Scope);
             // Only a run that ended the item keeps its landing cell: an item that lives on may move and end elsewhere.
             if (_session.IsItemDestroyed(item.Code)) _thrownCells[item.Code] = tile;
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
-            return (finished, thrown.Reached);
+            return (finished, thrown.Reached || immediate?.Scope.Applied == true);
         }
         finally { _thrown = previous; }
+    }
+
+    /// <summary>ARC-SCRIPT-4373 (ledger IAT20): a thrown item's run as one immediate run of this host. <see cref="Options"/> go to the dispatcher: every effect group the earlier parts moved applies at its line through this host's own paths (the thrown item's destroy of itself, its slots and the like read
+    /// <see cref="ThrownApply"/>, set from here until <see cref="Dispose"/>), in action order, up to the run's transform (40), which stays collected, so every later object state, creation, slot, fade and follow is too (a story or flag write still applies at its line) and the thrown-item host applies it with the made critter, as before. <see cref="Scope"/> goes to
+    /// <see cref="ApplyThrownRun"/>, which finishes the run with it. Without script content here the options are plain (the apply then refuses the run, nothing applied).</summary>
+    internal sealed class ThrownImmediate : IDisposable
+    {
+        private readonly Action _restore;
+        internal ThrownImmediate(ScrRunOptions options, ImmediateScope scope, Action restore) => (Options, Scope, _restore) = (options, scope, restore);
+        public ScrRunOptions Options { get; }
+        public ImmediateScope Scope { get; }
+        public void Dispose() => _restore();
+    }
+
+    // ARC-SCRIPT-4373 (review nit): a run that ends before its finish (an unreadable script, a host that could not answer) leaves the remove-item lines of its at-line destroys in the long-lived list: they go with the run, as a finish's do.
+    private void TrimRemovals(int from)
+    {
+        if (_removalMessages.Count > from) _removalMessages.RemoveRange(from, _removalMessages.Count - from);
+    }
+
+    /// <summary>ARC-SCRIPT-4373: starts the immediate run of a thrown item (<see cref="ThrownImmediate"/>). <paramref name="destroyScript"/> reads the item's destroy slot as it stands when asked (a change script of the run may write one before the destroy).</summary>
+    internal ThrownImmediate BeginThrownRun(ScrObjectRef item, CellCoord tile, Func<int, ScrSlot?> loadedAt, Func<bool> destroyScript, ScrRuleProfile rules, ScrAdmissionSet admission)
+    {
+        var previous = _thrown;
+        var scope = new ImmediateScope(_removalMessages.Count);
+        if (_content is null) return new ThrownImmediate(new ScrRunOptions { Rules = rules, Admission = admission }, scope, () => { });
+        _thrown = new ThrownApply(item, tile, new HashSet<ScrObjectStateRequest>(), _ => false, loadedAt, destroyScript);
+        return new ThrownImmediate(ImmediateRun(rules, scope, admission), scope, () => { _thrown = previous; TrimRemovals(scope.RemovalFrom); });
     }
 
     /// <summary>ARC-SCRIPT-3657 (ledger TZ2): one object-state request of a thrown run on the critter its transform made, bound to it: checked now, over the state the earlier steps left, and applied through the one per-request path.
@@ -2616,8 +2647,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-2789: whether the reading of a written item goes on after its use script's run (<see cref="RunItemUse"/>). The original has no refused run: its interpreter runs every script to an end (the dispatcher answers 0 "skip default" or 1 "run default", ledger IU rows) and the
-    /// reading (item use) goes on unless the answer is 0, so a script this host refuses (a command outside the set, a question it cannot answer, a script file it cannot read) is only a gap of the model, never the original's stop. A refused run applied nothing,
-    /// so the reading goes on without its effects (as a door's use and a bed's rest hook go on, <see cref="UseStops"/>, <see cref="AreaBedAnswer.NotModelled"/>); a run that applied goes on with run default and stops with skip default. Effects the host rejected
+    /// reading (item use) goes on unless the answer is 0, so a script this host refuses (a command outside the set, a question it cannot answer, a script file it cannot read) is only a gap of the model, never the original's stop. A refused run applied nothing at the finish (ARC-SCRIPT-4372, IAD4: the lines it applied at their line before the refusal stay applied),
+    /// so the reading goes on without its other effects (as a door's use and a bed's rest hook go on, <see cref="UseStops"/>, <see cref="AreaBedAnswer.NotModelled"/>); a run that applied goes on with run default and stops with skip default. Effects the host rejected
     /// (<see cref="AreaScriptedUseOutcome.EffectsRejected"/>), a changed script file and a refused teleport leave the reading stopped as before: part of the run is known to have been wanted.
     /// </summary>
     public static bool ReadingGoesOn(AreaScriptedUse ran)
@@ -2640,7 +2671,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-020: an item's use script (point 1, item use 0x462CC0; ledger IU rows) with the PC as the user and no target, before
     /// the use goes on: the run's outcome decides (run default lets the use go on, skip default stops it). The item is a row of a
     /// loaded map's inventory (<see cref="AreaInventoryMap"/>), named by its origin map and entity; its use slot is kept as map
-    /// changes there. ARC-SCRIPT-3602 (TT20): a teleport of the hero is checked before anything applies (<see cref="AreaScriptWorld.HeroTeleportRefusal"/>; a refused one, or a host without the seams, leaves the run unapplied, <see cref="AreaScriptedUseOutcome.TeleportRefused"/>) and, once the run applied, queued by the host itself (<see cref="AreaScriptWorld.RequestHeroTeleport"/>; the outcome is <see cref="AreaScriptedUseOutcome.Teleport"/> and the caller queues nothing); the script only records the request, so the use goes on as its answer says. ARC-SCRIPT-1481 (IU2): with a <paramref name="target"/> entity (the PC's, or an NPC of the shown map) that object is the use's target too (the extra object: a right click and the use icon with Shift
+    /// changes there. ARC-SCRIPT-3602 (TT20): a teleport of the hero is checked before anything applies (<see cref="AreaScriptWorld.HeroTeleportRefusal"/>; a refused one, or a host without the seams, leaves the teleport refused and unqueued, <see cref="AreaScriptedUseOutcome.TeleportRefused"/>; the lines before it stay applied, IAD4) and, once the run applied, queued by the host itself (<see cref="AreaScriptWorld.RequestHeroTeleport"/>; the outcome is <see cref="AreaScriptedUseOutcome.Teleport"/> and the caller queues nothing); the script only records the request, so the use goes on as its answer says. ARC-SCRIPT-1481 (IU2): with a <paramref name="target"/> entity (the PC's, or an NPC of the shown map) that object is the use's target too (the extra object: a right click and the use icon with Shift
     /// target the hero, the item cursor a critter; the food use script 30282 heals its extra object).
     /// </summary>
     public AreaScriptedUse RunItemUse(int originMap, string entity, ScrRuleProfile rules, string? target = null, ScrObjectRef? user = null)
@@ -2661,8 +2692,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             if (Row(item) is null && !IsPrototypeItem(item)) return Early(AreaScriptedUseOutcome.Refused, "the item is not a row of a loaded map");
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, item, _itemUser ?? Pc, target is null ? null : target == AreaScriptHost.PcCode ? Pc : new ScrObjectRef(_shownMap, target)), this, new() { Rules = Remember(rules), Admission = Admission });
-            var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, item), item, takesDialog: false);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, item, _itemUser ?? Pc, target is null ? null : target == AreaScriptHost.PcCode ? Pc : new ScrObjectRef(_shownMap, target)), this, ObjectImmediateRun(rules, out var scope));
+            var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, item), item, takesDialog: false, immediate: scope);
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } asked }) _world!.RequestHeroTeleport!(asked);
             return finished;
         }
@@ -2699,6 +2730,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         {
             AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport => ran.Run?.Outcome == ScrOutcome.RunDefault,
             AreaScriptedUseOutcome.TeleportRefused => false,
+            // ARC-SCRIPT-4372 (IAD4, review F1): a refused run that applied lines at their line has done part of the use already (a heal, the item's own destroy): the default use goes on only as the script's own answer says.
+            _ when ran.AppliedAtLine => ran.Run?.Outcome == ScrOutcome.RunDefault,
             _ => true,
         };
     }
@@ -2822,6 +2855,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (immediate?.Applied == true && finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.Refused
             && run.Effects.Writeback is { } ownSlot && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
             // a tile or sector run's writeback names no attachee (its placed slot); an attachee destroyed or removed by the run keeps none
+            && !(_itemUse is { } usedGone && ownSlot.Attachee == usedGone && _session.IsItemDestroyed(usedGone.Code)) // ARC-SCRIPT-4372 (review F2, ARC-SCRIPT-1481): the item in use that the run destroyed keeps no slot
             && (ownSlot.Attachee is not { } ownerOfSlot || !AlreadyDestroyed(ownerOfSlot) && !(SessionCreatedObject.KindOf(ownerOfSlot.Code) == SessionCreatedKind.Critter && _session.QueryCreatedObject(ownerOfSlot.Code) is null)))
             write(ownSlot);
         var refusal = new AreaScriptRefusal(_applyRefused, run.Effects.OriginOf(RefusedRequest));
@@ -2830,7 +2864,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (finished.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused or AreaScriptedUseOutcome.ContentUnavailable
             || finished.Outcome == AreaScriptedUseOutcome.Refused)
             AreaScriptRefusal.Note(run.Script ?? 0, run.Point, finished.Detail, refusal);
-        return finished;
+        return immediate?.Applied == true ? finished with { AppliedAtLine = true } : finished;
     }
 
     // ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TZ50-TZ53): a run of this host with a transform (40) of its attachee. The transform is planned before anything applies (TransformRefusal; a second one or a dialog action beside it is refused too), so
@@ -3108,10 +3142,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         LastReaction = _world!.ScriptReaction!(request.Object.Code, request.Value, request.Change == ScrObjectStateChange.SetReaction);
 
     // ARC-SCRIPT-4090 (ledger NSC1, IAR1-IAR3): the options of an object-point run of this host. Its adjust reaction toward the PC applies inside the action, as the
-    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Item use and deferred-call
-    // runs keep every effect collected, as does an examine probe; the heartbeat, new-sector, tile, sector and slide runs use ImmediateRun.
+    // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Only an examine probe keeps
+    // every effect collected; every run of this host, the item use included (IAT19), uses ImmediateRun.
     /// <summary>ARC-SCRIPT-4370 (ledger IAT17): the options of an object-point run of the plain points (use, trap use, examine, catching thief, caught thief, will KOS, leader sleeping, danger, combat pass, leader killing, unlock, raise) as one immediate run:
-    /// every effect group applies at its line through this host's own paths, in action order, and <paramref name="scope"/> goes to <see cref="Finish"/> as <c>immediate:</c>. ARC-SCRIPT-4371 (IAT18): the points whose finish nests a death or break script (dying, bust, destroy point, taking damage, hit, critical hit, miss, drop, critter hits) use it too; the item-use runs (#4372: this host's `RunItemUse` and the session item host) stay collected.</summary>
+    /// every effect group applies at its line through this host's own paths, in action order, and <paramref name="scope"/> goes to <see cref="Finish"/> as <c>immediate:</c>. ARC-SCRIPT-4371 (IAT18): the points whose finish nests a death or break script (dying, bust, destroy point, taking damage, hit, critical hit, miss, drop, critter hits) use it too; ARC-SCRIPT-4372 (IAT19): so does the item use (`RunItemUse`); the session-level item host is not this host's.</summary>
     private ScrRunOptions ObjectImmediateRun(ScrRuleProfile rules, out ImmediateScope scope) => ImmediateRun(rules, scope = new ImmediateScope(_removalMessages.Count));
 
     /// <summary>ARC-SCRIPT-4358: what one immediate run (heartbeat, new-sector, tile, sector, slide) of this host keeps apart from the others, so a run nested in it (a script an at-line request raised) cannot take or leak its failure: where its
@@ -3208,7 +3242,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (scope.Failed is not null || SlotUnkept(write)) return false;
         scope.Applied = true;
-        if (write.Attachee is not { } owner || !WriteObjectSlot(write, owner)) scope.Failed ??= write;
+        // ARC-SCRIPT-4373: a slot of the thrown item goes through its own writer, as the finish's.
+        if (IsThrownItemSlot(write) ? !WriteThrownSlot(write, _thrown!.Item, write.Point, _thrown.LoadedAt(write.Point))
+            : write.Attachee is not { } owner || !WriteObjectSlot(write, owner)) scope.Failed ??= write;
         return true;
     }
 

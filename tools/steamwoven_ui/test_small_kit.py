@@ -503,9 +503,20 @@ class CutOutTest(unittest.TestCase):
             parts = sk.ink_parts(Path(tmp), sheet, b, None)
         idle, pressed = parts[f"plate.{b.name}"], parts[f"plate.{b.name}_pressed"]
         self.assertEqual(idle.data[3::4], pressed.data[3::4])
-        self.assertEqual(idle.pixel(33, 39)[:3], (120, 85, 30))
+        self.assertEqual(idle.pixel(33, 39)[:3], sk.INK_REST, "the rest colour, not the original's lighter ink cells (ARC-UI-4330)")
         self.assertEqual(pressed.pixel(33, 39)[:3], (30, 5, 0))
         self.assertEqual(idle.pixel(1, 1)[3], 0)
+
+    def test_moved_ink_keeps_its_colour_and_alpha_and_refuses_to_leave_the_canvas(self):
+        image = sk.Image.blank(10, 10)
+        for y, x in ((4, 4), (4, 5), (5, 4), (5, 5)):
+            image.data[(y * 10 + x) * 4:(y * 10 + x) * 4 + 4] = bytes((9, 8, 7, 255))
+        out = sk.moved(image, 2, 1.5, (1, 2, 3))
+        self.assertEqual(out.pixel(6, 5)[:3], (1, 2, 3))
+        self.assertEqual(out.pixel(6, 5)[3], 128, "half a pixel down is a half-weight row")
+        self.assertEqual(out.pixel(4, 5)[3], 0)
+        with self.assertRaises(sk.SmallError):
+            sk.moved(image, 7, 0, (1, 2, 3))
 
     def test_the_trim_cuts_to_the_line_and_fills_the_notch_under_it(self):
         sheet = flat_frame(20, 120, (255, 255, 255))
