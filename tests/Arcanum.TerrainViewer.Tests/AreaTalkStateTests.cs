@@ -914,7 +914,6 @@ public sealed class AreaTalkStateTests
         });
     }
 
-    // ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TZ50-TZ53): the use host's own runs apply a transform of a placed NPC.
     // ARC-SCRIPT-4369 (ledger IAT16, NSC1): a dialog run's kill applies at its line, between the flags around it, through the use host's path; the run leaves nothing collected for Apply.
     private static ScrRunResult RunAtLine(Talk talk, out AreaScriptHost.TalkRun? atLine) =>
         ScrDispatcher.RunObject(new(ScrPoint.Dialog, talk.Host.Object(talk.Speaker), talk.Host.Pc, null), talk.Host, talk.Host.RunOptions(talk.Host.RunAdmission, out atLine));
@@ -983,6 +982,22 @@ public sealed class AreaTalkStateTests
         });
     }
 
+    // ARC-SCRIPT-4369 (review): a run that ends before Apply (a changed file, a dialog NPC no speaker here, a cancel) stores its own slot once something applied at its line, and Apply after it does nothing more.
+    [TestMethod]
+    public void A_dialog_run_abandoned_before_apply_stores_its_own_slot_once()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 962, tune: w => w with { Kill = _ => true });
+            var run = RunAtLine(talk, out var atLine);
+            var attachee = talk.Host.Object(talk.Speaker);
+            talk.Host.Abandon(atLine, run.Effects);
+            Assert.AreEqual(1L << 3, talk.Host.Slot(attachee, ScrPoint.Dialog)!.Value.LocalFlags & (1L << 3), "the local flag the run set before the kill is stored");
+            Assert.IsTrue(atLine!.Closed);
+        });
+    }
+
+    // ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TZ50-TZ53): the use host's own runs apply a transform of a placed NPC.
     private static string Entity(Talk talk) => AreaConversationState.EntityId(talk.Speaker.Row);
 
     [TestMethod]

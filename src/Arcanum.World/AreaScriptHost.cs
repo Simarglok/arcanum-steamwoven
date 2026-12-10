@@ -422,6 +422,17 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     {
         public AreaUseScriptHost Use { get; } = use;
         public AreaUseScriptHost.ImmediateScope Scope { get; } = scope;
+        /// <summary>Set when <see cref="Apply(ScrEffects, TalkRun?)"/> or <see cref="Abandon"/> ended the run.</summary>
+        public bool Closed { get; set; }
+    }
+
+    /// <summary>ARC-SCRIPT-4369 (review): a run that ends between its dispatch and <see cref="Apply(ScrEffects, TalkRun?)"/> (a changed file, a dialog NPC no speaker here, a cancel) left what applied at its line applied: its own slot is stored (IAD4) and the use host's remove-item lines go, as when it is refused.</summary>
+    internal void Abandon(TalkRun? run, ScrEffects effects)
+    {
+        if (run is null || run.Closed) return;
+        run.Closed = true;
+        try { if (run.Scope.Applied) KeepOwnSlot(effects); }
+        finally { run.Use.EndTalkRun(run.Scope); }
     }
 
     internal ScrRunOptions RunOptions(ScrAdmissionSet admission) => RunOptions(admission, out _);
@@ -464,6 +475,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     internal bool Apply(ScrEffects effects, TalkRun? run)
     {
         ResetRejection();
+        if (run is not null) run.Closed = true;
         try
         {
             var ok = run?.Scope.Failed is { } failed
