@@ -644,6 +644,7 @@ src/Arcanum.World/AreaCompanionOrders.cs,Issue,pending,
 src/Arcanum.World/AreaCompanionRoster.cs,Facts,exempt,host
 src/Arcanum.World/AreaCompanions.cs,JumpTo,pending,
 src/Arcanum.World/AreaContainerLoot.cs,Close,pending,
+src/Arcanum.World/AreaContainerOpening.cs,UnlockScript,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickClassLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,SayFollowerLine,exempt,host
