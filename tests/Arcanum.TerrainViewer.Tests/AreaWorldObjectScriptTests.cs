@@ -173,6 +173,14 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00954adjustrefused.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-50))), Do(RunDefault)));
             // ARC-SCRIPT-4372 (IAT19): 955, the item-use run's own kill: adjust stat, story write, then a kill of the extra object (the item cursor's target).
             Write("scr/00955adjuststorykillextra.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-200))), Do(new(ScrCatalogue.Action.SetStoryState, N(5))), Do(new(ScrCatalogue.Action.Kill, ((byte)12, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4395 (IAT23): the hero's equipment moves. 961 adjusts the hero's alignment by -100; 962 reads it and sets the flag when it reads 200 (from 300 after one 961); 963 reads the hero's vitals and sets the flag when the
+            // maximum is at least 1; 964 adjusts by -50 and queues a slide (refused in an item run); 966 adjusts by +10.
+            Write("scr/00961alignminus100.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-100))), Do(RunDefault)));
+            Write("scr/00962readalign200.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))), If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(200)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00963readvitals.scr", Program(Do(new(ScrCatalogue.Action.GetHitPoints, (Player, -1), (Local, 4), (Local, 5))), If(new(ScrCatalogue.Condition.LessOrEqual, N(1), (Local, 5)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00964adjustslide.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(-50))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(RunDefault)));
+            Write("scr/00967destroyself.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7012), (Player, -1))), Do(RunDefault)));
+            Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
