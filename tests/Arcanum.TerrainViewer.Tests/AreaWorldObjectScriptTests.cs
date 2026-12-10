@@ -460,20 +460,19 @@ public sealed partial class AreaWorldObjectScriptTests
         });
     }
 
+    // ARC-SCRIPT-4370 (IAT17): a use run applies each at its line against the state the earlier line left (it collected them and was refused before), so the same two actions run in order (the second finds no item left).
     [TestMethod]
-    public void Two_item_actions_on_one_holder_and_name_leave_a_collecting_run_unapplied_as_the_second_is_not_planned_against_the_first()
+    public void Two_item_actions_on_one_holder_and_name_of_a_use_run_apply_in_order()
     {
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
             var npc = Row(2, NpcType, ScrPoint.Use, 855);
-            SeedNpc(session, npc);
-            var version = session.Version;
-            // A use run collects every effect for the finish, which plans them against the state before the run.
+            var entity = SeedNpc(session, npc);
             var run = Host(session, content, null, npc).Run(npc, session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, run.Outcome, run.Detail);
-            Assert.AreEqual(version, session.Version, "nothing applied");
-            Assert.IsFalse(session.IsItemDestroyed("ring"));
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.AreEqual(0, run.Run!.Effects.ObjectStates.Count);
+            CollectionAssert.AreEqual(new[] { "sword" }, session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Select(item => item.Entity).ToArray(), "the first destroy took the ring, the second found none");
         });
     }
 
@@ -494,17 +493,17 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     [TestMethod]
-    public void A_transfer_and_its_reverse_of_one_item_name_leave_a_collecting_run_unapplied()
+    public void A_transfer_and_its_reverse_of_one_item_name_of_a_use_run_apply_in_order()
     {
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
             var npc = Row(2, NpcType, ScrPoint.Use, 856);
-            SeedNpc(session, npc);
-            var version = session.Version;
+            var entity = SeedNpc(session, npc);
             var run = Host(session, content, null, npc).Run(npc, session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, run.Outcome, run.Detail);
-            Assert.AreEqual(version, session.Version, "nothing applied");
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.IsFalse(session.QueryPcInventory().Any(item => item.Entity == "ring"), "the ring went to the hero and came back");
+            Assert.IsTrue(session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Any(item => item.Entity == "ring"));
         });
     }
 

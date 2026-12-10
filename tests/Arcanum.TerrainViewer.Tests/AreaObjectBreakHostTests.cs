@@ -486,9 +486,9 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
-    // A destroy point script that cannot be read refuses the whole run before anything applies (the object's script would not run).
+    // A destroy point script that cannot be read refuses the destroy and with it the run (the object's script would not run); ARC-SCRIPT-4370: the line before applied at its line.
     [TestMethod]
-    public void An_unreadable_destroy_point_script_refuses_the_destroy_run_whole()
+    public void An_unreadable_destroy_point_script_refuses_the_destroy_run_at_the_destroy()
     {
         WithContent(content =>
         {
@@ -498,7 +498,7 @@ public sealed class AreaObjectBreakHostTests
             var ran = host.Run(statue, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
             StringAssert.Contains(ran.Detail, "destroy script 836");
-            Assert.IsFalse(host.GlobalFlag(BustFlag), "nothing of the refused run applied");
+            Assert.IsTrue(host.GlobalFlag(BustFlag), "the line before the refused destroy applied at its line");
             Assert.IsFalse(Destroyed(session, statue));
         });
     }
@@ -613,7 +613,7 @@ public sealed class AreaObjectBreakHostTests
 
     // ARC-WORLD-2502: a container of the shown map is destroyed too (its invulnerable items are dropped by the session); a portal is still not modelled: the run is refused whole with the reason.
     [TestMethod]
-    public void A_script_that_destroys_a_container_applies_and_one_that_destroys_a_portal_is_still_refused_whole()
+    public void A_script_that_destroys_a_container_applies_and_one_that_destroys_a_portal_is_still_refused_at_the_destroy()
     {
         WithContent(content =>
         {
@@ -633,7 +633,7 @@ public sealed class AreaObjectBreakHostTests
             var ran = host.Run(door, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
             StringAssert.Contains(ran.Detail, "is not modelled (only an NPC, a scenery, a container, a trap object or a lying item of the shown map)");
-            Assert.IsFalse(host.GlobalFlag(BustFlag), "nothing of the refused run applied");
+            Assert.IsTrue(host.GlobalFlag(BustFlag), "the line before the refused destroy applied at its line (ARC-SCRIPT-4370)");
         });
     }
 
