@@ -91,7 +91,19 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectAmmo(GameSessionFailure.RevisionExhausted);
         // ARC-SCRIPT-2900 (IE3, AM4; 0x4658E0 → 0x43CCA0 → 0x466E00 → 0x467860): the emptied stack is destroyed out of the holder's list, which runs its remove-item script (28) with the holder as the triggerer (the destroy script, point 2, comes first and is not run: #2759).
         // Planned before any write: a stack with the script and no host, a row of another map or a run the session cannot apply refuses the spend whole. The runs commit with the deletion, one revision.
-        var (runs, standing, removalFailure) = removed ? PlanEmptiedRemoval(found.Entity, HeldItemPoints(found.Entity), holder.IsHero ? null : holder.Npc ?? holder.Container, scripts) : (null, false, GameSessionFailure.None);
+        var removalHolder = holder.IsHero ? null : holder.Npc ?? holder.Container;
+        var lineStanding = false;
+        var lineHost = removed ? EmptiedAtLineHost(found.Entity, removalHolder, HeldItemPoints(found.Entity), scripts, out lineStanding) : null;
+        if (lineHost is not null)
+        {
+            // ARC-SCRIPT-4501 (IAT41): over a host that applies at a line 28 runs at its lines while the stack still holds its units (0x4658E0 never sets the field to 0), then the stack is deleted.
+            var (lineRuns, lineFailure) = RunEmptiedAtLine(found.Entity, removalHolder, lineHost, () => DestroyObject(found.Entity));
+            if (_revision != long.MaxValue) Revise();
+            if (lineStanding) DeliverStanding(lineRuns);
+            return new(GameSessionDisposition.Changed, lineFailure, found.Entity, left.Units, true, Version)
+            { Scripts = lineRuns?.Runs ?? [], Messages = lineStanding ? [] : lineRuns?.Messages ?? [] };
+        }
+        var (runs, standing, removalFailure) = removed ? PlanEmptiedRemoval(found.Entity, HeldItemPoints(found.Entity), removalHolder, scripts) : (null, false, GameSessionFailure.None);
         if (removalFailure != GameSessionFailure.None) return RejectAmmo(removalFailure);
         if (_revision == long.MaxValue) return RejectAmmo(GameSessionFailure.RevisionExhausted);
         runs?.Commit();

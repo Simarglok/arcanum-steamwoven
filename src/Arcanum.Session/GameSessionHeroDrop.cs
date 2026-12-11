@@ -163,18 +163,31 @@ public sealed partial class GameSessionOwner
         if (_inventory.Ammo.Count - freed + 1 > _limits.MaxAmmoRecords || _inventory.Held - freed + 1 > _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (NextObjectEntity(SessionObjectOrigin.Made) is not { } entity) return RejectItem(GameSessionFailure.BudgetExceeded);
         // ARC-SCRIPT-2900 (exe read 0x578EA0 → 0x4658E0 → 0x43CCA0 → 0x466E00 → 0x467860): a whole stack's drop destroys the source, which runs its remove-item script (28) with the hero as the triggerer; no drop script (point 5) runs for ammunition.
-        var (runs, standing, removalFailure) = emptied ? PlanEmptiedRemoval(source.Entity, HeldItemPoints(source.Entity), null, scripts) : (null, false, GameSessionFailure.None);
-        if (removalFailure != GameSessionFailure.None) return RejectItem(removalFailure);
-        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        runs?.Commit();
-        if (emptied) DestroyObject(source.Entity);
-        else _inventory.Ammo[source.Entity] = source with { Units = source.Units - count };
+        // ARC-SCRIPT-4501 (IAT41): over a host that applies at a line 28 runs at its lines first (the stack still holds its units), then the source is deleted, then the new stack is made (0x578EA0).
+        var lineStanding = false;
+        var lineHost = emptied ? EmptiedAtLineHost(source.Entity, null, HeldItemPoints(source.Entity), scripts, out lineStanding) : null;
+        ItemScriptRuns? runs; bool standing; var lineFailure = GameSessionFailure.None;
+        if (lineHost is not null)
+        {
+            (runs, lineFailure) = RunEmptiedAtLine(source.Entity, null, lineHost, () => DestroyObject(source.Entity));
+            standing = lineStanding;
+        }
+        else
+        {
+            GameSessionFailure removalFailure;
+            (runs, standing, removalFailure) = emptied ? PlanEmptiedRemoval(source.Entity, HeldItemPoints(source.Entity), null, scripts) : (null, false, GameSessionFailure.None);
+            if (removalFailure != GameSessionFailure.None) return RejectItem(removalFailure);
+            if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+            runs?.Commit();
+            if (emptied) DestroyObject(source.Entity);
+            else _inventory.Ammo[source.Entity] = source with { Units = source.Units - count };
+        }
         var item = CreateMadeItem(new(entity, newStackKind, SessionCreatePlace.HeroList, CreatedWeight(newStackKind.Prototype)));
         _inventory.Ammo[item.Entity] = new(item.Entity, source.AmmoType, count);
         // The placement is the drop's (junk pile, decay) and makes the one revision.
         PlaceHeroItem(item.Entity, cell);
         if (standing) DeliverStanding(runs);
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, item.Entity, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, lineFailure, item.Entity, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
     }
 
     /// <summary>
@@ -207,11 +220,25 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         var weight = CreatedWeight(pileKind.Prototype); // the host callback runs before the first change
         // ARC-SCRIPT-2900: the whole pile's drop destroys it (0x464830 → 0x43CCA0 → 0x466E00 → 0x467860), which runs its remove-item script (28) with the hero as the triggerer; no drop script (point 5) runs for gold.
-        var (runs, standing, removalFailure) = _inventory.Gold == count ? WithHeroGoldObject(() => PlanEmptiedRemoval(SessionHeroGrid.GoldEntity, HeroGoldPoints(), null, scripts)) : (null, false, GameSessionFailure.None);
-        if (removalFailure != GameSessionFailure.None) return RejectItem(removalFailure);
-        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        CommitHeroGoldRuns(runs);
-        _inventory.Gold -= count;
+        // ARC-SCRIPT-4501 (IAT41): over a host that applies at a line 28 runs at its lines first (the pile still holds its coins), then the pile is gone, then the new pile is made.
+        var (lineHost, lineStanding) = _inventory.Gold == count ? WithHeroGoldObject(() => { var host = EmptiedAtLineHost(SessionHeroGrid.GoldEntity, null, HeroGoldPoints(), scripts, out var isStanding); return (host, isStanding); }) : (null, false);
+        ItemScriptRuns? runs; bool standing; var lineFailure = GameSessionFailure.None;
+        if (lineHost is not null)
+        {
+            (runs, lineFailure) = WithHeroGoldObject(() => RunEmptiedAtLine(SessionHeroGrid.GoldEntity, null, lineHost, () => { }));
+            _inventory.Gold = Math.Max(0, _inventory.Gold - count);
+            ForgetHeroGoldSlots();
+            standing = lineStanding;
+        }
+        else
+        {
+            GameSessionFailure removalFailure;
+            (runs, standing, removalFailure) = _inventory.Gold == count ? WithHeroGoldObject(() => PlanEmptiedRemoval(SessionHeroGrid.GoldEntity, HeroGoldPoints(), null, scripts)) : (null, false, GameSessionFailure.None);
+            if (removalFailure != GameSessionFailure.None) return RejectItem(removalFailure);
+            if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+            CommitHeroGoldRuns(runs);
+            _inventory.Gold -= count;
+        }
         var map = _actor.Map;
         CreateMadeItem(new(entity, pileKind, SessionCreatePlace.Ground, weight, 0, null, map, cell, SessionPlacedSource.Made));
         _inventory.Piles[entity] = count;
@@ -220,7 +247,7 @@ public sealed partial class GameSessionOwner
         ScheduleDecay(entity, map);
         Revise();
         if (standing) DeliverStanding(runs);
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, lineFailure, entity, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
     }
 
     /// <summary>
@@ -239,6 +266,17 @@ public sealed partial class GameSessionOwner
         if (_inventory.Gold < count) return RejectItem(GameSessionFailure.GoldShort);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         var emptied = _inventory.Gold == count;
+        // ARC-SCRIPT-4501 (IAT41): over a host that applies at a line 28 runs at its lines while the pile still holds its coins (0x464830 never sets the count to 0; the pile answers as the gold object it is), then the pile is gone.
+        var (lineHost, lineStanding) = emptied ? WithHeroGoldObject(() => { var host = EmptiedAtLineHost(SessionHeroGrid.GoldEntity, null, HeroGoldPoints(), scripts, out var isStanding); return (host, isStanding); }) : (null, false);
+        if (lineHost is not null)
+        {
+            var (lineRuns, lineFailure) = WithHeroGoldObject(() => RunEmptiedAtLine(SessionHeroGrid.GoldEntity, null, lineHost, () => { }));
+            _inventory.Gold = Math.Max(0, _inventory.Gold - (int)count);
+            ForgetHeroGoldSlots();
+            if (_revision != long.MaxValue) Revise();
+            if (lineStanding) DeliverStanding(lineRuns);
+            return new(GameSessionDisposition.Changed, lineFailure, null, null, Version) { Scripts = lineRuns?.Runs ?? [], Messages = lineStanding ? [] : lineRuns?.Messages ?? [] };
+        }
         var (runs, standing, removalFailure) = emptied ? WithHeroGoldObject(() => PlanEmptiedRemoval(SessionHeroGrid.GoldEntity, HeroGoldPoints(), null, scripts)) : (null, false, GameSessionFailure.None);
         if (removalFailure != GameSessionFailure.None) return RejectItem(removalFailure);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
