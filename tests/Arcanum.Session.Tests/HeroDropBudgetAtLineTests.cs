@@ -44,7 +44,7 @@ public sealed class HeroDropBudgetAtLineTests
                 if (done.Failure == GameSessionFailure.None) return limit;
                 last = done.Failure.ToString();
             }
-            catch (Exception) { /* the limit is too small to build the hero */ }
+            catch (AssertFailedException) { /* the limit is too small to build the hero */ }
         }
         throw new InvalidOperationException("no fitting limit " + last);
     }
