@@ -169,10 +169,16 @@ public sealed partial class GameSessionOwner
         ItemScriptRuns? runs; bool standing; var lineFailure = GameSessionFailure.None;
         if (lineHost is not null)
         {
-            (runs, lineFailure) = RunEmptiedAtLine(source.Entity, null, lineHost, () => DestroyObject(source.Entity));
+            // ARC-SCRIPT-4518 (IAT41): the lines may have made items; when the new stack then no longer fits (the original has no such limit and loses no units), the source stays with its units instead of being deleted.
+            var keptSource = false;
+            (runs, lineFailure) = RunEmptiedAtLine(source.Entity, null, lineHost, () =>
+            {
+                if (NextObjectEntity(SessionObjectOrigin.Made) is null || _inventory.Ammo.Count > _limits.MaxAmmoRecords || _inventory.Held > _limits.MaxPcItems) keptSource = true;
+                else DestroyObject(source.Entity);
+            });
             standing = lineStanding;
             // A line that made items took the number peeked above: the new stack takes the next free one (the budgets were checked before the lines).
-            if (NextObjectEntity(SessionObjectOrigin.Made) is not { } next || _inventory.Ammo.Count + 1 > _limits.MaxAmmoRecords || _inventory.Held + 1 > _limits.MaxPcItems)
+            if (keptSource || NextObjectEntity(SessionObjectOrigin.Made) is not { } next || _inventory.Ammo.Count + 1 > _limits.MaxAmmoRecords || _inventory.Held + 1 > _limits.MaxPcItems)
             {
                 if (standing) DeliverStanding(runs);
                 if (_revision != long.MaxValue) Revise();
@@ -234,15 +240,16 @@ public sealed partial class GameSessionOwner
         if (lineHost is not null)
         {
             (runs, lineFailure) = WithHeroGoldObject(() => RunEmptiedAtLine(SessionHeroGrid.GoldEntity, null, lineHost, () => { }));
-            _inventory.Gold = Math.Max(0, _inventory.Gold - count);
-            ForgetHeroGoldSlots();
             standing = lineStanding;
+            // ARC-SCRIPT-4518 (IAT41): when the lines left no room for the new pile (the original has no such limit and loses no coins), the coins stay in the hero's pile.
             if (NextObjectEntity(SessionObjectOrigin.Made) is not { } next || _inventory.Piles.Count >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems)
             {
                 if (standing) DeliverStanding(runs);
                 if (_revision != long.MaxValue) Revise();
                 return new(GameSessionDisposition.Changed, GameSessionFailure.BudgetExceeded, null, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
             }
+            _inventory.Gold = Math.Max(0, _inventory.Gold - count);
+            ForgetHeroGoldSlots();
             entity = next;
         }
         else

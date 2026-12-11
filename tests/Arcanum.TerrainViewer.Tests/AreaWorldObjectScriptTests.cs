@@ -203,6 +203,11 @@ public sealed partial class AreaWorldObjectScriptTests
             // ARC-SCRIPT-4442 (IAT39): 980, a remove-item script that destroys its own item (name 7014).
             Write("scr/00980destroyself14.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7014), (Player, -1))), Do(RunDefault)));
             // ARC-SCRIPT-4500 (IAT40): 985 sets the flag when the triggerer no longer has the item named 7022 (the walk took it out and dropped it before this item's turn); 986 sets it when the triggerer follows the PC no more (the party links go before the walk).
+            // ARC-SCRIPT-4495 (IAT38): 990 and 991 each print their own dialog line 1 (type 4) and play their own script eye candy (30, 31) on the triggerer, then run default.
+            Write("scr/00990printeye.scr", Program(Do(new(ScrCatalogue.Action.PrintLine, N(1), N(4))), Do(new(ScrCatalogue.Action.PlayScriptEyeCandy, N(30), (Triggerer, 0))), Do(RunDefault)));
+            Write("dlg/00990printeye.dlg", System.Text.Encoding.Latin1.GetBytes("{1}{The old blade fades.}{}{}{}{}{}"));
+            Write("scr/00991printeye.scr", Program(Do(new(ScrCatalogue.Action.PrintLine, N(1), N(4))), Do(new(ScrCatalogue.Action.PlayScriptEyeCandy, N(31), (Triggerer, 0))), Do(RunDefault)));
+            Write("dlg/00991printeye.dlg", System.Text.Encoding.Latin1.GetBytes("{1}{The new blade hums.}{}{}{}{}{}"));
             Write("scr/00985lacks7022.scr", Program(If(new(ScrCatalogue.Condition.HasItemNamed, (Triggerer, -1), N(7022)), nothing, setFlag), Do(RunDefault)));
             Write("scr/00986notfollowing.scr", Program(If(new(ScrCatalogue.Condition.FollowingPc, (Triggerer, -1), (Player, -1)), nothing, setFlag), Do(RunDefault)));
             Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
