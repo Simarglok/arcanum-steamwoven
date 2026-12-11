@@ -488,7 +488,15 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   relaying a worker's report, releases it:
   `orca orchestration worker-release --dispatch ID`, so the rule "Delete released
   orchestration worker workspaces" can apply. `--keep-open` stays so the owner can
-  read the chat until then.
+  read the chat until then. A task worker is the coordinator of its own review
+  worker (ARC-DEV-4562): after taking the review report (and any re-review),
+  before its own `worker_done`, it runs
+  `orca orchestration worker-release --dispatch <review dispatch>` and names the
+  result in its report. An unreleased review worker is never removed by the
+  rule: it outlives its removed parent and shows without a parent (see below).
+- **Review worker tidy** (ARC-DEV-4562): a review worker that built or ran
+  anything runs `./arcanum tidy --apply --strict` in its own workspace before
+  its report, so bin/obj do not keep the workspace.
 - **Archive script blocks removal.** While Orca's Worktree hooks "Archive script"
   is set, Orca does not auto-remove orchestration worker workspaces
   (`keepCause: archive-script` in `orca workspace cleanup report`, 2026-12-11,
@@ -504,5 +512,8 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   the handoff in the chat. `orca workspace cleanup preview` shows what the rules
   would remove now.
 - The cleanup may remove a task workspace before its review workspace, which then
-  has no parent and shows at the top level of the sidebar. This is expected:
-  nothing is fixed by hand. `orca workspace cleanup report` shows the last runs.
+  has no parent and shows at the top level of the sidebar. A review worker that
+  was never released (`succeeded/exited/retained`) stays this way indefinitely:
+  15 of them stayed after the cleanup of 2026-12-11 (14:22 UTC), which is why
+  the task worker releases its review worker (the Release bullet). Otherwise this is
+  expected: nothing is fixed by hand. `orca workspace cleanup report` shows the last runs.
