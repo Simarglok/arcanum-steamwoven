@@ -1760,7 +1760,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var used = Run(row, rules, _ => "a teleport from a bed's script is not modelled", takesDialog: false);
         if (used.Trap is { Cancels: true }) return new(AreaBedAnswer.SkipDefault, used);
         // A conversation the script asks for is the viewer's to start (the rest hook then pops the interface stack it stands on), which is not modelled: the run is left unapplied (takesDialog above) and gives no answer.
-        if (used.Outcome != AreaScriptedUseOutcome.NoTeleport || used.Run is not { } run) return new(AreaBedAnswer.NotModelled, used);
+        if (!AnswerStands(used) || used.Run is not { } run) return new(AreaBedAnswer.NotModelled, used);
         return new(run.Outcome == ScrOutcome.RunDefault ? AreaBedAnswer.RunDefault : AreaBedAnswer.SkipDefault, used);
     }
 
@@ -1971,7 +1971,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public static bool ItemDropRefuses(AreaScriptedUse ran) => TakingDamageVetoes(ran);
 
     /// <summary>ARC-SCRIPT-2853: whether the host applied an item drop run, or found no script to run (<see cref="AreaScriptedUseOutcome.NoTeleport"/>); a refused or unapplicable run is not modelled and the drop stays unapplied.</summary>
-    public static bool ItemDropModelled(AreaScriptedUse ran) => ran.Outcome is AreaScriptedUseOutcome.NoTeleport;
+    public static bool ItemDropModelled(AreaScriptedUse ran) => AnswerStands(ran);
 
     /// <summary>The object type of an armour piece (armour, shields, helmets, gauntlets, boots, rings and medallions), which the damage apply's armour loop asks (0x4B47F8: type 7).</summary>
     private const int ArmourType = 7;
@@ -2186,7 +2186,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public static bool? UnlockRefused(AreaScriptedUse ran)
     {
         ArgumentNullException.ThrowIfNull(ran);
-        return ran.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport ? UseStops(ran) : null;
+        return AnswerStands(ran) || ran.Outcome is AreaScriptedUseOutcome.Teleport ? UseStops(ran) : null;
     }
 
     /// <summary>
@@ -2247,11 +2247,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     /// <summary>
-    /// ARC-SCRIPT-4378 (ledger IAD4, IAT28): whether the answer of the run (0 skip default, 1 run default) is read at all. A run the host applied (NoTeleport) answers; so does a run refused at a later line after earlier lines applied at their line:
+    /// ARC-SCRIPT-4378, ARC-SCRIPT-4463 (ledger IAD4, IAT28, IAT32): whether the answer of the run (0 skip default, 1 run default) is read at all. A run the host applied (NoTeleport) answers; so does a run refused at a later line after earlier lines applied at their line:
     /// the original has no refusal (the interpreter applies every line live and the dispatcher returns what it answered, ledger IAT26), so what the applied lines did stands and the answer with it. A run refused before anything applied has no answer to read.
     /// </summary>
-    private static bool AnswerStands(AreaScriptedUse ran) =>
-        ran.Outcome is AreaScriptedUseOutcome.NoTeleport || ran.AppliedAtLine && ran.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused;
+    public static bool AnswerStands(AreaScriptedUse ran) =>
+        ran.Outcome is AreaScriptedUseOutcome.NoTeleport
+        || ran.AppliedAtLine && (ran.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused || ran.Outcome is AreaScriptedUseOutcome.Refused && ran.Run is not null);
 
     /// <summary>ARC-TECHNOLOGY-1760: the script reference of an object of the shown map by its script entity (<see cref="EntityId"/>), as a BUST breaker.</summary>
     public ScrObjectRef ObjectRef(string entity) => new(_shownMap, entity);
@@ -2652,7 +2653,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         ArgumentNullException.ThrowIfNull(ran);
         // The dispatcher's stop at a native trap script (30000..30007) is no answer of a script: the trap code runs those, and a trap whose meeting could not be made here (no cast host, a critter the host cannot apply
         // it for) was left unmet, so the use goes on as before and the door opens (a divergence: the original fires and, for a self-removing trap, consumes it).
-        return ran.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault && run.Stop != ScrStop.TrapScript;
+        return (AnswerStands(ran) || ran.Outcome is AreaScriptedUseOutcome.Teleport) && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault && run.Stop != ScrStop.TrapScript;
     }
 
     /// <summary>
@@ -2664,7 +2665,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public static bool ReadingGoesOn(AreaScriptedUse ran)
     {
         ArgumentNullException.ThrowIfNull(ran);
-        return ran.Outcome == AreaScriptedUseOutcome.Refused || ran.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport && ran.Run?.Outcome != ScrOutcome.SkipDefault;
+        return ran.Outcome == AreaScriptedUseOutcome.Refused && !AnswerStands(ran) || ran.Outcome == AreaScriptedUseOutcome.Refused && ran.Run?.Outcome != ScrOutcome.SkipDefault || ran.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport && ran.Run?.Outcome != ScrOutcome.SkipDefault;
     }
 
     /// <summary>ARC-DEV-326: whether an examine run (<see cref="RunExamine"/>) leaves the object without a description: the dispatcher's
